@@ -330,7 +330,7 @@ describe("a value in a nested block stays a value", () => {
     const reads: string[] = [];
     registry.tree(MAIN)!.iterate({
       enter: ({ name, from: start, to }) => {
-        if (start >= from && to > start && !name.startsWith("LuauDefineBlockIfTail")) reads.push(`${name} ${start - from} ${to - from}`);
+        if (start >= from && to > start) reads.push(`${name} ${start - from} ${to - from}`);
       },
     });
     for (const kind of ["references", "semantics"] as const) {
@@ -407,9 +407,12 @@ describe("a value in a nested block stays a value", () => {
     }
   });
 
-  test("an `else` arm of several statements and two unindented shapes are outside the limit", () => {
+  test("an `else` arm of several statements and two unindented shapes, and a block comment before the `end`, are outside the limit", () => {
     const OUTSIDE = [
       "    if ring then\n      print(1)\n    else\n      print(2)\n      print(3)\n    end\n",
+      "    if ring then\n      print(1)\n    else\n      print(2)\n      --[[\n        note\n      ]]\n    end\n",
+      "    if ring then\n      print(1)\n    else\n      print(2)\n      --[[ a ]] --[[ b ]]\n    end\n",
+      "    if ring then\n      print(1)\n    else\n      print(2)\n      --[[ a ]] end\n",
       "    if true then\n      if false then 1 else best(2)\nelseif false then\n      3\nelse\n      4\n",
       "if true then\n1\nelse if false then 1 else 2\nlate = 7\n",
       "if true then\n1\nelse if false then 1 else best(2)\nlate = 7\n",
@@ -420,6 +423,48 @@ describe("a value in a nested block stays a value", () => {
     });
     expect(seen).toMatchInlineSnapshot(`
       [
+        [
+          [
+            "Initial value must be a number, string, boolean, or reference",
+            "This define is missing its closing \`}\`: \`define KIND.NAME [as PARENT] { … }\`. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this define.",
+            "This block is missing its closing \`}\`. Without it, every line up to the next \`}\`, the next \`scene\` or \`branch\`, or the end of the file is read as part of this block.",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "Expected <eof>, got 'end'",
+          ],
+          {
+            "first": "5",
+          },
+        ],
+        [
+          [
+            "Initial value must be a number, string, boolean, or reference",
+            "This define is missing its closing \`}\`: \`define KIND.NAME [as PARENT] { … }\`. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this define.",
+            "This block is missing its closing \`}\`. Without it, every line up to the next \`}\`, the next \`scene\` or \`branch\`, or the end of the file is read as part of this block.",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "Expected <eof>, got 'end'",
+          ],
+          {
+            "first": "5",
+          },
+        ],
+        [
+          [
+            "Initial value must be a number, string, boolean, or reference",
+            "This define is missing its closing \`}\`: \`define KIND.NAME [as PARENT] { … }\`. Without it, every line up to the next \`scene\` or \`branch\`, or the end of the file, is read as part of this define.",
+            "This block is missing its closing \`}\`. Without it, every line up to the next \`}\`, the next \`scene\` or \`branch\`, or the end of the file is read as part of this block.",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "statement must be inside a scene or branch; the top level holds declarations only",
+            "Expected <eof>, got 'end'",
+          ],
+          {
+            "first": "5",
+          },
+        ],
         [
           [
             "Initial value must be a number, string, boolean, or reference",
