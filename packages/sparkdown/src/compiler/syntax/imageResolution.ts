@@ -126,23 +126,6 @@ export const resolveChain = (context: ImageContext, struct: any): {
 export const resolveImageRoot = (context: ImageContext | undefined, struct: any): any =>
   context ? resolveChain(context, struct).image : undefined;
 
-export const resolveImageMember = (
-  context: ImageContext | undefined,
-  ref: any,
-  containing: ReadonlySet<any>,
-): any => {
-  if (!ref || typeof ref !== "object" || !ref.$name || ref.$type) {
-    return resolveImageReference(context, ref);
-  }
-  for (const type of UNTYPED_IMAGE_TYPES) {
-    const entry = getContextEntry(context, type, ref.$name);
-    if (entry === undefined || containing.has(entry)) continue;
-    if (type === "filteredimage" && containing.has(resolveImageRoot(context, entry))) continue;
-    return entry;
-  }
-  return undefined;
-};
-
 export const resolveImageAttributes = (context: ImageContext, struct: any, options?: {
   visibility?: boolean;
 }): {
@@ -257,7 +240,7 @@ const resolveFilteredImageLayers = (
     return filteredLayers.flatMap((layer: unknown) =>
       resolveImageLayers(
         context,
-        resolveImageMember(context, layer, containing),
+        resolveImageReference(context, layer),
         new Set(containing),
       ),
     );
@@ -277,7 +260,7 @@ const resolveLayeredImageLayers = (
       ? Object.values(assets)
       : [];
   return layers.flatMap((layer) =>
-    resolveImageLayers(context, resolveImageMember(context, layer, visited), new Set(visited)),
+    resolveImageLayers(context, resolveImageReference(context, layer), new Set(visited)),
   );
 };
 

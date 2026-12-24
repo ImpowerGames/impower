@@ -11,9 +11,9 @@ const KIT = {
   $type: "layeredimage",
   $name: "kit",
   assets: {
-    base: { $name: "base" },
-    brows: { $name: "brows" },
-    "lids.on": { $name: "lids" },
+    base: { $type: "image", $name: "base" },
+    brows: { $type: "image", $name: "brows" },
+    "lids.on": { $type: "image", $name: "lids" },
   },
 };
 
