@@ -370,6 +370,8 @@ export function loadOfficialDefinitions(
     "fixture" | "flags" | "limits" | "frontendFirst" | "session"
   > = {},
 ): LuauCheckResult & Pick<OfficialCheckResult, "findOptional"> {
+  if (options.flags?.["DebugLuauForceOldSolver"])
+    throw new Error("this definition load would run Luau's old solver");
   return inSession(options, (session) => {
     const load = session.define(source);
     return {

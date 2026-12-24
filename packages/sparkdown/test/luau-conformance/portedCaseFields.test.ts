@@ -650,6 +650,26 @@ describe("a case that combines the fields wrongly is refused", () => {
       /states loaded a second time/,
     ],
     [load({ mode: "strict" }), /loads definitions, which takes no mode/],
+    [
+      load({ flags: { DebugLuauForceOldSolver: true } }),
+      /which would run Luau's old solver/,
+    ],
+    ...[{ global: "x" }, { globalAlias: "x" }, { builtin: "number" }].map(
+      (subject): [PortedCase, RegExp] => [
+        check({
+          source: "local x",
+          expect: [{ type: "x", sameAs: { ...subject, module: "game/Nope" } }],
+        }),
+        /sameAs takes no module; global, globalAlias, builtin belong to the fixture/,
+      ],
+    ),
+    [
+      check({
+        source: "local x",
+        expect: [{ global: "x", module: "game/Nope", absent: true }],
+      }),
+      /takes no module/,
+    ],
     [load({ expect: [{ loaded: "yes" }] }), /loaded must be boolean/],
     [
       load({ expect: [{ loaded: true, parseErrors: 1 }] }),

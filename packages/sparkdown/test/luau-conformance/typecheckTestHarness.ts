@@ -439,8 +439,10 @@ export function checkLuau(
   const fixture = options.fixture ?? "Fixture";
   if (session.frontend && session.fixture !== fixture)
     throw new Error("shared fixture session cannot change fixture");
-  const frontend = session.frontend ?? freshFixtureFrontend(fixture);
-  if (!frontend || options.parseOnly)
+  const frontend = options.parseOnly
+    ? undefined
+    : (session.frontend ?? freshFixtureFrontend(fixture));
+  if (!frontend)
     return parsedOnly(prepared, options, () => {
       throw new NotImplemented(
         options.parseOnly

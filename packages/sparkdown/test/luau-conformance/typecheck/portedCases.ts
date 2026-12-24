@@ -533,6 +533,10 @@ function selectorProblems(s: TypeSelector, where: string): string[] {
     ].includes(s.builtin)
   )
     problems.push(`${where} builtin is unknown`);
+  if ("module" in s && LOAD_SUBJECTS.some((subject) => subject in s))
+    problems.push(
+      `${where} takes no module; ${LOAD_SUBJECTS.join(", ")} belong to the fixture, not to a module`,
+    );
   if (s.normalized !== undefined && s.normalized !== true)
     problems.push(`${where} normalized must be true`);
   if (s.path !== undefined && !Array.isArray(s.path))
@@ -723,8 +727,7 @@ function loadProblems(load: PortedLoad, where: string): string[] {
     for (const selector of [a, ...comparedSelectors(a as TypeAssertion)])
       if (
         object(selector) &&
-        ("module" in selector ||
-          !LOAD_SUBJECTS.some((subject) => subject in selector))
+        !LOAD_SUBJECTS.some((subject) => subject in selector)
       )
         problems.push(
           `${at} selects from a checked module; after a load only ${LOAD_SUBJECTS.join(", ")} can be selected`,
@@ -1343,6 +1346,10 @@ export function caseProblems(c: PortedCase, manifest: Manifest): string[] {
       ))
   )
     problems.push(`${where} flags must map names to booleans`);
+  if (steps.some(isLoad) && c.flags?.["DebugLuauForceOldSolver"])
+    problems.push(
+      `${where} loads definitions with DebugLuauForceOldSolver, which would run Luau's old solver`,
+    );
   if (!steps.length && !c.skip)
     problems.push(`${where} has no checks and no skip`);
   if (c.skip && "newSolver" in c.skip && !c.skip.newSolver)
