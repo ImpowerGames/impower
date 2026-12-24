@@ -62,14 +62,26 @@ describe("a compile that waits for its types (I-914)", () => {
     const checks = new ProgramTypeChecks(createNodeAnalysisBackend(), { checkDeadlineMs: 60_000 });
     try {
       for (let i = 0; i < 2; i++) {
-        const { program } = await compileWithTypes(compiler, { textDocument: { uri: URI } }, checks);
+        const { program, types } = await compileWithTypes(compiler, { textDocument: { uri: URI } }, checks);
+        expect(types).toBe("checked");
         expect(program.diagnostics?.[URI]?.map(({ message }) => message)).toEqual(["Expected this to be 'number', but got 'string'"]);
       }
-      expect(compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).toEqual([]);
+      const plain = compiler.compile({ textDocument: { uri: URI } });
+      expect(plain.types).toBe("unchecked");
+      expect(plain.program.diagnostics?.[URI] ?? []).toEqual([]);
     } finally {
       await checks.dispose();
     }
   }, 240_000);
+
+  it("fails when the compile validated nothing", async () => {
+    const compiler = newCompiler({ [URI]: SOURCE });
+    compiler.configure({ skipValidation: true });
+    const checks = new ProgramTypeChecks(createNodeAnalysisBackend());
+    await expect(compileWithTypes(compiler, { textDocument: { uri: URI } }, checks)).rejects.toThrow(
+      "The compile did not validate the program, so its types cannot be checked",
+    );
+  });
 
   it("fails when the types could not be checked", async () => {
     const compiler = newCompiler({ [URI]: SOURCE });
