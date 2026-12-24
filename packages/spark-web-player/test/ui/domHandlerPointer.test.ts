@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-function ruleAt(css: string, selector: string): { at: number; body: string } {
-  const at = css.indexOf(`spark-web-player #game ${selector} {\n`);
+function ruleAt(css: string, selector: string, scope = "#game"): { at: number; body: string } {
+  const at = css.indexOf(`spark-web-player ${scope} ${selector} {\n`);
   const end = css.indexOf("\n}", at);
   return { at, body: at < 0 ? "" : css.slice(at, end) };
 }
@@ -70,7 +70,7 @@ describe("handler pointer opt-in in the page", () => {
     expect(control!.hasAttribute("data-ui-handler")).toBe(true);
     expect(reaches(control!)).toBe(false);
 
-    const locked = ruleAt(css, ".locked");
+    const locked = ruleAt(css, ".locked", "#game#game");
     expect(locked.at).toBeGreaterThan(layouts.at);
     expect(locked.body).toMatch(/pointer-events: none;/);
   });

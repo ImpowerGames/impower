@@ -724,7 +724,7 @@ export class BeatComposer {
         UpdateElementMessage.type.request({ element: element.id, style: { display: "none" }, breakpoints }),
       ),
       ...entering.map((element) =>
-        UpdateElementMessage.type.request({ element: element.id, style: { display: "flex" }, breakpoints }),
+        UpdateElementMessage.type.request({ element: element.id, style: { display: null }, breakpoints }),
       ),
       ShowingMessage.type.notification({ changes: Object.fromEntries(claims), reset: true }),
     ];

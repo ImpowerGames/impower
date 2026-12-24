@@ -149,7 +149,7 @@ describe("the player renders the Interactive Fiction page (#1990)", () => {
 
 describe("a game restyles the page through its colour roles (#1990)", () => {
   test("redefining paper and ink changes the colours the page's root is drawn in", async () => {
-    const stylesheet = async (source: string) => {
+    const stylesheet = async (source: string, scope = "#game") => {
       const h = createDOMHarness(source, 0, { reactive: true, autoOpenAll: false });
       await h.ready;
       await showBeats(h, 1);
@@ -158,7 +158,7 @@ describe("a game restyles the page through its colour roles (#1990)", () => {
         .map((style) => style.textContent ?? "")
         .join("\n");
       const rule = (cls: string) =>
-        css.slice(css.indexOf(`#game .${cls} {`), css.indexOf("}", css.indexOf(`#game .${cls} {`)));
+        css.slice(css.indexOf(`${scope} .${cls} {`), css.indexOf("}", css.indexOf(`${scope} .${cls} {`)));
       expect(root.classList.contains("paper")).toBe(true);
       expect(root.classList.contains("ink")).toBe(true);
       return { paper: rule("paper"), ink: rule("ink") };
@@ -174,7 +174,7 @@ define style.paper {
 define style.ink {
   text_color = "slate95"
 }
-`);
+`, "#game#game");
     expect(restyled.paper).toContain("--theme-color-slate10");
     expect(restyled.paper).not.toContain("--theme-color-neutral99");
     expect(restyled.ink).toContain("--theme-color-slate95");
