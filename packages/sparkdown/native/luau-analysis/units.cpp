@@ -129,12 +129,66 @@ void bindSeeds(const Unit& unit, const BuiltinTypes& builtins, const ScopePtr& s
     }
 }
 
+struct UnfinishedExpression : AstVisitor {
+    const Module& module;
+    std::optional<Location> found;
+    explicit UnfinishedExpression(const Module& module)
+        : module(module) {}
+    bool visit(AstExpr* node) override {
+        if (found) return false;
+        const TypeId* type = module.astTypes.find(node);
+        if (type && (get<BlockedType>(follow(*type)) || get<PendingExpansionType>(follow(*type)))) found = node->location;
+        return !found;
+    }
+};
+
+bool showsUnfinishedType(const TypeError& error) {
+    if (auto internal = get<InternalError>(error)) return internal->message.find("blocked type") != std::string::npos;
+    return namesUnfinishedType(toString(error));
+}
+
+std::optional<Location> firstLocation(ErrorVec::const_iterator from, ErrorVec::const_iterator to) {
+    std::optional<Location> first;
+    for (; from != to; ++from)
+        if (from->location != Location() && (!first || from->location.begin < first->begin)) first = from->location;
+    return first;
+}
+
+void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
+    ErrorVec& errors = module.errors;
+    auto finished = std::stable_partition(errors.begin(), errors.end(), [](const TypeError& error) { return !get<ConstraintSolvingIncompleteError>(error); });
+    if (finished == errors.begin()) {
+        errors.clear();
+        return;
+    }
+    auto shown = std::stable_partition(errors.begin(), finished, [](const TypeError& error) { return !showsUnfinishedType(error); });
+    if (shown == errors.end()) return;
+    std::optional<Location> where = firstLocation(shown, finished);
+    if (!where) {
+        UnfinishedExpression expression(module);
+        source.root->visit(&expression);
+        where = expression.found;
+    }
+    if (!where) where = firstLocation(errors.begin(), shown);
+    errors.erase(shown, errors.end());
+    errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
+}
+
 bool intersects(const std::set<std::string>& left, const std::set<std::string>& right) {
     const auto& fewer = left.size() < right.size() ? left : right;
     const auto& more = left.size() < right.size() ? right : left;
     return std::any_of(fewer.begin(), fewer.end(), [&](const std::string& name) { return more.count(name) != 0; });
 }
 
+}
+
+bool namesUnfinishedType(const std::string& text) {
+    for (const std::string marker : {"*blocked-", "*blocked-tp-", "*pending-expansion-"})
+        for (std::size_t at = text.find(marker); at != std::string::npos; at = text.find(marker, at + 1)) {
+            std::size_t end = text.find_first_not_of("0123456789", at + marker.size());
+            if (end != std::string::npos && end > at + marker.size() && text[end] == '*') return true;
+        }
+    return false;
 }
 
 void Units::setSource(const std::string& name, std::shared_ptr<SourceModule> source) {
@@ -225,6 +279,7 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
     if (unit.mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
+    replaceUnfinishedErrors(*module, *unit.source);
     for (auto& error : module->errors)
         if (error.moduleName.empty()) error.moduleName = unit.source->name;
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {

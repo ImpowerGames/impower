@@ -7,6 +7,8 @@
 
 namespace SparkdownAnalysis {
 
+bool namesUnfinishedType(const std::string& text);
+
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
     Luau::Mode mode = Luau::Mode::Nonstrict;

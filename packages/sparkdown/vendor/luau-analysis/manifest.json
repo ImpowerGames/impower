@@ -4,17 +4,17 @@
   "compiler": "Emscripten 4.0.10",
   "compilerVersion": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 4.0.10 (b7dc6e5747465580df5984e723b9d1f10d8e804b)\r\nCopyright (C) 2025 the Emscripten authors (see AUTHORS.txt)\r\nThis is free and open source software under the MIT license.\r\nThere is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
   "nativeSha256": {
-    "bridge.cpp": "4b0cd92975652977211f2fa13aed7b5dcab7cb364efc0c7caa900ddb4074a4a2",
+    "bridge.cpp": "61e539c2c580d337fa2ad7d94964b199135a03e8e9e0b22bf35844cc95d44904",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "sparkdown-types.cpp": "d19bfd302bc4c7709510f9cc967efe14755cbd4ed8a4b53a42a1b2cd9526e81c",
     "unit-ast.cpp": "4ee88ea6c3ce17a382820b8eb1f6d297382f2bfd3a4bed1e3757a50dc64b4a93",
     "unit-exports.cpp": "c0f5e3e83e45c614bea2866cdf8f1c1f0a421e5d73815ff4fc0b4f7e510025ea",
-    "units.cpp": "123ef0bb89bd7ad4278e0c9a00d67cc4091b7e8f7d1be8341c6ecb24a5786ac6",
+    "units.cpp": "f003747b880e456ea1ea8ee065c5e7f781b0fd123265f63e53d400d2760a2ad0",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
     "sparkdown-types.h": "edab88e1beb3bc9d50e69b1feaead60040e2610f118506b6a2ec6b5c1bd28799",
     "unit-ast.h": "75d0cbc9e1e0adbea8b627785d73ce387857b1181e055270ef15cbf28a68239e",
     "unit-exports.h": "0199858f11fdcca8609012945b23a838f8ea6551cc228937fc95aa0fb4c39102",
-    "units.h": "77086ef36567be22581b2ed02254faa21d81319f41c4b1729ffce2c451b83a25"
+    "units.h": "fc7ff0a58deb9fafa9286b6dffbe07595c79bdbc776fa7e55c0ebc9ac8a735d7"
   },
   "sourceManifestSha256": "25f18a413eb6ed1f618e5a7ad99e92548d3e40b41c97a2b0709effae9bc22514",
   "compilerScriptSha256": "017f735c953318fdaaa4af68c8d4bf13936a787ddbd5dad804d532b0223b6c2f",
@@ -52,8 +52,8 @@
       "bytes": 16991
     },
     "backend.wasm": {
-      "sha256": "7ad5e6208957d3f9e20d461ee369a1da0e9e0e9f1edc079288504fa32073a6f7",
-      "bytes": 3279008
+      "sha256": "c51798613450692884cfe9749a702d1988746e9884d89d726a4dbe42897cdb2e",
+      "bytes": 3285717
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

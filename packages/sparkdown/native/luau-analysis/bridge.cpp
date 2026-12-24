@@ -316,7 +316,8 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
 EMSCRIPTEN_KEEPALIVE const char* analysis_query_unit(const char* name, int line, int column, int maxLength) {
     return guard([&] {
         const auto& unit = get().units.checked(name);
-        return selectedTypeText(*unit.module, *unit.source, line, column, maxLength);
+        std::string selected = selectedTypeText(*unit.module, *unit.source, line, column, maxLength);
+        return SparkdownAnalysis::namesUnfinishedType(selected) ? std::string("{\"status\":\"ok\",\"type\":null}") : selected;
     });
 }
 EMSCRIPTEN_KEEPALIVE void analysis_dispose() { project.reset(); result.clear(); }
