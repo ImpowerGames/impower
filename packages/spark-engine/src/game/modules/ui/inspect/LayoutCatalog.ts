@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import {
   holdsElement,
@@ -60,7 +61,7 @@ const ownsContent = (
     if (node.kind !== "element") {
       return bodyChildLists(node).some(([, children]) => ownsContent(kind, children, components));
     }
-    if (components[node.tag]) {
+    if (ownEntry(components, node.tag)) {
       return true;
     }
     return (
@@ -85,7 +86,7 @@ function nodeShape(
     suffix,
     (children ?? []).map((child) => nodeShape(child, components, calls)),
   ]);
-  const comp = node.kind === "element" ? components[node.tag] : undefined;
+  const comp = node.kind === "element" ? ownEntry(components, node.tag) : undefined;
   const body =
     comp && !calls.includes(comp.name)
       ? comp.children.map((child) => nodeShape(child, components, [...calls, comp.name]))
@@ -279,7 +280,7 @@ export class LayoutCatalog {
           return;
         }
         this._nodePaths.set(node, here);
-        const comp = components[node.tag];
+        const comp = ownEntry(components, node.tag);
         if (comp) {
           if (!calls.includes(comp.name)) {
             this.collectMarks(
@@ -340,7 +341,7 @@ export class LayoutCatalog {
       if (isTemplated(node)) {
         return this.elementPlaces(node.templates, undefined, "", calls, false);
       }
-      const comp = components[node.tag];
+      const comp = ownEntry(components, node.tag);
       if (comp) {
         const fills = inside(false);
         return calls.includes(comp.name)
@@ -450,7 +451,7 @@ export class LayoutCatalog {
           return true;
         }
         const tag = node["tag"];
-        const body = typeof tag === "string" ? components[tag] : undefined;
+        const body = typeof tag === "string" ? ownEntry(components, tag) : undefined;
         if (body && !expanded.has(tag)) {
           expanded.add(tag);
           if (visit(body.children)) {
@@ -475,7 +476,7 @@ export class LayoutCatalog {
     if (sparkle?.layouts) {
       return holdsElement(sparkle, layoutName, wanted, outsideCasts);
     }
-    const layout = this.context?.layout?.[layoutName];
+    const layout = ownEntry(this.context?.layout, layoutName);
     if (!layout) {
       return false;
     }
@@ -544,7 +545,7 @@ export class LayoutCatalog {
     const roots = new Map<string, ElementPlace[]>([["layout:main", []]]);
     for (const { name, screen } of layouts) {
       const tree = trees.get(`layout:${name}`) ?? [];
-      const framed = screen && this.sparkle?.screens?.[screen]?.children?.length;
+      const framed = screen && ownEntry(this.sparkle?.screens, screen)?.children?.length;
       if (framed) {
         const hosted = roots.get(`screen:${screen}`) ?? [];
         hosted.push(...tree);
@@ -637,8 +638,8 @@ export class LayoutCatalog {
       return [];
     }
     const sparkle = this.sparkle;
-    const layout = sparkle?.layouts?.[layoutName];
-    const screen = layout?.screen ? sparkle?.screens?.[layout.screen] : undefined;
+    const layout = ownEntry(sparkle?.layouts, layoutName);
+    const screen = layout?.screen ? ownEntry(sparkle?.screens, layout.screen) : undefined;
     const sources = new LayoutFontSources(sparkle?.components ?? {});
     for (const name of ["layouts", "main", layoutName, this.layoutRootName(layoutName)]) {
       sources.names.add(name);
@@ -651,8 +652,9 @@ export class LayoutCatalog {
     const references = new FontReferences(fonts);
     const styles = this.context?.style ?? {};
     for (const name of sources.names) {
-      if (styles[name]) {
-        references.scan(styles[name]);
+      const style = ownEntry(styles, name);
+      if (style) {
+        references.scan(style);
       }
     }
     for (const [key, value] of sources.props) {

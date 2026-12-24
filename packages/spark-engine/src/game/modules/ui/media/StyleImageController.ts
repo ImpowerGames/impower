@@ -9,6 +9,7 @@ import {
   type StyleSubject,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageInstruction } from "../../../core/types/Instruction";
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { Element } from "../classes/helpers/Element";
 import type { PresenceMotion } from "../classes/messages/PresenceElementsMessage";
 import type { StyleImageParams } from "../classes/messages/StyleImageMessage";
@@ -276,7 +277,7 @@ export class StyleImageController<B extends LineBeat> {
     if (!record) {
       record = records[element.id] = {};
       const name = styleImageTarget(element);
-      const named = this._store.state.styleImageNames?.[name];
+      const named = ownEntry(this._store.state.styleImageNames, name);
       const reaching = Object.entries(named?.holds ?? {}).filter(([key]) =>
         this._tree.textElements(key === "*" ? name : `${name}#${key}`).includes(element),
       );
@@ -309,7 +310,7 @@ export class StyleImageController<B extends LineBeat> {
     for (const element of this.styleImageElements()) {
       if (
         this._store.state.styleImage?.[element.id] ||
-        !this._store.state.styleImageNames[styleImageTarget(element)] ||
+        !ownEntry(this._store.state.styleImageNames, styleImageTarget(element)) ||
         this._port.leaving(element)
       ) {
         continue;
@@ -377,8 +378,9 @@ export class StyleImageController<B extends LineBeat> {
     if (reached.length === 0 && this.nameStyleImages(name).length === 0) {
       return;
     }
-    this.holdStyleImageElements(reached, this._store.state.image?.[target] ?? []);
-    const named = ((this._store.state.styleImageNames ??= {})[name] ??= { holds: {} });
+    this.holdStyleImageElements(reached, ownEntry(this._store.state.image, target) ?? []);
+    const names = (this._store.state.styleImageNames ??= {});
+    const named = ownEntry(names, name) ?? setOwnEntry(names, name, { holds: {} });
     const index = targetIndex(target);
     if (index === undefined) {
       named.holds = { "*": [] };
@@ -538,7 +540,7 @@ export class StyleImageController<B extends LineBeat> {
     if (index < 0) {
       return [];
     }
-    return this._store.state.image?.[`${target}#${index}`] ?? this._store.state.image?.[target] ?? [];
+    return ownEntry(this._store.state.image, `${target}#${index}`) ?? ownEntry(this._store.state.image, target) ?? [];
   }
 
   restoreStyleImages(within?: (element: Element) => boolean): Promise<void>[] {
@@ -653,7 +655,7 @@ export class StyleImageController<B extends LineBeat> {
     }
     const target = styleImageTarget(element);
     const index = this._tree.textElements(target).indexOf(element);
-    return !this._store.state.image?.[target] && !(index >= 0 && this._store.state.image?.[`${target}#${index}`]);
+    return !ownEntry(this._store.state.image, target) && !(index >= 0 && ownEntry(this._store.state.image, `${target}#${index}`));
   }
 
   protected applyStyleImage(

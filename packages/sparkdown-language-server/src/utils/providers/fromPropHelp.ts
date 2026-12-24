@@ -1,3 +1,4 @@
+import { own } from "@impower/sparkdown/src/morph/own";
 import { elementLines, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { partClassNodes, sparkleElementParts, sparklePartNodes } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
@@ -40,7 +41,7 @@ export const layoutWords = (
 ): string[] => {
   const body = stack.find((node) => STREAM_BODIES.has(node.name));
   const head = body ? BODY_HEAD.exec(read(body.from, Math.min(body.to, body.from + 200))) : undefined;
-  const root = head ? sparkle?.[BODY_KINDS[head[1] as keyof typeof BODY_KINDS]]?.[head[2]!] : undefined;
+  const root = head ? own<{ children?: BodyNode[] }>(sparkle?.[BODY_KINDS[head[1] as keyof typeof BODY_KINDS]], head[2]!) : undefined;
   const ownHead = element ? (ELEMENT_HEAD.exec(read(element.from, element.to))?.[1] ?? "") : "";
   const ownWords = (element ? elementWords(element, read) : []).filter((word) => word !== "template").join(".");
   const isOwn = (node: ElementNode, template: boolean) =>

@@ -1,3 +1,4 @@
+import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, ForNode, IfNode, MatchNode, StreamNode } from "../types/sparkleTypes";
 
@@ -110,7 +111,7 @@ export function foldLayoutTree(
   regions: LayoutTreeRegions,
   branch?: LayoutTreeBranch,
 ): boolean {
-  const layout = sparkle?.layouts?.[layoutName];
+  const layout = ownEntry(sparkle?.layouts, layoutName);
   if (!sparkle || !layout) {
     return false;
   }
@@ -200,7 +201,7 @@ export function foldLayoutTree(
   if (list(layout.children, top(false))) {
     return true;
   }
-  const screen = layout.screen ? sparkle.screens?.[layout.screen] : undefined;
+  const screen = layout.screen ? ownEntry(sparkle.screens, layout.screen) : undefined;
   return list(screen?.children, top(true));
 }
 
