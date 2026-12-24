@@ -32,8 +32,14 @@ const reachKey = (target: string, background: string) => `${target}\n${backgroun
 
 const drawnKey = (picture: DrawAheadPicture) => `${reachKey(picture.target, picture.content.background)}\n${morphPlaysKey(picture.content)}\n${picture.zoom}\n${picture.scale}`;
 
+const heldBack = (animation: Animation): boolean => {
+  let el: Element | null | undefined = (animation.effect as KeyframeEffect | null)?.target;
+  while (el && !(el as Element & { __sdHeldReveal?: unknown }).__sdHeldReveal) el = el.parentElement;
+  return !!el;
+};
+
 const moving = (animation: Animation): boolean => {
-  if (animation.playState !== "running") return false;
+  if (animation.playState !== "running" || heldBack(animation)) return false;
   const end = animation.effect?.getComputedTiming?.().endTime;
   return typeof end === "number" && Number.isFinite(end);
 };
@@ -51,11 +57,13 @@ export class DrawAhead {
   protected unlisten?: () => void;
   protected holds = 0;
   protected held?: DrawAheadPicture[];
+  previewing = false;
 
   constructor(protected host: DrawAheadHost) {}
 
-  receive(received: DrawAheadPicture[]) {
+  receive(received: DrawAheadPicture[], previewing = false) {
     this.halt();
+    this.previewing = previewing;
     this.reaches = new Map();
     for (const { target, content, zoom, scale } of received) {
       const known = this.reachOf(target, content.background);

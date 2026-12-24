@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
@@ -150,7 +151,7 @@ export function populateDeclarationLocations(
     }
     for (const key of DECLARATION_LOCATION_KEYS) {
       for (const [name, range] of script[key]) {
-        (program[key] ??= {})[name] = [scriptIndex, ...range];
+        setStructField((program[key] ??= {}), name, [scriptIndex, ...range]);
       }
     }
     for (const [name, annotation] of script.storeTypes) {

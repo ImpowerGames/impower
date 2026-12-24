@@ -17,7 +17,10 @@ import type { LowerContext } from "../context";
 import {
   astIdentifier,
   callsNoMethod,
+  errorsOnValue,
   lowerExpression,
+  placeRefusedValue,
+  placingValues,
   type PathName,
 } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
@@ -126,11 +129,17 @@ export function lowerVariableDefinition(
   if (scope === "store") {
     reportStartupVarargs("store", stat.values, ctx);
   }
-  const expressions = stat.values.flatMap((value) => {
-    const expr = lowerExpression(value, site.source, ctx);
-    if (!expr) return [];
-    return [callsNoMethod(value) ? new SingleValueExpression(expr) : expr];
-  });
+  const expressions = placingValues(ctx, scope !== "local", () =>
+    stat.values.flatMap((value) => {
+      const expr = lowerExpression(value, site.source, ctx);
+      if (!expr) return [];
+      if (scope !== "local") {
+        const errors = errorsOnValue(value.location, site.source.errors, ctx);
+        placeRefusedValue(expr, value.location, errors, ctx);
+      }
+      return [callsNoMethod(value) ? new SingleValueExpression(expr) : expr];
+    }),
+  );
   const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));
   const lastIdentifier = targetIdentifiers[targetIdentifiers.length - 1]!;
 

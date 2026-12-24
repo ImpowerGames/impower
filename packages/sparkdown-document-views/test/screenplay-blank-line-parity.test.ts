@@ -407,7 +407,7 @@ const UNPRINTED_ON_ONE_LINE: Record<string, string> = {
 const PRINTED_ON_ONE_LINE: Record<string, string> = {
   "a one-line alternator": "queue | One. | Two. end",
   "a one-line cycle": "cycle | One. | Two. end",
-  "a one-line match": "match(x) | Small. | Big. end",
+  "a one-line match": "match(x) | small => Small. | other => Big. end",
   "dialogue": "GUIDE: Hi.",
   "action": ": They go.",
   "a choice": "* [Go.]",

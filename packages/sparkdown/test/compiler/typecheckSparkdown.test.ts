@@ -140,7 +140,7 @@ end
 end
 
 function geese(n: number): string
-  return \`There {plural(n)|one="is"|other="are"} {n} goose {{shout}}\`
+  return \`There {plural(n)|one=>"is"|other=>"are"} {n} goose {{shout}}\`
 end
 
 scene start(n: number)

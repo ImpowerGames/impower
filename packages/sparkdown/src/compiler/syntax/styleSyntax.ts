@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { PRESENCE_STATES, readSparkleSelector, type Presence, type SparkleSelectorReading, type SelectorRefusal, type SparkleSelectorOptions, writeSparkleSelectorChecked } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
@@ -185,7 +186,7 @@ export const collectStylePictures = (styles: Record<string, unknown> | undefined
   });
   const listed: Record<string, string[]> = {};
   for (const [subject, pictures] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
-    listed[subject] = [...pictures].sort();
+    setStructField(listed, subject, [...pictures].sort());
   }
   return listed;
 };
@@ -238,7 +239,7 @@ export const mergeStyleImages = (styles: Iterable<readonly StyleImageSighting[]>
     }
     if (entry.presence.size) conditions.presence = PRESENCE_STATES.filter((presence) => entry.presence.has(presence));
     if (entry.always) conditions.always = true;
-    listed[subject] = conditions;
+    setStructField(listed, subject, conditions);
   }
   return listed;
 };

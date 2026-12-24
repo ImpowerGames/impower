@@ -106,9 +106,9 @@ describe("`using` is checked on the word or name it concerns (I-2883)", () => {
     ]);
   });
 
-  test("`using` with no name is an error after the word", () => {
+  test("`using` with no name is an error on `using`", () => {
     expect(issuesOn("[[show portrait hero using]]")).toEqual([
-      "error : `using` should be followed by the name of a transition\n> e.g. `using fade`",
+      "error using: `using` should be followed by the name of a transition\n> e.g. `using fade`",
     ]);
   });
 

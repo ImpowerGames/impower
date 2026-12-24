@@ -11,6 +11,7 @@ export interface DrawAheadPicture {
 
 export interface DrawAheadParams {
   pictures: DrawAheadPicture[];
+  previewing?: true;
 }
 
 export type DrawAheadMethod = typeof DrawAheadMessage.method;

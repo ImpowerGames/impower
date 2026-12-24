@@ -116,7 +116,7 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
     vi.spyOn(Conditional.prototype, "EmitProgram").mockImplementation(() => {
       throw new TypeError("emit failed");
     });
-    const { program } = compiled([script(MAIN, "store k = 1\nscene start\n  Before.\n  match (k)\n  | 1 = One.\n  end\nend\n")]);
+    const { program } = compiled([script(MAIN, "store k = 1\nscene start\n  Before.\n  match (k)\n  | 1 => One.\n  end\nend\n")]);
     expect(originOf(program, /^The compile stopped/)).toEqual(["compile-throw"]);
   });
 
@@ -125,5 +125,10 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
       script(MAIN, 'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n'),
     ]);
     expect(originOf(program, /raised a warning when it ran/)).toEqual(["declaration-warnings"]);
+  });
+
+  it("names the declarations' errors for a starting value that fails when it runs", () => {
+    const { program } = compiled([script(MAIN, "store a = 1 - nil\nscene start\nend\n")]);
+    expect(originOf(program, /raised an error when it ran/)).toEqual(["declaration-errors"]);
   });
 });

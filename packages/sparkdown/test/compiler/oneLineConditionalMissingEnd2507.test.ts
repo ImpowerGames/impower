@@ -17,10 +17,10 @@ const run = (text: string, context: RecordingContext) => {
 
 describe("a one-line match or plural missing its closing end", () => {
   test.for<[string, string, string]>([
-    ["match(mood) | happy = A. | other = B.", "match", "A.\nAfter.\n"],
-    ["match mood | happy = A. | other = B.", "match", "A.\nAfter.\n"],
-    ["match(mood) | A. | B.", "match", "A.\nAfter.\n"],
-    ["plural(2) | one = A. | other = B.", "plural", "B.\nAfter.\n"],
+    ["match(mood) | happy => A. | other => B.", "match", "A.\nAfter.\n"],
+    ["match mood | happy => A. | other => B.", "match", "A.\nAfter.\n"],
+    ["match(mood) | sad => A. | happy => B.", "match", "B.\nAfter.\n"],
+    ["plural(2) | one => A. | other => B.", "plural", "B.\nAfter.\n"],
   ])("`%s` reports its missing end and still plays the line below", ([line, keyword, out], context) => {
     expect(run(scene(line), context)).toEqual({ diagnostics: [missingEnd(keyword)], out });
   });
@@ -30,7 +30,7 @@ describe("a one-line match or plural missing its closing end", () => {
   });
 
   test("a head line whose arms continue below reports its missing end before the stray lines", (context) => {
-    expect(run(scene("match(mood) | happy = A.", "| other = B.", "end"), context).diagnostics).toEqual([
+    expect(run(scene("match(mood) | happy => A.", "| other => B.", "end"), context).diagnostics).toEqual([
       missingEnd("match"),
       "statement must be inside a scene or branch; the top level holds declarations only",
       "Expected <eof>, got 'end'",
@@ -38,10 +38,10 @@ describe("a one-line match or plural missing its closing end", () => {
   });
 
   test.for([
-    ["match(mood) | happy = A. | other = B. end"],
-    ["plural(2) | one = A. | other = B. end"],
-    ["match(mood)", "| happy = A.", "| other = B.", "end"],
-    ["cycle | match(mood) | happy = A. | other = B. end | C. end"],
+    ["match(mood) | happy => A. | other => B. end"],
+    ["plural(2) | one => A. | other => B. end"],
+    ["match(mood)", "| happy => A.", "| other => B.", "end"],
+    ["cycle | match(mood) | happy => A. | other => B. end | C. end"],
   ])("`%s` reports nothing", (lines, context) => {
     expect(run(scene(...lines), context).diagnostics).toEqual([]);
   });
