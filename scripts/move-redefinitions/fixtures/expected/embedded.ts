@@ -16,8 +16,8 @@ export const ESCAPED = "store a = 1\nreplace screen textbox {\n  text \"Hi\"\n}\
 export const PROSE = "a layout main of its own";
 
 export const JOINED = [
-  "override config {",
-  "  declare volume = 1",
+  "define config {",
+  "  volume = 1",
   "}",
   "",
   "override config.ui {",

@@ -56,8 +56,6 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     ["define config.assets", " {\n  predict_distance = 10\n}\n", "override config.assets"],
     ["define style.button", " {\n  opacity = 0.5\n}\n", "override style.button"],
     ["define  animation.pulse", " {\n  timing {\n    duration = 7\n  }\n}\n", "override animation.pulse"],
-    ["define animation", " {\n  timing {\n    duration = 7\n  }\n}\n", "override animation"],
-    ["define config", " {\n}\n", "override config"],
     ["layout main", BODY, "replace layout main"],
     ["layout dialogue", ` in textbox${BODY}`, "replace layout dialogue"],
     ["layout loading", ` as main${BODY}`, "replace layout loading"],
@@ -77,7 +75,6 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
 
   test.each([
     ["define character.mia", " {\n}\n", "override character.mia", 1],
-    ["define item", " {\n}\n", "override item", 1],
     ["define style.gadget", " {\n  opacity = 1\n}\n", "override style.gadget", 2],
     ["layout menu", BODY, "replace layout menu", 2],
     ["screen menu", BODY, "replace screen menu", 2],
@@ -115,46 +112,55 @@ describe("the quick fix of a redefinition", { timeout: 600000 }, () => {
     }
   });
 
-  test("puts `declare` before each property the kind does not have yet, so no other report appears", () => {
-    const source = (keyword: string, declare: string) =>
-      `${keyword} character {
-  name = "Nobody"
-  ${declare}store trust = 0
-  ${declare}["pen name"] = ""
-  ${declare}mood {
-    level = 1
-  }
-}
-
-define character.mia {
-  trust = 2
-  mood {
-    level = 3
-  }
-}
-${SCENE}`;
-    const before = source("define", "");
-    const after = source("override", "declare ");
-    expect(fixes(before, only(before))).toEqual([
-      { title: "Write `override character`", kind: "quickfix", preferred: true, text: after },
-    ]);
-    expect(problems(after)).toEqual([]);
-    expect(published(after)).toEqual(published(before));
+  test("is not offered on any built-in kind without a name", () => {
+    const kinds = Object.keys(compile(SCENE).context!).filter(
+      (kind) => !["script", "layout", "screen", "component"].includes(kind),
+    );
+    expect(kinds).toEqual(expect.arrayContaining(["animation", "channel", "character", "config", "framing", "style", "theme"]));
+    const found = kinds.map((kind) => {
+      const text = `define ${kind} {\n}\n${SCENE}`;
+      const warning = only(text);
+      const message = typeof warning.message === "string" ? warning.message : warning.message.value;
+      return { kind, severity: warning.severity, message, fixes: fixes(text, warning) };
+    });
+    expect(found).toEqual(
+      kinds.map((kind) => ({
+        kind,
+        severity: 2,
+        message: `Redefinition of \`${kind}\`, previously defined in the built-in definitions. Use \`override ${kind} { … }\` to change it.`,
+        fixes: [],
+      })),
+    );
   });
 
-  test("on a repeated kind of the project, only what the earlier one lacks is declared", () => {
-    const first = "define item {\n  weight = 1\n  use {\n    count = 1\n  }\n}\n";
-    const second = (keyword: string, declare: string) =>
-      `${keyword} item {\n  weight = 2\n  use {\n    count = 2\n    ${declare}limit = 3\n  }\n  ${declare}price = 4\n}\n`;
-    const before = `${first}${second("define", "")}${SCENE}`;
-    const after = `${first}${second("override", "declare ")}${SCENE}`;
-    expect(fixes(before, only(before)).map(({ text }) => text)).toEqual([after]);
-    expect(problems(after)).toEqual([]);
+  test("is not offered on a second kind of the project without a name", () => {
+    const text = `define item {\n}\ndefine item {\n}\n${SCENE}`;
+    expect(fixes(text, only(text))).toEqual([]);
   });
 
-  test("is not offered once a property it would declare has moved", () => {
-    const text = `define character {\n  mood = 1\n}\n${SCENE}`;
-    expect(fixes(text.replace("  mood", "    mood"), only(text))).toEqual([]);
+  test.each([
+    ["define style.dialogue", "override style.dialogue", (n: number) => ` {\n  opacity = 0.${n}\n}\n`],
+    ["define color.red", "override color.red", (n: number) => ` {\n  value = "#00${n}"\n}\n`],
+    ["layout main", "replace layout main", (n: number) => ` {\n  text "${n}"\n}\n`],
+  ])("on `%s` is offered on the last plain one that no `%s` comes before", (plain, amended, body) => {
+    const reported = (...headers: string[]) => {
+      const text = `${headers.map((header, i) => `${header}${body(i + 1)}`).join("")}${SCENE}`;
+      const reports = problems(text).filter(({ code }) => code === REDEFINITION_CODE);
+      return { text, offered: reports.map((report) => fixes(text, report).map((fix) => fix.text)) };
+    };
+
+    const twice = reported(plain, plain);
+    const lastMoved = reported(plain, amended);
+    const bothMoved = reported(amended, amended);
+    expect(twice.offered).toEqual([[], [lastMoved.text]]);
+    expect(lastMoved.offered).toEqual([[bothMoved.text]]);
+    expect(bothMoved.offered).toEqual([]);
+    expect(published(lastMoved.text)).toEqual(published(twice.text));
+    expect(published(bothMoved.text)).toEqual(published(twice.text));
+
+    const late = reported(amended, plain);
+    expect(late.offered).toEqual([[]]);
+    expect(published(bothMoved.text)).not.toEqual(published(late.text));
   });
 
   test.each([

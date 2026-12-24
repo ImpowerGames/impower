@@ -274,7 +274,7 @@ scene start
 end
 `);
     expect(messagesOf(program)).toContain(
-      "Redefinition of character `hero`, previously defined at line 5. Use `override character.hero { … }` to change it.",
+      "Redefinition of character `hero`, previously defined at line 5. Use `override character.hero { … }` to change it. `override` keeps the parent it was defined with, so `as companion` is left out.",
     );
   });
 

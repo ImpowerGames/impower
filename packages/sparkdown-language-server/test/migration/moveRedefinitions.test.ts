@@ -65,10 +65,17 @@ describe("scripts/move-redefinitions.mjs", { timeout: 120_000 }, () => {
   test("--check passes once nothing is left, and lists the headers it leaves for a person", () => {
     const result = run("--check", copyOf("expected"));
     expect(result.status, result.stdout).toBe(0);
-    expect(result.stdout).toContain("0 files to move, 3 places left to read, 0 errors");
-    for (const place of ["embedded.ts:28", "interface.sd:26", "interface.sd:37"]) {
+    expect(result.stdout).toContain("0 files to move, 5 places left to read, 0 errors");
+    for (const place of ["embedded.ts:19", "embedded.ts:28", "interface.sd:9", "interface.sd:26", "interface.sd:37"]) {
       expect(result.stdout).toContain(`${place}\n`);
     }
+  });
+
+  test("moves the repeats of one style, and leaves a kind without a name for a person", () => {
+    const styles = (word: string) => [1, 2, 3].map((n) => `${n > 1 ? word : "define"} style.gadget {\n  width = ${n}\n}\n`).join("");
+    expect(moveSparkdown(styles("define"))).toEqual({ text: styles("override"), moved: 2, unread: [] });
+    const framing = "define framing {\n  zoom = 2\n}\n";
+    expect(moveSparkdown(framing)).toEqual({ text: framing, moved: 0, unread: [1] });
   });
 
   test("a target that is not there is refused", () => {

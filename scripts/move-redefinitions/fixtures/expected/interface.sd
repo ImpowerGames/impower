@@ -6,9 +6,9 @@ override config.assets {
   predict_distance = 10
 }
 
-override character {
+define character {
   name = "Nobody"
-  declare store trust = 0
+  store trust = 0
 }
 
 define character.mia {

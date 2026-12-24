@@ -26,7 +26,7 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
-import { redefinitionEdits, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
+import { redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   CodeAction,
@@ -270,8 +270,8 @@ const redefinitionFixes = (
   diagnostic: ActionableDiagnostic,
   redefinition: NonNullable<ReturnType<typeof redefinitionOf>>,
 ): CodeAction[] => {
-  const edits = redefinitionEdits(redefinition, document.getText(), document.offsetAt(diagnostic.range.start));
-  if (!edits) {
+  const edit = redefinitionEdit(redefinition, document.getText(), document.offsetAt(diagnostic.range.start));
+  if (!edit) {
     return [];
   }
   const written = `${redefinition.write} ${document.getText(diagnostic.range)}`;
@@ -281,10 +281,12 @@ const redefinitionFixes = (
       `Changed to \`${written}\`.`,
       document,
       diagnostic,
-      edits.map(({ from, to, insert }) => ({
-        range: { start: document.positionAt(from), end: document.positionAt(to) },
-        newText: insert,
-      })),
+      [
+        {
+          range: { start: document.positionAt(edit.from), end: document.positionAt(edit.to) },
+          newText: edit.insert,
+        },
+      ],
     ),
   ];
 };

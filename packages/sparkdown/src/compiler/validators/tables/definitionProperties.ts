@@ -94,11 +94,6 @@ const typeLayers = (read: ProjectReadView, type: string, name: string): Layer[] 
   return layers;
 };
 
-export const builtinKindShape = (read: ProjectReadView, type: string): DefinitionShape | undefined => {
-  const written = read.get(DEFINITION_LAYERS, [type, "$default"])?.builtin?.shape;
-  return written && optionalValues(read, type, "$default").map(shapeOfValue).reduce(mergeShapes, written);
-};
-
 const namesInChain = (
   read: ProjectReadView,
   type: string,

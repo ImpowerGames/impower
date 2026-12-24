@@ -1,6 +1,6 @@
 import type ts from "typescript";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { DiagnosticSeverity, REDEFINITION_CODE, redefinitionEdits, redefinitionOf } from "@impower/sparkdown/src/compiler/types";
+import { DiagnosticSeverity, REDEFINITION_CODE, redefinitionEdit, redefinitionOf } from "@impower/sparkdown/src/compiler/types";
 import { applyEdits, rewriteFences, type Edit } from "../migrate-clear-prop/migrateClearProp";
 import { jsonReadings, scriptReadings, type Reading } from "../rename-interface-keywords/renameInterfaceKeywords";
 
@@ -11,12 +11,11 @@ export interface MoveResult {
 }
 
 interface Redefinitions {
-  edits: readonly (readonly Edit[])[];
+  edits: readonly Edit[];
   unread: readonly number[];
 }
 
 const MAIN = "file://proj/main.sd";
-const CUT_KIND = /\bdefine\s+\w+\s*\{\s*$/;
 const HEADER = /\b(?:define|layout|screen|component)\s/;
 const NONE: Redefinitions = { edits: [], unread: [] };
 
@@ -38,13 +37,13 @@ export function redefinitionsIn(text: string): Redefinitions {
   } as never);
   const { program } = compiler.compile({ textDocument: { uri: MAIN } });
   const offsetOf = offsetsIn(text);
-  const edits: Edit[][] = [];
+  const edits: Edit[] = [];
   const unread: number[] = [];
   for (const { code, data, range, severity } of program.diagnostics?.[MAIN] ?? []) {
     if (code !== REDEFINITION_CODE) continue;
     const at = offsetOf(range.start);
     const written = severity === DiagnosticSeverity.Warning ? redefinitionOf(data) : undefined;
-    const move = written && redefinitionEdits(written, text, at);
+    const move = written && redefinitionEdit(written, text, at);
     if (move) edits.push(move);
     else unread.push(at);
   }
@@ -60,14 +59,26 @@ const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n
 const inOrder = <Place extends number | Edit>(places: Iterable<Place>): Place[] =>
   [...places].sort((a, b) => startOf(a) - startOf(b));
 
-export function moveSparkdown(text: string): MoveResult {
+function moveUntilSettled(source: string, move: (text: string) => MoveResult): MoveResult {
+  let text = source;
+  for (let moved = 0; ; ) {
+    const pass = move(text);
+    if (pass.moved === 0) return { ...pass, moved };
+    moved += pass.moved;
+    text = pass.text;
+  }
+}
+
+function moveLastOfEach(text: string): MoveResult {
   const { edits, unread } = redefinitionsIn(text);
   return {
-    text: applyEdits(text, inOrder(edits.flat())),
+    text: applyEdits(text, inOrder(edits)),
     moved: edits.length,
     unread: inOrder(unread).map((at) => lineOf(text, at)),
   };
 }
+
+export const moveSparkdown = (text: string): MoveResult => moveUntilSettled(text, moveLastOfEach);
 
 export function moveMarkdown(source: string): MoveResult {
   let moved = 0;
@@ -87,14 +98,9 @@ function moveReadings(source: string, literals: readonly (readonly Reading[])[])
   const unread = new Set<number>();
   for (const { text, at } of literals.flat()) {
     const found = redefinitionsIn(text);
-    const cut = text.search(CUT_KIND);
-    for (const move of found.edits) {
-      if (move[0]!.from === cut) {
-        unread.add(at[cut]!);
-        continue;
-      }
-      moved.add(at[move[0]!.from]!);
-      for (const { from, to, insert } of move) edits.set(at[from]!, { from: at[from]!, to: at[to]!, insert });
+    for (const { from, to, insert } of found.edits) {
+      moved.add(at[from]!);
+      edits.set(at[from]!, { from: at[from]!, to: at[to]!, insert });
     }
     for (const place of found.unread) unread.add(at[place]!);
   }
@@ -105,33 +111,8 @@ function moveReadings(source: string, literals: readonly (readonly Reading[])[])
   };
 }
 
-function joinedReadings(
-  source: string,
-  typescript: typeof ts,
-  fileName: string,
-  literals: readonly (readonly Reading[])[],
-): Reading[] {
-  const joined: Reading[] = [];
-  const isJoined = ({ parent }: ts.Node) => typescript.isPropertyAccessExpression(parent) && parent.name.text === "join";
-  const visit = (node: ts.Node) => {
-    if (typescript.isArrayLiteralExpression(node) && isJoined(node)) {
-      const reading: Reading = { text: "", at: [] };
-      for (const element of node.elements) {
-        const line = literals.find(([literal]) => literal!.at[0]! > element.getStart() && literal!.at[0]! < element.end)?.[0];
-        reading.text += `${line?.text ?? ""}\n`;
-        reading.at.push(...(line?.at ?? []), element.end);
-      }
-      joined.push(reading);
-    }
-    typescript.forEachChild(node, visit);
-  };
-  visit(typescript.createSourceFile(fileName, source, typescript.ScriptTarget.Latest, true));
-  return joined;
-}
+export const moveScript = (source: string, typescript: typeof ts, fileName = "file.ts"): MoveResult =>
+  moveUntilSettled(source, (text) => moveReadings(text, scriptReadings(text, typescript, fileName)));
 
-export function moveScript(source: string, typescript: typeof ts, fileName = "file.ts"): MoveResult {
-  const literals = scriptReadings(source, typescript, fileName);
-  return moveReadings(source, [...literals, joinedReadings(source, typescript, fileName, literals)]);
-}
-
-export const moveJsonLines = (source: string): MoveResult => moveReadings(source, jsonReadings(source));
+export const moveJsonLines = (source: string): MoveResult =>
+  moveUntilSettled(source, (text) => moveReadings(text, jsonReadings(text)));

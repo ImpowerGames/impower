@@ -481,9 +481,9 @@ quick fix that writes the word for you:
 > Redefinition of color `red`, previously defined in the built-in definitions. Use
 > `override color.red { … }` to change it.
 
-Until you apply it, a plain `define` on a built-in definition merges as `override`
-does, and a plain `layout`, `screen` or `component` takes the other's place as
-`replace` does.
+Until you apply it, a plain `define KIND.NAME` on a built-in definition merges as
+`override` does, and a plain `layout`, `screen` or `component` takes the other's
+place as `replace` does.
 
 `override KIND.NAME { … }` **merges**: the properties you write change, and every
 other property keeps its value.
@@ -540,6 +540,11 @@ override typewriter {
   bold_pitch_scale = 2
 }
 ```
+
+A plain `define` without a name does less. `define framing { zoom = 2 }` changes the
+framings you define yourself, and the built-in ones such as `framing.left` keep
+their zoom, while `override framing { zoom = 2 }` changes those too. So the editor
+reports a plain one and names the `override`, but offers no quick fix for it.
 
 A few rules hold for both words:
 

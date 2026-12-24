@@ -66,7 +66,7 @@ export const redundantDeclareOf = (data: unknown): RedundantDeclareData["redunda
 };
 
 export interface RedefinitionData {
-  redefinition: { write: AmendMode; before: string; declare?: readonly { at: number; text: string }[] };
+  redefinition: { write: AmendMode; before: string };
   expect: string;
 }
 
@@ -75,19 +75,13 @@ export const redefinitionOf = (data: unknown): RedefinitionData["redefinition"] 
   return typeof found?.write === "string" && typeof found?.before === "string" ? found : undefined;
 };
 
-export function redefinitionEdits(
-  { write, before, declare = [] }: RedefinitionData["redefinition"],
+export function redefinitionEdit(
+  { write, before }: RedefinitionData["redefinition"],
   text: string,
   at: number,
-): { from: number; to: number; insert: string }[] | undefined {
+): { from: number; to: number; insert: string } | undefined {
   const from = at - before.length;
-  const added = declare.map((property) => ({ ...property, from: at + property.at }));
-  const asWritten = [{ from, text: before }, ...added].every((written) => text.startsWith(written.text, written.from));
-  if (from < 0 || !asWritten) return undefined;
-  return [
-    { from, to: at, insert: `${write} ` },
-    ...added.map((property) => ({ from: property.from, to: property.from, insert: "declare " })),
-  ];
+  return from >= 0 && text.startsWith(before, from) ? { from, to: at, insert: `${write} ` } : undefined;
 }
 
 export interface UnresolvedNameData {
