@@ -742,6 +742,7 @@ end
     `,
     expect: [
       { errors: 0 },
+      { builtin: "string", equals: "string" },
       { type: "t", kind: "TableType" },
       { type: "t", path: [{ indexer: "key" }], absent: true },
       { type: "t", path: [{ property: "a" }], equals: "string" },
@@ -1055,6 +1056,7 @@ end
   {
     name: "pass_incompatible_union_to_a_generic_table_without_crashing",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: true },
     skip: { newSolver: "upstream forces the old solver with `DebugLuauForceOldSolver`" },
     source: `
         -- must be in this specific order, and with (roughly) those exact properties!
@@ -1598,6 +1600,8 @@ end
     expect: [
       { errors: 1 },
       { error: 0, message: "Cannot add property 'bad' to table 'typeof(os)'" },
+      { type: "os", kind: "TableType" },
+      { type: "os", path: [{ property: "bad" }], absent: true },
     ],
   },
   {
@@ -2177,7 +2181,7 @@ _ = (_.cos)
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", location: [2, 17, 2, 20], fields: { wantedType: "number", givenType: "nil" } },
+      { error: 0, location: [2, 17, 2, 20], mismatch: { wanted: { builtin: "number" }, given: { builtin: "nil" } } },
     ],
   },
   {
@@ -2456,7 +2460,7 @@ local baz = foo[bar]
     expect: [
       { errors: 1 },
       { error: 0, code: "ExplicitFunctionAnnotationRecommended" },
-      { type: "foo", equals: "number" },
+      { type: "foo", sameAs: { builtin: "number" } },
     ],
   },
   {
@@ -2484,7 +2488,11 @@ local baz = foo[bar]
         local foo = a(12)
         local bar = a("bar")
     `,
-    expect: [{ errors: 0 }, { type: "foo", equals: "number" }, { type: "bar", equals: "string" }],
+    expect: [
+      { errors: 0 },
+      { type: "foo", sameAs: { builtin: "number" } },
+      { type: "bar", sameAs: { builtin: "string" } },
+    ],
   },
   {
     name: "table_simple_call",
@@ -3282,7 +3290,7 @@ end
     expect: [
       { errors: 1 },
       { error: 0, message: "Property x of table '{ read x: number }' is read-only" },
-      { error: 0, code: "PropertyAccessViolation", fields: { table: "{ read x: number }", key: "x", context: "CannotWrite" } },
+      { error: 0, code: "PropertyAccessViolation", fields: { table: "{ read x: number }", key: "x", context: "CannotWrite" }, fieldOptions: { table: { exhaustive: true } } },
     ],
   },
   {
@@ -3318,7 +3326,7 @@ end
     expect: [
       { errors: 1 },
       { error: 0, message: "Property x of table '{ write x: number }' is write-only" },
-      { error: 0, code: "PropertyAccessViolation", fields: { table: "{ write x: number }", key: "x", context: "CannotRead" } },
+      { error: 0, code: "PropertyAccessViolation", fields: { table: "{ write x: number }", key: "x", context: "CannotRead" }, fieldOptions: { table: { exhaustive: true } } },
     ],
   },
   {
@@ -4416,7 +4424,7 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { wantedType: "boolean", givenType: "number" } },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "boolean", givenType: "number" }, fieldOptions: { wantedType: { exhaustive: true }, givenType: { exhaustive: true } } },
     ],
   },
   {
