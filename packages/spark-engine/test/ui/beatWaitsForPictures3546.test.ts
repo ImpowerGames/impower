@@ -44,6 +44,18 @@ scene start
 end
 `;
 
+const WITH_PANEL = `${SOURCE.replace("layouts_initial = { }", 'layouts_initial = { "main", "panel" }')}
+layout panel {
+  note { text "Note" }
+}
+
+define style.panel {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+`;
+
 const playing = (game: Game) => {
   game.context.system.previewing = undefined;
   game.context.system.composeBeats = true;
@@ -69,8 +81,8 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
   await flushMicrotasks(20);
 }
 
-async function scene() {
-  const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing });
+async function scene(source = SOURCE) {
+  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing });
   await h.ready;
   const clock = { now: 0 };
   h.game.context.system.now = () => clock.now;
@@ -89,6 +101,8 @@ async function scene() {
   h.reset();
   return { h, clock };
 }
+
+const closesPanel = { layout: { panel: [{ control: "close", name: "panel" }] } };
 
 const newPicture = { portrait: [{ control: "show", assets: ["OTHER"] }] };
 
@@ -273,8 +287,8 @@ describe("a beat whose pictures wait for its motion tells the player about them 
   });
 
   test("a restore while a beat plays out leaves every later batch of that beat, its removal batch included, with the beat's own number", async () => {
-    const { h, clock } = await scene();
-    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
+    const { h, clock } = await scene(WITH_PANEL);
+    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture, ...closesPanel } as any);
     await tick(coordinator);
     const [first] = batches(h);
     expect(first.params.waitsForPictures).toBeDefined();
@@ -315,9 +329,9 @@ describe("a beat whose pictures wait for its motion tells the player about them 
   });
 
   test("a composition that joins a beat in motion carries that beat's number, even after a handler ran", async () => {
-    const { h } = await scene();
+    const { h } = await scene(WITH_PANEL);
     const ui = h.game.module.ui;
-    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
+    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture, ...closesPanel } as any);
     await tick(coordinator);
     const [first] = batches(h);
     expect(first.params.waitsForPictures).toBeDefined();

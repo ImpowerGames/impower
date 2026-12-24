@@ -179,7 +179,7 @@ describe("an element that loses its content (#2733)", () => {
     await settle(h);
     h.reset();
     await play(h, actionLine);
-    expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide" });
+    expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide", lifts: true });
     expect(displayOf(h, dialogue!)).toBeUndefined();
     expect(textWrites(h, "dialogue")).toEqual([]);
     await settle(h);
@@ -215,7 +215,7 @@ describe("an element that loses its content (#2733)", () => {
     await settle(h);
     h.reset();
     await play(h, actionLine);
-    expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide" });
+    expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide", lifts: true });
     expect(displayOf(h, dialogue!)).toBeUndefined();
     await settle(h);
     expect(displayOf(h, dialogue!)).toBe("none");
@@ -304,7 +304,7 @@ end
     h.reset();
     void ui.image.clear("portrait");
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: portrait, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: portrait, presence: "hide", lifts: true }]);
     expect(displayOf(h, portrait!)).toBeUndefined();
     await settle(h);
     expect(displayOf(h, portrait!)).toBe("none");
@@ -364,7 +364,7 @@ end
     const hide = h.nextBeat()!.image!["portrait"]!;
     await ui.image.write("portrait", hide as any, false);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: portrait, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: portrait, presence: "hide", lifts: true }]);
     const writes = () => wire(h.messages).filter((m: any) => m?.method === "ui/write-image");
     expect(writes()).toEqual([]);
     await settle(h);
@@ -582,7 +582,7 @@ layout main {
     h.reset();
     refresh(h, false);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: badge, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: badge, presence: "hide", lifts: true, removed: true }]);
     expect(destroyed(h, badge!)).toEqual([]);
     expect(h.game.module.ui.findIds("badge")).toEqual([]);
     await settle(h);
@@ -654,7 +654,7 @@ layout main {
     callInStory(h.game, "shrink");
     moving(h);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: added[0], presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: added[0], presence: "hide", lifts: true, removed: true }]);
     expect(destroyed(h, added[0]!)).toEqual([]);
     expect(h.game.module.ui.findIds("item")).toEqual([first]);
     await settle(h);
@@ -689,7 +689,7 @@ layout main {
     const [angry] = h.game.module.ui.findIds("item");
     expect(angry).not.toBe(calm);
     expect(motions(h)).toEqual([
-      { element: calm, presence: "hide" },
+      { element: calm, presence: "hide", lifts: true, removed: true },
       { element: angry, presence: "show" },
     ]);
     expect(presenceOf(h, angry!)).toBe("initial");
@@ -878,7 +878,7 @@ layout scene_view in stage {
       await settle(h);
       h.reset();
       await play(h, actionLine);
-      expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide" });
+      expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide", lifts: true });
       expect(displayOf(h, dialogue!)).toBeUndefined();
       await settle(h);
       expect(displayOf(h, dialogue!)).toBe("none");

@@ -77,7 +77,10 @@ export function queryType(
     selected = frontend.globals.globalScope.bindings.get(
       selector.global,
     )?.typeId;
-  else if ("alias" in selector) {
+  else if ("globalAlias" in selector) {
+    alias = frontend.globals.globalScope.lookupType(selector.globalAlias);
+    selected = alias?.type;
+  } else if ("alias" in selector) {
     alias = module.getModuleScope().lookupType(selector.alias);
     selected = alias?.type;
   } else if ("exportedAlias" in selector) {

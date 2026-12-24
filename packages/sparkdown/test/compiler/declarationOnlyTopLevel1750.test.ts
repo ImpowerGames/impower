@@ -245,6 +245,15 @@ describe("the scene named start", () => {
     ]);
   });
 
+  it("reports it on the first line that has text when blank lines come before it", () => {
+    const { program } = quiet(() =>
+      programCompiler({ [MAIN]: lines("", "  ", "  store x = 0", "scene other", "  Other.", "end") }).compile(MAIN),
+    );
+    expect((program.diagnostics?.[MAIN] ?? []).filter((d) => d.code === "no-start-scene").map((d) => d.range)).toEqual([
+      { start: { line: 2, character: 2 }, end: { line: 2, character: 13 } },
+    ]);
+  });
+
   it("finds a start scene another script declares", () => {
     const found = diagnose({
       [MAIN]: lines("store x = 0"),
