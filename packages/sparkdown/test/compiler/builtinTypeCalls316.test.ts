@@ -68,6 +68,7 @@ describe.each(MODES)("a call of a builtin type, %s (I-316)", (_, seeded) => {
     ["after the block of a local of its name", inScene(`& do local game = ${CALLABLE} end`, "Hi {game()}."), [refused("game", "2:6-2:10")]],
     ["when only other tables are callable", inScene(`& local t = setmetatable({}, { __call = ${CALLABLE} })`, "Hi {t()} {game()}."), [refused("game", "2:12-2:16")]],
     ["when only another global is stored through the globals table", inScene(`& _G.other = ${CALLABLE}`, "& game()"), [refused("game", "2:4-2:8")]],
+    ["when only another global is stored under a quoted key", inScene(`& _G["other"] = ${CALLABLE}`, "& game()"), [refused("game", "2:4-2:8")]],
     ["twice", inScene("& game()", 'Hi {color("red")}.'), [refused("game", "1:4-1:8"), refused("color", "2:6-2:11")]],
   ])("is an error on its name: %s", (_, text, reports) => {
     expect(reportsOf(text).sort()).toEqual([...reports].sort());
@@ -92,11 +93,14 @@ describe.each(MODES)("a call of a builtin type, %s (I-316)", (_, seeded) => {
     ["a field of a table", inScene(`& local t = { color = ${CALLABLE} }`, "Hi {t.color()}.")],
     ["an assigned global", inScene(`& game = ${CALLABLE}`, "Hi {game()}.")],
     ["a global stored through the globals table", inScene(`& _G.game = ${CALLABLE}`, "Hi {game()}.")],
+    ["a global stored under a quoted key", inScene(`& _G["game"] = ${CALLABLE}`, "Hi {game()}.")],
+    ["any global when a script takes the function environment", inScene("& local env = getfenv()", "Hi {game()}.")],
     ["a global stored under a computed key", inScene('& local k = "game"', `& _G[k] = ${CALLABLE}`, "Hi {game()}.")],
     ["a declared function, which is refused itself", `function game()\n  return 7\nend\n${inScene("Hi {game()}.")}`],
     ["a store, which is refused itself", `store game = ${CALLABLE}\n${inScene("Hi {game()}.")}`],
     ["the type made callable", inScene(`& setmetatable(game, { __call = ${CALLABLE} })`, "Hi {game()}.")],
     ["the type made callable through a local", inScene("& local g = game", `& setmetatable(g, { __call = ${CALLABLE} })`, "Hi {game()}.")],
+    ["a type passed to its own method in a program with a `__call` handler", inScene(`& local handlers = { __call = ${CALLABLE} }`, "& game:become(handlers)", "Hi {game()}.")],
     ["a read of the type", inScene("Hi {game.loading.percent}.")],
     ["the words in story text", inScene("The game(over) and color(red) are text.")],
     ["a call in a type", `type T = typeof(color("red"))\n${inScene("Hi.")}`],
@@ -128,4 +132,10 @@ describe.each(MODES)("a call of a builtin type, %s (I-316)", (_, seeded) => {
     expect(edit(2, assignment)).toEqual([]);
     expect(edit(3, "\n", { line: 3, character: 0 })).toEqual([refused("game", "2:4-2:8")]);
   });
+});
+
+test("a compile without the builtins refuses no call of their names (I-316)", () => {
+  const compiler = compilerOf({ [MAIN]: inScene("& game()") }, false);
+  compiler.configure({ useBuiltinsPrelude: false });
+  expect(callReports(compile(compiler))).toEqual([]);
 });
