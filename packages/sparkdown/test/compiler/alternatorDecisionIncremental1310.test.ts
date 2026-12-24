@@ -24,7 +24,7 @@ describe("an edit far from a structural word keeps its annotations", () => {
     const note = editor.text.indexOf("note 10");
     editor.replace(note, note + 4, "nota");
     expectParity(editor.registry, URI, editor.text, "warm-up");
-    const arms = "    | x = print(1)\n  end\n";
+    const arms = "    | x => print(1)\n  end\n";
     const at = editor.text.indexOf("  return 3");
     editor.replace(at, at, arms);
     const added = editor.registry.tree(URI)!.prop(cachedCompilerProp);

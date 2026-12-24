@@ -59,7 +59,7 @@ const armsOf = (source: string): string[] => {
       const arms: string[] = [];
       const open = (separator: SyntaxNode) => {
         const key = getDescendent("LuauAlternatorAssignmentName", separator);
-        arms.push(key ? `${source.slice(key.from, key.to)} =` : "");
+        arms.push(key ? `${source.slice(key.from, key.to)} =>` : "");
       };
       if (lead) open(lead);
       const content = armsNode?.getChild(`${armsNode.name}_content`) ?? null;
@@ -86,73 +86,73 @@ const semanticsOf = (text: string) => {
 const FORMS: [string, string, string, string[]][] = [
   [
     "a function body's local, with a statement after it",
-    'function f()\n  local v = match match("x") | x = "mage" end| mage = "yes" end local after = 7\n  return after\nend\n\nscene start\n  Value {f()}.\nend\n',
+    'function f()\n  local v = match match("x") | x => "mage" end| mage => "yes" end local after = 7\n  return after\nend\n\nscene start\n  Value {f()}.\nend\n',
     "Value 7.\n",
-    ['mage = "yes"', 'x = "mage"'],
+    ['mage => "yes"', 'x => "mage"'],
   ],
   [
     "a function value whose end stands against the bar",
-    "function f()\n  match function() return 1 end| other = display(2) end local after = 7\n  return after\nend\n\nscene start\n  Value {f()}.\nend\n",
+    "function f()\n  match function() return 1 end| other => display(2) end local after = 7\n  return after\nend\n\nscene start\n  Value {f()}.\nend\n",
     "Value 27.\n",
-    ["other = display(2)"],
+    ["other => display(2)"],
   ],
-  ["story braces, with a keyed first arm", 'scene start\n  Value {match match("x") | x = "mage" end| mage = "yes" end}.\nend\n', "Value yes.\n", ['mage = "yes"', 'x = "mage"']],
-  ["story braces, with an unkeyed first arm", 'scene start\n  Value {cycle match("x") | x = "a" end| "b" end}.\nend\n', "Value b.\n", ['"b"', 'x = "a"']],
-  ["story braces, with no space after the bar", 'scene start\n  Value {cycle match("x") | x = "a" end|"b" end}.\nend\n', "Value b.\n", ['"b"', 'x = "a"']],
+  ["story braces, with a keyed first arm", 'scene start\n  Value {match match("x") | x => "mage" end| mage => "yes" end}.\nend\n', "Value yes.\n", ['mage => "yes"', 'x => "mage"']],
+  ["story braces, with an unkeyed first arm", 'scene start\n  Value {cycle match("x") | x => "a" end| "b" end}.\nend\n', "Value b.\n", ['"b"', 'x => "a"']],
+  ["story braces, with no space after the bar", 'scene start\n  Value {cycle match("x") | x => "a" end|"b" end}.\nend\n', "Value b.\n", ['"b"', 'x => "a"']],
   [
     "story braces, nested twice",
-    'scene start\n  Value {cycle cycle match("x") | x = "a" end| "b" end| "c" end}.\nend\n',
+    'scene start\n  Value {cycle cycle match("x") | x => "a" end| "b" end| "c" end}.\nend\n',
     "Value c.\n",
-    ['"c"', '"b"', 'x = "a"'],
+    ['"c"', '"b"', 'x => "a"'],
   ],
-  ["a store's value", 'store s = cycle match("x") | x = "a" end| "b" end\n\nscene start\n  Value {s}.\nend\n', "Value b.\n", ['"b"', 'x = "a"']],
-  ["a narrative statement's local, in the bounded rules", 'scene start\n  & local v = match match("x") | x = 1 end| mage = 2 end\n  Done.\nend\n', "Done.\n", ["mage = 2", "x = 1"]],
+  ["a store's value", 'store s = cycle match("x") | x => "a" end| "b" end\n\nscene start\n  Value {s}.\nend\n', "Value b.\n", ['"b"', 'x => "a"']],
+  ["a narrative statement's local, in the bounded rules", 'scene start\n  & local v = match match("x") | x => 1 end| mage => 2 end\n  Done.\nend\n', "Done.\n", ["mage => 2", "x => 1"]],
   [
     "a story if's condition, in the bounded rules",
-    'scene start\n  if cycle match("x") | x = "a" end| "b" end == "b" then\n    Yes.\n  end\n  After.\nend\n',
+    'scene start\n  if cycle match("x") | x => "a" end| "b" end == "b" then\n    Yes.\n  end\n  After.\nend\n',
     "Yes.\nAfter.\n",
-    ['"b"', 'x = "a"'],
+    ['"b"', 'x => "a"'],
   ],
   [
     "a block form whose arms go on below",
-    'function f()\n  match match("x") | x = display(1) end| mage = display(2)\n    | other = display(3)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n',
+    'function f()\n  match match("x") | x => display(1) end| mage => display(2)\n    | other => display(3)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n',
     "Value 133.\n",
-    ["mage = display(2) | other = display(3)", "x = display(1)"],
+    ["mage => display(2) | other => display(3)", "x => display(1)"],
   ],
-  ["story braces, with an empty unkeyed arm", 'scene start\n  Value {cycle match("x") | x = "a" end| end}.\nend\n', "Value .\n", ["", 'x = "a"']],
-  ["story braces, with an empty keyed arm", 'scene start\n  Value {match match("x") | x = "a" end|other= end}.\nend\n', "Value .\n", ["other =", 'x = "a"']],
-  ["story braces, with an empty arm against its end", 'scene start\n  Value {cycle match("x") | x = "a" end|end}.\nend\n', "Value .\n", ["", 'x = "a"']],
+  ["story braces, with an empty unkeyed arm", 'scene start\n  Value {cycle match("x") | x => "a" end| end}.\nend\n', "Value .\n", ["", 'x => "a"']],
+  ["story braces, with an empty keyed arm", 'scene start\n  Value {match match("x") | x => "a" end|other=> end}.\nend\n', "Value .\n", ["other =>", 'x => "a"']],
+  ["story braces, with an empty arm against its end", 'scene start\n  Value {cycle match("x") | x => "a" end|end}.\nend\n', "Value .\n", ["", 'x => "a"']],
   [
     "a block form with an empty arm at its line's end",
-    'function f()\n  match match("x") | x = display(1) end|\n    | other = display(3)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n',
+    'function f()\n  match match("x") | x => display(1) end|\n    | other => display(3)\n  end\n  return 3\nend\n\nscene start\n  Value {f()}.\nend\n',
     "Value 133.\n",
-    [" | other = display(3)", "x = display(1)"],
+    [" | other => display(3)", "x => display(1)"],
   ],
-  ["a narrative statement's local with an empty arm, in the bounded rules", 'scene start\n  & local v = match match("x") | x = 1 end| end\n  Done.\nend\n', "Done.\n", ["", "x = 1"]],
-  ["story braces, with an empty arm before the brace's end", 'scene start\n  Value {cycle match("x") | x = "a" end|}.\nend\n', "Value .\n", ["", 'x = "a"']],
+  ["a narrative statement's local with an empty arm, in the bounded rules", 'scene start\n  & local v = match match("x") | x => 1 end| end\n  Done.\nend\n', "Done.\n", ["", "x => 1"]],
+  ["story braces, with an empty arm before the brace's end", 'scene start\n  Value {cycle match("x") | x => "a" end|}.\nend\n', "Value .\n", ["", 'x => "a"']],
   [
     "a parenthesized value with an empty arm before its closer",
-    'function f()\n  return (cycle match("x") | x = "a" end|)\nend\n\nscene start\n  Value {f()}.\nend\n',
+    'function f()\n  return (cycle match("x") | x => "a" end|)\nend\n\nscene start\n  Value {f()}.\nend\n',
     "Value nil.\n",
-    ["", 'x = "a"'],
+    ["", 'x => "a"'],
   ],
   [
     "a table field with an empty arm before its separator",
-    'function f()\n  local t = { cycle match("x") | x = "a" end|, 2 }\n  return #t\nend\n\nscene start\n  Value {f()}.\nend\n',
+    'function f()\n  local t = { cycle match("x") | x => "a" end|, 2 }\n  return #t\nend\n\nscene start\n  Value {f()}.\nend\n',
     "Value 0.\n",
-    ["", 'x = "a"'],
+    ["", 'x => "a"'],
   ],
   [
     "a branch keyword after an empty arm",
-    'function f(c)\n  if c then local v = cycle match("x") | x = "a" end| else end\n  return 3\nend\n\nscene start\n  Value {f(true)}.\nend\n',
+    'function f(c)\n  if c then local v = cycle match("x") | x => "a" end| else end\n  return 3\nend\n\nscene start\n  Value {f(true)}.\nend\n',
     "Value 3.\n",
-    ["", 'x = "a"'],
+    ["", 'x => "a"'],
   ],
-  ["a narrative statement's local with an empty arm at its line's end", 'scene start\n  & local v = match match("x") | x = 1 end|\n  Done.\nend\n', "Done.\n", ["", "x = 1"]],
-  ["a bounded `else` after an empty arm", 'scene start\n  & if true then local v = cycle match("x") | x = "a" end|else end\n  Done.\nend\n', "Done.\n", ["", 'x = "a"']],
-  ["a bounded `elseif` after an empty arm", 'scene start\n  & if true then local v = cycle match("x") | x = "a" end|elseif false then end\n  Done.\nend\n', "Done.\n", ["", 'x = "a"']],
-  ["a bounded `until` after an empty arm", 'scene start\n  & repeat local v = cycle match("x") | x = "a" end|until true\n  Done.\nend\n', "Done.\n", ["", 'x = "a"']],
-  ["a reading error in the first arm", 'scene start\n  Value {cycle match("x") | x = "a" end| "b" .. end}.\nend\n', "Value b.\n", ['"b" ..', 'x = "a"']],
+  ["a narrative statement's local with an empty arm at its line's end", 'scene start\n  & local v = match match("x") | x => 1 end|\n  Done.\nend\n', "Done.\n", ["", "x => 1"]],
+  ["a bounded `else` after an empty arm", 'scene start\n  & if true then local v = cycle match("x") | x => "a" end|else end\n  Done.\nend\n', "Done.\n", ["", 'x => "a"']],
+  ["a bounded `elseif` after an empty arm", 'scene start\n  & if true then local v = cycle match("x") | x => "a" end|elseif false then end\n  Done.\nend\n', "Done.\n", ["", 'x => "a"']],
+  ["a bounded `until` after an empty arm", 'scene start\n  & repeat local v = cycle match("x") | x => "a" end|until true\n  Done.\nend\n', "Done.\n", ["", 'x => "a"']],
+  ["a reading error in the first arm", 'scene start\n  Value {cycle match("x") | x => "a" end| "b" .. end}.\nend\n', "Value b.\n", ['"b" ..', 'x => "a"']],
 ];
 
 describe("a nested alternator whose end stands against the outer bar reads as the spaced spelling (I-1408)", () => {
@@ -213,7 +213,7 @@ describe("a nested alternator whose end stands against the outer bar reads as th
     const source = FORMS.find(([label]) => label === "a reading error in the first arm")![1];
     const errors = diagnosticsOf(source).filter((d: any) => d.severity === 1);
     expect(errors.map((d: any) => `${source.slice(d.from, d.to)}: ${d.message}`)).toEqual([
-      'match("x") | x = "a" end: A `cycle` takes no value before its first `|`; write its arms as `| ...`',
+      'match("x") | x => "a" end: A `cycle` takes no value before its first `|`; write its arms as `| ...`',
       "..: Expected identifier when parsing expression, got '..'",
       "end: Expected identifier when parsing expression, got 'end'",
     ]);
