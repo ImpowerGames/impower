@@ -75,11 +75,53 @@ scene harbour
 end
 `;
 
+const RUNS = `store trust = 0
+
+scene street
+  & local outer = 1
+  choose
+    + First pick.
+      The first run opens here.
+      & local early = 2
+      A plain line follows.
+      & if early > 1 then trust = early end
+      Another plain line follows.
+      & local late = 3
+      The first run closes here.
+    + Second pick.
+      The second run opens here.
+      & local second = 4
+      The second run closes here.
+  then
+    The third run opens here.
+    & local settled = 5
+    A story line stands alone.
+    if trust > 3 then
+      The fourth run opens here.
+      & local inside = 6
+      The fourth run closes here.
+    else
+      The fifth run opens here.
+      & local other = 7
+      The fifth run closes here.
+    end
+    & local closing = 8
+    The third run closes here.
+  end
+  The street empties.
+end
+`;
+
 const unread = () => {
   throw new Error("the table was read from the syntax tree instead of carried over the edit");
 };
 
 const names = (text: string) => [...new Set(text.match(/[A-Za-z_]\w*/g) ?? []), "absent"];
+
+function scopes({ parts }: BodyLocals): string {
+  const kept = parts.filter(({ part }) => part.kind !== "statement" || part.entries.length > 0);
+  return JSON.stringify(kept, (key, value) => (key === "settled" ? undefined : value));
+}
 
 function answers(table: BodyLocals, text: string, step: number): string {
   const lines: string[] = [];
@@ -98,7 +140,7 @@ function answers(table: BodyLocals, text: string, step: number): string {
       );
     }
   }
-  return lines.join("\n");
+  return `${scopes(table)}\n${lines.join("\n")}`;
 }
 
 function firstDifference(carried: string, scratch: string): string {
@@ -180,6 +222,24 @@ const EDITS: [label: string, find: string, insert: string][] = [
   ["renamed flow parameters", "(guest, mood)", "(visitor)"],
 ];
 
+const RUN_EDITS: [label: string, find: string, insert: string][] = [
+  ["the first line of a run", "The first run opens here", "It opens"],
+  ["the last line of a run", "The first run closes here", "It closes here, a little later"],
+  ["a line between two statements of a run", "A plain line follows", "No"],
+  ["the first line of a nested block's run", "The fourth run opens here", "It opens"],
+  ["the last line of a nested block's run", "The fifth run closes here", "It closes here, a little later"],
+  ["a statement of a run", "local early", "local earliest"],
+  ["a removed choice that joins two runs", "    + Second pick.\n", ""],
+  ["an added choice that splits a run", "      Another plain line follows.\n", "    + Third pick.\n      Another plain line follows.\n"],
+  ["a removed `else` that joins two runs", "    else\n", ""],
+  ["a story line that becomes a statement", "A story line stands alone.", "& local turned = 9"],
+  ["a statement that becomes a story line", "& local late = 3", "Later on."],
+  ["a line that opens a block inside a run", "    A story line stands alone.\n", "    if trust then\n"],
+  ["a line that closes the block around a run", "    A story line stands alone.\n", "  end\n"],
+  ["a block opened and closed inside a run", "    A story line stands alone.\n", "    do\n      & local boxed = 9\n      Boxed in.\n    end\n"],
+  ["a removed `end` of a block inside a run", "      The fifth run closes here.\n    end\n", "      The fifth run closes here.\n"],
+];
+
 describe("the locals table after an edit (I-3481)", () => {
   it("answers as a table read from the whole tree does after each edit of a sequence", () => {
     const editor = new Editor(SCRIPT);
@@ -195,6 +255,38 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
     undo();
     expect(editor.text).toBe(SCRIPT);
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it.each(RUN_EDITS)("is carried over %s and back, in blocks of unchanged lines (I-1468)", (_, find, insert) => {
+    const editor = new Editor(RUNS);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(RUNS);
+    expect(editor.difference(unread)).toBe("");
+    editor.edit("The street empties", "The street fills");
+    editor.edit("The third run closes here", "It closes");
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it("is carried over an edit above statements the converter did not reach (I-1468)", () => {
+    const editor = new Editor(`store a = 0
+scene s
+  local a = 1
+    Plain words here.
+    a words here.
+      function q(z)
+    Plain words here.
+      return a
+    She waits {a} hours.
+    Plain words here.
+    return a
+      local
+`);
+    const undo = editor.edit("    She waits {a} hours.", "else");
+    expect(editor.difference(unread)).toBe("");
+    undo();
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
@@ -222,7 +314,10 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
-  it.each([1, 2, 3, 4, 5, 6])("answers alike through random edits and undos, seed %i", (seed) => {
+  it.each([
+    ...[1, 2, 3, 4, 5, 6].map((seed) => [seed, "every kind of body", SCRIPT] as const),
+    ...[7, 8, 9].map((seed) => [seed, "blocks of unchanged lines", RUNS] as const),
+  ])("answers alike through random edits and undos, seed %i in %s", (seed, _, script) => {
     let state = Math.imul(seed, 0x9e3779b1);
     const random = (below: number) => {
       state = (state + 0x6d2b79f5) | 0;
@@ -230,8 +325,8 @@ describe("the locals table after an edit (I-3481)", () => {
       mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
       return ((mixed ^ (mixed >>> 14)) >>> 0) % below;
     };
-    const lines = SCRIPT.split("\n").map((line) => `${line}\n`);
-    const editor = new Editor(SCRIPT);
+    const lines = script.split("\n").map((line) => `${line}\n`);
+    const editor = new Editor(script);
     const undos: (() => unknown)[] = [];
     for (let n = 0; n < 40; n++) {
       const starts = [0, ...[...editor.text.matchAll(/\n/g)].map(({ index }) => index + 1)];
