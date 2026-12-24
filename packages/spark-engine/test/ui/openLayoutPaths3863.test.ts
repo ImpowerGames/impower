@@ -287,11 +287,24 @@ end
   };
 
   const pickFirst = async (h: Harness) => {
-    const [first] = h.game.module.ui.findIds("choice 0");
+    const ui = h.game.module.ui;
+    const [first] = [...ui.findIds("choice 0"), ...ui.findIds("textstreamoption")];
+    expect(first).toBeDefined();
     h.emitEvent("click", first!, { button: 0 });
     await flushMicrotasks(20);
     await typed(h);
   };
+
+  const onScreen = (h: Harness) => ({
+    dialogue: drawnElements(h)("dialogue"),
+    choice: drawnElements(h)("choice"),
+    page: structuredClone(h.game.module.ui.page.entries),
+  });
+
+  const spoken = (h: Harness): string[] => [
+    ...drawnElements(h)("dialogue"),
+    ...h.game.module.ui.page.entries.map(({ text }) => (text ?? []).map((event) => event.text ?? "").join("")),
+  ];
 
   const menuAfter = (initial: string, before: string) => `define config.ui {
   layouts_initial = { ${initial} }
@@ -347,7 +360,7 @@ end
       "textstream",
       [{ path: ["textstream"] }, HUD],
       ["textbox"],
-      [],
+      ["Stay or go?", "Stay.", "Stayed."],
     ],
   ])("loads at a choice %s", async (_, source, mode, list, closed, afterPick) => {
     const { h: played } = await start(source, undefined, mode);
@@ -357,13 +370,11 @@ end
     const { h, logged } = await start(source, inOldShape(data), mode);
     expect(stored(h)).toEqual(list);
     expect(h.game.module.ui.state.screensClosed).toEqual(closed);
-    for (const element of ["dialogue", "choice"]) {
-      expect(drawnElements(h)(element)).toEqual(drawnElements(fresh)(element));
-    }
+    expect(onScreen(h)).toEqual(onScreen(fresh));
     await pickFirst(fresh);
     await pickFirst(h);
-    expect(drawnElements(h)("dialogue")).toEqual(afterPick);
-    expect(drawnElements(h)("dialogue")).toEqual(drawnElements(fresh)("dialogue"));
+    expect(spoken(h)).toEqual(afterPick);
+    expect(onScreen(h)).toEqual(onScreen(fresh));
     expect(logged).toEqual([]);
   });
 
