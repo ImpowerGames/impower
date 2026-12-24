@@ -48,16 +48,20 @@ function posAt(text: string, offset: number) {
 }
 
 function sceneAssetsOf(program: SparkProgram) {
+  const placed = (scope: [number, number][]) =>
+    scope.map(([decision, arm]) => [
+      program.chunks!.locationOf(addressOf(decision, 0)),
+      arm,
+    ]);
   return JSON.parse(
     JSON.stringify(program.sceneAssets, (key, value) =>
       key === "address" && typeof value === "number"
         ? program.chunks!.locationOf(value)
         : key === "scope"
-          ? value.map(([decision, arm]: [number, number]) => [
-              program.chunks!.locationOf(addressOf(decision, 0)),
-              arm,
-            ])
-          : value,
+          ? placed(value)
+          : key === "arms"
+            ? Object.entries<[number, number][][]>(value).map(([name, scopes]) => [name, scopes.map(placed)])
+            : value,
     ),
   );
 }
@@ -195,6 +199,53 @@ describe("incremental sceneAssets", () => {
       ["a deleted branch", branch("right", 1), "", OTHER_SCENES],
       ["a blank line above every scene", "store trust = 0\n", "store trust = 0\n\n", EVERY_SCENE],
     ];
+
+    const TWO_ARMS = [
+      "scene start",
+      "  Opening.",
+      "  if trust > 0 then",
+      "    Line A.",
+      "    -> left",
+      "  else",
+      "    -> right",
+      "  end",
+      "end",
+      "",
+      "scene left",
+      "  Left.",
+      "end",
+      "",
+      "scene right",
+      "  Right.",
+      "end",
+      "",
+    ].join("\n");
+    const ARM_EDITS: [name: string, from: string, find: string, by: string, armed: string[]][] = [
+      ["a line and an if above the block", TWO_ARMS, "  Opening.", "  Opening.\n  if trust > 5 then\n    More.\n  end", ["left", "right"]],
+      ["a divert moved into an arm", TWO_ARMS.replace("  end\nend", "  end\n  -> right\nend"), "  end\n  -> right\nend", "  end\nend", ["left", "right"]],
+      ["a divert moved out of its arm", TWO_ARMS, "    -> right\n  end", "    Line B.\n  end\n  -> right", ["left"]],
+    ];
+
+    it.each(ARM_EDITS)("after %s, the arms that lead to a scene are what a cold compile gives", (_name, from, find, by, armed) => {
+      quiet(() => {
+        const compiler = new SparkdownCompiler();
+        compiler.configure({ files: [file(`store trust = 0\n${from}`, 1)] });
+        const text = `store trust = 0\n${from}`;
+        compiler.compile({ textDocument: { uri: URI } });
+        const { after, contentChanges } = changeOf(text, find, by);
+        const cold = coldSceneAssets(after);
+        const previewed = compiler.previewCompile({
+          root: { uri: URI },
+          textDocument: { uri: URI, version: 1 },
+          contentChanges,
+        } as never) as any;
+        expect(sceneAssetsOf(previewed.program)).toEqual(cold);
+        compiler.updateDocument({ textDocument: { uri: URI, version: 2 }, contentChanges } as never);
+        const { program } = compiler.compile({ textDocument: { uri: URI } });
+        expect(sceneAssetsOf(program)).toEqual(cold);
+        expect(Object.keys(program.sceneAssets!["start"]!.arms ?? {}).sort()).toEqual(armed);
+      });
+    });
 
     it.each(EDITS)("after %s, a preview and a compile keep the other scenes' captures and give what a cold compile gives", (_name, find, by, keeps) => {
       quiet(() => {

@@ -106,6 +106,7 @@ export interface SceneAssets {
   layouts: string[];
   loads: string[];
   successors: string[];
+  arms?: Record<string, [number, number][][]>;
   calls: string[];
   dynamic?: true;
   dynamicBases?: string[];
@@ -113,7 +114,7 @@ export interface SceneAssets {
 
 export interface SceneAssetCapture {
   beats: SceneBeat[];
-  edges: Array<{ target: string; call: boolean }>;
+  edges: Array<{ target: string; call: boolean; scope?: [number, number][] }>;
   dynamic: boolean;
   dynamicBases: string[];
 }
