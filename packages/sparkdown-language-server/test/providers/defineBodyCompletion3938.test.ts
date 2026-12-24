@@ -243,87 +243,122 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     ["a table in a define", block("define spell.mine", "aim ="), "spread", "sp"],
     ["a type declaration", body("define gadget"), "charge", "ch"],
   ];
-  const offers = (form: (typeof FORMS)[number], before: string) => {
-    const [, write, field, word] = form;
-    return ["", word].map((typed) => labelsAt(write(`${before.replace("KEY", field)}${typed}@1`)).includes(field));
-  };
+  type Form = (typeof FORMS)[number];
+  const isTable = ([name]: Form) => name.startsWith("a table");
+  const offers = ([, write, field, word]: Form, before: string, after = "") =>
+    ["", word].map((typed) =>
+      labelsAt(write(`${before.replace("KEY", field)}${typed}@1${after.replace("KEY", field)}`)).includes(field),
+    );
+
+  const UNFINISHED = [
+    "1 +",
+    "1\n+",
+    '"a" ..',
+    "true and",
+    "1 >",
+    "not",
+    "-",
+    "7 %",
+    "50%",
+    "90.5%",
+    "{ 1 } +",
+    "a.",
+    "a:",
+    "a[1",
+    "(",
+    "1 + (2 *",
+    "math.max(",
+    "math.max(1,",
+    "pick({",
+    "pick({ a = 1 },",
+    "pick {",
+    "pick { 1,",
+    "1 + {",
+    "`a {",
+    "a < b and c >",
+    "a :: Array<number> + b < c >",
+    "(1 :: number) < 2 >",
+    "a ::",
+    "a :: Map<",
+    "a :: Map<string,",
+    "a :: Map<string, Array<number>,",
+    "a :: Map<typeof(1 + 2),",
+    "if a",
+    "if a then 1",
+    "if a then 1 else",
+    "if true then { spread = 1 }",
+    "if true then (function() return 1 end)",
+    "function() return 1",
+  ];
+
+  const FINISHED = [
+    "1",
+    "-1",
+    "10px",
+    "#fff",
+    '"and"',
+    '"50%"',
+    "(1)",
+    "{ 1 }",
+    "pick(1, 2)",
+    "`a {b} c {d}`",
+    "a :: Array<number>",
+    "a :: Map<string,\nArray<number>>",
+    "a :: Map<typeof(1 + 2), number>",
+    "(1 :: number) < 2",
+    "pick(1 :: number, 2 < 3)",
+    "if a then 1 elseif b then 2 else 3",
+    "if true then { spread = 1 } else 2",
+    "function() if a then return 1 end end",
+  ];
+
+  const MISTAKEN = ["1 + * 2", "pick(1 2)", "(1 2)", "pick(1,, 2)", "if a the 1 else 2", "a b", "a :: 5"];
 
   test.each(FORMS)("%s offers no field where a value is unfinished", (...form) => {
-    for (const before of [
-      "KEY = 1 +\n",
-      "KEY = 1 +\n\n",
-      "KEY = 1 + -- note\n",
-      "KEY = 1 +\n-- note\n",
-      "KEY = 1 + --[[ a\nb ]]\n",
-      "KEY = 1\n+ ",
-      'KEY = "a" ..\n',
-      "KEY = true and\n",
-      "KEY = 7 %\n",
-      "KEY = 1 >\n",
-      "KEY = not\n",
-      "KEY = -\n",
-      "KEY = (\n",
-      "KEY = math.max(\n",
-      "KEY = math.max(1,\n",
-      "KEY = pick({ a = 1 },\n",
-      "KEY = pick({\n",
-      "KEY = 1 + {\n",
-      "KEY = pick {\n",
-      "KEY = pick { 1,\n",
-      "KEY = a < b and c >\n",
-      "KEY = a :: Array<number> + b < c >\n",
-      "KEY = a ::\n",
-      "KEY = a :: Map<\n",
-      "KEY = a :: Map<string,\n",
-      "KEY = a :: Map<string, -- note\n\n",
-      "KEY = a :: Map<string, Array<number>,\n",
-      "KEY = `a {\n",
-      "KEY = if a\n",
-      "KEY = if a then 1\n",
-      "KEY = if a then 1 else\n",
-    ]) {
-      expect(offers(form, before), before).toEqual([false, false]);
+    for (const value of UNFINISHED) {
+      expect(offers(form, `KEY = ${value}\n`), value).toEqual([false, false]);
     }
+    for (const gap of [" ", "\n\n", " -- note\n", "\n-- note\n", " --[[ a\nb ]]\n"]) {
+      expect(offers(form, `KEY = 1 +${gap}`), gap).toEqual([false, false]);
+      expect(offers(form, `KEY = a :: Map<string,${gap}`), gap).toEqual([false, false]);
+    }
+    expect(offers(form, "KEY = 1 +\n", "\nnext = 2")).toEqual([false, false]);
+    expect(offers(form, "first = 1,\nKEY = 1 +\n")).toEqual([false, false]);
   });
 
-  test.each(FORMS)("%s offers its fields at the start and after a separator", (...form) => {
-    for (const before of ["", "-- note\n", "KEY = 1,\n", "KEY = 1;\n", "KEY = 1, -- note\n\n", "KEY = 1, ", "KEY = pick(1, 2),\n", "KEY = a :: Map<string, number>,\n"]) {
+  test.each(FORMS)("%s offers its fields after a finished value and a separator", (...form) => {
+    for (const value of [...FINISHED, ...MISTAKEN]) {
+      expect(offers(form, `KEY = ${value},\n`), value).toEqual([true, true]);
+    }
+    for (const before of ["", "-- note\n", "KEY = 1;\n", "KEY = 1, -- note\n\n", "KEY = 1, "]) {
       expect(offers(form, before), before).toEqual([true, true]);
     }
   });
 
-  test.each(FORMS.filter(([name]) => !name.startsWith("a table")))(
-    "%s offers its fields on a new line after a finished value or one not started",
-    (...form) => {
-      for (const before of [
-        "KEY = 1\n",
-        "KEY = 1 -- note\n\n",
-        'KEY = "and"\n',
-        "KEY = -1\n",
-        "KEY = (1)\n",
-        "KEY = pick(1, 2)\n",
-        "KEY = { 1 }\n",
-        "KEY = a :: Array<number>\n",
-        "KEY = a :: Map<string,\nArray<number>>\n",
-        "KEY = `a {b} c {d}`\n",
-        "KEY = if a then 1 elseif b then 2 else 3\n",
-        "KEY =\n",
-      ]) {
-        expect(offers(form, before), before).toEqual([true, true]);
-      }
-      expect(offers(form, "KEY = 50%\n")[0]).toBe(true);
-    },
-  );
+  test.each(FORMS)("%s offers its fields on a new line after a finished value only where no comma is needed", (...form) => {
+    const starts = !isTable(form);
+    for (const value of [...FINISHED, ...MISTAKEN]) {
+      expect(offers(form, `KEY = ${value}\n`), value).toEqual([starts, starts]);
+    }
+    for (const before of ["KEY = 1 -- note\n\n", "KEY =\n", "KEY =\n\n"]) {
+      expect(offers(form, before), before).toEqual([starts, starts]);
+    }
+    expect(offers(form, "KEY = 1\n", "\nnext = 2")).toEqual([starts, starts]);
+    expect(offers(form, "KEY = 1 ")).toEqual([false, false]);
+  });
 
   test("a table in parentheses offers the fields a table does, as the compiler reads both alike", () => {
     expect(labelsAt("define spell.mine {\n  aim = ({\n    @1\n  })\n}\n")).toContain("spread");
     expect(labelsAt("define style.mine {\n  hovered = ({\n    wi@1\n  })\n}\n")).toContain("width");
   });
 
-  test("a method with a condition before the cursor leaves the next line a field's", () => {
+  test("a method before the cursor is no part of a value", () => {
     const method = "  function cast(self)\n    if self then\n      return 1\n    end\n  end\n";
-    for (const typed of ["", "po"]) {
-      expect(labelsAt(`define spell.mine {\n${method}  ${typed}@1\n}\n`)).toContain("power");
+    for (const field of ["", "  steps = 1\n"]) {
+      for (const typed of ["", "po"]) {
+        expect(labelsAt(`define spell.mine {\n${field}${method}  ${typed}@1\n}\n`), field).toContain("power");
+        expect(labelsAt(`define spell.mine {\n${method}${field}  steps = 1 +\n  ${typed}@1\n}\n`), field).not.toContain("power");
+      }
     }
   });
 

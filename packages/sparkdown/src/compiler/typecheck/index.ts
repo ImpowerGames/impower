@@ -7,7 +7,7 @@ export {
 export { luauReportsOpenBlockAt } from "./bridge/LuauUnitNodes";
 export { luauStatementErrors, type LuauStatementError } from "./bridge/luauStatementError";
 export { luauSyntaxDiagnostics, type LuauSyntaxDiagnostic } from "./bridge/luauSyntaxDiagnostics";
-export { LuauDocumentCache, readLuauTrivia } from "./bridge/readLuauAst";
+export { LuauDocumentCache, luauExpressionStopsShort, readLuauTrivia } from "./bridge/readLuauAst";
 export {
   readLuauNamePath,
   readLuauStringKey,

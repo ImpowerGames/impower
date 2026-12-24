@@ -83,7 +83,7 @@ import {
   type ConfigDefineValueAt,
   configDefineFields,
 } from "@impower/sparkdown/src/compiler/lower";
-import { AstExprConstantString, readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
+import { AstExprConstantString, luauExpressionStopsShort, readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -359,22 +359,7 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
-const FIELD_SEPARATORS: ReadonlySet<string> = new Set([",", ";"]);
-
-const TYPE_OPERATORS = "< > . : -> | &".split(" ");
-
-const VALUE_OPERATORS: ReadonlySet<string> = new Set([
-  ..."+ - * / // % ^ .. == ~= != <= >= # += -= *= /= //= %= ^= ..=".split(" "),
-  ..."and or not if then else elseif function".split(" "),
-]);
-
-const CONTINUES_VALUE: ReadonlySet<string> = new Set([...VALUE_OPERATORS, ...TYPE_OPERATORS, "::"]);
-
-const PERCENTAGE = /^[\d.]+%$/;
-
-const OPENS_BRACKET = /^(?:[([{]|`[^]*\{)$/;
-
-const CLOSES_BRACKET = /^(?:[)\]}]|\}[^]*`)$/;
+const ENDS_WITH_SEPARATOR = /[,;]$/;
 
 type DefineEntryPlace = "field start" | "unfinished value" | "finished value";
 
@@ -382,34 +367,16 @@ const defineEntryPlace = (
   { container, entryFrom }: DefineCursor,
   read: (from: number, to: number) => string,
 ): DefineEntryPlace => {
-  const before = read(container.open, entryFrom);
-  const trivia = readLuauTrivia(before, 0, before.length).tokens;
-  const tokens = before.startsWith("{") ? trivia.slice(1) : trivia;
-  const last = tokens.at(-1);
-  if (!last) return "field start";
-  let brackets = 0;
-  let conditions = 0;
-  let inType = false;
-  let typeArguments = 0;
-  let closesType = false;
-  for (const { text } of tokens) {
-    if (OPENS_BRACKET.test(text)) brackets += 1;
-    else if (CLOSES_BRACKET.test(text)) brackets = Math.max(0, brackets - 1);
-    if (text === "if") conditions += 1;
-    else if (text === "else") conditions = Math.max(0, conditions - 1);
-    else if (text === "=" || text === "end") conditions = 0;
-    if (text === "::") inType = true;
-    else if (text === "=" || VALUE_OPERATORS.has(text)) inType = false;
-    if (!inType) typeArguments = 0;
-    closesType = text === ">" && typeArguments > 0;
-    if (closesType) typeArguments -= 1;
-    else if (inType && text === "<") typeArguments += 1;
-  }
-  if (brackets > 0 || typeArguments > 0) return "unfinished value";
-  if (FIELD_SEPARATORS.has(last.text)) return "field start";
-  const percentage = PERCENTAGE.test(before.slice(tokens.at(-2)?.from ?? last.from, last.to));
-  if (conditions > 0 || (CONTINUES_VALUE.has(last.text) && !closesType && !percentage)) return "unfinished value";
-  return container.form !== "table" && before.slice(last.to).includes("\n") ? "field start" : "finished value";
+  const field = container.fields.findLast(({ line }) => line.from < Math.min(line.to, entryFrom));
+  const valueFrom = !field ? container.open : field.kind === "item" ? field.line.from : field.keySpan.to;
+  const valueTo = field ? Math.min(field.line.to, entryFrom) : valueFrom;
+  const kind = field && field.kind !== "pending" ? field.value.kind : undefined;
+  const written = kind === "scalar" ? read(valueFrom, valueTo).replace(/^\s*=/, "").trim() : "";
+  const after = read(written || kind === "table" ? valueTo : valueFrom, entryFrom);
+  const last = readLuauTrivia(after, 0, after.length).tokens.at(-1);
+  if (!last && written && luauExpressionStopsShort(written)) return "unfinished value";
+  if ((!last && !field) || ENDS_WITH_SEPARATOR.test(last?.text ?? written)) return "field start";
+  return container.form !== "table" && after.slice(last?.to ?? 0).includes("\n") ? "field start" : "finished value";
 };
 
 const PLAIN_VALUE_NAME = /^(?:[\p{L}_][\p{L}\p{N}_]*)?$/u;

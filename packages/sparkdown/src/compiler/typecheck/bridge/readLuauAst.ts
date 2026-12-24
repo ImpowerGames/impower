@@ -278,6 +278,12 @@ export function luauOffsetPosition(
   return lineIndexFor(documentText, cache).position(offset);
 }
 
+export function luauExpressionStopsShort(text: string): boolean {
+  return readLuauExpressionAfter(0, text).errors.some(
+    ({ location }) => luauPositionOffset(location.begin, text) >= text.length,
+  );
+}
+
 export function readLuauMethod(
   node: SyntaxNodeLike,
   documentText: string,
