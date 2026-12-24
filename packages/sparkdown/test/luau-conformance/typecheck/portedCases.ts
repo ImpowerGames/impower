@@ -750,7 +750,9 @@ function absentName(a: TypeAssertion): string | undefined {
   const path = Array.isArray(a.path) ? a.path : [];
   const last: unknown = path[path.length - 1];
   if (path.length)
-    return object(last) && last.property ? String(last.property) : undefined;
+    return object(last) && last["property"]
+      ? String(last["property"])
+      : undefined;
   const [, name] =
     Object.entries(a).find(([key]) => NAMED_SUBJECTS.includes(key)) ?? [];
   return name === undefined ? undefined : String(name);
