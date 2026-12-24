@@ -95,11 +95,12 @@ const whenDue = (layer: HTMLElement, animation: LineAnimation, player: Animation
     .finished.then(run, () => undefined);
 };
 
+const arriving = (animations: globalThis.Animation[]): globalThis.Animation[] =>
+  animations.filter((animation) => drivenByStyle(animation) && setsOpacity(animation));
+
 const startHide = (hide: globalThis.Animation): void => {
   const element = (hide.effect as KeyframeEffect).target!;
   const from = opacityOf(element);
-  const arriving = (animations: globalThis.Animation[]) =>
-    animations.filter((animation) => drivenByStyle(animation) && setsOpacity(animation));
   const arrives = arriving(playing(element)).length > 0;
   giveOpacity(hide);
   if (arrives) {
@@ -137,6 +138,10 @@ const playStep = (
         late.filter((each) => withheld.has(each)).forEach(animation.hides ? startHide : giveAfterArrival);
       });
     }
+  } else if (animation.arm == null && animation.hides) {
+    const meeting = added.filter((hide) => setsOpacity(hide) && arriving(playing((hide.effect as KeyframeEffect).target!)).length > 0);
+    meeting.forEach(withholdOpacity);
+    meeting.forEach(startHide);
   }
   return added;
 };

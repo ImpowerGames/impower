@@ -43,12 +43,12 @@ describe("binding ids are unique across files", () => {
 
   test("two files colliding on byte offset get distinct evaluators", () => {
     const { program, diagnostics } = compileFiles(FILES);
-    expect(Object.keys(program.sparkle?.views ?? {})).toEqual(
+    expect(Object.keys(program.sparkle?.layouts ?? {})).toEqual(
       expect.arrayContaining(["la", "lb"]),
     );
     const authored = bindingIds({
-      la: program.sparkle?.views?.["la"],
-      lb: program.sparkle?.views?.["lb"],
+      la: program.sparkle?.layouts?.["la"],
+      lb: program.sparkle?.layouts?.["lb"],
     });
     expect(authored.length).toBe(2);
     expect(

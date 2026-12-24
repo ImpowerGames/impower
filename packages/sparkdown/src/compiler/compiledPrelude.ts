@@ -7,7 +7,7 @@ import BUILTINS_PRELUDE from "./builtins/builtins.sd?raw";
 import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
 import { projectLayersOf } from "./materialize/definitionLayersChannel";
 import { SparkdownCompiler } from "./SparkdownCompiler";
-import { VIEW_STRUCT_TYPE } from "./syntax/ruleNames";
+import { LAYOUT_STRUCT_TYPE } from "./syntax/ruleNames";
 import type { DefinitionLayerByName } from "./types/definitionTypes";
 import { LANGUAGE_NAME, type ParsedText } from "./types/documentTypes";
 
@@ -19,6 +19,7 @@ interface WeakParsedText {
 
 interface CachedPrelude {
   context: Record<string, any>;
+  written: Record<string, any>;
   definitionLayers: DefinitionLayerByName;
   root: ProgramRoot | undefined;
   sparkle: Record<string, any>;
@@ -48,6 +49,7 @@ export function getCompiledPrelude(): CompiledPrelude {
   if (_cachedPrelude) {
     return {
       context: _cachedPrelude.context,
+      written: _cachedPrelude.written,
       definitionLayers: _cachedPrelude.definitionLayers,
       root: _cachedPrelude.root,
       sparkle: _cachedPrelude.sparkle,
@@ -77,6 +79,7 @@ export function getCompiledPrelude(): CompiledPrelude {
   });
   _cachedPrelude = {
     context: program.context ?? {},
+    written: compiler.writtenDefinitions(),
     definitionLayers: projectLayersOf(program.definitionLayers),
     root: program.chunks,
     sparkle: program.sparkle ?? {},
@@ -84,6 +87,7 @@ export function getCompiledPrelude(): CompiledPrelude {
   };
   return {
     context: _cachedPrelude.context,
+    written: _cachedPrelude.written,
     definitionLayers: _cachedPrelude.definitionLayers,
     root: _cachedPrelude.root,
     sparkle: _cachedPrelude.sparkle,
@@ -128,7 +132,7 @@ export function getPreludeGlobalNames(): Set<string> {
 let _preludeTypeNames: Set<string> | undefined;
 export function getPreludeTypeNames(): Set<string> {
   _preludeTypeNames ??= new Set(
-    Object.keys(getCompiledPrelude().context).filter((type) => type !== VIEW_STRUCT_TYPE),
+    Object.keys(getCompiledPrelude().context).filter((type) => type !== LAYOUT_STRUCT_TYPE),
   );
   return _preludeTypeNames;
 }

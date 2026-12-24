@@ -12,7 +12,7 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatRepeat } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { lowerExpression } from "../expression/lowerExpression";
+import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { untilKeywordOf } from "../../syntax/storyBlocks";
@@ -61,7 +61,7 @@ export function lowerLuauRepeatLoop(
   const untilKeyword = untilKeywordOf(node);
   if (!untilKeyword) return {};
   const condition = findNextUntilSibling(node);
-  const condExpr = lowerExpression(stat.condition, site.source, ctx);
+  const condExpr = lowerPlacedExpression(stat.condition, site.source, ctx);
   const test = stat.condition.location;
   const following = nextTokenOnLine(test.end, ctx);
   if (

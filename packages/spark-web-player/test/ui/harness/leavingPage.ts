@@ -1,0 +1,150 @@
+import { boot, click, holdLines, loadSave, preview, rest, step, stepBack } from "./pictureOpacityPage";
+import { uiScale } from "./playerBoot";
+import { findTargets } from "../../../src/app/managers/BatchPage";
+
+export interface Seen {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  opacity: number;
+  shown: number;
+  color: string;
+  position: string;
+  presence: string | null;
+  leaving: boolean;
+  inert: boolean;
+  clip: string;
+}
+
+export interface Moment {
+  at: number;
+  seen: Record<string, Seen[]>;
+}
+
+const elements = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`));
+
+const shownOf = (el: HTMLElement): number => {
+  let shown = 1;
+  for (let node: HTMLElement | null = el; node && node.id !== "game-ui"; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    shown *= style.display === "none" || style.visibility === "hidden" ? 0 : Number(style.opacity);
+  }
+  return shown;
+};
+
+function see(el: HTMLElement): Seen {
+  const scale = uiScale();
+  const style = getComputedStyle(el);
+  const box = el.getBoundingClientRect();
+  return {
+    id: String((el as any).__sdId),
+    text: el.textContent ?? "",
+    x: box.left / scale,
+    y: box.top / scale,
+    width: box.width / scale,
+    height: box.height / scale,
+    opacity: Number(style.opacity),
+    shown: shownOf(el),
+    color: style.color,
+    position: style.position,
+    presence: el.getAttribute("data-presence"),
+    leaving: el.closest("[data-leaving]") != null,
+    inert: el.closest("[inert]") != null,
+    clip: style.clipPath,
+  };
+}
+
+const moment = (selectors: readonly string[], at: number): Moment => ({
+  at,
+  seen: Object.fromEntries(selectors.map((selector) => [selector, elements(selector).map(see)])),
+});
+
+async function watch(selectors: string[], ms: number): Promise<Moment[]> {
+  const start = performance.now();
+  const moments: Moment[] = [];
+  let previous = start;
+  while (performance.now() - start < ms) {
+    const now = performance.now();
+    await step(now - previous);
+    previous = now;
+    moments.push(moment(selectors, performance.now() - start));
+  }
+  return moments;
+}
+
+async function press(selectors: string[], ms: number): Promise<Moment[]> {
+  const before = moment(selectors, 0);
+  click();
+  return [before, ...(await watch(selectors, ms))];
+}
+
+async function settled(): Promise<void> {
+  await rest(1);
+  for (let i = 0; i < 600; i += 1) {
+    const running = document
+      .getAnimations()
+      .some((animation) => animation.playState === "running" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
+    if (!running) {
+      break;
+    }
+    await step(16);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    await step(16);
+  }
+}
+
+function paint(selector: string, color: string): void {
+  for (const el of elements(selector)) {
+    el.style.background = color;
+  }
+}
+
+async function freezeWhenOver(selector: string, by?: string): Promise<{ x: number; y: number; old: number }> {
+  for (let i = 0; i < 300; i += 1) {
+    await step(16);
+    const [first, second] = by ? [elements(selector)[0], elements(by)[0]] : elements(selector);
+    if (first?.closest("[data-leaving]") && second?.getClientRects().length && Number(getComputedStyle(second).opacity) === 1) {
+      const old = Number(getComputedStyle(first).opacity);
+      document.getAnimations().forEach((animation) => animation.pause());
+      const box = first.getBoundingClientRect();
+      const over = second.getBoundingClientRect();
+      if (Math.abs(box.left - over.left) > 1) {
+        throw new Error(`the old one is at ${box.left} and the new one at ${over.left}`);
+      }
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2, old };
+    }
+  }
+  throw new Error("the new one never covered the old one");
+}
+
+const marked = () => document.querySelectorAll("#game-ui [data-leaving]").length;
+
+const named = (target: string) => findTargets(document.querySelector("#game-ui")!, target).map((el) => el.textContent);
+
+async function scrollBy(selector: string, by: number): Promise<void> {
+  elements(selector)[0]!.scrollTop += by;
+  await step(16);
+}
+
+const under = (x: number, y: number): string => String((document.elementFromPoint(x, y)?.closest(".actor") as any)?.__sdId);
+
+(window as unknown as { leavingProbe: unknown }).leavingProbe = {
+  boot,
+  holdLines,
+  settled,
+  watch,
+  press,
+  paint,
+  freezeWhenOver,
+  marked,
+  under,
+  named,
+  scrollBy,
+  preview,
+  stepBack,
+  loadSave,
+};

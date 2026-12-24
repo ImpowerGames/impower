@@ -30,6 +30,7 @@ import type { DeferredStoryDiagnostic, DiagnosticOrigin } from "../types/diagnos
 import type { File, SceneAssetCapture, SparkProgram } from "../types/programTypes";
 import { DefineScopeRecord, type DefineScopeStats } from "./DefineScopeRecord";
 import { FlowRunCache, type ChunkRecord, type FlowRun } from "./FlowRunCache";
+import { placeAmendments } from "./placedAmendments";
 import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext, type StoryContributions } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
@@ -48,7 +49,7 @@ export interface StoryWorkspaceHost {
   ensurePreludeDocument(): void;
   resolveFile(rootUri: string, relativePath: string): string;
   projectScriptsOf(uri: string): string[];
-  syncViewElementNames(scripts: readonly string[]): void;
+  syncLayoutElementNames(scripts: readonly string[]): void;
   projectLuauFilesOf(uri: string): string[];
   flowEndsOf(uri: string): [headerLine: number, endLine: number][];
   topLevelStatementsOf(
@@ -271,7 +272,7 @@ export class StoryAssembler {
     const state: SparkdownCompilerState = {
       projectScripts: this._workspace.projectScriptsOf(uri),
     };
-    this._workspace.syncViewElementNames([uri, ...state.projectScripts!]);
+    this._workspace.syncLayoutElementNames([uri, ...state.projectScripts!]);
     for (const member of state.projectScripts!) {
       program.scripts[member] =
         this._workspace.documents.get(member)?.version ?? -1;
@@ -300,7 +301,7 @@ export class StoryAssembler {
       memoBlocks: new Set(),
       memoCandidates: new Map(),
       nextFlowRuns: new Map(),
-      contributions: { context: [], definitionLayers: [] },
+      contributions: { context: [], definitionLayers: [], amendments: [] },
       censusEntries: [],
       flowReuseDisabled,
       attempt,
@@ -347,6 +348,8 @@ export class StoryAssembler {
         ctx,
         story,
       );
+      const builtins = this._workspace.config.useBuiltinsPrelude ? this._prelude.compiled().context : undefined;
+      placeAmendments(parsedStory, program, ctx.contributions, builtins);
       enter("resolve");
       profile("end", this._profilerId, "ink/parse", uri);
       this.scopeStoryDefines(parsedStory, uri, ctx);
@@ -884,7 +887,7 @@ export class StoryAssembler {
     const uri = program.uri;
     profile("start", this._profilerId, "mergePreludeSparkle", uri);
     const { sparkle } = this._prelude.compiled();
-    for (const kind of ["views", "screens", "components"] as const) {
+    for (const kind of ["layouts", "screens", "components"] as const) {
       const trees = sparkle[kind];
       if (trees) {
         program.sparkle ??= {};

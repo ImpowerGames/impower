@@ -27,6 +27,7 @@ const KEYWORDS_REQUIRING_TRAILING_SPACE = nodeNameSet([
   "LuauConstKeyword",
   "LuauFunctionKeyword",
   "LuauDefineKeyword",
+  "LuauAmendKeyword",
   "LuauAsKeyword",
   "LuauInKeyword",
   "LuauUntilKeyword",
@@ -459,7 +460,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       nodeRef.name === "LuauFunctionDefinition" ||
       nodeRef.name === "LuauFunctionTypeDeclaration" ||
       nodeRef.name === "LuauDefine" ||
-      nodeRef.name === "LuauView" ||
+      nodeRef.name === "LuauLayout" ||
       nodeRef.name === "LuauScreen" ||
       nodeRef.name === "LuauComponent"
     ) {

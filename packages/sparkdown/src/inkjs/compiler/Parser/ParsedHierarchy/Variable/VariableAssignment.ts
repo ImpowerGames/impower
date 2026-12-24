@@ -6,6 +6,7 @@ import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
 import { VariableReference } from "./VariableReference";
 import { Identifier } from "../Identifier";
+import type { DefinitionAmendment } from "../../../../../compiler/types/definitionTypes";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { StructDefinition } from "../Struct/StructDefinition";
 import { currentCompileEpoch } from "../CompileEpoch";
@@ -71,6 +72,7 @@ export class VariableAssignment extends ParsedObject {
   // defined type names when computing IMPLICIT parent types
   // (`as character` where `character` is never `define`d).
   public isDefineDeclaration: boolean = false;
+  public readonly amends: DefinitionAmendment | null = null;
   public holdsStoreTable: boolean = false;
   // True for the synthetic declaration minted per `const` so constants
   // participate in normal global initialization (see
@@ -153,6 +155,7 @@ export class VariableAssignment extends ParsedObject {
     isTemporaryNewDeclaration,
     isDeclarationInitializer,
     isDefineDeclaration,
+    amends,
     structDef,
     variableIdentifier,
   }: {
@@ -167,6 +170,7 @@ export class VariableAssignment extends ParsedObject {
     readonly isTemporaryNewDeclaration?: boolean;
     readonly isDeclarationInitializer?: boolean;
     readonly isDefineDeclaration?: boolean;
+    readonly amends?: DefinitionAmendment;
     readonly structDef?: StructDefinition;
     readonly variableIdentifier: Identifier;
   }) {
@@ -174,6 +178,7 @@ export class VariableAssignment extends ParsedObject {
 
     this.identifier = variableIdentifier;
     this.isDefineDeclaration = Boolean(isDefineDeclaration);
+    this.amends = amends ?? null;
     this.isGlobalDeclaration = Boolean(isGlobalDeclaration);
     this.isPropertyDeclaration = Boolean(isPropertyDeclaration);
     this.isNewTemporaryDeclaration = Boolean(isTemporaryNewDeclaration);
@@ -258,6 +263,10 @@ export class VariableAssignment extends ParsedObject {
    *  prepare again (`ResolutionTap.declare`), since every compile declares
    *  the story's names anew. */
   public readonly RegisterDeclaration = (): void => {
+    if (this.amends) {
+      this.story.DeclareAmendment(this);
+      return;
+    }
     let newDeclScope: FlowBase | null | undefined = null;
     if (this.isGlobalDeclaration) {
       newDeclScope = this.story;

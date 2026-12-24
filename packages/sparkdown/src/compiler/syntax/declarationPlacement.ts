@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { amendKeywordNode, isAmendKeyword } from "./amendSyntax";
 import { isOwnKeywordDeclaration, OWN_KEYWORD_KINDS, ownKeywordNode } from "./defineSyntax";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
 import { EXPLICIT, FLOWS, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
@@ -12,7 +13,7 @@ export const STORE_INSIDE_FLOW_MESSAGE =
   "store declaration must be at the top level; assign it here with & name = value instead";
 
 export const hoistedInsideFlowMessage = (keyword: string): string =>
-  keyword === "define" || OWN_KEYWORD_KINDS.has(keyword)
+  keyword === "define" || isAmendKeyword(keyword) || OWN_KEYWORD_KINDS.has(keyword)
     ? `${keyword} must be at the top level`
     : `${keyword} declaration must be at the top level`;
 
@@ -46,6 +47,8 @@ const defineKeyword = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): string | undefined => {
+  const amend = amendKeywordNode(node);
+  if (amend) return read(amend.from, amend.to);
   if (node.name === "LuauDefine") return "define";
   const keyword = ownKeywordNode(node);
   return keyword && read(keyword.from, keyword.to);

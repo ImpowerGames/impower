@@ -23,6 +23,11 @@ import {
 } from "../../syntax/luauTreeHelpers";
 import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
+  blockFieldWithoutAssignment,
+  bodyFieldWithoutAssignment,
+  type UnassignedField,
+} from "../../syntax/unassignedFields";
+import {
   type AstExpr,
   AstExprGroup,
   AstExprTable,
@@ -50,10 +55,13 @@ import {
 } from "./configDefineEval";
 import {
   type PropertyKeyAndValue,
+  fieldTextOf,
   readPropertyDefinition,
   readPropertyKeyAndValue,
   reportDefineProperty,
   reportDefineStatement,
+  reportUnassignedBlockField,
+  reportUnassignedBodyField,
 } from "./defineProperties";
 import {
   BLOCK_SEPARATORS,
@@ -109,6 +117,7 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
   unclosed(block: N): void;
   reading(errors: readonly LuauSyntaxError[], node: N): void;
   statement(node: N): N;
+  unassigned(start: N, field: UnassignedField<N>, top: boolean): void;
   property(node: N): ReportedProperty;
   lower(run: (ctx: LowerContext, dropped: Set<ConfigField>) => void): void;
 }
@@ -139,6 +148,10 @@ const recordingReports = (
   reading: (errors, node) => reportReadingErrors(errors, node, ctx, "expression"),
   statement: (node) =>
     reportDefineStatement(node, ctx, structureErrors, node.name === "LuauMethodDefinition"),
+  unassigned: (start, field, top) => {
+    if (top) reportUnassignedBodyField(start, field, ctx, structureErrors, true);
+    else reportUnassignedBlockField(field, ctx);
+  },
   property: (node) => {
     const valuesOf = propertyValuesOf(node, ctx);
     const readEnd = reportDefineProperty(node, ctx, structureErrors, valuesOf);
@@ -295,6 +308,28 @@ function reportDisallowedMethod<N extends SyntaxNodeLike>(
   reports?.at(methodError(reports.kind, name || "this method"), at.from, at.to);
 }
 
+function readUnassignedField<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  child: SyntaxNodeLike,
+  fields: ConfigField[],
+  top: boolean,
+): SyntaxNodeLike | null {
+  if (reader.storesValues || (!top && fields.some((field) => field.kind === "item" && !field.misread))) return null;
+  const { ctx, reports } = reader;
+  const read = top ? bodyFieldWithoutAssignment : blockFieldWithoutAssignment;
+  const field: UnassignedField<N> | null = read(child as N, fieldTextOf(ctx), true);
+  if (!field) return null;
+  reports?.unassigned(child as N, field, top);
+  const { key, keyFrom, last, name } = field;
+  fields.push({
+    kind: "pending",
+    key: ctx.read(name.from, name.to).trim(),
+    keySpan: { from: key.from, to: key.to },
+    line: { from: keyFrom, to: last.to },
+  });
+  return last;
+}
+
 function readTopLevelExtraMember<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   child: SyntaxNodeLike,
@@ -331,6 +366,11 @@ function readTopLevelExtraMember<N extends SyntaxNodeLike>(
   return child;
 }
 
+function markMisread(fields: ConfigField[]): void {
+  const last = fields[fields.length - 1];
+  if (last?.kind === "item" && last.value.kind === "scalar") last.misread = true;
+}
+
 function readNestedListItem<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   child: SyntaxNodeLike,
@@ -344,8 +384,10 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
     return { next: ruleBlock.nextSibling, openLine: null };
   }
-  if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
+  const unseparated = openLine === ctx.lineNumber(child.from);
+  if (unseparated) {
     reports?.unseparated(child as N);
+    markMisread(fields);
   }
   const candidates = blockItemCandidates(child);
   const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
@@ -357,6 +399,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
       kind: "item",
       line: span,
       value: readConfigExpression(reader, reading.expr, reading.source.errors.length > 0),
+      ...(unseparated || reading.source.errors.length > 0 ? { misread: true as const } : {}),
     });
     last = skipSiblingThrough(child, span.to);
   }
@@ -371,33 +414,41 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   const { ctx, reports } = reader;
   const fields: ConfigField[] = [];
   let openLine: number | null = null;
+  const checkSeparated = (node: SyntaxNodeLike) => {
+    if (openLine !== ctx.lineNumber(node.from)) return;
+    reports?.unseparated(node as N);
+    markMisread(fields);
+  };
   let child: SyntaxNodeLike | null = content?.firstChild ?? null;
   while (child) {
     if (BLOCK_SEPARATORS.has(child.name)) {
       openLine = null;
     } else if (child.name === OPEN_MARK) {
-      if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
-        reports?.unseparated(child as N);
-      }
+      checkSeparated(child);
       openLine = ctx.lineNumber(child.to);
     } else if (child.name === "LuauPropertyDefinition") {
-      if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
-        reports?.unseparated(child as N);
-      }
+      checkSeparated(child);
       const end = readConfigProperty(reader, child, fields);
       if (end !== null) child = skipSiblingThrough(child, end);
       openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
     } else if (child.name === "LuauDefineBlock") {
-      if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
-        reports?.unseparated(child as N);
-      }
+      checkSeparated(child);
       const span = { from: child.from, to: child.to };
       fields.push({ kind: "item", line: span, value: readConfigBlock(reader, child) });
       openLine = ctx.lineNumber(child.to);
     } else if (top && !isTrivia(child)) {
-      child = readTopLevelExtraMember(reader, child, content?.to ?? child.to);
+      child =
+        readUnassignedField(reader, child, fields, top) ??
+        readTopLevelExtraMember(reader, child, content?.to ?? child.to);
       openLine = null;
     } else if (!top && !isTrivia(child)) {
+      const unassigned = readUnassignedField(reader, child, fields, top);
+      if (unassigned) {
+        checkSeparated(child);
+        openLine = ctx.lineNumber(unassigned.to);
+        child = unassigned.nextSibling;
+        continue;
+      }
       const step: { next: SyntaxNodeLike | null; openLine: number | null } = readNestedListItem(
         reader,
         child,

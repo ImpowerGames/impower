@@ -10,6 +10,52 @@ Every case checks that Sparkdown reads its snippets as Luau: the parse check. A 
 LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test/luau-conformance/typecheck/TypeInfer.primitives.test.ts --wait 900
 ```
 
+## Luau's own checker
+
+A file listed in `OFFICIAL_AREAS` in `portedCases.ts` runs its assertions in Luau's own type checker. Switching a file on is that one entry; its cases do not change. `LUAU_OFFICIAL_AREAS`, set like `LUAU_TYPECHECK_AREAS`, switches files on for one run. The parse check still reads each snippet with Sparkdown's grammar.
+
+A file that `CHECKED_AREAS` or `LUAU_TYPECHECK_AREAS` also names runs on both checkers: each case registers a second test, whose name ends in `(TypeScript checker)`. New files go in `OFFICIAL_AREAS` only.
+
+`../officialCheck.ts` runs a check in the module `../upstream/VENDORING.md` describes (see "Official type-checker fixture"): Luau at the cases' pin, with upstream's own test fixtures. Its types are handles to Luau's types, so identity, subtyping, pack lengths and printing are answered by Luau, never worked out from printed text. What this path does that the TypeScript port cannot:
+
+- It sets any `flags` and `limits` the case names, and undoes them when the case ends, also after a failure. A name Luau does not have, and the old solver, are refused.
+- `frontendFirst: true` loads the fixture's frontend before the flags and limits, for a case that calls `getFrontend()` above them.
+- `setup` names types upstream builds in C++ (`FIXTURE_SETUPS` in `../typecheckTestHarness.ts`): a union that contains itself, extern types whose properties read and write different types, and others. No Luau source or alias can stand in for them.
+- `sourceTypes` marks a module as a module or a script, as upstream's file resolver does. It may only name modules the same check gives a source for.
+- `error: { at: [line, column] }` takes the first error that begins there, as upstream's nonstrict macros do. Use it also where upstream sorts the errors first.
+- `globalAlias` selects a type alias of the fixture's globals.
+
+A selector's `official` property holds facts the shared result has no field for, such as a table's state, a function's level, documentation symbols and which arena holds the type; `sameObject` compares two types without following bound types, where `sameAs` follows them. `moduleFacts` gives a module's errors and the size of its arenas. A handle stops working at the next check or change of sources in its session, and every handle stops when the session closes. Only a type selected with `global`, `globalAlias` or `builtin` lasts for the whole session; a program's type or an error's field does not, also when Luau answers with a builtin. One session is open at a time.
+
+The checks of a `shareFixture` case run in one session, and each answers for its own options. A check without a `mode` is strict (nonstrict for the main module of `NonStrictTypeCheckerFixture`), whatever the check before it used. A change of mode, definitions, setup or `retainFullTypeGraphs` checks every module again, and so does a module the session did not have before. A changed source or source type checks its module and the ones that require it. `clearModules` drops the modules' sources and source types; definitions, setups and hidden types stay until the session closes. `NonStrictTypeCheckerFixture` declares its own globals at each check, after the case's definitions, because upstream's `checkNonStrict` does. A check that names another fixture, flags or limits than its session was opened with is refused.
+
+A failed Luau assertion, a trap or a time limit fails the case with Luau's message and throws the module's memory away, which also closes a shared session; the next case starts a new one. An internal compiler error fails the case and leaves the module, and a shared session, usable.
+
+The order of errors between sibling modules follows the hash tables of wasm32 and Emscripten's libc++, so it is not the order every platform gives.
+
+`../officialParity.test.ts` is a different comparison: it checks a program through Sparkdown's production path (`SparkdownAnalysis` on the shipped backend) and in the fixture, and expects the same errors and expression types. The production path sorts a module's errors by position, so the fixture's are sorted for this comparison. The production path has no other queries, so everything else here says what Luau does, not what the shipped backend exposes.
+
+### What the case format cannot say yet
+
+These facts can be asked of the fixture, and `../officialLuau.test.ts` asks some of them directly, but no field of a ported case states them. The case fields come first, one ticket after the other because both change `portedCases.ts`, and then the files that need them.
+
+For definition files and modules (#906):
+
+- the result of each `loadDefinition`, in order and between checks: success, parse errors, check errors, and source and checked module names;
+- documentation symbols of a binding, a type and a property;
+- the module that defines an extern type;
+- which direction a property allows (`propertyDirections`), and the write type or the parent of an extern type as a path step;
+- a bound on the number of types in a module's arena;
+- a divergence recorded for one module of a check rather than for its whole snippet.
+
+For builtins and nonstrict mode (#908):
+
+- a table's state (`Sealed`, `Unsealed`, `Free` or `Generic`), and that a table has no indexer;
+- the metatable or the table of a metatable type as a path step;
+- a check that Luau is expected to stop with an internal error, and its message (the two `luau_ice_…` cases of the annotations port also wait for this);
+- whether a `TypeMismatch` equals one built from two given types (`mismatchEquals`);
+- a function's level read before a check and compared after it.
+
 ## The upstream cases
 
 `../upstream/typecheck-cases.json` lists every `TEST_CASE` and `TEST_CASE_FIXTURE` in the 31 type-checker files at the pinned commit, in order: each case's name and fixture, whether `DOES_NOT_PASS_NEW_SOLVER_GUARD` covers the whole case or only blocks within it, and whether upstream compiles it at all. It also lists Luau's error kinds. `../upstream/VENDORING.md` says how to regenerate it for another commit. A port file's coverage test fails unless its cases are exactly that file's cases, in upstream order, with the same fixtures and the markers below.
@@ -18,10 +64,10 @@ LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test
 
 - The case's `name` is the upstream name, exactly, and the cases stand in upstream order, so a case is found upstream by its name in the file its port is named after. A name upstream uses twice is ported twice.
 - `fixture` is the upstream fixture, which decides the globals and types in scope; a plain `TEST_CASE` has none, and gives the fixture it builds to each check.
-- The Luau source is carried verbatim. A case with one check writes it as `source`; a case that checks several sources, or needs a field on one of them, lists them under `checks`. `module` records the name upstream gives a source it resolves with `require`.
+- The Luau source is carried verbatim. A case with one check writes it as `source`; a case that checks several sources, or needs a field on one of them, lists them under `checks`. `module` records the name upstream gives a source it resolves with `require`. A source upstream only registers, and never checks itself, goes in `moduleSources`.
 - `mode` is the mode passed to `check(mode, source)`. Without one, a snippet is checked in strict mode, as Luau's test fixture checks it, and a `--!` directive in the snippet overrides that as it does in Luau.
 - `flags` preserves each requested `ScopedFastFlag`. When an area executes, flags are validated against the explicitly audited fixed settings below; unknown and opposite values fail rather than silently running a default configuration.
-- `limits` records the `ScopedFastInt`s the case sets, each named without its `FInt::` or `DFInt::` prefix and given the value upstream sets for an optimized build without sanitizers. The harness cannot set them, so once the case's area is on it fails as not implemented rather than asserting what upstream sees only under those limits.
+- `limits` records the `ScopedFastInt`s the case sets, each named without its `FInt::` or `DFInt::` prefix and given the value upstream sets for an optimized build without sanitizers. The TypeScript port cannot set them, so there the case fails as not implemented; Luau's own checker sets them.
 - `ignoreMissingAnnotations: true` stands for `ignoreMissingAnnotations(result)`: `TypeAnnotationRequired` errors are dropped before any assertion.
 - Where a case branches on `FFlag::DebugLuauForceOldSolver`, only the new-solver branch is ported. A branch on any other flag, or an `#if 0` block, is resolved as Luau's CI runs the new solver, with `--fflags=true`: every flag the case does not set is on, except the `Debug` and `Test` flags, and the `#else` part is the one compiled.
 - A source upstream builds in C++ (repeating a fragment up to a recursion limit, or appending generated declarations) is built the same way in TypeScript, with the limit Luau uses in an optimized build without sanitizers.
@@ -57,7 +103,7 @@ Supported Luau expression, statement, explicit type and pack branches have sourc
 
 Each check creates a fresh frontend, fixture, module graph and arenas. Successful `definitions: string[]` are parsed independently by the verified official parser at the manifest pin, then loaded through the TypeScript frontend's prepared-AST definition API. This parser is a test oracle only; production never imports it. `globals: { foo: "(number) -> string" }` installs independently parsed typed globals without rewriting the snippet. All setup syntax diagnostics retain their own module names and ranges; invalid setup cannot be hidden by an entry snippet's unparsed record. Literal NUL input follows the pinned lexer's EOF behavior; malformed declarations after that byte are not necessarily parsed. Explicit-length native controls cover ordinary, quoted and commented NUL input separately from textual escaped NUL literals.
 
-`moduleSources` maps exact names to exact source strings and supplies dependencies for the check's `module` entry. Every support source receives the compiler parse check, and require paths rooted at `game` or `script.Parent` follow the pinned fixture resolver. Fresh diagnostics include checked dependencies in LIFO dependency postorder, preserving each module's parse errors followed by actual checker insertion order. Sibling iteration uses pinned DenseHashSet bucket ordering for Emscripten4.0.10 wasm32 libc++ (the attested test oracle target): UTF-8 Murmur2 hashes, uint64 Fibonacci mixing, linear probing and ascending-bucket rehashing at 3/4 capacity. Other native standard libraries have implementation-defined string hashes; this is explicit target fidelity, not universal platform ordering. This is `Fixture::check`/fresh `Frontend::check`, not cached `getCheckResult` source sorting. Product-comparison tests sort their own copies before source-position deduplication. Unused sources and unchanged cached dependencies in an intentional shared sequence contribute no fresh checker errors; their module queries remain available. Shared sessions retain compiled sources and exact require traces. The entry and explicitly supplied support sources are marked dirty, along with every transitive importer, following pinned `Frontend::markDirty`. Invalidated importers recheck their retained sources against current dependency interfaces. Replacing a trace removes former dependency edges; clearing modules also clears retained sources and traces while preserving builtin/global bindings. Cyclic require graphs currently fail explicitly and are separate Task #910; a missing dependency is handled by the actual checker. These fresh-only fixture results differ from the official product backend's complete-snapshot diagnostic contract.
+`moduleSources` maps exact names to exact source strings and supplies dependencies for the check's `module` entry. Every support source receives the compiler parse check, and require paths rooted at `game` or `script.Parent` follow the pinned fixture resolver. Fresh diagnostics include checked dependencies in LIFO dependency postorder, preserving each module's parse errors followed by actual checker insertion order. Sibling iteration uses pinned DenseHashSet bucket ordering for Emscripten4.0.10 wasm32 libc++ (the attested test oracle target): UTF-8 Murmur2 hashes, uint64 Fibonacci mixing, linear probing and ascending-bucket rehashing at 3/4 capacity. Other native standard libraries have implementation-defined string hashes; this is explicit target fidelity, not universal platform ordering. This is `Fixture::check`/fresh `Frontend::check`, not cached `getCheckResult` source sorting. Product-comparison tests sort their own copies before source-position deduplication. Unused sources and unchanged cached dependencies in an intentional shared sequence contribute no fresh checker errors; their module queries remain available. Shared sessions retain compiled sources and exact require traces. The entry and explicitly supplied support sources are marked dirty, along with every transitive importer, following pinned `Frontend::markDirty`. Invalidated importers recheck their retained sources against current dependency interfaces. Replacing a trace removes former dependency edges; clearing modules also clears retained sources and traces while preserving builtin/global bindings. A cyclic require graph fails explicitly here, and runs in Luau's own checker; a missing dependency is handled by the actual checker. These fresh-only fixture results differ from the official product backend's complete-snapshot diagnostic contract.
 
 Only own enumerable string entries in `moduleSources` are supplied sources, matching `Object.entries` in execution and validation. Inherited or non-enumerable properties do not reserve entry names. Own enumerable duplicates still fail, including `__proto__` and null-prototype maps.
 

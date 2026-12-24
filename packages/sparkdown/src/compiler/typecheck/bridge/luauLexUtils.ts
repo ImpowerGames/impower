@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, isErrorNode } from "../../syntax/cstTraversal";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import {
   AstExpr,
@@ -53,8 +53,7 @@ function nameTest(pattern: RegExp): (node: SyntaxNodeLike) => boolean {
   };
 }
 
-const ERROR_NODES: ReadonlySet<string> = new Set(["ERROR_UNRECOGNIZED", "ERROR_INCOMPLETE"]);
-export const isErrorNode = (node: SyntaxNodeLike): boolean => ERROR_NODES.has(node.name);
+export { isErrorNode };
 export const isQuotedString = nameTest(/^Luau(DoubleQuoted|SingleQuoted)String$/);
 export const readsFromTree = (node: SyntaxNodeLike): boolean =>
   isQuotedString(node) ||

@@ -220,7 +220,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("helper", 2)).toBe(offset("helper", 1));
   });
 
-  test("a view for loop binds its variable in its body and not after it", () => {
+  test("a layout for loop binds its variable in its body and not after it", () => {
     const { bindingOf, offset } = bindingsOf(
       'layout inventory {\n  column {\n    for settings in bag do\n      row {\n        image #src={settings.icon}\n      }\n    end\n    text "{settings}"\n  }\n}\n',
     );
@@ -275,7 +275,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
 
-  test("a view loop's variable does not reach the loop's else", () => {
+  test("a layout loop's variable does not reach the loop's else", () => {
     const { bindingOf, offset } = bindingsOf(
       'layout inventory {\n  for settings in bag do\n    text "{settings.score}"\n  else\n    text "{settings.score}"\n  end\n}\n',
     );

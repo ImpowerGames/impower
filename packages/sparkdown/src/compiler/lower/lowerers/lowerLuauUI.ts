@@ -1,12 +1,13 @@
 import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { amendModeOf } from "../../syntax/amendSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { parseStructBody, readStructBodyEntries } from "../sparkle/sparkleStructBody";
 import { buildSparkleBody, warnAt } from "../sparkle/sparkleBody";
-import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/viewTree";
+import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { validateSparkleBlocks } from "../validation/validateSparkleStructure";
 import { validateBlockStructure } from "../validation/validateBlockEnds";
 import { makeSource } from "../weave/debugMetadata";
@@ -15,7 +16,7 @@ import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemp
 import { propSpan } from "../../syntax/styleSyntax";
 import {
   type ComponentNode,
-  type ViewNode,
+  type LayoutNode,
   type ScreenNode,
 } from "../../types/sparkleTypes";
 
@@ -40,6 +41,11 @@ function collectFunctionParameterNames(
   return names;
 }
 
+const sparkleOwnerOf = (node: SyntaxNode, kind: string, name: string, ctx: LowerContext): string => {
+  const mode = amendModeOf(node, (from, to) => ctx.read(from, to));
+  return `${mode ? `${mode}_` : ""}${kind}_${name}`;
+};
+
 function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
   const chunkFrom = ctx.chunkFrom ?? 0;
   for (const warning of entryTemplateWarnings(root)) {
@@ -59,7 +65,7 @@ function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
 export function lowerLuauUI(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
-  uiType: "view" | "component",
+  uiType: "layout" | "component",
 ): CompiledBlock {
   ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx));
   const nameNode = getDescendent("LuauDefineName", nodeRef.node);
@@ -82,8 +88,8 @@ export function lowerLuauUI(
     : "";
 
   const screenNode =
-    uiType === "view"
-      ? getDescendent("LuauViewScreenName", nodeRef.node)
+    uiType === "layout"
+      ? getDescendent("LuauLayoutScreenName", nodeRef.node)
       : undefined;
   const screen = screenNode
     ? ctx.read(screenNode.from, screenNode.to).trim()
@@ -94,7 +100,7 @@ export function lowerLuauUI(
 
   const contentNode = findChildByName(
     nodeRef.node,
-    `Luau${uiType === "view" ? "View" : "Component"}_content`,
+    `Luau${uiType === "layout" ? "Layout" : "Component"}_content`,
   );
   const body = parseStructBody(readStructBodyEntries(contentNode), ctx);
 
@@ -112,22 +118,22 @@ export function lowerLuauUI(
   if (params.length > 0) {
     ctx.sparkleLoopVars = [...(savedLoopVars ?? []), ...params];
   }
-  ctx.sparkleOwner = `${uiType}_${name}`;
+  ctx.sparkleOwner = sparkleOwnerOf(nodeRef.node, uiType, name, ctx);
   const children = buildSparkleBody(contentNode, ctx);
   ctx.sparkleLoopVars = savedLoopVars;
   ctx.sparkleOwner = savedOwner;
   reportTemplateWarnings({ name, children }, ctx);
   const sparkle =
-    uiType === "view"
+    uiType === "layout"
       ? {
-          views: {
+          layouts: {
             [name]: {
-              kind: "view",
+              kind: "layout",
               name,
               ...(parent ? { extends: parent } : {}),
               ...(screen ? { screen } : {}),
               children,
-            } satisfies ViewNode,
+            } satisfies LayoutNode,
           },
         }
       : {
@@ -172,7 +178,7 @@ export function lowerLuauScreen(
   };
 
   const savedOwner = ctx.sparkleOwner;
-  ctx.sparkleOwner = `screen_${name}`;
+  ctx.sparkleOwner = sparkleOwnerOf(nodeRef.node, "screen", name, ctx);
   ctx.sparkleInScreen = true;
   const children = buildSparkleBody(contentNode, ctx);
   ctx.sparkleInScreen = undefined;
