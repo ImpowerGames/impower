@@ -33,9 +33,9 @@ describe("a function whose line follows an unclosed function is lowered once (I-
     expect(size).toBeLessThan(LARGEST_PROGRAM);
   });
 
-  test("a function no line reads is reported and never lowered as the function around it", () => {
+  test("a function after an annotation in column 0 is lowered as its own function", () => {
     const { errors, size } = compiled(TYPED);
-    expect(errors).toEqual([[2, "This function cannot run here: its line is not read as a function."]]);
+    expect(errors).toEqual([]);
     expect(size).toBeLessThan(LARGEST_PROGRAM);
   });
 });
@@ -51,6 +51,7 @@ describe("an assignment operator in column 0 is read with its value (I-3813)", (
 
   test.each([
     ["a function", COLUMN_ZERO],
+    ["a type annotation", TYPED],
     ["a compound operator", "function f()\n  local g = 2\n  g\n+= 3\n  return g\nend\n"],
     ["scene text", "scene start\n  & local g\n= Hello there.\n  done\nend\n"],
   ])("both grammar engines read %s alike", async (_name, source) => {
