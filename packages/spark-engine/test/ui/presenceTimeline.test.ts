@@ -389,6 +389,35 @@ describe("an exit that the next line cuts short", () => {
     expect(t.said()).toEqual([]);
   });
 
+  test("shown whole, content that leaves by itself ends too, whether its leave has started or not", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const [playing, waiting] = [t.add("playing"), t.add("waiting")];
+    for (const element of [playing, waiting]) {
+      t.timeline.contentsOf(element).add("text");
+    }
+    t.timeline.leaves(playing, "text", (keepShown) => t.log.push(`hide playing ${keepShown}`));
+    await answered();
+    t.timeline.leaves(waiting, "text", (keepShown) => t.log.push(`hide waiting ${keepShown}`));
+    expect(t.said()).toEqual(["[presence hide:playing:lifts]"]);
+    t.timeline.setMotion(false);
+    expect(t.said()).toEqual(["hide waiting false", "hide playing false"]);
+    expect([t.timeline.losesContent(playing), t.timeline.losesContent(waiting)]).toEqual([false, false]);
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual([]);
+  });
+
+  test("when the game resets, what the line was bringing in stands at once", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const line = await t.line(() => t.timeline.arrive([t.add("new")]));
+    t.said();
+    t.timeline.reset();
+    await answered();
+    expect(line.typesAt()).toBeNull();
+    expect(t.said()).toEqual(['[update new {"data-presence":null}]']);
+  });
+
   test("followed by another line, what leaves plays its exit to the end", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
@@ -414,16 +443,22 @@ describe("a checkpoint taken and restored while something leaves", () => {
     t.timeline.setMotion(true);
     const old = t.add("old");
     const box = t.add("box");
-    t.timeline.contentsOf(box).add("text");
+    const [panel, aside, stays] = [t.add("panel"), t.add("aside"), t.add("stays")];
+    for (const element of [box, aside, stays]) {
+      t.timeline.contentsOf(element).add("text");
+    }
     await t.line(() => {
       t.timeline.retireElement(old, "menu", "pin");
       t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide box ${keepShown}`));
     });
+    t.timeline.retireElement(panel, "panel", "panel pin");
+    t.timeline.leaves(aside, "text", (keepShown) => t.log.push(`hide aside ${keepShown}`));
+    await answered();
     t.timeline.beginExit([box]);
-    expect(t.timeline.retiring.size).toBe(1);
-    expect(t.timeline.losesContent(box)).toBe(true);
+    expect(t.timeline.retiring.size).toBe(2);
+    expect([t.timeline.losesContent(box), t.timeline.losesContent(aside)]).toEqual([true, true]);
     t.said();
-    return { ...t, old, box };
+    return { ...t, old, box, aside, stays };
   };
 
   test("on the same screen, all of it is over before the checkpoint's content is written", async () => {
@@ -431,8 +466,12 @@ describe("a checkpoint taken and restored while something leaves", () => {
     t.timeline.setMotion(false);
     t.timeline.forgetContents();
     await answered();
-    expect(t.said().join()).toContain("destroy old retired");
-    expect([t.timeline.retiring.size, t.timeline.losesContent(t.box), t.timeline.contentsOf(t.box).size]).toEqual([0, false, 0]);
+    const ended = t.said().join();
+    for (const end of ["destroy old retired", "destroy panel retired", "hide box false", "hide aside false"]) {
+      expect(ended).toContain(end);
+    }
+    expect([t.timeline.retiring.size, t.timeline.losesContent(t.box), t.timeline.losesContent(t.aside)]).toEqual([0, false, false]);
+    expect(t.timeline.contentsOf(t.stays).size).toBe(0);
     expect(t.timeline.moving()).toBe(false);
     await t.answer("ui/presence");
     expect(t.said()).toEqual([]);
@@ -444,8 +483,9 @@ describe("a checkpoint taken and restored while something leaves", () => {
     t.timeline.forget();
     t.timeline.dropRetired();
     await answered();
-    t.said();
-    expect([t.timeline.retiring.size, t.timeline.losesContent(t.box), t.timeline.exiting("box")]).toEqual([0, false, false]);
+    expect(t.said().filter((message) => /aside|panel/.test(message))).toEqual(["release panel pin", "[destroy panel]"]);
+    expect([t.timeline.retiring.size, t.timeline.exiting("box")]).toEqual([0, false]);
+    expect([t.timeline.losesContent(t.box), t.timeline.losesContent(t.aside)]).toEqual([false, false]);
     expect(t.timeline.retiringNames()).toEqual([]);
     const root = t.tree.create(null, "next", "div", "main");
     t.tree.root = root;

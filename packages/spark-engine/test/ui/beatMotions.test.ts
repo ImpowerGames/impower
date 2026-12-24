@@ -271,6 +271,7 @@ describe("a line that ends early", () => {
     expect([t.motions.endLeave(), t.motions.endLeave(), left]).toEqual([true, true, false]);
     expect(t.said()).toEqual([]);
     t.afterSent.forEach((work) => work());
+    expect([t.motions.endLeave(), left]).toEqual([true, false]);
     expect(t.said()).toEqual(["send ui/end-leave"]);
     await leave.end();
     expect([left, t.motions.endLeave()]).toEqual([true, false]);
