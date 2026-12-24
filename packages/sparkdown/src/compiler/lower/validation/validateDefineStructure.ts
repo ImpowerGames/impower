@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
+import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { blockIsClosed } from "../../syntax/braceBlocks";
 import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
 import { isFunctionBody, nestedDeclarationPosition } from "../../syntax/declarationPlacement";
@@ -11,13 +12,16 @@ import {
   defineHeader,
   defineKindNode,
   defineMemberContent,
+  firstUnexpectedHeaderToken,
   isOwnKeywordDeclaration,
   ownKeywordNode,
+  unreadHeaderToken,
 } from "../../syntax/defineSyntax";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
+import { amendStructureProblems } from "./validateAmendStructure";
 
 const VOWELS: ReadonlySet<string> = new Set(["a", "e", "i", "o", "u"]);
 
@@ -38,6 +42,8 @@ export function validateDefineStructure(
 ): InkDiagnostic[] {
   const headerLine = lineTextSpan(node.from, node.to, ctx);
   if (!headerLine) return [];
+  const amended = amendStructureProblems(node, ctx, headerLine);
+  if (amended) return amended;
   const error: DefineError = (message, from, to) => ({
     message,
     severity: ErrorType.Error,
@@ -93,14 +99,6 @@ function structKeywordKind(
   return null;
 }
 
-function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {
-  const begin = findChildByName(define, "LuauDefine_begin");
-  const unread = begin ? getDescendent("LuauDefineUnreadHeader", begin) : null;
-  if (!unread) return null;
-  const capture = unread.firstChild ?? unread;
-  return capture.firstChild ?? capture;
-}
-
 function firstCommentFrom(define: SyntaxNode, from: number, to: number): number | null {
   const cursor = define.cursor();
   do {
@@ -110,17 +108,6 @@ function firstCommentFrom(define: SyntaxNode, from: number, to: number): number 
     }
   } while (cursor.next());
   return null;
-}
-
-function firstUnexpectedHeaderToken(node: SyntaxNode): SyntaxNode | null {
-  const unread = unreadHeaderToken(node);
-  if (unread) return unread;
-  const content = findChildByName(node, "LuauDefine_content");
-  let first = content?.firstChild ?? null;
-  while (first && first.name !== "LuauDefineBody" && isTrivia(first)) {
-    first = first.nextSibling;
-  }
-  return first;
 }
 
 function headerTrailingDiagnostic(
@@ -245,6 +232,8 @@ function misplacedDeclaration(
   node: SyntaxNode,
   ctx: LowerContext,
 ): { keyword: string; at: { from: number; to: number } } | undefined {
+  const amend = amendKeywordNode(node);
+  if (amend) return { keyword: ctx.read(amend.from, amend.to), at: amend };
   if (node.name === "LuauDefine") {
     const kind = configDefineKind(node, (from, to) => ctx.read(from, to));
     return kind ? { keyword: kind, at: defineKindNode(node) ?? node } : undefined;
