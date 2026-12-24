@@ -137,7 +137,7 @@ The atom of a `layout`/`component` body is an **element**:
   ~~Classes are bare words after the tag (not dot-prefixed): `button primary`, `text title`.~~
   **SUPERSEDED ([#1222](https://github.com/ImpowerGames/impower/issues/1222)):** each class
   is written with a dot after the tag: `button.primary`, `row.hud`.
-  Tag-as-class: the tag name is itself a class, so `define style.button { … }` styles every button.
+  Tag-as-class: the tag name is itself a class, so `override style.button { … }` styles every button.
 - **`"content"`** — quoted text content (for text-like elements) or `src`/value for
   `image`/`mask`. May contain `{interp}` (§4.4). Exactly one content string per element.
 - **`#prop=value`** — an inline style/attribute (the inline equivalent of a `style` rule).
@@ -181,7 +181,7 @@ A leading name turns a generic container into a named, styleable node (this is t
 dialogue/stage pattern the production `ui.sd` uses):
 
 ```
-layout main {
+replace layout main {
   stage {
     backdrop { image "black" }
     portrait #clear {
@@ -339,7 +339,7 @@ layout sheet {
 A style is a `define style.NAME { … }` whose fields are its properties and whose parenthesised keys are its nested rules:
 
 ```
-define style.dialogue {
+override style.dialogue {
   height = "100%"
   (@screen_size(sm)) { width = "100%" }
   (> text) {

@@ -13,7 +13,7 @@ end
 
 store hp = 0
 
-layout main {
+replace layout main {
   column #child_gap=12 {
     text "Health: {hp}"
     row #child_gap=8 {
@@ -28,7 +28,7 @@ Here's what each piece does:
 
 - **The story** starts in the scene named `start`, and its lines run in order.
 - **State** lives in a `store` variable — here, `hp` starts at `0`.
-- **Layouts** hold a tree of UI. A layout named `main` shows automatically.
+- **Layouts** hold a tree of UI. A layout named `main` shows automatically. Sparkdown comes with one, so you write `replace` in front to put yours in its place; a layout with a new name needs no `replace`.
 - **Elements** (`text`, `button`) build the parts; **layout classes** (`row`, `column`) arrange them.
 - **Blocks** (`{ … }`) hold an element's children: the buttons sit in the `row`, and the `row` sits in the `column`.
 - **Props** (like `#child_gap=12`) fine-tune spacing, size, and style.

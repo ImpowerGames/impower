@@ -145,19 +145,19 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
       const program = compiler.compile({ textDocument: { uri: URI } }).program;
       return (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : (d.message as any).value));
     };
-    const dotlessBadState = compileMessages("define style {\n  (@bad_state) { opacity = 1 }\n}");
-    expect(dotlessBadState).toEqual(compileMessages("define style.card {\n  (@bad_state) { opacity = 1 }\n}"));
+    const dotlessBadState = compileMessages("override style {\n  (@bad_state) { opacity = 1 }\n}");
+    expect(dotlessBadState).toEqual(compileMessages("override style.card {\n  (@bad_state) { opacity = 1 }\n}"));
     expect(dotlessBadState.join("\n")).toContain("is not a known state");
-    const dotlessShowingPos = compileMessages("define style {\n  (> text @showing(a)) { opacity = 1 }\n}");
-    expect(dotlessShowingPos).toEqual(compileMessages("define style.card {\n  (> text @showing(a)) { opacity = 1 }\n}"));
+    const dotlessShowingPos = compileMessages("override style {\n  (> text @showing(a)) { opacity = 1 }\n}");
+    expect(dotlessShowingPos).toEqual(compileMessages("override style.card {\n  (> text @showing(a)) { opacity = 1 }\n}"));
     expect(dotlessShowingPos.length).toBeGreaterThan(0);
-    const dotlessThemeHint = compileMessages("define style {\n  (@theme(sepia)) { opacity = 1 }\n}").join("\n");
+    const dotlessThemeHint = compileMessages("override style {\n  (@theme(sepia)) { opacity = 1 }\n}").join("\n");
     expect(dotlessThemeHint).toContain('(@theme(dark)) { text_color = "slate90" }');
-    expect(compileMessages('define style {\n  (@theme(dark ")) { opacity = 1 }\n}')).toContain(
+    expect(compileMessages('override style {\n  (@theme(dark ")) { opacity = 1 }\n}')).toContain(
       "Missing ')' to close the selector's parameter list",
     );
 
-    const colorText = 'define style {\n  text_color = "white"\n}\n';
+    const colorText = 'override style {\n  text_color = "white"\n}\n';
     const colorDocs = new SparkdownDocumentRegistry(["colors"]);
     colorDocs.set({ textDocument: { uri: URI, text: colorText, languageId: "sparkdown", version: 1 } });
     const colorSpans: string[] = [];
@@ -168,7 +168,7 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
     }
     expect(colorSpans).toContain("white");
 
-    const refText = "define style {\n  text_color = color.white\n}\n";
+    const refText = "override style {\n  text_color = color.white\n}\n";
     const refDocs = new SparkdownDocumentRegistry(["semantics"]);
     refDocs.set({ textDocument: { uri: URI, text: refText, languageId: "sparkdown", version: 1 } });
     const refTokens: [string, string | undefined][] = [];

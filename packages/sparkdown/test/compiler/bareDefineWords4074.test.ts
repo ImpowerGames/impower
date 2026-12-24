@@ -48,8 +48,8 @@ describe("a bare word in a define value that names no variable", () => {
       ["a keyed entry", `define layeredimage.stack {\n  assets = { a = ${name} }\n}\n`, 1, 17],
       ["a nested block item", `define layeredimage.stack {\n  assets {\n    ${name}\n  }\n}\n`, 2, 4],
       ["a nested block's field", `define layeredimage.stack {\n  assets {\n    a = ${name}\n  }\n}\n`, 2, 8],
-      ["a style's value", `define style.card {\n  pictures = ${name}\n}\n`, 1, 13],
-      ["a style's list", `define style.card {\n  pictures = { ${name} }\n}\n`, 1, 15],
+      ["a style's value", `override style.card {\n  pictures = ${name}\n}\n`, 1, 13],
+      ["a style's list", `override style.card {\n  pictures = { ${name} }\n}\n`, 1, 15],
       ["a kind's defaults", `define creature {\n  look = ${name}\n}\n`, 1, 9],
       ["an override", `define creature { }\ndefine creature.goblin {\n  declare look = 1\n}\noverride creature.goblin {\n  look = ${name}\n}\n`, 5, 9],
     ];

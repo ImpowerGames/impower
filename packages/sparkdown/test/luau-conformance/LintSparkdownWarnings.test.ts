@@ -16,7 +16,7 @@ describe("an unknown Sparkle event name", () => {
 describe("an unknown Sparkle prop name", () => {
   test("#colr", () => {
     const found = diagnoseDetailed(
-      'layout main {\n  row #colr=red {\n    text "x"\n  }\n}\n',
+      'replace layout main {\n  row #colr=red {\n    text "x"\n  }\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
@@ -28,14 +28,14 @@ describe("an unknown Sparkle prop name", () => {
 
   test("#__gap is a custom property", () => {
     const found = diagnoseDetailed(
-      'layout main {\n  row #__gap=4 {\n    text "x"\n  }\n}\n',
+      'replace layout main {\n  row #__gap=4 {\n    text "x"\n  }\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([]);
   });
 
   test("#_accent is told to write #__accent", () => {
     const found = diagnoseDetailed(
-      'layout main {\n  row #_accent=red {\n    text "x"\n  }\n}\n',
+      'replace layout main {\n  row #_accent=red {\n    text "x"\n  }\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
@@ -47,7 +47,7 @@ describe("an unknown Sparkle prop name", () => {
 
   test("#__ with no name is not a custom property", () => {
     const found = diagnoseDetailed(
-      'layout main {\n  row #__=red {\n    text "x"\n  }\n}\n',
+      'replace layout main {\n  row #__=red {\n    text "x"\n  }\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [
@@ -61,7 +61,7 @@ describe("an unknown Sparkle prop name", () => {
 describe("an unrecognized rich text tag", () => {
   test("<notatag>", () => {
     const found = diagnoseDetailed(
-      'layout main {\n  text "a <notatag>x"\n}\n',
+      'replace layout main {\n  text "a <notatag>x"\n}\n',
     );
     expect(found.map((d) => [d.severity, d.message])).toEqual([
       [

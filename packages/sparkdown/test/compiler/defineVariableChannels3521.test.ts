@@ -240,8 +240,8 @@ ${keyframes}  timing {
   }
 
   test("a style picture naming a variable with no literal initial value still marks the style's element, with no diagnostic", () => {
-    const { program, diagnostics } = compile(`const pic = string.lower("BG")\ndefine style.card {\n  image = pic\n  (@hovered) { image = pic }\n}\n`);
-    const literal = compile(`define style.card {\n  image = "bg"\n  (@hovered) { image = "bg" }\n}\n`);
+    const { program, diagnostics } = compile(`const pic = string.lower("BG")\noverride style.card {\n  image = pic\n  (@hovered) { image = pic }\n}\n`);
+    const literal = compile(`override style.card {\n  image = "bg"\n  (@hovered) { image = "bg" }\n}\n`);
     expect(program.styleImages).toEqual(literal.program.styleImages);
     expect(program.styleImages?.["card"]?.always).toBe(true);
     expect(diagnostics).toEqual([]);
@@ -302,7 +302,7 @@ define morph.bend {
   }
 }
 
-define style.card {
+override style.card {
   image = pic
 }
 `;

@@ -365,6 +365,7 @@ export class ProgramValidationStage {
   protected validationScripts(program: SparkProgram): ValidationScripts {
     return {
       uris: Object.keys(program.scripts),
+      path: (uri) => this._host.displayScriptPath(uri, program.uri),
       document: (uri) => this._host.documents.get(uri),
       tree: (uri) =>
         this._host.documents.get(uri)

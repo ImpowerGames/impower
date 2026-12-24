@@ -106,6 +106,7 @@ export interface SceneAssets {
   layouts: string[];
   loads: string[];
   successors: string[];
+  arms?: Record<string, [number, number][][]>;
   calls: string[];
   dynamic?: true;
   dynamicBases?: string[];
@@ -113,7 +114,7 @@ export interface SceneAssets {
 
 export interface SceneAssetCapture {
   beats: SceneBeat[];
-  edges: Array<{ target: string; call: boolean }>;
+  edges: Array<{ target: string; call: boolean; scope?: [number, number][] }>;
   dynamic: boolean;
   dynamicBases: string[];
 }
@@ -180,6 +181,13 @@ export interface DefineBinding {
   site?: DefineSite;
 }
 
+export type StyleTable = { [name: string]: any };
+
+export interface StyleOrigins {
+  builtin: StyleTable;
+  authored: StyleTable;
+}
+
 export interface SparkProgram {
   uri: string;
   scripts: Record<string, number>;
@@ -198,7 +206,8 @@ export interface SparkProgram {
   layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };
-  styles?: { [name: string]: any };
+  styles?: StyleTable;
+  styleOrigins?: StyleOrigins;
   sparkle?: {
     layouts?: { [name: string]: LayoutNode };
     screens?: { [name: string]: ScreenNode };

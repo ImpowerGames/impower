@@ -170,7 +170,7 @@ describe("small UI SVGs stay within their natural size so box morphs do not exha
     expect(capped.width * capped.height).toBeLessThanOrEqual(4096 * 4096);
   });
 
-  test("AssetCache.predictionRoom excludes derived-pinned playing/displayed assets, matching maybeEvict", async () => {
+  test("AssetCache.drawingRoom excludes derived-pinned playing/displayed assets, matching maybeEvict", async () => {
     const cache = new AssetCache(
       {
         createImage: () => {
@@ -189,16 +189,20 @@ describe("small UI SVGs stay within their natural size so box morphs do not exha
       { predictBytes: 100 * 1024 * 1024 },
     );
     cache.setDerivedPins(() => ["/bg-active.webp", "/bg-active-2.webp"]);
-    cache.prefetch(
+    cache.predict(
       [
         { kind: "image", src: "/bg-active.webp" },
         { kind: "image", src: "/bg-active-2.webp" },
         { kind: "image", src: "/bg-predicted.webp" },
       ],
       2,
+      true,
+      [1, 2, 3],
     );
+    cache.followDrawings({ keptAhead: () => [], makeRoom: () => true }, "listed");
     await until(() => cache.stats().resident === 3, "all three images resident");
     const oneImageBytes = 4000 * 4000 * 4;
-    expect(cache.predictionRoom).toBe(100 * 1024 * 1024 - oneImageBytes);
+    expect(cache.drawingRoom(2)).toBe(100 * 1024 * 1024);
+    expect(cache.drawingRoom(3)).toBe(100 * 1024 * 1024 - oneImageBytes);
   });
 });

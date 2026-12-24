@@ -42,7 +42,7 @@ screen menu {
   }
 }
 
-layout title in menu {
+replace layout title in menu {
   button "Play" @click=play
 }
 
@@ -99,7 +99,7 @@ describe("a screen's body holds elements and a slot", () => {
     const { program, diagnostics } = compile(`screen menu {
 }
 
-layout title in menu {
+replace layout title in menu {
   text "Title"
 }
 

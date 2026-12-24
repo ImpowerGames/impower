@@ -6,6 +6,7 @@ import {
   errorsOf,
   programCompiler,
   programSession,
+  warningsOf,
 } from "../program/programHarness";
 
 const MAIN = "inmemory:///main.sd";
@@ -131,6 +132,9 @@ end
       true,
     );
     expect(errorsOf(program)).toEqual([]);
+    expect(warningsOf(program)).toEqual([
+      [0, "Redefinition of `color`, previously defined in the built-in definitions. Use `override color { … }` to change it."],
+    ]);
     expect(play(program)).toEqual({ output: "2 rgb(220,38,38)\n", errors: [] });
   });
 
@@ -284,8 +288,8 @@ end
         },
         seeded,
       );
-      expect(errorsOf(program).map(([line, message]) => [line, message.split(".")[0]])).toEqual([
-        [4, "Duplicate identifier `game`"],
+      expect(errorsOf(program).map(([line, message]) => [line, message.split(", ")[0]])).toEqual([
+        [4, "Redefinition of `game`"],
       ]);
     },
   );
@@ -367,8 +371,8 @@ end
         true,
       );
       expect(
-        errorsOf(program).map(([line, message]) => [line, message.split(".")[0]]),
-      ).toEqual([[4, `Duplicate identifier \`${type}\``]]);
+        errorsOf(program).map(([line, message]) => [line, message.split(", ")[0]]),
+      ).toEqual([[4, `Redefinition of \`${type}\``]]);
     },
   );
 
