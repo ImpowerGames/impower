@@ -40,11 +40,18 @@ describe("a grammar variant is its original with the includes it replaces swappe
     expect(repository['BodyVariant'].patterns).not.toBe(original.patterns);
   });
 
+  test("a variant with only keys of its own keeps every include of the original", () => {
+    const repository: Record<string, any> = { ...sample(), BodyVariant: { variantOf: "Body", begin: "c" } };
+    expandGrammarVariants(repository);
+    expect(repository['BodyVariant']).toEqual({ ...sample().Body, begin: "c", node: "Body" });
+  });
+
   test.each([
     ["an original that is no rule", { variantOf: "Missing", replace: { Member: "MemberVariant" } }, /names no rule/],
     ["a replacement the original does not include", { variantOf: "Body", replace: { Shared2: "MemberVariant" } }, /does not include/],
     ["a replacement that is no rule", { variantOf: "Body", replace: { Member: "Missing" } }, /no rule of the repository/],
     ["an empty replace map", { variantOf: "Body", replace: {} }, /needs a replace map/],
+    ["neither a replace map nor a key of its own", { variantOf: "Body" }, /needs a replace map/],
     ["a node name of its own", { variantOf: "Body", node: "Other", replace: { Member: "MemberVariant" } }, /node name/],
     ["an override of a key the original lacks", { variantOf: "Body", match: "x", replace: { Member: "MemberVariant" } }, /does not have/],
   ])("the build refuses a variant with %s", (_, variant, message) => {
@@ -69,7 +76,7 @@ describe("a grammar variant is its original with the includes it replaces swappe
       join("vscode-sparkdown", "language", "sparkdown.language-grammar.json"),
     ]) {
       const generated = JSON.parse(readFileSync(findUp(rel), "utf8")).repository;
-      for (const [name, { variantOf, replace, ...overrides }] of variants) {
+      for (const [name, { variantOf, replace = {}, ...overrides }] of variants) {
         const { node, ...rest } = generated[name];
         expect(node, `${rel} ${name}`).toBe(variantOf);
         const expected = swapIncludes(generated[variantOf], replace) as Record<string, unknown>;

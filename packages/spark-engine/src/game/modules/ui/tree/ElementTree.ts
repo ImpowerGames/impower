@@ -332,7 +332,7 @@ export class ElementTree {
     );
   }
 
-  protected writeCandidates(name: string, found: Element[] = []): Element[] {
+  writeCandidates(name: string, found: Element[] = []): Element[] {
     return this._root
       ? this.searchForAll(this._root, name, found).filter(
           (el) =>

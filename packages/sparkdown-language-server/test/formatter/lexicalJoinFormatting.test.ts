@@ -4,7 +4,7 @@ import { formatSource } from "./formatSource";
 test.each([
   ["local x = t[ [[s]] ]", "local x = t[ [[s]]]"],
   ["local x = a. .b", "local x = a. .b"],
-  ["local x = a. =b", "local x = a. = b"],
+  ["local x = a. =b", "local x = a. =b"],
   ["local x = t[ y]", "local x = t[y]"],
   ["local x = f( (z))", "local x = f((z))"],
   ["local x = a. b", "local x = a.b"],

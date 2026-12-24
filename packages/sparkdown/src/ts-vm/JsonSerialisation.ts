@@ -663,7 +663,7 @@ export class JsonSerialisation {
     let dict: Map<string, InkObject> = new Map();
 
     for (let key in jObject) {
-      if (jObject.hasOwnProperty(key)) {
+      if (Object.hasOwn(jObject, key)) {
         let inkObject = this.JTokenToRuntimeObject(jObject[key]);
         if (inkObject === null) {
           return throwNullException("inkObject");

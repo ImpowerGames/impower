@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type {
   PageEntry,
@@ -132,7 +133,7 @@ export class InteractiveFictionPresenter implements Presenter {
         !isSpeakerTarget(target, cueParenTarget) && !target.startsWith("choice "),
     );
     const continued = lineTarget
-      ? (instructions.extended?.[lineTarget] ?? 0)
+      ? (ownEntry(instructions.extended, lineTarget) ?? 0)
       : 0;
     const cleared = Object.values(instructions.layout ?? {})
       .flat()
@@ -153,9 +154,9 @@ export class InteractiveFictionPresenter implements Presenter {
     const entries: PageEntry[] = [];
     const previousScene = context.findLast((entry) => "scene" in entry)?.scene;
     const kind = LINE_KINDS[instructions.kind ?? "action"] ?? "action";
-    const line = lineTarget ? text[lineTarget] : undefined;
+    const line = lineTarget ? ownEntry(text, lineTarget) : undefined;
     const options = (instructions.choices ?? []).map(
-      (target) => text[target] ?? [],
+      (target) => ownEntry(text, target) ?? [],
     );
     if (line && visible(line)) {
       const entry: PageEntry = { kind, scene, text: line };

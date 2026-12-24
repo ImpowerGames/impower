@@ -1,10 +1,10 @@
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
 import type { SparkdownNodeName } from "../types/documentTypes";
 import { ALTERNATOR_CANDIDATES, opensAlternator } from "./alternators";
-import { ancestorMatching } from "./cstTraversal";
+import { ancestorMatching, childrenOf, firstEndingAtOrAfter, innermostNodeAt, topLevelNodes } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { isExplicitRuleName } from "./ruleNames";
 import { TRAILING_STATEMENT_NAMES } from "./declarations";
@@ -129,41 +129,52 @@ const PARAMETER_LIST_OWNERS = new Set([
   ...nodeNameSet(["LuauExternalDeclaration"]),
 ]);
 
-const getSectionEnd = (tree: Tree, definition: Node) => {
-  let statement: Node = definition;
-  while (statement.parent?.parent) {
-    statement = statement.parent as Node;
-  }
-  let pendingEnds = 0;
-  let open: Node | null = null;
-  for (let prev = statement.prevSibling; prev && !open; prev = prev.prevSibling) {
-    if (prev.name === "LuauEndKeyword") {
-      pendingEnds += 1;
-    } else if (prev.name === "Scene" || prev.name === "Branch") {
-      if (pendingEnds === 0) {
-        open = prev as Node;
-      } else {
-        pendingEnds -= 1;
+const sectionEnds = new WeakMap<Tree, readonly number[]>();
+
+const sectionEndsOf = (tree: Tree): readonly number[] => {
+  let ends = sectionEnds.get(tree);
+  if (!ends) {
+    const nodes = topLevelNodes(tree);
+    let open = 0;
+    const inSection = nodes.map(({ name }) => {
+      const inside = open > 0;
+      if (LOCAL_SCOPE_NODES.sections.has(name)) open += 1;
+      else if (name === "LuauEndKeyword") open = Math.max(0, open - 1);
+      return inside;
+    });
+    const found = new Array<number>(nodes.length);
+    let outerEnd = tree.length;
+    let closers: number[] = [];
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const { name, from } = nodes[i]!;
+      found[i] = inSection[i] ? closers.at(-1) ?? outerEnd : tree.length;
+      if (name === "Scene") {
+        outerEnd = from;
+        closers = [];
+      } else if (name === "Branch") {
+        closers.pop();
+      } else if (name === "LuauEndKeyword") {
+        closers.push(from);
       }
     }
+    ends = found;
+    sectionEnds.set(tree, ends);
   }
-  if (!open) {
-    return tree.length;
+  return ends;
+};
+
+const getSectionEnd = (tree: Tree, definition: Node): number =>
+  sectionEndsOf(tree)[firstEndingAtOrAfter(topLevelNodes(tree), definition.from + 1)] ?? tree.length;
+
+const branchLists = new WeakMap<SyntaxNode, readonly SyntaxNode[]>();
+
+const nextBranchStart = (parent: SyntaxNode, offset: number): number | undefined => {
+  let branches = branchLists.get(parent);
+  if (!branches) {
+    branches = childrenOf(parent).filter((child) => LUAU_BRANCHES.has(child.name));
+    branchLists.set(parent, branches);
   }
-  let depth = 0;
-  for (let next = statement.nextSibling; next; next = next.nextSibling) {
-    if (next.name === "Branch") {
-      depth += 1;
-    } else if (next.name === "Scene") {
-      return next.from;
-    } else if (next.name === "LuauEndKeyword") {
-      if (depth === 0) {
-        return next.from;
-      }
-      depth -= 1;
-    }
-  }
-  return tree.length;
+  return branches[firstEndingAtOrAfter(branches, offset + 1)]?.from;
 };
 
 const localScopeStart = (
@@ -219,10 +230,7 @@ const localScopeEnd = (
     ) {
       break;
     }
-    if (!block.parent?.parent) continue;
-    for (let next = block.nextSibling; to === undefined && next; next = next.nextSibling) {
-      if (LUAU_BRANCHES.has(next.name)) to = next.from;
-    }
+    if (block.parent?.parent) to ??= nextBranchStart(block.parent, block.to);
   }
   if (!block) return getSectionEnd(tree, definition);
   if (REPEAT_LOOPS.has(block.name)) {
@@ -245,7 +253,7 @@ export const getLocalScope = (
   type: "var" | "function",
   modifiers: ReadonlySet<string> = LOCAL_ONLY,
 ): LocalScope | null | undefined => {
-  const name = tree.resolveInner(from, 1) as Node;
+  const name = innermostNodeAt(tree, from) as Node;
   const definition: Node | null = ancestorMatching(
     name,
     type === "function" ? FUNCTION_DEFINITIONS : VARIABLE_DEFINITION_NAMES,
@@ -272,7 +280,7 @@ export const getParameterScope = (
   read: (from: number, to: number) => string,
   inCursorScript: boolean,
 ): LocalScope | null | undefined => {
-  const name = tree.resolveInner(from, 1) as Node;
+  const name = innermostNodeAt(tree, from) as Node;
   const parameters: Node | null = ancestorMatching(name, FUNCTION_PARAMETERS);
   const owner: Node | null = ancestorMatching(parameters ?? undefined, PARAMETER_LIST_OWNERS);
   if (!parameters || !owner || LOCAL_SCOPE_NODES.sections.has(owner.name)) {
