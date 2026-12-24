@@ -72,6 +72,19 @@ const METATABLE = `
     local mt = { __index = { a = 1 } }
     local t = setmetatable({ b = 2 }, mt)
 `;
+const TWO_UPPER_BOUNDS = `
+    local function f(a)
+        if math.random() > 0.5 then
+            math.abs(a)
+        else
+            string.len(a)
+        end
+    end
+`;
+const ANNOTATED = `
+    type alias = typeof("hello")
+    local f = function(a: alias) end
+`;
 
 describe("a field reads what Luau answers, so a wrong expectation fails", () => {
   const DOCUMENTED = "definitions_documentation_symbols";
@@ -334,11 +347,14 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
     ],
     [
       "another number of upper bound contributors",
-      expecting("lti_must_record_contributing_locations", {
-        type: "f",
-        path: [{ argument: 0 }],
-        upperBoundContributors: 1,
-      }),
+      having(
+        checking(TWO_UPPER_BOUNDS, {
+          type: "f",
+          path: [{ argument: 0 }],
+          upperBoundContributors: 1,
+        }),
+        { fixture: "BuiltinsFixture" },
+      ),
       /the contributors to the type's upper bound/,
     ],
     [
@@ -353,7 +369,9 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
     ],
     [
       "another number of calls of the print hook",
-      expecting("luau_print_is_magic_if_the_flag_is_set", { printCalls: 2 }),
+      having(checking("local a: _luau_print<number>", { printCalls: 2 }), {
+        flags: { DebugLuauMagicTypes: true },
+      }),
       /calls of Luau's print hook during the check/,
     ],
     [
@@ -363,15 +381,15 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
     ],
     [
       "another type for an argument's annotation",
-      expecting("types_stored_in_astResolvedTypes", {
-        argumentAnnotationAt: [2, 16],
+      checking(ANNOTATED, {
+        argumentAnnotationAt: [2, 14],
         sameAs: { builtin: "number" },
       }),
       /same type as {"builtin":"number"}/,
     ],
     [
       "the argument's annotation where no function is",
-      expecting("types_stored_in_astResolvedTypes", {
+      checking(ANNOTATED, {
         argumentAnnotationAt: [1, 16],
         kind: "PrimitiveType",
       }),
