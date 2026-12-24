@@ -4,12 +4,12 @@ import { formatSource } from "../formatter/formatSource";
 import { parseSource } from "@impower/sparkdown/test/compiler/grammarSnapshot";
 
 describe("bounded expression consumers", () => {
-  test("a marked member path preserves the existing #867 member-inference limitation", () => {
+  test("a marked member path offers the table's fields as an ordinary one does", () => {
     const declarations = "store data = { score = 5, title = \"name\" }\n";
     const marked = declarations + "& do local n = data.@1 end\n";
     const ordinary = declarations + "function f()\n  local n = data.@1\nend\n";
     expect(labelsAt(marked, { trigger: "." })).toEqual(labelsAt(ordinary, { trigger: "." }));
-    expect(labelsAt(marked, { trigger: "." })).toEqual([]);
+    expect(labelsAt(marked, { trigger: "." })).toEqual(["score", "title"]);
     const tree = parseSource(marked.replace("@1", ""));
     const cursor = tree.cursor();
     const names: string[] = [];
