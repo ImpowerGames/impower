@@ -2,6 +2,7 @@ import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
+import type { DebugMetadata } from "../../diagnostics/DebugMetadata";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
@@ -236,9 +237,13 @@ export function placeRefusedValue(
     .map((error) => rangeOf(error.location, ctx))
     .filter(({ from }) => from >= written.from);
   if (refused.length === 0) return;
-  dropValueRanges(value);
   const to = Math.max(written.to, ...refused.map((range) => range.to));
-  value.valueRange = buildDebugMetadata(written.from, to, ctx);
+  placeWhole(value, buildDebugMetadata(written.from, to, ctx));
+}
+
+export function placeWhole(value: Expression, range: DebugMetadata): void {
+  dropValueRanges(value);
+  value.valueRange = range;
 }
 
 export function errorsOnValue(

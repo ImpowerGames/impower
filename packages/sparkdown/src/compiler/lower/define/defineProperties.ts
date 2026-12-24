@@ -33,13 +33,14 @@ import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { nextLuauToken } from "../../typecheck/bridge/readLuauAst";
 import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
-import { asOneValue, lowerExpression, placeRefusedValue } from "../expression/lowerExpression";
+import { asOneValue, lowerExpression, placeRefusedValue, placeWhole } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
 import { reportStartupVarargs } from "../luau/startupVarargs";
 import { validateAssignmentValue } from "../validation/validateAssignmentValue";
-import { makeSource, stampDebugMetadata } from "../weave/debugMetadata";
+import { buildDebugMetadata, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
 import {
   ASSIGNMENT_RHS_SKIP,
   BLOCK_SEPARATORS,
@@ -477,6 +478,30 @@ export function readPropertyKeyAndValue(
   return { key, values, reading };
 }
 
+function coverReportedErrors(
+  value: Expression,
+  { from, to }: { from: number; to: number },
+  ctx: LowerContext,
+): void {
+  const range = buildDebugMetadata(from, to, ctx);
+  for (const { severity, source } of ctx.diagnostics ?? []) {
+    if (severity !== ErrorType.Error || !source || startsBefore(source, range)) continue;
+    if (endsAfter(source, range)) {
+      range.endLineNumber = source.endLineNumber;
+      range.endCharacterNumber = source.endCharacterNumber;
+    }
+  }
+  placeWhole(value, range);
+}
+
+const startsBefore = (a: SourceMetadata, b: SourceMetadata): boolean =>
+  a.startLineNumber < b.startLineNumber ||
+  (a.startLineNumber === b.startLineNumber && a.startCharacterNumber < b.startCharacterNumber);
+
+const endsAfter = (a: SourceMetadata, b: SourceMetadata): boolean =>
+  a.endLineNumber > b.endLineNumber ||
+  (a.endLineNumber === b.endLineNumber && a.endCharacterNumber > b.endCharacterNumber);
+
 export function readPropertyDefinition(
   propNode: SyntaxNode,
   ctx: LowerContext,
@@ -493,6 +518,7 @@ export function readPropertyDefinition(
   const reading = parts.reading;
   const expr = reading ? lowerDefineExpression(reading, propNode, ctx) : null;
   if (!expr || !reading) return null;
+  if (reported) coverReportedErrors(expr, rangeOf(reading.expr.location, ctx), ctx);
   const value: DefineValue = {
     expr: reading.expr,
     source: reading.source,
