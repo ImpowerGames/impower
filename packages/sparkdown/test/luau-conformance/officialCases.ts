@@ -1,4 +1,5 @@
 import type { PortedCase } from "./typecheck/portedCases";
+import type { LocationTuple } from "./typecheckTestHarness";
 
 export const OFFICIAL_CASES: Record<string, PortedCase[]> = {
   "TypeInfer.functions.test.cpp": [
@@ -91,6 +92,14 @@ export const OFFICIAL_CASES: Record<string, PortedCase[]> = {
     `,
       expect: [{ errors: 0 }, { type: "p", equals: "nil" }],
     },
+    {
+      name: "inferring_hundreds_of_self_calls_should_not_suffocate_memory",
+      fixture: "Fixture",
+      source: `
+        ("foo")${"\n            :lower()".repeat(18)}
+    `,
+      expect: [{ internalTypes: { atMost: 80 } }],
+    },
   ],
   "TypeInfer.definitions.test.cpp": [
     {
@@ -118,6 +127,201 @@ export const OFFICIAL_CASES: Record<string, PortedCase[]> = {
         { global: "foo2", equals: "number" },
         { global: "var", equals: "(...any) -> string" },
         { errors: 0 },
+      ],
+    },
+    {
+      name: "load_definition_file_errors_do_not_pollute_global_scope",
+      fixture: "Fixture",
+      shareFixture: true,
+      checks: [
+        {
+          load: `
+        declare foo
+    `,
+          expect: [{ loaded: false }, { global: "foo", absent: true }],
+        },
+        {
+          load: `
+        local foo: string = 123
+        declare bar: typeof(foo)
+    `,
+          expect: [{ loaded: false }, { global: "bar", absent: true }],
+        },
+      ],
+    },
+    {
+      name: "class_definitions_cannot_overload_non_function",
+      fixture: "Fixture",
+      load: `
+        declare extern type A with
+            X: number
+            X: string
+        end
+    `,
+      expect: [
+        { loaded: false, parseErrors: 0 },
+        { errors: 2 },
+        {
+          error: 0,
+          code: "GenericError",
+          fields: {
+            message:
+              "Cannot overload read type of non-function extern type member 'X'",
+          },
+        },
+        {
+          error: 1,
+          code: "GenericError",
+          fields: {
+            message:
+              "Cannot overload write type of non-function extern type member 'X'",
+          },
+        },
+      ],
+    },
+    {
+      name: "class_definitions_cannot_extend_non_class",
+      fixture: "Fixture",
+      load: `
+        type NotAClass = {}
+
+        declare extern type Foo extends NotAClass with
+        end
+    `,
+      expect: [
+        { loaded: false, parseErrors: 0 },
+        { errors: 1 },
+        {
+          error: 0,
+          code: "GenericError",
+          fields: {
+            message:
+              "Cannot use non-class type 'NotAClass' as a superclass of class 'Foo'",
+          },
+        },
+      ],
+    },
+    {
+      name: "no_cyclic_defined_extern_types",
+      fixture: "Fixture",
+      load: `
+        declare extern type Foo extends Bar with
+        end
+
+        declare extern type Bar extends Foo with
+        end
+    `,
+      expect: [{ loaded: false }],
+    },
+    {
+      name: "definitions_documentation_symbols",
+      fixture: "Fixture",
+      load: `
+        declare x: string
+
+        export type Foo = string | number
+
+        declare extern type Bar with
+            prop: string
+        end
+
+        declare y: {
+            x: number,
+        }
+    `,
+      expect: [
+        { loaded: true },
+        { global: "x", bindingDocumentation: "@test/global/x" },
+        { globalAlias: "Foo", documentation: "@test/globaltype/Foo" },
+        {
+          globalAlias: "Bar",
+          kind: "ExternType",
+          documentation: "@test/globaltype/Bar",
+          propertyDocumentation: { prop: "@test/globaltype/Bar.prop" },
+        },
+        {
+          global: "y",
+          kind: "TableType",
+          bindingDocumentation: "@test/global/y",
+          propertyDocumentation: { x: "@test/global/y.x" },
+        },
+      ],
+    },
+    {
+      name: "definitions_symbols_are_generated_for_recursively_referenced_types",
+      fixture: "Fixture",
+      load: `
+        declare extern type MyClass with
+            function myMethod(self)
+        end
+
+        declare function myFunc(): MyClass
+    `,
+      expect: [
+        { loaded: true },
+        {
+          globalAlias: "MyClass",
+          kind: "ExternType",
+          documentation: "@test/globaltype/MyClass",
+          propertyDocumentation: {
+            myMethod: "@test/globaltype/MyClass.myMethod",
+          },
+        },
+        {
+          globalAlias: "MyClass",
+          path: [{ property: "myMethod" }],
+          kind: "FunctionType",
+          definition: {
+            module: "@test",
+            location: [2, 12, 2, 35],
+            varargLocation: null,
+            nameLocation: [2, 21, 2, 29],
+          },
+        },
+      ],
+    },
+    {
+      name: "documentation_symbols_dont_attach_to_persistent_types",
+      fixture: "Fixture",
+      load: `
+        export type Evil = string
+    `,
+      expect: [{ loaded: true }, { globalAlias: "Evil", documentation: null }],
+    },
+    {
+      name: "class_definition_malformed_string",
+      fixture: "Fixture",
+      load: `
+        declare extern type Foo with
+            ["a\\0property"]: string
+        end
+    `,
+      expect: [
+        {
+          loaded: false,
+          parseErrors: [
+            "String literal contains malformed escape sequence or \\0",
+          ],
+        },
+      ],
+    },
+    {
+      name: "definition_file_has_source_module_name_set",
+      fixture: "Fixture",
+      load: `
+        declare extern type Foo with
+        end
+    `,
+      expect: [
+        {
+          loaded: true,
+          sourceModule: { name: "@test", humanReadableName: "@test" },
+        },
+        {
+          globalAlias: "Foo",
+          kind: "ExternType",
+          definition: { module: "@test" },
+        },
       ],
     },
   ],
@@ -329,6 +533,33 @@ end
       expect: [{ errors: "some" }],
     },
   ],
+  "TypeInfer.classes.test.cpp": [
+    {
+      name: "isinstance_refines_imported_class",
+      fixture: "ClassesFixture",
+      flags: { LuauExportValueSyntax: true, LuauExportValueTypecheck: true },
+      module: "game/B",
+      source: `
+        local A = require(game.A)
+
+        local x : unknown = (A.Point.new { x = 0 } ) :: any
+        if class.isinstance(x, A.Point) then
+            local y = x
+        end
+    `,
+      moduleSources: {
+        "game/A": `
+        export class Point
+            public x: number
+        end
+    `,
+      },
+      unparsedModules: {
+        "game/A": { divergence: "No `class` declarations" },
+      },
+      expect: [{ errors: 0 }, { typeAt: [5, 22], equals: "Point" }],
+    },
+  ],
   "TypeInfer.modules.test.cpp": [
     {
       name: "cycles_dont_make_everything_any",
@@ -368,6 +599,44 @@ end
       },
       expect: [{ moduleReturn: true, module: "game/B", equals: "module" }],
     },
+    {
+      name: "export_class",
+      fixture: "BuiltinsFixture",
+      flags: {
+        LuauExportValueSyntax: true,
+        LuauExportValueTypecheck: true,
+        DebugLuauForceOldSolver: false,
+        DebugLuauUserDefinedClasses: true,
+      },
+      module: "game/B",
+      source: `
+        local A = require(game.A)
+
+        local a: A.Point = A.Point.new { x=2, y=3 }
+
+        local x, y = a.x, a.y
+    `,
+      moduleSources: {
+        "game/A": `
+        export class Point
+            public x: number
+            public y: number
+
+            function __tostring(self): string
+                return \`Point x={self.x} y={self.y}\`
+            end
+        end
+    `,
+      },
+      unparsedModules: {
+        "game/A": { divergence: "No `class` declarations" },
+      },
+      expect: [
+        { errors: 0 },
+        { type: "x", equals: "number" },
+        { type: "y", equals: "number" },
+      ],
+    },
   ],
   "TypeInfer.builtins.test.cpp": [
     {
@@ -387,6 +656,77 @@ end
         local a0 = string.packsize("ff")
     `,
       expect: [{ errors: 0 }],
+    },
+    {
+      name: "builtin_tables_sealed",
+      fixture: "BuiltinsFixture",
+      source: `
+        local b = bit32
+    `,
+      expect: [{ type: "b", kind: "TableType", tableState: "Sealed" }],
+    },
+    {
+      name: "string_format_report_all_type_errors_at_correct_positions",
+      fixture: "BuiltinsFixture",
+      source: `
+        ("%s%d%s"):format(1, "hello", true)
+        string.format("%s%d%s", 1, "hello", true)
+    `,
+      expect: [
+        { errors: 6 },
+        ...(
+          [
+            [[1, 26, 1, 27], "string", "number"],
+            [[1, 29, 1, 36], "number", "string"],
+            [[1, 38, 1, 42], "string", "boolean"],
+            [[2, 32, 2, 33], "string", "number"],
+            [[2, 35, 2, 42], "number", "string"],
+            [[2, 44, 2, 48], "string", "boolean"],
+          ] as [
+            LocationTuple,
+            "string" | "number",
+            "string" | "number" | "boolean",
+          ][]
+        ).map(([location, wanted, given], error) => ({
+          error,
+          code: "TypeMismatch",
+          location,
+          mismatch: { wanted: { builtin: wanted }, given: { builtin: given } },
+        })),
+      ],
+    },
+    {
+      name: "table_clone_should_support_variadic_any_in_old_solver",
+      fixture: "BuiltinsFixture",
+      module: "game/B",
+      source: `
+        local A = require(game.A)
+        local _ = table.clone(A())
+    `,
+      moduleSources: {
+        "game/A": `
+        --!nonstrict
+        return function()
+            return {}
+        end
+    `,
+      },
+      expect: [{ errors: 0 }],
+    },
+    {
+      name: "no_persistent_typelevel_change",
+      fixture: "BuiltinsFixture",
+      source: "local a = math.frexp",
+      expect: [
+        { global: "math", kind: "TableType" },
+        { errors: 0 },
+        {
+          global: "math",
+          path: [{ property: "frexp" }],
+          kind: "FunctionType",
+          levelUnchanged: true,
+        },
+      ],
     },
   ],
   "TypeInfer.primitives.test.cpp": [
@@ -456,6 +796,144 @@ optionalArg(3)
     `,
       expect: [{ errors: 0 }],
     },
+    {
+      name: "simple_negation_caching_example",
+      fixture: "NonStrictTypeCheckerFixture",
+      shareFixture: true,
+      checks: [
+        {
+          source: `
+local x = 3
+abs(x)
+abs(x)
+`,
+          expect: [{ errors: 0 }],
+        },
+        {
+          source: `
+local x = 3
+contrived(x)
+contrived(x)
+			      `,
+          expect: [
+            { errors: 2 },
+            {
+              error: { at: [2, 10] },
+              code: "CheckedFunctionCallError",
+              fields: { checkedFunctionName: "contrived" },
+            },
+            {
+              error: { at: [3, 10] },
+              code: "CheckedFunctionCallError",
+              fields: { checkedFunctionName: "contrived" },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: "non_testable_type_throws_ice",
+      fixture: "NonStrictTypeCheckerFixture",
+      source: `
+os.time({year = 0, month = 0, day = 0, min = 0, isdst = nil})
+`,
+      internalError: "attempting to negate a non-testable type",
+      expect: [],
+    },
+    {
+      name: "non_strict_shouldnt_warn_on_require_module",
+      fixture: "NonStrictTypeCheckerFixture",
+      module: "Modules/B",
+      source: `
+--!nonstrict
+local E = require(script.Parent.A)
+`,
+      moduleSources: {
+        "Modules/A": `
+--!strict
+type t = {x : number}
+local e : t = {x = 3}
+return e
+`,
+      },
+      sourceTypes: { "Modules/A": "module" },
+      expect: [{ errors: 0 }],
+    },
+    {
+      name: "nonstrict_shouldnt_warn_on_valid_buffer_use",
+      fixture: "NonStrictTypeCheckerFixture",
+      definitions: [
+        `
+declare buffer: {
+    create: @checked (size: number) -> buffer,
+    readi8: @checked (b: buffer, offset: number) -> number,
+    writef64: @checked (b: buffer, offset: number, value: number) -> (),
+}
+`,
+      ],
+      source: `
+local b = buffer.create(100)
+buffer.writef64(b, 0, 5)
+buffer.readi8(b, 0)
+`,
+      expect: [{ errors: 0 }],
+    },
+    {
+      name: "new_non_strict_should_suppress_dynamic_require_errors",
+      fixture: "BuiltinsFixture",
+      flags: { DebugLuauForceOldSolver: false },
+      shareFixture: true,
+      checks: [
+        {
+          mode: "nonstrict",
+          ignoreMissingAnnotations: true,
+          source: `
+function passThrough(module)
+    require(module)
+end
+    `,
+          expect: [{ errors: 0 }],
+        },
+        {
+          mode: "strict",
+          ignoreMissingAnnotations: true,
+          source: `
+function passThrough(module)
+    require(module)
+end
+`,
+          expect: [{ errors: 1 }, { error: 0, code: "UnknownRequire" }],
+        },
+      ],
+    },
+    {
+      name: "new_non_strict_should_suppress_unknown_require_errors",
+      fixture: "BuiltinsFixture",
+      flags: { DebugLuauForceOldSolver: false },
+      shareFixture: true,
+      checks: [
+        {
+          mode: "nonstrict",
+          source: `
+require(script.NonExistent)
+require("@self/NonExistent")
+    `,
+          expect: [{ errors: 0 }],
+        },
+        {
+          mode: "strict",
+          source: `
+require(script.NonExistent)
+require("@self/NonExistent")
+`,
+          expect: [
+            { errors: 2 },
+            { error: 0, code: "UnknownRequire" },
+            { error: 1, code: "UnknownRequire" },
+          ],
+        },
+      ],
+    },
   ],
   "NonstrictMode.test.cpp": [
     {
@@ -466,6 +944,35 @@ optionalArg(3)
         function foo(x): number return 'hello' end
     `,
       expect: [{ errors: 1 }, { type: "foo", notEquals: "any" }],
+    },
+    {
+      name: "standalone_constraint_solving_incomplete_is_hidden_nonstrict",
+      fixture: "Fixture",
+      flags: {
+        DebugLuauForceOldSolver: false,
+        DebugLuauMagicTypes: true,
+        DebugLuauAlwaysShowConstraintSolvingIncomplete: false,
+      },
+      source: `
+        --!nonstrict
+        local function _f(_x: _luau_force_constraint_solving_incomplete) end
+    `,
+      expect: [{ errors: 0 }],
+    },
+    {
+      name: "non_standalone_constraint_solving_incomplete_is_hidden_nonstrict",
+      fixture: "BuiltinsFixture",
+      flags: { DebugLuauForceOldSolver: false, DebugLuauMagicTypes: true },
+      source: `
+        --!nonstrict
+        local function _f(_x: _luau_force_constraint_solving_incomplete) end
+        math.abs("pls")
+    `,
+      expect: [
+        { errors: 2 },
+        { error: 0, code: "CheckedFunctionCallError" },
+        { error: 1, code: "ConstraintSolvingIncompleteError" },
+      ],
     },
   ],
   "TypeInfer.refinements.test.cpp": [

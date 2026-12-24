@@ -1,0 +1,672 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { OFFICIAL_CASES } from "./officialCases";
+import {
+  checkOfficialLuau,
+  checkWithOfficialLuau,
+  closeOfficialSession,
+  type OfficialType,
+} from "./officialCheck";
+import {
+  caseProblems,
+  loadManifest,
+  runPortedCase,
+  type Assertion,
+  type PortedCase,
+} from "./typecheck/portedCases";
+import {
+  checkLuau,
+  NotImplemented,
+  type CheckLuauOptions,
+} from "./typecheckTestHarness";
+
+afterEach(() => {
+  closeOfficialSession();
+  vi.unstubAllEnvs();
+});
+
+const FILE = "synthetic";
+const upstream = (name: string): PortedCase =>
+  Object.values(OFFICIAL_CASES)
+    .flat()
+    .find((c) => c.name === name)!;
+const having = (c: PortedCase, fields: object): PortedCase =>
+  ({ ...c, ...fields }) as PortedCase;
+const expecting = (name: string, ...expect: Assertion[]) =>
+  having(upstream(name), { expect });
+const checking = (source: string, ...expect: Assertion[]): PortedCase => ({
+  name: "check",
+  fixture: "Fixture",
+  source,
+  expect,
+});
+const loading = (load: string, ...expect: Assertion[]): PortedCase => ({
+  name: "load",
+  fixture: "Fixture",
+  load,
+  expect,
+});
+const problems = (c: PortedCase) => caseProblems(c, loadManifest());
+
+function run(c: PortedCase, check: typeof checkLuau = checkOfficialLuau) {
+  vi.stubEnv(
+    check === checkOfficialLuau ? "LUAU_OFFICIAL_AREAS" : "LUAU_TYPECHECK_AREAS",
+    FILE,
+  );
+  const skip = vi.fn();
+  runPortedCase(FILE, c, skip, check);
+  return skip;
+}
+
+const EXTERN_TYPES = `
+    declare extern type Animal with
+        name: string
+    end
+    declare extern type Dog extends Animal with
+        read tag: string
+    end
+    declare foo: number
+    declare box: { [string]: number }
+`;
+const METATABLE = `
+    local mt = { __index = { a = 1 } }
+    local t = setmetatable({ b = 2 }, mt)
+`;
+
+describe("a field reads what Luau answers, so a wrong expectation fails", () => {
+  const DOCUMENTED = "definitions_documentation_symbols";
+  const RECURSIVE =
+    "definitions_symbols_are_generated_for_recursively_referenced_types";
+  const method = (definition: object): Assertion => ({
+    globalAlias: "MyClass",
+    path: [{ property: "myMethod" }],
+    definition,
+  });
+  const loaded: Assertion = { loaded: true };
+  const refused: Assertion = { loaded: false };
+
+  test.each<[string, PortedCase, RegExp]>([
+    [
+      "a binding's documentation",
+      expecting(DOCUMENTED, loaded, {
+        global: "x",
+        bindingDocumentation: "@test/global/y",
+      }),
+      /the binding's documentation symbol/,
+    ],
+    [
+      "a type's documentation",
+      expecting(DOCUMENTED, loaded, {
+        globalAlias: "Foo",
+        documentation: "@test/globaltype/Bar",
+      }),
+      /the type's documentation symbol/,
+    ],
+    [
+      "documentation where there should be none",
+      expecting(DOCUMENTED, loaded, { globalAlias: "Foo", documentation: null }),
+      /the type's documentation symbol/,
+    ],
+    [
+      "documentation on a persistent type",
+      expecting("documentation_symbols_dont_attach_to_persistent_types", loaded, {
+        globalAlias: "Evil",
+        documentation: "@test/globaltype/Evil",
+      }),
+      /the type's documentation symbol/,
+    ],
+    [
+      "a property's documentation",
+      expecting(DOCUMENTED, loaded, {
+        globalAlias: "Bar",
+        propertyDocumentation: { prop: "@test/globaltype/Bar" },
+      }),
+      /the documentation symbol of property prop/,
+    ],
+    [
+      "the documentation of a property the type lacks",
+      expecting(DOCUMENTED, loaded, {
+        globalAlias: "Bar",
+        propertyDocumentation: { nope: null },
+      }),
+      /nope/,
+    ],
+    [
+      "a function's location",
+      expecting(RECURSIVE, loaded, method({ location: [2, 12, 2, 34] })),
+      /where the type is defined/,
+    ],
+    [
+      "a function's name location",
+      expecting(RECURSIVE, loaded, method({ nameLocation: [2, 12, 2, 29] })),
+      /where the type is defined/,
+    ],
+    [
+      "a vararg the function lacks",
+      expecting(RECURSIVE, loaded, method({ varargLocation: [2, 12, 2, 29] })),
+      /where the type is defined/,
+    ],
+    [
+      "a function's module",
+      expecting(RECURSIVE, loaded, method({ module: "@other" })),
+      /where the type is defined/,
+    ],
+    [
+      "an extern type's module",
+      expecting("definition_file_has_source_module_name_set", loaded, {
+        globalAlias: "Foo",
+        definition: { module: "@other" },
+      }),
+      /where the type is defined/,
+    ],
+    [
+      "a source module's name",
+      expecting("definition_file_has_source_module_name_set", {
+        loaded: true,
+        sourceModule: { name: "@other" },
+      }),
+      /@other/,
+    ],
+    [
+      "a load that fails",
+      expecting("no_cyclic_defined_extern_types", loaded),
+      /definitions loaded/,
+    ],
+    [
+      "a load that succeeds",
+      loading("declare foo: number", refused),
+      /definitions loaded/,
+    ],
+    [
+      "a parse error's message",
+      expecting("class_definition_malformed_string", {
+        loaded: false,
+        parseErrors: ["String literal contains malformed escape sequence"],
+      }),
+      /malformed escape sequence/,
+    ],
+    [
+      "a check error taken for a parse error",
+      expecting("class_definitions_cannot_extend_non_class", {
+        loaded: false,
+        parseErrors: 1,
+      }),
+      /the definitions' parse errors/,
+    ],
+    [
+      "a check error's kind",
+      expecting("class_definitions_cannot_extend_non_class", refused, {
+        error: 0,
+        code: "TypeMismatch",
+      }),
+      /GenericError/,
+    ],
+    [
+      "check errors of definitions that did not parse",
+      loading("declare foo", refused, { errors: 0 }),
+      /did not parse, so Luau never checked them/,
+    ],
+    [
+      "a global that is there",
+      loading("declare foo: number", loaded, { global: "foo", absent: true }),
+      /expected no type for {"global":"foo"}/,
+    ],
+    [
+      "a property that is there",
+      checking("local t = { a = 1 }", {
+        type: "t",
+        path: [{ property: "a" }],
+        absent: true,
+      }),
+      /expected no type for/,
+    ],
+    [
+      "an indexer that is there",
+      checking("local t: { [string]: string } = {}", {
+        type: "t",
+        path: [{ indexer: "key" }],
+        absent: true,
+      }),
+      /expected no type for/,
+    ],
+    [
+      "a property absent from a type that has none",
+      checking("local n = 1", {
+        type: "n",
+        path: [{ property: "a" }],
+        absent: true,
+      }),
+      /absent only from a table or an extern type/,
+    ],
+    [
+      "a property absent from a binding that is not there",
+      checking("local n = 1", {
+        type: "missing",
+        path: [{ property: "a" }],
+        absent: true,
+      }),
+      /no type for {"type":"missing"/,
+    ],
+    [
+      "a bound the module's arena exceeds",
+      having(
+        upstream("inferring_hundreds_of_self_calls_should_not_suffocate_memory"),
+        { source: `("foo")${":lower()".repeat(60)}` },
+      ),
+      /types in the module's arena/,
+    ],
+    [
+      "a table's state",
+      expecting("builtin_tables_sealed", { type: "b", tableState: "Unsealed" }),
+      /the table's state/,
+    ],
+    [
+      "the state of a type that is no table",
+      checking("local n = 1", { type: "n", tableState: "Sealed" }),
+      /the table's state/,
+    ],
+    [
+      "a mismatch the wrong way round",
+      expecting("string_format_report_all_type_errors_at_correct_positions", {
+        error: 0,
+        mismatch: {
+          wanted: { builtin: "number" },
+          given: { builtin: "string" },
+        },
+      }),
+      /is the mismatch/,
+    ],
+    [
+      "an error that is no mismatch",
+      checking("local x = missing", {
+        error: 0,
+        mismatch: {
+          wanted: { builtin: "number" },
+          given: { builtin: "string" },
+        },
+      }),
+      /is the mismatch/,
+    ],
+    [
+      "the level of a type that has none",
+      having(checking("local x = foo", { global: "foo", levelUnchanged: true }), {
+        definitions: ["declare foo: number"],
+      }),
+      /no level before the check/,
+    ],
+    [
+      "an internal error that does not happen",
+      having(upstream("non_testable_type_throws_ice"), {
+        source: "os.time()",
+      }),
+      /finished the check instead of stopping/,
+    ],
+    [
+      "another internal error",
+      having(upstream("non_testable_type_throws_ice"), {
+        internalError: "_luau_ice encountered",
+      }),
+      /attempting to negate a non-testable type/,
+    ],
+    [
+      "an extern type's parent",
+      loading(EXTERN_TYPES, loaded, {
+        globalAlias: "Dog",
+        path: [{ parent: true }],
+        sameAs: { globalAlias: "Dog" },
+      }),
+      /Dog/,
+    ],
+    [
+      "a metatable",
+      having(
+        checking(METATABLE, {
+          type: "t",
+          path: [{ metatable: true }],
+          sameAs: { type: "t" },
+        }),
+        { fixture: "BuiltinsFixture" },
+      ),
+      /metatable/,
+    ],
+  ])("%s", (_what, c, message) => {
+    expect(problems(c)).toEqual([]);
+    expect(() => run(c)).toThrow(message);
+  });
+
+  test("a level that changed during the check", () => {
+    const c = upstream("no_persistent_typelevel_change");
+    const withLevel =
+      (level?: [number, number]) =>
+      (source: string, options?: CheckLuauOptions) => {
+        const result = checkWithOfficialLuau(source, options);
+        const before = result.selectedBefore as OfficialType[];
+        return {
+          ...result,
+          selectedBefore: before.map((type) => ({
+            ...type,
+            official: { ...type.official, ...(level ? { level } : {}) },
+            refresh: () => type.refresh(),
+          })),
+        };
+      };
+    run(c, withLevel());
+    expect(() => run(c, withLevel([9, 9]))).toThrow(
+      /the level the same type had before the check/,
+    );
+  });
+});
+
+describe("path steps only Luau's own checker takes", () => {
+  test("parent, metatable and table", () => {
+    run(
+      loading(
+        EXTERN_TYPES,
+        { loaded: true },
+        {
+          globalAlias: "Dog",
+          path: [{ parent: true }],
+          kind: "ExternType",
+          sameAs: { globalAlias: "Animal" },
+        },
+        {
+          globalAlias: "Animal",
+          path: [{ parent: true }],
+          sameAs: { builtin: "class" },
+        },
+        { globalAlias: "Dog", path: [{ property: "nope" }], absent: true },
+        { global: "box", path: [{ property: "" }], absent: true },
+      ),
+    );
+    run(
+      having(
+        checking(
+          METATABLE,
+          { type: "t", path: [{ metatable: true }], sameAs: { type: "mt" } },
+          {
+            type: "t",
+            path: [{ table: true }],
+            kind: "TableType",
+            hasProperty: ["b"],
+          },
+        ),
+        { fixture: "BuiltinsFixture" },
+      ),
+    );
+  });
+});
+
+describe("definition loads between checks", () => {
+  const sequence: PortedCase = {
+    name: "sequence",
+    fixture: "Fixture",
+    shareFixture: true,
+    checks: [
+      {
+        load: "declare foo: number",
+        expect: [{ loaded: true }, { global: "foo", equals: "number" }],
+      },
+      {
+        source: "local x = foo",
+        expect: [{ errors: 0 }, { type: "x", equals: "number" }],
+      },
+      {
+        load: "declare bar: typeof(missing)",
+        expect: [{ loaded: false }, { global: "bar", absent: true }],
+      },
+      {
+        load: "declare baz: typeof(foo)",
+        expect: [
+          { loaded: true },
+          { global: "foo", equals: "number" },
+          { global: "bar", absent: true },
+          { global: "baz", equals: "number" },
+        ],
+      },
+      {
+        source: "local y: string = baz",
+        expect: [{ errors: 1 }, { error: 0, code: "TypeMismatch" }],
+      },
+    ],
+  };
+
+  test("each step sees the ones before it, and no other case sees any", () => {
+    expect(problems(sequence)).toEqual([]);
+    expect(run(sequence)).not.toHaveBeenCalled();
+    run(checking("local x = foo", { errors: 1 }, { error: 0, code: "UnknownSymbol" }));
+    run(loading("declare qux: number", { loaded: true }, { global: "foo", absent: true }));
+  });
+
+  test("with its area off, a load is parsed only, and its parse is still compared", () => {
+    const off = (c: PortedCase) => {
+      const skip = vi.fn();
+      runPortedCase(FILE, c, skip, checkLuau);
+      return skip;
+    };
+    const malformed = upstream("class_definition_malformed_string");
+    expect(off(malformed)).toHaveBeenCalledOnce();
+    expect(
+      off(loading("declare foo: Missing", { loaded: false })),
+    ).toHaveBeenCalledOnce();
+    expect(() => off(having(malformed, { expect: [{ loaded: true }] }))).toThrow(
+      "expected 0 parse errors",
+    );
+    expect(() =>
+      off(
+        having(malformed, {
+          expect: [{ loaded: false, parseErrors: ["another"] }],
+        }),
+      ),
+    ).toThrow("another");
+  });
+});
+
+describe("a dependency Sparkdown does not read", () => {
+  const imported = upstream("isinstance_refines_imported_class");
+  const plain = { "game/A": "return {}" };
+
+  test("skips its case while it still fails to parse", () => {
+    expect(run(imported)).toHaveBeenCalledOnce();
+  });
+
+  test.each<[string, object, RegExp]>([
+    [
+      "its record goes once it parses",
+      { moduleSources: plain },
+      /the module game\/A now parses cleanly/,
+    ],
+    [
+      "without a record it fails the case",
+      { unparsedModules: undefined },
+      /setup source did not parse/,
+    ],
+    [
+      "a record does not cover another dependency",
+      {
+        moduleSources: {
+          "game/A": "export class Point end",
+          "game/C": "class C end",
+        },
+      },
+      /setup source did not parse/,
+    ],
+    [
+      "a record does not cover the module that is checked",
+      { source: "class B end" },
+      /did not read the snippet as Luau/,
+    ],
+  ])("%s", (_what, fields, message) => {
+    const c = having(imported, fields);
+    expect(problems(c)).toEqual([]);
+    expect(() => run(c)).toThrow(message);
+  });
+});
+
+test("the TypeScript checker says it cannot answer", () => {
+  const cases: PortedCase[] = [
+    loading("declare foo: number", { loaded: true }),
+    having(checking("local x = 1"), { internalError: "a message" }),
+    checking("local x = 1", { internalTypes: { atMost: 80 } }),
+    checking("local x = 1", { type: "y", absent: true }),
+    checking("local x = 1", { type: "x", documentation: null }),
+    checking("local x = 1", { type: "x", definition: { module: "@test" } }),
+    checking("local x = {}", { type: "x", tableState: "Sealed" }),
+    checking("local x = {}", { type: "x", path: [{ metatable: true }] }),
+    checking("local x = 1", { builtin: "class", kind: "ExternType" }),
+    checking("local x = game", { global: "game", levelUnchanged: true }),
+    checking("local x: number = 's'", {
+      error: 0,
+      mismatch: { wanted: { builtin: "number" }, given: { builtin: "string" } },
+    }),
+  ];
+  for (const c of cases)
+    expect(() => run(c, checkLuau), JSON.stringify(c)).toThrow(NotImplemented);
+});
+
+describe("a case that combines the fields wrongly is refused", () => {
+  const load = (fields: object) =>
+    having(loading("", { loaded: true }), fields);
+  const check = (fields: object) => having(checking(""), fields);
+  const asserting = (...expect: object[]) => check({ expect });
+  const module = { moduleSources: { "game/A": "return 1" } };
+
+  test.each<[PortedCase, RegExp]>([
+    [load({ expect: [] }), /its first assertion must be loaded/],
+    [
+      load({ expect: [{ global: "a" }, { loaded: true }] }),
+      /its first assertion must be loaded/,
+    ],
+    [
+      load({ expect: [{ loaded: true }, { loaded: true }] }),
+      /states loaded a second time/,
+    ],
+    [load({ mode: "strict" }), /loads definitions, which takes no mode/],
+    [load({ expect: [{ loaded: "yes" }] }), /loaded must be boolean/],
+    [
+      load({ expect: [{ loaded: true, parseErrors: 1 }] }),
+      /says definitions with parse errors loaded/,
+    ],
+    [
+      load({ expect: [{ loaded: false, parseErrors: -1 }] }),
+      /parseErrors must be a count or the messages/,
+    ],
+    [
+      load({ expect: [{ loaded: true, sourceModule: { title: "x" } }] }),
+      /sourceModule must give a name or humanReadableName/,
+    ],
+    [
+      load({ expect: [{ loaded: true }, { type: "x", kind: "TableType" }] }),
+      /selects from a checked module/,
+    ],
+    [
+      load({
+        expect: [{ loaded: true }, { global: "x", sameAs: { type: "y" } }],
+      }),
+      /selects from a checked module/,
+    ],
+    [
+      load({ expect: [{ loaded: true }, { internalTypes: { atMost: 1 } }] }),
+      /asks a definition load for internalTypes/,
+    ],
+    [
+      load({ expect: [{ loaded: true }, { global: "x", levelUnchanged: true }] }),
+      /levelUnchanged needs a check/,
+    ],
+    [
+      {
+        name: "steps",
+        fixture: "Fixture",
+        checks: [
+          { load: "", expect: [{ loaded: true }] },
+          { source: "", expect: [] },
+        ],
+      },
+      /only see them with shareFixture/,
+    ],
+    [asserting({ loaded: true }), /states loaded without a load/],
+    [
+      asserting({ type: "x", absent: true, kind: "TableType" }),
+      /says the type is absent and also states kind/,
+    ],
+    [asserting({ type: "x", absent: false }), /absent must be true/],
+    [
+      asserting({ typeAt: [0, 0], absent: true }),
+      /absent takes one of type, global, globalAlias, alias, exportedAlias/,
+    ],
+    [
+      asserting({ type: "x", path: [{ result: 0 }], absent: true }),
+      /or a path that ends in a property or an indexer/,
+    ],
+    [asserting({ type: "x", documentation: "" }), /documentation must be/],
+    [
+      asserting({ alias: "x", bindingDocumentation: "a" }),
+      /bindingDocumentation takes a type or global without a path/,
+    ],
+    [
+      asserting({ type: "x", propertyDocumentation: {} }),
+      /propertyDocumentation must map properties/,
+    ],
+    [
+      asserting({ type: "x", definition: { location: null } }),
+      /definition must give a module, location/,
+    ],
+    [
+      asserting({ type: "x", tableState: "Open" }),
+      /tableState must be one of Sealed, Unsealed, Free, Generic/,
+    ],
+    [
+      asserting({ type: "x", levelUnchanged: true }),
+      /levelUnchanged must be true, on a global/,
+    ],
+    [
+      asserting({ type: "x", path: [{ metatable: 0 }] }),
+      /path step metatable has an invalid value/,
+    ],
+    [
+      asserting({ error: 0, mismatch: { wanted: { type: "x" } } }),
+      /mismatch must select a wanted and a given type/,
+    ],
+    [
+      asserting({
+        error: 0,
+        mismatch: {
+          wanted: { type: "x", equals: "number" },
+          given: { type: "x" },
+        },
+      }),
+      /mismatch wanted has non-selector keys equals/,
+    ],
+    [
+      asserting({ internalTypes: { atMost: 0 } }),
+      /internalTypes must give a positive atMost/,
+    ],
+    [
+      check({
+        retainFullTypeGraphs: false,
+        expect: [{ internalTypes: { atMost: 1 } }],
+      }),
+      /counts internalTypes, which retainFullTypeGraphs false discards/,
+    ],
+    [check({ internalError: "" }), /internalError must be the message/],
+    [
+      check({ internalError: "a message", expect: [{ errors: 0 }] }),
+      /expects an internal error, which leaves no result to assert on/,
+    ],
+    [
+      check({ unparsedModules: { "game/A": { defect: 1 } } }),
+      /unparsedModules must name modules of its moduleSources/,
+    ],
+    [
+      check({ ...module, unparsedModules: {} }),
+      /unparsedModules must name modules of its moduleSources/,
+    ],
+    [
+      check({
+        ...module,
+        unparsedModules: { "game/A": { divergence: "Not a section" } },
+      }),
+      /module game\/A names a divergence "Not a section"/,
+    ],
+  ])("%j", (c, message) => {
+    expect(problems(c)).toEqual([expect.stringMatching(message)]);
+  });
+});

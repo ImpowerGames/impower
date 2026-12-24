@@ -95,12 +95,12 @@ export function typecheckInputs(ports: Map<string, PortedCase[]>): CorpusInput[]
   for (const file of [...ports.keys()].sort()) {
     const name = namer();
     for (const c of ports.get(file)!) {
-      const checks = "checks" in c && c.checks ? c.checks : [c as unknown as { source: string }];
+      const steps: { source?: string; moduleSources?: Record<string, string> }[] = c.checks ?? [c];
+      const checks = steps.flatMap(({ source, moduleSources = {} }) => (source === undefined ? [] : [{ source, moduleSources }]));
       checks.forEach((check, i) => {
         const base = `typecheck/${file}/${c.name}${checks.length > 1 ? ` check ${i + 1}` : ""}`;
         found.push(placeSnippet(name(base), "typecheck", check.source));
-        const modules = (check as { moduleSources?: Record<string, string> }).moduleSources ?? {};
-        for (const [module, source] of Object.entries(modules)) {
+        for (const [module, source] of Object.entries(check.moduleSources)) {
           found.push(placeSnippet(name(`${base} module ${module}`), "typecheck", source));
         }
       });

@@ -46,7 +46,7 @@ import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../src/compiler/types/documentTypes";
 import { nodeNameSet } from "../../src/compiler/syntax/ruleNames";
 import { diagnosticMessage } from "./diagnosticTestHarness";
-import type { OfficialSession } from "./officialCheck";
+import type { OfficialDefinitionLoad, OfficialSession } from "./officialCheck";
 
 export type LuauMode = "strict" | "nonstrict" | "nocheck";
 
@@ -87,7 +87,12 @@ export type TypePathStep =
   | { generic: number }
   | { genericPack: number }
   | { instantiatedTypeParameter: number }
-  | { instantiatedTypePackParameter: number };
+  | { instantiatedTypePackParameter: number }
+  | { parent: true }
+  | { metatable: true }
+  | { table: true };
+
+export const OFFICIAL_PATH_STEPS = ["parent", "metatable", "table"] as const;
 
 export type TypeSelector = (
   | { type: string }
@@ -107,7 +112,8 @@ export type TypeSelector = (
         | "unknown"
         | "never"
         | "function"
-        | "table";
+        | "table"
+        | "class";
     }
   | { overloadAt: [line: number, column: number] }
   | { diagnosticType: [index: number, field: string] }
@@ -165,6 +171,8 @@ export interface LuauCheckResult {
     imports: Record<string, string>;
     location: LocationTuple;
   }[];
+  load?: OfficialDefinitionLoad;
+  selectedBefore?: CheckedType[];
   dispose?(): void;
 }
 
@@ -198,6 +206,7 @@ export interface CheckLuauOptions {
   frontendFirst?: true;
   clearModules?: true;
   parseOnly?: true;
+  selectBefore?: TypeSelector[];
   session?: LuauCheckSession;
 }
 
@@ -343,6 +352,7 @@ export function checkLuau(
     ...Object.entries(options.limits ?? {}).map(([k, v]) => `${k} set to ${v}`),
     ...(options.setup ?? []).map((name) => `the setup ${name}`),
     ...Object.entries(options.sourceTypes ?? {}).map(([k, v]) => `${k} as a ${v}`),
+    ...(options.selectBefore ? ["reading a type before the check"] : []),
   ];
   if (nativeOnly.length)
     throw new NotImplemented(
@@ -545,6 +555,15 @@ export function checkLuau(
   const diagnostics = allErrors.map(toLuauDiagnostic);
 
   const find = (selector: TypeSelector): CheckedType => {
+    if (
+      ("builtin" in selector && selector.builtin === "class") ||
+      selector.path?.some((step) =>
+        OFFICIAL_PATH_STEPS.some((name) => name in step),
+      )
+    )
+      throw new NotImplemented(
+        `selecting ${JSON.stringify(selector)}; only the official checker can do this`,
+      );
     if (
       options.retainFullTypeGraphs === false &&
       !(

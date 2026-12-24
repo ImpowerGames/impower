@@ -20,9 +20,6 @@ export type OfficialPathStep =
   | { arguments: true }
   | { results: true }
   | { tail: true }
-  | { parent: true }
-  | { metatable: true }
-  | { table: true }
   | { negated: true }
   | { follow: true };
 
@@ -358,6 +355,51 @@ export function checkWithOfficialLuau(
   options: CheckLuauOptions = {},
 ): OfficialCheckResult {
   const modules = modulesOf(options);
+  return inSession(options, (session) =>
+    runCheck(session, source, options, modules),
+  );
+}
+
+export function loadOfficialDefinitions(
+  source: string,
+  options: Pick<
+    CheckLuauOptions,
+    "fixture" | "flags" | "limits" | "frontendFirst" | "session"
+  > = {},
+): LuauCheckResult & Pick<OfficialCheckResult, "findOptional"> {
+  return inSession(options, (session) => {
+    const load = session.define(source);
+    return {
+      syntaxDiagnostics: [],
+      checked: load.checked,
+      diagnostics: load.errors,
+      load,
+      typeOf: (name, printing) =>
+        findIn(session, { global: name }).print(printing),
+      find: (selector) => findIn(session, selector),
+      findOptional: (selector) => session.select(selector),
+      decoratedSource: () => {
+        throw new Error("a definition load has no source to decorate");
+      },
+      compilerMessages: [],
+      dispose: () => session.dispose(),
+    };
+  });
+}
+
+function findIn(
+  session: OfficialSession,
+  selector: OfficialSelector,
+): OfficialType {
+  const found = session.select(selector);
+  if (!found) throw new Error(`no type for ${JSON.stringify(selector)}`);
+  return found;
+}
+
+function inSession<T>(
+  options: CheckLuauOptions,
+  run: (session: OfficialSession) => T,
+): T {
   const shared = options.session;
   shared?.official?.requireSettings(options);
   const session =
@@ -370,7 +412,7 @@ export function checkWithOfficialLuau(
     });
   if (shared) shared.official = session;
   try {
-    return runCheck(session, source, options, modules);
+    return run(session);
   } catch (error) {
     if (!shared) session.dispose();
     throw error;
@@ -418,21 +460,18 @@ function runCheck(
   for (const [name, text] of sources)
     session.source(name, text, types.get(name));
   session.source(entry, source, types.get(entry));
+  const find = (selector: OfficialSelector) => findIn(session, selector);
+  const selectedBefore = options.selectBefore?.map(find);
   const diagnostics = session.check(entry, options.mode);
 
-  const findOptional = (selector: OfficialSelector) => session.select(selector);
-  const find = (selector: OfficialSelector): OfficialType => {
-    const found = findOptional(selector);
-    if (!found) throw new Error(`no type for ${JSON.stringify(selector)}`);
-    return found;
-  };
   return {
     syntaxDiagnostics: [],
     checked: true,
     diagnostics,
     typeOf: (name, printing) => find({ type: name }).print(printing),
     find,
-    findOptional,
+    findOptional: (selector) => session.select(selector),
+    ...(selectedBefore ? { selectedBefore } : {}),
     decoratedSource: () => session.call<string>("decorated", ""),
     compilerMessages: [],
     moduleName: entry,
