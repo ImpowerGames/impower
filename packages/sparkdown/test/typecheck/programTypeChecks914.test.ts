@@ -152,6 +152,28 @@ describe("the type check of a program, apart from its compile (I-914)", () => {
     expect(held.count("check-units")).toBe(2);
   }, LIMIT);
 
+  it("answers every program when more are checked at once than may have a worker", async () => {
+    const { held, checks, compiler } = start(scene('local n: number = "text"'), { maxPrograms: 2 });
+    const request = requestOf(compiler);
+    held.hold("check-units");
+    const answers = [1, 2, 3, 4, 5].map((n) => checks.check({ ...request, program: `inmemory:///${n}.sd` }));
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(2), { timeout: 60_000 });
+    expect(held.started).toBe(2);
+    held.release();
+    expect((await Promise.all(answers)).map(shown)).toEqual(answers.map(() => [MISMATCH]));
+    await vi.waitFor(() => expect([held.started, held.stopped]).toEqual([5, 3]), { timeout: 60_000 });
+  }, LIMIT);
+
+  it("answers the types of a program whose worker was stopped for another's", async () => {
+    const { held, checks, compiler } = start(scene("local n = 1"), { maxPrograms: 1 });
+    const request = requestOf(compiler);
+    await checks.check(request);
+    await checks.check({ ...request, program: "inmemory:///other.sd" });
+    await vi.waitFor(() => expect(held.stopped).toBe(1), { timeout: 60_000 });
+    expect(await checks.typeAt(at(1, 4, 8))).toMatchObject({ status: "ok", type: "number" });
+    expect(held.started).toBe(3);
+  }, LIMIT);
+
   it("stops the worker of a program that is gone, and of the one left longest when there are too many", async () => {
     const { held, checks, compiler } = start(scene("local n = 1"), { maxPrograms: 1 });
     const request = requestOf(compiler);

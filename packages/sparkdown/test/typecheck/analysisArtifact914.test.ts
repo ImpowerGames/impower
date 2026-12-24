@@ -50,7 +50,6 @@ describe("the packaged type checker (I-914)", () => {
     await expect(backend.createProject({ mode: "strict" })).rejects.toThrow("no worker here");
     await expect(backend.createProject({ mode: "strict" })).rejects.toThrow("no worker here");
     expect(readArtifact).toHaveBeenCalledTimes(2);
-    expect(backend.load).toMatchObject({ bytes: wasm().byteLength });
   });
 });
 

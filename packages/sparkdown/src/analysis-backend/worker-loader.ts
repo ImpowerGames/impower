@@ -4,12 +4,6 @@ import { createWasmAnalysisBackend, type AnalysisTransport } from "./wasm-adapte
 
 type AnalysisArtifactBytes = Parameters<typeof compileAnalysisArtifact>[0];
 
-export interface AnalysisLoad {
-  bytes: number;
-  readMs: number;
-  compileMs: number;
-}
-
 export interface WorkerAnalysisHost {
   createWorker(): Worker;
   readArtifact(): Promise<AnalysisArtifactBytes>;
@@ -30,17 +24,9 @@ function workerTransport(worker: Worker, module: WebAssembly.Module): AnalysisTr
   };
 }
 
-export function createWorkerAnalysisBackend(host: WorkerAnalysisHost): AnalysisBackend & { readonly load?: AnalysisLoad } {
+export function createWorkerAnalysisBackend(host: WorkerAnalysisHost): AnalysisBackend {
   let loading: Promise<WebAssembly.Module> | undefined;
-  let loaded: AnalysisLoad | undefined;
-  const read = async () => {
-    const started = performance.now();
-    const bytes = await host.readArtifact();
-    const received = performance.now();
-    const module = await compileAnalysisArtifact(bytes);
-    loaded = { bytes: bytes.byteLength, readMs: received - started, compileMs: performance.now() - received };
-    return module;
-  };
+  const read = async () => compileAnalysisArtifact(await host.readArtifact());
   const load = () => {
     loading ??= read().catch((error: unknown) => {
       loading = undefined;
@@ -49,9 +35,6 @@ export function createWorkerAnalysisBackend(host: WorkerAnalysisHost): AnalysisB
     return loading;
   };
   return {
-    get load() {
-      return loaded;
-    },
     async createProject(configuration, request) {
       const module = await load();
       return createWasmAnalysisBackend(() => workerTransport(host.createWorker(), module)).createProject(configuration, request);

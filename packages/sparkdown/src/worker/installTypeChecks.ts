@@ -1,6 +1,5 @@
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { AnalysisBackend } from "../analysis-backend/contract";
-import type { AnalysisLoad } from "../analysis-backend/worker-loader";
 import type { SparkdownCompiler } from "../compiler/SparkdownCompiler";
 import type { SparkProgram } from "../compiler/types/programTypes";
 import type { TypeCheckRequest } from "../compiler/validators/opaque/typeCheck";
@@ -8,7 +7,7 @@ import { ProgramTypeChecks, type ProgramTypeChecksOptions } from "../typecheck/P
 import { CheckedTypesMessage, TypeAtMessage } from "../typecheck/typecheckMessages";
 
 export interface TypeAnalysisOptions extends ProgramTypeChecksOptions {
-  backend: AnalysisBackend & { readonly load?: AnalysisLoad };
+  backend: AnalysisBackend;
 }
 
 export interface InstalledTypeChecks {
@@ -28,12 +27,8 @@ export function installTypeChecks(
   const run = async (request: TypeCheckRequest, typeCheck: number) => {
     const outcome = await checks.check(request);
     if (outcome.status === "superseded") return;
-    connection.sendNotification(CheckedTypesMessage, {
-      program: request.program,
-      typeCheck,
-      ...outcome,
-      ...(backend.load ? { load: backend.load } : {}),
-    });
+    const { stats: _stats, ...answer } = outcome;
+    connection.sendNotification(CheckedTypesMessage, { program: request.program, typeCheck, ...answer });
   };
 
   connection.addEventListener("message", ({ data: message }: MessageEvent) => {

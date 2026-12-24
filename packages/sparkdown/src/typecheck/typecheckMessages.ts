@@ -1,7 +1,5 @@
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
-import type { AnalysisLoad } from "../analysis-backend/worker-loader";
-import type { AnalysisStats } from "../compiler/typecheck/bridge/SparkdownAnalysis";
 import type { SparkDiagnostic } from "../compiler/types/diagnosticTypes";
 import type { TypeAtParams, TypeAtResult } from "./typeQueries";
 
@@ -25,8 +23,6 @@ export interface CheckedTypesParams {
   status: "checked" | "unavailable";
   message?: string;
   diagnostics: Record<string, SparkDiagnostic[]>;
-  stats?: AnalysisStats;
-  load?: AnalysisLoad;
 }
 
 export const CheckedTypesMessage = new MessageProtocolNotificationType<

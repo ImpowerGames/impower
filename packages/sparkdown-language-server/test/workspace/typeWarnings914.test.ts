@@ -15,13 +15,14 @@ const MISMATCH = "Expected this to be 'number', but got 'string'";
 
 let held: HeldAnalysis;
 let checkDeadlineMs: number;
+let maxPrograms: number;
 const live: TypedWorkspace[] = [];
 
 class TypedWorkspace extends TestWorkspace {
   protected override _mirrorDocumentTexts = true;
 
   protected override get typeAnalysis() {
-    return { backend: held.backend, checkDeadlineMs, queryWaitMs: 60_000 };
+    return { backend: held.backend, checkDeadlineMs, queryWaitMs: 60_000, maxPrograms };
   }
 
   readonly published: { uri: string; version?: number; diagnostics: { message: string; range: { start: { line: number } } }[] }[] = [];
@@ -42,6 +43,7 @@ beforeEach(() => {
   vi.stubGlobal("self", globalThis);
   held = new HeldAnalysis();
   checkDeadlineMs = 60_000;
+  maxPrograms = 4;
 });
 
 afterEach(async () => {
@@ -170,6 +172,17 @@ describe("type warnings that follow a compile (I-914)", () => {
     await vi.waitFor(() => expect(workspace.warnings(TOOLS)).toEqual([`2: ${MISMATCH}`]), WAIT);
     const lines = workspace.published.slice(before).filter(({ uri }) => uri === TOOLS).map(({ diagnostics }) => diagnostics.length);
     expect(lines.every((count) => count === 1)).toBe(true);
+  }, LIMIT);
+
+  it("shows the warnings of every open Luau file when there are more of them than workers", async () => {
+    maxPrograms = 1;
+    const tools = [1, 2, 3].map((n) => `file:///project/tool${n}.luau`);
+    const text = '--!strict\nlocal n: number = "text"\n';
+    const workspace = await open({ [MAIN]: scene("Hello."), ...Object.fromEntries(tools.map((uri) => [uri, text])) }, tools[0]);
+    for (const uri of tools.slice(1)) {
+      await quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown-luau", version: 1, text } }));
+    }
+    await vi.waitFor(() => expect(tools.map((uri) => workspace.warnings(uri))).toEqual(tools.map(() => [`1: ${MISMATCH}`])), WAIT);
   }, LIMIT);
 
   it("waits for the check of the edited text before it answers a type", async () => {

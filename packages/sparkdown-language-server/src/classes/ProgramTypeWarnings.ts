@@ -3,29 +3,20 @@ import type { SparkdownDocumentContentChangeEvent } from "@impower/sparkdown/src
 import type { CheckedTypesParams } from "@impower/sparkdown/src/typecheck/typecheckMessages";
 import { typeDiagnosticsIn, withTypeDiagnostics } from "@impower/sparkdown/src/typecheck/typeDiagnostics";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
-
-interface EditLog {
-  floor: number;
-  edits: { version: number; changes: readonly SparkdownDocumentContentChangeEvent[] }[];
-}
-
-const KEPT_EDITS = 512;
+import { DocumentEdits } from "./DocumentEdits";
 
 export class ProgramTypeWarnings {
   private readonly pending = new Map<string, { typeCheck: number; program: SparkProgram }>();
-  private readonly logs = new Map<string, EditLog>();
+  private readonly logs = new Map<string, DocumentEdits>();
 
   constructor(private readonly sourcesOf: (program: SparkProgram) => Record<string, number> | undefined) {}
 
   opened(uri: string, version: number): void {
-    this.logs.set(uri, { floor: version, edits: [] });
+    this.logs.set(uri, new DocumentEdits(version));
   }
 
-  edited(uri: string, version: number, changes: readonly SparkdownDocumentContentChangeEvent[]): void {
-    const log = this.logs.get(uri);
-    if (!log) return;
-    log.edits.push({ version, changes });
-    if (log.edits.length > KEPT_EDITS) log.floor = log.edits.shift()!.version;
+  edited(uri: string, version: number, changes: SparkdownDocumentContentChangeEvent[]): void {
+    this.logs.get(uri)?.add(version, changes);
   }
 
   closed(uri: string): void {
@@ -40,8 +31,9 @@ export class ProgramTypeWarnings {
     if (from === to) return warnings;
     const log = this.logs.get(uri);
     if (!log || from < log.floor || to < from) return [];
-    return log.edits
-      .filter(({ version }) => version > from && version <= to)
+    return log
+      .since(from)
+      .filter(({ version }) => version <= to)
       .reduce((moved, { changes }) => moveDiagnostics(moved, uri, changes), warnings);
   }
 

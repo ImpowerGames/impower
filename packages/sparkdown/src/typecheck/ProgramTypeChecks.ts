@@ -38,6 +38,7 @@ interface ProgramSession {
   analysis?: SparkdownAnalysis;
   request: TypeCheckRequest;
   ticket: number;
+  tasks: number;
   running: Promise<TypeCheckOutcome>;
   stopped?: { inputs: string; outcome: TypeCheckOutcome };
 }
@@ -90,6 +91,7 @@ function withinLimit<T>(promise: Promise<T>, milliseconds: number): Promise<T | 
 
 export class ProgramTypeChecks {
   private readonly sessions = new Map<string, ProgramSession>();
+  private readonly waiting: (() => void)[] = [];
   private readonly checkDeadlineMs: number;
   private readonly queryWaitMs: number;
   private readonly maxPrograms: number;
@@ -106,8 +108,24 @@ export class ProgramTypeChecks {
   check(request: TypeCheckRequest): Promise<TypeCheckOutcome> {
     const session = this.sessionFor(request);
     session.request = request;
-    session.running = this.run(session, request, ++session.ticket);
+    const ticket = ++session.ticket;
+    session.running = this.during(session, () => this.run(session, request, ticket));
+    this.wake();
     return session.running;
+  }
+
+  private async during<T>(session: ProgramSession, task: () => Promise<T>): Promise<T> {
+    session.tasks++;
+    try {
+      return await task();
+    } finally {
+      session.tasks--;
+      this.wake();
+    }
+  }
+
+  private wake(): void {
+    for (const resume of this.waiting.splice(0)) resume();
   }
 
   private sessionFor(request: TypeCheckRequest): ProgramSession {
@@ -117,14 +135,11 @@ export class ProgramTypeChecks {
       closed: new AbortController(),
       request,
       ticket: 0,
+      tasks: 0,
       running: Promise.resolve(SUPERSEDED),
     };
     this.sessions.delete(program);
     this.sessions.set(program, session);
-    for (const oldest of this.sessions.keys()) {
-      if (this.sessions.size <= this.maxPrograms) break;
-      void this.forget(oldest);
-    }
     return session;
   }
 
@@ -134,14 +149,13 @@ export class ProgramTypeChecks {
     if (overtaken()) return SUPERSEDED;
     if (!asksForTypes(request)) return { status: "checked", diagnostics: {} };
     if (session.stopped?.inputs === inputsOf(request)) return session.stopped.outcome;
-    let analysis: SparkdownAnalysis;
+    let analysis: SparkdownAnalysis | undefined;
     try {
-      session.opening ??= this.open(session);
-      analysis = await session.opening;
+      analysis = await this.opened(session, overtaken);
     } catch (error) {
       return overtaken() ? SUPERSEDED : unavailable(session.program, `the type checker did not load: ${messageOf(error)}`);
     }
-    if (overtaken()) return SUPERSEDED;
+    if (!analysis || overtaken()) return SUPERSEDED;
     try {
       const limits = { deadlineMs: this.checkDeadlineMs, signal: session.closed.signal };
       let result = await analysis.check(request.documents, request.globalNames, limits);
@@ -156,6 +170,18 @@ export class ProgramTypeChecks {
       if (overtaken()) return SUPERSEDED;
       return unavailable(session.program, `the type checker failed: ${messageOf(error)}`);
     }
+  }
+
+  private async opened(session: ProgramSession, overtaken: () => boolean): Promise<SparkdownAnalysis | undefined> {
+    while (!session.opening) {
+      if (overtaken()) return undefined;
+      const open = [...this.sessions.values()].filter(({ opening }) => opening);
+      const idle = open.find(({ tasks }) => tasks === 0);
+      if (open.length < this.maxPrograms) session.opening = this.open(session);
+      else if (idle) void this.close(idle);
+      else await new Promise<void>((resume) => this.waiting.push(resume));
+    }
+    return session.opening;
   }
 
   private open(session: ProgramSession): Promise<SparkdownAnalysis> {
@@ -205,9 +231,17 @@ export class ProgramTypeChecks {
     target: TypeQueryTarget,
     ask: (analysis: SparkdownAnalysis, limits: AnalysisRequest) => Promise<{ answer: T } | { failed: string } | undefined>,
   ): Promise<TypeQueryResult<T>> {
-    const current = await this.currentCheck(target);
-    if (!current) return { status: "outdated" };
-    const { session, outcome } = current;
+    const session = this.sessions.get(target.program);
+    return session ? this.during(session, () => this.answer(session, target, ask)) : { status: "outdated" };
+  }
+
+  private async answer<T extends object>(
+    session: ProgramSession,
+    target: TypeQueryTarget,
+    ask: (analysis: SparkdownAnalysis, limits: AnalysisRequest) => Promise<{ answer: T } | { failed: string } | undefined>,
+  ): Promise<TypeQueryResult<T>> {
+    const outcome = await this.currentCheck(session, target);
+    if (!outcome) return { status: "outdated" };
     if (outcome.status === "unavailable") return { status: "unavailable", message: outcome.message };
     if (!session.analysis || !asksForTypes(session.request)) return { status: "none" };
     const { ticket } = session;
@@ -225,16 +259,18 @@ export class ProgramTypeChecks {
     return { status: "unavailable", message: `The type could not be read: ${found.failed}` };
   }
 
-  private async currentCheck({ program, textDocument: { uri, version } }: TypeQueryTarget) {
+  private async currentCheck(session: ProgramSession, { textDocument: { uri, version } }: TypeQueryTarget) {
     const until = Date.now() + this.queryWaitMs;
     for (;;) {
-      const session = this.sessions.get(program);
-      if (!session?.request.documents.some((document) => document.uri === uri && document.version === version)) return undefined;
+      if (session.closed.signal.aborted) return undefined;
+      if (!session.request.documents.some((document) => document.uri === uri && document.version === version)) return undefined;
       const { running } = session;
       const outcome = await withinLimit(running, until - Date.now());
       if (!outcome) return undefined;
-      if (outcome.status !== "superseded") return { session, outcome };
-      if (session.running === running) return undefined;
+      if (session.running !== running) continue;
+      if (outcome.status === "superseded") return undefined;
+      if (outcome.status === "unavailable" || session.opening || !asksForTypes(session.request)) return outcome;
+      void this.check(session.request);
     }
   }
 
@@ -243,7 +279,15 @@ export class ProgramTypeChecks {
     if (!session) return;
     this.sessions.delete(program);
     session.closed.abort();
-    const analysis = await session.opening?.catch(() => undefined);
+    this.wake();
+    await this.close(session);
+  }
+
+  private async close(session: ProgramSession): Promise<void> {
+    const { opening } = session;
+    session.opening = undefined;
+    session.analysis = undefined;
+    const analysis = await opening?.catch(() => undefined);
     await analysis?.dispose();
   }
 

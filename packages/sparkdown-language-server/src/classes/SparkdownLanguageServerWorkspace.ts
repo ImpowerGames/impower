@@ -55,6 +55,7 @@ import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
 import { getTodoNotes } from "../utils/providers/getTodoNotes";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
 import { nextTask } from "../utils/nextTask";
+import { type DocumentEdit, DocumentEdits, KEPT_EDITS } from "./DocumentEdits";
 import { ProgramTypeWarnings } from "./ProgramTypeWarnings";
 import {
   type CodeAction,
@@ -77,15 +78,13 @@ import {
 
 export const LUAU_DOCUMENT_OWNER = "luau-document";
 
-interface FastTierEdit {
-  version: number;
-  changes: SparkdownDocumentContentChangeEvent[];
-}
-
-interface FastTierLog {
-  floor: number;
-  edits: FastTierEdit[];
-  generation: number;
+class FastTierLog extends DocumentEdits {
+  constructor(
+    floor: number,
+    readonly generation: number,
+  ) {
+    super(floor);
+  }
 }
 
 interface ScriptText {
@@ -99,7 +98,7 @@ interface ProjectBaseline {
   owner: string | undefined;
   compiledVersion: number;
   version: number;
-  trail: FastTierEdit[] | undefined;
+  trail: DocumentEdit[] | undefined;
   compiled: SparkDiagnostic[];
   runtime: SparkDiagnostic[];
 }
@@ -1009,8 +1008,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._fastTierSkips ??= new Map());
   }
 
-  protected static readonly FAST_TIER_EDITS = 512;
-
   protected static readonly FAST_TIER_DELAY = 5;
 
   protected static readonly FAST_TIER_SKIPS = 2;
@@ -1124,7 +1121,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!this.textDocumentIsOpen(uri) || !this.isScriptDocument(uri) || !this._documents.has(uri)) {
       return;
     }
-    this.fastTierEdits.set(uri, { floor: version, edits: [], generation: this.sourceGeneration(uri) });
+    this.fastTierEdits.set(uri, new FastTierLog(version, this.sourceGeneration(uri)));
     const holding = this.programsHolding(uri);
     if (holding.length > 0) {
       this.warmFastTier(uri);
@@ -1208,18 +1205,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!this.tracksFastTier(uri)) {
       return;
     }
-    const log = this.fastTierEdits.get(uri)!;
-    log.edits.push({ version, changes });
-    if (log.edits.length > SparkdownLanguageServerWorkspace.FAST_TIER_EDITS) {
-      log.floor = log.edits.shift()!.version;
-    }
+    this.fastTierEdits.get(uri)!.add(version, changes);
     const baseline = this.projectBaselines.get(uri);
     if (baseline) {
       baseline.compiled = moveDiagnostics(baseline.compiled, uri, changes);
       baseline.runtime = moveDiagnostics(baseline.runtime, uri, changes);
       baseline.version = version;
       baseline.trail?.push({ version, changes });
-      if ((baseline.trail?.length ?? 0) > SparkdownLanguageServerWorkspace.FAST_TIER_EDITS) {
+      if ((baseline.trail?.length ?? 0) > KEPT_EDITS) {
         baseline.trail = undefined;
       }
     }
@@ -1248,9 +1241,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     ) {
       return false;
     }
-    log.edits = log.edits.filter((edit) => edit.version > compiledVersion);
-    log.floor = compiledVersion;
-    this.takeBaseline(uri, program, owner, compiledVersion, [...log.edits]);
+    log.dropThrough(compiledVersion);
+    this.takeBaseline(uri, program, owner, compiledVersion, log.since(compiledVersion));
     return true;
   }
 
@@ -1259,7 +1251,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     program: SparkProgram,
     owner: string | undefined,
     compiledVersion: number,
-    trail: FastTierEdit[],
+    trail: DocumentEdit[],
   ) {
     let compiled = [
       ...(program.diagnostics?.[uri] ?? []).filter((d) => d.origin !== FAST_TIER_ORIGIN),
