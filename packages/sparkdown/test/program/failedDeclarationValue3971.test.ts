@@ -191,6 +191,55 @@ describe("a property of an override or a replace whose value fails when the prog
   });
 });
 
+describe("a definition with one property that names nothing and another whose value cannot be worked out", () => {
+  const reportsOf = (text: string) =>
+    (compileScript(text).program.diagnostics?.[MAIN_URI] ?? [])
+      .filter((d) => /^(Cannot find item|Initial value must|This starting value)/.test(messageOf(d.message)))
+      .map((d) => [d.range.start.line, d.severity, messageOf(d.message)])
+      .sort(([a], [b]) => Number(a) - Number(b));
+
+  it("has a report on each of the two lines of a config define, which refuses the value, and keeps the other property", (context) => {
+    const text = [
+      "define animation.slide {",
+      "  first = nowhere.thing",
+      "  second = 1 - nil",
+      "  third = 3",
+      "}",
+      scene("{animation.slide.second} {animation.slide.third}"),
+    ].join("\n");
+    expect(reportsOf(text)).toEqual([
+      [1, 2, "Cannot find item or path named `nowhere.thing`"],
+      [2, 1, "Initial value must be a number, string, boolean, or reference"],
+    ]);
+    expect(recorded(text, context)).toEqual({ lines: ["nil 3\n"], raised: [] });
+  });
+
+  it("has a report on each of the two lines of an override, and keeps its other property", (context) => {
+    const text = [
+      "define shop.a {",
+      "  bag { x = 7, y = 8 }",
+      "  last = 1",
+      "}",
+      "override shop.a {",
+      "  link = nowhere.thing",
+      "  bag {",
+      "    x = 2 .. nil",
+      "  }",
+      "  last = 9",
+      "}",
+      scene("{shop.a.bag.x} {shop.a.bag.y} {shop.a.last}"),
+    ].join("\n");
+    expect(reportsOf(text)).toEqual([
+      [5, 2, "Cannot find item or path named `nowhere.thing`"],
+      [7, 1, `${RAN}attempt to concatenate number with nil`],
+    ]);
+    expect(recorded(text, context)).toEqual({
+      lines: ["7 8 9\n"],
+      raised: ["1: attempt to concatenate number with nil"],
+    });
+  });
+});
+
 describe("a define in a function that a store calls", () => {
   it("fails in the property that reads a local as the function's own code does, and keeps the properties that read none", (context) => {
     const text = [
