@@ -4,6 +4,7 @@ import {
   checkOfficialLuau,
   checkWithOfficialLuau,
   closeOfficialSession,
+  loadOfficialDefinitions,
   OfficialSession,
   type OfficialCheckResult,
   type OfficialSelector,
@@ -195,13 +196,13 @@ describe("flags and limits stay inside the case that sets them", () => {
   });
 
   test("the old solver is refused", () => {
+    const flags = { DebugLuauForceOldSolver: true };
     expect(
-      failureOf(() =>
-        checkWithOfficialLuau("local x = 1", {
-          flags: { DebugLuauForceOldSolver: true },
-        }),
-      ).message,
+      failureOf(() => checkWithOfficialLuau("local x = 1", { flags })).message,
     ).toContain("would run Luau's old solver");
+    expect(() => loadOfficialDefinitions("declare x: number", { flags })).toThrow(
+      "would run Luau's old solver",
+    );
     expect(changedFlags()).toEqual([]);
   });
 });
