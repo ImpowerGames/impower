@@ -95,3 +95,25 @@ test("typing the second operator reports it, and deleting it stores the value ag
 test.each(REPEATED)("both grammar engines read an operator %s alike", async (_name, body) => {
   expect(await compareEngines(DEFINES.gadget(body))).toEqual([]);
 });
+
+test.each([
+  ["a doubled `=`", "= = 5", "="],
+  ["a compound operator after `=`", "= += 5", "+="],
+])("a story line's assignment with %s is reported, and both grammar engines read it alike", async (_name, value, token) => {
+  const source = `scene start\n  & local x ${value}\n  Hello.\n  done\nend\n`;
+  expect(errorsOf(compileScript(source).program)).toEqual([[1, got(token)]]);
+  expect(await compareEngines(source)).toEqual([]);
+});
+
+test("an operator between a name and a table is reported, and the program is still made", () => {
+  const { program } = compileScript(DEFINES.style("  x = other = { a = 1 }\n"));
+  expect(errorsOf(program)).toEqual([[1, got("=")]]);
+  expect(fieldsOf(program, "style")).toEqual({ y: "2" });
+  expect(program.chunks == null).toBe(false);
+});
+
+test.each(["  += 5", "+= 5"])("a compound operator on the line after a finished value leaves the value: %j", (line) => {
+  const { program } = compileScript(DEFINES.gadget(`  x = 1\n${line}\n`));
+  expect(errorsOf(program).map(([at]) => at)).toEqual([2]);
+  expect(fieldsOf(program, "gadget")).toEqual({ x: "1", y: "2" });
+});

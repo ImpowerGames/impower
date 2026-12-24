@@ -495,7 +495,9 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
   return false;
 }
 
-const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
+const PROPERTY_OPERATORS: ReadonlySet<string> = new Set([
+  "LuauAssignmentOperator", "LuauRepeatedAssignmentOperator", "LuauPropertyColonOperation_begin",
+]);
 
 const LUAU_CANNOT_START = nodeNameSet([
   "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",

@@ -7343,6 +7343,7 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauSparkdownExplicitOperatorMissingOperand" }
+      - { include: "#LuauRepeatedAssignmentOperator" }
       - { include: "#LuauAssignmentOperator" }
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }

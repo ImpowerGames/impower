@@ -25611,6 +25611,9 @@
           "include": "#LuauSparkdownExplicitOperatorMissingOperand"
         },
         {
+          "include": "#LuauRepeatedAssignmentOperator"
+        },
+        {
           "include": "#LuauAssignmentOperator"
         },
         {

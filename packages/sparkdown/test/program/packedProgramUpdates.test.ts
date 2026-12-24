@@ -76,7 +76,6 @@ const COMPILES_WITHOUT_A_PROGRAM = [
   "fuzzed transaction 5",
   "fuzzed transaction 35",
   "fuzzed transaction 43",
-  "fuzzed transaction 89",
   "fuzzed transaction 94",
   "fuzzed transaction 129",
 ];
@@ -160,7 +159,7 @@ describe("an update applied to the previous packed program equals a fresh pack o
     expect(chain.rebuiltOtherwise).toBe(0);
     expect(strayBodyRows).toEqual([]);
     expect(chain.applied).toBe(TRANSACTIONS.length * 2 - COMPILES_WITHOUT_A_PROGRAM.length);
-    expect(chain.applied).toBe(1002);
+    expect(chain.applied).toBe(1003);
   }, 600_000);
 });
 
