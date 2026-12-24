@@ -1,0 +1,28 @@
+define gadget.mine {
+  hover {
+    size = 1
+    a.b = 1
+    a[1] = 1, width = 2
+    do
+      print(1)
+    end
+    for i = 1, 2 do
+      print(i)
+    end
+    if ring then print(1) else print(2) end
+    if ring then 1 else 2
+    return
+  }
+}
+define style.mine {
+  hover {
+    a.b =
+    width = 2
+    repeat
+      print(1)
+    until ring
+  }
+}
+scene start
+  Hello.
+end

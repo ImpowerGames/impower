@@ -7,8 +7,12 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import {
   type ConfigDefineKind,
   blockItemCandidates,
+  blockStatementLimit,
+  callsWithBlock,
   defineBody,
   defineMemberContent,
+  defineStatementLast,
+  isBlockStatement,
   isDefineMethodCall,
   isDefineStatementStart,
   parenKeyText,
@@ -24,6 +28,7 @@ import {
 import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   type AstExpr,
+  AstExprCall,
   AstExprGroup,
   AstExprTable,
   TableItemKind,
@@ -295,7 +300,7 @@ function reportDisallowedMethod<N extends SyntaxNodeLike>(
   reports?.at(methodError(reports.kind, name || "this method"), at.from, at.to);
 }
 
-function readTopLevelExtraMember<N extends SyntaxNodeLike>(
+function readIgnoredMember<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
   child: SyntaxNodeLike,
   contentTo: number,
@@ -325,10 +330,15 @@ function readTopLevelExtraMember<N extends SyntaxNodeLike>(
     const line = lineTextSpan(child.from, contentTo, ctx);
     if (line) {
       reports?.at(NOT_A_FIELD, line.from, line.to);
-      return skipSiblingThrough(child, line.to);
+      return untilConditionAfter(skipSiblingThrough(child, line.to));
     }
   }
   return child;
+}
+
+function untilConditionAfter(node: SyntaxNodeLike): SyntaxNodeLike {
+  const next = node.nextSibling;
+  return node.name === "LuauRepeatLoop" && next?.name === "LuauUntilCondition" ? next : node;
 }
 
 function readNestedListItem<N extends SyntaxNodeLike>(
@@ -344,11 +354,18 @@ function readNestedListItem<N extends SyntaxNodeLike>(
     reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
     return { next: ruleBlock.nextSibling, openLine: null };
   }
+  const candidates = blockItemCandidates(child);
+  const isStatement =
+    isBlockStatement(child) || (!reader.storesValues && (child.name === "LuauNewExpression" || callsWithBlock(child)));
+  const reading = isStatement ? null : (readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx));
+  if (isStatement || (!reader.storesValues && reading?.expr instanceof AstExprCall)) {
+    const last = defineStatementLast(child);
+    const read = readIgnoredMember(reader, child, blockStatementLimit(last) ?? child.parent!.to);
+    return { next: (read.to > last.to ? read : last).nextSibling, openLine: null };
+  }
   if (openLine !== null && openLine === ctx.lineNumber(child.from)) {
     reports?.unseparated(child as N);
   }
-  const candidates = blockItemCandidates(child);
-  const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
   let last = child;
   if (reading) {
     reports?.reading(reading.source.errors, child as N);
@@ -395,7 +412,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
       fields.push({ kind: "item", line: span, value: readConfigBlock(reader, child) });
       openLine = ctx.lineNumber(child.to);
     } else if (top && !isTrivia(child)) {
-      child = readTopLevelExtraMember(reader, child, content?.to ?? child.to);
+      child = readIgnoredMember(reader, child, content?.to ?? child.to);
       openLine = null;
     } else if (!top && !isTrivia(child)) {
       const step: { next: SyntaxNodeLike | null; openLine: number | null } = readNestedListItem(

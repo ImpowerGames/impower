@@ -83,9 +83,23 @@ export function luauStatementErrors(
   document: (() => string) | undefined = undefined,
   cache?: LuauDocumentCache,
   options: ReadOptions = {},
+  limit?: number,
 ): { errors: LuauStatementError[]; to: number; holdsStatement: boolean } {
   const docCache = cache ?? new LuauDocumentCache();
   const documentText = resolveDocumentText(node, read, document);
+  if (limit !== undefined) {
+    const own = readLuauStatementCandidate(node, documentText, from, limit, options, docCache);
+    const holdsStatement = own.root.body.length > 0;
+    if (own.errors.length === 0) return { errors: [], to: limit, holdsStatement };
+    const after = nextLuauToken(limit, documentText, documentText.length, docCache);
+    const errors = own.errors.map((error) => {
+      const found = locate(error, documentText, docCache);
+      if (!after || !GOT_EOF.test(found.message)) return found;
+      const message = found.message.replace(GOT_EOF, () => `got '${after.text}'`);
+      return { message, from: after.from, to: after.from + after.text.length };
+    });
+    return { errors, to: limit, holdsStatement };
+  }
   let lineEnd = endOfLine(Math.max(from, nodeEnd - 1), read);
   const bodyClose = defineBodyCloseFrom(node);
   for (;;) {
@@ -128,6 +142,9 @@ function defineBodyCloseFrom(node: SyntaxNode): number {
   }
   return Infinity;
 }
+
+// value-level: a reading error's message, naming the token it found
+const GOT_EOF = /got <eof>$/;
 
 const BLOCK_KEYWORD_PAST_END = /^Expected <eof>, got '(?:end|else|elseif|until)'$/;
 
