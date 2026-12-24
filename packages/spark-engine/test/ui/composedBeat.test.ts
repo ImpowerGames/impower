@@ -401,7 +401,7 @@ describe("composition, round 1 of PR #1865", () => {
 
     expect(batches(h.messages).filter((b: any) => b.time != null)).toHaveLength(2);
     const ui: any = h.game.module.ui;
-    expect(ui._realizationChange).toBeUndefined();
+    expect(ui.composer._realizationChange).toBeUndefined();
   });
 });
 
@@ -623,7 +623,7 @@ describe("the retirement path, round 3 of PR #1865", () => {
     ui.composeWait(new Promise(() => {}));
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
-    const exit = ui._compose.messages
+    const exit = ui.composer._compose.messages
       .flatMap((m: any) => flattenMessages([m]))
       .find((m: any) => m.method === "ui/animate" && m.params.effects[0]?.element === hudId);
     expect(exit).toBeTruthy();
@@ -728,7 +728,7 @@ describe("round 5 of PR #1865", () => {
     );
     expect(at).toBeGreaterThan(-1);
     expect(
-      ui._compose.messages
+      ui.composer._compose.messages
         .flatMap((m: any) => flattenMessages([m]))
         .some((m: any) => m.method === "ui/destroy" && m.params.element === hudId),
     ).toBe(false);
