@@ -23,5 +23,12 @@ describe.each(["mood", "constructor", "toString", "valueOf"])(
         offered([`${FOLDER}/imani.png`, `${FOLDER}/imani ${name}.happy.png`, `${FOLDER}/imani ${name}.sad default.png`]),
       ).toEqual([[name, ["sad", "happy"], "sad"]]);
     });
+
+    test("starts as is in a picture built from a folder of layers", () => {
+      const folder = `${FOLDER}/mia`;
+      const paths = [`${folder}/10 body.png`, `${folder}/20 head/10 ${name}.happy.png`, `${folder}/20 head/20 ${name}.sad.png`];
+      expect(imageStacks(paths)[0]!.pictures[0]!.vocabulary).toBeDefined();
+      expect(offered(paths)).toEqual([[name, [AS_IS, "happy", "sad"], AS_IS]]);
+    });
   },
 );
