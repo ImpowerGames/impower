@@ -1,5 +1,4 @@
 import { setStructField } from "../../program/StructDefinition";
-import { sameContextEntry } from "../syntax/contextEntries";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import type { StyleOrigins, StyleTable } from "../types/programTypes";
 import { amendedByAll, type TargetAmendments } from "./contextAmendments";
@@ -27,17 +26,7 @@ export function builtinBeneath(builtin: StyleTable, authored: StyleTable): Style
   return kept;
 }
 
-function sameStyles(before: StyleTable | undefined, after: StyleTable, same: (a: unknown, b: unknown) => boolean): boolean {
-  if (!before) return false;
-  const names = Object.keys(after);
-  const held = Object.keys(before);
-  return names.length === held.length && names.every((name, i) => held[i] === name && same(before[name], after[name]));
-}
-
-export function styleOriginsOf(
-  { builtin = {}, contributed, merged, amendmentsOf }: StyleSources,
-  before: StyleOrigins | undefined,
-): StyleOrigins {
+export function styleOriginsOf({ builtin = {}, contributed, merged, amendmentsOf }: StyleSources): StyleOrigins {
   const authored: StyleTable = {};
   let kept = builtin;
   for (const name of Object.keys(merged)) {
@@ -54,10 +43,5 @@ export function styleOriginsOf(
       delete kept[name];
     }
   }
-  kept = builtinBeneath(kept, authored);
-  const origins = {
-    builtin: sameStyles(before?.builtin, kept, (a, b) => a === b) ? before!.builtin : kept,
-    authored: sameStyles(before?.authored, authored, sameContextEntry) ? before!.authored : authored,
-  };
-  return before && origins.builtin === before.builtin && origins.authored === before.authored ? before : origins;
+  return { builtin: builtinBeneath(kept, authored), authored };
 }

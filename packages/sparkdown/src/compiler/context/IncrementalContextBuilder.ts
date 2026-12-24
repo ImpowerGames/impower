@@ -303,15 +303,12 @@ export class IncrementalContextBuilder {
     const merged = ownTable(draft, "style");
     const styleOrigins =
       merged &&
-      styleOriginsOf(
-        {
-          builtin: ownTable(sources.seed, "style"),
-          contributed: contributions.map((contribution) => ownTable(contribution, "style")),
-          merged,
-          amendmentsOf: (name) => targets.get(`style/${name}`),
-        },
-        memory?.styleOrigins,
-      );
+      styleOriginsOf({
+        builtin: ownTable(sources.seed, "style"),
+        contributed: contributions.map((contribution) => ownTable(contribution, "style")),
+        merged,
+        amendmentsOf: (name) => targets.get(`style/${name}`),
+      });
     const beside = this.assets(run, draft, sources, memory);
     this.implicitImages(run, draft);
     this.amend(run, draft, fromFiles, amendedFile);

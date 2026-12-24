@@ -62,4 +62,33 @@ describe("the built-in and authored styles of a program (#3602)", () => {
     expect(fields(authored["pill"])).toEqual({ color: "red", opacity: "1" });
     expect(authored["button"]).toMatchObject({ color: "red", opacity: "1" });
   });
+
+  test("one compiler taken through edits gives the same as a new one after each", () => {
+    const red = `define style.button {\n  background_color = "red"\n}\n`;
+    const emptied = `define style.speakerinfo {\n  gap = ""\n}\n`;
+    const texts = [
+      red,
+      `${red}define character.zed {\n  name = "Zed"\n}\n`,
+      red.replace("red", "blue"),
+      `override style.button {\n  (@hovered) {\n    opacity = 1\n  }\n}\n`,
+      `replace style.button {\n  color = "red"\n}\n`,
+      emptied,
+      emptied + red,
+      red,
+      "",
+    ];
+    let written = scene("Hello.");
+    const story = programCompiler({ [MAIN_URI]: written }, { seedBuiltinsIntoStory: true });
+    story.compile();
+    texts.forEach((text, i) => {
+      const lines = written.split("\n");
+      const end = { line: lines.length - 1, character: lines.at(-1)!.length };
+      written = text + scene("Hello.");
+      story.compiler.updateDocument({
+        textDocument: { uri: MAIN_URI, version: i + 2 },
+        contentChanges: [{ range: { start: { line: 0, character: 0 }, end }, text: written }],
+      });
+      expect(originsOf(story.compile().program), text).toEqual(originsOf(compile(text)));
+    });
+  });
 });
