@@ -155,7 +155,7 @@ export const DEFINITION_HEADERS: StatementValidator<NodeView, DefinitionFact> = 
   name: "definition-headers",
   items: { nodes: AMENDMENT_NODES },
   check(node, _read, emit) {
-    if (amendKeywordNode(node)) return [];
+    if (node.parent || amendKeywordNode(node)) return [];
     const keyword = ownKeywordNode(node) as NodeView | undefined;
     const fact = keyword ? keywordFact(node, keyword) : defineFact(node);
     if (fact) emit(`${fact.kind}\u0000${fact.name}`, fact);

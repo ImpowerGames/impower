@@ -202,6 +202,45 @@ describe("a declaration that warns compiles as it did", () => {
   });
 });
 
+describe("a definition the program drops for its place", () => {
+  const STYLE = "define style.x {\n  opacity = 0.5\n}\n";
+  const LAYOUT = 'layout hud {\n  text "x"\n}\n';
+  const BUILTIN = "define style.dialogue {\n  opacity = 0.5\n}\n";
+  const inDefine = (text: string) => `define style.y {\n${text}}\n`;
+  const inBlock = (text: string) => `define style.y {\n  (> text) {\n${text}}\n}\n`;
+  const FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+
+  test.each([
+    ["a style in a define", inDefine(STYLE), STYLE],
+    ["a style in a block of a define", inBlock(STYLE), STYLE],
+    ["a layout in a define", inDefine(LAYOUT), LAYOUT],
+    ["two styles in a define", inDefine(STYLE + STYLE), ""],
+    ["a built-in name in a define", inDefine(BUILTIN), ""],
+    ["a built-in name in a block of a define", inBlock(BUILTIN), ""],
+  ])("%s keeps only its own error, and is not an earlier definition", (_place, dropped, later) => {
+    const program = compile(dropped + later);
+    expect(redefinitions(program)).toEqual([]);
+    expect(warningsOf(program)).toEqual([]);
+    expect(new Set(errorsOf(program).map(([, message]) => message))).toEqual(new Set([FIELD]));
+  });
+
+  test.each([
+    ["a function", `function f()\n${STYLE}end\n`],
+    ["a table", `store s = {\n${STYLE}}\n`],
+    ["an `if` of a scene", `scene other\n  if true then\n${STYLE}  end\nend\n`],
+    ["a loop of a scene", `scene other\n  while false do\n${STYLE}  end\nend\n`],
+  ])("one in %s is not an earlier definition", (_place, dropped) => {
+    expect(compile(dropped).context?.["style"]?.["x"]).toBeUndefined();
+    expect(redefinitions(compile(dropped + STYLE))).toEqual([]);
+  });
+
+  test("one written straight in a scene still defines, so a later one is a redefinition", () => {
+    const placed = `scene other\n${STYLE}end\n`;
+    expect(compile(placed).context?.["style"]?.["x"]).toMatchObject({ opacity: "0.5" });
+    expect(redefinitions(compile(placed + STYLE))).toHaveLength(1);
+  });
+});
+
 describe("the reports follow an edit as a cold compile gives them", () => {
   const session = (texts: Texts) => {
     const { compiler, compile: run } = programCompiler(texts, { seedBuiltinsIntoStory: true });
@@ -252,6 +291,12 @@ describe("the reports follow an edit as a cold compile gives them", () => {
     expect(edit(MAIN_URI, "\n\noverride color.red {\n}\n", 'layout main {\n  text "x"\n}\n')).toHaveLength(1);
     expect(edit(OTHER_URI, "store a = 1\n", 'layout main {\n  text "y"\n}\n')).toHaveLength(2);
     expect(edit(MAIN_URI, 'layout main {\n  text "x"\n}\n', "")).toHaveLength(1);
+  });
+
+  test("moving a definition into another's block and out again", () => {
+    const { edit } = session({ [MAIN_URI]: `define style.y {\n}\ndefine style.x {\n}\n${SCENE}`, [OTHER_URI]: "define style.x {\n}\n" });
+    expect(edit(MAIN_URI, "define style.y {\n}\ndefine style.x {\n}\n", "define style.y {\ndefine style.x {\n}\n}\n")).toEqual([]);
+    expect(edit(MAIN_URI, "define style.y {\ndefine style.x {\n}\n}\n", "define style.y {\n}\ndefine style.x {\n}\n")).toHaveLength(1);
   });
 
   test("an edit that touches no declaration compares no definition again", () => {
