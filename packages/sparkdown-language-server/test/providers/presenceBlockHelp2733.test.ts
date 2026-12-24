@@ -71,7 +71,7 @@ describe("editor help for @initial, @show and @hide (#2733)", () => {
     expect(initial?.value).toContain("the instant it appears");
     expect(initial?.value).toContain("StyleProps.md#appearing-and-leaving");
     expect((await hoverOn(FRAME, "@show"))?.value).toContain("only while an element is arriving");
-    expect((await hoverOn(FRAME, "@hide"))?.value).toContain("stays in place until that motion ends");
+    expect((await hoverOn(FRAME, "@hide"))?.value).toContain("keeps its size and its place until that motion ends");
     expect(initial?.value).toContain("a `with` clause plays its animation beside them");
     expect(initial?.value).toContain("so may an `image`");
   });

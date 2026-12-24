@@ -116,7 +116,7 @@ describe("a prop with a binding prefix before a call", () => {
   test.each(["{f(2)}+", "{{f(2)}}+", "{1}+", "`{f(2)}`+"])("`%s…` lowers at depth seven as at depth one", (prefix) => {
     const lower = (d: number) => {
       const { program } = programCompiler({ [MAIN_URI]: source(`text #x=${prefix}${wrap(d, "1")}`) }).compile();
-      return strip((program as any).sparkle?.views?.first);
+      return strip((program as any).sparkle?.layouts?.first);
     };
     expect(collapse(lower(7), 7)).toBe(lower(1));
   });
@@ -124,7 +124,7 @@ describe("a prop with a binding prefix before a call", () => {
   test("`{f(2)}+f(…)` is a binding at every depth", () => {
     for (const d of [1, 7]) {
       const { program } = programCompiler({ [MAIN_URI]: source(`text #x={f(2)}+${wrap(d, "1")}`) }).compile();
-      const text = (program as any).sparkle.views.first.children[0].children[0];
+      const text = (program as any).sparkle.layouts.first.children[0].children[0];
       expect(text.props.x.kind).toBe("binding");
       expect(text.props.x.binding.source).toBe("{f(2)}");
     }
@@ -139,7 +139,7 @@ describe("an event operator after a call", () => {
     for (const d of [1, 7]) {
       const { program } = programCompiler({ [MAIN_URI]: formatted(d) }).compile();
       const errors = Object.values(program.diagnostics ?? {}).flat().filter((x: any) => x.severity === 1);
-      const button = (program as any).sparkle.views.first.children[0].children[0];
+      const button = (program as any).sparkle.layouts.first.children[0].children[0];
       expect(errors).toEqual([]);
       expect(button.classes).toEqual(["wide"]);
       expect(button.content).toEqual([{ kind: "literal", text: "Over" }]);

@@ -4,7 +4,7 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 
 const URI = "file://proj/main.sd";
 
-const VIEWS = `screen main {
+const LAYOUTS = `screen main {
 }
 layout inventory in main {
   text "Bag"
@@ -12,7 +12,7 @@ layout inventory in main {
 `;
 
 function issuesOn(line: string): string[] {
-  const source = `${VIEWS}\nscene start\n  ${line}\n  Hello.\nend\n`;
+  const source = `${LAYOUTS}\nscene start\n  ${line}\n  Hello.\nend\n`;
   const lineIndex = source.split("\n").findIndex((text) => text === `  ${line}`);
   const compiler = new SparkdownCompiler();
   compiler.configure({

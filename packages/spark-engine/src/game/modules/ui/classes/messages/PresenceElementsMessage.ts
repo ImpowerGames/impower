@@ -9,6 +9,9 @@ export interface PresenceElementsParams {
     element: string;
     presence: PresenceMotion;
     arrival?: number;
+    lifts?: boolean;
+    removed?: boolean;
+    returns?: boolean;
   }[];
 }
 

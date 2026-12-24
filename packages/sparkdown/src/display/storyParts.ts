@@ -415,7 +415,7 @@ const recordOf = (value: unknown): Record<string, unknown> | undefined =>
 
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
-const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "view", "load", "cutscene", "audio", "text"]);
+const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "layout", "load", "cutscene", "audio", "text"]);
 
 export function canonicalTag(value: unknown): CompiledTag | undefined {
   if (!isRecord(value) || typeof value["name"] !== "string") return undefined;
@@ -579,7 +579,7 @@ export function compileDirective(reading: DirectiveReading): CompiledDirective {
   const withs = owners.withs.flatMap((entry): CompiledWith[] =>
     entry.name ? [{ name: entry.name.text, clauses: clauseValues(entry.clauses) }] : [],
   );
-  const navigates = kind === "view" && reading.destination !== undefined;
+  const navigates = kind === "layout" && reading.destination !== undefined;
   return {
     kind,
     ...(reading.control ? { control: reading.control.text } : {}),

@@ -89,10 +89,14 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
   await flushMicrotasks(30);
 }
 
-const HIDES_AFTER_WORDS = SOURCE.replace(
+const HIDES_AFTER_WORDS = `define style.action {
+  (@initial) { opacity = 0 }
+}
+
+${SOURCE.replace(
   "[[hide portrait with fadeout over 0.5s]] Bye.",
   "Bye. [[hide portrait with fadeout over 0.5s]]",
-);
+)}`;
 
 async function exiting(opts: { holdPresence?: boolean } = {}, source = SOURCE) {
   const h = createHarness(source, 0, {

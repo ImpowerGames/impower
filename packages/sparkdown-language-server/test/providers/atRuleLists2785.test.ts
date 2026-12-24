@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 const MAIN = "file:///proj/main.sd";
 
-const VIEWS = `layout hud {
+const LAYOUTS = `layout hud {
   frame {
     text "HUD"
   }
@@ -20,10 +20,10 @@ const compile = (text: string) => {
 };
 
 beforeAll(() => {
-  compile(VIEWS);
+  compile(LAYOUTS);
 }, 60_000);
 
-const keyed = (selector: string) => `${VIEWS}
+const keyed = (selector: string) => `${LAYOUTS}
 define style.frame {
   (${selector}) {
     opacity = 1

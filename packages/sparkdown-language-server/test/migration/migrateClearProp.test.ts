@@ -12,9 +12,9 @@ import {
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { BUILTINS_PRELUDE_SOURCE as BUILTINS } from "@impower/sparkdown/src/compiler/builtins";
 
-const EXCHANGE_VIEW = /^layout exchange [\s\S]*?\n}\n/m;
+const EXCHANGE_LAYOUT = /^layout exchange [\s\S]*?\n}\n/m;
 
-const BUILTINS_CLEARED_EACH_LINE = BUILTINS.replace(EXCHANGE_VIEW, "");
+const BUILTINS_CLEARED_EACH_LINE = BUILTINS.replace(EXCHANGE_LAYOUT, "");
 
 const ROOT = resolve(__dirname, "../../../..");
 const SCRIPT = join(ROOT, "scripts/migrate-clear-prop.mjs");
@@ -63,7 +63,7 @@ function compile(text: string): any {
   return compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } }).program;
 }
 
-function elementKeysOutsideStreams(view: Record<string, any>): { keys: Set<string>; emptied: Set<string> } {
+function elementKeysOutsideStreams(layout: Record<string, any>): { keys: Set<string>; emptied: Set<string> } {
   const keys = new Set<string>();
   const emptied = new Set<string>();
   const walk = (node: Record<string, any>, path: string[]) => {
@@ -81,13 +81,13 @@ function elementKeysOutsideStreams(view: Record<string, any>): { keys: Set<strin
       if (value && typeof value === "object") walk(value, here);
     }
   };
-  walk(view, []);
+  walk(layout, []);
   return { keys, emptied };
 }
 
 function unwrittenRuleTargetsOutsideStreams(program: any, kind: string, name: string): string[] {
   const emptied = new Set<string>();
-  for (const bodyKind of ["view", "screen"]) {
+  for (const bodyKind of ["layout", "screen"]) {
     for (const [bodyName, body] of Object.entries<any>(program.context?.[bodyKind] ?? {})) {
       if (!bodyName.startsWith("$") && body) {
         for (const key of elementKeysOutsideStreams(body).emptied) emptied.add(key);
@@ -98,7 +98,7 @@ function unwrittenRuleTargetsOutsideStreams(program: any, kind: string, name: st
   return [...keys].filter((key) => emptied.has(key)).sort();
 }
 
-function clearMarkTargets(view: Record<string, any>): string[] {
+function clearMarkTargets(layout: Record<string, any>): string[] {
   const targets = new Set<string>();
   const walk = (node: Record<string, any>) => {
     for (const [key, value] of Object.entries(node)) {
@@ -107,13 +107,13 @@ function clearMarkTargets(view: Record<string, any>): string[] {
       walk(value);
     }
   };
-  walk(view);
+  walk(layout);
   return [...targets].sort();
 }
 
-function bodyNames(text: string): ["view" | "screen", string][] {
+function bodyNames(text: string): ["layout" | "screen", string][] {
   const names = [...text.matchAll(/^(layout|screen) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
-    (m) => [m[1] === "screen" ? "screen" : "view", m[2]] as ["view" | "screen", string],
+    (m) => [m[1], m[2]] as ["layout" | "screen", string],
   );
   expect(names.length).toBeGreaterThan(0);
   return names;
@@ -140,7 +140,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
   });
 
   test("each codemod leaves its own output unchanged", { timeout: 120_000 }, () => {
-    const sd = readFileSync(join(FIXTURES, "expected/views.sd"), "utf8");
+    const sd = readFileSync(join(FIXTURES, "expected/layouts.sd"), "utf8");
     const md = readFileSync(join(FIXTURES, "expected/nested/guide.md"), "utf8");
     const script = readFileSync(join(FIXTURES, "expected/embedded.ts"), "utf8");
     expect(migrateClearProp(sd)).toEqual({ text: sd, migrated: 0 });
@@ -148,7 +148,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(migrateScriptClearProp(script, ts)).toEqual({ text: script, migrated: 0 });
   });
 
-  test("the built-in views are the migration of themselves without #clear", { timeout: 120_000 }, () => {
+  test("the built-in layouts are the migration of themselves without #clear", { timeout: 120_000 }, () => {
     expect(BUILTINS_CLEARED_EACH_LINE).not.toBe(BUILTINS);
     const unmigrated = BUILTINS_CLEARED_EACH_LINE.replace(/ #clear\b/g, "");
     expect(unmigrated).not.toBe(BUILTINS_CLEARED_EACH_LINE);
@@ -157,10 +157,10 @@ describe("scripts/migrate-clear-prop.mjs", () => {
 
   test.each([
     [
-      "the fixture views and screens",
-      readFileSync(join(FIXTURES, "input/views.sd"), "utf8").replace(/^component card[\s\S]*?\n}\n/, ""),
+      "the fixture layouts and screens",
+      readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8").replace(/^component card[\s\S]*?\n}\n/, ""),
     ],
-    ["the built-in views", BUILTINS_CLEARED_EACH_LINE.replace(/ #clear\b/g, "")],
+    ["the built-in layouts", BUILTINS_CLEARED_EACH_LINE.replace(/ #clear\b/g, "")],
   ])("adds #clear exactly where the unwritten rule empties outside streams, in %s", { timeout: 300_000 }, (_, source) => {
     const before = compile(source);
     const migrated = migrateClearProp(source);
@@ -181,8 +181,8 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(compared).toBe(migrated.migrated);
   });
 
-  test("marks an element inside a component definition only by a name a view or screen empties", () => {
-    const source = readFileSync(join(FIXTURES, "input/views.sd"), "utf8");
+  test("marks an element inside a component definition only by a name a layout or screen empties", () => {
+    const source = readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8");
     const component = source.slice(source.indexOf("component card"), source.indexOf("screen menu"));
     expect(component).toContain("heading {\n    text\n  }");
     expect(migrateClearProp(source).text).toContain(component.replace("heading {", "heading #clear {"));
@@ -191,7 +191,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
   });
 
   test("leaves a stream's templates as written while marking the elements beside it", () => {
-    const source = readFileSync(join(FIXTURES, "input/views.sd"), "utf8");
+    const source = readFileSync(join(FIXTURES, "input/layouts.sd"), "utf8");
     const chat = source.slice(source.search(/^layout chat/m), source.lastIndexOf("scene start"));
     const migrated = migrateClearProp(chat);
     expect(migrated.text).toContain("heading #clear { text }");
@@ -283,7 +283,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(readFileSync(join(dir, "main.sd"), "utf8")).toBe("layout main {\n  banner #clear { text }\n}\n");
   });
 
-  test("marks an element inside a component by a name a view empties", () => {
+  test("marks an element inside a component by a name a layout empties", () => {
     const source = [
       "component banner {",
       "  frame {",
@@ -306,9 +306,9 @@ describe("scripts/migrate-clear-prop.mjs", () => {
   });
 
   test.each([
-    ["component", "component"],
-    ["layout", "layout"],
-  ])("marks an element in a script literal that holds only a %s, by a shared name", (_kind, keyword) => {
+    "component",
+    "layout",
+  ])("marks an element in a script literal that holds only a %s, by a shared name", (keyword) => {
     const script = `export const CARD = \`${keyword} card {\n  frame {\n    title { title_background }\n  }\n}\n\`;\n`;
     expect(migrateScriptClearProp(script, ts, "card.ts", new Set(["title"]))).toEqual({
       text: script.replace("title {", "title #clear {"),
@@ -317,7 +317,7 @@ describe("scripts/migrate-clear-prop.mjs", () => {
     expect(migrateScriptClearProp(script, ts, "card.ts")).toEqual({ text: script, migrated: 0 });
   });
 
-  test("marks an element by a name the built-in views empty, and keeps each target's names to itself", { timeout: 120_000 }, () => {
+  test("marks an element by a name the built-in layouts empty, and keeps each target's names to itself", { timeout: 120_000 }, () => {
     const first = mkdtempSync(join(tmpdir(), "migrate-clear-prop-test-"));
     const second = mkdtempSync(join(tmpdir(), "migrate-clear-prop-test-"));
     scratch.push(first, second);

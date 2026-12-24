@@ -139,7 +139,7 @@ export const stylePictureTypingAt = (
   }
   const inline = match[1] === "#";
   const inside = inline
-    ? leftStack.some((node) => node.name === "LuauView" || node.name === "LuauScreen" || node.name === "LuauComponent")
+    ? leftStack.some((node) => node.name === "LuauLayout" || node.name === "LuauScreen" || node.name === "LuauComponent")
     : configKindAt(leftStack, read) === "style";
   if (!inside || leftStack.some((node) => /Closure|Interpolat|CallArguments/.test(node.name))) {
     return undefined;

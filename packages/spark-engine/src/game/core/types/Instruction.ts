@@ -1,4 +1,4 @@
-import type { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import type { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { TextEffectApplication } from "@impower/sparkdown/src/compiler/types";
 
 export interface IInstruction {
@@ -91,7 +91,7 @@ export interface AudioInstruction extends IInstruction {
 }
 
 export interface LayoutInstruction extends IInstruction {
-  control: ViewVerb;
+  control: LayoutVerb;
   name: string;
   carry?: (string | number | null)[];
   /** For `navigate` (`[[navigate <screen> to <layout>]]`): the screen to route

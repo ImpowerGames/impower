@@ -53,7 +53,7 @@ const insideQuotes = (text: string) => {
 
 const VAR_NAMES = /\bvar\(\s*(__[\p{L}\p{N}_-]*)(?=\s*(?:[,)]|$))/gu;
 
-const SPARKLE_BODIES = new Set(["LuauView", "LuauScreen", "LuauComponent"]);
+const SPARKLE_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
 
 const VALUE_HOST_KINDS: ReadonlySet<string> = new Set(["style", "theme", "animation"]);
 
@@ -183,7 +183,7 @@ const getCustomPropertyNames = (program: SparkProgram | undefined): CustomProper
   }
   const sparkle = program?.sparkle;
   for (const [kind, bodies] of [
-    ["layout", sparkle?.views],
+    ["layout", sparkle?.layouts],
     ["screen", sparkle?.screens],
     ["component", sparkle?.components],
   ] as const) {

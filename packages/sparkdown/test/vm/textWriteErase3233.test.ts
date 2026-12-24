@@ -162,7 +162,7 @@ describe("text directive parts transport through the binary program and VM (#323
     expect(rows).toEqual([[{ kind: "text", text: "(write location Beach)" }]]);
   });
 
-  test("incrementally re-lowers text directives when a view element is added or removed", () => {
+  test("incrementally re-lowers text directives when a layout element is added or removed", () => {
     const readDirectives = (root: ReturnType<typeof programSession>["root"]) => {
       const story = new ProgramStory(root);
       const parts: StoryPart[] = [];

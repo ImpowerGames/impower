@@ -26,7 +26,7 @@ const compile = (text: string, seed: boolean) => {
   return { program: result.program, messages: messages(result.program) };
 };
 
-const VIEW = `layout loading {
+const LAYOUT = `layout loading {
   loadingbackdrop
   loadingcontent {
     text "Loading {game.loading.name}... {game.loading.percent}% ahead {config.assets.predict_distance}"
@@ -58,7 +58,7 @@ describe("references to builtin defines", () => {
     ["seeded", true],
     ["unseeded", false],
   ])("compile clean when the builtins are %s", (_label, seed) => {
-    const { program, messages } = compile(VIEW, seed);
+    const { program, messages } = compile(LAYOUT, seed);
     expect(program.chunks).toBeTruthy();
     expect(messages.filter((m) => m.includes("Cannot find"))).toEqual([]);
   });
