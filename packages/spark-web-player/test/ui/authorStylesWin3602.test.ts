@@ -10,11 +10,10 @@ import type { Look } from "./harness/styleRanksPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
 interface StyleRanks {
-  boot(source: string, css: string, width: number, height: number, plays?: boolean): Promise<void>;
+  boot(source: string, css: string, width: number, height: number): Promise<void>;
   run(frames: number): Promise<void>;
   play(frames: number): Promise<void>;
   until(selector: string): Promise<void>;
-  open(name: string): Promise<void>;
   click(): Promise<void>;
   look(selector: string): Look | undefined;
   inline(selector: string): string[];
@@ -275,6 +274,54 @@ end
       expect([button.after, button.afterShown]).toEqual(['"★"', "1"]);
       const link = await look(page, ".marked");
       expect([link.before, opacityOf(link)]).toEqual(['"★"', TINT_OFF]);
+    });
+  }, 120_000);
+});
+
+describe("a hovered field, which cannot hold a tint", () => {
+  const FIELDS = `layout main {
+  column #padding=40 #gap=30 {
+    input.field #placeholder="Name"
+    textarea.area #placeholder="Notes"
+    dropdown.pick {
+      option "One"
+    }
+    input.fileinput #type="file"
+    slider.level
+  }
+}
+scene start
+  Hello.
+end
+`;
+
+  test("shows an outline on a text field, a text area, a dropdown and the button of a file field", async () => {
+    await showing(FIELDS, DESKTOP, async (page) => {
+      for (const selector of [".field", ".area", ".pick"]) {
+        expect((await look(page, selector)).outline, selector).toMatch(/^none /);
+        await page.hover(`#game-ui ${selector}`);
+        expect((await look(page, selector)).outline, selector).toMatch(/^solid /);
+      }
+      const button = () =>
+        page.evaluate(() => getComputedStyle(document.querySelector("#game-ui .fileinput")!, "::file-selector-button").outlineStyle);
+      expect(await button()).toBe("none");
+      await page.hover("#game-ui .fileinput");
+      expect([(await look(page, ".fileinput")).outline.split(" ")[0], await button()]).toEqual(["none", "solid"]);
+    });
+  }, 120_000);
+
+  test("changes the look of a slider's thumb", async () => {
+    await showing(FIELDS, DESKTOP, async (page) => {
+      const slider = page.locator("#game-ui .level");
+      const box = (await slider.boundingBox())!;
+      const picture = async () => {
+        await look(page, ".level");
+        return (await page.screenshot({ clip: { x: box.x, y: box.y - 20, width: box.width, height: box.height + 40 } })).toString("base64");
+      };
+      const rest = await picture();
+      expect(await picture()).toBe(rest);
+      await slider.hover();
+      expect(await picture()).not.toBe(rest);
     });
   }, 120_000);
 });

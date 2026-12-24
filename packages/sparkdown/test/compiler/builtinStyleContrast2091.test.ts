@@ -190,6 +190,18 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
     expect(under.filter((r) => r.ratio < 4.5)).toEqual([]);
   });
 
+  test("every hover and pressed tint is written the same", () => {
+    const tints = all
+      .filter((p) => p.path.endsWith(` ${TINT}`))
+      .map(({ style, path }) => {
+        const [holder] = TINT.split(" @before");
+        const inner = path.slice(style.length + 1, -TINT.length).trim();
+        return (inner ? styles[style][inner] : styles[style])[holder!];
+      });
+    expect(tints).toHaveLength(6);
+    for (const tint of tints) expect(tint).toEqual(tints[0]);
+  });
+
   test("each exclusion still matches a builtin background", () => {
     const unused = TEXTLESS.filter((t) => !all.some((p) => {
       const background = parseColor(p.background, p.ink);

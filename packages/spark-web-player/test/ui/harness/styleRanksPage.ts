@@ -15,7 +15,6 @@ export interface Look {
   size: string;
   position: string;
   display: string;
-  shadow: string;
   outline: string;
   tint: string;
   tintSize: [number, number];
@@ -53,7 +52,6 @@ function look(selector: string): Look | undefined {
     size: style.fontSize,
     position: style.position,
     display: style.display,
-    shadow: style.boxShadow,
     outline: `${style.outlineStyle} ${style.outlineWidth}`,
     tint: `${before.backgroundColor} ${before.opacity}`,
     tintSize: [side(["width", "border-left-width", "border-right-width"]), side(["height", "border-top-width", "border-bottom-width"])],
@@ -93,14 +91,13 @@ async function until(selector: string): Promise<void> {
   await run(3);
 }
 
-async function boot(source: string, css: string, width: number, height: number, plays = true): Promise<void> {
+async function boot(source: string, css: string, width: number, height: number): Promise<void> {
   player = await bootPlayer(
     source,
     css,
     `position: relative; width: ${width}px; height: ${height}px; background: #000;`,
     undefined,
     () => performance.now(),
-    plays,
   );
   const choose = player.ui.chooseSettledPictures.bind(player.ui);
   player.ui.chooseSettledPictures = (...args: unknown[]) => {
@@ -113,12 +110,6 @@ async function boot(source: string, css: string, width: number, height: number, 
   await run(20);
 }
 
-async function open(name: string): Promise<void> {
-  void player.game.module.ui.openLayout(name);
-  await flush(30);
-  await run(20);
-}
-
 async function click(): Promise<void> {
   player.game._coordinator?.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
   await flush();
@@ -127,18 +118,13 @@ async function click(): Promise<void> {
 const inline = (selector: string): string[] =>
   Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`), (el) => el.style.cssText);
 
-const sheets = (): string[] => Array.from(document.querySelectorAll("#game-ui style"), (el) => el.textContent ?? "");
-
 (window as unknown as { styleRanks: unknown }).styleRanks = {
   boot,
   run,
   play,
   until,
-  open,
   click,
   look,
   inline,
-  sheets,
   chosen: () => chosen,
-  player: () => player,
 };
