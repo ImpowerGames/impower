@@ -15,13 +15,14 @@ const NOCHECK: string[] = [];
 
 interface Project {
   frontMatter?: string;
+  keyword?: string;
   config?: string;
   luau?: string;
 }
 
 async function compile(project: Project): Promise<SparkProgram> {
   const lines: string[] = [];
-  if (project.frontMatter !== undefined) lines.push("---", "title: Modes", `typecheck: ${project.frontMatter}`, "---", "");
+  if (project.frontMatter !== undefined) lines.push("---", "title: Modes", `${project.keyword ?? "typecheck"}: ${project.frontMatter}`, "---", "");
   if (project.config !== undefined) lines.push("define config.typecheck {", `  mode = "${project.config}"`, "}", "");
   if (project.luau !== undefined) lines.push('run "helper"');
   else lines.push("local x: string = 1", "& missing()");
@@ -106,6 +107,17 @@ describe("type checking modes", () => {
     expect(typeWarnings(await compile({ frontMatter: "strict" }), MAIN)).toEqual(STRICT);
     expect(typeWarnings(await compile({ frontMatter: "nocheck" }), MAIN)).toEqual(NOCHECK);
     expect(typeWarnings(await compile({ frontMatter: "nonstrict" }), MAIN)).toEqual(NONSTRICT);
+  });
+
+  test.each(["Typecheck", "TYPECHECK", "typeCheck"])("the front matter keyword is read in any case: %s", async (keyword) => {
+    expect(typeWarnings(await compile({ keyword, frontMatter: "strict" }), MAIN)).toEqual(STRICT);
+    expect(typeWarnings(await compile({ keyword, config: "strict", frontMatter: "nocheck" }), MAIN)).toEqual(NOCHECK);
+
+    const unknown = await compile({ keyword, config: "strict", frontMatter: "bogus" });
+    expect(modeWarnings(unknown)).toEqual([
+      { at: `${MAIN}:2:11-2:16`, message: 'Unknown type checking mode "bogus"; the modes are "nonstrict", "strict", "nocheck"' },
+    ]);
+    expect(typeWarnings(unknown, MAIN)).toEqual(STRICT);
   });
 
   test("a .luau file's first line selects strict and no-check", async () => {

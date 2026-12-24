@@ -20,11 +20,6 @@ const LOCAL_OR_CONST: ReadonlySet<string> = new Set(["local", "const"]);
 
 export const LOCAL_SCOPE_NODES = {
   functionLike: nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition", "LuauFunctionTypeDeclaration"]),
-  parameterOwnerContents: nodeNameSet([
-    "LuauFunctionDefinition_content",
-    "LuauMethodDefinition_content",
-    "LuauFunctionTypeDeclaration_content",
-  ]),
   parameterOwners: nodeNameSet([
     "LuauFunctionDefinition",
     "LuauMethodDefinition",
@@ -33,6 +28,7 @@ export const LOCAL_SCOPE_NODES = {
     "Scene",
     "Branch",
   ]),
+  sections: nodeNameSet(["Scene", "Branch"]),
   constScopes: nodeNameSet([
     "LuauFunctionDefinition",
     "LuauMethodDefinition",
@@ -128,6 +124,10 @@ const UNION_LINE_BRIDGE: ReadonlySet<string> = new Set([
 
 const FUNCTION_PARAMETERS = nodeNameSet(["LuauFunctionParameters"]);
 const FUNCTION_DEFINITIONS = nodeNameSet(["LuauFunctionDefinition"]);
+const PARAMETER_LIST_OWNERS = new Set([
+  ...LOCAL_SCOPE_NODES.parameterOwners,
+  ...nodeNameSet(["LuauExternalDeclaration"]),
+]);
 
 const getSectionEnd = (tree: Tree, definition: Node) => {
   let statement: Node = definition;
@@ -274,23 +274,24 @@ export const getParameterScope = (
 ): LocalScope | null | undefined => {
   const name = tree.resolveInner(from, 1) as Node;
   const parameters: Node | null = ancestorMatching(name, FUNCTION_PARAMETERS);
-  const owner = parameters?.parent;
-  if (
-    !parameters ||
-    !owner ||
-    !LOCAL_SCOPE_NODES.parameterOwnerContents.has(owner.name)
-  ) {
+  const owner: Node | null = ancestorMatching(parameters ?? undefined, PARAMETER_LIST_OWNERS);
+  if (!parameters || !owner || LOCAL_SCOPE_NODES.sections.has(owner.name)) {
     return undefined;
   }
-  if (!inCursorScript) {
+  const content = owner.getChild(`${owner.name}_content`);
+  if (!inCursorScript || !content || owner.name === "LuauExternalDeclaration") {
     return null;
   }
-  const returnType = owner.getChild("LuauFunctionReturnType");
+  if (owner.name === "LuauComponent") {
+    const braces = content.getChild("LuauSparkleBraceBody")?.getChild("LuauSparkleBraceBody_content");
+    return braces ? { from: braces.from, to: braces.to } : null;
+  }
+  const returnType = content.getChild("LuauFunctionReturnType");
   const headerEnd = returnType
     ? returnType.from + read(returnType.from, returnType.to).trimEnd().length
     : parameters.to;
-  const body = owner.getChild("LuauFunctionBody");
+  const body = content.getChild("LuauFunctionBody");
   return body
     ? { from: Math.min(body.from, headerEnd), to: body.to }
-    : { from: headerEnd, to: owner.to };
+    : { from: headerEnd, to: content.to };
 };
