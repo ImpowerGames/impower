@@ -161,14 +161,7 @@ export class ProgramView {
   }
 
   isFunctionFlow(flow: string): boolean {
-    const kind = ownEntry(this._program?.sceneAssets, flow)?.kind;
-    if (kind) {
-      return kind === "function";
-    }
-    return (
-      Boolean(ownEntry(this._program?.functionLocations, flow)) ||
-      flow.startsWith("__")
-    );
+    return this.root.isFunctionNamed(flow);
   }
 
   sceneOf(address: ProgramAddress | null | undefined): string | null {

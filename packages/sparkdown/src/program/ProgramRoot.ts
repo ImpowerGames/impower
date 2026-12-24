@@ -250,6 +250,14 @@ export class ProgramRoot {
     return symbol === undefined ? undefined : this.flow(symbol);
   }
 
+  isFunctionNamed(name: string): boolean {
+    const symbol = this.table.symbolIds.get(name);
+    return (
+      symbol !== undefined &&
+      (this.flow(symbol)?.kind ?? this.kindOf(symbol)) === SymbolKind.Function
+    );
+  }
+
   sequence(id: number): SequenceRow | undefined {
     return this.parts.sequences.get(id);
   }

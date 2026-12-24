@@ -92,10 +92,31 @@ describe("a program view's flows", () => {
   test("tell a function from a scene, and a jump away from the story's start", () => {
     const view = viewOf();
     expect(view.isFunctionFlow("pay")).toBe(true);
-    expect(view.isFunctionFlow("__generated")).toBe(true);
     expect(view.isFunctionFlow("vault")).toBe(false);
     expect(view.jumpEndsTunnelAtBase(addressOn(view, "In the vault."))).toBe(true);
     expect(view.jumpEndsTunnelAtBase(addressOn(view, "From start."))).toBe(false);
+  });
+
+  test("tell a function from a scene by what each declares, whatever their names (I-4118)", () => {
+    const source = [
+      "function __pay()",
+      "  return 1",
+      "end",
+      "",
+      "scene start",
+      "  Hi.",
+      "end",
+      "",
+      "scene __vault",
+      "  Hello.",
+      "end",
+    ].join("\n");
+    const { program: named } = compileSrc(source);
+    for (const from of [named, { ...named, sceneAssets: undefined }]) {
+      const view = viewOf(from);
+      expect(view.isFunctionFlow("__pay")).toBe(true);
+      expect(view.isFunctionFlow("__vault")).toBe(false);
+    }
   });
 
   test("list the globals the scripts declare, and list them again for the next program", () => {
