@@ -282,7 +282,7 @@ export function luauExpressionStopsShort(text: string): boolean {
   const cache = new LuauDocumentCache();
   const { tokens } = readLuauTrivia(text, 0, text.length, cache);
   const last = tokens.at(-1);
-  let next = tokens[0];
+  let next = tokens.at(0);
   while (last && next) {
     const { from, to } = next;
     const { expr, errors } = readLuauExpressionAfter(from, text, undefined, cache);
