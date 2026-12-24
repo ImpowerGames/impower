@@ -56,6 +56,15 @@ export const SUBJECT_HOLDS_IMAGE: DerivedTable<string, boolean | undefined> = {
     ),
 };
 
+export const LAYOUTS_SHOWN_IN: DerivedTable<string, readonly string[]> = {
+  name: "layoutsShownIn",
+  compute: (name, read) =>
+    read
+      .get(SPARKLE_NAMES, "layouts")
+      .filter((layout) => (read.get(SPARKLE_TREE, ["layouts", layout]) as { screen?: string } | undefined)?.screen === name),
+  equal: sameStrings,
+};
+
 export const CLEARS_NO_STREAM: DerivedTable<string, boolean> = {
   name: "clearsNoStream",
   compute: (name, read) => {

@@ -30,8 +30,8 @@ const hoverAt = async (text: string, index: number) => {
 };
 
 describe("layout verb help (#1991)", () => {
-  it("the grammar's layout verbs are open, close, navigate and clear, and each has a description", () => {
-    expect(LAYOUT_VERBS).toEqual(["open", "close", "navigate", "clear"]);
+  it("the grammar's layout verbs are open, close and clear, and each has a description", () => {
+    expect(LAYOUT_VERBS).toEqual(["open", "close", "clear"]);
     for (const verb of LAYOUT_VERBS) {
       expect(LAYOUT_CONTROL_DESCRIPTIONS[verb], verb).toBeTruthy();
     }
@@ -56,7 +56,7 @@ describe("layout verb help (#1991)", () => {
       ["[[c@0]]", ["clear", "close"]],
       ["[[cl@0]]", ["clear"]],
       ["[[sh@0]]", ["show"]],
-      ["scene start\n  [[nav@0]]\nend\n", ["navigate"]],
+      ["scene start\n  [[ope@0]]\nend\n", ["open"]],
       ["((pl@0))", ["play"]],
     ] as const) {
       const labels = complete(source).labels;
@@ -76,11 +76,11 @@ describe("layout verb help (#1991)", () => {
     expect(hover?.marked).toBe("clear");
   });
 
-  it("hover on open, close and navigate shows each one's description", async () => {
+  it("hover on open and close shows each one's description", async () => {
     for (const [line, verb] of [
       ["[[open hud]]", "open"],
       ["[[close hud]]", "close"],
-      ["[[navigate menu to settings]]", "navigate"],
+      ["[[open menu to settings]]", "open"],
     ] as const) {
       const text = `scene start\n  ${line}\nend\n`;
       const hover = await hoverAt(text, text.indexOf(verb) + 1);
