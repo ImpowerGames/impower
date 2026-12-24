@@ -40,7 +40,6 @@ import {
   type LuauValueShape,
 } from "@impower/sparkdown/src/compiler/typecheck";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { type AmendMode } from "@impower/sparkdown/src/compiler/types/definitionTypes";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, type CompletionItem } from "vscode-languageserver";
@@ -89,7 +88,7 @@ interface PlacedWrite {
 }
 
 interface DefineBlock {
-  mode: AmendMode | undefined;
+  mode: ReturnType<typeof amendModeOf>;
   parents: Place[];
 }
 
@@ -403,9 +402,9 @@ class MemberReader {
     return { script, name: text(kind ?? name), binding: null, keys: kind ? [text(name)] : [] };
   }
 
-  private parentPlaces(define: SyntaxNode, { script, name, binding, keys }: Place, mode: AmendMode | undefined): Place[] {
+  private parentPlaces(define: SyntaxNode, { script, name, binding, keys }: Place, amends: boolean): Place[] {
     if (keys.length === 0) return [];
-    const parent = mode ? null : defineParentNode(define);
+    const parent = amends ? null : defineParentNode(define);
     return [{ script, name, binding, keys: parent ? [script.text.slice(parent.from, parent.to).trim()] : [] }];
   }
 
@@ -480,7 +479,7 @@ class MemberReader {
     return {
       keys: target.keys,
       value: () => this.defineShape(script, defineMemberContent(define)),
-      define: { mode, parents: this.parentPlaces(define, target, mode) },
+      define: { mode, parents: this.parentPlaces(define, target, mode !== undefined) },
     };
   }
 
