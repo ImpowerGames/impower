@@ -34,6 +34,7 @@ import type { InkDiagnostic } from "../types";
 import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
 import { makeSource } from "../weave/debugMetadata";
 import { ConfigVariable } from "./defineScalars";
+import { reportRepeatedFields } from "./repeatedFields";
 import {
   mergeStyleField,
   placeStyleField,
@@ -164,8 +165,9 @@ export function evaluateConfigDefine(
   );
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
-  if (kind === "style" && diagnostics) {
-    reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+  if (diagnostics) {
+    if (kind === "style") reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+    else reportRepeatedFields(fields, kind, dropped, ctx, diagnostics);
   }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
   return { body, sources, issues, variables: named };
