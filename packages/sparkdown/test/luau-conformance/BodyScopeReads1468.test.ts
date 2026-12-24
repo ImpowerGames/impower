@@ -183,3 +183,66 @@ describe("an incremental compile of a block's closure (I-1468)", () => {
     expect(played(new ProgramStory(root)).texts).toEqual([expected]);
   });
 });
+
+describe("a closure over a local its scene declares again (I-1468)", () => {
+  test("reads the value of its own run past a jump back above it, and in a scene entered again", (context) => {
+    const script = [
+      "store first = nil",
+      "store second = nil",
+      "store n = 0",
+      "scene start",
+      "  label again",
+      "  & n = n + 1",
+      "  local a = n",
+      "  if n == 1 then",
+      "    & first = function() return a end",
+      "  else",
+      "    & second = function() return a end",
+      "  end",
+      "  local a = 100",
+      "  if n == 1 then",
+      "    -> again",
+      "  end",
+      "  if n == 2 then",
+      "    -> start",
+      "  end",
+      "  Got {first()} and {second()}.",
+      "end",
+    ];
+    const counterpart = [
+      "local first, second",
+      "for n = 1, 3 do",
+      "  local a = n",
+      "  if n == 1 then first = function() return a end else second = function() return a end end",
+      "  local a = 100",
+      "end",
+      'print("Got " .. first() .. " and " .. second() .. ".")',
+    ];
+    expect(play(script, context)).toEqual(inLuau(luau, counterpart));
+  });
+
+  test("reads nil in a branch another scene enters", (context) => {
+    const script = [
+      "store f = nil",
+      "scene start",
+      "  -> home.B",
+      "end",
+      "scene home",
+      "  local a = 1",
+      "  branch B",
+      "    & f = function() return a end",
+      "    Got {tostring(f())}.",
+      "  end",
+      "  local a = 2",
+      "  -> B",
+      "end",
+    ];
+    expect(play(script, context)).toEqual({ texts: ["Got nil."], errors: [] });
+  });
+
+  test("reads the earlier one where the later is in a block of its own", (context) => {
+    const body = ["local a = 1", "local g = function() return a end", "if true then", "  local a = 2", "end"];
+    const script = ["scene start", ...body.map((line) => `  ${line}`), "  Got {g()}.", "end"];
+    expect(play(script, context)).toEqual(inLuau(luau, [...body, 'print("Got " .. g() .. ".")']));
+  });
+});
