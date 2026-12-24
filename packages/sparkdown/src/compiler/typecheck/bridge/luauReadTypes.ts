@@ -43,6 +43,7 @@ export interface LuauAstUnit {
   key?: string;
   tokenRanges?: Location[];
   reportedIn?: readonly Location[];
+  unreadTypes?: readonly Location[];
 }
 
 export interface ReadOptions {

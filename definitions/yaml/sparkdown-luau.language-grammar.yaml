@@ -151,9 +151,9 @@ variables:
   LUAU_DEFINE_BODY_FOREIGN_CLOSER: (?:end{{LUAU_NAME_END}}(?!\p{L})|[)\]])
   # lookaround: a block nested in a define body (LuauDefineBlock) ends before a closer it did not open, as LUAU_NOT_BRACE_CLOSER reads one; a closer word that a letter outside ASCII continues is a key (`elseé = 2`, LUAU_DEFINE_LETTER_KEY), which the ASCII name end alone would leave the block to end before.
   LUAU_DEFINE_BLOCK_FOREIGN_CLOSER: (?:{{LUAU_CLOSER}}(?!\p{L})|[)\]])
-  LUAU_NOT_TYPE_PARENTHESIS_CLOSER: (?:[\]}]|{{LUAU_TYPE_GENERIC_CLOSER}})
-  LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER: (?:[)}]|{{LUAU_TYPE_GENERIC_CLOSER}})
-  LUAU_NOT_TYPE_BRACE_CLOSER: (?:[)\]]|{{LUAU_TYPE_GENERIC_CLOSER}})
+  LUAU_NOT_TYPE_PARENTHESIS_CLOSER: (?:[\]}]|{{LUAU_SINGLE_EQUALS}}|{{LUAU_TYPE_GENERIC_CLOSER}})
+  LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER: (?:[)}]|{{LUAU_SINGLE_EQUALS}}|{{LUAU_TYPE_GENERIC_CLOSER}})
+  LUAU_NOT_TYPE_BRACE_CLOSER: (?:[)\]]|{{LUAU_SINGLE_EQUALS}}|{{LUAU_TYPE_GENERIC_CLOSER}})
   LUAU_NOT_TYPE_GENERIC_CLOSER: (?:[)\]}])
   # lookaround: `LUAU_TYPE_BINARY_OPERATORS` reads a function type's `->` whole, so a `>` right after a `-` is the arrow's, never a generic's closer.
   LUAU_TYPE_GENERIC_CLOSER: (?:(?<![-])[>])
@@ -8396,7 +8396,7 @@ repository:
       - { include: "#LuauUnreadToken" }
     # lookaround: LuauReturnStatement must escape unfinished arguments before
     # indentation is consumed; splitting the argument contents cannot do so.
-    end: (?={{BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})
+    end: (?={{BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*(?:{{LUAU_NOT_TYPE_GENERIC_CLOSER}}|{{LUAU_SINGLE_EQUALS}}))
     endCaptures:
       1:
         patterns:

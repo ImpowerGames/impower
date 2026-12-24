@@ -1,9 +1,11 @@
 // @vitest-environment node
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { parseSource } from "@impower/sparkdown/test/compiler/grammarSnapshot";
 import { describe, expect, it } from "vitest";
 import { typeNamesInScope } from "../../src/utils/providers/typeNamesInScope";
 import { labelsAt } from "./completionHarness";
 
+const MAIN = "inmemory:///main.sd";
 const ALIASES = 'type Mood = "calm" | "angry"\nexport type Pair<T> = { T }\n\n';
 const BUILTINS = ["any", "boolean", "buffer", "never", "nil", "number", "string", "thread", "unknown", "vector"];
 const TYPES = [...BUILTINS, "Mood", "Pair"].sort();
@@ -66,6 +68,34 @@ describe("type names complete after `:` in a definition (I-411)", () => {
 
   it("in a definition inside a function", () => {
     expect(labelsAt(`${ALIASES}function make()\n  define hero {\n    mood: @1\n  }\nend\n`).sort()).toEqual(TYPES);
+  });
+
+  it.each([
+    ["the function's own, before and after it", "function make()\n  type Rank = number\n  @\n  type Late = string\nend\n", ["Late", "Rank"]],
+    ["the function's generic", "function make<Item>(item: Item)\n  @\nend\n", ["Item"]],
+    [
+      "an outer function's, and no other function's",
+      "function other()\n  type Elsewhere = number\nend\nfunction make<Item>()\n  type Rank = number\n  function inner()\n    @\n  end\nend\n",
+      ["Item", "Rank"],
+    ],
+    [
+      "an `else` branch's, and not its `if`'s",
+      "function make(x)\n  if x then\n    type Then = number\n  else\n    type Else = number\n    @\n  end\n  type Rank = number\nend\n",
+      ["Else", "Rank"],
+    ],
+    ["a loop's, and not one of a block beside it", "function make(x)\n  do\n    type Beside = number\n  end\n  while x do\n    type Loop = number\n    @\n  end\nend\n", ["Loop"]],
+    ["none of a function before it", "function make()\n  type Rank = number\nend\n@\n", []],
+  ])("with the types in scope: %s", (_, source, names) => {
+    const define = "define foe { rank: @1 }";
+    expect(labelsAt(ALIASES + source.replace("@", define)).sort()).toEqual([...TYPES, ...names].sort());
+    const reports = (type: string) => {
+      const compiler = new SparkdownCompiler();
+      const text = ALIASES + source.replace("@", define.replace("@1", `${type} = nil :: any`));
+      compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
+      return JSON.stringify(compiler.compile({ textDocument: { uri: MAIN } }).program.diagnostics?.[MAIN] ?? []);
+    };
+    const declared = [...source.matchAll(/type (\w+)|<(\w+)>/g)].map(([, alias, generic]) => alias ?? generic!);
+    expect(declared.filter((name) => !reports(name).includes(`Unknown type '${name}'`)).sort()).toEqual(names);
   });
 
   it.each(["override hero.ann", "replace hero.ann", "override hero"])("in `%s`", (header) => {

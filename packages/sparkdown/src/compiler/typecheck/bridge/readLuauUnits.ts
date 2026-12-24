@@ -31,7 +31,7 @@ import type {
   Token,
   TreeNodeRef,
 } from "./luauReadTypes";
-import { type DefinitionTokensRead, holdsCheckedTypes, readDefinitionTokens, withOneErrorPerType } from "./readDefinitionTokens";
+import { brokenTypeSpan, type DefinitionTokensRead, holdsCheckedTypes, readDefinitionTokens, withOneErrorPerType } from "./readDefinitionTokens";
 import { parseChunk, readsAsParameterList } from "./readLuauStatements";
 
 const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
@@ -347,10 +347,12 @@ function writeDefinitionsInto(tokenizer: LuauTokenizer, cache: LuauDocumentCache
 }
 
 function reportDefinitionsAlone(unit: LuauAstUnit, written: readonly DefinitionTokensRead[]): LuauAstUnit {
+  const unreadTypes = written.flatMap(({ brokenTypes }) => brokenTypes.map(brokenTypeSpan));
   return {
     ...unit,
     kind: "definition",
-    errors: withOneErrorPerType(unit.errors, written.flatMap(({ brokenTypes }) => brokenTypes)),
+    errors: withOneErrorPerType(unit.errors, unreadTypes),
+    unreadTypes,
     reportedIn: written.map(({ tokenizer }) => spanOf(tokenizer.tokens)),
   };
 }
@@ -368,7 +370,8 @@ function readDefinitionUnit(
     const read = readDefinitionTokens(node, documentText, index, cache);
     if (!read) return undefined;
     const unit = readUnit("definition", read.tokenizer, [ref(node)], 1, start, options);
-    unit.errors = withOneErrorPerType(unit.errors, read.brokenTypes);
+    unit.unreadTypes = read.brokenTypes.map(brokenTypeSpan);
+    unit.errors = withOneErrorPerType(unit.errors, unit.unreadTypes);
     return { unit, isSelfContained: read.isSelfContained };
   }
   const tokenizer = new LuauTokenizer(documentText, index);

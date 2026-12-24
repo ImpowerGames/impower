@@ -185,11 +185,17 @@ describe("`...: Type` types an open block's values (I-411)", () => {
     expect(problems(source)).toEqual([mismatch(`2:8-${3 + inside.length}:3`, "string", "{ strength: number }")]);
   });
 
-  test("a second one in the same level resolves too, and the first types the values", () => {
-    expect(problems(define("stats {", "  ...: number", "  ...: Missing", '  strength = "x"', "}"))).toEqual([
+  test("a second one in the same level is told that it does nothing, and the first types the values", () => {
+    const repeated = (at: string, type: string) =>
+      `${at} A \`...\` above already gives a type to the properties added here, so this one does nothing. Remove \`...: ${type}\`.`;
+    const reports = problems(define("stats {", "  ...: number", "  ...: Missing", '  strength = "x"', "  ...: string", "}"));
+    expect(reports.sort()).toEqual([
+      repeated("3:7-3:16", "Missing"),
       "3:9-3:16 Unknown type 'Missing'",
       mismatch("4:15-4:18", "number", "string"),
+      repeated("5:7-5:15", "string"),
     ]);
+    expect(problems(define("stats {", "  ...: number", "}", "names {", "  ...: string", "}"))).toEqual([]);
   });
 });
 
@@ -613,6 +619,62 @@ describe("a definition inside a function is checked too (I-411)", () => {
     const plain = instructions(source("", ""));
     expect(plain.length).toBeGreaterThan(20);
     expect(instructions(source(": number", ": typeof({ hp = power })"))).toEqual(plain);
+  });
+});
+
+describe("a bracket that a type leaves open (I-411)", () => {
+  const AFTER = "define after {\n  name: string = 999\n}\n";
+  const unclosed = (at: string, close: string, open: string, where: string, got = "=") =>
+    `${at} Expected '${close}' (to close '${open}' at ${where}), got '${got}'`;
+
+  test.each([
+    ["a table's", "items: { x: number = { x = 1 }", unclosed("1:21-1:22", "}", "{", "column 10")],
+    ["the outer table's", "items: { a: { x: number } = { a = 1 }", unclosed("1:28-1:29", "}", "{", "column 10")],
+    ["a group's", "items: (number | string = 1", unclosed("1:26-1:27", ")", "(", "column 10")],
+    ["a type argument's", "items: Box<number = 1", unclosed("1:20-1:21", ">", "<", "column 13")],
+  ])("%s ends the type at the `=` of its value", (_, line, error) => {
+    const source = `${define(line, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
+    expect(problems(source)).toEqual([error, mismatch("2:15-2:20", "number", "string"), mismatch("5:17-5:20", "string", "number")]);
+  });
+
+  test.each([
+    ["no value", ["items: { x: number", "ok = 3"]],
+    ["no value above an annotation", ["items: { x: number", "ok: number = 3"]],
+  ])("with %s it ends at the next line's `=`, and the definition keeps its own `}`", (_, lines) => {
+    expect(problems(define(...lines) + AFTER)).toEqual([
+      unclosed("2:2-2:4", "}", "{", "line 2", "ok"),
+      mismatch("5:17-5:20", "string", "number"),
+    ]);
+  });
+
+  test("in a nested block and in a function", () => {
+    const lines = ["stats {", "  items: { x: number = 1", '  ok: number = "bad"', "}", 'hp: number = "bad"'];
+    const expected = [
+      unclosed("2:23-2:24", "}", "{", "column 12"),
+      mismatch("3:17-3:22", "number", "string"),
+      mismatch("5:15-5:20", "number", "string"),
+    ];
+    expect(problems(define(...lines))).toEqual(expected);
+    const inFunction = `function make()\n${define(...lines)}  return 1\nend\n`;
+    expect(errors(inFunction)).toEqual([unclosed("3:23-3:24", "}", "{", "column 12")]);
+  });
+
+  test("a type over several lines with no value is told of on one line", () => {
+    const source = define("size: { w: number, -- wide", "  h: number }", "ok = 1");
+    expect(problems(source)).toEqual(["1:2-2:15 Nothing is set here. Write `size: { w: number, h: number } = …`."]);
+  });
+});
+
+describe("types in an `override` or `replace` that does not apply (I-411)", () => {
+  test.each([
+    ["a layout, which cannot be merged", "override layout.main", 'title: string = "a"'],
+    ["a path into a definition", "override item.coin.sub", "hp: string = 1"],
+    ["a repeated `...`", "replace item", "...: number\n  ...: string"],
+  ])("in %s are not told of beside it", (_, header, line) => {
+    const source = `define item.coin {\n  worth = 1\n}\n${header} {\n  ${line}\n}\n`;
+    const rows = reportsOf(compile(source)).map(({ at }) => Number(at.split(":")[0]));
+    expect(rows).toContain(3);
+    expect(rows.filter((row) => row > 3)).toEqual([]);
   });
 });
 

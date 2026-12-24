@@ -1,5 +1,6 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { amendRejection } from "../../syntax/amendHeaders";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
 import {
@@ -20,6 +21,7 @@ import {
   unvaluedAnnotation,
 } from "../../syntax/definitionAnnotations";
 import { containerValueNodes } from "../../syntax/luauTreeHelpers";
+import { Location } from "../luau/Location";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { appendAll, isNeutral, readsNoValueToken, type LineIndex } from "./luauLexUtils";
 import type { LuauDocumentCache } from "./luauDocumentCache";
@@ -48,10 +50,12 @@ export interface BrokenType {
   last: Token;
 }
 
-export function withOneErrorPerType(errors: LuauSyntaxError[], brokenTypes: readonly BrokenType[]): LuauSyntaxError[] {
-  const reported = new Set<BrokenType>();
+export const brokenTypeSpan = ({ first, last }: BrokenType): Location => new Location(first.location.begin, last.location.end);
+
+export function withOneErrorPerType(errors: LuauSyntaxError[], brokenTypes: readonly Location[]): LuauSyntaxError[] {
+  const reported = new Set<Location>();
   return errors.filter(({ location: { begin } }) => {
-    const broken = brokenTypes.find(({ first, last }) => begin.ge(first.location.begin) && last.location.end.ge(begin));
+    const broken = brokenTypes.find((type) => begin.ge(type.begin) && type.end.ge(begin));
     if (!broken) return true;
     if (reported.has(broken)) return false;
     reported.add(broken);
@@ -263,7 +267,7 @@ class DefinitionTokens {
 
 export function holdsCheckedTypes(define: SyntaxNodeLike, text: string): boolean {
   const read = (from: number, to: number) => text.slice(from, to);
-  return definitionAnnotations(define, read).length > 0 && !untypedDefinitionKind(define, read);
+  return definitionAnnotations(define, read).length > 0 && !untypedDefinitionKind(define, read) && !amendRejection(define, read);
 }
 
 export function readDefinitionTokens(

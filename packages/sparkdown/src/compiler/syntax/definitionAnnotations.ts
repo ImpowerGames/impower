@@ -22,6 +22,14 @@ export const levelOpenAnnotations = ((level: LinkedNode): LinkedNode[] => {
   return annotations;
 }) as <N extends SyntaxNodeLike>(level: N) => NodeOf<N>[];
 
+export function isRepeatedOpenType(annotation: SyntaxNodeLike): boolean {
+  let mark = annotation.parent;
+  while (mark && mark.name !== DEFINE_OPEN_TYPE && mark.name !== "LuauPropertyDefinition") mark = mark.parent;
+  if (mark?.name !== DEFINE_OPEN_TYPE) return false;
+  for (let node = mark.prevSibling; node; node = node.prevSibling) if (node.name === DEFINE_OPEN_TYPE) return true;
+  return false;
+}
+
 export const lastOpenNode = ((mark: LinkedNode): LinkedNode => {
   const next = mark.nextSibling;
   return next?.name === DEFINE_OPEN_TYPE ? next : mark;

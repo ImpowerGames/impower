@@ -127,7 +127,7 @@ function loneType(annotation: SyntaxNode, ctx: LowerContext): LoneType {
   const colonFrom = annotation.from + (colon?.from ?? 0);
   return {
     colon: { from: colonFrom, to: colonFrom + 1 },
-    text: written.slice(type[0]?.from ?? to, to),
+    text: type.map(({ from, text }, index) => (index > 0 && from > type[index - 1]!.to ? ` ${text}` : text)).join(""),
     to: annotation.from + to,
     word: type.length === 1 && !secondColon ? type[0]!.text : null,
   };
