@@ -777,9 +777,6 @@ export class StyleImageController<B extends LineBeat> {
     instant: (element: Element) => boolean = () => false,
     elements: readonly Element[] = [...bend.elements],
   ): Promise<string[]> {
-    if (release) {
-      bend.sampled = true;
-    }
     const askedSettled = bend.settled;
     return this._port
       .sample(elements.map((element) => element.id))

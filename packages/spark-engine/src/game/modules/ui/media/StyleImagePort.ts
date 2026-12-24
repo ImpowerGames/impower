@@ -20,7 +20,6 @@ export interface StyleBend<B extends LineBeat> {
   queued: Map<Element, string>;
   pending: Map<Element, string>;
   settled: boolean;
-  sampled?: boolean;
   presence?: true;
   leaving?: Map<Element, StyleImageRecord>;
   showing?: { elements: Set<Element>; writes: Promise<unknown>[] };

@@ -217,6 +217,15 @@ describe("a bend another one interrupts", () => {
     expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: true, bends: false, beat: 1 });
   });
 
+  test("writes the picture at once when a newer beat came before the page answered", async () => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    t.now.beat = { number: 2 };
+    first.sample.answer({ [t.box.id]: "lefty" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: true, bends: false, beat: 1 });
+  });
+
   test("keeps a report that arrives while it waits, and plays it only when the page answers nothing", async () => {
     const t = bending();
     const first = t.turn(1, "left");
