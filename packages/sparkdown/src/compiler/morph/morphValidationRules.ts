@@ -82,7 +82,7 @@ export const quoteValues = (list: readonly string[]): string => quoteList(list.m
 export const describeValue = (value: unknown): string =>
   typeof value === "string" ? `\`"${value}"\`` : `\`${JSON.stringify(value)}\``;
 
-export const HOME: Record<string, string> = {};
+export const HOME: Record<string, string> = Object.create(null);
 for (const f of MORPH_TIMING_FIELDS) HOME[f] = "in `timing { … }`";
 for (const f of MORPH_POLICY_FIELDS) HOME[f] = "at the morph root or under a label in `layers { … }`";
 for (const f of MORPH_LAYER_FIELDS) HOME[f] = "under a label in `layers { … }`";

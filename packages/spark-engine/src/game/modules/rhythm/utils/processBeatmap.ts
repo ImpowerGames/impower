@@ -1,3 +1,4 @@
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import { parseBeatmap } from "./parseBeatmap";
 
 const NAME_REGEX = /[_\p{L}][_\p{L}0-9]*/u;
@@ -16,7 +17,7 @@ const processBeatmap = (context: any): { type: string } | undefined => {
     if (trimmedText.startsWith("~~~")) {
       context.scopes.pop();
       if (typeof name === "string") {
-        const declaration = declarations.structs?.[name];
+        const declaration = ownEntry<any>(declarations.structs, name);
         if (declaration) {
           const beats = parseBeatmap(rows);
           if (!declaration.fields) {
@@ -49,7 +50,7 @@ const processBeatmap = (context: any): { type: string } | undefined => {
         if (!declarations.structs) {
           declarations.structs = {};
         }
-        declarations.structs[structName] = {
+        setOwnEntry(declarations.structs, structName, {
           from,
           to,
           line,
@@ -57,7 +58,7 @@ const processBeatmap = (context: any): { type: string } | undefined => {
           base: "",
           type: "Beatmap",
           fields: {},
-        };
+        });
       }
       return { type: "beatmap_name" };
     }

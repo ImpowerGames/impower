@@ -1,3 +1,4 @@
+import { ownEntry, setOwnEntry } from "../utils/ownEntry";
 import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/context";
 import type {
   ProgramAddress,
@@ -136,10 +137,10 @@ export class ProgramView {
   flowDocumentLocationOf(flow: string): DocumentLocation | null {
     const program = this._program;
     const location =
-      program.knotLocations?.[flow] ||
-      program.functionLocations?.[flow] ||
-      program.sceneLocations?.[flow] ||
-      program.branchLocations?.[flow];
+      ownEntry(program.knotLocations, flow) ||
+      ownEntry(program.functionLocations, flow) ||
+      ownEntry(program.sceneLocations, flow) ||
+      ownEntry(program.branchLocations, flow);
     return location ? this.documentLocation(location) : null;
   }
 
@@ -150,12 +151,12 @@ export class ProgramView {
   }
 
   isFunctionFlow(flow: string): boolean {
-    const kind = this._program?.sceneAssets?.[flow]?.kind;
+    const kind = ownEntry(this._program?.sceneAssets, flow)?.kind;
     if (kind) {
       return kind === "function";
     }
     return (
-      Boolean(this._program?.functionLocations?.[flow]) ||
+      Boolean(ownEntry(this._program?.functionLocations, flow)) ||
       flow.startsWith("__")
     );
   }
@@ -231,7 +232,7 @@ export class ProgramView {
   ): void {
     this.assignRuntimeDefines(context, vm, declarationsCarried);
     for (const [type, structs] of Object.entries(this._program.assets ?? {})) {
-      context[type] = structs;
+      setOwnEntry(context, type, structs);
     }
     if (this._program.layouts) {
       context["layout"] = this._program.layouts;
@@ -283,7 +284,7 @@ export class ProgramView {
     const { style, ...others } = runtime;
     this._declaredStyles = style;
     for (const [type, structs] of Object.entries(others)) {
-      context[type] = structs;
+      setOwnEntry(context, type, structs);
     }
     this._definesContextBuilds++;
     this._definesContextBuilt = true;

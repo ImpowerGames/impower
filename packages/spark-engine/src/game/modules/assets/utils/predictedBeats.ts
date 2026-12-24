@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import {
   type SceneAssets,
   type SceneBeat,
@@ -62,7 +63,7 @@ function successorBeats(
       continue;
     }
     visited.add(next);
-    const nextEntry: SceneAssets | undefined = sceneAssets[next];
+    const nextEntry: SceneAssets | undefined = ownEntry(sceneAssets, next);
     if (!nextEntry) {
       continue;
     }
@@ -101,7 +102,7 @@ export function predictedBeats(
   start: number,
   distance: number,
 ): PredictedBeats {
-  const entry = sceneAssets?.[flow];
+  const entry = ownEntry(sceneAssets, flow);
   if (!sceneAssets || !entry) {
     return { next: [], scene: [], successors: [] };
   }

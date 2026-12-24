@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type {
   ProgramAddress,
   ProgramLocator,
@@ -89,7 +90,7 @@ export class SceneAssetPredictor {
       this._beatIndex = { program, byFlow: new Map() };
     }
     let byAddress = this._beatIndex.byFlow.get(flow);
-    const scene = program.sceneAssets?.[flow];
+    const scene = ownEntry(program.sceneAssets, flow);
     const beats = scene ? scene.beats : [];
     if (!byAddress) {
       byAddress = new Map();
@@ -300,7 +301,7 @@ export class SceneAssetPredictor {
     offset: number,
   ): PredictedBeat[][] {
     const sceneAssets = this._port.program.sceneAssets;
-    const entry = sceneAssets?.[flow];
+    const entry = ownEntry(sceneAssets, flow);
     const routes: PredictedBeat[][] = [];
     if (!sceneAssets || !entry) {
       return routes;
@@ -316,7 +317,7 @@ export class SceneAssetPredictor {
     ) => {
       let continued = false;
       for (const next of new Set([...scene.loads, ...scene.successors])) {
-        const nextEntry = sceneAssets[next];
+        const nextEntry = ownEntry(sceneAssets, next);
         if (
           passed.has(next) ||
           !this._port.isSceneLoadPinned(next) ||

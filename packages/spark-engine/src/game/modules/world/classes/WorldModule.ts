@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { Module } from "../../../core/classes/Module";
 import {
   LoadWorldMessage,
@@ -15,7 +16,7 @@ export class WorldModule extends Module<
   WorldMessageMap
 > {
   loadWorld(name: string): Promise<unknown> {
-    const src = this.context.world?.[name]?.src;
+    const src = ownEntry(this.context.world, name)?.src;
     if (src) {
       return this.emit(LoadWorldMessage.type.request({ src }));
     }

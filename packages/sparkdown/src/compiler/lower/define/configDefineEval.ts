@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../program/startingValueLiterals";
 import type { DefineKeyword } from "../../types/definitionTypes";
 import { ErrorType } from "../../types/Error";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
@@ -249,7 +250,7 @@ function typedText(text: string, reading: ScalarReading, fallback: unknown): str
 
 function defaultAt(defaults: unknown, key: string): unknown {
   return typeof defaults === "object" && defaults !== null && !Array.isArray(defaults)
-    ? (defaults as Record<string, unknown>)[key]
+    ? ownEntry(defaults as Record<string, unknown>, key)
     : undefined;
 }
 

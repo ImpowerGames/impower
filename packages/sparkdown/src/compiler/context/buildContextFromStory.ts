@@ -1,3 +1,5 @@
+import { ensureTable } from "../syntax/contextEntries";
+import { ownEntry } from "../../program/startingValueLiterals";
 import type { Define, Value, ValueMap } from "../../vm";
 import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
 import type { SparkProgram } from "../types/programTypes";
@@ -155,15 +157,15 @@ export function buildDefinesContext(
       if (Object.keys(defaults).some((k) => !k.startsWith("$"))) {
         defaults["$type"] = define.name;
         defaults["$name"] = "$default";
-        (context[define.name] ??= {})["$default"] ??= defaults;
+        ensureTable(context, define.name)["$default"] ??= defaults;
       }
     }
     if (!define.type) continue;
     for (const lister of define.within) {
       if (onlyType && lister !== onlyType) continue;
-      const structs = (context[lister] ??= {});
+      const structs = ensureTable(context, lister);
       if (Object.hasOwn(structs, define.name)) continue;
-      setField(structs, define.name, convertDefine(define, OWN_FIELDS[lister], OWN_LEVEL_TYPES.has(lister)));
+      setField(structs, define.name, convertDefine(define, ownEntry(OWN_FIELDS, lister), OWN_LEVEL_TYPES.has(lister)));
     }
   }
   applyBuiltinDefaults(context);

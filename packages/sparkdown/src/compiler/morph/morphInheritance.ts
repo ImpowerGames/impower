@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { LowerContext } from "../lower/context";
@@ -261,13 +262,13 @@ export function inheritedFields(
   for (const [key, value] of Object.entries(effective)) {
     if (key.startsWith("$")) continue;
     if (!Object.hasOwn(own, key)) {
-      result[key] = value;
+      setStructField(result, key, value);
       continue;
     }
     const written = own[key];
     if (isRecord(value) && isRecord(written)) {
       const nested = inheritedFields(value, written);
-      if (Object.keys(nested).length > 0) result[key] = nested;
+      if (Object.keys(nested).length > 0) setStructField(result, key, nested);
     }
   }
   return result;
@@ -301,10 +302,10 @@ export function validateWithUnwrittenParents(
     for (const [key, value] of Object.entries(from)) {
       const mine = Object.hasOwn(written, key) ? written[key] : undefined;
       if (isRecord(mine) && isRecord(value)) {
-        combined[key] = combine(mine, value);
+        setStructField(combined, key, combine(mine, value));
       } else if (!Object.hasOwn(written, key)) {
         mark(value);
-        combined[key] = value;
+        setStructField(combined, key, value);
         unwritten.add(key);
       }
     }

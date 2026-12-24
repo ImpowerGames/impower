@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { Binding } from "@impower/sparkdown/src/compiler/types";
 import type { CallRecord, Deps, HostFieldPath, ValueMap, Vm } from "@impower/sparkdown/src/vm";
 import { QuietReads } from "../utils/templatedScopes";
@@ -96,7 +97,7 @@ export class VmBindingRuntime {
     }
     const what = `Error evaluating \`${binding.source ?? exprId}\``;
     const params = binding.params ?? [];
-    const unset = params.find((name) => env?.[name] == null);
+    const unset = params.find((name) => ownEntry(env, name) == null);
     if (unset !== undefined && !this._passesNil) {
       if (this._port.vm().hasFunction(exprId)) {
         this.fail(what, `\`${unset}\` has no value`);
@@ -105,7 +106,7 @@ export class VmBindingRuntime {
     }
     const call = (trapped: boolean) =>
       this.attempt(what, () =>
-        this._port.vm().callTracked(exprId, params.map((name) => argumentOf(env?.[name])), { trapped }),
+        this._port.vm().callTracked(exprId, params.map((name) => argumentOf(ownEntry(env, name))), { trapped }),
       );
     const spares = this._spares;
     let called = call(this._traps || spares !== undefined);

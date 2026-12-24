@@ -18,18 +18,21 @@ export const getContextEntry = (
   return table && Object.hasOwn(table, name) ? table[name] : undefined;
 };
 
+export const ensureTable = (
+  context: { [type: string]: { [name: string]: any } },
+  type: string,
+): { [name: string]: any } => {
+  if (!Object.hasOwn(context, type) || !context[type]) setStructField(context, type, {});
+  return context[type]!;
+};
+
 export const setContextEntry = (
   context: { [type: string]: { [name: string]: any } },
   type: string,
   name: string,
   value: any,
 ): void => {
-  if (!Object.hasOwn(context, type)) {
-    Object.defineProperty(context, type, {
-      value: {}, enumerable: true, configurable: true, writable: true,
-    });
-  }
-  Object.defineProperty(context[type], name, {
+  Object.defineProperty(ensureTable(context, type), name, {
     value, enumerable: true, configurable: true, writable: true,
   });
 };

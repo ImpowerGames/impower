@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { Module } from "../../../core/classes/Module";
@@ -87,7 +88,8 @@ export class AssetModule extends Module<
       get sceneAssets() { return self._game.program.sceneAssets; },
       hasWorld: (name) => {
         const worlds = (self.context as Record<string, any>)?.["world"];
-        return Boolean(typeof worlds?.[name]?.src === "string" && worlds[name].src);
+        const src = ownEntry<any>(worlds, name)?.src;
+        return Boolean(typeof src === "string" && src);
       },
       loadWorld: (name) => self._game.module.world.loadWorld(name),
       beginLoading: (tr, scene) => self._game.module.ui.beginLoading(tr, scene),
@@ -234,7 +236,7 @@ export class AssetModule extends Module<
       return;
     }
     const flow = this._game.sceneTracker.current;
-    const entry = flow ? this._game.program.sceneAssets?.[flow] : undefined;
+    const entry = flow ? ownEntry(this._game.program.sceneAssets, flow) : undefined;
     const pictures =
       flow && entry
         ? this._predictor.drawAheadPictures(flow, entry, this.shownAddressIn(flow), this.previewing)

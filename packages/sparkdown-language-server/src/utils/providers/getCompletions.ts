@@ -1,3 +1,4 @@
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { isBuiltInTagName } from "@impower/sparkdown/src/display/storyTags";
 import { getStoryTagCompletions, storyTagBeingTyped } from "./storyTagHelp";
@@ -2410,7 +2411,7 @@ const completionsAt = (
       const start = documentCursorOffset - current.length;
       const { before, after } = readAssetCommandAttributes(leftStack, read, documentCursorOffset, start);
       const attributeNode = leftStack.find((node) => node.name === "AssetCommandFilterName");
-      const image = program.context["filteredimage"]?.[name] ?? program.context["layeredimage"]?.[name] ?? program.context["image"]?.[name];
+      const image = getContextEntry(program.context, "filteredimage", name) ?? getContextEntry(program.context, "layeredimage", name) ?? getContextEntry(program.context, "image", name);
       const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
       if (vocabulary) {
         const pick = directiveOwnLookPick(tree, read, start);
@@ -2444,9 +2445,9 @@ const completionsAt = (
     const request = pictureAttributeRequest(pictureTyping);
     if (request) {
       const image =
-        program.context["filteredimage"]?.[request.name] ??
-        program.context["layeredimage"]?.[request.name] ??
-        program.context["image"]?.[request.name];
+        getContextEntry(program.context, "filteredimage", request.name) ??
+        getContextEntry(program.context, "layeredimage", request.name) ??
+        getContextEntry(program.context, "image", request.name);
       const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
       if (vocabulary) {
         for (const choice of attributeCompletionChoices(vocabulary, request.current, request.written)) {
@@ -2499,7 +2500,7 @@ const completionsAt = (
     }
     const open = getDescendent(["PunctuationStringDoubleQuoteOpen", "PunctuationStringSingleQuoteOpen"], quotedAttribute);
     const close = getDescendent(["PunctuationStringDoubleQuoteClose", "PunctuationStringSingleQuoteClose"], quotedAttribute);
-    const image = program.context["filteredimage"]?.[attributeDefine.name];
+    const image = getContextEntry(program.context, "filteredimage", attributeDefine.name);
     const vocabulary = resolveImageAttributes(program.context, image, { visibility: false }).vocabulary;
     if (literalList && vocabulary && open && close && documentCursorOffset >= open.to && documentCursorOffset <= close.from &&
         inWholeQuotedText(tree, documentCursorOffset, quotedAttribute.from, quotedAttribute.to, read)) {
