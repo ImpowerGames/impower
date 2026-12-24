@@ -34,8 +34,7 @@ import { LibraryConstant } from "../../../inkjs/compiler/Parser/ParsedHierarchy/
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { makeSource } from "../weave/debugMetadata";
 import {
-  METHOD_PREFIX,
-  isBuiltinMethod,
+  builtinMethodNative,
   isStdLibNamespaceName,
   lookupGlobalStdLibBuiltin,
 } from "../../../program/stdlib/StdLibSignatures";
@@ -725,12 +724,8 @@ function lowerMethodCall(
     receiver.unresolvedMember = stdlib.stdlibMember;
   }
 
-  if (isColonForm && isBuiltinMethod(methodName)) {
-    return new FunctionCall(
-      new Identifier(`${METHOD_PREFIX}${methodName}`),
-      [receiver, ...args],
-    );
-  }
+  const native = isColonForm ? builtinMethodNative(methodName) : null;
+  if (native) return new FunctionCall(new Identifier(native), [receiver, ...args]);
 
   const key = new StringExpression([new Text(methodName)]);
   if (isColonForm) {

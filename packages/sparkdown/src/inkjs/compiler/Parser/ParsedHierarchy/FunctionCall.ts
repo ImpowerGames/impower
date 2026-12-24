@@ -1,8 +1,7 @@
 import { NATIVE_FUNCTION_ARITIES, isNativeFunction } from "../../../../program/stdlib/nativeFunctions";
 import {
-  METHOD_PREFIX,
   VARIADIC_ARITY,
-  isBuiltinMethod,
+  builtinMethodNative,
   isStateAwareStdLib,
 } from "../../../../program/stdlib/StdLibSignatures";
 import { Divert } from "./Divert/Divert";
@@ -415,13 +414,9 @@ export class FunctionCall extends Expression {
     const path = this.libraryPath!;
     const method = path.at(-1)!;
     const count = this.args.length + 1;
-    if (isBuiltinMethod(method)) {
-      emitter.emit(
-        Op.Native,
-        emitter.string(`${METHOD_PREFIX}${method}`),
-        count,
-        NATIVE_RECEIVER_LAST,
-      );
+    const native = builtinMethodNative(method);
+    if (native) {
+      emitter.emit(Op.Native, emitter.string(native), count, NATIVE_RECEIVER_LAST);
     } else {
       emitMemberRead(emitter, path);
       emitter.emit(
