@@ -12,7 +12,7 @@ import { SPARKLE_EVENTS } from "../../syntax/sparkleEvents";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 
-const FIELD_COLON = "Expected '=' when parsing field, got ':'";
+import { FIELD_COLON } from "../../syntax/unassignedFields";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { documentOrStatementReader, statementReader } from "../viewReader";
