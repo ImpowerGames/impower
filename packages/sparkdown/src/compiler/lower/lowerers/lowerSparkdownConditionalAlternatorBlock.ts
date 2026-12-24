@@ -60,6 +60,17 @@ function headValueNodes(node: SyntaxNode): SyntaxNode[] {
   return nodes;
 }
 
+function firstLineEnd(node: SyntaxNode, arm: LoweredArm, ctx: LowerContext): number {
+  const cursor = node.cursor();
+  cursor.moveTo(arm.from, 1);
+  let end = arm.from;
+  do {
+    if (cursor.from >= arm.to || (cursor.name === "Newline" && cursor.from >= arm.from)) break;
+    if (!cursor.node.firstChild && !isTrivia(cursor.node)) end = Math.max(end, cursor.to);
+  } while (cursor.next());
+  return arm.from + ctx.read(arm.from, end).trimEnd().length;
+}
+
 function collectAlternatorDiagnostics(
   node: SyntaxNode,
   content: SyntaxNode | null,
@@ -88,11 +99,10 @@ function collectAlternatorDiagnostics(
   if (name === "match") {
     for (const arm of arms) {
       if (arm.key !== null) continue;
-      const [firstLine] = ctx.read(arm.from, arm.to).split(/\r?\n/, 1);
       diagnostics.push({
         message: "An option of a `match` needs a name: write `| value => ...`, or `| other => ...` for every other value",
         severity: ErrorType.Error,
-        source: statementSource({ from: arm.from, to: arm.from + firstLine!.trimEnd().length }, ctx),
+        source: statementSource({ from: arm.from, to: firstLineEnd(node, arm, ctx) }, ctx),
       });
     }
   }
