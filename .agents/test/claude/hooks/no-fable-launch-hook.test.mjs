@@ -45,6 +45,8 @@ for (const initiation of ["user_asked", "own_initiative"]) {
 }
 allowed(fable(START, { initiation: "offer", title: "t" }), "an offer, which starts nothing");
 allowed(fable(START, { proposal_id: "task_1" }), "starting a proposal that was checked when it was made");
+refused(fable(START, { proposal_id: "task_1", prompt: "p", background: "b" }), /names no model/, "the brief of an accepted offer with no model");
+allowed(fable(START, { proposal_id: "task_1", prompt: "p", background: "b", model: FABLE }), "the brief of an accepted offer that names Fable");
 
 refused(fable(HAND_OFF, { title: "t", remaining_plan: "p" }), /fork always keeps its model/, "a hand-off from a Fable session");
 allowed(opus(HAND_OFF, { title: "t", remaining_plan: "p" }), "a hand-off from an Opus session");
@@ -58,6 +60,7 @@ const mixed = workflow(`await agent("a", { model: "${FABLE}" })\nawait agent("b"
 const named = workflow(`await agent("a", { model: "${FABLE}" })\nawait agent("b", { model: "sonnet" })`);
 refused(fable("Workflow", unnamed), /names no model/, "a workflow agent with no model");
 refused(fable("Workflow", mixed), /names no model/, "one workflow agent on Fable beside one with no model");
+refused(fable("Workflow", workflow('await agent("a", { model: "sonnet", agentType: "fork" })')), /or forks/, "a workflow agent that forks a Fable session");
 allowed(fable("Workflow", named), "a workflow whose every agent names a model, one of them Fable");
 allowed(opus("Workflow", named), "the same workflow from an Opus session");
 allowed(opus("Workflow", unnamed), "an unnamed workflow agent in an Opus session, which runs on Opus");
@@ -71,6 +74,10 @@ for (const tool of ["Bash", "PowerShell"]) for (const command of [
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "no-fable-hook-"));
 try {
+  const agents = path.join(tmp, ".claude", "agents");
+  fs.mkdirSync(agents, { recursive: true });
+  fs.writeFileSync(path.join(agents, "same-model.md"), "---\nname: same-model\nmodel: inherit\n---\nx\n");
+  refused(decide({ tool_name: "Agent", tool_input: { prompt: "x", subagent_type: "same-model" } }, { projectDir: tmp, parentModel: FABLE }), /names no model/, "a subagent whose definition inherits the session's model");
   const transcript = path.join(tmp, "transcript.jsonl");
   const run = (tool_name, tool_input, model) => {
     fs.writeFileSync(transcript, `${JSON.stringify({ message: { model } })}\n`);
