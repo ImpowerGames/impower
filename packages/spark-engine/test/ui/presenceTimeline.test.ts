@@ -1,0 +1,465 @@
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import { describe, expect, test } from "vitest";
+import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
+import { DestroyElementMessage } from "../../src/game/modules/ui/classes/messages/DestroyElementMessage";
+import { UpdateElementMessage } from "../../src/game/modules/ui/classes/messages/UpdateElementMessage";
+import { BeatComposer } from "../../src/game/modules/ui/compose/BeatComposer";
+import { BeatMotions } from "../../src/game/modules/ui/compose/BeatMotions";
+import type { MessageWire } from "../../src/game/modules/ui/compose/ComposePort";
+import { PresenceTimeline } from "../../src/game/modules/ui/compose/PresenceTimeline";
+import { UIStateStore } from "../../src/game/modules/ui/state/UIStateStore";
+import { ElementTree } from "../../src/game/modules/ui/tree/ElementTree";
+
+const FADES = { "(@initial)": { opacity: 0 }, "(@hide)": { opacity: 0 } };
+
+const answered = async () => {
+  for (let i = 0; i < 4; i += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
+function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
+  const now = {
+    epoch: 1,
+    replaying: false,
+    simulating: false,
+    time: 1000,
+    names: new Map<Element, string[]>(),
+    keptHidden: new Set<Element>(),
+    awaiting: new Set<Element>(),
+  };
+  const log: string[] = [];
+  const waiting: { request: RequestMessage<string, any>; answer: (result: unknown) => void }[] = [];
+  const context = {
+    style: styles,
+    system: {
+      composeBeats: true,
+      now: () => now.time,
+      get simulating() {
+        return now.simulating;
+      },
+    },
+  } as never;
+  const program = { sparkle: { layouts: { main: { name: "main", children: [] }, phone: { name: "phone", children: [] } } } } as never;
+  const nameOf = ({ method, params }: { method: string; params?: any }): string =>
+    [
+      method === "ui/batch" ? `[${params.messages.map(nameOf).join(", ")}]` : method.replace("ui/", ""),
+      ...(params?.effects ?? []).map((e: any) =>
+        [e.presence, e.element, ...["lifts", "removed", "returns"].filter((flag) => e[flag])].filter(Boolean).join(":"),
+      ),
+      params?.element ?? "",
+      params?.attributes ? JSON.stringify(params.attributes) : "",
+      params?.settle ? "settle" : "",
+      params?.retired ? "retired" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  const wire: MessageWire = {
+    send: (message) => {
+      const { method, params } = message as unknown as { method: string; params: any };
+      log.push(nameOf({ method, params }));
+    },
+    expect: (request) => new Promise<never>((answer) => waiting.push({ request, answer: answer as never })),
+    cancel: () => {},
+  };
+  const store = new UIStateStore();
+  const tree = new ElementTree(
+    { nodePath: () => undefined, isSlotPath: () => false, isMarked: () => false },
+    { marks: () => false },
+    (element): boolean => timeline.insideLeaving(element),
+  );
+  const composer: BeatComposer = new BeatComposer(
+    store,
+    { lineWatched: () => new Set(), showingWatched: () => new Set() },
+    { registerStyleBends: () => false, styleImageElements: () => [] },
+    { afterBeat: () => [], now: () => [] },
+    {
+      wire,
+      context: () => context,
+      replaying: () => now.replaying,
+      beatPlaying: () => false,
+      endsTransitions: () => timeline.endsTransitions(),
+      breakpoints: () => ({}),
+      beat: () => motions.beat,
+      inside: (element, holders) => tree.inside(element, holders),
+      showingClaims: () => new Map(),
+      settlingElements: (beat) => timeline.settlingElements(beat),
+      markDisplayTargets: () => {},
+      startMotions: (beat) => motions.startMotions(beat),
+      settleBeat: (beat) => motions.settleBeat(beat),
+      beatSent: (beat, waits) => motions.beatSent(beat, waits),
+      stand: () => {},
+      locate: () => ({}) as never,
+    },
+  );
+  const emitSettled = async <R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined> => {
+    const taken = composer.take(request);
+    if (taken) {
+      return taken.by === "composition" ? (taken.result as R) : undefined;
+    }
+    const answer = wire.expect<R>(request);
+    wire.send(request);
+    return answer;
+  };
+  const motions: BeatMotions = new BeatMotions(composer, tree, {
+    wire,
+    context: () => context,
+    storyLag: () => 0,
+    settledStoryLag: () => 0,
+    moving: () => timeline.moving(),
+    transitionsLayout: () => timeline.transitionsLayout(),
+    retiring: () => timeline.retiring,
+    dropExits: (drops) => timeline.dropExits(drops),
+    emitSettled,
+    retimeWords: () => {},
+  });
+  const timeline: PresenceTimeline = new PresenceTimeline(
+    composer,
+    motions,
+    {
+      presenceBend: () => undefined,
+      presenceImages: () => new Set(),
+      sampleStyleBend: () => Promise.resolve([]),
+      settlePresenceBend: () => {},
+    },
+    tree,
+    {
+      program: () => program,
+      context: () => context,
+      replaying: () => now.replaying,
+      reactive: () => true,
+      beatPlaying: () => false,
+      epoch: () => now.epoch,
+      mountedScopes: () => [{ layout: "main" }],
+      namesIn: (element) => new Set(now.names.get(element)),
+      keepsRoom: () => false,
+      keptHidden: (element) => now.keptHidden.has(element),
+      awaitsEntry: (element) => now.awaiting.has(element),
+      updateElement: (element, { attributes, style }) =>
+        composer.enqueue(UpdateElementMessage.type.request({ element: element.id, attributes, style, breakpoints: {} })),
+      destroyElement: (element, retired) => {
+        element.remove();
+        composer.enqueue(DestroyElementMessage.type.request({ element: element.id, ...(retired ? { retired } : {}) }));
+      },
+      endRegionsWithin: (element) => log.push(`end regions ${element.id}`),
+      releaseRetiredLayout: (pin) => log.push(`release ${pin}`),
+      rewrite: (kind, element) => log.push(`rewrite ${kind} ${element.id}`),
+      rewriteRemounted: (roots) => log.push(`remounted ${roots.map((root) => root.id).join(" ")}`),
+      emitSettled,
+      settled: (_method, answer) => answer,
+    },
+  );
+  const root = tree.create(null, "root", "div", "main");
+  tree.root = root;
+  timeline.noteRoot(root, { layout: "main" });
+  const add = (id: string, parent: Element = root) => tree.create(parent, id, "div", id);
+  const answer = async (method: string, result: unknown = []) => {
+    const due = waiting.filter(({ request }) => request.method === method);
+    for (const one of due) {
+      waiting.splice(waiting.indexOf(one), 1);
+      const effects = (one.request.params?.effects ?? []) as { element: string }[];
+      one.answer(method === "ui/presence" ? effects.map(({ element }) => element) : result);
+    }
+    await answered();
+    return due.length;
+  };
+  const said = () => log.splice(0);
+  const line = async (work: () => void) => {
+    const words = motions.beginBeat(now.time);
+    composer.begin("beat");
+    work();
+    void composer.end();
+    motions.closeBeat();
+    await answered();
+    let time: number | null | undefined;
+    void words?.then((at) => {
+      time = at;
+    });
+    await answered();
+    return { typesAt: () => time };
+  };
+  return { now, tree, root, composer, motions, timeline, add, answer, said, line, log, emitSettled };
+}
+
+describe("what a line removes, moves and adds", () => {
+  test("starts in one batch, and the words wait only for what moves and arrives", async () => {
+    const t = timelineOf({ main: { ...FADES, transition: "layout 1s" } });
+    t.timeline.setMotion(true);
+    const old = t.add("old");
+    const line = await t.line(() => {
+      t.timeline.retireElement(old);
+      t.timeline.arrive([t.add("new")]);
+    });
+    expect(t.said()).toEqual([
+      '[[update new {"data-presence":"initial"}], presence hide:old:lifts:removed, presence show:new, layout]',
+    ]);
+    expect(line.typesAt()).toBeUndefined();
+    await t.answer("ui/layout");
+    expect(line.typesAt()).toBeUndefined();
+    t.now.time = 2000;
+    await t.answer("ui/presence");
+    expect(line.typesAt()).toBeGreaterThanOrEqual(2000);
+    expect(t.said()).toEqual(["[destroy old retired]"]);
+  });
+
+  test("a line with nothing to move says its words at once", async () => {
+    const t = timelineOf({});
+    t.timeline.setMotion(true);
+    const line = await t.line(() => t.timeline.noteLayoutStyle({ color: "red" }));
+    expect(line.typesAt()).toBe(1000);
+    expect(t.said()).toEqual(["[]"]);
+  });
+
+  test("a transition of layout is played when a style on an element or in a mounted layout names it", () => {
+    const styled = timelineOf({ main: { transition: "layout 1s" } });
+    expect(styled.timeline.transitionsLayout()).toBe(true);
+    const plain = timelineOf({});
+    plain.timeline.noteLayoutStyle({ transition: "opacity 1s" });
+    expect(plain.timeline.transitionsLayout()).toBe(false);
+    plain.timeline.noteLayoutStyle({ transition: "opacity 1s, layout 1s" });
+    expect(plain.timeline.transitionsLayout()).toBe(true);
+    plain.timeline.reset();
+    expect(plain.timeline.transitionsLayout()).toBe(false);
+  });
+
+  test("nothing moves while a beat is shown whole, held still or simulated", () => {
+    const t = timelineOf();
+    expect(t.timeline.moving()).toBe(false);
+    t.timeline.setMotion(true);
+    expect(t.timeline.moving()).toBe(true);
+    t.now.simulating = true;
+    expect(t.timeline.moving()).toBe(false);
+    t.now.simulating = false;
+    t.now.replaying = true;
+    expect(t.timeline.moving()).toBe(false);
+    t.now.replaying = false;
+    t.timeline.setMotion(true, true);
+    expect(t.timeline.moving()).toBe(false);
+    expect(t.timeline.still).toBe(true);
+  });
+
+  test("the stage a line settles to leaves out what it removes and shows what waits to enter", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const [gone, closing, within, entering, stays] = ["gone", "closing", "within", "entering", "stays"].map((id) => t.add(id));
+    const inner = t.add("inner", closing);
+    t.timeline.noteLeavingRoot(closing!);
+    t.now.awaiting.add(entering!);
+    t.now.keptHidden.add(within!);
+    void t.motions.beginBeat(1000);
+    const beat = t.motions.beat!;
+    t.composer.begin("beat");
+    t.timeline.retireElement(gone!);
+    beat.entering = [entering!];
+    expect(t.timeline.settlingElements(beat)).toEqual({ gone: [gone, closing], hidden: [], entering: [entering] });
+    const hidden = t.timeline.hiddenOnceSettled(beat);
+    expect([closing!, inner, t.add("deep", within!), entering!, stays!].map(hidden)).toEqual([true, true, true, false, false]);
+  });
+});
+
+describe("content that leaves an element", () => {
+  test("plays its leave, then hides the element, and catches up what it kept inside", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    const inner = t.add("inner", box);
+    t.add("text", inner);
+    expect(t.timeline.arrives(box, "text", true)).toBe(true);
+    t.timeline.contentsOf(inner).add("text");
+    expect(t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide box ${keepShown}`))).toBe(true);
+    expect([t.timeline.aboutToLeave(box), t.timeline.losesContent(box), t.timeline.keepsLook(inner)]).toEqual([true, true, true]);
+    await answered();
+    expect(t.said()).toEqual(["[presence hide:box:lifts]"]);
+    expect([t.timeline.aboutToLeave(box), t.timeline.losesContent(box), t.timeline.keepsLook(inner)]).toEqual([false, true, true]);
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual(["hide box false", "rewrite text inner", "remounted inner"]);
+    expect([t.timeline.losesContent(box), t.timeline.keepsLook(inner)]).toEqual([false, false]);
+  });
+
+  test("written again before its leave starts, it stays and plays nothing", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("text");
+    t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide ${keepShown}`));
+    expect(t.timeline.arrives(box, "text", true)).toBe(false);
+    expect(t.timeline.presenceMark(box, false)).toEqual({});
+    await answered();
+    expect(t.said()).toEqual(["hide true"]);
+  });
+
+  test("written again while it leaves, it comes back from where it is", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("image");
+    t.timeline.leaves(box, "image", (keepShown) => t.log.push(`hide ${keepShown}`));
+    await answered();
+    t.said();
+    expect(t.timeline.arrives(box, "image", true)).toBe(true);
+    expect(t.timeline.presenceMark(box, true)).toEqual({});
+    void t.timeline.present([box], "show");
+    await answered();
+    expect(t.said()).toEqual(["hide true", "[presence show:box:returns]"]);
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual([]);
+  });
+
+  test("an element that keeps its other content does not leave", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("text").add("image");
+    expect(t.timeline.leaves(box, "text", () => {})).toBe(false);
+    expect([...t.timeline.contentsOf(box)]).toEqual(["image"]);
+  });
+});
+
+describe("an element that is removed", () => {
+  test("stands until its exit ends, then goes, and its layout's files are released", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const menu = t.add("menu");
+    t.now.names.set(menu, ["choice"]);
+    t.timeline.retireElement(menu, "menu", "pin");
+    await answered();
+    expect(t.said()).toEqual(["[presence hide:menu]"]);
+    expect(t.tree.attached(menu)).toBe(false);
+    expect([...t.timeline.retiring].map((r) => r.element)).toEqual([menu]);
+    expect(t.timeline.retiringNames()).toEqual([["menu", "choice"]]);
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual(["[destroy menu retired]", "release pin"]);
+    expect(t.timeline.retiring.size).toBe(0);
+  });
+
+  test("with an animation beside its exit, it goes when both have ended", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const menu = t.add("menu");
+    t.timeline.retireElement(menu, "menu", undefined, [{ element: menu, animations: [] }]);
+    await answered();
+    t.said();
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual([]);
+    expect(t.timeline.retiring.size).toBe(1);
+    await t.answer("ui/animate");
+    expect(t.said()).toEqual(["[destroy menu retired]"]);
+  });
+
+  test("a picture's exit holds its element until the page reports the end", () => {
+    const t = timelineOf();
+    const portrait = t.add("portrait");
+    const other = t.add("other");
+    const exit = t.timeline.beginExit([portrait, other]);
+    expect([t.timeline.exiting("portrait"), t.timeline.exiting("backdrop")]).toEqual([true, false]);
+    t.timeline.dropExits((element) => element === other);
+    expect(t.timeline.exitingElements()).toEqual([portrait]);
+    t.timeline.endExit(exit);
+    expect(t.timeline.exiting("portrait")).toBe(false);
+    t.timeline.beginExit([portrait]);
+    t.now.epoch += 1;
+    expect(t.timeline.exitingElements()).toEqual([]);
+    expect(t.timeline.exiting("portrait")).toBe(false);
+  });
+});
+
+describe("an exit that the next line cuts short", () => {
+  test("shown whole, everything still leaving or arriving ends at once, and only once", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const old = t.add("old");
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("text");
+    const line = await t.line(() => {
+      t.timeline.retireElement(old);
+      t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide box ${keepShown}`));
+      t.timeline.arrive([t.add("new")]);
+    });
+    t.said();
+    t.timeline.setMotion(false);
+    await answered();
+    expect(line.typesAt()).toBeNull();
+    expect(t.motions.beat).toBeUndefined();
+    expect(t.timeline.retiring.size).toBe(0);
+    const ended = t.said();
+    expect(ended).toContain("hide box false");
+    expect(ended.join()).toContain("destroy old retired");
+    expect(ended.join()).toContain('update new {"data-presence":null}');
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual([]);
+  });
+
+  test("followed by another line, what leaves plays its exit to the end", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const old = t.add("old");
+    const first = await t.line(() => t.timeline.retireElement(old));
+    const next = await t.line(() => t.timeline.arrive([t.add("new")]));
+    expect(t.said()).toEqual([
+      "[presence hide:old:lifts:removed]",
+      '[[update new {"data-presence":"initial"}], presence show:new]',
+    ]);
+    expect(first.typesAt()).not.toBeUndefined();
+    expect(next.typesAt()).toBeUndefined();
+    expect(t.timeline.retiring.size).toBe(1);
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual(["[destroy old retired]"]);
+    expect(next.typesAt()).toBeGreaterThanOrEqual(1000);
+  });
+});
+
+describe("a checkpoint taken and restored while something leaves", () => {
+  const leaving = async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    const old = t.add("old");
+    const box = t.add("box");
+    t.timeline.contentsOf(box).add("text");
+    await t.line(() => {
+      t.timeline.retireElement(old, "menu", "pin");
+      t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide box ${keepShown}`));
+    });
+    t.timeline.beginExit([box]);
+    expect(t.timeline.retiring.size).toBe(1);
+    expect(t.timeline.losesContent(box)).toBe(true);
+    t.said();
+    return { ...t, old, box };
+  };
+
+  test("on the same screen, all of it is over before the checkpoint's content is written", async () => {
+    const t = await leaving();
+    t.timeline.setMotion(false);
+    t.timeline.forgetContents();
+    await answered();
+    expect(t.said().join()).toContain("destroy old retired");
+    expect([t.timeline.retiring.size, t.timeline.losesContent(t.box), t.timeline.contentsOf(t.box).size]).toEqual([0, false, 0]);
+    expect(t.timeline.moving()).toBe(false);
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual([]);
+  });
+
+  test("on a new connection, nothing of it is left and late answers change nothing", async () => {
+    const t = await leaving();
+    t.now.epoch += 1;
+    t.timeline.forget();
+    t.timeline.dropRetired();
+    await answered();
+    t.said();
+    expect([t.timeline.retiring.size, t.timeline.losesContent(t.box), t.timeline.exiting("box")]).toEqual([0, false, false]);
+    expect(t.timeline.retiringNames()).toEqual([]);
+    const root = t.tree.create(null, "next", "div", "main");
+    t.tree.root = root;
+    await t.answer("ui/presence");
+    expect(t.said()).toEqual([]);
+  });
+
+  test("an exit that outlives its screen ends without a message to the new one", async () => {
+    const t = await leaving();
+    const [retiring] = [...t.timeline.retiring];
+    t.now.epoch += 1;
+    t.tree.root = t.tree.create(null, "next", "div", "main");
+    t.timeline.retireNow(retiring!);
+    await answered();
+    expect(t.said()).toEqual(["end regions old", "release pin"]);
+  });
+});
