@@ -485,6 +485,7 @@ export class ProgramMaterializer<
     );
     program.context = built.context;
     program.contextRevision = built.revision;
+    if (built.styleOrigins) program.styleOrigins = built.styleOrigins;
     profile("start", this._profilerId, "contextDiagnosticsReplay", program.uri);
     for (const [diagnosticUri, diagnostics] of Object.entries(
       built.diagnostics,

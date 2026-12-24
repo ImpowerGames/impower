@@ -336,6 +336,17 @@ describe("a shared session answers for the options of each check", () => {
     expect(check({ "game/M": "return 1" })).toEqual([]);
   });
 
+  test("the first check of the main module leaves a module checked before it alone, also after a clear", () => {
+    const fixture = "BuiltinsFixture";
+    const checkBoth = () => [
+      codes(checkShared(REASSIGNED, { ...named, fixture })),
+      codes(checkShared("local A = require(game.A)", { fixture })),
+    ];
+    expect(checkBoth()).toEqual([["TypeMismatch"], []]);
+    shared!.official!.call("clear");
+    expect(checkBoth()).toEqual([["TypeMismatch"], []]);
+  });
+
   test("a source type for a module without a source in the check is refused", () => {
     const source = "local M = require(game.M)";
     const options = { fixture: "BuiltinsFixture", module: "game/Main" };
@@ -815,6 +826,39 @@ describe("native state a snippet alone cannot give", () => {
     expect(small.name).toBe("MainModule");
     expect(small.checkedInNewSolver).toBe(true);
     expect(large.internalTypes).toBeGreaterThan(small.internalTypes + 50);
+  });
+
+  test("the print hook's calls are counted for each check alone", () => {
+    const flags = { DebugLuauMagicTypes: true };
+    const printing = (times: number) =>
+      checkShared("local a: _luau_print<number>\n".repeat(times), {
+        flags,
+      }).printCalls();
+    expect(printing(2)).toBe(2);
+    expect(printing(1)).toBe(1);
+    expect(printing(0)).toBe(0);
+  });
+
+  test("the internal-error handler's calls are counted for each check alone", () => {
+    const flags = { DebugLuauMagicTypes: true };
+    const ice = () =>
+      failureOf(() => checkShared("local a: _luau_ice = 55", { flags }));
+    expect(ice().handlerCalls).toBe(1);
+    expect(ice().handlerCalls).toBe(1);
+    const failed = failureOf(() => shared!.official!.call("printCalls"));
+    expect(failed.message).toContain("nothing has been checked");
+    expect(failed.handlerCalls).toBeUndefined();
+  });
+
+  test("an annotation's recorded type is the alias's own object", () => {
+    const result = checkShared(`
+        type alias = typeof("hello")
+        local function foo(param: alias)
+        end
+    `);
+    const recorded = result.find({ argumentAnnotationAt: [2, 16] });
+    expect(recorded.sameObject(result.find({ alias: "alias" }))).toBe(true);
+    expect(recorded.sameObject(result.find({ builtin: "number" }))).toBe(false);
   });
 
   test("a diagnostic's types can be compared with the program's", () => {

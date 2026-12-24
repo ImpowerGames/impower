@@ -306,8 +306,8 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     await drive(h);
     await drive(h);
     expect(ui._state.layout).toEqual([
-      { name: "hud", screen: "overlay" },
-      { name: "pause", screen: "menu" },
+      { path: ["overlay", "hud"] },
+      { path: ["menu", "pause"] },
     ]);
   });
 
@@ -317,7 +317,7 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     h.jumpToFlow("start");
     const ui: any = h.game.module.ui;
     await drive(h);
-    expect(ui._state.layout).toEqual([{ name: "hud" }]);
+    expect(ui._state.layout).toEqual([{ path: ["hud"] }]);
     await drive(h);
     await drive(h);
     expect(ui._state.layout).toEqual([]);
@@ -333,8 +333,8 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     await drive(h);
     await drive(h);
     expect(ui._state.layout).toEqual([
-      { name: "hud", screen: "overlay" },
-      { name: "settings", screen: "menu" },
+      { path: ["overlay", "hud"] },
+      { path: ["menu", "settings"] },
     ]);
   });
 
@@ -391,9 +391,9 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     g1.simulate();
     expect(g1.module.ui._reactive).toBe(false);
     expect(g1.module.ui._state.layout).toEqual([
-      { name: "hud", screen: "overlay" },
-      { name: "pause", screen: "menu" },
-      { name: "action", screen: "textbox", auto: true },
+      { path: ["overlay", "hud"] },
+      { path: ["menu", "pause"] },
+      { path: ["textbox", "action"], auto: true },
     ]);
     const cp = g1.save();
     expect(typeof cp).toBe("string");

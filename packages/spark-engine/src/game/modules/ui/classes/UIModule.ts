@@ -1,4 +1,3 @@
-import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
@@ -10,7 +9,6 @@ import {
   type ImageRecords,
   type LineLabels,
   type LineText,
-  type ScreenState,
   type StyleImageRecords,
   type UIState,
 } from "../state/UIStateStore";
@@ -26,7 +24,7 @@ import { MorphStillMessage } from "./messages/MorphStillMessage";
 import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { pageKey } from "../../../core/utils/pageKey";
 import type { StreamRun } from "../../../core/classes/presenters/streamRuns";
-import { endsLinesIn } from "../../../core/classes/presenters/textLayouts";
+import { endsLinesIn, layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
 import {
   finalBeatWritePhase,
   splitBeatWritePhases,
@@ -35,7 +33,7 @@ import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled,
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { LaterArrivals } from "../utils/laterArrivals";
-import { begin, departsTogether, endingAlone, grouped, joined, leavesInTurn, LineStart, motionFlags, removesInTurn, sparing } from "../utils/togetherMotions";
+import { begin, departsTogether, endingAlone, grouped, joined, leavesInTurn, motionFlags, removesInTurn, sparing, swapsAfterLeave } from "../utils/togetherMotions";
 import { WaitingIndicator, type IndicatorMode } from "../utils/WaitingIndicator";
 import { PresenceRecords, type HeldPresence } from "../utils/presenceRecords";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
@@ -165,14 +163,18 @@ import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
+import { layoutRoot, withLayoutRoots } from "../utils/layoutRoots";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
 import { openedName, opensInside } from "../utils/openPath";
+import { leafOf, samePath } from "../navigation/layoutPaths";
+import { layoutTreeOf } from "../navigation/layoutTree";
+import { autoNames, openLayoutsAfter, openNames, screensClosedAfter } from "../navigation/openLayouts";
 import { LiveClears, refillCast, type CastMarks, type PlaceLink } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { Presented, PresentedText } from "../types/Presented";
+import type { ShownValues, StandingScreen } from "../types/StandingScreen";
 import { placeWritten, startHeld, type PlayedTimes } from "../utils/heldStart";
 import { nextPictureView, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
-import { styleImageTarget } from "../utils/styleSubjects";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 import {
   isPlainRichText,
@@ -198,6 +200,10 @@ import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver, type ImagePick } from "../media/PictureResolver";
 import { StyleImageController } from "../media/StyleImageController";
 import type { StyleBend } from "../media/StyleImagePort";
+import { BeatComposer, type EndComposeOptions } from "../compose/BeatComposer";
+import type { SettlingElements } from "../compose/ComposePort";
+import type { BeatWait, CompositionKind } from "../compose/Composition";
+import { SettledPictures } from "../compose/SettledPictures";
 import type { PicturePlace, StylePictureChange } from "../media/pictureChanges";
 import { ThemeSettings } from "../media/ThemeSettings";
 import { Element } from "./helpers/Element";
@@ -206,9 +212,7 @@ import {
   type AnimateElementsMessageMap,
 } from "./messages/AnimateElementsMessage";
 import {
-  BatchElementsMessage,
   type BatchElementsMessageMap,
-  type BatchElementsParams,
 } from "./messages/BatchElementsMessage";
 import {
   BeginReconcileMessage,
@@ -259,7 +263,6 @@ import {
   type SetThemeMessageMap,
 } from "./messages/SetThemeMessage";
 import {
-  ShowingMessage,
   type ShowingMessageMap,
 } from "./messages/ShowingMessage";
 import {
@@ -294,7 +297,6 @@ import {
 import {
   WriteTextMessage,
   type WriteTextMessageMap,
-  type WriteTextParams,
 } from "./messages/WriteTextMessage";
 import { SpeechMessage, type SpeechMessageMap } from "./messages/SpeechMessage";
 
@@ -344,31 +346,6 @@ interface BeatPicture {
   write: RequestMessage<string, WriteImageParams>;
 }
 
-interface BeatWait {
-  time: number;
-  hold: number;
-  lag: number;
-  number: number;
-  presenting: boolean;
-  composition?: Composition;
-  held: IMessage[];
-  motions: OwnedMotion[];
-  leavePlayed?: boolean;
-  swapping?: boolean;
-  swapSent?: boolean;
-  cut?: boolean;
-  cutPending?: boolean;
-  afterLeave?: (() => void)[];
-  joins?: Promise<void>[];
-  arriving?: boolean;
-  entering?: Element[];
-  staged?: WeakSet<Element>;
-  settledBySent?: boolean;
-  settling: Promise<void>;
-  settle: () => void;
-  resolve: (time: number | null) => void;
-}
-
 const namesLayout = (value: string): boolean =>
   /(^|[\s,])layout([\s,]|$)/.test(value);
 
@@ -378,30 +355,6 @@ const moved = (result: unknown): boolean =>
     : Array.isArray(result)
       ? result.length > 0
       : false;
-
-interface Composition {
-  kind: "display" | "beat";
-  number: number;
-  beat?: BeatWait;
-  adopted?: BeatWait;
-  messages: IMessage[];
-  realizing: { done: boolean }[];
-  afterSent: (() => void)[];
-  starts: LineStart;
-  expected: (string | number)[];
-  ending?: boolean;
-  heldForBeat?: boolean;
-  time?: number;
-  sweep?: boolean;
-  swap?: boolean;
-  settled?: boolean;
-  after?: string[];
-  source?: ScriptLocation;
-  standing?: StandingScreen;
-  empty?: { text: Set<Element>; image: Set<Element> };
-  bending?: Element[];
-  settledStyleElements?: Element[];
-}
 
 interface UITree {
   build: number;
@@ -414,8 +367,6 @@ interface UITree {
   computed: boolean;
   shownValues?: ShownValues;
 }
-
-type ShownValues = ReadonlyMap<string, string | number | boolean | null>;
 
 export {
   pickImageRecords,
@@ -432,13 +383,7 @@ export {
   type UIState,
 } from "../state/UIStateStore";
 
-export interface StandingScreen {
-  build: number;
-  program: Game["program"];
-  contentOnly: boolean;
-  pictures: string[];
-  movable?: { values: ShownValues; state: ScreenState; content: ContentRecords };
-}
+export type { StandingScreen } from "../types/StandingScreen";
 
 const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
   a?.variant === b?.variant && a?.speaker === b?.speaker;
@@ -629,13 +574,6 @@ export type UIMessageMap = AnimateElementsMessageMap &
   WriteTextMessageMap;
 
 export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
-  protected _uiBatch: IMessage[] = [];
-  protected _uiBatchScheduled = false;
-
-  protected _compose?: Composition;
-
-  protected _mountOwners = new Map<Promise<void>, Composition>();
-
   protected _pendingOpens = new Map<
     string,
     Set<{ cancelled: boolean; cancel: () => void }>
@@ -651,8 +589,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
 
   protected _exits = new Set<PictureExit>();
-
-  protected _exitReports = new WeakMap<IMessage, Promise<unknown>>();
 
   protected _motion = false;
 
@@ -672,25 +608,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _beat?: BeatWait;
 
-  protected _beatSerial = 0;
-
   protected _lineClock?: { time: number; hold: number };
 
   protected _inlineLayout = false;
-
-  protected _beatRemovals = false;
-
-  protected _beatTimed = new WeakSet<IMessage>();
 
   protected _beatPictures?: BeatPicture[];
 
   protected _collectingBeatPictures = false;
 
-  protected _realizationChange?: { promise: Promise<void>; resolve: () => void };
-
   protected _keptThroughConnect: string[] = [];
-
-  protected _showingSent?: Map<string, number>;
 
   protected _showingHidden = new WeakSet<Element>();
 
@@ -699,8 +625,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
 
   protected _emptiedPictures = new EmptiedPictures();
-
-  protected _lineSent?: string;
 
   protected _reactive = false;
 
@@ -731,8 +655,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _clearedStyleShows?: Record<string, Record<string, ImageState[]>>;
 
   protected _imageRecordsBeforeWrite?: ImageRecords;
-
-  protected _uiOps = 0;
 
   protected _standingOps?: number;
 
@@ -838,7 +760,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
-    this.stateStore.forgetPassing();
+    const dropped = this.stateStore.loaded();
     this.morphs.advance();
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -847,6 +769,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
     this.scopes.loaded();
     this.clears.loaded();
+    if (dropped) {
+      this.recordOpen(layoutsOpenByThemselves(this._game, dropped));
+    }
   }
 
   override onDestroy() {
@@ -983,7 +908,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._reconcileLayouts = false;
     const edits = this._screenEdits;
-    const open = new Set((this._state.layout ?? []).map((s) => s.name));
+    const open = new Set(openNames(this._state.layout));
     const stale = [...this._mountedLayouts.keys()].filter(
       (name) => !UIModule.MANAGED_LAYOUTS.has(name) && !open.has(name),
     );
@@ -1015,39 +940,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   async finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
-    const c = this._compose;
-    if ((epoch !== undefined && this.superseded(epoch)) || !c || c.kind !== "display") {
+    if ((epoch !== undefined && this.superseded(epoch)) || this.composer.kind !== "display") {
       return;
     }
     this.reconcileRoutedLayouts();
-    c.standing = this.standingScreen();
+    const standing = this.standingScreen();
     this._sweptBeforePlay = true;
     if (!holdForFirstBeat) {
+      this.composer.noteStanding(standing);
       await this.endCompose({ sweep: true });
       return;
     }
-    c.sweep = true;
-    c.heldForBeat = true;
-    this.keepStanding(c);
+    this.composer.hold(standing);
   }
 
   get holdingConnect(): boolean {
-    return this._compose?.heldForBeat === true;
+    return this.composer.heldForBeat;
   }
 
   showHeldConnect(): void {
-    const c = this._compose;
-    if (c?.heldForBeat) {
-      c.heldForBeat = false;
-      void this.endCompose({ sweep: true });
-    }
+    this.composer.showHeld();
   }
 
-  protected keepStanding(c: Composition): void {
-    if (c.standing) {
-      this._standing = c.standing;
-      this._standingOps = this._uiOps;
-    }
+  protected stand(standing: StandingScreen | undefined): void {
+    this._standing = standing;
+    this._standingOps = this.composer.ops;
   }
 
   sweepReconcile() {
@@ -1055,19 +972,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = false;
     this.reconcileRoutedLayouts();
     const standing = this.standingScreen();
-    if (this._compose) {
-      this._compose.standing = standing;
+    if (this.composer.composing) {
+      this.composer.noteStanding(standing);
       if (!swept) {
         void this.endCompose({ sweep: true });
       }
       return;
     }
-    this.flushUIBatch();
+    this.composer.flush();
     if (!swept) {
       this.emit(SweepReconcileMessage.type.notification({}));
     }
-    this._standing = standing;
-    this._standingOps = this._uiOps;
+    this.stand(standing);
   }
 
   protected standingScreen(): StandingScreen | undefined {
@@ -1085,7 +1001,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._screenEdits === this._restoredEdits &&
         this._retiring.size === 0 &&
         !waiting &&
-        this._mountOwners.size === 0,
+        !this.composer.mounting,
       pictures: this.restoredPictureNames(),
     };
   }
@@ -1236,9 +1152,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected layoutsInOpenOrder(): boolean {
-    const open = (this._state.layout ?? []).flatMap(({ name }) =>
-      name && !UIModule.MANAGED_LAYOUTS.has(name) ? [name] : [],
-    );
+    const open = openNames(this._state.layout).filter((name) => name && !UIModule.MANAGED_LAYOUTS.has(name));
     const names = new Map([...this._mountedLayouts].map(([name, { element }]) => [element, name]));
     const placed: string[] = [];
     const visit = (element: Element) => {
@@ -1306,7 +1220,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!standing || !tree || standing.build !== tree.build) {
       return "unshown";
     }
-    if (!standing.contentOnly || this._uiOps !== this._standingOps) {
+    if (!standing.contentOnly || this.composer.ops !== this._standingOps) {
       return "screen";
     }
     if (tree.calls) {
@@ -1360,7 +1274,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   async onRedisplay() {
-    this.discardCompose();
+    this.composer.discard();
     this.setMotion(false);
     this._presentation += 1;
     this._standing = undefined;
@@ -1372,10 +1286,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._reconcileLayouts = true;
     const transient = this.getTransientTargets();
-    const c = this._compose;
     const saved = this.savedElements();
     const emptySlots = [...this.catalog.contentSlots].filter((target) => !this.holdsSaved(target, saved));
-    if (c) {
+    if (this.composer.composing) {
       const cleared = [...transient, ...emptySlots].flatMap((target) => this.textElements(target));
       const without = (kind: ContentKind) =>
         new Set(
@@ -1384,9 +1297,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             return !contents.has(kind) && (contents.size > 0 || this._showingHidden.has(el));
           }),
         );
-      c.empty = { text: without("text"), image: without("image") };
+      this.composer.noteEmpty(without("text"), without("image"));
     }
-    this.flushUIBatch();
+    this.composer.flush();
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({ content: true }));
     for (const room of this._heldRoom.values()) {
@@ -1410,32 +1323,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.image.restoreOn(el.name, el, null),
       ]),
     ]);
-  }
-
-  protected knownEmpty(kind: "text" | "image", elements: Element[]): boolean {
-    const empty = this._compose?.empty?.[kind];
-    return (
-      empty !== undefined &&
-      elements.length > 0 &&
-      elements.every((el) => empty.has(el))
-    );
-  }
-
-  protected noteContent(
-    kind: "text" | "image",
-    elements: Element[],
-    empty: boolean,
-  ): void {
-    const set = this._compose?.empty?.[kind];
-    if (set) {
-      for (const el of elements) {
-        if (empty) {
-          set.add(el);
-        } else {
-          set.delete(el);
-        }
-      }
-    }
   }
 
   markRestored() {
@@ -1469,9 +1356,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onConnected() {
     this.morphs.forgetDeliveries();
-    this.discardCompose();
-    this._showingSent = undefined;
-    this._lineSent = undefined;
+    this.composer.discard();
+    this.composer.forgetSent();
     this.forgetPresence();
     this._standing = undefined;
     this._restoredEdits = undefined;
@@ -1491,7 +1377,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       writes: false,
     };
     this.beginCompose("display");
-    this.flushUIBatch();
+    this.composer.flush();
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({}));
     for (const r of [...this._retiring]) {
@@ -1548,7 +1434,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const epoch = this._game.connection.epoch;
     if (this._state.layout && this._reactive) {
       let remounted = false;
-      for (const { name, auto } of this._state.layout) {
+      for (const { path, auto } of this._state.layout) {
+        const name = leafOf(path);
         if (
           name &&
           !UIModule.MANAGED_LAYOUTS.has(name) &&
@@ -1592,11 +1479,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.restore();
     tasks.push(
       ...this.styleImages.restoreStyleImages(),
-      ...this.styleImages.replayCarriedStylePictures(this._clearedStyleShows, (element) => {
-        if (this._compose) {
-          (this._compose.settledStyleElements ??= []).push(element);
-        }
-      }),
+      ...this.styleImages.replayCarriedStylePictures(this._clearedStyleShows, (element) => this.composer.noteSettledStyle(element)),
     );
     this.styleImages.noteRestoredStyleImages();
     await Promise.all(tasks);
@@ -1620,63 +1503,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const base = this.sanitizeIdPart(name || type);
     const index = parent.nextChildIndex(base);
     return `${parent.id}-${base}-${index}`;
-  }
-
-  protected enqueueUI(msg: IMessage): void {
-    if (this._game.replaying) {
-      return;
-    }
-    this._uiBatch.push(msg);
-    if (!this._uiBatchScheduled) {
-      this._uiBatchScheduled = true;
-      queueMicrotask(() => this.flushUIBatch());
-    }
-  }
-
-  protected _alone?: IMessage[];
-
-  protected sendAlone(work: () => void): void {
-    this.flushUIBatch();
-    const sent: IMessage[] = (this._alone = []);
-    try {
-      work();
-      this.flushUIBatch();
-    } finally {
-      this._alone = undefined;
-    }
-    if (sent.length > 0) {
-      void super.emit(this.directBatch(sent.map((m) => ({ ...m, params: { ...(m as { params?: object }).params, retired: true } }))));
-    }
-  }
-
-  protected noteMarks(lineMarks = true, composing = false): void {
-    this.markDisplayTargets();
-    this.noteShowing();
-    if (lineMarks && (composing || (!this._compose && !this.deferringLineMarks()))) {
-      this.noteLine();
-    }
-  }
-
-  protected emitWithUpdates<M extends string, P, R>(request: RequestMessage<M, P, R>): Promise<R | undefined> {
-    this.noteMarks();
-    const answered = this._game.connection.expect(request) as Promise<R>;
-    this.enqueueUI(request);
-    return this.settled(request.method, answered);
-  }
-
-  protected flushUIBatch(lineMarks = true, composing = false): void {
-    this._uiBatchScheduled = false;
-    if (this._alone) {
-      this._alone.push(...this._uiBatch.splice(0));
-      return;
-    }
-    this.noteMarks(lineMarks, composing);
-    if (this._uiBatch.length === 0) {
-      return;
-    }
-    const messages = this._uiBatch;
-    this._uiBatch = [];
-    this.emit(this.directBatch(messages));
   }
 
   line(instructions: Instructions): void {
@@ -1914,26 +1740,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected noteLine(): void {
-    if (this._game.replaying || this.context?.system?.simulating) {
-      return;
-    }
-    const watched = this.catalog.lineWatched();
-    if (watched.size === 0 && this._lineSent === undefined) {
-      return;
-    }
-    const line = this._state.line;
-    const marks: LineLabels = {};
-    if (watched.has("variant") && line?.variant) marks.variant = line.variant;
-    if (watched.has("speaker") && line?.speaker) marks.speaker = line.speaker;
-    const key = JSON.stringify(marks);
-    if (key === this._lineSent) {
-      return;
-    }
-    this._lineSent = key;
-    this._uiBatch.push(ShowingMessage.type.notification({ changes: {}, line: marks }));
-  }
-
 
   protected readonly stateStore = new UIStateStore();
 
@@ -1963,17 +1769,53 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
     showingClaims: (settled) => this.showingClaims(settled),
     own: (beat, motion) => this.own(beat, motion),
-    noteBending: (elements) => {
-      if (this._compose) {
-        (this._compose.bending ??= []).push(...elements);
-      }
-    },
+    noteBending: (elements) => this.composer.noteBending(elements),
     markHolder: (element, marks) =>
       this.updateElement(element, { attributes: { [STYLE_IMAGE_ATTRIBUTE]: marks ? "" : null } }),
     sample: (elements) => {
-      this.flushUIBatch();
+      this.composer.flush();
       return this.emitSettled(StyleImagesMessage.type.request({ elements }));
     },
+  });
+
+  protected readonly settledPictures = new SettledPictures(this.stateStore, this.styleImages, this.morphs, {
+    program: () => this._game.program,
+    image: () => this.image,
+    moving: () => this.moving(),
+    attached: (element) => this.attached(element),
+    hiddenOnceSettled: (beat) => {
+      const hidden = new WeakSet(this.leaveHidden(beat, true));
+      return (element) => this.settledHidden(element, hidden);
+    },
+  });
+
+  protected readonly composer = new BeatComposer(this.stateStore, this.catalog, this.styleImages, this.settledPictures, {
+    wire: {
+      send: (message) => void super.emit(message as NotificationMessage),
+      expect: (request) => this._game.connection.expect(request),
+      cancel: (id, error) => this._game.connection.cancel(id, error),
+    },
+    context: () => this.context,
+    replaying: () => this._game.replaying,
+    beatPlaying: () => this._beatPlaying,
+    endsTransitions: () => this.endsTransitions(),
+    breakpoints: () => this.breakpoints,
+    beat: () => this._beat,
+    inside: (element, holders) => this.inside(element, holders),
+    showingClaims: (settled) => this.showingClaims(settled),
+    settlingElements: (beat) => this.settlingElements(beat),
+    markDisplayTargets: () => this.markDisplayTargets(),
+    startMotions: (beat) => this.startMotions(beat),
+    settleBeat: (beat) => this.settleBeat(beat),
+    beatSent: (beat, waits) => {
+      if (waits) {
+        void this.playOut(beat);
+      } else {
+        this.startWords(beat, beat.time + beat.hold);
+      }
+    },
+    stand: (standing) => this.stand(standing),
+    locate: (source) => this._game.getDocumentLocation(source),
   });
 
   stylePictures(): StylePictureChange[] {
@@ -2157,35 +1999,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected noteShowing(retired = false): void {
-    if (this._game.replaying || this.context?.system?.simulating) {
-      return;
-    }
-    const sent = this._showingSent;
-    if (this.catalog.showingWatched().size === 0 && !sent?.size) {
-      return;
-    }
-    const claims = this.showingClaims();
-    const changes: Record<string, number> = {};
-    for (const name of [...new Set([...claims.keys(), ...(sent?.keys() ?? [])])].sort()) {
-      const change = (claims.get(name) ?? 0) - (sent?.get(name) ?? 0);
-      if (change !== 0) {
-        setOwnEntry(changes, name, change);
-      }
-    }
-    if (sent && Object.keys(changes).length === 0) {
-      return;
-    }
-    this._showingSent = claims;
-    this._uiBatch.push(
-      ShowingMessage.type.notification({
-        changes,
-        ...(sent ? {} : { reset: true }),
-        ...(retired ? { retired } : {}),
-      }),
-    );
-  }
-
   protected carriesDisplayTarget(element: Element): boolean {
     return element.name.split(" ").some((c) => DISPLAY_TARGETS.includes(c));
   }
@@ -2216,7 +2029,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (this.carriesDisplayTarget(element)) {
         const mark = reached.get(element)?.join(" ") ?? null;
         if (this.elementTree.noteDisplayTarget(element, mark)) {
-          this._uiBatch.push(
+          this.composer.addToBatch(
             UpdateElementMessage.type.request({
               element: element.id,
               attributes: { [DISPLAY_TARGET_ATTRIBUTE]: mark },
@@ -2232,234 +2045,38 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     visit(root);
   }
 
-  beginCompose(kind: "display" | "beat" = "beat", number?: number): boolean {
-    if (
-      !this.context?.system?.composeBeats ||
-      this._game.replaying ||
-      this.context?.system?.simulating
-    ) {
-      return false;
-    }
-    const open = this._compose;
-    if (open?.heldForBeat) {
-      if (kind === "beat") {
-        return this.adoptHeld(open, number);
-      }
-      this.showHeldConnect();
-    }
-    if (
-      open &&
-      ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
-        !open.ending ||
-        (this._beat ? open.beat === this._beat && open.beat.presenting : open.number === number))
-    ) {
-      return false;
-    }
-    this.flushUIBatch(false);
-    const next: Composition = {
-      kind,
-      number: 0,
-      messages: [],
-      realizing: [],
-      afterSent: [],
-      starts: new LineStart(),
-      expected: [],
-    };
-    const beat = this._beat;
-    if (kind === "beat" && beat && !beat.composition) {
-      beat.composition = next;
-      next.beat = beat;
-    }
-    next.number = number ?? next.beat?.number ?? this.startBeat();
-    if (open) {
-      next.realizing.push(...open.realizing.filter((e) => !e.done));
-      for (const [mount, owner] of this._mountOwners) {
-        if (owner === open) {
-          this._mountOwners.set(mount, next);
-        }
-      }
-      this.sendCompose(open, false);
-    }
-    this._compose = next;
-    return true;
-  }
-
-  protected adoptHeld(held: Composition, number?: number): boolean {
-    this.flushUIBatch(false);
-    held.heldForBeat = false;
-    held.kind = "beat";
-    const beat = this._beat;
-    if (beat && !beat.composition) {
-      beat.composition = held;
-      held.beat = beat;
-    }
-    held.number = number ?? held.beat?.number ?? this.startBeat();
-    this.keepStanding(held);
-    held.standing = undefined;
-    return true;
+  beginCompose(kind?: CompositionKind, number?: number): boolean {
+    return this.composer.begin(kind, number);
   }
 
   composeWait(work: Promise<unknown>): void {
-    const settled = work.then(
-      () => undefined,
-      (e) => this.bindings.reportError("Could not change the screen for this beat", e),
+    this.composer.wait(
+      work.then(
+        () => undefined,
+        (e) => this.bindings.reportError("Could not change the screen for this beat", e),
+      ),
     );
-    const c = this._compose;
-    if (!c) {
-      return;
-    }
-    const entry = { done: false };
-    c.realizing.push(entry);
-    void settled.finally(() => {
-      entry.done = true;
-      this.notifyRealization();
-    });
   }
 
   afterCompose(work: () => void): void {
-    const c = this._compose;
-    if (c) {
-      c.afterSent.push(work);
-    } else {
-      work();
-    }
+    this.composer.afterSent(work);
   }
 
   composeSource(source: ScriptLocation | undefined): void {
-    if (this._compose && source) {
-      this._compose.source = source;
-    }
+    this.composer.noteSource(source);
   }
 
-  async endCompose(options: { time?: number; sweep?: boolean; swap?: boolean; after?: string[] } = {}) {
-    const c = this._compose;
-    if (!c || c.ending) {
-      return;
-    }
-    c.ending = true;
-    c.heldForBeat = false;
-    c.settled = this.endsTransitions();
-    c.time = options.time;
-    c.sweep = options.sweep || c.sweep;
-    c.swap = options.swap;
-    c.after = options.after;
-    await this.realized(c);
-    if (this._compose !== c) {
-      return;
-    }
-    const beat = this.beatOf(c);
-    this.startTogether(c);
-    this.styleImages.registerStyleBends(beat, c, beat?.motions.some(removesInTurn) ? "move" : "leave");
-    if (beat) {
-      if (this.transitionsLayout()) {
-        this.ownLayoutMotion(beat, "leave");
-      }
-      if (!beat.motions.some(leavesInTurn)) {
-        this.startPhase(beat, beat.motions.some((m) => m.phase === "move") ? "move" : "arrive");
-      }
-    }
-    this.sendCompose(c);
+  endCompose(options?: EndComposeOptions): Promise<void> {
+    return this.composer.end(options);
   }
 
-  protected startTogether(c: Composition, lineMarks = true): void {
-    if (this._compose !== c || c.starts.empty) {
-      return;
+  protected startMotions(beat: BeatWait): void {
+    if (this.transitionsLayout()) {
+      this.ownLayoutMotion(beat, "leave");
     }
-    const staged = this.composingBeat()?.staged;
-    this.flushUIBatch(lineMarks && !this.deferringLineMarks(c), true);
-    c.starts.start(({ shows }) => Boolean(shows?.some((el) => staged && (staged.has(el) || this.inside(el, staged)))));
-  }
-
-  protected sendCompose(c: Composition, lineMarks = true) {
-    this.startTogether(c, lineMarks);
-    const defersLine = this.deferringLineMarks(c);
-    if (this._compose === c) {
-      this.flushUIBatch(lineMarks && !defersLine, true);
-      this._compose = undefined;
+    if (!beat.motions.some(leavesInTurn)) {
+      this.startPhase(beat, beat.motions.some((m) => m.phase === "move") ? "move" : "arrive");
     }
-    const beat = this.beatOf(c);
-    const holder = beat ?? this.adoptedBeat(c);
-    const waits = holder != null && holder.motions.length > 0;
-    const swaps = beat != null && waits && this.swapsAfterLeave(beat);
-    const pictures = waits
-      ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
-      : [];
-    const settling = beat != null && waits && !swaps && !beat.settledBySent;
-    const isSettled = c.settled ?? this.endsTransitions();
-    const uninitializedStyleElements =
-      !settling && isSettled
-        ? this.styleImages.styleImageElements().filter((element) => {
-            const record = this._state.styleImage?.[element.id];
-            return record?.wrote === undefined && !record?.held;
-          })
-        : [];
-    const settledStyleElements = !settling && isSettled
-      ? [...new Set([...(c.settledStyleElements ?? []), ...(c.bending ?? []), ...uninitializedStyleElements])]
-      : [];
-    const settledStyleIds = new Set(settledStyleElements.map((element) => element.id));
-    const settledPictures = settling
-      ? this.settledPictures(beat, c.bending ?? [])
-      : settledStyleElements.length > 0
-        ? this.settledStylePictures(settledStyleElements)
-        : [];
-    const settledBy = settling && settledPictures.length > 0 ? this.settledBy(beat) : undefined;
-    if (beat != null && waits) {
-      beat.settledBySent = true;
-    }
-    const baseMessages =
-      settledStyleIds.size > 0
-        ? c.messages.filter((m) => {
-            if (!WriteImageMessage.type.isRequest(m as RequestMessage)) {
-              return true;
-            }
-            const elements = (m as RequestMessage<string, WriteImageParams>).params.elements;
-            return !(elements?.length === 1 && settledStyleIds.has(elements[0]!));
-          })
-        : c.messages;
-    this.emitBatch({
-        messages: waits
-          ? baseMessages.flatMap((m) =>
-              !holder.held.includes(m)
-                ? [m]
-                : WriteTextMessage.type.isRequest(m as RequestMessage)
-                  ? [this.heldWrite(m as RequestMessage<string, WriteTextParams>)]
-                  : [],
-            )
-          : baseMessages,
-        ...(c.time != null ? { time: c.time } : {}),
-        ...(c.sweep ? { sweep: true } : {}),
-        ...(c.swap ? { swap: true } : {}),
-        ...(isSettled ? { settled: true } : {}),
-        ...(c.after ? { after: c.after } : {}),
-        ...(swaps ? { waitsForSwap: true } : {}),
-        ...(pictures.length > 0 ? { waitsForPictures: structuredClone(pictures) } : {}),
-        ...(settledBy ? { settledBy } : {}),
-        ...(settledPictures.length > 0 ? { settledPictures } : {}),
-        ...(c.source
-          ? { source: this._game.getDocumentLocation(c.source) }
-          : {}),
-      }, c.number);
-    if (c.standing) {
-      this._standing = c.standing;
-      this._standingOps = this._uiOps;
-    }
-    this.runAfterSent(c);
-    if (beat && waits) {
-      void this.playOut(beat);
-    } else if (beat) {
-      this.startWords(beat, beat.time + beat.hold);
-    }
-  }
-
-  protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>, beat = this.startBeat()): Promise<R | undefined> {
-    this._uiOps += 1;
-    const answered = this._game.connection.expect(request) as Promise<R>;
-    this.emitBatch({ messages: [request] }, beat);
-    return this.settled(request.method, answered);
-  }
-
-  protected emitBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void {
-    void super.emit(BatchElementsMessage.type.notification({ ...params, beat }));
   }
 
   protected leaveHidden(beat: BeatWait, together = false): Element[] {
@@ -2480,7 +2097,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return false;
   }
 
-  protected settledBy(beat: BeatWait): IMessage[] | undefined {
+  protected settlingElements(beat: BeatWait): SettlingElements {
     const leaving: Element[] = [];
     const visit = (element: Element) => {
       if (this._leavingRoots.has(element)) {
@@ -2499,257 +2116,33 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       (element) => this.attached(element) && !goneRoots.has(element) && !this.inside(element, goneRoots),
     );
     const entering = (beat.entering ?? []).filter((element) => this._awaitingEntry.has(element) && this.attached(element));
-    const claims = this.showingClaims(true);
-    const sent = this._showingSent ?? new Map<string, number>();
-    const same = claims.size === sent.size && [...claims].every(([name, count]) => sent.get(name) === count);
-    if (gone.length === 0 && hidden.length === 0 && entering.length === 0 && same) {
-      return undefined;
-    }
-    return [
-      ...gone.map((element) => DestroyElementMessage.type.request({ element: element.id, retired: true })),
-      ...hidden.map((element) =>
-        UpdateElementMessage.type.request({ element: element.id, style: { display: "none" }, breakpoints: this.breakpoints }),
-      ),
-      ...entering.map((element) =>
-        UpdateElementMessage.type.request({ element: element.id, style: { display: "flex" }, breakpoints: this.breakpoints }),
-      ),
-      ShowingMessage.type.notification({ changes: Object.fromEntries(claims), reset: true }),
-    ];
-  }
-
-  protected settledPictures(beat: BeatWait, bending: readonly Element[]): IMessage[] {
-    if (!this._game.program?.styleImages) {
-      return [];
-    }
-    const changing = this.styleImages.changedOnceSettled(bending);
-    if (changing.length === 0) {
-      return [];
-    }
-    const hidden = new WeakSet(this.leaveHidden(beat, true));
-    return this.candidateStylePictures(
-      changing.filter((element) => !this.settledHidden(element, hidden)),
-      false,
-    );
-  }
-
-  protected settledStylePictures(elements: readonly Element[]): IMessage[] {
-    return this.candidateStylePictures(
-      elements.filter((element) => this.attached(element)),
-      true,
-    );
-  }
-
-  protected candidateStylePictures(elements: readonly Element[], instant: boolean): IMessage[] {
-    if (!this._game.program?.styleImages || elements.length === 0) {
-      return [];
-    }
-    const writes: IMessage[] = [];
-    for (const element of elements) {
-      const before = this._state.styleImage?.[element.id]?.shows ?? this.styleImages.nameShownOn(element);
-      const shown = instant ? undefined : this.image.shownIn(before)?.assets.join(" ");
-      for (const picture of this.styleImages.stylePicturesOf(element)) {
-        if (!instant && picture === shown) {
-          continue;
-        }
-        const instructions = this.morphs.withoutChange(() =>
-          this.image.styleInstructions(
-            element,
-            picture,
-            before,
-            instant || !this.styleImages.styleImageSeen(element) || !this.moving(),
-          ),
-        );
-        writes.push(
-          WriteImageMessage.type.request({
-            target: styleImageTarget(element),
-            instructions,
-            instant,
-            elements: [element.id],
-          }),
-        );
-      }
-    }
-    return writes;
+    return { gone, hidden, entering };
   }
 
   startBeat(): number {
-    this._beatSerial += 1;
-    return this._beatSerial;
-  }
-
-  protected heldWrite(
-    write: RequestMessage<string, WriteTextParams>,
-  ): RequestMessage<string, WriteTextParams> {
-    return { ...write, params: { ...write.params, held: true } };
-  }
-
-  protected discardCompose() {
-    const c = this._compose;
-    if (c) {
-      if (c.beat) {
-        this.settleBeat(c.beat);
-      }
-      this._compose = undefined;
-      this._uiBatch = [];
-      this._showingSent = undefined;
-      this._lineSent = undefined;
-      for (const id of c.expected.splice(0)) {
-        this._game.connection.cancel(id, {
-          code: SUPERSEDED,
-          message: "the batch that carried it was dropped",
-        });
-      }
-      for (const [mount, owner] of this._mountOwners) {
-        if (owner === c) {
-          this._mountOwners.delete(mount);
-        }
-      }
-      this.runAfterSent(c);
-    }
-  }
-
-  protected runAfterSent(c: Composition) {
-    const work = c.afterSent.splice(0);
-    for (const w of work) {
-      w();
-    }
-  }
-
-  protected mountsWaiting(c: Composition): boolean {
-    for (const owner of this._mountOwners.values()) {
-      if (owner === c) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  protected async realized(c: Composition): Promise<void> {
-    for (;;) {
-      if (this._compose !== c) {
-        return;
-      }
-      if (!c.realizing.some((e) => !e.done) && !this.mountsWaiting(c)) {
-        await Promise.resolve();
-        if (!c.realizing.some((e) => !e.done) && !this.mountsWaiting(c)) {
-          return;
-        }
-        continue;
-      }
-      await this.realizationChanged();
-    }
-  }
-
-  protected realizationChanged(): Promise<void> {
-    if (!this._realizationChange) {
-      let resolve!: () => void;
-      const promise = new Promise<void>((r) => {
-        resolve = r;
-      });
-      this._realizationChange = { promise, resolve };
-    }
-    return this._realizationChange.promise;
-  }
-
-  protected notifyRealization() {
-    const change = this._realizationChange;
-    this._realizationChange = undefined;
-    change?.resolve();
+    return this.composer.startBeat();
   }
 
   override async emit<M extends string, P, R>(
     msg: RequestMessage<M, P, R> | NotificationMessage<M, P>,
     transfer?: ArrayBuffer[],
   ): Promise<R> {
-    this._uiOps += 1;
-    if (this._alone) {
-      this._alone.push(msg);
-      return undefined as R;
+    const taken = this.composer.take(msg);
+    if (!taken) {
+      return super.emit(msg, transfer);
     }
-    const c = this._compose;
-    if (c) {
-      const captured = this.capture(c, msg);
-      if (captured) {
-        return (await captured.result) as R;
-      }
-    }
-    return super.emit(msg, transfer);
+    return (taken.by === "composition" ? await taken.result : undefined) as R;
   }
 
   override async emitSettled<M extends string, P, R>(
     msg: RequestMessage<M, P, R>,
     transfer?: ArrayBuffer[],
   ): Promise<R | undefined> {
-    this._uiOps += 1;
-    if (this._alone) {
-      this._alone.push(msg);
-      return undefined;
+    const taken = this.composer.take(msg);
+    if (!taken) {
+      return super.emitSettled(msg, transfer);
     }
-    const c = this._compose;
-    if (c) {
-      const captured = this.capture(c, msg);
-      if (captured) {
-        return this.settled(msg.method, Promise.resolve(captured.result as R));
-      }
-    }
-    return super.emitSettled(msg, transfer);
-  }
-
-  protected capture(
-    c: Composition,
-    msg: IMessage,
-  ): { result: unknown } | undefined {
-    const params = (msg as { params?: any }).params;
-    if (
-      BatchElementsMessage.type.isNotification(msg as any) ||
-      BeginReconcileMessage.type.isNotification(msg as any) ||
-      ObserveElementMessage.type.isNotification(msg as any) ||
-      UnobserveElementMessage.type.isNotification(msg as any) ||
-      SpeechMessage.type.isNotification(msg as any)
-    ) {
-      this.captureInto(c, msg);
-      return { result: undefined };
-    }
-    if (
-      WriteTextMessage.type.isRequest(msg as any) ||
-      WriteImageMessage.type.isRequest(msg as any)
-    ) {
-      this.captureInto(c, msg);
-      if (params.reportsExit) {
-        c.expected.push((msg as RequestMessage).id);
-        this._exitReports.set(msg, this._game.connection.expect(msg as RequestMessage));
-      }
-      return { result: params.target };
-    }
-    if (
-      AnimateElementsMessage.type.isRequest(msg as any) ||
-      PresenceElementsMessage.type.isRequest(msg as any) ||
-      LayoutMotionMessage.type.isRequest(msg as any) ||
-      StyleImagesMessage.type.isRequest(msg as any)
-    ) {
-      c.messages.push(structuredClone(msg));
-      c.expected.push((msg as RequestMessage).id);
-      return {
-        result: this._game.connection.expect(msg as RequestMessage),
-      };
-    }
-    return undefined;
-  }
-
-  protected captureInto(c: Composition, msg: IMessage): void {
-    const captured = structuredClone(msg);
-    c.messages.push(captured);
-    const beat = c.beat ?? c.adopted;
-    if (beat && this._beatTimed.has(msg)) {
-      beat.held.push(captured);
-    }
-  }
-
-  protected onBeat<T extends IMessage>(msg: T, timed: boolean): T {
-    if (timed) {
-      this._beatTimed.add(msg);
-    }
-    return msg;
+    return taken.by === "composition" ? this.settled(msg.method, Promise.resolve(taken.result as R)) : undefined;
   }
 
   protected createElement(
@@ -2776,7 +2169,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (isRootElement) {
       this._root = el;
     }
-    this.enqueueUI(
+    this.composer.enqueue(
       CreateElementMessage.type.request({
         parent: parent?.id ?? null,
         element: id,
@@ -2857,7 +2250,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.dropExits((el) => destroyed.has(el));
     }
     for (const { event, id } of this.elementTree.dropListeners(subtree)) {
-      this.enqueueUI(
+      this.composer.enqueue(
         UnobserveElementMessage.type.notification({
           element: id,
           event,
@@ -2872,7 +2265,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     element.remove();
-    this.enqueueUI(
+    this.composer.enqueue(
       DestroyElementMessage.type.request({
         element: element.id,
         ...(retired ? { retired } : {}),
@@ -2905,7 +2298,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     parent.moveChildBefore(element, before);
     this._screenEdits += 1;
-    this.enqueueUI(
+    this.composer.enqueue(
       MoveElementMessage.type.request({
         element: element.id,
         before: before?.id ?? null,
@@ -2947,13 +2340,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._refreshing) {
       this._screenEdits += 1;
     }
-    const empty = this._compose?.empty;
-    if (empty) {
-      empty.text.delete(element);
-      empty.image.delete(element);
-    }
+    this.composer.noteUpdated(element);
     this.noteElementShowing(element, state);
-    this.enqueueUI(
+    this.composer.enqueue(
       UpdateElementMessage.type.request({
         element: element.id,
         content,
@@ -2971,7 +2360,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [];
     }
     this._screenEdits += 1;
-    this.flushUIBatch();
+    this.composer.flush();
     const played = this.emitSettled(
       AnimateElementsMessage.type.request({
         effects: effects.map((e) => ({
@@ -2995,13 +2384,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected endsTransitions(): boolean {
     return (!this._motion || this._settlingMotion) && this._endsTransitions;
-  }
-
-  protected directBatch(messages: IMessage[]) {
-    return BatchElementsMessage.type.notification({
-      messages,
-      ...(this.endsTransitions() ? { settled: true } : {}),
-    });
   }
 
   get still(): boolean {
@@ -3073,27 +2455,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.endBeat(beat, time);
   }
 
-  protected beatOf(c: Composition): BeatWait | undefined {
-    return c.beat && c.beat === this._beat ? c.beat : undefined;
-  }
-
-  protected adoptedBeat(c: Composition): BeatWait | undefined {
-    return c.adopted && c.adopted === this._beat ? c.adopted : undefined;
-  }
-
   joinBeat(): void {
-    const c = this._compose;
-    const beat = this._beat;
-    if (!c || c.beat || c.adopted || !beat || beat.arriving || beat.motions.length === 0) {
-      return;
-    }
-    c.adopted = beat;
-    c.number = beat.number;
-    (beat.joins ??= []).push(
-      new Promise<void>((resolve) => {
-        c.afterSent.push(resolve);
-      }),
-    );
+    this.composer.joinBeat();
   }
 
   protected enterAfterVacate(element: Element, frame: Element): void {
@@ -3113,7 +2476,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._awaitingEntry.delete(element);
         this.noteHidden(element, false);
         if (this.attached(element)) {
-          this.updateElement(element, { style: { display: "flex" } });
+          this.updateElement(element, { style: { display: null } });
         }
       }
     };
@@ -3129,15 +2492,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected stage(elements: Element[]): void {
-    const beat = this.composingBeat();
+    const beat = this.composer.composingBeat();
     for (const element of beat ? elements : []) {
       (beat!.staged ??= new WeakSet()).add(element);
     }
-  }
-
-  protected composingBeat(): BeatWait | undefined {
-    const c = this._compose;
-    return c ? (this.beatOf(c) ?? this.adoptedBeat(c)) : undefined;
   }
 
   protected endBeat(beat: BeatWait, time: number | null): void {
@@ -3179,9 +2537,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const alone = motion.phase === "leave" && (motion.together || beat.leavePlayed || beat.swapping);
     const owned = alone ? endingAlone(motion) : motion;
     beat.motions.push(owned);
-    if (owned.together && this._compose && this.composingBeat() === beat) {
-      this._compose.starts.add(owned);
-    } else if (owned.together || owned.phase === "leave") {
+    if (!this.composer.startWithLine(beat, owned) && (owned.together || owned.phase === "leave")) {
       begin(owned);
     }
   }
@@ -3191,12 +2547,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       phase,
       ahead: true,
       start: () => {
-        this.flushUIBatch();
+        this.composer.flush();
         return this.emitSettled(LayoutMotionMessage.type.request({}));
       },
       finish: () => {},
       settle: () => {
-        this.flushUIBatch();
+        this.composer.flush();
         void this.emitSettled(
           LayoutMotionMessage.type.request({ settle: true }),
         );
@@ -3260,7 +2616,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const settled = new Set(pictures.flatMap((picture) => picture.elements));
     this.dropExits((element) => settled.has(element));
-    this.flushUIBatch();
+    this.composer.flush();
     for (const { elements, write } of pictures) {
       void this.emitSettled({ ...write, params: { ...write.params, elements: elements.map((el) => el.id) } });
     }
@@ -3366,7 +2722,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return true;
     };
     const removes = beat.motions.some(removesInTurn);
-    const swaps = this.swapsAfterLeave(beat);
+    const swaps = swapsAfterLeave(beat.motions);
     if (swaps) {
       beat.swapping = true;
       this.composeRemovals(beat, true);
@@ -3408,45 +2764,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     startHeld(beat.held, beat, { time: planned, line: time, words });
     this.startWords(beat, words, beat.hold > 0 ? time : words);
     if (beat.held.length > 0) {
-      this.emitBatch({ messages: sparing(beat.held, this._retiring), time }, beat.number);
+      this.composer.sendBatch({ messages: sparing(beat.held, this._retiring), time }, beat.number);
     }
-  }
-
-  protected deferringLineMarks(c?: Composition): boolean {
-    const beat = this._beat;
-    if (!beat || beat.leavePlayed || this._beatRemovals || beat.swapSent || c?.swap) {
-      return false;
-    }
-    return beat.motions.some(removesInTurn);
-  }
-
-  protected swapsAfterLeave(beat: BeatWait): boolean {
-    return (
-      beat.motions.some((m) => m.drops) &&
-      beat.motions.every((m) => m.phase !== "leave" || m.late || m.ahead)
-    );
   }
 
   protected composeRemovals(beat: BeatWait, swap: boolean): void {
     const after = this.leaveHidden(beat).map((el) => el.id);
     const composed = this.beginCompose("beat", beat.number);
-    this._beatRemovals = true;
-    try {
+    this.composer.whileRemoving(() => {
       for (const motion of beat.motions) {
         if (motion.phase === "leave" && !motion.late) {
           motion.finish();
         }
       }
-    } finally {
-      this._beatRemovals = false;
-    }
+    });
     if (this.transitionsLayout()) {
       this.ownLayoutMotion(beat, "move");
     }
     if (swap || this.transitionsLayout() || Boolean(beat.entering?.length)) {
       this.startPhase(beat, "move");
     }
-    if (this.styleImages.registerStyleBends(beat, composed ? this._compose : undefined, "move")) {
+    if (this.composer.registerBends(beat, "move", composed)) {
       this.startPhase(beat, "move");
     }
     if (swap) {
@@ -3502,7 +2840,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return (
       this._motion &&
       this.canMove() &&
-      (this._compose?.kind !== "display" || this._compose.heldForBeat === true || this._beatPlaying)
+      (this.composer.kind !== "display" || this.composer.heldForBeat || this._beatPlaying)
     );
   }
 
@@ -3627,7 +2965,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const [element, leave] of leaving.filter(([el, { moves }]) => moves && this.attached(el))) {
       void this.present([element], "hide", () => ({ leave })).then((ended) => {
         if (ended.has(element) && this.attached(element)) {
-          this.sendAlone(() => this.endLeaving(element, leave));
+          this.composer.sendAlone(() => this.endLeaving(element, leave));
         }
       });
     }
@@ -3690,7 +3028,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const { leave } = motion;
       const end = () => this.endLeaving(element, leave);
       if (alone) {
-        this.sendAlone(end);
+        this.composer.sendAlone(end);
       } else {
         end();
       }
@@ -3740,7 +3078,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     elements: Element[],
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
-    beat: BeatWait | null = this.composingBeat() ?? null,
+    beat: BeatWait | null = this.composer.composingBeat() ?? null,
     owner: BeatWait | undefined = beat ?? undefined,
   ): Promise<Set<Element>> {
     if (presence === "show" && beat) {
@@ -3769,7 +3107,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const owned = elements.filter((element) => this._presence.holds(element, motions.get(element)));
       return owned.length === 0
         ? Promise.resolve(new Set<Element>())
-        : this.emitPresence(owned, presence, motions, bend, !owner && !this._compose && !bend);
+        : this.emitPresence(owned, presence, motions, bend, !owner && !this.composer.composing && !bend);
     };
     const play = initial ? () => initial.then(() => (bend!.settled ? new Set<Element>() : begun())) : begun;
     if (!beat) {
@@ -3839,7 +3177,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const later = motions.get(elements[0]!)?.arrival != null;
     const joins = unowned && !later;
     if (!joins) {
-      this.flushUIBatch();
+      this.composer.flush();
     }
     const showing =
       bend && presence === "show" ? [...bend.elements].filter((element) => later || this.styleImages.presenceImages(element).has("show")) : [];
@@ -3852,7 +3190,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const request = PresenceElementsMessage.type.request({
         effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival, ...flags.get(element) })),
       });
-      return joins ? this.emitWithUpdates(request) : this.emitSettled(request);
+      return joins ? this.settled(request.method, this.composer.ask(request)) : this.emitSettled(request);
     });
     const bent =
       bend && rest.length > 0 && !bend.settled
@@ -3890,10 +3228,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     styles: () => this.context?.style as Record<string, unknown> | undefined,
     update: (el, state) => this.updateElementUncounted(el, state),
     attached: (el) => this.attached(el),
-    withLine: (work) => (this._compose ? this._compose.starts.run(work) : work()),
+    withLine: (work) => this.composer.withLine(work),
     afterLine: (work) => this.afterCompose(work),
     play: (elements, presence) => {
-      this.flushUIBatch();
+      this.composer.flush();
       return this.emitSettled(PresenceElementsMessage.type.request({ effects: elements.map((el) => ({ element: el.id, presence })) }));
     },
   });
@@ -3933,7 +3271,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     element.remove();
     this._retiring.add(retiring);
-    const beat = this.composingBeat();
+    const beat = this.composer.composingBeat();
     const ended = this.present([element], "hide", () => ({ retiring }));
     if (!beat) {
       void ended.then(() => this.retire(retiring, "presence"));
@@ -3992,7 +3330,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   show(target: string): void {
     for (const targetEl of this.findElements(target)) {
       this.noteHidden(targetEl, false);
-      this.updateElement(targetEl, { style: { display: "flex" } });
+      this.updateElement(targetEl, { style: { display: this._presenceRoots.has(targetEl) ? null : "flex" } });
     }
   }
 
@@ -4085,7 +3423,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._speaking = speaking;
     void this.emit(
-      this.onBeat(
+      this.composer.onBeat(
         SpeechMessage.type.notification({
           ...(speech?.character ? { character: speech.character } : {}),
           spans,
@@ -4192,10 +3530,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
       this.constructStyle("animations", { animations: authored });
     }
-    const styles = this.context?.style;
-    if (styles) {
-      this.constructStyle("styles", { styles });
-    }
+    const { builtin, authored } = this._game.styleOrigins;
+    this.constructStyle("builtins", { styles: withLayoutRoots(builtin) });
+    this.constructStyle("styles", { styles: authored, authored: true });
   }
 
   protected constructStyle(
@@ -4235,16 +3572,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const structName = layout["$name"];
     const properties = getAllProperties(layout);
     const parent = this.getOrCreateRootLayoutElement();
-    const uiEl = this.createElement(parent, {
-      type: "div",
-      name: this.catalog.layoutRootName(structName),
-      style: {
-        position: "absolute",
-        inset: "0",
-        display: "flex",
-        flex_direction: "column",
-      },
-    });
+    const uiEl = this.createElement(parent, layoutRoot(this.catalog.layoutRootName(structName), "cover"));
     for (const [k, value] of Object.entries(properties)) {
       const fullPath = k.startsWith(".") ? k.split(".").slice(1) : k.split(".");
       const marksClear = fullPath.at(-1) === "$clear";
@@ -4359,16 +3687,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!screen?.children?.length) {
       return undefined;
     }
-    const element = this.createElement(this.getOrCreateRootLayoutElement(), {
-      type: "div",
-      name: this.catalog.screenRootName(screen),
-      style: {
-        position: "absolute",
-        inset: "0",
-        display: "flex",
-        flex_direction: "column",
-      },
-    });
+    const element = this.createElement(
+      this.getOrCreateRootLayoutElement(),
+      layoutRoot(this.catalog.screenRootName(screen), "cover"),
+    );
     const scope = this.makeScope({}, { base: this.catalog.rootOf(`screen:${screen.name}`) });
     const frame: ScreenFrame = { element, scope, hosts: new WeakSet() };
     scope.slots = new Map([
@@ -4538,20 +3860,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       slot?.parent ?? frame?.element ?? this.getOrCreateRootLayoutElement();
     const uiEl = this.createElement(
       parent,
-      {
-        type: "div",
-        name: this.catalog.layoutRootName(layout.name),
-        style: frame
-          ? slot === frame.fallback
-            ? { display: "flex", flex_direction: "column", flex_grow: "1" }
-            : { display: "flex", flex_direction: "column" }
-          : {
-              position: "absolute",
-              inset: "0",
-              display: "flex",
-              flex_direction: "column",
-            },
-      },
+      layoutRoot(
+        this.catalog.layoutRootName(layout.name),
+        frame ? (slot === frame.fallback ? "fill" : "slot") : "cover",
+      ),
       slot ? this.anchorFor(slot) : null,
     );
     slot?.content.push({ el: uiEl });
@@ -4730,7 +4042,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.refreshLayouts();
     });
     this.markHandler(el);
-    this.enqueueUI(
+    this.composer.enqueue(
       ObserveElementMessage.type.notification({ element: el.id, event, stopPropagation: true, once: false }),
     );
   }
@@ -5189,7 +4501,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._refreshAll = false;
     }
     this.streams.hold();
-    this.flushUIBatch();
+    this.composer.flush();
   }
 
   protected sweepScope(scope: ReactiveScope): void {
@@ -5569,7 +4881,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const breakpoints = this.context?.config?.ui?.breakpoints;
     const settings = this.themeSettings.read();
     if (breakpoints) {
-      this.enqueueUI(
+      this.composer.enqueue(
         SetThemeMessage.type.request({ breakpoints, ...settings, variables: Object.keys(variables) }),
       );
     }
@@ -5796,19 +5108,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._pendingOpens.set(name, opens);
       const mount = new Promise<void>((resolve) => {
         mounted = () => {
-          this._mountOwners.delete(mount);
           opens.delete(pendingOpen);
           if (opens.size === 0 && this._pendingOpens.get(name) === opens) {
             this._pendingOpens.delete(name);
           }
-          this.notifyRealization();
+          this.composer.releaseMount(mount);
           resolve();
         };
       });
-      if (this._compose) {
-        this._mountOwners.set(mount, this._compose);
-      }
-      this.notifyRealization();
+      this.composer.ownMount(mount);
       try {
         await Promise.race([fonts, cancelledOpen]);
       } catch (error) {
@@ -5885,7 +5193,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (styled) {
       this.arrive([arriving]);
       if (own.length || accompanying.length) {
-        const beat = this.composingBeat();
+        const beat = this.composer.composingBeat();
         if (beat) {
           this.own(beat, {
             phase: "arrive",
@@ -5901,7 +5209,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     if ((own.length || accompanying.length) && !instant) {
-      const beat = this.composingBeat();
+      const beat = this.composer.composingBeat();
       if (beat) {
         this.updateElement(element, { style: { visibility: "hidden" } });
         let started = false;
@@ -5924,7 +5232,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return;
       }
       const entering = this.animateElements(effects());
-      if (this._compose) {
+      if (this.composer.composing) {
         void entering;
         await restored;
         return;
@@ -5978,10 +5286,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
-    const traveling = travel ? this.composingBeat() : undefined;
+    const traveling = travel ? this.composer.composingBeat() : undefined;
     const vacates =
       frame && !leaving
-        ? (traveling ?? (styled || (effects.length && !instant) ? this.composingBeat() : undefined))
+        ? (traveling ?? (styled || (effects.length && !instant) ? this.composer.composingBeat() : undefined))
         : undefined;
     if (vacates) {
       this._vacating.set(frame!.element, vacates);
@@ -6002,7 +5310,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         closed = true;
         exited ??= Promise.resolve();
-        this.flushUIBatch();
+        this.composer.flush();
         this.destroyElement(element);
         this._game.module.assets?.releaseLayout(name);
         if (frame && !leaving) {
@@ -6070,7 +5378,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
       return;
     }
-    if (effects.length && !instant && this._compose) {
+    if (effects.length && !instant && this.composer.composing) {
       const retiring: Retirement = {
         name,
         held: this.heldNames(element),
@@ -6082,7 +5390,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._mountedLayouts.delete(name);
       element.remove();
       this._retiring.add(retiring);
-      const beat = this.composingBeat();
+      const beat = this.composer.composingBeat();
       if (beat) {
         this.own(beat, {
           phase: "leave",
@@ -6123,10 +5431,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._retiring.delete(r);
       this.endRegionsWithin(r.element);
     } else {
-      this.flushUIBatch();
+      this.composer.flush();
       this._retiring.delete(r);
       this.destroyElement(r.element, true);
-      this.sendRetired(!departsTogether({ retiring: r }));
+      this.composer.sendRetired(!departsTogether({ retiring: r }));
     }
     if (r.pin) {
       this._game.module.assets?.releaseRetiredLayout(r.pin);
@@ -6155,9 +5463,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         exit.elements = kept;
       }
     }
-    if (dropped && !this._uiBatchScheduled) {
-      this._uiBatchScheduled = true;
-      queueMicrotask(() => this.flushUIBatch());
+    if (dropped) {
+      this.composer.schedule();
     }
   }
 
@@ -6169,26 +5476,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._exits.delete(exit);
       return;
     }
-    this.flushUIBatch();
+    this.composer.flush();
     this._exits.delete(exit);
-    this.sendRetired();
-  }
-
-  protected sendRetired(names = true): void {
-    if (names) {
-      this.noteShowing(true);
-    }
-    const messages = this._uiBatch;
-    this._uiBatch = [];
-    if (messages.length > 0) {
-      const batch = this.directBatch(messages);
-      if (this._beatRemovals) {
-        void this.emit(batch);
-      } else {
-        this._uiOps += 1;
-        void super.emit(batch);
-      }
-    }
+    this.composer.sendRetired(true);
   }
 
   protected _mountWaiters = new Map<string, Array<() => void>>();
@@ -6476,78 +5766,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return true;
   }
 
+  protected readonly layoutTree = layoutTreeOf(() => this._game.program?.sparkle);
+
   isScreen(name: string): boolean {
-    const sparkle = this._game.program?.sparkle;
-    return Boolean(name && ownEntry(sparkle?.screens, name) && !ownEntry(sparkle?.layouts, name));
+    return this.layoutTree.isScreen(name);
   }
 
-  protected nextLayoutState(
-    state: OpenLayout[] | undefined,
-    e: LayoutInstruction,
-  ): OpenLayout[] | undefined {
-    const layouts = this._game.program?.sparkle?.layouts;
-    const recordOpen = (list: OpenLayout[] | undefined, name: string, auto?: true) => {
-      if (!name || UIModule.MANAGED_LAYOUTS.has(name) || !ownEntry(layouts, name)) {
-        return list;
-      }
-      const open = list?.find((s) => s.name === name);
-      if (open) {
-        return open.auto && !auto
-          ? list!.map((s) => (s === open ? { name: s.name, ...(s.screen ? { screen: s.screen } : {}) } : s))
-          : list;
-      }
-      const screen = ownEntry(layouts, name)?.screen;
-      return [...(list ?? []), { name, ...(screen ? { screen } : {}), ...(auto ? { auto } : {}) }];
-    };
-    switch (e.control) {
-      case LayoutVerb.clear:
-        return state;
-      case LayoutVerb.close:
-        return this.isScreen(e.name)
-          ? state?.filter((s) => s.screen !== e.name)
-          : state?.filter((s) => s.name !== e.name);
-      case LayoutVerb.open: {
-        const name = openedName(e);
-        return recordOpen(
-          opensInside(e) ? state?.filter((s) => s.screen !== e.name || s.name === name) : state,
-          name,
-          e.auto,
-        );
-      }
-      default:
-        this.reportUnknownLayoutVerb(e.control);
-        return state;
-    }
+  protected layoutsAfter(instructions: readonly LayoutInstruction[]): OpenLayout[] | undefined {
+    return openLayoutsAfter(this._state.layout, instructions, this.layoutTree);
   }
 
-  protected nextScreensClosed(closed: string[] | undefined, e: LayoutInstruction): string[] | undefined {
-    const { name } = e;
-    if (!this.isScreen(name)) {
-      return closed;
-    }
-    if (e.control === LayoutVerb.close) {
-      return closed?.includes(name) ? closed : [...(closed ?? []), name];
-    }
-    if (e.control === LayoutVerb.open) {
-      return closed?.filter((screen) => screen !== name);
-    }
-    return closed;
+  protected recordOpen(instructions: LayoutInstruction[]): void {
+    this.stateStore.recordOpen(this.layoutsAfter(instructions), this.screensClosedAfter(instructions));
   }
 
   screensClosedAfter(instructions: LayoutInstruction[]): string[] {
-    let closed = this._state.screensClosed;
-    for (const e of instructions) {
-      closed = this.nextScreensClosed(closed, e);
-    }
-    return closed ?? [];
+    return screensClosedAfter(this._state.screensClosed, instructions, this.layoutTree) ?? [];
   }
 
   autoLayoutsAfter(instructions: LayoutInstruction[]): string[] {
-    let state = this._state.layout;
-    for (const e of instructions) {
-      state = this.nextLayoutState(state, e);
-    }
-    return (state ?? []).filter((s) => s.auto).map((s) => s.name);
+    return autoNames(this.layoutsAfter(instructions));
   }
 
   protected reportUnknownLayoutVerb(verb: never): void {
@@ -6563,26 +5801,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected saveLayoutState(e: LayoutInstruction): void {
-    const next = this.nextLayoutState(this._state.layout, e);
-    if (next) {
-      this._state.layout = next;
-    }
-    const closed = this.nextScreensClosed(this._state.screensClosed, e);
-    if (closed?.length) {
-      this._state.screensClosed = closed;
-    } else {
-      delete this._state.screensClosed;
-    }
-  }
-
   protected _layoutsAfterBeat: readonly OpenLayout[] | undefined;
 
   forgetClosedLayouts(runs: readonly (readonly LayoutInstruction[])[], restored = false): void {
     if (!this._game.program?.sparkle?.layouts) {
       return;
     }
-    const turn = layoutTurn(this._state.layout ?? [], runs, restored, (state, event) => this.nextLayoutState(state, event) ?? []);
+    const turn = layoutTurn(this._state.layout ?? [], runs, restored, this.layoutTree);
     const { closed, changed } = turn;
     this._layoutsAfterBeat = turn.reached;
     if (changed.size === 0) {
@@ -6648,11 +5873,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   openedLayoutsAfter(instructions: LayoutInstruction[]): string[] {
-    let state = this._state.layout;
-    for (const e of instructions) {
-      state = this.nextLayoutState(state, e);
-    }
-    return ["main", ...(state ?? []).map((s) => s.name)];
+    return ["main", ...openNames(this.layoutsAfter(instructions))];
   }
 
   whenLayoutsSettled(): Promise<void> | null {
@@ -6695,13 +5916,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return e.control !== LayoutVerb.clear;
     });
-    for (const e of instructions) {
-      this.saveLayoutState(e);
-    }
+    this.recordOpen(instructions);
     const open = this._state.layout ?? [];
     if (
       this._layoutsAfterBeat?.length === open.length &&
-      this._layoutsAfterBeat.every(({ name }, index) => open[index]?.name === name)
+      this._layoutsAfterBeat.every(({ path }, index) => samePath(path, open[index]!.path))
     ) {
       this._layoutsAfterBeat = undefined;
     }
@@ -6880,7 +6099,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const playing = this.animateElements(effects);
-    const beat = this.composingBeat();
+    const beat = this.composer.composingBeat();
     if (beat) {
       this.own(beat, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
     }
@@ -6987,7 +6206,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected namesWriteElements(target: string, elements: Element[]): boolean {
     const name = target.split("#")[0];
     return (
-      Boolean(this._compose) ||
+      this.composer.composing ||
       this._retiring.size > 0 ||
       this.streams.active ||
       this.casts.active ||
@@ -7210,7 +6429,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const targetEl of targetEls) {
       if (callback) {
         this.markHandler(targetEl);
-        this.enqueueUI(
+        this.composer.enqueue(
           ObserveElementMessage.type.notification({
             element: targetEl.id,
             event,
@@ -7226,7 +6445,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             attributes: { [HANDLER_ATTRIBUTE]: null },
           });
         }
-        this.enqueueUI(
+        this.composer.enqueue(
           UnobserveElementMessage.type.notification({
             element: targetEl.id,
             event,
@@ -7628,7 +6847,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!sequence) {
           targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
         }
-        if (!sequence && $.knownEmpty("text", targetEls)) {
+        if (!sequence && $.composer.knownEmpty("text", targetEls)) {
           return;
         }
         if (showsDuringBeat) {
@@ -7681,7 +6900,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             });
           }
         }
-        $.noteContent("text", writing, !finalEvents);
+        $.composer.noteContent("text", writing, !finalEvents);
         for (const el of writing) {
           if (finalEvents) {
             $.elementTree.noteSlots(el);
@@ -7699,13 +6918,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (writing.length === 0) {
           return;
         }
-        $.flushUIBatch();
+        $.composer.flush();
         if (arriving.length > 0) {
           void $.present(arriving, "show");
         }
         const textEffects = $.textEffectsFor(emittedSequence);
         await $.emitSettled(
-          $.onBeat(
+          $.composer.onBeat(
             WriteTextMessage.type.request({
               target,
               instructions: emittedSequence,
@@ -7762,7 +6981,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected hide(target: string, targetEl: Element, keepShown: boolean) {
         if (!keepShown) {
-          $.noteContent("text", [targetEl], true);
+          $.composer.noteContent("text", [targetEl], true);
           $.streams.hold(targetEl);
           if ($._heldRoom.has(targetEl)) {
             return;
@@ -7777,8 +6996,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 attributes: { text: null, [PRESENCE_ATTRIBUTE]: null },
               },
         );
-        $.noteContent("text", [targetEl], true);
-        $.flushUIBatch();
+        $.composer.noteContent("text", [targetEl], true);
+        $.composer.flush();
         void $.emitSettled(
           WriteTextMessage.type.request({
             target,
@@ -8179,7 +7398,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $._overwritten.image.add(el);
           }
         }
-        if (!sequence && $.knownEmpty("image", targetEls)) {
+        if (!sequence && $.composer.knownEmpty("image", targetEls)) {
           return;
         }
         if (!sequence) {
@@ -8238,7 +7457,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         }
         if (!departing && !animateOnly) {
-          $.noteContent("image", writing, !sequence);
+          $.composer.noteContent("image", writing, !sequence);
         }
         if (writing.length === 0) {
           return;
@@ -8250,12 +7469,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (exit) {
           $._exits.add(exit);
         }
-        $.flushUIBatch();
+        $.composer.flush();
         if (arriving.length > 0) {
           void $.present(arriving, "show");
         }
         for (const ids of later.motions) {
-          void $.present([...ids.keys()], "show", (el) => ({ arrival: ids.get(el) }), null, $.composingBeat());
+          void $.present([...ids.keys()], "show", (el) => ({ arrival: ids.get(el) }), null, $.composer.composingBeat());
         }
         const plays =
           !instant &&
@@ -8279,7 +7498,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             ...(bends && !instant ? { bends: true } : {}),
           });
           partView = this.viewAfter(part.sequence, partView);
-          return $.onBeat(request, plays && !part.startsWithLine);
+          return $.composer.onBeat(request, plays && !part.startsWithLine);
         });
         if ($._collectingBeatPictures && !plays) {
           $.supersedeBeatPictures(targetEls);
@@ -8295,9 +7514,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         await Promise.all(
           requests.map((request) => {
-            const written = request.params.bends && !$._compose ? $.emitBend(request, beat) : $.emitSettled(request);
+            const written = request.params.bends && !$.composer.composing
+              ? $.settled(request.method, $.composer.sendBend(request, beat))
+              : $.emitSettled(request);
             if (exit && request.params.reportsExit) {
-              const report = $._exitReports.get(request);
+              const report = $.composer.exitReport(request);
               void (report ? $.settled(request.method, report) : written).then(() => $.endExit(exit));
             }
             return written;
@@ -8330,8 +7551,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             attributes: { [PRESENCE_ATTRIBUTE]: null },
           });
         }
-        $.noteContent("image", [targetEl], true);
-        $.flushUIBatch();
+        $.composer.noteContent("image", [targetEl], true);
+        $.composer.flush();
         void $.emitSettled(
           WriteImageMessage.type.request({
             target,
@@ -8843,7 +8064,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             void $.text.writeElements(button.id, [button], option, !typed, time);
             if (current) {
               $.markHandler(button);
-              $.enqueueUI(
+              $.composer.enqueue(
                 ObserveElementMessage.type.notification({
                   element: button.id,
                   event: "click",
@@ -9464,7 +8685,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               ...($.contentsOf(el).size === 0 ? { style: { display: "none" } } : {}),
               attributes: { text: null, [HELD_ROOM_ATTRIBUTE]: null },
             });
-            $.flushUIBatch();
+            $.composer.flush();
             void $.emitSettled(
               WriteTextMessage.type.request({
                 target: room.target,
@@ -9486,7 +8707,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               [PRESENCE_ATTRIBUTE]: null,
             },
           });
-          $.flushUIBatch();
+          $.composer.flush();
           void $.emitSettled(
             WriteTextMessage.type.request({
               target: next.target,
@@ -9729,7 +8950,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
         let shown = restarted ? 0 : mount.entries.length;
         if (restarted) {
-          const beat = $.composingBeat();
+          const beat = $.composer.composingBeat();
           const carried = this.carryOver(mount, entries, signatures, beat);
           if (beat && carried.waits) {
             const origins =
@@ -9984,9 +9205,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (!$.attached(mount.element)) {
             return;
           }
-          const composing = $._compose;
-          if (!settled && composing && !composing.beat) {
-            composing.adopted = beat;
+          if (!settled) {
+            $.composer.adopt(beat);
           }
           const entries = $._state.streams?.[mount.key]?.entries ?? [];
           mount.entries.forEach((view, index) => {
@@ -10060,7 +9280,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const joins = phase === "move";
         $.stage(roots);
-        const beat = $.composingBeat();
+        const beat = $.composer.composingBeat();
         if (!beat) {
           if (joins) {
             this.unhide(view);
@@ -10162,14 +9382,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if ($.context?.system?.simulating || !this.ended()) {
           return;
         }
-        const composed = $.beginCompose("display") ? $._compose : undefined;
-        this.clearEnded();
-        for (const [id, stream] of joined) {
-          this.joinNow(id, stream);
-        }
-        if (composed) {
-          $.sendCompose(composed);
-        }
+        $.composer.composeDisplay(() => {
+          this.clearEnded();
+          for (const [id, stream] of joined) {
+            this.joinNow(id, stream);
+          }
+        });
       }
 
       protected ended(): boolean {
@@ -10205,13 +9423,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!travels) {
           return undefined;
         }
-        $.flushUIBatch();
+        $.composer.flush();
         return $.emitSettled(LayoutMotionMessage.type.request({}));
       }
 
       protected travelJoined(key: string, stream: StreamState): boolean {
         const entry = stream.joined;
-        if (!entry || !$._compose || !$.composingBeat() || !$.moving()) {
+        if (!entry || !$.composer.composingBeat() || !$.moving()) {
           return false;
         }
         let travels = false;
@@ -10294,7 +9512,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected showReserved(view: StreamEntryView): void {
         const show = () => this.unhide(view);
-        const beat = $.composingBeat();
+        const beat = $.composer.composingBeat();
         if (!beat) {
           show();
           return;
@@ -11214,7 +10432,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (params.currentTargetId) {
         const callback = this.elementTree.listener(params.type, params.currentTargetId);
         if (callback) {
-          this._uiOps += 1;
+          this.composer.noteOp();
           callback(params);
         }
       }
