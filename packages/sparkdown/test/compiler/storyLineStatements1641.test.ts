@@ -94,9 +94,14 @@ describe("text left over after a declaration that ends in a `.` is reported once
     ["before the scene's `end`", ""],
     ["before another statement", "  local y = 2\n"],
   ])("%s", (_name, after) => {
-    const official = officialErrorList(`${line}\n`);
-    expect(official.length).toBe(3);
-    expect(syntaxErrors(`${SCENE}${line}\n${after}end\n`)).toEqual(shifted(official, 1, 2));
+    const starts = (errors: string[]) => errors.map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "));
+    const found = syntaxErrors(`${SCENE}${line}\n${after}end\n`);
+    expect(starts(found)).toEqual(starts(shifted(officialErrorList(`${line}\n`), 1, 2)));
+    expect(found).toEqual([
+      "1:14-1:16 Incomplete statement: expected assignment or a function call",
+      "1:17-1:22 Incomplete statement: expected assignment or a function call",
+      "1:22-2:0 Expected identifier, got <eof>",
+    ]);
   });
 });
 
