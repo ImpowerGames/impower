@@ -378,7 +378,7 @@ const defineEntryPlace = (
   const after = read(written || kind === "table" ? valueTo : valueFrom, entryFrom);
   const { tokens, comments } = readLuauTrivia(after, 0, after.length);
   const last = tokens.at(-1);
-  if (!last && written && luauExpressionStopsShort(written)) return "unfinished value";
+  if (field && kind !== "table" && luauExpressionStopsShort(read(valueFrom, entryFrom).replace(/^\s*=/, ""))) return "unfinished value";
   if ((!last && !field) || ENDS_WITH_SEPARATOR.test(last?.text ?? written)) return "field start";
   const inComment = (at: number) => comments.some(({ from, to }) => from <= at && at < to);
   const onNewLine = [...after.matchAll(/\n/g)].some(({ index }) => index >= (last?.to ?? 0) && (field?.kind === "item" || !inComment(index)));

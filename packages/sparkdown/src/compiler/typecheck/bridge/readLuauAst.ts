@@ -279,9 +279,19 @@ export function luauOffsetPosition(
 }
 
 export function luauExpressionStopsShort(text: string): boolean {
-  return readLuauExpressionAfter(0, text).errors.some(
-    ({ location }) => luauPositionOffset(location.begin, text) >= text.length,
-  );
+  const cache = new LuauDocumentCache();
+  const { tokens } = readLuauTrivia(text, 0, text.length, cache);
+  const last = tokens.at(-1);
+  let next = tokens[0];
+  while (last && next) {
+    const { from, to } = next;
+    const { expr, errors } = readLuauExpressionAfter(from, text, undefined, cache);
+    if (errors.some(({ location }) => luauPositionOffset(location.begin, text, cache) >= last.to)) return true;
+    const end = Math.max(luauPositionOffset(expr.location.end, text, cache), to);
+    next = tokens.find((token) => token.from >= end);
+    if (next && text.slice(end, next.from).includes("\n")) return false;
+  }
+  return false;
 }
 
 export function readLuauMethod(

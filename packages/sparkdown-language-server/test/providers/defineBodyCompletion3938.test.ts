@@ -291,6 +291,12 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "function() return 1",
     "function() while a do",
     "function() for i = 1, 3",
+    "= 1 +",
+    "= not",
+    "1 = 2 ..",
+    "a b +",
+    "a b(",
+    "1 | 2 +",
   ];
 
   const FINISHED = [
@@ -315,7 +321,7 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "function() for i = 1, 3 do end end",
   ];
 
-  const MISTAKEN = ["1 + * 2", "pick(1 2)", "(1 2)", "pick(1,, 2)", "if a the 1 else 2", "a b", "a :: 5", "= 1", "1 = 2", "1 + + 2", "function() while a f() end end"];
+  const MISTAKEN = ["1 + * 2", "pick(1 2)", "(1 2)", "pick(1,, 2)", "if a the 1 else 2", "a b", "a :: 5", "= 1", "1 = 2", "1 + + 2", "1 | 2", "1 => 2", "a b c", "function() while a f() end end"];
 
   test.each(FORMS)("%s offers no field where a value is unfinished", (...form) => {
     for (const value of UNFINISHED) {
