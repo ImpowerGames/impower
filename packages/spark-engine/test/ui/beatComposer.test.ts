@@ -183,7 +183,7 @@ describe("the batch of changes to the screen", () => {
     expect(t.composer.composing).toBe(true);
   });
 
-  test("what a retired layout leaves goes past the beat being composed, unless that beat removes it", () => {
+  test("what a retired layout leaves goes past the beat being composed, unless that beat removes it", async () => {
     const t = composerOf();
     t.composer.begin("beat", 4);
     t.composer.enqueue(update("a"));
@@ -195,7 +195,7 @@ describe("the batch of changes to the screen", () => {
       t.composer.sendRetired(false);
     });
     expect(t.sent).toHaveLength(1);
-    t.composer.send();
+    await t.composer.end();
     expect(t.sent[1]!.params.beat).toBe(4);
     expect(names(t.sent[1]!.params.messages[0].params.messages)).toEqual(["ui/update b"]);
   });
@@ -359,6 +359,28 @@ describe("composing a beat", () => {
     expect(t.now.log).toEqual(["settle 5"]);
     expect(t.cancelled).toEqual([animate.id, leaving.id]);
     expect(done).toBe(true);
+  });
+});
+
+describe("changes to the display made at once", () => {
+  test("go in one batch as the work ends, with nothing waited for", () => {
+    const t = composerOf();
+    t.composer.composeDisplay(() => {
+      t.composer.enqueue(update("a"));
+      t.composer.enqueue(update("b"));
+      expect(t.sent).toHaveLength(0);
+    });
+    expect(t.sent).toHaveLength(1);
+    expect(names(t.sent[0]!.params.messages[0].params.messages)).toEqual(["ui/update a", "ui/update b"]);
+    expect(t.composer.composing).toBe(false);
+  });
+
+  test("join a beat already being composed, which stays open", () => {
+    const t = composerOf();
+    t.composer.begin("beat", 4);
+    t.composer.composeDisplay(() => t.composer.enqueue(update("a")));
+    expect(t.sent).toHaveLength(0);
+    expect(t.composer.kind).toBe("beat");
   });
 });
 

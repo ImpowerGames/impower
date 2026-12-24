@@ -342,9 +342,11 @@ export class BeatComposer {
     this.sendCompose(c);
   }
 
-  send(): void {
-    if (this._compose) {
-      this.sendCompose(this._compose);
+  composeDisplay(work: () => void): void {
+    const c = this.begin("display") ? this._compose : undefined;
+    work();
+    if (c) {
+      this.sendCompose(c);
     }
   }
 

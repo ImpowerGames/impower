@@ -9473,14 +9473,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if ($.context?.system?.simulating || !this.ended()) {
           return;
         }
-        const composed = $.composer.begin("display");
-        this.clearEnded();
-        for (const [id, stream] of joined) {
-          this.joinNow(id, stream);
-        }
-        if (composed) {
-          $.composer.send();
-        }
+        $.composer.composeDisplay(() => {
+          this.clearEnded();
+          for (const [id, stream] of joined) {
+            this.joinNow(id, stream);
+          }
+        });
       }
 
       protected ended(): boolean {
