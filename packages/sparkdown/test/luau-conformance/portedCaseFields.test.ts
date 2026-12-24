@@ -485,7 +485,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
           "Internal recursion counter limit exceeded in ReferenceCountInitializer",
         internalErrorCalls: 1,
       }),
-      /calls of the frontend's internal-error handler: expected 0 to be 1/,
+      /calls of the frontend's internal-error handler: expected [+]0 to be 1/,
     ],
     [
       "an extern type's parent",
