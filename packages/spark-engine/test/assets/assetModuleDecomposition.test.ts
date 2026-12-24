@@ -491,6 +491,7 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
         },
       },
       module: {
+        interpreter: { queuedBeats: [] },
         ui: {
           getImageSrcsByName: (name: string) => [`/img/${name}.png`],
           layeredImageFiles: () => undefined,
@@ -759,6 +760,7 @@ describe("SceneAssetPredictor", () => {
       isSceneLoadPinned: () => false,
       shown: () => undefined,
       showing: () => [],
+      queuedLines: () => [],
       stylePictures: () => [],
       getFraming: () => undefined,
       effectScale: () => 1,
@@ -913,6 +915,7 @@ describe("SceneAssetPredictor", () => {
       shown: (target) =>
         target === "backdrop" ? { assets: ["already_on_screen"] } : undefined,
       showing: () => [],
+      queuedLines: () => [],
       stylePictures: () => [{ target: "textbox", picture: "frame_svg" }],
       getFraming: (name) =>
         name === "close"

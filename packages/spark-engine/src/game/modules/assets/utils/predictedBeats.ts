@@ -7,6 +7,7 @@ import type {
   ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
 import { showsText } from "./loadingBeats";
+import { reachable } from "./pictureRuns";
 
 export function beatIndexIn(
   beats: readonly SceneBeat[],
@@ -39,6 +40,29 @@ export function beatIndexIn(
     }
   }
   return index;
+}
+
+export function beatsReadAhead(
+  sceneAssets: Record<string, SceneAssets> | undefined,
+  locator: ProgramLocator,
+  lines: readonly { uri: string; line: number }[],
+): SceneBeat[] {
+  const read = new Set<SceneBeat>();
+  for (const { uri, line } of lines) {
+    const address = locator.addressAt(uri, line);
+    const beats = sceneAssets?.[locator.sceneAt(address) ?? ""]?.beats ?? [];
+    const last = beatIndexIn(beats, locator, address);
+    let first = last;
+    while (first > 0 && !showsText(beats[first - 1]!)) {
+      first -= 1;
+    }
+    for (const beat of beats.slice(Math.max(0, first), last + 1)) {
+      if (reachable(beat.scope ?? [], beats[last]!.scope ?? [])) {
+        read.add(beat);
+      }
+    }
+  }
+  return [...read];
 }
 
 const MAX_PREDICTED_FLOWS = 16;
@@ -100,6 +124,7 @@ export function predictedBeats(
   flow: string,
   start: number,
   distance: number,
+  read: readonly SceneBeat[] = [],
 ): PredictedBeats {
   const entry = sceneAssets?.[flow];
   if (!sceneAssets || !entry) {
@@ -107,8 +132,10 @@ export function predictedBeats(
   }
   let remaining = distance === 0 ? Number.POSITIVE_INFINITY : distance;
   const scene: SceneBeat[] = [];
-  for (let i = Math.max(0, start); i < entry.beats.length && remaining > 0; i++) {
-    const beat = entry.beats[i]!;
+  for (const beat of [...read, ...entry.beats.slice(Math.max(0, start))]) {
+    if (remaining <= 0) {
+      break;
+    }
     scene.push(beat);
     if (showsText(beat)) {
       remaining--;

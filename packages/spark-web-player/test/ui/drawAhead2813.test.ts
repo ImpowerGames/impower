@@ -393,3 +393,67 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     expect(t.playback.drawnAheadBytes()).toBe(bytes * 2);
   });
 });
+
+describe("what stops the drawing ahead of the next line, and what only pauses it (#3806)", () => {
+  const two = () => [ahead("sigil", "emblem", "/src/emblem.svg", 1), ahead("badge", "hall", "/src/hall.svg", 2)];
+  const land = (t: Awaited<ReturnType<typeof setup>>, at: number) => {
+    const entry = t.asked[at]!;
+    entry.resolve(t.raster(entry.src, entry.width, entry.height));
+  };
+  const srcs = (t: Awaited<ReturnType<typeof setup>>) => t.asked.map((entry) => entry.src);
+  const waited = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+  test("a batch that starts no line pauses the drawing, and the rest of the list is drawn after it", async () => {
+    const t = await setup({ holdRasters: true });
+    t.drawAhead(two());
+    await until(() => t.asked.length === 1, "the first drawing ahead");
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [] } } as never);
+    expect(t.spans("emblem")).toHaveLength(0);
+    land(t, 0);
+    await waited();
+    expect(srcs(t)).toEqual(["/src/emblem.svg", "/src/hall.svg"]);
+  });
+
+  test("the next line's batch drops the list", async () => {
+    const t = await setup({ holdRasters: true });
+    t.drawAhead(two());
+    await until(() => t.asked.length === 1, "the first drawing ahead");
+    t.batch([show("sigil", "emblem", "/src/emblem.svg")], 40);
+    land(t, 0);
+    await until(() => t.events.includes("applied"), "the line");
+    await waited();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+  });
+
+  test("a click during the drawing stops it, and the line fires as soon as its own picture is ready", async () => {
+    const t = await setup({ holdRasters: true });
+    t.drawAhead(two());
+    await until(() => t.asked.length === 1, "the first drawing ahead");
+    t.h.overlay.ownerDocument.dispatchEvent(new t.win.Event("pointerdown"));
+    expect(t.spans()).toHaveLength(0);
+    t.batch([show("sigil", "emblem", "/src/emblem.svg")], 40);
+    await waited();
+    expect(t.events).not.toContain("applied");
+    land(t, 0);
+    await until(() => t.events.includes("applied"), "the line");
+    await waited();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+  });
+
+  test("letters held back for a later line do not keep the drawing waiting", async () => {
+    const t = await setup();
+    const line = t.win.document.createElement("div");
+    const letter = line.appendChild(t.win.document.createElement("span"));
+    (line as unknown as { __sdHeldReveal?: unknown }).__sdHeldReveal = {};
+    const held = animation(3_600_000);
+    (held.effect as { target?: Element }).target = letter;
+    t.setAnimations([held]);
+    t.drawAhead([ahead("sigil", "emblem", "/src/emblem.svg", 1)]);
+    await waited();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    delete (line as unknown as { __sdHeldReveal?: unknown }).__sdHeldReveal;
+    t.drawAhead([ahead("badge", "hall", "/src/hall.svg", 1)]);
+    await waited();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+  });
+});

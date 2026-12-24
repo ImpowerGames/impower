@@ -3,11 +3,17 @@ import {
   type SceneImageWrite,
 } from "@impower/sparkdown/src/compiler/types";
 
+export interface PictureBefore {
+  assets: string[];
+  morph?: string;
+}
+
 export interface PictureRun {
   target: string;
   assets: string[];
   speaker?: string;
   morph?: string;
+  before?: PictureBefore;
   distance: number;
   scope: Scope;
   framings: string[];
@@ -17,6 +23,7 @@ export interface PictureRun {
 export interface PredictedBeat {
   beat: SceneBeat;
   distance: number;
+  next?: boolean;
 }
 
 const same = (a: readonly string[], b: readonly string[]) =>
@@ -113,7 +120,7 @@ export function pictureRuns(
       open.set(target, [run]);
     }
   };
-  for (const { beat, distance } of beats) {
+  for (const { beat, distance, next } of beats) {
     const scope = beat.scope ?? [];
     for (const write of beat.writes ?? []) {
       const target = write.target ?? fallback;
@@ -135,10 +142,12 @@ export function pictureRuns(
         if (kept) {
           touched = [kept];
         } else {
+          const before = next && !write.animate ? touched.at(-1) : undefined;
           const run: PictureRun = {
             target,
             assets: image,
             morph: write.morph,
+            ...(before ? { before: { assets: before.assets, morph: before.morph } } : {}),
             distance,
             scope,
             framings: [],

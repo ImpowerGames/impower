@@ -3,6 +3,7 @@ import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { Module } from "../../../core/classes/Module";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
+import { changeContent, stylePictureChanges } from "../../ui/media/pictureChanges";
 import {
   AssetPinCoordinator,
   type PredictedBatch,
@@ -116,10 +117,17 @@ export class AssetModule extends Module<
       isSceneLoadPinned: (flow) => self._pins.isSceneLoaded(flow),
       shown: (target) => self._game.module.ui.image.shown(target),
       showing: () => self._game.module.ui.image.showing(),
-      stylePictures: () => self._game.module.ui.stylePictures(),
+      queuedLines: () => self.queuedLines(),
+      stylePictures: () => stylePictureChanges(self._game.module.ui),
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),
-      predictPicture: (assets, speaker, morph) => self._game.module.ui.image.predict(assets, speaker, morph),
+      predictPicture: (assets, speaker, morph, before) => {
+        const { ui } = self._game.module;
+        const content = ui.image.predict(assets, speaker, morph);
+        return content && before
+          ? changeContent(ui, content, { control: "show", assets, speaker, morph }, { control: "show", speaker, ...before })
+          : content;
+      },
     };
   }
 
@@ -164,6 +172,16 @@ export class AssetModule extends Module<
     return typeof standing === "number" && this._game.sceneOf(standing) === scene
       ? standing
       : null;
+  }
+
+  protected queuedLines(): { uri: string; line: number }[] {
+    return this._game.module.interpreter.queuedBeats.flatMap(({ source }) => {
+      if (!source) {
+        return [];
+      }
+      const { uri, range } = this._game.getDocumentLocation(source);
+      return [{ uri, line: range.start.line }];
+    });
   }
 
   resolveImageItems(names: Iterable<string>): AssetItem[] {

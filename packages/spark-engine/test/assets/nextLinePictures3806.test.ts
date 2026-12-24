@@ -1,0 +1,253 @@
+import { type File } from "@impower/sparkdown/src/compiler/types";
+import { describe, expect, it } from "vitest";
+import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { type Game } from "../../src/game/core/classes/Game";
+import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
+
+const image = (name: string, data?: string): File =>
+  ({
+    uri: `inmemory:///${name}.svg`,
+    type: "image",
+    name,
+    ext: "svg",
+    ...(data ? { data } : {}),
+    src: `/file:/proj/${name}.svg?v=1`,
+  }) as File;
+
+const looks = (group: string, first: string, second: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<g data-name="${group}.${first} default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
+<g data-name="${group}.${second}"><path data-name="rim" d="M10,10 L90,10 L90,90 L10,90Z" fill="#000"/></g>
+</svg>`;
+
+const playing = (game: Game) => {
+  game.context.system.previewing = undefined;
+};
+
+const lineOf = (story: string, text: string) => story.split("\n").findIndex((line) => line.includes(text));
+
+const described = (content: any) => ({
+  name: content.imageNames,
+  from: (content.pictures ?? []).flatMap((picture: any) => (picture.start ?? []).map((file: any) => file.src)),
+  plays: (content.morph?.plays ?? []).map((play: any) => `${play.timing.trigger} ${play.ref.key}`),
+});
+
+const writes = (messages: any[], target: string) =>
+  messages
+    .flatMap((m) => (m?.method === "ui/batch" ? m.params.messages : [m]))
+    .filter((m) => m?.method === "ui/write-image" && m.params.target === target)
+    .flatMap((m) => m.params.instructions)
+    .filter((instruction: any) => instruction?.content)
+    .map((instruction: any) => described(instruction.content));
+
+async function play(story: string, assets: File[]) {
+  const h = createHarness(story, 0, { autoOpenAll: false, assets, beforeConnect: playing });
+  await h.ready;
+  const game = h.game as any;
+  const from = h.messages.length;
+  game.start();
+  await flushMicrotasks(10);
+  let queued = 0;
+  return {
+    h,
+    async lines(clicks: number) {
+      for (let click = 0; click <= clicks; click++) {
+        for (let step = 0; step < 12; step++) {
+          game._coordinator?.onUpdate({ deltaMS: 200 });
+          await flushMicrotasks(5);
+          queued = Math.max(queued, game.module.interpreter.queuedBeats.length);
+        }
+        if (click < clicks) {
+          game._coordinator?.onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as any));
+        }
+      }
+    },
+    messages: () => h.messages.slice(from),
+    lists: () => h.messages.slice(from).filter((m) => m?.method === "assets/draw").map((m) => m.params.pictures as any[]),
+    readAhead: () => queued,
+  };
+}
+
+const MORPH = `define morph.turning {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.08
+  }
+}
+`;
+
+const CHANGES = `${MORPH}
+scene start
+  Line zero.
+  [[show portrait mia]]
+  Line one.
+  [[show portrait mia:face.smile]]
+  Line two.
+  [[show portrait mia]]
+  Line three.
+end
+`;
+
+const MIA = [image("mia", looks("face", "calm", "smile"))];
+
+describe("the picture the next line changes is listed as that line draws it (#3806)", () => {
+  it("with the picture it changes from and the frames between, equal to what the line then writes, and the lines after it at rest", async () => {
+    const t = await play(CHANGES, MIA);
+    await t.lines(3);
+    const written = writes(t.messages(), "portrait");
+    expect(written.map((w) => w.name)).toEqual(["mia", "mia:face.smile", "mia"]);
+    for (const change of written.slice(1)) {
+      expect(change.plays).toEqual([expect.stringMatching(/^change /)]);
+      expect(change.from).toHaveLength(1);
+    }
+    const lists = t.lists().map((list) => list.map((p) => ({ distance: p.distance, ...described(p.content) })));
+    expect(lists).toHaveLength(4);
+    for (const [index, line] of written.entries()) {
+      expect(lists[index]!.filter((p) => p.distance === 1)).toEqual([{ distance: 1, ...line }]);
+    }
+    expect(lists.flat().filter((p) => p.distance > 1 && (p.from.length > 0 || p.plays.length > 0))).toEqual([]);
+    expect(lists[0]!.map((p) => p.distance)).toEqual([1, 2]);
+  });
+
+  it("and at rest while previewing, where a line shows with no change played", async () => {
+    const h = createHarness(CHANGES, lineOf(CHANGES, "Line one."), { assets: MIA });
+    await h.ready;
+    h.reset();
+    h.game.module.assets.onBeatSettled();
+    const listed = h.messages.filter((m) => m?.method === "assets/draw").flatMap((m) => m.params.pictures);
+    expect(listed.map((p: any) => described(p.content)).filter((p: any) => p.from.length > 0 || p.plays.length > 0)).toEqual([]);
+    expect(listed.map((p: any) => p.content.imageNames)).toContain("mia:face.smile");
+  });
+
+  it("and at a choice the options' pictures stay listed at rest", async () => {
+    const story = `${MORPH}
+scene start
+  [[show portrait mia]]
+  Pick a face:
+  choose
+    + (a) Smile
+      [[show portrait mia:face.smile]]
+      A smile.
+      -> DONE
+    + (b) Stay
+      Nothing.
+      -> DONE
+  end
+end
+`;
+    const t = await play(story, MIA);
+    await t.lines(0);
+    const lists = t.lists();
+    expect(lists).toHaveLength(1);
+    expect(lists[0]!.map((p) => described(p.content))).toEqual([{ name: "mia:face.smile", from: [], plays: [] }]);
+  });
+});
+
+describe("a picture a style changes is listed with its change (#3806)", () => {
+  const story = `define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+screen textbox {
+  textbox {
+    box { image }
+    slot
+  }
+}
+
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
+}
+
+${MORPH}
+scene start
+  Line zero.
+  The door opens.
+end
+`;
+
+  const boxId = (game: Game): string => {
+    const found: string[] = [];
+    const visit = (element: any) => {
+      if (element.name.split(" ").includes("box")) {
+        found.push(element.id);
+      }
+      element.children.forEach(visit);
+    };
+    visit((game.module.ui as any)._root);
+    expect(found).toHaveLength(1);
+    return found[0]!;
+  };
+
+  it("from the picture the element shows", async () => {
+    const t = await play(story, [image("ui_box", looks("shape", "dialogue", "action"))]);
+    await t.lines(0);
+    const report = async (picture: string) => {
+      const from = t.messages().length;
+      t.h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: boxId(t.h.game), image: picture } } as any);
+      await flushMicrotasks(20);
+      return writes(t.messages().slice(from), "box");
+    };
+    await report("ui_box");
+    const before = t.lists().length;
+    t.h.game.module.assets.onBeatSettled();
+    const listed = t.lists().slice(before).flat().filter((p) => p.target === "box");
+    const written = await report("ui_box:shape.action");
+    expect(written).toHaveLength(1);
+    expect(written[0]!.from).toHaveLength(1);
+    expect(written[0]!.plays).toEqual([expect.stringMatching(/^change /)]);
+    expect(listed.map((p) => ({ distance: p.distance, ...described(p.content) }))).toEqual([{ distance: 1, ...written[0]! }]);
+  });
+});
+
+describe("in a run of lines a stream reads ahead, the list starts at the line on screen (#3806)", () => {
+  const RUN = `define character.raffles {
+  name = "RAFFLES"
+}
+
+define character.bunny {
+  name = "BUNNY"
+}
+
+scene start
+  Opening.
+  RAFFLES [left]:
+    [[show portrait p1]]
+    Left one.
+  BUNNY [right]:
+    [[show portrait p2]]
+    Right one.
+  RAFFLES [left]:
+    [[show portrait p3]]
+    Left two.
+  BUNNY [right]:
+    [[show portrait p4]]
+    Right two.
+  [[show portrait p5]]
+  The door opens.
+  [[show portrait p6]]
+  It closes.
+end
+`;
+
+  it("draws and loads the next line's picture first on every line of the run", async () => {
+    const t = await play(RUN, ["p1", "p2", "p3", "p4", "p5", "p6"].map((name) => image(name)));
+    await t.lines(8);
+    expect(t.readAhead()).toBeGreaterThan(1);
+    expect(t.lists().map((list) => list.map((p) => `${p.content.imageNames}@${p.distance}`).join(" "))).toEqual([
+      "p1@1 p2@2 p3@3 p4@4 p5@5 p6@6",
+      "p2@1 p3@2 p4@3 p5@4 p6@5",
+      "p3@1 p4@2 p5@3 p6@4",
+      "p4@1 p5@2 p6@3",
+      "p5@1 p6@2",
+      "p6@1",
+      "",
+    ]);
+    const nearest = t
+      .messages()
+      .filter((m) => m?.method === "assets/prefetch" && m.params.priority === 1)
+      .map((m) => m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" "));
+    expect(nearest.filter((name, index) => name !== "" && name !== nearest[index - 1])).toEqual(["p2", "p3", "p4", "p5", "p6"]);
+  });
+});
