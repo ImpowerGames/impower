@@ -214,6 +214,10 @@ describe("Luau corpus gate", () => {
     ["a statement Luau does not have", "a = 1\nb  = 2", "a = 1\n-- = 2", /the tree has a Reassignment that Luau does not, 2:0/],
     ["a statement that runs into the next", "local a = b (c)()", "local a = b;(c)()", /the tree ends the VariableDefinition 1:0 "local a = b \(c\)\(\)" where Luau ends it as 1:0 "local a = b"/],
     ["a path that runs from one statement into the next", "aa.b.c(d)", "a()b.c(d)", /the tree's \w+ runs past the end of Luau's AstStatExpr 1:0 "aa\."/],
+    ["a value the tree gives to a declaration that Luau ends before it", "local g\n: any = 5", "local g\nh.any = 5", /the tree ends the VariableDefinition 1:0 "local g\\n: any = 5" where Luau ends it as 1:0 "local g"/],
+    ["a target the tree begins on a later line than Luau", "t\nu\n= 2", "t\n \n= 2", /the tree begins no Reassignment where Luau begins its AstStatAssign, 1:0/],
+    ["a target cut from its operator by an operation's line", "g\n+ 1\n= 3", "g\n   \n= 3", /the tree begins no Reassignment where Luau begins its AstStatAssign, 1:0/],
+    ["a declaration cut from its value by a line that is no annotation", "local g\n any = 5", "local g\n:any = 5", /the tree has a Reassignment that Luau does not, 2:1 "any = 5"/],
     ["a block that closes at another `end`", "do a() end b() ", "do a()  b() end", /the tree ends the DoBlock 1:0 "do a\(\) end" where Luau ends it as/],
   ])("the statement check reports %s", (_, written, luau, problem) => {
     expect(luau).toHaveLength(written.length);
@@ -221,6 +225,23 @@ describe("Luau corpus gate", () => {
     expect(errors).toBe(0);
     const problems = statementExtentProblems(parseSource(written, true), written, { luau, root, from: 0, to: written.length, documentOffset: (at) => at });
     expect(problems.join("\n")).toMatch(problem);
+  });
+
+  test.each([
+    ["t\n.x\n+= 2", 1],
+    ["t\n[\"x\"]\n.y -= 1", 1],
+    ["local g\n: any = 5", 1],
+    ["local a\n: number, b\n: number = 1, 2", 1],
+    ["t.x, g\n= 2, 3", 1],
+    ["f()\nt.x\n+= 2", 2],
+    ["g = g\n+ 1\nt\n.x\n+= 2", 2],
+    ["local g\ng\n= 5", 2],
+    ["local g\ng.x\n+= 5", 2],
+  ])("reads %j as Luau's %i statements", (text, count) => {
+    const { root, errors } = parseOfficialSyntax(text);
+    expect(errors).toBe(0);
+    expect((root as unknown as { body: unknown[] }).body).toHaveLength(count);
+    expect(statementExtentProblems(parseSource(text, true), text, { luau: text, root, from: 0, to: text.length, documentOffset: (at) => at })).toEqual([]);
   });
 
   test("reads a linter case's snippets from every group that continues it", () => {

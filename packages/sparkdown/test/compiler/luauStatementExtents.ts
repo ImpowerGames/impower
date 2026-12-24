@@ -36,7 +36,8 @@ const STATEMENT_KINDS: Record<string, string | undefined> = {
 
 const TREE_KINDS = new Set(Object.values(STATEMENT_KINDS));
 const CLOSED_BY_END = new Set(["FunctionDefinition", "IfBlock", "WhileLoop", "ForLoop", "DoBlock", "FunctionTypeDeclaration"]);
-const TARGET_PART = /^(AccessPath|CommaSeparator|Parenthetical|PropertyIndexer|PropertyAccessor|Chained\w+)$/;
+const ACCESS = /^(AccessPart|Parenthetical|PropertyIndexer|PropertyAccessor|Chained\w+)$/;
+const LINE_CONTINUATION = /^(Indexer)?LineContinuation$/;
 const LOOP_PART = /^(WhileLoop|ForLoop|ExplicitLoop)(_|$)/;
 const STATEMENT_LIST =
   /^(FunctionDefinition|FunctionBody|FunctionTypeDeclaration|MethodDefinition|IfBlock|ElseifBlock|ElseBlock|DoBlock|RepeatLoop|WhileLoop|ForLoop|ExplicitStatement|ExplicitBlockStatement|ExplicitLoop|ChooseBlock|ChooseThenClause|SparkleHandlerClosure)(_content)?$/;
@@ -45,11 +46,57 @@ export function luauKind(name: string): string {
   return name.replace(/^Luau(Sparkdown)?(Explicit(?!Statement|BlockStatement|Loop(_|$)))?/, "");
 }
 
-function flatAssignmentStart(node: SyntaxNode): number | undefined {
-  if (luauKind(node.name) !== "AssignmentOperation" || !node.parent || !STATEMENT_LIST.test(luauKind(node.parent.name))) return undefined;
-  let first = node;
-  for (let part = node.prevSibling; part && (TARGET_PART.test(luauKind(part.name)) || COMMENT.test(part.name) || NEUTRAL.test(part.name)); part = part.prevSibling) first = part;
-  return first.from;
+interface TreeExtent {
+  kind: string;
+  from: number;
+  to: number;
+}
+
+function holdsAssignment(node: SyntaxNode): boolean {
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (luauKind(child.name) === "AssignmentOperation" || holdsAssignment(child)) return true;
+  }
+  return false;
+}
+
+function previousPart(node: SyntaxNode): SyntaxNode | null {
+  let part = node.prevSibling;
+  while (part && (COMMENT.test(part.name) || NEUTRAL.test(part.name))) part = part.prevSibling;
+  return part;
+}
+
+function contentKinds(node: SyntaxNode): string[] {
+  const kinds: string[] = [];
+  for (let part = node.getChild(`${node.name}_content`)?.firstChild ?? null; part; part = part.nextSibling) {
+    if (!COMMENT.test(part.name) && !NEUTRAL.test(part.name)) kinds.push(luauKind(part.name));
+  }
+  return kinds;
+}
+
+function continuesTarget(part: SyntaxNode): boolean {
+  const kind = luauKind(part.name);
+  if (LINE_CONTINUATION.test(kind)) return contentKinds(part).every((inner) => ACCESS.test(inner));
+  return ACCESS.test(kind);
+}
+
+function splitAssignment(node: SyntaxNode): TreeExtent | undefined {
+  if (luauKind(node.name) !== "AssignmentOperation" || !node.parent || !(node.parent.type.isTop || STATEMENT_LIST.test(luauKind(node.parent.name)))) return undefined;
+  const unowned = { kind: "Reassignment", from: node.from, to: node.to };
+  let part = previousPart(node);
+  while (part) {
+    const kind = luauKind(part.name);
+    const before = previousPart(part);
+    if (kind === "VariableDefinition") return holdsAssignment(part) ? unowned : { kind, from: part.from, to: node.to };
+    if (kind === "TypeAnnotationOperation") {
+      if (!contentKinds(part).includes("TypeLiteral")) return unowned;
+      part = before;
+    } else if (kind === "AccessPath" || (kind === "Parenthetical" && !(before && (luauKind(before.name) === "AccessPath" || continuesTarget(before))))) {
+      if (!before || luauKind(before.name) !== "CommaSeparator") return { kind: "Reassignment", from: part.from, to: node.to };
+      part = previousPart(before);
+    } else if (continuesTarget(part)) part = before;
+    else return unowned;
+  }
+  return unowned;
 }
 
 function statementKind(node: SyntaxNode): string | undefined {
@@ -125,7 +172,7 @@ export function statementExtentProblems(tree: Tree, text: string, unit: LuauUnit
     const at = unit.from + i;
     code[i] = /\s/.test(text[at]!) || unit.isBlanked?.(at) ? 0 : 1;
   }
-  const nodes: { kind: string; from: number; to: number }[] = [];
+  const nodes: TreeExtent[] = [];
   tree.iterate({
     from: unit.from,
     to: unit.to,
@@ -136,8 +183,8 @@ export function statementExtentProblems(tree: Tree, text: string, unit: LuauUnit
       }
       const kind = ref.to > unit.from && ref.from < unit.to ? statementKind(ref.node) : undefined;
       if (kind) nodes.push({ kind, from: ref.from, to: ref.to });
-      const assignment = flatAssignmentStart(ref.node);
-      if (assignment !== undefined) nodes.push({ kind: "Reassignment", from: assignment, to: ref.to });
+      const assignment = splitAssignment(ref.node);
+      if (assignment) nodes.push(assignment);
       return true;
     },
   });
