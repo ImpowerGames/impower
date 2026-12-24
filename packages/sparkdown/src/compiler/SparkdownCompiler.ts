@@ -37,7 +37,10 @@ export class SparkdownCompiler {
   protected readonly _story: StoryAssembler;
   protected _materializer = new ProgramMaterializer<ValidationSession>(this._workspace.createMaterializeHost(), () => this._context, this._runner);
   protected _validation = new ProgramValidationStage(this.createValidationHost(), this._runner);
-  protected _inspector = new DefinitionInspectorService(this._workspace.createInspectorHost());
+  protected _inspector = new DefinitionInspectorService(this._workspace.createInspectorHost(), (program) => {
+    const values = program.chunks && this._story.chunkStore?.runtimeValues(program.chunks);
+    return values && synthValuesOf(values, program, this._workspace.synthHost.defaults());
+  });
   protected _session = new CompileSessionTracker();
   protected _events: { [K in keyof SparkdownCompilerEvents]: Set<SparkdownCompilerEvents[K]> } = {
     "compiler/didCompile": new Set(),
@@ -249,10 +252,7 @@ export class SparkdownCompiler {
       projectPlace: (scripts: readonly string[]) => workspace.projectPlace(scripts),
       onMorphIssueCollected: () => compiler._materializer.noteMorphIssueCollection(),
       validateSynthFields: (program: SparkProgram) => {
-        compiler._inspector.collectSynthFieldDiagnostics(program, workspace.preludeUri, () => {
-          const values = program.chunks && compiler._story.chunkStore?.runtimeValues(program.chunks);
-          return values && synthValuesOf(values, program, workspace.synthHost.defaults());
-        });
+        compiler._inspector.collectSynthFieldDiagnostics(program);
       },
     };
   }

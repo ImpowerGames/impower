@@ -52,6 +52,7 @@ export interface DefinitionInspection {
 
 export interface DefinitionInspectorHost extends SynthHost {
   readonly documents: SparkdownDocumentRegistry;
+  readonly preludeUri: string;
   filesEpoch(): number;
   dialogueDefaults(): Record<string, unknown> | undefined;
 }
@@ -74,7 +75,10 @@ export class DefinitionInspectorService {
       this.inspectSynth(point, programs, resolve),
   };
 
-  constructor(host: DefinitionInspectorHost) {
+  constructor(
+    host: DefinitionInspectorHost,
+    protected readonly _synthValues: (program: SparkProgram) => SynthValues | undefined = () => undefined,
+  ) {
     this._host = host;
   }
 
@@ -302,7 +306,7 @@ export class DefinitionInspectorService {
     const synth =
       !diagnosticText && binding ? resolve(program, binding) : undefined;
     const invalid = synth ? invalidSynth(this._host, synth) : "The synth definition is incomplete.";
-    const diagnostic = diagnosticText ?? (invalid && (otherBlockError(this._host, declaration, program) ?? invalid));
+    const diagnostic = diagnosticText ?? (invalid && (this.invalidBlockError(declaration, document, program) ?? invalid));
     const hint = this.synthHintFor(declaration, diagnostic, synth);
     const define = defineNodeAt(tree, document, declaration.range.start.line);
     const inheritedBinding =
@@ -424,14 +428,18 @@ export class DefinitionInspectorService {
     ];
   }
 
-  collectSynthFieldDiagnostics(
-    program: SparkProgram,
-    preludeUri: string,
-    readValues: () => SynthValues | undefined,
-  ): void {
+  private invalidBlockError(declaration: SynthDeclaration, document: SparkdownDocument, program: SparkProgram): string | undefined {
+    const checked: SparkProgram = { ...program, diagnostics: {} };
+    this.collectSynthFieldDiagnostics(checked);
+    if (defineError(this._host, declaration, document, checked)) return undefined;
+    return otherBlockError(this._host, declaration, checked) ?? inheritedSynthError(this._host, declaration, checked);
+  }
+
+  collectSynthFieldDiagnostics(program: SparkProgram): void {
+    const { preludeUri } = this._host;
     const sites = this.synthSites(program).filter((site): site is DefineSite => Boolean(site && site.uri !== preludeUri));
     if (sites.length === 0) return;
-    const values = readValues();
+    const values = this._synthValues(program);
     if (!values) return;
     const amended = new Map<string, SynthsByBlock | undefined>();
     for (const site of sites) {
