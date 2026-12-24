@@ -81,6 +81,13 @@ describe("an option of a `match` with no name is an error at that option (I-3913
     ]);
   });
 
+  test("an option of several lines in a function is marked on its first line", () => {
+    expect(problemsOf(inFunction("match v", "  |", "    n = 1", "    n = 2", "  | n = 3", "    n = 4", "end"))).toEqual([
+      { message: NO_NAME, at: "|" },
+      { message: NO_NAME, at: "| n = 3" },
+    ]);
+  });
+
   test.each([
     ["plural", "plural(v) | One. | Two. end"],
     ["cycle", "cycle | One. | Two. end"],

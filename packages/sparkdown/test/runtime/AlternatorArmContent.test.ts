@@ -51,7 +51,7 @@ describe("an option written like an assignment is read as the same text is read 
 
   test.for(
     BLOCKS.flatMap(([head, key]) =>
-      ["n = 1 | 2", "2 | n = 1", "n => 1"].flatMap((arms) =>
+      ["n = 1 | 2", "2 | n = 1", "n = 1"].flatMap((arms) =>
         ["local v = ", "return ", "return tostring("].map((before) => ({ head, key, arms, before })),
       ),
     ),

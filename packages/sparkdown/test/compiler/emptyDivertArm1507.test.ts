@@ -91,7 +91,7 @@ describe("an empty divert in an alternator's arm (I-1507)", () => {
   test.each([
     ...EMPTY,
     ["a sequential arm written like an assignment", "cycle | n = n + 1 | 2 end"],
-    ["a compact nested set", 'cycle match("x") | x => "a" end| n => "b" end'],
+    ["a compact nested set", 'cycle match("x") | x => "a" end| n = "b" end'],
     ["names that are values", `match n | -1 => "a" | 1.5e+2 => "b" | "c d" => "c" | 'e' => "d" | true => "e" | false => -> end`],
     ["a comparison, which is no name", 'match n | 1 == 1 | "a" == "b" end'],
   ])("both engines read %s alike", async (_, set) => {
