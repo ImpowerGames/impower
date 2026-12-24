@@ -27,7 +27,7 @@ vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => (
   },
 }));
 const PORTS = join(dirname(fileURLToPath(import.meta.url)), "..", "luau-conformance", "typecheck");
-for (const file of readdirSync(PORTS).filter((f) => /^TypeInfer.*\.test\.ts$/.test(f)).sort()) {
+for (const file of readdirSync(PORTS).filter((f) => /\.test\.ts$/.test(f)).sort()) {
   await import(`../luau-conformance/typecheck/${file}`);
 }
 
