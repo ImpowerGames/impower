@@ -151,6 +151,7 @@ export interface PortedCheck {
   doesNotPassNewSolver?: true;
   notApplicable?: string;
   internalError?: string;
+  internalErrorCalls?: number;
   load?: undefined;
   expect: Assertion[];
 }
@@ -1291,6 +1292,15 @@ function checkProblems(
       );
   }
   if (
+    check.internalErrorCalls !== undefined &&
+    (check.internalError === undefined ||
+      !nonnegative(check.internalErrorCalls) ||
+      !check.internalErrorCalls)
+  )
+    problems.push(
+      `${where} internalErrorCalls must be a positive count and needs internalError`,
+    );
+  if (
     check.retainFullTypeGraphs === false &&
     check.expect.some((a) => object(a) && "internalTypes" in a)
   )
@@ -1583,7 +1593,11 @@ export function runPortedCase(
         ).toEqual([]);
       }
       if (stops)
-        expectInternalError(() => check(ch.source, options), ch.internalError!);
+        expectInternalError(
+          () => check(ch.source, options),
+          ch.internalError!,
+          ch.internalErrorCalls,
+        );
       else if (asserted) runAssertions(result, ch);
     } finally {
       if (!session) result.dispose?.();
@@ -1623,6 +1637,7 @@ function expectDefinitionsRead({ load, expect: [first] }: PortedLoad): void {
 function expectInternalError(
   run: () => LuauCheckResult,
   message: string,
+  calls: number | undefined,
 ): void {
   let finished: LuauCheckResult;
   try {
@@ -1631,6 +1646,11 @@ function expectInternalError(
     if (!(error instanceof FixtureFailure) || error.kind !== "internal-error")
       throw error;
     expect(error.message).toBe(`internal-error: ${message}`);
+    if (calls !== undefined)
+      expect(
+        error.handlerCalls,
+        "calls of the frontend's internal-error handler",
+      ).toBe(calls);
     return;
   }
   const found = finished.diagnostics.map(describeDiagnostic);
@@ -1976,19 +1996,12 @@ function selectorOf(s: TypeSelector): TypeSelector {
 export const COVERAGE_TEST = "the port covers every upstream case";
 
 const OFFICIAL_FACTS: readonly string[] = [
+  ...UNNORMALIZED_FACTS,
   "absent",
-  "documentation",
-  "bindingDocumentation",
-  "propertyDocumentation",
-  "definition",
-  "tableState",
-  "arena",
-  "levelUnchanged",
   "mismatch",
   "internalTypes",
   "interfaceTypes",
   "printCalls",
-  "upperBoundContributors",
 ];
 
 const selectsOfficially = (value: unknown): boolean => {

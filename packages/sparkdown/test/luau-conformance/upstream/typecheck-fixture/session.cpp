@@ -1025,6 +1025,12 @@ std::string Session::check(const std::string& moduleName, const std::string& mod
     next.entry = moduleName;
     printCalls = 0;
     setPrintLine(countPrintCall);
+    internalErrorCalls = 0;
+    frontend().iceHandler.onInternalError = [this](const char*)
+    {
+        if (internalErrorCalls)
+            ++*internalErrorCalls;
+    };
     if (moduleName == kMainModule)
         next.result = fixture().check(wantedMode, std::string(text->second));
     else
@@ -1597,6 +1603,7 @@ size_t Session::upperBoundContributors(uint64_t handle, const std::string& modul
 
 std::string Session::run(const Request& request)
 {
+    internalErrorCalls.reset();
     const std::string& operation = request.at(0);
     auto handle = [&](size_t i) -> uint64_t
     {

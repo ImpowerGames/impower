@@ -81,6 +81,7 @@ const TWO_UPPER_BOUNDS = `
         end
     end
 `;
+const NESTED_FUNCTIONS = `local f = ${"function() return ".repeat(60)}1${" end".repeat(60)}`;
 const ANNOTATED = `
     type alias = typeof("hello")
     local f = function(a: alias) end
@@ -468,6 +469,23 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
         internalError: "_luau_ice encountered",
       }),
       /to be 'internal-error: _luau_ice encountered'/,
+    ],
+    [
+      "another number of calls of the internal-error handler",
+      having(upstream("non_testable_type_throws_ice"), {
+        internalErrorCalls: 2,
+      }),
+      /calls of the frontend's internal-error handler: expected 1 to be 2/,
+    ],
+    [
+      "a call of the handler for an internal error Luau throws past it",
+      having(checking(NESTED_FUNCTIONS), {
+        limits: { LuauVisitRecursionLimit: 12 },
+        internalError:
+          "Internal recursion counter limit exceeded in ReferenceCountInitializer",
+        internalErrorCalls: 1,
+      }),
+      /calls of the frontend's internal-error handler: expected 0 to be 1/,
     ],
     [
       "an extern type's parent",
@@ -1061,6 +1079,14 @@ describe("a case that combines the fields wrongly is refused", () => {
     [
       check({ internalError: "a message", expect: [{ errors: 0 }] }),
       /expects an internal error, which leaves no result to assert on/,
+    ],
+    [
+      check({ internalErrorCalls: 1 }),
+      /internalErrorCalls must be a positive count and needs internalError/,
+    ],
+    [
+      check({ internalError: "a message", internalErrorCalls: 0 }),
+      /internalErrorCalls must be a positive count and needs internalError/,
     ],
     [
       check({ unparsedModules: { "game/A": { defect: 1 } } }),

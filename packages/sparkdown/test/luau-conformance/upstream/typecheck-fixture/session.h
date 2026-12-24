@@ -83,6 +83,7 @@ struct Session
     std::unique_ptr<Holder> holder;
     std::optional<Overrides> overrides;
     std::optional<Checked> checked;
+    std::optional<size_t> internalErrorCalls;
     Luau::ModulePtr definitions;
     std::map<uint64_t, Handle> handles;
     std::vector<std::unique_ptr<Luau::TypeArena>> queryArenas;

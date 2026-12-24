@@ -828,6 +828,17 @@ describe("native state a snippet alone cannot give", () => {
     expect(printing(0)).toBe(0);
   });
 
+  test("the internal-error handler's calls are counted for each check alone", () => {
+    const flags = { DebugLuauMagicTypes: true };
+    const ice = () =>
+      failureOf(() => checkShared("local a: _luau_ice = 55", { flags }));
+    expect(ice().handlerCalls).toBe(1);
+    expect(ice().handlerCalls).toBe(1);
+    const failed = failureOf(() => shared!.official!.call("printCalls"));
+    expect(failed.message).toContain("nothing has been checked");
+    expect(failed.handlerCalls).toBeUndefined();
+  });
+
   test("an annotation's recorded type is the alias's own object", () => {
     const result = checkShared(`
         type alias = typeof("hello")

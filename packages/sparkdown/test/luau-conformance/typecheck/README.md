@@ -64,7 +64,7 @@ These parts of a case need the official checker, and so do `{ builtin: "class" }
 - `mismatch: { wanted, given }` on an `error` states that it equals a `TypeMismatch` built from the two selected types, as upstream's comparison of `TypeErrorData` does. That comparison is structural, and it fails when the error carries a reason or a nested error.
 - `{ internalTypes: { atMost: n } }` bounds the number of types in the checked module's own arena, and `{ interfaceTypes: { atMost: n } }` the number in its interface arena, which holds what other modules can see. Both fail when the arena is empty.
 - `{ printCalls: n }` counts the calls of Luau's print hook during the check.
-- `internalError: message` on a check states that Luau stops with that internal compiler error. Its `expect` is empty, and the check fails if Luau finishes.
+- `internalError: message` on a check states that Luau stops with that internal compiler error. Its `expect` is empty, and the check fails if Luau finishes. `internalErrorCalls: n` beside it counts the calls of the frontend's internal-error handler (`iceHandler.onInternalError`) during the check; Luau throws some internal errors, such as its recursion limits, without calling it.
 
 `../portedCaseFields.test.ts` holds a wrong expectation for each of these, and the combinations `caseProblems` refuses.
 
@@ -83,7 +83,7 @@ These parts of a case need the official checker, and so do `{ builtin: "class" }
 - `ignoreMissingAnnotations: true` stands for `ignoreMissingAnnotations(result)`: `TypeAnnotationRequired` errors are dropped before any assertion.
 - Where a case branches on `FFlag::DebugLuauForceOldSolver`, only the new-solver branch is ported. A branch on any other flag, or an `#if 0` block, is resolved as Luau's CI runs the new solver, with `--fflags=true`: every flag the case does not set is on, except the `Debug` and `Test` flags, and the `#else` part is the one compiled.
 - A source upstream builds in C++ (repeating a fragment up to a recursion limit, or appending generated declarations) is built the same way in TypeScript, with the limit Luau uses in an optimized build without sanitizers.
-- Upstream checks of a test's own C++ scaffolding, such as the counter in its internal-error handler, are left out. Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
+- The counter of upstream's `AssertionCatcher`, which `luau_ice_triggers_an_ice_exception_with_flag` reads through `LUAU_ASSERT`, is left out: it belongs to the C++ test itself and says nothing about Luau. Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
 
 ### Expectations
 

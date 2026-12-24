@@ -637,6 +637,7 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     fixture: "Fixture",
     flags: { DebugLuauMagicTypes: true },
     internalError: "_luau_ice encountered",
+    internalErrorCalls: 1,
     source: `
         local a: _luau_ice = 55
     `,
