@@ -14,7 +14,7 @@ LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test
 
 A file listed in `OFFICIAL_AREAS` in `portedCases.ts` runs its assertions in Luau's own type checker. Switching a file on is that one entry; its cases do not change. `LUAU_OFFICIAL_AREAS`, set like `LUAU_TYPECHECK_AREAS`, switches files on for one run. The parse check still reads each snippet with Sparkdown's grammar.
 
-A file that `CHECKED_AREAS` or `LUAU_TYPECHECK_AREAS` also names runs on both checkers: each case registers a second test, whose name ends in `(TypeScript checker)`. New files go in `OFFICIAL_AREAS` only.
+A file that `CHECKED_AREAS` or `LUAU_TYPECHECK_AREAS` also names runs on both checkers: each case registers a second test, whose name ends in `(TypeScript checker)`, unless only Luau's own checker can run it. New files go in `OFFICIAL_AREAS` only.
 
 `../officialCheck.ts` runs a check in the module `../upstream/VENDORING.md` describes (see "Official type-checker fixture"): Luau at the cases' pin, with upstream's own test fixtures. Its types are handles to Luau's types, so identity, subtyping, pack lengths and printing are answered by Luau, never worked out from printed text. What this path does that the TypeScript port cannot:
 
@@ -35,26 +35,33 @@ The order of errors between sibling modules follows the hash tables of wasm32 an
 
 `../officialParity.test.ts` is a different comparison: it checks a program through Sparkdown's production path (`SparkdownAnalysis` on the shipped backend) and in the fixture, and expects the same errors and expression types. The production path sorts a module's errors by position, so the fixture's are sorted for this comparison. The production path has no other queries, so everything else here says what Luau does, not what the shipped backend exposes.
 
-### What the case format cannot say yet
+### What only Luau's own checker can state
 
-These facts can be asked of the fixture, and `../officialLuau.test.ts` asks some of them directly, but no field of a ported case states them. The case fields come first, one ticket after the other because both change `portedCases.ts`, and then the files that need them.
+These parts of a case need the official checker. On the TypeScript checker they fail as not implemented, except that a case with a `load` or an `internalError` does not run there at all.
 
-For definition files and modules (#906):
+**A definition load.** A step with `load` in place of `source` loads one definition file and states the result, where upstream calls `loadDefinitionFile` or `loadDefinition` and looks at what it returns. A case can be one load, or list loads and checks in `checks` in upstream's order; more than one step needs `shareFixture: true`, or the later steps would not see the earlier loads. Definitions that only prepare a check stay in that check's `definitions`, which must load.
 
-- the result of each `loadDefinition`, in order and between checks: success, parse errors, check errors, and source and checked module names;
-- documentation symbols of a binding, a type and a property;
-- the module that defines an extern type;
-- which direction a property allows (`propertyDirections`), and the write type or the parent of an extern type as a path step;
-- a bound on the number of types in a module's arena;
-- a divergence recorded for one module of a check rather than for its whole snippet.
+- The first assertion is `{ loaded: true }` or `{ loaded: false }`, for `result.success`. It can add `parseErrors`, a count or the messages, and `sourceModule: { name, humanReadableName }`.
+- `errors`, `error`, `anyError`, `noError` and `everyError` then state the errors of `result.module`. They fail when the definitions did not parse, because Luau never checked them; that is not the same as no errors.
+- Types are selected with `global`, `globalAlias` or `builtin`. There is no checked module to select from.
+- With its area off, the load is parsed and its parse errors are compared, and nothing else.
 
-For builtins and nonstrict mode (#908):
+**Facts about a type.**
 
-- a table's state (`Sealed`, `Unsealed`, `Free` or `Generic`), and that a table has no indexer;
-- the metatable or the table of a metatable type as a path step;
-- a check that Luau is expected to stop with an internal error, and its message (the two `luau_ice_…` cases of the annotations port also wait for this);
-- whether a `TypeMismatch` equals one built from two given types (`mismatchEquals`);
-- a function's level read before a check and compared after it.
+- `absent: true` states that there is no such binding or alias or, with a `path` that ends in a property or an indexer, that the table or extern type has none. The type that would hold it must exist.
+- `documentation` and `bindingDocumentation` are the documentation symbols of the type and of the `type` or `global` binding, and `propertyDocumentation` maps properties to theirs. `null` states that there is none.
+- `definition` gives a function's `module`, `location`, `nameLocation` and `varargLocation` (`null` for none), or an extern type's `module`.
+- `tableState` is `Sealed`, `Unsealed`, `Free` or `Generic`.
+- `levelUnchanged: true` reads the level of a `global`'s type before the check and compares the same object's level after it.
+- The path steps `{ parent: true }`, `{ metatable: true }` and `{ table: true }` go to an extern type's parent and to the two halves of a metatable type.
+
+**Facts about a check.**
+
+- `mismatch: { wanted, given }` on an `error` states that it equals a `TypeMismatch` built from the two selected types, as upstream's comparison of `TypeErrorData` does. That comparison is structural, and it fails when the error carries a reason or a nested error.
+- `{ internalTypes: { atMost: n } }` bounds the number of types in the checked module's own arena.
+- `internalError: message` on a check states that Luau stops with that internal compiler error. Its `expect` is empty, and the check fails if Luau finishes.
+
+`../portedCaseFields.test.ts` holds a wrong expectation for each of these, and the combinations `caseProblems` refuses.
 
 ## The upstream cases
 
@@ -71,7 +78,7 @@ For builtins and nonstrict mode (#908):
 - `ignoreMissingAnnotations: true` stands for `ignoreMissingAnnotations(result)`: `TypeAnnotationRequired` errors are dropped before any assertion.
 - Where a case branches on `FFlag::DebugLuauForceOldSolver`, only the new-solver branch is ported. A branch on any other flag, or an `#if 0` block, is resolved as Luau's CI runs the new solver, with `--fflags=true`: every flag the case does not set is on, except the `Debug` and `Test` flags, and the `#else` part is the one compiled.
 - A source upstream builds in C++ (repeating a fragment up to a recursion limit, or appending generated declarations) is built the same way in TypeScript, with the limit Luau uses in an optimized build without sanitizers.
-- Upstream checks about Luau's internals rather than the checked program (which type arena holds a type, internal-error handlers, the print hook) are left out. Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
+- Upstream checks about Luau's internals rather than the checked program (which type arena holds a type, the print hook) are left out. Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
 
 ### Expectations
 
@@ -145,6 +152,8 @@ A case's `skip` says why its type assertions never run:
 A check within a case that cannot apply to Sparkdown, when the case's other checks can, carries `notApplicable` with the specific reason instead: its snippet still gets the parse check, and only its own assertions never run.
 
 A snippet Sparkdown cannot parse yet carries a record of why: `unparsed: { defect: N }` names the filed Bug, and `unparsed: { divergence: "..." }` names the `packages/sparkdown/docs/runtime/DIVERGENCES.md` section, by its heading, that documents why it never will. The parse check then expects the snippet to fail, so the test fails, and the record has to go, once the snippet parses. A snippet that fails to parse for any other reason is a defect, to be fixed or filed.
+
+A source in `moduleSources` that Sparkdown cannot parse is recorded in the check's `unparsedModules`, by its module name and with the same two kinds of record. The other sources and the snippet itself must still parse, and the record has to go once that source parses. The case reports as skipped, like one with an `unparsed` snippet.
 
 A snippet Luau's own parser rejects, such as `return t.` or an `if` expression with no `else`, carries `malformed` with what upstream writes wrong. The parse check then expects Sparkdown to report a syntax diagnostic too, and the case's assertions still run, since Luau's error counts include the parse errors. A malformed snippet Sparkdown reads without complaint has no record, and the error sits in `expect` for the checker to report (see below).
 

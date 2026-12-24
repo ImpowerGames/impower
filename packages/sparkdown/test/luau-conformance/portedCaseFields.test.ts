@@ -182,7 +182,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
         loaded: false,
         parseErrors: ["String literal contains malformed escape sequence"],
       }),
-      /malformed escape sequence/,
+      /the definitions' parse errors/,
     ],
     [
       "a check error taken for a parse error",
@@ -305,7 +305,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
       having(upstream("non_testable_type_throws_ice"), {
         internalError: "_luau_ice encountered",
       }),
-      /attempting to negate a non-testable type/,
+      /to be 'internal-error: _luau_ice encountered'/,
     ],
     [
       "an extern type's parent",
@@ -314,7 +314,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
         path: [{ parent: true }],
         sameAs: { globalAlias: "Dog" },
       }),
-      /Dog/,
+      /same type as {"globalAlias":"Dog"}/,
     ],
     [
       "a metatable",
@@ -326,7 +326,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
         }),
         { fixture: "BuiltinsFixture" },
       ),
-      /metatable/,
+      /same type as {"type":"t"}/,
     ],
   ])("%s", (_what, c, message) => {
     expect(problems(c)).toEqual([]);
@@ -368,11 +368,7 @@ describe("path steps only Luau's own checker takes", () => {
           kind: "ExternType",
           sameAs: { globalAlias: "Animal" },
         },
-        {
-          globalAlias: "Animal",
-          path: [{ parent: true }],
-          sameAs: { builtin: "class" },
-        },
+        { builtin: "class", kind: "ExternType", equals: "class" },
         { globalAlias: "Dog", path: [{ property: "nope" }], absent: true },
         { global: "box", path: [{ property: "" }], absent: true },
       ),
@@ -456,7 +452,7 @@ describe("definition loads between checks", () => {
           expect: [{ loaded: false, parseErrors: ["another"] }],
         }),
       ),
-    ).toThrow("another");
+    ).toThrow("the definitions' parse errors");
   });
 });
 
@@ -532,7 +528,7 @@ describe("a case that combines the fields wrongly is refused", () => {
   test.each<[PortedCase, RegExp]>([
     [load({ expect: [] }), /its first assertion must be loaded/],
     [
-      load({ expect: [{ global: "a" }, { loaded: true }] }),
+      load({ expect: [{ global: "a" }, { errors: 0 }] }),
       /its first assertion must be loaded/,
     ],
     [

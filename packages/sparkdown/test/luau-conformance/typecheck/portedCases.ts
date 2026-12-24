@@ -1516,7 +1516,8 @@ function expectDefinitionsRead({ load, expect: [first] }: PortedLoad): void {
   const wanted = first.parseErrors ?? (first.loaded ? 0 : undefined);
   if (typeof wanted === "number")
     expect(messages, `expected ${wanted} parse errors`).toHaveLength(wanted);
-  else if (wanted) expect(messages).toEqual(wanted);
+  else if (wanted)
+    expect(messages, "the definitions' parse errors").toEqual(wanted);
 }
 
 function expectInternalError(
@@ -1672,7 +1673,10 @@ export function runAssertions(
         expect(messages, "the definitions' parse errors").toHaveLength(
           a.parseErrors,
         );
-      else if (a.parseErrors) expect(messages).toEqual(a.parseErrors);
+      else if (a.parseErrors)
+        expect(messages, "the definitions' parse errors").toEqual(
+          a.parseErrors,
+        );
       if (a.sourceModule)
         expect({
           name: load.sourceModuleName,
