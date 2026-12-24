@@ -28,18 +28,15 @@ describe("an assignment operator that begins a line gives its value (I-3813)", (
   });
 });
 
-describe("a compound operator that begins a line is reported and leaves its target as it was (I-3813)", () => {
+describe("a compound operator that begins a line updates its target (I-3813)", () => {
   test.for([
     ["in column 0", ""],
     ["indented", "  "],
   ] as const)("%s", ([_name, at], context) => {
     const source = storyOf(`  local g = 2\n  g\n${at}+= 3\n  return g\n`);
     const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
-    expect(errorMessages).toEqual([
-      "`+= 3` continues the line before it, which does not end in a value it can continue. Join it to the value it continues.",
-      "Incomplete statement: expected assignment or a function call",
-    ]);
-    expect(story.ContinueMaximally()).toBe("Value 2.\n");
+    expect(errorMessages).toEqual([]);
+    expect(story.ContinueMaximally()).toBe("Value 5.\n");
   });
 });
 

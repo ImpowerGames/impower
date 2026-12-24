@@ -2631,7 +2631,7 @@ const completionsAt = (
         "FrontMatterFieldKeyword",
         "FrontMatter",
         leftStack,
-      ).map((n) => getNodeText(n));
+      ).map((n) => getNodeText(n).toLowerCase());
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -2655,7 +2655,7 @@ const completionsAt = (
       "FrontMatterField",
       "FrontMatter",
       leftStack,
-    ).map((n) => getNodeText(getDescendent("FrontMatterFieldKeyword", n)));
+    ).map((n) => getNodeText(getDescendent("FrontMatterFieldKeyword", n)).toLowerCase());
     addStructPropertyNameCompletions(
       completions,
       program,
