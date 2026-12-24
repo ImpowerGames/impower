@@ -50,12 +50,12 @@ import {
 export function validateInheritedRest(ctx: MorphValidationContext): void {
   const { decl } = ctx;
   const effectiveRest = decl.effective["rest"];
-  if (!decl.parent || !isRecord(effectiveRest)) return;
+  if (!decl.parent || !isRecord(effectiveRest) || ctx.posesUnread) return;
   const ownRest = decl.own.struct["rest"];
   const ownGroups = isRecord(ownRest) ? Object.keys(ownRest) : [];
   const parentDrives = decl.parentEffective ? keyframeStates(decl.parentEffective["keyframes"]) : undefined;
   for (const group of Object.keys(effectiveRest)) {
-    if (group.startsWith("$") || ownGroups.includes(group) || ctx.driven.has(group)) continue;
+    if (group.startsWith("$") || ownGroups.includes(group) || ctx.driven.has(group) || ctx.unread("rest", group)) continue;
     if (parentDrives && !parentDrives.has(group)) continue;
     ctx.push(decl.parent, `\`rest.${group}\`, inherited: ${restUndrivenProblem(group, ctx.driven)}`);
   }
@@ -86,7 +86,7 @@ function validateChangeMorphKeyframes(ctx: MorphValidationContext): void {
   const effectiveKeyframes = decl.effective["keyframes"];
   const written = Array.isArray(own["keyframes"]) && !decl.keyframesFromUnwrittenParent;
   const inheritedFrom = !written && decl.parent && Array.isArray(effectiveKeyframes) && !isChangeMorph(decl.parentEffective) ? decl.parent : null;
-  if (!written && !inheritedFrom) return;
+  if ((!written && !inheritedFrom) || ctx.unread("keyframes")) return;
   const supplied = written ? undefined : decl.inheritedKeyframes;
   const frames = (written ? own["keyframes"] : (supplied?.frames ?? effectiveKeyframes)) as unknown[];
   const positionOf = (keyframe: object) => (written ? ctx.src(keyframe)?.position : supplied?.sources.get(keyframe)?.position);
@@ -98,7 +98,7 @@ function validateChangeMorphKeyframes(ctx: MorphValidationContext): void {
     if (!isRecord(keyframe)) return;
     const end = changeKeyframeEnd(keyframe, positionOf(keyframe), !written && !supplied);
     if (end) ends[end] = keyframe;
-    else report(ctx.keySpan(keyframe, "offset") ?? ctx.src(frames)?.items[index], MORPH_CHANGE_KEYFRAME_POSITIONS);
+    else if (!ctx.unreadIn(keyframe, "offset")) report(ctx.keySpan(keyframe, "offset") ?? ctx.src(frames)?.items[index], MORPH_CHANGE_KEYFRAME_POSITIONS);
     for (const container of Object.values(keyframe)) {
       if (!isRecord(container)) continue;
       for (const property of MORPH_LAYER_PROPERTIES) {
@@ -113,7 +113,31 @@ function validateChangeMorphKeyframes(ctx: MorphValidationContext): void {
   }
 }
 
+function reportMissingFirstStates(ctx: MorphValidationContext, keyframes: readonly unknown[]): void {
+  const { decl } = ctx;
+  if (decl.unread.some(([field, , key]) => field === "keyframes" && (key === undefined || key === "offset"))) return;
+  const ordered = normalizeMorphKeyframes(keyframes)
+    .map((frame, index) => ({ frame, index }))
+    .sort((a, b) => (a.frame["offset"] as number) - (b.frame["offset"] as number) || a.index - b.index);
+  const { frame: first, index: firstIndex } = ordered[0]!;
+  const stateOf = (frame: unknown, group: string) => {
+    const container = isRecord(frame) ? frame[group] : undefined;
+    return isRecord(container) && typeof container["state"] === "string" && container["state"] !== "";
+  };
+  const own = decl.own.struct["keyframes"];
+  const ownKeyframes = Array.isArray(own) ? own : [];
+  for (const group of ctx.driven.keys()) {
+    if (stateOf(first, group) || ctx.unread("keyframes", String(firstIndex), group, "state")) continue;
+    const written = ownKeyframes.find((frame) => stateOf(frame, group)) as Record<string, unknown> | undefined;
+    ctx.push(
+      written ? ctx.valueSpan(written[group], "state") : (decl.parent ?? decl.name),
+      `\`${group}\` takes a \`state\` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add \`${morphKey(group)} { state = … }\` to the first keyframe.`,
+    );
+  }
+}
+
 export function validateEffectiveKeyframes(ctx: MorphValidationContext): void {
+  if (ctx.unread("timing", "trigger")) return;
   const { decl } = ctx;
   const own = decl.own.struct;
   const effective = decl.effective;
@@ -131,29 +155,13 @@ export function validateEffectiveKeyframes(ctx: MorphValidationContext): void {
   for (const entry of ctx.src(own["keyframes"])?.dropped ?? []) {
     if (entry.position) ctx.push(entry.span, droppedEntryProblem(entry));
   }
-  if (poseCount < 2) {
+  const framesUnread = decl.unread.some(([field, , key]) => field === "keyframes" && key === undefined);
+  if (poseCount < 2 && !framesUnread) {
     const tooFew = "A morph needs at least two keyframes to move between.";
     const fromParent = decl.parent && !("keyframes" in own) && poseCount > 0;
     ctx.push(ctx.keySpan(own, "keyframes") ?? (fromParent ? decl.parent : decl.name), fromParent ? `\`keyframes\`, inherited: ${tooFew}` : tooFew);
   }
-  if (!Array.isArray(effectiveKeyframes) || effectiveKeyframes.length === 0) return;
-  const ordered = normalizeMorphKeyframes(effectiveKeyframes)
-    .map((frame, index) => ({ frame, index }))
-    .sort((a, b) => (a.frame["offset"] as number) - (b.frame["offset"] as number) || a.index - b.index);
-  const first = ordered[0]!.frame;
-  const stateOf = (frame: unknown, group: string) => {
-    const container = isRecord(frame) ? frame[group] : undefined;
-    return isRecord(container) && typeof container["state"] === "string" && container["state"] !== "";
-  };
-  const ownKeyframes = Array.isArray(own["keyframes"]) ? own["keyframes"] : [];
-  for (const group of ctx.driven.keys()) {
-    if (stateOf(first, group)) continue;
-    const written = ownKeyframes.find((frame) => stateOf(frame, group)) as Record<string, unknown> | undefined;
-    ctx.push(
-      written ? ctx.valueSpan(written[group], "state") : (decl.parent ?? decl.name),
-      `\`${group}\` takes a \`state\` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add \`${morphKey(group)} { state = … }\` to the first keyframe.`,
-    );
-  }
+  if (Array.isArray(effectiveKeyframes) && effectiveKeyframes.length > 0) reportMissingFirstStates(ctx, effectiveKeyframes);
 }
 
 export function validateEffectiveBlendMethods(ctx: MorphValidationContext): void {
@@ -163,13 +171,14 @@ export function validateEffectiveBlendMethods(ctx: MorphValidationContext): void
   const rootBlend = effective["blend"] ?? "morph";
   const rootMethod = effective["method"];
   const methodHint = `Choose ${quoteValues(MORPH_METHODS)}.`;
-  if (rootBlend === "morph" && rootMethod === undefined) {
+  if (rootBlend === "morph" && rootMethod === undefined && !ctx.unread("blend") && !ctx.unread("method")) {
     ctx.push(decl.name, `\`method\` is required when \`blend = "morph"\`. ${methodHint}`);
   }
   const effectiveLayers = effective["layers"];
-  if (!isRecord(effectiveLayers) || rootMethod !== undefined) return;
+  if (!isRecord(effectiveLayers) || rootMethod !== undefined || ctx.unread("blend") || ctx.unread("method")) return;
   for (const [label, policy] of Object.entries(effectiveLayers)) {
     if (!isRecord(policy)) continue;
+    if (["blend", "method"].some((field) => ctx.unread("layers", label, field))) continue;
     const blend = policy["blend"] ?? rootBlend;
     if (blend === "morph" && policy["method"] === undefined && rootBlend !== "morph") {
       const ownLayers = own["layers"];
@@ -206,15 +215,18 @@ export function validateInheritedPolicies(ctx: MorphValidationContext): void {
   const ownLayers = isRecord(own["layers"]) ? own["layers"] : {};
   const inherited = collectInheritedDepthFields(own, effectiveLayers, ownLayers);
   const parentEdges = edgeLabels(decl.parentEffective);
-  if (isRecord(effectiveLayers)) {
+  if (isRecord(effectiveLayers) && !ctx.unread("clips")) {
     for (const [label, policy] of Object.entries(effectiveLayers)) {
+      if (ctx.unread("layers", label, "partner")) continue;
       const written = ownLayers[label];
       if (!isRecord(policy) || !("partner" in policy) || !ctx.edges.has(label) || (isRecord(written) && "partner" in written)) continue;
       if (parentEdges.has(label) && valueAt(decl.parentEffective, `layers.${label}.partner`) !== undefined) continue;
       ctx.push(decl.parent, `\`layers.${label}.partner\`, inherited: ${partnerEdgeProblem(label)}`);
     }
   }
+  if (ctx.posesUnread) return;
   for (const field of inherited) {
+    if (ctx.unread(...field.split("."))) continue;
     const value = valueAt(effective, field);
     if (value === undefined || depthFormProblem(value)) continue;
     const problem = depthProblem(value, ctx.driven);
@@ -228,7 +240,7 @@ export function validateInheritedPaints(ctx: MorphValidationContext): void {
   const { decl } = ctx;
   const own = decl.own.struct;
   const effectivePaints = decl.effective["paints"];
-  if ("paints" in own || !Array.isArray(effectivePaints)) return;
+  if ("paints" in own || !Array.isArray(effectivePaints) || ctx.startUnread || ctx.unread("paints")) return;
   const parentDriven = decl.parentEffective && keyframeStates(decl.parentEffective["keyframes"]);
   const parentStart = decl.parentEffective && morphRequirements(decl.parentEffective).start;
   const parentPaints = decl.parentEffective?.["paints"];
@@ -247,13 +259,13 @@ export function validateInheritedPaints(ctx: MorphValidationContext): void {
   });
 }
 
-export function validateEffectiveTiming(ctx: MorphValidationContext): void {
-  const { decl } = ctx;
-  const effectiveTiming = decl.effective["timing"];
-  if (!isRecord(effectiveTiming)) return;
-  const timing = decl.own.struct["timing"];
-  const ownTiming = isRecord(timing) ? timing : undefined;
-  const spanOf = (field: string) => (ownTiming && ctx.keySpan(ownTiming, field)) || decl.parent || decl.name;
+function reportIterationDelayPair(
+  ctx: MorphValidationContext,
+  effectiveTiming: Record<string, unknown>,
+  ownTiming: Record<string, unknown> | undefined,
+  spanOf: (field: string) => Span,
+): void {
+  if (ctx.unread("timing", "iteration_delay_min") || ctx.unread("timing", "iteration_delay_max")) return;
   const min = effectiveTiming["iteration_delay_min"];
   const max = effectiveTiming["iteration_delay_max"];
   const minUnknown = min === undefined && !ctx.writtenAsVariable(ownTiming, "iteration_delay_min");
@@ -265,24 +277,35 @@ export function validateEffectiveTiming(ctx: MorphValidationContext): void {
   } else if (typeof min === "number" && typeof max === "number" && Number.isFinite(min) && Number.isFinite(max) && max < min) {
     ctx.push(spanOf("iteration_delay_max"), `\`iteration_delay_max\` (${max}) must be at least \`iteration_delay_min\` (${min}).`);
   }
-  if (decl.parent && !(ownTiming && "duration" in ownTiming) && durationTooShort(effectiveTiming["duration"])) {
+}
+
+export function validateEffectiveTiming(ctx: MorphValidationContext): void {
+  const { decl } = ctx;
+  const effectiveTiming = decl.effective["timing"];
+  if (!isRecord(effectiveTiming)) return;
+  const timing = decl.own.struct["timing"];
+  const ownTiming = isRecord(timing) ? timing : undefined;
+  const spanOf = (field: string) => (ownTiming && ctx.keySpan(ownTiming, field)) || decl.parent || decl.name;
+  reportIterationDelayPair(ctx, effectiveTiming, ownTiming, spanOf);
+  if (decl.parent && !(ownTiming && "duration" in ownTiming) && !ctx.unread("timing", "duration") && durationTooShort(effectiveTiming["duration"])) {
     ctx.push(decl.parent, `\`duration\`, inherited: ${MORPH_DURATION_MINIMUM_PROBLEM}`);
   }
+  if (ctx.unread("timing", "trigger")) return;
   const named = (field: string, at: Span) => (at === decl.parent ? `\`${field}\`, inherited,` : `\`${field}\``);
   const exclude = (fields: Record<string, string>, kind: string, other: string) => {
     for (const [field, reason] of Object.entries(fields)) {
-      if (!decl.timingWritten.has(field)) continue;
+      if (!decl.timingWritten.has(field) || ctx.unread("timing", field)) continue;
       const at = spanOf(field);
       ctx.push(at, `${named(field, at)} does not apply to ${kind}: ${reason}. Remove it, or use \`${other}\`.`);
     }
   };
   if (effectiveTiming["trigger"] === "speech") {
     exclude(MORPH_SPEECH_EXCLUDED_TIMING, "a speech morph", 'trigger = "appear"');
-    if (effectiveTiming["sync"] === "beep") exclude(MORPH_BEEP_EXCLUDED_TIMING, 'a morph with `sync = "beep"`', 'sync = "none"');
+    if (effectiveTiming["sync"] === "beep" && !ctx.unread("timing", "sync")) exclude(MORPH_BEEP_EXCLUDED_TIMING, 'a morph with `sync = "beep"`', 'sync = "none"');
   } else if (effectiveTiming["trigger"] === "change") {
     exclude(MORPH_CHANGE_EXCLUDED_TIMING, "a change morph", 'trigger = "appear"');
   }
-  if (effectiveTiming["trigger"] !== "speech" && decl.timingWritten.has("sync")) {
+  if (effectiveTiming["trigger"] !== "speech" && decl.timingWritten.has("sync") && !ctx.unread("timing", "sync")) {
     const at = spanOf("sync");
     ctx.push(at, `${named("sync", at)} applies only to a speech morph, and this morph is not one. Remove it, or use \`trigger = "speech"\`.`);
   }
@@ -296,17 +319,20 @@ export function validateEffectiveReplay(ctx: MorphValidationContext): void {
   const ownReplay = isReplayRange(replay) ? replay : undefined;
   const effectiveReplay = decl.effective["replay"];
   const effectiveTiming = decl.effective["timing"];
-  const effectiveRanges: { range: Record<string, unknown>; mine?: Record<string, unknown>; at?: SourceSpan; kind: string }[] = [];
-  if (isReplayRange(effectiveReplay)) effectiveRanges.push({ range: effectiveReplay, mine: ownReplay, at: replaySpan, kind: "block" });
+  const effectiveRanges: { range: Record<string, unknown>; mine?: Record<string, unknown>; at?: SourceSpan; kind: string; path: string[] }[] = [];
+  if (isReplayRange(effectiveReplay)) effectiveRanges.push({ range: effectiveReplay, mine: ownReplay, at: replaySpan, kind: "block", path: ["replay"] });
   else if (Array.isArray(effectiveReplay)) {
     const ownList = Array.isArray(replay) ? replay : undefined;
     effectiveReplay.forEach((range, index) => {
       if (!isReplayRange(range)) return;
       const mine = ownList?.[index];
-      effectiveRanges.push({ range, mine: isReplayRange(mine) ? mine : undefined, at: ownList ? ctx.src(ownList)?.items[index] : undefined, kind: "entry" });
+      effectiveRanges.push({ range, mine: isReplayRange(mine) ? mine : undefined, at: ownList ? ctx.src(ownList)?.items[index] : undefined, kind: "entry", path: ["replay", String(index)] });
     });
   }
-  for (const { range, mine, at, kind } of effectiveRanges) {
+  for (const { range: effectiveRange, mine, at, kind, path } of effectiveRanges) {
+    const unread = (field: string) => ctx.unread(...path, field);
+    const range = Object.fromEntries(Object.entries(effectiveRange).filter(([field]) => !unread(field)));
+    const variable = (field: string) => ctx.writtenAsVariable(mine, field) || unread(field);
     const writes = (field: string) => !!mine && Object.hasOwn(mine, field);
     const report = (fields: readonly string[], message: string, severity: MorphIssue["severity"] = "error") => {
       const written = fields.find(writes);
@@ -314,7 +340,7 @@ export function validateEffectiveReplay(ctx: MorphValidationContext): void {
       else if (mine || !decl.parent) ctx.push(at ?? replaySpan ?? decl.name, message, severity);
       else ctx.push(decl.parent, `\`replay\`, inherited: ${message}`, severity);
     };
-    if (!("chance" in range) && !ctx.writtenAsVariable(mine, "chance")) {
+    if (!("chance" in range) && !variable("chance")) {
       report([], `This \`replay\` ${kind} needs a \`chance\`: how likely each replay is, such as \`chance = "50%"\`.`);
     }
     if (decl.parent) {
@@ -324,12 +350,11 @@ export function validateEffectiveReplay(ctx: MorphValidationContext): void {
         if (problem) ctx.push(decl.parent, `\`replay.${field}\`, inherited: ${problem}`);
       }
     }
-    const variable = (field: string) => ctx.writtenAsVariable(mine, field);
     for (const { field, message } of replayPairProblems(range, variable)) {
       report(field === "to" ? ["to", "from"] : [field, field === "delay_min" ? "delay_max" : "delay_min"], message);
     }
     const playable = readMorphReplayRange(range);
-    if (playable && playable.chance > 0 && !variable("from") && !variable("to")) {
+    if (playable && playable.chance > 0 && !variable("from") && !variable("to") && !ctx.unread("timing", "easing")) {
       const easingText =
         isRecord(effectiveTiming) && typeof effectiveTiming["easing"] === "string" ? effectiveTiming["easing"] : MORPH_TIMING_DEFAULTS.easing;
       if (parseMorphEasing(easingText) && !morphReplayStretch(easingText, playable.from, playable.to)) {
@@ -350,7 +375,7 @@ export function validateDefaultFlag(ctx: MorphValidationContext): void {
   const effectiveTiming = ctx.decl.effective["timing"];
   if (typeof value !== "boolean") {
     ctx.push(ctx.valueSpan(own, "default"), `${describeValue(value)} is not a \`default\`. Use \`true\` or \`false\`.`);
-  } else if (!isRecord(effectiveTiming) || effectiveTiming["trigger"] !== "speech") {
+  } else if (!ctx.unread("timing", "trigger") && (!isRecord(effectiveTiming) || effectiveTiming["trigger"] !== "speech")) {
     ctx.push(
       ctx.keySpan(own, "default"),
       "`default` marks the speech morph a directive plays when its `morph` clause picks none, and this morph is not a speech morph. Remove it, or add `trigger = \"speech\"` to its `timing`.",

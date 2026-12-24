@@ -28,13 +28,13 @@ const errorsIn = (program: SparkProgram): Reported[] =>
 const atStatement = (range: string, detail: string): Reported => ({
   uri: MAIN_URI,
   range,
-  message: `The compile stopped at this statement, so no program was made: ${detail}`,
+  message: `This statement raised an error when it ran: ${detail}`,
 });
 
 const inRunFile = (range: string, detail: string): Reported => ({
   uri: BOOM_URI,
   range,
-  message: `The compile stopped at this line, so no program was made: ${detail}`,
+  message: `This line raised an error when it ran: ${detail}`,
 });
 
 beforeEach(() => {
@@ -57,7 +57,7 @@ describe("an error raised while the declarations run", () => {
     },
   ])("in a run file $variant is reported on that line and on the run", ({ luau, range, detail }) => {
     const { program } = programCompiler({ [MAIN_URI]: RUNS_BOOM, [BOOM_URI]: luau }).compile();
-    expect(program.chunks).toBeUndefined();
+    expect(program.chunks).toBeDefined();
     expect(errorsIn(program)).toEqual([atStatement("1:0-1:8", detail), inRunFile(range, detail)]);
   });
 
@@ -95,12 +95,14 @@ describe("an error raised while the declarations run", () => {
   });
 
   it.each([
-    { keyword: "store", range: "1:0-1:17" },
-    { keyword: "const", range: "1:0-1:17" },
-  ])("in the value of a $keyword states the error itself on the declaration", ({ keyword, range }) => {
+    { keyword: "store" },
+    { keyword: "const" },
+  ])("in the value of a $keyword states the error itself on the value", ({ keyword }) => {
     const { program } = compileScript(`store a = 1\n${keyword} b = nil + 1\nscene start\n  Begin.\nend\n`);
-    expect(program.chunks).toBeUndefined();
-    expect(errorsIn(program)).toEqual([atStatement(range, NIL_ADD)]);
+    expect(program.chunks).toBeDefined();
+    expect(errorsIn(program)).toEqual([
+      { uri: MAIN_URI, range: "1:10-1:17", message: `This starting value raised an error when it ran: ${NIL_ADD}` },
+    ]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { readSourceDirective } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
@@ -381,7 +382,7 @@ const getPortraitFolderFiles = (
 ): string[] => {
   const files: string[] = [];
   for (const asset of Object.values<any>(root.assets ?? {})) {
-    const uri = context?.["image"]?.[asset?.$name]?.uri;
+    const uri = getContextEntry(context, "image", asset?.$name)?.uri;
     if (typeof uri !== "string") return [];
     let path: string;
     try {
@@ -453,7 +454,7 @@ const getStoryTagHover = (
   if (!help) {
     return null;
   }
-  const effect = help.effect ? program?.context?.["texteffect"]?.[help.effect] : undefined;
+  const effect = help.effect ? getContextEntry(program?.context, "texteffect", help.effect) : undefined;
   return {
     contents: {
       kind: MarkupKind.Markdown,
@@ -467,7 +468,7 @@ const transitionHover = (transition: Record<string, unknown>, context: SparkProg
   const animationName = (value: unknown): string | undefined =>
     typeof value === "string" ? value : typeof (value as { $name?: unknown })?.$name === "string" ? (value as { $name: string }).$name : undefined;
   const played = (name: string) => {
-    const duration = (context?.["animation"]?.[name] as { timing?: { duration?: unknown } } | undefined)?.timing?.duration;
+    const duration = (getContextEntry(context, "animation", name) as { timing?: { duration?: unknown } } | undefined)?.timing?.duration;
     return duration === undefined ? `\`${name}\`` : `\`${name}\` (${String(duration)})`;
   };
   const arms = Object.entries(transition).flatMap(([arm, value]) => {
@@ -674,7 +675,7 @@ export const getHover = async (
         for (const id of reference.symbolIds) {
           if (id.startsWith("texteffect.")) {
             const name = id.slice("texteffect.".length);
-            const effect = program.context?.["texteffect"]?.[name];
+            const effect = getContextEntry(program.context, "texteffect", name);
             if (effect && typeof effect === "object" && effect.$type === "texteffect") {
               match = { struct: effect, range };
               return false;

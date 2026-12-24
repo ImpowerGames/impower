@@ -55,7 +55,7 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
   test("a top-level field records the type word and the asset name", () => {
     expect(topLevel("background_image", IMAGE)).toEqual([
       { text: "image", symbolIds: [".image", "image"], linkable: true, firstMatchOnly: true },
-      { text: "ui_box", symbolIds: ["image.ui_box"], asset: { types: ["image"], name: "ui_box", typed: true } },
+      { text: "ui_box", symbolIds: ["image.ui_box"], asset: { types: ["image"], name: "ui_box" } },
     ]);
     expect(topLevel("font_family", FONT)).toEqual([
       { text: "font", symbolIds: [".font", "font"], linkable: true, firstMatchOnly: true },

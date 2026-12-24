@@ -1,3 +1,4 @@
+import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode, PropValue } from "../types/sparkleTypes";
 import { controlFlowBodies, foldLayoutTree, walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
@@ -180,7 +181,7 @@ const NOT_LINE_KINDS: ReadonlySet<string> = new Set([
 const limitsBySparkle = new WeakMap<object, Map<string, VariantLimit[]>>();
 
 export function layoutVariantLimits(sparkle: Sparkle | undefined, layoutName: string): VariantLimit[] {
-  const layout = sparkle?.layouts?.[layoutName];
+  const layout = ownEntry(sparkle?.layouts, layoutName);
   if (!sparkle || !layout || OWN_LAYOUTS.has(layoutName)) {
     return [];
   }

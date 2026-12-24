@@ -6,6 +6,7 @@ import { findChildByName, findFrom } from "./cstTraversal";
 import { nodeNameSet, type NameSet } from "./ruleNames";
 import {
   containerValueNodes,
+  endsLine,
   followsDanglingDot,
   followsMissingValue,
   findOwnDeclarationName,
@@ -365,7 +366,7 @@ export const blockStatementLimit = (last: SyntaxNodeLike): number | undefined =>
 export function blockItemCandidates<N extends SyntaxNodeLike>(item: N): N[] {
   const candidates: SyntaxNodeLike[] = [];
   for (let next: SyntaxNodeLike | null = item; next; next = next.nextSibling) {
-    if (endsBlockStatement(next) || REASSIGNMENT_NAMES.has(next.name) || next.name === "Newline") break;
+    if (endsBlockStatement(next) || REASSIGNMENT_NAMES.has(next.name) || endsLine(next)) break;
     candidates.push(next);
     if (endsItsLine(next)) break;
   }
@@ -615,7 +616,9 @@ export function readsDefineProperty(property: SyntaxNodeLike): boolean {
   return false;
 }
 
-const PROPERTY_OPERATORS: ReadonlySet<string> = new Set(["LuauAssignmentOperator", "LuauPropertyColonOperation_begin"]);
+const PROPERTY_OPERATORS: ReadonlySet<string> = new Set([
+  "LuauAssignmentOperator", "LuauRepeatedAssignmentOperator", "LuauPropertyColonOperation_begin",
+]);
 
 const LUAU_CANNOT_START = nodeNameSet([
   "LuauBracketKeyAssignment", "LuauDefineParenKeyAssignment", "LuauDefineKeywordKey", "LuauDeclareModifier",

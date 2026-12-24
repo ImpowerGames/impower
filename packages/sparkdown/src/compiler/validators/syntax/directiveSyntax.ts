@@ -18,7 +18,7 @@ import {
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
+import type { LocalSyntaxRule, NodeView, Outcome } from "../contracts";
 import { statementReader, viewReader } from "../viewReader";
 import { validationDiagnostic } from "./validationOutcome";
 
@@ -57,14 +57,6 @@ const unclosedDirectiveMessage = (opener: string, closer: string, inStoryText: b
   inStoryText
     ? `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the story text's closing backtick, so the game shows it as text. Close it inside the same story text.`
     : `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`;
-
-function nextNonWhitespaceOffset(offset: number, node: NodeView, place: ScriptPlace): number {
-  const text = place.documentText();
-  const statementFrom = place.node().from - node.from;
-  let pos = statementFrom + offset;
-  while (pos < text.length && !/\S/.test(text[pos]!)) pos += 1;
-  return pos - statementFrom;
-}
 
 function cutsceneIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { control, target, names } = directive;
@@ -256,12 +248,7 @@ function expectedClauseValueMessage(
   return undefined;
 }
 
-function clauseValueIssues(
-  outcomes: Outcome[],
-  directive: SourceDirective,
-  node: NodeView,
-  place: ScriptPlace,
-): void {
+function clauseValueIssues(outcomes: Outcome[], directive: SourceDirective): void {
   for (let index = 0; index < directive.clauses.length; index++) {
     const clause = directive.clauses[index]!;
     const keyword = clause.word.text;
@@ -287,11 +274,9 @@ function clauseValueIssues(
     if (!message) continue;
     if (directive.kind === "layout" && keyword === "to") {
       outcomes.push(validationDiagnostic(message, clause.word.from, (value ?? clause.word).to, DiagnosticSeverity.Error));
-    } else if (value) {
-      outcomes.push(validationDiagnostic(message, value.from, value.to, DiagnosticSeverity.Error));
     } else {
-      const missingAt = nextNonWhitespaceOffset(clause.word.to, node, place);
-      outcomes.push(validationDiagnostic(message, missingAt, missingAt, DiagnosticSeverity.Error));
+      const reported = value ?? clause.word;
+      outcomes.push(validationDiagnostic(message, reported.from, reported.to, DiagnosticSeverity.Error));
     }
   }
 }
@@ -299,7 +284,7 @@ function clauseValueIssues(
 export const DIRECTIVE_SYNTAX: LocalSyntaxRule = {
   name: "directiveSyntax",
   nodes: Object.keys(DIRECTIVE_NODE_BRACKETS),
-  check(node, _script, place) {
+  check(node) {
     if (inPlainDefineKey(node, statementReader(node))) return [];
     const directive = readSourceDirective(node, viewReader(node));
     if (!directive) return [];
@@ -338,7 +323,7 @@ export const DIRECTIVE_SYNTAX: LocalSyntaxRule = {
       }
     }
     usingClauseIssues(outcomes, directive);
-    clauseValueIssues(outcomes, directive, node, place);
+    clauseValueIssues(outcomes, directive);
     return outcomes;
   },
 };
