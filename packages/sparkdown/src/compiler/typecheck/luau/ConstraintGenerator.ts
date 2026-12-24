@@ -574,6 +574,8 @@ export class ConstraintGenerator {
 
   private readonly uninitializedGlobals = new Set<string>();
 
+  private readonly typesBeforeAssignment = new Map<TypeId, TypeId>();
+
   private polarity = Polarity.None;
 
   private readonly propIndexPairsSeen = new Map<string, TypeId>();
@@ -619,7 +621,7 @@ export class ConstraintGenerator {
 
     const errors = this.errors;
     this.errors = [];
-    return { rootScope: this.rootScope!, errors, deferredConstraints: deferred };
+    return { rootScope: this.rootScope!, errors, deferredConstraints: deferred, typesBeforeAssignment: this.typesBeforeAssignment };
   }
 
   visitModuleRoot(block: AstStatBlock): void {
@@ -1567,6 +1569,15 @@ export class ConstraintGenerator {
     return flow;
   }
 
+  private typeBeforeAssignment(name: string): TypeId {
+    return this.globalScope.lookup(name) ?? this.builtinTypes.errorType;
+  }
+
+  private recordTypeBeforeAssignment(name: string): void {
+    const assigned = this.rootScope!.bindings.get(name)?.typeId;
+    if (assigned) this.typesBeforeAssignment.set(assigned, this.typeBeforeAssignment(name));
+  }
+
   private typeGlobalsReadByTheirFirstAssignment(assign: AstStatAssign): void {
     const unassigned = new Set<string>();
     for (const target of assign.vars) {
@@ -1578,8 +1589,7 @@ export class ConstraintGenerator {
         visit: (node) => {
           if (node instanceof AstExprFunction) return false;
           if (node instanceof AstExprGlobal && unassigned.has(node.name)) {
-            const before = this.globalScope.lookup(node.name) ?? this.builtinTypes.errorType;
-            this.rootScope!.lvalueTypes.set(this.dfg.getDef(node), before);
+            this.rootScope!.lvalueTypes.set(this.dfg.getDef(node), this.typeBeforeAssignment(node.name));
           }
           return true;
         },
@@ -2418,6 +2428,7 @@ export class ConstraintGenerator {
 
     const ty = this.lookup(scope, global.location, def, false);
     if (ty) {
+      if (this.uninitializedGlobals.has(global.name)) this.recordTypeBeforeAssignment(global.name);
       return inference(ty, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
     } else return inference(this.builtinTypes.errorType);
   }
