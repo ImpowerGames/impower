@@ -513,6 +513,35 @@ end
     expect(await scriptDiagnostics(`${head}${declarations}scene start\n${body}end\n`)).toEqual([expected]);
   });
 
+  test.each([
+    [
+      "written with a call's parentheses",
+      F,
+      "  local _x: F(string) = 5\n",
+      [
+        "7:13-7:21 Assigned expression must be a variable or a field",
+        "7:12-7:13 Generic type 'F<T0>' expects 1 type argument, but none are specified",
+      ],
+    ],
+    [
+      "whose list is not closed",
+      F,
+      "  local _x: F<string = 5\n",
+      ["7:21-7:22 Expected '>' (to close '<' at column 14), got '='", "7:23-7:24 Expected this to be 'string', but got 'number'"],
+    ],
+    [
+      "that is missing its `end`",
+      "type function F(t)\n  return t\n\n",
+      `  local _x: F<string> = 5\n  local _y: number = "text"\n`,
+      [
+        "3:0-3:18 This type function is missing its closing `end` keyword. Without it, the lines below it are read as part of this type function, up to the next `scene`, `branch` or the end of the file.",
+        "8:21-8:27 Expected this to be 'number', but got 'string'",
+      ],
+    ],
+  ])("a use in a scene of one %s reports its errors and nothing else (I-914)", async (_, declaration, body, expected) => {
+    expect(await scriptDiagnostics(`---\ntypecheck: strict\n---\n${declaration}scene start\n${body}end\n`)).toEqual(expected);
+  });
+
   describe.each(["strict", "nonstrict"])("in %s mode", (mode) => {
     const head = `---\ntypecheck: ${mode}\n---\n\n`;
 

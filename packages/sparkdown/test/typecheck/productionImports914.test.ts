@@ -29,8 +29,11 @@ function importedBy(entry: string): string[] {
   return [...seen].map((file) => relative(PACKAGES, file).split(sep).join("/"));
 }
 
-test("the compiler worker imports one type checker, Luau's own (I-914)", () => {
-  const files = importedBy("sparkdown/src/worker/sparkdown.worker.ts");
+test.each([
+  ["the compiler worker", "sparkdown/src/worker/sparkdown.worker.ts"],
+  ["the language server", "sparkdown-language-server/src/sparkdown-language-server.ts"],
+])("%s imports one type checker, Luau's own (I-914)", (_, entry) => {
+  const files = importedBy(entry);
   expect(files).toContain("sparkdown/src/analysis-backend/wasm-adapter.ts");
   expect(files).toContain("sparkdown/src/compiler/typecheck/bridge/SparkdownAnalysis.ts");
   expect(files.filter((file) => SOLVER.test(file))).toEqual([]);

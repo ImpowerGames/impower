@@ -1,19 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { ProgramTypeChecks, type ProgramTypeChecksOptions, type TypeCheckOutcome } from "../../src/typecheck/ProgramTypeChecks";
+import { withTypeDiagnostics } from "../../src/typecheck/typeDiagnostics";
 import { newCompiler, URI } from "../analysis-backend/analysisSession";
 import { HeldAnalysis } from "./heldAnalysis";
 
 const LIMIT = 240_000;
+const CHECK_DEADLINE = 60_000;
 const live: ProgramTypeChecks[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   await Promise.all(live.splice(0).map((checks) => checks.dispose()));
 });
 
 function start(source: string, options: ProgramTypeChecksOptions = {}) {
   const held = new HeldAnalysis();
-  const checks = new ProgramTypeChecks(held.backend, { checkDeadlineMs: 60_000, queryWaitMs: 60_000, ...options });
+  const checks = new ProgramTypeChecks(held.backend, { checkDeadlineMs: CHECK_DEADLINE, queryWaitMs: 60_000, ...options });
   live.push(checks);
   const compiler = newCompiler({ [URI]: source });
   return { held, checks, compiler };
@@ -53,7 +56,7 @@ const scene = (...lines: string[]) =>
   ["---", "typecheck: strict", "---", "scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
 
 const MISMATCH = "4:20 TypeMismatch: Expected this to be 'number', but got 'string'";
-const TOO_SLOW = "0:0 TypecheckUnavailable: Types could not be checked, because the check took longer than 0.5 seconds";
+const TOO_SLOW = "0:0 TypecheckUnavailable: Types could not be checked, because the check took longer than 60 seconds";
 
 describe("the type check of a program, apart from its compile (I-914)", () => {
   it("answers each compile with that program's warnings and types", async () => {
@@ -92,6 +95,18 @@ describe("the type check of a program, apart from its compile (I-914)", () => {
     for (const place of [at(1, 4, 4), at(1, 4, 17), at(1, 5, 4), at(1, 5, 17)]) expect(await checks.typeAt(place)).toMatchObject({ status: "ok", type: "number" });
   }, LIMIT);
 
+  it("replaces no diagnostic that the compile's own step reports", () => {
+    const { compiler } = start(scene("local n = 1"));
+    const range = { start: { line: 4, character: 2 }, end: { line: 4, character: 7 } };
+    compiler.validation.typeCheckOverride = (program, base) => {
+      base(program);
+      ((program.diagnostics ??= {})[URI] ??= []).push({ range, message: "from the step", severity: 2, source: "sparkdown" });
+    };
+    const { program } = compiler.compile({ textDocument: { uri: URI } });
+    const kept = withTypeDiagnostics(program.diagnostics, {})[URI] ?? [];
+    expect(kept.map(({ message }) => message)).toContain("from the step");
+  });
+
   it("loads nothing for a project that turned the checker off", async () => {
     const { held, checks, compiler } = start(scene('local n: number = "text"').replace("strict", "nocheck"));
     expect(await checks.check(requestOf(compiler))).toEqual({ status: "checked", diagnostics: {} });
@@ -111,9 +126,14 @@ describe("the type check of a program, apart from its compile (I-914)", () => {
   }, LIMIT);
 
   it("stops a check that takes too long, and checks and queries again after the next edit", async () => {
-    const { held, checks, compiler } = start(scene('local n: number = "text"', "Hello."), { checkDeadlineMs: 500 });
+    const { held, checks, compiler } = start(scene('local n: number = "text"', "Hello."));
     held.hold("check-units");
-    expect(shown(await checks.check(requestOf(compiler)))).toEqual([TOO_SLOW]);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const slow = checks.check(requestOf(compiler));
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(1), { timeout: 60_000 });
+    vi.advanceTimersByTime(CHECK_DEADLINE);
+    vi.useRealTimers();
+    expect(shown(await slow)).toEqual([TOO_SLOW]);
     held.drop();
     expect(held.stopped).toBe(1);
     expect(await checks.typeAt(at(1, 4, 8))).toMatchObject({ status: "unavailable" });

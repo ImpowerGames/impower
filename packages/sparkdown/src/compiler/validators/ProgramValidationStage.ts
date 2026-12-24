@@ -303,7 +303,7 @@ export class ProgramValidationStage {
         name: "reconcile",
         reconcile: (placed) => this.reconcile(program, placed, fastTier),
       },
-      opaque("types", "validateTypes", () => runTypeCheck(program)),
+      opaque("typecheck-mode", "validateTypes", () => runTypeCheck(program)),
       opaque("synth-fields", "validateSynthFields", () =>
         checkSynthFields(this.synthFieldsHost, program),
       ),
