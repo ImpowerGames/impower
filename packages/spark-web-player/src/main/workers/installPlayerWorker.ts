@@ -1,5 +1,6 @@
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
+import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
 import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
 import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { isNotification } from "@impower/jsonrpc/src/common/utils/isNotification";
@@ -212,7 +213,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
   const source: ScriptSource = {
     lineText: (uri, line) => compiler.documents.get(uri)?.getLineText(line),
     structure: (uri) => compiler.structureOf(uri),
-    alternator: (uri, line, column) => compiler.alternatorAt(uri, line, column),
+    alternator: (uri, line, column) => alternatorAt(compiler.documents, uri, line, column),
   };
   gameState.scriptLineText = source.lineText;
 

@@ -5,6 +5,7 @@ import {
   planRouteFallback,
   type RoutePlan,
 } from "@impower/sparkdown/src/route";
+import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
 import { countedPlaces } from "@impower/sparkdown/src/program/rootStartingValues";
 import { globalOf } from "@impower/sparkdown/test/vmReads";
 import type { PreviewRouteDecision } from "../../src/game/core/types/PreviewRoute";
@@ -74,7 +75,7 @@ const entries = (lines: readonly string[], label: string) => {
       compiler.documents.get(uri)?.getLineText(at),
     structure: (uri: string) => compiler.structureOf(uri),
     alternator: (uri: string, line: number, column: number) =>
-      compiler.alternatorAt(uri, line, column),
+      alternatorAt(compiler.documents, uri, line, column),
   });
   return decisions.map((d: PreviewRouteDecision) => [
     d.kind,

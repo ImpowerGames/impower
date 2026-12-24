@@ -1,9 +1,19 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
-import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { ScriptAlternator } from "../types/programAddress";
 import { ALTERNATOR_CANDIDATES, armSeparators } from "./alternators";
 import { nodeNameSet } from "./ruleNames";
+
+interface ScriptText {
+  read(from: number, to: number): string;
+  offsetAt(position: { line: number; character: number }): number;
+  lineAt(offset: number): number;
+}
+
+interface ParsedScripts {
+  get(uri: string): ScriptText | undefined;
+  tree(uri: string): Tree | undefined;
+}
 
 const STORY_ALTERNATORS = nodeNameSet([
   "LuauSparkdownConditionalAlternatorBlock",
@@ -19,7 +29,7 @@ const SPACING = /Comment|Newline$|Whitespace$/;
 const headOf = (
   node: SyntaxNode,
   firstArm: number,
-  document: SparkdownDocument,
+  document: ScriptText,
 ): string => {
   const begin = node.getChild(`${node.name}_begin`);
   const keywords = begin ? getDescendents("LuauControlKeyword", begin) : [];
@@ -46,11 +56,16 @@ const headOf = (
 };
 
 export const alternatorAt = (
-  document: SparkdownDocument,
-  tree: Tree,
+  scripts: ParsedScripts,
+  uri: string,
   line: number,
   column: number,
 ): ScriptAlternator | undefined => {
+  const document = scripts.get(uri);
+  const tree = document && scripts.tree(uri);
+  if (!tree) {
+    return undefined;
+  }
   const offset = document.offsetAt({ line, character: column });
   let node: SyntaxNode | null = tree.resolveInner(offset, 1);
   while (

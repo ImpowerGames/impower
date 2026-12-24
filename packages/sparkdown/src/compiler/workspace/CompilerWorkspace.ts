@@ -30,8 +30,7 @@ import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
 import { LANGUAGE_NAME } from "../types/documentTypes";
 import { SYNTH_TYPE, type SynthHost } from "../types/inspectionTypes";
-import { alternatorAt } from "../syntax/alternatorAt";
-import type { ScriptAlternator, ScriptStructure } from "../types/programAddress";
+import type { ScriptStructure } from "../types/programAddress";
 import type { File, SparkProgram } from "../types/programTypes";
 import {
   DEFAULT_MAIN_SCRIPT_FILENAME,
@@ -671,16 +670,6 @@ export class CompilerWorkspace {
     passWork: PassWorkCounter = this._passWork,
   ): readonly [firstLine: number, lastLine: number][] {
     return this._declarations.uiSpansOf(this.documents, uri, passWork);
-  }
-
-  alternatorAt(
-    uri: string,
-    line: number,
-    column: number,
-  ): ScriptAlternator | undefined {
-    const document = this.documents.get(uri);
-    const tree = document && this.documents.tree(uri);
-    return tree && alternatorAt(document, tree, line, column);
   }
 
   structureOf(uri: string): ScriptStructure {
