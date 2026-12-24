@@ -14,7 +14,6 @@ import {
   collectDefineHeaderNameReference,
   collectDefinePropertyReferences,
   createDefineTraversalState,
-  DEFINE_ASSET_TYPES,
   enterDefineBlockHeader,
   resetDefineTraversalState,
   STRUCTURAL_TYPE_BY_NODE,
@@ -26,8 +25,6 @@ import {
   collectSparkleStructureReferences,
   pushStylePictureReferences,
 } from "./references/sparkleReferences";
-
-export { DEFINE_ASSET_TYPES };
 
 export interface Reference {
   usage?: "divert" | "handler";

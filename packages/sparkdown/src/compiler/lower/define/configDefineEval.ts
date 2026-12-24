@@ -1,8 +1,9 @@
 import { ErrorType } from "../../types/Error";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
 import { setStructField } from "../../../program/StructDefinition";
+import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import type { VariableLookup } from "../../syntax/contextEntries";
-import type { ConfigDefineKind } from "../../syntax/defineSyntax";
+import { type ConfigDefineKind, hasTypedValueCheck } from "../../syntax/defineSyntax";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
 import {
@@ -89,6 +90,7 @@ export interface ConfigEvaluation {
   sources: WeakMap<object, StructSource>;
   issues: MorphIssue[];
   variables: string[];
+  references: VariableReference[];
 }
 
 interface Evaluated {
@@ -115,6 +117,7 @@ interface EvaluateConfigContext {
   ctx: LowerContext;
   diagnostics: InkDiagnostic[] | undefined;
   sources: WeakMap<object, StructSource>;
+  references: VariableReference[];
 }
 
 const MATH = "math";
@@ -145,6 +148,7 @@ export function evaluateConfigDefine(
 ): ConfigEvaluation {
   const sources = new WeakMap<object, StructSource>();
   const named: string[] = [];
+  const references: VariableReference[] = [];
   const defaults = ctx.config?.builtinDefault?.(kind);
   const evaluated = evaluate(
     fields,
@@ -153,6 +157,7 @@ export function evaluateConfigDefine(
       ctx,
       diagnostics,
       sources,
+      references,
     },
     "",
     defaults,
@@ -163,7 +168,7 @@ export function evaluateConfigDefine(
     reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
   }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
-  return { body, sources, issues, variables: named };
+  return { body, sources, issues, variables: named, references };
 }
 
 export function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
@@ -345,6 +350,11 @@ function evaluateScalarConfigValue(
   if (scalar === undefined) {
     reportUnreadableConfigValue(value, evalCtx);
     return { ok: false };
+  }
+  const path = options.variables && typeof scalar === "object" ? pathNames(value.expr) : null;
+  if (path && !hasTypedValueCheck(path[0]!.name)) {
+    const reference = lowerNamePath(path, value.expr.location, ctx);
+    if (reference instanceof VariableReference) evalCtx.references.push(reference);
   }
   return { ok: true, value: scalar };
 }

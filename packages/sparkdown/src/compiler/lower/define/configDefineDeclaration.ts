@@ -7,6 +7,7 @@ import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Fun
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
+import type { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../weave/blockWrappers";
@@ -36,6 +37,7 @@ export interface StructDeclarationInput {
   parent: string;
   body: Record<string, unknown>;
   sources: WeakMap<object, StructSource>;
+  references: readonly VariableReference[];
   nameNode: SourceSpan;
   ctx: LowerContext;
   diagnostics: InkDiagnostic[];
@@ -47,6 +49,7 @@ export function lowerStructDeclaration({
   parent,
   body,
   sources,
+  references,
   nameNode,
   ctx,
   diagnostics,
@@ -75,7 +78,7 @@ export function lowerStructDeclaration({
     ...(parent ? { $extends: parent } : {}),
     ...literal,
   };
-  if (type === "style" && literal === body) {
+  if (type === "style" && literal === body && references.length === 0) {
     return {
       content: [],
       context: { [type]: { [name]: struct } },
@@ -84,12 +87,14 @@ export function lowerStructDeclaration({
   }
 
   const declared = type === "style" ? onlyVariables(body) : body;
-  const defineExpr = new FunctionCall(new Identifier("__defs"), [
-    new ObjectExpression(
-      Object.entries(declared).map(
-        ([k, v]) => new ObjectExpressionEntry(k, contextValueToExpression(v)),
-      ),
+  const table = new ObjectExpression(
+    Object.entries(declared).map(
+      ([k, v]) => new ObjectExpressionEntry(k, contextValueToExpression(v)),
     ),
+  );
+  table.addCheckedReferences(references);
+  const defineExpr = new FunctionCall(new Identifier("__defs"), [
+    table,
     new StringExpression([new Text(name)]),
     new StringExpression([new Text(type)]),
     new StringExpression([new Text(type === "style" ? "" : parent)]),
