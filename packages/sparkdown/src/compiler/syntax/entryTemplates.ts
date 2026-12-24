@@ -186,7 +186,7 @@ const streamPropProblems = (node: ElementNode, onStream: boolean): PropProblem[]
     return written === undefined || readStreamProp(key, written).valid ? [] : [{ key, message: STREAM_PROP_VALUES[key] }];
   });
 
-const placedStreamPropProblems = (node: ElementNode, components: TemplateProject["components"]): PropProblem[] => {
+const placedStreamPropProblems = (node: ElementNode, components: NonNullable<TemplateProject["components"]>): PropProblem[] => {
   if (isStream(node)) {
     return [];
   }
