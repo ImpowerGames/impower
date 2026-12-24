@@ -100,6 +100,8 @@ sparkdown [0..325]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [43..46]
  │   │       │   │   │               └─ LuauEndKeyword [43..46]: "end"
  │   │       │   │   └─ LuauWhileLoop_end 46
+ │   │       │   │       ├─ LuauWhileLoop_end_c1 46
+ │   │       │   │       └─ LuauWhileLoop_end_c2 46
  │   │       │   ├─ Newline [46..47]: "\n"
  │   │       │   ├─ LuauVariableDefinition [47..64]
  │   │       │   │   ├─ LuauVariableDefinition_begin [47..55]
@@ -282,6 +284,8 @@ sparkdown [0..325]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [118..121]
  │   │       │   │   │               └─ LuauEndKeyword [118..121]: "end"
  │   │       │   │   └─ LuauForLoop_end 121
+ │   │       │   │       ├─ LuauForLoop_end_c1 121
+ │   │       │   │       └─ LuauForLoop_end_c2 121
  │   │       │   ├─ Newline [121..122]: "\n"
  │   │       │   ├─ LuauVariableDefinition [122..139]
  │   │       │   │   ├─ LuauVariableDefinition_begin [122..130]
@@ -458,6 +462,8 @@ sparkdown [0..325]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [194..197]
  │   │       │   │   │               └─ LuauEndKeyword [194..197]: "end"
  │   │       │   │   └─ LuauForLoop_end 197
+ │   │       │   │       ├─ LuauForLoop_end_c1 197
+ │   │       │   │       └─ LuauForLoop_end_c2 197
  │   │       │   ├─ Newline [197..198]: "\n"
  │   │       │   ├─ LuauVariableDefinition [198..215]
  │   │       │   │   ├─ LuauVariableDefinition_begin [198..206]
