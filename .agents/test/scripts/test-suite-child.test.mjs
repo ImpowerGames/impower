@@ -92,7 +92,7 @@ test('same-boot Windows helper death recovers its bound job without a terminal p
   next.release();
 });
 
-test('Linux subreaper death cannot recover live orphan descendants by an empty Vitest census',{skip:process.platform!=='linux',timeout:45000},async()=>{
+test('Linux subreaper death leaves a record that holds while the census finds its orphans and is recovered once the census is empty',{skip:process.platform!=='linux',timeout:45000},async()=>{
   const run=fs.realpathSync.native(scratch()),id=randomUUID(),directory=path.join(run,id);fs.mkdirSync(directory);
   console.log('Linux orphan recovery scratch: '+run);
   const inventory=path.join(directory,'pids.jsonl'),token=randomUUID();
