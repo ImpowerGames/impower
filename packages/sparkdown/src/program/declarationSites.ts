@@ -1,6 +1,6 @@
 import type { DeclarationDiagnostic } from "../vm";
 import type { DeclarationSource, StatementSource } from "./ChunkStore";
-import { chunkOfAddress } from "./ProgramChunk";
+import type { SourceLocation } from "../compiler/types/programAddress";
 import type { ProgramRoot } from "./ProgramRoot";
 import { authoredLocation, RUN_QUERY } from "./runDocument";
 
@@ -20,7 +20,7 @@ export const lastLineOf = (statement: StatementSource): number =>
     ? Math.max(statement.firstLine, statement.range.endLineNumber - 1)
     : statement.firstLine;
 
-const declarationSiteOf = (
+export const declarationSiteOf = (
   source: DeclarationSource | undefined,
   globalIndex: number,
 ): DeclarationSite | undefined => {
@@ -35,24 +35,12 @@ const declarationSiteOf = (
   return { uri: source.uri, line, endLine: Math.max(line, metadata.endLineNumber - 1) };
 };
 
-export const locateDeclarationDiagnostic = (
-  diagnostic: DeclarationDiagnostic,
-  sources: ReadonlyMap<number, DeclarationSource>,
+export const failureRangeOf = (
+  { declaration }: DeclarationDiagnostic,
   root: ProgramRoot,
-): DeclarationSite | undefined => {
-  const site = declarationSiteOf(
-    sources.get(chunkOfAddress(diagnostic.declaration)),
-    diagnostic.global,
-  );
-  if (site) {
-    return site;
-  }
-  const at = diagnostic.address === null ? undefined : root.locationOf(diagnostic.address);
-  if (!at) {
-    return undefined;
-  }
-  const { uri, startLine } = authoredLocation(at);
-  return { uri, line: startLine, endLine: startLine };
+): SourceLocation | undefined => {
+  const at = root.locationOf(declaration);
+  return at && (at.endLine > at.startLine || at.endColumn > at.startColumn) ? at : undefined;
 };
 
 export const raisedInRunFile = (

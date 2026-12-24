@@ -53,6 +53,7 @@ export interface GameInternals {
     message: string,
     type: ErrorType,
     location?: ScriptLocation | null,
+    endsStory?: boolean,
   ): void;
 }
 
@@ -249,8 +250,8 @@ const runnerHost = (
         });
       }
     },
-    report: (message, type, location) =>
-      internals.report(message, type, location),
+    report: (message, type, location, endsStory) =>
+      internals.report(message, type, location, endsStory),
     notifyExecuted: () => parts.reporter.executed(),
     notifyHitBreakpoint: () => parts.reporter.hitBreakpoint(),
     notifyStepped: () => parts.reporter.stepped(),
