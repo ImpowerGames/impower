@@ -131,7 +131,7 @@ import {
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
 import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
-import { layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
+import { insideFlow, layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
 import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
@@ -200,9 +200,21 @@ const REPEAT_BLOCK_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_REPEAT_BLOCK_KEYWORDS || [];
 const RETURN_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_RETURN_KEYWORDS || [];
 const MODULE_KEYWORDS = GRAMMAR_DEFINITION.variables.LUAU_MODULE_KEYWORDS || [];
-const GLOBAL_DECLARATION_KEYWORDS =
-  GRAMMAR_DEFINITION.variables.LUAU_GLOBAL_DECLARATION_KEYWORDS || [];
-const INTERFACE_DECLARATION_KEYWORDS = ["layout"];
+const DECLARATION_WORDS: string[] = [
+  ...new Set([
+    ...(GRAMMAR_DEFINITION.variables.LUAU_FILE_SPARKDOWN_WORDS || []),
+    ...(GRAMMAR_DEFINITION.variables.LUAU_GLOBAL_DECLARATION_KEYWORDS || []),
+  ]),
+];
+const DECLARATION_WORD_DESCRIPTIONS: Record<string, string> = {
+  define: "style, theme, morph…",
+  store: "a saved variable",
+  layout: "a piece of interface",
+  screen: "a group of layouts",
+  component: "a reusable piece",
+  override: "change a definition",
+  replace: "rewrite a definition",
+};
 const LOCAL_DECLARATION_KEYWORDS =
   GRAMMAR_DEFINITION.variables.LUAU_LOCAL_DECLARATION_KEYWORDS || [];
 const LUAU_KEYWORD_DESCRIPTIONS: Record<string, string> = {
@@ -2617,7 +2629,7 @@ const completionsAt = (
         "FrontMatterFieldKeyword",
         "FrontMatter",
         leftStack,
-      ).map((n) => getNodeText(n));
+      ).map((n) => getNodeText(n).toLowerCase());
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -2641,7 +2653,7 @@ const completionsAt = (
       "FrontMatterField",
       "FrontMatter",
       leftStack,
-    ).map((n) => getNodeText(getDescendent("FrontMatterFieldKeyword", n)));
+    ).map((n) => getNodeText(getDescendent("FrontMatterFieldKeyword", n)).toLowerCase());
     addStructPropertyNameCompletions(
       completions,
       program,
@@ -3827,20 +3839,17 @@ const completionsAt = (
             contentNode,
             read,
           );
-          addTriggeredKeywordCompletions(
-            completions,
-            "declare",
-            GLOBAL_DECLARATION_KEYWORDS,
-            contentNode,
-            read,
-          );
-          addTriggeredKeywordCompletions(
-            completions,
-            "declare",
-            INTERFACE_DECLARATION_KEYWORDS,
-            contentNode,
-            read,
-          );
+          if (!insideFlow(rootLevelNode.node)) {
+            for (const word of DECLARATION_WORDS) {
+              addTriggeredKeywordCompletions(
+                completions,
+                DECLARATION_WORD_DESCRIPTIONS[word] ?? "declare",
+                [word],
+                contentNode,
+                read,
+              );
+            }
+          }
         }
       }
       return buildCompletions();

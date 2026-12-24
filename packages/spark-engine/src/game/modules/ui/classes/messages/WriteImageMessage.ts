@@ -26,6 +26,7 @@ export type LineAnimation = Animation & { arm?: string; releases?: "opacity"; hi
 
 export interface WriteImageInstruction {
   control: "show" | "hide" | "animate";
+  place?: "hold" | "take";
   framing?: PictureFraming;
   travel?: PictureTravel;
   targetAnimations?: LineAnimation[];

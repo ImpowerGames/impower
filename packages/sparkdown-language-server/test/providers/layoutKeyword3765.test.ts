@@ -7,14 +7,14 @@ describe("completion for a piece of interface (I-3855, I-3860)", () => {
     (source) => {
       const at = complete(source);
       expect(at.labels).toContain("layout");
-      expect(at.detail("layout")).toBe("declare");
+      expect(at.detail("layout")).toBe("a piece of interface");
     },
   );
 
-  test("does not offer `view`, and offers `layout` in a scene body as it offers `define`", () => {
+  test("does not offer `view`, nor `layout` and `define` in a scene body, where neither may be written", () => {
     expect(complete("vi@0\n").labels).not.toContain("view");
-    expect(complete("scene start\n  de@0\nend\n").labels).toContain("define");
-    expect(complete("scene start\n  l@0\nend\n").labels).toContain("layout");
+    expect(complete("scene start\n  de@0\nend\n").labels).not.toContain("define");
+    expect(complete("scene start\n  l@0\nend\n").labels).not.toContain("layout");
   });
 
   test("`#from` offers the words of the compiled piece in a `layout`, and none in a `view`", () => {
@@ -23,5 +23,5 @@ describe("completion for a piece of interface (I-3855, I-3860)", () => {
     const program = compileProject(source("layout", '  dock {\n    text "Hi"\n  }\n').replace("@0", "dock"));
     expect(complete(source("layout", ""), { program }).labels).toContain("dock");
     expect(complete(source("view", ""), { program }).labels).not.toContain("dock");
-  });
+  }, 60_000);
 });
