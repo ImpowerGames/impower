@@ -43,7 +43,7 @@ These parts of a case need the official checker, and so do `{ builtin: "class" }
 
 - The first assertion is `{ loaded: true }` or `{ loaded: false }`, for `result.success`. It can add `parseErrors`, a count or the messages, and `sourceModule: { name, humanReadableName }`. Without `parseErrors` the definitions must parse, so that a load Luau refuses is told from one with a syntax error.
 - `errors`, `error`, `anyError`, `noError` and `everyError` then state the errors of `result.module`. They fail when the definitions did not parse, because Luau never checked them; that is not the same as no errors.
-- Types are selected with `global`, `globalAlias` or `builtin`. There is no checked module to select from, so `subtypeOf`, `levelUnchanged`, `arena`, `mismatch` and `moduleMatchesCheck` need a check.
+- Types are selected with `global`, `globalAlias` or `builtin`. There is no checked module to select from, so `subtypeOf`, `levelUnchanged`, `arena`, `upperBoundContributors`, `mismatch` and `moduleMatchesCheck` need a check.
 - With its area off, the load is parsed and its parse errors are compared, and nothing else.
 
 **Facts about a type.**
@@ -53,14 +53,17 @@ These parts of a case need the official checker, and so do `{ builtin: "class" }
 - `definition` gives a function's `module`, `location`, `nameLocation` and `varargLocation` (`null` for none), or an extern type's `module`.
 - `tableState` is `Sealed`, `Unsealed`, `Free` or `Generic`.
 - `arena: "interface"` states that the type itself, not the type it is bound to, is held in the interface arena of the selected module (the checked module, unless the selector names another). It does not go with `retainFullTypeGraphs: false`, which copies the types of errors into that arena.
+- `argumentAnnotationAt: [line, column]` selects the type Luau recorded for an annotation (`astResolvedTypes`). As upstream does, it finds the function expression at the position and takes the annotation of its only argument. Another node, another number of arguments, an argument without an annotation and an annotation without a recorded type are errors.
+- `upperBoundContributors: n` counts the places Luau recorded as contributing to the type's upper bound, in the selected module. The type itself is looked up, not the type it is bound to, and a type with no record is an error.
 - `levelUnchanged: true` reads the level of a `global`'s type before the check and compares the same object's level after it.
 - The path steps `{ parent: true }`, `{ metatable: true }` and `{ table: true }` go to an extern type's parent and to the two halves of a metatable type.
-- `documentation`, `bindingDocumentation`, `propertyDocumentation`, `definition`, `tableState`, `arena` and `levelUnchanged` do not go with `normalized: true`, which selects a newly built type.
+- `documentation`, `bindingDocumentation`, `propertyDocumentation`, `definition`, `tableState`, `arena`, `levelUnchanged` and `upperBoundContributors` do not go with `normalized: true`, which selects a newly built type.
 
 **Facts about a check.**
 
 - `mismatch: { wanted, given }` on an `error` states that it equals a `TypeMismatch` built from the two selected types, as upstream's comparison of `TypeErrorData` does. That comparison is structural, and it fails when the error carries a reason or a nested error.
 - `{ internalTypes: { atMost: n } }` bounds the number of types in the checked module's own arena, and `{ interfaceTypes: { atMost: n } }` the number in its interface arena, which holds what other modules can see. Both fail when the arena is empty.
+- `{ printCalls: n }` counts the calls of Luau's print hook during the check.
 - `internalError: message` on a check states that Luau stops with that internal compiler error. Its `expect` is empty, and the check fails if Luau finishes.
 
 `../portedCaseFields.test.ts` holds a wrong expectation for each of these, and the combinations `caseProblems` refuses.
@@ -80,7 +83,7 @@ These parts of a case need the official checker, and so do `{ builtin: "class" }
 - `ignoreMissingAnnotations: true` stands for `ignoreMissingAnnotations(result)`: `TypeAnnotationRequired` errors are dropped before any assertion.
 - Where a case branches on `FFlag::DebugLuauForceOldSolver`, only the new-solver branch is ported. A branch on any other flag, or an `#if 0` block, is resolved as Luau's CI runs the new solver, with `--fflags=true`: every flag the case does not set is on, except the `Debug` and `Test` flags, and the `#else` part is the one compiled.
 - A source upstream builds in C++ (repeating a fragment up to a recursion limit, or appending generated declarations) is built the same way in TypeScript, with the limit Luau uses in an optimized build without sanitizers.
-- Upstream checks about Luau's internals that no expectation below can state are left out: how often the print hook was called (`luau_print_is_magic_if_the_flag_is_set`), how many contributors the upper bound of a type has (`lti_must_record_contributing_locations`), and which type Luau recorded for an annotation (`types_stored_in_astResolvedTypes`, whose port states the type of the function's argument instead). Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
+- Upstream checks of a test's own C++ scaffolding, such as the counter in its internal-error handler, are left out. Program checks expressible by the expectations below remain executable data even when the harness cannot yet answer their query.
 
 ### Expectations
 

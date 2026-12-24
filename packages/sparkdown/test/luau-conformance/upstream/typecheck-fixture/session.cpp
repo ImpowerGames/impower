@@ -9,6 +9,7 @@
 #include "Luau/Subtyping.h"
 #include "Luau/ToString.h"
 #include "Luau/TypeAttach.h"
+#include "Luau/TypeInfer.h"
 #include "Luau/TypePack.h"
 
 #include <charconv>
@@ -24,6 +25,13 @@ namespace
 
 constexpr double kModuleTimeLimitSeconds = 60;
 const std::string kMainModule = "MainModule";
+
+size_t printCalls = 0;
+
+void countPrintCall(const std::string&)
+{
+    ++printCalls;
+}
 
 struct KindName
 {
@@ -1015,10 +1023,13 @@ std::string Session::check(const std::string& moduleName, const std::string& mod
 
     Checked next;
     next.entry = moduleName;
+    printCalls = 0;
+    setPrintLine(countPrintCall);
     if (moduleName == kMainModule)
         next.result = fixture().check(wantedMode, std::string(text->second));
     else
         next.result = fixture().getFrontend().check(moduleName);
+    next.printCalls = printCalls;
     requireNewSolver();
     if (!next.result.timeoutHits.empty())
         throw TimeLimitError(next.result.timeoutHits.front());
@@ -1215,6 +1226,23 @@ std::string Session::select(const Request& request)
     {
         ModulePtr module = checkedModule(moduleName);
         selected = present(findExpectedTypeAtPosition(*module, sourceModule(moduleName), position()));
+    }
+    else if (subject == "argumentAnnotationAt")
+    {
+        ModulePtr module = checkedModule(moduleName);
+        AstNode* node = findNodeAtPosition(sourceModule(moduleName), position());
+        AstExprFunction* function = node ? node->as<AstExprFunction>() : nullptr;
+        if (!function)
+            throw RequestError("the node at this position is not a function");
+        if (function->args.size != 1)
+            throw RequestError("the function at this position has " + number(function->args.size) + " arguments, not one");
+        AstType* annotation = (*function->args.begin())->annotation;
+        if (!annotation)
+            throw RequestError("the function's argument has no annotation");
+        const TypeId* found = module->astResolvedTypes.find(annotation);
+        if (!found)
+            throw RequestError("Luau recorded no type for the annotation");
+        selected = *found;
     }
     else if (subject == "overloadAt")
     {
@@ -1558,6 +1586,15 @@ bool Session::mismatchEquals(size_t position, uint64_t wanted, uint64_t given)
     return TypeErrorData(TypeMismatch{type(wanted), type(given)}) == checked->result.errors[position].data;
 }
 
+size_t Session::upperBoundContributors(uint64_t handle, const std::string& moduleName)
+{
+    ModulePtr module = checkedModule(moduleName);
+    const auto* found = module->upperBoundContributors.find(type(handle));
+    if (!found)
+        throw RequestError("Luau recorded no upper bound contributors for this type");
+    return found->size();
+}
+
 std::string Session::run(const Request& request)
 {
     const std::string& operation = request.at(0);
@@ -1635,6 +1672,14 @@ std::string Session::run(const Request& request)
         return boolean(subtype(handle(1), handle(2)));
     if (operation == "mismatchEquals")
         return boolean(mismatchEquals(index(request.at(1)), handle(2), handle(3)));
+    if (operation == "upperBoundContributors")
+        return number(upperBoundContributors(handle(1), request.at(2)));
+    if (operation == "printCalls")
+    {
+        if (!checked)
+            throw RequestError("nothing has been checked since the last change");
+        return number(checked->printCalls);
+    }
     throw RequestError("unknown operation " + operation);
 }
 

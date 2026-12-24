@@ -655,10 +655,11 @@ portUpstreamFile("TypeInfer.annotations.test.cpp", [
     name: "luau_print_is_magic_if_the_flag_is_set",
     fixture: "BuiltinsFixture",
     flags: { DebugLuauMagicTypes: true },
+    frontendFirst: true,
     source: `
         local a: _luau_print<typeof(math.abs)>
     `,
-    expect: [{ errors: 0 }],
+    expect: [{ errors: 0 }, { printCalls: 1 }],
   },
   {
     name: "luau_print_is_not_special_without_the_flag",

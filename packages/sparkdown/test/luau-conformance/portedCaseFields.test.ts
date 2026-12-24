@@ -333,6 +333,67 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
       /the arena that holds the type/,
     ],
     [
+      "another number of upper bound contributors",
+      expecting("lti_must_record_contributing_locations", {
+        type: "f",
+        path: [{ argument: 0 }],
+        upperBoundContributors: 1,
+      }),
+      /the contributors to the type's upper bound/,
+    ],
+    [
+      "the upper bound contributors of a type Luau recorded none for",
+      checking("local n = 1", { type: "n", upperBoundContributors: 1 }),
+      /recorded no upper bound contributors for this type/,
+    ],
+    [
+      "the upper bound contributors of a type pack",
+      checking("return 1", { moduleReturn: true, upperBoundContributors: 1 }),
+      /a type is needed here, not a type pack/,
+    ],
+    [
+      "another number of calls of the print hook",
+      expecting("luau_print_is_magic_if_the_flag_is_set", { printCalls: 2 }),
+      /calls of Luau's print hook during the check/,
+    ],
+    [
+      "a call of the print hook in a check that makes none",
+      checking("local n = 1", { printCalls: 1 }),
+      /calls of Luau's print hook during the check/,
+    ],
+    [
+      "another type for an argument's annotation",
+      expecting("types_stored_in_astResolvedTypes", {
+        argumentAnnotationAt: [2, 16],
+        sameAs: { builtin: "number" },
+      }),
+      /same type as {"builtin":"number"}/,
+    ],
+    [
+      "the argument's annotation where no function is",
+      expecting("types_stored_in_astResolvedTypes", {
+        argumentAnnotationAt: [1, 16],
+        kind: "PrimitiveType",
+      }),
+      /the node at this position is not a function/,
+    ],
+    [
+      "the argument's annotation of a function with two",
+      checking("local f = function(a: number, b: number) end", {
+        argumentAnnotationAt: [0, 12],
+        kind: "PrimitiveType",
+      }),
+      /has 2 arguments, not one/,
+    ],
+    [
+      "the annotation of an argument without one",
+      checking("local f = function(a) end", {
+        argumentAnnotationAt: [0, 12],
+        kind: "PrimitiveType",
+      }),
+      /the function's argument has no annotation/,
+    ],
+    [
       "the arena of a type pack",
       checking("return 1", { moduleReturn: true, arena: "interface" }),
       /a type pack has no arena/,
@@ -678,6 +739,12 @@ test("a case the TypeScript checker cannot answer runs on Luau's own checker onl
     checking("local x = 1", { internalTypes: { atMost: 80 } }),
     checking("return {}", { interfaceTypes: { atMost: 80 } }),
     checking("local x = {}", { type: "x", arena: "interface" }),
+    checking("local x = 1", { printCalls: 1 }),
+    checking("local x = 1", { type: "x", upperBoundContributors: 1 }),
+    checking("local x = function(a: number) end", {
+      argumentAnnotationAt: [0, 12],
+      kind: "PrimitiveType",
+    }),
     checking("local x = 1", { type: "y", absent: true }),
     checking("local x = 1", { type: "x", documentation: null }),
     checking("local x = 1", { type: "x", bindingDocumentation: null }),
@@ -706,6 +773,7 @@ test("Luau's debug types and a part only its checker answers keep a case off the
   for (const last of [
     { type: "x", sameAs: { type: "x", path: [{ table: true }] } },
     { type: "x", sameAs: { builtin: "class" } },
+    { type: "x", sameAs: { argumentAnnotationAt: [0, 12] } },
   ] as Assertion[])
     expect(
       needsOfficial(checking("local x = {}", { errors: 0 }, last)),
@@ -787,6 +855,16 @@ describe("a case that combines the fields wrongly is refused", () => {
       /arena needs a check/,
     ],
     [
+      load({ expect: [{ loaded: true }, { printCalls: 1 }] }),
+      /asks a definition load for printCalls/,
+    ],
+    [
+      load({
+        expect: [{ loaded: true }, { global: "x", upperBoundContributors: 1 }],
+      }),
+      /upperBoundContributors needs a check/,
+    ],
+    [
       load({ expect: [{ loaded: true }, { global: "x", levelUnchanged: true }] }),
       /levelUnchanged needs a check/,
     ],
@@ -848,6 +926,7 @@ describe("a case that combines the fields wrongly is refused", () => {
       { definition: { module: "@test" } },
       { tableState: "Sealed" },
       { arena: "interface" },
+      { upperBoundContributors: 1 },
     ].map((fact): [PortedCase, RegExp] => [
       asserting({ type: "x", normalized: true, ...fact }),
       /normalized selects a new type, which does not keep/,
@@ -936,6 +1015,15 @@ describe("a case that combines the fields wrongly is refused", () => {
     [
       asserting({ type: "x", arena: "internal" }),
       /arena must be "interface"/,
+    ],
+    [asserting({ printCalls: 0 }), /printCalls must be a positive count/],
+    [
+      asserting({ type: "x", upperBoundContributors: 0 }),
+      /upperBoundContributors must be a positive count/,
+    ],
+    [
+      asserting({ argumentAnnotationAt: [2], kind: "PrimitiveType" }),
+      /argumentAnnotationAt must be a nonnegative position/,
     ],
     [
       check({

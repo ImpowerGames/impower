@@ -817,6 +817,28 @@ describe("native state a snippet alone cannot give", () => {
     expect(large.internalTypes).toBeGreaterThan(small.internalTypes + 50);
   });
 
+  test("the print hook's calls are counted for each check alone", () => {
+    const flags = { DebugLuauMagicTypes: true };
+    const printing = (times: number) =>
+      checkShared("local a: _luau_print<number>\n".repeat(times), {
+        flags,
+      }).printCalls();
+    expect(printing(2)).toBe(2);
+    expect(printing(1)).toBe(1);
+    expect(printing(0)).toBe(0);
+  });
+
+  test("an annotation's recorded type is the alias's own object", () => {
+    const result = checkShared(`
+        type alias = typeof("hello")
+        local function foo(param: alias)
+        end
+    `);
+    const recorded = result.find({ argumentAnnotationAt: [2, 16] });
+    expect(recorded.sameObject(result.find({ alias: "alias" }))).toBe(true);
+    expect(recorded.sameObject(result.find({ builtin: "number" }))).toBe(false);
+  });
+
   test("a diagnostic's types can be compared with the program's", () => {
     const result = checkShared(`
         local s = "text"

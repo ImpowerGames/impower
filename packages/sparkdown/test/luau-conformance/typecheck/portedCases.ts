@@ -42,6 +42,7 @@ export type Assertion =
     }
   | { internalTypes: { atMost: number } }
   | { interfaceTypes: { atMost: number } }
+  | { printCalls: number }
   | { errors: number | "some" }
   | {
       error: number | { at: [line: number, column: number] };
@@ -120,6 +121,7 @@ export type Assertion =
       tableState?: TableState;
       arena?: "interface";
       levelUnchanged?: true;
+      upperBoundContributors?: number;
     });
 
 type TypeAssertion = Extract<Assertion, TypeSelector>;
@@ -355,6 +357,9 @@ const ASSERTION_KEYS = {
   interfaceTypes: keyList<Extract<Assertion, { interfaceTypes: unknown }>>({
     interfaceTypes: true,
   }),
+  printCalls: keyList<Extract<Assertion, { printCalls: unknown }>>({
+    printCalls: true,
+  }),
   errors: keyList<Extract<Assertion, { errors: unknown }>>({ errors: true }),
   error: keyList<Extract<Assertion, { error: unknown }>>({
     error: true,
@@ -394,6 +399,7 @@ const ASSERTION_KEYS = {
     diagnosticType: true,
     typeAt: true,
     expectedTypeAt: true,
+    argumentAnnotationAt: true,
     moduleReturn: true,
     path: true,
     module: true,
@@ -432,6 +438,7 @@ const ASSERTION_KEYS = {
     tableState: true,
     arena: true,
     levelUnchanged: true,
+    upperBoundContributors: true,
   }),
 };
 
@@ -469,6 +476,7 @@ function assertionShape(a: Assertion): keyof typeof ASSERTION_KEYS {
   if ("loaded" in a) return "loaded";
   if ("internalTypes" in a) return "internalTypes";
   if ("interfaceTypes" in a) return "interfaceTypes";
+  if ("printCalls" in a) return "printCalls";
   if ("errors" in a) return "errors";
   if ("error" in a) return "error";
   if ("anyError" in a) return "anyError";
@@ -501,7 +509,12 @@ function selectorProblems(s: TypeSelector, where: string): string[] {
     if (value !== undefined && (typeof value !== "string" || !value))
       problems.push(`${where} ${key} must be a nonempty string`);
   }
-  for (const key of ["typeAt", "expectedTypeAt", "overloadAt"]) {
+  for (const key of [
+    "typeAt",
+    "expectedTypeAt",
+    "overloadAt",
+    "argumentAnnotationAt",
+  ]) {
     const value = (s as unknown as Record<string, unknown>)[key];
     if (
       value !== undefined &&
@@ -585,6 +598,7 @@ const SUBJECT_KEYS = [
   "alias",
   "typeAt",
   "expectedTypeAt",
+  "argumentAnnotationAt",
   "moduleReturn",
   "exportedAlias",
   "importedAlias",
@@ -603,9 +617,11 @@ const UNNORMALIZED_FACTS = [
   "tableState",
   "arena",
   "levelUnchanged",
+  "upperBoundContributors",
 ];
 const NEEDS_CHECK = [
   "arena",
+  "upperBoundContributors",
   "mismatch",
   "moduleMatchesCheck",
   "levelUnchanged",
@@ -701,6 +717,11 @@ function officialFactProblems(t: TypeAssertion, where: string): string[] {
     );
   if (t.arena !== undefined && t.arena !== "interface")
     problems.push(`${where} arena must be "interface"`);
+  if (
+    t.upperBoundContributors !== undefined &&
+    (!nonnegative(t.upperBoundContributors) || !t.upperBoundContributors)
+  )
+    problems.push(`${where} upperBoundContributors must be a positive count`);
   if (
     t.levelUnchanged !== undefined &&
     (t.levelUnchanged !== true || !("global" in t))
@@ -918,6 +939,12 @@ function assertionProblems(
     )
       problems.push(`${where} ${key} must give a positive atMost`);
   }
+  if (
+    "printCalls" in a &&
+    shape === "printCalls" &&
+    (!nonnegative(a.printCalls) || !a.printCalls)
+  )
+    problems.push(`${where} printCalls must be a positive count`);
   if ("error" in a && a.mismatch !== undefined) {
     if (
       !object(a.mismatch) ||
@@ -1779,6 +1806,11 @@ export function runAssertions(
       expect(count, "types in the module's interface arena").toBeLessThanOrEqual(
         a.interfaceTypes.atMost,
       );
+    } else if ("printCalls" in a) {
+      expect(
+        officially(result, "printCalls", "printCalls")(),
+        "calls of Luau's print hook during the check",
+      ).toBe(a.printCalls);
     } else if ("errors" in a) {
       if (a.errors === "some")
         expect(all.length, "expected errors").toBeGreaterThan(0);
@@ -1867,6 +1899,15 @@ export function runAssertions(
         result.selectedBefore?.[watched.indexOf(a)],
         result.moduleName,
       );
+      if (a.upperBoundContributors !== undefined)
+        expect(
+          officially(
+            result,
+            "upperBoundContributors",
+            "upperBoundContributors",
+          )(t, a.module),
+          "the contributors to the type's upper bound",
+        ).toBe(a.upperBoundContributors);
       if (a.equals !== undefined) expect(t.print(a.options)).toBe(a.equals);
       if (a.notEquals !== undefined)
         expect(t.print(a.options)).not.toBe(a.notEquals);
@@ -1943,6 +1984,8 @@ const OFFICIAL_FACTS: readonly string[] = [
   "mismatch",
   "internalTypes",
   "interfaceTypes",
+  "printCalls",
+  "upperBoundContributors",
 ];
 
 const selectsOfficially = (value: unknown): boolean => {
@@ -1950,6 +1993,7 @@ const selectsOfficially = (value: unknown): boolean => {
   const { builtin, path } = value as { builtin?: unknown; path?: unknown };
   return (
     builtin === "class" ||
+    "argumentAnnotationAt" in value ||
     (Array.isArray(path) &&
       path.some((step) => OFFICIAL_PATH_STEPS.some((name) => name in step))) ||
     Object.values(value).some(selectsOfficially)

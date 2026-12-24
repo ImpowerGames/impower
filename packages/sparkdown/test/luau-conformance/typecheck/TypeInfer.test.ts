@@ -933,7 +933,7 @@ end
         local function foo(param: alias)
         end
     `,
-    expect: [{ type: "foo", path: [{ argument: 0 }], sameAs: { alias: "alias" } }],
+    expect: [{ argumentAnnotationAt: [2, 16], sameAs: { alias: "alias" } }],
   },
   {
     name: "bidirectional_checking_of_higher_order_function",
@@ -1157,7 +1157,11 @@ end
             end
         end
     `,
-    expect: [{ errors: 3 }, { type: "f", kind: "FunctionType" }],
+    expect: [
+      { errors: 3 },
+      { type: "f", kind: "FunctionType" },
+      { type: "f", path: [{ argument: 0 }], upperBoundContributors: 2 },
+    ],
   },
   {
     name: "be_sure_to_use_active_txnlog_when_evaluating_a_variadic_overload",
