@@ -147,6 +147,20 @@ describe("a morph line without its `=` or `{ … }` is told the form its field t
     ]);
   });
 
+  test.each([
+    ["timing: quick", "timing: quick", "timing"],
+    [poses("eyes: shut"), "eyes: shut", "eyes"],
+    ["layers { mouth: fade }", "mouth: fade", "mouth"],
+  ])("a `:` after the key of a field that holds a block: %s", (line, at, key) => {
+    expect(onLine(line)).toEqual([[LINE, at, holdsBlock(key)]]);
+  });
+
+  test("a `:` after the key of any other field", () => {
+    const colon = [[LINE, ":", "Expected '=' when parsing field, got ':'"]];
+    expect(onLine("depth: rest")).toEqual(colon);
+    expect(onLine("bogus: rest")).toEqual(colon);
+  });
+
   test.each(["animation", "texteffect"])("the blocks of a %s", (kind) => {
     const define = (line: string) => reportsOf(`define ${kind}.mine {\n  ${line}\n}\n`);
     expect(define("timing 5")).toEqual([[1, "timing 5", holdsBlock("timing")]]);

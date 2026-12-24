@@ -184,7 +184,7 @@ export const fieldTextOf = (ctx: LowerContext): FieldText => ({
 
 function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boolean, form: FieldForm, ctx: LowerContext): string {
   const { mistake, keyFrom, key } = field;
-  if (mistake.kind === "colon") return FIELD_COLON;
+  if (mistake.kind === "colon" && form !== "block") return FIELD_COLON;
   const written = ctx.read(keyFrom, key.to).trim();
   const opener = mistake.kind === "split" ? mistake.opener : null;
   if (form === "block" && opener !== "{") {
@@ -214,7 +214,7 @@ function reportUnassignedField(
 ): void {
   const { mistake, keyFrom, key, last } = field;
   const written = lineTextSpan(keyFrom, mistake.kind === "split" ? key.to : last.to, ctx) ?? key;
-  const { from, to } = mistake.kind === "colon" ? mistake.colon : written;
+  const { from, to } = mistake.kind === "colon" && form !== "block" ? mistake.colon : written;
   ctx.diagnostics?.push({
     message: unassignedFieldMessage(field, inBlock, form, ctx),
     ...(accepted ? { code: IGNORED_STATEMENT_CODE } : {}),
