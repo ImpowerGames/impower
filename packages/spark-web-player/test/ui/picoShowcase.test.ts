@@ -211,7 +211,7 @@ describe("pico showcase example", () => {
         (el) => (el.textContent ?? "").trim() === label,
       ) as HTMLElement | undefined;
 
-    const registered = ((h.game as any).module.ui as any)._events?.["click"] ?? {};
+    const registered = ((h.game as any).module.ui as any).elementTree._events?.["click"] ?? {};
 
     for (const label of ["Launch demo modal", "Cancel", "Confirm"]) {
       const el = byLabel(label);

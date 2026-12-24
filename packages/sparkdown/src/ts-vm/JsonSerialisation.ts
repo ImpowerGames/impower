@@ -25,6 +25,7 @@ import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
+import { holdsMember, setOwnField, shadowedField } from "./typeFields";
 
 interface WriterMemo {
   nextId: number;
@@ -173,9 +174,11 @@ export class JsonSerialisation {
     writer.WritePropertyStart("obj");
     writer.WriteObjectStart();
     if (map !== null) {
-      for (const [k, v] of map) {
+      for (const [k, held] of map) {
         if (k === "__iter_key_snapshot") continue;
         if (defInfo && !defInfo.storeNames.has(k)) continue;
+        const v = defInfo && holdsMember(objVal, k) ? shadowedField(objVal, k) : held;
+        if (v === undefined || (v !== held && v instanceof NullValue)) continue;
         writer.WritePropertyStart(k);
         if (v && v instanceof InkObject) {
           this.WriteRuntimeObject(writer, v);
@@ -248,11 +251,10 @@ export class JsonSerialisation {
           ? (this._loadSessionAnchorResolver?.(String(token["anchor"])) ?? null)
           : null;
       if (info && (!anchored || anchored.restore)) {
-        const map = table.value as Map<string, AbstractValue>;
         for (const name of info.storeNames) {
-          if (!Object.prototype.hasOwnProperty.call(content, name)) {
-            map.delete(name);
-          }
+          if (Object.prototype.hasOwnProperty.call(content, name)) continue;
+          if (holdsMember(table, name) && shadowedField(table, name) === undefined) continue;
+          setOwnField(table, name, new NullValue());
         }
       }
     }
@@ -872,7 +874,11 @@ export class JsonSerialisation {
               continue;
             const child = this.JTokenToRuntimeObject(objContent[key]);
             const childVal = asOrNull(child, AbstractValue);
-            if (childVal) target.set(key, childVal);
+            if (childVal && isDefine && anchored.restore && holdsMember(table, key)) {
+              setOwnField(table, key, childVal);
+            } else if (childVal) {
+              target.set(key, childVal);
+            }
           }
           const mtParsed =
             !isDefine && obj["mt"] !== undefined

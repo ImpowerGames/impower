@@ -73,12 +73,16 @@ function amendmentDeclaration(
 ): VariableAssignment {
   const { mode, type, name, struct } = record;
   const changesKind = name === KIND_DEFAULTS;
+  const amended = new ObjectExpression(
+    (table?.entries ?? []).map(({ key, value }) => new ObjectExpressionEntry(key, value)),
+  );
+  amended.addCheckedReferences(table?.checkedReferences ?? []);
   const variableIdentifier = new Identifier(`$amend_${type}_${name}`);
   variableIdentifier.debugMetadata = buildDebugMetadata(at.from, at.to, ctx);
   return new VariableAssignment({
     variableIdentifier,
     assignedExpression: new FunctionCall(new Identifier("__amend"), [
-      new ObjectExpression((table?.entries ?? []).map(({ key, value }) => new ObjectExpressionEntry(key, value))),
+      amended,
       textExpression(changesKind ? type : name),
       textExpression(changesKind ? "" : type),
       textExpression(mode),

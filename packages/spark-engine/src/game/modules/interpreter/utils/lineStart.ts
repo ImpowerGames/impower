@@ -41,25 +41,50 @@ export const joinWordHolds = (into: Instructions, first: Instructions, second: I
   }
 };
 
+type TargetedImage = [target: string, event: ImageInstruction];
+
+const writtenImages = (lists: NonNullable<Instructions["image"]>, order: readonly string[]): TargetedImage[] => {
+  const next = new Map<string, number>();
+  return order.flatMap((target) => {
+    const index = next.get(target) ?? 0;
+    next.set(target, index + 1);
+    const event = lists[target]?.[index];
+    return event ? [[target, event] satisfies TargetedImage] : [];
+  });
+};
+
+const openingPart = (written: readonly TargetedImage[]): ReadonlySet<ImageInstruction> => {
+  const last = written.findLastIndex(([, event]) => event.startsWithLine);
+  const lastOf = new Map<string, number>(written.flatMap(([target, event], i) => (event.startsWithLine ? [[target, i] as const] : [])));
+  const behindWords = new Set<string>();
+  return new Set(
+    written.flatMap(([target, event], i) => {
+      if (event.startsWithLine) {
+        return [event];
+      }
+      if (event.control !== "animate") {
+        behindWords.add(target);
+        return [];
+      }
+      return i < (behindWords.has(target) ? (lastOf.get(target) ?? -1) : last) ? [event] : [];
+    }),
+  );
+};
+
 export const orderLineStart = (instructions: Instructions): void => {
   const lists = instructions.image;
   if (!lists) {
     return;
   }
   const order = instructions.imageOrder;
+  const written = writtenImages(lists, order ?? Object.entries(lists).flatMap(([target, events]) => events.map(() => target)));
+  const part = openingPart(written);
   if (order) {
-    const next = new Map<string, number>();
-    const opening: string[] = [];
-    const rest: string[] = [];
-    for (const target of order) {
-      const index = next.get(target) ?? 0;
-      next.set(target, index + 1);
-      (lists[target]?.[index]?.startsWithLine ? opening : rest).push(target);
-    }
-    instructions.imageOrder = [...opening, ...rest];
+    const targets = (opening: boolean) => written.flatMap(([target, event]) => (part.has(event) === opening ? [target] : []));
+    instructions.imageOrder = [...targets(true), ...targets(false)];
   }
   for (const target of Object.keys(lists)) {
-    const list = ownList(lists, target) as ImageInstruction[];
-    list.splice(0, list.length, ...list.filter((e) => e.startsWithLine), ...list.filter((e) => !e.startsWithLine));
+    const list = ownList(lists, target);
+    list.splice(0, list.length, ...list.filter((e) => part.has(e)), ...list.filter((e) => !part.has(e)));
   }
 };

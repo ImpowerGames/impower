@@ -90,8 +90,8 @@ import {
   type StatementShape,
 } from "./memo/statementShape";
 import type { CompiledBlock } from "./types";
+import { validateDefineBodyDeclarations, validateTopLevelDeclaration } from "./validation/validateDefineStructure";
 import { amendmentBlock } from "./define/definitionAmendment";
-import { validateTopLevelDeclaration } from "./validation/validateDefineStructure";
 import { forwardBlockDiagnostics, unwrapBlockContent } from "./weave/blockWrappers";
 import {
   headerLineRange,
@@ -199,6 +199,7 @@ const lowerDefineNode: NodeLowerer = (nodeRef, ctx) => {
   const block = reading
     ? lowerConfigDefine(nodeRef, reading.kind, ctx, reading)
     : lowerLuauDefine(nodeRef, ctx);
+  ctx.diagnostics?.push(...validateDefineBodyDeclarations(nodeRef.node, ctx));
   const definitionLayers = definitionLayerOf(nodeRef.node, ctx, reading);
   return definitionLayers ? { ...block, definitionLayers } : block;
 };

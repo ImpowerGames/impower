@@ -10,6 +10,7 @@ import {
   sparklePartWords,
 } from "../../../syntax/braceBlocks";
 import { findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
+import { DEFINE_ASSET_TYPES } from "../../../syntax/defineSyntax";
 import { isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
@@ -21,7 +22,7 @@ import {
   type ContinuationOwners,
 } from "../../stylePictureProp";
 import type { Reference } from "../ReferenceAnnotator";
-import { DEFINE_ASSET_TYPES, type DefineTraversalState } from "./defineReferences";
+import type { DefineTraversalState } from "./defineReferences";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
