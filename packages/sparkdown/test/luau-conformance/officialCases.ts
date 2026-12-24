@@ -138,7 +138,10 @@ export const OFFICIAL_CASES: Record<string, PortedCase[]> = {
           load: `
         declare foo
     `,
-          expect: [{ loaded: false }, { global: "foo", absent: true }],
+          expect: [
+            { loaded: false, parseErrors: 2 },
+            { global: "foo", absent: true },
+          ],
         },
         {
           load: `

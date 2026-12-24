@@ -41,7 +41,7 @@ These parts of a case need the official checker. On the TypeScript checker they 
 
 **A definition load.** A step with `load` in place of `source` loads one definition file and states the result, where upstream calls `loadDefinitionFile` or `loadDefinition` and looks at what it returns. A case can be one load, or list loads and checks in `checks` in upstream's order; more than one step needs `shareFixture: true`, or the later steps would not see the earlier loads. Definitions that only prepare a check stay in that check's `definitions`, which must load.
 
-- The first assertion is `{ loaded: true }` or `{ loaded: false }`, for `result.success`. It can add `parseErrors`, a count or the messages, and `sourceModule: { name, humanReadableName }`.
+- The first assertion is `{ loaded: true }` or `{ loaded: false }`, for `result.success`. It can add `parseErrors`, a count or the messages, and `sourceModule: { name, humanReadableName }`. Without `parseErrors` the definitions must parse, so that a load Luau refuses is told from one with a syntax error.
 - `errors`, `error`, `anyError`, `noError` and `everyError` then state the errors of `result.module`. They fail when the definitions did not parse, because Luau never checked them; that is not the same as no errors.
 - Types are selected with `global`, `globalAlias` or `builtin`. There is no checked module to select from, so `subtypeOf`, `levelUnchanged`, `mismatch` and `moduleMatchesCheck` need a check.
 - With its area off, the load is parsed and its parse errors are compared, and nothing else.

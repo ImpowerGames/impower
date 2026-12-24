@@ -177,6 +177,11 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
       /definitions loaded/,
     ],
     [
+      "a load refused only because it did not parse",
+      loading("declare foo", refused, { global: "foo", absent: true }),
+      /the definitions' parse errors/,
+    ],
+    [
       "a parse error's message",
       expecting("class_definition_malformed_string", {
         loaded: false,
@@ -202,7 +207,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
     ],
     [
       "check errors of definitions that did not parse",
-      loading("declare foo", refused, { errors: 0 }),
+      loading("declare foo", { ...refused, parseErrors: 1 }, { errors: 0 }),
       /did not parse, so Luau never checked them/,
     ],
     [
@@ -266,7 +271,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
     ],
     [
       "a property absent from a type that has none",
-      checking("local n = 1", {
+      checking("local a, n = 1, 2", {
         type: "n",
         path: [{ property: "a" }],
         absent: true,
@@ -275,7 +280,7 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
     ],
     [
       "a property absent from a binding that is not there",
-      checking("local n = 1", {
+      checking("local a = 1", {
         type: "missing",
         path: [{ property: "a" }],
         absent: true,
@@ -523,6 +528,9 @@ describe("definition loads between checks", () => {
     expect(
       off(loading("declare foo: Missing", { loaded: false })),
     ).toHaveBeenCalledOnce();
+    expect(() => off(loading("declare foo", { loaded: false }))).toThrow(
+      "expected 0 parse errors",
+    );
     expect(() => off(having(malformed, { expect: [{ loaded: true }] }))).toThrow(
       "expected 0 parse errors",
     );
