@@ -3356,7 +3356,6 @@ const completionsAt = (
       ? entryCursor.entryText
       : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying =
-      !(members && isInDefineMethod(leftStack)) &&
       !entryInsideValue(entryBefore) &&
       !insideElementValue(tree, documentCursorOffset);
     const parenKey = leftStack.some((node) => node.name === "LuauDefine")
