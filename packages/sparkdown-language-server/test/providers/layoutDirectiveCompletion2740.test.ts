@@ -57,9 +57,18 @@ describe("completion after a layout directive offers what the directive may name
     },
   );
 
-  it.each(["[[open menu u@1]]", "[[close menu u@1]]"])("%s offers clauses and no picture", (line) => {
+  it.each([
+    "[[open menu @1]]",
+    "[[open menu u@1]]",
+    "[[open menu to pause @1]]",
+    "[[open menu settings @1]]",
+    "[[close menu @1]]",
+    "[[close menu u@1]]",
+    "[[clear dialogue @1]]",
+    "[[clear dialogue w@1]]",
+  ])("%s offers clauses and no picture", (line) => {
     const { labels } = labelsAfter(line);
-    expect(labels).toContain("using");
+    expect(labels).toContain("wait");
     expect(labels).not.toContain("BG");
   });
 

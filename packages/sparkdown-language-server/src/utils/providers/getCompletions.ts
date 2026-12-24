@@ -2961,7 +2961,7 @@ const completionsAt = (
       if (isCursorAfterNodeText(leftStack[0])) {
         const control = imageControl();
         addImageClauseCompletions(control);
-        if (control !== "hide" && !MOVIE_CONTROL_KEYWORDS.includes(control)) {
+        if (control !== "hide" && !MOVIE_CONTROL_KEYWORDS.includes(control) && !isLayoutVerb(control)) {
           addStructReferenceCompletions(
             completions,
             program,
