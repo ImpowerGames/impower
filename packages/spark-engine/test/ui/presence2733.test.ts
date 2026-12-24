@@ -823,7 +823,7 @@ layout options in menu {
       expect(destroyed(h, frame)).toHaveLength(1);
     });
 
-    test("a navigate between its layouts moves only the layouts at its slot", async () => {
+    test("an open inside it that swaps its layouts moves only the layouts at its slot", async () => {
       const h = harness(SCREEN);
       await h.ready;
       const ui = h.game.module.ui;
@@ -834,7 +834,7 @@ layout options in menu {
       const frame = (ui as any)._mountedScreens.get("menu").element.id;
       const home = (ui as any)._mountedLayouts.get("home").element.id;
       h.reset();
-      await ui.navigateScreen("options", "menu");
+      await ui.openInside("menu", "options");
       await flushMicrotasks(10);
       const options = (ui as any)._mountedLayouts.get("options").element.id;
       expect(motions(h)).toEqual(

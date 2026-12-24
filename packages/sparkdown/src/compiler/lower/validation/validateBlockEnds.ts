@@ -7,6 +7,7 @@ import { isOneLineStorySet } from "../../syntax/alternators";
 import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
+import { BRACE_HEADERS, missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   BOUNDED_BLOCKS,
@@ -266,12 +267,6 @@ export function holdsCheckedBlock(node: GrammarSyntaxNode<SparkdownNodeName>): b
   return false;
 }
 
-const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, string>>> = {
-  LuauLayout: "NAME [in SCREEN] [as PARENT] {",
-  LuauScreen: "NAME {",
-  LuauComponent: "NAME[(PARAMETERS)] [as PARENT] {",
-};
-
 function structBodyInBracesMessage(keyword: string): string {
   return `${capitalizedArticle(keyword)} ${keyword} body goes in braces: \`${keyword} NAME { … }\`.`;
 }
@@ -292,6 +287,16 @@ export function validateBlockStructure(
     severity: ErrorType.Error,
     source: makeSource(headerLine.from, headerLine.to, ctx),
   });
+  const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
+  if (unnamedParent) {
+    return [
+      {
+        message: missingParentMessage(node, keyword),
+        severity: ErrorType.Error,
+        source: makeSource(unnamedParent.from, unnamedParent.to, ctx),
+      },
+    ];
+  }
   const braceBody = keywordBraceBody(node);
   const skipped = skippedHeaderToken(node, headerLine.to);
   const readable = skipped && lineTextSpan(node.from, skipped.from, ctx);

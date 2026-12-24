@@ -1,6 +1,7 @@
-import { LayoutVerb, isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { OpenLayout } from "../state/UIStateStore";
+import { opensInside } from "./openPath";
 
 export interface LayoutTurn {
   before: OpenLayout[];
@@ -44,8 +45,8 @@ export function layoutTurn(
       if (restored && event.auto) {
         continue;
       }
-      const navigates = event.control === LayoutVerb.navigate;
-      if (navigates) {
+      const inside = opensInside(event);
+      if (inside) {
         keepScreens();
       }
       const next = nextLayouts(after, event);
@@ -55,7 +56,7 @@ export function layoutTurn(
         }
       }
       after = next;
-      if (navigates) {
+      if (inside) {
         keepScreens();
       }
     }

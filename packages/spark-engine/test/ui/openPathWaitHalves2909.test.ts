@@ -120,8 +120,8 @@ end
 
 describe("in play, a screen line's `wait` holds until the motion it plays has ended (I-2909)", () => {
   test.each([
-    ["[[navigate menu to settings using fade over 2s wait]]", ["pause"], 4000],
-    ["[[navigate menu to settings using fade over 2s wait]]", [], 2000],
+    ["[[open menu to settings using fade over 2s wait]]", ["pause"], 4000],
+    ["[[open menu to settings using fade over 2s wait]]", [], 2000],
     ["[[open panel using fade over 2s wait]]", ["pause"], 2000],
     ["[[close pause using fade over 2s wait]]", ["pause"], 2000],
     ["[[open panel using fade over 2s]] [[show backdrop BG using fade over 2s wait]]", [], 2000],
@@ -135,7 +135,7 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
   });
 
   test.each([
-    ["a `navigate` whose destination is already showing", "[[navigate menu to settings using fade over 2s wait]]", ["settings"], true],
+    ["an `open … to …` whose layout is already showing", "[[open menu to settings using fade over 2s wait]]", ["settings"], true],
     ["an `open` of a layout already open", "[[open pause using fade over 2s wait]]", ["pause"], true],
   ] as const)("%s plays nothing and continues at once", async (_, line, shown, transitions) => {
     const { requested, continuedAt } = await play(line, [...shown], 30, transitions, true);
@@ -144,9 +144,9 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
     expect(continuedAt!).toBeLessThanOrEqual(300);
   });
 
-  test("when the line does not own its motion, a `navigate … wait` holds for its halves playing together", async () => {
+  test("when the line does not own its motion, an `open … to … wait` holds for its halves playing together", async () => {
     const { played, continuedAt } = await play(
-      "[[navigate menu to settings using fade over 2s wait]]",
+      "[[open menu to settings using fade over 2s wait]]",
       ["pause"],
       30,
       false,
@@ -164,7 +164,7 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
   });
 
   test("the departing half plays and ends before the arriving half starts", async () => {
-    const { played } = await play("[[navigate menu to settings using fade over 2s wait]]", ["pause"]);
+    const { played } = await play("[[open menu to settings using fade over 2s wait]]", ["pause"]);
     expect(played.map((p) => p.names)).toEqual([["fadeout"], ["fadein"]]);
     const [departing, arriving] = played;
     expect(departing!.answeredAt).toBeGreaterThanOrEqual(2000);
@@ -217,9 +217,9 @@ end
     expect(ui.findIds("note")).toEqual([]);
   });
 
-  test("text after a `navigate … wait` starts typing when the switch has ended", async () => {
+  test("text after an `open … to … wait` starts typing when the switch has ended", async () => {
     const { motionEndedAt, firstLetterAt } = await play(
-      "[[navigate menu to settings using fade over 2s wait]] Hello.",
+      "[[open menu to settings using fade over 2s wait]] Hello.",
       ["pause"],
       70,
     );
