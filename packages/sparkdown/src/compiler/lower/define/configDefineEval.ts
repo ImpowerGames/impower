@@ -74,7 +74,7 @@ export type ConfigField =
       line: SourceSpan;
       value: ConfigValue;
     }
-  | { kind: "item"; line: SourceSpan; value: ConfigValue }
+  | { kind: "item"; line: SourceSpan; value: ConfigValue; misread?: true }
   | {
       kind: "pending";
       key: string;
@@ -361,23 +361,24 @@ function evaluateItemField(
   literalItems: boolean,
   defaults: unknown,
   evalCtx: EvaluateConfigContext,
-): void {
+): boolean {
   if (field.value.kind === "table") {
     arr.push(evaluate(field.value.fields, evalCtx, "", defaultItem(defaults), field.line).value);
     source.items.push(field.line);
     source.itemValues.push(null);
-    return;
+    return true;
   }
   const reading = literalItems ? "literal" : evalCtx.options.reading;
   const name = variableName(field.value.expr, reading);
   const resolved = evaluateScalarConfigValue(field.value, reading, defaultItem(defaults), evalCtx);
   if (!resolved.ok) {
     if (name) (source.unresolvedItems ??= []).push({ name: name[0]!.name, span: field.line });
-    return;
+    return name !== null;
   }
   arr.push(resolved.value);
   source.items.push(field.line);
   source.itemValues.push(field.value.span);
+  return true;
 }
 
 function evaluateNamedField(
@@ -454,12 +455,15 @@ function evaluate(
   const loose: LooseEntry[] = [];
   const source = newSource(containerLine);
   const literalItems = evalCtx.options.literalListKeys?.has(containerKey) ?? false;
+  const keyed = fields.some((field) => field.kind !== "item");
   let arr: unknown[] | null = null;
   for (const field of fields) {
     if (field.kind === "pending" || evalCtx.options.dropped?.has(field)) continue;
     if (field.kind === "item") {
-      arr = arr ?? [];
-      evaluateItemField(field, arr, source, literalItems, defaults, evalCtx);
+      if (keyed && field.misread) continue;
+      const items: unknown[] = arr ?? [];
+      const listed = evaluateItemField(field, items, source, literalItems, defaults, evalCtx);
+      if (listed || !keyed) arr = items;
     } else {
       evaluateNamedField(field, { obj, headers, loose, source }, defaults, evalCtx);
     }
