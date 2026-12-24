@@ -41,11 +41,17 @@ export const joinWordHolds = (into: Instructions, first: Instructions, second: I
   }
 };
 
+const openingPart = (list: readonly ImageInstruction[]): ReadonlySet<ImageInstruction> => {
+  const last = list.findLastIndex((event) => event.startsWithLine);
+  return new Set(list.filter((event, i) => event.startsWithLine || (event.control === "animate" && i < last)));
+};
+
 export const orderLineStart = (instructions: Instructions): void => {
   const lists = instructions.image;
   if (!lists) {
     return;
   }
+  const openings = new Map(Object.keys(lists).map((target) => [target, openingPart(ownList(lists, target))]));
   const order = instructions.imageOrder;
   if (order) {
     const next = new Map<string, number>();
@@ -54,12 +60,13 @@ export const orderLineStart = (instructions: Instructions): void => {
     for (const target of order) {
       const index = next.get(target) ?? 0;
       next.set(target, index + 1);
-      (lists[target]?.[index]?.startsWithLine ? opening : rest).push(target);
+      const event = lists[target]?.[index];
+      (event && openings.get(target)?.has(event) ? opening : rest).push(target);
     }
     instructions.imageOrder = [...opening, ...rest];
   }
-  for (const target of Object.keys(lists)) {
-    const list = ownList(lists, target) as ImageInstruction[];
-    list.splice(0, list.length, ...list.filter((e) => e.startsWithLine), ...list.filter((e) => !e.startsWithLine));
+  for (const [target, part] of openings) {
+    const list = ownList(lists, target);
+    list.splice(0, list.length, ...list.filter((e) => part.has(e)), ...list.filter((e) => !part.has(e)));
   }
 };
