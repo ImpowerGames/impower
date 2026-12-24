@@ -118,3 +118,53 @@ describe("a top-level function's name an arm declares, called in a closure after
     expect(play(scene(body, FUNCTION), context)).toEqual(plays("In.", "After global and global."));
   });
 });
+
+const FOUR_PLACES: [name: string, place: (lines: readonly string[]) => string[], lead: string[]][] = [
+  ["a scene", (lines) => [...lines], []],
+  ["a choice", (lines) => ["choose", "  + One", ...indented(lines, 4), "  + Two", "end"], ["One"]],
+  ["an `if`", (lines) => ["if true then", ...indented(lines), "end"], []],
+  ["a story alternator's arm", (lines) => ["cycle", "| Lead.", ...indented(lines), "| Second.", "end"], ["Lead."]],
+];
+
+const TAKEN: [name: string, top: string[], declared: string, use: string, expected: string][] = [
+  ["nothing else has the name", [], "local a = 1", "a", "1"],
+  ["a store has the name", ["store a = 5"], "local a = 1", "a", "5"],
+  ["a const has the name", ["const a = 5"], "local a = 1", "a", "5"],
+  ["a top-level function has the name", ["function g()", '  return "global"', "end"], 'local g = function() return "own" end', "g()", "global"],
+  ["a library has the name", [], 'local math = { abs = function() return "own" end }', "math.abs(-3)", "3"],
+];
+
+const BRACED = FOUR_PLACES.flatMap(([place, build, lead]) =>
+  TAKEN.map(([name, top, declared, use, expected]) => ({ title: `${place}, where ${name}`, top, build, lead, declared, use, expected })),
+);
+
+describe("a local declared in an alternator in braces on a dialogue line, as it is read today (I-4024)", () => {
+  test.for(BRACED)("by a closure after the alternator, in $title", ({ top, build, lead, declared, use, expected }, context) => {
+    const body = build([`Shown {cycle | ${declared} 1 | 2 end} here.`, `& f = function() return ${use} end`, "After {tostring(f())}."]);
+    expect(playPicking(scene(body, ["store f = nil", ...top]), [0], context)).toEqual(plays(...lead, "Shown 1 here.", `After ${expected}.`));
+  });
+
+  test.for(BRACED)("by a closure in the arm that declares it, in $title", ({ top, build, lead, declared, use, expected }, context) => {
+    const body = build([`Shown {cycle | ${declared} (function() return ${use} end)() | 2 end} here.`]);
+    expect(playPicking(scene(body, ["store f = nil", ...top]), [0], context)).toEqual(plays(...lead, `Shown ${expected} here.`));
+  });
+
+  const OWN_MATH = 'local math = { abs = function() return "own" end }';
+
+  test.for(FOUR_PLACES)("by a direct call after the alternator, which reaches the library, in %s", ([, build, lead], context) => {
+    const body = build([`Shown {cycle | ${OWN_MATH} 1 | 2 end} here.`, "After {math.abs(-3)} and {math.pi > 3}."]);
+    expect(playPicking(scene(body), [0], context)).toEqual(plays(...lead, "Shown 1 here.", "After 3 and true."));
+  });
+
+  test.for(FOUR_PLACES)("by a direct call in the arm that declares it, which reaches the library, in %s", ([, build, lead], context) => {
+    const body = build([`Shown {cycle | ${OWN_MATH} math.abs(-3) | 2 end} here.`]);
+    expect(playPicking(scene(body), [0], context)).toEqual(plays(...lead, "Shown 3 here."));
+  });
+});
+
+describe("an alternator that gives a statement its value ends its arms' locals (I-1468)", () => {
+  test.for(FOUR_PLACES)("in %s", ([, build, lead], context) => {
+    const body = build(["& local v = cycle | local a = 1 (function() return a end)() | 2 end", closure, "After {v} and {f()}."]);
+    expect(playPicking(scene(body, ["store f = nil", "store a = 5"]), [0], context)).toEqual(plays(...lead, "After 1 and 5."));
+  });
+});

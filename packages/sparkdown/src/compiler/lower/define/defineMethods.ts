@@ -109,7 +109,7 @@ export function lowerDefineMethod(
   const upvals = freeVariables(params, reading?.unit.root ?? null, ctx, {
     node,
     defineReads: atTopLevel ? defineReads : undefined,
-    inFlowDefine: atTopLevel,
+    outsideFunction: atTopLevel,
   }).filter((n) => n !== "self");
   recordCaptureRead(ctx, upvals);
   const finalArgs: Argument[] = [

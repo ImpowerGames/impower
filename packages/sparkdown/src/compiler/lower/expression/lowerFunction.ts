@@ -325,7 +325,7 @@ interface FreeVarState {
   ctx: LowerContext;
   bodyLocalReads?: BodyLocalRead[];
   unscoped: boolean;
-  inFlowDefine: boolean;
+  outsideFunction: boolean;
 }
 
 function isShadowedLocal(name: string, ctx: LowerContext): boolean {
@@ -352,7 +352,7 @@ function recordFreeReadAt(
       state.bodyLocalsSeen.add(name);
       const answer = declared ?? bodyLocalAnswer(name, at, state.ctx);
       state.bodyLocalReads?.push({ name, answer });
-      takenByLocal = !state.inFlowDefine && mayAnswerDeclaration(answer);
+      takenByLocal = !state.outsideFunction && mayAnswerDeclaration(answer);
     }
     if (!shadowed && !readsLocal && !takenByLocal) {
       if (state.ctx.globalCallableNames?.has(name)) return;
@@ -429,13 +429,13 @@ export function freeVariables(
     bodyLocalReads,
     node,
     defineReads,
-    inFlowDefine = false,
+    outsideFunction = false,
     unscoped = false,
   }: {
     bodyLocalReads?: BodyLocalRead[];
     node?: SyntaxNode | null;
     defineReads?: string[];
-    inFlowDefine?: boolean;
+    outsideFunction?: boolean;
     unscoped?: boolean;
   } = {},
 ): string[] {
@@ -463,7 +463,7 @@ export function freeVariables(
     ctx,
     bodyLocalReads,
     unscoped,
-    inFlowDefine,
+    outsideFunction,
   };
   const readNames = (inner: AstNode): boolean => {
     if (inner instanceof AstExprGlobal) {

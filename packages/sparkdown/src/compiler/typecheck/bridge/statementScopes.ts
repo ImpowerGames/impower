@@ -342,7 +342,8 @@ export function readArmScopes<P>(
       if (holdsLabel(child)) labels.push(child.from - from);
       if (isOwnStatement(child, text)) entries.push({ kind: "statement", at: child.from - from, part: partOf(child) });
       else if (isAlternator(child)) entries.push(...readArmScopes(child, from, text, partOf, labels));
-      else if (!isFunctionValue(child)) readWithin(child);
+      else if (isDialogue(child) || isFunctionValue(child)) continue;
+      else readWithin(child);
     }
   };
   readWithin(alternator);
