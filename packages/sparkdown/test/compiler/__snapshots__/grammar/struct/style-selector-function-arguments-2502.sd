@@ -1,0 +1,41 @@
+define style.card {
+  (@nth_child(2n of icon, note>badge)) {
+    color = "red"
+  }
+  (@nth_last_child(odd)) {
+    color = "red"
+  }
+  (@nth_child(1 of @hovered)) {
+    color = "red"
+  }
+  (@host(icon)) {
+    color = "red"
+  }
+  (@host_context(panel)) {
+    color = "red"
+  }
+  (@is(icon, note)) {
+    color = "red"
+  }
+  (@nth_child_x(1)) {
+    color = "red"
+  }
+  (@nth_child(2n of item.big, icon)) {
+    color = "red"
+  }
+  (@is(item.big, icon)) {
+    color = "red"
+  }
+  (@is(#title=blue, card)) {
+    color = "red"
+  }
+  (@is(#title=blue\,icon)) {
+    color = "red"
+  }
+  (@is(#title=blue\\, card)) {
+    color = "red"
+  }
+  (@is(#title=blue\2c icon, card)) {
+    color = "red"
+  }
+}

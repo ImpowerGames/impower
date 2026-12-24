@@ -1,5 +1,5 @@
-import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
-import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type Tree } from "@lezer/common";
 import { DocumentLink } from "vscode-languageserver";
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
@@ -23,7 +23,7 @@ export const getDocumentLinks = (
       const text = document.getText(range);
       result.push({
         range,
-        target: workspace.resolve(document.uri, text),
+        target: workspace.resolveRun(document.uri, text),
       });
       cur.next();
     }

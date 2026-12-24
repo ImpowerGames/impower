@@ -1,0 +1,49 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "VariableAssignment",
+          "kind": "reassign",
+          "name": "opts",
+          "expression": {
+            "type": "ObjectExpression",
+            "entries": [
+              {
+                "key": "color",
+                "value": {
+                  "type": "StringExpression",
+                  "content": [
+                    "red"
+                  ]
+                }
+              },
+              {
+                "key": "count",
+                "value": {
+                  "type": "NumberExpression",
+                  "value": 3,
+                  "subtype": "int"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
+
+{}

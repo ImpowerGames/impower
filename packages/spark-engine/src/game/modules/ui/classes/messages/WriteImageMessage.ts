@@ -1,61 +1,94 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
+import type { MorphMotion } from "@impower/sparkdown/src/morph/motion";
+import type { MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
+import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import type { Animation } from "../../types/Animation";
 
-/**
- * [D15] A single image event, with all engine-context-dependent values already
- * resolved by the engine so the renderer needs no access to the `image` /
- * `layered_image` / `filtered_image` / `animation` / `ease` / `transition`
- * context.
- *
- * Mirrors the relationship `getRevealAnimation` has to text: the engine still
- * owns the context lookups (`getBackgroundImageFromString`,
- * `getAnimationDefinition`, transition resolution) — it just ships the resolved
- * CSS strings + `Animation` objects instead of pre-built DOM + per-element
- * `ui/create`/`ui/animate`/`ui/destroy`.
- */
+export const HIDDEN_MASK_IMAGE = "linear-gradient(transparent, transparent)";
+
+export const pictureStyleValue = (property: string, background: string): string =>
+  property === "mask_image" && cssList(background).every((layer) => layer === "" || layer === "none")
+    ? HIDDEN_MASK_IMAGE
+    : background;
+
+export interface PictureFraming {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface PictureTravel {
+  framing?: PictureFraming;
+  timing: { delay: string; duration: string; easing: string };
+}
+
+export type LineAnimation = Animation & { arm?: string; releases?: "opacity"; hides?: true };
+
 export interface WriteImageInstruction {
   control: "show" | "hide" | "animate";
-  /**
-   * Animations to play on the *target wrapper element* itself (the structural
-   * `backdrop`/`portrait`/… element). Carries the first-content-reveal `show`
-   * for content events and the show/hide/animate for layer-visibility events.
-   */
-  targetAnimations?: Animation[];
-  /**
-   * Transition "also-affected" elements: a class selector → animations to play
-   * on every matching element (resolved consumer-side via the same target
-   * lookup, since these arbitrary classes are not the write's own target).
-   */
-  affected?: { target: string; animations: Animation[] }[];
-  /**
-   * When the event carries assets, the resolved content layer to realize. The
-   * engine resolves the background/mask CSS + the first `img` src; the consumer
-   * builds an `instance` span (+ child `object` img) under each `image` content
-   * element (filling `background_image`) and each `mask` content element
-   * (filling `mask_image`) — the resolved value is identical for both, so only
-   * the target CSS property differs, which the consumer picks per element kind.
-   */
+  place?: "hold" | "take";
+  framing?: PictureFraming;
+  travel?: PictureTravel;
+  targetAnimations?: LineAnimation[];
+  arrivals?: { element: string; id: number }[];
   content?: {
-    /** Resolved CSS value (e.g. `url("a"), url("b")`), reversed-and-joined. */
     background: string;
-    /** Space-separated asset names, set as the `image` attribute. */
     imageNames: string;
-    /** First resolved image src for the child `<img class="object">`, if any. */
     src?: string;
-    /** Every fetched src the layer paints, in the order the assets name them:
-     *  the keys the page keeps resident for as long as the layer is on
-     *  screen. */
     srcs: string[];
-    /** Reveal/animate animation for the new layer (control: show | animate). */
-    enterAnimation?: Animation;
-    /** Hide animation for the new layer (control: hide). */
-    exitAnimation?: Animation;
-    /**
-     * Hide animation played on the *previous* layers of this content element
-     * before they are destroyed (the crossfade, control: show).
-     */
-    previousHideAnimation?: Animation;
+    sources?: string[];
+    video?: {
+      src: string;
+      loop: boolean;
+      muted: boolean;
+      mixer: string;
+      mixerGain: number;
+      preview?: boolean;
+    };
+    enterAnimations?: Animation[];
+    exitAnimations?: Animation[];
+    previousHideAnimations?: Animation[];
+    morph?: MorphImageContent;
+    pictures?: LayeredPicture[];
   };
+}
+
+export interface MorphPictureFile {
+  src: string;
+  name: string;
+  plays?: MorphPlay[];
+  layer?: number;
+}
+
+export type MorphPlay = Omit<MorphLayerPlay, "layer" | "picture">;
+
+export interface MorphPicture {
+  span: number;
+  files: MorphPictureFile[];
+}
+
+export interface LayeredPicture extends MorphPicture {
+  layer: number;
+  name?: string;
+  vector?: true;
+  sliced?: true;
+  start?: MorphPictureFile[];
+}
+
+export interface MorphLayerPlay {
+  layer: number;
+  picture?: MorphPicture;
+  ref: MorphRef;
+  morph: string;
+  timing: MorphTiming;
+  motion?: MorphMotion;
+  owner?: string;
+  definition: string;
+}
+
+export interface MorphImageContent {
+  plays: MorphLayerPlay[];
+  epoch: number;
 }
 
 export type WriteImageMethod = typeof WriteImageMessage.method;
@@ -64,11 +97,11 @@ export interface WriteImageParams {
   target: string;
   instructions: WriteImageInstruction[];
   instant: boolean;
-  /** When the beat this write belongs to starts, on the shared clock
-   *  (`sharedNow`, milliseconds). The page shows it that long after the
-   *  audio's output latency. Absent for writes that start when the page
-   *  handles them. */
   time?: number;
+  elements?: string[];
+  reportsExit?: boolean;
+  bends?: boolean;
+  startsWithLine?: true;
 }
 
 export class WriteImageMessage {

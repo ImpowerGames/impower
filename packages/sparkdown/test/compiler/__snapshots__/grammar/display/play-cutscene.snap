@@ -1,0 +1,246 @@
+sparkdown [0..157]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ ImageLine [12..28]
+ │   ├─ ImageLine_c1 [12..14]
+ │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   ├─ ImageLine_c2 [14..28]
+ │   │   └─ ImageCommand [14..28]
+ │   │       ├─ ImageCommand_begin [14..16]
+ │   │       │   ├─ ImageCommand_begin_c1 [14..16]
+ │   │       │   │   └─ ImageBeginMark [14..16]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 16
+ │   │       ├─ ImageCommand_content [16..26]
+ │   │       │   └─ ImageCommandContent [16..26]
+ │   │       │       └─ ImageCommandContent_c1 [16..26]
+ │   │       │           └─ ImageCommandControlled [16..26]
+ │   │       │               ├─ ImageCommandControlled_c1 [16..20]
+ │   │       │               │   └─ AssetCommandControl [16..20]: "play"
+ │   │       │               ├─ ImageCommandControlled_c2 [20..21]
+ │   │       │               │   └─ RequiredWhitespace [20..21]: " "
+ │   │       │               ├─ ImageCommandControlled_c3 [21..26]
+ │   │       │               │   └─ AssetCommandTarget [21..26]: "intro"
+ │   │       │               ├─ ImageCommandControlled_c4 26
+ │   │       │               ├─ ImageCommandControlled_c5 26
+ │   │       │               ├─ ImageCommandControlled_c6 26
+ │   │       │               └─ ImageCommandControlled_c7 26
+ │   │       └─ ImageCommand_end [26..28]
+ │   │           ├─ ImageCommand_end_c1 26
+ │   │           ├─ ImageCommand_end_c2 [26..28]
+ │   │           │   └─ ImageEndMark [26..28]: "]]"
+ │   │           └─ ImageCommand_end_c3 28
+ │   │               └─ ImageCommand_end_c3 28
+ │   │                   └─ OptionalWhitespace 28
+ │   └─ ImageLine_c3 28
+ ├─ Newline [28..29]: "\n"
+ ├─ ImageLine [29..50]
+ │   ├─ ImageLine_c1 [29..31]
+ │   │   └─ OptionalWhitespace [29..31]: "  "
+ │   ├─ ImageLine_c2 [31..50]
+ │   │   └─ ImageCommand [31..50]
+ │   │       ├─ ImageCommand_begin [31..33]
+ │   │       │   ├─ ImageCommand_begin_c1 [31..33]
+ │   │       │   │   └─ ImageBeginMark [31..33]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 33
+ │   │       ├─ ImageCommand_content [33..48]
+ │   │       │   └─ ImageCommandContent [33..48]
+ │   │       │       └─ ImageCommandContent_c1 [33..48]
+ │   │       │           └─ ImageCommandControlled [33..48]
+ │   │       │               ├─ ImageCommandControlled_c1 [33..37]
+ │   │       │               │   └─ AssetCommandControl [33..37]: "play"
+ │   │       │               ├─ ImageCommandControlled_c2 [37..38]
+ │   │       │               │   └─ RequiredWhitespace [37..38]: " "
+ │   │       │               ├─ ImageCommandControlled_c3 [38..43]
+ │   │       │               │   └─ AssetCommandTarget [38..43]: "intro"
+ │   │       │               ├─ ImageCommandControlled_c4 43
+ │   │       │               ├─ ImageCommandControlled_c5 [43..48]
+ │   │       │               │   ├─ AssetCommandSeparator [43..44]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [43..44]
+ │   │       │               │   │       └─ RequiredWhitespace [43..44]: " "
+ │   │       │               │   └─ AssetCommandBareClause [44..48]
+ │   │       │               │       ├─ AssetCommandBareClause_c1 [44..48]
+ │   │       │               │       │   └─ AssetCommandClauseKeyword [44..48]: "loop"
+ │   │       │               │       └─ AssetCommandBareClause_c2 48
+ │   │       │               ├─ ImageCommandControlled_c6 48
+ │   │       │               └─ ImageCommandControlled_c7 48
+ │   │       └─ ImageCommand_end [48..50]
+ │   │           ├─ ImageCommand_end_c1 48
+ │   │           ├─ ImageCommand_end_c2 [48..50]
+ │   │           │   └─ ImageEndMark [48..50]: "]]"
+ │   │           └─ ImageCommand_end_c3 50
+ │   │               └─ ImageCommand_end_c3 50
+ │   │                   └─ OptionalWhitespace 50
+ │   └─ ImageLine_c3 50
+ ├─ Newline [50..51]: "\n"
+ ├─ ImageLine [51..78]
+ │   ├─ ImageLine_c1 [51..53]
+ │   │   └─ OptionalWhitespace [51..53]: "  "
+ │   ├─ ImageLine_c2 [53..78]
+ │   │   └─ ImageCommand [53..78]
+ │   │       ├─ ImageCommand_begin [53..55]
+ │   │       │   ├─ ImageCommand_begin_c1 [53..55]
+ │   │       │   │   └─ ImageBeginMark [53..55]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 55
+ │   │       ├─ ImageCommand_content [55..76]
+ │   │       │   └─ ImageCommandContent [55..76]
+ │   │       │       └─ ImageCommandContent_c1 [55..76]
+ │   │       │           └─ ImageCommandControlled [55..76]
+ │   │       │               ├─ ImageCommandControlled_c1 [55..59]
+ │   │       │               │   └─ AssetCommandControl [55..59]: "play"
+ │   │       │               ├─ ImageCommandControlled_c2 [59..60]
+ │   │       │               │   └─ RequiredWhitespace [59..60]: " "
+ │   │       │               ├─ ImageCommandControlled_c3 [60..65]
+ │   │       │               │   └─ AssetCommandTarget [60..65]: "intro"
+ │   │       │               ├─ ImageCommandControlled_c4 65
+ │   │       │               ├─ ImageCommandControlled_c5 [65..76]
+ │   │       │               │   ├─ AssetCommandSeparator [65..66]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [65..66]
+ │   │       │               │   │       └─ RequiredWhitespace [65..66]: " "
+ │   │       │               │   └─ AssetCommandValueClause [66..76]
+ │   │       │               │       ├─ AssetCommandValueClause_c1 [66..71]
+ │   │       │               │       │   └─ AssetCommandClauseKeyword [66..71]: "using"
+ │   │       │               │       ├─ AssetCommandValueClause_c2 [71..72]
+ │   │       │               │       │   └─ RequiredWhitespace [71..72]: " "
+ │   │       │               │       └─ AssetCommandValueClause_c3 [72..76]
+ │   │       │               │           └─ AssetCommandClauseValue [72..76]
+ │   │       │               │               └─ AssetCommandClauseValue_c1 [72..76]
+ │   │       │               │                   └─ NameValue [72..76]: "fade"
+ │   │       │               ├─ ImageCommandControlled_c6 76
+ │   │       │               └─ ImageCommandControlled_c7 76
+ │   │       └─ ImageCommand_end [76..78]
+ │   │           ├─ ImageCommand_end_c1 76
+ │   │           ├─ ImageCommand_end_c2 [76..78]
+ │   │           │   └─ ImageEndMark [76..78]: "]]"
+ │   │           └─ ImageCommand_end_c3 78
+ │   │               └─ ImageCommand_end_c3 78
+ │   │                   └─ OptionalWhitespace 78
+ │   └─ ImageLine_c3 78
+ ├─ Newline [78..79]: "\n"
+ ├─ ImageLine [79..124]
+ │   ├─ ImageLine_c1 [79..81]
+ │   │   └─ OptionalWhitespace [79..81]: "  "
+ │   ├─ ImageLine_c2 [81..124]
+ │   │   └─ ImageCommand [81..124]
+ │   │       ├─ ImageCommand_begin [81..83]
+ │   │       │   ├─ ImageCommand_begin_c1 [81..83]
+ │   │       │   │   └─ ImageBeginMark [81..83]: "[["
+ │   │       │   └─ ImageCommand_begin_c2 83
+ │   │       ├─ ImageCommand_content [83..122]
+ │   │       │   └─ ImageCommandContent [83..122]
+ │   │       │       └─ ImageCommandContent_c1 [83..122]
+ │   │       │           └─ ImageCommandControlled [83..122]
+ │   │       │               ├─ ImageCommandControlled_c1 [83..87]
+ │   │       │               │   └─ AssetCommandControl [83..87]: "play"
+ │   │       │               ├─ ImageCommandControlled_c2 [87..88]
+ │   │       │               │   └─ RequiredWhitespace [87..88]: " "
+ │   │       │               ├─ ImageCommandControlled_c3 [88..93]
+ │   │       │               │   └─ AssetCommandTarget [88..93]: "intro"
+ │   │       │               ├─ ImageCommandControlled_c4 93
+ │   │       │               ├─ ImageCommandControlled_c5 [93..122]
+ │   │       │               │   ├─ AssetCommandSeparator [93..94]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [93..94]
+ │   │       │               │   │       └─ RequiredWhitespace [93..94]: " "
+ │   │       │               │   ├─ AssetCommandBareClause [94..99]
+ │   │       │               │   │   ├─ AssetCommandBareClause_c1 [94..98]
+ │   │       │               │   │   │   └─ AssetCommandClauseKeyword [94..98]: "loop"
+ │   │       │               │   │   └─ AssetCommandBareClause_c2 [98..99]
+ │   │       │               │   │       └─ RequiredWhitespace [98..99]: " "
+ │   │       │               │   ├─ AssetCommandBareClause [99..104]
+ │   │       │               │   │   ├─ AssetCommandBareClause_c1 [99..103]
+ │   │       │               │   │   │   └─ AssetCommandClauseKeyword [99..103]: "mute"
+ │   │       │               │   │   └─ AssetCommandBareClause_c2 [103..104]
+ │   │       │               │   │       └─ RequiredWhitespace [103..104]: " "
+ │   │       │               │   ├─ AssetCommandValueClause [104..114]
+ │   │       │               │   │   ├─ AssetCommandValueClause_c1 [104..109]
+ │   │       │               │   │   │   └─ AssetCommandClauseKeyword [104..109]: "using"
+ │   │       │               │   │   ├─ AssetCommandValueClause_c2 [109..110]
+ │   │       │               │   │   │   └─ RequiredWhitespace [109..110]: " "
+ │   │       │               │   │   └─ AssetCommandValueClause_c3 [110..114]
+ │   │       │               │   │       └─ AssetCommandClauseValue [110..114]
+ │   │       │               │   │           └─ AssetCommandClauseValue_c1 [110..114]
+ │   │       │               │   │               └─ NameValue [110..114]: "fade"
+ │   │       │               │   ├─ AssetCommandSeparator [114..115]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [114..115]
+ │   │       │               │   │       └─ RequiredWhitespace [114..115]: " "
+ │   │       │               │   └─ AssetCommandValueClause [115..122]
+ │   │       │               │       ├─ AssetCommandValueClause_c1 [115..119]
+ │   │       │               │       │   └─ AssetCommandClauseKeyword [115..119]: "over"
+ │   │       │               │       ├─ AssetCommandValueClause_c2 [119..120]
+ │   │       │               │       │   └─ RequiredWhitespace [119..120]: " "
+ │   │       │               │       └─ AssetCommandValueClause_c3 [120..122]
+ │   │       │               │           └─ AssetCommandClauseValue [120..122]
+ │   │       │               │               └─ AssetCommandClauseValue_c1 [120..122]
+ │   │       │               │                   └─ TimeValue [120..122]
+ │   │       │               │                       ├─ TimeValue_c1 [120..121]: "1"
+ │   │       │               │                       └─ TimeValue_c2 [121..122]: "s"
+ │   │       │               ├─ ImageCommandControlled_c6 122
+ │   │       │               └─ ImageCommandControlled_c7 122
+ │   │       └─ ImageCommand_end [122..124]
+ │   │           ├─ ImageCommand_end_c1 122
+ │   │           ├─ ImageCommand_end_c2 [122..124]
+ │   │           │   └─ ImageEndMark [122..124]: "]]"
+ │   │           └─ ImageCommand_end_c3 124
+ │   │               └─ ImageCommand_end_c3 124
+ │   │                   └─ OptionalWhitespace 124
+ │   └─ ImageLine_c3 124
+ ├─ Newline [124..125]: "\n"
+ ├─ AudioLine [125..152]
+ │   ├─ AudioLine_c1 [125..127]
+ │   │   └─ OptionalWhitespace [125..127]: "  "
+ │   ├─ AudioLine_c2 [127..152]
+ │   │   └─ AudioCommand [127..152]
+ │   │       ├─ AudioCommand_begin [127..129]
+ │   │       │   ├─ AudioCommand_begin_c1 [127..129]
+ │   │       │   │   └─ AudioBeginMark [127..129]: "(("
+ │   │       │   └─ AudioCommand_begin_c2 129
+ │   │       ├─ AudioCommand_content [129..150]
+ │   │       │   └─ AudioCommandContent [129..150]
+ │   │       │       └─ AudioCommandContent_c1 [129..150]
+ │   │       │           └─ AudioCommandControlled [129..150]
+ │   │       │               ├─ AudioCommandControlled_c1 [129..133]
+ │   │       │               │   └─ AssetCommandControl [129..133]: "play"
+ │   │       │               ├─ AudioCommandControlled_c2 [133..134]
+ │   │       │               │   └─ RequiredWhitespace [133..134]: " "
+ │   │       │               ├─ AudioCommandControlled_c3 [134..139]
+ │   │       │               │   └─ AssetCommandTarget [134..139]: "music"
+ │   │       │               ├─ AudioCommandControlled_c4 [139..145]
+ │   │       │               │   ├─ AssetCommandSeparator [139..140]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [139..140]
+ │   │       │               │   │       └─ RequiredWhitespace [139..140]: " "
+ │   │       │               │   └─ AssetCommandName [140..145]
+ │   │       │               │       └─ AssetCommandName_c1 [140..145]
+ │   │       │               │           └─ AssetCommandFileName [140..145]: "theme"
+ │   │       │               ├─ AudioCommandControlled_c5 [145..150]
+ │   │       │               │   ├─ AssetCommandSeparator [145..146]
+ │   │       │               │   │   └─ AssetCommandSeparator_c1 [145..146]
+ │   │       │               │   │       └─ RequiredWhitespace [145..146]: " "
+ │   │       │               │   └─ AssetCommandBareClause [146..150]
+ │   │       │               │       ├─ AssetCommandBareClause_c1 [146..150]
+ │   │       │               │       │   └─ AssetCommandClauseKeyword [146..150]: "loop"
+ │   │       │               │       └─ AssetCommandBareClause_c2 150
+ │   │       │               ├─ AudioCommandControlled_c6 150
+ │   │       │               └─ AudioCommandControlled_c7 150
+ │   │       └─ AudioCommand_end [150..152]
+ │   │           ├─ AudioCommand_end_c1 150
+ │   │           ├─ AudioCommand_end_c2 [150..152]
+ │   │           │   └─ AudioEndMark [150..152]: "))"
+ │   │           └─ AudioCommand_end_c3 152
+ │   │               └─ AudioCommand_end_c3 152
+ │   │                   └─ OptionalWhitespace 152
+ │   └─ AudioLine_c3 152
+ ├─ Newline [152..153]: "\n"
+ ├─ LuauEndKeyword [153..156]: "end"
+ └─ Newline [156..157]: "\n"

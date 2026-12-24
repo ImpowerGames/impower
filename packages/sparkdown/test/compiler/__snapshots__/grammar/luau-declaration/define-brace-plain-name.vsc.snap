@@ -1,0 +1,54 @@
+text.source.sparkdown [0..75]
+ ├─ meta.function.luau [0..13]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.luau [7..11]: "Lamp"
+ │   ├─ punctuation.whitespace.extra.sd [11..12]: " "
+ │   └─ meta.embedded.block.luau [12..13]
+ │       └─ punctuation.definition.template-expression.begin.sd [12..13]: "{"
+ ├─ Newline [13..14]: "\n"
+ ├─ meta.function.luau [14..27]
+ │   └─ meta.embedded.block.luau [14..27]
+ │       ├─ punctuation.whitespace.optional.sd [14..16]: "  "
+ │       ├─ variable.other.readwrite.luau [16..19]: "lit"
+ │       ├─ punctuation.whitespace.optional.sd [19..20]: " "
+ │       ├─ keyword.operator.assignment.luau [20..21]: "="
+ │       ├─ punctuation.whitespace.optional.sd [21..22]: " "
+ │       └─ constant.language.boolean.luau [22..27]: "false"
+ ├─ Newline [27..28]: "\n"
+ ├─ meta.function.luau [28..38]
+ │   └─ meta.embedded.block.luau [28..38]
+ │       └─ meta.function.luau [28..38]
+ │           ├─ punctuation.whitespace.optional.sd [28..30]: "  "
+ │           ├─ entity.name.function.luau [30..36]: "toggle"
+ │           └─ meta.parameter.luau [36..38]
+ │               ├─ punctuation.definition.template-expression.begin.sd [36..37]: "("
+ │               └─ punctuation.definition.template-expression.end.sd [37..38]: ")"
+ ├─ Newline [38..39]: "\n"
+ ├─ meta.function.luau [39..66]
+ │   └─ meta.embedded.block.luau [39..66]
+ │       └─ meta.function.luau [39..66]
+ │           ├─ punctuation.whitespace.optional.sd [39..43]: "    "
+ │           ├─ variable.language.self.luau [43..47]: "self"
+ │           ├─ meta.template.expression.accessor.sd [47..48]: "."
+ │           ├─ variable.other.property.luau [48..51]: "lit"
+ │           ├─ punctuation.whitespace.optional.sd [51..52]: " "
+ │           ├─ keyword.operator.assignment.luau [52..53]: "="
+ │           ├─ punctuation.whitespace.optional.sd [53..54]: " "
+ │           ├─ keyword.operator.logical.luau [54..57]
+ │           │   └─ keyword.operator.wordlike.luau [54..57]: "not"
+ │           ├─ punctuation.whitespace.optional.sd [57..58]: " "
+ │           ├─ variable.language.self.luau [58..62]: "self"
+ │           ├─ meta.template.expression.accessor.sd [62..63]: "."
+ │           └─ variable.other.property.luau [63..66]: "lit"
+ ├─ Newline [66..67]: "\n"
+ ├─ meta.function.luau [67..72]
+ │   └─ meta.embedded.block.luau [67..72]
+ │       └─ meta.function.luau [67..72]
+ │           ├─ punctuation.whitespace.optional.sd [67..69]: "  "
+ │           └─ keyword.control.end.luau [69..72]: "end"
+ ├─ Newline [72..73]: "\n"
+ ├─ meta.function.luau [73..74]
+ │   └─ meta.embedded.block.luau [73..74]
+ │       └─ punctuation.definition.template-expression.end.sd [73..74]: "}"
+ └─ Newline [74..75]: "\n"

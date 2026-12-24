@@ -1,0 +1,3 @@
+scene start
+  {outer = {inner = 42}}
+end

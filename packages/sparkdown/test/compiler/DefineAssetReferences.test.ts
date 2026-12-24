@@ -1,0 +1,522 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import type { File } from "../../src/compiler/types/programTypes";
+
+const uri = "file:///project/main.sd";
+const asset = (path: string, type = "image"): File => ({
+  uri: `file:///project/assets/${path}`,
+  type,
+  name: path.split("/").at(-1)!.replace(/\.[^.]+$/, ""),
+  ext: path.split(".").at(-1)!,
+  src: `/file:/local/assets/${path}`,
+});
+const compilerFor = (text: string, files: File[] = []) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      { uri, name: "main", type: "script", ext: "sd", text, version: 1, languageId: "sparkdown" },
+      ...files,
+    ],
+  });
+  return compiler;
+};
+const compile = (lines: string[], files: File[] = []) =>
+  compilerFor(lines.join("\n"), files).compile({ textDocument: { uri } }).program;
+const warnings = (program: ReturnType<typeof compile>) =>
+  (program.diagnostics?.[uri] ?? []).map((d) => ({
+    message: typeof d.message === "string" ? d.message : d.message.value,
+    line: d.range.start.line,
+    from: d.range.start.character,
+    to: d.range.end.character,
+  }));
+const missing = (program: ReturnType<typeof compile>) =>
+  warnings(program).filter((w) => w.message.startsWith("Cannot find"));
+
+describe("asset references in define bodies", () => {
+  it("accepts a bare name of a declared image and filtered image (#1594)", () => {
+    const program = compile([
+      "First beat.",
+      "",
+      "define image.source {",
+      '  src = "https://example.com/a.svg"',
+      "}",
+      "",
+      "define filteredimage.warm {",
+      "  image = source",
+      "}",
+      "",
+      "define filteredimage.portrait {",
+      "  image = warm",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([]);
+  });
+
+  it("accepts a bare name of an image file and of a layered image", () => {
+    const program = compile(
+      [
+        "First beat.",
+        "",
+        "define layeredimage.stack {",
+        "  assets = { backdrop }",
+        "}",
+        "",
+        "define filteredimage.warm {",
+        "  image = backdrop",
+        "}",
+        "",
+        "define filteredimage.stacked {",
+        "  image = stack",
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program)).toEqual([]);
+  });
+
+  it("accepts the bare names of a circular pair, which the cycle check reports", () => {
+    const program = compile([
+      "First beat.",
+      "",
+      "define filteredimage.loop_a {",
+      "  image = loop_b",
+      "}",
+      "",
+      "define filteredimage.loop_b {",
+      "  image = loop_a",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([]);
+  });
+
+  it("keeps the warning on a bare name declared nowhere", () => {
+    const program = compile([
+      "First beat.",
+      "",
+      "define filteredimage.warm {",
+      "  image = does_not_exist_anywhere",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find variable named `does_not_exist_anywhere`", line: 3, from: 10, to: 33 },
+    ]);
+  });
+
+  it("warns on a typed reference to an undeclared look (#1593)", () => {
+    const program = compile([
+      "First beat.",
+      "",
+      "define filteredimage.warm {",
+      "  image = filteredimage.missing",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find filteredimage named `missing`", line: 3, from: 24, to: 31 },
+    ]);
+  });
+
+  it("warns on a typed reference to an undeclared image or layered image", () => {
+    const program = compile([
+      "First beat.",
+      "",
+      "define filteredimage.warm {",
+      "  image = image.missing",
+      "}",
+      "",
+      "define filteredimage.cool {",
+      "  image = layeredimage.missing",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find image named `missing`", line: 3, from: 16, to: 23 },
+      { message: "Cannot find layeredimage named `missing`", line: 7, from: 23, to: 30 },
+    ]);
+  });
+
+  it("warns on a typed reference whose name is declared only as another type", () => {
+    const program = compile(
+      [
+        "First beat.",
+        "",
+        "define filteredimage.warm {",
+        "  image = filteredimage.backdrop",
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program)).toEqual([
+      { message: "Cannot find filteredimage named `backdrop`", line: 3, from: 24, to: 32 },
+    ]);
+  });
+
+  it("accepts typed references to declared assets of each type", () => {
+    const program = compile(
+      [
+        "First beat.",
+        "",
+        "define layeredimage.stack {",
+        "  assets = { backdrop }",
+        "}",
+        "",
+        "define filteredimage.warm {",
+        "  image = image.backdrop",
+        "}",
+        "",
+        "define filteredimage.cool {",
+        "  image = filteredimage.warm",
+        "}",
+        "",
+        "define filteredimage.stacked {",
+        "  image = layeredimage.stack",
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program)).toEqual([]);
+  });
+
+  it("warns on a parenthesized bare name declared nowhere (#1612)", () => {
+    const program = compile([
+      "First beat.",
+      "define filteredimage.a6 {",
+      "  image = (missing3)",
+      "}",
+      "define filteredimage.a7 {",
+      "  image = ((missing4))",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find variable named `missing3`", line: 2, from: 11, to: 19 },
+      { message: "Cannot find variable named `missing4`", line: 5, from: 12, to: 20 },
+    ]);
+  });
+
+  it("accepts a parenthesized bare name of a declared asset", () => {
+    const program = compile(
+      [
+        "First beat.",
+        "define filteredimage.warm {",
+        "  image = (backdrop)",
+        "}",
+        "define filteredimage.cool {",
+        "  image = ((warm))",
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program)).toEqual([]);
+  });
+
+  it("checks a parenthesized typed reference", () => {
+    const program = compile(
+      [
+        "First beat.",
+        "define filteredimage.warm {",
+        "  image = (filteredimage.missing)",
+        "}",
+        "define filteredimage.cool {",
+        "  image = (image.backdrop)",
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program)).toEqual([
+      { message: "Cannot find filteredimage named `missing`", line: 2, from: 25, to: 32 },
+    ]);
+  });
+
+  it("checks a value whatever its key looks like", () => {
+    const program = compile(
+      [
+        "First beat.",
+        "define style.card {",
+        "  (image) = backdrop",
+        "  in = image.missing",
+        "  (mask) = filteredimage.missing",
+        "  shade =",
+        "    image.missing",
+        '  ["cover"] = image.missing',
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program).map((w) => [w.line, w.message])).toEqual([
+      [3, "Cannot find image named `missing`"],
+      [4, "Cannot find filteredimage named `missing`"],
+      [6, "Cannot find image named `missing`"],
+      [7, "Cannot find image named `missing`"],
+    ]);
+  });
+
+  it("warns on a typed name nothing supplies in a list, a table and a nested block (#3905)", () => {
+    const program = compile([
+      "define style.card {",
+      "  pictures = { image.missing }",
+      "  table = { mask = filteredimage.missing }",
+      "  layers { layeredimage.missing }",
+      "  direct = image.missing2",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find image named `missing`", line: 1, from: 21, to: 28 },
+      { message: "Cannot find filteredimage named `missing`", line: 2, from: 33, to: 40 },
+      { message: "Cannot find layeredimage named `missing`", line: 3, from: 24, to: 31 },
+      { message: "Cannot find image named `missing2`", line: 4, from: 17, to: 25 },
+    ]);
+  });
+
+  it("warns on a bare name declared nowhere in a list, a table and a nested block (#3908)", () => {
+    const program = compile([
+      "define helper {",
+      "  list = { missing1 }",
+      '  table = { a = missing2, ["b"] = (missing3) }',
+      "  deep = { { missing4 }, a = { b = missing5 } }",
+      "  layers {",
+      "    missing6",
+      "    { missing7 }",
+      "    c = missing8",
+      "  }",
+      "}",
+      "define layeredimage.stack {",
+      "  assets = { missing9 }",
+      "}",
+    ]);
+    const at = [
+      [1, 11],
+      [2, 16],
+      [2, 35],
+      [3, 13],
+      [3, 35],
+      [5, 4],
+      [6, 6],
+      [7, 8],
+      [11, 13],
+    ] as const;
+    expect(missing(program)).toEqual(
+      at.map(([line, from], index) => ({
+        message: `Cannot find variable named \`missing${index + 1}\``,
+        line,
+        from,
+        to: from + 8,
+      })),
+    );
+  });
+
+  it("accepts a nested bare name of a variable, a type and an asset of every kind", () => {
+    const program = compile(
+      [
+        "store hp = 1",
+        "define helper {",
+        "}",
+        "define layeredimage.stack {",
+        "  assets = { backdrop }",
+        "}",
+        "define filteredimage.warm {",
+        "  image = backdrop",
+        "}",
+        "define layeredaudio.mix {",
+        "  assets = { song, beep }",
+        "}",
+        "define synth.beep {",
+        "  volume = 1",
+        "}",
+        "define other {",
+        "  list = { hp, helper, backdrop, stack, warm, song, mix, beep, clip, face }",
+        "  table = { a = song, b = { c = backdrop } }",
+        "  layers {",
+        "    backdrop",
+        "    { d = mix }",
+        "  }",
+        "  sound = song",
+        "}",
+        "define style.card {",
+        "  pictures = { backdrop, song }",
+        "}",
+      ],
+      [
+        asset("backdrop.png"),
+        asset("song.mp3", "audio"),
+        asset("clip.mp4", "video"),
+        asset("face.ttf", "font"),
+      ],
+    );
+    expect(missing(program)).toEqual([]);
+  });
+
+  it("checks every entry however deep it sits", () => {
+    const program = compile(
+      [
+        "define layeredimage.stack {",
+        "  assets = { image.backdrop, image.gone1; (image.gone2) }",
+        "}",
+        "define style.card {",
+        "  hover {",
+        "    mask = image.gone3",
+        "    layeredimage.stack",
+        "    image.gone4",
+        "    { cover = filteredimage.gone5 }",
+        "  }",
+        "  table = {",
+        "    { image.gone6 },",
+        '    ["key"] = layeredimage.gone7,',
+        "    next =",
+        "      image.gone8,",
+        "  }",
+        "}",
+      ],
+      [asset("backdrop.png")],
+    );
+    expect(missing(program).map((w) => [w.line, w.message])).toEqual([
+      [1, "Cannot find image named `gone1`"],
+      [1, "Cannot find image named `gone2`"],
+      [5, "Cannot find image named `gone3`"],
+      [7, "Cannot find image named `gone4`"],
+      [8, "Cannot find filteredimage named `gone5`"],
+      [11, "Cannot find image named `gone6`"],
+      [12, "Cannot find layeredimage named `gone7`"],
+      [14, "Cannot find image named `gone8`"],
+    ]);
+  });
+
+  it("leaves a nested name that is not a whole value, or belongs to a local, alone", () => {
+    const program = compile([
+      "define helper {",
+      "  table = { x = image.gone or 1, 1 or image.gone }",
+      "  function pick()",
+      "    local image = { shade = 1 }",
+      "    local copy = { image.shade }",
+      "    return copy",
+      "  end",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([]);
+  });
+
+  it("warns once on a name declared nowhere beside a local's read (#1437)", () => {
+    const program = compile([
+      "function outer(v)",
+      "  define thing {",
+      "    n = { a = v, b = nowhere, c = { d = v + 1, e = absent } }",
+      "  }",
+      "  return thing.n",
+      "end",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find variable named `nowhere`", line: 2, from: 21, to: 28 },
+      { message: "Cannot find variable named `absent`", line: 2, from: 51, to: 57 },
+    ]);
+    const constant = compile([
+      "function outer(v)",
+      "  define thing {",
+      "    n = { a = v, b = nowhere }",
+      "  }",
+      "  return thing.n",
+      "end",
+    ]);
+    expect(missing(constant)).toEqual([
+      { message: "Cannot find variable named `nowhere`", line: 2, from: 21, to: 28 },
+    ]);
+  });
+
+  it("accepts `image.none` as no picture, and only for that kind", () => {
+    const program = compile([
+      "define layeredimage.empty {",
+      "  assets = { image.none }",
+      "}",
+      "define filteredimage.plain {",
+      "  image = image.none",
+      "}",
+      "define style.card {",
+      "  pictures = { filteredimage.none }",
+      "}",
+    ]);
+    expect(missing(program)).toEqual([
+      { message: "Cannot find filteredimage named `none`", line: 7, from: 29, to: 33 },
+    ]);
+  });
+
+  it("finds no missing picture in the builtins", () => {
+    const text = readFileSync(resolve(__dirname, "../../src/compiler/builtins/builtins.sd"), "utf8");
+    expect(
+      missing(compile([text])).filter((w) => /^Cannot find (layered|filtered)?image /.test(w.message)),
+    ).toEqual([]);
+  });
+
+  it("follows edits to the asset and to the reference across compiles", () => {
+    let text = [
+      "First beat.",
+      "",
+      "define filteredimage.warm {",
+      '  src = "https://example.com/a.svg"',
+      "}",
+      "",
+      "define filteredimage.portrait {",
+      "  image = warm",
+      "}",
+      "",
+      "define filteredimage.typed {",
+      "  image = filteredimage.warm",
+      "}",
+      "",
+      "define style.card {",
+      "  pictures = { filteredimage.warm }",
+      "}",
+      "",
+      "define layeredimage.stack {",
+      "  assets = { warm }",
+      "}",
+      "",
+      "Last beat.",
+    ].join("\n");
+    const compiler = compilerFor(text);
+    let version = 1;
+    const edit = (find: string, replace: string) => {
+      const offset = text.indexOf(find);
+      expect(offset, `"${find}" is in the text`).toBeGreaterThanOrEqual(0);
+      const position = (at: number) => {
+        const before = text.slice(0, at).split("\n");
+        return { line: before.length - 1, character: before.at(-1)!.length };
+      };
+      version += 1;
+      compiler.updateDocument({
+        textDocument: { uri, version },
+        contentChanges: [
+          { range: { start: position(offset), end: position(offset + find.length) }, text: replace },
+        ],
+      } as never);
+      text = text.slice(0, offset) + replace + text.slice(offset + find.length);
+      const incremental = missing(compiler.compile({ textDocument: { uri } }).program);
+      expect(incremental).toEqual(missing(compilerFor(text).compile({ textDocument: { uri } }).program));
+      return incremental;
+    };
+
+    expect(missing(compiler.compile({ textDocument: { uri } }).program)).toEqual([]);
+    expect(edit("Last beat.", "Last beat, edited.")).toEqual([]);
+    expect(edit("define filteredimage.warm {", "define filteredimage.warmer {")).toEqual([
+      { message: "Cannot find variable named `warm`", line: 7, from: 10, to: 14 },
+      { message: "Cannot find variable named `warm`", line: 19, from: 13, to: 17 },
+      { message: "Cannot find filteredimage named `warm`", line: 11, from: 24, to: 28 },
+      { message: "Cannot find filteredimage named `warm`", line: 15, from: 29, to: 33 },
+    ]);
+    expect(edit("First beat.", "\nFirst beat again.")).toContainEqual({
+      message: "Cannot find variable named `warm`",
+      line: 20,
+      from: 13,
+      to: 17,
+    });
+    expect(edit("\nFirst beat again.", "store warm = 1")).toHaveLength(2);
+    expect(edit("store warm = 1", "First beat again.")).toHaveLength(4);
+    expect(edit("define filteredimage.warmer {", "define filteredimage.warm {")).toEqual([]);
+    expect(edit("  image = warm\n", "  image = warm2\n")).toEqual([
+      { message: "Cannot find variable named `warm2`", line: 7, from: 10, to: 15 },
+    ]);
+    expect(edit("  image = warm2\n", "  image = warm\n")).toEqual([]);
+    expect(edit("{ filteredimage.warm }", "{ filteredimage.cold }")).toEqual([
+      { message: "Cannot find filteredimage named `cold`", line: 15, from: 29, to: 33 },
+    ]);
+    expect(edit("{ filteredimage.cold }", "{ filteredimage.cold or 1 }")).toEqual([]);
+    expect(edit(" or 1", "")).toHaveLength(1);
+  });
+});

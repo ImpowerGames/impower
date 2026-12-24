@@ -1,0 +1,5 @@
+scene start
+  N:
+    Hello {name}.
+    Score is {score}.
+end

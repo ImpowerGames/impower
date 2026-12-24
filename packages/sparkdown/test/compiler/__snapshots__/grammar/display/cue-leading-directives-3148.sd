@@ -1,0 +1,12 @@
+scene start
+  [[open hud]] ADA: Hello.
+  [[open hud]] ((play music)) ADA [angry]: Hello.
+  [[open hud]] ??? as ada:
+    Hello.
+  [[open hud]] (O.S.): Hello.
+  [[open hud]] as ada: Hello.
+  ((stop music # wait) here)) ADA: Hello.
+  [[show a:night]] ADA: Hello.
+  [[open hud]] [Ada] Lovelace: Hello.
+  ADA [[open hud]]: Hello.
+end

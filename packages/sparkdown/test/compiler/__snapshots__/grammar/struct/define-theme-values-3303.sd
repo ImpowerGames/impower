@@ -1,0 +1,6 @@
+define theme.dusk {
+  color = "#112233"
+  radius = corner
+  font = font.serif
+  scale = 2
+}

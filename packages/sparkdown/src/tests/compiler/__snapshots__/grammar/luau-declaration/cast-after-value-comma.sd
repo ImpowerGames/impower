@@ -1,4 +1,0 @@
-local a, b = x :: number, y :: string
-function f()
-  local a, b = x :: number, y :: string
-end

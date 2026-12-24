@@ -1,0 +1,8 @@
+external myAction()
+
+scene start
+  One
+  & myAction()
+  Two
+  done
+end

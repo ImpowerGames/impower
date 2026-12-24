@@ -1,23 +1,79 @@
 import type {
 AudioInstruction,
+CutsceneInstruction,
 ImageInstruction,
 LoadInstruction,
 LayoutInstruction,
 TextInstruction,
 } from "./Instruction";
+import type { ScriptLocation } from "./ScriptLocation";
+
+export type BeatKind =
+  | "action"
+  | "dialogue"
+  | "title"
+  | "heading"
+  | "transition"
+  | "choice";
+
+export interface BeatSpeaker {
+  name: string;
+  parenthetical: string;
+  character?: string;
+}
+
+export interface BeatSpeech {
+  character: string;
+  spans: [number, number][];
+  beeps?: number[];
+  voiced?: true;
+}
+
+export interface SurroundingReads {
+  branches: (number | null)[];
+  props: (string | number | null | false)[][];
+  params: Record<string, string | number | boolean>[];
+  shows?: boolean[];
+}
+
+export interface ClearReading {
+  on: string[];
+  off: string[];
+  got?: string[];
+  failed?: true;
+}
 
 export interface Instructions {
+  kind?: BeatKind;
+  speaker?: BeatSpeaker;
+  variant?: string;
+  speech?: BeatSpeech;
+  options?: string[];
+  source?: ScriptLocation;
   load?: LoadInstruction[];
+  /** `[[play NAME]]` cutscenes. The interpreter queues each one as a beat of
+   *  its own, so a beat the Coordinator runs holds at most one. */
+  cutscene?: CutsceneInstruction[];
   text?: Record<string, TextInstruction[]>;
+  writes?: Record<string, TextInstruction[]>;
   image?: Record<string, ImageInstruction[]>;
+  imageOrder?: string[];
   audio?: Record<string, AudioInstruction[]>;
-  /** `[[open LAYOUT]]` / `[[close LAYOUT]]` / `[[navigate SCREEN to LAYOUT]]`
-   *  layout-lifecycle directives, in source order. Keyed by layout name so
-   *  multiple opens/closes of distinct layouts in one beat all survive a merge. */
   layout?: Record<string, LayoutInstruction[]>;
   choices?: string[];
   uuids?: string[];
   auto?: boolean;
+  pause?: number;
+  waits?: true;
+  timed?: true;
+  onward?: true;
+  gatherEnds?: true;
+  /** Present on a beat queued again for a run that starts on it (#1606):
+   *  it waits for the player whatever it holds, though the beat as it first
+   *  ran may have advanced on its own. */
+  hold?: boolean;
+  around?: Record<string, SurroundingReads>;
+  clears?: Record<string, ClearReading>;
   /** Present on a beat that carries on in the box the beat before it left
    *  (`A .. >` then `.. B`): for each text target, how many of its leading events that
    *  box already shows. They are written at once, and only the rest is
@@ -26,5 +82,6 @@ export interface Instructions {
    *  own (pictures, sound or a load while the box waits), which leaves the
    *  box's text on the page. */
   extended?: Record<string, number>;
+  wordsAfter?: number;
   end: number;
 }

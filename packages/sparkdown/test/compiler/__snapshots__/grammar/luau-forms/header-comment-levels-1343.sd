@@ -1,0 +1,17 @@
+define --[=[ example ]] inside ]=] style.banner {
+  color = "red"
+}
+define --[==[ a ]=] b ]] c ]==] style.other {
+  color = "blue"
+}
+define --[=[a]]=] style.third {
+  color = "green"
+}
+define --[====[c]====] style.fourth {
+  color = "green"
+}
+function --[=[a]]=] h(x: number) return x end
+
+scene start
+  The rain stops on the rooftop.
+end

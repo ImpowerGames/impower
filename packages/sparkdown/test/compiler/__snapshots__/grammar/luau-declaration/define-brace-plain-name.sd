@@ -1,0 +1,6 @@
+define Lamp {
+  lit = false
+  toggle()
+    self.lit = not self.lit
+  end
+}

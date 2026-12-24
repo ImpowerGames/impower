@@ -1,0 +1,565 @@
+import { describe, expect, test } from "vitest";
+import { createHarness, type UIHarness } from "./harness/uiTestHarness";
+import { globalOf, setGlobal } from "@impower/sparkdown/test/vmReads";
+
+const creates = (h: UIHarness): any[] =>
+  h.snapshotFiltered("ui/create").map((m: any) => m.params);
+
+const createdOfType = (h: UIHarness, type: string): any[] =>
+  creates(h).filter((p) => p.type === type);
+
+const textsUnder = (h: UIHarness, id: string): string[] => {
+  const all = creates(h);
+  const under = new Set([id]);
+  const texts: string[] = [];
+  for (const p of all) {
+    if (p.parent && under.has(p.parent)) {
+      under.add(p.element);
+      if (p.content?.text) texts.push(p.content.text);
+    }
+  }
+  return texts;
+};
+
+describe("input widget labels", () => {
+  test("a slider's content renders as a label around the control", async () => {
+    const h = createHarness(
+      `store volume = 80
+layout settings {
+  slider "Master Volume" #min=0 #max=100 #value={volume}
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const [label] = createdOfType(h, "label");
+    expect(label, "no <label> was created for the slider").toBeTruthy();
+    expect(textsUnder(h, label.element)).toEqual(["Master Volume"]);
+    const [input] = createdOfType(h, "input");
+    expect(input.parent).toBe(label.element);
+    expect(input.attributes.type).toBe("range");
+  });
+
+  test("a checkbox's content renders as a label after the box", async () => {
+    const h = createHarness(
+      `store music_muted = false
+layout settings {
+  checkbox "Mute Music" #checked={music_muted}
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const [label] = createdOfType(h, "label");
+    expect(label, "no <label> was created for the checkbox").toBeTruthy();
+    expect(textsUnder(h, label.element)).toEqual(["Mute Music"]);
+    const children = creates(h).filter((p) => p.parent === label.element);
+    expect(children.map((p) => p.type)).toEqual(["input", "span"]);
+  });
+
+  test("bound label content follows the store", async () => {
+    const h = createHarness(
+      `store who = "Ada"
+layout settings {
+  switch "Notify {who}"
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const [label] = createdOfType(h, "label");
+    expect(textsUnder(h, label.element)).toEqual(["Notify Ada"]);
+    h.reset();
+    setGlobal(h.game.vm, "who", "Grace");
+    (h.game.module.ui as any).refreshLayouts();
+    const update = h
+      .snapshotFiltered("ui/update")
+      .find((m: any) => m.params?.content?.text === "Notify Grace");
+    expect(update).toBeTruthy();
+  });
+
+  test("a widget without content renders the bare control", async () => {
+    const h = createHarness(
+      `store volume = 80
+layout settings {
+  slider #value={volume}
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    expect(createdOfType(h, "label")).toEqual([]);
+    expect(createdOfType(h, "input")).toHaveLength(1);
+  });
+
+  test("hiding a labelled widget hides its label too", async () => {
+    const h = createHarness(
+      `store shown = true
+layout settings {
+  slider "Private volume" #displayed={shown} #value=5
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const ui = (): any[] => h.snapshotFiltered("ui/").map((m: any) => m);
+    const label = ui().find(
+      (m) => m.method === "ui/create" && m.params.type === "label",
+    ).params;
+    const input = ui().find(
+      (m) => m.method === "ui/create" && m.params.type === "input",
+    ).params;
+    expect(label.style?.displayed).toBe("true");
+    expect(input.parent).toBe(label.element);
+    expect(input.style?.displayed).toBeUndefined();
+
+    let seen = ui().length;
+    setGlobal(h.game.vm, "shown", false);
+    (h.game.module.ui as any).refreshLayouts();
+    const hidden = ui()
+      .slice(seen)
+      .filter(
+        (m) => m.method === "ui/update" && m.params.style?.displayed === "false",
+      );
+    expect(hidden.map((m) => m.params.element)).toEqual([label.element]);
+
+    seen = ui().length;
+    (h.game.module.ui as any).hide("slider");
+    await Promise.resolve();
+    const hiddenByName = ui()
+      .slice(seen)
+      .filter(
+        (m) => m.method === "ui/update" && m.params.style?.display === "none",
+      );
+    expect(hiddenByName.map((m) => m.params.element)).toEqual([label.element]);
+  });
+
+  test("a widget's style binding is evaluated once", async () => {
+    const h = createHarness(
+      `store calls = 0
+store flag = true
+function shown()
+  calls = calls + 1
+  return flag
+end
+layout settings {
+  slider "Volume" #displayed={shown()} #value=40
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const ui = (): any[] => h.snapshotFiltered("ui/").map((m: any) => m);
+    const label = ui().find(
+      (m) => m.method === "ui/create" && m.params.type === "label",
+    ).params;
+    const input = ui().find(
+      (m) => m.method === "ui/create" && m.params.type === "input",
+    ).params;
+    expect(globalOf(h.game.vm, "calls")).toBe(1);
+    expect(label.style?.displayed).toBe("true");
+    expect(input.style?.displayed).toBeUndefined();
+
+    const seen = ui().length;
+    setGlobal(h.game.vm, "flag", false);
+    (h.game.module.ui as any).refreshLayouts();
+    expect(globalOf(h.game.vm, "calls")).toBe(2);
+    const hidden = ui()
+      .slice(seen)
+      .filter(
+        (m) => m.method === "ui/update" && m.params.style?.displayed === "false",
+      );
+    expect(hidden.map((m) => m.params.element)).toEqual([label.element]);
+  });
+
+  test("a widget that is not interactable is so as a whole", async () => {
+    const h = createHarness(
+      `store locked = true
+layout settings {
+  checkbox "Locked checkbox" #interactable={not locked}
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const ui = (): any[] => h.snapshotFiltered("ui/").map((m: any) => m);
+    const label = ui().find(
+      (m) => m.method === "ui/create" && m.params.type === "label",
+    ).params;
+    const input = ui().find(
+      (m) => m.method === "ui/create" && m.params.type === "input",
+    ).params;
+    expect(label.style?.interactable).toBe("false");
+    expect(input.name).toBe("control");
+    expect(input.style?.interactable).toBeUndefined();
+
+    const seen = ui().length;
+    setGlobal(h.game.vm, "locked", false);
+    (h.game.module.ui as any).refreshLayouts();
+    const unlocked = ui()
+      .slice(seen)
+      .filter(
+        (m) => m.method === "ui/update" && m.params.style?.interactable === "true",
+      );
+    expect(unlocked.map((m) => m.params.element)).toEqual([label.element]);
+  });
+
+  test("a labelled control with a handler leaves the pointer to its label", async () => {
+    const h = createHarness(
+      `store locked = false
+store muted = false
+layout settings {
+  checkbox "Mute Music" #interactable={not locked} #checked={muted} @change={ muted = event.checked }
+  checkbox #checked={muted} @change={ muted = event.checked }
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const ui = (): any[] => h.snapshotFiltered("ui/").map((m: any) => m);
+    const pointerStyles = (element: string) =>
+      ui()
+        .filter(
+          (m) =>
+            m.params?.element === element &&
+            (m.method === "ui/create" || m.method === "ui/update"),
+        )
+        .map((m) => m.params.style?.pointer_events)
+        .filter((v) => v !== undefined);
+    const [label] = createdOfType(h, "label");
+    const [control, bare] = createdOfType(h, "input");
+    expect(control.parent).toBe(label.element);
+    expect(pointerStyles(control.element)).toEqual([]);
+    expect(pointerStyles(bare.element)).toEqual([]);
+    expect(h.observedElementIds()).toHaveLength(2);
+
+    setGlobal(h.game.vm, "locked", true);
+    (h.game.module.ui as any).refreshLayouts();
+    expect(pointerStyles(control.element)).toEqual([]);
+    const locks = ui().filter(
+      (m) => m.method === "ui/update" && m.params.style?.interactable === "false",
+    );
+    expect(locks.map((m) => m.params.element)).toEqual([label.element]);
+  });
+
+  test("only the ui marks a labelled widget's control", async () => {
+    const h = createHarness(
+      `store flag = "yes"
+layout settings {
+  checkbox "Labelled"
+  checkbox
+  box "Author box" #data_widget_control="yes" #data_other="kept"
+  box "Mixed case" #data_Widget_Control="yes"
+  box "Bound" #data_widget_control={flag}
+  checkbox "Labelled, authored too" #data_widget_control={flag}
+  dropdown {
+    option "Option" #data_widget_control="yes" #DATA_WIDGET_CONTROL="yes"
+  }
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const [control, bare] = createdOfType(h, "input");
+    expect(control.attributes?.["data-widget-control"]).toBe("");
+    expect(bare.attributes?.["data-widget-control"]).toBeUndefined();
+    const box = creates(h).find((p) => p.name === "box");
+    expect(box.attributes?.["data-other"]).toBe("kept");
+
+    const markedAndLabelled = () => {
+      const params = h.snapshotFiltered("ui/").map((m: any) => m.params);
+      const marked = params.flatMap((p: any) =>
+        Object.entries(p?.attributes ?? {})
+          .filter(([k]) => k.toLowerCase() === "data-widget-control")
+          .map(([, v]) => [p.element, v]),
+      );
+      const labels = new Set(
+        params.filter((p: any) => p?.type === "label").map((p: any) => p.element),
+      );
+      const labelled = params
+        .filter((p: any) => p?.type === "input" && labels.has(p.parent))
+        .map((p: any) => [p.element, ""]);
+      return { marked, labelled };
+    };
+    const before = markedAndLabelled();
+    expect(before.labelled).toHaveLength(2);
+    expect(before.marked).toEqual(before.labelled);
+    setGlobal(h.game.vm, "flag", "changed");
+    (h.game.module.ui as any).refreshLayouts();
+    const after = markedAndLabelled();
+    expect(after.marked).toEqual(after.labelled);
+  });
+
+  test("removing a labelled widget drops its control's event handler", async () => {
+    const h = createHarness(
+      `store show = true
+store volume = 80
+layout settings {
+  if show then
+    slider "Volume" #value={volume} @input={ volume = event.value }
+  end
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const events = (h.game.module.ui as any).elementTree._events;
+    expect(Object.keys(events.input ?? {})).toHaveLength(1);
+    setGlobal(h.game.vm, "show", false);
+    (h.game.module.ui as any).refreshLayouts();
+    expect(createdOfType(h, "label")).toHaveLength(1);
+    expect(Object.keys(events.input ?? {})).toEqual([]);
+    expect(h.snapshotFiltered("ui/unobserve")).toHaveLength(1);
+  });
+
+  test("removing a container drops the handlers of controls inside it", async () => {
+    const h = createHarness(
+      `store show = true
+store n = 0
+layout settings {
+  if show then
+    row {
+      button "Bump" @click={ n = n + 1 }
+    }
+  end
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const events = (h.game.module.ui as any).elementTree._events;
+    expect(Object.keys(events.click ?? {})).toHaveLength(1);
+    setGlobal(h.game.vm, "show", false);
+    (h.game.module.ui as any).refreshLayouts();
+    expect(Object.keys(events.click ?? {})).toEqual([]);
+  });
+
+  test("a labelled widget's order and growth place its label in the row", async () => {
+    const h = createHarness(
+      `store first = 2
+layout settings {
+  row {
+    slider "A" #order={first} #grow=1 #value=20
+    slider "B" #order=1 #value=80
+  }
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const ui = (): any[] => h.snapshotFiltered("ui/").map((m: any) => m);
+    const labels = ui()
+      .filter((m) => m.method === "ui/create" && m.params.type === "label")
+      .map((m) => m.params);
+    const inputs = ui()
+      .filter((m) => m.method === "ui/create" && m.params.type === "input")
+      .map((m) => m.params);
+    expect(labels.map((l) => l.style?.order)).toEqual(["2", "1"]);
+    expect(labels[0].style?.grow).toBe("1");
+    expect(inputs.map((i) => i.style?.order)).toEqual([undefined, undefined]);
+    expect(inputs[0].style?.grow).toBeUndefined();
+
+    const seen = ui().length;
+    setGlobal(h.game.vm, "first", 0);
+    (h.game.module.ui as any).refreshLayouts();
+    const reordered = ui()
+      .slice(seen)
+      .filter((m) => m.method === "ui/update" && m.params.style?.order === "0");
+    expect(reordered.map((m) => m.params.element)).toEqual([labels[0].element]);
+  });
+
+  test("every spelling of a placement prop places the label", async () => {
+    const h = createHarness(
+      `layout settings {
+  column {
+    checkbox "A" #self_align=end #position=absolute #i_l=40 #m_t=8
+    checkbox "B" #align_self=end #left=40 #margin_top=8
+  }
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const labels = createdOfType(h, "label");
+    const inputs = createdOfType(h, "input");
+    expect(labels[0].style).toMatchObject({
+      "self_align": "end",
+      position: "absolute",
+      "i_l": "40",
+      "m_t": "8",
+    });
+    expect(labels[1].style).toMatchObject({
+      "align_self": "end",
+      left: "40",
+      "margin_top": "8",
+    });
+    for (const input of inputs) {
+      for (const prop of ["self_align", "align_self", "i_l", "left", "m_t", "margin_top", "position"]) {
+        expect(input.style?.[prop], prop).toBeUndefined();
+      }
+    }
+  });
+
+  test("a placement prop keeps its transition on the label", async () => {
+    const h = createHarness(
+      `store offset = 0
+layout settings {
+  checkbox "Move me" #margin_left={offset} #transition_property="margin-left" #transition_duration="2s"
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const [label] = createdOfType(h, "label");
+    const [input] = createdOfType(h, "input");
+    expect(label.style).toMatchObject({
+      "margin_left": "0",
+      "transition_property": "margin-left",
+      "transition_duration": "2s",
+    });
+    expect(input.style?.["margin_left"]).toBeUndefined();
+    expect(input.style?.["transition_duration"]).toBeUndefined();
+  });
+
+  test("a labelled widget's opacity, transforms, width and animation act on all of it", async () => {
+    const h = createHarness(
+      `store fade = 0.5
+layout settings {
+  slider "Styled" #opacity={fade} #rotate="5deg" #scale=2 #width="40%" #animation="spin 1s" #value=5
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const ui = (): any[] => h.snapshotFiltered("ui/").map((m: any) => m);
+    const [label] = createdOfType(h, "label");
+    const [input] = createdOfType(h, "input");
+    const props = {
+      opacity: "0.5",
+      rotate: "5deg",
+      scale: "2",
+      width: "40%",
+      animation: "spin 1s",
+    };
+    expect(label.style).toMatchObject(props);
+    for (const prop of Object.keys(props)) {
+      expect(input.style?.[prop], prop).toBeUndefined();
+    }
+
+    const seen = ui().length;
+    setGlobal(h.game.vm, "fade", 1);
+    (h.game.module.ui as any).refreshLayouts();
+    const faded = ui()
+      .slice(seen)
+      .filter((m) => m.method === "ui/update" && m.params.style?.opacity === "1");
+    expect(faded.map((m) => m.params.element)).toEqual([label.element]);
+  });
+
+  test("a class on a labelled widget reaches its label and control", async () => {
+    const h = createHarness(
+      `define style.concealed {
+  displayed = false
+}
+layout settings {
+  slider.concealed "Secret volume" #value=5
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const all = creates(h);
+    const classed = all.filter((p) => p.name?.split(" ").includes("concealed"));
+    expect(classed).toHaveLength(1);
+    const [outer] = classed;
+    expect(textsUnder(h, outer.element)).toEqual(["Secret volume"]);
+    const [input] = createdOfType(h, "input");
+    expect(input.parent).toBe(outer.element);
+  });
+
+  test("a labelled widget is found by its name", async () => {
+    const h = createHarness(
+      `layout settings {
+  checkbox.big "Big box"
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const [label] = createdOfType(h, "label");
+    expect(label.name).toBe("checkbox big");
+    const found = (h.game.module.ui as any)
+      .findElements("checkbox big")
+      .map((el: any) => el.type);
+    expect(found).toEqual(["label"]);
+  });
+
+  test("a widget's name finds it labelled or bare alike", async () => {
+    const h = createHarness(
+      `layout settings {
+  column {
+    slider "Named volume" #value=50
+    slider #value=50
+  }
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const found = (h.game.module.ui as any)
+      .findElements("slider")
+      .map((el: any) => [el.type, el.name]);
+    expect(found).toEqual([
+      ["label", "slider"],
+      ["input", "slider"],
+    ]);
+  });
+
+  test("style props act on the widget; attributes, bindings and write-back on the control", async () => {
+    const h = createHarness(
+      `store volume = 80
+layout settings {
+  slider "Master Volume" #min=0 #max=100 #value={volume} #background_color="red" #margin_bottom=18 @input={ volume = event.value }
+}
+`,
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const [input] = createdOfType(h, "input");
+    expect(input.attributes).toMatchObject({ min: "0", max: "100", value: "80" });
+    const [label] = createdOfType(h, "label");
+    expect(label.style?.["background_color"]).toBe("red");
+    expect(input.style?.["background_color"]).toBeUndefined();
+    expect(label.style?.["margin_bottom"]).toBe("18");
+    expect(input.style?.["margin_bottom"]).toBeUndefined();
+    const observed = h.observedElementIds();
+    expect(observed).toHaveLength(1);
+    h.emitEvent("input", observed[0]!, { value: 30 });
+    expect(globalOf(h.game.vm, "volume")).toBe(30);
+    h.reset();
+    setGlobal(h.game.vm, "volume", 55);
+    (h.game.module.ui as any).refreshLayouts();
+    const update = h
+      .snapshotFiltered("ui/update")
+      .find((m: any) => m.params?.attributes?.value === "55");
+    expect(update).toBeTruthy();
+  });
+});

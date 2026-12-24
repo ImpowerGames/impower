@@ -1,32 +1,3 @@
-// What inserting and replacing a statement's chunk costs in the structure that
-// holds the chunks of a sequence in order (#693).
-//
-// Run through engine-bench.mjs, one candidate per process, with the
-// configuration as one JSON argument: { project, line, candidate, samples,
-// warmup, json }. The sizes come from the named project: the largest sequence
-// of the flow that holds the line, in statements, which is the sequence an edit
-// near the bottom of a real scene lands in; every statement of that flow in one
-// sequence, which is what the flow would be with no nesting; and the flow's
-// record count in #314's encoding, which is the scale the ticket names.
-//
-//   flat-copy       a sequence is an array of chunks beside an array of line
-//                   starts; an edit builds new arrays and leaves the old
-//                   sequence as it was, which is what lets a preview compile
-//                   share everything it did not touch and be dropped
-//   flat-splice     the same arrays edited in place, which a preview would have
-//                   to undo
-//   tree-copy       a persistent tree of 32-wide nodes that carry their chunk
-//                   and line counts; an edit copies the path to one leaf
-//   records-splice  #314's cost of carrying one unchanged flow of this size
-//                   into a compile's buffer: a bulk copy of its records. It is
-//                   the floor of what #314 pays per flow per compile; the flow
-//                   an edit touched is written again record by record, which
-//                   `--mode emit` prices
-//
-// An insert also moves the line start of every later statement, and a replace
-// does when the statement's line count changed, so both are timed with that
-// restamp. Each is timed at the top, the middle and the bottom of the sequence.
-import "../../packages/sparkdown/src/inkjs/engine/Container";
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
 import { silenceConsole, stats } from "./benchProject";
@@ -35,7 +6,7 @@ import { measureProjectShape } from "./projectShape";
 interface OrderBenchConfig {
   project: string;
   line: number;
-  candidate: "flat-copy" | "flat-splice" | "tree-copy" | "records-splice";
+  candidate: "flat-copy" | "flat-splice" | "tree-copy";
   samples: number;
   warmup: number;
   json?: string;
@@ -52,17 +23,10 @@ const newChunk = () => new Int32Array(16);
 interface Structure {
   insert(at: number, chunk: Chunk, lines: number): void;
   replace(at: number, chunk: Chunk, lines: number): void;
-  /** The chunk at `at` and the line it starts on, so that every candidate can
-   *  be shown to hold the same sequence. */
   read(at: number): [Chunk, number];
   readonly length: number;
 }
 
-// An edit builds a new sequence over the same chunks. The result is dropped, as
-// a preview's is, so every operation starts from the same sequence.
-//
-// The line starts are a plain array of small integers and not a typed array:
-// allocating a typed array costs more than copying a few hundred numbers does.
 function flatCopy(chunks: Chunk[], spans: number[]): Structure {
   const lineStarts: number[] = [0];
   for (let i = 1; i < chunks.length; i++) lineStarts.push(lineStarts[i - 1]! + spans[i - 1]!);
@@ -91,12 +55,6 @@ function flatCopy(chunks: Chunk[], spans: number[]): Structure {
   };
 }
 
-// The same arrays edited in place. An insert is taken back out again so the
-// sequence keeps its size, and the removal is not timed apart from it: a real
-// compile that inserted would not remove, so this candidate's insert figure is
-// an insert and a delete. A replace restamps once, as a real one would, and
-// every second replace at an entry gives the statement its first line count
-// back, so the line starts return to where they were every two operations.
 function flatSplice(chunks: Chunk[], spans: number[]): Structure {
   const list = chunks.slice();
   const lineStarts = new Int32Array(chunks.length + 1);
@@ -127,8 +85,6 @@ function flatSplice(chunks: Chunk[], spans: number[]): Structure {
   };
 }
 
-// A persistent tree: leaves hold up to WIDTH chunks with their line counts, and
-// a branch holds up to WIDTH children with the chunks and lines under each.
 const WIDTH = 32;
 interface Leaf {
   chunks: Chunk[];
@@ -158,7 +114,6 @@ function buildTree(chunks: Chunk[], spans: number[]): TreeNode {
   return level[0] ?? leaf([], []);
 }
 
-// The node with the edit applied, as one node or as two when it overflowed.
 function edited(node: TreeNode, at: number, chunk: Chunk, lines: number, insert: boolean): TreeNode[] {
   if (isLeaf(node)) {
     const chunks = node.chunks.slice();
@@ -222,8 +177,6 @@ function timeStructure(make: (chunks: Chunk[], spans: number[]) => Structure, st
     ["middle", statements >> 1],
     ["bottom", statements - 1],
   ];
-  // Shown before anything is timed: an insert and a replace leave the chunk
-  // where it was put, on the line it should start on, with the rest shifted.
   const probe = newChunk();
   const at = statements >> 1;
   structure.insert(at, probe, 5);
@@ -231,8 +184,6 @@ function timeStructure(make: (chunks: Chunk[], spans: number[]) => Structure, st
     if (structure.length !== statements + 1 || structure.read(at)[0] !== probe || structure.read(at)[1] !== at * LINES_PER_STATEMENT || structure.read(at + 1)[1] !== at * LINES_PER_STATEMENT + 5) throw new Error("the insert did not produce the expected sequence");
   }
   structure.replace(at, probe, 5);
-  // A statement that grew by two lines leaves the one after it two lines
-  // further down.
   const after = Math.min(at + 1, statements - 1);
   const moved = after > at ? 2 : 0;
   if (structure.read(at)[0] !== probe || structure.read(after)[1] !== after * LINES_PER_STATEMENT + moved) throw new Error("the replace did not produce the expected sequence");
@@ -255,35 +206,19 @@ function timeStructure(make: (chunks: Chunk[], spans: number[]) => Structure, st
   return rows;
 }
 
-// One unchanged flow carried into a compile's buffer, as ProgramBinaryWriter's
-// splice does it: a bulk copy of three slots per record.
-function timeRecords(records: number) {
-  const flow = new Uint32Array(records * 3).fill(7);
-  const buffer = new Uint32Array(records * 3 * 2);
-  const perOp: number[] = [];
-  for (let i = 0; i < config.warmup + config.samples; i++) {
-    const t0 = performance.now();
-    for (let k = 0; k < OPS_PER_SAMPLE; k++) buffer.set(flow, (k & 1) * flow.length);
-    const t1 = performance.now();
-    if (i >= config.warmup) perOp.push(((t1 - t0) * 1e6) / OPS_PER_SAMPLE);
-  }
-  return { "copy of the flow's records": stats(perOp) };
-}
-
 function main() {
   const realLog = silenceConsole();
   const { shape } = measureProjectShape(config.project, config.line);
   const sizes: [string, number][] = [
     [`the largest sequence of ${shape.flow}`, shape.sequences[0]!],
     [`every statement of ${shape.flow} in one sequence`, shape.flowStatements],
-    [`one entry per record of ${shape.flow}`, shape.flowRecords],
   ];
-  const make = config.candidate === "flat-copy" ? flatCopy : config.candidate === "flat-splice" ? flatSplice : config.candidate === "tree-copy" ? treeCopy : undefined;
-  const results = make ? sizes.map(([what, n]) => ({ what, entries: n, nanoseconds: timeStructure(make, n) })) : [{ what: `the records of ${shape.flow}`, entries: shape.flowRecords, nanoseconds: timeRecords(shape.flowRecords) }];
+  const make = config.candidate === "flat-copy" ? flatCopy : config.candidate === "flat-splice" ? flatSplice : treeCopy;
+  const results = sizes.map(([what, n]) => ({ what, entries: n, nanoseconds: timeStructure(make, n) }));
   const report = { candidate: config.candidate, project: config.project, warmup: config.warmup, samples: config.samples, operationsPerSample: OPS_PER_SAMPLE, shape, results };
   if (config.json) fs.writeFileSync(config.json, JSON.stringify(report, null, 2));
   const f = (n: number) => n.toFixed(0).padStart(9);
-  const out = [`candidate ${report.candidate}: flow ${shape.flow}, ${shape.flowRecords} records, ${shape.flowStatements} statements in ${shape.sequences.length} sequences, the largest of ${shape.sequences[0]}; ${OPS_PER_SAMPLE} operations per sample, ${report.samples} samples after ${report.warmup} warm-up`];
+  const out = [`candidate ${report.candidate}: flow ${shape.flow}, ${shape.flowStatements} statements in ${shape.sequences.length} sequences, the largest of ${shape.sequences[0]}; ${OPS_PER_SAMPLE} operations per sample, ${report.samples} samples after ${report.warmup} warm-up`];
   for (const result of results) {
     out.push(`  ${result.what}, ${result.entries} entries (nanoseconds per operation)`, `  ${"".padEnd(28)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`);
     for (const [row, s] of Object.entries(result.nanoseconds)) out.push(`  ${row.padEnd(28)} ${f(s.min)} ${f(s.median)} ${f(s.max)}`);

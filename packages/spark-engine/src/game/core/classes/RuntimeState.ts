@@ -1,9 +1,8 @@
-import { Choice } from "@impower/sparkdown/src/inkjs/engine/Choice";
-import { Story } from "@impower/sparkdown/src/inkjs/engine/Story";
-import { RecencySet } from "./RecencySet";
+import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
+import { RecencySet, type RecencyEntry } from "./RecencySet";
 
 export interface SerializableRuntimeState {
-  pathsExecutedThisFrame: string[];
+  pathsExecutedThisFrame: RecencyEntry[];
   choicesEncountered: {
     options: string[];
     selected: number;
@@ -13,17 +12,13 @@ export interface SerializableRuntimeState {
   }[];
 }
 
-/** Per-beat delta of the runtime collections (incremental checkpoints). */
 export interface RuntimeDelta {
-  // Paths executed this beat, in recency order (delete-then-add semantics).
-  pe: string[];
-  // Choices / conditions appended this beat.
+  pe: RecencyEntry[];
   ce: { options: string[]; selected: number }[];
   cde: { selected: boolean }[];
 }
 
 export class RuntimeState {
-  /** Every path executed since the frame began, least-recent first. */
   pathsExecutedThisFrame: RecencySet = new RecencySet();
 
   choicesEncountered: {
@@ -35,35 +30,19 @@ export class RuntimeState {
     selected: boolean;
   }[] = [];
 
-  // --- Incremental-checkpoint delta tracking ---
-  //
-  // `pathsExecutedThisFrame` grows ~1 entry/beat and re-orders on revisit
-  // (delete+add), so a full copy per checkpoint is O(n^2). We mirror the
-  // per-beat executions into `executedSinceCheckpoint` (same delete+add recency
-  // semantics) and drain it at each checkpoint (one per beat), so a checkpoint
-  // stores one beat's worth of paths.
-  // `choicesEncountered` / `conditionsEncountered` are append-only, so a
-  // slice from a drain mark is exact.
-  executedSinceCheckpoint: Set<string> = new Set();
+  executedSinceCheckpoint: Set<RecencyEntry> = new Set();
   protected _choiceDrainMark = 0;
   protected _conditionDrainMark = 0;
+  protected _drained = false;
 
-  recordExecution(path: string) {
-    if (!path.startsWith("global ")) {
-      // Both collections keep the most recently executed path last.
-      // `RecencySet.add` moves an existing entry itself; the plain Set still
-      // needs the delete-then-add spelling.
-      this.pathsExecutedThisFrame.add(path);
-      this.executedSinceCheckpoint.delete(path);
-      this.executedSinceCheckpoint.add(path);
-    }
+  recordExecution(address: ProgramAddress) {
+    this.pathsExecutedThisFrame.add(address);
+    this.executedSinceCheckpoint.delete(address);
+    this.executedSinceCheckpoint.add(address);
   }
 
-  recordChoice(story: Story, choice: Choice) {
-    this.choicesEncountered.push({
-      options: story.currentChoices.map((c) => c.text),
-      selected: story.currentChoices.indexOf(choice),
-    });
+  recordChoice(options: readonly string[], selected: number) {
+    this.choicesEncountered.push({ options: [...options], selected });
   }
 
   recordCondition(value: boolean) {
@@ -72,13 +51,14 @@ export class RuntimeState {
     });
   }
 
-  toJSON() {
-    return JSON.stringify(this.toSerializable());
+  toJSON(entries?: (executed: RecencyEntry[]) => RecencyEntry[]) {
+    const record = this.toSerializable();
+    if (entries) {
+      record.pathsExecutedThisFrame = entries(record.pathsExecutedThisFrame);
+    }
+    return JSON.stringify(record);
   }
 
-  /** Like `toJSON()` but with the three unbounded collections emptied. The
-   *  CheckpointStore stores this constant body for delta beats and re-injects
-   *  the (delta-reconstructed) collections to rebuild a byte-identical save. */
   toJSONWithoutCollections() {
     return JSON.stringify({
       pathsExecutedThisFrame: [],
@@ -87,7 +67,6 @@ export class RuntimeState {
     });
   }
 
-  /** Full ordered snapshot of all three collections (seeds a delta keyframe). */
   snapshotFull(): RuntimeDelta {
     return {
       pe: this.pathsExecutedThisFrame.toArray(),
@@ -96,15 +75,17 @@ export class RuntimeState {
     };
   }
 
-  /** The collection changes committed since the last drain, and advance the
-   *  drain marks. Called once per captured beat. */
-  drainDeltas(): RuntimeDelta {
+  drainDeltas(): RuntimeDelta | null {
     const pe = Array.from(this.executedSinceCheckpoint);
     this.executedSinceCheckpoint.clear();
     const ce = this.choicesEncountered.slice(this._choiceDrainMark);
     this._choiceDrainMark = this.choicesEncountered.length;
     const cde = this.conditionsEncountered.slice(this._conditionDrainMark);
     this._conditionDrainMark = this.conditionsEncountered.length;
+    if (!this._drained) {
+      this._drained = true;
+      return null;
+    }
     return { pe, ce, cde };
   }
 
@@ -116,18 +97,70 @@ export class RuntimeState {
     };
   }
 
-  protected fromSerializable(serializable: SerializableRuntimeState) {
+  protected fromSerializable(
+    serializable: Omit<SerializableRuntimeState, "pathsExecutedThisFrame"> & {
+      pathsExecutedThisFrame: Iterable<RecencyEntry>;
+    },
+  ) {
     this.pathsExecutedThisFrame = RecencySet.from(
       serializable.pathsExecutedThisFrame,
     );
     this.choicesEncountered = serializable.choicesEncountered;
     this.conditionsEncountered = serializable.conditionsEncountered;
-    // A freshly-loaded state is the new delta baseline — no pending changes,
-    // marks sit at the loaded collection lengths.
     this.executedSinceCheckpoint = new Set();
     this._choiceDrainMark = this.choicesEncountered.length;
     this._conditionDrainMark = this.conditionsEncountered.length;
     return;
+  }
+
+  static read(json: string): RuntimeState {
+    const record = JSON.parse(json) as Partial<SerializableRuntimeState> | null;
+    const isList = <T>(value: unknown, item: (v: any) => boolean): value is T[] =>
+      Array.isArray(value) && value.every(item);
+    if (
+      typeof record !== "object" ||
+      record === null ||
+      !isList<RecencyEntry>(
+        record.pathsExecutedThisFrame,
+        (p) => typeof p === "string" || typeof p === "number",
+      ) ||
+      !isList(
+        record.choicesEncountered,
+        (c) =>
+          typeof c === "object" &&
+          c !== null &&
+          isList<string>(c.options, (o) => typeof o === "string") &&
+          typeof c.selected === "number",
+      ) ||
+      !isList(
+        record.conditionsEncountered,
+        (c) => typeof c === "object" && c !== null && typeof c.selected === "boolean",
+      )
+    ) {
+      throw new Error("The runtime record is not one");
+    }
+    const obj = new RuntimeState();
+    obj.fromSerializable(record as SerializableRuntimeState);
+    return obj;
+  }
+
+  static of(collections: {
+    readonly pe: Iterable<RecencyEntry>;
+    readonly ce: readonly { readonly options: readonly string[]; readonly selected: number }[];
+    readonly cde: readonly { readonly selected: boolean }[];
+  }): RuntimeState {
+    const obj = new RuntimeState();
+    obj.fromSerializable({
+      pathsExecutedThisFrame: collections.pe,
+      choicesEncountered: collections.ce.map((c) => ({
+        options: c.options.slice(),
+        selected: c.selected,
+      })),
+      conditionsEncountered: collections.cde.map((c) => ({
+        selected: c.selected,
+      })),
+    });
+    return obj;
   }
 
   static clone(state: RuntimeState) {

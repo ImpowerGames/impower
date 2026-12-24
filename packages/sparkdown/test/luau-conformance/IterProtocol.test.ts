@@ -1,0 +1,71 @@
+import { describe, expect, test } from "vitest";
+import { MAIN_FILE } from "../corpus/caseFormat";
+import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
+
+function compileAndCapture(source: string, context: RecordingContext): {
+  errors: string[];
+  recorded: unknown[];
+} {
+  const { story } = recordedStory(new Map([[MAIN_FILE, source]]), "story", context);
+  const recorded: unknown[] = [];
+  story.BindExternalFunction("host_record", (v: unknown) => {
+    recorded.push(v);
+    return v;
+  });
+  const errors: string[] = [];
+  story.onError = (m: string) => errors.push(m);
+  story.ContinueMaximally();
+  return { errors, recorded };
+}
+
+describe("generalized iteration", () => {
+  test("__iter metamethod and implicit table iteration", (context) => {
+    const { errors, recorded } = compileAndCapture(`external host_record(v)
+scene start
+  & run()
+  done
+end
+
+function run()
+local f = {}
+setmetatable(f, { __iter = function(x)
+  return next, {1, 2, 3, 4}
+end })
+local x = 0
+for n in f do
+  x += n
+end
+host_record(x)
+local y = 0
+for k, v in {1, 2, 3, nil, 5, a = 1, b = 2, c = 3} do
+  y += v
+end
+host_record(y)
+end
+`, context);
+    expect(errors).toEqual([]);
+    expect(recorded).toEqual([10, 17]);
+  });
+
+  test("non-iterables raise; nil-iterator __iter raises call-a-nil", (context) => {
+    const { errors, recorded } = compileAndCapture(`external host_record(v)
+scene start
+  & run()
+  done
+end
+
+function run()
+local ok, err = pcall(function() for x in 42 do end end)
+host_record(ok)
+host_record(err:match("attempt to iterate") ~= nil)
+local obj = {}
+setmetatable(obj, { __iter = function() end })
+local ok2, err2 = pcall(function() for x in obj do end end)
+host_record(ok2)
+host_record(err2:match("attempt to call a nil value") ~= nil)
+end
+`, context);
+    expect(errors).toEqual([]);
+    expect(recorded).toEqual([false, true, false, true]);
+  });
+});

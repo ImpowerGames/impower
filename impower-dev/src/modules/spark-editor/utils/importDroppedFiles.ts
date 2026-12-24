@@ -1,91 +1,113 @@
-import { FOLDER_SENTINEL } from "./fileTree";
+import {
+  beginUploadBatch,
+  endUploadBatch,
+  failUnfinished,
+  projectReplacing,
+  refuseUploads,
+  startUploads,
+  updateUpload,
+  type UploadReason,
+} from "../workspace/uploadSession";
+import { reasonOf } from "./fileMoves";
 import { recordResolvedUpload } from "./fileUndo";
 import { runImport } from "./importProgress";
-import { resolveUploadConflicts, withUploadLock } from "./uploadConflicts";
+import { resolveUploadConflicts } from "./uploadConflicts";
 
 export interface DroppedItem {
-  /** Target project-relative path (e.g. `assets/foo.png`, `scripts/intro.sd`). */
   rel: string;
-  /** Read the bytes lazily — only survivors are read (a Skip never touches them). */
   getBuffer: () => Promise<ArrayBuffer>;
+  address?: string;
 }
 
-// A dropped file literally named `.folder` would write the empty-folder SENTINEL
-// (buildFileTree drops that leaf), so the file silently vanishes from the tree.
-// Escape any basename that equals the sentinel so it stores as a visible file.
-function escapeSentinel(rel: string): string {
-  const slash = rel.lastIndexOf("/");
-  const base = slash >= 0 ? rel.slice(slash + 1) : rel;
-  if (base !== FOLDER_SENTINEL) {
-    return rel;
-  }
-  const dir = slash >= 0 ? rel.slice(0, slash + 1) : "";
-  return `${dir}_${base}`;
-}
+const leafOf = (rel: string) => rel.slice(rel.lastIndexOf("/") + 1);
 
-/**
- * Shared import pipeline for loose (non-zip) files from any source — the Upload
- * FAB, a window drop, or a drop onto a folder row. Resolves same-path conflicts
- * (Replace / Keep both / Skip), writes the survivors behind the progress bar, and
- * records ONE undoable action ("Imported X · Undo"). No-op on an empty list.
- *
- * The write/record is wrapped so the undoable action is recorded even if the
- * write throws AFTER any "Replace" originals were trashed — keeping them
- * Ctrl+Z-recoverable. Zip handling (whole-project import) stays with the caller.
- */
-export async function importDroppedFiles(
-  projectId: string,
-  items: DroppedItem[],
-): Promise<void> {
+const isStorageError = (error: unknown) =>
+  (error as { name?: unknown })?.name === "QuotaExceededError" ||
+  /quota|no space|not enough space|storage/i.test(reasonOf(error));
+
+type Pending = { index: number; uri: string; replacing: boolean };
+
+export async function importFiles(projectId: string, items: DroppedItem[]): Promise<string[]> {
+  const written: string[] = [];
   if (items.length === 0) {
-    return;
+    return written;
   }
-  // The whole import — conflict snapshot, Replace-trash, AND the write — runs in
-  // ONE locked critical section. Serializing only the snapshot+trash (the old
-  // shape) let a second same-path drop snapshot the first's half-applied state
-  // (original trashed, new file not yet written), see no conflict, and clobber it
-  // last-wins — unrecoverable data loss. The conflict PROMPT awaits the user
-  // inside the lock too, so a second drop simply queues behind it.
-  await withUploadLock(async () => {
-    const { survivors, trashedOldUris, since } = await resolveUploadConflicts(
-      projectId,
-      items.map((it) => ({ rel: escapeSentinel(it.rel), payload: it })),
-    );
-    const newUris = survivors.map((s) => s.uri);
-    let wrote = false;
+  if (projectReplacing()) {
+    refuseUploads(items.map((item) => leafOf(item.rel)), { kind: "replacing" });
+    return written;
+  }
+  beginUploadBatch();
+  try {
+    const ids = startUploads(items.map((item) => leafOf(item.rel)));
+    const { Workspace } = await import("../workspace/Workspace");
+    const fs = Workspace.fs;
+    const fail = (index: number, reason: UploadReason) => updateUpload(ids[index]!, { state: "failed", reason });
+    const failedWrite = (pending: Pending, error: unknown): UploadReason => {
+      const storage = isStorageError(error);
+      return pending.replacing
+        ? { kind: "replace_failed", cause: storage ? "storage" : "failed", message: storage ? undefined : reasonOf(error) }
+        : storage
+          ? { kind: "storage" }
+          : { kind: "failed", message: reasonOf(error) };
+    };
     try {
-      if (survivors.length > 0) {
-        await runImport(survivors.length, async (advance) => {
-          const files = await Promise.all(
-            survivors.map(async (s) => {
-              const data = await s.payload.getBuffer();
-              advance();
-              return { uri: s.uri, data };
-            }),
-          );
-          const { Workspace } = await import("../workspace/Workspace");
-          await Workspace.fs.createFiles({ files });
-          // A drop can target scripts/ or assets/; signal whichever the new files
-          // belong to so the compiler / asset bundle pick them up.
-          if (newUris.some((u) => u.endsWith(".sd"))) {
-            await Workspace.window.recordScriptChange();
-          }
-          await Workspace.window.recordAssetChange();
-        });
-        wrote = true;
-      }
-    } finally {
-      const label =
-        newUris.length === 1
-          ? (newUris[0]!.split("/").pop() ?? "file")
-          : `${newUris.length} files`;
-      await recordResolvedUpload(
+      await resolveUploadConflicts(
         projectId,
-        wrote ? newUris : [],
-        trashedOldUris,
-        since,
-        label,
+        items.map((item, index) => ({ rel: item.rel, address: item.address, payload: { item, index } })),
+        async ({ survivors, trashedOldUris, batchKey, refused }) => {
+          const surviving = new Set(survivors.map((s) => s.payload.index));
+          const kept = new Set(refused.map((r) => r.index));
+          items.forEach((_, index) => {
+            if (kept.has(index)) {
+              fail(index, { kind: "replace_refused" });
+            } else if (!surviving.has(index)) {
+              fail(index, { kind: "skipped" });
+            }
+          });
+          const replaced = new Set(trashedOldUris);
+          const landed: string[] = [];
+          try {
+            if (survivors.length > 0) {
+              await runImport(survivors.length, async (advance) => {
+                for (const survivor of survivors) {
+                  const pending: Pending = {
+                    index: survivor.payload.index,
+                    uri: survivor.uri,
+                    replacing: replaced.has(survivor.uri),
+                  };
+                  updateUpload(ids[pending.index]!, { state: "working" });
+                  let data: ArrayBuffer;
+                  try {
+                    data = await survivor.payload.item.getBuffer();
+                  } catch {
+                    fail(pending.index, { kind: "unreadable" });
+                    advance();
+                    continue;
+                  }
+                  try {
+                    await fs.createFiles({ files: [{ uri: pending.uri, data }] });
+                    landed.push(pending.uri);
+                    updateUpload(ids[pending.index]!, { state: "added", path: fs.getRelativePath(projectId, pending.uri) });
+                  } catch (error) {
+                    fail(pending.index, failedWrite(pending, error));
+                  }
+                  advance();
+                }
+              });
+            }
+          } finally {
+            written.push(...landed.map((uri) => fs.getRelativePath(projectId, uri)));
+            const label = landed.length === 1 ? (landed[0]!.split("/").pop() ?? "file") : `${landed.length} files`;
+            await recordResolvedUpload(projectId, landed, trashedOldUris, batchKey, label);
+          }
+        },
       );
+    } catch (error) {
+      failUnfinished(ids, { kind: "failed", message: reasonOf(error) });
+      throw error;
     }
-  });
+    return written;
+  } finally {
+    endUploadBatch();
+  }
 }

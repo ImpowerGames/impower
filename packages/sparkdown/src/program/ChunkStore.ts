@@ -1,208 +1,316 @@
-// Loads the engine's modules in the order that settles their import cycle
-// (see `CompilationAnnotator`).
-import "../inkjs/engine/Container";
+import { createProgramTable, reseedProgramTable, type ProgramTable } from "./ProgramTable";
 import {
-  createProgramTable,
-  reseedProgramTable,
-  type ProgramTable,
-} from "../binary/ProgramBinaryWriter";
-import { functionShapeOf } from "../compiler/lower/utils/statementShape";
-import type { DebugMetadata } from "../inkjs/engine/DebugMetadata";
-import type { Story } from "../inkjs/engine/Story";
+  alternatorSourceOf,
+  functionShapeOf,
+  isLoopInternal,
+  loopExitOf,
+  partOfBody,
+  type BodyShape,
+} from "../compiler/lower/memo/statementShape";
+import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
+import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
+import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
+import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
+import { NumberExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
+import { StringExpression } from "../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Story as ParsedStory } from "../inkjs/compiler/Parser/ParsedHierarchy/Story";
+import { Sequence } from "../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { Text } from "../inkjs/compiler/Parser/ParsedHierarchy/Text";
+import { PartObject } from "../compiler/lower/display/partObjects";
 import { ConstantDeclaration } from "../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import {
   BinaryProgramWriter,
   factHash,
-  normalizeSource,
+  factsText,
+  NO_FACTS,
   type BlockInput,
   type FunctionInput,
 } from "./BinaryProgramWriter";
-import { StoryException } from "../inkjs/engine/StoryException";
-import { UnsupportedConstruct } from "./ProgramEmitter";
-import { ProgramStory } from "./ProgramStory";
+import {
+  FACT_KIND,
+  FACT_PARAMS,
+  parameterKinds,
+  UNDEFINED_FACT,
+} from "./ProgramFacts";
+import {
+  StatementMemoRetry,
+  type StatementMemoEntry,
+} from "../compiler/lower/memo";
+import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
+import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
+import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
+import { exportsLabel, sameDeclarationCode } from "./declarationCode";
+import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
+import { processHost } from "./processHost";
+import { lastLineOf, locateDeclarationDiagnostic, raisedInRunFile, type DeclarationSite, type SourceLine } from "./declarationSites";
+import { StepLimitExceeded } from "./StepLimitExceeded";
+import { declaresGlobal } from "./declaresGlobal";
 import {
   ChunkTable,
+  emptyDefinitions,
+  flowsByScript,
+  holdsChunk,
+  holdsChunkIn,
   ProgramRoot,
+  type DefinitionArrays,
   type SequenceArrays,
   type SequenceRow,
-  type SymbolDefinition,
+  type ProgramStoryTables,
+  type RunFile,
 } from "./ProgramRoot";
+import { identityOf, StatementWatch } from "./StatementWatch";
+import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
 import {
   anonymousSymbol,
+  parentScene,
   internSymbol,
   isAnonymousSymbol,
+  NUMBERED_SYNTHETIC_NAME,
+  NUMBERED_SYNTHETIC_NAMES,
   renumberAnonymousSymbols,
+  snapshotTable,
   SymbolKind,
+  UNDEFINED_KIND,
+  type SequenceKind,
   type SymbolKindValue,
 } from "./ProgramSymbols";
 import {
   BLOCK_FUNCTION,
+  B_HEAD_LINES,
   B_SEQUENCE,
+  addressOf,
   blockCount,
   blockField,
   blockFlags,
   chunkId,
+  chunkOfAddress,
   exportCount,
   exportOffset,
   exportSymbol,
   referenceTableStart,
+  sameChunks,
   H_REFERENCE_ROWS,
   REFERENCE_ROW_WORDS,
-  type StatementChunk,
-} from "./StatementChunk";
+  type ProgramChunk,
+  offsetOfAddress,
+} from "./ProgramChunk";
 
-/** One statement, as the compile hands it to the store. */
 export interface StatementSource {
-  /** What stands for the statement's syntax: the compiled block the
-   *  compilation annotator lowered a top-level statement to, or the shape a
-   *  statement inside a block's body was recorded as. It is the same object
-   *  for as long as the incremental parse keeps the node and the lowering
-   *  inputs the node recorded read the same. */
   block: object;
-  /** The statement's parsed objects, in the order it runs them. */
   objects: readonly ParsedObject[];
-  /** The statement's own source range, with lines counting from 1. */
   range: DebugMetadata | null;
-  /** The statement's first line in its script, counting from 0. */
   firstLine: number;
-  /** The statement's source text, which its fingerprint hashes: a block
-   *  statement's own parts, without its bodies. */
   source: () => string;
-  /** The statement's syntax: its node's name, the column it starts at and its
-   *  own source text, which together settle every position its chunk's line
-   *  rows hold. Read only for a statement whose block is not the one a chunk
-   *  was emitted for. */
+  fingerprint?: () => string;
   syntax: () => string;
-  /** The lowering inputs the statement recorded, with the answers they got. */
   reads: string;
-  /** The bodies of a block statement, in the order it runs them, and the
-   *  bodies of the functions the statement writes. */
+  fingerprintOf?: (from: number, to: number) => string;
   bodies?: readonly BodySource[];
-  /** The column at which a line of the statement's script ends. */
   lineEnd?: (line: number) => number;
-  /** For the definition of a function declared at the top level, the
-   *  function's qualified name: its one body is the function's, under the
-   *  name's symbol, and its chunk has no code before the function's entry. */
   defines?: string;
+  memo?: boolean;
+  stands?: readonly ParsedObject[];
 }
 
-/** One body of a block statement, or of a function the statement writes. */
 export interface BodySource {
-  /** What the writer knows the body by (the lowering's `BodyShape`). */
   shape: object;
   statements: readonly StatementSource[];
-  /** The body's first line in its script, counting from 0. */
   firstLine: number;
-  /** The lines the body spans. */
   span: number;
-  /** The lines of the owner's parts between the body above it (or the
-   *  owner's first line) and this body. */
   headLines: number;
-  /** For a function's body, the function (a `FlowBase`). */
+  headFingerprint?: () => string;
   fn?: ParsedObject;
-  /** For a function's body, the function's own source text, which aligns it
-   *  with the functions of the statement's previous chunk when the statement
-   *  is emitted again (docs/engine/binary-program.md, section 2). */
-  partSource?: () => string;
+  partFingerprint?: () => string;
 }
 
-/** A global a declaration statement declares. */
 export interface DeclaredGlobal {
-  /** The name the story's `global decl` container assigns it under, its key
-   *  in `variableDeclarations`: a `define` that reuses a name under another
-   *  type is `$<type>_<name>`, and a builtin an author's declaration shadows
-   *  is `$prelude_<name>`, while the assignment's own name is the bare one. */
-  name: string;
+  name: string | null;
   assignment: VariableAssignment;
 }
 
-/** A statement that declares globals, as the compile hands it to the store. */
 export interface DeclarationSource extends StatementSource {
-  /** The script it is written in. */
   uri: string;
-  /** The globals it declares, in the order the story initializes them. */
   globals: readonly DeclaredGlobal[];
 }
 
-/** One flow of the program, as the compile hands it to the store. */
 export interface FlowSource {
-  /** The flow's qualified name; the top-level content's flow is named by the
-   *  empty string. */
   name: string;
   kind: SymbolKindValue;
   uri: string;
-  /** The body's first line in its script, counting from 0. */
   firstLine: number;
-  /** The lines the body spans. */
   span: number;
   statements: readonly StatementSource[];
+  params?: string;
 }
 
-/** What a compile hands the store to build a root from. */
 export interface ProgramSource {
   flows: readonly FlowSource[];
-  /** The declaration statements, in the order the story initializes their
-   *  globals. */
   declarations?: readonly DeclarationSource[];
-  /** How many lines each script has. */
   lineCount?: (uri: string) => number;
+  changed?: ReadonlyMap<string, readonly (readonly [number, number])[]>;
+  runFiles?: ReadonlyMap<string, RunFile>;
 }
 
-/** The construct that made a compile fall back, where it was first met. */
-export interface ProgramFallback {
-  /** The parsed class's `typeName`, or the builtin's name. */
+export interface UnsupportedConstructSite {
   construct: string;
   uri: string;
-  /** The line of the statement that holds it, counting from 0. */
   line: number;
 }
 
-/** What one build of the program did. */
+const emitFailure = (
+  e: unknown,
+  uri: string,
+  statement: StatementSource,
+): unknown =>
+  e instanceof MemoizedStatementNeeded ||
+  e instanceof StatementMemoRetry ||
+  e instanceof StatementFailure
+    ? e
+    : new StatementFailure(uri, statement.firstLine, e, lastLineOf(statement));
+
+const labelClash = (
+  root: ProgramRoot,
+  flows: readonly FlowSource[],
+  symbols: readonly number[],
+): SourceLine | undefined => {
+  const defined = new Map<number, { label: boolean; chunk?: number; at?: SourceLine }>();
+  flows.forEach((_, f) => defined.set(symbols[f]!, { label: false }));
+  for (const chunk of [...root.statementOrder(), ...root.initialization]) {
+    const id = chunkId(chunk);
+    for (let r = 0; r < exportCount(chunk); r += 1) {
+      const symbol = exportSymbol(chunk, r);
+      const label = exportsLabel(chunk, r);
+      const at = exportLine(root, id, exportOffset(chunk, r));
+      const before = defined.get(symbol);
+      if (before && before.chunk !== id && (label || before.label)) {
+        return before.at?.uri === at.uri && before.at.line > at.line ? before.at : at;
+      }
+      defined.set(symbol, { label, chunk: id, at });
+    }
+  }
+  return undefined;
+};
+
+const exportLine = (root: ProgramRoot, id: number, offset: number): SourceLine => {
+  const { sequence, entry } = root.position(id)!;
+  const line = root.rangeAt(sequence, entry, offset)?.startLine ?? root.lineOf(sequence, entry);
+  return { uri: sequence.uri, line };
+};
+
+const DECLARATION_SECONDS = 5;
+
+class DeclarationHost implements Host {
+  protected _deadline = Infinity;
+
+  starting(): this {
+    this._deadline = processHost.clock() + DECLARATION_SECONDS;
+    return this;
+  }
+
+  log(): void {}
+
+  unixTime(): number {
+    return 0;
+  }
+
+  clock(): number {
+    return 0;
+  }
+
+  localOffset(): number {
+    return 0;
+  }
+
+  toggleConsole(): void {}
+
+  progress(): void {
+    if (processHost.clock() > this._deadline) {
+      throw new StepLimitExceeded();
+    }
+  }
+}
+
+const isError = (diagnostic: Diagnostic): boolean => diagnostic.severity === "error";
+
+const isWarning = (diagnostic: Diagnostic): boolean => diagnostic.severity === "warning";
+
+export interface DeclarationWarning {
+  readonly message: string;
+  readonly site: DeclarationSite | undefined;
+}
+
 export interface ProgramCoverage {
-  /** The statements of the program's flows, the statements inside their
-   *  block statements' bodies and functions included, and its declaration
-   *  statements. */
   statements: number;
-  /** The statements whose chunk this build emitted. */
   emitted: number;
-  /** The statements the writer has no emit path for, by construct. */
   unsupported: Record<string, number>;
 }
 
 export interface ProgramBuild {
-  /** The root, or nothing when the program falls back. */
   root?: ProgramRoot;
-  fallback?: ProgramFallback;
+  unsupported?: UnsupportedConstructSite;
   coverage: ProgramCoverage;
-  /** Whether the build re-emitted a declaration chunk, changed the
-   *  declarations' order or a function's code, which is when a compile runs
-   *  the declarations again. */
   declarationsChanged: boolean;
 }
 
-// One function a chunk writes: the hash of the function's own source, its
-// symbol, and the block its body is.
+export interface BuildRecord {
+  previous: ProgramRoot | undefined;
+  root: ProgramRoot;
+  dropped: ReadonlySet<ProgramChunk>;
+  placed: ReadonlySet<ProgramChunk>;
+  sequences: ReadonlySet<number>;
+  declarationsChanged: boolean;
+}
+
+interface FailedDeclarations {
+  readonly inputs: readonly string[];
+  readonly diagnostics: readonly {
+    readonly diagnostic: DeclarationDiagnostic;
+    readonly entry: number;
+    readonly raised?: { readonly chunk: number; readonly offset: number };
+  }[];
+}
+
+interface DeclarationInputs {
+  readonly texts: readonly string[];
+  readonly chunks: readonly ProgramChunk[];
+}
+
 interface FunctionPart {
   fingerprint: string;
   symbol: number;
   block: number;
 }
 
-// What the store knows of a chunk it emitted or reused: the syntax of the
-// statement it was emitted for, the lowering inputs that statement recorded,
-// the values its emission recorded, for a declaration chunk the names of the
-// globals it assigns, in order (`assignedNames`), the function declared at
-// the top level it defines, the functions it writes, the anonymous symbols of
-// other statements' functions its code refers to, and the table generation
-// its ids belong to.
+interface AlternatorPart {
+  fingerprint: string;
+  symbol: number;
+}
+
+interface ChoicePart {
+  fingerprint: string;
+  symbol: number;
+  block: number;
+}
+
+interface HeadPart {
+  fingerprint: string;
+  block: number;
+}
+
+export type { HandedOn };
+
+export interface BodyHandOff {
+  sequenceId: number;
+  part: "function" | "choice" | "head";
+  how: HandedOn;
+}
+
 interface ChunkInfo {
   syntax: string;
   reads: string;
@@ -211,116 +319,127 @@ interface ChunkInfo {
   globals?: string;
   defines?: string;
   parts: readonly FunctionPart[];
+  alternators: readonly AlternatorPart[];
+  choices: readonly ChoicePart[];
+  heads: readonly HeadPart[];
   anonymousReferences: readonly number[];
-  /** The locals each function the statement writes declares at its entry
-   *  (`hoistedOf`). */
   hoisted: string;
-  /** The parameters the entry of each function the statement writes or runs
-   *  in place binds (`paramsOf`). */
+  placement: string;
   params: string;
+  facts: ReadonlyMap<number, readonly string[]>;
   generation: number;
 }
 
-// The symbols a build gives the functions a statement writes, by body, and
-// for a statement emitted again in place, the old block each function's body
-// takes its sequence id from.
 interface FunctionPlan {
   symbols: (number | undefined)[];
   oldBlocks: (number | undefined)[];
+  how: (HandedOn | undefined)[];
 }
 
-/** The names a declaration assigns, in order, or nothing for a statement of
- *  a flow. Which of a statement's globals one declaration holds depends on
- *  the declarations around it (a constant elsewhere splits it into runs), and
- *  a global's name on the declarations of its name elsewhere (a `define` of
- *  the name under another type, an author's declaration that shadows a
- *  builtin), so a declaration chunk is kept only while they read the same. */
+const REFUSED_NAME = "$refused";
+
 const assignedNames = (statement: StatementSource): string | undefined =>
   "globals" in statement
-    ? (statement as DeclarationSource).globals.map((g) => g.name).join("\u0000")
+    ? (statement as DeclarationSource).globals.map((g) => g.name ?? REFUSED_NAME).join("\u0000")
     : undefined;
 
-/**
- * The chunk store (docs/engine/binary-program.md, section 9): the ordered
- * statement chunks of each flow, the sequences of the bodies of its block
- * statements and functions, and each script's declaration sequence, filled
- * by the compiler and read by reference by a game in the same worker. The
- * compiler owns one store; each compile builds a root from it, and a compile
- * that is not a preview makes that root the store's current one.
- *
- * A statement keeps its chunk across compiles by the identity rule of the
- * design (section 1, Identity), which three things decide:
- *
- * - its syntax is what the incremental parse kept: its compiled block, or
- *   the shape recorded for it inside a block's body, is the one the chunk was
- *   emitted for, or the reparse window lowered it again and its node reads
- *   the same, from the same column, as the statement's it replaces, which the
- *   alignment of the program's old and new statements finds. A block
- *   statement's syntax is its own parts: an edit inside one of its bodies
- *   leaves it as it was, and so does an edit inside a function it writes;
- * - every lowering input its lowering recorded read the same, and every value
- *   its emission recorded (a continuation's group name, which the compiler
- *   numbers by document order, how each name and each call resolved) still
- *   reads the same; a declaration chunk also assigns the same globals, by
- *   name and in order (`assignedNames`);
- * - every fact its reference table records about a symbol is unchanged, and
- *   the functions of other statements it calls by an anonymous symbol still
- *   have those symbols.
- *
- * Otherwise the statement is emitted again and its chunk gets a new id. Chunk
- * ids and sequence ids come from counters that never go back. A body keeps
- * its sequence id while its owner keeps its chunk, whose block table names it.
- * A statement whose syntax matches an old statement's but whose chunk cannot
- * be kept, or which is the one statement left on each side of a run, is
- * emitted again in place: its block statement's bodies take the old owner's
- * sequence ids in order, and the functions it writes are aligned with the old
- * chunk's by their own source, each taking the anonymous symbol and the body
- * id of the old function it is aligned with (section 2).
- */
+const assigns = (names: string | undefined, statement: StatementSource): boolean => {
+  if (!("globals" in statement)) {
+    return names === undefined;
+  }
+  if (names === undefined) {
+    return false;
+  }
+  const globals = (statement as DeclarationSource).globals;
+  let at = 0;
+  for (let g = 0; g < globals.length; g += 1) {
+    if (g > 0) {
+      if (names.charCodeAt(at) !== 0) {
+        return false;
+      }
+      at += 1;
+    }
+    const name = globals[g]!.name ?? REFUSED_NAME;
+    if (!names.startsWith(name, at)) {
+      return false;
+    }
+    at += name.length;
+  }
+  return at === names.length;
+};
+
+interface CarriedBuild {
+  root: ProgramRoot | undefined;
+}
+
+interface CarriedVerdict {
+  readonly chunk: ProgramChunk;
+  readonly placement: string;
+  readonly globals: string | undefined;
+  readonly defines: string | undefined;
+  build: CarriedBuild;
+}
+
 export class ChunkStore {
   readonly table: ProgramTable;
 
-  /** The root of the last compile that was not a preview and did not fall
-   *  back. */
   current: ProgramRoot | undefined;
 
-  /** The chunks the last build emitted. */
   emittedLastBuild = 0;
 
-  /** How many times a compile has run the program's declarations (see
-   *  `runDeclarations`). */
+  handedOnLastBuild: BodyHandOff[] = [];
+
+  declarationWarningsLastBuild: readonly DeclarationWarning[] = [];
+
   initializerRuns = 0;
 
   protected _writer: BinaryProgramWriter;
-  protected _nextChunkId = 0;
+  protected _nextChunkId = 1;
   protected _nextSequenceId = 0;
   protected _nextRootId = 0;
-  /** The chunk emitted or reused for a statement's block. */
-  protected _byBlock = new WeakMap<object, StatementChunk>();
-  /** The declaration chunk emitted or reused for a statement's block. */
-  protected _byDeclaration = new WeakMap<object, StatementChunk>();
-  protected _info = new WeakMap<StatementChunk, ChunkInfo>();
-  /** The chunks of the last committed build that hold a function's code: the
-   *  chunks that write functions and the chunks inside functions' bodies. */
-  protected _functionChunks: ReadonlySet<StatementChunk> = new Set();
+  protected _byBlock = new WeakMap<object, ProgramChunk>();
+  protected _byDeclaration = new WeakMap<object, ProgramChunk>();
+  protected _info = new WeakMap<ProgramChunk, ChunkInfo>();
 
-  constructor(table: ProgramTable = createProgramTable()) {
+  readonly watch = new StatementWatch();
+
+  passesLastBuild: BuildPasses = emptyPasses();
+
+  lastBuild: BuildRecord | undefined;
+
+  static verifyBuilds = false;
+
+  protected _readers = new Map<number, Set<ProgramChunk>>();
+  protected _committedFacts = new Map<number, string>();
+  protected _committedLabels = new Map<number, string>();
+  protected _placed = new Map<object, ProgramChunk>();
+  protected _placedDeclarations = new Map<object, ProgramChunk>();
+  protected _orders = new WeakMap<
+    ProgramRoot,
+    { order: ProgramChunk[]; owners: Map<ProgramChunk, ProgramChunk> }
+  >();
+  protected _statementCounts = new WeakMap<ProgramRoot, number>();
+  protected _sequenceInFunction = new Map<number, boolean>();
+  protected _carriedVerdicts = new WeakMap<object, CarriedVerdict>();
+  protected _carriedBuild: CarriedBuild | undefined;
+
+  constructor(
+    table: ProgramTable = createProgramTable(),
+    protected readonly _backend: ProgramVmBackend = STORY_VM_BACKEND,
+  ) {
     this.table = table;
     this._writer = new BinaryProgramWriter(
       table,
-      (symbol) => this.factsOf(symbol),
+      (symbol, name) => this.factOf(symbol, name),
       (fn) => this.symbolOf(fn),
+      (sequence) => this.alternatorOf(sequence),
     );
   }
 
-  /** Builds a root for the program, whose flows are in the order the
-   *  program runs them. A build that is not committed (a preview compile's)
-   *  leaves `current` as it was. `runtimeStory` is the current engine's story
-   *  of the same compile (see `ProgramRoot.runtimeStory`). */
   build(
     source: ProgramSource | readonly FlowSource[],
     commit: boolean,
-    runtimeStory: Story | null = null,
+    tables: ProgramStoryTables | null = null,
   ): ProgramBuild {
     const program: ProgramSource = Array.isArray(source)
       ? { flows: source }
@@ -329,77 +448,195 @@ export class ChunkStore {
     const declarations = program.declarations ?? [];
     const previous = this.current;
     const emittedBefore = this._writer.emitted;
+    const passes = emptyPasses();
+    this.passesLastBuild = passes;
+    this.handedOnLastBuild = [];
+    this.declarationWarningsLastBuild = [];
+    this.lastBuild = undefined;
     const coverage: ProgramCoverage = {
       statements: 0,
       emitted: 0,
       unsupported: {},
     };
-    let fallback: ProgramFallback | undefined;
-    const sequences = new Map<number, SequenceRow>();
-    const flowIds = new Map<number, number>();
-    const scriptFlows = new Map<string, number[]>();
-    // Symbols are interned first, so a reference table's facts see every flow
-    // this program defines, as the kind this program defines it as, and a
-    // function's parameters.
+    let unsupported: UnsupportedConstructSite | undefined;
     const symbols = flows.map((flow) => internSymbol(this.table, flow.name));
-    this._definedFacts = new Map(
-      flows.map((flow, f) => [symbols[f]!, flowFacts(flow)]),
+    this._definitions = new Map(
+      flows.map((flow, f) => [symbols[f]!, this.definitionFacts(flow)]),
     );
+    this._anonymousDefinitions = new Map();
     this._functionSymbols = new Map();
-    this._labels = new Map();
+    this._labels = new Map(this._committedLabels);
     this._plans = new Map();
-    // The program's statements, flow after flow and each block statement
-    // before the statements of its bodies, then the statements of the
-    // functions the declarations write, are aligned with the previous root's
-    // as one list, so a statement keeps its chunk when an edit renames its
-    // flow or moves it into another, as when a scene's header is deleted. A
-    // statement whose block the store emitted a chunk for keeps that chunk
-    // first.
+    this._statementValues = new WeakMap();
+    this._statementIdentities = new WeakMap();
+    this._placed = new Map();
+    this._placedDeclarations = new Map();
+    const facts = new Map<number, string>();
+    for (const [symbol, defined] of this._definitions) {
+      facts.set(symbol, definitionText(defined));
+    }
+    const flagged = new Set<ProgramChunk>();
+    const flag = (symbol: number) => {
+      for (const chunk of this._readers.get(symbol) ?? []) {
+        flagged.add(chunk);
+      }
+    };
+    for (const [symbol, text] of facts) {
+      if (this._committedFacts.get(symbol) !== text) {
+        flag(symbol);
+      }
+    }
+    for (const symbol of this._committedFacts.keys()) {
+      if (!isAnonymousSymbol(this.table, symbol) && !facts.has(symbol)) {
+        flag(symbol);
+      }
+    }
     this._used = new Set();
     this._inherit = new Map();
     const statements: StatementSource[] = [];
-    // The statement whose body holds each statement of a body.
     const owners = new Map<StatementSource, StatementSource>();
-    const collect = (
-      list: readonly StatementSource[],
-      owner?: StatementSource,
-    ) => {
-      for (const statement of list) {
-        statements.push(statement);
-        if (owner) {
-          owners.set(statement, owner);
+    const slots: ListSlot[] = [];
+    const entries: number[] = [];
+    const starts = new Map<StatementSource, number>();
+    const ends = new Map<StatementSource, number>();
+    const bodySlots = new Map<StatementSource, ListSlot[]>();
+    const collect = (slot: ListSlot) => {
+      slot.statements.forEach((statement, entry) => {
+        if (slot.owner) {
+          owners.set(statement, slot.owner);
+          this._inBody.add(statement);
         }
-        collectBodies(statement);
-      }
+        slots.push(slot);
+        entries.push(entry);
+        statements.push(statement);
+        if (statement.bodies?.length) {
+          starts.set(statement, statements.length - 1);
+          collectBodies(statement);
+          ends.set(statement, statements.length);
+        }
+      });
     };
     const collectBodies = (statement: StatementSource) => {
-      for (const body of statement.bodies ?? []) {
-        collect(body.statements, statement);
-      }
+      const lists = (statement.bodies ?? []).map(
+        (body, block): ListSlot => ({
+          statements: body.statements,
+          owner: statement,
+          block,
+          lo: -1,
+          hi: -1,
+        }),
+      );
+      bodySlots.set(statement, lists);
+      lists.forEach(collect);
     };
-    flows.forEach((flow) => collect(flow.statements));
-    declarations.forEach(collectBodies);
-    const kept = statements.map((statement) =>
-      this.keep(this._byBlock, statement),
+    const flowSlots = flows.map(
+      (flow, f): ListSlot => ({
+        statements: flow.statements,
+        flow: f,
+        block: -1,
+        lo: -1,
+        hi: -1,
+      }),
     );
-    const old = previous ? previous.statementOrder() : [];
-    const oldOwners = new Map<StatementChunk, StatementChunk>();
-    for (const chunk of old) {
-      const at = previous!.position(chunkId(chunk));
-      const owner = at ? previous!.ownerOf(at.sequence) : undefined;
-      if (owner) {
-        oldOwners.set(chunk, owner.sequence.arrays.chunks[owner.entry]!);
-      }
-    }
-    const reused = this.align(statements, old, kept, {
-      owner: (statement) => owners.get(statement),
-      oldOwner: (chunk) => oldOwners.get(chunk),
+    const flowStarts = flowSlots.map((slot) => {
+      const start = statements.length;
+      collect(slot);
+      return start;
     });
-    const chunkOf = new Map<StatementSource, StatementChunk | undefined>();
+    const declarationsStart = statements.length;
+    const declarationRanges = declarations.map((declaration) => {
+      const start = statements.length;
+      collectBodies(declaration);
+      return [start, statements.length] as const;
+    });
+    const carried = new Set<StatementSource>();
+    this._carriedBuild = commit ? { root: previous } : undefined;
+    let lo = -1;
+    let hi = -1;
+    const stale: StatementSource[] = [];
+    const kept = statements.map((statement, i) => {
+      const chunk =
+        this.keepCarried(this._byBlock, statement, previous, flagged, carried) ??
+        this.keep(this._byBlock, statement);
+      if (!carried.has(statement)) {
+        lo = lo < 0 ? i : lo;
+        hi = Math.max(hi, (ends.get(statement) ?? i + 1) - 1);
+        if (statement.memo) {
+          stale.push(statement);
+        }
+      }
+      return chunk;
+    });
+    this.memosKept(stale);
+    const nesting = {
+      owner: (statement: StatementSource) => owners.get(statement),
+      oldLine: (chunk: ProgramChunk) =>
+        previous ? this.oldLineOf(previous, chunk) : -1,
+      oldShape: (chunk: ProgramChunk) =>
+        Array.from(
+          { length: previous ? blockCount(chunk) : 0 },
+          (_, k) => previous!.body(chunk, k)?.arrays.chunks.length ?? 0,
+        ),
+    };
+    const window =
+      program.changed && previous
+        ? this.alignmentWindow({
+            previous,
+            flows,
+            symbols,
+            declarations,
+            statements,
+            kept,
+            slots,
+            entries,
+            starts,
+            flowStarts,
+            declarationsStart,
+            declarationRanges,
+            lo,
+            hi,
+          })
+        : undefined;
+    let reused: (ProgramChunk | undefined)[];
+    if (window) {
+      passes.order = window.old.length;
+      const checked =
+        ChunkStore.verifyBuilds && lo >= 0 && (lo > 0 || hi + 1 < statements.length)
+          ? { used: new Set(this._used), inherit: new Map(this._inherit) }
+          : undefined;
+      reused = kept.slice();
+      if (lo >= 0) {
+        const aligned = this.align(
+          statements.slice(lo, hi + 1),
+          window.old,
+          kept.slice(lo, hi + 1),
+          { ...nesting, oldOwner: (chunk) => window.owners.get(chunk) },
+        );
+        aligned.forEach((chunk, i) => (reused[lo + i] = chunk));
+      }
+      if (checked) {
+        this.verifyAlignment(statements, kept, previous!, nesting, reused, checked);
+      }
+    } else {
+      const old = previous ? this.statementOrderOf(previous) : [];
+      passes.order = old.length;
+      reused = this.align(statements, old, kept, {
+        ...nesting,
+        oldOwner: (chunk) => this.oldOwnerOf(previous!, chunk),
+      });
+    }
+    const chunkOf = new Map<StatementSource, ProgramChunk | undefined>();
     statements.forEach((statement, i) => chunkOf.set(statement, reused[i]));
     const oldDeclarations = previous?.initialization ?? [];
-    const keptDeclarations = declarations.map((declaration) =>
-      this.keep(this._byDeclaration, declaration),
+    const keptDeclarations = declarations.map(
+      (declaration) =>
+        this.keepCarried(
+          this._byDeclaration,
+          declaration,
+          previous,
+          flagged,
+          carried,
+        ) ?? this.keep(this._byDeclaration, declaration),
     );
     const reusedDeclarations = this.align(
       declarations,
@@ -410,54 +647,131 @@ export class ChunkStore {
       chunkOf.set(declaration, reusedDeclarations[i]),
     );
 
-    // The functions' symbols, then the chunks that call another statement's
-    // function by a symbol that function no longer has, which are emitted
-    // again in place.
     const everyStatement = [...statements, ...declarations];
     for (const statement of everyStatement) {
       this.planFunctions(statement, chunkOf.get(statement));
     }
-    for (const statement of everyStatement) {
-      const chunk = chunkOf.get(statement);
-      if (chunk && !this.anonymousReferencesHold(chunk, statement)) {
-        chunkOf.set(statement, undefined);
-        this._inherit.set(statement, chunk);
+    for (const [symbol, defined] of this._anonymousDefinitions) {
+      facts.set(symbol, definitionText(defined));
+    }
+    const recheck = new Set<ProgramChunk>();
+    for (const [symbol, text] of facts) {
+      if (
+        isAnonymousSymbol(this.table, symbol) &&
+        this._committedFacts.get(symbol) !== text
+      ) {
+        for (const chunk of this._readers.get(symbol) ?? []) {
+          recheck.add(chunk);
+        }
       }
     }
+    for (const symbol of this._committedFacts.keys()) {
+      if (isAnonymousSymbol(this.table, symbol) && !facts.has(symbol)) {
+        for (const chunk of this._readers.get(symbol) ?? []) {
+          recheck.add(chunk);
+        }
+      }
+    }
+    everyStatement.forEach((statement, i) => {
+      const chunk = chunkOf.get(statement);
+      if (!chunk || (carried.has(statement) && !recheck.has(chunk))) {
+        return;
+      }
+      passes.anonymous += 1;
+      if (
+        !this.anonymousReferencesHold(chunk, statement) ||
+        !this.factsHold(chunk, true)
+      ) {
+        chunkOf.set(statement, undefined);
+        if (carried.delete(statement)) {
+          this._carriedVerdicts.delete(statement.block);
+          if (statement.memo && i < statements.length) {
+            stale.push(statement);
+          }
+        }
+        this._inherit.set(statement, chunk);
+      }
+    });
+    this.memosKept(stale);
+    const unsettled = new Set<StatementSource>();
+    const declarationWindows = new Map<string, { lo: number; hi: number }>();
+    const widen = (uri: string, from: number, to: number) => {
+      const window = declarationWindows.get(uri);
+      if (window) {
+        window.lo = Math.min(window.lo, from);
+        window.hi = Math.max(window.hi, to);
+      } else {
+        declarationWindows.set(uri, { lo: from, hi: to });
+      }
+    };
+    for (const [uri, ranges] of program.changed ?? []) {
+      for (const [from, to] of ranges) {
+        widen(uri, from, to);
+      }
+    }
+    everyStatement.forEach((statement, i) => {
+      if (carried.has(statement)) {
+        return;
+      }
+      if (i >= statements.length) {
+        const declaration = statement as DeclarationSource;
+        widen(declaration.uri, declaration.firstLine, declaration.firstLine);
+      }
+      let at: StatementSource | undefined = statement;
+      let index: number | undefined = i < statements.length ? i : undefined;
+      while (at && !unsettled.has(at)) {
+        unsettled.add(at);
+        if (index !== undefined) {
+          const slot = slots[index]!;
+          const entry = entries[index]!;
+          slot.lo = slot.lo < 0 ? entry : Math.min(slot.lo, entry);
+          slot.hi = Math.max(slot.hi, entry);
+        }
+        at = owners.get(at);
+        index = at ? starts.get(at) : undefined;
+      }
+    });
 
-    const functionChunks = new Set<StatementChunk>();
+    const build: SequenceBuild = {
+      previous,
+      chunkOf,
+      carried,
+      unsettled,
+      coverage,
+      sequences: new Map(
+        previous ? [...previous.sequences()].map((row) => [row.id, row]) : [],
+      ),
+      rebuilt: new Map(),
+      droppedRows: new Set(),
+      placed: new Map(),
+      live: new Set(),
+      inFunction: new Map(),
+      statements: previous ? this.statementCountOf(previous) : 0,
+      failed: 0,
+      fail: () => {},
+      changed: program.changed,
+      bodySlots,
+      placedFor: ChunkStore.verifyBuilds ? new Map() : undefined,
+    };
+    const flowIds = new Map<number, number>();
     flows.forEach((flow, f) => {
       const symbol = symbols[f]!;
-      const before = previous?.flow(symbol);
+      const before = previous?.flowNamed(flow.name);
       const id = before?.id ?? this._nextSequenceId++;
-      const failFlow = (construct: string, line: number) => {
-        fallback ??= { construct, uri: flow.uri, line };
+      build.fail = (construct: string, line: number) => {
+        unsupported ??= { construct, uri: flow.uri, line };
       };
       const arrays = this.buildSequence(
-        flow.statements,
+        build,
+        flowSlots[f]!,
         flow.firstLine,
-        chunkOf,
-        coverage,
-        failFlow,
-        before?.arrays,
-        (ownerId, block, body, bodyArrays, seqId) => {
-          sequences.set(seqId, {
-            id: seqId,
-            arrays: bodyArrays,
-            flow: symbol,
-            kind: flow.kind,
-            owner: ownerId,
-            block,
-            uri: flow.uri,
-            firstLine: body.firstLine,
-            span: body.span,
-          });
-        },
-        previous,
-        functionChunks,
+        flow.span,
+        before,
+        id,
+        { flow: symbol, kind: flow.kind, uri: flow.uri },
         flow.kind === SymbolKind.Function,
       );
-      const row: SequenceRow = {
+      this.setRow(build, {
         id,
         arrays,
         flow: symbol,
@@ -467,41 +781,36 @@ export class ChunkStore {
         uri: flow.uri,
         firstLine: flow.firstLine,
         span: flow.span,
-      };
-      sequences.set(row.id, row);
-      flowIds.set(symbol, row.id);
-      let ids = scriptFlows.get(flow.uri);
-      if (!ids) {
-        ids = [];
-        scriptFlows.set(flow.uri, ids);
-      }
-      ids.push(row.id);
+      });
+      flowIds.set(symbol, id);
     });
 
-    // The declarations: each script's declaration sequence, and the order
-    // `ResetState` runs their chunks in, which is the story's.
-    const declarationChunks: StatementChunk[] = [];
+    const declarationChunks: ProgramChunk[] = [];
     const declarationIds = new Map<string, number>();
-    const emittedBeforeDeclarations = this._writer.emitted;
-    const byScript = new Map<string, { source: DeclarationSource; chunk: StatementChunk }[]>();
+    const byScript = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
+    const windowed = new Map<string, { source: DeclarationSource; chunk: ProgramChunk }[]>();
+    const declarationLines = new Map<ProgramChunk, number>();
     declarations.forEach((declaration) => {
-      coverage.statements += 1;
       let chunk = chunkOf.get(declaration);
       if (!chunk) {
         try {
           chunk = this.emit(declaration, (input) =>
-            this._writer.writeDeclaration({
-              ...input,
-              globals: declaration.globals,
-            }),
+            declaration.globals.length === 0
+              ? this._writer.write(input)
+              : this._writer.writeDeclaration({
+                  ...input,
+                  globals: declaration.globals,
+                }),
           );
+          this.noteCarriable(declaration, chunk);
         } catch (e) {
           if (!(e instanceof UnsupportedConstruct)) {
-            throw e;
+            throw emitFailure(e, declaration.uri, declaration);
           }
           coverage.unsupported[e.construct] =
             (coverage.unsupported[e.construct] ?? 0) + 1;
-          fallback ??= {
+          build.failed += 1;
+          unsupported ??= {
             construct: e.construct,
             uri: declaration.uri,
             line: declaration.firstLine,
@@ -509,60 +818,75 @@ export class ChunkStore {
           return;
         }
       }
-      this._byDeclaration.set(declaration.block, chunk);
+      if (!carried.has(declaration)) {
+        this._placedDeclarations.set(declaration.block, chunk);
+      }
+      build.placedFor?.set(declaration, chunk);
       declarationChunks.push(chunk);
+      declarationLines.set(chunk, declaration.firstLine);
       let list = byScript.get(declaration.uri);
       if (!list) {
         list = [];
         byScript.set(declaration.uri, list);
       }
       list.push({ source: declaration, chunk });
-      if (exportCount(chunk) > 0) {
-        functionChunks.add(chunk);
+      const window = declarationWindows.get(declaration.uri);
+      if (
+        window &&
+        declaration.firstLine >= window.lo &&
+        declaration.firstLine <= window.hi
+      ) {
+        let inWindow = windowed.get(declaration.uri);
+        if (!inWindow) {
+          inWindow = [];
+          windowed.set(declaration.uri, inWindow);
+        }
+        inWindow.push({ source: declaration, chunk });
       }
-      this.buildBodies(
-        declaration,
-        chunk,
-        chunkOf,
-        coverage,
-        (construct, line) => {
-          fallback ??= { construct, uri: declaration.uri, line };
-        },
-        (ownerId, block, body, bodyArrays, seqId) => {
-          sequences.set(seqId, {
-            id: seqId,
-            arrays: bodyArrays,
-            flow: -1,
-            kind: SymbolKind.Root,
-            owner: ownerId,
-            block,
-            uri: declaration.uri,
-            firstLine: body.firstLine,
-            span: body.span,
-          });
-        },
-        previous,
-        functionChunks,
-        false,
-      );
+      build.fail = (construct, line) => {
+        unsupported ??= { construct, uri: declaration.uri, line };
+      };
+      if (unsettled.has(declaration)) {
+        this.buildBodies(
+          build,
+          declaration,
+          chunk,
+          { flow: -1, kind: UNDEFINED_KIND, uri: declaration.uri },
+          false,
+        );
+      }
     });
-    const declarationsEmitted =
-      this._writer.emitted > emittedBeforeDeclarations;
     for (const [uri, list] of byScript) {
-      list.sort((a, b) => a.source.firstLine - b.source.firstLine);
-      const chunks = list.map((entry) => entry.chunk);
-      const lineStarts = list.map((entry) => entry.source.firstLine);
       const before = previous?.declarations(uri);
       const id = before?.id ?? this._nextSequenceId++;
-      const arrays: SequenceArrays =
-        before && sameArrays(before.arrays, chunks, lineStarts)
-          ? before.arrays
-          : { chunks, lineStarts };
-      sequences.set(id, {
+      const kept =
+        before && program.changed
+          ? this.keptDeclarations(
+              list.length,
+              declarationWindows.get(uri),
+              windowed.get(uri) ?? [],
+              declarationLines,
+              before,
+              program.lineCount?.(uri),
+            )
+          : undefined;
+      let arrays: SequenceArrays;
+      if (kept) {
+        arrays = kept.arrays;
+        this.placeIn(build, id, before, arrays, false, false, kept.window);
+      } else {
+        passes.assembly += list.length;
+        list.sort((a, b) => a.source.firstLine - b.source.firstLine);
+        const chunks = list.map((entry) => entry.chunk);
+        const lineStarts = list.map((entry) => entry.source.firstLine);
+        arrays = shareArrays(before?.arrays, chunks, lineStarts);
+        this.placeIn(build, id, before, arrays, false, false);
+      }
+      this.setRow(build, {
         id,
         arrays,
         flow: -1,
-        kind: SymbolKind.Root,
+        kind: UNDEFINED_KIND,
         owner: -1,
         block: -1,
         uri,
@@ -573,84 +897,382 @@ export class ChunkStore {
     }
 
     coverage.emitted = this._writer.emitted - emittedBefore;
+    passes.emitted = coverage.emitted;
     this.emittedLastBuild = coverage.emitted;
-    const functionsChanged =
-      functionChunks.size !== this._functionChunks.size ||
-      [...functionChunks].some((chunk) => !this._functionChunks.has(chunk));
-    const declarationsChanged =
-      !previous ||
-      declarationsEmitted ||
-      !sameChunks(oldDeclarations, declarationChunks) ||
-      functionsChanged;
-    if (fallback) {
-      return { fallback, coverage, declarationsChanged };
+    const dropped = this.droppedChunks(build);
+    coverage.statements = build.statements + build.failed;
+    if (unsupported) {
+      return { unsupported, coverage, declarationsChanged: true };
     }
-    for (const ids of scriptFlows.values()) {
-      ids.sort(
-        (a, b) => sequences.get(a)!.firstLine - sequences.get(b)!.firstLine,
+    const definitions = this.definitionArrays(
+      flows,
+      symbols,
+      flowIds,
+      build,
+      dropped,
+      previous,
+    );
+    const root = new ProgramRoot({
+      table: snapshotTable(this.table),
+      id: this._nextRootId++,
+      since: previous?.id ?? -1,
+      generation: this.table.generation,
+      sequences: build.sequences,
+      chunkIndex: this.chunkTable(previous, build, dropped),
+      flows: flowIds,
+      scriptFlows: flowsByScript(flowIds.values(), build.sequences),
+      declarations: declarationIds,
+      initialization: declarationChunks,
+      definitions: definitions.arrays,
+      labels: this._labels,
+      runFiles: this.runFilesBySymbol(program.runFiles),
+      symbolRemaps: this._symbolRemaps,
+      tables,
+    });
+    const clash = definitions.clash ? labelClash(root, flows, symbols) : undefined;
+    if (clash) {
+      return {
+        unsupported: { construct: "a label named as another", ...clash },
+        coverage,
+        declarationsChanged: true,
+      };
+    }
+    const declarationsChanged = !previous || !sameDeclarationCode(previous, root);
+    this._statementCounts.set(root, build.statements);
+    if (ChunkStore.verifyBuilds) {
+      this.verifyRoot(
+        root,
+        previous,
+        flows,
+        symbols,
+        build.statements,
+        declarations,
+        (statement) =>
+          build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
       );
     }
-    const root = new ProgramRoot(
-      this.table,
-      this._nextRootId++,
-      previous?.id ?? -1,
-      sequences,
-      flowIds,
-      scriptFlows,
-      this.chunkTable(previous, sequences),
-      this.table.generation,
-      runtimeStory,
-      declarationIds,
-      declarationChunks,
-      definitionsOf(sequences),
-      new Map(this._labels),
-      this._symbolRemaps,
-    );
-    // The declarations run again when a declaration chunk or a function
-    // changed, since an initializer may read another global or call a
-    // function: a compile that changed only the statements of flows runs
-    // none. An initializer that raises an error makes the program fall back,
-    // whose story then raises it as the current engine does.
+    let warnings = this._declarationWarnings;
+    let failure: DeclarationDiagnostic | undefined;
     if (declarationsChanged || this._declarationsFailed) {
-      this.initializerRuns += 1;
-      this._declarationsFailed = !this.runDeclarations(root);
-      if (this._declarationsFailed) {
-        return {
-          fallback: {
-            construct: "initializer error",
-            uri: flows[0]?.uri ?? "",
-            line: 0,
-          },
-          coverage,
-          declarationsChanged,
-        };
+      const diagnostics = this.declarationDiagnostics(root, commit);
+      const declarationChunksById = new Map(
+        declarationChunks.map((chunk) => [chunkId(chunk), chunk] as const),
+      );
+      const fromStartingValue = (diagnostic: DeclarationDiagnostic) => {
+        const chunk = declarationChunksById.get(chunkOfAddress(diagnostic.declaration));
+        return isWarning(diagnostic) && chunk !== undefined && declaresGlobal(chunk);
+      };
+      warnings = diagnostics.filter(fromStartingValue);
+      failure =
+        diagnostics.find(isError) ??
+        diagnostics.find((diagnostic) => !fromStartingValue(diagnostic));
+      if (commit) {
+        this._declarationsFailed = failure !== undefined;
+      }
+    }
+    if (warnings.length > 0 || failure) {
+      const sources = new Map<number, DeclarationSource>();
+      for (const list of byScript.values()) {
+        for (const { source, chunk } of list) {
+          sources.set(chunkId(chunk), source);
+        }
+      }
+      const locate = (diagnostic: DeclarationDiagnostic) =>
+        locateDeclarationDiagnostic(diagnostic, sources, root);
+      this.declarationWarningsLastBuild = warnings.map((warning) => ({
+        message: warning.message,
+        site: locate(warning),
+      }));
+      if (failure) {
+        const error = new Error(failure.message);
+        const site = locate(failure);
+        throw site
+          ? new StatementFailure(site.uri, site.line, error, site.endLine, raisedInRunFile(failure, root))
+          : error;
       }
     }
     if (commit) {
-      this.current = root;
-      this._functionChunks = functionChunks;
+      this.commit(root, build, dropped, facts, everyStatement);
+      this._declarationWarnings = warnings;
     }
+    this.lastBuild = {
+      previous,
+      root,
+      dropped,
+      placed: new Set(build.placed.keys()),
+      sequences: new Set([...build.rebuilt.keys(), ...build.droppedRows]),
+      declarationsChanged,
+    };
     return { root, coverage, declarationsChanged };
   }
 
-  // Whether the last declarations run raised an error, which runs them again
-  // on the next compile.
+  get declarationVm(): Vm | undefined {
+    return this._declared?.vm;
+  }
+
+  runtimeDefines(root: ProgramRoot): readonly Define[] {
+    const held = this._declared;
+    const reusable = held && (held.root === root || (root === this.current && !this._declarationsFailed));
+    if (!reusable) return this._backend.create(root, new DeclarationHost().starting()).vm.defines();
+    held.defines ??= held.vm.defines();
+    return held.defines;
+  }
+
+  protected declarationDiagnostics(
+    root: ProgramRoot,
+    commit: boolean,
+  ): readonly DeclarationDiagnostic[] {
+    const failed = this._failedDeclarations;
+    const inputs = failed && this.declarationInputs(root);
+    if (failed && inputs && sameTexts(failed.inputs, inputs.texts)) {
+      return failed.diagnostics.map(({ diagnostic, entry, raised }) => ({
+        ...diagnostic,
+        declaration: addressOf(chunkId(root.initialization[entry]!), 0),
+        address: raised ? addressOf(chunkId(inputs.chunks[raised.chunk]!), raised.offset) : null,
+      }));
+    }
+    this.initializerRuns += 1;
+    const diagnostics = this.declare(root, commit);
+    if (commit) {
+      this._failedDeclarations = undefined;
+    }
+    if (commit && diagnostics.some(isError)) {
+      const entries = new Map(root.initialization.map((chunk, entry) => [chunkId(chunk), entry] as const));
+      const { texts, chunks } = inputs ?? this.declarationInputs(root);
+      const raisedIn = ({ address }: DeclarationDiagnostic) => {
+        if (address === null) {
+          return undefined;
+        }
+        const chunk = chunks.findIndex((held) => chunkId(held) === chunkOfAddress(address));
+        return chunk < 0 ? undefined : { chunk, offset: offsetOfAddress(address) };
+      };
+      this._failedDeclarations = {
+        inputs: texts,
+        diagnostics: diagnostics.map((diagnostic) => ({
+          diagnostic,
+          entry: entries.get(chunkOfAddress(diagnostic.declaration))!,
+          raised: raisedIn(diagnostic),
+        })),
+      };
+    }
+    return diagnostics;
+  }
+
+  protected declarationInputs(root: ProgramRoot): DeclarationInputs {
+    const held: ProgramChunk[] = [];
+    const texts: string[] = [root.tables?.luauEntry ? "luau" : "sparkdown"];
+    const add = (chunks: readonly ProgramChunk[]) => {
+      texts.push(String(chunks.length));
+      for (const chunk of chunks) {
+        held.push(chunk);
+        texts.push(this.chunkIdentity(chunk) ?? String(chunkId(chunk)), this.namedFactsOf(chunk));
+        for (let k = 0; k < blockCount(chunk); k += 1) {
+          add(root.body(chunk, k)?.arrays.chunks ?? []);
+        }
+      }
+    };
+    add(root.initialization);
+    for (const row of root.flowSequences()) {
+      if (row.kind === SymbolKind.Function) {
+        texts.push(this.table.symbols[row.flow]!);
+        add(row.arrays.chunks);
+      }
+    }
+    return { texts, chunks: held };
+  }
+
+  protected namedFactsOf(chunk: ProgramChunk): string {
+    const facts: string[] = [];
+    const start = referenceTableStart(chunk);
+    for (let r = 0; r < chunk[H_REFERENCE_ROWS]!; r += 1) {
+      const at = start + r * REFERENCE_ROW_WORDS;
+      const symbol = chunk[at]!;
+      if (!isAnonymousSymbol(this.table, symbol)) {
+        facts.push(`${this.table.symbols[symbol]}:${chunk[at + 1]}`);
+      }
+    }
+    return facts.join(",");
+  }
+
+  protected declare(
+    root: ProgramRoot,
+    commit: boolean,
+  ): readonly DeclarationDiagnostic[] {
+    const host = this._declarationHost.starting();
+    if (!commit) {
+      return this._backend.create(root, host).diagnostics;
+    }
+    const held = this._declared;
+    if (held && held.root.generation === root.generation) {
+      const { vm } = held;
+      const set = this._backend.update(vm, root);
+      this._declared = { vm, root };
+      return set.declarations === "rerun" ? set.diagnostics : vm.reset().diagnostics;
+    }
+    const { vm, diagnostics } = this._backend.create(root, host);
+    this._declared = { vm, root };
+    return diagnostics;
+  }
+
+  protected commit(
+    root: ProgramRoot,
+    build: SequenceBuild,
+    dropped: ReadonlySet<ProgramChunk>,
+    facts: ReadonlyMap<number, string>,
+    statements: readonly StatementSource[],
+  ): void {
+    this.current = root;
+    if (this._carriedBuild) {
+      this._carriedBuild.root = root;
+    }
+    this._committedFacts = new Map(facts);
+    this._committedLabels = this._labels;
+    for (const [id, inFunction] of build.inFunction) {
+      this._sequenceInFunction.set(id, inFunction);
+    }
+    for (const [block, chunk] of this._placed) {
+      this._byBlock.set(block, chunk);
+    }
+    for (const [block, chunk] of this._placedDeclarations) {
+      this._byDeclaration.set(block, chunk);
+    }
+    for (const chunk of dropped) {
+      for (const symbol of this._info.get(chunk)?.facts.keys() ?? []) {
+        this._readers.get(symbol)?.delete(chunk);
+      }
+    }
+    for (const chunk of build.placed.keys()) {
+      for (const symbol of this._info.get(chunk)?.facts.keys() ?? []) {
+        let readers = this._readers.get(symbol);
+        if (!readers) {
+          readers = new Set();
+          this._readers.set(symbol, readers);
+        }
+        readers.add(chunk);
+      }
+    }
+    for (const statement of statements) {
+      if (!build.carried.has(statement)) {
+        this.watchStatement(statement);
+      }
+    }
+  }
+
+  protected definitionArrays(
+    flows: readonly FlowSource[],
+    symbols: readonly number[],
+    flowIds: ReadonlyMap<number, number>,
+    build: SequenceBuild,
+    dropped: ReadonlySet<ProgramChunk>,
+    previous: ProgramRoot | undefined,
+  ): { arrays: DefinitionArrays; clash: boolean } {
+    const defs = copyDefinitions(
+      previous?.definitionArrays,
+      this.table.symbols.length,
+      previous?.generation === this.table.generation,
+    );
+    const passes = this.passesLastBuild;
+    for (const chunk of dropped) {
+      passes.definitions += 1;
+      const id = chunkId(chunk);
+      for (let r = 0; r < exportCount(chunk); r += 1) {
+        const symbol = exportSymbol(chunk, r);
+        if (defs.chunk[symbol] === id) {
+          defs.chunk[symbol] = -1;
+          defs.offset[symbol] = -1;
+          defs.kind[symbol] = UNDEFINED_KIND;
+        }
+      }
+      const info = this._info.get(chunk);
+      for (const part of [...(info?.alternators ?? []), ...(info?.choices ?? [])]) {
+        if (part.symbol >= 0 && part.symbol < defs.kind.length) {
+          defs.kind[part.symbol] = UNDEFINED_KIND;
+        }
+      }
+    }
+    const flowKinds = new Map<number, SymbolKindValue>();
+    flows.forEach((flow, f) => flowKinds.set(symbols[f]!, flow.kind));
+    for (const row of previous?.flowSequences() ?? []) {
+      const symbol = previous!.generation === this.table.generation ? row.flow : -1;
+      if (symbol >= 0 && symbol < defs.kind.length && !flowKinds.has(symbol)) {
+        defs.sequence[symbol] = -1;
+        defs.parent[symbol] = -1;
+        if (defs.chunk[symbol]! < 0) {
+          defs.kind[symbol] = UNDEFINED_KIND;
+        }
+      }
+    }
+    let clash = false;
+    flows.forEach((flow, f) => {
+      const symbol = symbols[f]!;
+      defs.sequence[symbol] = flowIds.get(symbol) ?? -1;
+      if (defs.chunk[symbol]! >= 0) {
+        if (defs.kind[symbol] === SymbolKind.Label) {
+          clash = true;
+        }
+      } else {
+        defs.kind[symbol] = flow.kind;
+      }
+      defs.parent[symbol] = -1;
+    });
+    flows.forEach((flow, f) => {
+      const scene = parentScene(
+        flow,
+        (name) => this.table.symbolIds.get(name),
+        (symbol) => flowKinds.get(symbol),
+      );
+      if (scene >= 0) {
+        defs.parent[symbols[f]!] = scene;
+      }
+    });
+    for (const [chunk, place] of build.placed) {
+      passes.definitions += 1;
+      for (let r = 0; r < exportCount(chunk); r += 1) {
+        const symbol = exportSymbol(chunk, r);
+        const offset = exportOffset(chunk, r);
+        const label = exportsLabel(chunk, r);
+        if (defs.chunk[symbol] !== chunkId(chunk)) {
+          const before = defs.kind[symbol]!;
+          if (
+            before !== UNDEFINED_KIND &&
+            (label || before === SymbolKind.Label)
+          ) {
+            clash = true;
+          }
+        }
+        defs.chunk[symbol] = chunkId(chunk);
+        defs.offset[symbol] = offset;
+        defs.kind[symbol] = label ? SymbolKind.Label : SymbolKind.Function;
+      }
+      const row = build.sequences.get(place.sequence);
+      for (const part of this._info.get(chunk)?.alternators ?? []) {
+        if (part.symbol < defs.kind.length) {
+          defs.kind[part.symbol] = SymbolKind.Alternator;
+          const flow = row && row.flow >= 0 ? this.table.symbols[row.flow] : "";
+          this._labels.set(part.symbol, `${flow}:${part.fingerprint}`);
+        }
+      }
+      for (const part of this._info.get(chunk)?.choices ?? []) {
+        if (part.symbol >= 0 && part.symbol < defs.kind.length) {
+          defs.kind[part.symbol] = SymbolKind.Choice;
+        }
+      }
+    }
+    return { arrays: defs, clash };
+  }
+
   protected _declarationsFailed = false;
 
-  // The symbol remap of each reseed of the session, by the table generation
-  // it maps from, which every root reads an older symbol value through.
+  protected _failedDeclarations: FailedDeclarations | undefined;
+
+  protected readonly _declarationHost = new DeclarationHost();
+
+  protected _declared: { readonly vm: Vm; readonly root: ProgramRoot; defines?: readonly Define[] } | undefined;
+
+  protected _declarationWarnings: readonly DeclarationDiagnostic[] = [];
+
   protected _symbolRemaps: Int32Array[] = [];
 
-  /**
-   * Starts a new generation of the table (docs/engine/binary-program.md,
-   * section 2, Reseed). The symbols the current root holds, its flows' and
-   * those of the functions its statements write, are interned again, and
-   * every other entry is dropped, so the next compile emits every chunk
-   * again. The record of the anonymous symbol each part of a statement owns
-   * is remapped with them, so that compile hands every part the symbol it
-   * had, and a symbol value made before the reseed takes its id through the
-   * remap the store keeps.
-   */
   reseed(): void {
     const root = this.current;
     const chunks = root ? [...root.statementOrder(), ...root.initialization] : [];
@@ -664,9 +1286,24 @@ export class ChunkStore {
       for (const part of this._info.get(chunk)?.parts ?? []) {
         live.add(part.symbol);
       }
+      for (const part of this._info.get(chunk)?.alternators ?? []) {
+        live.add(part.symbol);
+      }
+      for (const part of this._info.get(chunk)?.choices ?? []) {
+        if (part.symbol >= 0) {
+          live.add(part.symbol);
+        }
+      }
+      for (let r = 0; r < exportCount(chunk); r += 1) {
+        live.add(exportSymbol(chunk, r));
+      }
     }
     const remap = reseedProgramTable(this.table, { symbols: live });
     renumberAnonymousSymbols(this.table);
+    this._declared = undefined;
+    this._readers = new Map();
+    this._committedFacts = new Map();
+    this._committedLabels = new Map();
     this._symbolRemaps[remap.generation - 1] = remap.symbols;
     for (const chunk of chunks) {
       const info = this._info.get(chunk);
@@ -677,6 +1314,14 @@ export class ChunkStore {
             ...part,
             symbol: remap.symbols[part.symbol]!,
           })),
+          alternators: info.alternators.map((part) => ({
+            ...part,
+            symbol: remap.symbols[part.symbol]!,
+          })),
+          choices: info.choices.map((part) => ({
+            ...part,
+            symbol: part.symbol >= 0 ? remap.symbols[part.symbol]! : -1,
+          })),
           anonymousReferences: info.anonymousReferences
             .map((symbol) => remap.symbols[symbol]!)
             .filter((symbol) => symbol >= 0),
@@ -685,58 +1330,58 @@ export class ChunkStore {
     }
   }
 
-  /** Runs a root's declarations on a new engine, and returns whether they
-   *  ran without an error. */
-  protected runDeclarations(root: ProgramRoot): boolean {
-    try {
-      new ProgramStory(root);
-      return true;
-    } catch (e) {
-      if (e instanceof StoryException) {
-        return false;
-      }
-      throw e;
-    }
-  }
-
-  // The flows the build in progress defines, each with the facts a chunk
-  // that refers to it depends on, the symbols it gives the functions of the
-  // program (a function's `FlowBase`) with the name each is shown by, the
-  // functions each statement writes, and the chunks it has placed, so that
-  // no chunk stands in two places of one root.
-  protected _definedFacts = new Map<number, string>();
+  protected _definitions = new Map<number, Readonly<Record<string, string>>>();
+  protected _anonymousDefinitions = new Map<
+    number,
+    Readonly<Record<string, string>>
+  >();
   protected _functionSymbols = new Map<object, number>();
   protected _labels = new Map<number, string>();
   protected _plans = new Map<StatementSource, FunctionPlan>();
-  protected _used = new Set<StatementChunk>();
-  // The old owner each statement emitted again in place takes its bodies'
-  // sequence ids and its functions' symbols from.
-  protected _inherit = new Map<StatementSource, StatementChunk>();
-  // The anonymous symbols of other statements' functions that the chunk
-  // being emitted refers to.
+  protected _used = new Set<ProgramChunk>();
+  protected _inherit = new Map<StatementSource, ProgramChunk>();
   protected _referenced: Set<number> | null = null;
+  protected _alternatorPlan: Map<object, number> | null = null;
 
-  /** What a chunk that refers to `symbol` depends on: the kind the program
-   *  being built defines it as (and a function's parameters), or that the
-   *  program does not define it. An anonymous symbol's function is another
-   *  statement's, whose symbol the build checks for itself
-   *  (`anonymousReferencesHold`). */
-  protected factsOf(symbol: number): string {
-    if (isAnonymousSymbol(this.table, symbol)) {
-      return "anonymous";
+  protected alternatorOf(sequence: object): number {
+    let symbol = this._alternatorPlan?.get(sequence);
+    if (symbol === undefined) {
+      symbol = anonymousSymbol(this.table);
+      this._alternatorPlan?.set(sequence, symbol);
     }
-    return this._definedFacts.get(symbol) ?? "undefined";
+    return symbol;
   }
 
-  /** The symbol of a function of the program being built: the one planned
-   *  for a function a statement writes, or for a flow of the program, its
-   *  qualified name's. */
+  protected factOf(symbol: number, name: string): string {
+    const facts = isAnonymousSymbol(this.table, symbol)
+      ? this._anonymousDefinitions.get(symbol)
+      : this._definitions.get(symbol);
+    return facts?.[name] ?? UNDEFINED_FACT;
+  }
+
+  protected definitionFacts(flow: FlowSource): Record<string, string> {
+    if (flow.kind === SymbolKind.Scene || flow.kind === SymbolKind.Branch) {
+      return {
+        [FACT_KIND]: String(flow.kind),
+        [FACT_PARAMS]: flow.params ?? "",
+      };
+    }
+    if (flow.kind !== SymbolKind.Function) {
+      return { [FACT_KIND]: String(flow.kind) };
+    }
+    const fn = flow.statements[0]?.bodies?.find((body) => body.fn)?.fn;
+    return {
+      [FACT_KIND]: String(flow.kind),
+      [FACT_PARAMS]: parameterKinds((fn as FlowBase | undefined)?.args),
+    };
+  }
+
   protected symbolOf(fn: object): number | undefined {
     let symbol = this._functionSymbols.get(fn);
     if (symbol === undefined && fn instanceof FlowBase) {
       const name = qualifiedFlowName(fn);
       const id = name === null ? undefined : this.table.symbolIds.get(name);
-      if (id !== undefined && this._definedFacts.has(id)) {
+      if (id !== undefined && this._definitions.has(id)) {
         symbol = id;
       }
     }
@@ -750,12 +1395,10 @@ export class ChunkStore {
     return symbol;
   }
 
-  /** The chunk `statement`'s block was emitted or kept for, while it still
-   *  holds and no other statement of the build has taken it. */
   protected keep(
-    byBlock: WeakMap<object, StatementChunk>,
+    byBlock: WeakMap<object, ProgramChunk>,
     statement: StatementSource,
-  ): StatementChunk | undefined {
+  ): ProgramChunk | undefined {
     const chunk = byBlock.get(statement.block);
     if (chunk && !this._used.has(chunk) && this.holds(chunk, statement)) {
       this._used.add(chunk);
@@ -764,17 +1407,9 @@ export class ChunkStore {
     return undefined;
   }
 
-  /** Gives each function `statement` writes its symbol, and the old block
-   *  its body takes its sequence id from: a function declared at the top
-   *  level its name's; a kept chunk's functions the symbols the chunk has; a
-   *  statement emitted again in place the anonymous symbols of its old
-   *  chunk's functions, by aligning the functions by their own source; and
-   *  any other function a new anonymous symbol. A name's symbol goes only to
-   *  the function declared under the name, so a function that an edit moves
-   *  inside another is not given it by its old statement. */
   protected planFunctions(
     statement: StatementSource,
-    chunk: StatementChunk | undefined,
+    chunk: ProgramChunk | undefined,
   ): void {
     const bodies = statement.bodies ?? [];
     if (!bodies.some((body) => body.fn)) {
@@ -783,14 +1418,23 @@ export class ChunkStore {
     const plan: FunctionPlan = {
       symbols: bodies.map(() => undefined),
       oldBlocks: bodies.map(() => undefined),
+      how: bodies.map(() => undefined),
     };
     this._plans.set(statement, plan);
     const functions = bodies.flatMap((body, k) => (body.fn ? [k] : []));
     if (statement.defines !== undefined) {
       const symbol = internSymbol(this.table, statement.defines);
-      for (const k of functions) {
+      const inherited = this._inherit.get(statement);
+      const old = inherited ? this._info.get(inherited) : undefined;
+      const oldParts = old?.defines === statement.defines ? old.parts : [];
+      functions.forEach((k, i) => {
         plan.symbols[k] = symbol;
-      }
+        const part = oldParts[i];
+        if (part) {
+          plan.oldBlocks[k] = part.block;
+          plan.how[k] = "aligned";
+        }
+      });
     } else if (chunk) {
       const parts = this._info.get(chunk)?.parts ?? [];
       functions.forEach((k, i) => {
@@ -799,7 +1443,7 @@ export class ChunkStore {
     } else {
       const inherited = this._inherit.get(statement);
       const oldParts = inherited ? (this._info.get(inherited)?.parts ?? []) : [];
-      const pairs = alignParts(
+      const { pairs, how } = alignParts(
         functions.map((k) => fingerprintOf(bodies[k]!)),
         oldParts.map((part) => part.fingerprint),
       );
@@ -808,6 +1452,7 @@ export class ChunkStore {
         if (part && isAnonymousSymbol(this.table, part.symbol)) {
           plan.symbols[k] = part.symbol;
           plan.oldBlocks[k] = part.block;
+          plan.how[k] = how[i];
         }
       });
     }
@@ -815,6 +1460,12 @@ export class ChunkStore {
       const fn = bodies[k]!.fn!;
       plan.symbols[k] ??= anonymousSymbol(this.table);
       this._functionSymbols.set(fn, plan.symbols[k]!);
+      if (isAnonymousSymbol(this.table, plan.symbols[k]!)) {
+        this._anonymousDefinitions.set(plan.symbols[k]!, {
+          [FACT_KIND]: String(SymbolKind.Function),
+          [FACT_PARAMS]: parameterKinds((fn as FlowBase).args),
+        });
+      }
       this._labels.set(
         plan.symbols[k]!,
         statement.defines ?? functionLabel(fn),
@@ -822,14 +1473,21 @@ export class ChunkStore {
     }
   }
 
-  /** Whether the functions of other statements that `chunk`'s code calls by
-   *  an anonymous symbol still have those symbols in the build. The objects
-   *  are read as the writer emits them and `resolutionsOf` reads them: a
-   *  declaration a flow's statement holds emits nothing where it is written,
-   *  since its initializer is the declaration sequence's code, whose
-   *  functions the declaration's own statement plans. */
+  protected runFilesBySymbol(
+    runFiles: ReadonlyMap<string, RunFile> | undefined,
+  ): Map<number, RunFile> {
+    const bySymbol = new Map<number, RunFile>();
+    for (const [name, file] of runFiles ?? []) {
+      const symbol = this.table.symbolIds.get(name);
+      if (symbol !== undefined) {
+        bySymbol.set(symbol, file);
+      }
+    }
+    return bySymbol;
+  }
+
   protected anonymousReferencesHold(
-    chunk: StatementChunk,
+    chunk: ProgramChunk,
     statement: StatementSource,
   ): boolean {
     const recorded = this._info.get(chunk)?.anonymousReferences ?? [];
@@ -844,9 +1502,6 @@ export class ChunkStore {
       ) {
         return;
       }
-      // Of a function the statement runs in place, the chunk's code declares
-      // the locals its lowering hoisted (`emitFunctionInPlace`): its body,
-      // and the functions declared in it, are other chunks' code.
       if (obj instanceof FlowBase) {
         (functionShapeOf.get(obj)?.hoisted ?? []).forEach(visit);
         return;
@@ -876,11 +1531,6 @@ export class ChunkStore {
     );
   }
 
-  /** Emits `statement`'s chunk through `write`, with the blocks of its
-   *  bodies: a body keeps the sequence id of the old owner's block it is
-   *  aligned with when the statement is emitted again in place (a block
-   *  statement's bodies in order, a function's by its alignment), and takes
-   *  a new one otherwise. */
   protected emit(
     statement: StatementSource,
     write: (input: {
@@ -888,42 +1538,123 @@ export class ChunkStore {
       range: DebugMetadata | null;
       firstLine: number;
       source: string;
+      fingerprint: string;
       chunkId: number;
       blocks: BlockInput[];
       lineEnd?: (line: number) => number;
       definesOnly: boolean;
     }) => {
-      chunk: StatementChunk;
+      chunk: ProgramChunk;
       reads: readonly string[];
       resolutions: readonly string[];
+      facts: ReadonlyMap<number, readonly string[]>;
     },
-  ): StatementChunk {
+  ): ProgramChunk {
     const bodies = statement.bodies ?? [];
     const inherited = this._inherit.get(statement);
+    const oldInfo = inherited ? this._info.get(inherited) : undefined;
     const plan = this._plans.get(statement);
-    const oldControl: number[] = [];
-    if (inherited) {
-      for (let k = 0; k < blockCount(inherited); k += 1) {
-        if (!(blockFlags(inherited, k) & BLOCK_FUNCTION)) {
-          oldControl.push(k);
-        }
+    const choices = choicesOf(statement);
+    const choicePrints = choices.map((choice) =>
+      choiceFingerprint(choice, statement.fingerprintOf),
+    );
+    const choiceAlignment = oldInfo
+      ? alignParts(
+          choicePrints,
+          oldInfo.choices.map((part) => part.fingerprint),
+        )
+      : undefined;
+    const choicePairs = choiceAlignment?.pairs ?? [];
+    const headed = bodies.flatMap((body, k) =>
+      body.fn || partOfBody.get(body.shape as BodyShape) instanceof Choice
+        ? []
+        : [k],
+    );
+    const headPrints = headed.map((k) => headFingerprint(bodies[k]!));
+    const headAlignment = oldInfo
+      ? alignParts(
+          headPrints,
+          oldInfo.heads.map((part) => part.fingerprint),
+        )
+      : undefined;
+    const oldBlocks: (number | undefined)[] = bodies.map(() => undefined);
+    const how: (HandedOn | undefined)[] = bodies.map(() => undefined);
+    bodies.forEach((body, k) => {
+      if (body.fn) {
+        oldBlocks[k] = plan?.oldBlocks[k];
+        how[k] = plan?.how[k];
+        return;
       }
-    }
-    let control = 0;
+      const part = partOfBody.get(body.shape as BodyShape);
+      if (part instanceof Choice) {
+        const i = choices.indexOf(part);
+        const pair = choicePairs[i];
+        const block = pair === undefined ? -1 : oldInfo!.choices[pair]!.block;
+        if (block >= 0) {
+          oldBlocks[k] = block;
+          how[k] = choiceAlignment!.how[i];
+        }
+        return;
+      }
+      const i = headed.indexOf(k);
+      const pair = headAlignment?.pairs[i];
+      if (pair !== undefined) {
+        oldBlocks[k] = oldInfo!.heads[pair]!.block;
+        how[k] = headAlignment!.how[i];
+      }
+    });
     const blocks: BlockInput[] = bodies.map((body, k) => {
-      const oldBlock = body.fn ? plan?.oldBlocks[k] : oldControl[control++];
+      const oldBlock = oldBlocks[k];
+      const kept = inherited && oldBlock !== undefined;
+      const sequenceId = kept
+        ? blockField(inherited, oldBlock, B_SEQUENCE)
+        : this._nextSequenceId++;
+      if (inherited) {
+        this.handedOnLastBuild.push({
+          sequenceId,
+          part: body.fn
+            ? "function"
+            : partOfBody.get(body.shape as BodyShape) instanceof Choice
+              ? "choice"
+              : "head",
+          how: kept ? how[k]! : "new",
+        });
+      }
       return {
         body: body.shape,
-        sequenceId:
-          inherited && oldBlock !== undefined
-            ? blockField(inherited, oldBlock, B_SEQUENCE)
-            : this._nextSequenceId++,
+        sequenceId,
         headLines: body.headLines,
         firstLine: body.firstLine,
         span: body.span,
         fn: body.fn ? functionInput(body.fn, plan!.symbols[k]!) : undefined,
       };
     });
+    const alternators = alternatorsOf(statement);
+    const fingerprints = alternators.map((sequence) =>
+      alternatorFingerprint(sequence, statement.fingerprintOf),
+    );
+    const alternatorPlan = new Map<object, number>();
+    choices.forEach((choice, i) => {
+      const pair = choicePairs[i];
+      const symbol = pair === undefined ? -1 : oldInfo!.choices[pair]!.symbol;
+      if (symbol >= 0 && isAnonymousSymbol(this.table, symbol)) {
+        alternatorPlan.set(choice, symbol);
+      }
+    });
+    if (inherited) {
+      const old = this._info.get(inherited)?.alternators ?? [];
+      const { pairs } = alignParts(
+        fingerprints,
+        old.map((part) => part.fingerprint),
+      );
+      alternators.forEach((sequence, i) => {
+        const part = pairs[i] === undefined ? undefined : old[pairs[i]!];
+        if (part) {
+          alternatorPlan.set(sequence, part.symbol);
+        }
+      });
+    }
+    this._alternatorPlan = alternatorPlan;
     const referenced = new Set<number>();
     this._referenced = referenced;
     let emitted;
@@ -933,6 +1664,7 @@ export class ChunkStore {
         range: statement.range,
         firstLine: statement.firstLine,
         source: statement.source(),
+        fingerprint: statement.fingerprint?.() ?? statement.source(),
         chunkId: this._nextChunkId++,
         blocks,
         lineEnd: statement.lineEnd,
@@ -940,6 +1672,7 @@ export class ChunkStore {
       });
     } finally {
       this._referenced = null;
+      this._alternatorPlan = null;
     }
     const own = new Set(plan?.symbols ?? []);
     const chunk = emitted.chunk;
@@ -948,6 +1681,7 @@ export class ChunkStore {
       reads: statement.reads,
       emitReads: emitted.reads,
       resolutions: emitted.resolutions,
+      facts: emitted.facts,
       globals: assignedNames(statement),
       defines: statement.defines,
       parts: bodies.flatMap((body, k) =>
@@ -955,142 +1689,995 @@ export class ChunkStore {
           ? [{ fingerprint: fingerprintOf(body), symbol: plan!.symbols[k]!, block: k }]
           : [],
       ),
+      alternators: alternators.flatMap((sequence, i) => {
+        const symbol = alternatorPlan.get(sequence);
+        return symbol === undefined
+          ? []
+          : [{ fingerprint: fingerprints[i]!, symbol }];
+      }),
+      choices: choices.map((choice, i) => ({
+        fingerprint: choicePrints[i]!,
+        symbol: choice.name ? -1 : (alternatorPlan.get(choice) ?? -1),
+        block: bodies.findIndex(
+          (body) => partOfBody.get(body.shape as BodyShape) === choice,
+        ),
+      })),
+      heads: headed.map((k, i) => ({ fingerprint: headPrints[i]!, block: k })),
       anonymousReferences: [...referenced].filter((s) => !own.has(s)),
       hoisted: hoistedOf(statement),
+      placement: this.placementOf(statement),
       params: paramsOf(statement),
       generation: this.table.generation,
+    });
+    const info = this._info.get(chunk)!;
+    recordChunkParts(chunk, {
+      functions: info.parts,
+      alternators: info.alternators,
+      choices: info.choices,
+      heads: info.heads,
     });
     return chunk;
   }
 
-  /** The arrays of the sequence of `statements`, whose body starts on line
-   *  `firstLine`, emitting the chunks alignment gave none, and the rows of
-   *  the sequences of their bodies through `addBody`. The chunks that hold a
-   *  function's code go into `functionChunks`: every chunk of a sequence
-   *  inside a function (`inFunction`), and every chunk that writes one. */
   protected buildSequence(
-    statements: readonly StatementSource[],
+    build: SequenceBuild,
+    slot: ListSlot,
     firstLine: number,
-    chunkOf: ReadonlyMap<StatementSource, StatementChunk | undefined>,
-    coverage: ProgramCoverage,
-    fail: (construct: string, line: number) => void,
-    before: SequenceArrays | undefined,
-    addBody: AddBody,
-    previous: ProgramRoot | undefined,
-    functionChunks: Set<StatementChunk>,
+    span: number,
+    before: SequenceRow | undefined,
+    id: number,
+    home: SequenceHome,
     inFunction: boolean,
   ): SequenceArrays {
-    const chunks: StatementChunk[] = [];
+    const statements = slot.statements;
+    const chunks: ProgramChunk[] = [];
     const lineStarts: number[] = [];
-    for (const statement of statements) {
-      coverage.statements += 1;
-      let chunk = chunkOf.get(statement);
+    const moved = this.rowMoved(before, id, home, inFunction);
+    build.inFunction.set(id, inFunction);
+    const reuse =
+      moved || !build.changed
+        ? undefined
+        : this.reuseOf(build, slot, firstLine, span, home.uri, before!.arrays);
+    const from = reuse?.head ?? 0;
+    const to = statements.length - (reuse?.tail ?? 0);
+    this.passesLastBuild.assembly += to - from;
+    for (let entry = from; entry < to; entry += 1) {
+      const statement = statements[entry]!;
+      let chunk = build.chunkOf.get(statement);
       if (!chunk) {
         try {
           chunk = this.emit(statement, (input) => this._writer.write(input));
+          this.noteCarriable(statement, chunk);
         } catch (e) {
           if (!(e instanceof UnsupportedConstruct)) {
-            throw e;
+            throw emitFailure(e, home.uri, statement);
           }
-          coverage.unsupported[e.construct] =
-            (coverage.unsupported[e.construct] ?? 0) + 1;
-          fail(e.construct, statement.firstLine);
+          build.coverage.unsupported[e.construct] =
+            (build.coverage.unsupported[e.construct] ?? 0) + 1;
+          build.failed += 1;
+          build.fail(e.construct, statement.firstLine);
           continue;
         }
       }
-      this._byBlock.set(statement.block, chunk);
+      if (!build.carried.has(statement)) {
+        this._placed.set(statement.block, chunk);
+      }
+      build.placedFor?.set(statement, chunk);
       chunks.push(chunk);
       lineStarts.push(statement.firstLine - firstLine);
-      if (inFunction || exportCount(chunk) > 0) {
-        functionChunks.add(chunk);
+      if (
+        build.unsettled.has(statement) ||
+        moved ||
+        this.bodiesMoved(build, statement, chunk, home, inFunction)
+      ) {
+        this.buildBodies(build, statement, chunk, home, inFunction);
       }
-      this.buildBodies(
-        statement,
-        chunk,
-        chunkOf,
-        coverage,
-        fail,
-        addBody,
-        previous,
-        functionChunks,
-        inFunction,
-      );
     }
-    return before && sameArrays(before, chunks, lineStarts)
-      ? before
-      : { chunks, lineStarts };
+    if (!reuse) {
+      const arrays = shareArrays(before?.arrays, chunks, lineStarts);
+      this.placeIn(build, id, before, arrays, inFunction, moved);
+      return arrays;
+    }
+    const old = before!.arrays;
+    const oldTo = old.chunks.length - reuse.tail;
+    if (from === to && from === oldTo && reuse.delta === 0) {
+      return old;
+    }
+    const arrays = shareArrays(
+      old,
+      [...old.chunks.slice(0, from), ...chunks, ...old.chunks.slice(oldTo)],
+      [
+        ...old.lineStarts.slice(0, from),
+        ...lineStarts,
+        ...old.lineStarts.slice(oldTo).map((line) => line + reuse.delta),
+      ],
+    );
+    this.placeIn(build, id, before, arrays, inFunction, moved, {
+      from,
+      to: from + chunks.length,
+      oldFrom: from,
+      oldTo,
+    });
+    return arrays;
   }
 
-  /** The sequences of `statement`'s bodies, each under the id its chunk's
-   *  block table names. A function's body is inside a function. */
-  protected buildBodies(
-    statement: StatementSource,
-    chunk: StatementChunk,
-    chunkOf: ReadonlyMap<StatementSource, StatementChunk | undefined>,
-    coverage: ProgramCoverage,
-    fail: (construct: string, line: number) => void,
-    addBody: AddBody,
-    previous: ProgramRoot | undefined,
-    functionChunks: Set<StatementChunk>,
+  protected reuseOf(
+    build: SequenceBuild,
+    slot: ListSlot,
+    firstLine: number,
+    span: number,
+    uri: string,
+    old: SequenceArrays,
+  ): { head: number; tail: number; delta: number } | undefined {
+    const list = slot.statements;
+    const count = list.length;
+    let lo = slot.lo;
+    let hi = slot.hi;
+    const lastBy = (line: number): number => {
+      let a = 0;
+      let b = count;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        if (list[m]!.firstLine <= line) {
+          a = m + 1;
+        } else {
+          b = m;
+        }
+      }
+      return a - 1;
+    };
+    const top = slot.flow === undefined ? firstLine : firstLine - 1;
+    for (const [start, end] of build.changed?.get(uri) ?? []) {
+      if (count === 0 || end < top || start >= firstLine + span) {
+        continue;
+      }
+      const first = Math.max(0, lastBy(start));
+      const last = Math.max(first, lastBy(end));
+      lo = lo < 0 ? first : Math.min(lo, first);
+      hi = Math.max(hi, last);
+    }
+    const head = lo < 0 ? count : lo;
+    const tail = lo < 0 ? 0 : count - hi - 1;
+    const oldCount = old.chunks.length;
+    if (head + tail > oldCount || (lo < 0 && count !== oldCount)) {
+      return undefined;
+    }
+    const chunkAt = (entry: number) => build.chunkOf.get(list[entry]!);
+    const lineAt = (entry: number) => list[entry]!.firstLine - firstLine;
+    const same = (entry: number, oldEntry: number, delta: number) =>
+      chunkAt(entry) === old.chunks[oldEntry] &&
+      lineAt(entry) === old.lineStarts[oldEntry]! + delta;
+    if (head > 0 && !(same(0, 0, 0) && same(head - 1, head - 1, 0))) {
+      return undefined;
+    }
+    let delta = 0;
+    if (tail > 0) {
+      const oldFrom = oldCount - tail;
+      delta = lineAt(count - tail) - old.lineStarts[oldFrom]!;
+      if (!(same(count - tail, oldFrom, delta) && same(count - 1, oldCount - 1, delta))) {
+        return undefined;
+      }
+    }
+    return { head, tail, delta };
+  }
+
+  protected keptDeclarations(
+    count: number,
+    window: { lo: number; hi: number } | undefined,
+    inWindow: readonly { source: DeclarationSource; chunk: ProgramChunk }[],
+    lineOf: ReadonlyMap<ProgramChunk, number>,
+    before: SequenceRow,
+    lineCount: number | undefined,
+  ):
+    | {
+        arrays: SequenceArrays;
+        window?: { from: number; to: number; oldFrom: number; oldTo: number };
+      }
+    | undefined {
+    const old = before.arrays;
+    const oldCount = old.chunks.length;
+    if (lineCount === undefined) {
+      return undefined;
+    }
+    const keeps = (from: number, to: number, shift: number): boolean => {
+      for (let entry = from; entry < to; entry += 1) {
+        if (lineOf.get(old.chunks[entry]!) !== old.lineStarts[entry]! + shift) {
+          return false;
+        }
+      }
+      return true;
+    };
+    if (!window) {
+      return count === oldCount && keeps(0, oldCount, 0)
+        ? { arrays: old }
+        : undefined;
+    }
+    const { lo, hi } = window;
+    const delta = lineCount - before.span;
+    const firstFrom = (line: number): number => {
+      let a = 0;
+      let b = oldCount;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        if (old.lineStarts[m]! < line) {
+          a = m + 1;
+        } else {
+          b = m;
+        }
+      }
+      return a;
+    };
+    const head = firstFrom(lo);
+    const tail = Math.max(head, firstFrom(hi - delta + 1));
+    const middle = [...inWindow].sort(
+      (a, b) => a.source.firstLine - b.source.firstLine,
+    );
+    if (
+      head + middle.length + (oldCount - tail) !== count ||
+      !keeps(0, head, 0) ||
+      !keeps(tail, oldCount, delta)
+    ) {
+      return undefined;
+    }
+    this.passesLastBuild.assembly += middle.length;
+    const arrays = shareArrays(
+      old,
+      [
+        ...old.chunks.slice(0, head),
+        ...middle.map((entry) => entry.chunk),
+        ...old.chunks.slice(tail),
+      ],
+      [
+        ...old.lineStarts.slice(0, head),
+        ...middle.map((entry) => entry.source.firstLine),
+        ...old.lineStarts.slice(tail).map((line) => line + delta),
+      ],
+    );
+    return {
+      arrays,
+      window: { from: head, to: head + middle.length, oldFrom: head, oldTo: tail },
+    };
+  }
+
+  protected placeIn(
+    build: SequenceBuild,
+    id: number,
+    before: SequenceRow | undefined,
+    arrays: SequenceArrays,
     inFunction: boolean,
+    moved: boolean,
+    window?: { from: number; to: number; oldFrom: number; oldTo: number },
   ): void {
-    (statement.bodies ?? []).forEach((body, k) => {
+    if (arrays === before?.arrays && !moved) {
+      return;
+    }
+    const from = window?.from ?? 0;
+    const to = window?.to ?? arrays.chunks.length;
+    build.rebuilt.set(id, {
+      arrays: before?.arrays,
+      from: window?.oldFrom ?? 0,
+      to: window?.oldTo ?? before?.arrays.chunks.length ?? 0,
+      held: window ? new Set(arrays.chunks.slice(from, to)) : undefined,
+    });
+    for (let entry = from; entry < to; entry += 1) {
+      const chunk = arrays.chunks[entry]!;
+      if (
+        moved ||
+        !before ||
+        build.previous?.chunkIndex.get(chunkId(chunk)) !== id
+      ) {
+        this.passesLastBuild.placement += 1;
+        build.placed.set(chunk, { sequence: id, inFunction });
+      }
+    }
+  }
+
+  protected rowMoved(
+    before: SequenceRow | undefined,
+    id: number,
+    home: SequenceHome,
+    inFunction: boolean,
+  ): boolean {
+    return (
+      !before ||
+      !sameHome(before, home) ||
+      this._sequenceInFunction.get(id) !== inFunction
+    );
+  }
+
+  protected bodiesMoved(
+    build: SequenceBuild,
+    statement: StatementSource,
+    chunk: ProgramChunk,
+    home: SequenceHome,
+    inFunction: boolean,
+  ): boolean {
+    return (statement.bodies ?? []).some((body, k) => {
       const id = blockField(chunk, k, B_SEQUENCE);
-      const beforeBody = previous?.sequence(id)?.arrays;
-      const arrays = this.buildSequence(
-        body.statements,
-        body.firstLine,
-        chunkOf,
-        coverage,
-        fail,
-        beforeBody,
-        addBody,
-        previous,
-        functionChunks,
+      return this.rowMoved(
+        build.previous?.sequence(id),
+        id,
+        home,
         inFunction || !!body.fn,
       );
-      addBody(chunkId(chunk), k, body, arrays, id);
     });
   }
 
-  /**
-   * The chunk each statement keeps, by the identity rule, or nothing for a
-   * statement to emit. `statements` and `old` are the new and the previous
-   * program's statements in order, and `kept` holds the chunks of the
-   * statements whose block the store emitted a chunk for. The others are
-   * aligned with the old chunks: between two statements that kept old chunks,
-   * the old and new statements are matched from both ends and then in order
-   * by their syntax, and a statement matched with one whose syntax and
-   * recorded lowering inputs read the same takes its chunk, while its
-   * recorded values and facts hold. A statement matched by its syntax whose
-   * old chunk cannot be kept, and the one statement left on each side of a
-   * run, is emitted again in place, taking what belongs to the old chunk's
-   * parts (`_inherit`). Of the statements left, only the outermost count:
-   * the statements of a left statement's bodies are part of it, as the
-   * statements of a function written on its owner's line are, whose columns
-   * move when a function is inserted before it (`nesting`). The statements
-   * no run matched are then matched in order by their syntax with the old
-   * chunks no run took, wherever those were, as statements an edit moved
-   * past an anchor are (#1221).
-   */
+  protected buildBodies(
+    build: SequenceBuild,
+    statement: StatementSource,
+    chunk: ProgramChunk,
+    home: SequenceHome,
+    inFunction: boolean,
+  ): void {
+    const slots = build.bodySlots.get(statement) ?? [];
+    (statement.bodies ?? []).forEach((body, k) => {
+      const id = blockField(chunk, k, B_SEQUENCE);
+      const before = build.previous?.sequence(id);
+      const arrays = this.buildSequence(
+        build,
+        slots[k] ?? { statements: body.statements, block: k, lo: 0, hi: body.statements.length - 1 },
+        body.firstLine,
+        body.span,
+        before,
+        id,
+        home,
+        inFunction || !!body.fn,
+      );
+      this.setRow(build, {
+        id,
+        arrays,
+        flow: home.flow,
+        kind: home.kind,
+        owner: chunkId(chunk),
+        block: k,
+        uri: home.uri,
+        firstLine: -1,
+        span: body.span,
+      });
+    });
+  }
+
+  protected setRow(build: SequenceBuild, row: SequenceRow): void {
+    const before = build.sequences.get(row.id);
+    if (before) {
+      build.statements -= before.arrays.chunks.length;
+    }
+    const same =
+      before &&
+      before.arrays === row.arrays &&
+      before.flow === row.flow &&
+      before.kind === row.kind &&
+      before.owner === row.owner &&
+      before.block === row.block &&
+      before.uri === row.uri &&
+      before.firstLine === row.firstLine &&
+      before.span === row.span;
+    build.sequences.set(row.id, same ? before : row);
+    build.statements += row.arrays.chunks.length;
+    build.live.add(row.id);
+  }
+
+  protected droppedChunks(build: SequenceBuild): Set<ProgramChunk> {
+    const dropped = new Set<ProgramChunk>();
+    const previous = build.previous;
+    if (!previous) {
+      return dropped;
+    }
+    const dropRow = (row: SequenceRow | undefined) => {
+      if (!row || build.live.has(row.id) || !build.sequences.has(row.id)) {
+        return;
+      }
+      build.sequences.delete(row.id);
+      build.droppedRows.add(row.id);
+      build.statements -= row.arrays.chunks.length;
+      for (const chunk of row.arrays.chunks) {
+        drop(chunk);
+      }
+    };
+    const drop = (chunk: ProgramChunk) => {
+      if (dropped.has(chunk) || build.placed.has(chunk)) {
+        return;
+      }
+      dropped.add(chunk);
+      for (let k = 0; k < blockCount(chunk); k += 1) {
+        dropRow(previous.sequence(blockField(chunk, k, B_SEQUENCE)));
+      }
+    };
+    for (const [id, before] of build.rebuilt) {
+      const now = build.sequences.get(id)?.arrays;
+      for (let entry = before.from; entry < before.to; entry += 1) {
+        const chunk = before.arrays!.chunks[entry]!;
+        const held = before.held
+          ? !!now && before.held.has(chunk)
+          : !!now && holdsChunk(now, chunk);
+        if (!held) {
+          drop(chunk);
+        }
+      }
+    }
+    for (const row of previous.sequences()) {
+      if (row.owner < 0 && !build.live.has(row.id)) {
+        dropRow(row);
+      }
+    }
+    return dropped;
+  }
+
+  protected chunkTable(
+    previous: ProgramRoot | undefined,
+    build: SequenceBuild,
+    dropped: ReadonlySet<ProgramChunk>,
+  ): ChunkTable {
+    const index = previous?.chunkIndex;
+    const writer = (index ?? new ChunkTable()).fork();
+    for (const [chunk, place] of build.placed) {
+      if (index?.get(chunkId(chunk)) === place.sequence) {
+        continue;
+      }
+      this.passesLastBuild.chunkTable += 1;
+      writer.set(chunkId(chunk), place.sequence);
+    }
+    for (const chunk of dropped) {
+      this.passesLastBuild.chunkTable += 1;
+      writer.set(chunkId(chunk), -1);
+    }
+    return writer.finish();
+  }
+
+  protected keepCarried(
+    byBlock: WeakMap<object, ProgramChunk>,
+    statement: StatementSource,
+    previous: ProgramRoot | undefined,
+    flagged: ReadonlySet<ProgramChunk>,
+    carried: Set<StatementSource>,
+  ): ProgramChunk | undefined {
+    const chunk = byBlock.get(statement.block);
+    if (
+      !chunk ||
+      !previous ||
+      this._used.has(chunk) ||
+      flagged.has(chunk) ||
+      this.watch.changed.has(statement.block)
+    ) {
+      return undefined;
+    }
+    const verdict = this._carriedVerdicts.get(statement.block);
+    if (
+      verdict?.chunk === chunk &&
+      verdict.build.root === previous &&
+      verdict.placement === this.placementOf(statement) &&
+      verdict.defines === statement.defines &&
+      assigns(verdict.globals, statement) &&
+      !statement.bodies?.length &&
+      previous.generation === this.table.generation
+    ) {
+      if (this._carriedBuild) {
+        verdict.build = this._carriedBuild;
+      }
+    } else if (this.carries(statement, chunk, previous)) {
+      this.noteCarriable(statement, chunk);
+    } else {
+      return undefined;
+    }
+    this._used.add(chunk);
+    carried.add(statement);
+    return chunk;
+  }
+
+  protected noteCarriable(statement: StatementSource, chunk: ProgramChunk): void {
+    if (this._carriedBuild && !statement.bodies?.length) {
+      this._carriedVerdicts.set(statement.block, {
+        chunk,
+        placement: this.placementOf(statement),
+        globals: assignedNames(statement),
+        defines: statement.defines,
+        build: this._carriedBuild,
+      });
+    }
+  }
+
+  protected carries(
+    statement: StatementSource,
+    chunk: ProgramChunk,
+    previous: ProgramRoot,
+  ): boolean {
+    this.passesLastBuild.carriedChecks += 1;
+    const info = this._info.get(chunk);
+    return !(
+      !info ||
+      info.generation !== this.table.generation ||
+      !assigns(info.globals, statement) ||
+      info.defines !== statement.defines ||
+      info.placement !== this.placementOf(statement) ||
+      !holdsChunkIn(previous, chunk) ||
+      blockCount(chunk) !== (statement.bodies?.length ?? 0) ||
+      (statement.bodies ?? []).some(
+        (body, k) =>
+          previous.body(chunk, k)?.arrays.chunks.length !== body.statements.length ||
+          blockField(chunk, k, B_HEAD_LINES) !== body.headLines,
+      )
+    );
+  }
+
+  protected memosKept(stale: readonly StatementSource[]): void {
+    if (stale.length > 0) {
+      throw new StatementMemoRetry(
+        stale.map((statement) => statement.block as StatementMemoEntry),
+        "the chunk store cannot keep its chunk",
+      );
+    }
+  }
+
+  memoChunk(memo: object): ProgramChunk | undefined {
+    const chunk = this._byBlock.get(memo);
+    const info = chunk && this._info.get(chunk);
+    const owner = (memo as StatementMemoEntry).owner;
+    const choose = !!owner?.choose;
+    const labels = choose
+      ? owner!.holders.filter((holder) => holder.kind === "label" || holder.kind === "choice").length
+      : 1;
+    if (
+      !chunk ||
+      !info ||
+      !this.holdsMemoChunk(chunk, info.generation) ||
+      info.parts.length > 0 ||
+      info.alternators.length > 0 ||
+      (info.choices.length > 0 && !choose) ||
+      info.anonymousReferences.length > 0 ||
+      info.defines !== undefined ||
+      info.globals !== undefined ||
+      info.hoisted !== "" ||
+      info.params !== "" ||
+      blockCount(chunk) !==
+        info.heads.length + info.choices.filter((part) => part.block >= 0).length ||
+      exportCount(chunk) > labels
+    ) {
+      return undefined;
+    }
+    return chunk;
+  }
+
+  holdsMemoChunk(chunk: ProgramChunk, generation: number): boolean {
+    return (
+      generation === this.table.generation &&
+      !!this.current &&
+      holdsChunkIn(this.current, chunk)
+    );
+  }
+
+  protected orderOf(root: ProgramRoot): {
+    order: ProgramChunk[];
+    owners: Map<ProgramChunk, ProgramChunk>;
+  } {
+    let known = this._orders.get(root);
+    if (!known) {
+      const owners = new Map<ProgramChunk, ProgramChunk>();
+      const order = root.statementOrder(owners);
+      known = { order, owners };
+      this._orders.set(root, known);
+    }
+    return known;
+  }
+
+  protected statementOrderOf(root: ProgramRoot): ProgramChunk[] {
+    return this.orderOf(root).order;
+  }
+
+  protected alignmentWindow(at: {
+    previous: ProgramRoot;
+    flows: readonly FlowSource[];
+    symbols: readonly number[];
+    declarations: readonly DeclarationSource[];
+    statements: readonly StatementSource[];
+    kept: readonly (ProgramChunk | undefined)[];
+    slots: readonly ListSlot[];
+    entries: readonly number[];
+    starts: ReadonlyMap<StatementSource, number>;
+    flowStarts: readonly number[];
+    declarationsStart: number;
+    declarationRanges: readonly (readonly [number, number])[];
+    lo: number;
+    hi: number;
+  }):
+    | { old: ProgramChunk[]; owners: Map<ProgramChunk, ProgramChunk> }
+    | undefined {
+    const { previous, statements, lo, hi } = at;
+    const owners = new Map<ProgramChunk, ProgramChunk>();
+    if (lo < 0) {
+      return { old: [], owners };
+    }
+    if (previous.generation !== this.table.generation) {
+      return undefined;
+    }
+    const oldFlows = previous.flowSequences();
+    if (
+      oldFlows.length !== at.flows.length ||
+      oldFlows.some((row, f) => row.flow !== at.symbols[f])
+    ) {
+      return undefined;
+    }
+    const initialization = previous.initialization;
+    const oldUnits = initialization.filter((chunk) => {
+      for (let k = 0; k < blockCount(chunk); k += 1) {
+        if ((previous.body(chunk, k)?.arrays.chunks.length ?? 0) > 0) {
+          return true;
+        }
+      }
+      return false;
+    });
+    const units = at.declarations.flatMap((declaration, i) => {
+      const [start, end] = at.declarationRanges[i]!;
+      return end > start ? [{ declaration, start, end }] : [];
+    });
+    const above = units.filter((unit) => unit.end <= lo);
+    const below = units.filter((unit) => unit.start > hi);
+    const unitChunk = (unit: (typeof units)[number]) =>
+      this._byDeclaration.get(unit.declaration.block);
+    if (
+      above.length + below.length > oldUnits.length ||
+      above.some((unit, u) => unitChunk(unit) !== oldUnits[u]) ||
+      below.some(
+        (unit, u) =>
+          unitChunk(unit) !== oldUnits[oldUnits.length - below.length + u],
+      )
+    ) {
+      return undefined;
+    }
+    const chunkOf = (statement: StatementSource) =>
+      this._byBlock.get(statement.block);
+    const sameEnds = (
+      list: readonly StatementSource[],
+      from: number,
+      row: readonly ProgramChunk[],
+      oldFrom: number,
+      count: number,
+    ) =>
+      count === 0 ||
+      (chunkOf(list[from]!) === row[oldFrom] &&
+        chunkOf(list[from + count - 1]!) === row[oldFrom + count - 1]);
+    for (let f = 0; f < at.flows.length; f += 1) {
+      const start = at.flowStarts[f]!;
+      const end = at.flowStarts[f + 1] ?? at.declarationsStart;
+      const list = at.flows[f]!.statements;
+      const row = oldFlows[f]!.arrays.chunks;
+      if (
+        (end <= lo || start > hi) &&
+        (list.length !== row.length || !sameEnds(list, 0, row, 0, list.length))
+      ) {
+        return undefined;
+      }
+    }
+    const holds = (index: number, above: boolean): boolean => {
+      let inside = true;
+      for (let i: number | undefined = index; i !== undefined; ) {
+        const slot: ListSlot = at.slots[i]!;
+        const entry = at.entries[i]!;
+        const list = slot.statements;
+        const count = above
+          ? inside
+            ? entry
+            : entry + 1
+          : list.length - (inside ? entry : entry + 1);
+        if (count > 0) {
+          let row: readonly ProgramChunk[] | undefined;
+          if (slot.flow !== undefined) {
+            row = oldFlows[slot.flow]!.arrays.chunks;
+          } else {
+            const owner = slot.owner!;
+            const ownerChunk =
+              "globals" in owner
+                ? this._byDeclaration.get(owner.block)
+                : chunkOf(owner);
+            row = ownerChunk
+              ? previous.body(ownerChunk, slot.block)?.arrays.chunks
+              : undefined;
+          }
+          if (
+            !row ||
+            count > row.length ||
+            !(above
+              ? sameEnds(list, 0, row, 0, count)
+              : sameEnds(list, list.length - count, row, row.length - count, count))
+          ) {
+            return false;
+          }
+        }
+        inside = false;
+        i =
+          slot.owner && !("globals" in slot.owner)
+            ? at.starts.get(slot.owner)
+            : undefined;
+      }
+      return true;
+    };
+    const next = hi + 1 < statements.length ? hi + 1 : undefined;
+    if (!holds(lo, true) || (next !== undefined && !holds(next, false))) {
+      return undefined;
+    }
+    const count =
+      this.statementCountOf(previous) -
+      initialization.length -
+      lo -
+      (statements.length - hi - 1);
+    if (count < 0) {
+      return undefined;
+    }
+    const old = previous.statementOrderBetween(
+      lo > 0 ? at.kept[lo - 1] : undefined,
+      next !== undefined ? at.kept[next] : undefined,
+      count,
+      owners,
+    );
+    return old?.length === count ? { old, owners } : undefined;
+  }
+
+  protected verifyAlignment(
+    statements: readonly StatementSource[],
+    kept: readonly (ProgramChunk | undefined)[],
+    previous: ProgramRoot,
+    nesting: {
+      owner(statement: StatementSource): StatementSource | undefined;
+      oldLine(chunk: ProgramChunk): number;
+    },
+    reused: readonly (ProgramChunk | undefined)[],
+    checked: { used: Set<ProgramChunk>; inherit: Map<StatementSource, ProgramChunk> },
+  ): void {
+    const passes = { ...this.passesLastBuild };
+    const windowed = { used: this._used, inherit: this._inherit };
+    this._used = checked.used;
+    this._inherit = checked.inherit;
+    const whole = this.align(statements, this.statementOrderOf(previous), kept, {
+      ...nesting,
+      oldOwner: (chunk) => this.oldOwnerOf(previous, chunk),
+    });
+    const differs =
+      whole.findIndex((chunk, i) => chunk !== reused[i]) >= 0 ||
+      this._used.size !== windowed.used.size ||
+      [...this._used].some((chunk) => !windowed.used.has(chunk)) ||
+      this._inherit.size !== windowed.inherit.size ||
+      [...this._inherit].some(([s, chunk]) => windowed.inherit.get(s) !== chunk);
+    this._used = windowed.used;
+    this._inherit = windowed.inherit;
+    Object.assign(this.passesLastBuild, passes);
+    if (differs) {
+      throw new Error(
+        "ChunkStore.verifyBuilds: aligning the window pairs statements otherwise than aligning the whole program",
+      );
+    }
+  }
+
+  protected oldOwnerOf(
+    root: ProgramRoot,
+    chunk: ProgramChunk,
+  ): ProgramChunk | undefined {
+    return this.orderOf(root).owners.get(chunk);
+  }
+
+  protected oldLineOf(root: ProgramRoot, chunk: ProgramChunk): number {
+    const at = root.position(chunkId(chunk));
+    return at ? root.lineOf(at.sequence, at.entry) : -1;
+  }
+
+  protected statementCountOf(root: ProgramRoot): number {
+    let count = this._statementCounts.get(root);
+    if (count === undefined) {
+      count = 0;
+      for (const row of root.sequences()) {
+        count += row.arrays.chunks.length;
+      }
+      this._statementCounts.set(root, count);
+    }
+    return count;
+  }
+
+  protected watchStatement(statement: StatementSource): void {
+    const exclude = bodyObjects(statement);
+    const watch = (obj: ParsedObject, read: (obj: any) => string) =>
+      this.watch.watch(obj, statement.block, read);
+    resolutionsOf(
+      [...statement.objects, ...hoistedLocals(statement)],
+      exclude,
+      watch,
+    );
+    compilerNamedTexts(statement.objects, exclude, watch);
+  }
+
+  protected verifyRoot(
+    root: ProgramRoot,
+    previous: ProgramRoot | undefined,
+    flows: readonly FlowSource[],
+    symbols: readonly number[],
+    statements: number,
+    declarations: readonly DeclarationSource[],
+    chunkOf: (statement: StatementSource) => ProgramChunk | undefined,
+  ): void {
+    const fail = (what: string) => {
+      throw new Error(`ChunkStore.verifyBuilds: ${what}`);
+    };
+    const assembled = (
+      row: SequenceRow | undefined,
+      list: readonly StatementSource[],
+      firstLine: number,
+      what: string,
+    ) => {
+      if (!row || row.arrays.chunks.length !== list.length) {
+        fail(`${what} holds ${row?.arrays.chunks.length} entries, not ${list.length}`);
+        return;
+      }
+      list.forEach((statement, entry) => {
+        const chunk = chunkOf(statement);
+        if (row.arrays.chunks[entry] !== chunk) {
+          fail(`${what}, entry ${entry}, is not its statement's chunk`);
+        }
+        if (row.arrays.lineStarts[entry] !== statement.firstLine - firstLine) {
+          fail(`${what}, entry ${entry}, starts at ${row.arrays.lineStarts[entry]}, not ${statement.firstLine - firstLine}`);
+        }
+        assembledBodies(statement, chunk!, `${what}, entry ${entry}`);
+      });
+    };
+    const assembledBodies = (
+      statement: StatementSource,
+      chunk: ProgramChunk,
+      what: string,
+    ) =>
+      (statement.bodies ?? []).forEach((body, k) =>
+        assembled(root.body(chunk, k), body.statements, body.firstLine, `${what}, body ${k}`),
+      );
+    flows.forEach((flow, f) =>
+      assembled(root.flow(symbols[f]!), flow.statements, flow.firstLine, `flow ${flow.name}`),
+    );
+    const byScript = new Map<string, DeclarationSource[]>();
+    for (const declaration of declarations) {
+      const list = byScript.get(declaration.uri) ?? [];
+      list.push(declaration);
+      byScript.set(declaration.uri, list);
+    }
+    for (const [uri, list] of byScript) {
+      assembled(
+        root.declarations(uri),
+        [...list].sort((a, b) => a.firstLine - b.firstLine),
+        0,
+        `the declarations of ${uri}`,
+      );
+    }
+    const reached = new Set<number>();
+    let count = 0;
+    const walk = (row: SequenceRow | undefined, owner: number, block: number) => {
+      if (!row) {
+        fail(`no row for a body of chunk ${owner}, block ${block}`);
+        return;
+      }
+      if (reached.has(row.id)) {
+        fail(`row ${row.id} reached twice`);
+      }
+      reached.add(row.id);
+      if (row.owner !== owner || row.block !== block) {
+        fail(`row ${row.id} names owner ${row.owner}:${row.block}, not ${owner}:${block}`);
+      }
+      count += row.arrays.chunks.length;
+      for (const chunk of row.arrays.chunks) {
+        if (root.chunkIndex.get(chunkId(chunk)) !== row.id) {
+          fail(`chunk ${chunkId(chunk)} is in row ${row.id}, the chunk table says ${root.chunkIndex.get(chunkId(chunk))}`);
+        }
+        for (let k = 0; k < blockCount(chunk); k += 1) {
+          walk(root.body(chunk, k), chunkId(chunk), k);
+        }
+      }
+    };
+    for (const row of root.sequences()) {
+      if (row.owner < 0) {
+        walk(row, -1, -1);
+      }
+    }
+    for (const row of root.sequences()) {
+      if (!reached.has(row.id)) {
+        fail(`row ${row.id} is reached from no flow`);
+      }
+    }
+    if (count !== statements) {
+      fail(`the root holds ${count} statements, the build counted ${statements}`);
+    }
+    for (const chunk of previous ? this.orderOf(previous).order : []) {
+      const id = root.chunkIndex.get(chunkId(chunk));
+      if (id >= 0 && !holdsChunk(root.sequence(id)?.arrays ?? { chunks: [], lineStarts: [] }, chunk)) {
+        fail(`the chunk table places dropped chunk ${chunkId(chunk)} in row ${id}`);
+      }
+    }
+    const defs = emptyDefinitions(this.table.symbols.length);
+    for (const row of root.sequences()) {
+      if (row.owner < 0 && row.flow >= 0) {
+        defs.sequence[row.flow] = row.id;
+        defs.kind[row.flow] = row.kind;
+      }
+    }
+    const flowKinds = new Map<number, SymbolKindValue>();
+    flows.forEach((flow, f) => flowKinds.set(symbols[f]!, flow.kind));
+    flows.forEach((flow, f) => {
+      const scene = parentScene(
+        flow,
+        (name) => this.table.symbolIds.get(name),
+        (symbol) => flowKinds.get(symbol),
+      );
+      if (scene >= 0) {
+        defs.parent[symbols[f]!] = scene;
+      }
+    });
+    for (const row of root.sequences()) {
+      for (const chunk of row.arrays.chunks) {
+        for (let r = 0; r < exportCount(chunk); r += 1) {
+          const symbol = exportSymbol(chunk, r);
+          defs.chunk[symbol] = chunkId(chunk);
+          defs.offset[symbol] = exportOffset(chunk, r);
+          defs.kind[symbol] = exportsLabel(chunk, r)
+            ? SymbolKind.Label
+            : SymbolKind.Function;
+        }
+        for (const part of this._info.get(chunk)?.alternators ?? []) {
+          if (part.symbol < defs.kind.length) {
+            defs.kind[part.symbol] = SymbolKind.Alternator;
+            const flow = row.flow >= 0 ? this.table.symbols[row.flow] : "";
+            if (this._labels.get(part.symbol) !== `${flow}:${part.fingerprint}`) {
+              fail(`alternator ${part.symbol} is labelled ${this._labels.get(part.symbol)}`);
+            }
+          }
+        }
+        for (const part of this._info.get(chunk)?.choices ?? []) {
+          if (part.symbol >= 0 && part.symbol < defs.kind.length) {
+            defs.kind[part.symbol] = SymbolKind.Choice;
+          }
+        }
+      }
+    }
+    const built = root.definitionArrays;
+    for (const key of ["chunk", "offset", "sequence", "kind", "parent"] as const) {
+      const want = defs[key];
+      const got = built[key];
+      for (let s = 0; s < want.length; s += 1) {
+        if ((got[s] ?? (key === "kind" ? UNDEFINED_KIND : -1)) !== want[s]) {
+          fail(`definition ${key} of ${this.table.symbols[s] ?? s} is ${got[s]}, a cold build gives ${want[s]}`);
+        }
+      }
+    }
+  }
+
   protected align(
     statements: readonly StatementSource[],
-    old: readonly StatementChunk[],
-    kept: readonly (StatementChunk | undefined)[],
+    old: readonly ProgramChunk[],
+    kept: readonly (ProgramChunk | undefined)[],
     nesting?: {
       owner(statement: StatementSource): StatementSource | undefined;
-      oldOwner(chunk: StatementChunk): StatementChunk | undefined;
+      oldOwner(chunk: ProgramChunk): ProgramChunk | undefined;
+      oldLine?(chunk: ProgramChunk): number;
+      oldShape?(chunk: ProgramChunk): number[];
     },
-  ): (StatementChunk | undefined)[] {
+  ): (ProgramChunk | undefined)[] {
     const used = this._used;
-    const oldEntry = new Map<StatementChunk, number>();
+    const oldEntry = new Map<ProgramChunk, number>();
     old.forEach((chunk, entry) => oldEntry.set(chunk, entry));
-    // Anchors: statements that kept a chunk of the old sequence, in order.
     let lastOld = -1;
     let runStart = 0;
     const result = kept.slice();
-    // Takes the old chunk when it can be kept; otherwise the statement,
-    // whose syntax is the old one's, is emitted again in place.
+    const viable = new Map<ProgramChunk, boolean>();
+    const factsHold = (chunk: ProgramChunk): boolean => {
+      let holds = viable.get(chunk);
+      if (holds === undefined) {
+        holds = this.factsHold(chunk);
+        viable.set(chunk, holds);
+      }
+      return holds;
+    };
+    const fits = (i: number, o: number): boolean => {
+      const info = this._info.get(old[o]!);
+      const statement = statements[i]!;
+      return (
+        !!info &&
+        info.syntax === statement.syntax() &&
+        info.reads === statement.reads &&
+        this.chunkIdentity(old[o]!) === this.statementIdentity(statement) &&
+        factsHold(old[o]!)
+      );
+    };
     const take = (i: number, o: number): boolean => {
       const chunk = old[o]!;
       const info = this._info.get(chunk);
@@ -1104,29 +2691,247 @@ export class ChunkStore {
         return false;
       }
       used.add(chunk);
-      if (info.reads !== statement.reads || !this.holds(chunk, statement)) {
+      if (fits(i, o)) {
+        result[i] = chunk;
+      } else {
         this._inherit.set(statement, chunk);
-        return true;
       }
-      result[i] = chunk;
       return true;
     };
-    const matchRun = (newFrom: number, newTo: number, oldFrom: number, oldTo: number) => {
-      const candidates: number[] = [];
-      for (let i = newFrom; i < newTo; i += 1) {
-        if (!result[i]) {
-          candidates.push(i);
+    const alternating = new Map<StatementSource, boolean>();
+    const writesAlternators = (statement: StatementSource): boolean => {
+      let writes = alternating.get(statement);
+      if (writes === undefined) {
+        writes = alternatorsOf(statement).length > 0;
+        alternating.set(statement, writes);
+      }
+      return writes;
+    };
+    const choosing = new Map<StatementSource, boolean>();
+    const raisesChoices = (statement: StatementSource): boolean => {
+      let raises = choosing.get(statement);
+      if (raises === undefined) {
+        raises = choicesOf(statement).length > 0;
+        choosing.set(statement, raises);
+      }
+      return raises;
+    };
+    const ownsParts = (statement: StatementSource, chunk: ProgramChunk) =>
+      ((statement.bodies?.length ?? 0) > 0 && blockCount(chunk) > 0) ||
+      (writesAlternators(statement) &&
+        (this._info.get(chunk)?.alternators.length ?? 0) > 0) ||
+      (raisesChoices(statement) && (this._info.get(chunk)?.choices.length ?? 0) > 0);
+    const outermostOf = <T>(
+      items: readonly T[],
+      owner: ((of: T) => T | undefined) | undefined,
+    ) => {
+      let ends: Int32Array | null | undefined;
+      const findEnds = (owner: (of: T) => T | undefined): Int32Array | null => {
+        const index = new Map<T, number>();
+        items.forEach((item, i) => index.set(item, i));
+        const listedAbove = new Map<T, number>();
+        const nearest = (of: T | undefined): number => {
+          const path: T[] = [];
+          let found = -1;
+          for (let at = of; at !== undefined; at = owner(at)) {
+            const known = index.get(at) ?? listedAbove.get(at);
+            if (known !== undefined) {
+              found = known;
+              break;
+            }
+            path.push(at);
+          }
+          for (const at of path) {
+            listedAbove.set(at, found);
+          }
+          return found;
+        };
+        const parent = new Int32Array(items.length);
+        const end = new Int32Array(items.length);
+        for (let i = 0; i < items.length; i += 1) {
+          parent[i] = nearest(owner(items[i]!));
+          if (parent[i]! >= i) {
+            return null;
+          }
+          end[i] = i;
+        }
+        for (let i = items.length - 1; i >= 0; i -= 1) {
+          const p = parent[i]!;
+          if (p >= 0 && end[i]! > end[p]!) {
+            end[p] = end[i]!;
+          }
+        }
+        return end;
+      };
+      return (left: readonly number[]): number[] => {
+        if (!owner || left.length < 2) {
+          return left.slice();
+        }
+        if (ends === undefined) {
+          ends = findEnds(owner);
+        }
+        if (ends === null) {
+          const held = new Set(left.map((index) => items[index]!));
+          return left.filter((index) => {
+            for (let at = owner(items[index]!); at; at = owner(at)) {
+              if (held.has(at)) {
+                return false;
+              }
+            }
+            return true;
+          });
+        }
+        const end = ends;
+        const open: number[] = [];
+        const outer: number[] = [];
+        for (const index of left) {
+          while (open.length && end[open[open.length - 1]!]! < index) {
+            open.pop();
+          }
+          if (open.length === 0) {
+            outer.push(index);
+          }
+          open.push(index);
+        }
+        return outer;
+      };
+    };
+    const outermostNew = outermostOf(statements, nesting?.owner);
+    const outermostOld = outermostOf(old, nesting?.oldOwner);
+    const matchTwins = (
+      candidates: readonly number[],
+      olds: readonly number[],
+      infoOf: (o: number) => ChunkInfo | undefined,
+    ): Set<number> => {
+      const paired = new Set<number>();
+      const oldLine = nesting?.oldLine;
+      if (!oldLine) {
+        return paired;
+      }
+      const alike = new Map<string, { news: number[]; olds: number[] }>();
+      for (const o of olds) {
+        const info = infoOf(o);
+        if (info && !used.has(old[o]!)) {
+          const reads = `${info.syntax}\u0000${info.reads}`;
+          const group = alike.get(reads);
+          if (group) {
+            group.olds.push(o);
+          } else {
+            alike.set(reads, { news: [], olds: [o] });
+          }
         }
       }
-      if (candidates.length === 0 || oldTo <= oldFrom) {
+      for (const i of candidates) {
+        const statement = statements[i]!;
+        alike.get(`${statement.syntax()}\u0000${statement.reads}`)?.news.push(i);
+      }
+      let shifts: readonly [number, number] | undefined;
+      const shiftsOf = (): readonly [number, number] => {
+        if (!shifts) {
+          let newFirst = Infinity;
+          let newLast = -Infinity;
+          let oldFirst = Infinity;
+          let oldLast = -Infinity;
+          for (const i of candidates) {
+            newFirst = Math.min(newFirst, statements[i]!.firstLine);
+            newLast = Math.max(newLast, statements[i]!.firstLine);
+          }
+          for (const o of olds) {
+            const line = oldLine(old[o]!);
+            if (line >= 0) {
+              oldFirst = Math.min(oldFirst, line);
+              oldLast = Math.max(oldLast, line);
+            }
+          }
+          shifts =
+            oldFirst <= oldLast ? [newFirst - oldFirst, newLast - oldLast] : [0, 0];
+        }
+        return shifts;
+      };
+      for (const group of alike.values()) {
+        const n = group.news.length;
+        const m = group.olds.length;
+        if (n === 0 || n === m || pairCells(n, m) > TWIN_CELLS) {
+          continue;
+        }
+        const [above, below] = shiftsOf();
+        const misshapen = 1 / (Math.min(n, m) + 1);
+        const news = group.news.map((i) => {
+          const statement = statements[i]!;
+          return {
+            line: statement.firstLine,
+            identity: this.statementIdentity(statement),
+            bodied: (statement.bodies?.length ?? 0) > 0,
+            alternating: writesAlternators(statement),
+            choosing: raisesChoices(statement),
+            shape: (statement.bodies ?? []).map((body) => body.statements.length),
+          };
+        });
+        const chunks = group.olds.map((o) => {
+          const chunk = old[o]!;
+          const info = infoOf(o)!;
+          return {
+            line: oldLine(chunk),
+            identity: factsHold(chunk) ? this.chunkIdentity(chunk) : undefined,
+            bodied: blockCount(chunk) > 0,
+            alternating: info.alternators.length > 0,
+            choosing: info.choices.length > 0,
+            shape: nesting?.oldShape?.(chunk) ?? [],
+          };
+        });
+        const pairs = pairInOrder(n, m, (s, l) => {
+          const twin = news[s]!;
+          const chunk = chunks[l]!;
+          const keeps = chunk.identity !== undefined && chunk.identity === twin.identity;
+          const inherits =
+            (twin.bodied && chunk.bodied) ||
+            (twin.alternating && chunk.alternating) ||
+            (twin.choosing && chunk.choosing);
+          if (!keeps && !inherits) {
+            return undefined;
+          }
+          const moved = twin.line - chunk.line;
+          return (
+            Math.min(Math.abs(moved - above), Math.abs(moved - below)) +
+            (sameNumbers(twin.shape, chunk.shape) ? 0 : misshapen)
+          );
+        });
+        for (const [s, l] of pairs) {
+          if (take(group.news[s]!, group.olds[l]!)) {
+            paired.add(group.olds[l]!);
+          }
+        }
+      }
+      return paired;
+    };
+    const matchRun = (newFrom: number, newTo: number, oldFrom: number, oldTo: number) => {
+      const unmatched: number[] = [];
+      for (let i = newFrom; i < newTo; i += 1) {
+        if (!result[i]) {
+          unmatched.push(i);
+        }
+      }
+      if (unmatched.length === 0 || oldTo <= oldFrom) {
         return;
       }
-      const olds: number[] = [];
+      const run: number[] = [];
       for (let o = oldFrom; o < oldTo; o += 1) {
-        olds.push(o);
+        run.push(o);
       }
-      const syntaxOf = (o: number) => this._info.get(old[o]!)?.syntax;
-      // From the front, then from the back, while the syntax matches.
+      const infos = new Map<number, ChunkInfo | undefined>();
+      const infoOf = (o: number) => {
+        if (!infos.has(o)) {
+          infos.set(o, this._info.get(old[o]!));
+        }
+        return infos.get(o);
+      };
+      const twins = matchTwins(unmatched, run, infoOf);
+      const candidates = twins.size ? unmatched.filter((i) => !result[i]) : unmatched;
+      const olds = twins.size ? run.filter((o) => !twins.has(o)) : run;
+      if (candidates.length === 0 || olds.length === 0) {
+        return;
+      }
+      const syntaxOf = (o: number) => infoOf(o)?.syntax;
       let front = 0;
       while (
         front < candidates.length &&
@@ -1149,55 +2954,46 @@ export class ChunkStore {
         );
         back += 1;
       }
-      // In between, in order, each statement with the next old one that reads
-      // the same.
-      let o = front;
-      for (let c = front; c < candidates.length - back; c += 1) {
-        const syntax = statements[candidates[c]!]!.syntax();
-        for (let k = o; k < olds.length - back; k += 1) {
-          if (syntaxOf(olds[k]!) === syntax) {
-            if (take(candidates[c]!, olds[k]!)) {
-              o = k + 1;
-            }
-            break;
+      const at = new Map<string, { positions: number[]; next: number }>();
+      for (let k = front; k < olds.length - back; k += 1) {
+        const syntax = syntaxOf(olds[k]!);
+        if (syntax !== undefined) {
+          const bucket = at.get(syntax);
+          if (bucket) {
+            bucket.positions.push(k);
+          } else {
+            at.set(syntax, { positions: [k], next: 0 });
           }
         }
       }
-      // A statement edited in place: one left on each side, counting the
-      // outermost of those left.
-      const outermost = <T>(
-        left: readonly number[],
-        item: (index: number) => T,
-        owner: ((of: T) => T | undefined) | undefined,
-      ): number[] => {
-        const held = new Set(left.map(item));
-        return left.filter((index) => {
-          for (let at = owner?.(item(index)); at; at = owner?.(at)) {
-            if (held.has(at)) {
-              return false;
-            }
-          }
-          return true;
-        });
-      };
-      const leftNew = outermost(
+      let o = front;
+      for (let c = front; c < candidates.length - back; c += 1) {
+        const bucket = at.get(statements[candidates[c]!]!.syntax());
+        if (!bucket) {
+          continue;
+        }
+        while (bucket.next < bucket.positions.length && bucket.positions[bucket.next]! < o) {
+          bucket.next += 1;
+        }
+        const k = bucket.positions[bucket.next];
+        if (k !== undefined && take(candidates[c]!, olds[k]!)) {
+          o = k + 1;
+        }
+      }
+      const leftNew = outermostNew(
         candidates.filter((i) => !result[i] && !this._inherit.has(statements[i]!)),
-        (i) => statements[i]!,
-        nesting?.owner,
       );
-      const leftOld = outermost(
-        olds.filter((k) => !used.has(old[k]!)),
-        (k) => old[k]!,
-        nesting?.oldOwner,
-      );
-      if (
-        leftNew.length === 1 &&
-        leftOld.length === 1 &&
-        (statements[leftNew[0]!]!.bodies?.length ?? 0) > 0 &&
-        blockCount(old[leftOld[0]!]!) > 0
-      ) {
-        used.add(old[leftOld[0]!]!);
-        this._inherit.set(statements[leftNew[0]!]!, old[leftOld[0]!]!);
+      const leftOld = outermostOld(olds.filter((k) => !used.has(old[k]!)));
+      if (leftNew.length === 1 && leftOld.length === 1) {
+        const i = leftNew[0]!;
+        const k = leftOld[0]!;
+        if (fits(i, k)) {
+          used.add(old[k]!);
+          result[i] = old[k]!;
+        } else if (ownsParts(statements[i]!, old[k]!)) {
+          used.add(old[k]!);
+          this._inherit.set(statements[i]!, old[k]!);
+        }
       }
     };
     for (let i = 0; i <= kept.length; i += 1) {
@@ -1211,190 +3007,610 @@ export class ChunkStore {
         runStart = i + 1;
       }
     }
-    // Statements an edit moved past the anchors, as a scene's statements
-    // move into the flow above when its header is broken, find their old
-    // chunks outside their run: the old chunks no run took are matched with
-    // the statements no run matched, in order, by syntax.
-    const unmatched = new Map<string, number[]>();
-    old.forEach((chunk, o) => {
-      const syntax = used.has(chunk) ? undefined : this._info.get(chunk)?.syntax;
-      if (syntax !== undefined) {
-        const olds = unmatched.get(syntax);
-        if (olds) {
-          olds.push(o);
-        } else {
-          unmatched.set(syntax, [o]);
+    const matchMoved = () => {
+      const unmatched = new Map<string, { olds: number[]; next: number }>();
+      old.forEach((chunk, o) => {
+        const syntax = used.has(chunk) ? undefined : this._info.get(chunk)?.syntax;
+        if (syntax !== undefined) {
+          const bucket = unmatched.get(syntax);
+          if (bucket) {
+            bucket.olds.push(o);
+          } else {
+            unmatched.set(syntax, { olds: [o], next: 0 });
+          }
         }
-      }
-    });
+      });
+      statements.forEach((statement, i) => {
+        if (!result[i] && !this._inherit.has(statement)) {
+          const bucket = unmatched.get(statement.syntax());
+          const o = bucket?.olds[bucket.next];
+          if (o !== undefined) {
+            bucket!.next += 1;
+            take(i, o);
+          }
+        }
+      });
+    };
+    matchMoved();
+
+    const partner = new Map<number, number>();
+    const holder = new Map<number, number>();
     statements.forEach((statement, i) => {
-      if (!result[i] && !this._inherit.has(statement)) {
-        const o = unmatched.get(statement.syntax())?.shift();
-        if (o !== undefined) {
-          take(i, o);
-        }
+      const chunk = result[i] ? undefined : this._inherit.get(statement);
+      const o = chunk ? oldEntry.get(chunk) : undefined;
+      if (o !== undefined) {
+        partner.set(i, o);
+        holder.set(o, i);
       }
     });
+    const unpair = (i: number) => {
+      const o = partner.get(i);
+      if (o !== undefined) {
+        partner.delete(i);
+        holder.delete(o);
+        this._inherit.delete(statements[i]!);
+      }
+    };
+    interface Held {
+      bySyntax: Map<string, number[]>;
+      bodied: number[];
+      alternating: number[];
+      choosing: number[];
+    }
+    const byIdentity = new Map<string, { free: number[]; held: Held }>();
+    const chunkLists = new Map<number, { free: number[]; held: Held } | null>();
+    const readAs = new Set<string>();
+    const listOf = (o: number) => {
+      const known = chunkLists.get(o);
+      if (known !== undefined) {
+        return known ?? undefined;
+      }
+      const info = this._info.get(old[o]!);
+      const identity = this.chunkIdentity(old[o]!);
+      let lists: { free: number[]; held: Held } | undefined;
+      if (info && identity !== undefined && factsHold(old[o]!)) {
+        readAs.add(`${info.syntax}\u0000${info.reads}`);
+        lists = byIdentity.get(identity);
+        if (!lists) {
+          lists = { free: [], held: { bySyntax: new Map(), bodied: [], alternating: [], choosing: [] } };
+          byIdentity.set(identity, lists);
+        }
+      }
+      chunkLists.set(o, lists ?? null);
+      return lists;
+    };
+    const fileHeld = (o: number) => {
+      const lists = listOf(o);
+      const p = holder.get(o);
+      if (!lists || p === undefined) {
+        return;
+      }
+      const statement = statements[p]!;
+      const syntax = statement.syntax();
+      const same = lists.held.bySyntax.get(syntax);
+      if (same) {
+        same.push(o);
+      } else {
+        lists.held.bySyntax.set(syntax, [o]);
+      }
+      if ((statement.bodies?.length ?? 0) > 0) {
+        lists.held.bodied.push(o);
+      }
+      if (writesAlternators(statement)) {
+        lists.held.alternating.push(o);
+      }
+      if (raisesChoices(statement)) {
+        lists.held.choosing.push(o);
+      }
+    };
+    for (let o = old.length - 1; o >= 0; o -= 1) {
+      if (!used.has(old[o]!)) {
+        listOf(o)?.free.push(o);
+      } else if (holder.has(o)) {
+        fileHeld(o);
+      }
+    }
+    const ownsAny = (chunk: ProgramChunk) =>
+      blockCount(chunk) > 0 ||
+      (this._info.get(chunk)?.alternators.length ?? 0) > 0 ||
+      (this._info.get(chunk)?.choices.length ?? 0) > 0;
+    const queue: number[] = [];
+    statements.forEach((_, i) => {
+      if (!result[i]) {
+        queue.push(i);
+      }
+    });
+    const listsOf = new Map<number, NonNullable<ReturnType<typeof listOf>> | null>();
+    for (let n = 0; n < queue.length; n += 1) {
+      const i = queue[n]!;
+      if (result[i]) {
+        continue;
+      }
+      let lists = listsOf.get(i);
+      if (lists === undefined) {
+        const statement = statements[i]!;
+        lists = readAs.has(`${statement.syntax()}\u0000${statement.reads}`)
+          ? (byIdentity.get(this.statementIdentity(statement)) ?? null)
+          : null;
+        listsOf.set(i, lists);
+      }
+      if (!lists) {
+        continue;
+      }
+      const q = partner.get(i);
+      if (q === undefined || !ownsAny(old[q]!)) {
+        let o: number | undefined;
+        while (lists.free.length && o === undefined) {
+          const c = lists.free.pop()!;
+          if (!used.has(old[c]!)) {
+            o = c;
+          }
+        }
+        if (o !== undefined) {
+          if (q !== undefined) {
+            unpair(i);
+            used.delete(old[q]!);
+            listOf(q)?.free.push(q);
+          }
+          used.add(old[o]!);
+          result[i] = old[o]!;
+          continue;
+        }
+      }
+      if (q === undefined) {
+        const defines = statements[i]!.defines;
+        const named =
+          defines === undefined
+            ? undefined
+            : lists.held.bySyntax.get(statements[i]!.syntax());
+        const o = named?.findLast((c) => {
+          const p = holder.get(c);
+          return (
+            p !== undefined &&
+            p !== i &&
+            statements[p]!.defines !== defines &&
+            this._info.get(old[c]!)?.defines === defines
+          );
+        });
+        if (o !== undefined) {
+          const p = holder.get(o)!;
+          unpair(p);
+          result[i] = old[o]!;
+          queue.push(p);
+        }
+        continue;
+      }
+      const left = old[q]!;
+      const takesLeft = (p: number) =>
+        fits(p, q) ||
+        this._info.get(left)?.syntax === statements[p]!.syntax() ||
+        ownsParts(statements[p]!, left);
+      const candidates: number[][] = [];
+      const same = lists.held.bySyntax.get(this._info.get(left)?.syntax ?? "");
+      if (same) {
+        candidates.push(same);
+      }
+      if (blockCount(left) > 0) {
+        candidates.push(lists.held.bodied);
+      }
+      if ((this._info.get(left)?.alternators.length ?? 0) > 0) {
+        candidates.push(lists.held.alternating);
+      }
+      if ((this._info.get(left)?.choices.length ?? 0) > 0) {
+        candidates.push(lists.held.choosing);
+      }
+      let o: number | undefined;
+      for (const list of candidates) {
+        while (list.length && o === undefined) {
+          const c = list.pop()!;
+          const p = holder.get(c);
+          if (p !== undefined && p !== i && takesLeft(p)) {
+            o = c;
+          }
+        }
+        if (o !== undefined) {
+          break;
+        }
+      }
+      if (o === undefined) {
+        continue;
+      }
+      const p = holder.get(o)!;
+      unpair(p);
+      unpair(i);
+      result[i] = old[o]!;
+      if (fits(p, q)) {
+        result[p] = left;
+      } else {
+        partner.set(p, q);
+        holder.set(q, p);
+        this._inherit.set(statements[p]!, left);
+        fileHeld(q);
+        queue.push(p);
+      }
+    }
+    matchMoved();
     return result;
   }
 
-  /** Whether a chunk's recorded values and facts still hold for `statement`. */
-  protected holds(chunk: StatementChunk, statement: StatementSource): boolean {
-    const info = this._info.get(chunk);
-    if (
-      !info ||
-      info.generation !== this.table.generation ||
-      info.globals !== assignedNames(statement) ||
-      info.defines !== statement.defines ||
-      info.hoisted !== hoistedOf(statement) ||
-      info.params !== paramsOf(statement)
-    ) {
-      return false;
-    }
-    const exclude = bodyObjects(statement);
-    const names = compilerNamedTexts(statement.objects, exclude);
-    if (
-      names.length !== info.emitReads.length ||
-      names.some((name, i) => name !== info.emitReads[i])
-    ) {
-      return false;
-    }
-    const resolutions = resolutionsOf(
-      [...statement.objects, ...hoistedLocals(statement)],
-      exclude,
+  protected holds(chunk: ProgramChunk, statement: StatementSource): boolean {
+    const values = this.chunkValues(chunk);
+    return (
+      values !== undefined &&
+      values === this.statementValues(statement) &&
+      this.factsHold(chunk)
     );
-    if (
-      resolutions.length !== info.resolutions.length ||
-      resolutions.some((value, i) => value !== info.resolutions[i])
-    ) {
+  }
+
+  protected placementOf(statement: StatementSource): string {
+    return this._inBody.has(statement) ? "body" : "sequence";
+  }
+
+  protected _inBody = new WeakSet<StatementSource>();
+
+  protected _statementValues = new WeakMap<StatementSource, string>();
+  protected _chunkValues = new WeakMap<ChunkInfo, string>();
+
+  protected statementValues(statement: StatementSource): string {
+    let values = this._statementValues.get(statement);
+    if (values === undefined) {
+      this.passesLastBuild.identity += 1;
+      const exclude = bodyObjects(statement);
+      values = JSON.stringify([
+        assignedNames(statement) ?? null,
+        statement.defines ?? null,
+        hoistedOf(statement),
+        this.placementOf(statement),
+        paramsOf(statement),
+        compilerNamedTexts(statement.objects, exclude),
+        resolutionsOf([...statement.objects, ...hoistedLocals(statement)], exclude),
+        (statement.bodies ?? []).map((body) => [!!body.fn, body.headLines]),
+      ]);
+      this._statementValues.set(statement, values);
+    }
+    return values;
+  }
+
+  protected chunkValues(chunk: ProgramChunk): string | undefined {
+    const info = this._info.get(chunk);
+    if (!info) {
+      return undefined;
+    }
+    let values = this._chunkValues.get(info);
+    if (values === undefined) {
+      const blocks: [boolean, number][] = [];
+      for (let k = 0; k < blockCount(chunk); k += 1) {
+        blocks.push([
+          !!(blockFlags(chunk, k) & BLOCK_FUNCTION),
+          blockField(chunk, k, B_HEAD_LINES),
+        ]);
+      }
+      values = JSON.stringify([
+        info.globals ?? null,
+        info.defines ?? null,
+        info.hoisted,
+        info.placement,
+        info.params,
+        info.emitReads,
+        info.resolutions,
+        blocks,
+      ]);
+      this._chunkValues.set(info, values);
+    }
+    return values;
+  }
+
+  protected statementIdentity(statement: StatementSource): string {
+    let identity = this._statementIdentities.get(statement);
+    if (identity === undefined) {
+      identity = `${statement.syntax()}\u0000${statement.reads}\u0000${this.statementValues(statement)}`;
+      this._statementIdentities.set(statement, identity);
+    }
+    return identity;
+  }
+
+  protected _statementIdentities = new WeakMap<StatementSource, string>();
+  protected _chunkIdentities = new WeakMap<ChunkInfo, string>();
+
+  protected chunkIdentity(chunk: ProgramChunk): string | undefined {
+    const info = this._info.get(chunk);
+    if (!info) {
+      return undefined;
+    }
+    let identity = this._chunkIdentities.get(info);
+    if (identity === undefined) {
+      identity = `${info.syntax}\u0000${info.reads}\u0000${this.chunkValues(chunk)}`;
+      this._chunkIdentities.set(info, identity);
+    }
+    return identity;
+  }
+
+  protected factsHold(chunk: ProgramChunk, anonymous = false): boolean {
+    const info = this._info.get(chunk);
+    if (!info || info.generation !== this.table.generation) {
       return false;
     }
-    const bodies = statement.bodies ?? [];
-    if (
-      bodies.length !== blockCount(chunk) ||
-      bodies.some(
-        (body, k) => !!body.fn !== !!(blockFlags(chunk, k) & BLOCK_FUNCTION),
-      )
-    ) {
-      return false;
-    }
+    this.passesLastBuild.facts += 1;
     const start = referenceTableStart(chunk);
     for (let r = 0; r < chunk[H_REFERENCE_ROWS]!; r += 1) {
       const at = start + r * REFERENCE_ROW_WORDS;
-      if (factHash(this.factsOf(chunk[at]!)) !== chunk[at + 1]) {
+      const symbol = chunk[at]!;
+      if (chunk[at + 1] === NO_FACTS) {
+        continue;
+      }
+      if (isAnonymousSymbol(this.table, symbol) !== anonymous) {
+        continue;
+      }
+      if (this.readFacts(symbol, info.facts.get(symbol) ?? []) !== chunk[at + 1]) {
         return false;
       }
     }
     return true;
   }
 
-  /** The chunk table of a root holding `sequences`, written over the previous
-   *  root's where a chunk was added, moved or dropped. */
-  protected chunkTable(
-    previous: ProgramRoot | undefined,
-    sequences: ReadonlyMap<number, SequenceRow>,
-  ): ChunkTable {
-    const writer = (previous?.chunkIndex ?? new ChunkTable()).fork();
-    const held = new Set<StatementChunk>();
-    for (const row of sequences.values()) {
-      const before = previous?.sequence(row.id);
-      if (before?.arrays === row.arrays) {
-        for (const chunk of row.arrays.chunks) {
-          held.add(chunk);
-        }
-        continue;
-      }
-      for (const chunk of row.arrays.chunks) {
-        held.add(chunk);
-        writer.set(chunkId(chunk), row.id);
-      }
+  protected readFacts(symbol: number, names: readonly string[]): number {
+    const read = new Map<string, string>();
+    for (const name of names) {
+      read.set(name, this.factOf(symbol, name));
     }
-    if (previous) {
-      for (const row of previous.sequences()) {
-        if (sequences.get(row.id)?.arrays === row.arrays) {
-          continue;
-        }
-        for (const chunk of row.arrays.chunks) {
-          if (!held.has(chunk)) {
-            writer.set(chunkId(chunk), -1);
-          }
-        }
-      }
-    }
-    return writer.finish();
+    return factHash(factsText(read));
   }
 
-  /** The chunk emitted or reused for a statement's block, for a test that
-   *  asserts which chunks a compile kept. */
-  chunkOf(block: object): StatementChunk | undefined {
-    return this._byBlock.get(block);
+  chunkOf(block: object): ProgramChunk | undefined {
+    return this._placed.get(block) ?? this._byBlock.get(block);
   }
 
-  /** The declaration chunk emitted or reused for a statement's block. */
-  declarationChunkOf(block: object): StatementChunk | undefined {
-    return this._byDeclaration.get(block);
+  declarationChunkOf(block: object): ProgramChunk | undefined {
+    return (
+      this._placedDeclarations.get(block) ?? this._byDeclaration.get(block)
+    );
   }
 
-  /** The function declared at the top level that the statement a chunk was
-   *  emitted or reused for defines, for a test that keys statements by what
-   *  their chunks depend on: which of the functions of one name the story
-   *  defines under it depends on the others. */
-  definesOf(chunk: StatementChunk): string | undefined {
+  definesOf(chunk: ProgramChunk): string | undefined {
     return this._info.get(chunk)?.defines;
   }
 }
 
-type AddBody = (
-  owner: number,
-  block: number,
-  body: BodySource,
-  arrays: SequenceArrays,
-  id: number,
-) => void;
+const sameTexts = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((text, i) => text === b[i]);
 
-const sameArrays = (
-  arrays: SequenceArrays,
-  chunks: readonly StatementChunk[],
-  lineStarts: readonly number[],
-): boolean =>
-  arrays.chunks.length === chunks.length &&
-  arrays.chunks.every((chunk, i) => chunk === chunks[i]) &&
-  arrays.lineStarts.every((line, i) => line === lineStarts[i]);
+const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length === b.length && a.every((n, i) => n === b[i]);
 
-const sameChunks = (
-  a: readonly StatementChunk[],
-  b: readonly StatementChunk[],
-): boolean => a.length === b.length && a.every((chunk, i) => chunk === b[i]);
+const TWIN_SLACK = 16;
+const TWIN_CELLS = 1 << 20;
 
-/** What a chunk that refers to a flow depends on: its kind, and for a
- *  function the kind of each of its parameters, which decide the code of a
- *  call. */
-const flowFacts = (flow: FlowSource): string => {
-  if (flow.kind !== SymbolKind.Function) {
-    return `defined:${flow.kind}`;
+export const pairCells = (n: number, m: number) =>
+  (Math.min(n, m) + 1) * (Math.abs(n - m) + 2 * TWIN_SLACK + 1);
+
+export const pairInOrder = (
+  n: number,
+  m: number,
+  cost: (s: number, l: number) => number | undefined,
+): [number, number][] =>
+  n > m
+    ? pairShorterFirst(m, n, (l, s) => cost(s, l)).map(([l, s]) => [s, l])
+    : pairShorterFirst(n, m, cost);
+
+const pairShorterFirst = (
+  n: number,
+  m: number,
+  cost: (s: number, l: number) => number | undefined,
+): [number, number][] => {
+  const lo = Math.min(0, m - n) - TWIN_SLACK;
+  const hi = Math.max(0, m - n) + TWIN_SLACK;
+  const width = hi - lo + 1;
+  const size = (n + 1) * width;
+  const count = new Int32Array(size).fill(-1);
+  const total = new Float64Array(size);
+  const step = new Uint8Array(size);
+  const at = (s: number, l: number) =>
+    s < 0 || l < 0 || l - s < lo || l - s > hi ? -1 : s * width + l - s - lo;
+  count[at(0, 0)] = 0;
+  for (let s = 0; s <= n; s += 1) {
+    for (let l = Math.max(0, s + lo); l <= Math.min(m, s + hi); l += 1) {
+      const k = at(s, l);
+      const offer = (from: number, pairs: number, sum: number, how: number) => {
+        if (
+          from >= 0 &&
+          count[from]! >= 0 &&
+          (pairs > count[k]! || (pairs === count[k] && sum < total[k]!))
+        ) {
+          count[k] = pairs;
+          total[k] = sum;
+          step[k] = how;
+        }
+      };
+      const left = at(s, l - 1);
+      if (left >= 0) {
+        offer(left, count[left]!, total[left]!, 1);
+      }
+      const up = at(s - 1, l);
+      if (up >= 0) {
+        offer(up, count[up]!, total[up]!, 2);
+      }
+      const diagonal = at(s - 1, l - 1);
+      if (diagonal >= 0 && count[diagonal]! >= 0) {
+        const d = cost(s - 1, l - 1);
+        if (d !== undefined) {
+          offer(diagonal, count[diagonal]! + 1, total[diagonal]! + d, 3);
+        }
+      }
+    }
   }
-  const fn = flow.statements[0]?.bodies?.find((body) => body.fn)?.fn;
-  return `defined:${flow.kind}:${paramKinds(fn)}`;
+  const pairs: [number, number][] = [];
+  for (let s = n, l = m; s > 0 || l > 0; ) {
+    const how = step[at(s, l)];
+    if (how === 3) {
+      pairs.push([s - 1, l - 1]);
+      s -= 1;
+      l -= 1;
+    } else if (how === 2) {
+      s -= 1;
+    } else {
+      l -= 1;
+    }
+  }
+  return pairs.reverse();
 };
 
-const paramKinds = (fn: ParsedObject | undefined): string =>
-  ((fn as FlowBase | undefined)?.args ?? [])
-    .map((p) => (p.isByReference ? "ref" : p.isVararg ? "..." : "value"))
-    .join(",");
+const shareArrays = (
+  before: SequenceArrays | undefined,
+  chunks: ProgramChunk[],
+  lineStarts: number[],
+): SequenceArrays => {
+  if (!before) {
+    return { chunks, lineStarts };
+  }
+  const sameChunkArray = sameChunks(before.chunks, chunks);
+  const sameStarts = sameNumbers(before.lineStarts, lineStarts);
+  if (sameChunkArray && sameStarts) {
+    return before;
+  }
+  return {
+    chunks: sameChunkArray ? before.chunks : chunks,
+    lineStarts: sameStarts ? before.lineStarts : lineStarts,
+  };
+};
 
-/** The functions whose entry a statement's code holds: each function it
- *  writes (`functionInput`) and each it runs in place
- *  (`emitFunctionInPlace`), in order. */
+export interface BuildPasses {
+  identity: number;
+  facts: number;
+  anonymous: number;
+  emitted: number;
+  placement: number;
+  definitions: number;
+  chunkTable: number;
+  order: number;
+  assembly: number;
+  carriedChecks: number;
+}
+
+const emptyPasses = (): BuildPasses => ({
+  identity: 0,
+  facts: 0,
+  anonymous: 0,
+  emitted: 0,
+  placement: 0,
+  definitions: 0,
+  chunkTable: 0,
+  order: 0,
+  assembly: 0,
+  carriedChecks: 0,
+});
+
+interface SequenceHome {
+  flow: number;
+  kind: SequenceKind;
+  uri: string;
+}
+
+const sameHome = (row: SequenceRow, home: SequenceHome): boolean =>
+  row.flow === home.flow && row.kind === home.kind && row.uri === home.uri;
+
+interface ListSlot {
+  statements: readonly StatementSource[];
+  flow?: number;
+  owner?: StatementSource;
+  block: number;
+  lo: number;
+  hi: number;
+}
+
+interface SequenceBuild {
+  previous: ProgramRoot | undefined;
+  chunkOf: ReadonlyMap<StatementSource, ProgramChunk | undefined>;
+  carried: ReadonlySet<StatementSource>;
+  unsettled: ReadonlySet<StatementSource>;
+  coverage: ProgramCoverage;
+  sequences: Map<number, SequenceRow>;
+  rebuilt: Map<
+    number,
+    {
+      arrays: SequenceArrays | undefined;
+      from: number;
+      to: number;
+      held?: ReadonlySet<ProgramChunk>;
+    }
+  >;
+  changed?: ReadonlyMap<string, readonly (readonly [number, number])[]>;
+  bodySlots: ReadonlyMap<StatementSource, readonly ListSlot[]>;
+  placedFor?: Map<StatementSource, ProgramChunk>;
+  droppedRows: Set<number>;
+  placed: Map<ProgramChunk, { sequence: number; inFunction: boolean }>;
+  live: Set<number>;
+  inFunction: Map<number, boolean>;
+  statements: number;
+  failed: number;
+  fail: (construct: string, line: number) => void;
+}
+
+const definitionText = (defined: Readonly<Record<string, string>>): string =>
+  Object.keys(defined)
+    .sort()
+    .map((name) => `${name}=${defined[name]}`)
+    .join("\n");
+
+const copyDefinitions = (
+  defs: DefinitionArrays | undefined,
+  size: number,
+  sameGeneration: boolean,
+): DefinitionArrays => {
+  const out = emptyDefinitions(size);
+  if (defs && sameGeneration) {
+    out.chunk.set(defs.chunk.subarray(0, Math.min(size, defs.chunk.length)));
+    out.offset.set(defs.offset.subarray(0, Math.min(size, defs.offset.length)));
+    out.sequence.set(
+      defs.sequence.subarray(0, Math.min(size, defs.sequence.length)),
+    );
+    out.kind.set(defs.kind.subarray(0, Math.min(size, defs.kind.length)));
+    out.parent.set(defs.parent.subarray(0, Math.min(size, defs.parent.length)));
+  }
+  return out;
+};
+
+type WatchRead = (obj: ParsedObject, read: (obj: any) => string) => void;
+
+const isOwnJump = (obj: Divert): boolean =>
+  obj.isFunctionCall ||
+  obj.isEnd ||
+  obj.isDone ||
+  loopExitOf.has(obj) ||
+  isLoopInternal(obj);
+
+const targetOf = (target: ParsedObject | null | undefined): string => {
+  if (!target) {
+    return "-";
+  }
+  const name =
+    target.programSymbolName ??
+    (target instanceof FlowBase &&
+    target.parent === target.story &&
+    !NUMBERED_SYNTHETIC_NAME.test(target.identifier?.name ?? "")
+      ? `flow:${target.identifier?.name ?? ""}`
+      : null);
+  return name ?? `#${identityOf(target)}`;
+};
+
+const readReference = (obj: VariableReference): string =>
+  `${obj.resolutionKey}|${targetOf(obj.countTarget)}`;
+const readAssignment = (obj: VariableAssignment): string => obj.resolutionKey;
+const readCall = (obj: FunctionCall): string =>
+  obj.isUserCall
+    ? `${obj.proxyDivert.callResolutionKey}|${targetOf(obj.proxyDivert.targetContent)}`
+    : (obj.resolutionKey ?? "native");
+const readLibrary = (obj: NumberExpression | StringExpression): string =>
+  obj.library?.resolutionKey ?? "constant";
+const readJump = (obj: Divert): string =>
+  `${obj.programJumpKey}|${targetOf(obj.targetContent)}`;
+const readLabel = (obj: Gather | Choice): string => obj.programResolutionKey;
+const readText = (obj: Text): string => obj.text;
+
 const entryFunctions = (statement: StatementSource): ParsedObject[] => [
   ...(statement.bodies ?? []).flatMap((body) => (body.fn ? [body.fn] : [])),
   ...statement.objects.filter((obj) => obj instanceof FlowBase),
 ];
 
-/** The locals each function whose entry a statement's code holds declares
- *  there, in order, which the lowering hoists from inside the function's
- *  body (a function it declares without `local`), function by function: the
- *  entry code is the statement's, while the lines that hoist them are the
- *  body's. */
 const hoistedOf = (statement: StatementSource): string =>
   entryFunctions(statement)
     .map((fn) =>
@@ -1408,10 +3624,6 @@ const hoistedOf = (statement: StatementSource): string =>
     )
     .join(";");
 
-/** The parameters each function whose entry a statement's code holds binds
- *  there. The lowering takes them from the function's parameter list, which
- *  a header the parser could not read whole can find on a later line, inside
- *  the body the statement's syntax leaves out. */
 const paramsOf = (statement: StatementSource): string =>
   entryFunctions(statement)
     .map((fn) =>
@@ -1421,14 +3633,11 @@ const paramsOf = (statement: StatementSource): string =>
     )
     .join(";");
 
-/** The declarations of the locals `hoistedOf` names, which the functions'
- *  entry code emits among the statement's own code. */
 const hoistedLocals = (statement: StatementSource): ParsedObject[] =>
   (statement.bodies ?? []).flatMap((body) =>
     body.fn ? (functionShapeOf.get(body.fn)?.hoisted ?? []) : [],
   );
 
-/** What the writer needs of a function whose body is a block. */
 const functionInput = (fn: ParsedObject, symbol: number): FunctionInput => {
   const flow = fn as FlowBase;
   return {
@@ -1442,70 +3651,103 @@ const functionInput = (fn: ParsedObject, symbol: number): FunctionInput => {
   };
 };
 
-/** The hash a function part is aligned by: its own source, normalized. */
-const fingerprintOf = (body: BodySource): string =>
-  normalizeSource(body.partSource?.() ?? "");
-
-/**
- * Aligns the new parts of a statement with the old ones, by their
- * fingerprints, as section 2 aligns a re-emitted statement's parts: parts
- * whose fingerprints are equal and that stand in the same order are matched
- * first, the nearest in order where several read the same; then a part left
- * whose fingerprint equals one left on the other side, wherever it stands;
- * then, in each run of parts left between two matched ones, the old are
- * paired with the new in order. Returns, per new part, the index of its old
- * part, or nothing.
- */
-const alignParts = (
-  now: readonly string[],
-  was: readonly string[],
-): (number | undefined)[] => {
-  const pairs: (number | undefined)[] = now.map(() => undefined);
-  const taken = new Set<number>();
-  // Equal and in order.
-  let from = 0;
-  now.forEach((fingerprint, i) => {
-    for (let o = from; o < was.length; o += 1) {
-      if (was[o] === fingerprint) {
-        pairs[i] = o;
-        taken.add(o);
-        from = o + 1;
-        return;
-      }
-    }
-  });
-  // Equal, wherever they stand.
-  now.forEach((fingerprint, i) => {
-    if (pairs[i] !== undefined) {
+const alternatorsOf = (statement: StatementSource): Sequence[] => {
+  const out: Sequence[] = [];
+  const exclude = bodyObjects(statement);
+  const visit = (obj: ParsedObject) => {
+    if (exclude?.has(obj) || obj instanceof FlowBase) {
       return;
     }
-    const o = was.findIndex((w, k) => w === fingerprint && !taken.has(k));
-    if (o >= 0) {
-      pairs[i] = o;
-      taken.add(o);
+    if (obj instanceof Sequence) {
+      out.push(obj);
     }
-  });
-  // The rest, in order, between matched parts.
-  let lastOld = -1;
-  for (let i = 0; i < now.length; i += 1) {
-    if (pairs[i] !== undefined) {
-      lastOld = Math.max(lastOld, pairs[i]!);
-      continue;
+    const children = obj instanceof FunctionCall ? obj.args : obj.content;
+    for (const child of children ?? []) {
+      visit(child);
     }
-    for (let o = lastOld + 1; o < was.length; o += 1) {
-      if (taken.has(o)) {
-        break;
-      }
-      pairs[i] = o;
-      taken.add(o);
-      lastOld = o;
-      break;
-    }
-  }
-  return pairs;
+  };
+  statement.objects.forEach(visit);
+  return out;
 };
 
-/** A flow's qualified name, or nothing for a flow a statement writes. */
+const choicesOf = (statement: StatementSource): Choice[] => {
+  const out: Choice[] = [];
+  const exclude = bodyObjects(statement);
+  const visit = (obj: ParsedObject) => {
+    if (exclude?.has(obj) || obj instanceof FlowBase) {
+      return;
+    }
+    if (obj instanceof Choice) {
+      out.push(obj);
+    }
+    const children = obj instanceof FunctionCall ? obj.args : obj.content;
+    for (const child of children ?? []) {
+      visit(child);
+    }
+  };
+  statement.objects.forEach(visit);
+  return out;
+};
+
+const choiceFingerprint = (
+  choice: Choice,
+  fingerprintOf?: (from: number, to: number) => string,
+): string => {
+  const range = alternatorSourceOf.get(choice);
+  if (range && fingerprintOf) {
+    return `choice|${fingerprintOf(range.from, range.to)}`;
+  }
+  const text = (list: ParsedObject): string =>
+    list.content
+      .map((obj) =>
+        obj instanceof Text ? obj.text : obj instanceof PartObject ? `Run:${JSON.stringify(obj.part)}` : obj.typeName,
+      )
+      .join("");
+  return `choice|${text(choice.startContent)}[${text(choice.choiceOnlyContent)}]`;
+};
+
+const alternatorFingerprint = (
+  sequence: Sequence,
+  fingerprintOf?: (from: number, to: number) => string,
+): string => {
+  const range = alternatorSourceOf.get(sequence);
+  if (range && fingerprintOf) {
+    return `${sequence.sequenceType}|${fingerprintOf(range.from, range.to)}`;
+  }
+  const arms = (seq: Sequence): string =>
+    `${seq.sequenceType}|${seq.sequenceElements.map(text).join("|")}`;
+  const text = (obj: ParsedObject): string => {
+    if (obj instanceof Text) {
+      return obj.text;
+    }
+    if (obj instanceof Sequence) {
+      return `Sequence(${arms(obj)})`;
+    }
+    if (obj instanceof PartObject) {
+      return `Run:${JSON.stringify(obj.part)}`;
+    }
+    const children = obj instanceof FunctionCall ? obj.args : (obj.content ?? []);
+    const own = `${obj.typeName}:${String(obj)}`;
+    return children.length > 0 ? `${own}(${children.map(text).join("")})` : own;
+  };
+  const generated = new Map<string, number>();
+  return arms(sequence).replace(NUMBERED_SYNTHETIC_NAMES, (name) => {
+    if (!generated.has(name)) {
+      generated.set(name, generated.size);
+    }
+    return `__synth#${generated.get(name)}`;
+  });
+};
+
+const fingerprintOf = (body: BodySource): string => body.partFingerprint?.() ?? "";
+
+const headFingerprint = (body: BodySource): string => {
+  const part = partOfBody.get(body.shape as BodyShape);
+  const depth =
+    part instanceof Gather ? `then:${part.indentationDepth}|` : "head|";
+  return `${depth}${body.headFingerprint?.() ?? ""}`;
+};
+
 const qualifiedFlowName = (flow: FlowBase): string | null => {
   const names: string[] = [];
   let at: ParsedObject | null = flow;
@@ -1521,49 +3763,22 @@ const qualifiedFlowName = (flow: FlowBase): string | null => {
   return at ? names.join(".") : null;
 };
 
-/** The name a function a statement writes is shown by in a stack trace, as
- *  the current engine names its container: the names of the flows that hold
- *  it and its own, which the compiler gives it. */
 const functionLabel = (fn: ParsedObject): string => {
   const names: string[] = [];
   let at: ParsedObject | null = fn;
   while (at && !(at instanceof ParsedStory)) {
     if (at instanceof FlowBase) {
-      names.unshift(at.identifier?.name ?? "");
+      names.unshift(at._authoredName ?? at.identifier?.name ?? "");
     }
     at = at.parent;
   }
   return names.join(".");
 };
 
-/** Where each symbol the root's chunks export is defined: the chunk and the
- *  offset of its entry. */
-const definitionsOf = (
-  sequences: ReadonlyMap<number, SequenceRow>,
-): Map<number, SymbolDefinition> => {
-  const out = new Map<number, SymbolDefinition>();
-  for (const row of sequences.values()) {
-    for (const chunk of row.arrays.chunks) {
-      for (let r = 0; r < exportCount(chunk); r += 1) {
-        out.set(exportSymbol(chunk, r), {
-          chunk: chunkId(chunk),
-          offset: exportOffset(chunk, r),
-        });
-      }
-    }
-  }
-  return out;
-};
-
-/** The texts the compiler rewrites in place in a statement's parsed objects,
- *  in the order the writer reads them (`StringExpression.EmitProgram`),
- *  leaving out the objects in `exclude` (a block statement's bodies, whose
- *  statements have chunks of their own). A call's arguments are read through
- *  `args`, since a call the runtime tree was generated for no longer holds
- *  them in `content`. */
 export const compilerNamedTexts = (
   objects: readonly ParsedObject[],
   exclude?: ReadonlySet<ParsedObject>,
+  watch?: WatchRead,
 ): string[] => {
   const out: string[] = [];
   const visit = (obj: ParsedObject) => {
@@ -1572,6 +3787,7 @@ export const compilerNamedTexts = (
     }
     if (obj instanceof Text && obj.isCompilerNamed) {
       out.push(obj.text);
+      watch?.(obj, readText);
     }
     const children = obj instanceof FunctionCall ? obj.args : obj.content;
     for (const child of children ?? []) {
@@ -1582,17 +3798,10 @@ export const compilerNamedTexts = (
   return out;
 };
 
-/** How the names and calls a statement's objects read resolved, sorted, as
- *  the writer records them (`VariableReference.EmitExpression`,
- *  `Divert.EmitCall`), leaving out the objects in `exclude` and the
- *  declarations a flow's statement holds, whose initializers are the
- *  declaration sequence's code and not the statement's. Of a function the
- *  statement runs in place, the chunk's code declares the locals its lowering
- *  hoisted (`emitFunctionInPlace`); its body, and the functions the story
- *  places among its flows, are other chunks' code. */
 export const resolutionsOf = (
   objects: readonly ParsedObject[],
   exclude?: ReadonlySet<ParsedObject>,
+  watch?: WatchRead,
 ): string[] => {
   const out: string[] = [];
   const visit = (obj: ParsedObject) => {
@@ -1607,11 +3816,42 @@ export const resolutionsOf = (
       (functionShapeOf.get(obj)?.hoisted ?? []).forEach(visit);
       return;
     }
-    if (obj instanceof VariableReference || obj instanceof VariableAssignment) {
+    if (obj instanceof VariableReference) {
       out.push(obj.resolutionKey);
+      watch?.(obj, readReference);
     }
-    if (obj instanceof FunctionCall && obj.isUserCall) {
-      out.push(obj.proxyDivert.callResolutionKey);
+    if (obj instanceof VariableAssignment) {
+      out.push(obj.resolutionKey);
+      watch?.(obj, readAssignment);
+    }
+    if (obj instanceof FunctionCall && (obj.isUserCall || obj.builtinPath)) {
+      const key = obj.resolutionKey;
+      if (key !== null) {
+        out.push(key);
+      }
+      watch?.(obj, readCall);
+    }
+    if ((obj instanceof NumberExpression || obj instanceof StringExpression) && obj.library) {
+      const key = obj.library.resolutionKey;
+      if (key !== null) {
+        out.push(key);
+      }
+      watch?.(obj, readLibrary);
+    }
+    if (obj instanceof Divert && !isOwnJump(obj)) {
+      const key = obj.programJumpKey;
+      if (key !== null) {
+        out.push(key);
+      }
+      watch?.(obj, readJump);
+    }
+    if (obj instanceof Gather && obj.name && !isLoopInternal(obj)) {
+      out.push(obj.programResolutionKey);
+      watch?.(obj, readLabel);
+    }
+    if (obj instanceof Choice && obj.name) {
+      out.push(obj.programResolutionKey);
+      watch?.(obj, readLabel);
     }
     const children = obj instanceof FunctionCall ? obj.args : obj.content;
     for (const child of children ?? []) {
@@ -1619,10 +3859,9 @@ export const resolutionsOf = (
     }
   };
   objects.forEach(visit);
-  return out.sort();
+  return [...new Set(out)].sort();
 };
 
-/** The objects of the statements in a block statement's bodies. */
 const bodyObjects = (
   statement: StatementSource,
 ): ReadonlySet<ParsedObject> | undefined => {
@@ -1633,6 +3872,9 @@ const bodyObjects = (
   for (const body of statement.bodies) {
     for (const nested of body.statements) {
       for (const obj of nested.objects) {
+        out.add(obj);
+      }
+      for (const obj of nested.stands ?? []) {
         out.add(obj);
       }
     }

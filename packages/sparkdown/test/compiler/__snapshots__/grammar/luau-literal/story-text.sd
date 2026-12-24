@@ -1,0 +1,10 @@
+store badge = @`<color=amber_60>*WANTED*</color>`
+store reveal = @`[[show portrait bunny]] spins {who} > on -> out \` ((play sound thud)) tick`
+store marks = @`a {@`*b*`} c /d/ _e_ -f- ~~g~~ ::h:: ^i^ *unclosed`
+store joined = @`*x*` .. "y" .. @`z`
+local plain = `{badge}`
+
+scene start
+  Say {@`*hi* {who}`} now.
+  & reveal = @`[[hide portrait]]` .. badge
+end

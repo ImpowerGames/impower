@@ -2,22 +2,18 @@ import { StateEffect, StateField } from "@codemirror/state";
 import {
   Command,
   EditorView,
-  KeyBinding,
-  keymap,
   showTooltip,
   Tooltip,
 } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
 import { LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
+import { editorToolCommands } from "./tools";
+import { wordAt } from "../../codemirror-vscode-language/src/utils/wordAt";
 
 export const renameTheme = EditorView.baseTheme({
   ".cm-lsp-rename-tooltip": {
     display: "flex",
-    // Explicit: a host may normalize `flex-direction` across its subtree
-    // (spark-editor forces `column` on every descendant of the editor root),
-    // and a direction-less flex container silently stacks when it does.
-    flexDirection: "row",
     alignItems: "stretch",
     gap: "4px",
     padding: "8px",
@@ -25,29 +21,40 @@ export const renameTheme = EditorView.baseTheme({
   ".cm-lsp-rename-input": {
     fontSize: "16px",
     flexGrow: "1",
-    borderRadius: "6px",
-    backgroundColor: " #313131",
-    color: "white",
-    border: "1px solid #3c3c3c",
+    borderRadius: "var(--control-radius)",
+    backgroundColor: "var(--paper)",
+    color: "var(--ink)",
+    border: "1px solid var(--editor-rename-edge)",
     outline: "none",
     padding: "4px",
     fontFamily: "inherit",
     minWidth: "150px",
-    "&:focus": {
-      border: "1px solid #2488db",
+    "&:focus-visible": {
+      borderColor: "var(--accent)",
+    },
+  },
+  "@media (forced-colors: active)": {
+    ".cm-lsp-rename-tooltip .cm-lsp-rename-input:focus-visible": {
+      borderColor: "Highlight",
+    },
+  },
+  "@media (pointer: coarse)": {
+    ".cm-lsp-rename-tooltip .cm-lsp-rename-input": {
+      minHeight: "44px",
+      padding: "10px 8px",
     },
   },
   ".cm-lsp-rename-submit": {
-    background: "#0078d4",
-    color: "white",
+    background: "var(--editor-rename-submit)",
+    color: "var(--ink)",
     border: "none",
-    borderRadius: "2px",
+    borderRadius: "var(--control-radius)",
     padding: "6px 12px",
     cursor: "pointer",
     whiteSpace: "nowrap",
     "&:disabled": {
-      opacity: "0.5",
-      cursor: "not-allowed",
+      opacity: "0.4",
+      cursor: "default",
     },
   },
 });
@@ -103,7 +110,6 @@ function createRenameTooltip(spec: {
       input.ariaLabel = view.state.phrase("Rename");
       input.addEventListener("input", () => {
         if (!input.textContent) {
-          // Force-clear hidden <br> tags
           input.innerHTML = "";
         }
       });
@@ -113,7 +119,6 @@ function createRenameTooltip(spec: {
       button.textContent = view.state.phrase("Rename");
 
       dom.onmousedown = (e) => {
-        // Prevent tooltip from closing when clicking inside the tooltip
         e.stopPropagation();
       };
 
@@ -179,15 +184,12 @@ function createRenameTooltip(spec: {
   };
 }
 
-/// This command will, if the cursor is over a word, prompt the user
-/// for a new name for that symbol, and ask the language server to
-/// perform a rename of that symbol.
-///
-/// Note that this may affect files other than the one loaded into
-/// this view. See the
-/// [`Workspace.updateFile`](#lsp-client.Workspace.updateFile)
-/// method.
 export const renameSymbol: Command = (view) => {
+  const tool = view.state.facet(editorToolCommands).rename;
+  if (tool) {
+    tool(view);
+    return true;
+  }
   const plugin = LSPPlugin.get(view);
 
   if (!plugin || !plugin.client.hasCapability("renameProvider")) {
@@ -195,11 +197,7 @@ export const renameSymbol: Command = (view) => {
   }
 
   const pos = view.state.selection.main.head;
-  const defaultWordSelectionRange = view.state.wordAt(pos);
-  const word = view.state.sliceDoc(
-    defaultWordSelectionRange!.from,
-    defaultWordSelectionRange!.to,
-  );
+  const defaultWordSelectionRange = wordAt(view.state, pos);
 
   const serverRenameCapabilities =
     plugin.client.serverCapabilities?.renameProvider;
@@ -207,6 +205,13 @@ export const renameSymbol: Command = (view) => {
     typeof serverRenameCapabilities === "object" &&
     serverRenameCapabilities &&
     serverRenameCapabilities.prepareProvider;
+
+  if (!defaultWordSelectionRange && !shouldPrepareRename) {
+    return false;
+  }
+  const word = defaultWordSelectionRange
+    ? view.state.sliceDoc(defaultWordSelectionRange.from, defaultWordSelectionRange.to)
+    : "";
 
   plugin.client.sync();
 
@@ -284,11 +289,6 @@ const doRename = async (view: EditorView, newName: string, pos: number) => {
   return true;
 };
 
-/// A keymap that binds F2 to [`renameSymbol`](#lsp-client.renameSymbol).
-export const renameKeymap: readonly KeyBinding[] = [
-  { key: "F2", run: renameSymbol, preventDefault: true },
-];
-
 export function serverRenaming(): LSPClientExtension {
   return {
     clientCapabilities: {
@@ -298,6 +298,6 @@ export function serverRenaming(): LSPClientExtension {
         },
       },
     },
-    editorExtension: [renameTheme, renameField, keymap.of([...renameKeymap])],
+    editorExtension: [renameTheme, renameField],
   };
 }

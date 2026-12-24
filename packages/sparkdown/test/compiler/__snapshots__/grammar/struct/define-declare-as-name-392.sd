@@ -1,0 +1,15 @@
+define gadget {
+  declare = 1
+  inner {
+    declare = 2
+  }
+  wanted = declare
+  function declare(...)
+    return ...
+  end
+}
+
+function count(...)
+  local first = ...
+  return select("#", ...)
+end

@@ -1,15 +1,7 @@
-// A whole-file index of the grammar, shared by the rules that reason
-// across rules (reachability, repeated fragments, rival-rule comments).
-// Built once per linted file from `context.sourceCode` and cached.
-//
-// Owners: every finding these rules report belongs to an *owner*, the
-// unit the baseline counts and the unit a justifying comment sits
-// above. An owner is a repository rule (`repository.Name`, including
-// every inline rule nested in its `patterns:` and capture handlers), a
-// variable (`variables.NAME`), or the top-level `patterns:` list
-// (`patterns`).
-
-import type { Rule } from "eslint";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { Linter, type Rule } from "eslint";
+import yml from "eslint-plugin-yml";
 import {
   findPair,
   isMapping,
@@ -26,53 +18,116 @@ export const PATTERN_KEYS = ["match", "begin", "end"] as const;
 export type PatternKey = (typeof PATTERN_KEYS)[number];
 
 export interface Owner {
-  // Baseline key: `repository.Name`, `variables.NAME` or `patterns`.
   id: string;
-  // Bare rule or variable name (`patterns` for the top-level list).
   name: string;
   kind: "rule" | "variable" | "patterns";
-  // The pair that declares the owner (absent for `patterns`).
   pair?: YAMLPair;
 }
 
-// One regex-bearing scalar: a rule's `match`/`begin`/`end`, a string
-// variable's value, or one entry of an array variable (which the build
-// joins into `\b(?:a|b)\b` verbatim).
 export interface PatternSite {
   owner: Owner;
   key: PatternKey | "value" | "entry";
   scalar: YAMLScalar;
   source: string;
-  // The rule mapping holding the pattern (absent for a variable).
   mapping?: YAMLMapping;
-  // 1-based lines whose comment block above may describe this site,
-  // innermost first: the pattern key's (or array entry's) own line, the
-  // inline rule mapping's first line and its `-` line, then the owner's
-  // key line.
   anchorLines: number[];
 }
 
-export interface GrammarIndex {
+export interface GrammarDocument {
   root: YAMLMapping | null;
   rules: Map<string, YAMLPair>;
   variables: Map<string, YAMLPair>;
-  // Every rule mapping (repository and inline) with its owner.
   ruleMappings: { owner: Owner; mapping: YAMLMapping }[];
   patternSites: PatternSite[];
-  // The contiguous whole-line YAML comments directly above a 1-based
-  // line, top to bottom, with the `#` and one following space stripped.
-  // A blank line, a code line or a line inside a scalar (a block scalar's
-  // `# ...` text is not a comment) ends the block.
   commentBlockAbove(line: number): string[];
 }
 
+export interface GrammarIndex extends GrammarDocument {
+  grammar: {
+    documents: GrammarDocument[];
+    rules: Map<string, YAMLPair>;
+    variables: Map<string, YAMLPair>;
+    patternSites: PatternSite[];
+  };
+}
+
+export interface GrammarSources {
+  story?: string;
+  luau?: string;
+}
+
+export const SETTINGS_KEY = "sparkdown-grammar";
+
+export function grammarSources(context: Rule.RuleContext): GrammarSources {
+  const settings = (context.settings?.[SETTINGS_KEY] ?? {}) as GrammarSources;
+  const absolute = (file: string | undefined) =>
+    file === undefined ? undefined : resolve(context.cwd, file);
+  return { story: absolute(settings.story), luau: absolute(settings.luau) };
+}
+
+export function currentFile(context: Rule.RuleContext): string {
+  return resolve(context.cwd, context.physicalFilename);
+}
+
 const cache = new WeakMap<object, GrammarIndex>();
+const companions = new Map<string, { text: string; document: GrammarDocument }>();
+
+function companionDocument(file: string): GrammarDocument {
+  const text = readFileSync(file, "utf8");
+  const cached = companions.get(file);
+  if (cached?.text === text) return cached.document;
+  let document: GrammarDocument | null = null;
+  const capture: Rule.RuleModule = {
+    create(context) {
+      return {
+        "Program:exit"() {
+          document = buildIndex(context.sourceCode);
+        },
+      };
+    },
+  };
+  const filename = "companion.yaml";
+  const messages = new Linter({ configType: "flat" }).verify(
+    text,
+    [
+      ...(yml.configs["flat/base"] as Linter.Config[]),
+      {
+        files: [filename],
+        plugins: { companion: { rules: { capture } } },
+        rules: { "companion/capture": "error" },
+      },
+    ],
+    filename,
+  );
+  const fatal = messages.find((m) => m.fatal);
+  if (fatal || document === null) {
+    throw new Error(`could not parse the grammar source ${file}: ${fatal?.message}`);
+  }
+  companions.set(file, { text, document });
+  return document;
+}
 
 export function getGrammarIndex(context: Rule.RuleContext): GrammarIndex {
   const sourceCode = context.sourceCode;
   const cached = cache.get(sourceCode);
   if (cached) return cached;
-  const index = buildIndex(sourceCode);
+  const local = buildIndex(sourceCode);
+  const self = currentFile(context);
+  const sources = Object.values(grammarSources(context)).filter(
+    (file): file is string => file !== undefined,
+  );
+  const documents = sources.includes(self)
+    ? sources.map((file) => (file === self ? local : companionDocument(file)))
+    : [local];
+  const index: GrammarIndex = {
+    ...local,
+    grammar: {
+      documents,
+      rules: new Map(documents.flatMap((d) => [...d.rules])),
+      variables: new Map(documents.flatMap((d) => [...d.variables])),
+      patternSites: documents.flatMap((d) => d.patternSites),
+    },
+  };
   cache.set(sourceCode, index);
   return index;
 }
@@ -83,7 +138,7 @@ function documentRoot(ast: unknown): YAMLMapping | null {
   return isMapping(content) ? content : null;
 }
 
-function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarIndex {
+function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarDocument {
   const root = documentRoot(sourceCode.ast);
   const lines = sourceCode.lines;
   const rules = new Map<string, YAMLPair>();
@@ -91,8 +146,6 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarIndex {
   const ruleMappings: { owner: Owner; mapping: YAMLMapping }[] = [];
   const patternSites: PatternSite[] = [];
 
-  // Lines holding nothing but a parser-recognised comment, mapped to the
-  // comment's text.
   const commentLines = new Map<number, string>();
   for (const comment of sourceCode.getAllComments()) {
     const line = comment.loc?.start.line;
@@ -112,8 +165,6 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarIndex {
     return block;
   };
 
-  // The line of a sequence entry's `-` indicator, when it sits on an
-  // earlier line than the entry itself (`-` alone, then the mapping).
   const dashLine = (node: { range: [number, number]; loc: YAMLScalar["loc"] }) => {
     const text = sourceCode.text;
     let i = node.range[0] - 1;
@@ -145,8 +196,6 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarIndex {
     walkNestedRules(owner, mapping);
   };
 
-  // Inline rules sit in `patterns:` sequences, directly or inside a
-  // capture handler (`captures: { 1: { patterns: [...] } }`).
   const walkNestedRules = (owner: Owner, mapping: YAMLMapping): void => {
     for (const pair of mapping.pairs) {
       const key = scalarKey(pair);
@@ -228,12 +277,8 @@ function buildIndex(sourceCode: Rule.RuleContext["sourceCode"]): GrammarIndex {
   };
 }
 
-// The lines of the first comment block above any of `lines` that holds a
-// `marker` line, from the marker line to the end of that block (so a
-// justification may run on over several comment lines). `null` when no
-// block carries the marker.
 export function markedComment(
-  index: GrammarIndex,
+  index: GrammarDocument,
   lines: number[],
   marker: string,
 ): string[] | null {
@@ -245,7 +290,6 @@ export function markedComment(
   return null;
 }
 
-// Every `include: "#Name"` target anywhere under `node`.
 export function includesUnder(node: YAMLNode | null): string[] {
   const found: string[] = [];
   const walk = (n: YAMLNode | null): void => {

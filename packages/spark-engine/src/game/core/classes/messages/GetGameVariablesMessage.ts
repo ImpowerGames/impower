@@ -6,13 +6,11 @@ import type { Variable } from "../../types/Variable";
 export type GetGameVariablesMethod = typeof GetGameVariablesMessage.method;
 
 export interface GetGameVariablesParams {
-  scope: "vars" | "lists" | "defines" | "temps" | "children" | "value";
-  /**
-   * The variable for which to retrieve its children.
-   * The `variablesReference` must have been obtained in the current suspended state.
-   * */
+  scope: "vars" | "builtins" | "defines" | "temps" | "children" | "value";
   value?: any;
   variablesReference?: number;
+  threadId?: number;
+  frameId?: number;
 }
 
 export interface GetGameVariablesResult {

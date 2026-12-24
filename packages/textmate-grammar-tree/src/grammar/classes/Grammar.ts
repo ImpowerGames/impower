@@ -7,82 +7,63 @@ import { NodeID } from "../../core";
 import type { GrammarDefinition,RuleDefinition } from "../types/GrammarDefinition";
 import type { Rule } from "../types/Rule";
 import { GrammarNode } from "./GrammarNode";
+import { GrammarRegistry } from "./GrammarRegistry";
 import { GrammarRepository } from "./GrammarRepository";
-import { GrammarState } from "./GrammarState";
 
 export class Grammar {
-  /**
-   * The definition used to create this grammar.
-   */
   public definition: GrammarDefinition;
 
-  /**
-   * Used to declare additional props when creating a new {@link GrammarNode}.
-   */
+  public registry: GrammarRegistry;
+
   declarator?: (
     typeIndex: number,
     typeId: string,
     def: RuleDefinition,
+    namespace?: string,
   ) => Record<string, any>;
 
-  /**
-   * {@link GrammarRepository} of rules and nodes used by this grammar.
-   */
   declare repository: GrammarRepository;
 
-  /**
-   * The root {@link Rule}s to begin tokenizing with.
-   */
   declare rules: Rule[];
 
-  /**
-   * All {@link GrammarNode}s in this grammar, ordered by type index
-   */
   declare nodes: GrammarNode[];
 
-  /**
-   * Names of all {@link GrammarNode}s in this grammar, ordered by type index
-   */
   declare nodeNames: string[];
 
+  declare loadedTypes: number;
+
+  typeLimit = 0x10000;
+
+  onDerive?: (node: GrammarNode) => void;
+
+  private repositories = new Map<GrammarDefinition, GrammarRepository>();
+
+  private curID = NodeID.safe;
+
   constructor(
-    /**
-     * The definition used to create this grammar.
-     */
-    definition: GrammarDefinition,
-    /**
-     * Used to declare additional props when creating a new {@link GrammarNode}.
-     *
-     * If you have data that you'd like to associate with a grammar node
-     * and that data cannot be statically declared in the {@link GrammarDefinition},
-     * you can use this method to attach the data to the node at runtime.
-     */
+    grammar: GrammarDefinition | GrammarRegistry,
     declarator?: (
       typeIndex: number,
       typeId: string,
       def: RuleDefinition,
+      namespace?: string,
     ) => Record<string, any>,
   ) {
-    this.definition = definition;
+    this.registry =
+      grammar instanceof GrammarRegistry
+        ? grammar
+        : new GrammarRegistry([grammar]);
+    this.definition = this.registry.start;
     this.declarator = declarator;
 
-    // Populate repository
-    this.repository = new GrammarRepository(this);
-    if (definition?.repository) {
-      for (const name in definition.repository) {
-        const item = definition.repository[name];
-        if (item != null) {
-          this.repository.add(item, name, true);
-        }
-      }
+    this.repository = this.load(this.definition);
+    this.repository.enter(this.repository.self);
+    for (const repository of this.repositories.values()) {
+      repository.resolveAll();
     }
+    this.prune();
+    this.rules = this.repository.self.rules ?? [];
 
-    // Populate rules
-    if (definition?.patterns) {
-      this.rules = this.repository.getRules(definition.patterns, "");
-    }
-
-    // Cache ordered Nodes
     const noneNode = new GrammarNode(
       NodeID.none,
       { id: "none" },
@@ -105,47 +86,75 @@ export class Grammar {
         ...(this.declarator?.(typeIndex, typeId, def) || {}),
       }),
     );
+    const loaded = Array.from(this.repositories.values()).flatMap((repository) =>
+      repository.nodes(),
+    );
     this.nodes = [
       noneNode,
       topNode,
       unrecognizedNode,
       incompleteNode,
-      ...this.repository.nodes(),
+      ...loaded.sort((a, b) => a.typeIndex - b.typeIndex),
     ];
     this.nodeNames = this.nodes.map((n) => n.typeId);
+    this.loadedTypes = this.nodes.length;
   }
 
-  /**
-   * Runs a match against a string (starting from a given position).
-   *
-   * @param state - The {@link GrammarState} to run the match with.
-   * @param str - The string to match.
-   * @param relativePos - The position to start matching at relative to the start of the provided str.
-   * @param absolutePos - The position to start matching at relative to the start of the document.
-   *   `from` position.
-   */
-  match(
-    str: string,
-    next: (pos: number) => string,
-    relativePos: number,
-    absolutePos = relativePos,
-  ) {
-    const state = new GrammarState(str, next, absolutePos);
+  derive(
+    base: GrammarNode,
+    name: string,
+    declarator: GrammarRepository["declarator"],
+  ): GrammarNode {
+    const typeIndex = this.nodes.length;
+    if (typeIndex >= this.typeLimit) {
+      return base;
+    }
+    const node = new GrammarNode(
+      typeIndex,
+      { ...base.props, id: base.typeId, name },
+      declarator,
+    );
+    this.nodes.push(node);
+    this.nodeNames.push(node.typeId);
+    this.onDerive?.(node);
+    return node;
+  }
 
-    const rules = this.rules;
-    if (rules) {
-      for (let i = 0; i < rules.length; i++) {
-        const rule = rules[i];
-        const result = rule?.match(state, relativePos);
-        if (result) {
-          if (absolutePos !== relativePos) {
-            result.offset(absolutePos);
-          }
-          return result;
+  nextTypeIndex() {
+    const id = this.curID;
+    this.curID++;
+    return id;
+  }
+
+  load(definition: GrammarDefinition): GrammarRepository {
+    const loaded = this.repositories.get(definition);
+    if (loaded) {
+      return loaded;
+    }
+    const repository = new GrammarRepository(
+      this,
+      definition,
+      this.registry.prefixOf(definition),
+    );
+    this.repositories.set(definition, repository);
+    repository.load();
+    return repository;
+  }
+
+  private prune() {
+    let pruned = true;
+    while (pruned) {
+      pruned = false;
+      for (const repository of this.repositories.values()) {
+        if (repository.prune()) {
+          pruned = true;
         }
       }
     }
+  }
 
-    return null;
+  repositoryOf(scopeName: string): GrammarRepository | undefined {
+    const definition = this.registry.get(scopeName);
+    return definition ? this.load(definition) : undefined;
   }
 }

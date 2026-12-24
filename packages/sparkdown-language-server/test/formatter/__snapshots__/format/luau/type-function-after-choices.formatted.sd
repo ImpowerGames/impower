@@ -1,0 +1,12 @@
+scene start
+  * Go left.
+  * Go right.
+  end
+
+type function F(t)
+  return t
+end
+
+function g()
+  return 1
+end
