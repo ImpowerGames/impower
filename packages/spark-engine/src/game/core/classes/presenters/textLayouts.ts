@@ -3,6 +3,7 @@ import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { ownEntry } from "../../utils/ownEntry";
+import type { NamedListDropped } from "../../../modules/ui/state/UIStateStore";
 import type { Game } from "../Game";
 import type { StartingDisplayMode } from "../messages/SetStartingDisplayModeMessage";
 import { isSpeakerTarget, TEXTSTREAM_LAYOUT } from "./InteractiveFictionPresenter";
@@ -120,13 +121,15 @@ export function openInitialLayouts(game: GameStage, settle: boolean): void {
 
 export function layoutsOpenByThemselves(
   game: GameStage,
-  autos: readonly string[],
+  { autos, screensClosed }: NamedListDropped,
 ): LayoutInstruction[] {
   const names = initialLayouts(game, game.module.ui.displayMode);
   return [
     ...names.map((name) => ({ control: LayoutVerb.open, name })),
     ...autos.map((name) => ({ control: LayoutVerb.open, name, auto: true as const })),
-    ...screensClosedAtStart(game, names).map((name) => ({ control: LayoutVerb.close, name })),
+    ...screensClosedAtStart(game, names)
+      .filter((name) => screensClosed.includes(name))
+      .map((name) => ({ control: LayoutVerb.close, name })),
   ];
 }
 

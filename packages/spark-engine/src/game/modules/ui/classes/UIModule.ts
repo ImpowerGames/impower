@@ -841,7 +841,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
-    const autos = this.stateStore.loaded();
+    const dropped = this.stateStore.loaded();
     this.morphs.advance();
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -850,8 +850,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
     this.scopes.loaded();
     this.clears.loaded();
-    if (autos) {
-      this.recordOpen(layoutsOpenByThemselves(this._game, autos));
+    if (dropped) {
+      this.recordOpen(layoutsOpenByThemselves(this._game, dropped));
     }
   }
 

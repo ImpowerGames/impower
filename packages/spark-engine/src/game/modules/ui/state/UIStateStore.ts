@@ -26,6 +26,11 @@ interface NamedLayout {
   auto?: true;
 }
 
+export interface NamedListDropped {
+  autos: string[];
+  screensClosed: string[];
+}
+
 const namedLayouts = (open: readonly (OpenLayout | NamedLayout)[] = []): NamedLayout[] =>
   open.flatMap((entry) => ("path" in entry ? [] : [entry]));
 
@@ -175,15 +180,16 @@ export class UIStateStore {
     }
   }
 
-  loaded(): string[] | undefined {
+  loaded(): NamedListDropped | undefined {
     this.forgetPassing();
     const named = namedLayouts(this.state.layout);
     if (named.length === 0) {
       return undefined;
     }
-    delete this.state.layout;
+    const screensClosed = this.state.screensClosed ?? [];
+    this.state.layout = [];
     delete this.state.screensClosed;
-    return named.filter(({ auto }) => auto).map(({ name }) => name);
+    return { autos: named.filter(({ auto }) => auto).map(({ name }) => name), screensClosed };
   }
 
   imageRecords(): ImageRecords {

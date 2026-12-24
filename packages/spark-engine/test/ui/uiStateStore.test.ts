@@ -52,15 +52,15 @@ describe("UIStateStore", () => {
     expect(store.screenState()).toEqual({ layout: [{ path: ["menu"] }], page: { entries: [], current: 0 } });
   });
 
-  test("a list of names is dropped on load, and the names the engine had opened are given back", () => {
+  test("a list of names is emptied on load, and what the engine had opened and what was closed are given back", () => {
     const store = new UIStateStore();
     store.state = {
       layout: [{ name: "hud" }, { name: "action", screen: "textbox", auto: true }] as never,
       screensClosed: ["menu"],
       text: {},
     };
-    expect(store.loaded()).toEqual(["action"]);
-    expect(store.state).toEqual({ text: {} });
+    expect(store.loaded()).toEqual({ autos: ["action"], screensClosed: ["menu"] });
+    expect(store.state).toEqual({ layout: [], text: {} });
     const paths = { layout: [{ path: ["textbox", "action"], auto: true as const }], screensClosed: ["menu"] };
     store.state = structuredClone(paths);
     expect(store.loaded()).toBeUndefined();

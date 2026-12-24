@@ -267,20 +267,113 @@ end
     expect(drawnElements(h)("dialogue")).toEqual(["Stay or go?"]);
     expect(drawnElements(h)("dialogue")).toEqual(drawnElements(played)("dialogue"));
     expect(drawnElements(h)("choice")).toEqual(drawnElements(played)("choice"));
-    const [stay] = h.game.module.ui.findIds("choice 0");
-    h.emitEvent("click", stay!, { button: 0 });
-    await flushMicrotasks(20);
-    await typed(h);
+    await pickFirst(h);
     expect(drawnElements(h)("dialogue")).toEqual(["Stayed."]);
     expect(stored(h)).toEqual([{ path: ["textbox", "dialogue"], auto: true }]);
     expect(logged).toEqual([]);
   });
 
-  test("loads at a choice in the text stream with the text box left closed", async () => {
-    const { data } = await savedAtMenu();
-    const { h, logged } = await start(QUESTION, byName(data, QUESTION_OPENED), "textstream");
-    expect(stored(h)).toEqual([{ path: ["textstream"] }]);
-    expect(h.game.module.ui.state.screensClosed).toEqual(["textbox"]);
+  const inOldShape = (data: string): string => {
+    const list: OpenLayout[] = JSON.parse(data).modules.ui.layout;
+    return byName(
+      data,
+      list.map(({ path, auto }) => ({
+        name: path.at(-1),
+        ...(path.length > 1 ? { screen: path[0] } : {}),
+        ...(auto ? { auto } : {}),
+      })),
+    );
+  };
+
+  const pickFirst = async (h: Harness) => {
+    const [first] = h.game.module.ui.findIds("choice 0");
+    h.emitEvent("click", first!, { button: 0 });
+    await flushMicrotasks(20);
+    await typed(h);
+  };
+
+  const menuAfter = (initial: string, before: string) => `define config.ui {
+  layouts_initial = { ${initial} }
+}
+
+layout hud {
+  text "Score"
+}
+
+scene start
+${before}  choose
+    + [Stay.]
+      MARA: Stayed.
+      MARA: Still here.
+    + [Go.]
+      MARA: Gone.
+  end
+end
+`;
+
+  const HUD = { path: ["hud"] };
+  const QUESTION_BOX = { path: ["textbox", "dialogue"], auto: true };
+  const CHOICES = { path: ["choices"], auto: true };
+
+  test.each<[string, string, StartingDisplayMode | undefined, unknown[], string[] | undefined, string[]]>([
+    [
+      "in a story that opens the text box itself",
+      menuAfter(`"hud"`, "  [[open textbox]] MARA: Stay or go?\n"),
+      undefined,
+      [HUD, QUESTION_BOX, CHOICES],
+      undefined,
+      ["Stayed."],
+    ],
+    [
+      "in a story that opens the text box itself and has shown no line in it",
+      menuAfter("", "  [[open hud]]\n  [[open textbox]]\n"),
+      undefined,
+      [CHOICES],
+      undefined,
+      ["Stayed."],
+    ],
+    [
+      "in a story that starts without the text box and has not opened it",
+      menuAfter(`"hud"`, ""),
+      undefined,
+      [HUD, CHOICES],
+      ["textbox"],
+      [],
+    ],
+    [
+      "in the text stream",
+      menuAfter(`"textbox", "hud"`, "  MARA: Stay or go?\n"),
+      "textstream",
+      [{ path: ["textstream"] }, HUD],
+      ["textbox"],
+      [],
+    ],
+  ])("loads at a choice %s", async (_, source, mode, list, closed, afterPick) => {
+    const { h: played } = await start(source, undefined, mode);
+    await playToMenu(played);
+    const data = played.game.saveHere()!.data;
+    const { h: fresh } = await start(source, data, mode);
+    const { h, logged } = await start(source, inOldShape(data), mode);
+    expect(stored(h)).toEqual(list);
+    expect(h.game.module.ui.state.screensClosed).toEqual(closed);
+    for (const element of ["dialogue", "choice"]) {
+      expect(drawnElements(h)(element)).toEqual(drawnElements(fresh)(element));
+    }
+    await pickFirst(fresh);
+    await pickFirst(h);
+    expect(drawnElements(h)("dialogue")).toEqual(afterPick);
+    expect(drawnElements(h)("dialogue")).toEqual(drawnElements(fresh)("dialogue"));
+    expect(logged).toEqual([]);
+  });
+
+  test("loads with the story's text box open when the list names no layout the engine had opened", async () => {
+    const source = menuAfter("", "  [[open hud]]\n  [[open textbox]]\n");
+    const { h: played } = await start(source);
+    await playToMenu(played);
+    const { h, logged } = await start(source, byName(played.game.saveHere()!.data, [{ name: "hud" }]));
+    expect(h.game.module.ui.state.screensClosed).toBeUndefined();
+    await pickFirst(h);
+    expect(drawnElements(h)("dialogue")).toEqual(["Stayed."]);
     expect(logged).toEqual([]);
   });
 
@@ -296,8 +389,10 @@ end
     });
     await h.ready;
     expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);
+    expect(mounted(h)).toEqual(["action", "hud", "main"]);
     await h.game.preview(MAIN_URI, line);
     await flushMicrotasks(30);
     expect(stored(h)).toEqual([{ path: ["hud"] }, BOX]);
+    expect(mounted(h)).toEqual(["action", "hud", "main"]);
   });
 });
