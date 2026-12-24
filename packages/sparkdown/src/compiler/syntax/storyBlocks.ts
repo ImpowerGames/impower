@@ -38,10 +38,15 @@ export function lastLineEnd(text: string, to: number): number {
   return end;
 }
 
+export const isMarkedStatement = (node: SyntaxNodeLike): boolean => {
+  const begin = node.name === "LuauSparkdownExplicitStatement" && findChildByName(node, `${node.name}_begin`);
+  return !!begin && !!getDescendent("LuauExplicitStatementMark", begin);
+};
+
 export function storyIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (n.name === "LuauFunctionBody") return enclosingUnclosedIslandEnd(n, text);
-    if (n.name === "LuauSparkdownExplicitStatement") return n.to;
+    if (isMarkedStatement(n)) return n.to;
     if (STORY_STATEMENTS.has(n.name)) return unclosedIslandEnd(n, text) ?? lastLineEnd(text, n.to);
     if (isStoryCondition(n)) return lastLineEnd(text, n.to);
     if (n.name === "LuauSparkdownExplicitUntilCondition" && isStoryUntilCondition(n)) return lastLineEnd(text, n.to);

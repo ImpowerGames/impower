@@ -4,6 +4,7 @@ import { containsUnreadToken, isExplicitRuleName, luauNameAtStart, UNREAD_TOKENS
 import {
   continuesPastLine,
   enclosingUnclosedIslandEnd,
+  isMarkedStatement,
   isStoryHeaderOnlyLoop,
   isStoryStatementIsland,
   lastLineEnd,
@@ -324,11 +325,11 @@ export class LuauTokenizer {
       this.push("mark", from, to);
       return true;
     }
-    if (name === "LuauSparkdownExplicitStatement") {
+    if (isMarkedStatement(node)) {
       this.readExplicitStatement(node);
       return true;
     }
-    if (isStoryStatementIsland(node)) {
+    if (name === "LuauSparkdownExplicitStatement" || isStoryStatementIsland(node)) {
       this.readStoryIsland(node);
       return true;
     }

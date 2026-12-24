@@ -184,7 +184,8 @@ const regionAt = (
     if (FUNCTION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: node.name === "LuauMethodDefinition" ? "method" : "function" };
     } else if (node.name === "LuauSparkdownExplicitStatement") {
-      region = { from: textStart(node, read) + 1, to: node.to, kind: "marked" };
+      const start = textStart(node, read);
+      region = { from: read(start, start + 1) === "&" ? start + 1 : start, to: node.to, kind: "marked" };
     } else if (STORY_ASSIGNMENT_NODE.test(node.name) || TYPE_DECLARATION_NODE.test(node.name)) {
       region = { from: node.from, to: node.to, kind: "story" };
     } else if (node.name === "LuauStrayUntilStatement") {

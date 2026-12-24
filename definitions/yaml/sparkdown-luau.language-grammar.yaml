@@ -419,10 +419,47 @@ variables:
   # begins; LuauIfBlock reads it anywhere else.
   LUAU_LINE_START_IF: (?<=^{{WS}}*)if{{LUAU_NAME_END}}
   LUAU_REASSIGNMENT_START: '{{LUAU_REASSIGNMENT_TARGETS}}{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}}'
-  LUAU_REASSIGNMENT_TARGETS: '{{LUAU_IDENTIFIER}}(?:{{WS}}*(?:[.]{{WS}}*{{LUAU_IDENTIFIER}}|{{LUAU_REASSIGNMENT_INDEX}}|\([^()\n]*\)|,{{WS}}*{{LUAU_IDENTIFIER}}))*'
+  LUAU_REASSIGNMENT_TARGETS: '{{LUAU_IDENTIFIER}}(?:{{WS}}*{{LUAU_REASSIGNMENT_TARGET_PART}}|{{LUAU_REASSIGNMENT_METHOD_FIELD}})*'
+  LUAU_STORY_REASSIGNMENT_TARGETS: '{{LUAU_IDENTIFIER}}(?:{{WS}}*{{LUAU_REASSIGNMENT_TARGET_PART}}|{{LUAU_STORY_REASSIGNMENT_METHOD_FIELD}})*'
+  LUAU_REASSIGNMENT_TARGET_PART: (?:{{LUAU_REASSIGNMENT_TARGET_FIELD}}|{{LUAU_REASSIGNMENT_CALL}}|,{{WS}}*{{LUAU_IDENTIFIER}})
+  LUAU_REASSIGNMENT_TARGET_FIELD: (?:[.]{{WS}}*{{LUAU_IDENTIFIER}}|{{LUAU_REASSIGNMENT_INDEX}})
+  LUAU_REASSIGNMENT_METHOD_FIELD: '(?:{{WS}}*[:]{{WS}}*{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_CALLS}})+{{WS}}*{{LUAU_REASSIGNMENT_TARGET_FIELD}}'
+  LUAU_STORY_REASSIGNMENT_METHOD_FIELD: '(?:[:]{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_CALLS}})+{{WS}}*{{LUAU_REASSIGNMENT_TARGET_FIELD}}'
+  LUAU_REASSIGNMENT_CALLS: (?:{{WS}}*{{LUAU_REASSIGNMENT_CALL}})+
+  LUAU_REASSIGNMENT_CALL: \((?:{{LUAU_REASSIGNMENT_CALL_TEXT}}|\((?:{{LUAU_REASSIGNMENT_CALL_TEXT}})*\))*\)
+  LUAU_REASSIGNMENT_CALL_TEXT: (?:[^()\n"'`]|{{LUAU_REASSIGNMENT_STRING}})
+  LUAU_REASSIGNMENT_STRING: (?:{{LUAU_REASSIGNMENT_DOUBLE_QUOTED}}|{{LUAU_REASSIGNMENT_SINGLE_QUOTED}}|{{LUAU_REASSIGNMENT_BACKTICKED}})
+  LUAU_REASSIGNMENT_DOUBLE_QUOTED: '"(?:[^"\\\n]|\\.)*"'
+  LUAU_REASSIGNMENT_SINGLE_QUOTED: "'(?:[^'\\\\\\n]|\\\\.)*'"
+  LUAU_REASSIGNMENT_BACKTICKED: '`(?:[^`\\\n]|\\.)*`'
   LUAU_REASSIGNMENT_TARGETS_END: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|,{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
   LUAU_REASSIGNMENT_INDEX: \[(?:{{LUAU_REASSIGNMENT_INDEX_TEXT}}|\[(?:{{LUAU_REASSIGNMENT_INDEX_TEXT}})*\])*\]
-  LUAU_REASSIGNMENT_INDEX_TEXT: (?:[^\[\]\n"'`]|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\\n]|\\.)*`)
+  LUAU_REASSIGNMENT_INDEX_TEXT: (?:[^\[\]\n"'`]|{{LUAU_REASSIGNMENT_STRING}})
+
+  LUAU_STORY_STATEMENT_KEYWORDS: ["if", "while", "for", "repeat", "do", "function", "local"]
+  LUAU_STORY_BODY_OPENER_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}(?:then|do|else|repeat))
+  # lookaround: `Action` reads a `;` that begins a line, an option or a
+  # block's text, or that follows a block comment there, as story text. Only
+  # what stands before the `;` tells it from one that ends a statement, and
+  # that statement's rule has closed by then, so neither its end nor the
+  # order of the body's rules can carry the choice.
+  LUAU_STORY_STATEMENT_BEHIND: (?<!(?:^|[|]|[*][/]|{{LUAU_STORY_BODY_OPENER_BEHIND}}){{WS}}*)
+  # lookaround: `Action` reads a name and a `(` after a block's opener, or
+  # after the `end` of a block that begins its line, as story text. After a
+  # declaration or an assignment on the same line they are a call, Luau's
+  # next statement. The heads are spelled without `LUAU_IDENTIFIER`, whose
+  # lookaheads Oniguruma refuses inside a lookbehind.
+  LUAU_STORY_ASSIGNMENT_BEHIND: (?<!{{LUAU_STORY_BODY_OPENER_BEHIND}}{{WS}}*)(?:{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}|{{LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND}})
+  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`.
+  LUAU_STORY_ASSIGNMENT_LINE_BEHIND: (?<=^{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`.
+  LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<={{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  LUAU_STORY_BODY_START_BEHIND: (?:{{LUAU_STORY_BODY_OPENER_BEHIND}}|[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
+  LUAU_STORY_ASSIGNMENT_HEAD_BEHIND: (?:{{LUAU_STORY_DECLARED_NAME_BEHIND}}|{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/%^.]*=[^=\n][^\n]*)
+  LUAU_STORY_DECLARED_NAME_BEHIND: '{{LUAU_SHARED_SCOPE_MODIFIER_WORD}}{{WS}}+{{LUAU_NAME_BEHIND}}(?:{{WS}}*[,:=][^\n]*)?'
+  LUAU_STORY_TARGETS_BEHIND: '{{LUAU_NAME_BEHIND}}(?:{{WS}}*{{LUAU_STORY_TARGET_PART_BEHIND}})*'
+  LUAU_STORY_TARGET_PART_BEHIND: (?:[.:,]{{WS}}*{{LUAU_NAME_BEHIND}}|{{LUAU_REASSIGNMENT_INDEX}}|{{LUAU_REASSIGNMENT_CALL}})
+  LUAU_CALL_START: '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*(?:[("''`{]|\[=*\[)'
 
   LUAU_TERMINATOR_KEYWORDS: (?:{{LUAU_END_KEYWORDS}}|{{LUAU_FLOW_BLOCK_KEYWORDS}}|{{LUAU_IF_BLOCK_KEYWORDS}}|{{LUAU_BREAK_KEYWORDS}}|{{LUAU_ITERATOR_KEYWORDS}}|{{LUAU_REPEAT_BLOCK_KEYWORDS}}|{{LUAU_JUMP_KEYWORDS}}|{{LUAU_RETURN_KEYWORDS}}|{{LUAU_LOGICAL_KEYWORDS}}|{{LUAU_GLOBAL_DECLARATION_KEYWORDS}}{{LUAU_DECLARATION_NAME_AHEAD}}|(?:local|function){{LUAU_NAME_END}}|const{{LUAU_NAME_END}}{{LUAU_DECLARATION_NAME_AHEAD}}|{{LUAU_MODULE_KEYWORDS}})
   LUAU_COMMENT_START: (?:[-][-])
@@ -1172,6 +1209,32 @@ repository:
       - { include: "#LuauInvalidStatementToken" }
     end: (?={{BEAT}})|$|(?=^)|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))
 
+  # lookaround: `Action` keeps a `;` that `LUAU_STORY_STATEMENT_BEHIND`
+  # refuses. Oniguruma tries a line at each of its characters, so the `;`
+  # is looked for before the text behind it is read back to the line's start.
+  LuauSparkdownStatementSeparator:
+    match: "(?={{WS}}*[;]){{LUAU_STORY_STATEMENT_BEHIND}}({{WS}}*[;])"
+    captures:
+      1:
+        patterns:
+          - { include: "#LuauSemicolonSeparator" }
+
+  # lookaround: `Action` reads a line that begins with a call or a name as
+  # story text, and every rule that reads a statement on a story line comes
+  # before this one. What is left after a `;`, or a call after a declaration
+  # or an assignment, is the rest of a line of Luau. `Divert` keeps an arrow
+  # and `LuauSparkdownExplicitStatement` an `&`.
+  LuauSparkdownFollowingStatement:
+    variantOf: LuauSparkdownExplicitStatement
+    begin: "(?:(?<=[;])(?={{WS}}*[^\\s;&])(?!{{WS}}*(?:[-][>]|{{LUAU_CLOSER}}))|(?={{WS}}+{{LUAU_CALL_START}}|{{WS}}*{{LUAU_BLOCK_COMMENT_ON_LINE}}){{LUAU_STORY_ASSIGNMENT_BEHIND}})({{WS}}*)"
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+    replace:
+      LuauInvalidStatementToken: LuauUnreadToken
+    end: "(?={{BEAT}})|$|(?=^)|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))|(?={{WS}}*;)|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_STATEMENT_KEYWORDS}}{{LUAU_NAME_END}})|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_REASSIGNMENT_START}})"
+
   LuauExplicitStatementMark:
     tag: keyword
     name: keyword.other.statement.explicit.luau.mark.sd
@@ -1199,7 +1262,7 @@ repository:
 
   LuauSparkdownReassignment:
     contentName: meta.embedded.line.luau
-    begin: ({{WS}}*)({{LUAU_REASSIGNMENT_TARGETS}})(?={{WS}}*(?:{{LUAU_ASSIGNMENT_OPERATORS}}))
+    begin: ({{WS}}*)({{LUAU_STORY_REASSIGNMENT_TARGETS}})(?={{WS}}*(?:{{LUAU_ASSIGNMENT_OPERATORS}}))
     beginCaptures:
       1:
         patterns:
@@ -3094,7 +3157,7 @@ repository:
       - { include: "#LuauSparkdownVariableDefinition" }
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#LuauUnreadableCharacter" }
-    end: "(?={{BEAT}})|(?=^|$|[;)\\]}])|(?={{WS}}+{{LUAU_SHARED_DECLARATION_END_GUARD}})|(?={{LUAU_DECLARATION_STOP}})|(?={{WS}}*[&])"
+    end: "(?={{BEAT}})|(?=^|$|[;)\\]}])|(?={{WS}}+{{LUAU_SHARED_DECLARATION_END_GUARD}})|(?={{LUAU_DECLARATION_STOP}})|(?={{WS}}*[&])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}"
 
   LuauVariableDefinitionValue:
     patterns:
@@ -3222,6 +3285,8 @@ repository:
       - { include: "#LuauSparkdownVariableDefinition" }
       - { include: "#LuauDeclarations" }
       - { include: "#LuauSparkdownControlBlock" }
+      - { include: "#LuauSparkdownStatementSeparator" }
+      - { include: "#LuauSparkdownFollowingStatement" }
       - { include: "#SparkdownStatement" }
       - { include: "#LuauExpression" }
       - { include: "#ExtraWhitespace" }
@@ -5231,6 +5296,8 @@ repository:
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauSparkdownVariableDefinition" }
       - { include: "#LuauDeclarations" }
+      - { include: "#LuauSparkdownStatementSeparator" }
+      - { include: "#LuauSparkdownFollowingStatement" }
       - { include: "#FlowStatements" }
       - { include: "#Annotation" }
       - { include: "#DisplayStatements" }
@@ -5273,6 +5340,8 @@ repository:
       - { include: "#LuauSparkdownVariableDefinition" }
       - { include: "#LuauDeclarations" }
       - { include: "#LuauSparkdownControlBlock" }
+      - { include: "#LuauSparkdownStatementSeparator" }
+      - { include: "#LuauSparkdownFollowingStatement" }
       - { include: "#FlowStatements" }
       - { include: "#Annotation" }
       - { include: "#DisplayStatements" }

@@ -1410,6 +1410,8 @@ patterns:
   - { include: "#LuauDeclarations" }
   - { include: "#LuauSparkdownControlBlock" }
   - { include: "#LuauEndKeyword" }
+  - { include: "#LuauSparkdownStatementSeparator" }
+  - { include: "#LuauSparkdownFollowingStatement" }
 
   - { include: "#SparkdownStatement" }
 

@@ -7,7 +7,7 @@ import { rootLocalsOf } from "../../syntax/rootLocals";
 import { isExplicitRuleName, luauNameAtStart } from "../../syntax/ruleNames";
 import { AstStatBlock } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
-import { FLOW_HEADERS, LUAU_STATEMENTS, NEUTRAL } from "./LuauUnitNodes";
+import { FLOW_HEADERS, LUAU_STATEMENTS, NEUTRAL, STATEMENT_SEPARATOR } from "./LuauUnitNodes";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
@@ -321,6 +321,12 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   const preludeNodes: SyntaxNodeLike[] = [];
   const flows: Flow[] = [];
   const open: Flow[] = [];
+  let last: { from: number; flow: Flow | undefined } | undefined;
+  const add = (node: SyntaxNodeLike, flow: Flow | undefined) => {
+    if (flow) flow.body.push({ node });
+    else preludeNodes.push(node);
+    last = { from: node.from, flow };
+  };
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (FLOW_HEADERS.has(node.name)) {
       openFlowHeader(node, open, flows, tree, documentText, index);
@@ -328,11 +334,11 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
       const closed = open.pop();
       if (closed && !open.includes(closed)) closed.end = node;
     } else if (node.name === "LuauFunctionDefinition" && (open.length === 0 || scopeOf(node, (from, to) => documentText.slice(from, to)) !== "local")) {
-      preludeNodes.push(node);
+      add(node, undefined);
     } else if (LUAU_STATEMENTS.has(node.name) || node.name === "LuauFunctionDefinition") {
-      const flow = open[open.length - 1];
-      if (flow) flow.body.push({ node });
-      else preludeNodes.push(node);
+      add(node, open[open.length - 1]);
+    } else if (node.name === STATEMENT_SEPARATOR && last && last.from === node.prevSibling?.from) {
+      add(node, last.flow);
     }
   }
   const preludeTokenizer = new LuauTokenizer(documentText, index);

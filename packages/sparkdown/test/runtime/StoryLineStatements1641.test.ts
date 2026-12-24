@@ -1,0 +1,88 @@
+import { describe, expect, test } from "vitest";
+import { makeRuntimeStoryFromSource, runToEnd } from "./runtimeRecordingHarness";
+
+const PRELUDE = `store n = 0
+store m = 0
+store t = {}
+function _bump()
+  n += 10
+  return t
+end
+store o = { get = function(self) return t end }
+`;
+
+const SAME_LINE = "A new statement is on the same line; add semi-colon on previous statement to silence";
+const UNSEPARATED = new Set([
+  "a call after a value",
+  "a call after a declaration",
+  "a call after a function value",
+  "a statement after a block comment",
+  "a declaration, a block comment and an assignment",
+]);
+
+const inScene = (...lines: string[]) => `${PRELUDE}scene start\n${lines.map((line) => `  ${line}\n`).join("")}end\n`;
+
+const STATEMENTS: [string, string, string][] = [
+  ["two declarations", inScene("local a = 5; local b = 1", "{a} {b}"), "5 1\n"],
+  ["two declarations with a type and no space", inScene("local a = 5 :: any;local b: number = 1", "{a} {b}"), "5 1\n"],
+  ["a function value's type assertion before a `;`", inScene("local f = (function(x) return x end) :: any; local b = f(2)", "{b}"), "2\n"],
+  ["an assignment, a compound assignment and a declaration", inScene("n = 1; n += 5; local a = n", "{n} {a}"), "6 6\n"],
+  ["a call after a `;`", inScene("n = 1; _bump(); m = 2", "{n} {m}"), "11 2\n"],
+  ["a call after a value", inScene("n = 1 _bump() m = 2", "{n} {m}"), "11 2\n"],
+  ["a call after a declaration", inScene("local a = 1 _bump(); m = a", "{n} {m}"), "10 1\n"],
+  ["a call after a function value", inScene("local f = function() return 3 end _bump(); m = f()", "{n} {m}"), "10 3\n"],
+  ["a statement after a block comment", inScene("n = 1 --[[c]] _bump() --[[d]] m = 2", "{n} {m}"), "11 2\n"],
+  ["a declaration, a block comment and an assignment", inScene("local a = 1 --[[c]] m = a", "{m}"), "1\n"],
+  ["a `;` at the line's end", inScene("n = 1;", "local a = 2; ", "{n} {a}"), "1 2\n"],
+  ["a comment after a `;`", inScene("n = 1; -- m = 2; m = 3", "{n} {m}"), "1 0\n"],
+  ["a `;` inside a table and a string", inScene('local a = { 1; 2 }; local b = "x;y"; m = a[2]', "{b} {m}"), "x;y 2\n"],
+  ["a value whose bracket closes on a later line", inScene("t.x = {", "  1 }; _bump(", "  ); m = 2", "{n} {m}"), "10 2\n"],
+  ["blocks after a `;`", inScene("n = 1; if n == 1 then m = 3 end; for i = 1, 2 do m += i; _bump() end", "{n} {m}"), "21 6\n"],
+  ["a repeat loop between two statements", inScene("n = 0; repeat n += 1; m += 2 until n > 2; m += 1", "{n} {m}"), "3 7\n"],
+  ["a block of story text after a `;`", inScene("n = 1; if n == 1 then", "  Hello; there.", "  m = 1; _bump()", "end; m += 1", "{n} {m}"), "Hello; there.\n11 2\n"],
+  ["the arms of a one-line `if`", inScene("if n == 1 then n = 5; m = 5 else n = 6; _bump() end", "{n} {m}"), "16 0\n"],
+  ["an option on its own line", inScene("cycle", "| n = 1; m = 2; _bump()", "end", "{n} {m}"), "11 2\n"],
+  ["a call after a value in an option", inScene("match n", "| 0 = n = 1 _bump()", "end", "cycle", "| m = 2 _bump()", "end", "{n} {m}"), "21 2\n"],
+  ["a preamble and a `then` body", inScene("choose", "  n = 1; _bump()", "then", "  m = 3; n += 1", "end", "{n} {m}"), "12 3\n"],
+  ["a target that calls a method", inScene("o:get()[1], m = 4, 2; o:get().x = 3", "{t[1]} {m} {t.x}"), "4 2 3\n"],
+  ["a divert after a `;`", `${inScene("n = 1; -> other")}scene other\n  Other {n}.\nend\n`, "Other 1.\n"],
+  ["two stores", `store a = 5; store b = 1\n${inScene("{a} {b}")}`, "5 1\n"],
+  ["a constant, a type and a store", `const a = 5; type T = number; store b: T = 1;\n${inScene("{a} {b}")}`, "5 1\n"],
+  ["a store after a function and after a scene", `function five() return 5 end; store a = 1\n${inScene("{five()} {a} {b}").trimEnd()}; store b = 2\n`, "5 1 2\n"],
+];
+
+const STORY_TEXT = [
+  "He waited; then he left.",
+  "Mia; hello there.",
+  "x; y = 2",
+  "He gave me x; n = 2",
+  "Local news; nothing more.",
+  "_bump(); n = 1",
+  "; n = 2",
+  ";) A wink.",
+  "TEACHER:f(x) = 3",
+  "n == 1; n = 2",
+];
+
+describe("a story line of statements runs to its end (I-1641)", () => {
+  test.for(STATEMENTS)("%s", ([name, source, shown], context) => {
+    const { story, errorMessages, warningMessages } = makeRuntimeStoryFromSource(source, context);
+    expect(errorMessages).toEqual([]);
+    expect(warningMessages).toEqual(UNSEPARATED.has(name) ? [SAME_LINE] : []);
+    expect(runToEnd(story)).toBe(shown);
+  });
+});
+
+describe("a line of story that looks like code is shown whole (I-1641)", () => {
+  test.for(STORY_TEXT)("%s", (line, context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene(line, "{n}"), context);
+    expect(errorMessages).toEqual([]);
+    expect(runToEnd(story)).toBe(`${line}\n0\n`);
+  });
+
+  test("text after a block's opener keeps its `;`", (context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(inScene("if n == 0 then ;) He smiles; he waves.", "end", "cycle", "| ;) A wink.", "end", "{n}"), context);
+    expect(errorMessages).toEqual([]);
+    expect(runToEnd(story)).toBe(";) He smiles; he waves.\n;) A wink.\n0\n");
+  });
+});

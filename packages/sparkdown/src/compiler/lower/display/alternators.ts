@@ -52,6 +52,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import {
   LUAU_STATEMENTS,
+  STATEMENT_SEPARATOR,
   enclosingAlternator,
   isLuauNodeName,
 } from "../../typecheck/bridge/LuauUnitNodes";
@@ -452,6 +453,7 @@ interface ArmPart {
 function armParts(nodes: readonly SyntaxNode[], functionValues = false): ArmPart[] {
   const parts: ArmPart[] = [];
   for (const node of nodes) {
+    if (node.name === STATEMENT_SEPARATOR) continue;
     const last = parts[parts.length - 1];
     const attributed =
       last &&

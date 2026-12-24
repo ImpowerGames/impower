@@ -1,0 +1,1022 @@
+sparkdown [0..583]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ ImplicitAction [12..38]
+ │   ├─ ImplicitAction_begin [12..14]
+ │   │   └─ ImplicitAction_begin_c1 [12..14]
+ │   │       └─ OptionalWhitespace [12..14]: "  "
+ │   ├─ ImplicitAction_content [14..38]
+ │   │   └─ ActionLineEnd [14..38]
+ │   │       ├─ ActionLineEnd_begin 14
+ │   │       │   └─ ActionLineEnd_begin_c1 14
+ │   │       │       └─ OptionalWhitespace 14
+ │   │       ├─ ActionLineEnd_content [14..38]
+ │   │       │   └─ TextChunk [14..38]
+ │   │       │       ├─ TextChunk_begin 14
+ │   │       │       ├─ TextChunk_content [14..38]
+ │   │       │       │   ├─ Word [14..16]: "He"
+ │   │       │       │   ├─ Space [16..17]: " "
+ │   │       │       │   ├─ Word [17..23]: "waited"
+ │   │       │       │   ├─ Punctuation [23..24]: ";"
+ │   │       │       │   ├─ Space [24..25]: " "
+ │   │       │       │   ├─ Word [25..29]: "then"
+ │   │       │       │   ├─ Space [29..30]: " "
+ │   │       │       │   ├─ Word [30..32]: "he"
+ │   │       │       │   ├─ Space [32..33]: " "
+ │   │       │       │   ├─ Word [33..37]: "left"
+ │   │       │       │   └─ Punctuation [37..38]: "."
+ │   │       │       └─ TextChunk_end 38
+ │   │       └─ ActionLineEnd_end 38
+ │   └─ ImplicitAction_end 38
+ ├─ Newline [38..39]: "\n"
+ ├─ ImplicitAction [39..58]
+ │   ├─ ImplicitAction_begin [39..41]
+ │   │   └─ ImplicitAction_begin_c1 [39..41]
+ │   │       └─ OptionalWhitespace [39..41]: "  "
+ │   ├─ ImplicitAction_content [41..58]
+ │   │   └─ ActionLineEnd [41..58]
+ │   │       ├─ ActionLineEnd_begin 41
+ │   │       │   └─ ActionLineEnd_begin_c1 41
+ │   │       │       └─ OptionalWhitespace 41
+ │   │       ├─ ActionLineEnd_content [41..58]
+ │   │       │   └─ TextChunk [41..58]
+ │   │       │       ├─ TextChunk_begin 41
+ │   │       │       ├─ TextChunk_content [41..58]
+ │   │       │       │   ├─ Word [41..44]: "Mia"
+ │   │       │       │   ├─ Punctuation [44..45]: ";"
+ │   │       │       │   ├─ Space [45..46]: " "
+ │   │       │       │   ├─ Word [46..51]: "hello"
+ │   │       │       │   ├─ Space [51..52]: " "
+ │   │       │       │   ├─ Word [52..57]: "there"
+ │   │       │       │   └─ Punctuation [57..58]: "."
+ │   │       │       └─ TextChunk_end 58
+ │   │       └─ ActionLineEnd_end 58
+ │   └─ ImplicitAction_end 58
+ ├─ Newline [58..59]: "\n"
+ ├─ ImplicitAction [59..69]
+ │   ├─ ImplicitAction_begin [59..61]
+ │   │   └─ ImplicitAction_begin_c1 [59..61]
+ │   │       └─ OptionalWhitespace [59..61]: "  "
+ │   ├─ ImplicitAction_content [61..69]
+ │   │   └─ ActionLineEnd [61..69]
+ │   │       ├─ ActionLineEnd_begin 61
+ │   │       │   └─ ActionLineEnd_begin_c1 61
+ │   │       │       └─ OptionalWhitespace 61
+ │   │       ├─ ActionLineEnd_content [61..69]
+ │   │       │   └─ TextChunk [61..69]
+ │   │       │       ├─ TextChunk_begin 61
+ │   │       │       ├─ TextChunk_content [61..69]
+ │   │       │       │   ├─ Word [61..62]: "x"
+ │   │       │       │   ├─ Punctuation [62..63]: ";"
+ │   │       │       │   ├─ Space [63..64]: " "
+ │   │       │       │   ├─ Word [64..65]: "y"
+ │   │       │       │   ├─ Space [65..66]: " "
+ │   │       │       │   ├─ Punctuation [66..67]: "="
+ │   │       │       │   ├─ Space [67..68]: " "
+ │   │       │       │   └─ Word [68..69]: "2"
+ │   │       │       └─ TextChunk_end 69
+ │   │       └─ ActionLineEnd_end 69
+ │   └─ ImplicitAction_end 69
+ ├─ Newline [69..70]: "\n"
+ ├─ ImplicitAction [70..91]
+ │   ├─ ImplicitAction_begin [70..72]
+ │   │   └─ ImplicitAction_begin_c1 [70..72]
+ │   │       └─ OptionalWhitespace [70..72]: "  "
+ │   ├─ ImplicitAction_content [72..91]
+ │   │   └─ ActionLineEnd [72..91]
+ │   │       ├─ ActionLineEnd_begin 72
+ │   │       │   └─ ActionLineEnd_begin_c1 72
+ │   │       │       └─ OptionalWhitespace 72
+ │   │       ├─ ActionLineEnd_content [72..91]
+ │   │       │   └─ TextChunk [72..91]
+ │   │       │       ├─ TextChunk_begin 72
+ │   │       │       ├─ TextChunk_content [72..91]
+ │   │       │       │   ├─ Word [72..74]: "He"
+ │   │       │       │   ├─ Space [74..75]: " "
+ │   │       │       │   ├─ Word [75..79]: "gave"
+ │   │       │       │   ├─ Space [79..80]: " "
+ │   │       │       │   ├─ Word [80..82]: "me"
+ │   │       │       │   ├─ Space [82..83]: " "
+ │   │       │       │   ├─ Word [83..84]: "x"
+ │   │       │       │   ├─ Punctuation [84..85]: ";"
+ │   │       │       │   ├─ Space [85..86]: " "
+ │   │       │       │   ├─ Word [86..87]: "y"
+ │   │       │       │   ├─ Space [87..88]: " "
+ │   │       │       │   ├─ Punctuation [88..89]: "="
+ │   │       │       │   ├─ Space [89..90]: " "
+ │   │       │       │   └─ Word [90..91]: "2"
+ │   │       │       └─ TextChunk_end 91
+ │   │       └─ ActionLineEnd_end 91
+ │   └─ ImplicitAction_end 91
+ ├─ Newline [91..92]: "\n"
+ ├─ ImplicitAction [92..119]
+ │   ├─ ImplicitAction_begin [92..94]
+ │   │   └─ ImplicitAction_begin_c1 [92..94]
+ │   │       └─ OptionalWhitespace [92..94]: "  "
+ │   ├─ ImplicitAction_content [94..119]
+ │   │   └─ ActionLineEnd [94..119]
+ │   │       ├─ ActionLineEnd_begin 94
+ │   │       │   └─ ActionLineEnd_begin_c1 94
+ │   │       │       └─ OptionalWhitespace 94
+ │   │       ├─ ActionLineEnd_content [94..119]
+ │   │       │   └─ TextChunk [94..119]
+ │   │       │       ├─ TextChunk_begin 94
+ │   │       │       ├─ TextChunk_content [94..119]
+ │   │       │       │   ├─ Word [94..99]: "Local"
+ │   │       │       │   ├─ Space [99..100]: " "
+ │   │       │       │   ├─ Word [100..104]: "news"
+ │   │       │       │   ├─ Punctuation [104..105]: ";"
+ │   │       │       │   ├─ Space [105..106]: " "
+ │   │       │       │   ├─ Word [106..113]: "nothing"
+ │   │       │       │   ├─ Space [113..114]: " "
+ │   │       │       │   ├─ Word [114..118]: "more"
+ │   │       │       │   └─ Punctuation [118..119]: "."
+ │   │       │       └─ TextChunk_end 119
+ │   │       └─ ActionLineEnd_end 119
+ │   └─ ImplicitAction_end 119
+ ├─ Newline [119..120]: "\n"
+ ├─ ImplicitAction [120..134]
+ │   ├─ ImplicitAction_begin [120..122]
+ │   │   └─ ImplicitAction_begin_c1 [120..122]
+ │   │       └─ OptionalWhitespace [120..122]: "  "
+ │   ├─ ImplicitAction_content [122..134]
+ │   │   └─ ActionLineEnd [122..134]
+ │   │       ├─ ActionLineEnd_begin 122
+ │   │       │   └─ ActionLineEnd_begin_c1 122
+ │   │       │       └─ OptionalWhitespace 122
+ │   │       ├─ ActionLineEnd_content [122..134]
+ │   │       │   └─ TextChunk [122..134]
+ │   │       │       ├─ TextChunk_begin 122
+ │   │       │       ├─ TextChunk_content [122..134]
+ │   │       │       │   ├─ Word [122..125]: "get"
+ │   │       │       │   ├─ Punctuation [125..126]: "("
+ │   │       │       │   ├─ Punctuation [126..127]: ")"
+ │   │       │       │   ├─ Punctuation [127..128]: ";"
+ │   │       │       │   ├─ Space [128..129]: " "
+ │   │       │       │   ├─ Word [129..130]: "b"
+ │   │       │       │   ├─ Space [130..131]: " "
+ │   │       │       │   ├─ Punctuation [131..132]: "="
+ │   │       │       │   ├─ Space [132..133]: " "
+ │   │       │       │   └─ Word [133..134]: "1"
+ │   │       │       └─ TextChunk_end 134
+ │   │       └─ ActionLineEnd_end 134
+ │   └─ ImplicitAction_end 134
+ ├─ Newline [134..135]: "\n"
+ ├─ ImplicitAction [135..144]
+ │   ├─ ImplicitAction_begin [135..137]
+ │   │   └─ ImplicitAction_begin_c1 [135..137]
+ │   │       └─ OptionalWhitespace [135..137]: "  "
+ │   ├─ ImplicitAction_content [137..144]
+ │   │   └─ ActionLineEnd [137..144]
+ │   │       ├─ ActionLineEnd_begin 137
+ │   │       │   └─ ActionLineEnd_begin_c1 137
+ │   │       │       └─ OptionalWhitespace 137
+ │   │       ├─ ActionLineEnd_content [137..144]
+ │   │       │   └─ TextChunk [137..144]
+ │   │       │       ├─ TextChunk_begin 137
+ │   │       │       ├─ TextChunk_content [137..144]
+ │   │       │       │   ├─ Punctuation [137..138]: ";"
+ │   │       │       │   ├─ Space [138..139]: " "
+ │   │       │       │   ├─ Word [139..140]: "b"
+ │   │       │       │   ├─ Space [140..141]: " "
+ │   │       │       │   ├─ Punctuation [141..142]: "="
+ │   │       │       │   ├─ Space [142..143]: " "
+ │   │       │       │   └─ Word [143..144]: "2"
+ │   │       │       └─ TextChunk_end 144
+ │   │       └─ ActionLineEnd_end 144
+ │   └─ ImplicitAction_end 144
+ ├─ Newline [144..145]: "\n"
+ ├─ ImplicitAction [145..157]
+ │   ├─ ImplicitAction_begin [145..147]
+ │   │   └─ ImplicitAction_begin_c1 [145..147]
+ │   │       └─ OptionalWhitespace [145..147]: "  "
+ │   ├─ ImplicitAction_content [147..157]
+ │   │   └─ ActionLineEnd [147..157]
+ │   │       ├─ ActionLineEnd_begin 147
+ │   │       │   └─ ActionLineEnd_begin_c1 147
+ │   │       │       └─ OptionalWhitespace 147
+ │   │       ├─ ActionLineEnd_content [147..157]
+ │   │       │   └─ TextChunk [147..157]
+ │   │       │       ├─ TextChunk_begin 147
+ │   │       │       ├─ TextChunk_content [147..157]
+ │   │       │       │   ├─ Punctuation [147..148]: ";"
+ │   │       │       │   ├─ Punctuation [148..149]: ")"
+ │   │       │       │   ├─ Space [149..150]: " "
+ │   │       │       │   ├─ Word [150..151]: "A"
+ │   │       │       │   ├─ Space [151..152]: " "
+ │   │       │       │   ├─ Word [152..156]: "wink"
+ │   │       │       │   └─ Punctuation [156..157]: "."
+ │   │       │       └─ TextChunk_end 157
+ │   │       └─ ActionLineEnd_end 157
+ │   └─ ImplicitAction_end 157
+ ├─ Newline [157..158]: "\n"
+ ├─ SparkdownBlockComment [158..170]
+ │   ├─ SparkdownBlockComment_begin [158..162]
+ │   │   ├─ SparkdownBlockComment_begin_c1 [158..160]
+ │   │   │   └─ OptionalWhitespace [158..160]: "  "
+ │   │   └─ SparkdownBlockComment_begin_c2 [160..162]: "/*"
+ │   ├─ SparkdownBlockComment_content [162..168]
+ │   │   └─ SparkdownBlockCommentContent [162..168]: " note "
+ │   └─ SparkdownBlockComment_end [168..170]
+ │       └─ SparkdownBlockComment_end_c1 [168..170]: "*/"
+ ├─ ImplicitAction [170..182]
+ │   ├─ ImplicitAction_begin [170..171]
+ │   │   └─ ImplicitAction_begin_c1 [170..171]
+ │   │       └─ OptionalWhitespace [170..171]: " "
+ │   ├─ ImplicitAction_content [171..182]
+ │   │   └─ ActionLineEnd [171..182]
+ │   │       ├─ ActionLineEnd_begin 171
+ │   │       │   └─ ActionLineEnd_begin_c1 171
+ │   │       │       └─ OptionalWhitespace 171
+ │   │       ├─ ActionLineEnd_content [171..182]
+ │   │       │   └─ TextChunk [171..182]
+ │   │       │       ├─ TextChunk_begin 171
+ │   │       │       ├─ TextChunk_content [171..182]
+ │   │       │       │   ├─ Punctuation [171..172]: ";"
+ │   │       │       │   ├─ Punctuation [172..173]: ")"
+ │   │       │       │   ├─ Space [173..174]: " "
+ │   │       │       │   ├─ Word [174..181]: "Another"
+ │   │       │       │   └─ Punctuation [181..182]: "."
+ │   │       │       └─ TextChunk_end 182
+ │   │       └─ ActionLineEnd_end 182
+ │   └─ ImplicitAction_end 182
+ ├─ Newline [182..183]: "\n"
+ ├─ InlineDialogue [183..203]
+ │   ├─ InlineDialogue_begin [183..192]
+ │   │   ├─ InlineDialogue_begin_c1 [183..185]
+ │   │   │   └─ OptionalWhitespace [183..185]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [185..190]
+ │   │   │   └─ DialogueCharacter [185..190]
+ │   │   │       ├─ DialogueCharacter_c1 185
+ │   │   │       ├─ DialogueCharacter_c2 185
+ │   │   │       ├─ DialogueCharacter_c3 185
+ │   │   │       ├─ DialogueCharacter_c4 [185..190]
+ │   │   │       │   └─ DialogueCharacterName [185..190]
+ │   │   │       │       └─ DialogueCharacterName_c1 [185..190]
+ │   │   │       │           └─ Word [185..190]: "ALICE"
+ │   │   │       ├─ DialogueCharacter_c5 190
+ │   │   │       ├─ DialogueCharacter_c6 190
+ │   │   │       ├─ DialogueCharacter_c7 190
+ │   │   │       ├─ DialogueCharacter_c8 190
+ │   │   │       ├─ DialogueCharacter_c9 190
+ │   │   │       ├─ DialogueCharacter_c10 190
+ │   │   │       ├─ DialogueCharacter_c11 190
+ │   │   │       ├─ DialogueCharacter_c12 190
+ │   │   │       └─ DialogueCharacter_c13 190
+ │   │   ├─ InlineDialogue_begin_c3 [190..191]
+ │   │   │   └─ ColonSeparator [190..191]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [191..192]
+ │   │   │   └─ RequiredWhitespace [191..192]: " "
+ │   │   └─ InlineDialogue_begin_c5 192
+ │   ├─ InlineDialogue_content [192..203]
+ │   │   └─ LineEnd [192..203]
+ │   │       ├─ LineEnd_begin 192
+ │   │       │   └─ LineEnd_begin_c1 192
+ │   │       │       └─ OptionalWhitespace 192
+ │   │       ├─ LineEnd_content [192..203]
+ │   │       │   └─ TextChunk [192..203]
+ │   │       │       ├─ TextChunk_begin 192
+ │   │       │       ├─ TextChunk_content [192..203]
+ │   │       │       │   ├─ Word [192..196]: "Wait"
+ │   │       │       │   ├─ Punctuation [196..197]: ";"
+ │   │       │       │   ├─ Space [197..198]: " "
+ │   │       │       │   ├─ Word [198..199]: "b"
+ │   │       │       │   ├─ Space [199..200]: " "
+ │   │       │       │   ├─ Punctuation [200..201]: "="
+ │   │       │       │   ├─ Space [201..202]: " "
+ │   │       │       │   └─ Word [202..203]: "1"
+ │   │       │       └─ TextChunk_end 203
+ │   │       └─ LineEnd_end 203
+ │   └─ InlineDialogue_end 203
+ ├─ Newline [203..204]: "\n"
+ ├─ InlineDialogue [204..223]
+ │   ├─ InlineDialogue_begin [204..215]
+ │   │   ├─ InlineDialogue_begin_c1 [204..206]
+ │   │   │   └─ OptionalWhitespace [204..206]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [206..213]
+ │   │   │   └─ DialogueCharacter [206..213]
+ │   │   │       ├─ DialogueCharacter_c1 206
+ │   │   │       ├─ DialogueCharacter_c2 206
+ │   │   │       ├─ DialogueCharacter_c3 206
+ │   │   │       ├─ DialogueCharacter_c4 [206..213]
+ │   │   │       │   └─ DialogueCharacterName [206..213]
+ │   │   │       │       └─ DialogueCharacterName_c1 [206..213]
+ │   │   │       │           └─ Word [206..213]: "TEACHER"
+ │   │   │       ├─ DialogueCharacter_c5 213
+ │   │   │       ├─ DialogueCharacter_c6 213
+ │   │   │       ├─ DialogueCharacter_c7 213
+ │   │   │       ├─ DialogueCharacter_c8 213
+ │   │   │       ├─ DialogueCharacter_c9 213
+ │   │   │       ├─ DialogueCharacter_c10 213
+ │   │   │       ├─ DialogueCharacter_c11 213
+ │   │   │       ├─ DialogueCharacter_c12 213
+ │   │   │       └─ DialogueCharacter_c13 213
+ │   │   ├─ InlineDialogue_begin_c3 [213..214]
+ │   │   │   └─ ColonSeparator [213..214]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [214..215]
+ │   │   │   └─ RequiredWhitespace [214..215]: " "
+ │   │   └─ InlineDialogue_begin_c5 215
+ │   ├─ InlineDialogue_content [215..223]
+ │   │   └─ LineEnd [215..223]
+ │   │       ├─ LineEnd_begin 215
+ │   │       │   └─ LineEnd_begin_c1 215
+ │   │       │       └─ OptionalWhitespace 215
+ │   │       ├─ LineEnd_content [215..223]
+ │   │       │   └─ TextChunk [215..223]
+ │   │       │       ├─ TextChunk_begin 215
+ │   │       │       ├─ TextChunk_content [215..223]
+ │   │       │       │   ├─ Word [215..216]: "f"
+ │   │       │       │   ├─ TextDirective [216..219]
+ │   │       │       │   │   ├─ TextDirective_c1 [216..217]
+ │   │       │       │   │   │   └─ TextDirectiveBeginMark [216..217]: "("
+ │   │       │       │   │   ├─ TextDirective_c2 217
+ │   │       │       │   │   ├─ TextDirective_c3 217
+ │   │       │       │   │   ├─ TextDirective_c4 217
+ │   │       │       │   │   ├─ TextDirective_c5 217
+ │   │       │       │   │   ├─ TextDirective_c6 217
+ │   │       │       │   │   ├─ TextDirective_c7 217
+ │   │       │       │   │   ├─ TextDirective_c8 [217..218]
+ │   │       │       │   │   │   └─ TextDirectiveBody [217..218]
+ │   │       │       │   │   │       └─ TextDirectiveBody_c1 [217..218]
+ │   │       │       │   │   │           └─ Word [217..218]: "x"
+ │   │       │       │   │   └─ TextDirective_c9 [218..219]
+ │   │       │       │   │       └─ TextDirectiveEndMark [218..219]: ")"
+ │   │       │       │   ├─ Space [219..220]: " "
+ │   │       │       │   ├─ Punctuation [220..221]: "="
+ │   │       │       │   ├─ Space [221..222]: " "
+ │   │       │       │   └─ Word [222..223]: "3"
+ │   │       │       └─ TextChunk_end 223
+ │   │       └─ LineEnd_end 223
+ │   └─ InlineDialogue_end 223
+ ├─ Newline [223..224]: "\n"
+ ├─ ImplicitAction [224..242]
+ │   ├─ ImplicitAction_begin [224..226]
+ │   │   └─ ImplicitAction_begin_c1 [224..226]
+ │   │       └─ OptionalWhitespace [224..226]: "  "
+ │   ├─ ImplicitAction_content [226..242]
+ │   │   └─ ActionLineEnd [226..242]
+ │   │       ├─ ActionLineEnd_begin 226
+ │   │       │   └─ ActionLineEnd_begin_c1 226
+ │   │       │       └─ OptionalWhitespace 226
+ │   │       ├─ ActionLineEnd_content [226..242]
+ │   │       │   └─ TextChunk [226..242]
+ │   │       │       ├─ TextChunk_begin 226
+ │   │       │       ├─ TextChunk_content [226..242]
+ │   │       │       │   ├─ Word [226..233]: "TEACHER"
+ │   │       │       │   ├─ Punctuation [233..234]: ":"
+ │   │       │       │   ├─ Word [234..235]: "f"
+ │   │       │       │   ├─ TextDirective [235..238]
+ │   │       │       │   │   ├─ TextDirective_c1 [235..236]
+ │   │       │       │   │   │   └─ TextDirectiveBeginMark [235..236]: "("
+ │   │       │       │   │   ├─ TextDirective_c2 236
+ │   │       │       │   │   ├─ TextDirective_c3 236
+ │   │       │       │   │   ├─ TextDirective_c4 236
+ │   │       │       │   │   ├─ TextDirective_c5 236
+ │   │       │       │   │   ├─ TextDirective_c6 236
+ │   │       │       │   │   ├─ TextDirective_c7 236
+ │   │       │       │   │   ├─ TextDirective_c8 [236..237]
+ │   │       │       │   │   │   └─ TextDirectiveBody [236..237]
+ │   │       │       │   │   │       └─ TextDirectiveBody_c1 [236..237]
+ │   │       │       │   │   │           └─ Word [236..237]: "x"
+ │   │       │       │   │   └─ TextDirective_c9 [237..238]
+ │   │       │       │   │       └─ TextDirectiveEndMark [237..238]: ")"
+ │   │       │       │   ├─ Space [238..239]: " "
+ │   │       │       │   ├─ Punctuation [239..240]: "="
+ │   │       │       │   ├─ Space [240..241]: " "
+ │   │       │       │   └─ Word [241..242]: "3"
+ │   │       │       └─ TextChunk_end 242
+ │   │       └─ ActionLineEnd_end 242
+ │   └─ ImplicitAction_end 242
+ ├─ Newline [242..243]: "\n"
+ ├─ InlineDialogue [243..264]
+ │   ├─ InlineDialogue_begin [243..254]
+ │   │   ├─ InlineDialogue_begin_c1 [243..245]
+ │   │   │   └─ OptionalWhitespace [243..245]: "  "
+ │   │   ├─ InlineDialogue_begin_c2 [245..252]
+ │   │   │   └─ DialogueCharacter [245..252]
+ │   │   │       ├─ DialogueCharacter_c1 245
+ │   │   │       ├─ DialogueCharacter_c2 245
+ │   │   │       ├─ DialogueCharacter_c3 245
+ │   │   │       ├─ DialogueCharacter_c4 [245..252]
+ │   │   │       │   └─ DialogueCharacterName [245..252]
+ │   │   │       │       └─ DialogueCharacterName_c1 [245..252]
+ │   │   │       │           └─ Word [245..252]: "TEACHER"
+ │   │   │       ├─ DialogueCharacter_c5 252
+ │   │   │       ├─ DialogueCharacter_c6 252
+ │   │   │       ├─ DialogueCharacter_c7 252
+ │   │   │       ├─ DialogueCharacter_c8 252
+ │   │   │       ├─ DialogueCharacter_c9 252
+ │   │   │       ├─ DialogueCharacter_c10 252
+ │   │   │       ├─ DialogueCharacter_c11 252
+ │   │   │       ├─ DialogueCharacter_c12 252
+ │   │   │       └─ DialogueCharacter_c13 252
+ │   │   ├─ InlineDialogue_begin_c3 [252..253]
+ │   │   │   └─ ColonSeparator [252..253]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 [253..254]
+ │   │   │   └─ RequiredWhitespace [253..254]: " "
+ │   │   └─ InlineDialogue_begin_c5 254
+ │   ├─ InlineDialogue_content [254..264]
+ │   │   └─ LineEnd [254..264]
+ │   │       ├─ LineEnd_begin 254
+ │   │       │   └─ LineEnd_begin_c1 254
+ │   │       │       └─ OptionalWhitespace 254
+ │   │       ├─ LineEnd_content [254..264]
+ │   │       │   └─ TextChunk [254..264]
+ │   │       │       ├─ TextChunk_begin 254
+ │   │       │       ├─ TextChunk_content [254..264]
+ │   │       │       │   ├─ Word [254..255]: "f"
+ │   │       │       │   ├─ TextDirective [255..258]
+ │   │       │       │   │   ├─ TextDirective_c1 [255..256]
+ │   │       │       │   │   │   └─ TextDirectiveBeginMark [255..256]: "("
+ │   │       │       │   │   ├─ TextDirective_c2 256
+ │   │       │       │   │   ├─ TextDirective_c3 256
+ │   │       │       │   │   ├─ TextDirective_c4 256
+ │   │       │       │   │   ├─ TextDirective_c5 256
+ │   │       │       │   │   ├─ TextDirective_c6 256
+ │   │       │       │   │   ├─ TextDirective_c7 256
+ │   │       │       │   │   ├─ TextDirective_c8 [256..257]
+ │   │       │       │   │   │   └─ TextDirectiveBody [256..257]
+ │   │       │       │   │   │       └─ TextDirectiveBody_c1 [256..257]
+ │   │       │       │   │   │           └─ Word [256..257]: "x"
+ │   │       │       │   │   └─ TextDirective_c9 [257..258]
+ │   │       │       │   │       └─ TextDirectiveEndMark [257..258]: ")"
+ │   │       │       │   ├─ Punctuation [258..259]: "."
+ │   │       │       │   ├─ Word [259..260]: "y"
+ │   │       │       │   ├─ Space [260..261]: " "
+ │   │       │       │   ├─ Punctuation [261..262]: "="
+ │   │       │       │   ├─ Space [262..263]: " "
+ │   │       │       │   └─ Word [263..264]: "3"
+ │   │       │       └─ TextChunk_end 264
+ │   │       └─ LineEnd_end 264
+ │   └─ InlineDialogue_end 264
+ ├─ Newline [264..265]: "\n"
+ ├─ ImplicitAction [265..280]
+ │   ├─ ImplicitAction_begin [265..267]
+ │   │   └─ ImplicitAction_begin_c1 [265..267]
+ │   │       └─ OptionalWhitespace [265..267]: "  "
+ │   ├─ ImplicitAction_content [267..280]
+ │   │   └─ ActionLineEnd [267..280]
+ │   │       ├─ ActionLineEnd_begin 267
+ │   │       │   └─ ActionLineEnd_begin_c1 267
+ │   │       │       └─ OptionalWhitespace 267
+ │   │       ├─ ActionLineEnd_content [267..280]
+ │   │       │   └─ TextChunk [267..280]
+ │   │       │       ├─ TextChunk_begin 267
+ │   │       │       ├─ TextChunk_content [267..280]
+ │   │       │       │   ├─ Word [267..268]: "b"
+ │   │       │       │   ├─ Space [268..269]: " "
+ │   │       │       │   ├─ Punctuation [269..270]: "="
+ │   │       │       │   ├─ Punctuation [270..271]: "="
+ │   │       │       │   ├─ Space [271..272]: " "
+ │   │       │       │   ├─ Word [272..273]: "1"
+ │   │       │       │   ├─ Punctuation [273..274]: ";"
+ │   │       │       │   ├─ Space [274..275]: " "
+ │   │       │       │   ├─ Word [275..276]: "c"
+ │   │       │       │   ├─ Space [276..277]: " "
+ │   │       │       │   ├─ Punctuation [277..278]: "="
+ │   │       │       │   ├─ Space [278..279]: " "
+ │   │       │       │   └─ Word [279..280]: "2"
+ │   │       │       └─ TextChunk_end 280
+ │   │       └─ ActionLineEnd_end 280
+ │   └─ ImplicitAction_end 280
+ ├─ Newline [280..281]: "\n"
+ ├─ ImplicitAction [281..297]
+ │   ├─ ImplicitAction_begin [281..283]
+ │   │   └─ ImplicitAction_begin_c1 [281..283]
+ │   │       └─ OptionalWhitespace [281..283]: "  "
+ │   ├─ ImplicitAction_content [283..297]
+ │   │   └─ ActionLineEnd [283..297]
+ │   │       ├─ ActionLineEnd_begin 283
+ │   │       │   └─ ActionLineEnd_begin_c1 283
+ │   │       │       └─ OptionalWhitespace 283
+ │   │       ├─ ActionLineEnd_content [283..297]
+ │   │       │   └─ TextChunk [283..297]
+ │   │       │       ├─ TextChunk_begin 283
+ │   │       │       ├─ TextChunk_content [283..297]
+ │   │       │       │   ├─ ImageCommand [283..290]
+ │   │       │       │   │   ├─ ImageCommand_begin [283..285]
+ │   │       │       │   │   │   ├─ ImageCommand_begin_c1 [283..285]
+ │   │       │       │   │   │   │   └─ ImageBeginMark [283..285]: "[["
+ │   │       │       │   │   │   └─ ImageCommand_begin_c2 285
+ │   │       │       │   │   ├─ ImageCommand_content [285..288]
+ │   │       │       │   │   │   └─ ImageCommandContent [285..288]
+ │   │       │       │   │   │       └─ ImageCommandContent_c1 [285..288]
+ │   │       │       │   │   │           └─ AssetCommandNamesFirst [285..288]
+ │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c1 [285..288]
+ │   │       │       │   │   │               │   └─ AssetCommandName [285..288]
+ │   │       │       │   │   │               │       └─ AssetCommandName_c1 [285..288]
+ │   │       │       │   │   │               │           └─ AssetCommandFileName [285..288]: "pic"
+ │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c2 288
+ │   │       │       │   │   │               ├─ AssetCommandNamesFirst_c3 288
+ │   │       │       │   │   │               └─ AssetCommandNamesFirst_c4 288
+ │   │       │       │   │   └─ ImageCommand_end [288..290]
+ │   │       │       │   │       ├─ ImageCommand_end_c1 288
+ │   │       │       │   │       ├─ ImageCommand_end_c2 [288..290]
+ │   │       │       │   │       │   └─ ImageEndMark [288..290]: "]]"
+ │   │       │       │   │       └─ ImageCommand_end_c3 290
+ │   │       │       │   │           └─ ImageCommand_end_c3 290
+ │   │       │       │   │               └─ OptionalWhitespace 290
+ │   │       │       │   ├─ Punctuation [290..291]: ";"
+ │   │       │       │   ├─ Space [291..292]: " "
+ │   │       │       │   ├─ Word [292..293]: "b"
+ │   │       │       │   ├─ Space [293..294]: " "
+ │   │       │       │   ├─ Punctuation [294..295]: "="
+ │   │       │       │   ├─ Space [295..296]: " "
+ │   │       │       │   └─ Word [296..297]: "2"
+ │   │       │       └─ TextChunk_end 297
+ │   │       └─ ActionLineEnd_end 297
+ │   └─ ImplicitAction_end 297
+ ├─ Newline [297..298]: "\n"
+ ├─ LuauSparkdownIfBlock [298..339]
+ │   ├─ LuauSparkdownIfBlock_begin [298..303]
+ │   │   ├─ LuauSparkdownIfBlock_begin_c1 [298..300]
+ │   │   │   └─ OptionalWhitespace [298..300]: "  "
+ │   │   ├─ LuauSparkdownIfBlock_begin_c2 [300..302]
+ │   │   │   └─ LuauIfKeyword [300..302]: "if"
+ │   │   └─ LuauSparkdownIfBlock_begin_c3 [302..303]
+ │   │       └─ LuauSparkdownIfBlock_begin_c3 [302..303]
+ │   │           └─ OptionalWhitespace [302..303]: " "
+ │   ├─ LuauSparkdownIfBlock_content [303..334]
+ │   │   ├─ LuauSparkdownExplicitIfCondition [303..309]
+ │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 303
+ │   │   │   ├─ LuauSparkdownExplicitIfCondition_content [303..304]
+ │   │   │   │   └─ LuauSparkdownExplicitAccessPath [303..304]
+ │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 303
+ │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [303..304]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [303..304]
+ │   │   │   │       │       └─ LuauVariable [303..304]
+ │   │   │   │       │           └─ LuauVariable_c1 [303..304]
+ │   │   │   │       │               └─ LuauVariableName [303..304]: "b"
+ │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 304
+ │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 304
+ │   │   │   └─ LuauSparkdownExplicitIfCondition_end [304..309]
+ │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [304..305]
+ │   │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [304..305]
+ │   │   │       │       └─ OptionalWhitespace [304..305]: " "
+ │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [305..309]
+ │   │   │           └─ LuauThenKeyword [305..309]: "then"
+ │   │   ├─ ImplicitAction [309..333]
+ │   │   │   ├─ ImplicitAction_begin [309..310]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [309..310]
+ │   │   │   │       └─ OptionalWhitespace [309..310]: " "
+ │   │   │   ├─ ImplicitAction_content [310..333]
+ │   │   │   │   └─ ActionLineEnd [310..333]
+ │   │   │   │       ├─ ActionLineEnd_begin 310
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 310
+ │   │   │   │       │       └─ OptionalWhitespace 310
+ │   │   │   │       ├─ ActionLineEnd_content [310..333]
+ │   │   │   │       │   └─ TextChunk [310..333]
+ │   │   │   │       │       ├─ TextChunk_begin 310
+ │   │   │   │       │       ├─ TextChunk_content [310..333]
+ │   │   │   │       │       │   ├─ Punctuation [310..311]: ";"
+ │   │   │   │       │       │   ├─ Punctuation [311..312]: ")"
+ │   │   │   │       │       │   ├─ Space [312..313]: " "
+ │   │   │   │       │       │   ├─ Word [313..315]: "He"
+ │   │   │   │       │       │   ├─ Space [315..316]: " "
+ │   │   │   │       │       │   ├─ Word [316..322]: "smiles"
+ │   │   │   │       │       │   ├─ Punctuation [322..323]: ";"
+ │   │   │   │       │       │   ├─ Space [323..324]: " "
+ │   │   │   │       │       │   ├─ Word [324..326]: "he"
+ │   │   │   │       │       │   ├─ Space [326..327]: " "
+ │   │   │   │       │       │   ├─ Word [327..332]: "waves"
+ │   │   │   │       │       │   └─ Punctuation [332..333]: "."
+ │   │   │   │       │       └─ TextChunk_end 333
+ │   │   │   │       └─ ActionLineEnd_end 333
+ │   │   │   └─ ImplicitAction_end 333
+ │   │   └─ Newline [333..334]: "\n"
+ │   └─ LuauSparkdownIfBlock_end [334..339]
+ │       ├─ LuauSparkdownIfBlock_end_c1 [334..336]
+ │       │   └─ LuauSparkdownIfBlock_end_c1 [334..336]
+ │       │       └─ OptionalWhitespace [334..336]: "  "
+ │       ├─ LuauSparkdownIfBlock_end_c2 [336..339]
+ │       │   └─ LuauEndKeyword [336..339]: "end"
+ │       └─ LuauSparkdownIfBlock_end_c3 339
+ ├─ Newline [339..340]: "\n"
+ ├─ LuauSparkdownIfBlock [340..367]
+ │   ├─ LuauSparkdownIfBlock_begin [340..345]
+ │   │   ├─ LuauSparkdownIfBlock_begin_c1 [340..342]
+ │   │   │   └─ OptionalWhitespace [340..342]: "  "
+ │   │   ├─ LuauSparkdownIfBlock_begin_c2 [342..344]
+ │   │   │   └─ LuauIfKeyword [342..344]: "if"
+ │   │   └─ LuauSparkdownIfBlock_begin_c3 [344..345]
+ │   │       └─ LuauSparkdownIfBlock_begin_c3 [344..345]
+ │   │           └─ OptionalWhitespace [344..345]: " "
+ │   ├─ LuauSparkdownIfBlock_content [345..362]
+ │   │   ├─ LuauSparkdownExplicitIfCondition [345..351]
+ │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 345
+ │   │   │   ├─ LuauSparkdownExplicitIfCondition_content [345..346]
+ │   │   │   │   └─ LuauSparkdownExplicitAccessPath [345..346]
+ │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 345
+ │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [345..346]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [345..346]
+ │   │   │   │       │       └─ LuauVariable [345..346]
+ │   │   │   │       │           └─ LuauVariable_c1 [345..346]
+ │   │   │   │       │               └─ LuauVariableName [345..346]: "b"
+ │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 346
+ │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 346
+ │   │   │   └─ LuauSparkdownExplicitIfCondition_end [346..351]
+ │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [346..347]
+ │   │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [346..347]
+ │   │   │       │       └─ OptionalWhitespace [346..347]: " "
+ │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [347..351]
+ │   │   │           └─ LuauThenKeyword [347..351]: "then"
+ │   │   ├─ Newline [351..352]: "\n"
+ │   │   ├─ LuauSparkdownReassignment [352..361]
+ │   │   │   ├─ LuauSparkdownReassignment_begin [352..357]
+ │   │   │   │   ├─ LuauSparkdownReassignment_begin_c1 [352..356]
+ │   │   │   │   │   └─ OptionalWhitespace [352..356]: "    "
+ │   │   │   │   └─ LuauSparkdownReassignment_begin_c2 [356..357]
+ │   │   │   │       └─ LuauAccessPath [356..357]
+ │   │   │   │           ├─ LuauAccessPath_begin 356
+ │   │   │   │           ├─ LuauAccessPath_content [356..357]
+ │   │   │   │           │   └─ LuauAccessPart [356..357]
+ │   │   │   │           │       └─ LuauVariable [356..357]
+ │   │   │   │           │           └─ LuauVariable_c1 [356..357]
+ │   │   │   │           │               └─ LuauVariableName [356..357]: "b"
+ │   │   │   │           └─ LuauAccessPath_end 357
+ │   │   │   │               └─ LuauAccessPath_end_c1 357
+ │   │   │   ├─ LuauSparkdownReassignment_content [357..361]
+ │   │   │   │   └─ LuauSparkdownAssignmentOperation [357..361]
+ │   │   │   │       ├─ LuauSparkdownAssignmentOperation_begin [357..358]
+ │   │   │   │       │   └─ LuauSparkdownAssignmentOperation_begin_c1 [357..358]
+ │   │   │   │       │       └─ OptionalWhitespace [357..358]: " "
+ │   │   │   │       ├─ LuauSparkdownAssignmentOperation_content [358..361]
+ │   │   │   │       │   ├─ LuauAssignmentOperator [358..360]
+ │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [358..360]
+ │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [358..359]: "="
+ │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [359..360]
+ │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [359..360]
+ │   │   │   │       │   │   │           └─ OptionalWhitespace [359..360]: " "
+ │   │   │   │       │   │   └─ LuauAssignmentOperator_end 360
+ │   │   │   │       │   └─ LuauNumericDecimal [360..361]
+ │   │   │   │       │       ├─ LuauNumericDecimal_c1 [360..361]: "1"
+ │   │   │   │       │       └─ LuauNumericDecimal_c2 361
+ │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 361
+ │   │   │   └─ LuauSparkdownReassignment_end 361
+ │   │   └─ Newline [361..362]: "\n"
+ │   └─ LuauSparkdownIfBlock_end [362..367]
+ │       ├─ LuauSparkdownIfBlock_end_c1 [362..364]
+ │       │   └─ LuauSparkdownIfBlock_end_c1 [362..364]
+ │       │       └─ OptionalWhitespace [362..364]: "  "
+ │       ├─ LuauSparkdownIfBlock_end_c2 [364..367]
+ │       │   └─ LuauEndKeyword [364..367]: "end"
+ │       └─ LuauSparkdownIfBlock_end_c3 367
+ ├─ ImplicitAction [367..401]
+ │   ├─ ImplicitAction_begin [367..368]
+ │   │   └─ ImplicitAction_begin_c1 [367..368]
+ │   │       └─ OptionalWhitespace [367..368]: " "
+ │   ├─ ImplicitAction_content [368..401]
+ │   │   └─ ActionLineEnd [368..401]
+ │   │       ├─ ActionLineEnd_begin 368
+ │   │       │   └─ ActionLineEnd_begin_c1 368
+ │   │       │       └─ OptionalWhitespace 368
+ │   │       ├─ ActionLineEnd_content [368..401]
+ │   │       │   └─ TextChunk [368..401]
+ │   │       │       ├─ TextChunk_begin 368
+ │   │       │       ├─ TextChunk_content [368..401]
+ │   │       │       │   ├─ Word [368..373]: "Alice"
+ │   │       │       │   ├─ Space [373..374]: " "
+ │   │       │       │   ├─ TextDirective [374..383]
+ │   │       │       │   │   ├─ TextDirective_c1 [374..375]
+ │   │       │       │   │   │   └─ TextDirectiveBeginMark [374..375]: "("
+ │   │       │       │   │   ├─ TextDirective_c2 375
+ │   │       │       │   │   ├─ TextDirective_c3 375
+ │   │       │       │   │   ├─ TextDirective_c4 375
+ │   │       │       │   │   ├─ TextDirective_c5 375
+ │   │       │       │   │   ├─ TextDirective_c6 375
+ │   │       │       │   │   ├─ TextDirective_c7 375
+ │   │       │       │   │   ├─ TextDirective_c8 [375..382]
+ │   │       │       │   │   │   └─ TextDirectiveBody [375..382]
+ │   │       │       │   │   │       └─ TextDirectiveBody_c1 [375..382]
+ │   │       │       │   │   │           └─ Word [375..382]: "quietly"
+ │   │       │       │   │   └─ TextDirective_c9 [382..383]
+ │   │       │       │   │       └─ TextDirectiveEndMark [382..383]: ")"
+ │   │       │       │   ├─ Space [383..384]: " "
+ │   │       │       │   ├─ Word [384..388]: "left"
+ │   │       │       │   ├─ Punctuation [388..389]: ";"
+ │   │       │       │   ├─ Space [389..390]: " "
+ │   │       │       │   ├─ Word [390..393]: "Bob"
+ │   │       │       │   ├─ Space [393..394]: " "
+ │   │       │       │   ├─ Word [394..400]: "stayed"
+ │   │       │       │   └─ Punctuation [400..401]: "."
+ │   │       │       └─ TextChunk_end 401
+ │   │       └─ ActionLineEnd_end 401
+ │   └─ ImplicitAction_end 401
+ ├─ Newline [401..402]: "\n"
+ ├─ LuauSparkdownSequentialAlternatorBlock [402..452]
+ │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [402..409]
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [402..404]
+ │   │   │   └─ OptionalWhitespace [402..404]: "  "
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c2 404
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c3 404
+ │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c4 [404..409]
+ │   │   │   └─ LuauControlKeyword [404..409]: "cycle"
+ │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 409
+ │   │       └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 409
+ │   │           └─ OptionalWhitespace 409
+ │   ├─ LuauSparkdownSequentialAlternatorBlock_content [409..447]
+ │   │   ├─ Newline [409..410]: "\n"
+ │   │   ├─ LuauAlternatorSeparator [410..414]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 [410..412]
+ │   │   │   │   └─ ExtraWhitespace [410..412]: "  "
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [412..413]: "|"
+ │   │   │   └─ LuauAlternatorSeparator_c3 [413..414]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [413..414]
+ │   │   │           └─ OptionalWhitespace [413..414]: " "
+ │   │   ├─ ImplicitAction [414..424]
+ │   │   │   ├─ ImplicitAction_begin 414
+ │   │   │   │   └─ ImplicitAction_begin_c1 414
+ │   │   │   │       └─ OptionalWhitespace 414
+ │   │   │   ├─ ImplicitAction_content [414..424]
+ │   │   │   │   └─ ActionLineEnd [414..424]
+ │   │   │   │       ├─ ActionLineEnd_begin 414
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 414
+ │   │   │   │       │       └─ OptionalWhitespace 414
+ │   │   │   │       ├─ ActionLineEnd_content [414..424]
+ │   │   │   │       │   └─ TextChunk [414..424]
+ │   │   │   │       │       ├─ TextChunk_begin 414
+ │   │   │   │       │       ├─ TextChunk_content [414..424]
+ │   │   │   │       │       │   ├─ Punctuation [414..415]: ";"
+ │   │   │   │       │       │   ├─ Punctuation [415..416]: ")"
+ │   │   │   │       │       │   ├─ Space [416..417]: " "
+ │   │   │   │       │       │   ├─ Word [417..418]: "A"
+ │   │   │   │       │       │   ├─ Space [418..419]: " "
+ │   │   │   │       │       │   ├─ Word [419..423]: "wink"
+ │   │   │   │       │       │   └─ Punctuation [423..424]: "."
+ │   │   │   │       │       └─ TextChunk_end 424
+ │   │   │   │       └─ ActionLineEnd_end 424
+ │   │   │   └─ ImplicitAction_end 424
+ │   │   ├─ Newline [424..425]: "\n"
+ │   │   ├─ LuauAlternatorSeparator [425..429]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 [425..427]
+ │   │   │   │   └─ ExtraWhitespace [425..427]: "  "
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [427..428]: "|"
+ │   │   │   └─ LuauAlternatorSeparator_c3 [428..429]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [428..429]
+ │   │   │           └─ OptionalWhitespace [428..429]: " "
+ │   │   ├─ ImplicitAction [429..446]
+ │   │   │   ├─ ImplicitAction_begin 429
+ │   │   │   │   └─ ImplicitAction_begin_c1 429
+ │   │   │   │       └─ OptionalWhitespace 429
+ │   │   │   ├─ ImplicitAction_content [429..446]
+ │   │   │   │   └─ ActionLineEnd [429..446]
+ │   │   │   │       ├─ ActionLineEnd_begin 429
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 429
+ │   │   │   │       │       └─ OptionalWhitespace 429
+ │   │   │   │       ├─ ActionLineEnd_content [429..446]
+ │   │   │   │       │   └─ TextChunk [429..446]
+ │   │   │   │       │       ├─ TextChunk_begin 429
+ │   │   │   │       │       ├─ TextChunk_content [429..446]
+ │   │   │   │       │       │   ├─ Word [429..432]: "Mia"
+ │   │   │   │       │       │   ├─ Punctuation [432..433]: ";"
+ │   │   │   │       │       │   ├─ Space [433..434]: " "
+ │   │   │   │       │       │   ├─ Word [434..439]: "hello"
+ │   │   │   │       │       │   ├─ Space [439..440]: " "
+ │   │   │   │       │       │   ├─ Word [440..445]: "there"
+ │   │   │   │       │       │   └─ Punctuation [445..446]: "."
+ │   │   │   │       │       └─ TextChunk_end 446
+ │   │   │   │       └─ ActionLineEnd_end 446
+ │   │   │   └─ ImplicitAction_end 446
+ │   │   └─ Newline [446..447]: "\n"
+ │   └─ LuauSparkdownSequentialAlternatorBlock_end [447..452]
+ │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [447..449]
+ │       │   └─ LuauSparkdownSequentialAlternatorBlock_end_c1 [447..449]
+ │       │       └─ OptionalWhitespace [447..449]: "  "
+ │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [449..452]
+ │       │   └─ LuauEndKeyword [449..452]: "end"
+ │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 452
+ ├─ Newline [452..453]: "\n"
+ ├─ LuauSparkdownConditionalAlternatorBlock [453..538]
+ │   ├─ LuauSparkdownConditionalAlternatorBlock_begin [453..461]
+ │   │   ├─ LuauSparkdownConditionalAlternatorBlock_begin_c1 [453..455]
+ │   │   │   └─ OptionalWhitespace [453..455]: "  "
+ │   │   ├─ LuauSparkdownConditionalAlternatorBlock_begin_c2 [455..460]
+ │   │   │   └─ LuauControlKeyword [455..460]: "match"
+ │   │   └─ LuauSparkdownConditionalAlternatorBlock_begin_c3 [460..461]
+ │   │       └─ LuauSparkdownConditionalAlternatorBlock_begin_c3 [460..461]
+ │   │           └─ OptionalWhitespace [460..461]: " "
+ │   ├─ LuauSparkdownConditionalAlternatorBlock_content [461..533]
+ │   │   ├─ LuauSparkdownConditionalAlternatorHead [461..463]
+ │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_begin 461
+ │   │   │   ├─ LuauSparkdownConditionalAlternatorHead_content [461..462]
+ │   │   │   │   └─ LuauConditionalAlternatorCondition [461..462]
+ │   │   │   │       ├─ LuauConditionalAlternatorCondition_begin 461
+ │   │   │   │       ├─ LuauConditionalAlternatorCondition_content [461..462]
+ │   │   │   │       │   └─ LuauAccessPath [461..462]
+ │   │   │   │       │       ├─ LuauAccessPath_begin 461
+ │   │   │   │       │       ├─ LuauAccessPath_content [461..462]
+ │   │   │   │       │       │   └─ LuauAccessPart [461..462]
+ │   │   │   │       │       │       └─ LuauVariable [461..462]
+ │   │   │   │       │       │           └─ LuauVariable_c1 [461..462]
+ │   │   │   │       │       │               └─ LuauVariableName [461..462]: "b"
+ │   │   │   │       │       └─ LuauAccessPath_end 462
+ │   │   │   │       │           └─ LuauAccessPath_end_c1 462
+ │   │   │   │       └─ LuauConditionalAlternatorCondition_end 462
+ │   │   │   └─ LuauSparkdownConditionalAlternatorHead_end [462..463]
+ │   │   │       └─ LuauSparkdownConditionalAlternatorHead_end_c1 [462..463]
+ │   │   │           └─ Newline [462..463]: "\n"
+ │   │   └─ LuauSparkdownAlternatorArmLines [463..533]
+ │   │       ├─ LuauSparkdownAlternatorArmLines_begin 463
+ │   │       ├─ LuauSparkdownAlternatorArmLines_content [463..533]
+ │   │       │   ├─ LuauAlternatorSeparator [463..475]
+ │   │       │   │   ├─ LuauAlternatorSeparator_c1 [463..465]
+ │   │       │   │   │   └─ ExtraWhitespace [463..465]: "  "
+ │   │       │   │   ├─ LuauAlternatorSeparator_c2 [465..466]: "|"
+ │   │       │   │   ├─ LuauAlternatorSeparator_c3 [466..467]
+ │   │       │   │   │   └─ LuauAlternatorSeparator_c3 [466..467]
+ │   │       │   │   │       └─ OptionalWhitespace [466..467]: " "
+ │   │       │   │   ├─ LuauAlternatorSeparator_c4 [467..472]
+ │   │       │   │   │   └─ LuauAlternatorAssignmentName [467..472]: "happy"
+ │   │       │   │   ├─ LuauAlternatorSeparator_c5 [472..473]
+ │   │       │   │   │   └─ LuauAlternatorSeparator_c5 [472..473]
+ │   │       │   │   │       └─ OptionalWhitespace [472..473]: " "
+ │   │       │   │   ├─ LuauAlternatorSeparator_c6 [473..474]
+ │   │       │   │   │   └─ LuauAlternatorAssignmentOperator [473..474]: "="
+ │   │       │   │   └─ LuauAlternatorSeparator_c7 [474..475]
+ │   │       │   │       └─ LuauAlternatorSeparator_c7 [474..475]
+ │   │       │   │           └─ OptionalWhitespace [474..475]: " "
+ │   │       │   ├─ ImplicitAction [475..504]
+ │   │       │   │   ├─ ImplicitAction_begin 475
+ │   │       │   │   │   └─ ImplicitAction_begin_c1 475
+ │   │       │   │   │       └─ OptionalWhitespace 475
+ │   │       │   │   ├─ ImplicitAction_content [475..504]
+ │   │       │   │   │   └─ ActionLineEnd [475..504]
+ │   │       │   │   │       ├─ ActionLineEnd_begin 475
+ │   │       │   │   │       │   └─ ActionLineEnd_begin_c1 475
+ │   │       │   │   │       │       └─ OptionalWhitespace 475
+ │   │       │   │   │       ├─ ActionLineEnd_content [475..504]
+ │   │       │   │   │       │   └─ TextChunk [475..504]
+ │   │       │   │   │       │       ├─ TextChunk_begin 475
+ │   │       │   │   │       │       ├─ TextChunk_content [475..504]
+ │   │       │   │   │       │       │   ├─ Word [475..477]: "He"
+ │   │       │   │   │       │       │   ├─ Space [477..478]: " "
+ │   │       │   │   │       │       │   ├─ Word [478..484]: "smiles"
+ │   │       │   │   │       │       │   ├─ Space [484..485]: " "
+ │   │       │   │   │       │       │   ├─ TextDirective [485..493]
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c1 [485..486]
+ │   │       │   │   │       │       │   │   │   └─ TextDirectiveBeginMark [485..486]: "("
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c2 486
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c3 486
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c4 486
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c5 486
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c6 486
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c7 486
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c8 [486..492]
+ │   │       │   │   │       │       │   │   │   └─ TextDirectiveBody [486..492]
+ │   │       │   │   │       │       │   │   │       └─ TextDirectiveBody_c1 [486..492]
+ │   │       │   │   │       │       │   │   │           └─ Word [486..492]: "barely"
+ │   │       │   │   │       │       │   │   └─ TextDirective_c9 [492..493]
+ │   │       │   │   │       │       │   │       └─ TextDirectiveEndMark [492..493]: ")"
+ │   │       │   │   │       │       │   ├─ Punctuation [493..494]: ";"
+ │   │       │   │   │       │       │   ├─ Space [494..495]: " "
+ │   │       │   │   │       │       │   ├─ Word [495..497]: "he"
+ │   │       │   │   │       │       │   ├─ Space [497..498]: " "
+ │   │       │   │   │       │       │   ├─ Word [498..503]: "waves"
+ │   │       │   │   │       │       │   └─ Punctuation [503..504]: "."
+ │   │       │   │   │       │       └─ TextChunk_end 504
+ │   │       │   │   │       └─ ActionLineEnd_end 504
+ │   │       │   │   └─ ImplicitAction_end 504
+ │   │       │   ├─ Newline [504..505]: "\n"
+ │   │       │   ├─ LuauAlternatorSeparator [505..513]
+ │   │       │   │   ├─ LuauAlternatorSeparator_c1 [505..507]
+ │   │       │   │   │   └─ ExtraWhitespace [505..507]: "  "
+ │   │       │   │   ├─ LuauAlternatorSeparator_c2 [507..508]: "|"
+ │   │       │   │   ├─ LuauAlternatorSeparator_c3 [508..509]
+ │   │       │   │   │   └─ LuauAlternatorSeparator_c3 [508..509]
+ │   │       │   │   │       └─ OptionalWhitespace [508..509]: " "
+ │   │       │   │   ├─ LuauAlternatorSeparator_c4 [509..510]
+ │   │       │   │   │   └─ LuauAlternatorKeyValue [509..510]
+ │   │       │   │   │       ├─ LuauAlternatorKeyValue_c1 509
+ │   │       │   │   │       └─ LuauAlternatorKeyValue_c2 [509..510]
+ │   │       │   │   │           └─ LuauNumericDecimal [509..510]
+ │   │       │   │   │               ├─ LuauNumericDecimal_c1 [509..510]: "0"
+ │   │       │   │   │               └─ LuauNumericDecimal_c2 510
+ │   │       │   │   ├─ LuauAlternatorSeparator_c5 [510..511]
+ │   │       │   │   │   └─ LuauAlternatorSeparator_c5 [510..511]
+ │   │       │   │   │       └─ OptionalWhitespace [510..511]: " "
+ │   │       │   │   ├─ LuauAlternatorSeparator_c6 [511..512]
+ │   │       │   │   │   └─ LuauAlternatorAssignmentOperator [511..512]: "="
+ │   │       │   │   └─ LuauAlternatorSeparator_c7 [512..513]
+ │   │       │   │       └─ LuauAlternatorSeparator_c7 [512..513]
+ │   │       │   │           └─ OptionalWhitespace [512..513]: " "
+ │   │       │   ├─ ImplicitAction [513..532]
+ │   │       │   │   ├─ ImplicitAction_begin 513
+ │   │       │   │   │   └─ ImplicitAction_begin_c1 513
+ │   │       │   │   │       └─ OptionalWhitespace 513
+ │   │       │   │   ├─ ImplicitAction_content [513..532]
+ │   │       │   │   │   └─ ActionLineEnd [513..532]
+ │   │       │   │   │       ├─ ActionLineEnd_begin 513
+ │   │       │   │   │       │   └─ ActionLineEnd_begin_c1 513
+ │   │       │   │   │       │       └─ OptionalWhitespace 513
+ │   │       │   │   │       ├─ ActionLineEnd_content [513..532]
+ │   │       │   │   │       │   └─ TextChunk [513..532]
+ │   │       │   │   │       │       ├─ TextChunk_begin 513
+ │   │       │   │   │       │       ├─ TextChunk_content [513..532]
+ │   │       │   │   │       │       │   ├─ Word [513..515]: "He"
+ │   │       │   │   │       │       │   ├─ Space [515..516]: " "
+ │   │       │   │   │       │       │   ├─ TextDirective [516..524]
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c1 [516..517]
+ │   │       │   │   │       │       │   │   │   └─ TextDirectiveBeginMark [516..517]: "("
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c2 517
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c3 517
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c4 517
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c5 517
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c6 517
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c7 517
+ │   │       │   │   │       │       │   │   ├─ TextDirective_c8 [517..523]
+ │   │       │   │   │       │       │   │   │   └─ TextDirectiveBody [517..523]
+ │   │       │   │   │       │       │   │   │       └─ TextDirectiveBody_c1 [517..523]
+ │   │       │   │   │       │       │   │   │           └─ Word [517..523]: "barely"
+ │   │       │   │   │       │       │   │   └─ TextDirective_c9 [523..524]
+ │   │       │   │   │       │       │   │       └─ TextDirectiveEndMark [523..524]: ")"
+ │   │       │   │   │       │       │   ├─ Space [524..525]: " "
+ │   │       │   │   │       │       │   ├─ Word [525..531]: "smiles"
+ │   │       │   │   │       │       │   └─ Punctuation [531..532]: "."
+ │   │       │   │   │       │       └─ TextChunk_end 532
+ │   │       │   │   │       └─ ActionLineEnd_end 532
+ │   │       │   │   └─ ImplicitAction_end 532
+ │   │       │   └─ Newline [532..533]: "\n"
+ │   │       └─ LuauSparkdownAlternatorArmLines_end 533
+ │   └─ LuauSparkdownConditionalAlternatorBlock_end [533..538]
+ │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c1 [533..535]
+ │       │   └─ LuauSparkdownConditionalAlternatorBlock_end_c1 [533..535]
+ │       │       └─ OptionalWhitespace [533..535]: "  "
+ │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c2 [535..538]
+ │       │   └─ LuauEndKeyword [535..538]: "end"
+ │       └─ LuauSparkdownConditionalAlternatorBlock_end_c3 538
+ ├─ Newline [538..539]: "\n"
+ ├─ LuauSparkdownSingleLineSequentialAlternatorBlock [539..578]
+ │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin [539..547]
+ │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c1 [539..541]
+ │   │   │   └─ OptionalWhitespace [539..541]: "  "
+ │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c2 541
+ │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c3 541
+ │   │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c4 [541..546]
+ │   │   │   └─ LuauControlKeyword [541..546]: "cycle"
+ │   │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [546..547]
+ │   │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_begin_c5 [546..547]
+ │   │           └─ OptionalWhitespace [546..547]: " "
+ │   ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_content [547..574]
+ │   │   ├─ LuauAlternatorSeparator [547..549]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 547
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [547..548]: "|"
+ │   │   │   └─ LuauAlternatorSeparator_c3 [548..549]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [548..549]
+ │   │   │           └─ OptionalWhitespace [548..549]: " "
+ │   │   ├─ LuauSparkdownAlternatorArm [549..560]
+ │   │   │   ├─ LuauSparkdownAlternatorArm_begin 549
+ │   │   │   ├─ LuauSparkdownAlternatorArm_content [549..560]
+ │   │   │   │   ├─ Punctuation [549..550]: ";"
+ │   │   │   │   ├─ Punctuation [550..551]: ")"
+ │   │   │   │   ├─ Space [551..552]: " "
+ │   │   │   │   ├─ Word [552..553]: "A"
+ │   │   │   │   ├─ Space [553..554]: " "
+ │   │   │   │   ├─ Word [554..558]: "wink"
+ │   │   │   │   ├─ Punctuation [558..559]: "."
+ │   │   │   │   └─ Space [559..560]: " "
+ │   │   │   └─ LuauSparkdownAlternatorArm_end 560
+ │   │   ├─ LuauAlternatorSeparator [560..562]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 560
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [560..561]: "|"
+ │   │   │   └─ LuauAlternatorSeparator_c3 [561..562]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [561..562]
+ │   │   │           └─ OptionalWhitespace [561..562]: " "
+ │   │   └─ LuauSparkdownAlternatorArm [562..574]
+ │   │       ├─ LuauSparkdownAlternatorArm_begin 562
+ │   │       ├─ LuauSparkdownAlternatorArm_content [562..574]
+ │   │       │   ├─ Word [562..563]: "b"
+ │   │       │   ├─ Space [563..564]: " "
+ │   │       │   ├─ Punctuation [564..565]: "="
+ │   │       │   ├─ Space [565..566]: " "
+ │   │       │   ├─ Word [566..567]: "1"
+ │   │       │   ├─ Punctuation [567..568]: ";"
+ │   │       │   ├─ Space [568..569]: " "
+ │   │       │   ├─ Word [569..570]: "c"
+ │   │       │   ├─ Space [570..571]: " "
+ │   │       │   ├─ Punctuation [571..572]: "="
+ │   │       │   ├─ Space [572..573]: " "
+ │   │       │   └─ Word [573..574]: "2"
+ │   │       └─ LuauSparkdownAlternatorArm_end 574
+ │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end [574..578]
+ │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [574..575]
+ │       │   └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c1 [574..575]
+ │       │       └─ OptionalWhitespace [574..575]: " "
+ │       ├─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c2 [575..578]
+ │       │   └─ LuauEndKeyword [575..578]: "end"
+ │       └─ LuauSparkdownSingleLineSequentialAlternatorBlock_end_c3 578
+ ├─ Newline [578..579]: "\n"
+ ├─ LuauEndKeyword [579..582]: "end"
+ └─ Newline [582..583]: "\n"

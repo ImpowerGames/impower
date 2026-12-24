@@ -1,0 +1,13 @@
+function f(a)
+  a:b()[1], c = 1, 2
+  a:b()[1] = 1
+  a:b(g(1), ")").c = 1; a.b:c()().d += 2
+  a : b().c = 1
+  c, a:b().d = 1, 2
+end
+scene start
+  a:b()[1], c = 1, 2
+  a:b()[1] = 1
+  a:b(g(1), ")").c = 1; a.b:c()().d += 2
+  c, a:b().d = 1, 2
+end

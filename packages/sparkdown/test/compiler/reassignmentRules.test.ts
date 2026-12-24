@@ -11,10 +11,13 @@ describe("the two reassignment rules", () => {
   const luau = repository["LuauReassignment"]!;
   const narrative = repository["LuauSparkdownReassignment"]!;
 
-  test("share their begin and captures, except the Luau rule's target list that ends its line", () => {
+  test("share their begin and captures, except the Luau rule's target list that ends its line and its spaces around a method's colon", () => {
+    const method = (begin: string) => begin.replaceAll("(?:[^\\S\\n\\r])*[:](?:[^\\S\\n\\r])*", "[:]");
+    expect(method(luau.begin!)).not.toBe(luau.begin!);
+    expect(method(narrative.begin!)).toBe(narrative.begin!);
     const narrativeStart = narrative.begin!.slice(0, -2);
     expect(narrative.begin!.endsWith("))")).toBe(true);
-    expect(luau.begin!.startsWith(`${narrativeStart}|`)).toBe(true);
+    expect(method(luau.begin!).startsWith(`${narrativeStart}|`)).toBe(true);
     expect(luau.begin!.endsWith("))")).toBe(true);
     expect(narrative.beginCaptures).toEqual(luau.beginCaptures);
   });

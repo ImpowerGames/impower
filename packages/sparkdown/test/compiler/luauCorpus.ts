@@ -3,7 +3,7 @@ import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
 import { conformanceLuau, luauInputs } from "./luauFixtures";
 import type { CapturedSnippet } from "./luauPortCapture";
 
-export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete" | "line-start";
+export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete" | "line-start" | "statement-line";
 
 export interface CorpusInput {
   name: string;
@@ -22,6 +22,7 @@ export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   lint: 89,
   autocomplete: 77,
   "line-start": 50,
+  "statement-line": 9,
 };
 
 export type CorpusCheck = "incomplete" | "extent" | "syntax";
@@ -164,6 +165,22 @@ export function lineStartInputs(): CorpusInput[] {
   ]);
 }
 
+const STATEMENT_LINES = [
+  "local n = 5; local q = 1; return n + q",
+  "local n = 5 local q = 1; n = 2; q += n return q",
+  "local n = 5 print(n); n = 2 print(n)",
+  "local n = 5 --[[c]] n = 2 --[[d]] print(n);",
+  "a:b()[1], c = 1, 2",
+  "a:b()[1] = 1",
+  "a : b(g(1), ')')().c = 1; a.b:c().d += 2",
+  "c, a:b().d = 1, 2",
+  "local n = 5; if n then n = 1; print(n) end; repeat n += 1; print(n) until n > 5; n = 0",
+];
+
+export function statementLineInputs(): CorpusInput[] {
+  return STATEMENT_LINES.map((line) => placeSnippet(`statement-line/${line}`, "statement-line", line));
+}
+
 export function corpusInputs(ports: Map<string, PortedCase[]>, snippets: CapturedSnippet[]): CorpusInput[] {
-  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets), ...lineStartInputs()];
+  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets), ...lineStartInputs(), ...statementLineInputs()];
 }
