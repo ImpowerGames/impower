@@ -17,6 +17,7 @@ const image = (name: string, data?: string): File =>
 const looks = (group: string, first: string, second: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
 <g data-name="${group}.${first} default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
 <g data-name="${group}.${second}"><path data-name="rim" d="M10,10 L90,10 L90,90 L10,90Z" fill="#000"/></g>
+<g data-name="${group}.other"><path data-name="rim" d="M20,20 L80,20 L80,80 L20,80Z" fill="#000"/></g>
 </svg>`;
 
 const playing = (game: Game) => {
@@ -63,6 +64,11 @@ async function play(story: string, assets: File[]) {
     },
     messages: () => h.messages.slice(from),
     lists: () => h.messages.slice(from).filter((m) => m?.method === "assets/draw").map((m) => m.params.pictures as any[]),
+    changes: () =>
+      h.messages
+        .slice(from)
+        .filter((m) => m?.method === "assets/draw")
+        .map((m) => m.params.pictures.map((p: any) => ({ distance: p.distance, ...described(p.content) })) as any[]),
     readAhead: () => queued,
   };
 }
@@ -100,13 +106,112 @@ describe("the picture the next line changes is listed as that line draws it (#38
       expect(change.plays).toEqual([expect.stringMatching(/^change /)]);
       expect(change.from).toHaveLength(1);
     }
-    const lists = t.lists().map((list) => list.map((p) => ({ distance: p.distance, ...described(p.content) })));
+    const lists = t.changes();
     expect(lists).toHaveLength(4);
     for (const [index, line] of written.entries()) {
       expect(lists[index]!.filter((p) => p.distance === 1)).toEqual([{ distance: 1, ...line }]);
     }
     expect(lists.flat().filter((p) => p.distance > 1 && (p.from.length > 0 || p.plays.length > 0))).toEqual([]);
     expect(lists[0]!.map((p) => p.distance)).toEqual([1, 2]);
+  });
+
+  it("after a branch, with the lines of the other branches not counted", async () => {
+    const story = `store flag = true
+
+${MORPH}
+scene start
+  if flag then
+    [[show portrait mia]]
+    In one branch.
+  else
+    In another.
+    Still there.
+  end
+  [[show portrait mia:face.smile]]
+  After both.
+  [[show portrait mia:face.other]]
+  Later.
+end
+`;
+    const t = await play(story, MIA);
+    await t.lines(1);
+    const written = writes(t.messages(), "portrait");
+    expect(written.map((w) => [w.name, w.plays.length])).toEqual([["mia", 0], ["mia:face.smile", 1]]);
+    const list = t.changes()[0]!;
+    expect(list.map((p) => [p.name, p.distance])).toEqual([["mia:face.smile", 1], ["mia:face.other", 2]]);
+    expect(list[0]).toEqual({ distance: 1, ...written[1]! });
+  });
+
+  it("from every picture that may stand there, when a picture before it depends on a condition", async () => {
+    const listed: any[][] = [];
+    for (const flag of [false, true]) {
+      const t = await play(`store flag = ${flag}
+
+${MORPH}
+scene start
+  [[show portrait mia]]
+  Line one.
+  if flag then
+    [[show portrait mia:face.other]]
+  end
+  [[show portrait mia:face.smile]]
+  Line two.
+end
+`, MIA);
+      await t.lines(1);
+      const written = writes(t.messages(), "portrait").at(-1)!;
+      expect(written.plays).toEqual([expect.stringMatching(/^change /)]);
+      listed.push(t.changes()[0]!.filter((p) => p.name === "mia:face.smile"));
+      expect(listed.at(-1)).toHaveLength(2);
+      expect(listed.at(-1)).toContainEqual({ distance: 1, ...written });
+    }
+    expect(listed[0]).toEqual(listed[1]);
+  });
+
+  it("across the end of a scene, when one loaded scene follows it, and at rest when more than one can", async () => {
+    const story = (end: string) => `define config.assets {
+  load_distance = 0
+  loading_min = 0
+}
+
+${MORPH}
+scene start
+  [[show portrait mia]]
+  Line one.
+${end}end
+
+scene Later
+  [[show portrait mia:face.smile]]
+  Line two.
+  [[show portrait mia]]
+  [[show backdrop hall]]
+  Line three.
+end
+
+scene Other
+  Elsewhere.
+end
+`;
+    const listed = async (end: string) => {
+      const t = await play(story(end), [...MIA, image("hall")]);
+      await t.lines(0);
+      const id = t.h.game.module.assets.runLoad([{ name: "Later" }]);
+      await flushMicrotasks(100);
+      expect(t.h.game.module.assets.isReady(id)).toBe(true);
+      t.h.game.module.assets.onBeatSettled();
+      const list = t.changes().at(-1)!.filter(({ name }) => name !== "hall");
+      await t.lines(1);
+      return { list, written: writes(t.messages(), "portrait")[1]! };
+    };
+    const single = await listed("  -> Later\n");
+    expect(single.written.plays).toEqual([expect.stringMatching(/^change /)]);
+    expect(single.list).toEqual([
+      { distance: 1, ...single.written },
+      { distance: 2, name: "mia", from: [], plays: [] },
+    ]);
+    const several = await listed("  choose\n    + (a) On\n      -> Later\n    + (b) Off\n      -> Other\n  end\n");
+    expect(several.list.length).toBeGreaterThan(0);
+    expect(several.list.flatMap((p) => p.plays)).toEqual([]);
   });
 
   it("and at rest while previewing, where a line shows with no change played", async () => {
@@ -144,16 +249,16 @@ end
 });
 
 describe("a picture a style changes is listed with its change (#3806)", () => {
-  const story = `define config.ui {
+  const BOX = [image("ui_box", looks("shape", "dialogue", "action")), image("iris")];
+  const story = (layout: string, start = "") => `define config.ui {
   layouts_initial = { "textbox" }
 }
 
-screen textbox {
-  textbox {
-    box { image }
-    slot
-  }
+define character.iris {
+  name = "IRIS"
 }
+
+${layout}
 
 define style.box {
   image = "ui_box"
@@ -162,42 +267,79 @@ define style.box {
 
 ${MORPH}
 scene start
-  Line zero.
+${start}  Line zero.
   The door opens.
 end
 `;
+  const textbox = (boxes: string) => `screen textbox {
+  textbox {
+${boxes}    slot
+  }
+}`;
+  const holder = (kind: string, template: string, held: string) => `layout feed {
+  ${kind} {
+    ${template} {
+      box { image }
+      ${held}
+    }
+  }
+}`;
 
-  const boxId = (game: Game): string => {
-    const found: string[] = [];
+  async function boxes(source: string) {
+    const t = await play(source, BOX);
+    await t.lines(0);
+    const ids: string[] = [];
     const visit = (element: any) => {
       if (element.name.split(" ").includes("box")) {
-        found.push(element.id);
+        ids.push(element.id);
       }
       element.children.forEach(visit);
     };
-    visit((game.module.ui as any)._root);
-    expect(found).toHaveLength(1);
-    return found[0]!;
-  };
-
-  it("from the picture the element shows", async () => {
-    const t = await play(story, [image("ui_box", looks("shape", "dialogue", "action"))]);
-    await t.lines(0);
-    const report = async (picture: string) => {
-      const from = t.messages().length;
-      t.h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: boxId(t.h.game), image: picture } } as any);
-      await flushMicrotasks(20);
-      return writes(t.messages().slice(from), "box");
+    visit((t.h.game.module.ui as any)._root);
+    return {
+      ids,
+      async report(id: string, picture: string) {
+        const from = t.messages().length;
+        t.h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: id, image: picture } } as any);
+        await flushMicrotasks(20);
+        return writes(t.messages().slice(from), "box");
+      },
+      listed() {
+        const from = t.lists().length;
+        t.h.game.module.assets.onBeatSettled();
+        return t.lists().slice(from).flat().filter((p) => p.target === "box").map((p) => ({ distance: p.distance, ...described(p.content) }));
+      },
     };
-    await report("ui_box");
-    const before = t.lists().length;
-    t.h.game.module.assets.onBeatSettled();
-    const listed = t.lists().slice(before).flat().filter((p) => p.target === "box");
-    const written = await report("ui_box:shape.action");
-    expect(written).toHaveLength(1);
-    expect(written[0]!.from).toHaveLength(1);
-    expect(written[0]!.plays).toEqual([expect.stringMatching(/^change /)]);
-    expect(listed.map((p) => ({ distance: p.distance, ...described(p.content) }))).toEqual([{ distance: 1, ...written[0]! }]);
+  }
+
+  const places: Record<string, string> = {
+    "in a screen": story(textbox("    box { image }\n")),
+    "inside a stream": story(holder("stream", "template.dialogue", "text"), "  [[open feed]]\n  IRIS:\n    A word.\n"),
+    "inside a cast": story(holder("cast", "template.actor", "face { image }"), "  [[open feed]]\n  [[show face iris]]\n"),
+  };
+  for (const [place, source] of Object.entries(places)) {
+    it(`from the picture the element shows, ${place}`, async () => {
+      const t = await boxes(source);
+      expect(t.ids).toHaveLength(1);
+      await t.report(t.ids[0]!, "ui_box");
+      const listed = t.listed();
+      const written = await t.report(t.ids[0]!, "ui_box:shape.action");
+      expect(written).toHaveLength(1);
+      expect(written[0]!.from).toHaveLength(1);
+      expect(written[0]!.plays).toEqual([expect.stringMatching(/^change /)]);
+      expect(listed).toEqual([{ distance: 1, ...written[0]! }]);
+    });
+  }
+
+  it("once for each change, when two elements of one name show different pictures", async () => {
+    const t = await boxes(story(textbox("    box { image }\n    box { image }\n")));
+    expect(t.ids).toHaveLength(2);
+    await t.report(t.ids[0]!, "ui_box");
+    await t.report(t.ids[1]!, "ui_box:shape.action");
+    const listed = t.listed();
+    const written = [...(await t.report(t.ids[0]!, "ui_box:shape.action")), ...(await t.report(t.ids[1]!, "ui_box"))];
+    expect(written.map(({ plays }) => plays.length)).toEqual([1, 1]);
+    expect(listed).toEqual(written.map((change) => ({ distance: 1, ...change })));
   });
 });
 
@@ -250,4 +392,76 @@ end
       .map((m) => m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" "));
     expect(nearest.filter((name, index) => name !== "" && name !== nearest[index - 1])).toEqual(["p2", "p3", "p4", "p5", "p6"]);
   });
+
+  it("no further than predict_distance", async () => {
+    const t = await play(`define config.assets {
+  predict_distance = 2
+}
+
+${RUN}`, ["p1", "p2", "p3", "p4", "p5", "p6"].map((name) => image(name)));
+    await t.lines(1);
+    expect(t.readAhead()).toBeGreaterThan(2);
+    expect(t.lists().map((list) => list.map((p) => `${p.content.imageNames}@${p.distance}`).join(" "))).toEqual(["p1@1 p2@2", "p2@1 p3@2", "p3@1 p4@2"]);
+  });
+
+  it("with the next line's change listed as that line draws it", async () => {
+    const story = RUN.replace("scene start", `${MORPH}\nstore flag = false\n\nscene start`)
+      .replace("[[show portrait p1]]", "[[show portrait mia]]")
+      .replace("  BUNNY [right]:\n    [[show portrait p2]]", "  if flag then\n    [[show portrait mia:face.other]]\n  end\n  BUNNY [right]:\n    [[show portrait mia:face.smile]]");
+    const t = await play(story, [...MIA, ...["p3", "p4", "p5", "p6"].map((name) => image(name))]);
+    await t.lines(4);
+    expect(t.readAhead()).toBeGreaterThan(1);
+    const written = writes(t.messages(), "portrait").find(({ name }) => name === "mia:face.smile")!;
+    expect(written.plays).toEqual([expect.stringMatching(/^change /)]);
+    const list = t.changes()[1]!.filter(({ distance }) => distance === 1);
+    expect(list).toContainEqual({ distance: 1, ...written });
+    expect(list.filter(({ name }) => name === "mia:face.other").flatMap(({ plays }) => plays)).toEqual([]);
+  });
+});
+
+describe("a cast keeps a picture for each character, and the list takes the next line's change from it (#3806)", () => {
+  const story = (clear: string, lines: string) => `define character.iris {
+  name = "IRIS"
+}
+
+define character.toby {
+  name = "TOBY"
+}
+
+layout main {
+  stage {
+    cast {
+      template.actor { portrait${clear} { image } }
+    }
+  }
+}
+
+${MORPH}
+scene start
+  IRIS:
+    [[iris]]
+    One.
+${lines}  IRIS:
+    [[iris:face.smile]]
+    Three.
+end
+`;
+  const between = {
+    "another character": "  TOBY:\n    [[toby]]\n    Two.\n",
+    "narration": "  They wait.\n",
+    "nothing": "",
+  };
+  const cases = Object.entries(between).flatMap(([name, lines]) => ["", " #clear"].map((clear) => ({ name, lines, clear })));
+
+  for (const { name, lines, clear } of cases) {
+    it(`after ${name}${clear ? ", with #clear" : ""}`, async () => {
+      const t = await play(story(clear, lines), [image("iris", looks("face", "calm", "smile")), image("toby", looks("face", "calm", "smile"))]);
+      const clicks = lines ? 2 : 1;
+      await t.lines(clicks);
+      const written = writes(t.messages(), "portrait").at(-1)!;
+      expect(written.name).toBe("iris:face.smile");
+      expect(written.plays).toHaveLength(clear && lines ? 0 : 1);
+      expect(t.changes()[clicks - 1]!.filter(({ distance }) => distance === 1)).toEqual([{ distance: 1, ...written }]);
+    });
+  }
 });

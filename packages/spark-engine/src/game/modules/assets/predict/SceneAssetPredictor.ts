@@ -23,6 +23,7 @@ import {
   pictureRuns,
   reachable,
   within,
+  type CastPicture,
   type PictureBefore,
   type PictureRun,
   type PredictedBeat,
@@ -42,6 +43,7 @@ export interface PicturePreviewPort {
   queuedLines(): readonly { uri: string; line: number }[];
   shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
   showing(): readonly { target: string; content: DrawAheadPicture["content"]; at?: string }[];
+  inCast(target: string, asset: string): CastPicture | undefined;
   stylePictures(): readonly { target: string; picture: string; before?: readonly PictureBefore[] }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
@@ -143,18 +145,16 @@ export class SceneAssetPredictor {
     const fallback = this._port.layerFallback;
     const runs = this.predictRuns(flow, beats, distance, reach, address, fallback);
     for (const { target, picture, before } of this._port.stylePictures()) {
-      for (const shown of before?.length ? before : [undefined]) {
-        runs.push({
-          target,
-          assets: [picture],
-          speaker: "",
-          ...(shown ? { before: shown } : {}),
-          distance: 1,
-          scope: [],
-          framings: [],
-          effects: [],
-        });
-      }
+      runs.push({
+        target,
+        assets: [picture],
+        speaker: "",
+        before,
+        distance: 1,
+        scope: [],
+        framings: [],
+        effects: [],
+      });
     }
     const pictures = this.mergeDrawAheadRuns(previewing ? runs.map((run) => ({ ...run, before: undefined })) : runs);
     for (const { target, content, at } of previewing ? this._port.showing() : []) {
@@ -210,44 +210,54 @@ export class SceneAssetPredictor {
     const at = beatIndexIn(beats, this._port.locator, address);
     const scope = this.executingBeatScope(beats[at], address);
     const path = beats[at]?.scope ?? [];
-    const order = shownIndex(beats);
     const ahead: PredictedBeat[] = [];
     let counted = 0;
-    for (const beat of this.readAhead()) {
-      ahead.push({ beat, distance: counted + 1, next: counted === 0 });
+    const read = this.readAhead();
+    const readPath = read.find(showsText)?.scope ?? [];
+    for (const beat of read) {
+      if (counted >= reach) {
+        break;
+      }
+      ahead.push({ beat, distance: counted + 1, next: counted === 0 && within(readPath, beat.scope ?? []) });
       if (showsText(beat)) {
         counted += 1;
       }
     }
-    const base = (at >= 0 ? order[at]! - (showsText(beats[at]!) ? 0 : 1) : -1) - counted;
     for (let i = at + 1; i < beats.length && counted < reach; i++) {
       const beat = beats[i]!;
       if (scope && !reachable(beat.scope ?? [], scope)) {
         continue;
       }
-      const away = order[i]! - base;
-      ahead.push({ beat, distance: away, next: away === 1 && within(path, beat.scope ?? []) });
+      ahead.push({ beat, distance: counted + 1, next: counted === 0 && within(path, beat.scope ?? []) });
       if (showsText(beat)) {
         counted += 1;
       }
     }
     const routes =
       distance !== 0 && counted < reach
-        ? this.loadedSuccessorRoutes(
-            flow,
-            reach - counted,
-            shownCount(beats) - base,
-          )
+        ? this.loadedSuccessorRoutes(flow, reach - counted, counted + 1)
         : [];
-    const shown = (target: string) => this._port.shown(target);
     if (routes.length === 0) {
-      return pictureRuns(ahead, shown, fallback);
+      return pictureRuns(ahead, this._port, fallback);
     }
     const runs: PictureRun[] = [];
     for (const route of routes) {
-      runs.push(...pictureRuns([...ahead, ...route], shown, fallback));
+      const onward = counted === 0 ? this.withNextLine(flow, route) : route;
+      runs.push(...pictureRuns([...ahead, ...onward], this._port, fallback));
     }
     return runs;
+  }
+
+  protected withNextLine(flow: string, route: readonly PredictedBeat[]): readonly PredictedBeat[] {
+    const { loads: loaded = [], successors = [] } = this._port.program.sceneAssets?.[flow] ?? {};
+    if (new Set([...loaded, ...successors]).size !== 1) {
+      return route;
+    }
+    const line = route.findIndex(({ beat }) => showsText(beat));
+    return route.map((ahead, index) => ({
+      ...ahead,
+      next: (line < 0 || index <= line) && within([], ahead.beat.scope ?? []),
+    }));
   }
 
   mergeDrawAheadRuns(runs: readonly PictureRun[]): DrawAheadPicture[] {
@@ -256,8 +266,10 @@ export class SceneAssetPredictor {
       if (run.distance <= 0) {
         continue;
       }
-      const content = this.drawContent(run.assets, run.speaker, run.morph, run.before);
-      if (!content) {
+      const contents = (run.before?.length ? run.before : [undefined])
+        .map((before) => this.drawContent(run.assets, run.speaker, run.morph, before))
+        .filter((content) => content !== undefined);
+      if (contents.length === 0) {
         continue;
       }
       const zoom = Math.max(
@@ -268,20 +280,22 @@ export class SceneAssetPredictor {
         1,
         ...run.effects.map((write) => this.effectScale(write, run.assets)),
       );
-      const key = `${run.target}\n${run.assets.join("+")}\n${content.background}\n${morphPlaysKey(content)}`;
-      const known = merged.get(key);
-      if (known) {
-        known.distance = Math.min(known.distance, run.distance);
-        known.zoom = Math.max(known.zoom, zoom);
-        known.scale = Math.max(known.scale, scale);
-      } else {
-        merged.set(key, {
-          target: run.target,
-          distance: run.distance,
-          zoom,
-          scale,
-          content,
-        });
+      for (const content of contents) {
+        const key = `${run.target}\n${run.assets.join("+")}\n${content.background}\n${morphPlaysKey(content)}`;
+        const known = merged.get(key);
+        if (known) {
+          known.distance = Math.min(known.distance, run.distance);
+          known.zoom = Math.max(known.zoom, zoom);
+          known.scale = Math.max(known.scale, scale);
+        } else {
+          merged.set(key, {
+            target: run.target,
+            distance: run.distance,
+            zoom,
+            scale,
+            content,
+          });
+        }
       }
     }
     return [...merged.values()].sort((a, b) => a.distance - b.distance);

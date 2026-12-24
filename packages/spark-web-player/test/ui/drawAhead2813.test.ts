@@ -113,6 +113,7 @@ let cleanup: (() => void) | undefined;
 afterEach(() => {
   cleanup?.();
   cleanup = undefined;
+  vi.useRealTimers();
 });
 
 async function until(check: () => boolean, what: string) {
@@ -401,47 +402,55 @@ describe("what stops the drawing ahead of the next line, and what only pauses it
     entry.resolve(t.raster(entry.src, entry.width, entry.height));
   };
   const srcs = (t: Awaited<ReturnType<typeof setup>>) => t.asked.map((entry) => entry.src);
-  const waited = () => new Promise((resolve) => setTimeout(resolve, 200));
+  const advance = () => vi.advanceTimersByTimeAsync(500);
+  const started = async (options?: Parameters<typeof setup>[0]) => {
+    const t = await setup(options);
+    vi.useFakeTimers();
+    return t;
+  };
 
   test("a batch that starts no line pauses the drawing, and the rest of the list is drawn after it", async () => {
-    const t = await setup({ holdRasters: true });
+    const t = await started({ holdRasters: true });
     t.drawAhead(two());
-    await until(() => t.asked.length === 1, "the first drawing ahead");
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
     t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [] } } as never);
     expect(t.spans("emblem")).toHaveLength(0);
     land(t, 0);
-    await waited();
+    await advance();
     expect(srcs(t)).toEqual(["/src/emblem.svg", "/src/hall.svg"]);
   });
 
   test("the next line's batch drops the list", async () => {
-    const t = await setup({ holdRasters: true });
+    const t = await started({ holdRasters: true });
     t.drawAhead(two());
-    await until(() => t.asked.length === 1, "the first drawing ahead");
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
     t.batch([show("sigil", "emblem", "/src/emblem.svg")], 40);
     land(t, 0);
-    await until(() => t.events.includes("applied"), "the line");
-    await waited();
+    await advance();
+    expect(t.events).toContain("applied");
     expect(srcs(t)).toEqual(["/src/emblem.svg"]);
   });
 
   test("a click during the drawing stops it, and the line fires as soon as its own picture is ready", async () => {
-    const t = await setup({ holdRasters: true });
+    const t = await started({ holdRasters: true });
     t.drawAhead(two());
-    await until(() => t.asked.length === 1, "the first drawing ahead");
+    await advance();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
     t.h.overlay.ownerDocument.dispatchEvent(new t.win.Event("pointerdown"));
     expect(t.spans()).toHaveLength(0);
     t.batch([show("sigil", "emblem", "/src/emblem.svg")], 40);
-    await waited();
+    await advance();
     expect(t.events).not.toContain("applied");
     land(t, 0);
-    await until(() => t.events.includes("applied"), "the line");
-    await waited();
+    await advance();
+    expect(t.events).toContain("applied");
     expect(srcs(t)).toEqual(["/src/emblem.svg"]);
   });
 
   test("letters held back for a later line do not keep the drawing waiting", async () => {
-    const t = await setup();
+    const t = await started();
     const line = t.win.document.createElement("div");
     const letter = line.appendChild(t.win.document.createElement("span"));
     (line as unknown as { __sdHeldReveal?: unknown }).__sdHeldReveal = {};
@@ -449,11 +458,11 @@ describe("what stops the drawing ahead of the next line, and what only pauses it
     (held.effect as { target?: Element }).target = letter;
     t.setAnimations([held]);
     t.drawAhead([ahead("sigil", "emblem", "/src/emblem.svg", 1)]);
-    await waited();
+    await advance();
     expect(srcs(t)).toEqual(["/src/emblem.svg"]);
     delete (line as unknown as { __sdHeldReveal?: unknown }).__sdHeldReveal;
     t.drawAhead([ahead("badge", "hall", "/src/hall.svg", 1)]);
-    await waited();
+    await advance();
     expect(srcs(t)).toEqual(["/src/emblem.svg"]);
   });
 });

@@ -194,6 +194,7 @@ import {
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver, type ImagePick } from "../media/PictureResolver";
+import { stylePictureChanges, type PictureShown, type StylePictureChange } from "../media/pictureChanges";
 import { ThemeSettings } from "../media/ThemeSettings";
 import { Element } from "./helpers/Element";
 import {
@@ -2196,31 +2197,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return subjects;
   }
 
-  stylePictures(): { target: string; picture: string }[] {
+  stylePictures(): StylePictureChange[] {
     const subjects = this.stylePictureSubjects();
-    if (subjects.length === 0) {
-      return [];
-    }
-    const found: { target: string; picture: string }[] = [];
-    const seen = new Set<string>();
-    for (const element of this.styleImageElements()) {
-      const target = this.styleImageTarget(element);
-      const shows = this._state.styleImage?.[element.id]?.shows;
-      const showing = shows ? this.image.shownIn(shows)?.assets.join(" ") : undefined;
-      for (const { subject, pictures } of subjects) {
-        if (!matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE)) {
-          continue;
-        }
-        for (const picture of pictures) {
-          const key = `${target}\n${picture}`;
-          if (picture !== showing && !seen.has(key)) {
-            seen.add(key);
-            found.push({ target, picture });
-          }
-        }
-      }
-    }
-    return found;
+    const elements = subjects.length > 0 ? this.styleImageElements() : [];
+    return stylePictureChanges(
+      elements.map((element) => ({
+        target: this.styleImageTarget(element),
+        shown: this.image.shownIn(this._state.styleImage?.[element.id]?.shows ?? []),
+        pictures: subjects.flatMap(({ subject, pictures }) => (matchesStyleSubject(subject, element, ELEMENT_SUBJECT_TREE) ? pictures : [])),
+      })),
+    );
   }
 
   protected styleImageTarget(element: Element): string {
@@ -11724,6 +11710,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       entries(layout: string, index = 0): readonly CastEntry[] {
         return $._state.casts?.[streamKey(layout, index)]?.entries ?? [];
+      }
+
+      standing(target: string, asset: string): { owner: string; shown?: PictureShown } | undefined {
+        const holds = ({ node }: MountedCast) => node.templates.some((template) => this.holds(template, target));
+        const mount = this.live().find(holds);
+        if (!mount) {
+          return undefined;
+        }
+        const owner = this.ownerOf(asset);
+        const entry = $._state.casts?.[mount.key]?.entries.find(({ speaker }) => speaker === owner);
+        return { owner, shown: $.image.shownIn(entry?.image?.[target] ?? []) };
       }
 
       pictureNames(): string[] {

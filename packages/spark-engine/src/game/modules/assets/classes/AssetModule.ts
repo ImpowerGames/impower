@@ -3,7 +3,7 @@ import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { Module } from "../../../core/classes/Module";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
-import { changeContent, stylePictureChanges } from "../../ui/media/pictureChanges";
+import { changeContent } from "../../ui/media/pictureChanges";
 import {
   AssetPinCoordinator,
   type PredictedBatch,
@@ -118,7 +118,8 @@ export class AssetModule extends Module<
       shown: (target) => self._game.module.ui.image.shown(target),
       showing: () => self._game.module.ui.image.showing(),
       queuedLines: () => self.queuedLines(),
-      stylePictures: () => stylePictureChanges(self._game.module.ui),
+      inCast: (target, asset) => self._game.module.ui.casts.standing(target, asset),
+      stylePictures: () => self._game.module.ui.stylePictures(),
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),
       predictPicture: (assets, speaker, morph, before) => {

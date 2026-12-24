@@ -8,12 +8,23 @@ export interface PictureBefore {
   morph?: string;
 }
 
+export interface CastPicture {
+  owner: string;
+  shown?: PictureBefore;
+}
+
+export interface PicturesShown {
+  shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
+  inCast(target: string, asset: string): CastPicture | undefined;
+}
+
 export interface PictureRun {
   target: string;
+  owner?: string;
   assets: string[];
   speaker?: string;
   morph?: string;
-  before?: PictureBefore;
+  before?: readonly PictureBefore[];
   distance: number;
   scope: Scope;
   framings: string[];
@@ -92,9 +103,16 @@ function recordFramingsAndEffects(
   }
 }
 
+function picturesBefore(touched: readonly PictureRun[], scope: Scope, cast: CastPicture | undefined): PictureBefore[] {
+  const written = cast ? touched.filter((run) => run.distance > 0 && run.owner === cast.owner) : touched;
+  const replaced = written.some((run) => within(scope, run.scope));
+  const before = cast?.shown && !replaced ? [cast.shown, ...written] : written;
+  return before.map(({ assets, morph }) => ({ assets, morph }));
+}
+
 export function pictureRuns(
   beats: readonly PredictedBeat[],
-  shown: (target: string) => { assets: string[]; at?: string; morph?: string } | undefined,
+  pictures: PicturesShown,
   fallback: string | undefined,
 ): PictureRun[] {
   const runs: PictureRun[] = [];
@@ -105,7 +123,7 @@ export function pictureRuns(
       return;
     }
     seeded.add(target);
-    const current = shown(target);
+    const current = pictures.shown(target);
     if (current) {
       const run: PictureRun = {
         target,
@@ -142,12 +160,14 @@ export function pictureRuns(
         if (kept) {
           touched = [kept];
         } else {
-          const before = next && !write.animate ? touched.at(-1) : undefined;
+          const changes = next && !write.animate;
+          const cast = changes ? pictures.inCast(target, image[0]!) : undefined;
           const run: PictureRun = {
             target,
+            owner: cast?.owner,
             assets: image,
             morph: write.morph,
-            ...(before ? { before: { assets: before.assets, morph: before.morph } } : {}),
+            before: changes ? picturesBefore(touched, scope, cast) : [],
             distance,
             scope,
             framings: [],
