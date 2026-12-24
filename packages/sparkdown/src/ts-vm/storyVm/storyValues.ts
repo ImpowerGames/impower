@@ -77,9 +77,10 @@ const copyMap = (
   table: ObjectValue,
   path: Set<ObjectValue>,
   keep: (field: InkObject) => boolean,
+  entries = table.value as ReadonlyMap<string, InkObject>,
 ): ValueMap => {
   const fields: [string, Value][] = [];
-  for (const [key, value] of table.value as Map<string, InkObject>) {
+  for (const [key, value] of entries) {
     if (isKeyedByReference(key) || !keep(value)) {
       continue;
     }
@@ -104,8 +105,11 @@ const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {
   return copyMap(table, path, () => true);
 };
 
-export const copyFields = (table: ObjectValue, keep: (field: InkObject) => boolean): ValueMap =>
-  copyMap(table, new Set([table]), keep);
+export const copyFields = (
+  table: ObjectValue,
+  keep: (field: InkObject) => boolean,
+  entries?: ReadonlyMap<string, InkObject>,
+): ValueMap => copyMap(table, new Set([table]), keep, entries);
 
 export const copyParts = (runs: readonly StoryPart[]): StoryPart[] => JSON.parse(JSON.stringify(runs)) as StoryPart[];
 

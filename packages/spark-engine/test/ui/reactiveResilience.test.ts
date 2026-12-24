@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { callInStory } from "../harness/gameUnderTest";
 
 const handlerIds = (h: any, event: string): string[] =>
-  Object.keys((h.game.module.ui as any)._events?.[event] ?? {});
+  Object.keys((h.game.module.ui as any).elementTree._events?.[event] ?? {});
 
 const allTexts = (msgs: unknown[]): unknown[] => {
   const out: unknown[] = [];
@@ -99,7 +99,7 @@ layout main {
     const ui: any = h.game.module.ui;
     expect(handlerIds(h, "click").length).toBe(1);
 
-    ui._events["click"]["stale-from-previous-render"] = () => {};
+    ui.elementTree._events["click"]["stale-from-previous-render"] = () => {};
 
     await ui.onConnected();
     await flushMicrotasks(10);

@@ -16,7 +16,7 @@ import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { propertyValueCandidates } from "../../syntax/defineSyntax";
+import { hasTypedValueCheck, propertyValueCandidates } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -213,8 +213,8 @@ function referenceTable(expr: VariableReference): ObjectExpression | null {
 
 function structReference(expr: VariableReference): ObjectExpression | null {
   const reference = referenceTable(expr);
-  if (reference && !structRefPath(expr)?.[0] && expr.identifier?.debugMetadata) {
-    reference.AddContent(new VariableReference(expr.pathIdentifiers));
+  if (reference && !hasTypedValueCheck(structRefPath(expr)![0]) && expr.identifier?.debugMetadata) {
+    reference.addCheckedReferences([new VariableReference(expr.pathIdentifiers)]);
   }
   return reference;
 }

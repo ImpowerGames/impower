@@ -59,6 +59,18 @@ describe("completion of a front matter typecheck value (I-663)", () => {
     expect(at(script(field), trigger).labels).toEqual(MODES);
   });
 
+  it.each([["Typecheck: |"], ["TYPECHECK: s|"]])("offers the three modes under a keyword in another case at %j", (field) => {
+    expect(at(script(field)).labels).toEqual(MODES);
+  });
+
+  it.each([["typecheck"], ["Typecheck"], ["TYPECHECK"]])("offers no second typecheck field beside %s", (keyword) => {
+    for (const field of [`${keyword}: strict\n|\n`, `${keyword}: strict\nc|`]) {
+      const labels = at(script(field)).labels;
+      expect(labels).toContain("credit");
+      expect(labels).not.toContain("typecheck");
+    }
+  });
+
   it("offers the modes while the front matter is still open", () => {
     expect(at("---\ntypecheck: |").labels).toEqual(MODES);
     expect(at("---\ntypecheck: s|").labels).toEqual(MODES);

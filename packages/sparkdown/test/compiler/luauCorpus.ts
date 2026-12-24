@@ -3,7 +3,7 @@ import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
 import { conformanceLuau, luauInputs } from "./luauFixtures";
 import type { CapturedSnippet } from "./luauPortCapture";
 
-export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete";
+export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete" | "line-start";
 
 export interface CorpusInput {
   name: string;
@@ -21,6 +21,7 @@ export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   typecheck: 1947,
   lint: 89,
   autocomplete: 77,
+  "line-start": 50,
 };
 
 export type CorpusCheck = "incomplete" | "extent" | "syntax";
@@ -140,6 +141,29 @@ export function portInputs(snippets: CapturedSnippet[]): CorpusInput[] {
   return found;
 }
 
+const LINE_START_FORMS: [name: string, snippet: (indent: string) => string][] = [
+  ...["+=", "-=", "*=", "/=", "//=", "%=", "^=", "..="].flatMap((operator): [string, (indent: string) => string][] => [
+    [`${operator} after a name`, (at) => `local g = 7\ng\n${at}${operator} 2\nreturn g`],
+    [`${operator} after a field`, (at) => `local t = { x = 7 }\nt.x\n${at}${operator} 2\nreturn t.x`],
+  ]),
+  ["an operator, its value and a second operator", (at) => `local g = 7\ng -- target\n\n${at}-=\n${at}2\n${at}- 3 g\n${at}+= 1\nreturn g`],
+  ["an operator inside each kind of block", (at) => `local g = 7\nif g then g\n${at}+= 1 end\nfor i = 1, 2 do\n  g\n${at}-= i\nend\nrepeat\n  g\n${at}*= 2\nuntil g > 9\nlocal function h()\n  g\n${at}..= "a"\nend\nreturn h`],
+  ["an operator after a target's own later line", (at) => `local t = { x = 7 }\nt\n${at}.x\n${at}+= 2\nt\n${at}["x"] -= 1\nreturn t.x`],
+  ["an annotation's colon before a function", (at) => `local g\n${at}: any = function() return 5 end\nreturn g()`],
+  ["an annotation's colon with its value on the next line", (at) => `local g\n${at}: number\n${at}| string\n${at}= 5\nreturn g`],
+  ["an annotation's colon for each name", (at) => `local a\n${at}: number, b\n${at}: { x: number } = 1, { x = 2 }\nreturn a + b.x`],
+  ["an annotation's colon with no value", (at) => `local g\n${at}: number?\ng = 5\nreturn g`],
+  ["an annotation's colon in a parameter list", (at) => `local function h(a\n${at}: number, b\n${at}: number) return a + b end\nreturn h(2, 3)`],
+  ["an annotation's colon in a loop header", (at) => `for k\n${at}: number, v\n${at}: number in ipairs({ 1 }) do print(k, v) end`],
+];
+
+export function lineStartInputs(): CorpusInput[] {
+  return LINE_START_FORMS.flatMap(([name, snippet]) => [
+    placeSnippet(`line-start/${name}, in column 0`, "line-start", snippet("")),
+    placeSnippet(`line-start/${name}, indented`, "line-start", snippet("  ")),
+  ]);
+}
+
 export function corpusInputs(ports: Map<string, PortedCase[]>, snippets: CapturedSnippet[]): CorpusInput[] {
-  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets)];
+  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets), ...lineStartInputs()];
 }
