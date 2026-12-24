@@ -1,0 +1,301 @@
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { describe, expect, test } from "vitest";
+import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
+import { StyleImageController } from "../../src/game/modules/ui/media/StyleImageController";
+import type { StyleBend, StylePictureChannel } from "../../src/game/modules/ui/media/StyleImagePort";
+import { UIStateStore, type UIState } from "../../src/game/modules/ui/state/UIStateStore";
+import { ElementTree } from "../../src/game/modules/ui/tree/ElementTree";
+import type { OwnedMotion } from "../../src/game/modules/ui/types/OwnedMotion";
+
+interface Beat {
+  number: number;
+}
+
+interface Write {
+  id: string;
+  picture: string | undefined;
+  from: string;
+  instant: boolean;
+  bends: boolean;
+  beat: number | undefined;
+  finish: () => void;
+}
+
+const pictureOf = (events: readonly { assets?: string[] }[]): string => events.at(-1)?.assets?.join(" ") ?? "";
+
+function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState = {}, prefix = "e") {
+  const program = { styleImages } as unknown as SparkProgram;
+  const store = new UIStateStore();
+  store.state = state;
+  const tree = new ElementTree(
+    {
+      nodePath: (node) => (node as { path?: string }).path,
+      isSlotPath: () => false,
+      isMarked: () => false,
+    },
+    { marks: () => false },
+    () => false,
+  );
+  const writes: Write[] = [];
+  const restored: { id: string; picture: string }[] = [];
+  const motions: OwnedMotion[] = [];
+  const samples: { ids: string[]; answer: (values: Record<string, string>) => void }[] = [];
+  const now = {
+    beat: undefined as Beat | undefined,
+    bending: [] as Element[],
+    marks: new Map<string, boolean>(),
+    showing: new Map<string, number>(),
+    presence: undefined as StyleBend<Beat> | undefined,
+  };
+  const image: StylePictureChannel = {
+    recorded: (_previous, sequence) => sequence.map(({ control, assets, speaker }) => ({ control, assets, speaker })),
+    shownIn: (events) => (pictureOf(events) ? { assets: [pictureOf(events)] } : undefined),
+    restoreOn: async (_target, element, shows) => {
+      restored.push({ id: element.id, picture: pictureOf(shows ?? []) });
+    },
+    writeStyle: (_target, element, picture, before, instant, bends, _departing, beat) =>
+      new Promise((finish) => {
+        writes.push({ id: element.id, picture, from: pictureOf(before), instant, bends, beat, finish });
+      }),
+  };
+  const styles = new StyleImageController<Beat>(
+    store,
+    tree,
+    { refilledElement: (cleared) => [...cleared] },
+    {
+      program: () => program,
+      context: () => undefined,
+      replaying: () => false,
+      image: () => image,
+      beat: () => now.beat,
+      moving: () => true,
+      attached: (element) => tree.findElementById(element.id) === element,
+      leaving: () => false,
+      keepsLook: () => false,
+      ownsPresence: (bend) => now.presence === bend,
+      pictureEmptied: () => false,
+      showingClaims: () => now.showing,
+      own: (_beat, motion) => motions.push(motion),
+      noteBending: (elements) => now.bending.push(...elements),
+      markHolder: (element, marks) => now.marks.set(element.id, marks),
+      sample: (ids) => new Promise((answer) => samples.push({ ids, answer })),
+    },
+  );
+  const root = tree.create(null, prefix, "div", "");
+  tree.root = root;
+  const holder = (name: string) => {
+    const element = tree.create(root, `${prefix}-${name}-${root.nextChildIndex(name)}`, "div", name);
+    tree.create(element, `${element.id}-image`, "div", "image");
+    tree.notePath(element, { path: `/${name}` } as never, "main");
+    return element;
+  };
+  const report = (element: Element, picture: string) => {
+    styles.receiveStyleImage({ element: element.id, image: picture });
+    writes.at(-1)?.finish();
+  };
+  const bend = (number: number) => {
+    const beat = { number };
+    now.beat = beat;
+    const composition = { bending: now.bending.splice(0) };
+    expect(styles.registerStyleBends(beat, composition, "move")).toBe(true);
+    const motion = motions.at(-1)!;
+    const started = motion.start();
+    return { motion, started, sample: samples.at(-1)! };
+  };
+  const answered = () => new Promise((resolve) => setImmediate(resolve));
+  return { store, tree, root, styles, holder, report, bend, answered, now, writes, restored, motions, samples };
+}
+
+describe("a style whose picture depends on what the screen shows, the line's variant or its speaker", () => {
+  test.each([
+    ["showing", (t: ReturnType<typeof controllerOf>, on: boolean) => (t.now.showing = new Map(on ? [["menu", 1]] : []))],
+    ["variant", (t: ReturnType<typeof controllerOf>, on: boolean) => (t.store.state.line = on ? { variant: "menu" } : {})],
+    ["speaker", (t: ReturnType<typeof controllerOf>, on: boolean) => (t.store.state.line = on ? { speaker: "menu" } : {})],
+  ] as const)("`@%s` bends its holder when it starts matching and back when it stops", async (kind, set) => {
+    const t = controllerOf({ box: { [kind]: ["menu"] }, plain: { always: true } });
+    const box = t.holder("box");
+    const plain = t.holder("plain");
+    t.report(box, "calm");
+    t.report(plain, "still");
+    expect(t.styles.noteStyleConditions()).toEqual([]);
+
+    set(t, true);
+    expect(t.styles.noteStyleConditions()).toEqual([box]);
+    expect(t.store.state.styleConditions).toEqual({ [`${kind}:menu`]: true });
+    const first = t.bend(1);
+    expect(first.sample.ids).toEqual([box.id]);
+    first.sample.answer({ [box.id]: "glad" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ id: box.id, picture: "glad", from: "calm", instant: false, bends: true, beat: 1 });
+    expect(t.store.state.styleImage?.[box.id]).toMatchObject({ wrote: "glad" });
+    t.writes.at(-1)!.finish();
+    await first.started;
+    first.motion.finish();
+
+    set(t, false);
+    expect(t.styles.noteStyleConditions()).toEqual([box]);
+    const second = t.bend(2);
+    second.sample.answer({ [box.id]: "calm" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ id: box.id, picture: "calm", from: "glad", instant: false, bends: true, beat: 2 });
+    expect(t.writes.filter(({ id }) => id === plain.id)).toHaveLength(1);
+    expect(t.styles.noteStyleConditions()).toEqual([]);
+  });
+
+  test("a picture an instruction wrote is held until the condition of its style changes", () => {
+    const t = controllerOf({ box: { variant: ["left"] } });
+    const box = t.holder("box");
+    t.report(box, "calm");
+    t.styles.holdStyleImageElements([box], [{ control: "show", assets: ["written"], speaker: "" }]);
+    const before = t.writes.length;
+    t.report(box, "calm");
+    expect(t.writes).toHaveLength(before);
+    expect(t.store.state.styleImage?.[box.id]).toMatchObject({ held: true });
+
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
+    expect(t.store.state.styleImage?.[box.id]).toMatchObject({ due: true });
+    expect(t.store.state.styleImage?.[box.id]).not.toHaveProperty("held");
+    t.report(box, "calm");
+    expect(t.writes.at(-1)).toMatchObject({ picture: "calm", from: "written" });
+  });
+});
+
+describe("a bend another one interrupts", () => {
+  const bending = () => {
+    const t = controllerOf({ box: { variant: ["left", "right"] } });
+    const box = t.holder("box");
+    t.report(box, "calm");
+    t.styles.noteStyleConditions();
+    const turn = (number: number, variant: string) => {
+      t.store.state.line = { variant };
+      t.styles.noteStyleConditions();
+      return t.bend(number);
+    };
+    return { ...t, box, turn };
+  };
+
+  test("draws its last picture whole when it settles, and the next bend starts from that picture", async () => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    first.sample.answer({ [t.box.id]: "lefty" });
+    await t.answered();
+    expect(t.restored).toEqual([]);
+
+    first.motion.settle();
+    expect(t.restored).toEqual([{ id: t.box.id, picture: "lefty" }]);
+    const second = t.turn(2, "right");
+    second.sample.answer({ [t.box.id]: "righty" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "righty", from: "lefty", instant: false, bends: true, beat: 2 });
+    second.motion.settle();
+    expect(t.restored).toEqual([
+      { id: t.box.id, picture: "lefty" },
+      { id: t.box.id, picture: "righty" },
+    ]);
+  });
+
+  test("writes a picture the page answers late at once, without a bend", async () => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    first.motion.settle();
+    const second = t.turn(2, "right");
+    first.sample.answer({ [t.box.id]: "lefty" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", instant: true, bends: false });
+    second.sample.answer({ [t.box.id]: "righty" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "righty", from: "lefty", instant: false, bends: true });
+  });
+
+  test("keeps a report that arrives while it waits, and plays it only when the page answers nothing", async () => {
+    const t = bending();
+    const first = t.turn(1, "left");
+    const before = t.writes.length;
+    t.styles.receiveStyleImage({ element: t.box.id, image: "lefty" });
+    expect(t.writes).toHaveLength(before);
+    first.sample.answer({});
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm", bends: true });
+  });
+});
+
+describe("a checkpoint in the middle of a bend", () => {
+  const STYLES = { box: { variant: ["left"], presence: ["initial" as const, "show" as const] } };
+
+  test("holds the picture the bend is on its way to, and restores it on the element at the same place", async () => {
+    const t = controllerOf(STYLES);
+    const box = t.holder("box");
+    t.report(box, "calm");
+    t.styles.noteStyleConditions();
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
+    t.bend(1).sample.answer({ [box.id]: "lefty" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", bends: true });
+    const saved = structuredClone(t.store.saved());
+    expect(saved.styleImage?.[box.id]).toMatchObject({ at: "main/box@0", wrote: "lefty" });
+
+    const after = controllerOf(STYLES, saved, "f");
+    const drawnAgain = after.holder("box");
+    after.styles.adoptStyleImageRecords();
+    await Promise.all(after.styles.restoreStyleImages());
+    after.styles.noteRestoredStyleImages();
+    expect(after.restored).toEqual([{ id: drawnAgain.id, picture: "lefty" }]);
+    expect(Object.keys(after.store.state.styleImage ?? {})).toEqual([drawnAgain.id]);
+    after.report(drawnAgain, "lefty");
+    expect(after.writes).toEqual([]);
+    after.report(drawnAgain, "calm");
+    expect(after.writes.at(-1)).toMatchObject({ picture: "calm", from: "lefty" });
+  });
+
+  test("leaves out the picture an arriving element only passes through", async () => {
+    const t = controllerOf(STYLES);
+    const box = t.holder("box");
+    const bend = t.styles.presenceBend([box], "show")!;
+    t.now.presence = bend;
+    void t.styles.sampleStyleBend(bend, false, () => true, [box]);
+    t.samples.at(-1)!.answer({ [box.id]: "faint" });
+    await t.answered();
+    expect(t.writes.at(-1)).toMatchObject({ picture: "faint", instant: true });
+    expect(t.store.state.styleImage?.[box.id]).toMatchObject({ wrote: "faint", passing: true });
+    expect(t.store.saved().styleImage).toEqual({});
+  });
+
+  test("puts back the picture it saved on the screen that kept its elements, and ends the bend", async () => {
+    const t = controllerOf(STYLES);
+    const box = t.holder("box");
+    t.report(box, "calm");
+    t.styles.noteStyleConditions();
+    const saved = t.store.styleImageRecords();
+    t.store.state.line = { variant: "left" };
+    t.styles.noteStyleConditions();
+    const running = t.bend(1);
+    running.sample.answer({ [box.id]: "lefty" });
+    await t.answered();
+
+    t.styles.connected();
+    t.styles.keepStyleImageRecords(saved);
+    expect(t.restored).toEqual([{ id: box.id, picture: "calm" }]);
+    expect(t.store.styleImageRecords()).toEqual(saved);
+    t.report(box, "lefty");
+    expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm" });
+  });
+});
+
+describe("the mark on an element whose style gives a picture", () => {
+  test("follows a sibling rule as an element moves, and takes the picture off with the mark", () => {
+    const t = controllerOf({ "lamp + box": { always: true } });
+    const lamp = t.holder("lamp");
+    const box = t.holder("box");
+    expect(t.styles.styleMatchesSiblings()).toBe(true);
+    expect(t.styles.markStyleImage(box)).toBe(true);
+    expect(t.styles.markStyleImage(lamp)).toBe(false);
+    t.report(box, "lit");
+    t.root.moveChildBefore(box, lamp);
+    t.styles.remarkStyleImages(t.root.children);
+    expect([...t.now.marks]).toEqual([[box.id, false]]);
+    expect(t.writes.at(-1)).toMatchObject({ id: box.id, picture: undefined, from: "lit" });
+    expect(t.store.state.styleImage).toEqual({});
+  });
+});
