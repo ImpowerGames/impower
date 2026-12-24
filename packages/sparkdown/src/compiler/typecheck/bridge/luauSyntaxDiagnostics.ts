@@ -82,12 +82,12 @@ export function luauSyntaxDiagnostics(
       const start = missingDo ? placeOf(missingDo.from) : documentPosition(unit, syntaxError.location.begin);
       const written = missingDo ? placeOf(missingDo.to) : documentPosition(unit, syntaxError.location.end);
       const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
-      if (!missingDo && isSparkdownSyntax(end)) continue;
+      if (missingDo ? !pureLuau && inStoryStore(placeOf(missingDo.loop)) : isSparkdownSyntax(end)) continue;
       const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
       const stoppedAt = syntaxError.pastChunkEnd;
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
-        if (inStoryStore(start)) continue;
+        if (!missingDo && inStoryStore(start)) continue;
         if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
         const owned = missingDo || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
         if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;

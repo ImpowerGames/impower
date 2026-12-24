@@ -324,14 +324,14 @@ export class LuauParserState {
     return false;
   }
 
-  expectLoopDo(loop: "for loop" | "while loop"): boolean {
+  expectLoopDo(loop: "for loop" | "while loop", keyword: Token): boolean {
     const at = this.current();
     if (this.expectAndConsume("do", loop)) return true;
     const error = this.errors[this.errors.length - 1];
     if (error?.location.equals(at.location)) {
       delete error.sparkdown;
       const to = at.kind === "sparkdown" ? at.from + firstLexeme(at).length : at.to;
-      error.missingDo = { from: at.from, to };
+      error.missingDo = { loop: keyword.from, from: at.from, to };
       if (at.kind === "sparkdown" || (at.kind === "break" && at.text)) {
         error.location = new Location(this.ctx.index.position(at.from), this.ctx.index.position(to));
         error.message = error.message.replace(/<eof>$/, () => `'${at.text}'`);

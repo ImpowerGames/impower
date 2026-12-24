@@ -392,15 +392,26 @@ describe("a loop with no `do` is never without an error, whatever its body begin
   ];
   const STRING_BODIES = ['"{a}"', '"hi {k}"', "'{a}'", "`{a}`", "[[{a}]]", 'f "{a}"', 'f("{a}")', 'x = "{a}"', '"{cycle | a | b end}"', "`{cycle | a | b end}`"];
 
-  test.each(HOLDERS)("in %s", (_, before, after) => {
-    const silent: string[] = [];
-    const bodies = [...LUAU_BODIES, ...STORY_BODIES, ...[...MISREAD_BODIES, ...STRING_BODIES].map((line) => [line])];
-    for (const [index, body] of bodies.entries()) {
-      const header = LOOPS[index % LOOPS.length]!;
-      const text = [...before, `  ${header}`, ...body.map((line) => `    ${line}`), "  end", ...after, ""].join("\n");
-      if (syntaxErrors(text).length === 0) silent.push(body.join(" "));
-    }
-    expect(silent).toEqual([]);
+  const missingDos = (errors: string[]) => errors.filter((error) => error.includes("Expected 'do' when parsing"));
+  const held = ([, before, after]: (typeof HOLDERS)[number], loop: string[]) => syntaxErrors([...before, ...loop, ...after, ""].join("\n"));
+  const ANOTHER_FAULT = new Set(["scene next", "choose * a end", ...MISREAD_BODIES]);
+
+  describe.each(HOLDERS)("in %s", (...holder) => {
+    test("a body on the next line gives the missing `do` as often as in a plain function", () => {
+      const bodies = [...LUAU_BODIES, ...STORY_BODIES, ...[...MISREAD_BODIES, ...STRING_BODIES].map((line) => [line])];
+      const wrong: string[] = [];
+      for (const [index, body] of bodies.entries()) {
+        const loop = [`  ${LOOPS[index % LOOPS.length]}`, ...body.map((line) => `    ${line}`), "  end"];
+        const errors = held(holder, loop);
+        const right = ANOTHER_FAULT.has(body.join(" ")) || missingDos(errors).length === missingDos(syntaxErrors(placed(...loop))).length;
+        if (!right || errors.length === 0) wrong.push(`${body.join(" ")}: ${errors.join(", ")}`);
+      }
+      expect(wrong).toEqual([]);
+    });
+
+    test.each(["layout l", "screen s", "component c", "-> next", "::a::"])("`%s` on the header's line gives it once", (body) => {
+      for (const header of LOOPS) expect(missingDos(held(holder, [`  ${header} ${body} end`])), header).toHaveLength(1);
+    });
   });
 
   test("inside a closure and a scene", () => {

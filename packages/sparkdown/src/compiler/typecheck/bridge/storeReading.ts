@@ -78,7 +78,7 @@ function storeErrors(store: SyntaxNodeLike, documentText: string, read: ReadText
   while (statement.parent) statement = statement.parent;
   const cut = unclosedIslandEnd(store, documentText) !== undefined;
   const errors = reading.errors.filter((error) => {
-    const from = luauPositionOffset(error.location.begin, documentText, cache);
+    const from = error.missingDo?.loop ?? luauPositionOffset(error.location.begin, documentText, cache);
     if (!cut && !error.missingDo && holdsDoubleQuotedInterpolation(statement, from, luauPositionOffset(error.location.end, documentText, cache))) return false;
     if (story && from >= store.to) return true;
     const owner = storyStoreOf(nodeAt(statement, from, from < store.to ? 1 : -1), read);
