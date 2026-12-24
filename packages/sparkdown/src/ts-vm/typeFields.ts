@@ -3,8 +3,8 @@ import { BoolValue, NullValue, ObjectValue, StringValue, type AbstractValue } fr
 type Entries = Map<string, AbstractValue>;
 type Written = (table: ObjectValue) => void;
 
-const DEFINE_MARKER = "__define";
-const DEFINE_PARENT_MARKER = "__defineParent";
+export const DEFINE_MARKER = "__define";
+export const DEFINE_PARENT_MARKER = "__defineParent";
 const INDEX_MARKER = "__index";
 const UNDECLARED = "__undeclared";
 const DISPLACED_FIELDS = "__displacedFields";
@@ -13,9 +13,9 @@ const RESTATED_FIELDS = "__restatedFields";
 const metaEntry = (table: ObjectValue, key: string): AbstractValue | undefined =>
   (table.metatable?.value as Entries | null | undefined)?.get(key);
 
-const metaText = (table: ObjectValue, key: string): string | undefined => {
+export const metaText = (table: ObjectValue, key: string): string | null => {
   const entry = metaEntry(table, key);
-  return entry instanceof StringValue ? entry.value ?? undefined : undefined;
+  return entry instanceof StringValue ? entry.value : null;
 };
 
 const changeMeta = (
@@ -67,7 +67,7 @@ export const isMemberNamed = (
 export const isDeclaredUnder = (type: ObjectValue, value: unknown, key: string): value is ObjectValue => {
   if (!(value instanceof ObjectValue) || metaText(value, DEFINE_MARKER) !== key) return false;
   const declaredType = metaText(value, DEFINE_PARENT_MARKER);
-  return declaredType !== undefined && declaredType === metaText(type, DEFINE_MARKER);
+  return declaredType !== null && declaredType === metaText(type, DEFINE_MARKER);
 };
 
 export const holdsMember = (type: ObjectValue, key: string): boolean =>
