@@ -761,7 +761,7 @@ describe("SceneAssetPredictor", () => {
       isSceneLoadPinned: () => false,
       shown: () => undefined,
       showing: () => [],
-      queuedLines: () => [],
+      queuedBeats: () => [],
       inCast: () => undefined,
       stylePictures: () => [],
       getFraming: () => undefined,
@@ -917,7 +917,7 @@ describe("SceneAssetPredictor", () => {
       shown: (target) =>
         target === "backdrop" ? { assets: ["already_on_screen"] } : undefined,
       showing: () => [],
-      queuedLines: () => [],
+      queuedBeats: () => [],
       inCast: () => undefined,
       stylePictures: () => [{ target: "textbox", picture: "frame_svg" }],
       getFraming: (name) =>

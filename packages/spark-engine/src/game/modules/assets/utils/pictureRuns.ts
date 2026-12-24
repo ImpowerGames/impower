@@ -1,30 +1,27 @@
-import {
-  type SceneBeat,
-  type SceneImageWrite,
-} from "@impower/sparkdown/src/compiler/types";
+import { type SceneImageWrite } from "@impower/sparkdown/src/compiler/types";
+import { type LineBeat } from "./loadingBeats";
 
 export interface PictureBefore {
   assets: string[];
   morph?: string;
 }
 
-export interface CastPicture {
-  owner: string;
-  shown?: PictureBefore;
+export interface CastPictures {
+  ownerOf(asset: string): string;
+  shown: ReadonlyMap<string, PictureBefore | undefined>;
 }
 
 export interface PicturesShown {
   shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
-  inCast(target: string, asset: string): CastPicture | undefined;
+  inCast(target: string): CastPictures | undefined;
 }
 
 export interface PictureRun {
   target: string;
-  owner?: string;
   assets: string[];
   speaker?: string;
   morph?: string;
-  before?: readonly PictureBefore[];
+  before?: readonly (PictureBefore | undefined)[];
   distance: number;
   scope: Scope;
   framings: string[];
@@ -32,7 +29,8 @@ export interface PictureRun {
 }
 
 export interface PredictedBeat {
-  beat: SceneBeat;
+  beat: LineBeat;
+  scope: Scope;
   distance: number;
   next?: boolean;
 }
@@ -40,7 +38,7 @@ export interface PredictedBeat {
 const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((name, index) => name === b[index]);
 
-type Scope = readonly (readonly [number, number])[];
+export type Scope = readonly (readonly [number, number])[];
 
 export const within = (inner: Scope, outer: Scope): boolean =>
   outer.length <= inner.length &&
@@ -103,11 +101,66 @@ function recordFramingsAndEffects(
   }
 }
 
-function picturesBefore(touched: readonly PictureRun[], scope: Scope, cast: CastPicture | undefined): PictureBefore[] {
-  const written = cast ? touched.filter((run) => run.distance > 0 && run.owner === cast.owner) : touched;
-  const replaced = written.some((run) => within(scope, run.scope));
-  const before = cast?.shown && !replaced ? [cast.shown, ...written] : written;
-  return before.map(({ assets, morph }) => ({ assets, morph }));
+const samePicture = (a: PictureBefore, b: PictureBefore) => a.morph === b.morph && same(a.assets, b.assets);
+
+interface Standing {
+  picture?: PictureBefore;
+  scope: Scope;
+}
+
+class PicturesStanding {
+  protected readonly _pictures: PicturesShown;
+
+  protected readonly _targets = new Map<string, { ownerOf: (asset: string) => string; owners: Map<string, Standing[]> }>();
+
+  protected readonly _hidden: { owner: string; scope: Scope }[] = [];
+
+  constructor(pictures: PicturesShown) {
+    this._pictures = pictures;
+  }
+
+  protected at(target: string) {
+    let held = this._targets.get(target);
+    if (!held) {
+      const cast = this._pictures.inCast(target);
+      const shown = cast?.shown ?? new Map([["", this._pictures.shown(target)]]);
+      const owners = new Map([...shown].map(([owner, picture]) => [owner, [{ picture, scope: [] }] as Standing[]]));
+      held = { ownerOf: cast?.ownerOf ?? (() => ""), owners };
+      this._targets.set(target, held);
+      if (cast) {
+        for (const { owner, scope } of this._hidden) {
+          this.empty(owners, owner, scope);
+        }
+      }
+    }
+    return held;
+  }
+
+  protected empty(owners: Map<string, Standing[]>, owner: string, scope: Scope): void {
+    const standing = owners.get(owner);
+    if (standing) {
+      owners.set(owner, [...standing.filter((run) => !within(run.scope, scope)), { scope }]);
+    }
+  }
+
+  hide(target: string, scope: Scope): void {
+    const { owners } = this.at(target);
+    for (const owner of owners.keys()) {
+      this.empty(owners, owner, scope);
+    }
+    for (const held of this._targets.values()) {
+      this.empty(held.owners, target, scope);
+    }
+    this._hidden.push({ owner: target, scope });
+  }
+
+  show(target: string, { assets, morph }: PictureBefore, scope: Scope): (PictureBefore | undefined)[] {
+    const { ownerOf, owners } = this.at(target);
+    const owner = ownerOf(assets[0]!);
+    const standing = owners.get(owner) ?? [{ scope: [] }];
+    owners.set(owner, [...standing.filter((run) => !within(run.scope, scope)), { picture: { assets, morph }, scope }]);
+    return standing.map(({ picture }) => picture);
+  }
 }
 
 export function pictureRuns(
@@ -118,6 +171,7 @@ export function pictureRuns(
   const runs: PictureRun[] = [];
   const open = new Map<string, PictureRun[]>();
   const seeded = new Set<string>();
+  const standing = new PicturesStanding(pictures);
   const seed = (target: string) => {
     if (seeded.has(target)) {
       return;
@@ -138,36 +192,34 @@ export function pictureRuns(
       open.set(target, [run]);
     }
   };
-  for (const { beat, distance, next } of beats) {
-    const scope = beat.scope ?? [];
+  for (const { beat, scope, distance, next } of beats) {
     for (const write of beat.writes ?? []) {
       const target = write.target ?? fallback;
       if (!target) {
         continue;
       }
       seed(target);
-      const standing = open.get(target) ?? [];
+      const shown = open.get(target) ?? [];
       if (write.hide) {
-        applyHideWrite(target, standing, scope, write, open);
+        standing.hide(target, scope);
+        applyHideWrite(target, shown, scope, write, open);
         continue;
       }
-      let touched = standing.filter((run) => reachable(run.scope, scope));
+      let touched = shown.filter((run) => reachable(run.scope, scope));
       if (write.image?.length) {
         const image = write.image;
-        const kept = touched.find(
-          (run) => run.morph === write.morph && same(run.assets, image),
-        );
-        if (kept) {
+        const picture = { assets: image, morph: write.morph };
+        const kept = touched.find((run) => samePicture(run, picture));
+        const before = write.animate ? [] : standing.show(target, picture, scope);
+        const changed = before.filter((shown) => shown && !samePicture(shown, picture));
+        if (kept && !(next && changed.length > 0)) {
           touched = [kept];
         } else {
-          const changes = next && !write.animate;
-          const cast = changes ? pictures.inCast(target, image[0]!) : undefined;
           const run: PictureRun = {
             target,
-            owner: cast?.owner,
             assets: image,
             morph: write.morph,
-            before: changes ? picturesBefore(touched, scope, cast) : [],
+            before: !next ? [] : kept ? changed : before,
             distance,
             scope,
             framings: [],
@@ -176,8 +228,8 @@ export function pictureRuns(
           runs.push(run);
           open.set(target, [
             ...(write.animate
-              ? standing
-              : standing.filter((run) => !within(run.scope, scope))),
+              ? shown
+              : shown.filter((run) => !within(run.scope, scope))),
             run,
           ]);
           touched = [run];

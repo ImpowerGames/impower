@@ -117,8 +117,8 @@ export class AssetModule extends Module<
       isSceneLoadPinned: (flow) => self._pins.isSceneLoaded(flow),
       shown: (target) => self._game.module.ui.image.shown(target),
       showing: () => self._game.module.ui.image.showing(),
-      queuedLines: () => self.queuedLines(),
-      inCast: (target, asset) => self._game.module.ui.casts.standing(target, asset),
+      queuedBeats: () => self._game.module.interpreter.queuedBeats,
+      inCast: (target) => self._game.module.ui.casts.standing(target),
       stylePictures: () => self._game.module.ui.stylePictures(),
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),
@@ -173,16 +173,6 @@ export class AssetModule extends Module<
     return typeof standing === "number" && this._game.sceneOf(standing) === scene
       ? standing
       : null;
-  }
-
-  protected queuedLines(): { uri: string; line: number }[] {
-    return this._game.module.interpreter.queuedBeats.flatMap(({ source }) => {
-      if (!source) {
-        return [];
-      }
-      const { uri, range } = this._game.getDocumentLocation(source);
-      return [{ uri, line: range.start.line }];
-    });
   }
 
   resolveImageItems(names: Iterable<string>): AssetItem[] {

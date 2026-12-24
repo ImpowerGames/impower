@@ -31,6 +31,11 @@ export interface PictureShown {
   morph?: string;
 }
 
+export interface CastPictures {
+  ownerOf(asset: string): string;
+  shown: ReadonlyMap<string, PictureShown | undefined>;
+}
+
 export interface StylePictureHolder {
   target: string;
   shown: PictureShown | undefined;

@@ -8,6 +8,7 @@ import {
   type SceneImageWrite,
 } from "@impower/sparkdown/src/compiler/types";
 import { type ImageInstruction } from "../../../core/types/Instruction";
+import { type Instructions } from "../../../core/types/Instructions";
 import type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";
 import { type AssetItemResolver, type PredictedMedia } from "../resolve/AssetItemResolver";
 import { type AssetItem } from "../types/AssetItem";
@@ -23,12 +24,12 @@ import {
   pictureRuns,
   reachable,
   within,
-  type CastPicture,
+  type CastPictures,
   type PictureBefore,
   type PictureRun,
   type PredictedBeat,
 } from "../utils/pictureRuns";
-import { beatIndexIn, beatsReadAhead, predictedBeats } from "../utils/predictedBeats";
+import { beatIndexIn, beatOf, predictedBeats } from "../utils/predictedBeats";
 
 const MAX_PREDICTED_FLOWS = 16;
 
@@ -40,10 +41,10 @@ export interface PicturePreviewPort {
   readonly context: object;
   readonly layerFallback: string | undefined;
   isSceneLoadPinned(flow: string): boolean;
-  queuedLines(): readonly { uri: string; line: number }[];
+  queuedBeats(): readonly Instructions[];
   shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
   showing(): readonly { target: string; content: DrawAheadPicture["content"]; at?: string }[];
-  inCast(target: string, asset: string): CastPicture | undefined;
+  inCast(target: string): CastPictures | undefined;
   stylePictures(): readonly { target: string; picture: string; before?: readonly PictureBefore[] }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
@@ -108,10 +109,6 @@ export class SceneAssetPredictor {
     return beatIndexIn(beats, this._port.locator, address);
   }
 
-  protected readAhead(): SceneBeat[] {
-    return beatsReadAhead(this._port.program.sceneAssets, this._port.locator, this._port.queuedLines());
-  }
-
   predictFrom(
     flow: string,
     address: ProgramAddress | null | undefined,
@@ -123,7 +120,7 @@ export class SceneAssetPredictor {
       flow,
       this.beatIndexFor(flow, address) + (inclusive ? 0 : 1),
       this._resolver.config.predict_distance,
-      this.readAhead(),
+      this._port.queuedBeats().map(beatOf),
     );
     const priorities = [1, 2, 3] as const;
     return itemsByLine([next, scene, successors], (beats) =>
@@ -212,52 +209,39 @@ export class SceneAssetPredictor {
     const path = beats[at]?.scope ?? [];
     const ahead: PredictedBeat[] = [];
     let counted = 0;
-    const read = this.readAhead();
-    const readPath = read.find(showsText)?.scope ?? [];
-    for (const beat of read) {
+    for (const beat of this._port.queuedBeats().map(beatOf)) {
       if (counted >= reach) {
         break;
       }
-      ahead.push({ beat, distance: counted + 1, next: counted === 0 && within(readPath, beat.scope ?? []) });
+      ahead.push({ beat, scope: [], distance: counted + 1, next: counted === 0 });
       if (showsText(beat)) {
         counted += 1;
       }
     }
     for (let i = at + 1; i < beats.length && counted < reach; i++) {
       const beat = beats[i]!;
-      if (scope && !reachable(beat.scope ?? [], scope)) {
+      const own = beat.scope ?? [];
+      if (scope && !reachable(own, scope)) {
         continue;
       }
-      ahead.push({ beat, distance: counted + 1, next: counted === 0 && within(path, beat.scope ?? []) });
+      const certain = within(path, own);
+      ahead.push({ beat, scope: certain ? [] : own, distance: counted + 1, next: certain && counted === 0 });
       if (showsText(beat)) {
         counted += 1;
       }
     }
     const routes =
       distance !== 0 && counted < reach
-        ? this.loadedSuccessorRoutes(flow, reach - counted, counted + 1)
+        ? this.loadedSuccessorRoutes(flow, reach - counted, counted + 1, counted === 0)
         : [];
     if (routes.length === 0) {
       return pictureRuns(ahead, this._port, fallback);
     }
     const runs: PictureRun[] = [];
     for (const route of routes) {
-      const onward = counted === 0 ? this.withNextLine(flow, route) : route;
-      runs.push(...pictureRuns([...ahead, ...onward], this._port, fallback));
+      runs.push(...pictureRuns([...ahead, ...route], this._port, fallback));
     }
     return runs;
-  }
-
-  protected withNextLine(flow: string, route: readonly PredictedBeat[]): readonly PredictedBeat[] {
-    const { loads: loaded = [], successors = [] } = this._port.program.sceneAssets?.[flow] ?? {};
-    if (new Set([...loaded, ...successors]).size !== 1) {
-      return route;
-    }
-    const line = route.findIndex(({ beat }) => showsText(beat));
-    return route.map((ahead, index) => ({
-      ...ahead,
-      next: (line < 0 || index <= line) && within([], ahead.beat.scope ?? []),
-    }));
   }
 
   mergeDrawAheadRuns(runs: readonly PictureRun[]): DrawAheadPicture[] {
@@ -306,22 +290,26 @@ export class SceneAssetPredictor {
     left: number,
     start: number,
     limit: number,
+    follows: boolean,
   ): { beats: PredictedBeat[]; rest: number; covered: number } {
     const beats: PredictedBeat[] = [];
     const order = shownIndex(nextEntry.beats);
     let rest = left;
     let covered = 0;
+    let next = follows;
     for (let j = 0; j < nextEntry.beats.length; j++) {
       const beat = nextEntry.beats[j]!;
       if (rest <= 0 || (limit > 0 && covered >= limit)) {
         break;
       }
-      beats.push({ beat, distance: start + order[j]! });
+      const scope = beat.scope ?? [];
+      beats.push({ beat, scope, distance: start + order[j]!, next: next && scope.length === 0 });
       if (loads(beat)) {
         covered += 1;
       }
       if (showsText(beat)) {
         rest -= 1;
+        next = false;
       }
     }
     return { beats, rest, covered };
@@ -331,6 +319,7 @@ export class SceneAssetPredictor {
     flow: string,
     remaining: number,
     offset: number,
+    follows = false,
   ): PredictedBeat[][] {
     const sceneAssets = this._port.program.sceneAssets;
     const entry = sceneAssets?.[flow];
@@ -346,6 +335,7 @@ export class SceneAssetPredictor {
       passed: ReadonlySet<string>,
       left: number,
       start: number,
+      follows: boolean,
     ) => {
       let continued = false;
       for (const next of new Set([...scene.loads, ...scene.successors])) {
@@ -362,11 +352,13 @@ export class SceneAssetPredictor {
         }
         flowsVisited++;
         continued = true;
+        const only = follows && new Set(scene.successors).size === 1 && scene.successors[0] === next;
         const slice = this.collectSceneSuccessorSlice(
           nextEntry,
           left,
           start,
           limit,
+          only,
         );
         const through = [...route, ...slice.beats];
         if (slice.rest > 0 && (limit === 0 || slice.covered < limit)) {
@@ -376,6 +368,7 @@ export class SceneAssetPredictor {
             new Set([...passed, next]),
             slice.rest,
             start + shownCount(nextEntry.beats),
+            only && shownCount(nextEntry.beats) === 0,
           );
         } else {
           routes.push(through);
@@ -385,7 +378,7 @@ export class SceneAssetPredictor {
         routes.push(route);
       }
     };
-    walk(entry, [], new Set([flow]), remaining, offset);
+    walk(entry, [], new Set([flow]), remaining, offset, follows);
     return routes;
   }
 

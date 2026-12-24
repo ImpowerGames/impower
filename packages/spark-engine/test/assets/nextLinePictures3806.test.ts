@@ -168,15 +168,42 @@ end
     expect(listed[0]).toEqual(listed[1]);
   });
 
+  it("from every picture that may stand there, when a condition hides it or shows the same picture", async () => {
+    for (const write of ["hide portrait", "show portrait mia:face.smile"]) {
+      const listed: any[][] = [];
+      for (const flag of [false, true]) {
+        const t = await play(`store flag = ${flag}
+
+${MORPH}
+scene start
+  [[show portrait mia]]
+  Line one.
+  if flag then
+    [[${write}]]
+  end
+  [[show portrait mia:face.smile]]
+  Line two.
+end
+`, MIA);
+        await t.lines(1);
+        const list = t.changes()[0]!;
+        expect(list).toContainEqual({ distance: 1, ...writes(t.messages(), "portrait").at(-1)! });
+        listed.push(list);
+      }
+      expect(listed[0]).toEqual(listed[1]);
+      expect(listed[0]!.map(({ plays }) => plays.length).sort()).toEqual([0, 1]);
+    }
+  });
+
   it("across the end of a scene, when one loaded scene follows it, and at rest when more than one can", async () => {
-    const story = (end: string) => `define config.assets {
+    const story = (end: string, start: string) => `define config.assets {
   load_distance = 0
   loading_min = 0
 }
 
 ${MORPH}
 scene start
-  [[show portrait mia]]
+${start}  [[show portrait mia]]
   Line one.
 ${end}end
 
@@ -192,8 +219,8 @@ scene Other
   Elsewhere.
 end
 `;
-    const listed = async (end: string) => {
-      const t = await play(story(end), [...MIA, image("hall")]);
+    const listed = async (end: string, start = "") => {
+      const t = await play(story(end, start), [...MIA, image("hall")]);
       await t.lines(0);
       const id = t.h.game.module.assets.runLoad([{ name: "Later" }]);
       await flushMicrotasks(100);
@@ -209,9 +236,63 @@ end
       { distance: 1, ...single.written },
       { distance: 2, name: "mia", from: [], plays: [] },
     ]);
+    const preloading = await listed("  -> Later\n", "  [[load Other]]\n");
+    expect(preloading.list[0]).toEqual({ distance: 1, ...preloading.written });
+    expect(preloading.written).toEqual(single.written);
     const several = await listed("  choose\n    + (a) On\n      -> Later\n    + (b) Off\n      -> Other\n  end\n");
     expect(several.list.length).toBeGreaterThan(0);
     expect(several.list.flatMap((p) => p.plays)).toEqual([]);
+  });
+
+  it("through a scene with no line of its own, and at rest when that scene can lead to more than one", async () => {
+    const story = (onward: string) => `store flag = true
+
+define config.assets {
+  load_distance = 0
+  loading_min = 0
+}
+
+${MORPH}
+scene start
+  [[show portrait mia]]
+  Line one.
+  -> Between
+end
+
+scene Between
+  [[show backdrop hall]]
+${onward}end
+
+scene Later
+  [[show portrait mia:face.smile]]
+  Line two.
+  [[show backdrop hall]]
+  Line three.
+end
+
+scene Other
+  [[show portrait mia:face.other]]
+  Elsewhere.
+  [[show backdrop hall]]
+  Line three.
+end
+`;
+    const listed = async (onward: string) => {
+      const t = await play(story(onward), [...MIA, image("hall")]);
+      await t.lines(0);
+      t.h.game.module.assets.runLoad(["Between", "Later", "Other"].map((name) => ({ name })));
+      await flushMicrotasks(100);
+      t.h.game.module.assets.onBeatSettled();
+      const list = t.changes().at(-1)!.filter(({ name }) => name !== "hall");
+      await t.lines(1);
+      return { list, written: writes(t.messages(), "portrait")[1]! };
+    };
+    const single = await listed("  -> Later\n");
+    expect(single.written.plays).toEqual([expect.stringMatching(/^change /)]);
+    expect(single.list).toEqual([{ distance: 1, ...single.written }]);
+    const several = await listed("  if flag then\n    -> Later\n  end\n  -> Other\n");
+    expect(several.list.map(({ name }) => name).sort()).toEqual(["mia:face.other", "mia:face.smile"]);
+    expect(several.list.flatMap(({ plays }) => plays)).toEqual([]);
   });
 
   it("and at rest while previewing, where a line shows with no change played", async () => {
@@ -393,6 +474,42 @@ end
     expect(nearest.filter((name, index) => name !== "" && name !== nearest[index - 1])).toEqual(["p2", "p3", "p4", "p5", "p6"]);
   });
 
+  const branches: Record<string, [boolean, string]> = {
+    "before a branch, with a line in the arm not taken": [
+      false,
+      "  [[show portrait p2]]\n  if flag then\n    Not taken.\n  else\n    BUNNY [right]:\n      Right one.\n  end\n",
+    ],
+    "in the arm taken, with a line in the other": [
+      true,
+      "  if flag then\n    [[show portrait p2]]\n  else\n    Not taken.\n  end\n  BUNNY [right]:\n    Right one.\n",
+    ],
+  };
+  for (const [place, [flag, lines]] of Object.entries(branches)) {
+    it(`with the picture the story showed ${place}`, async () => {
+      const story = RUN.replace("scene start", `store flag = ${flag}\n\nscene start`).replace("  BUNNY [right]:\n    [[show portrait p2]]\n    Right one.\n", lines);
+      const t = await play(story, ["p1", "p2", "p3", "p4", "p5", "p6"].map((name) => image(name)));
+      await t.lines(2);
+      expect(t.readAhead()).toBeGreaterThan(1);
+      expect(t.lists()[1]!.map((p) => `${p.content.imageNames}@${p.distance}`).join(" ")).toBe("p2@1 p3@2 p4@3 p5@4 p6@5");
+      const nearest = t
+        .messages()
+        .filter((m) => m?.method === "assets/prefetch" && m.params.priority === 1)
+        .map((m) => m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" "));
+      expect(nearest).toContain("p2");
+    });
+  }
+
+  it("with each picture at the size it reaches before the story replaces it, inside a branch", async () => {
+    const story = RUN.replace("scene start\n", "define framing.close {\n  zoom = 2\n}\n\nstore flag = true\n\nscene start\n  if flag then\n").replace(
+      "  [[show portrait p6]]\n",
+      "  end\n  [[animate portrait to close over 1s]]\n",
+    );
+    const t = await play(story, ["p1", "p2", "p3", "p4", "p5"].map((name) => image(name)));
+    await t.lines(1);
+    expect(t.readAhead()).toBeGreaterThan(1);
+    expect(t.lists()[1]!.map((p) => `${p.content.imageNames}@${p.distance} ${p.zoom}`)).toEqual(["p2@1 1", "p3@2 1", "p4@3 1", "p5@4 2"]);
+  });
+
   it("no further than predict_distance", async () => {
     const t = await play(`define config.assets {
   predict_distance = 2
@@ -462,6 +579,25 @@ end
       expect(written.name).toBe("iris:face.smile");
       expect(written.plays).toHaveLength(clear && lines ? 0 : 1);
       expect(t.changes()[clicks - 1]!.filter(({ distance }) => distance === 1)).toEqual([{ distance: 1, ...written }]);
+    });
+  }
+
+  const directives: Record<string, { lines: string; plays: number; listed: number }> = {
+    "a condition that shows another picture": { lines: "  if flag then\n    [[iris:face.other]]\n  end\n", plays: 1, listed: 2 },
+    "another picture and then another character's": { lines: "  [[iris:face.other]]\n  [[toby]]\n", plays: 1, listed: 1 },
+    "a hide of the target": { lines: "  [[hide portrait]]\n", plays: 0, listed: 1 },
+    "a hide of the character": { lines: "  [[hide iris]]\n", plays: 0, listed: 1 },
+    "a hide of another character": { lines: "  [[hide toby]]\n", plays: 1, listed: 1 },
+  };
+  for (const [name, { lines, plays, listed }] of Object.entries(directives)) {
+    it(`after ${name}`, async () => {
+      const t = await play(`store flag = true\n\n${story("", lines)}`, [image("iris", looks("face", "calm", "smile")), image("toby", looks("face", "calm", "smile"))]);
+      await t.lines(1);
+      const smiles = (changes: ReturnType<typeof described>[]) => changes.filter(({ name }) => name === "iris:face.smile");
+      const written = smiles(writes(t.messages(), "portrait")).at(-1)!;
+      expect(written.plays).toHaveLength(plays);
+      expect(smiles(t.changes()[0]!)).toHaveLength(listed);
+      expect(smiles(t.changes()[0]!)).toContainEqual({ distance: 1, ...written });
     });
   }
 });

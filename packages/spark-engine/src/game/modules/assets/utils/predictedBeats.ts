@@ -6,8 +6,10 @@ import type {
   ProgramAddress,
   ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types";
-import { showsText } from "./loadingBeats";
-import { reachable } from "./pictureRuns";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import type { ImageInstruction } from "../../../core/types/Instruction";
+import type { Instructions } from "../../../core/types/Instructions";
+import { showsText, type LineBeat } from "./loadingBeats";
 
 export function beatIndexIn(
   beats: readonly SceneBeat[],
@@ -42,27 +44,43 @@ export function beatIndexIn(
   return index;
 }
 
-export function beatsReadAhead(
-  sceneAssets: Record<string, SceneAssets> | undefined,
-  locator: ProgramLocator,
-  lines: readonly { uri: string; line: number }[],
-): SceneBeat[] {
-  const read = new Set<SceneBeat>();
-  for (const { uri, line } of lines) {
-    const address = locator.addressAt(uri, line);
-    const beats = sceneAssets?.[locator.sceneAt(address) ?? ""]?.beats ?? [];
-    const last = beatIndexIn(beats, locator, address);
-    let first = last;
-    while (first > 0 && !showsText(beats[first - 1]!)) {
-      first -= 1;
-    }
-    for (const beat of beats.slice(Math.max(0, first), last + 1)) {
-      if (reachable(beat.scope ?? [], beats[last]!.scope ?? [])) {
-        read.add(beat);
-      }
-    }
-  }
-  return [...read];
+const inOrder = ({ image = {}, imageOrder = [] }: Instructions): [string, ImageInstruction][] => {
+  const waiting = new Map(Object.entries(image).map(([target, events]) => [target, [...events]]));
+  const ordered = imageOrder.flatMap((target): [string, ImageInstruction][] => {
+    const event = waiting.get(target)?.shift();
+    return event ? [[target, event]] : [];
+  });
+  return [...ordered, ...[...waiting].flatMap(([target, events]) => events.map((event): [string, ImageInstruction] => [target, event]))];
+};
+
+const namesIn = (assets: readonly string[] | undefined): string[] =>
+  (assets ?? []).flatMap((name) => name.split("+")).filter((name) => name && name !== "none");
+
+export function beatOf(instructions: Instructions): LineBeat {
+  const pictures = inOrder(instructions);
+  const image = [
+    ...pictures.flatMap(([, { control, assets }]) => (control === "hide" ? [] : namesIn(assets))),
+    ...(instructions.cutscene ?? []).map(({ name }) => name),
+  ];
+  const audio = Object.values(instructions.audio ?? {})
+    .flat()
+    .flatMap(({ control, assets }) => (control === "play" || control === "start" || control === "queue" ? namesIn(assets) : []));
+  const layouts = Object.values(instructions.layout ?? {})
+    .flat()
+    .flatMap(({ control, name }) => (control === LayoutVerb.open || control === LayoutVerb.navigate ? [name] : []));
+  return {
+    ...(Object.keys(instructions.text ?? {}).length > 0 ? { text: true } : {}),
+    ...(image.length > 0 ? { image } : {}),
+    ...(audio.length > 0 ? { audio } : {}),
+    ...(layouts.length > 0 ? { layouts } : {}),
+    writes: pictures.map(([target, { control, assets, at, to, using, morph, with: effects }]) => ({
+      target,
+      ...(control === "hide" ? { hide: true } : { image: namesIn(assets), at, to, morph }),
+      ...(control === "animate" ? { animate: true } : {}),
+      using,
+      with: effects?.map(({ name }) => name),
+    })),
+  };
 }
 
 const MAX_PREDICTED_FLOWS = 16;
@@ -104,13 +122,13 @@ function successorBeats(
   return successors;
 }
 
-export interface PredictedBeats {
-  next: SceneBeat[];
-  scene: SceneBeat[];
-  successors: SceneBeat[];
+export interface PredictedBeats<Beat extends LineBeat = SceneBeat> {
+  next: Beat[];
+  scene: Beat[];
+  successors: Beat[];
 }
 
-function nextPictureLine(beats: SceneBeat[]): number {
+function nextPictureLine(beats: LineBeat[]): number {
   const first = beats.findIndex((beat) => beat.image?.length || beat.layouts);
   if (first < 0) {
     return 0;
@@ -119,19 +137,19 @@ function nextPictureLine(beats: SceneBeat[]): number {
   return text < 0 ? beats.length : text + 1;
 }
 
-export function predictedBeats(
+export function predictedBeats<Read extends LineBeat = SceneBeat>(
   sceneAssets: Record<string, SceneAssets> | undefined,
   flow: string,
   start: number,
   distance: number,
-  read: readonly SceneBeat[] = [],
-): PredictedBeats {
+  read: readonly Read[] = [],
+): PredictedBeats<Read | SceneBeat> {
   const entry = sceneAssets?.[flow];
   if (!sceneAssets || !entry) {
     return { next: [], scene: [], successors: [] };
   }
   let remaining = distance === 0 ? Number.POSITIVE_INFINITY : distance;
-  const scene: SceneBeat[] = [];
+  const scene: (Read | SceneBeat)[] = [];
   for (const beat of [...read, ...entry.beats.slice(Math.max(0, start))]) {
     if (remaining <= 0) {
       break;
