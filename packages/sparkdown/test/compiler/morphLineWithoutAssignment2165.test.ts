@@ -179,10 +179,10 @@ describe("no report follows from the line alone (I-2165)", () => {
 
 describe("a morph field set to a variable that has no value yet (I-2165)", () => {
   test("leaves the other mistakes of the morph reported", () => {
-    const reports = reportsOf(`const m = 1 + 1\n${morph("blink", 'method = "bend"', "timing { delay = m; duration = 0 }", ...KEYFRAMES)}`);
+    const reports = reportsOf(`const m = 1 + 1\n${morph("blink", "method = m", "timing { duration = 0 }", ...KEYFRAMES)}`);
     expect(reports).toEqual([
-      [3, "m", expect.stringContaining("A morph needs `delay` before the game starts")],
-      [3, "0", "`duration` must be greater than 0."],
+      [2, "m", expect.stringContaining("A morph needs `method` before the game starts")],
+      [3, "0","`duration` must be greater than 0."],
     ]);
   });
 });
