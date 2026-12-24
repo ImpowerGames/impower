@@ -421,12 +421,15 @@ describe("what stops the drawing ahead of the next line, and what only pauses it
     expect(srcs(t)).toEqual(["/src/emblem.svg", "/src/hall.svg"]);
   });
 
-  test("the next line's batch drops the list", async () => {
+  test.each([
+    ["with a picture", [show("sigil", "emblem", "/src/emblem.svg")]],
+    ["with no picture", []],
+  ])("the next line's batch drops the list, %s", async (_, writes) => {
     const t = await started({ holdRasters: true });
     t.drawAhead(two());
     await advance();
     expect(srcs(t)).toEqual(["/src/emblem.svg"]);
-    t.batch([show("sigil", "emblem", "/src/emblem.svg")], 40);
+    t.batch(writes, 40);
     land(t, 0);
     await advance();
     expect(t.events).toContain("applied");
