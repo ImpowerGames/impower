@@ -40,6 +40,8 @@ const DECLARATIONS = [
   { type: "framing", keyword: "framing", name: "wide", lines: ["define framing.wide {", "  zoom = 1", "}"] },
   { type: "morph", keyword: "morph", name: "blend", lines: ["define morph.blend {", "  duration = 1", "}"] },
   { type: "texteffect", keyword: "texteffect", name: "shake", lines: ["define texteffect.shake {", "  duration = 1", "}"] },
+  { type: "style", keyword: "override", name: "fresh", lines: ["override style.fresh {", '  color = "red"', "}"] },
+  { type: "component", keyword: "replace", name: "fresh", lines: ["replace component fresh {", "  box {", "  }", "}"] },
 ] as const;
 
 type Shape = { position: string; before: string[]; after: string[] };
