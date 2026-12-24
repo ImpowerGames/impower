@@ -27,6 +27,7 @@ import {
   checkOfficialLuau,
   loadOfficialDefinitions,
   type OfficialCheckResult,
+  type OfficialSelector,
   type OfficialType,
   type OfficialTypeFacts,
 } from "../officialCheck";
@@ -715,6 +716,22 @@ function comparedSelectors(t: TypeAssertion): TypeSelector[] {
   );
 }
 
+function absentNameProblems(steps: PortedStep[], where: string): string[] {
+  const sources = JSON.stringify(
+    steps.map((step) => ({ ...step, expect: undefined })),
+  );
+  return steps
+    .flatMap((step) => step.expect)
+    .filter((a) => object(a) && "absent" in a && !(a as TypeAssertion).path)
+    .flatMap((a) =>
+      Object.entries(a)
+        .filter(([key]) => NAMED_SUBJECTS.includes(key))
+        .map(([, name]) => String(name)),
+    )
+    .filter((name) => !sources.includes(name))
+    .map((name) => `${where} says ${name} is absent, but no source names it`);
+}
+
 function unparsedProblems(record: Unparsed, where: string): string[] {
   if (!object(record) || !("defect" in record || "divergence" in record))
     return [`${where} must record a defect or a divergence`];
@@ -1290,6 +1307,7 @@ export function caseProblems(c: PortedCase, manifest: Manifest): string[] {
     );
   if (checks.some((ch) => ch.clearModules) && !c.shareFixture)
     problems.push(`${where} clearModules needs shareFixture`);
+  problems.push(...absentNameProblems(steps, where));
   if (steps.length > 1 && steps.some(isLoad) && !c.shareFixture)
     problems.push(
       `${where} loads definitions between other steps, which only see them with shareFixture`,
@@ -1558,6 +1576,7 @@ function officialFacts(type: CheckedType, what: string): OfficialTypeFacts {
   const facts = (type as Partial<OfficialType>).official;
   if (!facts)
     throw new NotImplemented(`${what}; only the official checker can tell this`);
+  if (facts.pack) throw new Error(`a type pack has no ${what}`);
   return facts;
 }
 
@@ -1573,11 +1592,19 @@ function expectAbsent(result: LuauCheckResult, selector: TypeSelector): void {
       `${JSON.stringify(selector)} is absent only from a table or an extern type`,
     ).toContain(holder.kind);
   }
-  const found = officially(result, "findOptional", "an absent type")(selector);
-  expect(
-    found?.print(),
-    `expected no type for ${JSON.stringify(selector)}`,
-  ).toBeUndefined();
+  const find = officially(result, "findOptional", "an absent type");
+  const wanted: OfficialSelector[] = [selector];
+  const last = path[path.length - 1];
+  if (last && "property" in last)
+    wanted.push({
+      ...whole,
+      path: [...path.slice(0, -1), { writeProperty: last.property }],
+    });
+  for (const each of wanted)
+    expect(
+      find(each)?.print(),
+      `expected no type for ${JSON.stringify(each)}`,
+    ).toBeUndefined();
 }
 
 function runTypeFacts(

@@ -220,6 +220,42 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
       /expected no type for/,
     ],
     [
+      "a property that is there only to write",
+      loading("declare box: { write a: number }", loaded, {
+        global: "box",
+        path: [{ property: "a" }],
+        absent: true,
+      }),
+      /expected no type for .*writeProperty/,
+    ],
+    [
+      "no documentation on a type pack",
+      checking("return 1", { moduleReturn: true, documentation: null }),
+      /a type pack has no documentation/,
+    ],
+    [
+      "a missing module",
+      checking("local n = 1", { type: "n", module: "game/Nope", absent: true }),
+      /no checked module game\/Nope/,
+    ],
+    [
+      "an error of the same kind at another position",
+      expecting("interesting_checked_functions", {
+        error: { at: [2, 12] },
+        code: "CheckedFunctionCallError",
+        fields: { checkedFunctionName: "mixedArgs" },
+      }),
+      /onlyNums/,
+    ],
+    [
+      "an error where none begins",
+      expecting("interesting_checked_functions", {
+        error: { at: [2, 13] },
+        code: "CheckedFunctionCallError",
+      }),
+      /expected an error at 2:13/,
+    ],
+    [
       "an indexer that is there",
       checking("local t: { [string]: string } = {}", {
         type: "t",
@@ -354,6 +390,22 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
       /the level the same type had before the check/,
     );
   });
+});
+
+test("the first of several errors at a position is taken", () => {
+  const twice =
+    (source: string, options?: CheckLuauOptions) => {
+      const result = checkWithOfficialLuau(source, options);
+      const [first] = result.diagnostics;
+      return {
+        ...result,
+        diagnostics: [first!, { ...first!, code: "TypeMismatch" }],
+      };
+    };
+  const at = (code: string) =>
+    checking("local x = missing", { error: { at: [0, 10] }, code });
+  run(at("UnknownSymbol"), twice);
+  expect(() => run(at("TypeMismatch"), twice)).toThrow(/UnknownSymbol/);
 });
 
 describe("path steps only Luau's own checker takes", () => {
@@ -580,10 +632,20 @@ describe("a case that combines the fields wrongly is refused", () => {
     ],
     [asserting({ loaded: true }), /states loaded without a load/],
     [
-      asserting({ type: "x", absent: true, kind: "TableType" }),
+      check({
+        source: "local x",
+        expect: [{ type: "x", absent: true, kind: "TableType" }],
+      }),
       /says the type is absent and also states kind/,
     ],
-    [asserting({ type: "x", absent: false }), /absent must be true/],
+    [
+      check({ source: "local y", expect: [{ type: "z", absent: true }] }),
+      /says z is absent, but no source names it/,
+    ],
+    [
+      check({ source: "local x", expect: [{ type: "x", absent: false }] }),
+      /absent must be true/,
+    ],
     [
       asserting({ typeAt: [0, 0], absent: true }),
       /absent takes one of type, global, globalAlias, alias, exportedAlias/,

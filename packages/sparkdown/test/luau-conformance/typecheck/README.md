@@ -48,7 +48,7 @@ These parts of a case need the official checker. On the TypeScript checker they 
 
 **Facts about a type.**
 
-- `absent: true` states that there is no such binding or alias or, with a `path` that ends in a property or an indexer, that the table or extern type has none. The type that would hold it must exist.
+- `absent: true` states that there is no such binding or alias or, with a `path` that ends in a property or an indexer, that the table or extern type has none. The type that would hold it must exist, a property that can only be written is not absent, and a source of the case must name a binding or alias that is absent, so that a misspelt name does not pass.
 - `documentation` and `bindingDocumentation` are the documentation symbols of the type and of the `type` or `global` binding, and `propertyDocumentation` maps properties to theirs. `null` states that there is none.
 - `definition` gives a function's `module`, `location`, `nameLocation` and `varargLocation` (`null` for none), or an extern type's `module`.
 - `tableState` is `Sealed`, `Unsealed`, `Free` or `Generic`.
