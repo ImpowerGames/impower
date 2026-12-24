@@ -284,8 +284,8 @@ end
         },
         seeded,
       );
-      expect(errorsOf(program).map(([line, message]) => [line, message.split(".")[0]])).toEqual([
-        [4, "Duplicate identifier `game`"],
+      expect(errorsOf(program).map(([line, message]) => [line, message.split(", ")[0]])).toEqual([
+        [4, "Redefinition of `game`"],
       ]);
     },
   );
@@ -367,8 +367,8 @@ end
         true,
       );
       expect(
-        errorsOf(program).map(([line, message]) => [line, message.split(".")[0]]),
-      ).toEqual([[4, `Duplicate identifier \`${type}\``]]);
+        errorsOf(program).map(([line, message]) => [line, message.split(", ")[0]]),
+      ).toEqual([[4, `Redefinition of \`${type}\``]]);
     },
   );
 
