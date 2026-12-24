@@ -3,7 +3,6 @@ import { describe, expect } from "vitest";
 import { CompletionItemKind } from "vscode-languageserver";
 import { getCompletions } from "../../src/utils/providers/getCompletions";
 import { getDeclarationScopes } from "../../src/utils/annotations/getDeclarationScopes";
-import { BUG } from "./autocompleteBugs";
 import { complete, labelsAt, upstreamCase } from "./completionHarness";
 
 const cursorsWithin = (text: string, from: string, to: string) => {
@@ -24,7 +23,7 @@ describe("autocomplete · scope and visibility", () => {
     expect(labels).toEqual(expect.arrayContaining(["local", "if", "for", "while", "return"]));
   });
 
-  upstreamCase.bug(BUG.globals, "empty_program", "an empty function body offers the standard library", () => {
+  upstreamCase("empty_program", "an empty function body offers the standard library", () => {
     const labels = labelsAt("function main()\n  @1\nend\n");
     expect(labels).toEqual(expect.arrayContaining(["table", "math", "string"]));
   });
