@@ -350,6 +350,35 @@ function reportInitialValues(
   });
 }
 
+function propertyDefinitions(
+  node: SyntaxNode,
+  kind: Identifier | null,
+  named: readonly DefineProperty[],
+  ctx: LowerContext,
+): StructPropertyDefinition[] {
+  const definitions = named.map(({ name, expr, value }) => {
+    const readsVarargs = !!value && varargsIn(value.expr).length > 0;
+    return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
+  });
+  if (!kind || amendKeywordNode(node)) reportInitialValues(definitions, named, ctx);
+  return definitions;
+}
+
+function structDefinition(
+  properties: StructPropertyDefinition[],
+  kind: Identifier | null,
+  name: Identifier,
+  parent: Identifier | null,
+): StructDefinition | null {
+  if (!kind) return null;
+  const definition = new StructDefinition(properties);
+  definition.name = name;
+  definition.type = kind;
+  definition.asParent = parent;
+  definition.identifier = name;
+  return definition;
+}
+
 export function lowerLuauDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
@@ -404,19 +433,8 @@ export function lowerLuauDefine(
     new StringExpression([new Text(parentIdentifier?.name ?? "")]),
   ]);
 
-  let structDef: StructDefinition | null = null;
-  const propertyDefs = named.map((p) => {
-    const readsVarargs = !!p.value && varargsIn(p.value.expr).length > 0;
-    return new StructPropertyDefinition(new Identifier(p.name), readsVarargs ? null : p.expr);
-  });
-  if (!kindIdentifier || amendKeywordNode(nodeRef.node)) reportInitialValues(propertyDefs, named, ctx);
-  if (kindIdentifier) {
-    structDef = new StructDefinition(propertyDefs);
-    structDef.name = nameIdentifier;
-    structDef.type = kindIdentifier;
-    structDef.asParent = parentIdentifier;
-    structDef.identifier = nameIdentifier;
-  }
+  const propertyDefs = propertyDefinitions(nodeRef.node, kindIdentifier, named, ctx);
+  const structDef = structDefinition(propertyDefs, kindIdentifier, nameIdentifier, parentIdentifier);
 
   const declaration = new VariableAssignment({
     variableIdentifier: nameIdentifier,
