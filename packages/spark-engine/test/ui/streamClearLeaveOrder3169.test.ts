@@ -170,21 +170,20 @@ async function lateRetirement(setup?: (h: Harness) => void) {
 }
 
 
-test("the timed continuation stays held while a late hide from its own stream is pending", async () => {
+test("the timed continuation does not wait for the content of an `if` in its own entry that leaves late", async () => {
   const { h, kept } = await lateRetirement();
   h.releaseLayout();
   await flushMicrotasks(100);
   expect(destroys(h)).not.toContain(kept);
   const early = writes(h, "kept adds these words").filter((message) => !message.params.held);
-  h.releasePresence();
-  await flushMicrotasks(100);
+  expect(early.length).toBeGreaterThan(0);
+  expect(early.flatMap((message) => message.params.elements)).not.toContain(kept);
   for (let i = 0; i < 5; i++) {
     h.releasePresence();
     h.releaseLayout();
     await tick(h, 100);
   }
-  expect(destroys(h)).toContain(kept);
-  expect(early).toEqual([]);
+  expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
   const sent = wire(h.messages);
   const destroyed = sent.findIndex((message) => message.method === "ui/destroy" && message.params.element === kept);
   const live = sent.findIndex(
@@ -193,8 +192,8 @@ test("the timed continuation stays held while a late hide from its own stream is
       !message.params.held &&
       message.params.instructions.map((entry: any) => entry.text).join("") === "kept adds these words",
   );
-  expect(destroyed).toBeGreaterThan(-1);
-  expect(live).toBeGreaterThan(destroyed);
+  expect(live).toBeGreaterThan(-1);
+  expect(destroyed).toBeGreaterThan(live);
 });
 
 test.each(["click", "settle", "abandon"] as const)("a late retirement is destroyed exactly once after %s", async (action) => {
@@ -210,7 +209,7 @@ test.each(["click", "settle", "abandon"] as const)("a late retirement is destroy
   expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
 });
 
-test("a late hide the renderer never answers does not stall the line once it is settled", async () => {
+test("a late hide the renderer never answers does not stall the line, and a click ends it", async () => {
   const plays: { done: boolean }[] = [];
   const { h, kept } = await lateRetirement((h) => {
     const ui = uiOf(h);
@@ -225,10 +224,11 @@ test("a late hide the renderer never answers does not stall the line once it is 
   });
   h.releaseLayout();
   await flushMicrotasks(100);
-  expect(plays.some((play) => !play.done)).toBe(true);
+  expect(plays.length).toBeGreaterThan(0);
+  expect(plays.every((play) => play.done)).toBe(true);
+  expect(destroys(h)).not.toContain(kept);
   await press(h);
   await flushMicrotasks(100);
-  expect(plays.every((play) => play.done)).toBe(true);
   expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
 });
 

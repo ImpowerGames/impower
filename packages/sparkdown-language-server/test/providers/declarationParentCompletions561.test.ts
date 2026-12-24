@@ -9,7 +9,7 @@ const program = {
       hero: { $type: "character", $name: "hero" },
     },
     style: { $default: {}, base: { $type: "style", $name: "base" } },
-    view: { $default: {}, base: { $type: "view", $name: "base" } },
+    layout: { $default: {}, base: { $type: "layout", $name: "base" } },
     component: { $default: {}, box: { $type: "component", $name: "box" } },
   },
 } as any;

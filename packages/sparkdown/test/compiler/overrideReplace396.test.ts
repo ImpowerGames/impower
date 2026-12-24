@@ -224,8 +224,8 @@ const CARD = `component card(title) {
 
 describe("replace on layouts, screens and components", () => {
   const cases = [
-    { header: "layout main", type: "view", name: "main" },
-    { header: "layout dialogue in textbox", type: "view", name: "dialogue" },
+    { header: "layout main", type: "layout", name: "main" },
+    { header: "layout dialogue in textbox", type: "layout", name: "dialogue" },
     { header: "screen textbox", type: "screen", name: "textbox" },
   ];
   for (const { header, type, name } of cases) {
@@ -397,7 +397,7 @@ describe("what stays as it was", () => {
 `);
     expect(errorsOf(program)).toEqual([]);
     expect(warningsOf(program)).toEqual([]);
-    expect(treeText(program, "view", "main")).toContain("column");
+    expect(treeText(program, "layout", "main")).toContain("column");
   });
 
   test("both words stay ordinary names in code", () => {

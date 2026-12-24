@@ -54,6 +54,17 @@ const carry = (
   return [carried];
 };
 
+const startFrom = (animation: Animation, element: Element, opacity: string): void => {
+  const effect = animation.effect as KeyframeEffect | null;
+  if (!("animationName" in animation) || effect?.target !== element || effect.pseudoElement) {
+    return;
+  }
+  const [first, ...rest] = effect.getKeyframes();
+  if (first?.["opacity"] != null) {
+    effect.setKeyframes([{ ...first, opacity }, ...rest] as Keyframe[]);
+  }
+};
+
 export default class PresencePlayer {
   protected _motions = new Map<Element, Motion>();
 
@@ -84,6 +95,7 @@ export default class PresencePlayer {
   async play(
     element: HTMLElement,
     presence: Exclude<Presence, "initial">,
+    returns = false,
   ): Promise<void> {
     if (presence === "hide") {
       this.dropArrivals(element);
@@ -91,16 +103,14 @@ export default class PresencePlayer {
         return;
       }
     }
-    if (
-      presence === "show" &&
-      element.getAttribute(PRESENCE_ATTRIBUTE) !== "initial"
-    ) {
+    const mark = element.getAttribute(PRESENCE_ATTRIBUTE);
+    if (presence === "show" && mark !== "initial" && !(returns && mark === "hide")) {
       return;
     }
     this.end(element);
     const turn = {};
     this._plays.set(element, turn);
-    void element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
+    const opacity = element.ownerDocument.defaultView?.getComputedStyle(element).opacity;
     const current = this.animations(element);
     const before =
       (presence === "show" ? this._before.get(element) : undefined) ??
@@ -113,6 +123,9 @@ export default class PresencePlayer {
     );
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     const after = this.animations(element);
+    if (returns && opacity) {
+      after.filter((animation) => !before.has(animation)).forEach((animation) => startFrom(animation, element, opacity));
+    }
     if (presence === "show") {
       this.appeared(element);
     }

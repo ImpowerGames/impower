@@ -154,6 +154,9 @@ function restampContent(
         }
       }
     }
+    if (c.reportRange) {
+      restampMetadata(c.reportRange, lineNumberOffset, params);
+    }
     if (c instanceof Divert && c.writtenAt) {
       restampMetadata(c.writtenAt, lineNumberOffset, params);
     }
@@ -344,7 +347,7 @@ function placedSparkleTrees(
 }
 
 function publishSparkleTrees(sparkle: SparkleTrees, program: SparkProgram): void {
-  for (const kind of ["views", "screens", "components"] as const) {
+  for (const kind of ["layouts", "screens", "components"] as const) {
     const trees = sparkle[kind];
     if (trees) {
       program.sparkle ??= {};

@@ -120,7 +120,7 @@ function diagnosticMessages(source: string): string[] {
     .map((d: any) => (typeof d.message === "string" ? d.message : (d.message?.value ?? "")));
 }
 
-describe("builtin speaker, prompt, typewriter, cutscene and view sub-style names", () => {
+describe("builtin speaker, prompt, typewriter, cutscene and layout sub-style names", () => {
   test("defines all renamed builtin styles and typewriters and omits removed underscored names", () => {
     const { program } = compileScript("scene start\n  Hello.\nend\n");
     const styles = (program.context as Record<string, any>)?.["style"];

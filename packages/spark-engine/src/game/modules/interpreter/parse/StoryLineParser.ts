@@ -1,4 +1,4 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   splitPartLines,
   trimParts,
@@ -217,7 +217,7 @@ export class StoryLineParser {
   }
 
   createLayoutChunk(directive: CompiledDirective): Chunk {
-    const layoutChunk = this.createAssetChunk(directive, "layout", ViewVerb.open, "");
+    const layoutChunk = this.createAssetChunk(directive, "layout", LayoutVerb.open, "");
     this.applyScreenWaitDuration(layoutChunk);
     return layoutChunk;
   }
@@ -498,7 +498,7 @@ export class StoryLineParser {
     switch (directive.kind) {
       case "load":
         return this.createAssetChunk(directive, "load", "load", "");
-      case "view":
+      case "layout":
         return (this._hooks?.createLayoutChunk ?? this.createLayoutChunk.bind(this))(directive);
       case "cutscene":
         return this.buildCutsceneChunk(state, directive);

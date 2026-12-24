@@ -12,7 +12,7 @@ import { SPARKLE_EVENTS } from "../../syntax/sparkleEvents";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
 
-const FIELD_COLON = "Expected '=' when parsing field, got ':'";
+import { FIELD_COLON } from "../../syntax/unassignedFields";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { documentOrStatementReader, statementReader } from "../viewReader";
@@ -24,8 +24,8 @@ const TREE_LINE_FORM =
 const STRAY_SLASH =
   "`//` is not read here. Start a comment with `--`, or put a value to compute in `{ }`, such as `#child_gap={n // 2}`.";
 
-const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauView", "LuauComponent", "LuauScreen"]);
-const VIEW_NAMES: ReadonlySet<string> = nodeNameSet(["LuauView"]);
+const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
+const LAYOUT_NAMES: ReadonlySet<string> = nodeNameSet(["LuauLayout"]);
 const TREE_LINE_OPERATOR: ReadonlySet<string> = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
 const TREE_LINE_NAME: ReadonlySet<string> = nodeNameSet(["LuauSparkleBlockAssignName"]);
 const INVALID_STRUCT_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet(["LuauStructBlockItemMark"]);
@@ -203,7 +203,7 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
     if (node.name === "LuauSparkleElementName") {
       if (node.text() !== "clear") return [];
       const before = elementBeforeOnLine(node);
-      if (!before || !hasAncestorNamed(node, VIEW_NAMES)) return [];
+      if (!before || !hasAncestorNamed(node, LAYOUT_NAMES)) return [];
       const name = before.text();
       return [
         validationDiagnostic(

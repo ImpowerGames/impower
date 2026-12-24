@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { streamSettings } from "../../../spark-engine/src/game/core/classes/presenters/streamRuns";
@@ -42,7 +42,7 @@ end
 `;
 
 const chatSettings = (h: DOMHarness) =>
-  streamSettings(viewStreams(h.game.program?.sparkle, "chat")[0]!);
+  streamSettings(layoutStreams(h.game.program?.sparkle, "chat")[0]!);
 
 const textsAt = (h: DOMHarness, selector: string) =>
   [...h.overlay.querySelectorAll<HTMLElement>(selector)].map((el) => el.textContent ?? "");

@@ -1603,6 +1603,36 @@ describe("the debugger on the program engine", () => {
     expect(lines).toEqual([1, 2, 3, 4, 3, 4, 3, 6, 10, 11, 11]);
   });
 
+  it("stops once on each of a scene's locals that hold a call, and on the loop's header after them", () => {
+    const h = debugGame(
+      [
+        "function twice(n)",
+        "  return n * 2",
+        "end",
+        "scene start",
+        "  Hello.",
+        "  local a = twice(1)",
+        "  local b = { a, twice(2) }",
+        "  local total = 0",
+        "  while total < twice(1) do",
+        "    & total = total + 1",
+        "  end",
+        "  Total {total} {b[2]}.",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    h.game.setBreakpoints([{ file: MAIN, line: 5 }]);
+    h.game.start();
+    h.continueToBreakpoint();
+    const lines: (number | undefined)[] = [h.stoppedAt()];
+    for (let i = 0; i < 9; i += 1) {
+      h.game.step("over");
+      lines.push(h.stoppedAt());
+    }
+    expect(lines).toEqual([5, 6, 7, 8, 9, 8, 9, 8, 11, 11]);
+  });
+
   it("resolves a breakpoint again when a compile emits its statement again", () => {
     const before = NESTED;
     const after = NESTED.replace("  Sub here.", "  Sub here, edited.");

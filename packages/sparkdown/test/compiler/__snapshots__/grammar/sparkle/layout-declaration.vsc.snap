@@ -1,13 +1,13 @@
 text.source.sparkdown [0..155]
- ├─ meta.view.luau [0..12]
- │   ├─ keyword.control.view.luau [0..6]: "layout"
+ ├─ meta.layout.luau [0..12]
+ │   ├─ keyword.control.layout.luau [0..6]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
  │   └─ meta.embedded.block.luau [7..12]
  │       ├─ entity.name.type.define.luau [7..10]: "hud"
  │       ├─ punctuation.whitespace.sd [10..11]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [11..12]: "{"
  ├─ Newline [12..13]: "\n"
- ├─ meta.view.luau [13..24]
+ ├─ meta.layout.luau [13..24]
  │   └─ meta.embedded.block.luau [13..24]
  │       ├─ punctuation.whitespace.sd [13..15]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [15..19]: "text"
@@ -18,24 +18,24 @@ text.source.sparkdown [0..155]
  │           ├─ markup.raw.whitespace.sd [22..23]: "i"
  │           └─ punctuation.definition.string.end.sd [23..24]: "\""
  ├─ Newline [24..25]: "\n"
- ├─ meta.view.luau [25..26]
+ ├─ meta.layout.luau [25..26]
  │   └─ meta.embedded.block.luau [25..26]
  │       └─ punctuation.definition.template-expression.end.sd [25..26]: "}"
  ├─ Newline [26..27]: "\n"
  ├─ Newline [27..28]: "\n"
- ├─ meta.view.luau [28..49]
- │   ├─ keyword.control.view.luau [28..34]: "layout"
+ ├─ meta.layout.luau [28..49]
+ │   ├─ keyword.control.layout.luau [28..34]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [34..35]: " "
  │   └─ meta.embedded.block.luau [35..49]
  │       ├─ entity.name.type.define.luau [35..39]: "home"
  │       ├─ punctuation.whitespace.optional.sd [39..40]: " "
  │       ├─ keyword.control.end.luau [40..42]: "in"
  │       ├─ punctuation.whitespace.optional.sd [42..43]: " "
- │       ├─ entity.name.type.view.screen.luau [43..47]: "menu"
+ │       ├─ entity.name.type.layout.screen.luau [43..47]: "menu"
  │       ├─ punctuation.whitespace.optional.sd [47..48]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [48..49]: "{"
  ├─ Newline [49..50]: "\n"
- ├─ meta.view.luau [50..61]
+ ├─ meta.layout.luau [50..61]
  │   └─ meta.embedded.block.luau [50..61]
  │       ├─ punctuation.whitespace.sd [50..52]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [52..56]: "text"
@@ -46,13 +46,13 @@ text.source.sparkdown [0..155]
  │           ├─ markup.raw.whitespace.sd [59..60]: "i"
  │           └─ punctuation.definition.string.end.sd [60..61]: "\""
  ├─ Newline [61..62]: "\n"
- ├─ meta.view.luau [62..63]
+ ├─ meta.layout.luau [62..63]
  │   └─ meta.embedded.block.luau [62..63]
  │       └─ punctuation.definition.template-expression.end.sd [62..63]: "}"
  ├─ Newline [63..64]: "\n"
  ├─ Newline [64..65]: "\n"
- ├─ meta.view.luau [65..87]
- │   ├─ keyword.control.view.luau [65..71]: "layout"
+ ├─ meta.layout.luau [65..87]
+ │   ├─ keyword.control.layout.luau [65..71]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [71..72]: " "
  │   └─ meta.embedded.block.luau [72..87]
  │       ├─ entity.name.type.define.luau [72..77]: "sheet"
@@ -63,7 +63,7 @@ text.source.sparkdown [0..155]
  │       ├─ punctuation.whitespace.optional.sd [85..86]: " "
  │       └─ punctuation.definition.template-expression.begin.sd [86..87]: "{"
  ├─ Newline [87..88]: "\n"
- ├─ meta.view.luau [88..99]
+ ├─ meta.layout.luau [88..99]
  │   └─ meta.embedded.block.luau [88..99]
  │       ├─ punctuation.whitespace.sd [88..90]: "  "
  │       ├─ keyword.other.component.builtin.name.sd [90..94]: "text"
@@ -74,20 +74,20 @@ text.source.sparkdown [0..155]
  │           ├─ markup.raw.whitespace.sd [97..98]: "i"
  │           └─ punctuation.definition.string.end.sd [98..99]: "\""
  ├─ Newline [99..100]: "\n"
- ├─ meta.view.luau [100..101]
+ ├─ meta.layout.luau [100..101]
  │   └─ meta.embedded.block.luau [100..101]
  │       └─ punctuation.definition.template-expression.end.sd [100..101]: "}"
  ├─ Newline [101..102]: "\n"
  ├─ Newline [102..103]: "\n"
- ├─ meta.view.luau [103..154]
- │   ├─ keyword.control.view.luau [103..109]: "layout"
+ ├─ meta.layout.luau [103..154]
+ │   ├─ keyword.control.layout.luau [103..109]: "layout"
  │   ├─ punctuation.whitespace.optional.sd [109..110]: " "
  │   └─ meta.embedded.block.luau [110..154]
  │       ├─ entity.name.type.define.luau [110..116]: "letter"
  │       ├─ punctuation.whitespace.optional.sd [116..117]: " "
  │       ├─ keyword.control.end.luau [117..119]: "in"
  │       ├─ punctuation.whitespace.optional.sd [119..120]: " "
- │       ├─ entity.name.type.view.screen.luau [120..124]: "menu"
+ │       ├─ entity.name.type.layout.screen.luau [120..124]: "menu"
  │       ├─ punctuation.whitespace.optional.sd [124..125]: " "
  │       ├─ keyword.control.as.luau [125..127]: "as"
  │       ├─ punctuation.whitespace.optional.sd [127..128]: " "

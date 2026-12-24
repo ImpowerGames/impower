@@ -10,7 +10,7 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatWhile } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { lowerExpression } from "../expression/lowerExpression";
+import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { syntheticId } from "../luau/functionBindings";
 import { testHasSyntaxError } from "../luau/luauAst";
@@ -39,7 +39,7 @@ export function lowerLuauWhileLoop(
     ? findChildByName(doBlock, `${doBlock.name}_content`)
     : null;
   if (!doBlock) return {};
-  const condExpr = lowerExpression(stat.condition, site.source, ctx);
+  const condExpr = lowerPlacedExpression(stat.condition, site.source, ctx);
   if (
     !condExpr ||
     testHasSyntaxError(site.source, stat.condition.location, stat.doLocation.begin)

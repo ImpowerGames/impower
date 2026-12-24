@@ -3,8 +3,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TYPECHECK_TEST_FILES } from "../../scripts/generateTypecheckCases.ts";
+import { checkOfficialLuau } from "./officialCheck";
 import {
   areaIsChecked,
+  CHECKED_AREAS,
+  checkersOf,
   loadManifest,
   NEW_SOLVER_GUARD_REASON,
   portProblems,
@@ -491,6 +494,15 @@ describe("the area switch", () => {
     expect(areaIsChecked("Nowhere.test.cpp", { LUAU_TYPECHECK_AREAS: "A.test.cpp, Nowhere.test.cpp" })).toBe(true);
     expect(areaIsChecked("Nowhere.test.cpp", { LUAU_TYPECHECK_AREAS: "A.test.cpp" })).toBe(false);
   });
+
+  test("an area runs on Luau's own checker, on the TypeScript checker, or on both", () => {
+    const official = { check: checkOfficialLuau, label: "" };
+    const typescript = { check: checkLuau, label: " (TypeScript checker)" };
+    expect(checkersOf("Nowhere.test.cpp", {})).toEqual([{ check: checkLuau, label: "" }]);
+    expect(checkersOf("Nowhere.test.cpp", { LUAU_OFFICIAL_AREAS: "Nowhere.test.cpp" })).toEqual([official]);
+    expect(checkersOf("Nowhere.test.cpp", { LUAU_OFFICIAL_AREAS: "all", LUAU_TYPECHECK_AREAS: "all" })).toEqual([official, typescript]);
+    expect(checkersOf(CHECKED_AREAS[0]!, { LUAU_OFFICIAL_AREAS: "all" })).toEqual([official, typescript]);
+  });
 });
 
 const MANIFEST: Manifest = {
@@ -549,6 +561,43 @@ describe("checking a port against the manifest", () => {
     ] as unknown as PortedCheck["expect"];
     expect(problems(malformed)).toHaveLength(9);
   });
+  test("the fields for native state are validated", () => {
+    const problems = (fields: object) => portProblems("X.test.cpp", withCase(0, { ...FAITHFUL[0]!, ...fields } as PortedCase), MANIFEST);
+    for (const good of [
+      { setup: ["cyclicUnion", "readWriteExternTypes"] },
+      { module: "game/A", moduleSources: { "game/B": "return 1" }, sourceTypes: { "game/A": "script", "game/B": "module" } },
+      { flags: { LuauSomeFlag: true }, frontendFirst: true },
+      { expect: [{ error: { at: [0, 6] }, code: "TypeMismatch" }] },
+      { expect: [{ globalAlias: "BadCyclicUnion", kind: "UnionType" }] },
+    ])
+      expect(problems(good)).toEqual([]);
+    for (const [bad, problem] of [
+      [{ setup: ["cyclicUnions"] }, /setup must list .*, cyclicUnion, /],
+      [{ setup: [] }, /setup must list/],
+      [{ setup: "cyclicUnion" }, /setup must list/],
+      [{ sourceTypes: { "game/Other": "script" } }, /sourceTypes must give the check's modules one of/],
+      [{ sourceTypes: { MainModule: "text" } }, /sourceTypes must give the check's modules one of/],
+      [
+        { moduleSources: Object.defineProperty({}, "game/B", { value: "return 1" }), sourceTypes: { "game/B": "module" } },
+        /sourceTypes must give the check's modules one of/,
+      ],
+      [{ frontendFirst: true }, /frontendFirst must be true and needs flags or limits/],
+      [{ expect: [{ error: { at: [0] }, code: "TypeMismatch" }] }, /assertion 0/],
+      [{ expect: [{ globalAlias: "", kind: "UnionType" }] }, /globalAlias must be a nonempty string/],
+    ] as const)
+      expect(problems(bad)).toEqual([expect.stringMatching(problem)]);
+  });
+
+  test("a module that only resolves when another check shares its fixture is named", () => {
+    const checks = [
+      { module: "game/A", source: "return 1", expect: [] },
+      { module: "game/B", source: "local a = require(game.A)", expect: [{ errors: 0 }] },
+    ];
+    const problems = (fields: object) => portProblems("X.test.cpp", withCase(0, { name: "a", fixture: "Fixture", checks, ...fields } as PortedCase), MANIFEST);
+    expect(problems({})).toHaveLength(1);
+    expect(problems({ shareFixture: true })).toEqual([]);
+  });
+
   test("a faithful port has no problems", () => {
     expect(portProblems("X.test.cpp", FAITHFUL, MANIFEST)).toEqual([]);
   });
