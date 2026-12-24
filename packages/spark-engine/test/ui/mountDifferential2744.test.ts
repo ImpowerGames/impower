@@ -751,7 +751,7 @@ function phoneElements(h: Harness): Set<string> {
   const frame = screen ? ui(h)._mountedScreens.get(screen)?.element : undefined;
   return new Set(
     [...descendants(layout?.element), ...descendants(frame)]
-      .filter((el) => !ui(h).insideCast(el))
+      .filter((el) => !ui(h).elementTree.insideCast(el))
       .map((el) => el.id),
   );
 }

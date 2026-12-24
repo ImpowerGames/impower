@@ -23,3 +23,5 @@ column.menu   #child_gap=16   {
 }
 
 layout badge{text "New"}
+
+layout   base{}

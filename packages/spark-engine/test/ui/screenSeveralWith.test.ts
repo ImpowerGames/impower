@@ -40,7 +40,7 @@ const drive = async (h: ReturnType<typeof createHarness>, instant = false) => {
   return beat;
 };
 
-describe("several `with` clauses on open, close and navigate lines", () => {
+describe("several `with` clauses on open, close and open … to … lines", () => {
   test("open plays its `using` fadein and the shake together; close plays fadeout and shake, then removes", async () => {
     const h = createHarness(
       `${MAIN}layout inventory {
@@ -83,7 +83,7 @@ end
     expect(ui._mountedLayouts.has("inventory")).toBe(false);
   });
 
-  test("navigate plays every entry on the layout that enters and the one that leaves", async () => {
+  test("open … to … plays every entry on the layout that enters and the one that leaves", async () => {
     const h = createHarness(
       `${MAIN}screen menu {
 }
@@ -97,7 +97,7 @@ layout settings in menu {
 scene start
   [[open pause]]
   Hello.
-  [[navigate menu to settings using fade over 0.3s with shake over 0.5s]]
+  [[open menu to settings using fade over 0.3s with shake over 0.5s]]
   Bye.
 end
 `,
@@ -159,7 +159,7 @@ layout settings in menu {
 scene start
   [[open pause using fade over 0.3s after 0.1s]]
   Hello.
-  [[navigate menu to settings using fade over 0.4s]]
+  [[open menu to settings using fade over 0.4s]]
   Bye.
   [[close settings using fade over 0.2s]]
   End.

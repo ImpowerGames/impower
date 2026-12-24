@@ -92,7 +92,10 @@ export function queryType(
       .lookupImportedType(...selector.importedAlias);
     selected = alias?.type;
   } else if ("builtin" in selector)
-    selected = frontend.builtinTypes[`${selector.builtin}Type`];
+    selected =
+      selector.builtin === "class"
+        ? undefined
+        : frontend.builtinTypes[`${selector.builtin}Type`];
   else if ("moduleReturn" in selector) selected = module.returnType;
   else if ("expectedTypeAt" in selector) {
     const expr = findExprAtPosition(
@@ -313,5 +316,5 @@ function stepInto(
   if ("generic" in step) return fn.generics[step.generic];
   if ("genericPack" in step) return fn.genericPacks[step.genericPack];
   if ("argument" in step) return flatten(fn.argTypes).head[step.argument];
-  return flatten(fn.retTypes).head[step.result];
+  return "result" in step ? flatten(fn.retTypes).head[step.result] : undefined;
 }

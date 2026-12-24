@@ -327,8 +327,7 @@ end
   });
 
   for (const swap of [
-    "[[navigate to other]] [[open a]]",
-    "[[navigate to other]] [[navigate to a]]",
+    "[[close a]] [[open box to b]]",
     "[[close a]] [[open b]]",
   ]) {
     test(`forgets a screen's picture when ${swap} takes the screen down and brings it back`, async () => {
@@ -338,7 +337,6 @@ end
 }
 layout a in box { note { text } }
 layout b in box { word { text } }
-layout other { word { text } }
 
 scene start
   [[open a]] [[show badge SEAL]] First.
