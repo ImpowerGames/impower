@@ -424,7 +424,6 @@ function guarded(root, action, waitMs = guardWaitMs, identify = processIdentity,
       if (!cause) throw error;
       delete cause.reservationFilesBusy;
       delete cause.reservationRecordUnreadable;
-      delete cause.reservationUnknown;
       delete cause.waitable;
       cause.guardCleanupError = error.message;
       console.error(`Reservation guard cleanup failed after ${cause.message}: ${error.message}`);
@@ -711,8 +710,10 @@ const sequenced = row => Number.isSafeInteger(row.sequence);
 const byArrival = (a, b) => (sequenced(a) && sequenced(b) ? a.sequence - b.sequence : 0)
   || Date.parse(a.arrivedAt) - Date.parse(b.arrivedAt) || (a.token < b.token ? -1 : a.token > b.token ? 1 : 0);
 
+const archivable = record => typeof record.token === "string" && /^[A-Za-z0-9-]+$/.test(record.token);
+
 function archiveReservation(root, record, options) {
-  if (typeof record.token !== "string" || !/^[A-Za-z0-9-]+$/.test(record.token)) throw new Error("Invalid recovery token; preserve the reservation");
+  if (!archivable(record)) throw new Error("Invalid recovery token; preserve the reservation");
   const file = path.join(root, `recovered-${record.token}.json`);
   let prior, exists = true;
   try { prior = read(file); }
@@ -723,28 +724,56 @@ function archiveReservation(root, record, options) {
   } else atomic(file, { ...record, recoveredAt: new Date().toISOString() }, options);
 }
 
-function scanReservations(root, slots, lookup, uptime, refuse) {
-  const holders = [], interrupted = [];
+function namedProcesses(record, identify) {
+  const named = [record.owner, record.child, record.root, record.supervision?.launcher, record.supervision?.helper, record.supervision?.root]
+    .filter(value => value !== undefined && value !== null);
+  let found = "gone";
+  for (const original of named) {
+    if (!validIdentity(original)) return "unreadable";
+    let current;
+    try { current = identify(original.pid, original); } catch { return "unreadable"; }
+    if (current !== null && !validIdentity(current)) return "unreadable";
+    if (same(original, current)) found = "running";
+  }
+  return found;
+}
+
+function slotState(record, identify, uptime) {
+  if (!validIdentity(record?.owner) || !archivable(record)) return { state: "unreadable", reason: "the record names no owner or no token" };
+  let state;
+  try { state = reservationState(record, identify, { uptime }); } catch { state = "unknown"; }
+  if (state === "interrupted") return { state };
+  if (state === "running") {
+    try {
+      if (!same(record.owner, identify(record.owner.pid, record.owner))) boundSupervision(record);
+      return { state };
+    } catch { return { state: "held", reason: "a process it names still runs, and its supervision does not bind to it" }; }
+  }
+  const named = namedProcesses(record, identify);
+  if (named === "gone") return { state: "interrupted" };
+  return { state: "held", reason: named === "running" ? "a process it names still runs" : "a process it names cannot be read" };
+}
+
+function scanReservations(root, slots, lookup, uptime) {
+  const found = { running: [], interrupted: [], held: [], unreadable: [] };
   for (let index = 1; index <= slots; index++) {
     const file = slotFile(root, index);
     if (!fs.existsSync(file)) continue;
-    const record = readAdmissionRecord(file);
-    const state = reservationState(record, lookup, { uptime });
-    const slot = { index, file, record };
-    if (state === "running") holders.push(slot);
-    else if (state === "interrupted") interrupted.push(slot);
-    else throw refuse(slot, state);
-  }
-  if (holders.length) {
-    const unproven = interrupted.find(({ record }) => record.version !== 2);
-    if (unproven) throw refuse(unproven, "unknown");
-    for (const slot of holders) {
-      try { boundSupervision(slot.record); }
-      catch { throw refuse(slot, "unknown"); }
+    let record;
+    try { record = read(file); }
+    catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      found.unreadable.push({ index, file, reason: "the record does not parse" });
+      continue;
     }
+    const { state, reason } = slotState(record, lookup, uptime);
+    found[state].push(state === "unreadable" ? { index, file, reason } : { index, file, record, reason });
   }
-  return { holders, interrupted };
+  const { running: holders, interrupted, held, unreadable } = found;
+  return { holders, interrupted, held, unreadable };
 }
+
+const bySlot = found => found.sort((a, b) => a.index - b.index);
 
 const censusForHolders = (holders, lookup, census) =>
   census({ accounted: accountedIdentities(holders.map(({ record }) => record), lookup) });
@@ -818,16 +847,16 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = q
     const last = reconcileAdmission(root, publication);
     const observedAt = Date.now();
     const lookup = memoized(identify);
-    const { holders, interrupted } = scanReservations(root, slots, lookup, uptime, ({ file, index, record }, state) =>
-      Object.assign(new Error(`Existing suite ${state}; inspect ${file} and ${record.run}; node scripts/test-suite.mjs recover-reservation rechecks containment under the guard and preserves recoverable records; ambiguous evidence stays protected`), { reservationUnknown: true, holder: holderSummary(record, index, observedAt) }));
+    const { holders, interrupted, held, unreadable } = scanReservations(root, slots, lookup, uptime);
     let foreign;
     const countForeign = () => (foreign ??= censusForHolders(holders, lookup, census)).length;
     if (interrupted.length) {
       if (countForeign()) throw new Error(`Vitest processes still present: ${foreign.join(", ")}`);
       recoverInterrupted(root, interrupted, publication);
     }
-    const summaries = holders.map(holder => holderSummary(holder.record, holder.index, observedAt));
-    const requiredMb = floorMb + admissionReserveMb * holders.length;
+    const claims = bySlot([...holders, ...held]), occupied = bySlot([...claims, ...unreadable]);
+    const summaries = claims.map(holder => holderSummary(holder.record, holder.index, observedAt));
+    const requiredMb = floorMb + admissionReserveMb * occupied.length;
     const owner = lookup(process.pid);
     if (!owner) throw new Error("Coordinator identity unavailable");
     const others = waitingQueue(root, lookup, holders.map(holder => holder.record)).filter(row => !waiting || row.token !== waiting.token);
@@ -854,14 +883,14 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = q
       if (mine) publishRow();
       return Object.assign(new Error(message), { waitable, holders: summaries, holder: summaries[0], freeMb, requiredMb, position, queued: candidates.length });
     };
-    const sameRun = holders.find(holder => holder.record.run === run);
+    const sameRun = claims.find(holder => holder.record.run === run);
     if (sameRun) throw blocked("reservation", `Existing suite running for ${run}; inspect ${sameRun.file}`);
-    const alone = holders.find(holder => holder.record.exclusive);
+    const alone = claims.find(holder => holder.record.exclusive);
     if (alone) throw blocked("reservation", `A measurement holds the machine alone: ${alone.record.run}; inspect ${alone.file}`);
-    if (exclusive && holders.length) throw blocked("reservation", `A measurement runs alone, and other runs hold the machine; inspect ${holders.map(holder => holder.file).join(", ")}`);
-    if (holders.length >= slots) throw blocked("reservation", `Existing suite running in every slot (${holders.length} of ${slots}); inspect ${holders.map(holder => holder.file).join(", ")}`);
+    if (exclusive && occupied.length) throw blocked("reservation", `A measurement runs alone, and other runs hold the machine; inspect ${occupied.map(holder => holder.file).join(", ")}`);
+    if (occupied.length >= slots) throw blocked("reservation", `Existing suite running in every slot (${occupied.length} of ${slots}); inspect ${occupied.map(holder => holder.file).join(", ")}`);
     if (poolHolders(pool) >= poolSlotLimit) throw blocked("pool slots", `The ${pool} pool holds its ${poolSlotLimit} slots`);
-    const admissible = candidates.filter(row => !(row.exclusive && holders.length) && poolHolders(row.pool) < poolSlotLimit && !holders.some(holder => holder.record.run === row.run));
+    const admissible = candidates.filter(row => !(row.exclusive && occupied.length) && poolHolders(row.pool) < poolSlotLimit && !claims.some(holder => holder.record.run === row.run));
     const preferred = admissible.filter(row => row.pool !== last?.pool);
     const next = (preferred.length ? preferred : admissible)[0];
     if (next && (!mine || next.token !== mine.token)) throw blocked("queue", `Queued behind the ${next.pool} run ${next.run}`);
@@ -870,7 +899,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = q
     if (carried) return null;
     if (freeMb < requiredMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${requiredMb} MB required for admission`);
     if (countForeign()) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
-    const index = Array.from({ length: slots }, (_, at) => at + 1).find(at => !holders.some(holder => holder.index === at));
+    const index = Array.from({ length: slots }, (_, at) => at + 1).find(at => !occupied.some(holder => holder.index === at));
     const file = slotFile(root, index);
     admissionFile = file;
     const record = { ...(supervised ? { version: 2 } : {}), token: randomUUID(), owner, run, pool, slot: index,
@@ -976,13 +1005,13 @@ export function recoverReservations({ root = machineRoot, slots = admissionSlots
   return guarded(root, () => {
     reconcileAdmission(root);
     const lookup = memoized(identify);
-    const refuse = ({ file }, state) => new Error(`Recovery refused: suite ${state} at ${file}; preserve the record and its attempt evidence`);
-    const { holders, interrupted } = scanReservations(root, slots, lookup, uptime, refuse);
-    if (!interrupted.length && holders.length) throw refuse(holders[0], "running");
+    const { holders, interrupted, held, unreadable } = scanReservations(root, slots, lookup, uptime);
+    if (!interrupted.length && holders.length) throw new Error(`Recovery refused: suite running at ${holders[0].file}; preserve the record and its attempt evidence`);
     const foreign = censusForHolders(holders, lookup, census);
     if (foreign.length) throw new Error(`Recovery refused: Vitest processes still present: ${foreign.join(", ")}`);
     recoverInterrupted(root, interrupted);
-    return interrupted.map(({ file, record }) => ({ file, token: record.token, run: record.run }));
+    return { reservations: interrupted.map(({ file, record }) => ({ file, token: record.token, run: record.run })),
+      left: bySlot([...held, ...unreadable]).map(({ file, reason }) => ({ file, reason })) };
   }, guardWaitMs, identify);
 }
 
@@ -1027,7 +1056,7 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
       if (reservation) return reservation;
     } catch (error) {
       if (error.admissionDeadlineExpired && previousError && !error.guardCleanupError && !error.reservationRetryUnsafe) error = previousError;
-      const reason = error.reservationRecordUnreadable ? "reservation record" : error.reservationUnknown ? "unknown reservation" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? null;
+      const reason = error.reservationRecordUnreadable ? "reservation record" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? null;
       if (!reason || Date.now() >= deadline) {
         if (waiting?.published) withdraw(options.root ?? machineRoot, waiting.token, options.identify ?? queueIdentity, deadline);
         throw reason ? expired(error, Date.now() - began, route) : error;
@@ -1053,7 +1082,7 @@ export async function waitForUnit(reservation, { deadline = Date.now(), pollMs =
         const records = [reservation.record];
         for (const file of slotFiles(root, slots)) {
           if (file === reservation.file) continue;
-          try { const record = read(file); if (reservationState(record, lookup, { uptime }) === "running") records.push(record); } catch {}
+          try { const record = read(file); if (slotState(record, lookup, uptime).state === "running") records.push(record); } catch {}
         }
         return census({ accounted: accountedIdentities(records, lookup) });
       }, Math.min(guardWaitMs, Math.max(0, deadline - Date.now())), identify, false, true);
