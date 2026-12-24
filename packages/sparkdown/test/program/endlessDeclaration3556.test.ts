@@ -93,6 +93,7 @@ describe("a declaration that never ends", () => {
   });
 
   it("is told apart from a long loop that ends", () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
     const s = programSession(script("local a = 0\nfor i = 1, 100000 do a = a + i end"));
     expect(errorsOf(s.program)).toEqual([]);
     expect(steps).toBeGreaterThan(1_000_000);
