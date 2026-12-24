@@ -26,7 +26,7 @@ const TARGET_LINE = SOURCE.split("\n").findIndex((l) =>
 );
 
 function bufferedOps(game: any): number {
-  return (game.module.ui as any)._uiBatch.length;
+  return (game.module.ui as any).composer._uiBatch.length;
 }
 
 describe("a simulated route buffers no UI operation", { timeout: 30_000 }, () => {
