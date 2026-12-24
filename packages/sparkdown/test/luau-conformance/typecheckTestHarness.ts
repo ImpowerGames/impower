@@ -20,10 +20,10 @@ import {
 } from "../../src/compiler/typecheck/luau/Error";
 import { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
 import {
-  checkLuauUnit,
   modeFromName,
   runFileUnit,
 } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { checkLuauUnit } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
 import type { ModuleResolver } from "../../src/compiler/typecheck/luau/Module";
 import { toString, toStringPack } from "../../src/compiler/typecheck/luau/ToString";
 import {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
-import type { LuauUnitCheck } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import type { LuauUnitCheck } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
 import { toString } from "../../src/compiler/typecheck/luau/ToString";
 import { equivalentExports } from "../../src/compiler/typecheck/bridge/EquivalentExports";
 import { Location } from "../../src/compiler/typecheck/luau/Location";

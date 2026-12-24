@@ -11,7 +11,7 @@ import { loadDefinitionAst, type DefinitionFile } from "./DefinitionFile";
 import type { LuauTypeError } from "./Error";
 import { GlobalTypes } from "./GlobalTypes";
 import { Location } from "./Location";
-import { Mode, Module, NullModuleResolver, type HotComment, type ModuleResolver, type RequireCycle, type SourceModule } from "./Module";
+import { Mode, Module, NullModuleResolver, type ModuleResolver, type RequireCycle, type SourceModule } from "./Module";
 import { checkNonStrict } from "./NonStrictTypeChecker";
 import { Normalizer, UnifierSharedState } from "./Normalize";
 import type { Scope } from "./Scope";
@@ -22,16 +22,6 @@ import { TypeFunctionRuntime, type TypeCheckLimits } from "./TypeFunction";
 
 const TYPE_INFER_RECURSION_LIMIT = 165;
 const TYPE_INFER_ITERATION_LIMIT = 20000;
-
-export function parseMode(hotcomments: readonly HotComment[]): Mode | undefined {
-  for (const hc of hotcomments) {
-    if (!hc.header) continue;
-    if (hc.content === "nocheck") return Mode.NoCheck;
-    if (hc.content === "nonstrict") return Mode.Nonstrict;
-    if (hc.content === "strict") return Mode.Strict;
-  }
-  return undefined;
-}
 
 export function check(
   sourceModule: SourceModule,

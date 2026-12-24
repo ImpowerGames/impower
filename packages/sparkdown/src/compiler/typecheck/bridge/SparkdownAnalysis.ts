@@ -13,8 +13,7 @@ import type {
 import type { Range } from "../../types/diagnosticTypes";
 import type { TypecheckModeName } from "../../types/typecheckModes";
 import { AstStatTypeFunction, visitAst } from "../luau/Ast";
-import { parseMode } from "../luau/Frontend";
-import { Mode } from "../luau/Module";
+import { Mode, parseMode } from "../luau/Module";
 import {
   checkingUnits,
   documentLine,
