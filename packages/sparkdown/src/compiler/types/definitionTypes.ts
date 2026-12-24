@@ -13,8 +13,23 @@ export interface DefinitionLayer {
 export interface DefinitionLayers {
   builtin?: DefinitionLayer;
   project?: DefinitionLayer;
+  amended?: DefinitionLayer;
 }
 
 export type DefinitionLayersByName = { [type: string]: { [name: string]: DefinitionLayers } };
 
 export type DefinitionLayerByName = { [type: string]: { [name: string]: DefinitionLayer } };
+
+export type AmendMode = "override" | "replace";
+
+export type DefineKeyword = AmendMode | "define";
+
+export interface DefinitionAmendment {
+  mode: AmendMode;
+  type: string;
+  name: string;
+  struct: Record<string, unknown>;
+  written: Record<string, string>;
+  variables?: Record<string, unknown>;
+  tree?: true;
+}

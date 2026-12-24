@@ -12,7 +12,7 @@ import { bodyChildLists } from "../utils/bodyChildren";
 import { FontReferences, LayoutFontSources, type FontTable } from "./layoutFonts";
 
 export interface LayoutCatalogContext {
-  readonly view?: Record<string, any>;
+  readonly layout?: Record<string, any>;
   readonly style?: Record<string, any>;
   readonly font?: FontTable;
 }
@@ -218,9 +218,9 @@ export class LayoutCatalog {
 
   rebuild(): void {
     this._contentSlots = new Set();
-    for (const structName of Object.keys(this.context?.view || {})) {
+    for (const structName of Object.keys(this.context?.layout || {})) {
       if (structName && !structName.startsWith("$")) {
-        const layout = this.context?.view?.[structName];
+        const layout = this.context?.layout?.[structName];
         if (layout) {
           this.initLayout(layout);
         }
@@ -253,7 +253,7 @@ export class LayoutCatalog {
       this._roots.set(`${kind}:${name}`, root);
       this.collectMarks(nodes, root, "", []);
     };
-    for (const [name, layout] of Object.entries(sparkle?.views ?? {})) {
+    for (const [name, layout] of Object.entries(sparkle?.layouts ?? {})) {
       if (layout) {
         collect("layout", name, layout.children);
       }
@@ -472,10 +472,10 @@ export class LayoutCatalog {
   ): boolean {
     const wanted = new Set(elements);
     const sparkle = this.sparkle;
-    if (sparkle?.views) {
+    if (sparkle?.layouts) {
       return holdsElement(sparkle, layoutName, wanted, outsideCasts);
     }
-    const layout = this.context?.view?.[layoutName];
+    const layout = this.context?.layout?.[layoutName];
     if (!layout) {
       return false;
     }
@@ -498,7 +498,7 @@ export class LayoutCatalog {
         trees.set(key, [{ name: rootName, certain: true, children: placesIn(nodes, this._roots.get(key)) }]);
       }
     };
-    for (const [name, layout] of Object.entries(sparkle?.views ?? {})) {
+    for (const [name, layout] of Object.entries(sparkle?.layouts ?? {})) {
       if (layout && (name === "main" || !MANAGED_LAYOUTS.has(name))) {
         add("layout", name, this.layoutRootName(name), layout.children);
       }
@@ -637,7 +637,7 @@ export class LayoutCatalog {
       return [];
     }
     const sparkle = this.sparkle;
-    const layout = sparkle?.views?.[layoutName];
+    const layout = sparkle?.layouts?.[layoutName];
     const screen = layout?.screen ? sparkle?.screens?.[layout.screen] : undefined;
     const sources = new LayoutFontSources(sparkle?.components ?? {});
     for (const name of ["layouts", "main", layoutName, this.layoutRootName(layoutName)]) {

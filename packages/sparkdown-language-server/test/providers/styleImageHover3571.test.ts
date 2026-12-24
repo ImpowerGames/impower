@@ -59,13 +59,13 @@ describe("the `image` help shows the value form of its context (I-3571)", () => 
     expect(value).not.toContain(BARE);
   });
 
-  test("hovering an inline `#image=` prop in a view shows bare values", async () => {
+  test("hovering an inline `#image=` prop in a layout shows bare values", async () => {
     const value = await hoverAt("layout main {\n  box #image=ui_box { image }\n}\n", 1, 8);
     expect(value).toContain(BARE);
     expect(value).not.toContain(QUOTED);
   });
 
-  test("the `image` view prop's completion documentation shows bare values", () => {
+  test("the `image` layout prop's completion documentation shows bare values", () => {
     const documentation = completionDocumentation("layout main {\n  box #ima@0 { image }\n}\n", "image");
     expect(documentation).toContain(BARE);
     expect(documentation).not.toContain(QUOTED);

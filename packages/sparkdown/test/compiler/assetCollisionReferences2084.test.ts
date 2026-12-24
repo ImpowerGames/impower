@@ -229,3 +229,84 @@ describe("the reference warning across compiles (I-2084)", () => {
     expect(places()).toEqual([MAIN]);
   });
 });
+
+describe("a doubled name that an `override` or `replace` changes (I-396)", () => {
+  const THEMES = [asset("Assets/Music/theme.mp3", "audio"), asset("Assets/Sounds/theme.wav", "audio")];
+  const FOLDERS = [asset("assets/heroes/mia/90 body.png"), asset("assets/npcs/mia/90 body.png")];
+  const FILES = [...BEACHES, ...THEMES, ...FOLDERS];
+  const USED = scene("[[show backdrop beach]]", "((play music theme))", "[[show portrait mia]]", "Hello.");
+  const UNUSED = scene("Hello.");
+
+  const reported = (program: any) =>
+    [MAIN, ...FILES.map((file) => file.uri)].flatMap((uri) => collisionsOn(program, uri).map((warning) => ({ uri, ...warning })));
+  const entriesOf = (program: any) => {
+    const { image, audio, layeredimage } = program.context;
+    return [image.beach, audio.theme, layeredimage.mia];
+  };
+  const notes = (program: any) => entriesOf(program).map((entry) => entry.note);
+  const sources = (program: any) => entriesOf(program).map(({ uri, src, assets }) => ({ uri, src, assets }));
+  const noted = (word: string, target: string, note = "x") => [`${word} ${target} {`, `  declare note = "${note}"`, "}", ""];
+
+  const TARGETS = [
+    ["image.beach", ["x", undefined, undefined]],
+    ["audio.theme", [undefined, "x", undefined]],
+    ["layeredimage.mia", [undefined, undefined, "x"]],
+    ["image", ["x", undefined, undefined]],
+    ["audio", [undefined, "x", undefined]],
+    ["layeredimage", [undefined, undefined, "x"]],
+  ] as const;
+  const BLOCKS = TARGETS.flatMap(([target, applied]) =>
+    (target.includes(".") ? ["override", "replace"] : ["override"]).map((word) => [word, target, applied] as const),
+  );
+
+  it("is reported in three places while the script shows each name once", () => {
+    const program = programOf(compilerOf(USED, FILES));
+    expect(marked(program, USED)).toEqual(["1:beach", "2:theme", "3:mia"]);
+    expect(reported(program)).toHaveLength(3);
+    expect(reported(programOf(compilerOf(UNUSED, FILES)))).toHaveLength(3);
+  });
+
+  it.each(BLOCKS)("is reported as without `%s %s`, and the block applies", (word, target, applied) => {
+    for (const lines of [USED, UNUSED]) {
+      const plain = programOf(compilerOf(lines, FILES));
+      const program = programOf(compilerOf([...lines, ...noted(word, target)], FILES));
+      expect(reported(program)).toEqual(reported(plain));
+      expect(sources(program)).toEqual(sources(plain));
+      expect(notes(program)).toEqual(applied);
+    }
+  });
+
+  it.each(BLOCKS)("keeps its report as `%s %s` is added, changed and removed", (word, target, applied) => {
+    for (const lines of [USED, UNUSED]) {
+      const compiler = compilerOf(lines, FILES);
+      const before = programOf(compiler);
+      let version = 1;
+      let end = lines.length - 1;
+      const retype = (block: readonly string[]) => {
+        version += 1;
+        compiler.updateDocument({
+          textDocument: { uri: MAIN, version },
+          contentChanges: [
+            { range: { start: { line: lines.length - 1, character: 0 }, end: { line: end, character: 0 } }, text: block.join("\n") },
+          ],
+        });
+        end = lines.length - 1 + Math.max(block.length - 1, 0);
+        const program = programOf(compiler);
+        const fresh = programOf(compilerOf([...lines.slice(0, -1), ...(block.length ? block : [""])], FILES));
+        expect(program.context).toEqual(fresh.context);
+        expect(reported(program)).toEqual(reported(fresh));
+        expect(reported(program)).toEqual(reported(before));
+        return program;
+      };
+      expect(notes(retype(noted(word, target)))).toEqual(applied);
+      expect(notes(retype(noted(word, target, "y")))).toEqual(applied.map((note) => note && "y"));
+      expect(notes(retype([]))).toEqual([undefined, undefined, undefined]);
+    }
+  });
+
+  it("is reported on a value that a block's body names", () => {
+    const lines = ["define filteredimage.dusk {", "  image = image.sea", "}", "override filteredimage.dusk {", "  image = image.beach", "}", ""];
+    const files = [...BEACHES, asset("Assets/Backdrops/sea.png")];
+    expect(warnedIn(lines, files)).toEqual(["4:beach"]);
+  });
+});

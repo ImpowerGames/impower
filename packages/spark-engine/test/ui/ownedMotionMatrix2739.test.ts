@@ -69,6 +69,12 @@ layout menu {
   }
 }
 
+layout notes {
+  panel {
+    text "Notes"
+  }
+}
+
 scene start
   [[show portrait SPRITE]]
 end
@@ -285,23 +291,29 @@ const kinds: Kind[] = [
     },
   },
   {
-    name: "a departure",
+    name: "a layout's styled departure",
     holdLayout: false,
+    menuOpen: true,
     words: "Leaving.",
     beat: (words) => ({
-      text: { action: typed(words) },
+      text: { dialogue: typed("Hi."), action: typed(words) },
+      layout: { menu: [{ control: "close", name: "menu" }] },
       audio: sound,
       image: shake,
     }),
     pending: (s) => {
       expect(s.h.heldPresence()).not.toEqual([]);
-      expect(displayOf(s.h, s.ids.dialogue)).not.toBe("none");
+      expect((s.h.game.module.ui as any)._retiring.size).toBe(1);
     },
     release: (s) => {
       s.h.releasePresence();
     },
     final: (s) => {
-      expect(displayOf(s.h, s.ids.dialogue)).toBe("none");
+      expect((s.h.game.module.ui as any)._retiring.size).toBe(0);
+      expect(wire(s.h.messages).filter((m: any) => m?.method === "ui/destroy")).toHaveLength(1);
+    },
+    settled: (s) => {
+      expect(wire(s.h.messages).filter((m: any) => m?.method === "ui/destroy")).toHaveLength(1);
     },
   },
   {
@@ -509,9 +521,6 @@ const endings: Ending[] = [
       if (kind.name === "an arrival") {
         expect(markOf(s.h, s.ids.caption)).toBeNull();
       }
-      if (kind.name === "a departure") {
-        expect(displayOf(s.h, s.ids.dialogue)).toBe("none");
-      }
       if (kind.name === "a using transition" || kind.name === "a with beside a styled arrival") {
         const menu = (s.h.game.module.ui as any)._mountedLayouts.get("menu")?.element?.id;
         if (kind.name === "a using transition") {
@@ -557,9 +566,6 @@ const endings: Ending[] = [
       expect(instantWrites(s.h, kind.words).length).toBeGreaterThan(0);
       if (kind.name === "an arrival") {
         expect(markOf(s.h, s.ids.caption)).toBeNull();
-      }
-      if (kind.name === "a departure") {
-        expect(displayOf(s.h, s.ids.dialogue)).toBe("none");
       }
       if (kind.name === "a layout move") {
         expect(layoutSettles(s.h)).toHaveLength(1);
@@ -609,8 +615,9 @@ describe("every kind of motion a line owns, with every way its wait ends (#2739)
 });
 
 describe("a line orders its departures, its moves and its arrivals (#2739)", () => {
-  test("removes the departures and waits for the moves they start before an arrival begins", async () => {
-    const s = await scene(true);
+  test("removes a closed layout and waits for the moves that starts before an opened one arrives, while the rest of the line starts at once", async () => {
+    const s = await scene(true, SOURCE, true);
+    const menu = (s.h.game.module.ui as any)._mountedLayouts.get("menu").element.id;
     const presenceRequests = () =>
       wire(s.h.messages)
         .filter((m: any) => m?.method === "ui/presence")
@@ -622,27 +629,34 @@ describe("a line orders its departures, its moves and its arrivals (#2739)", () 
       end: 0,
       text: { action: typed(words), caption: typed("Caption.") },
       image: { portrait: [{ control: "show", assets: ["SPRITE"] }] },
+      layout: { menu: [{ control: "close", name: "menu" }], notes: [{ control: "open", name: "notes" }] },
       audio: sound,
     } as any);
     await tick(coordinator);
-    expect(presenceRequests()).toEqual([{ element: s.ids.dialogue, presence: "hide" }]);
+    const notes = (s.h.game.module.ui as any)._mountedLayouts.get("notes").element.id;
+    const inOrder = (effects: any[]) => [...effects].sort((a, b) => a.presence.localeCompare(b.presence) || Number(b.lifts ?? 0) - Number(a.lifts ?? 0));
+    expect(inOrder(presenceRequests())).toEqual([
+      { element: s.ids.dialogue, presence: "hide", lifts: true },
+      { element: menu, presence: "hide" },
+      { element: s.ids.caption, presence: "show" },
+    ]);
+    expect(s.h.messages.filter((m: any) => m?.method === "ui/batch" && m.params?.beat !== undefined)).toHaveLength(1);
     expect(layoutRequests()).toHaveLength(1);
-    expect(displayOf(s.h, s.ids.dialogue)).not.toBe("none");
+    expect(destroyedIn(s.h, menu)).toEqual([]);
 
     s.clock.now = 300;
     s.h.releasePresence();
     s.h.releaseLayout([s.ids.action]);
     await flushMicrotasks(60);
     expect(displayOf(s.h, s.ids.dialogue)).toBe("none");
+    expect(destroyedIn(s.h, menu)).toHaveLength(1);
     expect(layoutRequests()).toHaveLength(2);
-    expect(presenceRequests().filter((e: any) => e.presence === "show")).toEqual([]);
+    expect(presenceRequests().filter((e: any) => e.element === notes)).toEqual([]);
 
     s.clock.now = 600;
     s.h.releaseLayout([s.ids.action]);
     await flushMicrotasks(60);
-    expect(presenceRequests().filter((e: any) => e.presence === "show")).toEqual([
-      { element: s.ids.caption, presence: "show" },
-    ]);
+    expect(presenceRequests().filter((e: any) => e.element === notes)).toEqual([{ element: notes, presence: "show" }]);
     expect(typedWrites(s.h, words)).toEqual([]);
 
     s.clock.now = 900;

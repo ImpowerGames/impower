@@ -18,10 +18,10 @@ const assigns = (source: string) =>
 
 describe("completion in a tree body offers no `name = ` line (I-3310)", () => {
   test.each([
-    ["view", "layout"],
-    ["component", "component"],
-    ["screen", "screen"],
-  ])("a %s body", (_kind, keyword) => {
+    "layout",
+    "component",
+    "screen",
+  ])("a %s body", (keyword) => {
     for (const body of [
       `${keyword} hud {\n  @0\n}\n`,
       `${keyword} hud {\n  te@0\n}\n`,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { templatesReadScope, viewStreams } from "../../src/compiler/syntax/viewStreams";
+import { templatesReadScope, layoutStreams } from "../../src/compiler/syntax/layoutStreams";
 import {
   STREAM_PROP_NAMES,
   liveStreamProps,
@@ -37,7 +37,7 @@ function reports(source: string): string[] {
 const warnings = (source: string): string[] =>
   reports(source).filter((line) => /`?#(advance|pause|replace|carry|stack)/.test(line));
 
-const view = (props: string) => `layout phone {
+const layout = (props: string) => `layout phone {
   stream.thread ${props} {
     template.dialogue.bubble { text }
   }
@@ -61,9 +61,9 @@ const NAMES: StreamPropName[] = ["advance", "pause", "replace", "carry", "stack"
 
 describe("the settings a `stream` element takes as props (I-3753)", () => {
   test("each prop is lowered on the stream node with its written value", () => {
-    const source = view("#advance=auto #pause=0.6s #replace=run #carry=1 #stack=bottom");
+    const source = layout("#advance=auto #pause=0.6s #replace=run #carry=1 #stack=bottom");
     expect(warnings(source)).toEqual([]);
-    const [stream] = viewStreams(compile(source).sparkle, "phone");
+    const [stream] = layoutStreams(compile(source).sparkle, "phone");
     expect(Object.fromEntries(Object.entries(stream!.props).map(([name, prop]) => [name, { ...prop }]))).toEqual({
       advance: { kind: "literal", value: "auto" },
       pause: { kind: "literal", value: "0.6s" },
@@ -96,7 +96,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     "#stack=top",
     "#stack=bottom",
   ])("`%s` gets no warning", (prop) => {
-    expect(warnings(view(prop))).toEqual([]);
+    expect(warnings(layout(prop))).toEqual([]);
   });
 
   test.each([
@@ -121,7 +121,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
     ["stack", "#stack=Bottom"],
     ["stack", "#stack"],
   ] as const)("a wrong or missing value of `#%s` gets the warning that lists its values: `%s`", (name, prop) => {
-    expect(warnings(view(prop))).toEqual([`2 ${prop} | ${VALUES[name]}`]);
+    expect(warnings(layout(prop))).toEqual([`2 ${prop} | ${VALUES[name]}`]);
   });
 
   test.each(NAMES)("`#%s=` with nothing after the `=` gets the warning that lists its values", (name) => {
@@ -178,7 +178,7 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
 
   test.each(["{setting}", '"{setting}"'])("a live value %s gets the placement warning away from a stream, and none on one", (value) => {
     const live = NAMES.map((name) => `#${name}=${value}`).join(" ");
-    expect(warnings(`store setting = "auto"\n${view(live)}`)).toEqual([]);
+    expect(warnings(`store setting = "auto"\n${layout(live)}`)).toEqual([]);
     expect(warnings(`store setting = "auto"\nlayout phone {\n  thread ${live} { text }\n}\n`)).toEqual(
       NAMES.map((name) => `2 #${name}=${value} | \`#${name}\` only applies to a \`stream\`.`),
     );
@@ -186,10 +186,10 @@ describe("the settings a `stream` element takes as props (I-3753)", () => {
 });
 
 describe("`stream` is not a define kind (I-3758)", () => {
-  const PHONE = view("#pause=600ms #carry=1");
+  const PHONE = layout("#pause=600ms #carry=1");
   const SCENE = "\nscene start\n  [[open phone]]\n  Hello.\nend\n";
 
-  test("`define stream.phone` gets what any unknown kind gets and no other message, and the view's stream keeps its own props", () => {
+  test("`define stream.phone` gets what any unknown kind gets and no other message, and the layout's stream keeps its own props", () => {
     const source = `${PHONE}\ndefine stream.phone { advance = "auto" }\n${SCENE}`;
     const unknown = source.replace("define stream.", "define ledger.");
     expect(reports(source)).toEqual(reports(unknown).map((line) => line.replaceAll("ledger", "stream")));
@@ -228,12 +228,12 @@ describe("the guide's streams and the attributes the engine sets", () => {
     const code = guideExample((text) => text.includes("#advance={"));
     expect(besidesSpeakers(code)).toEqual([]);
     const { sparkle } = compile(code);
-    expect(liveStreamProps(viewStreams(sparkle, "phone")[0]!).sort()).toEqual(["advance", "pause"]);
+    expect(liveStreamProps(layoutStreams(sparkle, "phone")[0]!).sort()).toEqual(["advance", "pause"]);
   });
 
   test("the attributes the engine sets for stacking are not author props, and ordinary data attributes of similar names still are (I-3167)", () => {
     const withProp = (name: string) =>
-      view("").replace("dialogue.bubble {", `dialogue.bubble #${name}=cards {`);
+      layout("").replace("dialogue.bubble {", `dialogue.bubble #${name}=cards {`);
     const unrecognized = (name: string) =>
       reports(withProp(name)).filter((line) => line.includes(`| Unrecognized prop \`#${name}\``));
     for (const name of ["data_stream_stack", "data_stream_reserved"]) {
@@ -245,10 +245,10 @@ describe("the guide's streams and the attributes the engine sets", () => {
   });
 });
 
-describe("a view whose stream has a live prop is read in its scope before its first line (I-3760)", () => {
+describe("a layout whose stream has a live prop is read in its scope before its first line (I-3760)", () => {
   test.each(NAMES)("`#%s`", (name) => {
     const readsScope = (value: string) =>
-      templatesReadScope(compile(`store setting = "auto"\n${view(`#${name}=${value}`)}`).sparkle, "phone");
+      templatesReadScope(compile(`store setting = "auto"\n${layout(`#${name}=${value}`)}`).sparkle, "phone");
     expect(readsScope("{setting}")).toBe(true);
     expect(readsScope("1")).toBe(false);
   });

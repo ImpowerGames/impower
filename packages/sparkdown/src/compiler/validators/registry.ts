@@ -3,7 +3,9 @@ import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, Scrip
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
 import {
+  AMENDED_VALUE_TYPE,
   ASSIGNED_VALUE_TYPE,
+  DEFINED_VALUE_TYPE,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
   SCHEMA_SCALAR_TYPES,
@@ -19,6 +21,7 @@ import { OPEN_BLOCKS } from "./script/openBlocks";
 import { OPEN_MARK_IN_TABLE } from "./script/openMarkInTable";
 import { SCENE_STRUCTURE } from "./script/sceneStructure";
 import { START_SCENE_PARAMETERS } from "./script/startSceneParameters";
+import { AMEND_TARGETS } from "./statement/amendTargets";
 import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
 import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
 import { CLEAR_TARGETS } from "./statement/clearTargets";
@@ -27,7 +30,7 @@ import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
-import { ENTRY_TEMPLATES, VIEW_VARIANT_CLAIMS, VIEW_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_VIEWS } from "./project/viewChecks";
+import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
 import { STORY_TAGS } from "./statement/storyTags";
@@ -37,6 +40,7 @@ import { UNSEEN_HIDES } from "./statement/unseenHides";
 import { USING_LINES } from "./statement/usingLines";
 import { WRITE_TARGETS } from "./statement/writeTargets";
 import { ALIAS_FORM } from "./syntax/aliasForm";
+import { AMEND_HEADER_FORM } from "./syntax/amendHeaderForm";
 import { BARE_GLUED_VALUES } from "./syntax/bareGluedValues";
 import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
 import { CUE_VARIANTS } from "./syntax/cueVariants";
@@ -53,12 +57,13 @@ import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
 import { USING_LINE_FORM } from "./syntax/usingLineForm";
 import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
 import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/definitionProperties";
-import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, VIEW_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/viewElements";
-import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_VIEW_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/viewTrees";
+import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
+import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 
 export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   ALIAS_FORM,
+  AMEND_HEADER_FORM,
   BARE_GLUED_VALUES,
   BUILTIN_TYPE_CONFLICT,
   CUE_VARIANTS,
@@ -93,6 +98,7 @@ export const SCRIPT_RULES: readonly ScriptRule[] = [
 
 export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   REFERENCE_VALIDATOR,
+  AMEND_TARGETS,
   AT_RULE_LISTS,
   CLEAR_ANIMATIONS,
   CLEAR_TARGETS,
@@ -111,7 +117,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   WRITE_TARGETS,
 ];
 
-export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_VIEWS, SPEAKER_NAMES, ENTRY_TEMPLATES, UNREFERENCED_COLLISIONS];
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, UNREFERENCED_COLLISIONS];
 
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES];
 
@@ -120,6 +126,7 @@ export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
+  AMENDED_VALUE_TYPE,
   ASSIGNED_VALUE_TYPE,
   BREAKPOINTS,
   CALLABLE,
@@ -128,6 +135,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   CLEARS_NO_STREAM,
   CLOSE_MATCH,
   CONTENT_NAMED,
+  DEFINED_VALUE_TYPE,
   ELEMENT_CLOSE_MATCH,
   ELEMENT_LABEL,
   ELEMENT_NAMED,
@@ -139,10 +147,10 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   KIND_REACHED,
   KNOWN_PROPERTIES,
   LAYER_NAME,
-  VIEW_VARIANT_CLAIMS,
-  VIEW_VARIANT_LIMITS,
-  VIEW_NAMED,
-  LINE_VIEW_HOLDS_ELEMENT,
+  LAYOUT_VARIANT_CLAIMS,
+  LAYOUT_VARIANT_LIMITS,
+  LAYOUT_NAMED,
+  LINE_LAYOUT_HOLDS_ELEMENT,
   PICTURED_CHARACTER,
   PICTURE_LOOK,
   PICTURE_LOOK_FINDINGS,

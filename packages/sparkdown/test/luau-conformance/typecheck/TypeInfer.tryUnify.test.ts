@@ -153,7 +153,7 @@ portUpstreamFile("TypeInfer.tryUnify.test.cpp", [
     expect: [
       { errors: 2 },
       { error: 0, message: "No overload for function accepts 0 arguments." },
-      { error: 1, message: "Available overloads: <V>({V}, V) -> (); and <V>({V}, number, V) -> ()" },
+      { error: 1, moduleMatchesCheck: true, message: "Available overloads: <V>({V}, V) -> (); and <V>({V}, number, V) -> ()" },
     ],
   },
   {

@@ -1,4 +1,4 @@
-import { walkViewTree } from "@impower/sparkdown/src/compiler/syntax";
+import { walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 
 export type PresenceStyleMotion = "show" | "hide";
@@ -68,7 +68,7 @@ const styleLooks = (styles: Record<string, unknown>, name: string): PresenceLook
 
 const scopeNames = (sparkle: Sparkle, scope: PresenceScope): Set<string> => {
   const names = new Set<string>();
-  const layout = scope.layout ? sparkle?.views?.[scope.layout] : undefined;
+  const layout = scope.layout ? sparkle?.layouts?.[scope.layout] : undefined;
   const screen = scope.screen ?? layout?.screen;
   if (scope.layout) {
     names.add(scope.layout);
@@ -87,11 +87,11 @@ const scopeNames = (sparkle: Sparkle, scope: PresenceScope): Set<string> => {
     }
   };
   if (scope.layout) {
-    walkViewTree(sparkle, scope.layout, add);
+    walkLayoutTree(sparkle, scope.layout, add);
   } else if (screen) {
-    const host = Object.entries(sparkle?.views ?? {}).find(([, node]) => node.screen === screen)?.[0];
+    const host = Object.entries(sparkle?.layouts ?? {}).find(([, node]) => node.screen === screen)?.[0];
     if (host) {
-      walkViewTree(sparkle, host, (element) => {
+      walkLayoutTree(sparkle, host, (element) => {
         if (element.screen) {
           add(element);
         }

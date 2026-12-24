@@ -2,7 +2,8 @@ import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-g
 import { describe, expect, test } from "vitest";
 import { complete, labelsAt } from "./completionHarness";
 
-const WORDS: string[] = GRAMMAR_DEFINITION.variables.LUAU_FILE_SPARKDOWN_WORDS;
+const { LUAU_FILE_SPARKDOWN_WORDS, LUAU_GLOBAL_DECLARATION_KEYWORDS } = GRAMMAR_DEFINITION.variables;
+const WORDS: string[] = [...new Set([...LUAU_FILE_SPARKDOWN_WORDS, ...LUAU_GLOBAL_DECLARATION_KEYWORDS])];
 
 const offered = (source: string) => labelsAt(source).filter((label) => WORDS.includes(label));
 

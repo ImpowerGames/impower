@@ -121,7 +121,7 @@ describe("a level-nine comment holding another level-nine close", () => {
     ["& if true then local x = 1 end", "LuauSparkdownExplicitIfBlock"],
     ["& do local x = 1 end", "LuauSparkdownExplicitDoBlock"],
     ["define D {\n}", "LuauDefine"],
-    ["layout L {\n}", "LuauView"],
+    ["layout L {\n}", "LuauLayout"],
     ["screen C {\n}", "LuauScreen"],
     ["component P {\n}", "LuauComponent"],
   ])("after the `end` of %j", (block, name) => {

@@ -12,7 +12,7 @@ export const TOP_LEVEL_STATEMENT_MESSAGE =
 const DECLARATIONS = nodeNameSet([
   "Run",
   "LuauDefine",
-  "LuauView",
+  "LuauLayout",
   "LuauScreen",
   "LuauComponent",
   "LuauExternalDeclaration",

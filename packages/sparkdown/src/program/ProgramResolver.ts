@@ -713,7 +713,6 @@ export class ProgramResolver {
         this.readFacts(unit);
       }
 
-      story.BeginReferenceResolution();
       try {
         this.resolveFlow(root);
       } catch (e) {
