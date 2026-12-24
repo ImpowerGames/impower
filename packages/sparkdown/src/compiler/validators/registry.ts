@@ -15,6 +15,7 @@ import { CALLABLE, CLOSE_MATCH, RESOLVED_SELECTOR } from "./tables/lookups";
 import { IMAGE_OWNER, PICTURED_CHARACTER, PICTURE_OWNERS } from "./tables/pictureOwners";
 import { BUILTIN_GLOBAL_NAMES } from "./script/builtinGlobalNames";
 import { CONFIG_UI_SCALING } from "./script/configUiScaling";
+import { FRONT_MATTER_LINES } from "./script/frontMatterLines";
 import { FRONT_MATTER_TYPECHECK_MODE } from "./script/frontMatterTypecheckMode";
 import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
 import { OPEN_BLOCKS } from "./script/openBlocks";
@@ -88,6 +89,7 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
 export const SCRIPT_RULES: readonly ScriptRule[] = [
   BUILTIN_GLOBAL_NAMES,
   CONFIG_UI_SCALING,
+  FRONT_MATTER_LINES,
   FRONT_MATTER_TYPECHECK_MODE,
   MISPLACED_DECLARATIONS,
   OPEN_BLOCKS,
