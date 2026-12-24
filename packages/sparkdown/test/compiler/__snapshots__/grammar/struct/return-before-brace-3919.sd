@@ -1,0 +1,11 @@
+define gadget.mine {
+  power = 1
+  return
+}
+define gadget.yours { return }
+define gadget.theirs {
+  return { size = 1 }
+}
+scene start
+  Hello.
+end

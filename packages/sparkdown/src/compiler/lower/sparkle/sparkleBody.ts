@@ -3,8 +3,8 @@ import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
-import { recordDroppedEntries, type DroppedEntry } from "../../syntax/viewStreams";
-import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/viewTree";
+import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
+import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import type {

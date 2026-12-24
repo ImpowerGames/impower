@@ -129,14 +129,14 @@ describe.each([
 
   describe("Enter between `{` and `}` in a brace body (#1228)", () => {
     const cases: [string, string, string, string][] = [
-      ["view", "layout hud {", "  column.panel {", "}"],
-      ["view", "  column.panel {", "    row.item {", "}"],
-      ["view", "  column.panel {", "    row.item #gap=4 {", " }"],
-      ["view", "  column {", '    button.primary "Save" @click=save() {', "}"],
-      ["view", "  column {", '    foldout "Level {n}" {', "}"],
-      ["view", "  column {", "    row = {", "}"],
-      ["view", "  column {", '    row { text "a"; text "b" }; row {', "}"],
-      ["view", "  if open then", "    row.busy {", "}"],
+      ["layout", "layout hud {", "  column.panel {", "}"],
+      ["layout", "  column.panel {", "    row.item {", "}"],
+      ["layout", "  column.panel {", "    row.item #gap=4 {", " }"],
+      ["layout", "  column {", '    button.primary "Save" @click=save() {', "}"],
+      ["layout", "  column {", '    foldout "Level {n}" {', "}"],
+      ["layout", "  column {", "    row = {", "}"],
+      ["layout", "  column {", '    row { text "a"; text "b" }; row {', "}"],
+      ["layout", "  if open then", "    row.busy {", "}"],
       ["style", "define style.card {", "  (> text) {", "}"],
       ["style", "define style.card {", "  (&.wide) {", " }"],
       ["style", "define style.card {", "  (@hovered, @pressed) {", "}"],

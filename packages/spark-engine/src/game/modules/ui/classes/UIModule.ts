@@ -16,10 +16,10 @@ import {
   type UIState,
 } from "../state/UIStateStore";
 import {
-  VIEW_VERBS,
-  ViewVerb,
-  isViewVerb,
-} from "@impower/sparkdown/language/sparkdown.view-verbs";
+  LAYOUT_VERBS,
+  LayoutVerb,
+  isLayoutVerb,
+} from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import { MorphNeedMessage } from "./messages/MorphNeedMessage";
@@ -36,6 +36,8 @@ import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled,
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { LaterArrivals } from "../utils/laterArrivals";
+import { begin, departsTogether, endingAlone, grouped, joined, leavesInTurn, LineStart, motionFlags, removesInTurn, sparing } from "../utils/togetherMotions";
+import { WaitingIndicator, type IndicatorMode } from "../utils/WaitingIndicator";
 import { PresenceRecords, type HeldPresence } from "../utils/presenceRecords";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
@@ -60,7 +62,7 @@ import type {
   IfNode,
   MatchNode,
   SlotNode,
-  ViewNode,
+  LayoutNode,
   StreamNode,
   TextEffect,
 } from "@impower/sparkdown/src/compiler/types";
@@ -73,9 +75,9 @@ import {
   isCast,
   isStream,
   type StreamSettings,
-  viewCasts,
-  viewStreamCallers,
-  viewStreams,
+  layoutCasts,
+  layoutStreamCallers,
+  layoutStreams,
   templateSignature,
   templatesReadScope,
   type EntryPropOf,
@@ -87,7 +89,7 @@ import {
   limitsLine,
   showsLine,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { foldViewTree } from "@impower/sparkdown/src/compiler/syntax";
+import { foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Ending as StoryEnding,
 } from "@impower/sparkdown/src/vm";
@@ -115,7 +117,7 @@ WithInstruction,
 } from "../../../core/types/Instruction";
 import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
-import { hasFiniteHideMotion, presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
+import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
@@ -341,6 +343,7 @@ interface PresenceRecord extends HeldPresence {
   leave?: Leave;
   retiring?: Retirement;
   bend?: StyleBend;
+  returns?: boolean;
 }
 
 const presenceAttributes = (mark: Record<string, string | null>) =>
@@ -369,6 +372,7 @@ interface BeatWait {
   joins?: Promise<void>[];
   arriving?: boolean;
   entering?: Element[];
+  staged?: WeakSet<Element>;
   settledBySent?: boolean;
   settling: Promise<void>;
   settle: () => void;
@@ -408,6 +412,7 @@ interface Composition {
   messages: IMessage[];
   realizing: { done: boolean }[];
   afterSent: (() => void)[];
+  starts: LineStart;
   expected: (string | number)[];
   ending?: boolean;
   heldForBeat?: boolean;
@@ -551,6 +556,8 @@ interface ScreenFrame {
 }
 
 const holdsContent = (el: Element): boolean => el.name.split(" ").some((c) => CONTENT_TAGS.has(c));
+
+const holdsContentWithin = (el: Element): boolean => el.children.some((child) => holdsContent(child) || holdsContentWithin(child));
 
 interface ReactiveScope extends ElementScope {
   regions: ReactiveRegion[];
@@ -1130,7 +1137,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const epoch = this._game.connection.epoch;
       const presentation = this._presentation;
       const mounted = this.applyLayoutInstructions(
-        missing.map((name) => ({ control: ViewVerb.open, name, auto: true })),
+        missing.map((name) => ({ control: LayoutVerb.open, name, auto: true })),
         true,
       );
       this.composeWait(
@@ -1479,11 +1486,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
     };
     if (
-      !sameTrees(before.sparkle?.views, after.sparkle?.views) ||
+      !sameTrees(before.sparkle?.layouts, after.sparkle?.layouts) ||
       !sameTrees(before.sparkle?.screens, after.sparkle?.screens) ||
       !sameTrees(before.sparkle?.components, after.sparkle?.components) ||
       before.styles !== after.styles ||
-      before.views !== after.views ||
+      before.layouts !== after.layouts ||
       before.components !== after.components ||
       before.screens !== after.screens
     ) {
@@ -1657,7 +1664,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._events = {};
     this._reactive = true;
     this.constructStyles(themeVariables);
-    if (this._game.program?.sparkle?.views) {
+    if (this._game.program?.sparkle?.layouts) {
       const fonts = this._game.module.assets?.prepareLayout("main");
       if (fonts) {
         await fonts;
@@ -1695,7 +1702,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           !this._mountedLayouts.has(name) &&
           !(auto && this._reconcileLayouts)
         ) {
-          const layout = this._game.program?.sparkle?.views?.[name];
+          const layout = this._game.program?.sparkle?.layouts?.[name];
           if (layout) {
             const fonts = this._game.module.assets?.prepareLayout(name);
             if (fonts) {
@@ -1766,13 +1773,44 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected flushUIBatch(lineMarks = true, composing = false): void {
-    this._uiBatchScheduled = false;
+  protected _alone?: IMessage[];
+
+  protected sendAlone(work: () => void): void {
+    this.flushUIBatch();
+    const sent: IMessage[] = (this._alone = []);
+    try {
+      work();
+      this.flushUIBatch();
+    } finally {
+      this._alone = undefined;
+    }
+    if (sent.length > 0) {
+      void super.emit(this.directBatch(sent.map((m) => ({ ...m, params: { ...(m as { params?: object }).params, retired: true } }))));
+    }
+  }
+
+  protected noteMarks(lineMarks = true, composing = false): void {
     this.markDisplayTargets();
     this.noteShowing();
     if (lineMarks && (composing || (!this._compose && !this.deferringLineMarks()))) {
       this.noteLine();
     }
+  }
+
+  protected emitWithUpdates<M extends string, P, R>(request: RequestMessage<M, P, R>): Promise<R | undefined> {
+    this.noteMarks();
+    const answered = this._game.connection.expect(request) as Promise<R>;
+    this.enqueueUI(request);
+    return this.settled(request.method, answered);
+  }
+
+  protected flushUIBatch(lineMarks = true, composing = false): void {
+    this._uiBatchScheduled = false;
+    if (this._alone) {
+      this._alone.push(...this._uiBatch.splice(0));
+      return;
+    }
+    this.noteMarks(lineMarks, composing);
     if (this._uiBatch.length === 0) {
       return;
     }
@@ -1982,7 +2020,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected pruneLineText(): void {
-    const layouts = Object.keys(this._game.program?.sparkle?.views ?? {});
+    const layouts = Object.keys(this._game.program?.sparkle?.layouts ?? {});
     for (const target of Object.keys(this._state.lineText ?? {})) {
       this.keepLineText(
         target,
@@ -1998,12 +2036,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     unmarked: boolean,
     layouts: readonly string[] = this.openedLayoutsAfter([]),
   ): boolean {
-    if (target.includes(" ") || !this._game.program?.sparkle?.views) {
+    if (target.includes(" ") || !this._game.program?.sparkle?.layouts) {
       return true;
     }
     const sparkle = this._game.program.sparkle;
     return layouts.some((name) =>
-      foldViewTree(
+      foldLayoutTree(
         sparkle,
         name,
         (element) =>
@@ -2357,7 +2395,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const always = this.styleSubjects().filter(({ conditions }) => conditions.always);
     const roots = new Set(
       (this._state.layout ?? []).flatMap((open) =>
-        (open.screen ? [open.name, open.screen] : [open.name]).flatMap((name) => [`views:${name}`, `screens:${name}`]),
+        (open.screen ? [open.name, open.screen] : [open.name]).flatMap((name) => [`layouts:${name}`, `screens:${name}`]),
       ),
     );
     for (const entry of this.styleHolderEntries()) {
@@ -2770,16 +2808,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.image.writeStyle(target, element, drawn, before, instant, !instant, false, beat);
   }
 
+  protected _keptLooks: Element[] = [];
+
   protected registerStyleBends(
     beat: BeatWait | undefined,
     c: Composition | undefined,
     phase: MotionPhase,
   ): boolean {
     this.pruneStyleImageRecords();
-    const changed = this.noteStyleConditions();
-    const bending = [
-      ...new Set([...(c?.bending ?? []), ...changed]),
-    ].filter((element) => this.attached(element));
+    const changed = [...new Set([...(c?.bending ?? []), ...this._keptLooks, ...this.noteStyleConditions()])].filter((element) =>
+      this.attached(element),
+    );
+    this._keptLooks = beat ? changed.filter((element) => this.keepsLook(element)) : [];
+    const bending = changed.filter((element) => !this._keptLooks.includes(element));
     if (c) {
       c.bending = bending;
     }
@@ -2927,7 +2968,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       const settled = instant(element) || bend.settled || (bend.beat !== undefined && this._beat !== bend.beat);
       if (bend.leaving) {
-        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element), bend.number ?? bend.beat?.number);
+        const departed = bend.settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element), bend.number ?? bend.beat?.number);
         if (departed) {
           writes.push(departed.then(() => element.id));
         }
@@ -3002,7 +3043,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ...(this._root ? this.heldNames(this._root, settled) : []),
     ]);
     if (!settled) {
-      for (const retiring of this._retiring) {
+      for (const retiring of [...this._retiring].filter((r) => !departsTogether({ retiring: r }))) {
         claim(retiring.name ? [retiring.name, ...retiring.held] : [...retiring.held]);
       }
     }
@@ -3238,6 +3279,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       messages: [],
       realizing: [],
       afterSent: [],
+      starts: new LineStart(),
       expected: [],
     };
     const beat = this._beat;
@@ -3323,19 +3365,30 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const beat = this.beatOf(c);
-    this.registerStyleBends(beat, c, beat?.motions.some((m) => m.removes) ? "move" : "leave");
+    this.startTogether(c);
+    this.registerStyleBends(beat, c, beat?.motions.some(removesInTurn) ? "move" : "leave");
     if (beat) {
       if (this.transitionsLayout()) {
         this.ownLayoutMotion(beat, "leave");
       }
-      if (!beat.motions.some((m) => m.phase === "leave")) {
+      if (!beat.motions.some(leavesInTurn)) {
         this.startPhase(beat, beat.motions.some((m) => m.phase === "move") ? "move" : "arrive");
       }
     }
     this.sendCompose(c);
   }
 
+  protected startTogether(c: Composition, lineMarks = true): void {
+    if (this._compose !== c || c.starts.empty) {
+      return;
+    }
+    const staged = this.composingBeat()?.staged;
+    this.flushUIBatch(lineMarks && !this.deferringLineMarks(c), true);
+    c.starts.start(({ shows }) => Boolean(shows?.some((el) => staged && (staged.has(el) || this.inside(el, staged)))));
+  }
+
   protected sendCompose(c: Composition, lineMarks = true) {
+    this.startTogether(c, lineMarks);
     const defersLine = this.deferringLineMarks(c);
     if (this._compose === c) {
       this.flushUIBatch(lineMarks && !defersLine, true);
@@ -3426,9 +3479,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     void super.emit(BatchElementsMessage.type.notification({ ...params, beat }));
   }
 
-  protected leaveHidden(beat: BeatWait): Element[] {
+  protected leaveHidden(beat: BeatWait, together = false): Element[] {
     return [
-      ...new Set(beat.motions.flatMap((motion) => (motion.phase === "leave" && !motion.late ? (motion.hides ?? []) : []))),
+      ...new Set(beat.motions.flatMap((m) => (leavesInTurn(m) || (together && m.together) ? (m.hides ?? []) : []))),
     ];
   }
 
@@ -3459,7 +3512,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const retired = [...this._retiring].filter((retiring) => retiring.root === this._root).map((retiring) => retiring.element);
     const gone = [...retired, ...leaving];
     const goneRoots = new WeakSet(gone);
-    const hidden = this.leaveHidden(beat).filter(
+    const hidden = this.leaveHidden(beat, true).filter(
       (element) => this.attached(element) && !goneRoots.has(element) && !this.inside(element, goneRoots),
     );
     const entering = (beat.entering ?? []).filter((element) => this._awaitingEntry.has(element) && this.attached(element));
@@ -3492,7 +3545,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (changed.size === 0 && bent.size === 0) {
       return [];
     }
-    const hidden = new WeakSet(this.leaveHidden(beat));
+    const hidden = new WeakSet(this.leaveHidden(beat, true));
     const elements = this.styleImageElements().filter(
       (element) =>
         !this.settledHidden(element, hidden) &&
@@ -3637,6 +3690,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     transfer?: ArrayBuffer[],
   ): Promise<R> {
     this._uiOps += 1;
+    if (this._alone) {
+      this._alone.push(msg);
+      return undefined as R;
+    }
     const c = this._compose;
     if (c) {
       const captured = this.capture(c, msg);
@@ -3652,6 +3709,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     transfer?: ArrayBuffer[],
   ): Promise<R | undefined> {
     this._uiOps += 1;
+    if (this._alone) {
+      this._alone.push(msg);
+      return undefined;
+    }
     const c = this._compose;
     if (c) {
       const captured = this.capture(c, msg);
@@ -4145,6 +4206,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.updateElement(element, { style: { display: "none" } });
     this._awaitingEntry.add(element);
+    (beat.staged ??= new WeakSet()).add(element);
     (beat.entering ??= []).push(element);
     this.noteHidden(element, true);
     let entered = false;
@@ -4169,6 +4231,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
   }
 
+  protected stage(elements: Element[]): void {
+    const beat = this.composingBeat();
+    for (const element of beat ? elements : []) {
+      (beat!.staged ??= new WeakSet()).add(element);
+    }
+  }
+
   protected composingBeat(): BeatWait | undefined {
     const c = this._compose;
     return c ? (this.beatOf(c) ?? this.adoptedBeat(c)) : undefined;
@@ -4185,7 +4254,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const pending = () => {
       const found = beat.motions.filter(
         (motion) =>
-          motion.phase === "leave" && !motion.resumes && (late || !motion.late) && motion.started && !waited.has(motion),
+          motion.phase === "leave" && !motion.resumes && !motion.together && (late || !motion.late) && motion.started && !waited.has(motion),
       );
       for (const motion of found) {
         waited.add(motion);
@@ -4210,23 +4279,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected own(beat: BeatWait, motion: OwnedMotion): void {
-    if (motion.phase === "leave" && (beat.leavePlayed || beat.swapping)) {
-      let done = false;
-      const once = (end: () => void) => () => {
-        if (!done) {
-          done = true;
-          end();
-        }
-      };
-      const late: OwnedMotion = { ...motion, late: true, finish: once(motion.finish), settle: once(motion.settle) };
-      beat.motions.push(late);
-      late.started = late.start();
-      void late.started.then(late.finish, late.settle);
-      return;
-    }
-    beat.motions.push(motion);
-    if (motion.phase === "leave") {
-      motion.started = motion.start();
+    const alone = motion.phase === "leave" && (motion.together || beat.leavePlayed || beat.swapping);
+    const owned = alone ? endingAlone(motion) : motion;
+    beat.motions.push(owned);
+    if (owned.together && this._compose && this.composingBeat() === beat) {
+      this._compose.starts.add(owned);
+    } else if (owned.together || owned.phase === "leave") {
+      begin(owned);
     }
   }
 
@@ -4287,7 +4346,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (phase === "arrive") {
       beat.arriving = true;
     }
-    const due = beat.motions.filter((m) => m.phase === phase);
+    const due = beat.motions.filter((m) => (phase === "leave" ? leavesInTurn(m) : m.phase === phase));
     for (const motion of due) {
       motion.started ??= motion.start();
     }
@@ -4369,7 +4428,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       if (beat.afterLeave?.length) {
         void Promise.allSettled(
-          beat.motions.filter((m) => m.phase === "leave" && m.started).map((m) => m.started),
+          beat.motions.filter((m) => m.phase === "leave" && m.started && !m.together).map((m) => m.started),
         ).then(() => this.runAfterLeave(beat));
       }
     }
@@ -4409,7 +4468,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return true;
     };
-    const removes = beat.motions.some((m) => m.removes);
+    const removes = beat.motions.some(removesInTurn);
     const swaps = this.swapsAfterLeave(beat);
     if (swaps) {
       beat.swapping = true;
@@ -4452,7 +4511,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     startHeld(beat.held, beat, { time: planned, line: time, words });
     this.startWords(beat, words, beat.hold > 0 ? time : words);
     if (beat.held.length > 0) {
-      this.emitBatch({ messages: beat.held, time }, beat.number);
+      this.emitBatch({ messages: sparing(beat.held, this._retiring), time }, beat.number);
     }
   }
 
@@ -4461,7 +4520,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!beat || beat.leavePlayed || this._beatRemovals || beat.swapSent || c?.swap) {
       return false;
     }
-    return beat.motions.some((m) => m.removes);
+    return beat.motions.some(removesInTurn);
   }
 
   protected swapsAfterLeave(beat: BeatWait): boolean {
@@ -4581,14 +4640,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return presenceLooks(this._game.program?.sparkle, this.context?.style as Record<string, unknown> | undefined, scope);
   }
 
-  protected presenceScope(element: Element): PresenceScope {
-    for (let node: Element | null = element; node; node = node.parent) {
-      const scope = this._presenceRoots.get(node);
-      if (scope) {
-        return scope;
-      }
+  protected presenceRoot(element: Element): Element | undefined {
+    let node: Element | null = element;
+    while (node && !this._presenceRoots.has(node)) {
+      node = node.parent;
     }
-    return {};
+    return node ?? undefined;
+  }
+
+  protected presenceScope(element: Element): PresenceScope {
+    const root = this.presenceRoot(element);
+    return (root && this._presenceRoots.get(root)) ?? {};
   }
 
   protected attached(element: Element): boolean {
@@ -4619,9 +4681,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
     }
+    if (pending?.moves) {
+      this.catchUpWithin(element);
+    }
     const shown = Boolean(pending) || (contents.size > 0 && !this._presence.waits(element));
     contents.add(kind);
-    return !shown && moving && this.styled("show", [element]);
+    return !shown && moving && (Boolean(outgoing) || this.styled("show", [element]));
   }
 
   protected leaves(element: Element, kind: ContentKind, hide: LeaveHide): boolean {
@@ -4655,28 +4720,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected startLeaving(): void {
     this._leavingScheduled = false;
-    const leaving = new Map<Element, Leave>();
-    for (const [element, leave] of this._leaving) {
-      if (leave.moves) {
-        leaving.set(element, leave);
-      } else if (this.attached(element)) {
+    const leaving = [...this._leaving];
+    this._leaving.clear();
+    for (const [element, leave] of leaving) {
+      if (!leave.moves && this.attached(element)) {
         this._presence.delete(element);
         leave.hide(false);
       }
     }
-    this._leaving.clear();
-    if (leaving.size === 0) {
-      return;
-    }
-    void this.present([...leaving.keys()], "hide", (element) => ({
-      leave: leaving.get(element),
-    })).then((ended) => {
-      for (const [element, leave] of leaving) {
+    for (const [element, leave] of leaving.filter(([el, { moves }]) => moves && this.attached(el))) {
+      void this.present([element], "hide", () => ({ leave })).then((ended) => {
         if (ended.has(element) && this.attached(element)) {
-          leave.hide(false);
+          this.sendAlone(() => this.endLeaving(element, leave));
         }
-      }
-    });
+      });
+    }
   }
 
   protected settlePresence(): void {
@@ -4696,21 +4754,50 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
   }
 
-  protected settleElement(element: Element, motion: PresenceRecord): void {
-    this.settlePresenceRecord(element, motion);
+  protected endLeaving(element: Element, leave: Leave): void {
+    leave.hide(false);
+    this.catchUpWithin(element);
+  }
+
+  protected catchUpWithin(element: Element): void {
+    const inner = element.children.filter((child) => !holdsContent(child) && this.attached(child) && holdsContentWithin(child));
+    if (inner.length === 0) {
+      return;
+    }
+    const visit = (el: Element) => {
+      if (this.contentsOf(el).has("text")) {
+        void this.text.writeElements(el.name, [el], null, true);
+      }
+      if (this.contentsOf(el).has("image")) {
+        void this.image.writeTo(el.name, [el], null, true);
+      }
+      el.children.forEach(visit);
+    };
+    inner.forEach(visit);
+    this.rewriteRemounted(inner);
+  }
+
+  protected settleElement(element: Element, motion: PresenceRecord, alone = false): void {
+    this.settlePresenceRecord(element, motion, alone);
     if (motion.bend) {
       this.settlePresenceBend(motion.bend);
     }
   }
 
-  protected settlePresenceRecord(element: Element, motion: PresenceRecord): void {
+  protected settlePresenceRecord(element: Element, motion: PresenceRecord, alone = false): void {
     this._presence.remove(element, motion);
     if (motion.retiring) {
       this.retire(motion.retiring, "presence");
     } else if (!this.attached(element)) {
       return;
     } else if (motion.leave) {
-      motion.leave.hide(false);
+      const { leave } = motion;
+      const end = () => this.endLeaving(element, leave);
+      if (alone) {
+        this.sendAlone(end);
+      } else {
+        end();
+      }
     } else {
       this.updateElement(element, {
         attributes: { [PRESENCE_ATTRIBUTE]: null },
@@ -4725,7 +4812,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): Record<string, string | null> {
     this._leaving.delete(element);
     if (arrives) {
+      const leave = this._presence.get(element)?.leave;
       this._presence.delete(element);
+      if (leave) {
+        this._returning.add(element);
+        leave.hide(true);
+        this.catchUpWithin(element);
+        return {};
+      }
       return { [PRESENCE_ATTRIBUTE]: "initial" };
     }
     if (later === "wait") {
@@ -4738,8 +4832,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return {};
   }
 
-  protected settleMark(element: Element): Record<string, string | null> {
+  protected settleMark(element: Element, fading = false): Record<string, string | null> {
     this._leaving.delete(element);
+    if (fading && this._presence.running(element)?.presence === "show") {
+      return {};
+    }
     return this._presence.delete(element) ? { [PRESENCE_ATTRIBUTE]: null } : {};
   }
 
@@ -4750,10 +4847,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     beat: BeatWait | null = this.composingBeat() ?? null,
     owner: BeatWait | undefined = beat ?? undefined,
   ): Promise<Set<Element>> {
+    if (presence === "show" && beat) {
+      const groups = grouped(elements, (element) => this.presenceRoot(element));
+      if (groups.length > 1) {
+        return joined(groups.map((group) => this.present(group, presence, record, beat, owner)));
+      }
+    }
     const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
     for (const element of elements) {
-      const motion = { presence, ...record?.(element), ...(bend ? { bend } : {}) };
+      const returns = presence === "show" && this._returning.delete(element);
+      const motion = { presence, ...record?.(element), ...(bend ? { bend } : {}), ...(returns ? { returns } : {}) };
       motions.set(element, motion);
       this._presence.set(element, motion);
     }
@@ -4763,29 +4867,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (bend && owner) {
       bend.number = owner.number;
     }
-    const starting = bend && presence === "show" && !motions.get(elements[0]!)?.arrival ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
+    const starting = bend && presence === "show" && !motions.get(elements[0]!)?.arrival ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial") && !motions.get(element)?.returns) : [];
     const initial = starting.length > 0 ? this.sampleStyleBend(bend!, false, () => true, starting) : undefined;
-    const play = initial
-      ? () =>
-          initial.then(() => {
-            const owned = elements.filter((element) => this._presence.holds(element, motions.get(element)));
-            return bend!.settled || owned.length === 0
-              ? new Set<Element>()
-              : this.emitPresence(owned, presence, motions, bend);
-          })
-      : () => this.emitPresence(elements, presence, motions, bend);
+    const begun = () => {
+      const owned = elements.filter((element) => this._presence.holds(element, motions.get(element)));
+      return owned.length === 0
+        ? Promise.resolve(new Set<Element>())
+        : this.emitPresence(owned, presence, motions, bend, !owner && !this._compose && !bend);
+    };
+    const play = initial ? () => initial.then(() => (bend!.settled ? new Set<Element>() : begun())) : begun;
     if (!beat) {
       return play();
     }
     let done = false;
-    const end = () => {
+    const end = (alone = false) => {
       if (done) {
         return;
       }
       done = true;
       for (const [element, motion] of motions) {
         if (this._presence.holds(element, motion)) {
-          this.settleElement(element, motion);
+          this.settleElement(element, motion, alone);
         }
       }
     };
@@ -4793,6 +4895,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return new Promise((resolve) => {
         this.own(beat, {
           phase: "arrive",
+          together: true,
+          shows: elements,
           start: play,
           finish: () => {
             done = true;
@@ -4805,9 +4909,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       });
     }
+    const together = [...motions.values()].every(departsTogether);
     this.own(beat, {
       phase: "leave",
       removes: true,
+      ...(together ? { together } : {}),
       ...([...motions.values()].some((motion) => motion.retiring?.name) ? {} : { ahead: true }),
       ...([...motions.values()].some((motion) => motion.retiring?.swaps) ? { drops: true } : {}),
       hides: elements,
@@ -4821,8 +4927,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           return ended;
         }),
-      finish: end,
-      settle: end,
+      finish: () => end(together),
+      settle: () => end(),
     });
     return Promise.resolve(new Set());
   }
@@ -4832,22 +4938,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     presence: PresenceMotion,
     motions: Map<Element, PresenceRecord>,
     bend?: StyleBend,
+    unowned = false,
   ): Promise<Set<Element>> {
-    this.flushUIBatch();
     const later = motions.get(elements[0]!)?.arrival != null;
+    const joins = unowned && !later;
+    if (!joins) {
+      this.flushUIBatch();
+    }
     const showing =
       bend && presence === "show" ? [...bend.elements].filter((element) => later || this.presenceImages(element).has("show")) : [];
     const rest = bend ? [...bend.elements].filter((element) => !showing.includes(element)) : [];
     if (bend && showing.length > 0) {
       bend.showing = { elements: new Set(showing), writes: [] };
     }
-    const played = this._presence.play(elements, motions, (effects) =>
-      this.emitSettled(
-        PresenceElementsMessage.type.request({
-          effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival })),
-        }),
-      ),
-    );
+    const flags = motionFlags(elements, motions, presence, (element) => this.streams.keepsRoom(element));
+    const played = this._presence.play(elements, motions, (effects) => {
+      const request = PresenceElementsMessage.type.request({
+        effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival, ...flags.get(element) })),
+      });
+      return joins ? this.emitWithUpdates(request) : this.emitSettled(request);
+    });
     const bent =
       bend && rest.length > 0 && !bend.settled
         ? this.sampleStyleBend(bend, showing.length === 0, undefined, rest)
@@ -4869,141 +4979,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
   }
 
-  protected _waitingIndicatorState = new WeakMap<Element, "initial" | "hiding" | "shown">();
+  protected readonly _returning = new WeakSet<Element>();
 
-  protected _waitingIndicatorTurn = new WeakMap<Element, number>();
+  protected readonly _indicator = new WaitingIndicator({
+    save: (target, style, attributes, waiting) => {
+      this.saveTargetState("style", target, style);
+      this.saveTargetState("attributes", target, attributes);
+      this.streams.saveEntryStyle(target, style, waiting);
+      this.streams.saveEntryAttributes(target, attributes, waiting);
+    },
+    silent: () => Boolean(this.context?.system?.simulating),
+    elements: (target, waiting) => this.findElements(target).filter((el) => !waiting || this.streams.waits(el)),
+    moving: (animate) => (animate ? this.canMove() : this.moving()),
+    styles: () => this.context?.style as Record<string, unknown> | undefined,
+    update: (el, state) => this.updateElementUncounted(el, state),
+    attached: (el) => this.attached(el),
+    withLine: (work) => (this._compose ? this._compose.starts.run(work) : work()),
+    afterLine: (work) => this.afterCompose(work),
+    play: (elements, presence) => {
+      this.flushUIBatch();
+      return this.emitSettled(PresenceElementsMessage.type.request({ effects: elements.map((el) => ({ element: el.id, presence })) }));
+    },
+  });
 
-  protected _waitingIndicatorSeq = 0;
-
-  setWaitingIndicator(
-    target: string,
-    mode: "initial" | "show" | "settled" | "hidden",
-    all = false,
-    animate = false,
-  ): void {
-    const waiting = !all;
-    const stylePatch: Record<string, string | null> =
-      mode === "hidden" ? { display: "none" } : { display: null };
-    const attrPatch: Record<string, string | null> =
-      mode === "hidden" || mode === "initial"
-        ? { [PRESENCE_ATTRIBUTE]: "initial" }
-        : { [PRESENCE_ATTRIBUTE]: null };
-    this.saveTargetState("style", target, stylePatch);
-    this.saveTargetState("attributes", target, attrPatch);
-    this.streams.saveEntryStyle(target, stylePatch, waiting);
-    this.streams.saveEntryAttributes(target, attrPatch, waiting);
-    if (this.context?.system?.simulating) {
-      return;
-    }
-    const targets = this.findElements(target).filter(
-      (el) => el && (!waiting || this.streams.waits(el)),
-    );
-    const hiding: Array<{ el: Element; turn: number }> = [];
-    const showing: Array<{ el: Element; turn: number }> = [];
-    const moving = animate ? this.canMove() : this.moving();
-    const styles = this.context?.style as Record<string, unknown> | undefined;
-    for (const el of targets) {
-      const turn = ++this._waitingIndicatorSeq;
-      this._waitingIndicatorTurn.set(el, turn);
-      if (mode === "hidden") {
-        this._waitingIndicatorState.set(el, "initial");
-        this.updateElementUncounted(el, {
-          style: { display: "none" },
-          attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
-        });
-      } else if (mode === "settled") {
-        this._waitingIndicatorState.set(el, "shown");
-        this.updateElementUncounted(el, {
-          style: { display: null },
-          attributes: { [PRESENCE_ATTRIBUTE]: null },
-        });
-      } else if (mode === "initial") {
-        const prev = this._waitingIndicatorState.get(el);
-        const elNames = [...new Set([target, ...el.name.split(/\s+/).filter(Boolean)])];
-        const canHide = moving && hasFiniteHideMotion(styles, elNames);
-        if (prev === "shown" && canHide) {
-          this._waitingIndicatorState.set(el, "hiding");
-          this.updateElementUncounted(el, { style: { display: null } });
-          hiding.push({ el, turn });
-        } else {
-          this._waitingIndicatorState.set(el, "initial");
-          this.updateElementUncounted(el, {
-            style: { display: null },
-            attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
-          });
-        }
-      } else {
-        const prev = this._waitingIndicatorState.get(el);
-        this._waitingIndicatorState.set(el, "shown");
-        if (moving) {
-          if (prev !== "shown") {
-            if (prev !== "initial") {
-              this.updateElementUncounted(el, {
-                style: { display: null },
-                attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
-              });
-            } else {
-              this.updateElementUncounted(el, { style: { display: null } });
-            }
-            showing.push({ el, turn });
-          } else {
-            this.updateElementUncounted(el, { style: { display: null } });
-          }
-        } else {
-          this.updateElementUncounted(el, {
-            style: { display: null },
-            attributes: { [PRESENCE_ATTRIBUTE]: null },
-          });
-        }
-      }
-    }
-    if (hiding.length > 0) {
-      this.afterCompose(() => {
-        const active = hiding.filter(
-          ({ el, turn }) => this._waitingIndicatorTurn.get(el) === turn && this.attached(el),
-        );
-        if (active.length === 0) {
-          return;
-        }
-        this.flushUIBatch();
-        void this.emitSettled(
-          PresenceElementsMessage.type.request({
-            effects: active.map(({ el }) => ({
-              element: el.id,
-              presence: "hide" as const,
-            })),
-          }),
-        ).then(() => {
-          for (const { el, turn } of active) {
-            if (this._waitingIndicatorTurn.get(el) === turn && this.attached(el)) {
-              this._waitingIndicatorState.set(el, "initial");
-              this.updateElementUncounted(el, {
-                attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
-              });
-            }
-          }
-        });
-      });
-    }
-    if (showing.length > 0) {
-      this.afterCompose(() => {
-        const active = showing.filter(
-          ({ el, turn }) => this._waitingIndicatorTurn.get(el) === turn && this.attached(el),
-        );
-        if (active.length === 0) {
-          return;
-        }
-        this.flushUIBatch();
-        void this.emitSettled(
-          PresenceElementsMessage.type.request({
-            effects: active.map(({ el }) => ({
-              element: el.id,
-              presence: "show" as const,
-            })),
-          }),
-        );
-      });
-    }
+  setWaitingIndicator(target: string, mode: IndicatorMode, all = false, animate = false): void {
+    this._indicator.set(target, mode, !all, animate);
   }
 
   protected arrive(elements: Element[]): void {
@@ -5321,13 +5321,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   constructLayouts(...structNames: string[]): void {
     const targetAllStructs = !structNames || structNames.length === 0;
     const validStructNames = targetAllStructs
-      ? Object.keys(this.context?.view || {}).filter(
-          (name) => !this.context.view?.[name]?.["$screen"],
+      ? Object.keys(this.context?.layout || {}).filter(
+          (name) => !this.context.layout?.[name]?.["$screen"],
         )
       : structNames;
     for (const structName of validStructNames) {
       if (structName && !structName.startsWith("$")) {
-        const layout = this.context.view?.[structName];
+        const layout = this.context.layout?.[structName];
         if (layout) {
           this.constructLayout(layout);
         }
@@ -5428,7 +5428,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
     this._premounts = new Map();
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     if (!layouts) {
       return;
     }
@@ -5514,7 +5514,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return true;
       }
     }
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     for (const [name, opens] of this._pendingOpens) {
       if (
         name !== except &&
@@ -5604,7 +5604,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected rehostScreenLayouts(screen: string, frame: ScreenFrame): void {
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const slot = this.screenSlot(frame);
     for (const [name, entry] of [...this._mountedLayouts]) {
       if (entry.screen !== screen) {
@@ -5633,7 +5633,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected constructLayoutFromAst(layout: ViewNode): Element {
+  protected constructLayoutFromAst(layout: LayoutNode): Element {
     const frame = layout.screen
       ? this.mountScreenFrame(layout.screen)
       : undefined;
@@ -5740,7 +5740,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (parent.parent) {
       this.updateElement(parent, { attributes: follow });
     }
-    const templated = this.templatedKeyOf(parent, node, viewStreams);
+    const templated = this.templatedKeyOf(parent, node, layoutStreams);
     if (templated) {
       const { key, layout, index } = templated;
       const at = { layout, index };
@@ -5767,7 +5767,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected templatedKeyOf(
     parent: Element,
     node: StreamNode,
-    find: typeof viewStreams,
+    find: typeof layoutStreams,
   ): { key: string; layout: string; index: number } | undefined {
     for (const [name, { element }] of this._mountedLayouts) {
       for (let el: Element | null = parent; el; el = el.parent) {
@@ -5803,7 +5803,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): Element {
     const el = this.dom.mountElement(parent, node, scope, before);
     this._castElements.add(el);
-    const key = this.templatedKeyOf(parent, node, viewCasts)?.key;
+    const key = this.templatedKeyOf(parent, node, layoutCasts)?.key;
     if (key) {
       const mounted: MountedCast = { key, element: el, node, scope, views: new Map() };
       scope.casts.push(mounted);
@@ -5822,7 +5822,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         root.isMatch(target)
           ? [root, ...this.searchForAll(root, target)]
           : this.searchForAll(root, target),
-      ),
+      ).filter((el) => !this.insideLeaving(el)),
       target,
       true,
     );
@@ -6774,7 +6774,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.composeWait(
       this.applyLayoutInstructions(
-        closed.map((name) => ({ control: ViewVerb.open, name })),
+        closed.map((name) => ({ control: LayoutVerb.open, name })),
         settle,
       ),
     );
@@ -6782,7 +6782,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
     const sparkle = this._game.program?.sparkle;
-    return sparkle?.views
+    return sparkle?.layouts
       ? holdsLine(
           sparkle,
           layoutName,
@@ -6852,12 +6852,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   premountOpened(events: readonly LayoutInstruction[]): void {
     const sparkle = this._game.program?.sparkle;
-    if (!this._reactive || !sparkle?.views || this._game.replaying) {
+    if (!this._reactive || !sparkle?.layouts || this._game.replaying) {
       return;
     }
     for (const event of events) {
-      const opens = event.control === ViewVerb.open || event.control === ViewVerb.navigate;
-      const layout = opens ? sparkle.views[event.name] : undefined;
+      const opens = event.control === LayoutVerb.open || event.control === LayoutVerb.navigate;
+      const layout = opens ? sparkle.layouts[event.name] : undefined;
       if (!layout || this._mountedLayouts.has(event.name) || !templatesReadScope(sparkle, event.name)) {
         continue;
       }
@@ -6921,7 +6921,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!premount && this._mountedLayouts.has(name)) {
       return;
     }
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const layout = layouts?.[name];
     if (!layout) {
       return;
@@ -7023,6 +7023,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const own = enter.length ? [{ element, animations: enter }] : [];
     const accompanying = instant ? [] : parts;
     const effects = () => [...own, ...accompanying.filter((part) => this.partTargetLive(part.element))];
+    if (styled || (own.length > 0 && !instant)) {
+      this.stage([arriving]);
+    }
     if (styled) {
       this.arrive([arriving]);
       if (own.length || accompanying.length) {
@@ -7267,7 +7270,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.flushUIBatch();
       this._retiring.delete(r);
       this.destroyElement(r.element, true);
-      this.sendRetired();
+      this.sendRetired(!departsTogether({ retiring: r }));
     }
     if (r.pin) {
       this._game.module.assets?.releaseRetiredLayout(r.pin);
@@ -7315,8 +7318,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.sendRetired();
   }
 
-  protected sendRetired(): void {
-    this.noteShowing(true);
+  protected sendRetired(names = true): void {
+    if (names) {
+      this.noteShowing(true);
+    }
     const messages = this._uiBatch;
     this._uiBatch = [];
     if (messages.length > 0) {
@@ -7556,7 +7561,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const { toClose, pending } = this.navigateTargets(name, screen);
-    const held = this._game.program?.sparkle?.views?.[name]?.screen;
+    const held = this._game.program?.sparkle?.layouts?.[name]?.screen;
     await this.holdingScreens(held ? [held] : [], () =>
       Promise.all([
         ...[...toClose, ...pending].map((n) =>
@@ -7577,7 +7582,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           (screen ? entry.screen === screen : true),
       )
       .map(([n]) => n);
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const pending = [...this._pendingOpens.keys()].filter(
       (n) =>
         n !== name &&
@@ -7589,7 +7594,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected screenTargets(screen: string): string[] {
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     return [
       ...[...this._mountedLayouts]
         .filter(([name, entry]) => entry.screen === screen && this.layoutShown(name))
@@ -7622,14 +7627,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   isScreen(name: string): boolean {
     const sparkle = this._game.program?.sparkle;
-    return Boolean(name && sparkle?.screens?.[name] && !sparkle.views?.[name]);
+    return Boolean(name && sparkle?.screens?.[name] && !sparkle.layouts?.[name]);
   }
 
   protected nextLayoutState(
     state: OpenLayout[] | undefined,
     e: LayoutInstruction,
   ): OpenLayout[] | undefined {
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const recordOpen = (list: OpenLayout[] | undefined, name: string, auto?: true) => {
       if (!name || UIModule.MANAGED_LAYOUTS.has(name) || !layouts?.[name]) {
         return list;
@@ -7644,13 +7649,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return [...(list ?? []), { name, ...(screen ? { screen } : {}), ...(auto ? { auto } : {}) }];
     };
     switch (e.control) {
-      case ViewVerb.clear:
+      case LayoutVerb.clear:
         return state;
-      case ViewVerb.close:
+      case LayoutVerb.close:
         return this.isScreen(e.name)
           ? state?.filter((s) => s.screen !== e.name)
           : state?.filter((s) => s.name !== e.name);
-      case ViewVerb.navigate:
+      case LayoutVerb.navigate:
         if (!e.name) {
           return state;
         }
@@ -7660,7 +7665,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           ),
           e.name,
         );
-      case ViewVerb.open:
+      case LayoutVerb.open:
         return recordOpen(state, e.name, e.auto);
       default:
         this.reportUnknownLayoutVerb(e.control);
@@ -7669,14 +7674,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected nextScreensClosed(closed: string[] | undefined, e: LayoutInstruction): string[] | undefined {
-    const name = e.control === ViewVerb.navigate ? e.screen : e.name;
+    const name = e.control === LayoutVerb.navigate ? e.screen : e.name;
     if (!name || !this.isScreen(name)) {
       return closed;
     }
-    if (e.control === ViewVerb.close) {
+    if (e.control === LayoutVerb.close) {
       return closed?.includes(name) ? closed : [...(closed ?? []), name];
     }
-    if (e.control === ViewVerb.open || e.control === ViewVerb.navigate) {
+    if (e.control === LayoutVerb.open || e.control === LayoutVerb.navigate) {
       return closed?.filter((screen) => screen !== name);
     }
     return closed;
@@ -7706,7 +7711,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._unknownLayoutVerbs.add(name);
     const code = (word: string) => "`" + word + "`";
     this._game.log(
-      `${code(name)} is not a layout command, so it was skipped; the layout commands are ${VIEW_VERBS.map(code).join(", ")}.`,
+      `${code(name)} is not a layout command, so it was skipped; the layout commands are ${LAYOUT_VERBS.map(code).join(", ")}.`,
       "warning",
     );
   }
@@ -7727,7 +7732,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _layoutsAfterBeat: readonly OpenLayout[] | undefined;
 
   forgetClosedLayouts(runs: readonly (readonly LayoutInstruction[])[], restored = false): void {
-    if (!this._game.program?.sparkle?.views) {
+    if (!this._game.program?.sparkle?.layouts) {
       return;
     }
     const turn = layoutTurn(this._state.layout ?? [], runs, restored, (state, event) => this.nextLayoutState(state, event) ?? []);
@@ -7837,11 +7842,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     instant: boolean,
   ): Promise<void> {
     const instructions = layout.filter((e) => {
-      if (!isViewVerb(e.control)) {
+      if (!isLayoutVerb(e.control)) {
         this.reportUnknownLayoutVerb(e.control as never);
         return false;
       }
-      return e.control !== ViewVerb.clear;
+      return e.control !== LayoutVerb.clear;
     });
     for (const e of instructions) {
       this.saveLayoutState(e);
@@ -7876,7 +7881,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) })),
       ];
       const { parts, ridesArrival } =
-        e.control === ViewVerb.clear
+        e.control === LayoutVerb.clear
           ? { parts: [], ridesArrival: false }
           : this.transitionPartEffects(e, clauses, instant);
       if (!ridesArrival) {
@@ -7890,26 +7895,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       parts: { element: Element; animations: Animation[] }[],
     ): Promise<void> => {
       switch (e.control) {
-        case ViewVerb.open:
+        case LayoutVerb.open:
           return this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
-        case ViewVerb.close:
+        case LayoutVerb.close:
           return this.isScreen(e.name)
             ? this.closeScreen(e.name, clauses, instant)
             : this.closeLayout(e.name, clauses, instant, Boolean(e.auto));
-        case ViewVerb.navigate:
+        case LayoutVerb.navigate:
           return this.navigateScreen(e.name, e.screen, clauses, instant, parts);
-        case ViewVerb.clear:
+        case LayoutVerb.clear:
           return Promise.resolve();
         default:
           this.reportUnknownLayoutVerb(e.control);
           return Promise.resolve();
       }
     };
-    const layouts = this._game.program?.sparkle?.views;
+    const layouts = this._game.program?.sparkle?.layouts;
     const opened = (events: LayoutInstruction[]): string[] => [
       ...new Set(
         events.flatMap((e) => {
-          const screen = e.control === ViewVerb.open ? layouts?.[e.name]?.screen : undefined;
+          const screen = e.control === LayoutVerb.open ? layouts?.[e.name]?.screen : undefined;
           return screen ? [screen] : [];
         }),
       ),
@@ -7917,7 +7922,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const epoch = this._game.connection.epoch;
     const segments: LayoutInstruction[][] = [[]];
     for (const e of instructions) {
-      if (e.control === ViewVerb.navigate) {
+      if (e.control === LayoutVerb.navigate) {
         segments.push([e], []);
       } else {
         segments[segments.length - 1]!.push(e);
@@ -7930,7 +7935,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (segment.length === 0) {
         continue;
       }
-      if (segment.length === 1 && segment[0]!.control === ViewVerb.navigate) {
+      if (segment.length === 1 && segment[0]!.control === LayoutVerb.navigate) {
         await run(segment[0]!);
         continue;
       }
@@ -7960,7 +7965,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected departingLayouts(e: LayoutInstruction): { closing: string[]; changes: boolean } {
-    if (e.control === ViewVerb.close) {
+    if (e.control === LayoutVerb.close) {
       if (this.isScreen(e.name)) {
         const names = this.screenTargets(e.name);
         return {
@@ -7973,7 +7978,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         changes: this.layoutShown(e.name) || this.openPending(e.name),
       };
     }
-    if (e.control === ViewVerb.navigate) {
+    if (e.control === LayoutVerb.navigate) {
       const { toClose, pending } = this.navigateTargets(e.name, e.screen);
       return {
         closing: toClose,
@@ -8002,8 +8007,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const { closing, changes } = this.departingLayouts(e);
     const departing = closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []);
     const ridesArrival =
-      e.control === ViewVerb.open ||
-      (e.control === ViewVerb.navigate && departing.length === 0 && !this.layoutShown(e.name));
+      e.control === LayoutVerb.open ||
+      (e.control === LayoutVerb.navigate && departing.length === 0 && !this.layoutShown(e.name));
     if (!changes) {
       return { parts: [], ridesArrival };
     }
@@ -8070,10 +8075,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               this._streamElements.has(el) ||
               this._castElements.has(el) ||
               this.insideStream(el) ||
-              this.insideCast(el)
+              this.insideCast(el) ||
+              this.insideLeaving(el)
             ),
         )
       : [];
+  }
+
+  protected insideLeaving(el: Element | null): boolean {
+    return el?.parent ? this.keepsLook(el.parent) : false;
+  }
+
+  protected keepsLook(el: Element): boolean {
+    const { presence, leave } = this._presence.get(el) ?? {};
+    return (presence === "hide" && Boolean(leave)) || Boolean(this._leaving.get(el)?.moves) || this.insideLeaving(el);
   }
 
   protected findElements(
@@ -8086,7 +8101,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._root && name) {
       const elements = writes
         ? this.writeTargets(this.writeCandidates(name, found), name, true, admit)
-        : this.writeTargets(this.searchForAll(this._root, name, found), name, false);
+        : this.writeTargets(this.searchForAll(this._root, name, found).filter((el) => !this.insideLeaving(el)), name, false);
       if (instance) {
         const instanceIndex = Number(instance);
         if (Number.isInteger(instanceIndex) && instanceIndex >= 0) {
@@ -8171,7 +8186,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected warnUndeclaredWriteTarget(target: string): void {
     const name = target.split("#")[0];
     const sparkle = this._game.program?.sparkle;
-    if (!name || !sparkle?.views || this._warnedWriteTargets.has(name)) {
+    if (!name || !sparkle?.layouts || this._warnedWriteTargets.has(name)) {
       return;
     }
     const content = ["text", "image", "stroke", "mask"];
@@ -8196,7 +8211,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
     };
     if (
-      [sparkle.views, sparkle.screens, sparkle.components].some((trees) =>
+      [sparkle.layouts, sparkle.screens, sparkle.components].some((trees) =>
         declares(Object.values(trees ?? {})),
       )
     ) {
@@ -8216,6 +8231,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const name = target.split("#")[0];
     return (
       Boolean(this._compose) ||
+      this._retiring.size > 0 ||
       this.streams.active ||
       this.casts.active ||
       elements.some((el) => el.name !== name) ||
@@ -9492,7 +9508,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 !settles
                   ? $.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
                   : contents.size === 0
-                    ? $.settleMark(targetEl)
+                    ? $.settleMark(targetEl, moving && hides === "timed")
                     : {},
               ),
             });
@@ -10288,8 +10304,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._beat = aheadLine(instructions);
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
-          const closed = own.some((event) => event.control === ViewVerb.close);
-          const lines = viewStreams(sparkle, layout).map((node, index) => {
+          const closed = own.some((event) => event.control === LayoutVerb.close);
+          const lines = layoutStreams(sparkle, layout).map((node, index) => {
             const id = streamKey(layout, index);
             const at = { layout, index };
             const line = this.entryFor(node, instructions, at);
@@ -10589,7 +10605,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       envOf(layout: string, template: ElementNode): ReactiveEnv {
         const sparkle = $._game.program?.sparkle;
-        const nodes = viewStreams(sparkle, layout);
+        const nodes = layoutStreams(sparkle, layout);
         const index = nodes.findIndex((node) => node.templates.includes(template));
         return index < 0 ? {} : this.scopeEnv(nodes[index]!, { layout, index });
       }
@@ -10603,7 +10619,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const scope = $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope;
         let env: ReactiveEnv | undefined;
         const envOf = () => (env ??= this.scopeEnv(node, at));
-        const caller = scope?.slots ? $.slotCaller(scope.slots) : viewStreamCallers(sparkle, at.layout)[at.index];
+        const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
         const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
         return streamTemplate(node, instructions, {
           labelOf: (child, key) => $.scopes.labelOf(at.layout, child, key, envOf),
@@ -10660,15 +10676,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.hold();
       }
 
-      hold(settled?: Element): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
+      keepsRoom(el: Element): boolean {
+        return this.plannedRoom(el).has(el);
+      }
+
+      protected plannedRoom(settled?: Element) {
         const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
         const sparkle = $._game.program?.sparkle;
         for (const [layout, mounted] of $._mountedLayouts) {
           const root = mounted.element;
-          const ahead = viewStreams(sparkle, layout)
+          const ahead = layoutStreams(sparkle, layout)
             .map((_, index) => ownEntry($._state.streamAhead, streamKey(layout, index)) ?? [])
             .reduce((longest, lines) => (lines.length > longest.length ? lines : longest), []);
           if (ahead.length === 0 || !root || !$.partTargetLive(root)) {
@@ -10709,6 +10726,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }
           }
         }
+        return plan;
+      }
+
+      hold(settled?: Element): void {
+        if ($.context?.system?.simulating) {
+          return;
+        }
+        const plan = this.plannedRoom(settled);
         const held = $._heldRoom;
         for (const [el, room] of [...held]) {
           const next = plan.get(el);
@@ -11317,6 +11342,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.updateElement(root, { attributes: $.presenceMark(root, true) });
         }
         const joins = phase === "move";
+        $.stage(roots);
         const beat = $.composingBeat();
         if (!beat) {
           if (joins) {
@@ -11390,7 +11416,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected joinPending(stream: StreamState, at: StreamAt, reads?: Instructions): boolean {
-        const node = viewStreams($._game.program?.sparkle, at.layout)[at.index];
+        const node = layoutStreams($._game.program?.sparkle, at.layout)[at.index];
         if (!stream.after || !node) {
           return false;
         }
@@ -11759,9 +11785,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const showing = this.linesShowing(opened);
         for (const layout of opened) {
           const closed = events.some(
-            (event) => event.name === layout && event.control === ViewVerb.close,
+            (event) => event.name === layout && event.control === LayoutVerb.close,
           );
-          viewCasts(sparkle, layout).forEach((node, index) => {
+          layoutCasts(sparkle, layout).forEach((node, index) => {
             const key = streamKey(layout, index);
             let cast: CastState = (!closed && states[key]) || { entries: [], next: 0 };
             if ((cast.beat === beat && cast.key === page) || instructions.hold) {

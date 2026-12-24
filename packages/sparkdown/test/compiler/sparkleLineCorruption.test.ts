@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { compileSource } from "./compileSnapshot";
 
-function views(source: string): any {
+function layouts(source: string): any {
   const entries = compileSource(source);
-  return entries.find((e) => e.block?.sparkle?.views)?.block?.sparkle?.views;
+  return entries.find((e) => e.block?.sparkle?.layouts)?.block?.sparkle?.layouts;
 }
 
 function contentText(content: any[] | undefined): string {
@@ -37,7 +37,7 @@ describe("a trailing comment on a control-block opener", () => {
       const src =
         `store ok = true\nstore other = true\nstore n = 1\nstore rows = { 1 }\n` +
         `layout main {\n${body}  text "after"\n}\n`;
-      const main = views(src)?.main;
+      const main = layouts(src)?.main;
       const flat = JSON.stringify(main);
       expect(flat).toContain("inside");
       expect(flat).toContain("after");
@@ -48,7 +48,7 @@ describe("a trailing comment on a control-block opener", () => {
 
 describe("an interpolated #prop does not become the element's content", () => {
   test("`text #label=\"…{x}…\"` renders no content of its own", () => {
-    const main = views(`store c = 7
+    const main = layouts(`store c = 7
 layout main {
   text #label="HP: {c}"
 }
@@ -59,7 +59,7 @@ layout main {
   });
 
   test("authored content wins over an interpolated prop written before it", () => {
-    const main = views(`store c = 7
+    const main = layouts(`store c = 7
 layout main {
   text #label="HP: {c}" "Real content"
 }
@@ -69,7 +69,7 @@ layout main {
   });
 
   test("content written before the prop is unaffected", () => {
-    const main = views(`store c = 7
+    const main = layouts(`store c = 7
 layout main {
   text "Real content" #label="HP: {c}"
 }
@@ -80,7 +80,7 @@ layout main {
 
 describe("escape sequences in element content", () => {
   test("`\\\"` inside double-quoted content becomes a quote", () => {
-    const main = views(`layout main {
+    const main = layouts(`layout main {
   text "say \\"hi\\""
 }
 `)?.main;
@@ -88,7 +88,7 @@ describe("escape sequences in element content", () => {
   });
 
   test("single-quoted content still carries its quotes literally", () => {
-    const main = views(`layout main {
+    const main = layouts(`layout main {
   text 'say "hi"'
 }
 `)?.main;
@@ -98,7 +98,7 @@ describe("escape sequences in element content", () => {
 
 describe("a bare event handler followed by a comment", () => {
   test("`@click=use -- note` is still a ref to `use`", () => {
-    const main = views(`function use()
+    const main = layouts(`function use()
 end
 layout main {
   button "C" @click=use -- note
@@ -111,7 +111,7 @@ layout main {
   });
 
   test("`@click=use(1)` is still a call", () => {
-    const main = views(`function use(n)
+    const main = layouts(`function use(n)
 end
 layout main {
   button "C" @click=use(1)
@@ -123,7 +123,7 @@ layout main {
 
 describe("a handler written before the content string", () => {
   test("`button @click=f \"Press\"` keeps both the label and the handler", () => {
-    const main = views(`function on_click()
+    const main = layouts(`function on_click()
 end
 layout main {
   button @click=on_click "Press"
@@ -137,7 +137,7 @@ layout main {
   });
 
   test("`@click=f(1, \"x\")` still parses as one call", () => {
-    const main = views(`function f(a, b)
+    const main = layouts(`function f(a, b)
 end
 layout main {
   button "P" @click=f(1, "x")

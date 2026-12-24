@@ -5,7 +5,7 @@ import type { DefinitionLayersByName } from "./definitionTypes";
 import type { Range, SparkDiagnostic } from "./diagnosticTypes";
 import type { MorphProgramChannel } from "../../morph/types";
 import type { ProgramRoot } from "../../program/ProgramRoot";
-import type { ComponentNode, ViewNode, ScreenNode } from "./sparkleTypes";
+import type { ComponentNode, LayoutNode, ScreenNode } from "./sparkleTypes";
 
 export interface StyleImageConditions {
   showing?: string[];
@@ -94,7 +94,7 @@ export interface SceneBeat {
   writes?: SceneImageWrite[];
   scope?: [number, number][];
   audio?: string[];
-  views?: string[];
+  layouts?: string[];
   loads?: string[];
 }
 
@@ -103,7 +103,7 @@ export interface SceneAssets {
   beats: SceneBeat[];
   image: string[];
   audio: string[];
-  views: string[];
+  layouts: string[];
   loads: string[];
   successors: string[];
   calls: string[];
@@ -195,12 +195,12 @@ export interface SparkProgram {
   definitionLayers?: DefinitionLayersByName;
   defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;
-  views?: { [name: string]: any };
+  layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };
   styles?: { [name: string]: any };
   sparkle?: {
-    views?: { [name: string]: ViewNode };
+    layouts?: { [name: string]: LayoutNode };
     screens?: { [name: string]: ScreenNode };
     components?: { [name: string]: ComponentNode };
   };

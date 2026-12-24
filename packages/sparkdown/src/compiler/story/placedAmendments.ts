@@ -38,7 +38,7 @@ function amendmentDeclarations(
 
 function replaceSparkleTrees(program: SparkProgram, amendments: readonly PlacedAmendment[]): void {
   for (const { sparkle } of amendments) {
-    for (const kind of ["views", "screens", "components"] as const) {
+    for (const kind of ["layouts", "screens", "components"] as const) {
       const published = program.sparkle?.[kind];
       for (const [name, tree] of Object.entries(sparkle?.[kind] ?? {})) {
         if (published && Object.hasOwn(published, name)) published[name] = tree;

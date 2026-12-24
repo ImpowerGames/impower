@@ -40,7 +40,7 @@ const MISSING_CLOSE = "missing its closing `}`";
 const UNREADABLE = "cannot be read past";
 
 const FORMS = [
-  { kind: "view", keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
+  { kind: "layout", keyword: "layout", name: "main", header: "layout main", body: "  box {\n  }" },
   { kind: "screen", keyword: "screen", name: "menu", header: "screen menu", body: "" },
   { kind: "component", keyword: "component", name: "card", header: "component card(t)", body: "  box {\n  }" },
 ] as const;
@@ -73,14 +73,14 @@ describe("a block without its `}`", () => {
     });
   }
 
-  test("an unclosed view that runs into a scene is an error", () => {
+  test("an unclosed layout that runs into a scene is an error", () => {
     const source = "layout main {\n  box {\n  }\n\n-> s\nscene s\nHi.\nend\n";
     const missing = errors(source).filter((e) => e.message.includes(MISSING_CLOSE));
     expect(missing).toHaveLength(1);
     expect(missing[0]!.startLine).toBe(0);
   });
 
-  test("a view whose body stops at an `else` is an error on its header", () => {
+  test("a layout whose body stops at an `else` is an error on its header", () => {
     const source = [
       "layout inventory {",
       "  column {",
@@ -101,12 +101,12 @@ describe("a block without its `}`", () => {
       "end",
       "",
     ].join("\n");
-    const view = errors(source).filter((e) =>
+    const layout = errors(source).filter((e) =>
       e.message.startsWith("This layout is missing its closing `}`"),
     );
-    expect(view).toHaveLength(1);
-    expect(view[0]!.message).toContain("line that starts with `end`, `else`, `elseif` or `case`");
-    expect(view[0]).toMatchObject({
+    expect(layout).toHaveLength(1);
+    expect(layout[0]!.message).toContain("line that starts with `end`, `else`, `elseif` or `case`");
+    expect(layout[0]).toMatchObject({
       startLine: 0,
       startCharacter: 0,
       endLine: 0,
@@ -154,7 +154,7 @@ describe("valid blocks report nothing new", () => {
       "define style.s { -- note\n  color = \"red\"\n}\nscene start\n  Hi.\nend\n",
     "a style with a nested block":
       "define style.s {\n  (&.a) {\n    color = \"red\"\n  }\n}\nscene start\n  Hi.\nend\n",
-    "a view in a screen":
+    "a layout in a screen":
       "screen hud {\n}\nlayout main as base in hud {\n  box {\n  }\n}\nlayout base {\n}\nscene start\n  Hi.\nend\n",
   };
   for (const form of FORMS) {
@@ -243,7 +243,7 @@ describe("block diagnostics across incremental edits", () => {
     expect(seen.some((m) => m.includes(UNREADABLE))).toBe(true);
   });
 
-  test("match a cold compile as a view's `}` is deleted and added", () => {
+  test("match a cold compile as a layout's `}` is deleted and added", () => {
     const seen = run(
       [
         "layout main {",

@@ -404,6 +404,10 @@ nothing else: the property is still stored with the value you gave it.
 A property is always written in its block. `timing.duration = 0.4` in a definition
 sets nothing, and the editor says to write `timing { duration = … }`.
 
+A definition holds only properties and methods. An `if` or `for` block, a `return` or
+any other line of code written among them does nothing, and the editor warns about
+it. Code belongs inside a method.
+
 To add a property of your own, write `declare` before it:
 
 ```sparkdown

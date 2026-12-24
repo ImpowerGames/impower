@@ -192,7 +192,7 @@ export const readImageElementContent = (
   return pictureValue(read, node.from, node.to);
 };
 
-const SPARKLE_HOSTS = new Set(["LuauView", "LuauComponent", "LuauScreen"]);
+const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent", "LuauScreen"]);
 
 const sparkleHostBody = (node: SyntaxNode): SyntaxNode | null => {
   let host = node.parent;
