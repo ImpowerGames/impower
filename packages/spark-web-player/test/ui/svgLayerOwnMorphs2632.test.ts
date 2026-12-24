@@ -77,8 +77,8 @@ const SOURCE = `${LIDS}
 ${CHOMP}
 define layeredimage.kit {
   assets = {
-    ["base"] = base_file,
-    ["lids.on"] = bunny,
+    ["base"] = image.base_file,
+    ["lids.on"] = image.bunny,
   }
 }
 
@@ -245,10 +245,10 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
   });
 
   test.each([
-    ["an SVG layer in one slot", '["base"] = bunny,\n    ["lids.on"] = base_file,'],
-    ["an SVG used in two slots", '["left"] = bunny,\n    ["right"] = bunny,\n    ["lids.on"] = base_file,'],
+    ["an SVG layer in one slot", '["base"] = image.bunny,\n    ["lids.on"] = image.base_file,'],
+    ["an SVG used in two slots", '["left"] = image.bunny,\n    ["right"] = image.bunny,\n    ["lids.on"] = image.base_file,'],
   ])("a picture whose morph's files cannot be drawn together shows its rest on its still canvas, with no layer drawn as inline SVG or CSS (%s, #2817)", async (_, slots) => {
-    const source = SOURCE.replace('["base"] = base_file,\n    ["lids.on"] = bunny,', slots);
+    const source = SOURCE.replace('["base"] = image.base_file,\n    ["lids.on"] = image.bunny,', slots);
     const { playback, span, shadow } = await shown(source, (src) => (src.endsWith(".png") ? 130 : 260), false);
     const layer = (span as unknown as { __sdMorph: { images: { broken?: boolean; canvas?: unknown }[]; stills: { canvases?: { box: Element }[] }[] } }).__sdMorph;
     expect(layer.images[0]!.broken).toBe(true);

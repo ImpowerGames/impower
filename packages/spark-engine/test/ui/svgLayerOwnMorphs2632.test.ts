@@ -52,7 +52,7 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
   const scene = `scene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\n    Line two.\nend\n`;
 
   test("an image write carries the picture's plays and the SVG layer's plays, and no conflict warning", async () => {
-    const source = `${LIDS}\n${talkScript()}\n${kit('    ["face"] = bunny,\n    ["lids.on"] = lid_file,\n')}\n${scene}`;
+    const source = `${LIDS}\n${talkScript()}\n${kit('    ["face"] = image.bunny,\n    ["lids.on"] = image.lid_file,\n')}\n${scene}`;
     const { contents, artifacts, warnings } = await written(source, [svg, png("lid_file")]);
     const content = contents.at(-1);
     const plays = content.morph.plays;
@@ -71,7 +71,7 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
   });
 
   test("an SVG layer hidden at rest keeps its own plays while the picture's morph plays", async () => {
-    const source = `${LIDS}\n${talkScript()}\n${kit('    ["base"] = base_file,\n    ["lids.on"] = bunny,\n')}\n${scene}`;
+    const source = `${LIDS}\n${talkScript()}\n${kit('    ["base"] = image.base_file,\n    ["lids.on"] = image.bunny,\n')}\n${scene}`;
     const { contents, warnings } = await written(source, [svg, png("base_file")]);
     const plays = contents.at(-1).morph.plays;
     expect(plays.map((play: any) => [play.morph, play.ref.image])).toEqual([["lids_blink", "kit"]]);
@@ -86,7 +86,7 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
     const characters = `define character.mia {\n  name = "MIA"\n}\n\ndefine character.bunny {\n  name = "BUNNY"\n}\n`;
     const talk = `define morph.talk {\n  blend = "cut"\n  default = true\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (50%) {\n      mouth {\n        state = "open"\n      }\n    }\n    (to) {\n      mouth {\n        state = "closed"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n    duration = 0.16\n  }\n}\n`;
     const on = (speaker: string) =>
-      `${characters}\n${LIDS}\n${talk}\n${kit('    ["base"] = base_file,\n    ["lids.on"] = bunny,\n')}\nscene start\n  ${speaker}:\n    [[show portrait kit]]\n    Line one.\n    Line two.\nend\n`;
+      `${characters}\n${LIDS}\n${talk}\n${kit('    ["base"] = image.base_file,\n    ["lids.on"] = image.bunny,\n')}\nscene start\n  ${speaker}:\n    [[show portrait kit]]\n    Line one.\n    Line two.\nend\n`;
     const ownPlays = async (speaker: string) => {
       const { contents } = await written(on(speaker), [svg, png("base_file")]);
       const plays = contents.at(-1).morph.plays;
@@ -98,7 +98,7 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
   });
 
   test("an SVG used in two slots of a picture gives each slot its own CSS layer", async () => {
-    const source = `${LIDS}\n${talkScript()}\n${kit('    ["left"] = bunny,\n    ["right"] = bunny,\n    ["lids.on"] = lid_file,\n')}\n${scene}`;
+    const source = `${LIDS}\n${talkScript()}\n${kit('    ["left"] = image.bunny,\n    ["right"] = image.bunny,\n    ["lids.on"] = image.lid_file,\n')}\n${scene}`;
     const { contents } = await written(source, [svg, png("lid_file")]);
     const files = contents.at(-1).morph.plays[0].picture.files;
     expect(files.map((file: any) => [file.plays?.map((play: any) => play.morph), file.layer])).toEqual([
@@ -110,7 +110,7 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
 
   test("two overlapping picture morphs stay off with a warning, and the SVG layer keeps its own morph", async () => {
     const twin = LIDS.replace("define morph.lids_blink {", "define morph.lids_wink {");
-    const source = `${LIDS}\n${twin}\n${talkScript()}\n${kit('    ["face"] = bunny,\n    ["lids.on"] = lid_file,\n')}\n${scene}`;
+    const source = `${LIDS}\n${twin}\n${talkScript()}\n${kit('    ["face"] = image.bunny,\n    ["lids.on"] = image.lid_file,\n')}\n${scene}`;
     const { contents, warnings } = await written(source, [svg, png("lid_file")]);
     expect(contents.at(-1).morph.plays.map((play: any) => [play.morph, play.ref.image, play.layer, play.picture])).toEqual([["talk", "bunny", 0, undefined]]);
     expect(warnings).toHaveLength(1);
@@ -119,7 +119,7 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
 
   test("a morph that fits both the picture and its SVG layer plays once at each level", async () => {
     const mouth = `define morph.chew {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "open"\n      }\n    }\n    (to) {\n      mouth {\n        state = "closed"\n      }\n    }\n  }\n}\n`;
-    const source = `${mouth}\n${kit('    ["face"] = bunny,\n    ["mouth.open"] = open_file,\n    ["mouth.closed default"] = closed_file,\n')}\n${scene}`;
+    const source = `${mouth}\n${kit('    ["face"] = image.bunny,\n    ["mouth.open"] = image.open_file,\n    ["mouth.closed default"] = image.closed_file,\n')}\n${scene}`;
     const { contents, warnings } = await written(source, [svg, png("open_file"), png("closed_file")]);
     const plays = contents.at(-1).morph.plays;
     expect(plays.map((play: any) => [play.morph, play.ref.image])).toEqual([["chew", "kit"]]);

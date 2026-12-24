@@ -24,8 +24,8 @@ describe("OOP define non-scalar context emission", () => {
   test("a layeredimage `assets` table emits {$type,$name} references", () => {
     const result = compile(`define layeredimage.bg_print_shop {
   assets = {
-    bg_int_print_shop_night__base,
-    bg_int_print_shop_night__prop,
+    image.bg_int_print_shop_night__base,
+    image.bg_int_print_shop_night__prop,
   }
 }
 `);
@@ -34,8 +34,8 @@ describe("OOP define non-scalar context emission", () => {
     expect(li!["$type"]).toBe("layeredimage");
     expect(li!["$name"]).toBe("bg_print_shop");
     expect(li!["assets"]).toEqual([
-      { $type: "", $name: "bg_int_print_shop_night__base" },
-      { $type: "", $name: "bg_int_print_shop_night__prop" },
+      { $type: "image", $name: "bg_int_print_shop_night__base" },
+      { $type: "image", $name: "bg_int_print_shop_night__prop" },
     ]);
   });
 
@@ -56,15 +56,15 @@ describe("OOP define non-scalar context emission", () => {
   test("a nested keyed table emits as a JS object", () => {
     const result = compile(`define layeredimage.ui_panel {
   assets = {
-    base = bg_base,
-    overlay = bg_overlay,
+    base = image.bg_base,
+    overlay = image.bg_overlay,
   }
 }
 `);
     const li = result.program.context?.["layeredimage"]?.["ui_panel"];
     expect(li!["assets"]).toEqual({
-      base: { $type: "", $name: "bg_base" },
-      overlay: { $type: "", $name: "bg_overlay" },
+      base: { $type: "image", $name: "bg_base" },
+      overlay: { $type: "image", $name: "bg_overlay" },
     });
   });
 
@@ -96,9 +96,9 @@ end
     expect(out).toContain("Hello.");
   });
 
-  test("a SCALAR bare reference emits a {$type,$name} object, not a string", () => {
+  test("a SCALAR reference emits a {$type,$name} object, not a string", () => {
     const result = compile(`define filteredimage.bunny_angry {
-  image = bunny_realization
+  image = image.bunny_realization
   attributes = {
     "angry",
   }
@@ -106,7 +106,7 @@ end
 `);
     const fi = result.program.context?.["filteredimage"]?.["bunny_angry"];
     expect(fi).toBeDefined();
-    expect(fi!["image"]).toEqual({ $type: "", $name: "bunny_realization" });
+    expect(fi!["image"]).toEqual({ $type: "image", $name: "bunny_realization" });
     expect(fi!["attributes"]).toEqual(["angry"]);
   });
 

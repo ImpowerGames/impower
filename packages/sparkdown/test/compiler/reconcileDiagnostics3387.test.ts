@@ -164,7 +164,7 @@ describe("structured codes on the compile's diagnostics (#3387)", () => {
     }
   };
 
-  test("an unresolved name, a placement error and a lowering error each carry a code, and a declared look's bare name is withdrawn with no diagnostic in its place", () => {
+  test("an unresolved name, a placement error and a lowering error each carry a code, and a bare word that only an image has as its name carries the unresolved name's code", () => {
     const program = compiled(
       [
         "scene start",
@@ -183,9 +183,9 @@ describe("structured codes on the compile's diagnostics (#3387)", () => {
     const list = program.diagnostics?.[URI] ?? [];
     const byLine = (line: number) => list.filter((d) => d.range.start.line === line).map((d) => d.code);
     expect(byLine(1)).toContain(UNRESOLVED_VARIABLE_CODE);
-    expect(list.find((d) => d.code === UNRESOLVED_VARIABLE_CODE)?.data).toEqual({ unresolved: "nowhere" });
+    expect(list.find((d) => d.code === UNRESOLVED_VARIABLE_CODE && d.range.start.line === 1)?.data).toEqual({ unresolved: "nowhere" });
     expect(byLine(2)).toContain(DECLARATION_PLACEMENT_CODE);
-    expect(byLine(9)).toEqual([]);
+    expect(byLine(9)).toEqual([UNRESOLVED_VARIABLE_CODE]);
   });
 });
 
