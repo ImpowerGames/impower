@@ -51,7 +51,7 @@ function collectCandidateErrors(
       errors.push(found);
       continue;
     }
-    const last = lastStatementBefore(result.root.body, scan.nodeEnd, scan.documentText, scan.cache);
+    const last = result.statements.findLast((statement) => statement.from < scan.nodeEnd)?.statement;
     if (!last || locate({ message: "", location: last.location }, scan.documentText, scan.cache).to <= scan.next.from) {
       continue;
     }
@@ -69,10 +69,8 @@ function ownedPastNodeEnd(
   errorIndex: number,
   scan: CandidateScanContext,
 ): boolean {
-  const owner = statements.findLast((statement) => statement.errorsFrom <= errorIndex)?.statement;
-  if (!owner) return false;
-  const start = locate({ message: "", location: owner.location }, scan.documentText, scan.cache).from;
-  return start > scan.from && start >= scan.nodeEnd;
+  const owner = statements.findLast((statement) => statement.errorsFrom <= errorIndex);
+  return owner !== undefined && owner.from > scan.from && owner.from >= scan.nodeEnd;
 }
 
 export function luauStatementErrors(
@@ -130,19 +128,6 @@ function defineBodyCloseFrom(node: SyntaxNode): number {
 }
 
 const BLOCK_KEYWORD_PAST_END = /^Expected <eof>, got '(?:end|else|elseif|until)'$/;
-
-function lastStatementBefore<T extends { location: Location }>(
-  statements: T[],
-  end: number,
-  documentText: string,
-  cache?: LuauDocumentCache,
-): T | null {
-  let last: T | null = null;
-  for (const statement of statements) {
-    if (locate({ message: "", location: statement.location }, documentText, cache).from < end) last = statement;
-  }
-  return last;
-}
 
 function locate(
   error: {
