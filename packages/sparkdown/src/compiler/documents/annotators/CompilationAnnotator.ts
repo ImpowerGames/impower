@@ -416,10 +416,10 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const globalCallableReads = new Map<string, boolean>();
     const typeNames = this.computeDefineTypeNames();
     const defineTypeReads = new Map<string, boolean>();
-    const viewElementNames =
-      (this.uri ? this.config?.viewElementNamesFor?.(this.uri) : undefined) ??
-      this.config?.viewElementNames;
-    const viewElementReads = new Map<string, boolean>();
+    const layoutElementNames =
+      (this.uri ? this.config?.layoutElementNamesFor?.(this.uri) : undefined) ??
+      this.config?.layoutElementNames;
+    const layoutElementReads = new Map<string, boolean>();
     const configuredTextFallback =
       (this.uri ? this.config?.textFallbackFor?.(this.uri) : undefined) ??
       this.config?.textFallback ??
@@ -468,11 +468,11 @@ export class CompilationAnnotator extends SparkdownAnnotator<
         },
       },
       builtinTypeNames: this.config?.builtinTypeNames,
-      viewElementNames: {
+      layoutElementNames: {
         has: (name) => {
-          const found = viewElementNames?.has(name) ?? false;
-          viewElementReads.set(name, found);
-          innermost()?.reads.other.push(`viewElement:${name}=${found}`);
+          const found = layoutElementNames?.has(name) ?? false;
+          layoutElementReads.set(name, found);
+          innermost()?.reads.other.push(`layoutElement:${name}=${found}`);
           return found;
         },
       },
@@ -486,7 +486,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       siblingSubFlowNamesStack: [],
       scopeDepth: 0,
     };
-    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, viewElementReads, textFallbackState, reads };
+    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, layoutElementReads, textFallbackState, reads };
   }
 
   protected finalizeCompiledBlock(
@@ -501,7 +501,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (state.hoistedKnots.length > 0) lowered.hoistedKnots = state.hoistedKnots;
     if (state.globalCallableReads.size > 0) lowered.globalCallableReads = state.globalCallableReads;
     if (state.defineTypeReads.size > 0) lowered.defineTypeReads = state.defineTypeReads;
-    if (state.viewElementReads.size > 0) lowered.viewElementReads = state.viewElementReads;
+    if (state.layoutElementReads.size > 0) lowered.layoutElementReads = state.layoutElementReads;
     if (state.textFallbackState.read !== undefined) lowered.textFallbackRead = state.textFallbackState.read;
     if (state.reads.length > 0) {
       lowered.reads = state.reads;

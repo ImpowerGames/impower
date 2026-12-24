@@ -212,11 +212,15 @@ describe("a value a definition cannot hold", () => {
       "price = ...",
       "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value",
     ],
-  ])("%s is reported in a block as in a `define`, and only there", (line, message) => {
+  ])("%s is reported in a block as in a `define`, naming the block's own word", (line, message) => {
     const defined = reports(`define ware.other {\n  ${line}\n}`);
     expect(defined.map((report) => report.message)).toContain(message);
     for (const word of ["override", "replace"]) {
-      expect(reports(`${word} ware.lamp {\n  ${line}\n}`), word).toEqual(defined);
+      const named = defined.map((report) => ({
+        ...report,
+        message: report.message.replace("A `define`", word === "override" ? "An `override`" : "A `replace`"),
+      }));
+      expect(reports(`${word} ware.lamp {\n  ${line}\n}`), word).toEqual(named);
     }
   });
 

@@ -1,5 +1,12 @@
 import { NEW_SOLVER_GUARD_REASON, portUpstreamFile } from "./portedCases";
 
+const FANCY_HASHTABLE = `
+        declare extern type FancyHashtable with
+            [string]: number
+            real_property: string
+        end
+     `;
+
 portUpstreamFile("TypeInfer.tables.test.cpp", [
   {
     name: "generalization_shouldnt_seal_table_in_len_function_fn",
@@ -13,8 +20,8 @@ end
     expect: [
       { errors: 0 },
       { type: "t", kind: "TableType" },
-      { type: "t", path: [{ indexer: "key" }], equals: "number" },
-      { type: "t", path: [{ indexer: "result" }], equals: "unknown" },
+      { type: "t", path: [{ indexer: "key" }], equals: "number", sameAs: { builtin: "number" } },
+      { type: "t", path: [{ indexer: "result" }], equals: "unknown", sameAs: { builtin: "unknown" } },
     ],
   },
   {
@@ -109,7 +116,7 @@ end
     expect: [
       { errors: 1 },
       { error: 0, location: [6, 8, 6, 13] },
-      { error: 0, code: "CannotExtendTable", fields: { tableType: "{ prop: number }", prop: "foo", context: "Property" } },
+      { error: 0, code: "CannotExtendTable", fields: { tableType: "{ prop: number }", prop: "foo", context: "Property" }, fieldOptions: { tableType: { exhaustive: true } } },
     ],
   },
   {
@@ -196,7 +203,7 @@ end
       { errors: 0 },
       { type: "T", kind: "TableType" },
       { type: "T", path: [{ property: "U" }], kind: "TableType" },
-      { type: "T", path: [{ property: "U" }, { property: "foo" }], kind: "FunctionType" },
+      { type: "T", path: [{ property: "U" }, { property: "foo" }], kind: "FunctionType", flattenedArguments: { length: 1 } },
     ],
   },
   {
@@ -313,7 +320,7 @@ end
         end
     `,
     expect: [
-      { type: "foo", kind: "FunctionType" },
+      { type: "foo", kind: "FunctionType", flattenedArguments: { length: 1 } },
       { type: "foo", path: [{ argument: 0 }], kind: "TableType" },
       { type: "foo", path: [{ argument: 0 }, { property: "bar" }] },
       { type: "foo", path: [{ argument: 0 }, { property: "baz" }] },
@@ -507,7 +514,7 @@ end
     `,
     expect: [
       { errors: 0 },
-      { type: "mergesort", kind: "FunctionType" },
+      { type: "mergesort", kind: "FunctionType", flattenedArguments: { length: 1 } },
       { type: "mergesort", path: [{ argument: 0 }], kind: "TableType" },
       { type: "mergesort", path: [{ result: 0 }], kind: "TableType" },
       { type: "mergesort", path: [{ argument: 0 }], sameAs: { type: "mergesort", path: [{ result: 0 }] } },
@@ -574,6 +581,8 @@ end
     expect: [
       { errors: 1 },
       { error: 0, code: "TypeMismatch", fields: { wantedType: "{number}", givenType: "{ [string]: string }" } },
+      { diagnosticType: [0, "givenType"], printedSameAs: { type: "t1" } },
+      { type: "t2", notEquals: "{ [string]: string }" },
     ],
   },
   {
@@ -1043,6 +1052,7 @@ end
   {
     name: "pass_incompatible_union_to_a_generic_table_without_crashing",
     fixture: "Fixture",
+    skip: { newSolver: "upstream forces the old solver with `DebugLuauForceOldSolver`" },
     source: `
         -- must be in this specific order, and with (roughly) those exact properties!
         type A = {x: number, [any]: any} | {}
@@ -1085,7 +1095,8 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "fOo" } },
+      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "fOo", candidates: ["Foo"] } },
+      { diagnosticType: [0, "table"], printedSameAs: { type: "t" } },
       { error: 0, message: "Key 'fOo' not found in table 't'.  Did you mean 'Foo'?" },
     ],
   },
@@ -1099,7 +1110,8 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "x" } },
+      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "x", candidates: ["X"] } },
+      { diagnosticType: [0, "table"], printedSameAs: { type: "t" } },
       { error: 0, message: "Key 'x' not found in table 't'.  Did you mean 'X'?" },
     ],
   },
@@ -1113,7 +1125,8 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "foo" } },
+      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "foo", candidates: ["Foo", "foO"] } },
+      { diagnosticType: [0, "table"], printedSameAs: { type: "t" } },
       { error: 0, message: "Key 'foo' not found in table 't'.  Did you mean one of 'Foo', 'foO'?" },
     ],
   },
@@ -1225,7 +1238,7 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { wantedType: "string", givenType: "number" } },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "string", givenType: "number" }, fieldOptions: { wantedType: { exhaustive: true }, givenType: { exhaustive: true } } },
       { error: 0, location: [2, 50, 2, 51] },
     ],
   },
@@ -1240,7 +1253,7 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { givenType: "{ foo: number }" } },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "{ [string]: string }", givenType: "{ foo: number }" }, fieldOptions: { wantedType: { exhaustive: true }, givenType: { exhaustive: true } } },
     ],
   },
   {
@@ -1386,7 +1399,7 @@ end
         ],
       },
       {
-        notApplicable: "uses an extern type, which a Luau host defines in C++ or a definition file; Sparkdown has neither",
+        definitions: [FANCY_HASHTABLE],
         source: `
         local function removekey(fh: FancyHashtable, other_key: string)
             fh["hmmm"] = nil
@@ -1397,7 +1410,7 @@ end
         expect: [{ errors: 0 }],
       },
       {
-        notApplicable: "uses an extern type, which a Luau host defines in C++ or a definition file; Sparkdown has neither",
+        definitions: [FANCY_HASHTABLE],
         source: `
         local function removekey(fh: FancyHashtable)
             fh.real_property = nil
@@ -1686,7 +1699,7 @@ local foos: {Foo} = {
     expect: [
       { errors: 0 },
       { type: "clazz", kind: "TableType" },
-      { type: "clazz", path: [{ property: "new" }], kind: "FunctionType" },
+      { type: "clazz", path: [{ property: "new" }], kind: "FunctionType", returns: { length: 1 } },
       { type: "clazz", path: [{ property: "new" }, { result: 0 }], kind: "MetatableType" },
     ],
   },
@@ -2148,6 +2161,7 @@ _ = (_.cos)
       { errors: 1 },
       { error: 0, location: [3, 15, 3, 18] },
       { error: 0, code: "TypeMismatch", fields: { wantedType: "number?", givenType: "string" } },
+      { diagnosticType: [0, "givenType"], sameAs: { builtin: "string" } },
     ],
   },
   {
@@ -2279,7 +2293,7 @@ _ = (_.cos)
     `,
     expect: [
       { errors: 0 },
-      { type: "Counter", kind: "TableType" },
+      { type: "Counter", kind: "TableType", hasProperty: ["incr"] },
       { type: "Counter", path: [{ property: "new" }], kind: "FunctionType" },
       { type: "Counter", path: [{ property: "new" }, { result: 0 }], kind: "MetatableType" },
     ],
@@ -2365,7 +2379,9 @@ function _():t0<t0>
 end
 type t0<t32> = any
 `,
-    expect: [],
+    expect: [
+      { type: "math", kind: "TableType", instantiatedTypeParameters: 0 },
+    ],
   },
   {
     name: "instantiate_table_cloning_2",
@@ -2374,7 +2390,10 @@ type t0<t32> = any
 type X<T> = T
 type K = X<typeof(math)>
 `,
-    expect: [{ errors: 0 }],
+    expect: [
+      { errors: 0 },
+      { type: "math", kind: "TableType", instantiatedTypeParameters: 0 },
+    ],
   },
   {
     name: "instantiate_table_cloning_3",
@@ -2388,7 +2407,10 @@ a.y = 5
 local c: X<typeof(a)>
 c = b
 `,
-    expect: [{ errors: 0 }],
+    expect: [
+      { errors: 0 },
+      { type: "a", kind: "TableType", instantiatedTypeParameters: 0 },
+    ],
   },
   {
     name: "record_location_of_inserted_table_properties",
@@ -2399,8 +2421,7 @@ c = b
     `,
     expect: [
       { errors: 0 },
-      { type: "a", kind: "TableType" },
-      { type: "a", path: [{ property: "foo" }] },
+      { type: "a", kind: "TableType", propertyLocations: { foo: { location: [2, 10, 2, 13] } } },
     ],
   },
   {
@@ -2497,20 +2518,16 @@ local baz = foo[bar]
   {
     name: "dont_invalidate_the_properties_iterator_of_free_table_when_rolled_back",
     fixture: "Fixture",
-    checks: [
-      {
-        module: "Module/Backend/Types",
-        source: `
+    moduleSources: {
+      "Module/Backend/Types": `
         export type Fiber = {
             return_: Fiber?
         }
         return {}
     `,
-        expect: [],
-      },
-      {
-        module: "Module/Backend",
-        source: `
+    },
+    module: "Module/Backend",
+    source: `
         local Types = require(script.Types)
         type Fiber = Types.Fiber
         type ReactRenderer = { findFiberByHostInstance: () -> Fiber? }
@@ -2534,9 +2551,7 @@ local baz = foo[bar]
 
         return culprit
     `,
-        expect: [],
-      },
-    ],
+    expect: [],
   },
   {
     name: "checked_prop_too_early",
@@ -2825,7 +2840,7 @@ local b = a.x
     expect: [
       { errors: 1 },
       { error: 0, code: "TypeMismatch" },
-      { error: 0, location: [10, 10, 10, 11], fields: { wantedType: "{ m: (number) -> number }" } },
+      { error: 0, location: [10, 10, 10, 11], fields: { wantedType: "{ m: (number) -> number }", givenType: "{ m: <T>(T) -> T }" }, fieldOptions: { givenType: { exhaustive: true } } },
     ],
   },
   {
@@ -3319,7 +3334,11 @@ end
             return t
         end
     `,
-    expect: [{ errors: 1 }],
+    expect: [
+      { errors: 1 },
+      { error: 0, messageContains: "Expected property `woof` to be `number`, but got `string`" },
+      { error: 0, messageContains: "`woof` is a read-only property in the latter type, but the former type requires a read-write property" },
+    ],
   },
   {
     name: "read_only_property_subtype_mismatch_error_message",
@@ -3603,6 +3622,7 @@ end
     expect: [
       { errors: "some" },
       { error: 0, code: "CannotAssignToNever", fields: { rhsType: "string", reason: "PropertyNarrowed", cause: ["\"Cat\"", "\"Dog\""] } },
+      { diagnosticType: [0, "rhsType"], sameAs: { builtin: "string" } },
     ],
   },
   {
@@ -3643,10 +3663,8 @@ end
   {
     name: "instantiated_metatable_frozen_table_clone_mutation",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/worker",
-        source: `
+    moduleSources: {
+      "game/worker": `
 type WorkerImpl<T..., R...> = {
     destroy: (self: Worker<T..., R...>) -> boolean,
 }
@@ -3657,20 +3675,16 @@ export type Worker<T..., R...> = typeof(setmetatable({} :: WorkerProps, {} :: Wo
 
 return {}
     `,
-        expect: [],
-      },
-      {
-        module: "game/library",
-        source: `
+    },
+    module: "game/library",
+    source: `
 local Worker = require(game.worker)
 
 export type Worker<T..., R...> = Worker.Worker<T..., R...>
 
 return {}
     `,
-        expect: [{ errors: 0 }],
-      },
-    ],
+    expect: [{ errors: 0 }],
   },
   {
     name: "setprop_on_a_mutating_local_in_both_loops_and_functions",

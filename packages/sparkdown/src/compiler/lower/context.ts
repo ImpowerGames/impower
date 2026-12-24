@@ -47,7 +47,7 @@ export interface LowerContext {
   rootLocals?: Pick<RootLocals, "answer" | "answerIgnoringBlocks" | "blockLocal" | "declared">;
   defineTypeNames?: Pick<ReadonlySet<string>, "has">;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
-  viewElementNames?: Pick<ReadonlySet<string>, "has">;
+  layoutElementNames?: Pick<ReadonlySet<string>, "has">;
   textFallback?: () => string;
   declaredLocalsStack?: Set<string>[];
   siblingSubFlowNamesStack?: Map<string, SiblingSubFlowInfo>[];

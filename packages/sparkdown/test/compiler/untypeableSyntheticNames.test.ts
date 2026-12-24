@@ -182,7 +182,7 @@ describe("names the compiler generates", () => {
       ["layout hud {", '  text "{debug.info(1, \'n\')}"', "}", "", "scene start", "end", ""].join("\n"),
     );
     expect(errors(program)).toEqual([]);
-    const exprId = JSON.stringify(program.sparkle?.views?.["hud"]).match(
+    const exprId = JSON.stringify(program.sparkle?.layouts?.["hud"]).match(
       /__binding\$\w+/,
     )?.[0];
     expect(exprId).toBeDefined();

@@ -324,7 +324,7 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
 });
 
 describe("`@showing`, `@variant` and `@speaker` in a define of another kind are plain key text (I-3303)", () => {
-  it("they offer no view or speaker names", () => {
+  it("they offer no layout or speaker names", () => {
     expect(labels("define character.hero {\n  (@showing(|)) = 1\n}\n")).toEqual([]);
     expect(labels("define style.card {\n  (@showing(|)) { opacity = 1 }\n}\n")).toContain("main");
     const speakers = compile("define character.hero {\n}\n");

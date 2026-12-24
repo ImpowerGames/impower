@@ -31,7 +31,7 @@ export const CLEAR_PROP_DOCUMENTATION = [
 const VARIANTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Variants.md";
 
-const VIEW_PROPS: { name: string; documentation: string; anyBody?: true; places?: readonly AddPropPlace[] }[] = [
+const LAYOUT_PROPS: { name: string; documentation: string; anyBody?: true; places?: readonly AddPropPlace[] }[] = [
   ...Object.entries(STREAM_PROP_DOCS).map(([name, documentation]) => ({
     name,
     documentation,
@@ -64,7 +64,7 @@ const VIEW_PROPS: { name: string; documentation: string; anyBody?: true; places?
   { name: "image_slice", documentation: STYLE_IMAGE_SLICE_DOCUMENTATION, anyBody: true },
 ];
 
-const VIEW_PROP_NAMES = new Set(VIEW_PROPS.map((prop) => prop.name));
+const LAYOUT_PROP_NAMES = new Set(LAYOUT_PROPS.map((prop) => prop.name));
 
 const ELEMENT_PROPS: readonly string[] = [
   ...new Set(
@@ -72,18 +72,18 @@ const ELEMENT_PROPS: readonly string[] = [
       .filter((name) => !name.startsWith("-"))
       .map((name) => name.replaceAll("-", "_")),
   ),
-].filter((name) => !VIEW_PROP_NAMES.has(name));
+].filter((name) => !LAYOUT_PROP_NAMES.has(name));
 
-export const getViewPropCompletions = (
+export const getLayoutPropCompletions = (
   typing: SparkleAttributeTyping,
   range: (from: number, to: number) => Range,
   place: AddPropPlace = "elsewhere",
 ): CompletionItem[] => {
-  const { typed, inView } = typing;
+  const { typed, inLayout } = typing;
   const replaced = range(typing.from, typing.to);
-  const viewProps: CompletionItem[] = VIEW_PROPS.filter(
+  const layoutProps: CompletionItem[] = LAYOUT_PROPS.filter(
     (prop) =>
-      (prop.anyBody || inView) &&
+      (prop.anyBody || inLayout) &&
       (!prop.places || prop.places.includes(place)) &&
       prop.name.startsWith(typed),
   ).map((prop) => ({
@@ -99,7 +99,7 @@ export const getViewPropCompletions = (
     labelDetails: { description: "prop" },
     textEdit: { newText: name, range: replaced },
   }));
-  return [...viewProps, ...elementProps];
+  return [...layoutProps, ...elementProps];
 };
 
 export const getClearPropHover = (

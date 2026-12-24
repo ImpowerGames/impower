@@ -110,12 +110,12 @@ describe("a script of a project of three scripts", () => {
     expect(play(program, "main_one")).toContain("Value 8.");
   });
 
-  it("declares its view's binding evaluators once", () => {
+  it("declares its layout's binding evaluators once", () => {
     const program = compileOnce(
       threeScripts(["store a = 1", "", "layout la {", '  text "{a}"', "}", ""].join("\n")),
     );
     expect(errors(program)).toEqual([]);
-    const id = JSON.stringify(program.sparkle?.views?.["la"]).match(/__binding\$\w+/)?.[0];
+    const id = JSON.stringify(program.sparkle?.layouts?.["la"]).match(/__binding\$\w+/)?.[0];
     expect(id).toBeDefined();
     expect(testStory(program.chunks).EvaluateFunction(id!)).toBe(1);
   });

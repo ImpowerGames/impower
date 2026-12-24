@@ -22,6 +22,8 @@ export type DefinitionLayerByName = { [type: string]: { [name: string]: Definiti
 
 export type AmendMode = "override" | "replace";
 
+export type DefineKeyword = AmendMode | "define";
+
 export interface DefinitionAmendment {
   mode: AmendMode;
   type: string;

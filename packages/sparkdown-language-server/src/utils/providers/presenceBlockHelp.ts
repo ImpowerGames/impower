@@ -18,7 +18,7 @@ const PRESENCE_SUMMARIES: Record<Presence, string> = {
   show:
     "`@show` applies only while an element is arriving, so an arrival can have its own time and ease. When the arrival ends, the element keeps the style's own properties.",
   hide:
-    "`@hide` is the look an element moves to when it leaves. The element stays in place until that motion ends, and is then removed.",
+    "`@hide` is the look an element moves to when it leaves. It keeps its size and its place until that motion ends, and is then removed.",
 };
 
 const PRESENCE_RULES = [

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { viewCasts, viewStreams } from "@impower/sparkdown/src/compiler/syntax";
-import { variantViews } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutCasts, layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { streamTemplate } from "../../src/game/modules/ui/utils/streamTemplate";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
@@ -270,9 +270,9 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
     const h = await play(source, false);
     const sparkle = h.game.program?.sparkle;
     const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
-    const limits = variantViews(sparkle, "dialogue", "receive").includes("phone");
-    const streams = viewStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE, sparkle?.components ? { components: sparkle.components } : {}) >= 0);
-    const casts = viewCasts(sparkle, "phone").length > 0;
+    const limits = variantLayouts(sparkle, "dialogue", "receive").includes("phone");
+    const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE, sparkle?.components ? { components: sparkle.components } : {}) >= 0);
+    const casts = layoutCasts(sparkle, "phone").length > 0;
     const opened = mounted(h);
     const shows = shownIn === "phone";
     expect({ holds, limits, opened: opened.includes("phone") }).toEqual({

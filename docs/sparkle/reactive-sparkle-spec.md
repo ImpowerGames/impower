@@ -9,7 +9,7 @@
 > change behaviour that exists in the repo today and imply a migration.
 
 > **Terminology.** The mountable element-tree block is declared with the **`layout`** keyword
-> (`layout NAME [in SCREEN] { … }`); its AST node is `ViewNode (kind "view")`.
+> (`layout NAME [in SCREEN] { … }`); its AST node is `LayoutNode (kind "layout")`.
 > The word **`screen`** is a *separate* top-level keyword — an explicit navigation group
 > that layouts join via `in SCREEN`, driven by `[[open]]` / `[[close]]` /
 > `[[navigate SCREEN to LAYOUT]]`. That navigation feature postdates this reactive spec and
@@ -425,12 +425,12 @@ interface EventBinding {
 }
 
 type SparkleNode =
-  | ViewNode | ComponentNode | StyleNode | AnimationNode | ThemeNode  // roots
+  | LayoutNode | ComponentNode | StyleNode | AnimationNode | ThemeNode  // roots
   | ElementNode
   | IfNode | ForNode | MatchNode
   | SlotNode | FillNode;
 
-interface ViewNode      { kind: "view";      name: string; extends?: string; screen?: string; children: BodyNode[] }
+interface LayoutNode    { kind: "layout";    name: string; extends?: string; screen?: string; children: BodyNode[] }
 interface ComponentNode { kind: "component"; name: string; extends?: string; params: string[]; children: BodyNode[] }
 interface StyleNode     { kind: "style";     name: string; extends?: string; rules: StyleRule[] }
 interface AnimationNode { kind: "animation"; name: string; /* keyframes/timing struct */ }

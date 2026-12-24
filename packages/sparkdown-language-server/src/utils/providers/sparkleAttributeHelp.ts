@@ -8,7 +8,7 @@ export interface SparkleAttributeTyping {
   typed: string;
   from: number;
   to: number;
-  inView: boolean;
+  inLayout: boolean;
 }
 
 const ATTRIBUTE_BEFORE_CURSOR = /(?:^|\s)([#@])([\p{L}\p{N}_-]*)$/u;
@@ -40,9 +40,9 @@ const elementAtSigil = (tree: Tree, sigilFrom: number): SyntaxNode | null => {
   return owner?.name === "LuauSparkleElement" ? owner : null;
 };
 
-const isInView = (element: SyntaxNode): boolean => {
+const isInLayout = (element: SyntaxNode): boolean => {
   let node: SyntaxNode | null = element;
-  while (node && node.name !== "LuauView") {
+  while (node && node.name !== "LuauLayout") {
     node = node.parent;
   }
   return node !== null;
@@ -69,7 +69,7 @@ export const sparkleAttributeTypingAt = (
     typed,
     from,
     to: cursor + NAME_AFTER_CURSOR.exec(lineAfterCursor)![0].length,
-    inView: isInView(element),
+    inLayout: isInLayout(element),
   };
 };
 

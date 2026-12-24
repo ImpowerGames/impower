@@ -42,7 +42,7 @@ define style.frame {
 
 A transition moves only the properties it names, so an `@initial` look whose property the transition does not name is skipped at once.
 
-A line waits for the motion it causes. The elements it removes play their `@hide` and leave, the elements it moves or resizes go to their new place, the elements it adds play their arrival, and only then does the line start typing. The sample's first line of dialogue waits for the box to fade in, and the first line after the heading waits for nothing to leave, since the heading leaves at once:
+A line's words wait for the motion the line brings in. The elements it moves or resizes go to their new place, the elements it adds play their arrival, and then the line starts typing. A speaker's picture, a part emptied by `#clear` and the content of an `if`, `match` or `for` leave while that happens, and the words do not wait for them. A layout that leaves goes first: it plays its `@hide`, and then the rest moves and the next layout arrives. The sample's first line of dialogue waits for the box to fade in, and the first line after the heading waits for nothing to leave, since the heading leaves at once:
 
 ```sparkdown
 define style.heading {

@@ -36,9 +36,9 @@ const elementProgram = compileProject(
 );
 
 describe.each([
-  ["view", "layout"],
-  ["component", "component"],
-])("%s independent element completions", (_kind, keyword) => {
+  "layout",
+  "component",
+])("%s independent element completions", (keyword) => {
 
   test.each([
     "ro|", "text ro|", 'text "x" ro|', "text 'x' ro|",

@@ -5,6 +5,7 @@ import {
   FLOWS,
   getContextEntry,
   isTreeEntry,
+  OWN_KEYWORD_KINDS,
   ownKeywordNode,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
@@ -18,12 +19,6 @@ import { type CompletionItem, CompletionItemKind, type Hover, MarkupKind, type P
 const HEADER = new RegExp(
   String.raw`^[ \t]*(${AMEND_KEYWORDS.join("|")})[ \t]+([\w-]*)(?:([.]|[ \t]+)([\w@-]*))?$`,
 );
-
-const TREE_KINDS: ReadonlyMap<string, string> = new Map([
-  ["layout", "view"],
-  ["screen", "screen"],
-  ["component", "component"],
-]);
 
 const isTopLevelLine = (tree: Tree, lineFrom: number): boolean => {
   let depth = 0;
@@ -62,18 +57,18 @@ export const amendTargetCompletions = (
   };
   const view = finishedProgramView(program);
   if (separator === undefined) {
-    return items([...(keyword === "replace" ? TREE_KINDS.keys() : []), ...definitionKinds(view)], "kind", kind);
+    return items([...(keyword === "replace" ? OWN_KEYWORD_KINDS : []), ...definitionKinds(view)], "kind", kind);
   }
-  const treeType = TREE_KINDS.get(kind);
-  if (separator === ".") return treeType || !isDefinitionKind(view, kind) ? [] : items(namesOf(program, kind, false), kind, name);
-  return treeType && keyword === "replace" ? items(namesOf(program, treeType, true), kind, name) : undefined;
+  const isTree = OWN_KEYWORD_KINDS.has(kind);
+  if (separator === ".") return isTree || !isDefinitionKind(view, kind) ? [] : items(namesOf(program, kind, false), kind, name);
+  return isTree && keyword === "replace" ? items(namesOf(program, kind, true), kind, name) : undefined;
 };
 
 const HEADER_PARTS: ReadonlySet<string> = new Set<SparkdownNodeName>([
   "LuauAmendKeyword",
   "LuauDefineKindName",
   "LuauDefineName",
-  "LuauViewKeyword",
+  "LuauLayoutKeyword",
   "LuauScreenKeyword",
   "LuauComponentKeyword",
 ]);
@@ -137,12 +132,11 @@ export const getAmendHover = (
   const keyword = textOf(ownKeywordNode(declaration.node));
   const name = textOf(getDescendent("LuauDefineName", declaration.node));
   const kind = keyword || textOf(getDescendent("LuauDefineKindName", declaration.node));
-  const type = TREE_KINDS.get(keyword) ?? kind;
   if (!keyword && !isDefinitionKind(finishedProgramView(program), kind || name)) return null;
-  const entry = type
-    ? getContextEntry(program?.context, type, name)
+  const entry = kind
+    ? getContextEntry(program?.context, kind, name)
     : getContextEntry(program?.context, name, "$default");
-  if (!name || !entry || isTreeEntry(type || name, entry) !== (keyword !== "") || (mode === "override" ? keyword : !kind)) return null;
+  if (!name || !entry || isTreeEntry(kind || name, entry) !== (keyword !== "") || (mode === "override" ? keyword : !kind)) return null;
   const target = keyword ? `${keyword} ${name}` : kind ? `${kind}.${name}` : name;
   const lines = keyword
     ? [replacedTree(target)]

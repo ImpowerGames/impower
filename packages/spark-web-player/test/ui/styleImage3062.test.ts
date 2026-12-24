@@ -4,6 +4,7 @@ import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordin
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 import { cascadeStyleImages, captureStyleImageReports } from "./styleImageBridge";
+import { underMarks } from "./harness/rootMarks";
 import type { StyleImageParams } from "../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -92,7 +93,7 @@ describe("the player reports a style's `image` (#3062)", () => {
     const css = [...h.overlay.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
     const box = css.slice(css.indexOf(" .box {"));
     expect(box).toContain('--image: "ui_box";');
-    expect(box).toContain(':where([data-showing~="action"]) & {\n    --image: "ui_box:shape.action";');
+    expect(box).toContain(`${underMarks('[data-showing~="action"]')} {\n    --image: "ui_box:shape.action";`);
     expect(box).toContain('&:hover {\n    --image: "ui_box:header.on";');
     expect(element(h, "label").style.getPropertyValue("--image")).toBe('"ui_box:shape.action"');
   });
