@@ -889,6 +889,13 @@ try {
   const repairedTakeover = cp.resume({ record: rec700d, checkout: dst2, repository: "acme/widgets", issue: 700, coordinator: "local_dst7", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #700.", evidence: "planned handoff" }, { github, host: DST, defaults, totalMemory: 64 * GB });
   assert.equal(repairedTakeover.action, "resume");
   mutate(rec700d, "local_dst7", (r) => { r.log.pop(); });
+  const rec1110 = init(1110, "local_src111", { writerModel: "claude-fable-5-2", invocation: "Use orchestrate-issues for #1110 with Fable writers." });
+  cp.enable(rec1110, { coordinator: "local_src111", expectRevision: 1, github, host: SRC });
+  const take1110 = (extra) => cp.resume({ record: path.join(tmp, "dst2-private", "run-1110.json"), checkout: dst2, repository: "acme/widgets", issue: 1110, coordinator: "local_dst111", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Continue #1110.", evidence: "planned handoff", ...extra }, { github, host: DST, defaults, totalMemory: 64 * GB });
+  assert.equal(take1110().writer.model, "claude-fable-5-2", "a takeover keeps the Fable writer the first request named");
+  const rec1120 = init(1120, "local_src112");
+  cp.enable(rec1120, { coordinator: "local_src112", expectRevision: 1, github, host: SRC });
+  assert.throws(() => take1110({ record: path.join(tmp, "dst2-private", "run-1120.json"), issue: 1120, invocation: "Continue #1120.", writerModel: "claude-fable-5-2" }), /the invocation never names Fable/, "a takeover cannot add a Fable writer its request does not name");
   const rec700e = path.join(tmp, "dst2-private", "run-700-second.json");
   cp.resume({ record: rec700e, checkout: dst2, repository: "acme/widgets", issue: 700, coordinator: "local_dst7b", harness: "claude", coordinatorModel: "claude-opus-5-6", coordinatorEffort: "high", coordinatorMode: "bypassPermissions", invocation: "Use orchestrate-issues for #700.", evidence: "the second account is out of usage" }, { github, host: DST, defaults, totalMemory: 64 * GB });
   assert.deepEqual([run.readRecord(rec700e).writer.model, run.readRecord(rec700e).invocation.writerModel], ["gpt-6.2-astra", "gpt-6.2-astra"], "an explicit writer override survives every takeover");

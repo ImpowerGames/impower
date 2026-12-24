@@ -7,6 +7,7 @@ import { nodeNameSet } from "./ruleNames";
 export const CHOOSE_BLOCKS = nodeNameSet(["LuauSparkdownChooseBlock"]);
 export const THEN_CLAUSES = nodeNameSet(["LuauSparkdownChooseThenClause"]);
 const CHOICES = nodeNameSet(["Choice"]);
+const LABELS = nodeNameSet(["LabelAnchor", "LabelDeclarationName"]);
 const LOCAL_FUNCTIONS = nodeNameSet(["LuauFunctionDefinition", "LuauFunctionAttributes"]);
 const FUNCTION_BODIES = nodeNameSet(["LuauFunctionBody", "LuauMethodDefinition"]);
 const ACCESS_PATHS = nodeNameSet(["LuauAccessPath", "LuauSparkdownExplicitAccessPath"]);
@@ -35,6 +36,13 @@ const BLOCKS = nodeNameSet([
   "LuauSparkdownExplicitRepeatLoop",
 ]);
 
+const ALTERNATORS = nodeNameSet([
+  "LuauConditionalAlternatorBlock",
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSequentialAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+]);
+
 export type ReadText = (from: number, to: number) => string;
 
 export interface PartName {
@@ -52,10 +60,12 @@ export type Part = PartSpan &
   (
     | { kind: "flow"; parameters: readonly PartName[] }
     | { kind: "end" }
-    | { kind: "choice" }
+    | { kind: "label" }
+    | { kind: "choice"; isLabeled: boolean }
     | { kind: "declaration"; names: readonly PartName[]; isFunction: boolean }
-    | { kind: "bodies"; isThen: boolean; contentEnd: number; children: readonly PlacedPart[] }
+    | { kind: "bodies"; isThen: boolean; isLabeled: boolean; contentEnd: number; children: readonly PlacedPart[] }
     | { kind: "block"; loopNames: readonly string[]; loopFrom: number; children: readonly PlacedPart[] }
+    | { kind: "alternator"; children: readonly PlacedPart[] }
     | { kind: "group"; children: readonly PlacedPart[] }
   );
 
@@ -137,10 +147,11 @@ class PartReader {
       if (FLOWS.has(node.name)) return { ...span, kind: "flow", parameters: this.parameters(node) };
       if (node.name === "LuauEndKeyword") return { ...span, kind: "end" };
     }
+    if (LABELS.has(node.name)) return { ...span, kind: "label" };
     if (place === "block") {
       if (FUNCTION_BODIES.has(node.name)) return null;
     } else {
-      if (CHOICES.has(node.name)) return { ...span, kind: "choice" };
+      if (CHOICES.has(node.name)) return { ...span, kind: "choice", isLabeled: isLabeled(node) };
       const isThen = THEN_CLAUSES.has(node.name);
       if (isThen || CHOOSE_BLOCKS.has(node.name)) {
         const content = childEndingWith(node, "_content");
@@ -148,6 +159,7 @@ class PartReader {
           ...span,
           kind: "bodies",
           isThen,
+          isLabeled: isLabeled(childEndingWith(node, "_begin")),
           contentEnd: (content ?? node).to - node.from,
           children: this.contentChildren(node, content, before),
         };
@@ -176,9 +188,18 @@ class PartReader {
       const names = declaredNameNodes(node).map((name) => this.named(name, node));
       return names.length > 0 ? { ...span, kind: "declaration", names, isFunction: false } : null;
     }
-    if (place !== "block") return null;
+    if (place === "block") return this.wrapper(node, span, "group", before);
+    return ALTERNATORS.has(node.name) ? this.wrapper(node, span, "alternator", before) : null;
+  }
+
+  protected wrapper(
+    node: SyntaxNode,
+    span: PartSpan,
+    kind: "group" | "alternator",
+    before: Before | undefined,
+  ): Part | null {
     const children = this.children(node, "block", node.from, before);
-    return children.length > 0 ? { ...span, kind: "group", children } : null;
+    return children.length > 0 ? { ...span, kind, children } : null;
   }
 
   protected contentChildren(
@@ -217,6 +238,10 @@ class PartReader {
       to: name.to - owner.from,
     };
   }
+}
+
+function isLabeled(node: SyntaxNode | undefined): boolean {
+  return node !== undefined && findWithin(node, "LabelDeclarationName") !== undefined;
 }
 
 function childStartingAt(container: SyntaxNode, from: number, name: string): SyntaxNode | null {

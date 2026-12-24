@@ -135,7 +135,11 @@ export class DivertTarget extends Expression {
         foundUsage = true;
       } else if (usageParent instanceof FunctionCall) {
         const funcCall = usageParent;
-        if (!funcCall.isTurnsSince && !funcCall.isReadCount) {
+        if (
+          !funcCall.isTurnsSince &&
+          !funcCall.isReadCount &&
+          !funcCall.readsScriptValue
+        ) {
           badUsage = true;
         }
 
