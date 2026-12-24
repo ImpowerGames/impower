@@ -107,6 +107,7 @@ import {
   exportSymbol,
   type ProgramChunk,
 } from "./ProgramChunk";
+import type { BlockState, ChooseState, InlineLoop } from "./writerStates";
 
 export interface BlockInput {
   body: object;
@@ -146,41 +147,6 @@ export interface EmittedStatement {
   reads: readonly string[];
   resolutions: readonly string[];
   facts: ReadonlyMap<number, readonly string[]>;
-}
-
-interface ChooseState {
-  entries: {
-    choice: Choice;
-    label: ProgramLabel;
-    symbol: number;
-    named: boolean;
-    body: object | undefined;
-    scopes: number;
-    join: ProgramLabel | null;
-  }[];
-  clauses: {
-    label: ProgramLabel;
-    gather: Gather;
-    scopes: number;
-    join: ProgramLabel | null;
-  }[];
-  join: ProgramLabel | null;
-  end: ProgramLabel;
-}
-
-interface InlineLoop {
-  loop: LoopShape;
-  scopes: number;
-  exit: ProgramLabel;
-  next: ProgramLabel;
-}
-
-interface BlockState {
-  entered: boolean;
-  flags: number;
-  scopes: number;
-  resume: ProgramLabel;
-  break: ProgramLabel | null;
 }
 
 const GENERATED_NAME = NUMBERED_SYNTHETIC_NAME;
