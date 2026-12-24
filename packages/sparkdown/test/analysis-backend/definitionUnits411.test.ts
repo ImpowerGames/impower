@@ -128,6 +128,14 @@ describe("a definition's annotations are one unit of the document (I-411)", () =
     expect(sameAsFresh(session, mended)).toHaveLength(1);
   });
 
+  test("a definition after a `return` reports its own mismatch alone", async () => {
+    const source = 'function make()\n  return 1\n  define foe { hp: number = "x" }\nend\n\nscene start\n  & make()\n  A coin.\nend\n';
+    const session = await AnalysisSession.start(source);
+    const found = ["2:28-2:31 TypeMismatch: Expected this to be 'number', but got 'string'"];
+    expect(sameAsFresh(session, await session.step())).toEqual(found);
+    expect(sameAsFresh(session, await session.edit("return 1", "return"))).toEqual(found);
+  });
+
   test("the file's mode turns the script's strict checks and the definitions' checks on and off", async () => {
     const session = await AnalysisSession.start(STORY);
     const nonstrict = await session.edit("typecheck: strict", "typecheck: nonstrict");
