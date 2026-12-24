@@ -320,7 +320,7 @@ const LUAU_BODIES: string[][] = [
   ["local z = 1"], ["local function g()", "end"], ["function g()", "end"], ["function()", "end"], ["return"], ["break"], ["continue"],
   ["while b do", "end"], ["repeat", "until b"], ["for j in t do", "end"], ["if a then", "end"], ["if a then b() else c() end"], [";"], ["do", "end"],
   ["type T = number"], ["export type T = number"], ["const c = 1"], ["@native", "local function g() end"], ["then"],
-  ["x"], ["x = 1"], ["x += 1"], ["f(k)"], ["x:f()"], ["x.y = 1"], ['f "a"'], ["f { 1 }"], ["(f)(k)"], ["cycle()"], ["cycle = 1"], ["queue"], ["match(a)"],
+  ["x"], ["x = 1"], ["x += 1"], ["f(k)"], ["x:f()"], ["x.y = 1"], ['f "a"'], ["f { 1 }"], ["(f)(k)"], ["cycle()"], ["cycle = 1"], ["cycle[1] = 2"], ["queue"], ["match(a)"],
   ["1"], ['"a"'], ["`a`"], ["true"], ["nil"], ["{ 1 }"], ["..."], ["not a"], ["-a"], ["#a"],
 ];
 
@@ -330,7 +330,7 @@ const STORY_BODIES: string[][] = [
   ["match(a) | 1 = x = 2 | 2 = y = 3 end"], ["match a | 1 = x = 2 | 2 = y = 3 end"], ["match a", "| 1 = x = 2", "end"],
   ["plural(a) | one = x = 2 | other = y = 3 end"], ["plural a | one = f() | other = g() end"],
   ["-> next"], ["<- next"], ["::a::"], ["goto a"], ["@ALICE: hello"], ["ALICE: hello"], ["Hello there."], ["* choice"], ["+ choice"], ["# tag"], [": hello"],
-  ["[[show image a]]"], ["define foo {", "a = 1", "}"], ["define foo as bar"], ["layout l"], ["screen s"], ["component c"], ["style s"], ["store s = 1"],
+  ["[[show image a]]"], ["define foo {", "a = 1", "}"], ["override foo {", "a = 1", "}"], ["replace foo.bar {", "a = 1", "}"], ["define foo as bar"], ["layout l"], ["screen s"], ["component c"], ["style s"], ["store s = 1"],
   ["scene next"], ["choose", "* a", "end"], ["animation a"], ["external f()"],
 ];
 
