@@ -18,7 +18,7 @@ export interface CorpusInput {
 
 export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   conformance: 54,
-  typecheck: 1740,
+  typecheck: 1947,
   lint: 89,
   autocomplete: 77,
 };
