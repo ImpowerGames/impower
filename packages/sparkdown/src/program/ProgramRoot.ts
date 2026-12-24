@@ -251,11 +251,7 @@ export class ProgramRoot {
   }
 
   isFunctionNamed(name: string): boolean {
-    const symbol = this.table.symbolIds.get(name);
-    return (
-      symbol !== undefined &&
-      (this.flow(symbol)?.kind ?? this.kindOf(symbol)) === SymbolKind.Function
-    );
+    return this.flowNamed(name)?.kind === SymbolKind.Function;
   }
 
   sequence(id: number): SequenceRow | undefined {
