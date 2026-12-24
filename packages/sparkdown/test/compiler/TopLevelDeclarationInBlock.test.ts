@@ -71,7 +71,7 @@ const BLOCKS: Record<string, Shape> = {
   "a while": { position: "a while loop", before: ["while g == 1 do"], after: ["end"] },
   "a repeat": { position: "a repeat loop", before: ["repeat"], after: ["until g == 0"] },
   "a do": { position: "a do block", before: ["do"], after: ["end"] },
-  "a match arm": { position: "a match block", before: ["match g", "  | 0 = A."], after: ["  | other = B.", "end"] },
+  "a match arm": { position: "a match block", before: ["match g", "  | 0 => A."], after: ["  | other => B.", "end"] },
   "a queue arm": { position: "a queue block", before: ["queue", "  | A."], after: ["  | B.", "end"] },
   "a cycle arm": { position: "a cycle block", before: ["cycle", "  | A."], after: ["  | B.", "end"] },
   "a choose preamble": { position: "a choose block", before: ["choose"], after: ["  + One", "    Hi.", "end"] },

@@ -1177,7 +1177,7 @@ test("modules/assets enforces max-lines 900, max-lines-per-function 100, complex
   assert.deepEqual(violations, []);
 });
 
-const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive"].map(
+const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive", "compose"].map(
   (folder) => `packages/spark-engine/src/game/modules/ui/${folder}/probe.ts`,
 );
 
@@ -1237,20 +1237,23 @@ test("UI foundation collaborators stay inside the size limits with no baseline e
   assert.ok((await lint(probe, long)).some((m) => m.startsWith("max-lines: ")));
   const many = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
   assert.ok((await lint(probe, `// eslint-disable-next-line max-params\n${many}`)).some((m) => m.startsWith("max-params: ")));
-  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive}/**/*.ts"]);
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose}/**/*.ts"]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
   );
   assert.deepEqual(violations, []);
 });
 
-const UI_RENDERER_FILES = [
+const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/reactive/SparkleDomRenderer.ts",
   "packages/spark-engine/src/game/modules/ui/reactive/PropResolver.ts",
+  "packages/spark-engine/src/game/modules/ui/media/StyleImageController.ts",
+  "packages/spark-engine/src/game/modules/ui/compose/BeatComposer.ts",
+  "packages/spark-engine/src/game/modules/ui/compose/SettledPictures.ts",
 ];
 
-test("SparkleDomRenderer.ts and PropResolver.ts cannot import UIModule or the story VM's own modules", async () => {
-  for (const file of UI_RENDERER_FILES) {
+test("SparkleDomRenderer.ts, PropResolver.ts, StyleImageController.ts, BeatComposer.ts and SettledPictures.ts cannot import UIModule or the story VM's own modules", async () => {
+  for (const file of UI_EXTRACTED_FILES) {
     for (const spec of [
       "../classes/UIModule",
       "../classes/UIModule.ts",

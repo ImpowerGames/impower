@@ -531,13 +531,14 @@ variables:
   # lookaround: `LuauAlternatorSeparator` reads the `|` after an arm's
   # assignment or declaration.
   LUAU_SEPARATOR_AHEAD: (?={{WS}}*[|])
-  LUAU_HEAD_SEPARATOR: (?:[|]{{WS}}*(?:{{LUAU_ALTERNATOR_KEY}}{{WS}}*{{LUAU_SINGLE_EQUALS}}{{WS}}*)?)
+  LUAU_HEAD_SEPARATOR: (?:[|]{{WS}}*(?:{{LUAU_ALTERNATOR_KEY}}{{WS}}*{{LUAU_ALTERNATOR_ARROW}}{{WS}}*)?)
+  LUAU_ALTERNATOR_ARROW: (?:=>)
   LUAU_ALTERNATOR_KEY: (?:{{LUAU_IDENTIFIER}}|{{LUAU_ALTERNATOR_KEY_VALUE}})
   LUAU_ALTERNATOR_KEY_VALUE: (?:-{{SCAN_LUAU_NUMBER}}|{{LUAU_ALTERNATOR_KEY_LITERAL}})
   LUAU_ALTERNATOR_KEY_LITERAL: (?:{{SCAN_LUAU_NUMBER}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|{{BOOLEAN_WORD}}{{LUAU_NAME_END}})
   # lookaround: `LuauAlternatorHead`'s end consumed the separator.
   LUAU_AFTER_HEAD_SEPARATOR: (?<={{LUAU_NAME_START_BEHIND}}end[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
-  LUAU_ARM_KEY_BEHIND: (?:(?:{{LUAU_NAME_BEHIND}}|{{LUAU_ARM_KEY_VALUE_BEHIND}}){{WS}}*[=]{{WS}}*)
+  LUAU_ARM_KEY_BEHIND: (?:(?:{{LUAU_NAME_BEHIND}}|{{LUAU_ARM_KEY_VALUE_BEHIND}}){{WS}}*{{LUAU_ALTERNATOR_ARROW}}{{WS}}*)
   LUAU_ARM_KEY_VALUE_BEHIND: (?:-?[0-9.](?:[eE][+-]|[0-9a-zA-Z_.])*|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}})
   # lookaround: `LuauDivertTargetLiteral` reads the mark before a target, and
   # `LuauAlternatorArms` reads the `end` after an arm's lone mark.
@@ -4978,7 +4979,7 @@ repository:
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitExpression" }
-    end: (?={{BEAT}})|(?=$|^|{{WS}}|[,;)\]}&])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
+    end: (?={{BEAT}})|(?=$|^|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
 
   LuauSparkdownExplicitVariableDefinitionValue:
     patterns:
@@ -5532,7 +5533,7 @@ repository:
     # closes the block around it (`return if a then 2 else 3 end`), as its
     # `LuauSparkdownExplicitTernaryExpression` twin does, and before a bar,
     # which `LuauAlternatorSeparator` reads as the arm separator of a set
-    # whose value it is (`match if c then "a" else "b" | a = A. end`).
+    # whose value it is (`match if c then "a" else "b" | a => A. end`).
     end: "(?={{BEAT}}|(?<!{{LUAU_THEN_BEHIND}})$|{{WS}}*[|]|{{WS}}*{{LUAU_SHARED_WRITTEN_BLOCK_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|^{{LUAU_SHARED_TERNARY_NEXT_LINE_GUARD}}|[)}\\],;]|{{LUAU_SHARED_NOT_ELSEIF}}{{WS}}+{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|{{LUAU_COLON_BEFORE_HEADER_END}}|{{LUAU_COLON_BEFORE_LONG_COMMENT}})|(?<=^{{WS}}*)(?={{LUAU_STATEMENT_LINE_START}})"
 
   # lookaround: `(?<={{LUAU_THEN_BEHIND}})` finds that `then`, which a
@@ -5715,7 +5716,7 @@ repository:
           - { include: "#LuauEndKeyword" }
 
   LuauAlternatorSeparator:
-    match: ({{WS}}*)([|])({{WS}}*)(?:({{LUAU_ALTERNATOR_KEY}})({{WS}}*)({{LUAU_SINGLE_EQUALS}})({{WS}}*))?
+    match: ({{WS}}*)([|])({{WS}}*)(?:({{LUAU_ALTERNATOR_KEY}})({{WS}}*)({{LUAU_ALTERNATOR_ARROW}})({{WS}}*))?
     captures:
       1:
         patterns:
@@ -5827,7 +5828,7 @@ repository:
   LuauAlternatorAssignmentOperator:
     tag: updateOperator
     name: keyword.operator.equal.luau
-    match: ([=])
+    match: ({{LUAU_ALTERNATOR_ARROW}})
 
   # lookaround: `LuauSparkdownConditionalAlternatorHead` reads the value and takes the
   # line break after it when no bar follows on its line, so the line end
@@ -7534,12 +7535,13 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauOperatorMissingOperand" }
+      - { include: "#LuauRepeatedAssignmentOperator" }
       - { include: "#LuauAssignmentOperator" }
       - { include: "#LuauAssignmentLineBreak" }
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauExpression" }
-    end: (?={{BEAT}})|(?={{WS}}|[,;)\]}])|{{LUAU_PAST_ASSIGNMENT_OPERATOR}}(?=$|{{LUAU_LINE_COMMENT_START}})|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
+    end: (?={{BEAT}})|(?={{WS}}|[,;)\]}|])|{{LUAU_PAST_ASSIGNMENT_OPERATOR}}(?=$|{{LUAU_LINE_COMMENT_START}})|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
 
   # lookaround: `LuauAssignmentOperator`, the operation's first part, reads
   # the operator the begin looks for, as in `LuauAssignmentOperation`.
@@ -7551,11 +7553,12 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauSparkdownExplicitOperatorMissingOperand" }
+      - { include: "#LuauRepeatedAssignmentOperator" }
       - { include: "#LuauAssignmentOperator" }
       - { include: "#LuauValueTrailingBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#LuauSparkdownExplicitExpression" }
-    end: (?={{BEAT}})|(?=$|^|{{WS}}|[,;)\]}&])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
+    end: (?={{BEAT}})|(?=$|^|{{WS}}|[,;)\]}&|])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
   LuauAssignmentOperator:
     begin: ({{LUAU_ASSIGNMENT_OPERATORS}})({{WS}}*)
     beginCaptures:
@@ -7570,6 +7573,12 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauComment" }
     end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}])|(?!{{WS}}|{{_LUAU_OPERATOR_COMMENTS_BEFORE_CODE_}})
+
+  LuauRepeatedAssignmentOperator:
+    tag: invalid
+    name: invalid.illegal.luau
+    # lookaround: `LuauAssignmentOperator` reads the operator the operation begins at (`\G`); any operator after it stands where the value belongs. No order tells the two apart, since both read the same token, and splitting the rule would give the first operator a second node name in every reader of the operation.
+    match: (?!\G)({{WS}}*)({{LUAU_ASSIGNMENT_OPERATORS}})({{WS}}*)
 
   LuauOperatorMissingOperand:
     tag: invalid

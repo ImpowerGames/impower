@@ -1,0 +1,40 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
+import type { DocumentLocation } from "../../../core/types/DocumentLocation";
+import type { ScriptLocation } from "../../../core/types/ScriptLocation";
+import type { Element } from "../classes/helpers/Element";
+import type { StandingScreen } from "../types/StandingScreen";
+import type { UIContext } from "../media/PictureResolver";
+import type { BeatWait } from "./Composition";
+
+export interface MessageWire {
+  send(message: IMessage): void;
+  expect<R>(request: RequestMessage): Promise<R>;
+  cancel(id: string | number, error: ResponseError): void;
+}
+
+export interface SettlingElements {
+  gone: Element[];
+  hidden: Element[];
+  entering: Element[];
+}
+
+export interface ComposePort {
+  readonly wire: MessageWire;
+  context(): UIContext | undefined;
+  replaying(): boolean;
+  beatPlaying(): boolean;
+  endsTransitions(): boolean;
+  breakpoints(): Record<string, number>;
+  beat(): BeatWait | undefined;
+  inside(element: Element, holders: WeakSet<Element>): boolean;
+  showingClaims(settled?: boolean): Map<string, number>;
+  settlingElements(beat: BeatWait): SettlingElements;
+  markDisplayTargets(): void;
+  startMotions(beat: BeatWait): void;
+  settleBeat(beat: BeatWait): void;
+  beatSent(beat: BeatWait, waits: boolean): void;
+  stand(standing: StandingScreen): void;
+  locate(source: ScriptLocation): DocumentLocation;
+}

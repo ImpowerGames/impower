@@ -85,10 +85,10 @@ describe("an unknown global read in a block statement", () => {
       "function run()\n  while foo do\n    print(1)\n  end\nend\n",
       1,
     ],
-    ["a match in a scene", "scene start()\n  match (foo)\n    | other = A recruit.\n  end\nend\n", 1],
+    ["a match in a scene", "scene start()\n  match (foo)\n    | other => A recruit.\n  end\nend\n", 1],
     [
       "a match after a display line in a scene",
-      "scene start()\n  Hello.\n  match (foo)\n    | other = A recruit.\n  end\nend\n",
+      "scene start()\n  Hello.\n  match (foo)\n    | other => A recruit.\n  end\nend\n",
       2,
     ],
   ])("%s is reported on the name", (_name, source, line) => {

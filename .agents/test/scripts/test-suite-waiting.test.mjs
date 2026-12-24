@@ -103,10 +103,10 @@ const statesOfTheStore = {
       run: "misnamed", arrivedAt: "2026-01-01T00:00:00.000Z" }));
     return "pool slots";
   },
-  "an unknown reservation whose pid another process has": ({ root, machine, pid }) => {
+  "a dead launch whose pid another process has": ({ root, machine, pid }) => {
     machine.set(pid, anotherStart);
     fs.writeFileSync(slotFile(root, 1), JSON.stringify({ ...read(slotFile(root, 1)), owner: { pid, start: "639335993000000001" }, phase: "launching" }));
-    return "unknown reservation";
+    return { waiting: "queue", recovered: "run-1" };
   },
   "a running engine whose coordinator's pid another run's coordinator has": ({ root, machine, pid }) => {
     const processes = processesFrom(pid);
@@ -119,7 +119,7 @@ const statesOfTheStore = {
   "a reservation whose pid belongs to a process that cannot be read": ({ root, machine, pid }) => {
     machine.set(pid, "unknown");
     hold(root, 1, { pid, start: "639335993000000001" });
-    return "unknown reservation";
+    return "pool slots";
   },
   "a waiting row whose pid belongs to a process that cannot be read": ({ root, machine, pid }) => {
     machine.set(pid, "unknown");
@@ -134,11 +134,11 @@ const statesOfTheStore = {
     fs.writeFileSync(proofFile, JSON.stringify({ version: 1, attemptId, reservationToken, launchNonce, helper: processes.helper, root: processes.engine,
       status: "exited", exit: 0, signal: null, timedOut: false, interrupted: false, startedAt: at, finishedAt: at,
       tree: { mechanism: "windows-job", empty: true, observation: "active-processes-zero", observedAt: at, activeProcesses: 0 } }));
-    return "unknown reservation";
+    return { waiting: "queue", recovered: reservationToken };
   },
   "a reservation whose pid is too large for Windows": ({ root }) => {
     hold(root, 1, { pid: 0x80000000, start: "639335993000000001" });
-    return "unknown reservation";
+    return "pool slots";
   },
   "a waiting row whose pid is too large for Windows": ({ root }) => {
     wait(root, "oversized", { pid: 0x80000000, start: "639335993000000001" });
@@ -159,14 +159,19 @@ const statesOfTheStore = {
 test("no state of the store makes a waiting run start PowerShell on every poll", windows, async t => {
   for (const [index, [state, arrange]] of Object.entries(statesOfTheStore).entries()) await t.test(state, async () => {
     const firstPid = 4020000 + index * 100, { root, machine } = fullPool(`state-${index}`, firstPid);
-    const expected = arrange({ root, machine, pid: firstPid + 10 }), reasons = [];
+    const arranged = arrange({ root, machine, pid: firstPid + 10 }), reasons = [];
+    const { waiting, recovered } = typeof arranged === "string" ? { waiting: arranged } : arranged;
     const records = () => fs.readdirSync(root).filter(name => /^(reservation|recovered|guard)/.test(name)).map(name => [name, fs.readFileSync(path.join(root, name), "utf8")]);
     const before = records();
     const launches = await simulateWindows(machine, () => assert.rejects(acquireWaiting("waiting run", { root, waitMs: 180000, guardWaitMs: 200, onWait: row => reasons.push(row.waiting) })));
     assert.ok(reasons.length >= 80, `the run polls every two seconds for three minutes: ${reasons.length}`);
-    assert.deepEqual([...new Set(reasons)], [expected]);
+    assert.deepEqual([...new Set(reasons)], [waiting]);
     assert.ok(launches.total <= 12, `${launches.total} PowerShell launches in three minutes: ${JSON.stringify(launches)}`);
-    assert.deepEqual(records(), before);
+    if (!recovered) return assert.deepEqual(records(), before);
+    const first = path.basename(slotFile(root, 1)), archive = `recovered-${recovered}.json`, { recoveredAt, ...archived } = read(path.join(root, archive));
+    assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+    assert.equal(JSON.stringify(archived), before.find(([name]) => name === first)[1]);
+    assert.deepEqual(records().filter(([name]) => name !== archive), before.filter(([name]) => name !== first));
   });
 });
 
@@ -274,13 +279,13 @@ test("a memory reading that fails when the turn comes refuses the run at once", 
 });
 
 test("a run whose turn comes before it has a waiting row writes one before it leaves the guard", async () => {
-  const peer = { pid: 4051001, start: "639335993000051001" }, dead = { pid: 4051002, start: "639335993000051002" };
+  const peer = { pid: 4051001, start: "639335993000051001" };
   const rename = fs.renameSync;
   for (const [reasons, name, content] of [[["guard"], "guard.json", { owner: peer }], [["guard", "reservation files"], "guard.json", { owner: peer }],
-    [["unknown reservation"], "reservation.json", { version: 2, token: "run-1", owner: dead, run: "run 1", pool: "writer", slot: 1, phase: "launching" }]]) {
+    [["reservation record"], "last-admitted.json", '{"progress":']]) {
     const root = store(`no-row-behind-${reasons.join("-").replaceAll(" ", "-")}`), base = { ...options(root), identify: pid => pid === own.pid ? own : pid === peer.pid ? peer : null }, waits = [];
     const rows = () => fs.readdirSync(root).filter(entry => entry.startsWith("waiting-")).map(entry => read(path.join(root, entry)).run);
-    fs.writeFileSync(path.join(root, name), JSON.stringify(content));
+    fs.writeFileSync(path.join(root, name), typeof content === "string" ? content : JSON.stringify(content));
     let readings = 0, refusals = reasons.filter(reason => reason === "reservation files").length;
     fs.renameSync = (from, to) => { if (path.basename(to).startsWith("waiting-") && refusals-- > 0) throw Object.assign(new Error("rename EPERM"), { code: "EPERM" });return rename(from, to); };
     try {
@@ -600,11 +605,11 @@ test("a damaged record costs the run it names nothing and ends as a lookup of it
   }
 });
 
-test("an answer that names no process leaves a reservation unknown at every poll", async () => {
+test("an answer that names no process leaves every reservation holding its slot at every poll", async () => {
   const { root } = fullPool("malformed-answer", 4037000), reasons = [], before = fs.readFileSync(slotFile(root, 1), "utf8");
   const identify = queue.rememberingIdentity({ exists: () => true, findRunning: () => [], identify: pid => pid === own.pid ? own : { pid } });
-  await withReservationClock(() => assert.rejects(acquireWaiting("waiting run", { ...options(root), identify, waitMs: 130000, onWait: row => reasons.push(row.waiting) }), /Existing suite unknown/));
-  assert.deepEqual([...new Set(reasons)], ["unknown reservation"]);
+  await withReservationClock(() => assert.rejects(acquireWaiting("waiting run", { ...options(root), identify, waitMs: 130000, onWait: row => reasons.push(row.waiting) }), poolFull));
+  assert.deepEqual([...new Set(reasons)], ["pool slots"]);
   assert.equal(fs.readFileSync(slotFile(root, 1), "utf8"), before);
 });
 
@@ -648,7 +653,7 @@ test("a dead run's slot whose pid belongs to a process that cannot be read is re
     assert.equal(reservation.slot, 1);
     reservation.release();
   });
-  assert.deepEqual(reasons, Array(5).fill("unknown reservation"));
+  assert.deepEqual(reasons, Array(5).fill("pool slots"));
   assert.equal(read(path.join(root, "recovered-run-1.json")).token, "run-1");
 });
 

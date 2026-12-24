@@ -216,7 +216,7 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 
-  test("unrelated flushUIBatch while a leaving beat is in flight does not leak data-speaker clear", async () => {
+  test("a batch flushed while a leaving beat is in flight does not leak data-speaker clear", async () => {
     const h = createHarness(SOURCE, 0, {
       reactive: true,
       autoOpenAll: false,
@@ -355,8 +355,8 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
     await flushMicrotasks(20);
 
     const ui = h.game.module.ui as any;
-    expect(ui.beginCompose("display")).toBe(true);
-    ui.sendCompose(ui._compose);
+    expect(ui.composer.composing).toBe(false);
+    ui.composer.composeDisplay(() => expect(ui.composer.kind).toBe("display"));
     await flushMicrotasks(20);
 
     const leaked = h.messages.some((b: any) =>

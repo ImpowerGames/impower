@@ -19,11 +19,11 @@ const circularDiagnostics = (program: ReturnType<typeof compile>) =>
 describe("circular filteredimage chains", () => {
   it("reports one error at the declaration that closes the cycle", () => {
     const program = compile(`define filteredimage.loop_a {
-  image = loop_b
+  image = filteredimage.loop_b
 }
 
 define filteredimage.loop_b {
-  image = loop_a
+  image = filteredimage.loop_a
 }
 `);
     const diagnostics = circularDiagnostics(program);
@@ -38,7 +38,7 @@ define filteredimage.loop_b {
 
   it("reports a look that names itself", () => {
     const program = compile(`define filteredimage.selfie {
-  image = selfie
+  image = filteredimage.selfie
 }
 `);
     const diagnostics = circularDiagnostics(program);
@@ -48,15 +48,15 @@ define filteredimage.loop_b {
 
   it("reports the cycle once, not at a look that only leads into it", () => {
     const program = compile(`define filteredimage.loop_a {
-  image = loop_b
+  image = filteredimage.loop_b
 }
 
 define filteredimage.loop_b {
-  image = loop_a
+  image = filteredimage.loop_a
 }
 
 define filteredimage.entry {
-  image = loop_a
+  image = filteredimage.loop_a
 }
 `);
     const diagnostics = circularDiagnostics(program);
@@ -80,7 +80,7 @@ define character.selfie {
 
   it("puts a look's attribute warning on the look, not on a define of another type with its name", () => {
     const program = compile(`define filteredimage.mia_look {
-  image = mia
+  image = image.mia
   attributes = { "nowhere" }
 }
 define character.mia_look {
@@ -98,12 +98,12 @@ define character.mia_look {
 
   it("says nothing about a chain that reaches an image", () => {
     const program = compile(`define filteredimage.happy_mia {
-  image = mia
+  image = image.mia
   attributes = { "happy" }
 }
 
 define filteredimage.sad_mia {
-  image = happy_mia
+  image = filteredimage.happy_mia
   attributes = { "sad" }
 }
 `);

@@ -371,12 +371,12 @@ describe("a structural word is a name outside its shape (#984)", () => {
   test("each construct still opens in its shape", () => {
     const tree = (source: string) => stripAnsi(dumpTree(source));
     expect(tree('define style.button {\n  color = "red"\n}\n')).toMatch(/─ LuauDefine \[/);
-    expect(tree("Hi {match(x) | 1 = \"a\" | 2 = \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
-    expect(tree("Hi {match x|1 = \"a\"|2 = \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
+    expect(tree("Hi {match(x) | 1 => \"a\" | 2 => \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
+    expect(tree("Hi {match x|1 => \"a\"|2 => \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
     expect(tree("Hi {cycle \"a\" | \"b\" end}.\n")).toMatch(/─ LuauSequentialAlternatorBlock \[/);
     expect(tree("function f()\n  queue\n    | print(1)\n    | print(2)\n  end\nend\n")).toMatch(/─ LuauSequentialAlternatorLineStart \[/);
-    expect(tree("function f(n)\n  match n\n    | 1 = print(1)\n  end\nend\n")).toMatch(/─ LuauConditionalAlternatorLineStart \[/);
-    for (const source of ["Hi {match x|1 = \"a\"|2 = \"b\"}.\n", "Hi {cycle \"a\" | \"b\" end}.\n", "function f(n)\n  match n\n    | 1 = print(1)\n  end\nend\n"]) {
+    expect(tree("function f(n)\n  match n\n    | 1 => print(1)\n  end\nend\n")).toMatch(/─ LuauConditionalAlternatorLineStart \[/);
+    for (const source of ["Hi {match x|1 => \"a\"|2 => \"b\"}.\n", "Hi {cycle \"a\" | \"b\" end}.\n", "function f(n)\n  match n\n    | 1 => print(1)\n  end\nend\n"]) {
       expect(tree(source)).toMatch(/─ LuauAlternatorArms \[/);
     }
   });

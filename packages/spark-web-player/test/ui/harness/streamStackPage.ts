@@ -678,9 +678,14 @@ async function readsAfterFire(text: string) {
   let moved = 0;
   let firing = false;
   let firedFrame: number | null = null;
+  let firedAt: CSSNumberish | null = null;
   let fireToken = 0;
   let applying = false;
   const note = (name: string) => {
+    if (firing && document.timeline.currentTime !== firedAt) {
+      firing = false;
+      firedFrame = null;
+    }
     if (firing) {
       (window.event?.type === "scroll" ? scrolling : reads).push(name);
     }
@@ -701,6 +706,7 @@ async function readsAfterFire(text: string) {
     }
     firing = true;
     firedFrame = activeAnimationFrame;
+    firedAt = document.timeline.currentTime;
     const token = ++fireToken;
     setTimeout(() => {
       if (fireToken === token) {

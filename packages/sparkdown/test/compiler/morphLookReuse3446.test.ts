@@ -75,16 +75,16 @@ define morph.talk {
 
 define layeredimage.kit {
   assets = {
-    ["base"] = kit_base,
-    ["eyes.open default"] = kit_open,
-    ["eyes.closed"] = kit_closed,
-    ["mouth.shut default"] = kit_shut,
-    ["mouth.open"] = kit_wide,
+    ["base"] = image.kit_base,
+    ["eyes.open default"] = image.kit_open,
+    ["eyes.closed"] = image.kit_closed,
+    ["mouth.shut default"] = image.kit_shut,
+    ["mouth.open"] = image.kit_wide,
   }
 }
 
 define filteredimage.mia_grin {
-  image = mia,
+  image = image.mia,
   attributes = { "mouth.open" }
 }
 
@@ -214,7 +214,7 @@ const NEW_LOOK_OF_LAYERED: Edit = { uri: MAIN, find: "[[kit:mouth.open]]", by: "
 const LOOK_OF_OTHER_PICTURE: Edit = { uri: MAIN, find: "[[mia:gloves]]", by: "[[rival:gloves]]" };
 const STORY_WORD: Edit = { uri: MAIN, find: "The rain", by: "The snow" };
 const MORPH: Edit = { uri: CAST, find: '  unless = "hat"\n', by: '  unless = "gloves"\n' };
-const PICTURE: Edit = { uri: CAST, find: `["eyes.closed"] = kit_closed`, by: `["eyes.closed"] = kit_wide` };
+const PICTURE: Edit = { uri: CAST, find: `["eyes.closed"] = image.kit_closed`, by: `["eyes.closed"] = image.kit_wide` };
 const STYLE: Edit = { uri: CAST, find: 'height = "100%"', by: 'height = "90%"' };
 
 const OUTCOMES: [string, Edit, { bases: number; looks: number | "every" }][] = [
@@ -291,7 +291,7 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
   test.each<[string, Edit[]]>([
     ["expressions", [NEW_LOOK, { ...NEW_LOOK, by: "[[mia:gloves:eyes.closed]]" }, NEW_LOOK_OF_LAYERED]],
     ["morphs", [MORPH, { ...MORPH, by: '  unless = "mouth.open"\n' }, { ...MORPH, by: "" }]],
-    ["pictures", [PICTURE, { ...PICTURE, by: `["eyes.closed"] = kit_open` }]],
+    ["pictures", [PICTURE, { ...PICTURE, by: `["eyes.closed"] = image.kit_open` }]],
   ])("previews of several %s leave the last compile's morphs and their checks in place", (_kind, previews) => {
     const run = session();
     for (const edit of previews) {
@@ -302,21 +302,24 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     expect(result).toMatchObject({ bases: 0, looks: 0, issues: 0 });
   });
 
-  test("a written look that takes a layer's name rebuilds the picture that draws the layer", () => {
+  test("a written look with a layer's name leaves the picture alone until the layer draws the look", () => {
     const run = session();
     const shadow: Edit = {
       uri: CAST,
       find: "define style.title {",
-      by: "define filteredimage.kit_open {\n  image = mia,\n  attributes = { \"gloves\" }\n}\n\ndefine style.title {",
+      by: "define filteredimage.kit_open {\n  image = image.mia,\n  attributes = { \"gloves\" }\n}\n\ndefine style.title {",
     };
-    const result = run.edit(shadow);
-    expect(result.bases).toBe(1);
-    expect(morphsOf(result.value)).toEqual(morphsOf(run.cold()));
+    const written = run.edit(shadow);
+    expect(written.bases).toBe(0);
+    expect(morphsOf(written.value)).toEqual(morphsOf(run.cold()));
+    const drawn = run.edit({ uri: CAST, find: "= image.kit_open", by: "= filteredimage.kit_open" });
+    expect(drawn.bases).toBe(1);
+    expect(morphsOf(drawn.value)).toEqual(morphsOf(run.cold()));
   });
 
   test("a written look whose picture changes moves the looks built on it to the new picture", () => {
     const run = session();
-    const result = run.edit({ uri: CAST, find: "  image = mia,\n", by: "  image = rival,\n" });
+    const result = run.edit({ uri: CAST, find: "  image = image.mia,\n", by: "  image = image.rival,\n" });
     expect(result.bases).toBe(0);
     expect(result.value.morphs!.variants["mia_grin:gloves"]![0]!.image).toBe("rival");
     expect(morphsOf(result.value)).toEqual(morphsOf(run.cold()));
@@ -326,8 +329,8 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const run = session();
     const result = run.edit({
       uri: CAST,
-      find: "define filteredimage.mia_grin {\n  image = mia,",
-      by: "define filteredimage.rival {\n  image = mia,",
+      find: "define filteredimage.mia_grin {\n  image = image.mia,",
+      by: "define filteredimage.rival {\n  image = image.mia,",
     });
     expect(morphsOf(result.value)).toEqual(morphsOf(run.cold()));
   });

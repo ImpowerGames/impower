@@ -802,7 +802,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     stall.restore();
     await ui.closeLayout("menu", undefined, true);
     await p.pump(2);
-    ui.pruneStyleImageRecords();
+    ui.styleImages.pruneStyleImageRecords();
     expect(ui.stateStore.passing).toBe(0);
   });
 
