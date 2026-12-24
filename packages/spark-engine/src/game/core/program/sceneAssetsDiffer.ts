@@ -1,3 +1,4 @@
+import { ownEntry } from "../utils/ownEntry";
 import type {
   ProgramAddress,
   ProgramLocator,
@@ -64,8 +65,8 @@ export const sceneAssetsDiffer = (
   const { cursor, locator } = edited;
   const cursorFlow = cursor != null ? (locator.sceneAt(cursor) ?? null) : null;
   return flows.some((flow) => {
-    const x = a[flow];
-    const y = b[flow];
+    const x = ownEntry(a, flow);
+    const y = ownEntry(b, flow);
     if (!x || !y) {
       return true;
     }

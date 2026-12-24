@@ -1,3 +1,4 @@
+import { ownEntry } from "@impower/spark-engine/src/game/core/utils/ownEntry";
 import { type PredictedBatch } from "@impower/spark-engine/src/game/modules/assets/pins/AssetPinCoordinator";
 import { resolvedAudioItems } from "@impower/spark-engine/src/game/modules/assets/resolve/AssetItemResolver";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
@@ -96,7 +97,7 @@ export function planPreviewHint(
   const address = locator.addressAt(uri, line, { beat: "last" });
   const named =
     locator.locationOf(address) === undefined ? undefined : locator.sceneAt(address);
-  const entry = named === undefined ? undefined : sceneAssets[named];
+  const entry = named === undefined ? undefined : ownEntry(sceneAssets, named);
   const scene = entry && entry.kind !== "function" ? named : undefined;
   const beats = scene === undefined ? [] : entry!.beats;
   const shown = shownIndex(beats);

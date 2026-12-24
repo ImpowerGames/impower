@@ -6,6 +6,7 @@ import {
   ALLOWED,
   HOME,
   POLICY_VOCABULARY,
+  depthFormProblem,
   depthProblem,
   describeValue,
   edgeLabels,
@@ -31,6 +32,7 @@ import {
   validateOwnRest,
   validateOwnTiming,
 } from "./validateMorphBody";
+import { isUnread, posesUnread as readsUnreadPoses, startUnread as readsUnreadStart, unreadFields } from "./unreadFields";
 import {
   validateDefaultFlag,
   validateEffectiveBlendMethods,
@@ -49,8 +51,13 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
   const driven = keyframeStates(decl.effective["keyframes"]);
   const edges = edgeLabels(decl.effective);
   const start = morphRequirements(decl.effective).start;
+  const unreadSpans = unreadFields(decl.own.struct, sources).map((field) => field.span);
+  const posesUnread = readsUnreadPoses(decl.unread);
+  const startUnread = readsUnreadStart(decl.unread);
+  const unread = (...path: string[]) => isUnread(decl.unread, ...path);
   const push = (span: Span | undefined | null, message: string, severity: MorphIssue["severity"] = "error") => {
     const at = span ?? decl.name;
+    if (unreadSpans.some(({ from, to }) => from <= at.from && at.to <= to)) return;
     issues.push({ from: at.from, to: at.to, message, severity });
   };
   const src = (obj: unknown): StructSource | undefined => (obj && typeof obj === "object" ? sources.get(obj) : undefined);
@@ -59,6 +66,8 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
   const lineSpan = (obj: unknown): SourceSpan | undefined => src(obj)?.line;
   const writtenAsVariable = (obj: unknown, key: string): boolean =>
     isRecord(obj) && !Object.hasOwn(obj, key) && src(obj)?.values.get(key) !== undefined;
+  const unreadIn = (obj: unknown, ...keys: string[]): boolean =>
+    src(obj)?.unread?.some(({ key }) => keys.length === 0 || key === undefined || keys.includes(key)) ?? false;
   const checkFields = (obj: Record<string, unknown>, where: Where, ignore: (key: string) => boolean = () => false) => {
     for (const key of Object.keys(obj)) {
       if (ALLOWED[where].includes(key) || ignore(key)) continue;
@@ -80,12 +89,15 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
             ? has(vocab, value)
               ? null
               : `${describeValue(value)} is not a \`${field}\`. Use ${quoteValues(vocab)}.`
-            : depthProblem(value, driven);
+            : posesUnread
+              ? depthFormProblem(value)
+              : depthProblem(value, driven);
       if (problem) push(valueSpan(obj, field), problem);
     }
   };
   const checkPartner = (label: string, policy: Record<string, unknown>) => {
     const value = policy["partner"];
+    if (unreadIn(value)) return;
     const list = Array.isArray(value) ? value : undefined;
     const itemSpan = (i: number) => (list ? (src(list)?.itemValues[i] ?? src(list)?.items[i]) : valueSpan(policy, "partner"));
     const problem = partnerFormProblem(value);
@@ -93,7 +105,7 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
       push(problem.item === undefined ? keySpan(policy, "partner") : itemSpan(problem.item), problem.message);
       return;
     }
-    if (edges.has(label)) {
+    if (edges.has(label) && !unread("clips")) {
       push(keySpan(policy, "partner"), partnerEdgeProblem(label));
       return;
     }
@@ -105,7 +117,7 @@ function createValidationContext(decl: MorphDeclaration, issues: MorphIssue[]): 
       if (labels.indexOf(l) < i) push(itemSpan(i), `\`${l}\` is listed twice in \`partner\`; its first mention sets its rank.`, "warning");
     });
   };
-  return { decl, driven, edges, start, push, src, keySpan, valueSpan, lineSpan, writtenAsVariable, checkFields, checkPolicy, checkPartner };
+  return { decl, driven, edges, start, push, src, keySpan, valueSpan, lineSpan, writtenAsVariable, posesUnread, startUnread, unread, unreadIn, checkFields, checkPolicy, checkPartner };
 }
 
 function validateOwnBody(ctx: MorphValidationContext): void {

@@ -76,6 +76,31 @@ export const openPage = async (
 export const frames = (page: Page) =>
   page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
+export const holdFrames = (page: Page, delay: number) =>
+  page.evaluate((delay) => {
+    const request = window.requestAnimationFrame.bind(window);
+    const cancel = window.cancelAnimationFrame.bind(window);
+    const held = new Map<number, () => void>();
+    let lastId = 0;
+    window.requestAnimationFrame = (callback) => {
+      const id = --lastId;
+      const timer = window.setTimeout(() => {
+        const frame = request((time) => {
+          held.delete(id);
+          callback(time);
+        });
+        held.set(id, () => cancel(frame));
+      }, delay);
+      held.set(id, () => window.clearTimeout(timer));
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      const drop = held.get(id) ?? (() => cancel(id));
+      held.delete(id);
+      drop();
+    };
+  }, delay);
+
 const atRest = (page: Page, surface: string | null) =>
   page.waitForFunction((surface) => {
     const shown =

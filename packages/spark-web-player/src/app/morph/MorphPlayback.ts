@@ -4959,7 +4959,7 @@ function sameOutside(a: string, b: string, groups: readonly string[]): boolean {
 }
 
 function changePair(ref: MorphRef, morph: string): { from: string; to: string; kept: string; groups: string[] } | undefined {
-  const text = ref.recipes?.[morph];
+  const text = own(ref.recipes, morph);
   if (text === undefined) return undefined;
   let recipe: unknown;
   try {

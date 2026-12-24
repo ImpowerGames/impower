@@ -563,7 +563,7 @@ class MemberReader {
     const defaults = entries?.["$default"];
     for (const root of inherited && keys.length === 0 ? [defaults] : [entries, defaults]) {
       let value = root;
-      for (const key of keys) value = value != null && typeof value === "object" ? value[key] : undefined;
+      for (const key of keys) value = value != null && typeof value === "object" && Object.hasOwn(value, key) ? value[key] : undefined;
       if (value == null || typeof value !== "object" || Array.isArray(value)) continue;
       for (const key of Object.keys(value)) if (!key.startsWith("$")) this.add(key, "data", false, this.holdsAssets(place));
     }

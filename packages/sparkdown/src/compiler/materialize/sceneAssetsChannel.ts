@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import { NUMBERED_SYNTHETIC_NAME } from "../../program/ProgramSymbols";
 import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import type {
@@ -203,7 +204,7 @@ export class SceneAssetsChannel {
       ) {
         work.reused += 1;
         byName.set(name, previous);
-        sceneAssets[name] = previous.result;
+        setStructField(sceneAssets, name, previous.result);
         continue;
       }
       const uri = flows?.get(name)?.rows[0]?.uri;
@@ -219,7 +220,7 @@ export class SceneAssetsChannel {
         functionNames,
       );
       byName.set(name, computed);
-      sceneAssets[name] = computed.result;
+      setStructField(sceneAssets, name, computed.result);
     }
     if (commit) {
       this._kept = byName;
