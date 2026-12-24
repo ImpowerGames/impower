@@ -212,6 +212,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
   const source: ScriptSource = {
     lineText: (uri, line) => compiler.documents.get(uri)?.getLineText(line),
     structure: (uri) => compiler.structureOf(uri),
+    alternator: (uri, line, column) => compiler.alternatorAt(uri, line, column),
   };
   gameState.scriptLineText = source.lineText;
 

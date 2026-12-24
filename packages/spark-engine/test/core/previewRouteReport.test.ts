@@ -55,6 +55,7 @@ function preview(
   const source: ScriptSource = {
     lineText: (uri, at) => compiler.documents.get(uri)?.getLineText(at),
     structure: (uri) => compiler.structureOf(uri),
+    alternator: (uri, line, column) => compiler.alternatorAt(uri, line, column),
   };
   return {
     route: game.previewRouteOf(game.plannedRoute, source),

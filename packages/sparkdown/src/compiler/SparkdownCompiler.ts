@@ -92,6 +92,7 @@ export class SparkdownCompiler {
   flowEndsOf(uri: string) { return this._workspace.flowEndsOf(uri); }
   sceneSpansOf(uri: string, ends: readonly (readonly [number, number])[]) { return this._workspace.sceneSpansOf(uri, ends); }
   uiSpansOf(uri: string) { return this._workspace.uiSpansOf(uri); }
+  alternatorAt(uri: string, line: number, column: number) { return this._workspace.alternatorAt(uri, line, column); }
   structureOf(uri: string) { return this._workspace.structureOf(uri); }
   memoStats(uri: string) { return this._workspace.memoStats(uri); }
   resolveFile(rootUri: string, relativePath: string) { return this._workspace.resolveFile(rootUri, relativePath); }

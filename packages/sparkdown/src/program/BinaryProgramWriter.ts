@@ -1,5 +1,6 @@
 import type { ProgramTable } from "./ProgramTable";
 import {
+  alternatorSourceOf,
   bodyOfBlock,
   choiceBodyOf,
   functionShapeOf,
@@ -35,6 +36,7 @@ import type {
 import { UnsupportedConstruct } from "./ProgramEmitter";
 import { FACT_KIND } from "./ProgramFacts";
 import {
+  alternatorPlaceOf,
   AUX_MAX,
   CALL_METHOD,
   CALL_RECEIVER_LAST,
@@ -130,6 +132,7 @@ export interface StatementInput {
   chunkId: number;
   blocks?: readonly BlockInput[];
   lineEnd?: (line: number) => number;
+  positionOf?: (offset: number) => { line: number; column: number };
   definesOnly?: boolean;
 }
 
@@ -198,6 +201,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _sourceLines: string[] | undefined;
   protected _blocks: readonly BlockInput[] = [];
   protected _lineEnd: ((line: number) => number) | undefined;
+  protected _positionOf: StatementInput["positionOf"];
   protected _blockStates: (BlockState | undefined)[] = [];
   protected _fixups: { at: number; label: ProgramLabel }[] = [];
   protected _names = new Map<string, string>();
@@ -300,6 +304,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._source = input.source;
     this._blocks = input.blocks ?? [];
     this._lineEnd = input.lineEnd;
+    this._positionOf = input.positionOf;
     this._blockStates = [];
     this._fixups = [];
     this._names = new Map();
@@ -374,8 +379,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
           : op === Op.JumpIfFalse && flags & JUMP_LUAU
             ? flags & ~JUMP_DECISION
             : flags;
+      const layoutAux = op === Op.JumpIfFalse ? 0 : aux;
       this._layout.push(
-        `${op}:${layoutFlags}:${aux}:${this.describeArg(op, operandInLayout(op, arg))}`,
+        `${op}:${layoutFlags}:${layoutAux}:${this.describeArg(op, operandInLayout(op, arg))}`,
       );
     }
     if (op === Op.BeginScope) {
@@ -577,6 +583,15 @@ export class BinaryProgramWriter implements ProgramEmitter {
       this._alternators.push(symbol);
     }
     return symbol;
+  }
+
+  alternatorPlace(alternator: object): number {
+    const source = alternatorSourceOf.get(alternator as ParsedObject);
+    const at = source && this._positionOf?.(source.from);
+    const range = this._ranges[this._ranges.length - 1];
+    return at && range
+      ? alternatorPlaceOf(at.line - (range.startLineNumber - 1), at.column)
+      : 0;
   }
 
   exportHere(symbol: number): void {

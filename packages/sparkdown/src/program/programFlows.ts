@@ -54,6 +54,7 @@ export interface StatementRecord {
     to: number,
     cuts?: readonly { from: number; to: number }[],
   ) => string;
+  positionOf?: (offset: number) => { line: number; column: number };
   lineEnd?: (line: number) => number;
 }
 
@@ -353,6 +354,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
             run === 0 ? record.syntax : () => `${record.syntax()}\u0000${run}`,
           reads: record.reads,
           fingerprintOf: record.fingerprintOf,
+          positionOf: record.positionOf,
           uri: record.uri,
           globals: [],
         },
@@ -702,6 +704,7 @@ const evaluatorFlow = (
       (syntax ??= `${name}\u0000${record.columnAt?.(own.from) ?? 0}\u0000${sourceOf()}`),
     reads: "",
     fingerprintOf: record.fingerprintOf,
+    positionOf: record.positionOf,
     bodies: [bodyOf(own.body, statements, lineAt, firstLine, record.fingerprintOf)],
     lineEnd: record.lineEnd,
     defines: name,
@@ -845,6 +848,7 @@ const statementOfRecord = (
       syntax: record.syntax,
       reads: shape ? readsKeyOf(shape) : record.reads,
       fingerprintOf: record.fingerprintOf,
+      positionOf: record.positionOf,
     };
   }
   return statementOf(block, objects, record.range, record.line, shape, record);
@@ -895,6 +899,7 @@ const statementOf = (
       (syntax ??= `${shape.node}\u0000${record.columnAt?.(shape.from) ?? 0}\u0000${ownSource()}`),
     reads: readsKeyOf(shape),
     fingerprintOf: record.fingerprintOf,
+    positionOf: record.positionOf,
     bodies,
     lineEnd: record.lineEnd,
   };
@@ -931,6 +936,7 @@ const nestedStatement = (
         (syntax ??= `${shape.node}\u0000${record.columnAt!(shape.from)}\u0000${sourceOf()}`),
       reads: readsKeyOf(shape),
       fingerprintOf: record.fingerprintOf,
+      positionOf: record.positionOf,
     };
   }
   const objects = shape.objects
@@ -963,6 +969,7 @@ const nestedStatement = (
       (syntax ??= `${shape.node}\u0000${record.columnAt!(shape.from)}\u0000${sourceOf()}`),
     reads: readsKeyOf(shape),
     fingerprintOf: record.fingerprintOf,
+    positionOf: record.positionOf,
   };
 };
 

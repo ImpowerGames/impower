@@ -57,6 +57,8 @@ export const decisionsOf = (game: any, compiler: SparkdownCompiler) =>
       lineText: (uri: string, at: number) =>
         compiler.documents.get(uri)?.getLineText(at),
       structure: (uri: string) => compiler.structureOf(uri),
+      alternator: (uri: string, line: number, column: number) =>
+        compiler.alternatorAt(uri, line, column),
     })
     .decisions.map((d: any) => d.kind);
 

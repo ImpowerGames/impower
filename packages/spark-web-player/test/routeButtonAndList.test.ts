@@ -236,7 +236,7 @@ describe("the route list", () => {
     );
     expect(counts).toEqual(["0", "1", "1", "1"]);
     expect(p.toggle("Forced").title).toBe(
-      "Conditions the preview forced to reach the target line; the game would not go this way",
+      "Conditions and arms the preview forced to reach the target line; the game would not go this way",
     );
     p.toggle("Auto").click();
     expect(p.toggle("Auto").getAttribute("aria-pressed")).toBe("false");

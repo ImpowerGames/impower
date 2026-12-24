@@ -151,7 +151,7 @@ When no route reaches your line, the button turns the error colour and shows a w
 
 The route panel opens below the toolbar, inside the preview, and the game shrinks to make room. It has two tabs, "Route to line 21" and "Starting values" (described below), and opens on the one you used last. The route tab lists, in the order the route took them:
 
-- one entry for each menu the route met, each `if` it forced and each loop it left early;
+- one entry for each menu the route met, each `if` and each alternator (`queue`, `cycle`, `chain`, `shuffle`, `match` or `plural`) it forced, and each loop it left early;
 - Target line, the line you are previewing, or "Tunnel ends here, with nothing to return to in the preview" when that line is a tunnel's `->->` with nothing to return to (see Starting values below).
 
 The route button already names where the route starts.
@@ -168,12 +168,23 @@ When the route made no decisions at all, the list says "The preview runs this li
 | --- | --- | --- |
 | Pinned | filled pin, in the accent colour | Choices you pinned |
 | Auto | hollow pin, in a muted colour | Choices the preview made where you have no pin; pinning one fills the pin in |
-| Forced | detour arrow | Conditions the preview forced to reach the target line; the game would not go this way |
+| Forced | detour arrow | Conditions and arms the preview forced to reach the target line; the game would not go this way |
 | Clipped | scissors | Loops the preview left before the game would; the game runs them to the end |
 
 A Pinned or Auto entry names the option the preview took: `Choice Tell the truth.`. When the route meets the same option more than once, as it does at a menu inside a loop, a later entry says which time it was offered: `Choice Ask about the key. · 2nd time`.
 
 A Forced entry gives the condition as it is written on its line, and the verdict the preview forced: `Condition trust > 3 forced true`. The values after that line are the ones the forced branch gives, which no player reaches the same way.
+
+For an alternator, a Forced entry names the arm the preview took, counting from 1, and stands at that arm's line. Preview the second arm of this `cycle` and the entry says `cycle forced to arm 2`:
+
+```sparkdown
+cycle
+  | The sun is out.
+  | It rains. You have {gold} gold.
+end
+```
+
+A `match` or a `plural` is named with its value: `match mood forced to arm 2`. When the preview had to go past every arm, as it can with a `queue`, the entry stands at the alternator's first line and says `queue forced past its last arm`. A forced arm counts as one visit, as it does in the game, so the alternator's next visit shows the arm the game would show then.
 
 A Clipped entry gives how many passes the loop ran before the preview left it: `Loop clipped after 12,480 passes`. The values after the loop are the ones those passes left, which can differ from the game's: in the game the loop runs every pass. A loop is clipped however the preview left it, whether its own test was forced or a forced branch inside it broke out.
 

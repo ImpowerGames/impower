@@ -48,9 +48,10 @@ export class Conditional extends ParsedObject {
         emitter.emitObject(this.initialCondition);
       }
     }
+    const place = emitter.alternatorPlace(this);
     const end: ProgramLabel = { offset: -1 };
     for (const branch of this.branches) {
-      branch.EmitBranch(emitter, end);
+      branch.EmitBranch(emitter, end, place);
     }
     // With no branch to take the value (a `match` with no arm, which the
     // lowering reports), it is popped as well. A switch-like conditional

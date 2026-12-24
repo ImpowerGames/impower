@@ -26,6 +26,7 @@ import {
 import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
+import { recordAlternatorSource } from "../memo/statementShape";
 import { statementSource } from "../weave/debugMetadata";
 import { wrapInWeave } from "../weave/blockWrappers";
 
@@ -205,6 +206,7 @@ export function lowerSparkdownConditionalAlternatorBlock(
     (condExpr ?? null) as unknown as Expression,
     branches,
   );
+  recordAlternatorSource(ctx, conditional, nodeRef.node);
   const block = wrapInWeave([conditional]);
   if (diagnostics.length > 0) {
     block.diagnostics = [...(block.diagnostics ?? []), ...diagnostics];
