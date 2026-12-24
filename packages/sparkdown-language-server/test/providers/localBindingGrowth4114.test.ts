@@ -1,11 +1,11 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { Tree, TreeBuffer } from "@lezer/common";
 import { describe, expect, test, vi } from "vitest";
 import type { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 import { referenceBindings } from "../../src/utils/annotations/referenceBindings";
 import { getFileReferences } from "../../src/utils/providers/getFileReferences";
 import { getReferences } from "../../src/utils/providers/getReferences";
 import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
+import { countTreeReads, repeat } from "./treeReads";
 
 const URI = "file:///growth.sd";
 const IMAGE = "file:///harbor.png";
@@ -13,9 +13,6 @@ const SMALL = 40;
 const TIMES = 4;
 
 vi.setConfig({ testTimeout: 200_000 });
-
-const repeat = (count: number, block: (i: number) => string) =>
-  Array.from({ length: count }, (_, i) => block(i)).join("");
 
 interface Shape {
   small?: number;
@@ -68,30 +65,6 @@ const SHAPES: Record<string, Shape> = {
     found: (count) => 2 + count,
   },
 };
-
-function countTreeReads(tree: Tree): () => number {
-  let reads = 0;
-  const counted = <T extends object>(items: T): T =>
-    new Proxy(items, {
-      get(target, key) {
-        if (typeof key === "string" && /^[0-9]+$/.test(key)) reads += 1;
-        return Reflect.get(target, key, target);
-      },
-    });
-  const watched = new Set<Tree | TreeBuffer>();
-  const watch = (part: Tree | TreeBuffer) => {
-    if (watched.has(part)) return;
-    watched.add(part);
-    if (part instanceof TreeBuffer) {
-      Object.defineProperty(part, "buffer", { value: counted(part.buffer) });
-      return;
-    }
-    part.children.forEach(watch);
-    Object.defineProperty(part, "children", { value: counted(part.children) });
-  };
-  watch(tree);
-  return () => reads;
-}
 
 function open(source: string) {
   const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);

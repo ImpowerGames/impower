@@ -10,6 +10,7 @@ import {
   defineOfMemberContent,
   defineParentNode,
   EXPLICIT,
+  innermostNodeAt,
   isCommentNode,
   isDefineMember,
   isDefineMemberContent,
@@ -360,11 +361,11 @@ class MemberReader {
     return !!this.script && this.script.bindings.bindingOf(this.receiver.from) !== null;
   }
 
-  private placeOf(script: Script, path: LuauNamePath, node = script.tree.resolveInner(path.from, 1)): Place | null {
+  private placeOf(script: Script, path: LuauNamePath, node?: SyntaxNode): Place | null {
     const binding = script.bindings.bindingOf(path.from);
     const named = { script, name: path.name, binding, keys: path.keys };
     if (path.name !== "self") return named; // not a node name
-    const method = this.methodAround(script, node);
+    const method = this.methodAround(script, node ?? innermostNodeAt(script.tree, path.from));
     if (binding !== null && (!method || binding > method.from)) return named;
     const owner = method?.owner();
     return owner ? { ...owner, keys: [...owner.keys, ...path.keys] } : null;
