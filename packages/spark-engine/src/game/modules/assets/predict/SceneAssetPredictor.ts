@@ -8,6 +8,7 @@ import {
   type SceneImageWrite,
 } from "@impower/sparkdown/src/compiler/types";
 import { type ImageInstruction } from "../../../core/types/Instruction";
+import { type Instructions } from "../../../core/types/Instructions";
 import type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";
 import { type AssetItemResolver, type PredictedMedia } from "../resolve/AssetItemResolver";
 import { type AssetItem } from "../types/AssetItem";
@@ -22,10 +23,13 @@ import { morphPlaysKey } from "../utils/morphPlaysKey";
 import {
   pictureRuns,
   reachable,
+  within,
+  type PictureBefore,
+  type PicturePlace,
   type PictureRun,
   type PredictedBeat,
 } from "../utils/pictureRuns";
-import { beatIndexIn, predictedBeats } from "../utils/predictedBeats";
+import { beatIndexIn, beatOf, pastFirstLine, predictedBeats } from "../utils/predictedBeats";
 
 const MAX_PREDICTED_FLOWS = 16;
 
@@ -37,12 +41,14 @@ export interface PicturePreviewPort {
   readonly context: object;
   readonly layerFallback: string | undefined;
   isSceneLoadPinned(flow: string): boolean;
+  queuedBeats(): readonly Instructions[];
   shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined;
   showing(): readonly { target: string; content: DrawAheadPicture["content"]; at?: string }[];
-  stylePictures(): readonly { target: string; picture: string }[];
+  standing(target: string, asset: string): readonly PicturePlace[];
+  stylePictures(): readonly { target: string; picture: string; before?: readonly (PictureBefore | undefined)[] }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
-  predictPicture(assets: string[], speaker?: string, morph?: string): DrawAheadPicture["content"] | undefined;
+  predictPicture(assets: string[], speaker?: string, morph?: string, before?: PictureBefore): DrawAheadPicture["content"] | undefined;
 }
 
 export interface PrefetchBatch {
@@ -108,12 +114,15 @@ export class SceneAssetPredictor {
     address: ProgramAddress | null | undefined,
     inclusive: boolean,
     media: PredictedMedia,
+    entering = false,
   ): PrefetchBatch[] {
+    const queued = this._port.queuedBeats().map(beatOf);
     const { next, scene, successors } = predictedBeats(
       this._port.program.sceneAssets,
       flow,
       this.beatIndexFor(flow, address) + (inclusive ? 0 : 1),
       this._resolver.config.predict_distance,
+      entering ? pastFirstLine(queued) : queued,
     );
     const priorities = [1, 2, 3] as const;
     return itemsByLine([next, scene, successors], (beats) =>
@@ -134,18 +143,19 @@ export class SceneAssetPredictor {
     const reach = distance === 0 ? Number.POSITIVE_INFINITY : distance;
     const fallback = this._port.layerFallback;
     const runs = this.predictRuns(flow, beats, distance, reach, address, fallback);
-    for (const { target, picture } of this._port.stylePictures()) {
+    for (const { target, picture, before } of this._port.stylePictures()) {
       runs.push({
         target,
         assets: [picture],
         speaker: "",
+        before,
         distance: 1,
         scope: [],
         framings: [],
         effects: [],
       });
     }
-    const pictures = this.mergeDrawAheadRuns(runs);
+    const pictures = this.mergeDrawAheadRuns(previewing ? runs.map((run) => ({ ...run, before: undefined })) : runs);
     for (const { target, content, at } of previewing ? this._port.showing() : []) {
       if (content.video || !(content.pictures?.length || content.morph)) {
         continue;
@@ -198,35 +208,40 @@ export class SceneAssetPredictor {
   ): PictureRun[] {
     const at = beatIndexIn(beats, this._port.locator, address);
     const scope = this.executingBeatScope(beats[at], address);
-    const order = shownIndex(beats);
-    const base = at >= 0 ? order[at]! - (showsText(beats[at]!) ? 0 : 1) : -1;
+    const path = beats[at]?.scope ?? [];
     const ahead: PredictedBeat[] = [];
     let counted = 0;
+    for (const beat of this._port.queuedBeats().map(beatOf)) {
+      if (counted >= reach) {
+        break;
+      }
+      ahead.push({ beat, scope: [], distance: counted + 1, next: counted === 0 });
+      if (showsText(beat)) {
+        counted += 1;
+      }
+    }
     for (let i = at + 1; i < beats.length && counted < reach; i++) {
       const beat = beats[i]!;
-      if (scope && !reachable(beat.scope ?? [], scope)) {
+      const own = beat.scope ?? [];
+      if (scope && !reachable(own, scope)) {
         continue;
       }
-      ahead.push({ beat, distance: order[i]! - base });
+      const certain = within(path, own);
+      ahead.push({ beat, scope: certain ? [] : own, distance: counted + 1, next: certain && counted === 0 });
       if (showsText(beat)) {
         counted += 1;
       }
     }
     const routes =
       distance !== 0 && counted < reach
-        ? this.loadedSuccessorRoutes(
-            flow,
-            reach - counted,
-            shownCount(beats) - base,
-          )
+        ? this.loadedSuccessorRoutes(flow, reach - counted, counted + 1, counted === 0)
         : [];
-    const shown = (target: string) => this._port.shown(target);
     if (routes.length === 0) {
-      return pictureRuns(ahead, shown, fallback);
+      return pictureRuns(ahead, this._port, fallback);
     }
     const runs: PictureRun[] = [];
     for (const route of routes) {
-      runs.push(...pictureRuns([...ahead, ...route], shown, fallback));
+      runs.push(...pictureRuns([...ahead, ...route], this._port, fallback));
     }
     return runs;
   }
@@ -237,8 +252,10 @@ export class SceneAssetPredictor {
       if (run.distance <= 0) {
         continue;
       }
-      const content = this.drawContent(run.assets, run.speaker, run.morph);
-      if (!content) {
+      const contents = (run.before?.length ? run.before : [undefined])
+        .map((before) => this.drawContent(run.assets, run.speaker, run.morph, before))
+        .filter((content) => content !== undefined);
+      if (contents.length === 0) {
         continue;
       }
       const zoom = Math.max(
@@ -249,20 +266,22 @@ export class SceneAssetPredictor {
         1,
         ...run.effects.map((write) => this.effectScale(write, run.assets)),
       );
-      const key = `${run.target}\n${run.assets.join("+")}\n${content.background}\n${morphPlaysKey(content)}`;
-      const known = merged.get(key);
-      if (known) {
-        known.distance = Math.min(known.distance, run.distance);
-        known.zoom = Math.max(known.zoom, zoom);
-        known.scale = Math.max(known.scale, scale);
-      } else {
-        merged.set(key, {
-          target: run.target,
-          distance: run.distance,
-          zoom,
-          scale,
-          content,
-        });
+      for (const content of contents) {
+        const key = `${run.target}\n${run.assets.join("+")}\n${content.background}\n${morphPlaysKey(content)}`;
+        const known = merged.get(key);
+        if (known) {
+          known.distance = Math.min(known.distance, run.distance);
+          known.zoom = Math.max(known.zoom, zoom);
+          known.scale = Math.max(known.scale, scale);
+        } else {
+          merged.set(key, {
+            target: run.target,
+            distance: run.distance,
+            zoom,
+            scale,
+            content,
+          });
+        }
       }
     }
     return [...merged.values()].sort((a, b) => a.distance - b.distance);
@@ -273,22 +292,26 @@ export class SceneAssetPredictor {
     left: number,
     start: number,
     limit: number,
+    follows: boolean,
   ): { beats: PredictedBeat[]; rest: number; covered: number } {
     const beats: PredictedBeat[] = [];
     const order = shownIndex(nextEntry.beats);
     let rest = left;
     let covered = 0;
+    let next = follows;
     for (let j = 0; j < nextEntry.beats.length; j++) {
       const beat = nextEntry.beats[j]!;
       if (rest <= 0 || (limit > 0 && covered >= limit)) {
         break;
       }
-      beats.push({ beat, distance: start + order[j]! });
+      const scope = beat.scope ?? [];
+      beats.push({ beat, scope, distance: start + order[j]!, next: next && scope.length === 0 });
       if (loads(beat)) {
         covered += 1;
       }
       if (showsText(beat)) {
         rest -= 1;
+        next = false;
       }
     }
     return { beats, rest, covered };
@@ -298,6 +321,7 @@ export class SceneAssetPredictor {
     flow: string,
     remaining: number,
     offset: number,
+    follows = false,
   ): PredictedBeat[][] {
     const sceneAssets = this._port.program.sceneAssets;
     const entry = sceneAssets?.[flow];
@@ -313,6 +337,7 @@ export class SceneAssetPredictor {
       passed: ReadonlySet<string>,
       left: number,
       start: number,
+      follows: boolean,
     ) => {
       let continued = false;
       for (const next of new Set([...scene.loads, ...scene.successors])) {
@@ -329,11 +354,13 @@ export class SceneAssetPredictor {
         }
         flowsVisited++;
         continued = true;
+        const only = follows && new Set(scene.successors).size === 1 && scene.successors[0] === next;
         const slice = this.collectSceneSuccessorSlice(
           nextEntry,
           left,
           start,
           limit,
+          only,
         );
         const through = [...route, ...slice.beats];
         if (slice.rest > 0 && (limit === 0 || slice.covered < limit)) {
@@ -343,6 +370,7 @@ export class SceneAssetPredictor {
             new Set([...passed, next]),
             slice.rest,
             start + shownCount(nextEntry.beats),
+            only && shownCount(nextEntry.beats) === 0,
           );
         } else {
           routes.push(through);
@@ -352,7 +380,7 @@ export class SceneAssetPredictor {
         routes.push(route);
       }
     };
-    walk(entry, [], new Set([flow]), remaining, offset);
+    walk(entry, [], new Set([flow]), remaining, offset, follows);
     return routes;
   }
 
@@ -402,23 +430,29 @@ export class SceneAssetPredictor {
     return scale;
   }
 
+  protected drawable(
+    made: DrawAheadPicture["content"] | undefined,
+  ): DrawAheadPicture["content"] | undefined {
+    return made && !made.video && (made.pictures?.length || made.morph) ? made : undefined;
+  }
+
   drawContent(
     assets: string[],
     speaker?: string,
     morph?: string,
+    before?: PictureBefore,
   ): DrawAheadPicture["content"] | undefined {
     const context = this._port.context;
     if (this._drawContent?.context !== context) {
       this._drawContent = { context, byNames: new Map() };
     }
+    if (before) {
+      return this.drawable(this._port.predictPicture(assets, speaker, morph, before));
+    }
     const key = `${assets.join("+")}\n${speaker}\n${morph}`;
     let content = this._drawContent.byNames.get(key);
     if (content === undefined) {
-      const made = this._port.predictPicture(assets, speaker, morph);
-      content =
-        made && !made.video && (made.pictures?.length || made.morph)
-          ? made
-          : null;
+      content = this.drawable(this._port.predictPicture(assets, speaker, morph)) ?? null;
       this._drawContent.byNames.set(key, content);
     }
     return content ?? undefined;

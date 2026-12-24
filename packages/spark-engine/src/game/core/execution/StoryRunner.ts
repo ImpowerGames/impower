@@ -34,6 +34,7 @@ import { storyRuns } from "../utils/storyRuns";
 import type { BeatPresenter } from "./BeatPresenter";
 import type { RunHistoryController } from "./RunHistoryController";
 import type { SceneObserver } from "./SceneObserver";
+import { DeclarationReporter } from "./DeclarationReporter";
 import { WarningsInOrder } from "./WarningsInOrder";
 
 export type Traversal = "in" | "out" | "over" | "continue";
@@ -93,6 +94,7 @@ export interface RunnerHost {
     message: string,
     type: ErrorType,
     location?: ScriptLocation | null,
+    endsStory?: boolean,
   ): void;
   notifyExecuted(): void;
   notifyHitBreakpoint(): void;
@@ -183,6 +185,8 @@ export class StoryRunner {
   protected readonly _host: RunnerHost;
 
   protected readonly _warnings = new WarningsInOrder();
+
+  readonly declarations: DeclarationReporter;
 
   protected _positions: StoryPositions;
   get positions(): StoryPositions {
@@ -284,6 +288,10 @@ export class StoryRunner {
     this._scenes = parts.scenes;
     this._beats = parts.beats;
     this._host = host;
+    this.declarations = new DeclarationReporter(parts.view, {
+      report: (...report) => host.report(...report),
+      reportWarnings: (warnings) => this.reportDiagnostics(warnings),
+    });
     this._positions = storyPositions(parts.vm, parts.view.root);
     this._executionStepLimit = options?.stepLimit ?? EXECUTION_STEP_LIMIT;
     this._executionStepsRemaining = this._executionStepLimit;
@@ -371,7 +379,7 @@ export class StoryRunner {
     for (const condition of conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
-    this.reportDiagnostics(diagnostics);
+    this.declarations.report(diagnostics);
     this._host.storyReset();
     this._storyEnded = null;
     this._storyEndedAt = null;

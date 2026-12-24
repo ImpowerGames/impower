@@ -11,6 +11,10 @@ import { ConstValue, Op } from "../../../../../program/ProgramInstructions";
 // the lowerer needs to synthesize a nil sentinel (e.g. the
 // iterator-end check in generic-for loops).
 export class NullExpression extends Expression {
+  override get canFail(): boolean {
+    return false;
+  }
+
   override get typeName(): string {
     return "Null";
   }
