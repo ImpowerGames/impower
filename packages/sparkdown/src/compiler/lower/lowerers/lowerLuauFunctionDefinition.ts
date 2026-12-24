@@ -17,6 +17,7 @@ import { TernaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import {
+  AstExpr,
   AstExprFunction,
   AstExprGlobal,
   AstExprIndexName,
@@ -42,6 +43,8 @@ import {
 } from "../expression/lowerFunction";
 import { lowerStoreBase } from "../luau/propertyTargetAssignment";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { answersDeclaration, bodyLocalAnswer } from "../luau/bodyLocalReads";
+import { offsetAt } from "../luau/luauAst";
 import { reportReassignedConst } from "../luau/publishesConst";
 import { syntheticId } from "../luau/functionBindings";
 import { statementNodeAt, type StatementSite } from "./lowerLuauStatement";
@@ -214,12 +217,17 @@ function lowerPropertyTargetFunctionDefinition(
     capturedGlobals(rootReads, ctx),
   );
   if (isCutShort(name, func)) {
-    return name.expr instanceof AstExprGlobal
-      ? defineUnlessHeld(name.expr.name, closureValue)
-      : {};
+    const global = globalNameOf(name.expr, ctx);
+    return global === undefined ? {} : defineUnlessHeld(global, closureValue);
   }
   const keyExpr = new StringExpression([new Text(name.index)]);
   return defineMember(baseExpr, keyExpr, closureValue);
+}
+
+function globalNameOf(expr: AstExpr, ctx: LowerContext): string | undefined {
+  if (!(expr instanceof AstExprGlobal)) return undefined;
+  const at = offsetAt(expr.location.begin, ctx);
+  return answersDeclaration(bodyLocalAnswer(expr.name, at, ctx)) ? undefined : expr.name;
 }
 
 function isCutShort(name: AstExprIndexName, func: AstExprFunction): boolean {

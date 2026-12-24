@@ -45,7 +45,6 @@ import {
   type FunctionBinding,
 } from "../luau/functionBindings";
 import {
-  BodyLocal,
   bodyDeclarationAnswer,
   bodyLocalAnswer,
   mayAnswerDeclaration,
@@ -352,7 +351,7 @@ function recordFreeReadAt(
       state.rootSeen.add(name);
       const answer = declared ?? bodyLocalAnswer(name, at, state.ctx);
       state.rootReads?.push({ name, answer });
-      takenByLocal = !!state.rootReads && mayAnswerDeclaration(answer);
+      takenByLocal = mayAnswerDeclaration(answer);
     }
     if (!shadowed && !readsLocal && !takenByLocal) {
       if (state.ctx.globalCallableNames?.has(name)) return;
@@ -370,10 +369,6 @@ function recordFreeLocalRead(
 ): void {
   if (state.locals.has(local)) return;
   const at = offsetAt(location.begin, state.ctx);
-  if (local instanceof BodyLocal) {
-    recordFreeReadAt(state, local.name, at);
-    return;
-  }
   const declaredAt = offsetAt(local.location.begin, state.ctx);
   const declared = rawContext(state.ctx).bodyLocals?.declared(local.name, declaredAt)
     ? bodyDeclarationAnswer(local.name, declaredAt, state.ctx)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { readParts } from "../../src/compiler/typecheck/bridge/bodyLocalParts";
-import { BodyLocals, bodyLocalsOf } from "../../src/compiler/typecheck/bridge/bodyLocals";
+import { BodyLocals, bodyLocalsOf, LOCAL_BY_NAME } from "../../src/compiler/typecheck/bridge/bodyLocals";
 import { LineIndex } from "../../src/compiler/typecheck/bridge/luauLexUtils";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
@@ -107,6 +107,35 @@ scene street
     end
     & local closing = 8
     The third run closes here.
+  end
+  The street empties.
+end
+`;
+
+const GATED = `store trust = 0
+
+scene street
+  choose
+    & local offered = 1
+    if trust > 1 then
+      The gate opens here.
+      & local shared = 2
+      + First pick.
+        & local first = 3
+        The first pick ends here.
+      + Second pick.
+        & local second = 4
+        do
+          + Third pick.
+            & local third = 5
+            The third pick ends here.
+          + Fourth pick.
+            & local fourth = 6
+        end
+        The second pick ends here.
+    end
+    + Last pick.
+      & local last = 7
   end
   The street empties.
 end
@@ -240,6 +269,16 @@ const RUN_EDITS: [label: string, find: string, insert: string][] = [
   ["a removed `end` of a block inside a run", "      The fifth run closes here.\n    end\n", "      The fifth run closes here.\n"],
 ];
 
+const GATED_EDITS: [label: string, find: string, insert: string][] = [
+  ["a line of a choice in a block", "The first pick ends here", "It ends"],
+  ["a line above the choices of a block", "The gate opens here", "It opens"],
+  ["a removed choice in a block", "      + Second pick.\n", ""],
+  ["the first choice of a block removed", "      + First pick.\n", ""],
+  ["an added choice in a block", "        The first pick ends here.\n", "      + Wait.\n        The first pick ends here.\n"],
+  ["a removed block around choices", "    if trust > 1 then\n", ""],
+  ["a removed `end` of a block around choices", "            & local fourth = 6\n        end\n", "            & local fourth = 6\n"],
+];
+
 describe("the locals table after an edit (I-3481)", () => {
   it("answers as a table read from the whole tree does after each edit of a sequence", () => {
     const editor = new Editor(SCRIPT);
@@ -269,6 +308,26 @@ describe("the locals table after an edit (I-3481)", () => {
     editor.edit("The third run closes here", "It closes");
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
+
+  it.each(GATED_EDITS)("is carried over %s and back, around choices in blocks (I-1468)", (_, find, insert) => {
+    const editor = new Editor(GATED);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(GATED);
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it("ends the local of a choice in a block at the next choice (I-1468)", () => {
+    const table = new Editor(GATED).table();
+    const lines = ["The gate opens", "First pick", "The first pick", "Second pick", "The third pick", "Fourth pick", "The second pick", "Last pick", "The street empties"];
+    const seenAt = (name: string) => lines.filter((line) => table.answer(name, GATED.indexOf(line)) === LOCAL_BY_NAME);
+    expect(seenAt("shared")).toEqual(["First pick", "The first pick", "Second pick", "The third pick", "Fourth pick", "The second pick"]);
+    expect(seenAt("first")).toEqual(["The first pick"]);
+    expect(seenAt("second")).toEqual(["The third pick", "Fourth pick", "The second pick"]);
+    expect(seenAt("third")).toEqual(["The third pick"]);
+    expect(seenAt("last")).toEqual([]);
+  });
 
   it("is carried over an edit above statements the converter did not reach (I-1468)", () => {
     const editor = new Editor(`store a = 0
@@ -317,6 +376,7 @@ scene s
   it.each([
     ...[1, 2, 3, 4, 5, 6].map((seed) => [seed, "every kind of body", SCRIPT] as const),
     ...[7, 8, 9].map((seed) => [seed, "blocks of unchanged lines", RUNS] as const),
+    ...[10, 11].map((seed) => [seed, "choices in blocks", GATED] as const),
   ])("answers alike through random edits and undos, seed %i in %s", (seed, _, script) => {
     let state = Math.imul(seed, 0x9e3779b1);
     const random = (below: number) => {

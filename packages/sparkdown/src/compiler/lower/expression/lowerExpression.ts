@@ -91,7 +91,6 @@ import {
   validateStdLibDeprecation,
   type LuauSource,
 } from "../luau/luauAst";
-import { BodyLocal } from "../luau/bodyLocalReads";
 import { reportValueInVain } from "../luau/lineContinuation";
 import {
   localHidesStdLib,
@@ -623,7 +622,7 @@ function lowerColonMethodCall(
   ctx: LowerContext,
 ): Expression | null {
   const methodName = func.index;
-  if (func.expr instanceof AstExprLocal && !func.expr.upvalue && !(func.expr.local instanceof BodyLocal)) {
+  if (func.expr instanceof AstExprLocal && !func.expr.upvalue) {
     const lookup = lowerExpression(func.expr, source, ctx);
     if (!lookup) return null;
     if (stdlibMember && lookup instanceof VariableReference) {

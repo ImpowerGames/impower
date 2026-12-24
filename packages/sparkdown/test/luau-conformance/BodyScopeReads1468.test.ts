@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
-import { programSession } from "../program/programHarness";
+import { compileScript, programSession } from "../program/programHarness";
 import { programListing } from "../programListing";
 import {
   BLOCKS,
@@ -10,6 +10,7 @@ import {
   inLuau,
   play,
   played,
+  playPicking,
   rootOf,
   textOf,
   type Case,
@@ -101,6 +102,108 @@ describe("a call in a block reads the local that takes a builtin's name there (I
   });
 });
 
+describe("choices in a block of a choose block (I-1468)", () => {
+  const GATES: [name: string, open: string[], close: string[]][] = [
+    ["an `if`", ["if true then"], ["end"]],
+    ["an `elseif`", ["if false then", "  + Never", "elseif true then"], ["end"]],
+    ["an `else`", ["if false then", "  + Never", "else"], ["end"]],
+    ["a `do` block", ["do"], ["end"]],
+    ["a numeric `for`", ["for i = 1, 1 do"], ["end"]],
+    ["a generic `for`", ["for _, v in {1} do"], ["end"]],
+    ["a `while`", ["while n < 1 do", "  & n = n + 1"], ["end"]],
+    ["a `repeat`", ["repeat"], ["until true"]],
+    ["an `if` in a `do` block", ["do", "if true then"], ["end", "end"]],
+  ];
+  const PICKS: [name: string, picked: number][] = [
+    ["the first", 0],
+    ["the second", 1],
+  ];
+  const own = 'local math = { abs = function(v) return "own" end }';
+  const shared = 'local type = function(v) return "shared" end';
+  const cases = GATES.flatMap(([gate, open, close]) =>
+    PICKS.map(([name, picked]) => [name, gate, open, close, picked] as const),
+  );
+
+  test.for(cases)("%s reads its own locals and the block's, not the other choice's, in %s", ([, , open, close, picked], context) => {
+    const script = [
+      "store n = 0",
+      "scene start",
+      "  choose",
+      ...open.map((line) => `    ${line}`),
+      `      ${shared}`,
+      "      + First",
+      `        ${own}`,
+      "        One {math.abs(-1)} {type(1)}.",
+      "      + Second",
+      "        Two {math.abs(-1)} {type(1)}.",
+      ...close.map((line) => `    ${line}`),
+      "  end",
+      "end",
+    ];
+    const counterpart = [
+      "do",
+      `  ${shared}`,
+      `  if ${picked} == 0 then`,
+      '    print("First")',
+      `    ${own}`,
+      '    print("One " .. math.abs(-1) .. " " .. type(1) .. ".")',
+      "  else",
+      '    print("Second")',
+      '    print("Two " .. math.abs(-1) .. " " .. type(1) .. ".")',
+      "  end",
+      "end",
+    ];
+    expect(playPicking(script, [picked], context)).toEqual(inLuau(luau, counterpart));
+  });
+});
+
+describe("a method of a define in a closure reads the flow's local of a builtin's or a function's name (I-1468)", () => {
+  const READS: [name: string, local: string, read: string][] = [
+    ["a builtin", 'local type = function(v) return "mine" end', "type(1)"],
+    ["a library", 'local math = { abs = function(v) return "mine" end }', "math.abs(-1)"],
+    ["a function of the script", 'local helper = function() return "mine" end', "helper()"],
+  ];
+  const PLACES: [name: string, open: string[], close: string[]][] = [
+    ["a scene", [], []],
+    ["an `if` block", ["  if true then"], ["  end"]],
+    ["a branch", ["  -> inner", "  branch inner"], ["  end"]],
+  ];
+  const cases = PLACES.flatMap(([place, open, close]) =>
+    READS.map(([name, local, read]) => [name, place, open, close, local, read] as const),
+  );
+
+  test.for(cases)("%s, in %s", ([, , open, close, local, read], context) => {
+    const helper = ["function helper()", '  return "global"', "end"];
+    const script = [
+      ...helper,
+      "scene start",
+      ...open,
+      `    ${local}`,
+      "    local f = function()",
+      "      define thing {",
+      "        get()",
+      `          return ${read}`,
+      "        end",
+      "      }",
+      "      return thing:get()",
+      "    end",
+      "    Got {f()}.",
+      ...close,
+      "end",
+    ];
+    const counterpart = [
+      ...helper,
+      local,
+      "local f = function()",
+      `  local thing = { get = function(self) return ${read} end }`,
+      "  return thing:get()",
+      "end",
+      'print("Got " .. f() .. ".")',
+    ];
+    expect(play(script, context)).toEqual(inLuau(luau, counterpart));
+  });
+});
+
 describe("a closure in a block a jump to a label runs again (I-1468)", () => {
   test("reads the global of a name the flow declares below the block", (context) => {
     const script = [
@@ -181,6 +284,21 @@ describe("an incremental compile of a block's closure (I-1468)", () => {
     expect(programListing(root)).toEqual(programListing(cold));
     expect(played(new ProgramStory(root))).toEqual(played(new ProgramStory(cold)));
     expect(played(new ProgramStory(root)).texts).toEqual([expected]);
+  });
+});
+
+describe("an incremental compile of a function name that is cut short (I-1468)", () => {
+  const script = (local: string) =>
+    textOf(["scene start", `  local ${local} = 1`, "  Plain line.", "  function t.()", "    return 1", "  end", "end"]);
+
+  test.each([
+    ["a local above it takes the name before the dot", "x", "t"],
+    ["the local above it gives up the name before the dot", "t", "x"],
+  ])("compiles as a cold compile does once %s", (_, before, after) => {
+    const session = programSession(script(before));
+    const edited = programListing(session.edit(`local ${before} = 1`, `local ${after} = 1`));
+    expect(session.text).toBe(script(after));
+    expect(edited).toEqual(programListing(compileScript(script(after)).program.chunks!));
   });
 });
 

@@ -27,7 +27,6 @@ import {
   RECURSION_LIMIT,
   SPARKDOWN_TOKENS,
   type Binding,
-  type EnclosingLocals,
   type FunctionState,
   type LuauSyntaxError,
   type MalformedConstruct,
@@ -75,7 +74,6 @@ export class LuauParserState {
   readonly malformedNamesRead = new Set<number>();
   readonly unreadStatements: { from: number; to: number }[] = [];
 
-  enclosing?: EnclosingLocals;
   scopes?: ScopeListener;
 
   recordDepth = -1;

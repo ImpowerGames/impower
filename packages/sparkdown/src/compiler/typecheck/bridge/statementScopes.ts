@@ -136,7 +136,7 @@ class StatementTokenizer<P> extends LuauTokenizer {
       this.knownParts.set(from, part);
       this.pushStatement(settled, from, to);
     }
-    settled.last = run.last;
+    settled.last = Math.min(run.last, next.from);
     settled.to = next.from;
     return next;
   }
@@ -163,19 +163,21 @@ class StatementTokenizer<P> extends LuauTokenizer {
   }
 
   protected readPart(node: SyntaxNodeLike): void {
-    if (this.started && node.from >= this.lexedTo && !isExplicitRuleName(node.name, "Choice") && readsNothing(node, this.text)) {
+    const isChoice = isExplicitRuleName(node.name, "Choice");
+    const unread = node.from >= this.lexedTo;
+    if (this.started && unread && !isChoice && readsNothing(node, this.text)) {
       this.settle(node);
       return;
     }
     if (!this.started) {
       this.started = true;
       super.read(node);
-    } else if (isExplicitRuleName(node.name, "Choice")) {
+    } else if (unread && isChoice) {
       this.push("choice", node.from, node.to, node);
     } else if (isAlternator(node)) {
-      if (this.functionDepth === 0) this.alternators.push(node);
+      if (this.functionDepth === 0 && node.to > this.lexedTo) this.alternators.push(node);
       super.read(node);
-    } else if (isOwnStatement(node, this.text) && !this.continuesStatement(node)) {
+    } else if (unread && isOwnStatement(node, this.text) && !this.continuesStatement(node)) {
       this.pushStatement(this.settle(node), node.from, node.to, node);
       return;
     } else {
@@ -208,6 +210,7 @@ class StatementTokenizer<P> extends LuauTokenizer {
 interface OpenScope<P> {
   entries: ScopeEntry<P>[];
   entry?: BlockEntry<P> | ChooseEntry<P>;
+  options?: ChooseEntry<P>;
 }
 
 class ScopeRecorder<P> implements ScopeListener {
@@ -233,7 +236,8 @@ class ScopeRecorder<P> implements ScopeListener {
     const scope = this.open.pop();
     if (!scope?.entry) return;
     scope.entry.to = this.placeOf(at);
-    if (scope.entry.kind === "choose" || scope.entries.length > 0) this.add(scope.entry);
+    if (scope.options) scope.options.to = scope.entry.to;
+    if (scope.entry.kind === "choose" || scope.entry.entries.length > 0) this.add(scope.entry);
   }
 
   declared(name: Name, visibleFrom: Position): void {
@@ -246,8 +250,8 @@ class ScopeRecorder<P> implements ScopeListener {
   }
 
   chooseOpened(): void {
-    const entry: ChooseEntry<P> = { kind: "choose", to: this.length, choices: [], thenAt: undefined, bodies: [[]], gather: [] };
-    this.open.push({ entry, entries: entry.bodies[0]! });
+    const entry = this.chooseEntry([]);
+    this.open.push({ entry, options: entry, entries: entry.bodies[0]! });
   }
 
   chooseThen(at: Token): void {
@@ -263,10 +267,18 @@ class ScopeRecorder<P> implements ScopeListener {
       return;
     }
     const scope = this.open[this.open.length - 1];
-    if (scope?.entry?.kind !== "choose") return;
-    scope.entry.choices.push(this.placeOf(token));
+    if (!scope?.entry) return;
+    if (scope.entry.kind === "block" && !scope.options) {
+      scope.options = this.chooseEntry(scope.entry.entries);
+      scope.entry.entries = [scope.options];
+    }
+    scope.options!.choices.push(this.placeOf(token));
     scope.entries = [];
-    scope.entry.bodies.push(scope.entries);
+    scope.options!.bodies.push(scope.entries);
+  }
+
+  protected chooseEntry(preamble: ScopeEntry<P>[]): ChooseEntry<P> {
+    return { kind: "choose", to: this.length, choices: [], thenAt: undefined, bodies: [preamble], gather: [] };
   }
 
   finish(end: Token): void {

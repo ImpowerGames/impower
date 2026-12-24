@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import type { RecordingContext } from "../corpus/recordedStory";
 import { compileScript, errorsOf, recordedScript, storyBeats } from "../program/programHarness";
-import type { PlayedStory } from "../program/storyRun";
+import { storyRun, type PlayedStory } from "../program/storyRun";
 import type { LuauVm } from "./officialLuauVm";
 
 export type Case = [name: string, script: string[], luau: string[]];
@@ -36,6 +36,12 @@ export const played = (story: PlayedStory) => {
 export const play = (lines: readonly string[], context: RecordingContext) => {
   rootOf(textOf(lines));
   return played(quiet(() => recordedScript(textOf(lines), context)));
+};
+
+export const playPicking = (lines: readonly string[], picks: readonly number[], context: RecordingContext) => {
+  rootOf(textOf(lines));
+  const { beats, errors } = quiet(() => storyRun(recordedScript(textOf(lines), context), picks));
+  return { texts: beats.map((beat) => beat.text.trim()), errors };
 };
 
 export const inLuau = (luau: LuauVm, lines: readonly string[]) => {

@@ -319,7 +319,7 @@ export function parseExpr(p: LuauParserState, limit = 0): AstExpr {
 export function parseNameExpr(p: LuauParserState, context?: string, malformed?: MalformedConstruct): AstExpr {
   const name = parseNameOpt(p, context, malformed);
   if (!name) return new AstExprError(p.current().location, [], p.errors.length - 1);
-  const local = p.localMap.get(name.name) ?? p.enclosing?.(name.name, name.location);
+  const local = p.localMap.get(name.name);
   if (local) {
     if (local.functionDepth < p.typeFunctionDepth) return p.reportExprError(p.current().location, [], `Type function cannot reference outer local '${local.name}'`);
     return new AstExprLocal(name.location, local, local.functionDepth !== p.functionStack.length - 1);
