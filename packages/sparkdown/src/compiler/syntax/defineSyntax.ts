@@ -23,6 +23,13 @@ const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_
 
 export const OWN_KEYWORD_KINDS: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
 
+export const DEFINE_ASSET_TYPES = ["image", "layeredimage", "filteredimage"];
+
+export const DEFINE_MEMBER_KINDS = ["color", "framing", "ease", "animation"];
+
+export const hasTypedValueCheck = (kind: string): boolean =>
+  DEFINE_ASSET_TYPES.includes(kind) || DEFINE_MEMBER_KINDS.includes(kind);
+
 export const isTreeEntry = (type: string, entry: object | undefined): boolean =>
   entry !== undefined && OWN_KEYWORD_KINDS.has(type);
 
