@@ -738,6 +738,49 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ]);
   });
 
+  test.each([
+    ["after a block's `}`", ["a {", "  x = 1", "}, stats { items: { x: number = { x = 1 } }"], "3:32-3:33", "column 21"],
+    ["after two of them", ["a {", "  b {", "    x = 1", "  } }; stats { items: { x: number = { x = 1 } }"], "4:36-4:37", "column 25"],
+    ["in a list entry", ["stats {", "  { items: { x: number = { x = 1 } }", "}"], "2:25-2:26", "column 14"],
+  ])("in a block that opens %s", (_, lines, at, where) => {
+    const last = lines.length + 1;
+    expect(problems(define(...lines, 'ok: number = "bad"') + AFTER)).toEqual([
+      unclosed(at, "}", "{", where),
+      mismatch(`${last}:15-${last}:20`, "number", "string"),
+      mismatch(`${last + 3}:17-${last + 3}:20`, "string", "number"),
+    ]);
+  });
+
+  test.each([
+    ["the second argument", ["pair: Pair<string, { x: number = 5 }> = {}"], "1:33-1:34", "column 22"],
+    ["the second argument in a block", ["stats { pair: Pair<string, { x: number = 5 }> = {} }"], "1:41-1:42", "column 30"],
+    ["an argument of an argument", ["pair: Pair<string, Pair<number, { x: number = 5 }>> = {}"], "1:46-1:47", "column 35"],
+    ["an argument on a line of its own", ["pair: Pair<", "  { x: number = 5 }, string", "> = {}"], "2:16-2:17", "column 5"],
+    ["the last argument on such a line", ["pair: Pair<", "  string, { x: number = 5 }", "> = {}"], "2:24-2:25", "column 13"],
+  ])("an `=` in a closed table type that is %s stays in the type", (_, lines, at, where) => {
+    const last = lines.length + 1;
+    const source = `${define(...lines, 'ok: number = "bad"')}${AFTER}type Pair<A, B> = { a: A, b: B }\n`;
+    expect(problems(source)).toEqual([
+      unclosed(at, "}", "{", where),
+      mismatch(`${last}:15-${last}:20`, "number", "string"),
+      mismatch(`${last + 3}:17-${last + 3}:20`, "string", "number"),
+    ]);
+  });
+
+  test.each([
+    ["Box<number", ">", "<", "column 13", "must be > 0"],
+    ["(number | string", ")", "(", "column 10", "fine :)"],
+    ["{ x: number", "}", "{", "column 10", "see }"],
+  ])("a closer in a comment after the value closes nothing: `%s`", (type, close, open, where, note) => {
+    const source = `${define(`limit: ${type} = 1 -- ${note}`, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
+    const equals = `  limit: ${type} `.length;
+    expect(problems(source)).toEqual([
+      unclosed(`1:${equals}-1:${equals + 1}`, close, open, where),
+      mismatch("2:15-2:20", "number", "string"),
+      mismatch("5:17-5:20", "string", "number"),
+    ]);
+  });
+
   test("a `>` in the value's quoted text closes nothing", () => {
     const source = `${define('label: Box<string = "<b>bold</b>"', 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
     expect(problems(source)).toEqual([
@@ -786,6 +829,9 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["a definition's block", "define hero { stats { items: { x: number = { x = 1 } } }\n", "0:41-0:42", "column 30"],
     ["a definition's block after a field", "define hero { hp = 1, stats { items: { x: number = { x = 1 } } }\n", "0:49-0:50", "column 38"],
     ["a block in a definition's block", "define hero { a { b { items: { x: number = { x = 1 } } } }\n", "0:41-0:42", "column 30"],
+    ["a list entry after another", "define hero { stats { { a = 1 }, { items: { x: number = { x = 1 } } } }\n", "0:54-0:55", "column 43"],
+    ["a block after a typed field", "define hero { hp: number = 1, stats { items: { x: number = { x = 1 } } }\n", "0:57-0:58", "column 46"],
+    ["a block after a comparison", "define hero { big = 1 < 2, stats { items: { x: number = { x = 1 } } }\n", "0:54-0:55", "column 43"],
   ])("a type left open in %s on one line leaves the last `}` to it", (_, source, at, where) => {
     const last = source.includes("ok:") ? [mismatch("2:15-2:18", "number", "string")] : [];
     expect(problems(source + AFTER)).toEqual([unclosed(at, "}", "{", where), ...last, expect.stringContaining("Expected this to be 'string', but got 'number'")]);

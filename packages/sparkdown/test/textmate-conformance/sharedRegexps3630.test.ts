@@ -46,7 +46,7 @@ describe("matchers of the same pattern share its compiled regex (I-3630)", () =>
 
   test("a config body's variant rules run the regexes their originals compiled", () => {
     const parser = new TextmateGrammarParser(structuredClone(grammar) as never);
-    parser.parse('define style.card {\n  corner = "12px"\n}\ndefine character.hero {\n  name = "Hero"\n}\n');
+    parser.parse('define style.card {\n  corner = "12px"\n}\ndefine character.hero {\n  name = "Hero"\n}\nfunction corners()\n  local corner = 1\nend\n');
     const rules = (parser.grammar as unknown as { repositories: Map<unknown, { map: Map<string, any> }> }).repositories;
     const byId = new Map<string, any>();
     for (const repository of rules.values()) for (const [id, rule] of repository.map) byId.set(id, rule);
