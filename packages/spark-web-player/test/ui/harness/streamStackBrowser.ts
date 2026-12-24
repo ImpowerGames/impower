@@ -3,8 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
-import { afterAll, beforeAll } from "vitest";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, onTestFinished } from "vitest";
+import { driveFrames, FRAME_CONTROL_ARGS, frameControlledPage } from "./frameControl";
 import { VM_IN_PAGE } from "./vmInPage";
 
 export const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
@@ -12,47 +13,6 @@ export const call = <T = unknown>(page: Page, name: string, ...args: unknown[]):
     ({ name, args }) => (window as any).stackProbe[name](...args),
     { name, args },
   ) as Promise<T>;
-
-const FRAME_MS = 1000 / 60;
-
-const FRAME_CONTROL_ARGS = ["--enable-begin-frame-control", "--run-all-compositor-stages-before-draw"];
-
-async function frameControlledPage(browser: Browser, context: BrowserContext) {
-  const opener = await context.newPage();
-  const root = await browser.newBrowserCDPSession();
-  const target = await context.newCDPSession(opener);
-  const { targetInfo } = await target.send("Target.getTargetInfo");
-  const { browserContextId } = targetInfo;
-  const [page] = await Promise.all([
-    context.waitForEvent("page"),
-    root.send("Target.createTarget", { url: "about:blank", browserContextId, enableBeginFrameControl: true }),
-  ]);
-  await opener.close();
-  return page;
-}
-
-async function driveFrames(context: BrowserContext, page: Page) {
-  const cdp = await context.newCDPSession(page);
-  let frameTime = Date.now();
-  let interval = FRAME_MS;
-  let driving = true;
-  const drive = async () => {
-    while (driving) {
-      frameTime += interval;
-      await cdp.send("HeadlessExperimental.beginFrame", { frameTimeTicks: frameTime, interval: FRAME_MS });
-    }
-  };
-  const driven = drive();
-  return {
-    space: (ms: number) => {
-      interval = ms;
-    },
-    stop: async () => {
-      driving = false;
-      await driven;
-    },
-  };
-}
 
 export function streamStackBrowser({ frameControl = false } = {}) {
   let outDir: string;
@@ -103,6 +63,13 @@ export function streamStackBrowser({ frameControl = false } = {}) {
     page.on("pageerror", (error) => console.error(error.message));
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     const frames = await driveFrames(context, page);
+    onTestFinished(async () => {
+      try {
+        await frames.stop();
+      } finally {
+        await context.close();
+      }
+    });
     await page.waitForFunction(() => "stackProbe" in window);
     await call(page, "start", source, css, frame);
     return { page, frames };

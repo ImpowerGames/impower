@@ -286,12 +286,10 @@ describe("prepared beat fire probe under slow frames (I-3737)", () => {
     frames.space(LONGER_THAN_SLIDE_MS);
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     const late = await readLateFrames(page);
-    await frames.stop();
     expect(late.held, "fires whose clear timer waited past the late frame").toBeGreaterThanOrEqual(6);
     expect(late.lateReads, "style reads after a slide's end and before the late frame's callbacks").toBeGreaterThanOrEqual(6);
     expect(result.moved, "beats whose thread slid").toBeGreaterThanOrEqual(6);
     expect(result.reads, "layout reads and measures after a fired mark").toEqual({});
-    await page.close();
   }, 120_000);
 
   test("records exactly the firing task's own layout reads when no frame runs until the slide is over (I-4130)", async () => {
@@ -301,10 +299,8 @@ describe("prepared beat fire probe under slow frames (I-3737)", () => {
     frames.space(LONGER_THAN_SLIDE_MS);
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     const late = await readLateFrames(page);
-    await frames.stop();
     expect(late.injected, "layout reads injected into a firing task").toBeGreaterThanOrEqual(6);
     expect(late.lateReads, "style reads after a slide's end and before the late frame's callbacks").toBeGreaterThanOrEqual(6);
     expect(result.reads, "layout reads and measures after a fired mark").toEqual({ scrollHeight: late.injected });
-    await page.close();
   }, 120_000);
 });
