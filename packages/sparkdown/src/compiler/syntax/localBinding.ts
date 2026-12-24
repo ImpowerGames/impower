@@ -108,8 +108,14 @@ function headerVariables(condition: SyntaxNode): { variables: SyntaxNode[]; clos
   return { variables, closed: false };
 }
 
+function isForCondition(node: SyntaxNode): boolean {
+  if (!forConditions.has(node.name) || !node.parent || !forLoopContents.has(node.parent.name)) return false;
+  const loop = node.parent.parent;
+  return !!loop && !firstNamed(findChildByName(loop, `${loop.name}_begin`), "LuauWhileKeyword");
+}
+
 function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables: SyntaxNode[] } | null {
-  const condition = significantChildren(loopContent).find((child) => forConditions.has(child.name));
+  const condition = significantChildren(loopContent).find(isForCondition);
   if (!condition) return null;
   const { variables, closed } = headerVariables(condition);
   return closed ? { condition, variables } : null;
@@ -117,7 +123,7 @@ function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables
 
 function loopConditionOf(name: SyntaxNode): SyntaxNode | null {
   const condition: SyntaxNode | null = ancestorMatching(name, forConditions, LOOP_VARIABLE_DEPTH);
-  return condition?.parent && forLoopContents.has(condition.parent.name) ? condition : null;
+  return condition && isForCondition(condition) ? condition : null;
 }
 
 export function isLoopVariable(name: SyntaxNode): boolean {

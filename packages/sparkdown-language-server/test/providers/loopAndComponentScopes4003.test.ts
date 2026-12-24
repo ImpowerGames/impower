@@ -48,6 +48,11 @@ describe("a for loop's variables are offered in its body (I-3996)", () => {
     for (const name of ["each", "key", "item"]) expect(labels).not.toContain(name);
   });
 
+  test("an explicit loop on one line offers its variable after `for` and not after `while`", () => {
+    const source = "scene s\n  & for item = 1, 2 do print(it@1) end\n  & while item = 1 do print(it@2) end\nend\n";
+    expect(offers(source, "item")).toEqual({ 1: 1, 2: 0 });
+  });
+
   test("every variable of a header is offered, and none of the names its list reads", () => {
     const source = "function f(rows)\n  for key: number, value in pairs(rows) do\n    local a = @1\n  end\nend\n";
     const { labels, detail } = complete(source);

@@ -159,7 +159,7 @@ external message(text) --[[ note ]] more
 
   test("a while condition declares no loop variable", () => {
     const decls = collectDeclarations(
-      "function f(a)\n  while a do\n    a = b\n  end\nend\nscene s\n  while a do\n    Hi.\n  end\nend\n",
+      "function f(a)\n  while a do\n    a = b\n  end\nend\nscene s\n  while a do\n    Hi.\n  end\n  & while a do print(a) end\n  & while a = 1 do print(a) end\nend\n",
     );
     expect(decls.filter((d) => d.type === "loop")).toEqual([]);
   });

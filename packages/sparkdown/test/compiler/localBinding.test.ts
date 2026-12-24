@@ -203,6 +203,12 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("settings", 2)).toBeNull();
   });
 
+  test.each(["settings", "settings = 1"])("an explicit while on `%s` binds no loop variable", (condition) => {
+    const { bindingOf } = bindingsOf(`scene s\n  & while ${condition} do print(settings) end\nend\n`);
+    expect(bindingOf("settings", 1)).toBeNull();
+    expect(bindingOf("settings", 2)).toBeNull();
+  });
+
   test("a story repeat body's local binds its until condition", () => {
     const { bindingOf, offset } = bindingsOf("scene start\n  repeat\n    local settings = 1\n  until settings > 0\nend\n");
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
