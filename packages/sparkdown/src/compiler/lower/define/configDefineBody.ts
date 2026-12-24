@@ -27,6 +27,7 @@ import {
   isSyntaxTrivia as isTrivia,
   lineTextSpan,
 } from "../../syntax/luauTreeHelpers";
+import { morphFieldForm } from "../../syntax/morphFieldForms";
 import { UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   blockFieldWithoutAssignment,
@@ -43,7 +44,6 @@ import {
 } from "../../typecheck/luau/Ast";
 import { Position } from "../../typecheck/luau/Location";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
-import { morphFieldForm } from "../../morph/morphFieldForms";
 import type { LowerContext } from "../context";
 import { lowerExpression } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
