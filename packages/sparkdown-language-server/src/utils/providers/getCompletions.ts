@@ -359,16 +359,22 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
-const FIELD_SEPARATORS: ReadonlySet<string> = new Set(["{", ",", ";"]);
+const FIELD_SEPARATORS: ReadonlySet<string> = new Set([",", ";"]);
 
-const CONTINUES_VALUE: ReadonlySet<string> = new Set([
-  ..."+ - * / // % ^ .. == ~= != <= >= < > # . : -> | &".split(" "),
+const TYPE_OPERATORS = "< > . : -> | &".split(" ");
+
+const VALUE_OPERATORS: ReadonlySet<string> = new Set([
+  ..."+ - * / // % ^ .. == ~= != <= >= # += -= *= /= //= %= ^= ..=".split(" "),
   ..."and or not if then else elseif function".split(" "),
 ]);
 
+const CONTINUES_VALUE: ReadonlySet<string> = new Set([...VALUE_OPERATORS, ...TYPE_OPERATORS, "::"]);
+
 const PERCENTAGE = /^[\d.]+%$/;
 
-const CLOSING_BRACKETS: ReadonlySet<string> = new Set([")", "]", "}"]);
+const OPENS_BRACKET = /^(?:[([{]|`[^]*\{)$/;
+
+const CLOSES_BRACKET = /^(?:[)\]}]|\}[^]*`)$/;
 
 type DefineEntryPlace = "field start" | "unfinished value" | "finished value";
 
@@ -377,25 +383,32 @@ const defineEntryPlace = (
   read: (from: number, to: number) => string,
 ): DefineEntryPlace => {
   const before = read(container.open, entryFrom);
-  const { tokens } = readLuauTrivia(before, 0, before.length);
+  const trivia = readLuauTrivia(before, 0, before.length).tokens;
+  const tokens = before.startsWith("{") ? trivia.slice(1) : trivia;
   const last = tokens.at(-1);
   if (!last) return "field start";
-  const open: string[] = [];
+  let brackets = 0;
+  let conditions = 0;
+  let inType = false;
   let typeArguments = 0;
   let closesType = false;
   for (const { text } of tokens) {
-    if (text === "(" || text === "[" || text === "{") open.push(text);
-    else if (CLOSING_BRACKETS.has(text)) open.pop();
+    if (OPENS_BRACKET.test(text)) brackets += 1;
+    else if (CLOSES_BRACKET.test(text)) brackets = Math.max(0, brackets - 1);
+    if (text === "if") conditions += 1;
+    else if (text === "else") conditions = Math.max(0, conditions - 1);
+    else if (text === "=" || text === "end") conditions = 0;
+    if (text === "declare" || text === "::") inType = true;
+    else if (text === "=" || VALUE_OPERATORS.has(text)) inType = false;
+    if (!inType) typeArguments = 0;
     closesType = text === ">" && typeArguments > 0;
-    if (text === "=") typeArguments = 0;
-    else if (text === "<") typeArguments += 1;
-    else if (closesType) typeArguments -= 1;
+    if (closesType) typeArguments -= 1;
+    else if (inType && text === "<") typeArguments += 1;
   }
-  const bracket = open.at(-1);
-  if (bracket === "(" || bracket === "[") return "unfinished value";
+  if (brackets > 0) return "unfinished value";
   if (FIELD_SEPARATORS.has(last.text)) return "field start";
   const percentage = PERCENTAGE.test(before.slice(tokens.at(-2)?.from ?? last.from, last.to));
-  if (CONTINUES_VALUE.has(last.text) && !closesType && !percentage) return "unfinished value";
+  if (conditions > 0 || (CONTINUES_VALUE.has(last.text) && !closesType && !percentage)) return "unfinished value";
   return container.form !== "table" && before.slice(last.to).includes("\n") ? "field start" : "finished value";
 };
 

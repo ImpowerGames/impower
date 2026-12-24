@@ -266,6 +266,17 @@ describe("a field starts only where the value before it is finished (I-4097)", (
       "KEY = math.max(\n",
       "KEY = math.max(1,\n",
       "KEY = pick({ a = 1 },\n",
+      "KEY = pick({\n",
+      "KEY = 1 + {\n",
+      "KEY = pick {\n",
+      "KEY = pick { 1,\n",
+      "KEY = a < b and c >\n",
+      "KEY = a :: Array<number> + b < c >\n",
+      "KEY = a ::\n",
+      "KEY = `a {\n",
+      "KEY = if a\n",
+      "KEY = if a then 1\n",
+      "KEY = if a then 1 else\n",
     ]) {
       expect(offers(form, before), before).toEqual([false, false]);
     }
@@ -288,6 +299,9 @@ describe("a field starts only where the value before it is finished (I-4097)", (
         "KEY = (1)\n",
         "KEY = pick(1, 2)\n",
         "KEY = { 1 }\n",
+        "KEY = a :: Array<number>\n",
+        "KEY = `a {b} c {d}`\n",
+        "KEY = if a then 1 elseif b then 2 else 3\n",
         "KEY =\n",
       ]) {
         expect(offers(form, before), before).toEqual([true, true]);
@@ -302,6 +316,18 @@ describe("a field starts only where the value before it is finished (I-4097)", (
       expect(offers(form, "declare tags: Array<Array<number>>\n")).toEqual([true, true]);
     },
   );
+
+  test("a table in parentheses offers the fields a table does, as the compiler reads both alike", () => {
+    expect(labelsAt("define spell.mine {\n  aim = ({\n    @1\n  })\n}\n")).toContain("spread");
+    expect(labelsAt("define style.mine {\n  hovered = ({\n    wi@1\n  })\n}\n")).toContain("width");
+  });
+
+  test("a method with a condition before the cursor leaves the next line a field's", () => {
+    const method = "  function cast(self)\n    if self then\n      return 1\n    end\n  end\n";
+    for (const typed of ["", "po"]) {
+      expect(labelsAt(`define spell.mine {\n${method}  ${typed}@1\n}\n`)).toContain("power");
+    }
+  });
 
   test("a type declaration compiled as written offers no field after an operator, and the names in scope for a word", () => {
     const written = (typed: string) => {
