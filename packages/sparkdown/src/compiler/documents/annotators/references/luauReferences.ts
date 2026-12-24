@@ -8,7 +8,7 @@ import {
   isWhitespaceOrComment as isTrivia,
   parameterOwnerName,
 } from "../../../syntax/declarations";
-import { DEFINE_ASSET_TYPES, hasTypedValueCheck, isDefineMemberContent } from "../../../syntax/defineSyntax";
+import { DEFINE_ASSET_TYPES, endsItsLine, hasTypedValueCheck, isDefineMemberContent } from "../../../syntax/defineSyntax";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
@@ -83,7 +83,7 @@ function isPropertyValueNode(path: SyntaxNode): boolean {
 
 function isListEntry(value: SyntaxNode): boolean {
   const before = significantBefore(value);
-  return endsEntry(value) && (!before || LIST_SEPARATOR.has(before.name) || isNextLineValue(value));
+  return endsEntry(value) && (!before || LIST_SEPARATOR.has(before.name) || endsItsLine(before) || isNextLineValue(value));
 }
 
 function isDefineValueNode(path: SyntaxNode): boolean {

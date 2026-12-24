@@ -69,6 +69,8 @@ describe("a comment that spans lines ends a list entry (I-4042)", () => {
     ["gadget", "lamp", (between: string) => `${GADGET}define gadget.lamp {\n  names {\n    upper${between}lower\n  }\n}\n`],
     ["gadget", "lamp", (between: string) => `${GADGET}define gadget.lamp {\n  names {\n    upper${between}"b"\n  }\n}\n`],
     ["style", "mine", (between: string) => `define style.mine {\n  names {\n    upper${between}lower\n  }\n}\n`],
+    ["gadget", "lamp", (between: string) => `${GADGET}define gadget.lamp {\n  names {\n    upper${between}{ x = 1 }\n  }\n}\n`],
+    ["theme", "t", (between: string) => `define theme.t {\n  names {\n    upper${between}{ x = 1 }\n  }\n}\n`],
     ["morph", "m", (between: string) => `define morph.m {\n  clips {\n    { between { "a"${between}"b" } }\n  }\n}\n`],
     ["character", "x", (between: string) => `define character.x {\n  aliases {\n    "a"${between}"b"\n  }\n}\n`],
   ])("in %s.%s: %#", (type, name, bodyWith) => {

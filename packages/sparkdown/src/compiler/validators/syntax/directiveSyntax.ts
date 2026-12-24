@@ -97,7 +97,6 @@ function cutsceneIssues(outcomes: Outcome[], directive: SourceDirective): void {
 function controlIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { bracket, kind, control } = directive;
   if (!control) return;
-  const navigate = kind === "layout" && control.text === LayoutVerb.navigate;
   if (bracket === "image" && !BRACKET_CONTROL_KEYWORDS.includes(control.text)) {
     outcomes.push(
       validationDiagnostic(
@@ -114,17 +113,6 @@ function controlIssues(outcomes: Outcome[], directive: SourceDirective): void {
         control.to,
       ),
     );
-  } else if (navigate) {
-    if (!directive.destination) {
-      outcomes.push(
-        validationDiagnostic(
-          "Incomplete `navigate`: name the destination screen\n> e.g. `[[navigate menu to settings]]`",
-          control.from,
-          control.to,
-          DiagnosticSeverity.Warning,
-        ),
-      );
-    }
   } else if (kind === "cutscene") {
     cutsceneIssues(outcomes, directive);
   }
@@ -185,9 +173,7 @@ function usingClauseIssues(outcomes: Outcome[], directive: SourceDirective): voi
   }
   const oneUsing =
     directive.kind === "layout"
-      ? control === LayoutVerb.navigate
-        ? "navigate main to inventory using fade with shake"
-        : `${control ?? LayoutVerb.open} inventory using fade with shake`
+      ? `${control ?? LayoutVerb.open} inventory using fade with shake`
       : "show portrait hero using fade with shake";
   for (const word of usings.slice(1)) {
     outcomes.push(validationDiagnostic(`A line takes one \`using\`\n> e.g. \`[[${oneUsing}]]\``, word.from, word.to, DiagnosticSeverity.Error));
@@ -219,6 +205,28 @@ const NAME_CLAUSE_MESSAGES: Readonly<Record<string, string>> = {
   "ease:image": "`ease` should be followed by the name of an ease\n> e.g. `ease linear`",
 };
 
+function layoutPathMessage(
+  directive: SourceDirective,
+  valueText: string | undefined,
+  valueKind: string | undefined,
+): string {
+  const { control, target, path = [] } = directive;
+  const name = target?.text ?? "menu";
+  if (control?.text === LayoutVerb.close) {
+    return `\`close\` takes no \`to\`: it closes the whole layout, as \`[[close ${name}]]\``;
+  }
+  if (control?.text === LayoutVerb.clear) {
+    return `\`clear\` takes no \`to\`: it clears the layout wherever it shows, as \`[[clear ${name}]]\``;
+  }
+  const steps = [name, ...path.map((step) => step.text)];
+  const placeholder = steps.includes("settings") ? "controls" : "settings";
+  const shown = valueKind === "name" ? valueText : placeholder;
+  const example = `open ${[...steps, shown].join(" to ")}`;
+  return valueKind === "name"
+    ? `\`to\` comes right after the layout it opens inside, before the line's other words\n> e.g. \`[[${example}]]\``
+    : `\`to\` should be followed by the name of a layout that shows inside \`${steps.at(-1)}\`, as \`[[${example}]]\``;
+}
+
 function expectedClauseValueMessage(
   directive: SourceDirective,
   keyword: string,
@@ -239,8 +247,10 @@ function expectedClauseValueMessage(
       ? `\`${keyword}\` should be followed by the name of a framing\n> e.g. \`${keyword} left\`, \`${keyword} sofa\``
       : undefined;
   }
-  const navigate = directive.kind === "layout" && directive.control?.text === LayoutVerb.navigate;
-  if (keyword === "to" && !navigate && (valueKind !== "number" || Number(valueText) < 0)) {
+  if (directive.kind === "layout" && keyword === "to") {
+    return layoutPathMessage(directive, valueText, valueKind);
+  }
+  if (keyword === "to" && (valueKind !== "number" || Number(valueText) < 0)) {
     return "`to` should be followed by a number greater than 0\n> e.g. `to 0`, `to 0.5`, `to 1`";
   }
   return undefined;
@@ -275,7 +285,9 @@ function clauseValueIssues(
     const valueKind = value ? directiveValueKind(value.text) : undefined;
     const message = expectedClauseValueMessage(directive, keyword, value?.text, valueKind);
     if (!message) continue;
-    if (value) {
+    if (directive.kind === "layout" && keyword === "to") {
+      outcomes.push(validationDiagnostic(message, clause.word.from, (value ?? clause.word).to, DiagnosticSeverity.Error));
+    } else if (value) {
       outcomes.push(validationDiagnostic(message, value.from, value.to, DiagnosticSeverity.Error));
     } else {
       const missingAt = nextNonWhitespaceOffset(clause.word.to, node, place);

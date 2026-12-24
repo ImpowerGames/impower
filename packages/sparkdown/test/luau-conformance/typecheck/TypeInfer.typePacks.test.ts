@@ -937,7 +937,7 @@ local y: () -> (() -> (string, boolean)) = x
         function a(x) return 1 end
         a(...)
     `,
-    expect: [],
+    expect: [{ errors: 0 }],
   },
   {
     name: "dont_ice_if_a_TypePack_is_an_error",

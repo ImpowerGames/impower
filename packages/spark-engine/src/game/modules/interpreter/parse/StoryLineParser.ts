@@ -250,6 +250,7 @@ export class StoryLineParser {
       tag,
       control: directive.control ?? defaultControl,
       target: directive.target ?? defaultTarget,
+      ...(directive.to ? { to: [...directive.to] } : {}),
       assets: [...directive.assets],
       clauses: { ...directive.clauses },
       ...(directive.with
