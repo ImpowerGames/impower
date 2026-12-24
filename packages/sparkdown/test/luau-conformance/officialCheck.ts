@@ -1,7 +1,10 @@
 import { FixtureFailure, OfficialFixture } from "./officialFixture";
 import {
   compileSource,
-  parseDefinitions,
+  definitionsOf,
+  definitionSyntaxError,
+  parsedOnly,
+  readModules,
   type CheckedType,
   type CheckLuauOptions,
   type LocationTuple,
@@ -20,9 +23,6 @@ export type OfficialPathStep =
   | { arguments: true }
   | { results: true }
   | { tail: true }
-  | { parent: true }
-  | { metatable: true }
-  | { table: true }
   | { negated: true }
   | { follow: true };
 
@@ -358,6 +358,53 @@ export function checkWithOfficialLuau(
   options: CheckLuauOptions = {},
 ): OfficialCheckResult {
   const modules = modulesOf(options);
+  return inSession(options, (session) =>
+    runCheck(session, source, options, modules),
+  );
+}
+
+export function loadOfficialDefinitions(
+  source: string,
+  options: Pick<
+    CheckLuauOptions,
+    "fixture" | "flags" | "limits" | "frontendFirst" | "session"
+  > = {},
+): LuauCheckResult & Pick<OfficialCheckResult, "findOptional"> {
+  if (options.flags?.["DebugLuauForceOldSolver"])
+    throw new Error("this definition load would run Luau's old solver");
+  return inSession(options, (session) => {
+    const load = session.define(source);
+    return {
+      syntaxDiagnostics: [],
+      checked: load.checked,
+      diagnostics: load.errors,
+      load,
+      typeOf: (name, printing) =>
+        findIn(session, { global: name }).print(printing),
+      find: (selector) => findIn(session, selector),
+      findOptional: (selector) => session.select(selector),
+      decoratedSource: () => {
+        throw new Error("a definition load has no source to decorate");
+      },
+      compilerMessages: [],
+      dispose: () => session.dispose(),
+    };
+  });
+}
+
+function findIn(
+  session: OfficialSession,
+  selector: OfficialSelector,
+): OfficialType {
+  const found = session.select(selector);
+  if (!found) throw new Error(`no type for ${JSON.stringify(selector)}`);
+  return found;
+}
+
+function inSession<T>(
+  options: CheckLuauOptions,
+  run: (session: OfficialSession) => T,
+): T {
   const shared = options.session;
   shared?.official?.requireSettings(options);
   const session =
@@ -370,7 +417,7 @@ export function checkWithOfficialLuau(
     });
   if (shared) shared.official = session;
   try {
-    return runCheck(session, source, options, modules);
+    return run(session);
   } catch (error) {
     if (!shared) session.dispose();
     throw error;
@@ -418,21 +465,18 @@ function runCheck(
   for (const [name, text] of sources)
     session.source(name, text, types.get(name));
   session.source(entry, source, types.get(entry));
+  const find = (selector: OfficialSelector) => findIn(session, selector);
+  const selectedBefore = options.selectBefore?.map(find);
   const diagnostics = session.check(entry, options.mode);
 
-  const findOptional = (selector: OfficialSelector) => session.select(selector);
-  const find = (selector: OfficialSelector): OfficialType => {
-    const found = findOptional(selector);
-    if (!found) throw new Error(`no type for ${JSON.stringify(selector)}`);
-    return found;
-  };
   return {
     syntaxDiagnostics: [],
     checked: true,
     diagnostics,
     typeOf: (name, printing) => find({ type: name }).print(printing),
     find,
-    findOptional,
+    findOptional: (selector) => session.select(selector),
+    ...(selectedBefore ? { selectedBefore } : {}),
     decoratedSource: () => session.call<string>("decorated", ""),
     compilerMessages: [],
     moduleName: entry,
@@ -445,81 +489,24 @@ function runCheck(
   };
 }
 
-function definitionsOf(options: CheckLuauOptions): string[] {
-  return [
-    ...(options.definitions ?? []),
-    ...Object.entries(options.globals ?? {}).map(
-      ([name, annotation]) => `declare ${name}: ${annotation}`,
-    ),
-  ];
-}
-
-function definitionSyntaxError(
-  index: number,
-  message: string,
-  [line, column, endLine, endColumn]: LocationTuple,
-): LuauDiagnostic {
-  return {
-    module: `@definitions/${index}`,
-    code: "SyntaxError",
-    message,
-    line,
-    column,
-    endLine,
-    endColumn,
-  };
-}
-
 export function checkOfficialLuau(
   source: string,
   options: CheckLuauOptions = {},
 ): LuauCheckResult {
   const main = compileSource(source);
-  const modules = Object.entries(options.moduleSources ?? {}).map(
-    ([name, text]) => ({ name, ...compileSource(text) }),
-  );
-  const reading = {
-    syntaxDiagnostics: main.syntaxDiagnostics,
-    compilerMessages: [main, ...modules].flatMap((m) => m.compilerMessages),
-  };
-  const moduleSyntaxDiagnostics = modules.flatMap(
-    ({ name, syntaxDiagnostics }) =>
-      syntaxDiagnostics.map((d) => ({ ...d, module: name })),
-  );
-  if (options.parseOnly) {
-    const unchecked = (): never => {
+  if (options.parseOnly)
+    return parsedOnly(main, options, () => {
       throw new Error("the source was only parsed");
-    };
-    return {
-      ...reading,
-      checked: false,
-      diagnostics: main.syntaxDiagnostics,
-      typeOf: unchecked,
-      find: unchecked,
-      decoratedSource: unchecked,
-      setupSyntaxDiagnostics: [
-        ...definitionsOf(options).flatMap((definition, index) =>
-          parseDefinitions(definition).diagnostics.map(
-            ({ message, location: { begin, end } }) =>
-              definitionSyntaxError(index, message, [
-                begin.line,
-                begin.column,
-                end.line,
-                end.column,
-              ]),
-          ),
-        ),
-        ...moduleSyntaxDiagnostics,
-      ],
-    };
-  }
+    });
+  const modules = readModules(options);
   const result = checkWithOfficialLuau(source, options);
   return {
     ...result,
-    ...reading,
+    syntaxDiagnostics: main.syntaxDiagnostics,
+    compilerMessages: [...main.compilerMessages, ...modules.compilerMessages],
     setupSyntaxDiagnostics: [
       ...result.setupSyntaxDiagnostics!,
-      ...moduleSyntaxDiagnostics,
+      ...modules.syntaxDiagnostics,
     ],
   };
 }

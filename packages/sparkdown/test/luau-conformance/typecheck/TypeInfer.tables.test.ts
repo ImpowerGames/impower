@@ -743,6 +743,7 @@ end
     expect: [
       { errors: 0 },
       { type: "t", kind: "TableType" },
+      { type: "t", path: [{ indexer: "key" }], absent: true },
       { type: "t", path: [{ property: "a" }], equals: "string" },
     ],
   },
@@ -875,7 +876,9 @@ end
     expect: [
       { errors: 0 },
       { type: "a", kind: "MetatableType" },
+      { type: "a", path: [{ metatable: true }], sameAs: { type: "amt" } },
       { type: "b", kind: "MetatableType" },
+      { type: "b", path: [{ metatable: true }], sameAs: { type: "bmt" } },
     ],
   },
   {
@@ -1701,6 +1704,7 @@ local foos: {Foo} = {
       { type: "clazz", kind: "TableType" },
       { type: "clazz", path: [{ property: "new" }], kind: "FunctionType", returns: { length: 1 } },
       { type: "clazz", path: [{ property: "new" }, { result: 0 }], kind: "MetatableType" },
+      { type: "clazz", path: [{ property: "new" }, { result: 0 }, { table: true }], kind: "TableType", tableState: "Sealed" },
     ],
   },
   {
@@ -2267,7 +2271,7 @@ _ = (_.cos)
     expect: [
       { errors: 0 },
       { type: "foo", kind: "FunctionType" },
-      { type: "foo", path: [{ argument: 0 }], kind: "TableType" },
+      { type: "foo", path: [{ argument: 0 }], kind: "TableType", tableState: "Sealed" },
     ],
   },
   {
@@ -2293,9 +2297,10 @@ _ = (_.cos)
     `,
     expect: [
       { errors: 0 },
-      { type: "Counter", kind: "TableType", hasProperty: ["incr"] },
+      { type: "Counter", kind: "TableType" },
       { type: "Counter", path: [{ property: "new" }], kind: "FunctionType" },
       { type: "Counter", path: [{ property: "new" }, { result: 0 }], kind: "MetatableType" },
+      { type: "Counter", path: [{ property: "new" }, { result: 0 }, { metatable: true }], kind: "TableType", hasProperty: ["incr"], sameAs: { type: "Counter" } },
     ],
   },
   {
@@ -2324,7 +2329,7 @@ _ = (_.cos)
             U(w:s(an):c()():c():U(s):c():c():U(s):c():U(s):cU()):c():U(s):c():U(s):c():c():U(s):c():U(s):cU()
         end
     `,
-    expect: [],
+    expect: [{ internalTypes: { atMost: 500 } }],
   },
   {
     name: "MixedPropertiesAndIndexers",
@@ -2997,7 +3002,11 @@ _ = {_,}
 
         print(testDictionary[""])
     `,
-    expect: [{ errors: 1 }, { type: "testDictionary", kind: "TableType" }],
+    expect: [
+      { type: "testDictionary", kind: "TableType" },
+      { type: "testDictionary", path: [{ property: "" }], absent: true },
+      { errors: 1 },
+    ],
   },
   {
     name: "extend_unsealed_table_with_metatable",
