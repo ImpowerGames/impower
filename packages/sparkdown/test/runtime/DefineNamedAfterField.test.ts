@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { REFUSED_VALUE } from "../compiler/valueRefusals";
 import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
-
-const REFUSED_VALUE = "Initial value must be a number, string, boolean, or reference";
 
 const textsOf = (source: string, context: RecordingContext, refusals: readonly string[] = []) => {
   const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);

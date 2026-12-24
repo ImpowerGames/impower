@@ -7,8 +7,7 @@ import {
   programCompiler,
   programSession,
 } from "../program/programHarness";
-
-const REFUSED_VALUE = "Initial value must be a number, string, boolean, or reference";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 const MAIN = "inmemory:///main.sd";
 

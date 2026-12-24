@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 function compile(source: string): any {
   const compiler = new SparkdownCompiler();
@@ -44,7 +45,7 @@ describe("define property values in the struct registry", () => {
       .flat()
       .filter((d: any) => d.severity === 1)
       .map((d: any) => [d.range.start.line, d.message.value]);
-    expect(errors).toEqual([[6, "Initial value must be a number, string, boolean, or reference"]]);
+    expect(errors).toEqual([[6, REFUSED_VALUE]]);
   });
 
   test("a quoted string keeps a `--` inside its quotes", () => {

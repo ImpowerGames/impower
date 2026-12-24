@@ -3,6 +3,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { storyTextData, storyTextOf } from "../../../display/storyParts";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
+import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import {
@@ -321,7 +322,8 @@ export function expressionToContextValue(expr: Expression | null): unknown {
 
 export function propertyContextValue(prop: DefineProperty, ctx: LowerContext): unknown {
   const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
-  return value === undefined && !isMapTable(prop.expr) ? UNREAD_VALUE : value;
+  const keepsEarlierValue = isMapTable(prop.expr) || prop.expr instanceof ClosureExpression;
+  return value === undefined && !keepsEarlierValue ? UNREAD_VALUE : value;
 }
 
 export function isMapTable(expr: Expression): boolean {

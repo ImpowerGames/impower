@@ -10,8 +10,8 @@ import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { compileSource } from "./compileSnapshot";
 import { dumpTree, stripAnsi } from "./grammarSnapshot";
 import { loadOfficialLuau } from "./officialLuau";
-import { REFUSED_VALUE } from "./defineReadings";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 type Rule = { begin?: string; match?: string; patterns?: { include?: string }[] };
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<string, Rule>;

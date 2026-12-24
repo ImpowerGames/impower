@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
-import { withoutValueRefusals } from "./defineReadings";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
 import { messageOf } from "./luauSyntaxReadings";
+import { withoutValueRefusals } from "./valueRefusals";
 
 const URI = "inmemory:///main.sd";
 

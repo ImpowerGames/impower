@@ -5,6 +5,7 @@ import { ChunkStore } from "../../src/program/ChunkStore";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { Op } from "../../src/program/ProgramInstructions";
 import { errorsOf, MAIN_URI, programCompiler, programSession, rootChunks, warningsOf } from "../program/programHarness";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 type Tables = Record<string, Record<string, any>>;
 
@@ -20,13 +21,11 @@ end
 const live = (program: SparkProgram): Tables =>
   buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Tables;
 
-const REFUSED = "Initial value must be a number, string, boolean, or reference";
-
 function started(main: string, { other, refusedAt }: { other?: string; refusedAt?: number } = {}) {
   const texts = { [MAIN_URI]: main + SCENE, ...(other === undefined ? {} : { [OTHER_URI]: other }) };
   const project = programCompiler(texts, { seedBuiltinsIntoStory: true });
   const { program } = project.compile();
-  expect(errorsOf(program)).toEqual(refusedAt === undefined ? [] : [[refusedAt, REFUSED]]);
+  expect(errorsOf(program)).toEqual(refusedAt === undefined ? [] : [[refusedAt, REFUSED_VALUE]]);
   expect(warningsOf(program)).toEqual([]);
   const vm = project.compiler.chunkStore!.declarationVm!;
   return { tables: live(program), store: (name: string) => (vm.global(name) as { value?: unknown }).value };
@@ -210,7 +209,7 @@ const reports = (block: string) => {
 describe("a value a definition cannot hold", () => {
   test.each([
     ["price = ware.lamp.price", "Property cannot reference another property."],
-    ["price = 1 + 2", REFUSED],
+    ["price = 1 + 2", REFUSED_VALUE],
     ['price = "tall"', "Cannot assign 'string' to 'number' property"],
     ["price = ware.stand", "Cannot assign 'object' to 'number' property"],
     [

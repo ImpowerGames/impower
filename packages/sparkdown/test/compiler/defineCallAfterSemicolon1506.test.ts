@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { errors, expectIncrementalEqualsCold, methodReadings, withoutValueRefusals } from "./defineReadings";
+import { errors, expectIncrementalEqualsCold, methodReadings } from "./defineReadings";
 import { officialErrorList } from "./officialSyntax";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
+import { withoutValueRefusals } from "./valueRefusals";
 
 const official = (body: string) =>
   officialErrorList(`do\n${body}end\n`)

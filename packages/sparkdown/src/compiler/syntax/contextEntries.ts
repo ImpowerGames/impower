@@ -270,10 +270,13 @@ export class ContextVariable {
   constructor(readonly name: string) {}
 }
 
-export const UNREAD_VALUE = new ContextVariable("");
+export class UnreadValue {}
+
+export const UNREAD_VALUE = new UnreadValue();
 
 export function resolveContextVariables(value: unknown, lookup: VariableLookup, unread: Record<string, unknown> = {}): unknown {
   if (value instanceof ContextVariable) return lookup(value.name) ?? undefined;
+  if (value instanceof UnreadValue) return undefined;
   if (Array.isArray(value)) {
     const items = value.map((item) => resolveContextVariables(item, lookup));
     return items.includes(undefined) ? undefined : items;
@@ -294,7 +297,7 @@ const holdingVariables = new WeakMap<object, boolean>();
 
 export function holdsContextVariable(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
-  if (value instanceof ContextVariable) return true;
+  if (value instanceof ContextVariable || value instanceof UnreadValue) return true;
   let holds = holdingVariables.get(value);
   if (holds === undefined) {
     holds = Object.values(value).some(holdsContextVariable);

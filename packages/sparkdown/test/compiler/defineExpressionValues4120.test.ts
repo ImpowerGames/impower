@@ -3,9 +3,7 @@ import { buildDefinesContext } from "../../src/compiler/context/buildContextFrom
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
-
-const REFUSED = "Initial value must be a number, string, boolean, or reference";
-const LOGIC = "Property strings cannot contain any logic.";
+import { REFUSED_LOGIC, REFUSED_VALUE } from "./valueRefusals";
 
 const STORES = `store hp = 5
 store flag = false
@@ -42,16 +40,17 @@ const running = (program: SparkProgram, type: string, name: string) =>
   (buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Record<string, any>)[type][name];
 
 const EXPRESSIONS: [value: string, message: string, live: unknown][] = [
-  ["hp + 1", REFUSED, 6],
-  ["2 + 3", REFUSED, 5],
-  ["-hp", REFUSED, -5],
-  ["hp > 3", REFUSED, true],
-  ["not flag", REFUSED, true],
-  ["#title", REFUSED, 3],
-  ["if hp > 3 then 1 else 2", REFUSED, 1],
-  ["`a {title}`", LOGIC, "a mia"],
-  ['"a" .. title', REFUSED, "amia"],
-  ["math.max(hp, 2)", REFUSED, 5],
+  ["hp + 1", REFUSED_VALUE, 6],
+  ["2 + 3", REFUSED_VALUE, 5],
+  ["-hp", REFUSED_VALUE, -5],
+  ["hp > 3", REFUSED_VALUE, true],
+  ["not flag", REFUSED_VALUE, true],
+  ["#title", REFUSED_VALUE, 3],
+  ["if hp > 3 then 1 else 2", REFUSED_VALUE, 1],
+  ["`a {title}`", REFUSED_LOGIC, "a mia"],
+  ['"a {title}"', REFUSED_LOGIC, "a mia"],
+  ['"a" .. title', REFUSED_VALUE, "amia"],
+  ["math.max(hp, 2)", REFUSED_VALUE, 5],
 ];
 
 describe.each(EXPRESSIONS)("a property set to `%s`", (value, message, live) => {
@@ -102,7 +101,7 @@ test.each([
   const program = compiled(`define ${kind}.mine {\n  ${property} = hp + 1\n}\n`);
   const kindDefault = program.context![kind]!["$default"][property];
   expect(kindDefault).toBeDefined();
-  expect(reports(program).map(({ message }) => message)).toEqual([REFUSED]);
+  expect(reports(program).map(({ message }) => message)).toEqual([REFUSED_VALUE]);
   expect(program.context![kind]!["mine"][property]).toEqual(kindDefault);
 });
 
@@ -120,6 +119,23 @@ override gadget.mine {
   expect(reports(program)).toEqual([]);
   expect(program.context!["gadget"]!["mine"].value).toEqual({});
   expect(running(program, "gadget", "mine").value).toEqual([6]);
+});
+
+test("a function under a parent leaves the parent's value in the context, as in the running story's defines", () => {
+  const program = compiled(
+    `${GADGET}define gadget.first {\n  value = 2\n}\ndefine gadget.mine as first {\n  value = function() return 1 end\n}\n`,
+  );
+  expect(reports(program)).toEqual([]);
+  expect(program.context!["gadget"]!["mine"].value).toBe(2);
+  expect(running(program, "gadget", "mine").value).toBe(2);
+});
+
+test.each(["print(1 2)", "hp + (1 2)", "10px"])("`%s` reports the same in a define and in a kind's defaults", (value) => {
+  const messages = (blocks: string) =>
+    reports(compiled(`${blocks} {\n  value = ${value}\n}\n`))
+      .map(({ message }) => message)
+      .sort();
+  expect(messages("define gadget")).toEqual(messages(`${GADGET}define gadget.mine`));
 });
 
 test("a map that holds a function keeps the earlier fields, as the running story does", () => {

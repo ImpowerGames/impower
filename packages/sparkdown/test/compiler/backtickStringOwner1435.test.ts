@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
-import { REFUSED_VALUE } from "./defineReadings";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 const URI = "inmemory:///main.sd";
 

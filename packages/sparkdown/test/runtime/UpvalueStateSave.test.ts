@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testStory } from "../engineUnderTest";
+import { REFUSED_VALUE } from "../compiler/valueRefusals";
 import { makeRuntimeStoryFromSource as makeRecordedStory, type RecordingContext } from "./runtimeRecordingHarness";
 import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
 
@@ -99,8 +100,6 @@ function expectSameAcrossSave(source: string, expected: string): string {
   expect(resumed.output).toBe(expected);
   return resumed.savedJson;
 }
-
-const REFUSED_VALUE = "Initial value must be a number, string, boolean, or reference";
 
 function expectSameAcrossRecordedSave(
   context: RecordingContext,

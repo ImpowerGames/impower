@@ -25,13 +25,6 @@ export function errorsOf(compiler: SparkdownCompiler): string[] {
 
 export const errors = (text: string) => errorsOf(newCompiler(text));
 
-export const REFUSED_VALUE = "Initial value must be a number, string, boolean, or reference";
-
-const VALUE_REFUSALS = [REFUSED_VALUE, "Property strings cannot contain any logic."];
-
-export const withoutValueRefusals = (reported: readonly string[]): string[] =>
-  reported.filter((error) => !VALUE_REFUSALS.some((refusal) => error.endsWith(` ${refusal}`)));
-
 function positionAt(text: string, offset: number) {
   const lines = text.slice(0, offset).split("\n");
   return { line: lines.length - 1, character: lines[lines.length - 1]!.length };
