@@ -74,6 +74,24 @@ const compiled = (workspace: TypedWorkspace, version: number) =>
   vi.waitFor(() => expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(version), WAIT);
 
 describe("type warnings that follow a compile (I-914)", () => {
+  it("shows a value that does not fit what a type function returns", async () => {
+    const text = [
+      "---",
+      "typecheck: strict",
+      "---",
+      "type function pick(kind)",
+      "  return types.unionof(kind, types.singleton(nil))",
+      "end",
+      "scene start",
+      '  local fits: pick<string> = "four"',
+      "  local chosen: pick<string> = 4",
+      "end",
+      "",
+    ].join("\n");
+    const workspace = await open({ [MAIN]: text });
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual(["8: Expected this to be 'string?', but got 'number'"]), WAIT);
+  }, LIMIT);
+
   it("shows them after the program, moves them with an edit, and replaces them with the next check", async () => {
     const workspace = await open({ [MAIN]: TEXT });
     await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
