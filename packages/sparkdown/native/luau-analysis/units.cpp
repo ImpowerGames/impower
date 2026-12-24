@@ -120,18 +120,20 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
         if (prelude == units.end() || !prelude->second.exports) throw std::runtime_error("Missing prelude of unit: " + name);
         environment = prelude->second.exports;
     }
+    AliasInstances aliases;
     TypeCheckLimits limits;
     limits.finishTime = TimeTrace::getClock() + seconds;
     auto module = Luau::check(
         *unit.source, unit.mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
         NotNull{frontend.fileResolver}, environment ? environment->valuesIn(programScope) : programScope, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
         [&](const ModuleName&, const ScopePtr& scope) {
-            if (environment) environment->installTypes(scope);
+            if (environment) aliases = environment->installTypes(scope);
         },
         frontend.options, limits, false, frontend.stats, {});
     if (module->timeout) throw TimeLimitError(name);
     if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
     if (unit.mode == Mode::NoCheck) module->errors.clear();
+    dropAliasErrors(*module, *unit.source, aliases);
     for (auto& error : module->errors)
         if (error.moduleName.empty()) error.moduleName = unit.source->name;
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {

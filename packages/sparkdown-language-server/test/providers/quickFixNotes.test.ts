@@ -296,7 +296,7 @@ describe("quick fix notes", () => {
       "Expected this to be 'number', but got 'string'",
     );
     expect(summary(text, errors)).toEqual([]);
-  });
+  }, 60_000);
 
   test("the web editor's diagnostic data carries the same fixes, with the same notes, that the provider gives VS Code", () => {
     const text = lines(

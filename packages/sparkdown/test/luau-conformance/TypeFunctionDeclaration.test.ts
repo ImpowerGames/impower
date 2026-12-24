@@ -479,6 +479,11 @@ end
     ["an alias of a builtin type function that cannot be reduced", "type U = keyof<number>\n", `  local _x: U = "a"\n`],
     ["an alias used with an empty list", `${F}type U = F<string>\n`, `  local _x: U<> = "a"\n`],
     ["an alias of a builtin used with an empty list", "type U = keyof<number>\n", `  local _x: U<> = "a"\n`],
+    ["an alias of a builtin that cannot be reduced, used twice", "type U = keyof<number>\n", `  local _x: U = "a"\n  local _y: U = "b"\n`],
+    ["an optional alias of a builtin that cannot be reduced", "type U = keyof<number>\ntype V = U?\n", `  local _x: V = "a"\n`],
+    ["an alias of a builtin that cannot be reduced, inside other types", "type U = keyof<number>\n", `  local _x: {U} = {"a"}\n  local _y: (U) -> U? = nil :: any\n`],
+    ["an alias of one that raises an error", `type function F(t)\n  error("no")\nend\ntype U = F<string>\n`, `  local _x: U = "a"\n`],
+    ["one applied to an alias that cannot be reduced", `${F}type U = keyof<number>\n`, `  local _x: F<U> = "a"\n`],
     ["an alias with a parameter it does not use", `${F}type U<T> = F<string>\n`, `  local _x: U<number> = "a"\n`],
     ["a default argument that applies one", `${F}type U<T = F<string>> = T\n`, `  local _x: U = "a"\n`],
     [
