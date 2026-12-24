@@ -124,7 +124,7 @@ describe("a style-drawn picture after the player's elements are reused by a rebu
     const engine = h.game.module.ui as any;
     const id = (before as any).__sdId;
     const replaced = engine.findElementById(id);
-    const pending = engine.sampleStyleBend({ elements: new Set([replaced]), queued: new Map(), pending: new Map(), settled: false });
+    const pending = engine.styleImages.sampleStyleBend({ elements: new Set([replaced]), queued: new Map(), pending: new Map(), settled: false });
     h.game.context.system.composeBeats = true;
     expect(h.game.load(checkpoint)).toBe(true);
     await h.game.connect((message) => h.router.receive(message));

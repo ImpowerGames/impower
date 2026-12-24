@@ -201,12 +201,12 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
       record.held = true;
       delete record.shows;
       const waiting = { elements: new Set([ui.findElementById(id)]), queued: new Map(), pending: new Map(), settled: false, presence: true };
-      ui._bends.add(waiting);
+      ui.styleImages._bends.add(waiting);
       sent.length = 0;
       ui.redrawStylePictures(["box"]);
       await flushMicrotasks(10);
       const whileWaiting = boxWrites(sent).length;
-      ui._bends.delete(waiting);
+      ui.styleImages._bends.delete(waiting);
       ui.redrawStylePictures(["box"]);
       await flushMicrotasks(10);
       expect({ whileWaiting, afterwards: boxWrites(sent).map(shown) }).toEqual({ whileWaiting: 0, afterwards: ["ui_box"] });
