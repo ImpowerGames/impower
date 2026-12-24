@@ -114,6 +114,72 @@ define widget.other {
     }
   });
 
+  test("overriding the field on the type changes the default and not the define of that name", () => {
+    const { runtime } = contextsOf(`define synth.ring {
+  volume = 0.75
+}
+
+override synth {
+  ring = { rate = 5 }
+}
+`);
+    const synth = runtime["synth"]!;
+    expect(synth["$default"]!["ring"]).toMatchObject({ on: false, rate: 5 });
+    expect(synth["ring"]).toMatchObject({ volume: 0.75 });
+    expect(synth["ring"]).not.toHaveProperty("rate");
+  }, 120_000);
+
+  test.each([
+    ["sets", ""],
+    ["changes", `define style {
+  color = first
+}
+`],
+  ])("an override of the style defaults %s a property that names a style", (_does, defaults) => {
+    const { runtime } = contextsOf(`store first = "red"
+store second = "blue"
+store ink = "white"
+
+${defaults}
+define style.color {
+  text_color = ink
+}
+
+define style.other {
+  text_color = ink
+}
+
+override style {
+  color = second
+}
+`);
+    const style = runtime["style"]!;
+    expect(style["$default"]).toMatchObject({ color: "blue" });
+    expect(style["color"]).toMatchObject({ text_color: "white" });
+    expect(style["other"]).toMatchObject({ text_color: "white" });
+  }, 120_000);
+
+  test("a shorthand in an override of the style defaults takes the place of a property that names a style", () => {
+    const shorthand = (member: string) =>
+      contextsOf(`store first = 4
+store second = 8
+
+define style {
+  padding_left = first
+}
+
+${member}
+override style {
+  padding = second
+}
+`).runtime["style"]!["$default"];
+    const plain = shorthand("");
+    expect(plain).toMatchObject({ padding: 8 });
+    expect(shorthand(`define style.padding_left {
+}
+`)).toEqual(plain);
+  }, 120_000);
+
   test("a game whose ease is named `parameters` starts", async () => {
     const start = async () => {
       const harness = createHarness(`define ease.parameters {

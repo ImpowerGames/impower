@@ -14,6 +14,7 @@ import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   displacedField,
+  inheritedEntries,
   inheritedEntry,
   isMemberNamed,
   isUndeclared,
@@ -21,6 +22,7 @@ import {
   markUndeclared,
   placeMember,
   setDisplacedField,
+  setOwnField,
   setRestatedField,
   shadowedField,
 } from "./typeFields";
@@ -2145,7 +2147,7 @@ function configParentIn(
     if (seen.has(table)) continue;
     seen.add(table);
     const member = own && table === typeTable ? null : (table.value!.get(parentName) ?? null);
-    if (isDefineTable(member) && member !== child) return member;
+    if (isMemberNamed(table, member, parentName) && member !== child) return member;
     for (const [key, entry] of table.value!) {
       if (key === "style" || !isDefineTable(entry)) continue;
       const subtype = typeTableNamed(story, key);
@@ -2450,12 +2452,18 @@ function mergeStyleDefaults(
   literals: AbstractValue | null | undefined,
   written: Written,
 ): void {
-  const members = new Map([...root.value!].filter(([, value]) => isDefineTable(value)));
-  const defaults = new Map([...root.value!].filter(([key]) => !members.has(key)));
-  const merged = mergedStyle(new ObjectValue(defaults), table, literals);
+  const members = new Map([...root.value!].filter(([key, value]) => isMemberNamed(root, value, key)));
+  const defaults = new Map([...inheritedEntries(root)].filter(([key, value]) => members.get(key) !== value));
+  const merged = mergedStyle(new ObjectValue(defaults), table, literals).value!;
   written(root);
   root.value!.clear();
-  for (const [key, value] of [...merged.value!, ...members]) root.value!.set(key, value);
+  for (const [key, value] of [...merged, ...members]) root.value!.set(key, value);
+  for (const key of members.keys()) {
+    const value = merged.get(key);
+    if (value !== undefined || defaults.has(key)) {
+      setOwnField(root, key, value ?? new NullValue(), written);
+    }
+  }
 }
 
 const defineStyle = (story: any, name: string, table: ObjectValue): void => {
@@ -2463,8 +2471,9 @@ const defineStyle = (story: any, name: string, table: ObjectValue): void => {
 };
 
 function definedTable(story: any, typeName: string, name: string): ObjectValue | null {
-  const member = typeTableNamed(story, typeName)?.value!.get(name) ?? null;
-  return isDefineTable(member) ? member : null;
+  const type = typeTableNamed(story, typeName);
+  const member = type?.value!.get(name);
+  return type && isMemberNamed(type, member, name) ? member : null;
 }
 
 
@@ -4140,16 +4149,15 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (kind) {
       const replaced = kind.value!.get(name);
       if (
-        replaced instanceof ObjectValue &&
         replaced !== table &&
         isPlainTable(replaced) &&
-        isDefineTable(replaced)
+        isMemberNamed(kind, replaced, name)
       ) {
         fillMissingEntries(table, replaced, written, new Set([table]));
       }
       if (parentName) {
         const parent = kind.value!.get(parentName) ?? null;
-        if (isDefineTable(parent) && parent !== table) {
+        if (isMemberNamed(kind, parent, parentName) && parent !== table) {
           linkStructuralParent(table, parent, written);
         } else {
           waitForStructuralParent(kind, parentName, table);
@@ -4206,9 +4214,8 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const replaced = typeTable.value!.get(name);
     if (
       !WHOLE_BLOCK_TYPES.has(typeName) &&
-      replaced instanceof ObjectValue &&
       replaced !== table &&
-      isDefineTable(replaced)
+      isMemberNamed(typeTable, replaced, name)
     ) {
       fillMissingEntries(table, replaced, written, new Set([table]));
     }

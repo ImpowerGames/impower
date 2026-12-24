@@ -182,6 +182,7 @@ end
 
 define palette.red {
   hex = "f00"
+  tone = 7
 }
 
 define foe {
@@ -203,11 +204,11 @@ define foe.bat {
 }
 
 scene start
-  {foe.goblin.red.hex} {foe.bat.red.hex} {foe.red.hex}
+  {foe.goblin.red.hex} {foe.bat.red.hex} {foe.red.hex} {foe.red.tone}
 end
 `,
         context,
       ),
-    ).toEqual(["f00 f00 000"]);
+    ).toEqual(["f00 f00 000 nil"]);
   });
 });
