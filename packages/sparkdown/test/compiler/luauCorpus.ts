@@ -102,6 +102,10 @@ export const UNREPRESENTED_FORMS: UnrepresentedForm[] = [{ form: /^\s*external(?
 const DIVERT_REASON = "a divert ends a story line of statements, and Luau has no such statement";
 
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
+  {
+    input: "sd/compiler/__snapshots__/grammar/display/story-line-look-alikes-1641.sd:31",
+    reason: "the text after the loop's `until` condition is a line of story, which the unit's lines hold as written",
+  },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:5", reason: DIVERT_REASON },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:6", reason: DIVERT_REASON },
   { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:7", reason: DIVERT_REASON },
