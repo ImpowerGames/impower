@@ -300,6 +300,32 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     expect(retiring(h)).toBe(0);
   });
 
+  test("the sounds of a line whose words all show at once wait for what arrives and moves, not for the layout that leaves", async () => {
+    const { h, line } = await narrationAfterSpeech();
+    const audio = h.game.module.audio as any;
+    const sounds: number[] = [];
+    audio.schedule = () => 1;
+    audio.isReady = () => true;
+    audio.triggerAll = (_ids: number[], time: number) => {
+      sounds.push(time);
+    };
+    const coordinator = await play(h, {
+      ...line,
+      end: 0,
+      text: { told: [{ text: "Two." }] },
+      audio: { sound: [{ control: "play", assets: ["beep"] }] },
+    });
+    expect(typed(h)).toHaveLength(1);
+    expect(sounds).toEqual([]);
+    h.releaseLayout();
+    await flushMicrotasks(40);
+    expect(sounds).toEqual([]);
+    await finish(h, "show");
+    await tick(coordinator, 1);
+    expect(sounds).toHaveLength(1);
+    expect(retiring(h)).toBe(1);
+  });
+
   test("a leaving layout's names stop counting as its line starts", async () => {
     const { h, line } = await narrationAfterSpeech();
     await play(h, line);

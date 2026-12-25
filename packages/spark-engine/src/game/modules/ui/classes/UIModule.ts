@@ -2091,8 +2091,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.timeline.still;
   }
 
-  beginBeat(time: number, number?: number, wordsAfter?: number): Promise<number | null> | undefined {
-    return this.motions.beginBeat(time, number, wordsAfter);
+  beginBeat(time: number, number?: number, wordsAfter?: number, holdsForClosing?: boolean): Promise<number | null> | undefined {
+    return this.motions.beginBeat(time, number, wordsAfter, holdsForClosing);
   }
 
   closeBeat(): void {

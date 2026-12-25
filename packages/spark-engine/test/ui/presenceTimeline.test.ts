@@ -167,7 +167,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
   };
   const said = () => log.splice(0);
   const line = async (work: () => void) => {
-    const words = motions.beginBeat(now.time);
+    const words = motions.beginBeat(now.time, undefined, 0, true);
     composer.begin("beat");
     work();
     void composer.end();

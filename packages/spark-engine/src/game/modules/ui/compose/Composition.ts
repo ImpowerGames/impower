@@ -10,6 +10,7 @@ export interface BeatWait {
   hold: number;
   lag: number;
   number: number;
+  holdsForClosing?: boolean;
   composition?: Composition;
   held: IMessage[];
   motions: OwnedMotion[];
