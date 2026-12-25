@@ -131,6 +131,7 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     "x = a:",
     "x = 1; y = a:",
     "local function f() print(if a then b) end",
+    "local function (a) end",
   ])("%s, whose error is in a block's header or at its end", (line) => {
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);

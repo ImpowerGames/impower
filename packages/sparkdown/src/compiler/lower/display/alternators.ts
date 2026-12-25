@@ -643,6 +643,8 @@ function isAttribute(node: SyntaxNode): boolean {
 
 function isFunctionValue(node: SyntaxNode): boolean {
   if (!isExplicitRuleName(node.name, "LuauFunctionDefinition")) return false;
+  const begin = findChildByName(node, `${node.name}_begin`);
+  if (begin && getDescendent("LuauScopeModifier", begin)) return false;
   const content = findChildByName(node, `${node.name}_content`);
   return !content || !findChildByName(content, "LuauFunctionDeclarationName");
 }
