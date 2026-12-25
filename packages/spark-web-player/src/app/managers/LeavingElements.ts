@@ -1,7 +1,7 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type LayoutMotion from "../../../../spark-dom/src/classes/LayoutMotion";
 import type { LayoutPoint } from "../../../../spark-dom/src/classes/LayoutMotion";
-import { LEAVING_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
+import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { liftsOf, type Lift } from "../utils/liftsOf";
 import { holdsPlaced, paintPlace, paintStyles, paints, type Painted, type PaintPlace, type PaintStyles } from "../utils/paintOrder";
@@ -101,6 +101,10 @@ export class LeavingElements {
 
   has(el: Element): boolean {
     return this._leaving.has(el as HTMLElement);
+  }
+
+  get removed(): HTMLElement[] {
+    return [...this._leaving.keys()].filter((el) => el.getAttribute(LEAVING_ATTRIBUTE) === REMOVED);
   }
 
   exclude(boxes: Map<HTMLElement, unknown> | undefined): void {

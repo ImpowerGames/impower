@@ -15,6 +15,7 @@ import { resolveAnimationTargets } from "../../../../spark-dom/src/utils/resolve
 import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenValue";
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
 import { STYLE_SCOPE, styleScopeOf } from "../utils/styleScopes";
+import { endKeptAnimations } from "../../../../spark-dom/src/utils/keepAnimation";
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import {
@@ -924,6 +925,8 @@ export default class UIManager extends Manager {
 
   protected _elements = new Map<string, HTMLElement>();
 
+  protected _own = new WeakSet<HTMLElement>();
+
   protected _staleIds = new Set<string>();
 
   protected _staleImageTargets = new Set<HTMLElement>();
@@ -1412,8 +1415,8 @@ export default class UIManager extends Manager {
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
-    this._presence.settleAll();
     this._presence.endAll();
+    this._leaving.removed.forEach((el) => this.removeElementById((el as any).__sdId));
     this._leaving.clear();
     this._presenceRequests.hiding.clear();
     this._leaveCheck = undefined;
@@ -4690,11 +4693,15 @@ export default class UIManager extends Manager {
         }
       }
       if (reused) {
+        if (!this._own.has(el)) {
+          endKeptAnimations(el);
+        }
         this._leaving.restore(el);
         for (const name of updatedOnly(el, params.attributes)) {
           applyAttribute(el, name, null);
         }
       }
+      this._own.add(el);
       delete (el as any).__sdUpdatedAttrs;
       undoUpdatedStyle(el, params.style, (target, style) => this.updateStyle(target, style));
       const sig = createSignature(this._themeKey, params);

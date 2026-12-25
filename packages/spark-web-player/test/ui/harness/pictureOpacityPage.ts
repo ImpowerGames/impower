@@ -2,7 +2,7 @@ import AnimationPlayer from "../../../../spark-dom/src/classes/AnimationPlayer";
 import { movePictureState } from "../../../../spark-dom/src/utils/placePicture";
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { AudioClock } from "../../../src/app/AudioClock";
-import { bootPlayer, type BootedPlayer, flush } from "./playerBoot";
+import { bootPlayer, type BootedPlayer, flush, letGo as letPageGo } from "./playerBoot";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -26,6 +26,7 @@ export interface Frame {
 
 let game: any;
 let ui: any;
+let router: BootedPlayer["router"];
 let send: unknown;
 const coordinator = () => game?._coordinator;
 
@@ -70,7 +71,7 @@ export async function boot(
   beforeConnect?: (game: any) => void,
   replaces?: BootedPlayer,
 ) {
-  ({ game, ui } = await bootPlayer(
+  ({ game, ui, router } = await bootPlayer(
     source,
     css,
     "position: relative; width: 640px; height: 480px;",
@@ -137,9 +138,13 @@ async function cut(selector: string, ms: number, after: number): Promise<Frame[]
   return record(selector, after);
 }
 
-export async function pauseBriefly() {
+export async function pause() {
   ui.onPause();
   await frame();
+}
+
+export async function pauseBriefly() {
+  await pause();
   ui.onUnpause();
   await frame();
 }
@@ -222,6 +227,8 @@ export async function stepBack(selector: string, during = false): Promise<Look[]
 
 export const save = (): string => game.saveHere().data;
 
+export const letGo = (): void => letPageGo({ game, ui, router });
+
 export async function loadSave(source: string, css: string, selector: string, during?: string): Promise<Look[]> {
   if (!during) {
     await rest();
@@ -233,7 +240,7 @@ export async function loadSave(source: string, css: string, selector: string, du
       throw new Error("the save did not load");
     }
   };
-  await boot(source, css, true, load, during ? { game, ui } : undefined);
+  await boot(source, css, true, load, during ? { game, ui, router } : undefined);
   await rest();
   return looks(selector);
 }

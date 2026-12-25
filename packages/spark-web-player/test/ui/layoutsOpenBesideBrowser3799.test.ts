@@ -564,7 +564,7 @@ end
     });
   }, 120_000);
 
-  test("a step back, a loaded save and the preview show the settled page, with no layout that leaves", async () => {
+  test("a step back and the preview show the settled page, with no layout that leaves", async () => {
     const source = MENU("[[open menu to settings using fade over 3s]] <speed=0>Now.");
     const only = async (page: Page, selector: string) => {
       expect(await call(page, "marked")).toBe(0);
@@ -579,19 +579,6 @@ end
       await call(page, "stepBack", ".paused", true);
       await only(page, ".paused");
     });
-    await inPage(source, async (page) => {
-      await call(page, "press", [], 500);
-      expect(await call(page, "marked")).toBeGreaterThan(0);
-      await call(page, "loadSave", source, css, ".chosen", await call(page, "save"));
-      await only(page, ".chosen");
-    });
-    await inPage(source, async (page) => {
-      const saved = await call(page, "save");
-      await call(page, "press", [], 500);
-      expect(await call(page, "marked")).toBeGreaterThan(0);
-      await call(page, "loadSave", source, css, ".paused", saved);
-      await only(page, ".paused");
-    });
     await inPage(
       source,
       async (page) => {
@@ -602,6 +589,58 @@ end
       false,
     );
   }, 180_000);
+
+  test.each([
+    ["pages of a menu trade `using fade`", MENU("[[open menu to settings using fade over 3s]] <speed=0>Now."), ".paused", ".chosen"],
+    ["pages of a menu trade `using screenfade`", MENU("[[open menu to settings using screenfade over 3s]]"), ".paused", ".chosen"],
+    ["layouts over the game trade `using fade`", OVER(`[[open save]]
+<speed=0>One.
+[[close save using fade over 3s]] [[open bag using fade over 3s]] <speed=0>Two.`), ".saved", ".carried"],
+    ["speech and narration trade by their own styles", BUILTIN({ lines: TO_NARRATION, leave: "3s", arrive: "3s" }), ".dialogue", ".action"],
+  ])("a save loaded while %s shows its own page, whole, also when the page is paused", async (_, source, old, next) => {
+    const loads = async (from: "before" | "during", paused = false) =>
+      inPage(source, async (page) => {
+        const earlier = await call(page, "save");
+        await call(page, "press", [], 500);
+        expect(await call(page, "marked")).toBeGreaterThan(0);
+        const saved = from === "before" ? earlier : await call(page, "save");
+        if (paused) {
+          await call(page, "pause");
+        }
+        await call(page, "loadSave", source, css, old, saved);
+        const [here, gone] = from === "before" ? [old, next] : [next, old];
+        const { seen } = (await call<Moment[]>(page, "watch", [old, next], 1)).at(-1)!;
+        expect(seen[here], `the save made ${from} the line`).toMatchObject([{ shown: 1, leaving: false }]);
+        expect(seen[gone], `the save made ${from} the line`).toEqual([]);
+        expect(await call(page, "marked")).toBe(0);
+      });
+    await loads("before");
+    await loads("during");
+    await loads("before", true);
+  }, 180_000);
+
+  test("what an effect left on a layout that stays does not outlive its game", async () => {
+    const source = OVER(`[[open save]]
+<speed=0>One.
+[[animate saved with fadeout over 0.2s]] <speed=0>Two.`);
+    await inPage(source, async (page) => {
+      const earlier = await call(page, "save");
+      const faded = await call<Moment[]>(page, "press", [".saved"], 500);
+      expect(faded.at(-1)!.seen[".saved"]).toMatchObject([{ shown: 0 }]);
+      await call(page, "loadSave", source, css, ".saved", earlier);
+      expect((await call<Moment[]>(page, "watch", [".saved"], 1)).at(-1)!.seen[".saved"]).toMatchObject([{ shown: 1 }]);
+    });
+  }, 120_000);
+
+  test("a page its game lets go of while a layout leaves keeps the new layout at its place, without the old one", async () => {
+    await inPage(MENU("[[open menu to settings using fade over 3s]] <speed=0>Now."), async (page) => {
+      const place = (await call<Moment[]>(page, "press", [".chosen"], 500)).at(-1)!.seen[".chosen"]![0]!;
+      await call(page, "letGo");
+      const moments = await call<Moment[]>(page, "watch", [".paused", ".chosen"], 200);
+      stands(staying(moments, ".chosen"), place, "the new layout");
+      expect(seenOf(moments, ".paused").flat()).toEqual([]);
+    });
+  }, 120_000);
 
   test("two pages traded `using screenfade` change places only while the screen is black", async () => {
     await inPage(MENU("[[open menu to settings using screenfade over 1s]]"), async (page) => {
