@@ -57,8 +57,6 @@ export const LUAU_STATEMENTS = new Set([
   "LuauSparkdownChooseBlock",
 ].flatMap(explicitRuleNames));
 
-export const STATEMENT_SEPARATOR = "LuauSparkdownStatementSeparator";
-
 export const FLOW_HEADERS = new Set(["Scene", "Branch"]);
 
 export const SPARKDOWN_ONLY = new Set([

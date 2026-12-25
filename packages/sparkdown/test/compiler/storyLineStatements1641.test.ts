@@ -103,12 +103,38 @@ describe("text after a block's `end` is Luau on a line that begins with a declar
 });
 
 describe("an option's line reports Luau's errors and shows nothing of what Luau rejects", () => {
-  test.each(["x = 1; hello", "x = 1 ? 2", "local x = 1 hello", "x = 1; y(1) hello", "x = 1; do y = 3 end He left", "x = 1; 5; y = 2", "do x = 1; hello end"])("%s", (line) => {
+  test.each(["x = 1; hello", "x = 1 ? 2", "local x = 1 hello", "x = 1; y(1) hello", "x = 1; do y = 3 end He left", "x = 1; 5; y = 2", "do x = 1; hello end", "x = 1; y = 2 ]", "x = (a ]; y = 1", "do x = 1; y = 2 ] end", "x = 1;; y = 2", "do x = 1 end;; y = 2"])("%s", (line) => {
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
     const source = `scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`;
     expect(syntaxErrors(source)).toEqual(shifted(official, 2, 4));
     expect(shownText(source)).toEqual(["Shown."]);
+  });
+
+  test.each(["x = (2", "x = 1; y = (2", "x = 1; y = {2", "x = 1; y("])("%s, whose bracket stays open", (line) => {
+    const official = officialErrorList(`${line}\n`);
+    expect(official.length).toBeGreaterThan(0);
+    expect(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`)).toEqual(shifted(official, 2, 4));
+  });
+});
+
+describe("a statement in an option of an option reports its error once", () => {
+  test("a nested `cycle`", () => {
+    const source = "scene start\n  cycle\n  | cycle\n    | x = 1; hello\n    | Shown.\n    end\n  end\nend\n";
+    expect(syntaxErrors(source)).toEqual(shifted(officialErrorList("x = 1; hello\n"), 3, 6));
+  });
+});
+
+describe("a divert that ends a line of statements", () => {
+  test.each(["local x = 1", "local x: number = 1", "x = 1", "local x = 1; local y = x", "x = 1; f()", "& f()"])("%s -> other has no error", (line) => {
+    expect(syntaxErrors(`function f() return 1 end\n${SCENE}${line} -> other\nend\nscene other\n  Shown.\nend\n`)).toEqual([]);
+  });
+
+  test.each(["if x == 0 then", "for i = 1, 2 do"])("%s y = 1 -> other end reports the `end`, as a bare divert does", (head) => {
+    const messages = (body: string) =>
+      syntaxErrors(`${SCENE}${head} ${body}-> other end\n  Shown.\nend\nscene other\n  Shown.\nend\n`).map((error) => error.replace(/^\S+ /, ""));
+    expect(messages("y = 1 ")).toEqual(messages(""));
+    expect(messages("").join()).toContain("Unexpected `end` after this divert's target");
   });
 });
 
@@ -151,6 +177,15 @@ describe("each statement of a story line has its own extent", () => {
       "LuauSparkdownStatementSeparator ;",
       "LuauSparkdownExplicitStatement get()",
       "LuauSparkdownReassignment m = 2",
+    ]);
+  });
+
+  test.each(["store", "const", "local"])("a call before `%s`", (keyword) => {
+    expect(lineNodes(`n = 1; get() ${keyword} q = 1\n`, 0)).toEqual([
+      "LuauSparkdownReassignment n = 1",
+      "LuauSparkdownStatementSeparator ;",
+      "LuauSparkdownExplicitStatement get()",
+      `LuauSparkdownVariableDefinition ${keyword} q = 1`,
     ]);
   });
 });

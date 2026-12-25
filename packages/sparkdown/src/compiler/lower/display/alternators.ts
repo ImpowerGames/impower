@@ -28,8 +28,9 @@ import {
   explicitRuleNames,
   isExplicitRuleName,
   nodeNameSet,
+  STATEMENT_SEPARATOR,
 } from "../../syntax/ruleNames";
-import { enclosingUnclosedIslandEnd, storyStatementsIn } from "../../syntax/storyBlocks";
+import { enclosingUnclosedIslandEnd, storyStatementRuns, storyStatementsIn } from "../../syntax/storyBlocks";
 import {
   AstExprCall,
   AstExprFunction,
@@ -52,7 +53,6 @@ import {
 } from "../../typecheck/luau/Ast";
 import {
   LUAU_STATEMENTS,
-  STATEMENT_SEPARATOR,
   enclosingAlternator,
   isLuauNodeName,
 } from "../../typecheck/bridge/LuauUnitNodes";
@@ -337,9 +337,9 @@ export function lowerArms(
   let statements: SyntaxNode[] = [];
   const reportArm = () => {
     if (valued && current) current.body = valueArmBody(armNodes, ctx, valued, needsNames && current.key === null);
-    else reportArmReading(armNodes, ctx, false);
-    for (const statement of statements) {
-      reportReadingErrors(readBlockAst([statement], ctx)?.source.errors ?? [], statement, ctx, "expression");
+    else reportArmReading(armNodes.filter((node) => !storyStatementsIn(node).some(containsUnreadToken)), ctx, false);
+    for (const run of storyStatementRuns(statements)) {
+      reportReadingErrors(readBlockAst(run, ctx)?.source.errors ?? [], run[0]!, ctx, "expression");
     }
     armNodes = [];
     statements = [];
