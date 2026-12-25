@@ -56,6 +56,49 @@ describe.each(FORMS)("a stray closer beside a property's type in %s (I-411)", (_
       expectIncrementalEqualsCold(text);
     });
   });
+
+  test.each<[string, string, string]>([
+    ["`)` in a table type", "hp: { a: number) } = { a = 1 }", "1:17-18 { 7 )"],
+    ["`]` in a table type", "hp: { a: number] } = { a = 1 }", "1:17-18 { 7 ]"],
+    ["`>` in a table type", "hp: { a: number> } = { a = 1 }", "1:17-18 { 7 >"],
+    ["`]` in parentheses", "hp: (number]) = 10", "1:13-14 ( 7 ]"],
+    ["`}` in parentheses", "hp: (number}) = 10", "1:13-14 ( 7 }"],
+    ["`>` in parentheses", "hp: (number>) = 10", "1:13-14 ( 7 >"],
+    ["`}` in a function's parameters", "hp: (number, string}) -> number = 10", "1:21-22 ( 7 }"],
+    ["`)` in an index", "hp: { [string)]: number } = {}", "1:15-16 [ 9 )"],
+    ["`}` in an index", "hp: { [string}]: number } = {}", "1:15-16 [ 9 }"],
+    ["`>` in an index", "hp: { [string>]: number } = {}", "1:15-16 [ 9 >"],
+    ["`)` in type arguments", "hp: Box<number)> = 10", "1:16-17 < 10 )"],
+    ["`]` in type arguments", "hp: Box<number]> = 10", "1:16-17 < 10 ]"],
+    ["`}` in type arguments", "hp: Box<number}> = 10", "1:16-17 < 10 }"],
+    ["`)` in a function's generics", "hp: <T)>(T) -> T = 10", "1:8-9 < 7 )"],
+    ["two in a row in a table type", "hp: { a: number)) } = { a = 1 }", "1:17-18 { 7 )"],
+    ["two in different fields of a table type", 'hp: { a: number), b: string] } = { a = 1, b = "b" }', "1:17-18 { 7 )"],
+    ["two in parentheses", "hp: (number]}) = 10", "1:13-14 ( 7 ]"],
+    ["two in an index", "hp: { [string)}]: number } = {}", "1:15-16 [ 9 )"],
+    ["two in different type arguments", "hp: Map<string), number)> = 10", "1:16-17 < 10 )"],
+  ])("%s: one report at the first, and the value and the lines below are kept", async (_name, line, expected) => {
+    const [at, opener, column, got] = expected.split(" ");
+    const closer = { "{": "}", "(": ")", "[": "]", "<": ">" }[opener!];
+    const { text, fields, reports } = await read(before, header, [line, 'size: number = "y"', "ring = 1"]);
+    expect(reports.filter((report) => !report.includes("Unknown type")).sort()).toEqual([
+      `${at} Expected '${closer}' (to close '${opener}' at column ${column}), got '${got}'`,
+      mismatch("2:17-20", "number", "string"),
+    ]);
+    expect(fields).toMatchObject({ size: "y", ring: 1 });
+    expect(fields).toHaveProperty("hp");
+    expectIncrementalEqualsCold(text);
+  });
+
+  test("a line that has no value yet has its own report beside the closer's, and the lines below are kept", async () => {
+    const { fields, reports } = await read(before, header, ["hp: { a: number)", 'size: number = "y"', "ring = 1"]);
+    expect(reports.sort()).toEqual([
+      stray("1:17-18", ")"),
+      "1:2-17 Nothing is set here. Write `hp: { a: number = …`.",
+      mismatch("2:17-20", "number", "string"),
+    ]);
+    expect(fields).toMatchObject({ size: "y", ring: 1 });
+  });
 });
 
 test("a closer that ends the definition on the property's line still ends it (I-411)", async () => {
