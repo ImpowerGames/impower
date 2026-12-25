@@ -71,12 +71,6 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     divergence: INTEGER_DIVERGENCE,
     reason: "Sparkdown rejects the 64-bit integer literal `5i`",
   },
-  {
-    input: "sd/compiler/__snapshots__/grammar/luau-function/intersection-line.sd:41",
-    check: "statements",
-    issue: 1647,
-    reason: "a statement written directly after the closing brace of a type on its line is read into the type",
-  },
   { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:2", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:5", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
 ];
