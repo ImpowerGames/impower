@@ -8,6 +8,8 @@ const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), "u
 const STEP = "place-a-filed-ticket";
 const PARENT_READ_BACK = "gh api repos/<tickets>/issues/<N>/parent --jq .number";
 const MILESTONE_READ_BACK = "gh api repos/<tickets>/issues/<N> --jq .milestone.number";
+const PROJECT_READ_BACK = "gh issue view <N> -R <tickets> --json projectItems --jq '[.projectItems[].title]'";
+const PROJECT_ADD = "gh project item-add <project-number> --owner ImpowerGames --url https://github.com/<tickets-owner>/<tickets-repo>/issues/<N>";
 
 const section = (text, heading) => {
   const start = text.indexOf(`\n## ${heading}\n`);
@@ -25,6 +27,8 @@ export function checkSharedStep(publishing) {
     ["gh api -X PATCH repos/<tickets>/issues/<N> -F milestone=<number>", "the milestone call"],
     [PARENT_READ_BACK, "the parent read-back"],
     [MILESTONE_READ_BACK, "the milestone read-back"],
+    [PROJECT_READ_BACK, "the project read-back"],
+    [PROJECT_ADD, "the project add call"],
   ]) assert.ok(step.includes(command), `the step names ${what}: ${command}`);
 }
 
@@ -37,10 +41,11 @@ export function checkCoordinator(writerReports) {
   const triage = section(writerReports, "Tickets filed during the run");
   assert.ok(triage.includes(PARENT_READ_BACK), `the coordinator's placement reads the parent back: ${PARENT_READ_BACK}`);
   assert.ok(triage.includes(MILESTONE_READ_BACK), `the coordinator's placement reads the milestone back: ${MILESTONE_READ_BACK}`);
+  assert.ok(triage.includes(PROJECT_READ_BACK), `the coordinator's placement reads the project back: ${PROJECT_READ_BACK}`);
   assert.ok(triage.includes("`separate --under U --reason`"), "the separate outcome takes the umbrella that triage requires");
 }
 
-test("the shared step attaches the ticket under a parent, copies its milestone and reads both back", () => {
+test("the shared step attaches the ticket under a parent, copies its milestone, puts it on a project and reads all three back", () => {
   checkSharedStep(read(".agents/skills/references/publishing.md"));
 });
 
@@ -52,15 +57,18 @@ test("every filing route links the shared step", () => {
   checkRoute(read(".claude/agents/filer-sonnet-5-5-low.md"), "../../.agents/skills/references/publishing.md");
 });
 
-test("the coordinator's triage places a ticket and reads its parent and milestone back", () => {
+test("the coordinator's triage places a ticket and reads its parent, milestone and project back", () => {
   checkCoordinator(read(".agents/skills/orchestrate-issues/references/writer-reports.md"));
 });
 
-test("the checks refuse a read-back without the parent and a route without the step", () => {
+test("the checks refuse a read-back without the parent or the project and a route without the step", () => {
   const publishing = read(".agents/skills/references/publishing.md");
   assert.throws(() => checkSharedStep(publishing.split(PARENT_READ_BACK).join("")), /parent read-back/);
+  assert.throws(() => checkSharedStep(publishing.split(PROJECT_READ_BACK).join("")), /project read-back/);
+  assert.throws(() => checkSharedStep(publishing.split(PROJECT_ADD).join("")), /project add call/);
   assert.throws(() => checkRoute(read(".agents/skills/file-task/SKILL.md").split(`#${STEP}`).join(""), "../references/publishing.md"), /links/);
   const writerReports = read(".agents/skills/orchestrate-issues/references/writer-reports.md");
   assert.throws(() => checkCoordinator(writerReports.split(PARENT_READ_BACK).join("")), /reads the parent back/);
+  assert.throws(() => checkCoordinator(writerReports.split(PROJECT_READ_BACK).join("")), /reads the project back/);
   assert.throws(() => checkCoordinator(writerReports.split("`separate --under U --reason`").join("`separate --reason [--under U]`")), /takes the umbrella/);
 });
