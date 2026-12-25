@@ -121,8 +121,7 @@ export function enterDefineBlockHeader(
     state.inStructural = true;
     state.amends = !!amendKeywordNode(nodeRef.node);
     state.defineType = structuralType;
-    const begin = findChildByName(nodeRef.node, `${nodeRef.name}_begin`);
-    state.defineName = begin ? textOf(getDescendent("LuauDefineName", begin), read) : "";
+    state.defineName = textOf(getDescendent("LuauDefineName", nodeRef.node), read);
     return true;
   }
   return false;

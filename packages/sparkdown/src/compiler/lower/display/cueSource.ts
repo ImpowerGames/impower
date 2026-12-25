@@ -133,7 +133,7 @@ export function readCueNode(
   const cue = getDescendent("DialogueCharacter", node);
   if (!cue) return null;
   const name = getDescendent("DialogueCharacterName", cue);
-  const directives = getDescendents("DialogueCharacterDirectives", cue).filter((found) => found.to <= cue.to);
+  const directives = getDescendents("DialogueCharacterDirectives", cue);
   const speaker = getDescendent("DialogueCharacterSpeaker", cue);
   const parenthetical = getDescendent("DialogueCharacterParentheticalContent", cue);
   const position = getDescendent("DialogueCharacterPositionContent", cue);
