@@ -20,7 +20,7 @@ import {
   type CheckingUnits,
   type LuauUnit,
 } from "./LuauDocumentChecker";
-import { readDefinitionShapes, type DefinitionShapes } from "./definitionReads";
+import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";

@@ -2,7 +2,7 @@ import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
 import { isAuthoredLuauName } from "../../lint/luauNames";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { isLuauName, quoteLuauString } from "../../syntax/ruleNames";
-import type { DefinitionShapes } from "../../typecheck/bridge/definitionReads";
+import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
 import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
 import type { SparkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkProgram } from "../../types/programTypes";

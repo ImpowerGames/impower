@@ -35,7 +35,7 @@ The rule is Luau's own. Its `strict` mode reports an unknown property of a table
 
 - A value is followed as Luau follows it: `local hero = character.hero` and then `hero.mood` is reported. A name Luau cannot place (`character[name].mood`, a definition nothing declares, one of several definitions) is `any`.
 - A type's name that a local, a parameter, a `store`, a function, a scene or an assignment also has is not taken for the type.
-- The Luau that no unit holds, such as a definition's values and methods, story text's braces and an interface's braces and handlers, is given to the checker as units of its own that report only these warnings (`bridge/definitionReads.ts`). They have no names of the scene around them: one whose type name may be a local is left out.
+- The Luau that no unit holds, such as a definition's values and methods, story text's braces and an interface's braces and handlers, is given to the checker as units of its own that report only these warnings (`compiler/lint/definitionReads.ts`). They have no names of the scene around them: one whose type name may be a local is left out.
 - A property a file gives its asset (`image.portrait.ext`) is known, though the `image` type does not declare it.
 - `undeclaredProperties.ts` writes the messages, and leaves out a keyframe's style properties and the `$` names Sparkdown adds.
 

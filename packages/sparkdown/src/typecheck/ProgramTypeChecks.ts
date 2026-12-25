@@ -1,7 +1,7 @@
 import type { AnalysisBackend, AnalysisRequest, AnalysisStatus } from "../analysis-backend/contract";
 import { isLuauFile } from "../compiler/syntax/parser";
 import { checkingUnits } from "../compiler/typecheck/bridge/LuauDocumentChecker";
-import { readDefinitionShapes } from "../compiler/typecheck/bridge/definitionReads";
+import { readDefinitionShapes } from "../compiler/typecheck/bridge/definitionShapes";
 import {
   SparkdownAnalysis,
   type AnalysisStats,
