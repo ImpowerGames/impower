@@ -1523,8 +1523,6 @@ const addStructPropertyNameContextCompletions = (
 
 const SPARKLE_BODY_TYPES = new Set(["screen", "layout", "component"]);
 
-const PLACEMENT_ELEMENTS: ReadonlySet<string> = new Set(["slot", "fill"]);
-
 const elementNamesBesideCursor = (
   declaration: SyntaxNode,
   cursorOffset: number,
@@ -1539,7 +1537,7 @@ const elementNamesBesideCursor = (
       names.push(read(node.from, node.to).trim());
     }
   });
-  return names.filter((name) => !PLACEMENT_ELEMENTS.has(name));
+  return names;
 };
 
 const addSparkleBodyCompletions = (
