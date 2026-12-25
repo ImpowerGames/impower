@@ -2,6 +2,7 @@ import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/mod
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 const URI = "file:///project/main.sd";
 const SOUNDS = "file:///project/sounds.sd";
@@ -28,11 +29,13 @@ function compilerOf(main: string, sounds?: string, seedBuiltinsIntoStory = false
   return compiler;
 }
 
+const problems = (program: SparkProgram, uri = URI) =>
+  (program.diagnostics?.[uri] ?? []).map(
+    ({ message, range }) => `${range.start.line}: ${typeof message === "string" ? message : message.value}`,
+  );
+
 const fieldProblems = (program: SparkProgram, uri = URI) =>
-  (program.diagnostics?.[uri] ?? []).flatMap(({ message, range }) => {
-    const text = typeof message === "string" ? message : message.value;
-    return /expects an? |is not a field of/.test(text) ? [`${range.start.line}: ${text}`] : [];
-  });
+  problems(program, uri).filter((problem) => /expects an? |is not a field of/.test(problem));
 
 const compile = (main: string, seedBuiltinsIntoStory = false) =>
   fieldProblems(compilerOf(main, undefined, seedBuiltinsIntoStory).compile({ textDocument: { uri: URI } }).program);
@@ -187,10 +190,18 @@ describe("a synth's override and replace blocks are checked as its define is", (
   });
 
   test.each([false, true])("calculated values are checked by what they evaluate to (builtins seeded: %s)", (seeded) => {
-    const calculated = (volume: string) => `store loud = 0.5\noverride synth {\n  volume = ${volume}\n}\n`;
-    expect(compile(calculated("loud + 0.1"), seeded)).toEqual([]);
+    const calculated = (loud: string) => `store loud = ${loud}\noverride synth {\n  volume = loud\n}\n`;
+    expect(compile(calculated("0.4 + 0.1"), seeded)).toEqual([]);
     expect(compile(calculated('"lo" .. "ud"'), seeded)).toEqual(["5: volume expects a finite number."]);
     expect(compile("override synth {\n  shape = 3\n}\n", seeded)).toEqual(["4: shape expects a string."]);
+  });
+
+  test.each([false, true])("an expression as a value is refused once, with no message about the field (builtins seeded: %s)", (seeded) => {
+    for (const volume of ["loud + 0.1", '"lo" .. "ud"']) {
+      const text = `store loud = 0.5\noverride synth {\n  volume = ${volume}\n}\n`;
+      const { program } = compilerOf(text, undefined, seeded).compile({ textDocument: { uri: URI } });
+      expect(problems(program)).toEqual([`6: ${REFUSED_VALUE}`]);
+    }
   });
 
   test("a synth that inherits the wrong default is not reported again", () => {
