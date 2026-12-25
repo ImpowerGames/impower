@@ -426,57 +426,42 @@ describe("a value in a nested block stays a value", () => {
       [
         [
           "Initial value must be a number, string, boolean, or reference",
-          "This define is missing its closing `}`: `define KIND.NAME [as PARENT] { … }`. Without it, every line up to the next `scene` or `branch`, or the end of the file, is read as part of this define.",
-          "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.",
-          "statement must be inside a scene or branch; the top level holds declarations only",
-          "statement must be inside a scene or branch; the top level holds declarations only",
-          "statement must be inside a scene or branch; the top level holds declarations only",
+          "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.",
           "Expected <eof>, got 'end'"
         ],
         {
-          "first": "5"
+          "first": "5",
+          "last": "6"
         }
       ],
       [
         [
           "Initial value must be a number, string, boolean, or reference",
-          "This define is missing its closing `}`: `define KIND.NAME [as PARENT] { … }`. Without it, every line up to the next `scene` or `branch`, or the end of the file, is read as part of this define.",
-          "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.",
-          "statement must be inside a scene or branch; the top level holds declarations only",
-          "statement must be inside a scene or branch; the top level holds declarations only",
-          "statement must be inside a scene or branch; the top level holds declarations only",
           "Expected <eof>, got 'end'"
         ],
         {
-          "first": "5"
+          "first": "5",
+          "last": "6"
         }
       ],
       [
         [
           "Initial value must be a number, string, boolean, or reference",
-          "This define is missing its closing `}`: `define KIND.NAME [as PARENT] { … }`. Without it, every line up to the next `scene` or `branch`, or the end of the file, is read as part of this define.",
-          "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.",
-          "statement must be inside a scene or branch; the top level holds declarations only",
-          "statement must be inside a scene or branch; the top level holds declarations only",
-          "statement must be inside a scene or branch; the top level holds declarations only",
           "Expected <eof>, got 'end'"
         ],
         {
-          "first": "5"
+          "first": "5",
+          "last": "6"
         }
       ],
       [
         [
           "Initial value must be a number, string, boolean, or reference",
-          "This define is missing its closing `}`: `define KIND.NAME [as PARENT] { … }`. Without it, every line up to the next `scene` or `branch`, or the end of the file, is read as part of this define.",
-          "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.",
-          "statement must be inside a scene or branch; the top level holds declarations only",
-          "statement must be inside a scene or branch; the top level holds declarations only",
-          "statement must be inside a scene or branch; the top level holds declarations only",
           "Expected <eof>, got 'end'"
         ],
         {
-          "first": "5"
+          "first": "5",
+          "last": "6"
         }
       ],
       [

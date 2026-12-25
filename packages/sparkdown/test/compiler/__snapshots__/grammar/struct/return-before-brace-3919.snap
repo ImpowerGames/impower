@@ -61,22 +61,17 @@ sparkdown [0..147]
  │   │       │   │   │       └─ LuauVariableAssignment_end 32
  │   │       │   │   └─ LuauPropertyDefinition_end 32
  │   │       │   ├─ Newline [32..33]: "\n"
- │   │       │   └─ LuauReturnStatement [33..42]
- │   │       │       ├─ LuauReturnStatement_begin [33..41]
- │   │       │       │   ├─ LuauReturnStatement_begin_c1 [33..35]
- │   │       │       │   │   └─ OptionalWhitespace [33..35]: "  "
- │   │       │       │   ├─ LuauReturnStatement_begin_c2 [35..41]
- │   │       │       │   │   └─ LuauControlKeyword [35..41]: "return"
- │   │       │       │   └─ LuauReturnStatement_begin_c3 41
- │   │       │       │       └─ LuauReturnStatement_begin_c3 41
- │   │       │       │           └─ OptionalWhitespace 41
- │   │       │       ├─ LuauReturnStatement_content [41..42]
- │   │       │       │   └─ LuauReturnLineBreak [41..42]
- │   │       │       │       ├─ LuauReturnLineBreak_begin 41
- │   │       │       │       ├─ LuauReturnLineBreak_content [41..42]
- │   │       │       │       │   └─ Newline [41..42]: "\n"
- │   │       │       │       └─ LuauReturnLineBreak_end 42
- │   │       │       └─ LuauReturnStatement_end 42
+ │   │       │   ├─ LuauReturnStatement [33..41]
+ │   │       │   │   ├─ LuauReturnStatement_begin [33..41]
+ │   │       │   │   │   ├─ LuauReturnStatement_begin_c1 [33..35]
+ │   │       │   │   │   │   └─ OptionalWhitespace [33..35]: "  "
+ │   │       │   │   │   ├─ LuauReturnStatement_begin_c2 [35..41]
+ │   │       │   │   │   │   └─ LuauControlKeyword [35..41]: "return"
+ │   │       │   │   │   └─ LuauReturnStatement_begin_c3 41
+ │   │       │   │   │       └─ LuauReturnStatement_begin_c3 41
+ │   │       │   │   │           └─ OptionalWhitespace 41
+ │   │       │   │   └─ LuauReturnStatement_end 41
+ │   │       │   └─ Newline [41..42]: "\n"
  │   │       └─ LuauDefineBody_end [42..43]
  │   │           └─ LuauDefineBody_end_c1 [42..43]
  │   │               └─ LuauStructBlockClose [42..43]: "}"

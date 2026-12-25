@@ -21,6 +21,7 @@ import { setStructField } from "../../../program/StructDefinition";
 import { amendKeywordNode } from "../../syntax/amendSyntax";
 import { writtenKeyNode } from "../../syntax/declarations";
 import {
+  compoundOperator,
   defineBody,
   defineHeader,
   defineKindNode,
@@ -42,7 +43,9 @@ import { localsReadByProperty, storeDefineProperty } from "../define/defineLocal
 import { lowerDefineMethod } from "../define/defineMethods";
 import {
   fieldTextOf,
+  propertyEnd,
   readPropertyDefinition,
+  reportCompoundAssignment,
   reportDefineProperty,
   reportDefineStatement,
   reportStoryTextDirectives,
@@ -138,6 +141,11 @@ function readDefineProperty(
 ): { property: DefineProperty | null; end: number | null } {
   if (reports && reportUnvaluedProperty(child, ctx)) return { property: null, end: null };
   const valuesOf = propertyValuesOf(child, ctx);
+  const compound = compoundOperator(child, (from, to) => ctx.read(from, to));
+  if (compound) {
+    if (reports) reportCompoundAssignment(child, compound, ctx);
+    return { property: null, end: propertyEnd(child, valuesOf()) };
+  }
   const errors: SourceMetadata[] = [];
   const readEnd = reports ? reportDefineProperty(child, ctx, structureErrors, valuesOf, errors) : null;
   const property = hasName
