@@ -1923,49 +1923,6 @@ function isDefineTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return metatableMap(v as AbstractValue)?.get(DEFINE_MARKER) != null;
 }
 
-function displacedTypeRoot(
-  story: any,
-  parentName: string,
-  flat: ObjectValue,
-): ObjectValue | null {
-  const flatMeta = metatableMap(flat);
-  const flatParent = flatMeta?.get(DEFINE_PARENT_MARKER);
-  if (flatParent == null || coerceString(flatParent) === "") {
-    return null;
-  }
-  const displaced = story.state.variablesState.GetVariableWithName(
-    `$${parentName}_${parentName}`,
-  ) as AbstractValue | null;
-  if (!(displaced instanceof ObjectValue)) {
-    return null;
-  }
-  const rootMeta = metatableMap(displaced);
-  if (
-    coerceString(rootMeta?.get(DEFINE_MARKER) ?? null) !== parentName ||
-    rootMeta?.get(DEFINE_PARENT_MARKER) != null
-  ) {
-    return null;
-  }
-  return displaced;
-}
-
-function resolveParentType(
-  story: any,
-  parentName: string,
-  flat: ObjectValue,
-): ObjectValue {
-  const displaced = displacedTypeRoot(story, parentName, flat);
-  if (!displaced) {
-    return flat;
-  }
-  const rootMeta = metatableMap(displaced);
-  if (rootMeta && !rootMeta.has("__index")) {
-    writtenIn(story)(displaced.metatable);
-    rootMeta.set("__index", flat);
-  }
-  return displaced;
-}
-
 type Written = (table: ObjectValue | null | undefined) => void;
 const writtenIn =
   (story: any): Written =>
@@ -2131,8 +2088,7 @@ function typeTableNamed(story: any, name: string): ObjectValue | null {
   const flat = story.state.variablesState.GetVariableWithName(
     name,
   ) as AbstractValue | null;
-  if (!isDefineTable(flat)) return null;
-  return displacedTypeRoot(story, name, flat) ?? flat;
+  return isDefineTable(flat) ? flat : null;
 }
 
 function configParentIn(
@@ -2210,19 +2166,14 @@ function rootTableFor(
   name: string,
   table: ObjectValue,
 ): ObjectValue | null {
-  for (const key of [name, `$${name}_${name}`]) {
-    const held = story.state.variablesState.GetVariableWithName(
-      key,
-    ) as AbstractValue | null;
-    if (
-      held instanceof ObjectValue &&
-      held !== table &&
-      isRootTypeTable(held, name)
-    ) {
-      return held;
-    }
-  }
-  return null;
+  const held = story.state.variablesState.GetVariableWithName(
+    name,
+  ) as AbstractValue | null;
+  return held instanceof ObjectValue &&
+    held !== table &&
+    isRootTypeTable(held, name)
+    ? held
+    : null;
 }
 
 const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
@@ -4166,7 +4117,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         kindName,
       ) as AbstractValue | null;
       if (existing instanceof ObjectValue) {
-        kind = resolveParentType(story, kindName, existing);
+        kind = existing;
       } else {
         kind = new ObjectValue(new Map<string, AbstractValue>());
         const kmt = new Map<string, AbstractValue>();
@@ -4220,7 +4171,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     ) as AbstractValue | null;
     let typeTable: ObjectValue;
     if (existing instanceof ObjectValue) {
-      typeTable = resolveParentType(story, typeName, existing);
+      typeTable = existing;
     } else {
       typeTable = new ObjectValue(new Map<string, AbstractValue>());
       const tmt = new Map<string, AbstractValue>();
