@@ -1,5 +1,5 @@
 import { KIND_DEFAULTS } from "../../../../../compiler/syntax/amendSyntax";
-import { initialReads, type InitialReads, type Target } from "./InitialReads";
+import { initialReads, type Target } from "./InitialReads";
 import type { VariableAssignment } from "./VariableAssignment";
 
 type BlocksByMember = Map<string | null, VariableAssignment[]>;
@@ -24,12 +24,10 @@ function addTo(blocks: BlocksByMember, member: string | null, block: VariableAss
 
 export class DeclaredBlocks {
   private readonly _kinds = new Map<string, KindBlocks>();
-  private readonly _runsScript = new Map<VariableAssignment, boolean>();
 
   constructor(
     readonly all: readonly VariableAssignment[],
-    private readonly _stores: ReadonlyMap<string, VariableAssignment>,
-    private readonly _isScriptName: (name: string) => boolean,
+    readonly stores: ReadonlyMap<string, VariableAssignment>,
   ) {
     for (const block of all) {
       const { kind, member } = targetOf(block);
@@ -42,6 +40,11 @@ export class DeclaredBlocks {
   definitionsOf(kind: string, member: string | null = null): readonly VariableAssignment[] {
     const definitionsOf = this._kinds.get(kind)?.definitionsOf;
     return [...(definitionsOf?.get(null) ?? []), ...((member && definitionsOf?.get(member)) || [])];
+  }
+
+  firstDefinitionOfSame(block: VariableAssignment): VariableAssignment {
+    const { kind, member } = targetOf(block);
+    return this._kinds.get(kind)?.definitionsOf.get(member)?.[0] ?? block;
   }
 
   builtOnBy(block: VariableAssignment): readonly VariableAssignment[] {
@@ -58,23 +61,7 @@ export class DeclaredBlocks {
     return [...definitions, ...this.lineageOf(kind, member).flatMap((name) => amendmentsOf.get(name) ?? [])];
   }
 
-  reachedFrom(reads: InitialReads): ReadonlySet<VariableAssignment> {
-    const reached = new Set<VariableAssignment>();
-    const readers = [reads];
-    for (let reader = readers.pop(); reader; reader = readers.pop()) {
-      for (const { name, member } of reader.references) {
-        const store = this._stores.get(name);
-        for (const declaration of [...(store ? [store] : []), ...this.blocksRead(name, member)]) {
-          if (reached.has(declaration)) continue;
-          reached.add(declaration);
-          readers.push(initialReads(declaration));
-        }
-      }
-    }
-    return reached;
-  }
-
-  private blocksRead(kind: string, member: string | null | undefined): readonly VariableAssignment[] {
+  blocksRead(kind: string, member: string | null | undefined): readonly VariableAssignment[] {
     const blocks = this._kinds.get(kind);
     if (!blocks) return [];
     if (member === undefined) return blocks.all;
@@ -82,18 +69,6 @@ export class DeclaredBlocks {
       ...(blocks.definitionsOf.get(name) ?? []),
       ...(blocks.amendmentsOf.get(name) ?? []),
     ]);
-  }
-
-  runsScript(declaration: VariableAssignment): boolean {
-    const known = this._runsScript.get(declaration);
-    if (known !== undefined) return known;
-    const reads = initialReads(declaration);
-    const runs =
-      reads.runsStoryCode ||
-      [...reads.calledLibraries].some(this._isScriptName) ||
-      (reads.makesInstances && [...this.reachedFrom(reads)].some((reached) => initialReads(reached).statesInit));
-    this._runsScript.set(declaration, runs);
-    return runs;
   }
 
   private lineageOf(kind: string, member: string | null): readonly (string | null)[] {
