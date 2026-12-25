@@ -19,7 +19,7 @@ interface NativeResult {
   context?: AnalysisCompletionContext; entries?: AnalysisCompletion[];
   checkedUnits?: number; reusedUnits?: number; parsedModules?: number; decodedUnits?: number;
 }
-const emptyTiming = (): AnalysisTiming => ({ initializationMs: 0, checkingMs: 0, encodingMs: 0, transferMs: 0, totalMs: 0, inputBytes: 0, outputBytes: 0, linearMemoryBytes: 0 });
+const emptyTiming = (): AnalysisTiming => ({ initializationMs: 0, conversionMs: 0, checkingMs: 0, encodingMs: 0, transferMs: 0, totalMs: 0, inputBytes: 0, outputBytes: 0, linearMemoryBytes: 0 });
 const sourceMetadata = new WeakMap<object, { bytes: number; lines: string[] }>();
 function metadata(d: { source: string }) {
   let info = sourceMetadata.get(d);
@@ -143,7 +143,7 @@ class WasmProject implements AnalysisProject {
       try {
         const parsed = JSON.parse(message.body);
         if (parsed.status !== "ok") { this.failed = true; this.forgetChecks(); }
-        pending.resolve({ ...parsed, timings: { initializationMs: message.initializationMs, checkingMs: message.checkingMs,
+        pending.resolve({ ...parsed, timings: { initializationMs: message.initializationMs, conversionMs: 0, checkingMs: message.checkingMs,
           encodingMs: message.encodingMs, transferMs: Math.max(0, totalMs - message.workerMs), totalMs,
           inputBytes: message.inputBytes, outputBytes: message.outputBytes, linearMemoryBytes: message.linearMemoryBytes } });
       } catch (error) {
@@ -175,7 +175,9 @@ class WasmProject implements AnalysisProject {
     return hydrated;
   }
   async update(update: AnalysisUpdate, options?: AnalysisRequest): Promise<AnalysisOutcome> {
+    const converting = performance.now();
     const captured = captureUnits(update);
+    const conversionMs = performance.now() - converting;
     update = { ...update, documents: update.documents?.map(d => ({ ...d })), definitions: update.definitions?.map(d => ({ ...d })),
       removeDocuments: update.removeDocuments?.slice(), removeDefinitions: update.removeDefinitions?.slice(), configuration: update.configuration ? { ...update.configuration } : undefined, units: undefined, unitContexts: undefined, removeUnits: undefined, programNames: undefined, definitionShapes: undefined };
     return this.enqueue(async () => {
@@ -214,6 +216,7 @@ class WasmProject implements AnalysisProject {
       if (r.status === "ok") { this.documents = documents; this.definitions = definitions; this.units = units; this.projectVersion = update.projectVersion; }
       else this.failed = true;
       const result = this.outcome(r, new Map(), definitions);
+      result.timings.conversionMs = conversionMs;
       result.timings.totalMs = performance.now() - start;
       return result;
     });

@@ -328,7 +328,7 @@ export const fieldTextOf = (ctx: LowerContext): FieldText => ({
   lineOf: (pos) => ctx.lineNumber(pos),
 });
 
-function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boolean, form: FieldForm, ctx: LowerContext): string {
+function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, mayHoldList: boolean, form: FieldForm, ctx: LowerContext): string {
   const { mistake, keyFrom, key } = field;
   if (mistake.kind === "colon" && form !== "block") return FIELD_COLON;
   const written = ctx.read(keyFrom, key.to).trim();
@@ -340,7 +340,7 @@ function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boo
       ? `${later} A key and its \`${opener}\` go on one line.`
       : `${later} Write \`${opener === "=" ? `${written} = …` : `${written} { … }`}\` with the \`${opener}\` on the line of its key.`;
   }
-  const maybeEntries = inBlock && mistake.kind === "unassigned" && mistake.valueIsName;
+  const maybeEntries = mayHoldList && mistake.kind === "unassigned" && mistake.valueIsName;
   if (form === "unknown") {
     const bare = `Nothing is set here, because \`${written}\` has neither an \`=\` nor a \`{ … }\` after it.`;
     return maybeEntries ? `${bare} If these are two list entries, put \`,\` between them.` : bare;
@@ -351,7 +351,7 @@ function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boo
 
 function reportUnassignedField(
   field: UnassignedField<SyntaxNode>,
-  inBlock: boolean,
+  mayHoldList: boolean,
   accepted: boolean,
   form: FieldForm,
   ctx: LowerContext,
@@ -360,7 +360,7 @@ function reportUnassignedField(
   const written = lineTextSpan(keyFrom, mistake.kind === "split" ? key.to : last.to, ctx) ?? key;
   const { from, to } = mistake.kind === "colon" && form !== "block" ? mistake.colon : written;
   ctx.diagnostics?.push({
-    message: unassignedFieldMessage(field, inBlock, form, ctx),
+    message: unassignedFieldMessage(field, mayHoldList, form, ctx),
     ...(accepted ? { code: IGNORED_STATEMENT_CODE } : {}),
     severity: accepted ? ErrorType.Warning : ErrorType.Error,
     source: makeSource(from, to, ctx),
@@ -386,8 +386,13 @@ export function reportUnassignedBodyField(
   if (!accepted || structureErrors.length === 0) reportUnassignedField(field, false, accepted, form, ctx);
 }
 
-export function reportUnassignedBlockField(field: UnassignedField<SyntaxNode>, ctx: LowerContext, form: FieldForm = "either"): void {
-  reportUnassignedField(field, true, false, form, ctx);
+export function reportUnassignedBlockField(
+  field: UnassignedField<SyntaxNode>,
+  ctx: LowerContext,
+  form: FieldForm = "either",
+  mayHoldList = true,
+): void {
+  reportUnassignedField(field, mayHoldList, false, form, ctx);
 }
 
 function reportIgnoredStatement(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext): void {

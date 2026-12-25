@@ -50,6 +50,7 @@ export interface AnalysisStats {
   checkedUnits: number;
   reusedUnits: number;
   parsedModules: number;
+  readMs: number;
   update: AnalysisTiming | undefined;
   check: AnalysisTiming | undefined;
 }
@@ -178,8 +179,10 @@ export class SparkdownAnalysis {
   ): Promise<SparkdownAnalysisResult> {
     const ticket = ++this.requested;
     const names = [...new Set(programNames)].sort();
+    const reading = performance.now();
     const read = documents.map(readDocument);
     const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions) : new Map<string, string>();
+    const readMs = performance.now() - reading;
     return this.enqueue(async () => {
       const superseded = () => ticket !== this.requested;
       const stats: AnalysisStats = {
@@ -189,6 +192,7 @@ export class SparkdownAnalysis {
         checkedUnits: 0,
         reusedUnits: 0,
         parsedModules: 0,
+        readMs,
         update: undefined,
         check: undefined,
       };
