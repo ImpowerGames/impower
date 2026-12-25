@@ -62,6 +62,45 @@ scene start
 end
 `;
 
+const PLAIN = `define config.ui {
+  layouts_initial = { "textbox" }
+}
+
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+define style.frame {
+  width = "40em"
+  transition = "layout 0.2s"
+  (@showing(action)) { width = "30em" }
+}
+
+define style.action {
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+scene start
+  SAM: Hello there.
+  They leave.
+  SAM: Back again.
+  They go.
+end
+`;
+
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) => (m?.method === "ui/batch" && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m]));
 
@@ -145,7 +184,11 @@ async function player(source = SOURCE) {
     coordinator = new Coordinator(h.game, beat);
     await pump();
   };
-  return { h, pump, line, report, answer };
+  const click = async () => {
+    coordinator!.onMessage({ jsonrpc: "2.0", method: "event", params: { type: "pointerdown", button: 0 } } as any);
+    await pump();
+  };
+  return { h, pump, line, click, report, answer };
 }
 
 type Player = Awaited<ReturnType<typeof player>>;
@@ -178,5 +221,55 @@ describe("the batch that changes what a style may choose carries the writes for 
     await p.pump();
     expect(requestsIn(p.h.messages, "ui/write-image").filter((m) => m.params.target === "box")).toEqual([]);
     expect(requestsIn(p.h.messages, "ui/style-images")).toEqual([]);
+  });
+
+  test("a save taken before the page reports a line's choice loads and takes the picture the loaded page names", async () => {
+    const p = await player();
+    const box = await shownFirst(p);
+    await p.line();
+    expect(bendsIn(p.h.messages)).toHaveLength(1);
+
+    const checkpoint = p.h.game.save();
+    expect(shownBy(recordOf(p.h, box, JSON.parse(checkpoint).modules.ui))).toBe(SPEECH);
+
+    const loaded = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, assets: ASSETS, loadCheckpoint: checkpoint });
+    await loaded.ready;
+    await flushMicrotasks(20);
+    const [again] = idsOf(loaded, "box");
+    loaded.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: again, image: ACTION } } as any);
+    await flushMicrotasks(20);
+    expect(shownBy(recordOf(loaded, again!))).toBe(ACTION);
+    expect(requestsIn(loaded.messages, "ui/write-image").findLast((m) => m.params.target === "box").params.instant).toBe(true);
+  });
+
+  test("a line whose choice the page never reports leaves the next line's choice alone", async () => {
+    const p = await player();
+    const box = await shownFirst(p);
+    await p.line();
+    const [silent] = bendsIn(p.h.messages);
+    await p.click();
+    expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
+
+    await p.line();
+    const [next] = bendsIn(p.h.messages);
+    expect(next!.message.params.bend).not.toBe(silent!.message.params.bend);
+    p.report({ element: box, image: ACTION, played: true, bend: next!.message.params.bend });
+    await p.pump();
+    expect(shownBy(recordOf(p.h, box))).toBe(ACTION);
+    expect(shownBy(recordOf(p.h, box, JSON.parse(p.h.game.save()).modules.ui))).toBe(ACTION);
+  });
+
+  test("a game whose styles name no picture sends no bend and no choice", async () => {
+    const p = await player(PLAIN);
+    const sent: any[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      await p.line();
+      sent.push(...p.h.messages);
+    }
+    expect(requestsIn(sent, "ui/layout").length).toBeGreaterThan(0);
+    expect(requestsIn(sent, "ui/presence").length).toBeGreaterThan(0);
+    expect(requestsIn(sent, "ui/presence").filter((m) => "bend" in m.params)).toEqual([]);
+    expect(requestsIn(sent, "ui/style-bends")).toEqual([]);
+    expect(requestsIn(sent, "ui/style-images")).toEqual([]);
   });
 });

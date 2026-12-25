@@ -225,7 +225,6 @@ async function preview(line: number) {
 }
 
 (window as unknown as { styleBendProbe: unknown }).styleBendProbe = {
-  booted: () => booted,
   boot,
   rest,
   click,
