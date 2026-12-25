@@ -93,6 +93,20 @@ describe("a synth's override and replace blocks are checked as its define is", (
     }
   });
 
+  test("a block that is applied again after a call is checked with the value it sets last", () => {
+    const text = `function spoil(t)
+  _G["attack"] = "slow"
+  return t.volume
+end
+store attack = 0.1
+${defined}store done = spoil(synth.a)
+override synth.a {
+  envelope = { attack = attack }
+}
+`;
+    expect(compile(text)).toEqual([`14: ${slow}`]);
+  });
+
   test("a named synth's override in another script is reported in that script", () => {
     const { program } = compilerOf(defined, 'override synth.a {\n  envelope = { attack = "slow" }\n}\n').compile({
       textDocument: { uri: URI },
