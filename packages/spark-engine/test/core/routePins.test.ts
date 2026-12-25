@@ -797,6 +797,49 @@ describe("a pin on an option in a block of its menu", () => {
     ]);
   }, 120_000);
 
+  test.each([
+    [
+      "a nested `if`",
+      faithfulBudget.nodes,
+      ["if no then", "  * [Horse.]", "    done", "  if no then", "    * [Goat.]", "  end", "end"],
+      ["no", "no", "Goat."],
+    ],
+    [
+      "a nested `if`",
+      0,
+      ["if no then", "  * [Horse.]", "    done", "  if no then", "    * [Goat.]", "  end", "end"],
+      ["no", "no", "Goat."],
+    ],
+    [
+      "an `if` after a plain option",
+      0,
+      ["* [Horse.]", "  done", "if no then", "  * [Goat.]", "end"],
+      ["no", "Goat."],
+    ],
+  ])("is followed after a pin that cannot reach the line, in %s, with %d search nodes", (_, planned, menu, expected) => {
+    const nodes = faithfulBudget.nodes;
+    faithfulBudget.nodes = planned;
+    try {
+      const lines = [
+        "store no = false",
+        "scene start",
+        "  choose",
+        "    + [Stay.]",
+        ...indent(menu, "    "),
+        "  end",
+        "  After.",
+        "end",
+        "",
+      ];
+      const lineOf = (text: string) => lines.findIndex((line) => line.includes(text)) + 1;
+      const pins = [pin(lineOf("[Horse.]")), pin(lineOf("[Goat.]"))];
+      const { route } = preview(lines, lineOf("After."), pins);
+      expect(route.decisions.map((d) => d.text.trim())).toEqual(expected);
+    } finally {
+      faithfulBudget.nodes = nodes;
+    }
+  }, 120_000);
+
   test("is forced on a second visit, once the first took the menu's other pin", () => {
     const lines = [
       "store no = false",

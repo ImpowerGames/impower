@@ -403,7 +403,9 @@ const handleFallbackDecision = (
     states.settle(forkState);
     return "terminal";
   }
-  const due = dueGatesAt(pinned, site, stop.raised, () => ctx.node.choices);
+  const due = dueGatesAt(pinned, site, [], () => ctx.node.choices).filter(
+    ({ source }) => !stop.raised.some((option) => String(option) === source),
+  );
   const at = ctx.followed.decisions.length;
   const gates = [
     ...ctx.node.gates,
