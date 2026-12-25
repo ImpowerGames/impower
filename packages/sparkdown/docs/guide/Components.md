@@ -132,7 +132,7 @@ layout sheet {
 ## 4.4 Classes, props and events on a use
 
 The element a component's body is made of is its **outer element**: the `box`
-in the `card` above. It always carries the component's name as a class, so
+in the `card` above. It carries the component's name as a class, so
 `style.card` styles every card and the body doesn't repeat the name.
 
 Classes, `#props` and `@events` written where you use a component go to its
@@ -179,8 +179,10 @@ another component, what the use says goes on to that component's outer element.
 
 A body with **several** elements side by side gives each of them the name and
 the use's classes, but a prop or an event has no single element to go to. It is
-not applied, and the editor warns where it is written. The same happens when the
-body is only a `slot`. Wrap the body in one element to fix either:
+not applied, and the editor warns where it is written. A body that is only a
+`slot` has no outer element at all: its props and events get the same warning,
+and there is nothing to carry the name or the classes either. Wrap the body in
+one element to fix either:
 
 ```sparkdown
 component labelled_bar(label, value) {
@@ -192,7 +194,7 @@ component labelled_bar(label, value) {
 ```
 
 Quoted text after a component's name isn't shown, and the editor warns about it.
-Text is an argument like any other, so pass it in parentheses: `tile("Map")`,
-not `tile "Map"`.
+Text is an argument like any other, so pass it in parentheses, straight after
+the name and before any class: `tile("Bag").wide`, not `tile.wide "Bag"`.
 
 Next up: [Interactive Widgets](./Widgets.md) — controls the player can operate.

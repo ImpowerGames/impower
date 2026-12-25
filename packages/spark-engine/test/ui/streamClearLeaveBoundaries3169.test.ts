@@ -96,7 +96,7 @@ const writes = (h: Harness, id: string) =>
     .map((m) => m.params.instructions.map((i: any) => i.text).join(""));
 
 const bubbleIds = (h: Harness, variant: string) =>
-  wire(h.messages).filter((m) => m?.method === "ui/create" && m.params.name === "dialogue bubble " + variant)
+  wire(h.messages).filter((m) => m?.method === "ui/create" && m.params.name === `dialogue bubble ${variant} incoming`)
     .map((m) => m.params.element as string);
 
 const page = (h: Harness) => {

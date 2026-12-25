@@ -18,10 +18,11 @@ const UNREACHED: Readonly<Record<Exclude<OuterReach, "one">, (name: string) => s
 export const notApplied = (written: string, name: string, reach: Exclude<OuterReach, "one">): string =>
   `\`${written}\` is not applied: ${UNREACHED[reach](name)}`;
 
-export const textNotShown = (name: string, takesParams: boolean): string =>
-  takesParams
-    ? `Quoted text written on \`${name}\` is not shown. Pass it in parentheses: \`${name}("…")\`.`
-    : `Quoted text written on \`${name}\` is not shown. Give the component a parameter, as in \`component ${name}(label)\`, and pass the text in parentheses: \`${name}("…")\`.`;
+export const textNotShown = ({ tag, classes }: ElementNode, takesParams: boolean): string => {
+  const parameter = takesParams ? "" : `Give the component a parameter, as in \`component ${tag}(label)\`. `;
+  const written = [`${tag}("…")`, ...classes].join(".");
+  return `Quoted text written on \`${tag}\` is not shown. ${parameter}Pass it in parentheses straight after the name: \`${written}\`.`;
+};
 
 const useWarnings = (
   use: ElementNode,
@@ -31,7 +32,7 @@ const useWarnings = (
   const warnings: ComponentUseWarning[] = [];
   const text = use.content?.[0];
   if (text) {
-    warnings.push({ at: text, code: "component-use", message: textNotShown(use.tag, (component.params ?? []).length > 0) });
+    warnings.push({ at: text, code: "component-use", message: textNotShown(use, (component.params ?? []).length > 0) });
   }
   const { reach } = outerElements(component, components ?? {});
   if (reach !== "one") {

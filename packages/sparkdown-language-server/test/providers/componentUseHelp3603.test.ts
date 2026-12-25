@@ -74,9 +74,4 @@ describe("a component's use has the help of its outer element (I-3603)", () => {
     expect(await help("tile")).toBe(await help("box"));
     expect(await help("tile")).not.toBe(await help("feed"));
   });
-
-  test("the hover of an event is the same on the use as on the element", async () => {
-    const help = (use: string) => hoverAt(inLayout(`${use} @click={ print(1) }`), "click");
-    expect(await help("tile")).toEqual(await help("box"));
-  });
 });

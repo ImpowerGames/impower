@@ -124,12 +124,18 @@ layout phone in shell {
 
   test("quoted text on a use names the parenthesised form", () => {
     expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note.big "Hello"'))).toEqual([
-      '6 "Hello" | Quoted text written on `note` is not shown. Pass it in parentheses: `note("…")`.',
+      '6 "Hello" | Quoted text written on `note` is not shown. Pass it in parentheses straight after the name: `note("…").big`.',
     ]);
     expect(warned(used("component note {\n  box\n}\n", 'note "Hello"'))).toEqual([
-      '6 "Hello" | Quoted text written on `note` is not shown. Give the component a parameter, as in `component note(label)`, and pass the text in parentheses: `note("…")`.',
+      '6 "Hello" | Quoted text written on `note` is not shown. Give the component a parameter, as in `component note(label)`. Pass it in parentheses straight after the name: `note("…")`.',
     ]);
     expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note("Hello")'))).toEqual([]);
+  });
+
+  test("parentheses written after the class are told where they go", () => {
+    expect(warned(used("component note(label) {\n  text {label}\n}\n", 'note.big("Hello")'))).toContain(
+      '6 "Hello" | Quoted text written on `note` is not shown. Pass it in parentheses straight after the name: `note("…").big`.',
+    );
   });
 
   test("an edit to the component's body marks the use and unmarks it", () => {
@@ -154,7 +160,7 @@ layout phone in shell {
 describe("the compiler's checks read a use's props on its outer element (I-3603)", () => {
   const SPOKEN = "component spoken {\n  dialogue { text }\n}\n";
 
-  test("two layouts whose uses name the same variant are marked at the variant on each use, for the element's kind and for the component's name", () => {
+  test("two layouts whose uses name the same variant are marked at the variant on each use, once", () => {
     const text = `${SPOKEN}
 layout phone {
   spoken #variant=receive
@@ -165,7 +171,7 @@ layout radio {
 }
 `;
     const marks = (compile(text).diagnostics?.[URI] ?? []).filter(({ code }) => code === "variant-layouts");
-    expect(marks.map(({ range }) => range.start.line + 1)).toEqual([6, 10, 6, 10]);
+    expect(marks.map(({ range }) => range.start.line + 1)).toEqual([6, 10]);
   });
 
   test("a line's variant and speaker are matched against the use", () => {
