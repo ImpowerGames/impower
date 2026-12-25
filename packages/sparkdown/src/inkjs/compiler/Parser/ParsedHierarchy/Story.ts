@@ -357,13 +357,21 @@ export class Story extends FlowBase {
 
   public ReadsGlobalField(name: string, field: string): boolean {
     if (name === GLOBALS_TABLE_NAME) return true;
-    if (this.variableDeclarations.has(`$${name}_${field}`)) return false;
+    if (this.DeclaresDefinition(name, field)) return false;
     const declaration = this.variableDeclarations.get(name);
     if (declaration?.isPreludeDeclaration || this.builtinGlobalNames.has(name)) {
       return this.WritesBuiltinField(name, field);
     }
     if (declaration?.isDefineDeclaration) return !!declaration.expression && !isFileAssetType(name);
     return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
+  }
+
+  private DeclaresDefinition(kind: string, name: string): boolean {
+    const joined = `$${kind}_${name}`;
+    return [joined, `$${kind}_${joined}`].some((key) => {
+      const definition = this.variableDeclarations.get(key)?.structDefinition;
+      return definition?.type?.name === kind && definition.name?.name === name;
+    });
   }
 
   private WritesBuiltinField(name: string, field: string): boolean {

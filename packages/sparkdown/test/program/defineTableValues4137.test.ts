@@ -185,6 +185,20 @@ describe("a dotted name whose first word is a global of the script", () => {
     expect(startingValue(program)).toEqual({ slot: 3, more: { $type: "game", $name: "loading" } });
   });
 
+  test("reads the global's field beside a definition whose kind and name join to the same letters", (context) => {
+    const lines = ["store cfg = { size_big = 7 }", "define cfg_size { }", "define cfg_size.big { }", ROBOT, "define robot.rob { n = { size = cfg.size_big, big = cfg_size.big } }"];
+    expect(published(lines)).toEqual({ n: { big: { $type: "cfg_size", $name: "big" } } });
+    expect(play([...lines, ...scene("{robot.rob.n.size}")], context)).toEqual(got("7"));
+  });
+
+  test.each([
+    ["cfg_size.big", "cfg.size_big"],
+    ["cfg.size_big", "cfg_size.big"],
+  ])("both definitions that join to the same letters stay references, `%s` first", (first, second) => {
+    const lines = ["define cfg { size_big = 7 }", "define cfg_size { big = 7 }", `define ${first} { }`, `define ${second} { }`, ROBOT, "define robot.rob { n = { a = cfg.size_big, b = cfg_size.big } }"];
+    expect(published(lines)).toEqual({ n: { a: { $type: "cfg", $name: "size_big" }, b: { $type: "cfg_size", $name: "big" } } });
+  });
+
   test("is not published as a reference", () => {
     const lines = (value: string) => [...BEFORE, ROBOT, `define robot.rob { ${value} }`];
     expect(published(lines("n = cfg.size"))).toEqual({});
@@ -316,6 +330,33 @@ describe("what an edit elsewhere in the script changes", () => {
     expect(second).toEqual(cold(base + added));
     expect(second).not.toEqual(first);
     expect(edit(added, "")).toEqual(first);
+  });
+
+  test("follows a definition that joins to the letters of another being added and removed", () => {
+    const base = script([
+      "define cfg { size_big = 7 }",
+      "define cfg_size { }",
+      "define cfg_size.big { }",
+      ROBOT,
+      "define robot.rob { n = { size = cfg.size_big, slot = cfg_size.big } }",
+      ...scene("it"),
+    ]);
+    const added = "define cfg.size_big { }";
+    const session = programCompiler({ [MAIN_URI]: base });
+    const first = view(session.compile());
+    const line = base.split("\n").length - 1;
+    const edit = (version: number, before: string, text: string) => {
+      session.compiler.updateDocument({
+        textDocument: { uri: MAIN_URI, version },
+        contentChanges: [{ range: { start: { line, character: 0 }, end: { line, character: before.length } }, text }],
+      } as never);
+      return view(session.compile());
+    };
+    const second = edit(2, "", added);
+    expect(second).toEqual(cold(base + added));
+    expect(second.context.n.size).toEqual({ $type: "cfg", $name: "size_big" });
+    expect(first.context.n).toEqual({ slot: { $type: "cfg_size", $name: "big" } });
+    expect(edit(3, added, "")).toEqual(first);
   });
 
   test("follows a changed built-in definition gaining and losing the field", () => {
