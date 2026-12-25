@@ -82,6 +82,8 @@ describe("the hover on an `override` header shows what the script wrote for a ru
     ["the value of an `override` above the definition", `${override("price = v")}\n\n${define("price = 7")}`, ["price = v", "size = 2"]],
     ["a literal a later `override` writes", `${define("price = v")}\n\n${override("price = 9")}`, ["price = 9", "size = 2"]],
     ["the old value when an `override` writes `nil`", `${define("price = 7")}\n\n${override("price = nil")}`, ["price = 7", "size = 2"]],
+    ["the old value when an `override` writes `(nil)`", `${define("price = 7")}\n\n${override("price = (nil)")}`, ["price = 7", "size = 2"]],
+    ["a run-time value an `override` writes `nil` over", `${define("price = v")}\n\n${override("price = nil")}`, ["price = v", "size = 2"]],
     ["the default again after a `replace`", `${define("price = v")}\n\nreplace ware.other {\n  size = 4\n}`, ["price = 1", "size = 4"]],
     ["a value of the parent", "define ware.dad {\n  price = v\n}\n\ndefine ware.other as dad {\n}", ["price = v", "size = 2"]],
     ["a literal written over the parent's value", `define ware.dad {\n  price = v\n}\n\ndefine ware.other as dad {\n  price = 5\n}`, ["price = 5", "size = 2"]],
@@ -102,6 +104,16 @@ describe("the hover on an `override` header shows what the script wrote for a ru
     expect(await shown("override style.button {\n  background_color = tint\n}", "style.button")).toContain("background_color = tint");
     const timing = "timing {\n    duration = v\n    delay = 2\n  }";
     expect(await shown(`define animation.mine {\n  ${timing}\n}`, "animation.mine")).toContain(`${timing}${OVER}`);
+  });
+
+  it.each([
+    ["background_color", '["background-color"]'],
+    ['["background-color"]', "background_color"],
+  ])("reads `%s` and `%s` of a style as one property", async (first, second) => {
+    const style = (keyword: string, body: string) => `${keyword} style.mine {\n  ${body}\n}\n\n`;
+    const literal = await shown(style("define", `${first} = tint`) + style("override", `${second} = "blue"`), "style.mine");
+    expect(literal).toEqual([expect.stringMatching(/^background.color = "blue"$/)]);
+    expect(await shown(style("define", `${first} = "blue"`) + style("override", `${second} = tint`), "style.mine")).toEqual([`${second} = tint`]);
   });
 
   it("keeps the fields a file gives beside a run-time value", async () => {

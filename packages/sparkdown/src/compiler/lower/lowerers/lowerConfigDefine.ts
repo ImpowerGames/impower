@@ -61,6 +61,7 @@ export function lowerConfigDefine(
         value: known,
         table: field.value.kind === "table" && !Array.isArray(value),
         runtime: known !== value,
+        nil: field.written === "nil",
       },
     ];
   });

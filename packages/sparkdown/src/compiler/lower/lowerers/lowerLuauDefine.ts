@@ -16,6 +16,7 @@ import {
   DefineCellBinding,
   defineCellName,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineCellBinding";
+import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { setStructField } from "../../../program/StructDefinition";
 import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
@@ -302,6 +303,7 @@ const writtenValuesOf = (named: readonly DefineProperty[], ctx: LowerContext): W
         value,
         table: isMapTable(prop.expr),
         runtime: value === undefined || value === UNREAD_VALUE,
+        nil: prop.expr instanceof NullExpression,
       },
     ];
   });

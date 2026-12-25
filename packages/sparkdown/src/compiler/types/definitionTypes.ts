@@ -32,6 +32,7 @@ export interface WrittenValue {
   value: unknown;
   table?: boolean;
   runtime?: boolean;
+  nil?: boolean;
 }
 
 export interface WrittenValues {

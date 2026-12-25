@@ -1,6 +1,6 @@
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { ContextVariable, getContextEntry, setContextEntry, type VariableLiterals } from "../syntax/contextEntries";
-import { isStructMap } from "../syntax/inheritDefaults";
+import { isStructMap, styleSpelling } from "../syntax/inheritDefaults";
 import type { WrittenValue, WrittenValues } from "../types/definitionTypes";
 
 type Tables = { [type: string]: { [name: string]: any } };
@@ -28,16 +28,19 @@ function writesByTarget(written: readonly WrittenValues[], literals: VariableLit
   return byTarget;
 }
 
-function lastWrites(writes: readonly Write[], builtin: (key: string) => unknown): Map<string, Write & { merged: boolean }> {
+const spellingOf = (type: string, key: string): string => (type === "style" && styleSpelling(key)) || key;
+
+function lastWrites(type: string, writes: readonly Write[], builtin: (key: string) => unknown): Map<string, Write & { merged: boolean }> {
   const last = new Map<string, Write & { merged: boolean }>();
   for (const write of writes) {
-    const before = last.get(write.key);
-    if (write.written === "nil") {
+    const spelling = spellingOf(type, write.key);
+    const before = last.get(spelling);
+    if (write.nil) {
       if (before) before.unknown = true;
       continue;
     }
     const merged = write.table === true && (before ? before.table === true : isStructMap(builtin(write.key)));
-    last.set(write.key, { ...write, merged, unknown: write.unknown || (merged && before?.unknown === true) });
+    last.set(spelling, { ...write, merged, unknown: write.unknown || (merged && before?.unknown === true) });
   }
   return last;
 }
@@ -58,8 +61,9 @@ export function runtimeLines(
       const writes = [...new Set([...chain, KIND_DEFAULTS])].reverse().flatMap((link) => byTarget.get(`${type}/${link}`) ?? []);
       const builtin = (key: string) =>
         getContextEntry(builtins, type, name)?.[key] ?? getContextEntry(builtins, type, KIND_DEFAULTS)?.[key];
-      const lines = [...lastWrites(writes, builtin)].flatMap(([key, { unknown, line, merged }]) =>
-        unknown ? [[key, `${line}${merged ? MERGED : ""}`]] : [],
+      const shown = Object.keys(context[type]![name]);
+      const lines = [...lastWrites(type, writes, builtin)].flatMap(([spelling, { key, unknown, line, merged }]) =>
+        unknown ? [[shown.find((other) => spellingOf(type, other) === spelling) ?? key, `${line}${merged ? MERGED : ""}`]] : [],
       );
       if (lines.length > 0) setContextEntry(found, type, name, Object.fromEntries(lines));
     }
