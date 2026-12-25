@@ -17,7 +17,7 @@ export interface AssetVideoEntry {
 export interface AssetFontEntry {
   readonly src?: unknown;
   readonly font_family?: unknown;
-  readonly font_weight?: string;
+  readonly font_weight?: string | number;
   readonly font_style?: string;
   readonly font_stretch?: string;
   readonly font_display?: string;
@@ -136,7 +136,7 @@ function buildFontAssetItem(
     kind: "font",
     src,
     family,
-    weight: font?.font_weight || undefined,
+    weight: font?.font_weight ? String(font.font_weight) : undefined,
     style: font?.font_style || undefined,
     stretch: font?.font_stretch || undefined,
     display: font?.font_display || undefined,
