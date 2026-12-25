@@ -68,6 +68,7 @@ import {
   asOneValue,
   lowerExpression,
   lowerExpressionFromNodes,
+  outsideStatements,
 } from "../expression/lowerExpression";
 import { reportReadingErrors, reportSyntaxErrors } from "../expression/lowerFunction";
 import { lower } from "../lower";
@@ -320,6 +321,15 @@ export function lowerArms(
   ctx: LowerContext,
   valued: ValuedArms | false = false,
   needsNames = false,
+): AlternatorArm[] {
+  return outsideStatements(ctx, () => armsIn(content, ctx, valued, needsNames));
+}
+
+function armsIn(
+  content: SyntaxNode | null,
+  ctx: LowerContext,
+  valued: ValuedArms | false,
+  needsNames: boolean,
 ): AlternatorArm[] {
   const arms: AlternatorArm[] = [];
   if (!content) return arms;

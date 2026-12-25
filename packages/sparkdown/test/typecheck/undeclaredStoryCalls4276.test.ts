@@ -125,6 +125,15 @@ describe("a call of a name nothing declares, on a code line", { timeout: LIMIT }
 
   test("is reported once in an alternator, whose arms the type checker does not read", async () => {
     expect(await found(scene("& local x = queue|{nowhere()}|2", "It is {x}."))).toEqual([missing("1:21")]);
+    const value = scene("& local x = (", "  queue", "  | local y = nowhere()", "    y", "  | if nowhere() then nowhere() end", "    repeat nowhere() until nowhere() 2", "  end", ")", "{x}");
+    expect(await found(value)).toEqual([missing("3:16"), missing("5:9"), missing("5:24"), missing("6:13"), missing("6:29")]);
+    const inFunction = lines("function f()", "  queue", "  | nowhere()", "  | local y = nowhere()", "  end", "end") + scene("& f()");
+    expect(await found(inFunction)).toEqual([missing("2:4"), missing("3:14")]);
+  });
+
+  test("is reported once on a code line in a story alternator's arm, where a name that may be found is not", async () => {
+    const text = scene("queue", "| & nowhere()", "| if nowhere() then", "    & local y = nowhere()", "  end", "| & local g = print", "  & g()", "  {g()}", "| & h = print", "  & h()", "end", "& nowhere()");
+    expect(await found(text)).toEqual([missing("2:6"), missing("3:7"), missing("4:18"), unknown("12:4")]);
   });
 });
 
@@ -189,6 +198,25 @@ describe("an edit", { timeout: LIMIT }, () => {
     edit(compiler, "nowhere = print", "return 1");
     expect(now()).toEqual([missing("4:9"), missing("4:22")]);
   });
+});
+
+test("an edit above them moves the reports of an arm, a choice, a divert and a layout as a fresh compile places them", { timeout: LIMIT }, () => {
+  const compiler = compilerOf(
+    scene("One.", "queue", "| & nowhere()", "| A {nowhere()}", "end", "choose", "  * if nowhere() then Buy {{nowhere}}", "    A.", "end", "-> other(nowhere())") +
+      lines("scene other(x)", "  {x}", "end", "layout shop {", '  text "{nowhere()}"', '  button "x" @click={ nowhere() }', "}"),
+  );
+  const before = reported(textOf(compiler), programOf(compiler));
+  expect(before).toEqual([missing("3:6"), missing("4:7"), missing("7:9"), missing("7:30"), missing("10:11"), missing("15:9"), missing("16:22")]);
+  const document = compiler.documents.get(MAIN)!;
+  const at = textOf(compiler).indexOf("One.");
+  compiler.updateDocument({
+    textDocument: { uri: MAIN, version: document.version + 1 },
+    contentChanges: [{ range: document.range(at, at), text: "Zero.\n  " }],
+  });
+  const text = textOf(compiler);
+  const after = reported(text, programOf(compiler));
+  expect(after).toEqual(reported(text, programOf(compilerOf(text))));
+  expect(after).toHaveLength(before.length);
 });
 
 describe("when the story plays", () => {
