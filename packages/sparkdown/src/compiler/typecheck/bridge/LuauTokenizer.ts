@@ -308,7 +308,11 @@ export class LuauTokenizer {
     if (UNREAD_TOKENS.has(name)) {
       const first = this.tokens.length;
       this.lex(from, to);
-      for (let i = first; i < this.tokens.length; i++) this.tokens[i]!.unread = true;
+      const strayInTable = name === "LuauStrayCloser" && node.parent?.name === "LuauTable_content";
+      for (let i = first; i < this.tokens.length; i++) {
+        this.tokens[i]!.unread = true;
+        if (strayInTable) this.tokens[i]!.strayInTable = true;
+      }
       return true;
     }
     if (isSparkdownExpression(node)) {

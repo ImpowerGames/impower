@@ -39,7 +39,11 @@ const raisedBy = (records: readonly StepRecord[]): DiagnosticRecord[] =>
   });
 
 export function runConformanceSource(fixtureSource: string, context: RecordingContext, layer: Layer = "luau"): RecordedConformanceResult {
-  const { story, program } = recordedStory(new Map([[MAIN_FILE, wrapConformanceSource(fixtureSource)]]), layer, context);
+  return runRecordedSource(wrapConformanceSource(fixtureSource), context, layer);
+}
+
+export function runRecordedSource(source: string, context: RecordingContext, layer: Layer): RecordedConformanceResult {
+  const { story, program } = recordedStory(new Map([[MAIN_FILE, source]]), layer, context);
   const { errorMessages, warningMessages } = compileMessages(program.program);
   story.onError = () => {};
   const output = story.ContinueMaximally();
