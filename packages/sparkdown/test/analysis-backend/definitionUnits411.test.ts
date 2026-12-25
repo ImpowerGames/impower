@@ -97,6 +97,20 @@ describe("a definition's annotations are one unit of the document (I-411)", () =
     expect(work(removed)).toEqual({ checked: 0, reused: 4, sent: 0 });
   });
 
+  test("an edited annotation of a store reaches the definition that assigns it", async () => {
+    const source =
+      '---\ntypecheck: strict\n---\nstore hp = 1\ndefine hero {\n  hurt: any = function()\n    hp = "none"\n  end\n}\n\nscene start\n  A coin.\nend\n';
+    const WRONG = "6:9-6:15 TypeMismatch: Expected this to be 'number', but got 'string'";
+    const session = await AnalysisSession.start(source);
+    sameAsFresh(session, await session.step());
+    expect(sameAsFresh(session, await session.edit("store hp = 1", "store hp: number = 1"))).toEqual([WRONG]);
+    expect(sameAsFresh(session, await session.edit("store hp: number = 1", "store hp: number | string = 1"))).toEqual([]);
+    expect(sameAsFresh(session, await session.edit("store hp: number | string = 1", "store hp: number = 1"))).toEqual([WRONG]);
+    const story = await session.edit("  A coin.", "  Two coins.");
+    expect(sameAsFresh(session, story)).toEqual([WRONG]);
+    expect(work(story).checked).toBe(0);
+  });
+
   test("definitions on one line keep each its own mismatch through an edit elsewhere", async () => {
     const pair = 'define a { hp: number = "x" } define b { mp: string = 1 }\ndefine c { hp = 1 } define d { mp: string = 1 }\n\nscene start\n  A coin.\nend\n';
     const session = await AnalysisSession.start(pair);

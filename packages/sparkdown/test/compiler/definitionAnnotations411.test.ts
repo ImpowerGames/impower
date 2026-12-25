@@ -1023,6 +1023,44 @@ describe("types in `override` and `replace` (I-411)", () => {
   });
 });
 
+describe("an annotated store in a definition (I-411)", () => {
+  const strict = (source: string) => problems(`---\ntypecheck: strict\n---\nstore hp: number = 1\n${source}`);
+  const hurt = (type: string, value: string) => define(`hurt: ${type} = function()`, `  hp = ${value}`, "end");
+
+  test.each([
+    ["a default that reads it", define("name: string = hp"), mismatch("5:17-5:19", "string", "number")],
+    ["a function that returns it", define("name: () -> string = function() return hp end"), mismatch("5:41-5:43", "string", "number")],
+    ["a function that assigns it", hurt("() -> ()", '"none"'), mismatch("6:9-6:15", "number", "string")],
+    ["a function typed `any` that assigns it", hurt("any", '"none"'), mismatch("6:9-6:15", "number", "string")],
+    [
+      "a function that assigns it, then returns it",
+      define("hurt: () -> string = function()", "  hp = 2", "  return hp", "end"),
+      mismatch("7:11-7:13", "string", "number"),
+    ],
+    [
+      "a function in an `override`",
+      `${define("hurt: any = 1")}override hero {\n  hurt: any = function()\n    hp = "none"\n  end\n}\n`,
+      mismatch("9:9-9:15", "number", "string"),
+    ],
+  ])("a value of the wrong type: %s", async (_, source, message) => {
+    expect(await strict(source)).toEqual([message]);
+  });
+
+  test("a definition in a function has its own mismatch beside the function's", async () => {
+    const source = `function _make()\n  hp = "low"\n  define foe { hurt: any = function() hp = "none" end }\nend\n`;
+    expect(await strict(source)).toEqual([mismatch("5:7-5:12", "number", "string"), mismatch("6:43-6:49", "number", "string")]);
+  });
+
+  test.each([
+    ["a default that reads it", define("size: number = hp")],
+    ["a function that returns it", define("size: () -> number = function() return hp end")],
+    ["a function that assigns it", hurt("() -> ()", "2")],
+    ["a function typed `any` that assigns it", hurt("any", "hp + 1")],
+  ])("a value of the right type is quiet: %s", async (_, source) => {
+    expect(await strict(source)).toEqual([]);
+  });
+});
+
 describe("modes (I-411)", () => {
   const WRONG = define("name: string = 5", "stats {", "  ...: number", '  str = "x"', "}");
   const CODE = "local count: number = \"x\"\n";
