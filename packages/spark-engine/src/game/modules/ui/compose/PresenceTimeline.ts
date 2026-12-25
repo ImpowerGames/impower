@@ -3,7 +3,7 @@ import { PRESENCE_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
 import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
 import { PresenceElementsMessage, type PresenceMotion } from "../classes/messages/PresenceElementsMessage";
-import type { StyleImageController } from "../media/StyleImageController";
+import type { StyleBends } from "../media/StyleBends";
 import type { StyleBend } from "../media/StyleImagePort";
 import { holdsContent, type ElementTree } from "../tree/ElementTree";
 import { PresenceRecords } from "../utils/presenceRecords";
@@ -72,10 +72,7 @@ export class PresenceTimeline {
   constructor(
     protected readonly _composer: PresenceComposer,
     protected readonly _motions: Pick<BeatMotions, "leaveHidden" | "own" | "settleBeat" | "settling" | "whileSettling">,
-    protected readonly _styleImages: Pick<
-      StyleImageController<BeatWait>,
-      "presenceBend" | "presenceImages" | "sampleStyleBend" | "settlePresenceBend"
-    >,
+    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "carried" | "ended" | "presence" | "settlePresence">,
     protected readonly _tree: Pick<ElementTree, "attached" | "findElements" | "inside" | "root" | "screenEdits">,
     protected readonly _port: PresencePort,
   ) {}
@@ -393,7 +390,7 @@ export class PresenceTimeline {
         return joined(groups.map((group) => this.present(group, presence, record, beat, owner)));
       }
     }
-    const bend = this._styleImages.presenceBend(elements, presence);
+    const bend = this._styleBends.presence(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
     for (const element of elements) {
       const returns = presence === "show" && this._returning.delete(element);
@@ -407,15 +404,12 @@ export class PresenceTimeline {
     if (bend && owner) {
       bend.number = owner.number;
     }
-    const starting = bend && presence === "show" && !motions.get(elements[0]!)?.arrival ? [...bend.elements].filter((element) => this._styleImages.presenceImages(element).has("initial") && !motions.get(element)?.returns) : [];
-    const initial = starting.length > 0 ? this._styleImages.sampleStyleBend(bend!, false, () => true, starting) : undefined;
-    const begun = () => {
+    const play = () => {
       const owned = elements.filter((element) => this._presence.holds(element, motions.get(element)));
       return owned.length === 0
         ? Promise.resolve(new Set<Element>())
         : this.emitPresence(owned, presence, motions, bend, !owner && !this._composer.composing && !bend);
     };
-    const play = initial ? () => initial.then(() => (bend!.settled ? new Set<Element>() : begun())) : begun;
     if (!beat) {
       return play();
     }
@@ -714,7 +708,7 @@ export class PresenceTimeline {
   protected settleElement(element: Element, motion: PresenceRecord, alone = false): void {
     this.settlePresenceRecord(element, motion, alone);
     if (motion.bend) {
-      this._styleImages.settlePresenceBend(motion.bend);
+      this._styleBends.settlePresence(motion.bend);
     }
   }
 
@@ -812,6 +806,16 @@ export class PresenceTimeline {
     });
   }
 
+  protected returnsWithin(element: Element, motions: ReadonlyMap<Element, PresenceRecord>): boolean {
+    for (let node: Element | null = element; node; node = node.parent) {
+      const motion = motions.get(node);
+      if (motion) {
+        return Boolean(motion.returns);
+      }
+    }
+    return false;
+  }
+
   protected emitPresence(
     elements: Element[],
     presence: PresenceMotion,
@@ -824,30 +828,24 @@ export class PresenceTimeline {
     if (!joins) {
       this._composer.flush();
     }
-    const showing =
-      bend && presence === "show" ? [...bend.elements].filter((element) => later || this._styleImages.presenceImages(element).has("show")) : [];
-    const rest = bend ? [...bend.elements].filter((element) => !showing.includes(element)) : [];
-    if (bend && showing.length > 0) {
-      bend.showing = { elements: new Set(showing), writes: [] };
-    }
     const flags = motionFlags(elements, motions, presence, (element) => this._port.keepsRoom(element));
+    let carried = bend && !bend.settled ? this._styleBends.carried(bend, (element) => this.returnsWithin(element, motions)) : undefined;
     const played = this._presence.play(elements, motions, (effects) => {
+      const carries = carried;
+      carried = undefined;
       const request = PresenceElementsMessage.type.request({
         effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival, ...flags.get(element) })),
+        ...(carries ? { bend: carries } : {}),
       });
-      return joins ? this._port.settled(request.method, this._composer.ask(request)) : this._port.emitSettled(request);
+      if (joins) {
+        return this._port.settled(request.method, this._composer.ask(request));
+      }
+      return carries && !this._composer.composing
+        ? this._port.settled(request.method, this._composer.sendBend(request, bend!.number ?? bend!.beat?.number))
+        : this._port.emitSettled(request);
     });
-    const bent =
-      bend && rest.length > 0 && !bend.settled
-        ? this._styleImages.sampleStyleBend(bend, showing.length === 0, undefined, rest)
-        : undefined;
-    const returned =
-      bend && showing.length > 0
-        ? played
-            .then(() => Promise.all(bend.showing?.writes ?? []))
-            .then(() => (bend.settled ? undefined : this._styleImages.sampleStyleBend(bend, true, undefined, showing)))
-        : undefined;
-    return Promise.all([played, bent, returned]).then(() => {
+    const bent = bend ? played.then(() => this._styleBends.ended(bend)) : undefined;
+    return Promise.all([played, bent]).then(() => {
       const ended = new Set<Element>();
       for (const [element, motion] of motions) {
         if (this._presence.remove(element, motion)) {

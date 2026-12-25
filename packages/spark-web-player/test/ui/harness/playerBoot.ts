@@ -24,6 +24,8 @@ export const flush = async (rounds = 10) => {
   }
 };
 
+export const assetFiles: object[] = [];
+
 function compile(source: string) {
   const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
@@ -39,6 +41,7 @@ function compile(source: string) {
         version: 1,
         languageId: "sparkdown",
       },
+      ...assetFiles,
     ] as never,
   });
   return compiler.compile({ textDocument: { uri: MAIN_URI } }).program;

@@ -2,6 +2,7 @@ import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test } from "vitest";
 import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { StyleImageController } from "../../src/game/modules/ui/media/StyleImageController";
+import type { StyleBendsParams } from "../../src/game/modules/ui/classes/messages/StyleBendsMessage";
 import type { StyleBend, StylePictureChannel } from "../../src/game/modules/ui/media/StyleImagePort";
 import { UIStateStore, type UIState } from "../../src/game/modules/ui/state/UIStateStore";
 import { ElementTree } from "../../src/game/modules/ui/tree/ElementTree";
@@ -40,6 +41,9 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
   const restored: { id: string; picture: string }[] = [];
   const motions: OwnedMotion[] = [];
   const samples: { ids: string[]; answer: (values: Record<string, string>) => void }[] = [];
+  const bends: { params: StyleBendsParams; answer: (moved: string[]) => void }[] = [];
+  const empty = new Set<Element>();
+  const pictured: string[] = [];
   const now = {
     beat: undefined as Beat | undefined,
     bending: [] as Element[],
@@ -48,6 +52,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
     presence: undefined as StyleBend<Beat> | undefined,
   };
   const image: StylePictureChannel = {
+    styleInstructions: (_element, picture, before) => [{ control: "show", content: { background: picture, imageNames: picture, srcs: [pictureOf(before)] } }],
     recorded: (_previous, sequence) => sequence.map(({ control, assets, speaker }) => ({ control, assets, speaker })),
     shownIn: (events) => (pictureOf(events) ? { assets: [pictureOf(events)] } : undefined),
     restoreOn: async (_target, element, shows) => {
@@ -78,6 +83,9 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
       own: (_beat, motion) => motions.push(motion),
       noteBending: (elements) => now.bending.push(...elements),
       markHolder: (element, marks) => now.marks.set(element.id, marks),
+      notePictured: (element) => pictured.push(element.id),
+      empty: (element) => empty.has(element),
+      bend: (params) => new Promise((answer) => bends.push({ params, answer })),
       sample: (ids) => new Promise((answer) => samples.push({ ids, answer })),
     },
   );
@@ -100,10 +108,20 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
     expect(styles.registerStyleBends(beat, composition, "move")).toBe(true);
     const motion = motions.at(-1)!;
     const started = motion.start();
-    return { motion, started, sample: samples.at(-1)! };
+    const { params, answer } = bends.at(-1)!;
+    const sample = {
+      ids: params.choices.map(({ element }) => element),
+      answer: (values: Record<string, string>) => {
+        for (const [element, image] of Object.entries(values)) {
+          styles.receiveStyleImage({ element, image, bend: params.bend });
+        }
+        answer([]);
+      },
+    };
+    return { motion, started, sample, params, answer };
   };
   const answered = () => new Promise((resolve) => setImmediate(resolve));
-  return { store, tree, root, styles, holder, report, bend, answered, now, writes, restored, motions, samples };
+  return { store, tree, root, styles, holder, report, bend, answered, now, writes, restored, motions, samples, empty, pictured };
 }
 
 describe("a style whose picture depends on what the screen shows, the line's variant or its speaker", () => {
@@ -303,11 +321,10 @@ describe("a checkpoint in the middle of a bend", () => {
   test("leaves out the picture an arriving element only passes through", async () => {
     const t = controllerOf(STYLES);
     const box = t.holder("box");
-    const bend = t.styles.presenceBend([box], "show")!;
+    const bend = t.styles.bends.presence([box], "show")!;
     t.now.presence = bend;
-    void t.styles.sampleStyleBend(bend, false, () => true, [box]);
-    t.samples.at(-1)!.answer({ [box.id]: "faint" });
-    await t.answered();
+    t.styles.bends.carried(bend, () => false);
+    t.styles.receiveStyleImage({ element: box.id, image: "faint", bend: bend.id });
     expect(t.writes.at(-1)).toMatchObject({ picture: "faint", instant: true });
     expect(t.store.state.styleImage?.[box.id]).toMatchObject({ wrote: "faint", passing: true });
     expect(t.store.saved().styleImage).toEqual({});

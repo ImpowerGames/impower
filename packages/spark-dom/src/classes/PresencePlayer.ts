@@ -65,6 +65,11 @@ const startFrom = (animation: Animation, element: Element, opacity: string): voi
   }
 };
 
+export interface PresenceTurns {
+  before(element: HTMLElement, arrival?: number): void;
+  after(element: HTMLElement, arrival?: number): Promise<unknown> | undefined;
+}
+
 export default class PresencePlayer {
   protected _motions = new Map<Element, Motion>();
 
@@ -83,6 +88,7 @@ export default class PresencePlayer {
   constructor(
     protected hold: AnimationHold,
     protected appeared: (element: HTMLElement) => void = () => {},
+    protected turns?: PresenceTurns,
   ) {}
 
   protected animations(element: Element): Animation[] {
@@ -96,6 +102,7 @@ export default class PresencePlayer {
     element: HTMLElement,
     presence: Exclude<Presence, "initial">,
     returns = false,
+    arrival?: number,
   ): Promise<void> {
     if (presence === "hide") {
       this.dropArrivals(element);
@@ -121,6 +128,9 @@ export default class PresencePlayer {
         .filter((animation) => !before.has(animation) && "animationName" in animation)
         .map((animation) => [animation, animation.currentTime] as const),
     );
+    if (mark === "initial") {
+      this.turns?.before(element, arrival);
+    }
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
     const after = this.animations(element);
     if (returns && opacity) {
@@ -129,6 +139,7 @@ export default class PresencePlayer {
     if (presence === "show") {
       this.appeared(element);
     }
+    const turned = this.turns?.after(element, arrival);
     const carried = [...initial]
       .filter(([animation]) => !after.includes(animation))
       .flatMap(([animation, time]) => carry(animation, time));
@@ -170,6 +181,7 @@ export default class PresencePlayer {
       }
     }
     this.release(element, carried);
+    await turned;
   }
 
   get arriving(): boolean {
@@ -222,7 +234,7 @@ export default class PresencePlayer {
       const settle = this.enterInitial([element]);
       element.setAttribute(PRESENCE_ATTRIBUTE, "initial");
       settle();
-      const played: Promise<void> = this.play(element, "show").then(() => void this._arriving.delete(played));
+      const played: Promise<void> = this.play(element, "show", false, id).then(() => void this._arriving.delete(played));
       this._arriving.add(played);
       this._begun.set(element, (this._begun.get(element) ?? new Map<number, Promise<void>>()).set(id!, played));
       arrival.start(true);

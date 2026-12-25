@@ -226,6 +226,7 @@ import {
 } from "./messages/ObserveElementMessage";
 import type { LayoutMotionMessageMap } from "./messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleImageMessageMap } from "./messages/StyleImageMessage";
+import { StyleBendsMessage, type StyleBendsMessageMap } from "./messages/StyleBendsMessage";
 import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
 import {
   MotionBeginMessage,
@@ -364,6 +365,7 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
   StyleImageMessageMap &
+  StyleBendsMessageMap &
   StyleImagesMessageMap &
   MotionBeginMessageMap &
   MotionEndedMessageMap &
@@ -1502,7 +1504,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.stateStore.saved() as RecursiveReadonly<UIState>;
   }
 
-  readonly styleImages = new StyleImageController<BeatWait>(this.stateStore, this.elementTree, this.clears, {
+  readonly styleImages: StyleImageController<BeatWait> = new StyleImageController<BeatWait>(this.stateStore, this.elementTree, this.clears, {
     program: () => this._game.program,
     context: () => this.context,
     replaying: () => this._game.replaying,
@@ -1519,6 +1521,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     noteBending: (elements) => this.composer.noteBending(elements),
     markHolder: (element, marks) =>
       this.updateElement(element, { attributes: { [STYLE_IMAGE_ATTRIBUTE]: marks ? "" : null } }),
+    notePictured: (element) => {
+      this.motions.supersedeBeatPictures([element]);
+      this._overwritten.image.add(element);
+      this.noteHidden(element, false);
+      this.timeline.contentsOf(element).add("image");
+      this.composer.noteContent("image", [element], false);
+      this.elementTree.noteEntryUpdate(element, { style: { display: null } });
+    },
+    empty: (element) => this.timeline.contentsOf(element).size === 0,
+    bend: (params, beat) => {
+      this.composer.flush();
+      const request = StyleBendsMessage.type.request(params);
+      return this.composer.composing ? this.emitSettled(request) : this.settled(request.method, this.composer.sendBend(request, beat));
+    },
     sample: (elements) => {
       this.composer.flush();
       return this.emitSettled(StyleImagesMessage.type.request({ elements }));
@@ -1576,7 +1592,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     },
   });
 
-  protected readonly timeline: PresenceTimeline = new PresenceTimeline(this.composer, this.motions, this.styleImages, this.elementTree, {
+  protected readonly timeline: PresenceTimeline = new PresenceTimeline(this.composer, this.motions, this.styleImages.bends, this.elementTree, {
     program: () => this._game.program,
     context: () => this.context,
     replaying: () => this._game.replaying,

@@ -1,0 +1,273 @@
+import type { Element } from "../classes/helpers/Element";
+import type { PresenceMotion } from "../classes/messages/PresenceElementsMessage";
+import type { StyleBendsParams } from "../classes/messages/StyleBendsMessage";
+import type { StyleImageParams } from "../classes/messages/StyleImageMessage";
+import type { StyleImageRecord } from "../state/UIStateStore";
+import type { ImageState } from "../types/ImageState";
+import type { MotionPhase } from "../types/OwnedMotion";
+import { StyleChoices, type StyleChoiceImages } from "./StyleChoices";
+import type { LineBeat, PresenceBlock, StyleBend, StyleBendPort } from "./StyleImagePort";
+
+export interface StyleBendImages extends StyleChoiceImages {
+  applyStyleImage(element: Element, picture: string, settled?: boolean, transient?: boolean, beat?: number): Promise<void> | undefined;
+  departStyleImage(element: Element, picture: string, before: ImageState[], beat?: number): Promise<void> | undefined;
+  departsFrom(element: Element, record: StyleImageRecord | undefined): ImageState[];
+  notePlayed(element: Element, picture: string, transient: boolean, held: ImageState[] | undefined): void;
+  noteStart(element: Element, picture: string): void;
+  recordOf(element: Element): StyleImageRecord | undefined;
+  styleImageElementsIn(roots: readonly Element[]): Element[];
+  writeStyleImageNow(element: Element, picture: string): void;
+}
+
+export class StyleBends<B extends LineBeat> {
+  protected _open = new Map<number, StyleBend<B>>();
+
+  protected _serial = 0;
+
+  protected readonly _choices: StyleChoices;
+
+  constructor(
+    protected readonly _images: StyleBendImages,
+    protected readonly _port: StyleBendPort<B>,
+  ) {
+    this._choices = new StyleChoices(_images, _port);
+  }
+
+  forget(): void {
+    this._open.clear();
+  }
+
+  awaits(element: Element, beat?: B): boolean {
+    return [...this._open.values()].some((bend) => (!beat || bend.beat === beat) && bend.awaiting.has(element));
+  }
+
+  queue(element: Element, picture: string): boolean {
+    for (const bend of this._open.values()) {
+      if (bend.awaiting.has(element)) {
+        bend.queued.set(element, picture);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  own(beat: B, elements: readonly Element[], phase: MotionPhase): void {
+    const bend = this.open({ beat, elements: new Set(elements) });
+    this._port.own(beat, {
+      phase,
+      start: () => this.play(bend),
+      finish: () => this.close(bend),
+      settle: () => this.settle(bend),
+    });
+  }
+
+  presence(elements: readonly Element[], presence: PresenceMotion): StyleBend<B> | undefined {
+    const blocks: PresenceBlock[] = presence === "show" ? ["initial", "show"] : ["hide"];
+    const holders = new Set(
+      this._images.styleImageElementsIn(elements).filter((element) => {
+        const images = this._images.presenceImages(element);
+        return blocks.some((block) => images.has(block));
+      }),
+    );
+    return holders.size === 0
+      ? undefined
+      : this.open({
+          elements: holders,
+          presence: true,
+          ...(presence === "hide" ? { leaving: new Map([...holders].map((holder) => [holder, this._images.recordOf(holder)])) } : {}),
+        });
+  }
+
+  carried(bend: StyleBend<B>, returns: (element: Element) => boolean): StyleBendsParams {
+    const { leaving } = bend;
+    return this.sending(
+      bend,
+      [...bend.elements].map((element) =>
+        leaving
+          ? this._choices.departure(element, this._images.departsFrom(element, leaving.get(element)))
+          : this._choices.arrival(element, returns(element)),
+      ),
+    );
+  }
+
+  async ended(bend: StyleBend<B>): Promise<void> {
+    await Promise.all(bend.writes);
+    bend.pending.clear();
+    if (bend.settled && !bend.leaving) {
+      return;
+    }
+    const passing = bend.leaving ? [] : [...bend.elements].filter((element) => this.passes(element));
+    if (passing.length > 0) {
+      await this.ask(bend, passing);
+    }
+    await this.finishQueued(bend);
+    this.close(bend);
+  }
+
+  asked({ bend: id, element: name }: StyleImageParams): { bend: StyleBend<B>; element: Element } | undefined {
+    const bend = id === undefined ? undefined : this._open.get(id);
+    const element = bend && [...bend.elements].find((each) => each.id === name);
+    return bend && element ? { bend, element } : undefined;
+  }
+
+  depart(bend: StyleBend<B>, element: Element, params: StyleImageParams): void {
+    bend.awaiting.delete(element);
+    if (params.played || !this.reaches(bend, element)) {
+      return;
+    }
+    const before = this._images.departsFrom(element, bend.leaving?.get(element));
+    this.follow(bend, element, this._images.departStyleImage(element, params.image, before, this.number(bend)));
+  }
+
+  choose(bend: StyleBend<B>, element: Element, { image, played, from }: StyleImageParams): void {
+    const asksAgain = Boolean(bend.presence && bend.settled);
+    const passes = Boolean(bend.presence) && !bend.settled && this.passes(element);
+    if (!asksAgain && !passes) {
+      bend.awaiting.delete(element);
+    }
+    bend.queued.delete(element);
+    if (!this._port.attached(element)) {
+      return;
+    }
+    const over = this.over(bend);
+    if (played) {
+      this._images.notePlayed(element, image, passes, bend.held.get(element));
+      if (over) {
+        this._images.writeStyleImageNow(element, image);
+      } else if (!passes) {
+        bend.pending.set(element, image);
+      }
+      return;
+    }
+    if (from !== undefined) {
+      this._images.noteStart(element, from);
+    }
+    if (!asksAgain && this.reaches(bend, element)) {
+      this.apply(bend, element, image, passes);
+    }
+  }
+
+  settlePresence(bend: StyleBend<B>): void {
+    if (bend.settled) {
+      return;
+    }
+    this.settle(bend);
+    if (!bend.leaving) {
+      this._open.set(bend.id, bend);
+      bend.awaiting = new Set(bend.elements);
+      void this.ask(bend, [...bend.elements]).then(() => this.close(bend));
+    }
+  }
+
+  protected open(opened: Pick<StyleBend<B>, "beat" | "elements" | "leaving" | "presence">): StyleBend<B> {
+    this._serial += 1;
+    const bend: StyleBend<B> = {
+      ...opened,
+      id: this._serial,
+      awaiting: new Set(opened.elements),
+      held: new Map(),
+      queued: new Map(),
+      pending: new Map(),
+      moved: new Set(),
+      writes: [],
+      settled: false,
+    };
+    this._open.set(bend.id, bend);
+    return bend;
+  }
+
+  protected close(bend: StyleBend<B>): void {
+    this._open.delete(bend.id);
+  }
+
+  protected settle(bend: StyleBend<B>): void {
+    bend.settled = true;
+    bend.awaiting.clear();
+    for (const [element, picture] of bend.pending) {
+      this._images.writeStyleImageNow(element, picture);
+    }
+    bend.pending.clear();
+    if (!bend.sent) {
+      this.close(bend);
+    }
+  }
+
+  protected sending(bend: StyleBend<B>, choices: StyleBendsParams["choices"]): StyleBendsParams {
+    bend.sent = true;
+    for (const element of bend.elements) {
+      const record = this._images.recordOf(element);
+      if (record?.held && record.shows) {
+        bend.held.set(element, record.shows);
+      }
+    }
+    return { bend: bend.id, choices };
+  }
+
+  protected async play(bend: StyleBend<B>): Promise<string[]> {
+    const elements = [...bend.elements].filter((element) => this._port.attached(element));
+    const moved = await this._port.bend(this.sending(bend, elements.map((element) => this._choices.line(element))), bend.beat?.number);
+    await this.finishQueued(bend);
+    await Promise.all(bend.writes);
+    bend.pending.clear();
+    this.close(bend);
+    return [...new Set([...(moved ?? []), ...bend.moved])];
+  }
+
+  protected async finishQueued(bend: StyleBend<B>): Promise<void> {
+    for (const element of [...bend.awaiting]) {
+      const picture = bend.queued.get(element);
+      bend.awaiting.delete(element);
+      if (picture !== undefined && !bend.leaving && this.reaches(bend, element)) {
+        this.apply(bend, element, picture);
+      }
+    }
+    await Promise.all(bend.writes);
+  }
+
+  protected async ask(bend: StyleBend<B>, elements: readonly Element[]): Promise<void> {
+    const { settled } = bend;
+    const values = (await this._port.sample(elements.map((element) => element.id))) ?? {};
+    for (const element of elements) {
+      const picture = Object.hasOwn(values, element.id) ? values[element.id] : bend.queued.get(element);
+      bend.awaiting.delete(element);
+      bend.queued.delete(element);
+      if (picture !== undefined && (settled ? this._port.attached(element) : this.reaches(bend, element))) {
+        this.apply(bend, element, picture);
+      }
+    }
+    await Promise.all(bend.writes);
+  }
+
+  protected apply(bend: StyleBend<B>, element: Element, picture: string, passes = false): void {
+    const over = this.over(bend);
+    const instant = over || (passes && !this._images.presenceImages(element).has("initial"));
+    const written = this._images.applyStyleImage(element, picture, instant, passes, this.number(bend));
+    if (written && !over && !passes) {
+      bend.pending.set(element, picture);
+    }
+    this.follow(bend, element, written);
+  }
+
+  protected follow(bend: StyleBend<B>, element: Element, written: Promise<void> | undefined): void {
+    if (written) {
+      bend.moved.add(element.id);
+      bend.writes.push(written);
+    }
+  }
+
+  protected passes(element: Element): boolean {
+    return this._images.presenceImages(element).has("show");
+  }
+
+  protected number(bend: StyleBend<B>): number | undefined {
+    return bend.number ?? bend.beat?.number;
+  }
+
+  protected over(bend: StyleBend<B>): boolean {
+    return bend.settled || (bend.beat !== undefined && this._port.beat() !== bend.beat);
+  }
+
+  protected reaches(bend: StyleBend<B>, element: Element): boolean {
+    return (Boolean(bend.leaving) || this._port.attached(element)) && (!bend.presence || (!bend.settled && this._port.ownsPresence(bend, element)));
+  }
+}

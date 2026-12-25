@@ -120,10 +120,10 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
     composer,
     motions,
     {
-      presenceBend: () => undefined,
-      presenceImages: () => new Set(),
-      sampleStyleBend: () => Promise.resolve([]),
-      settlePresenceBend: () => {},
+      carried: ({ id }) => ({ bend: id, choices: [] }),
+      ended: () => Promise.resolve(),
+      presence: () => undefined,
+      settlePresence: () => {},
     },
     tree,
     {

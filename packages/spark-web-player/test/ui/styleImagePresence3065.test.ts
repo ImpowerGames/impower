@@ -85,20 +85,22 @@ async function open(text: string, folded: readonly string[]) {
   (h.game.context.system as any).composeBeats = true;
   (h.game.context.system as any).previewing = undefined;
   h.game.module.ui.setMotion(true);
-  const answers: Record<string, string>[] = [];
-  const ui = h.ui as any;
-  const answer = ui.answerStyleImages.bind(ui);
-  ui.answerStyleImages = async (elements: readonly string[]) => {
-    const values = await answer(elements);
-    answers.push(values);
-    return values;
-  };
+  const pictures: string[] = [];
+  const view = h.overlay.ownerDocument.defaultView as any;
+  new view.MutationObserver((records: MutationRecord[]) => {
+    for (const node of records.flatMap(({ addedNodes }) => Array.from(addedNodes))) {
+      const picture = node instanceof view.Element && (node as Element).matches(".box > .image > .instance") && (node as Element).getAttribute("image");
+      if (picture) {
+        pictures.push(picture);
+      }
+    }
+  }).observe(h.overlay, { childList: true, subtree: true });
   let finishBend!: () => void;
   const bend = new Promise<void>((resolve) => {
     finishBend = resolve;
   });
   const after = vi.spyOn(MorphPlayback.for(h.overlay), "after").mockReturnValue(bend);
-  return { h, sent, answers, finishBend, after };
+  return { h, sent, pictures, finishBend, after };
 }
 
 const pass = async (rounds = 15, coordinator?: Coordinator<any>) => {
@@ -111,6 +113,8 @@ const pass = async (rounds = 15, coordinator?: Coordinator<any>) => {
 
 const boxWrites = (sent: any[]) =>
   inner(sent).filter((m) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.instructions.length > 0);
+
+const questions = (sent: any[]) => inner(sent).filter((m) => m?.method === "ui/style-images");
 
 const shown = (write: any) => write.params.instructions[0].content.imageNames;
 
@@ -126,17 +130,14 @@ const boxId = (h: DOMHarness) => {
 };
 
 describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () => {
-  test("the player reports the `@initial` picture before the settled one, and the line's text waits for the bend", async () => {
-    const { h, sent, answers, finishBend, after } = await open(FOLDING, ["initial", "hide"]);
+  test("the player draws the `@initial` picture before the settled one without being asked, and the line's text waits for the bend", async () => {
+    const { h, sent, pictures, finishBend, after } = await open(FOLDING, ["initial", "hide"]);
     try {
       const line = new Coordinator(h.game, LINE as any);
       await pass(15, line);
-      const id = boxId(h);
-      expect(answers.filter((values) => id in values).map((values) => values[id])).toEqual(["ui_box:shape.folded", "ui_box"]);
-      expect(boxWrites(sent).map((write) => [shown(write), write.params.instant, Boolean(write.params.bends)])).toEqual([
-        ["ui_box:shape.folded", true, false],
-        ["ui_box", false, true],
-      ]);
+      expect(pictures).toEqual(["ui_box:shape.folded", "ui_box"]);
+      expect(questions(sent)).toEqual([]);
+      expect(boxWrites(sent)).toEqual([]);
       expect(after).toHaveBeenCalled();
       expect(lineTexts(sent).map((m) => Boolean(m.params.held))).toEqual([true]);
       finishBend();
@@ -149,14 +150,12 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
   });
 
   test("a #clear box leaves its `@initial` and settled pictures to the bend", async () => {
-    const { h, sent, finishBend, after } = await open(FOLDING.replace("box { image }", "box #clear { image }"), ["initial", "hide"]);
+    const { h, sent, pictures, finishBend, after } = await open(FOLDING.replace("box { image }", "box #clear { image }"), ["initial", "hide"]);
     try {
       const line = new Coordinator(h.game, LINE as any);
       await pass(15, line);
-      expect(boxWrites(sent).map((write) => [shown(write), write.params.instant, Boolean(write.params.bends)])).toEqual([
-        ["ui_box:shape.folded", true, false],
-        ["ui_box", false, true],
-      ]);
+      expect(pictures).toEqual(["ui_box:shape.folded", "ui_box"]);
+      expect(boxWrites(sent)).toEqual([]);
     } finally {
       finishBend();
       after.mockRestore();
@@ -189,7 +188,7 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
     }
   });
 
-  test("a #clear redraw of a box whose line picture was cleared waits for a presence bend still asking the player", async () => {
+  test("a #clear redraw of a box whose line picture was cleared waits for a presence bend the player has not reported", async () => {
     const { h, sent, finishBend, after } = await open(FOLDING.replace("box { image }", "box #clear { image }"), ["initial", "hide"]);
     try {
       const first = new Coordinator(h.game, LINE as any);
@@ -200,13 +199,12 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
       expect(record?.wrote).toBe("ui_box");
       record.held = true;
       delete record.shows;
-      const waiting = { elements: new Set([ui.findElementById(id)]), queued: new Map(), pending: new Map(), settled: false, presence: true };
-      ui.styleImages._bends.add(waiting);
+      expect(ui.styleImages.bends.presence([ui.findElementById(id)], "show")).toBeDefined();
       sent.length = 0;
       ui.redrawStylePictures(["box"]);
       await flushMicrotasks(10);
       const whileWaiting = boxWrites(sent).length;
-      ui.styleImages._bends.delete(waiting);
+      ui.styleImages.bends.forget();
       ui.redrawStylePictures(["box"]);
       await flushMicrotasks(10);
       expect({ whileWaiting, afterwards: boxWrites(sent).map(shown) }).toEqual({ whileWaiting: 0, afterwards: ["ui_box"] });
@@ -217,7 +215,7 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
   });
 
   test("a leaving box stays in the document until its bend ends", async () => {
-    const { h, sent, finishBend, after } = await open(FOLDING, ["initial", "hide"]);
+    const { h, sent, pictures, finishBend, after } = await open(FOLDING, ["initial", "hide"]);
     try {
       after.mockReturnValue(Promise.resolve());
       const line = new Coordinator(h.game, LINE as any);
@@ -230,9 +228,11 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
         }),
       );
       sent.length = 0;
+      pictures.length = 0;
       void h.game.module.ui.closeLayout("talk");
       await pass(10);
-      expect(boxWrites(sent).map((write) => [shown(write), Boolean(write.params.bends)])).toEqual([["ui_box:shape.folded", true]]);
+      expect(pictures).toEqual(["ui_box:shape.folded"]);
+      expect(boxWrites(sent)).toEqual([]);
       expect(h.overlay.querySelector(".box")).not.toBeNull();
       ended();
       await pass(10);
@@ -246,7 +246,7 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
 
 describe("a box whose style sets `image` in `@show` (#3065)", () => {
   test("holds that picture through the arrival and bends to the settled one when the arrival ends", async () => {
-    const { h, sent, finishBend, after } = await open(HOLDING, ["show"]);
+    const { h, sent, pictures, finishBend, after } = await open(HOLDING, ["show"]);
     const presence = (h.ui as any)._presence;
     let arrive!: () => void;
     const arriving = new Promise<void>((resolve) => {
@@ -266,16 +266,15 @@ describe("a box whose style sets `image` in `@show` (#3065)", () => {
     try {
       const line = new Coordinator(h.game, LINE as any);
       await pass(15, line);
-      expect(boxWrites(sent).map((write) => [shown(write), write.params.instant])).toEqual([["ui_box:shape.folded", true]]);
+      expect(pictures).toEqual(["ui_box:shape.folded"]);
+      expect(boxWrites(sent)).toEqual([]);
       expect(lineTexts(sent).map((m) => Boolean(m.params.held))).toEqual([true]);
       arrive();
       await pass(15, line);
       const writes = boxWrites(sent);
-      expect(writes.map((write) => [shown(write), Boolean(write.params.bends)])).toEqual([
-        ["ui_box:shape.folded", false],
-        ["ui_box", true],
-      ]);
-      expect(writes[1].params.instructions[0].content.morph.plays.map((p: any) => p.morph)).toEqual(["unfold"]);
+      expect(writes.map((write) => [shown(write), Boolean(write.params.bends)])).toEqual([["ui_box", true]]);
+      expect(pictures).toEqual(["ui_box:shape.folded", "ui_box"]);
+      expect(writes[0].params.instructions[0].content.morph.plays.map((p: any) => p.morph)).toEqual(["unfold"]);
       expect(lineTexts(sent).map((m) => Boolean(m.params.held))).toEqual([true]);
       finishBend();
       await pass(15, line);
@@ -290,16 +289,14 @@ describe("a box whose style sets `image` in `@show` (#3065)", () => {
 });
 
 describe("a style picture on an arriving element opened outside a line (#3065)", () => {
-  test("an `@show` picture reported at the show mark is written, then the box bends to the settled picture", async () => {
-    const { h, sent, finishBend, after } = await open(HOLDING, ["show"]);
+  test("an `@show` picture is drawn at the show mark, then the box bends to the settled picture", async () => {
+    const { h, sent, pictures, finishBend, after } = await open(HOLDING, ["show"]);
     try {
       after.mockReturnValue(Promise.resolve());
       void h.game.module.ui.openLayout("talk");
       await pass(15);
-      expect(boxWrites(sent).map((write) => [shown(write), write.params.instant, Boolean(write.params.bends)])).toEqual([
-        ["ui_box:shape.folded", true, false],
-        ["ui_box", false, true],
-      ]);
+      expect(pictures).toEqual(["ui_box:shape.folded", "ui_box"]);
+      expect(boxWrites(sent).map((write) => [shown(write), write.params.instant, Boolean(write.params.bends)])).toEqual([["ui_box", false, true]]);
     } finally {
       finishBend();
       after.mockRestore();

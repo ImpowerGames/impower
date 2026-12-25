@@ -57,6 +57,7 @@ import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
 import { StyleImageMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
 import { MotionEndedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
@@ -124,6 +125,7 @@ import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engin
 import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
+import { carriesStyleBends, StyleBends } from "./StyleBends";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
@@ -840,7 +842,25 @@ export default class UIManager extends Manager {
 
   protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
 
-  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element));
+  protected _styleBends = new StyleBends({
+    overlay: () => this.app.overlay ?? undefined,
+    element: (id) => this.peekElement(id) ?? undefined,
+    holder: (id) => {
+      const holder = this.peekElement(id);
+      return holder?.isConnected && this.styleImageHolderId(holder) !== undefined ? holder : undefined;
+    },
+    picture: (holder) => this.pictureNamed(holder),
+    sample: (holder) => this.sampleStyleImage(holder).picture,
+    applying: () => this._applying > 0,
+    draws: drawsPicture,
+    drawn: (instructions) => !this.morphs || !this.stageSlot() || instructions.every((each) => !drawsPicture(each) || this._prepared.has(each)),
+    discard: (instructions) => this.discardPrepared(instructions),
+    write: (target, instructions, elements) => this.writeImage(target, instructions, undefined, elements, undefined, false, true),
+    show: (holder) => this.showHolder(holder),
+    report: (params) => this.app.emit(StyleImageMessage.type.notification(params)),
+  });
+
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends);
 
   protected _heldAt?: number;
 
@@ -1292,12 +1312,16 @@ export default class UIManager extends Manager {
     return id;
   }
 
+  protected pictureNamed(holder: HTMLElement): string {
+    const view = holder.ownerDocument.defaultView;
+    return view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
+  }
+
   protected sampleStyleImage(
     holder: HTMLElement,
     sampled = this._styleImageSampled,
   ): { picture: string; last: string | undefined } {
-    const view = holder.ownerDocument.defaultView;
-    const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
+    const picture = this.pictureNamed(holder);
     const last = sampled.get(holder);
     sampled.set(holder, picture);
     return { picture, last };
@@ -1340,7 +1364,7 @@ export default class UIManager extends Manager {
   protected reportArrivingStyleImages(arriving: HTMLElement) {
     for (const holder of this._imageHolders) {
       const id = this.styleImageHolderId(holder);
-      if (id === undefined || !holder.isConnected || !(arriving === holder || arriving.contains(holder))) {
+      if (id === undefined || !holder.isConnected || !arriving.contains(holder) || this._styleBends.choosing(holder)) {
         continue;
       }
       const { picture } = this.sampleStyleImage(holder);
@@ -1414,6 +1438,7 @@ export default class UIManager extends Manager {
     this.endSpeech();
     this._layoutMotion.settle();
     this._presence.endAll();
+    this._styleBends.dispose();
     this._leaving.removed.forEach((el) => this.removeElementById((el as any).__sdId));
     this._leaving.clear();
     leaveToNext(this._elements.values());
@@ -2860,6 +2885,18 @@ export default class UIManager extends Manager {
     return staged.find((entry) => entry.base.startsWith(`${id}:`))?.group;
   }
 
+  protected discardPrepared(instructions: readonly WriteImageInstruction[]): void {
+    for (const instruction of instructions) {
+      for (const { layer, span } of this._prepared.get(instruction) ?? []) {
+        if (span.parentElement === this._stage) {
+          layer.dispose();
+          span.remove();
+        }
+      }
+      this._prepared.delete(instruction);
+    }
+  }
+
   protected refitAdopted(): void {
     const adopted = this._adopted;
     this._adopted = [];
@@ -2979,7 +3016,8 @@ export default class UIManager extends Manager {
       WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
-    const styled = settled.length > 0;
+    const bends = carriesStyleBends(ops);
+    const styled = settled.length > 0 || bends;
     const all = [...ops, ...waiting];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
@@ -2987,8 +3025,8 @@ export default class UIManager extends Manager {
     const notes = new Set<string>();
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
-    const stagePrepared = (write: RequestMessage<string, WriteImageParams>) => {
-      const { target, elements, instructions } = write.params;
+    const later = new Set<MorphLayer>();
+    const stagePrepared = ({ target, elements, instructions }: Pick<WriteImageParams, "target" | "elements" | "instructions">, waits = false) => {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const reach = this.pictureReach(target, instruction, instructions, page, all, elements);
@@ -2997,9 +3035,14 @@ export default class UIManager extends Manager {
           continue;
         }
         this._prepared.set(instruction, entries);
-        prepared.push(instruction);
+        if (!waits) {
+          prepared.push(instruction);
+        }
         for (const { layer } of entries) {
           pictures.set(layer, pictureKey(target, content));
+          if (waits) {
+            later.add(layer);
+          }
         }
       }
     };
@@ -3010,11 +3053,14 @@ export default class UIManager extends Manager {
       page?.apply(op);
       const write = plan.get(op) !== "same" ? writeOf(op) : undefined;
       if (write) {
-        stagePrepared(write);
+        stagePrepared(write.params);
       }
     }
     if (params.sweep) {
       page?.sweep();
+    }
+    for (const each of bends ? this._styleBends.drawnAhead(page, ops) : []) {
+      stagePrepared(each.write, each.later);
     }
     const staged = new Set<string>();
     const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
@@ -3047,11 +3093,11 @@ export default class UIManager extends Manager {
         stageWaiting(write);
       }
     }
-    if (styled) {
+    if (settled.length > 0) {
       for (const write of this.settledWritesFor(page, params)) {
         if (params.settled) {
           ops.push(write);
-          stagePrepared(write);
+          stagePrepared(write.params);
         } else {
           stageWaiting(write);
         }
@@ -3080,7 +3126,7 @@ export default class UIManager extends Manager {
         }
         for (const layer of layers) {
           const span = layer.span;
-          if (span.parentElement === stage) {
+          if (span.parentElement === stage && !later.has(layer)) {
             layer.dispose();
             span.remove();
           }
@@ -3135,77 +3181,11 @@ export default class UIManager extends Manager {
         }
       }
     }
-    const chosen = this.chooseSettledPictures(page, settled, settledHidden);
+    const chosen = this._styleBends.chooseSettled(page, settled, settledHidden);
     for (const write of chosen) {
       this._settledChoices.add(write);
     }
     return chosen;
-  }
-
-  protected hiddenWithin(el: Element | null, root: Element, view: Window): boolean {
-    for (let at: Element | null = el; at; at = at.parentElement) {
-      if (view.getComputedStyle(at).display === "none") {
-        return true;
-      }
-      if (at === root) {
-        break;
-      }
-    }
-    return false;
-  }
-
-  protected chooseSettledPictures(
-    page: BatchPage | undefined,
-    settled: readonly IMessage[],
-    settledHidden: ReadonlySet<string>,
-  ): RequestMessage<string, WriteImageParams>[] {
-    const overlay = this.app.overlay;
-    const parent = overlay?.parentElement;
-    const view = overlay?.ownerDocument.defaultView;
-    if (!page || !overlay || !parent || !view || settled.length === 0) {
-      return [];
-    }
-    const root = page.cloneRoot();
-    const probe = overlay.ownerDocument.createElement("div");
-    probe.setAttribute("aria-hidden", "true");
-    probe.setAttribute("inert", "");
-    probe.setAttribute("style", "position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden;");
-    probe.appendChild(root);
-    parent.appendChild(probe);
-    try {
-      const chosen: RequestMessage<string, WriteImageParams>[] = [];
-      const seen = new Set<string>();
-      for (const op of settled) {
-        if (!WriteImageMessage.type.isRequest(op as RequestMessage)) {
-          continue;
-        }
-        const write = op as RequestMessage<string, WriteImageParams>;
-        const id = write.params.elements?.[0];
-        const twin = id ? page.byId(id) : undefined;
-        if (!id || !twin || twin === root || !twin.isConnected || settledHidden.has(id) || this.hiddenWithin(twin.parentElement, root, view)) {
-          continue;
-        }
-        const active = readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image"));
-        if (!active) {
-          continue;
-        }
-        const instructions = write.params.instructions.filter(
-          (instruction) => drawsPicture(instruction) && instruction.content!.imageNames === active,
-        );
-        if (instructions.length === 0) {
-          continue;
-        }
-        const key = `${id}\0${active}`;
-        if (seen.has(key)) {
-          continue;
-        }
-        seen.add(key);
-        chosen.push({ ...write, params: { ...write.params, instructions } });
-      }
-      return chosen;
-    } finally {
-      probe.remove();
-    }
   }
 
   protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {
@@ -3692,9 +3672,9 @@ export default class UIManager extends Manager {
         if (element?.parentElement) {
           insert(element.parentElement, p.before ? (peek(p.before) ?? null) : null);
         }
-      } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg)) {
-        for (const effect of p.effects ?? []) {
-          add(peek(effect.element));
+      } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg) || StyleBendsMessage.type.isRequest(msg)) {
+        for (const each of p.effects ?? p.choices ?? []) {
+          add(peek(each.element));
         }
       } else if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
         const shown = (op as NotificationMessage).params as ShowingParams;
@@ -3838,7 +3818,13 @@ export default class UIManager extends Manager {
   protected showSettledHolder(write: RequestMessage<string, WriteImageParams>): void {
     const id = write.params.elements?.[0];
     const holder = id ? this.peekElement(id) : undefined;
-    if (holder && holder.style.display === "none") {
+    if (holder) {
+      this.showHolder(holder);
+    }
+  }
+
+  protected showHolder(holder: HTMLElement): void {
+    if (holder.style.display === "none") {
       this.updateStyle(holder, { display: null });
     }
   }
@@ -3883,6 +3869,7 @@ export default class UIManager extends Manager {
     if (params.settled && this.app.overlay) {
       finishTransitions([this.app.overlay]);
     }
+    this._styleBends.run();
     this.refitAdopted();
     this.holdFollowedPlaces();
     const starts = this.startsOf(ops, layouts);
@@ -4931,11 +4918,16 @@ export default class UIManager extends Manager {
         }),
       );
     }
+    if (StyleBendsMessage.type.isRequest(msg)) {
+      return StyleBendsMessage.type.result(await this._styleBends.bend(msg.params));
+    }
     if (StyleImagesMessage.type.isRequest(msg)) {
       return StyleImagesMessage.type.result(await this.answerStyleImages(msg.params.elements));
     }
     if (PresenceElementsMessage.type.isRequest(msg)) {
-      return PresenceElementsMessage.type.result(await this.lifting([msg], () => this._presenceRequests.play(msg.params.effects)));
+      return PresenceElementsMessage.type.result(
+        await this.lifting([msg], () => this._styleBends.present(msg.params, () => this._presenceRequests.play(msg.params.effects))),
+      );
     }
     if (PlayCutsceneMessage.type.isRequest(msg)) {
       await this.playCutscene(msg.params, (msg as StreamMessage).epoch);

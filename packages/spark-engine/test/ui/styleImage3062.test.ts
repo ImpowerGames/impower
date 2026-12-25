@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import { StylePicturePage, styleBendRequests } from "./harness/stylePicturePage";
 import { createHarness, flushMicrotasks, MAIN_URI, type UIHarness } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
@@ -100,32 +101,20 @@ const live = (game: any) => {
   game.context.system.composeBeats = true;
 };
 
-const syncs = (h: UIHarness) => wire(h.messages).filter((m: any) => m?.method === "ui/style-images");
-
-async function displayLive(h: UIHarness, answer?: string) {
+async function displayLive(h: UIHarness, answer?: string, ends = true) {
   const beat = h.nextBeat();
   if (!beat) {
     throw new Error("the scene has no more beats");
   }
   const coordinator = new Coordinator(h.game, beat);
-  const answered = new Set<unknown>();
+  const page = new StylePicturePage(h, () => answer);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(20);
-    for (const request of syncs(h)) {
-      if ("id" in request && !answered.has(request.id)) {
-        answered.add(request.id);
-        h.game.connection.receive({
-          jsonrpc: "2.0",
-          id: request.id,
-          method: request.method,
-          result: answer === undefined ? {} : Object.fromEntries(request.params.elements.map((id: string) => [id, answer])),
-        } as any);
-      }
-    }
+    page.play(ends);
     coordinator.onUpdate({ deltaMS: 100 } as Clock);
   }
   await flushMicrotasks(30);
-  return coordinator;
+  return { coordinator, page };
 }
 
 async function start(opts: Parameters<typeof createHarness>[2] = {}, source = SCENE) {
@@ -205,13 +194,13 @@ describe("a style's `image` (#3062)", () => {
     await displayLive(h);
     await displayLive(h);
     h.reset();
-    await displayLive(h, "ui_box:shape.action");
-    const [sync] = syncs(h);
-    expect(sync.params.elements).toEqual([boxId(h)]);
-    const [bend] = writes(h);
-    expect(shown(bend)).toBe("ui_box:shape.action");
-    expect(bend.params.bends).toBe(true);
-    expect(bend.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    const { page } = await displayLive(h, "ui_box:shape.action");
+    const [request] = styleBendRequests(h.messages);
+    expect(request.params.choices.map((choice: any) => choice.element)).toEqual([boxId(h)]);
+    const [bend] = page.bent;
+    expect(bend?.picture).toBe("ui_box:shape.action");
+    expect(bend?.write.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    expect(writes(h)).toEqual([]);
   });
 
   test("a beat's bend is sent under the beat's own number, so the beat keeps what the player holds for it (#3546)", async () => {
@@ -222,7 +211,7 @@ describe("a style's `image` (#3062)", () => {
     h.reset();
     await displayLive(h, "ui_box:shape.action");
     const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
-    const bent = batches.find((batch: any) => wire([batch]).some((m: any) => m?.method === "ui/write-image" && m.params?.bends));
+    const bent = batches.find((batch: any) => wire([batch]).some((m: any) => m?.method === "ui/style-bends"));
     expect(bent).toBeDefined();
     expect(typeof batches[0]?.params.beat).toBe("number");
     expect(bent.params.beat).toBe(batches[0].params.beat);
@@ -314,9 +303,8 @@ describe("a style's `image` (#3062)", () => {
     await displayLive(h);
     await displayLive(h);
     h.reset();
-    await displayLive(h, "ui_box:shape.action");
-    const bends = writes(h).filter((m: any) => m.params.bends);
-    expect(bends.map((m: any) => [m.params.elements, shown(m)])).toEqual(boxes.map((id) => [[id], "ui_box:shape.action"]));
+    const { page } = await displayLive(h, "ui_box:shape.action");
+    expect(page.bent.map(({ element, picture }) => [element, picture])).toEqual(boxes.map((id) => [id, "ui_box:shape.action"]));
   });
 
   test("hovering back and forth after a condition change rewrites each element without growing the saved state", async () => {
@@ -324,8 +312,8 @@ describe("a style's `image` (#3062)", () => {
     await report(h, "ui_box");
     await displayLive(h);
     await displayLive(h);
-    await displayLive(h, "ui_box:shape.action");
-    expect(writes(h).filter((m: any) => m.params.bends)).toHaveLength(1);
+    const { page } = await displayLive(h, "ui_box:shape.action");
+    expect(page.bent).toHaveLength(1);
     h.reset();
     await report(h, "ui_box:shape.action");
     expect(writes(h)).toEqual([]);
@@ -344,8 +332,8 @@ describe("a style's `image` (#3062)", () => {
     await report(h, "ui_box");
     await displayLive(h);
     await displayLive(h);
-    const coordinator = await displayLive(h, "ui_box:shape.action");
-    expect(writes(h).filter((m: any) => m.params.bends).map(shown)).toEqual(["ui_box:shape.action"]);
+    const { coordinator, page } = await displayLive(h, "ui_box:shape.action", false);
+    expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:shape.action"]);
     h.reset();
     (coordinator as any).showWhole();
     await flushMicrotasks(40);
@@ -357,8 +345,8 @@ describe("a style's `image` (#3062)", () => {
     await report(h, "ui_box");
     await displayLive(h);
     await displayLive(h);
-    const coordinator = await displayLive(h, "ui_box:shape.action");
-    expect(writes(h).filter((m: any) => m.params.bends).map(shown)).toEqual(["ui_box:shape.action"]);
+    const { coordinator, page } = await displayLive(h, "ui_box:shape.action", false);
+    expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:shape.action"]);
     await report(h, "ui_box:header.on");
     h.reset();
     (coordinator as any).showWhole();
@@ -376,12 +364,12 @@ describe("a style's `image` (#3062)", () => {
     await displayLive(h);
     await report(h, "ui_box");
     h.reset();
-    await displayLive(h, "ui_box:shape.action");
-    expect(syncs(h)).toHaveLength(1);
-    expect(writes(h).map(shown)).toEqual(["ui_box:shape.action"]);
+    const { page } = await displayLive(h, "ui_box:shape.action");
+    expect(styleBendRequests(h.messages)).toHaveLength(1);
+    expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:shape.action"]);
     h.reset();
     await displayLive(h, "ui_box");
-    expect(syncs(h)).toHaveLength(1);
+    expect(styleBendRequests(h.messages)).toHaveLength(1);
   });
 });
 

@@ -6,6 +6,9 @@ export interface StyleImageParams {
   element: string;
   image: string;
   presence?: "show";
+  bend?: number;
+  played?: true;
+  from?: string;
 }
 
 export class StyleImageMessage {

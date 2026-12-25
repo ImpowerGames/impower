@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
+import { styleBendRequests, styleBendsOf, StylePicturePage, styleQuestions } from "./harness/stylePicturePage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const SOURCE = `define config.ui {
@@ -492,103 +493,72 @@ scene start
 end
 `;
 
+const offered = (opening: any): [string, string][] =>
+  styleBendRequests([opening]).flatMap((request) =>
+    styleBendsOf(request).choices.flatMap((choice) => choice.writes.map((write: any): [string, string] => [choice.target, write.picture])),
+  );
+
 describe("a line whose layout change gives a styled box another picture names that picture in its first batch (#3546)", () => {
-  test("the first batch of the line into the dialogue box carries the box's dialogue picture among its settled pictures, and settles to a stage that no longer shows the action layout", async () => {
+  test("the first batch of the line into the dialogue box carries the box's dialogue picture among the ones the box may bend to", async () => {
     const { h } = await twoLines(BOX_SWAP);
     const [opening] = batches(h);
-    const pictures = (opening.params.settledPictures ?? []) as any[];
-    expect(pictures.map((m: any) => [m.method, m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames])).toContainEqual([
-      "ui/write-image",
-      "box",
-      "ui_box",
-    ]);
-    const settles = wire(opening.params.settledBy ?? []);
-    const showing = settles.find((m: any) => m.method === "ui/showing");
-    expect(showing?.params).toMatchObject({ reset: true });
-    expect(showing?.params.changes).toEqual({});
+    expect(offered(opening)).toContainEqual(["box", "ui_box"]);
+    expect(shownNames(opening.params.settledPictures).filter(([target]) => target === "box")).toEqual([]);
+    expect(styleQuestions(h)).toEqual([]);
   });
 
   test("a line whose speaker flips the box's style names the box's picture for the new speaker in its first batch", async () => {
     const { h } = await twoLines(SPEAKER_BOX);
     const [opening] = batches(h);
-    expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box:rim.action"]);
+    expect(offered(opening)).toContainEqual(["box", "ui_box:rim.action"]);
   });
 
   test("a line whose outgoing layout leaves with no hide motion names the box's picture for the incoming layout in its first batch", async () => {
     const { h } = await twoLines(NO_HIDE_SWAP);
     const [opening] = batches(h);
-    expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box"]);
+    expect(offered(opening)).toContainEqual(["box", "ui_box"]);
   });
 
-  test("a line that hides a slot as it leaves settles with that slot hidden and names the box's picture without it", async () => {
+  test("a line that hides a slot as it leaves names the box's picture without it", async () => {
     const { h } = await twoLines(LEAVING_NAMEPLATE);
     const [opening] = batches(h);
-    const nameplate = (h.game.module.ui as any).findElements("speakername", true)[0];
-    const settles = wire(opening.params.settledBy ?? []);
-    expect(settles).toContainEqual(expect.objectContaining({ method: "ui/update", params: expect.objectContaining({ element: nameplate.id, style: { display: "none" } }) }));
-    expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box"]);
+    expect(offered(opening)).toContainEqual(["box", "ui_box"]);
   });
 
-  test("a style-picture holder inside a slot that leaves or stays hidden is omitted from settledPictures", async () => {
+  test("a style-picture holder inside a slot that leaves or stays hidden is offered no picture", async () => {
     const { h } = await twoLines(LEAVING_NAMEPLATE_WITH_ART);
     const [opening] = batches(h);
-    const nameplate = (h.game.module.ui as any).findElements("speakername", true)[0];
-    const settles = wire(opening.params.settledBy ?? []);
-    expect(settles).toContainEqual(expect.objectContaining({ method: "ui/update", params: expect.objectContaining({ element: nameplate.id, style: { display: "none" } }) }));
-    expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box"]);
+    expect(offered(opening)).toContainEqual(["box", "ui_box"]);
     expect(shownNames(opening.params.settledPictures).filter(([target]) => target === "nameplate_art")).toEqual([]);
+    expect(offered(opening).filter(([target]) => target === "nameplate_art")).toEqual([]);
   });
 
-  test("with a recorded style picture, settledPictures excludes the shown one, resolves change morphs from it, and restores the change counter between candidates so the later write matches", async () => {
-    const answered = new Set<unknown>();
-    const answerStyleImages = (harness: ReturnType<typeof createHarness>, image: string) => {
-      for (const req of wire(harness.messages).filter((m: any) => m?.method === "ui/style-images" && "id" in m && !answered.has(m.id))) {
-        answered.add(req.id);
-        harness.game.connection.receive({
-          jsonrpc: "2.0",
-          id: req.id,
-          method: req.method,
-          result: Object.fromEntries(req.params.elements.map((id: string) => [id, image])),
-        } as any);
-      }
-    };
+  test("with a recorded style picture, the pictures offered leave out the shown one, each bends from it, and the reported one is recorded with no write of its own", async () => {
     const { h, clock, second } = await twoLines(RECORDED_BOX, async (harness) => {
-      answerStyleImages(harness, "ui_box:rim.action");
-      await flushMicrotasks(40);
-      const box = (harness.game.module.ui as any).findElements("box", true)[0];
-      harness.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box.id, image: "ui_box:rim.action" } } as any);
+      new StylePicturePage(harness, () => "ui_box:rim.action").play();
       await flushMicrotasks(40);
     });
     const [opening] = batches(h);
-    const candidates = (opening.params.settledPictures ?? []) as any[];
-    expect(shownNames(candidates).sort()).toEqual([
+    expect(offered(opening).sort()).toEqual([
       ["box", "ui_box"],
       ["box", "ui_box:header.on"],
     ]);
-    const morphDef = (m: any) => m.params.instructions.find((i: any) => i.control === "show")?.content?.morph?.plays?.[0]?.definition;
-    expect(candidates.every((m) => typeof morphDef(m) === "string" && morphDef(m).length > 0)).toBe(true);
-    const secondCandidate = candidates[candidates.length - 1]!;
-    const secondPicture = secondCandidate.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames;
-
-    answerStyleImages(h, secondPicture);
-    await flushMicrotasks(40);
+    const writes = styleBendRequests([opening]).flatMap((request) => styleBendsOf(request).choices.flatMap((choice) => choice.writes));
+    const morphs = writes.map((write: any) => write.instructions.find((i: any) => i.control === "show")?.content?.morph?.plays?.[0]);
+    expect(morphs.map((play: any) => play?.morph)).toEqual(["bend", "bend"]);
+    expect(morphs.every((play: any) => typeof play.definition === "string" && play.definition.length > 0)).toBe(true);
+    const page = new StylePicturePage(h, () => "ui_box:header.on");
     for (let i = 0; i < 3; i += 1) {
       clock.now += 300;
+      page.play();
       h.releasePresence();
-      await flushMicrotasks(40);
-      answerStyleImages(h, secondPicture);
       await flushMicrotasks(40);
       await tick(second, 1);
     }
-    const box = (h.game.module.ui as any).findElements("box", true)[0];
-    if (imageWrites(batches(h), "box").length === 0) {
-      h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box.id, image: secondPicture } } as any);
-      await flushMicrotasks(40);
-    }
-    const realWrites = imageWrites(batches(h), "box");
-    expect(realWrites).toHaveLength(1);
-    expect(morphDef(realWrites[0])).toBe(morphDef(secondCandidate));
-    expect(secondCandidate.params.instructions[0]?.targetAnimations).toEqual(realWrites[0].params.instructions[0]?.targetAnimations);
+    const [box] = (h.game.module.ui as any).findIds("box") as string[];
+    expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:header.on"]);
+    expect(imageWrites(batches(h), "box")).toEqual([]);
+    expect((h.game.module.ui as any)._state.styleImage[box!].wrote).toBe("ui_box:header.on");
   });
 });
 
