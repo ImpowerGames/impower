@@ -5,7 +5,7 @@
 # the single root package-lock.json — see impower-dev.cloudbuild.yaml.
 
 # ===== Stage 1: install the workspace and build the app =====
-FROM node:20-slim AS builder
+FROM node:24-slim AS builder
 WORKDIR /app
 
 ARG VITE_SPARKDOWN_PLAYER_ORIGIN
@@ -30,7 +30,7 @@ RUN mkdir -p /deploy && \
     cd /deploy && npm install --omit=dev --no-audit --no-fund
 
 # ===== Stage 2: slim runtime image =====
-FROM node:20-slim AS runtime
+FROM node:24-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 # Cloud Run injects PORT (the server reads process.env.PORT, defaulting to 8080).
