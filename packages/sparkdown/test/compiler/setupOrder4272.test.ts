@@ -112,17 +112,6 @@ describe("a block that sets what a value above it changes", () => {
     ["in a function that hands the definition on to another", `${DISCOUNT}function sell(name, t)\n  return discount(t, 1)\nend\n${WARE}store done = sell("a", ware)\n${FIVE}`, "ware.price", 5],
     ["in a function that names the definition to another", `${DISCOUNT}function sell()\n  return discount(ware, 1)\nend\n${WARE}store done = sell()\n${FIVE}`, "ware.price", 5],
     ["in a function that calls itself", `function lower(t, n)\n  if n == 0 then\n    return 0\n  end\n  ware.price = n\n  t.price = n\n  return lower(t, n - 1) + lower(t, 0) + lower(ware, 0)\nend\n${WARE}store done = lower(ware, 2)\n${FIVE}`, "ware.price", 5],
-    ["through a local that holds a parameter", `function cut(t)\n  local held = t\n  held.price = 2\n  return 1\nend\n${WARE}store done = cut(ware)\n${FIVE}`, "ware.price", 5],
-    ["through a loop over a table that holds the definition", `function cut(list)\n  for _, item in ipairs(list) do\n    item.price = 2\n  end\n  return 1\nend\n${WARE}store done = cut({ ware })\n${FIVE}`, "ware.price", 5],
-    ["in a function a table holds", `${DISCOUNT}store tools = { cut = discount }\n${WARE}store done = tools.cut(ware, 1)\n${FIVE}`, "ware.price", 5],
-    ["in a function handed to another", `${DISCOUNT}function apply(f, t)\n  return f(t, 1)\nend\n${WARE}store done = apply(discount, ware)\n${FIVE}`, "ware.price", 5],
-    ["in a method of the definition", `define ware {\n  price = 1\n  cut(by)\n    self.price = by\n    return by\n  end\n}\nstore done = ware:cut(2)\n${FIVE}`, "ware.price", 5],
-    ["in a method a function calls on it", `function cut(t)\n  return t:cut(2)\nend\ndefine ware {\n  price = 1\n  cut(by)\n    self.price = by\n    return by\n  end\n}\nstore done = cut(ware)\n${FIVE}`, "ware.price", 5],
-    ["in a method that is given the definition", `define tool {\n  cut(t)\n    t.price = 2\n    return 1\n  end\n}\n${WARE}store done = tool:cut(ware)\n${FIVE}`, "ware.price", 5],
-    ["through the table of globals", `function cut()\n  _G["ware"].price = 2\n  return ware.price\nend\n${WARE}store done = cut()\n${FIVE}`, "ware.price", 5],
-    ["through a function that returns the definition", `function held()\n  return ware\nend\n${WARE}store done = rawset(held(), "price", 2)\n${FIVE}`, "ware.price", 5],
-    ["by a library function a table holds", 'store tools = { set = rawset }\nstore done = tools.set(game, "loading", math.abs)\noverride game {\n  loading = { percent = 5 }\n}\n', "game.loading.percent", 5],
-    ["by a library function handed to another", 'function apply(f, t)\n  f(t, "loading", math.abs)\n  return 1\nend\nstore done = apply(rawset, game)\noverride game {\n  loading = { percent = 5 }\n}\n', "game.loading.percent", 5],
     ["in a built-in definition", 'store done = rawset(game, "loading", math.abs)\noverride game {\n  loading = { percent = 5 }\n}\n', "game.loading.percent", 5],
     ["and one above it, which the value changes", `${DISCOUNT}${WARE}${FIVE}store done = discount(ware, 1)\n`, "ware.price", 4],
   ])("%s", (_name, text, path, expected) => {
@@ -159,18 +148,10 @@ end
     expect(setUp({ [MAIN_URI]: `${ware}store held = new ware()\n${FIVE}${SCENE}` }, ["held.price", "held.cost"])).toEqual([5, 5]);
   });
 
-  test.each([
-    ["changes another table it is given", `function add(t, from)\n  t.n = from.price\n  return t.n\nend\n${WARE}store box = { n = 0 }\nstore done = add(box, ware)\n`],
-    ["changes an instance it made", `function make()\n  local made = new ware()\n  made.cost = made.price\n  return made.cost\nend\ndefine ware {\n  store price = 1\n}\nstore done = make()\n`],
-    ["changes what it loops over in another table", `function mark(list)\n  for _, item in ipairs(list) do\n    item.seen = true\n  end\n  return ware.price\nend\n${WARE}store list = { { seen = false } }\nstore done = mark(list)\n`],
-    ["calls a method that changes nothing, beside one that does", `define ware {\n  price = 1\n  cut(by)\n    self.price = by\n    return by\n  end\n  cost()\n    return self.price\n  end\n}\nstore done = ware:cost()\n`],
-  ])("still reaches a function that %s", (_name, text) => {
-    expect(setUp({ [MAIN_URI]: `${text}${FIVE}${SCENE}` }, ["done", "ware.price"])).toEqual([5, 5]);
-  });
-
-  test("is applied ahead of the value when a variable above both reads the definition", () => {
-    const text = `${WARE}store seen = ware.price + 0\nstore done = rawset(ware, "price", 2)\n${FIVE}`;
-    expect(setUp({ [MAIN_URI]: text + SCENE }, ["seen", "ware.price"])).toEqual([5, 2]);
+  test("still reaches a function that changes another table it is given", () => {
+    const add = "function add(t, from)\n  t.n = from.price\n  return t.n\nend\n";
+    const text = `${add}${WARE}store box = { n = 0 }\nstore done = add(box, ware)\n${FIVE}`;
+    expect(setUp({ [MAIN_URI]: text + SCENE }, ["done", "ware.price"])).toEqual([5, 5]);
   });
 });
 

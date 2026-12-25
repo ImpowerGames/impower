@@ -2,12 +2,10 @@ import { CHANGED_ARGUMENT, FIRST_ARGUMENT } from "../../../../../program/stdlib/
 import { DivertTarget } from "../Divert/DivertTarget";
 import { CallValueExpression } from "../Expression/CallValueExpression";
 import { ClosureExpression } from "../Expression/ClosureExpression";
-import { IndexExpression } from "../Expression/IndexExpression";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression } from "../Expression/ObjectExpression";
-import { StashAndRereadExpression } from "../Expression/StashAndRereadExpression";
 import { StringExpression } from "../Expression/StringExpression";
-import type { Changes, GivenCall, Held, Reference } from "../Flow/FunctionReads";
+import type { Changes, GivenCall, Reference } from "../Flow/FunctionReads";
 import { FunctionCall } from "../FunctionCall";
 import type { ParsedObject } from "../Object";
 import type { VariableAssignment } from "./VariableAssignment";
@@ -27,8 +25,6 @@ export interface InitialReads {
   readonly makesInstances: boolean;
   readonly changes: Changes | null;
   readonly calls: readonly GivenCall[];
-  readonly callsValues: boolean;
-  readonly methods: readonly (readonly [name: string, flow: string])[];
   readonly defines: Target | null;
   readonly statesInit: boolean;
 }
@@ -56,24 +52,6 @@ function defined({ expression }: VariableAssignment): Pick<InitialReads, "define
 
 const referenceOf = ({ path, name }: VariableReference): Reference => ({ name: path[0] ?? name, member: path[1] });
 
-const holdsNamedValue = (object: ParsedObject): boolean =>
-  object instanceof ObjectExpression &&
-  object.entries.some(
-    ({ value }) => (value instanceof VariableReference && value.path.length === 1) || holdsNamedValue(value),
-  );
-
-function heldBy(object: ParsedObject): Held {
-  if (object instanceof StashAndRereadExpression) return heldBy(object.innerExpression);
-  if (object instanceof IndexExpression) return heldBy(object.baseExpression);
-  if (object instanceof VariableReference) return referenceOf(object);
-  const isMade =
-    (object instanceof ObjectExpression && !holdsNamedValue(object)) ||
-    object instanceof NumberExpression ||
-    object instanceof StringExpression ||
-    (object instanceof FunctionCall && object.name === "__new");
-  return isMade ? "own" : null;
-}
-
 function readInitially(declaration: VariableAssignment): InitialReads {
   const references: Reference[] = [];
   const calledLibraries = new Set<string>();
@@ -83,9 +61,7 @@ function readInitially(declaration: VariableAssignment): InitialReads {
   const calls: GivenCall[] = [];
   const changedTables: Reference[] = [];
   let changesTable = false;
-  let changesUntraced = false;
-  let callsValues = false;
-  const methods: [string, string][] = [];
+  let changesAnyTable = false;
   const visit = (object: ParsedObject, isDefined: boolean): void => {
     if (object instanceof ClosureExpression || object instanceof DivertTarget) {
       runsStoryCode ||= !isDefined;
@@ -100,14 +76,16 @@ function readInitially(declaration: VariableAssignment): InitialReads {
       if (position !== undefined) {
         const changed = object.args[position] ?? object.args[FIRST_ARGUMENT];
         changesTable = true;
-        const held = changed ? heldBy(changed) : "own";
-        if (held === null) changesUntraced = true;
-        else if (typeof held === "object" && "name" in held) changedTables.push(held);
+        if (changed instanceof VariableReference) changedTables.push(referenceOf(changed));
+        else changesAnyTable ||= !(changed instanceof ObjectExpression);
       }
       if (!defines && !FunctionCall.IsBuiltIn(object.name)) {
         runsStoryCode = true;
         references.push({ name: object.name });
-        calls.push({ name: object.name, given: object.args.map(heldBy) });
+        calls.push({
+          name: object.name,
+          given: object.args.map((argument) => (argument instanceof VariableReference ? referenceOf(argument) : null)),
+        });
       }
       const library = object.builtinPath?.[0];
       if (library !== undefined) {
@@ -124,20 +102,7 @@ function readInitially(declaration: VariableAssignment): InitialReads {
       for (const argument of object.args) visit(argument, defines);
       return;
     }
-    if (object instanceof CallValueExpression) {
-      const { methodName, args } = object;
-      const [receiver, ...given] = args;
-      runsStoryCode = true;
-      if (methodName && receiver) calls.push({ name: methodName, receiver: heldBy(receiver), given: given.map(heldBy) });
-      else callsValues = true;
-    }
-    if (object instanceof ObjectExpression) {
-      for (const { key, value } of object.entries) {
-        if (typeof key === "string" && value instanceof ClosureExpression) {
-          methods.push([key, value.fn.divert.writtenTargetName]);
-        }
-      }
-    }
+    if (object instanceof CallValueExpression) runsStoryCode = true;
     if (object instanceof VariableReference) {
       references.push(referenceOf(object));
     }
@@ -151,14 +116,7 @@ function readInitially(declaration: VariableAssignment): InitialReads {
     for (const value of discarded) visit(value, false);
   }
   const changes = changesTable
-    ? {
-        names: [],
-        tables: changedTables,
-        parameters: [],
-        self: false,
-        isUntraced: changesUntraced,
-        anyTableReached: changesUntraced,
-      }
+    ? { names: [], tables: changedTables, parameters: [], anyTableReached: changesAnyTable }
     : null;
   return {
     references,
@@ -168,8 +126,6 @@ function readInitially(declaration: VariableAssignment): InitialReads {
     makesInstances,
     changes,
     calls,
-    callsValues,
-    methods,
     ...defined(declaration),
   };
 }
