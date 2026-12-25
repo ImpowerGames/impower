@@ -1,3 +1,4 @@
+import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { StartingValues } from "@impower/sparkdown/src/program/startingValueLiterals";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
@@ -57,6 +58,8 @@ export const decisionsOf = (game: any, compiler: SparkdownCompiler) =>
       lineText: (uri: string, at: number) =>
         compiler.documents.get(uri)?.getLineText(at),
       structure: (uri: string) => compiler.structureOf(uri),
+      alternator: (uri: string, line: number, column: number) =>
+        alternatorAt(compiler.documents, uri, line, column),
     })
     .decisions.map((d: any) => d.kind);
 

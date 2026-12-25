@@ -112,6 +112,7 @@ export interface StatementSource {
   syntax: () => string;
   reads: string;
   fingerprintOf?: (from: number, to: number) => string;
+  positionOf?: (offset: number) => { line: number; column: number };
   bodies?: readonly BodySource[];
   lineEnd?: (line: number) => number;
   defines?: string;
@@ -1464,6 +1465,7 @@ export class ChunkStore {
       chunkId: number;
       blocks: BlockInput[];
       lineEnd?: (line: number) => number;
+      positionOf?: StatementSource["positionOf"];
       definesOnly: boolean;
     }) => {
       chunk: ProgramChunk;
@@ -1590,6 +1592,7 @@ export class ChunkStore {
         chunkId: this._nextChunkId++,
         blocks,
         lineEnd: statement.lineEnd,
+        positionOf: statement.positionOf,
         definesOnly: statement.defines !== undefined,
       });
     } finally {
