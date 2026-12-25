@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,6 +25,8 @@ struct GlobalReads {
     std::vector<GlobalRead> withEarlyFunctions;
     std::vector<GlobalRead> beforeAssignment;
     std::map<Luau::AstName, std::size_t> functions;
+    std::set<Luau::AstName> stored;
+    std::set<Luau::AstName> declared;
 };
 
 struct SettledTypes {
