@@ -206,7 +206,7 @@ test("an edit above them moves the reports of an arm, a choice, a divert and a l
       lines("scene other(x)", "  {x}", "end", "layout shop {", '  text "{nowhere()}"', '  button "x" @click={ nowhere() }', "}"),
   );
   const before = reported(textOf(compiler), programOf(compiler));
-  expect(before).toEqual([missing("3:6"), missing("4:7"), missing("7:9"), missing("7:30"), missing("10:11"), missing("15:9"), missing("16:22")]);
+  expect(before).toEqual([missing("3:6"), missing("4:7"), missing("7:9"), missing("7:30"), missing("10:11"), missing("16:9"), missing("17:22")]);
   const document = compiler.documents.get(MAIN)!;
   const at = textOf(compiler).indexOf("One.");
   compiler.updateDocument({

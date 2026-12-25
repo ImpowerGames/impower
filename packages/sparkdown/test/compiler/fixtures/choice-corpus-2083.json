@@ -1960,6 +1960,7 @@
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
     "1@4:12-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "2@4:14-4:15 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `a`\"}",
     "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
    ],
    "scopes": "7c58dd89"
@@ -11714,7 +11715,8 @@
     "1@4:10-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:21-4:28 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
+    "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}",
+    "2@4:11-4:15 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `home`\"}"
    ],
    "scopes": "cb436a25"
   },
@@ -11967,7 +11969,8 @@
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
     "1@4:15-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:25-4:26 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got '#'\"}",
-    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
+    "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "2@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `a`\"}"
    ],
    "scopes": "17013ea7"
   },
@@ -18193,7 +18196,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:16-4:17 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "3a765d5b"
   },
   {
@@ -18229,7 +18234,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:9-4:10 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "d06eb9bf"
   },
   {
@@ -18815,7 +18822,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:43-4:44 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "30968a32"
   },
   {
@@ -19923,7 +19932,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:26-4:27 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "73165527"
   },
   {
@@ -20401,7 +20412,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:9-4:10 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "c1d77d42"
   },
   {
@@ -20414,7 +20427,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:32-4:33 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "617ca1f6"
   },
   {
@@ -21004,7 +21019,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "97aecfd5"
   },
   {
@@ -21016,7 +21033,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:11-4:12 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "194ee6ff"
   },
   {
@@ -21336,7 +21355,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "295bcb0b"
   },
   {
@@ -21869,7 +21890,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:13-4:14 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "4da52f52"
   },
   {
@@ -22827,7 +22850,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@3:8-3:9 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "8dfa2062"
   },
   {
@@ -23248,7 +23273,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@3:8-3:9 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "d89c1e17"
   },
   {
@@ -23366,7 +23393,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@3:22-3:23 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `f`\"}"
+   ],
    "scopes": "ab814894"
   },
   {
