@@ -156,6 +156,21 @@ const expectSettingsRhythm = (boxes: Box[]) => {
   expect(spaces(boxes)).toEqual(expected);
 };
 
+const readTextInsets = () => {
+  const menu = document.querySelector('[role="menu"]')!;
+  let scroller: Element | null = menu;
+  while (scroller && scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement;
+  return {
+    overflows: !!scroller,
+    rows: [...menu.querySelectorAll('[role="menuitemcheckbox"]')].map((row) => {
+      const box = row.getBoundingClientRect();
+      const name = row.querySelector("strong")!.getBoundingClientRect();
+      const detail = row.querySelector("small")!.getBoundingClientRect();
+      return { name: row.querySelector("strong")!.textContent, above: name.top - box.top, below: box.bottom - detail.bottom };
+    }),
+  };
+};
+
 const VIEWING_MODE_SPACES_ON_MAIN = [0, 0];
 
 describe("the preview settings menu's rows take the prototype's 2px gap (I-2541)", () => {
@@ -190,6 +205,16 @@ describe("the preview settings menu's rows take the prototype's 2px gap (I-2541)
         expect(boxes.some((box) => box.name === "Game aspect ratio")).toBe(true);
     expectSettingsRhythm(boxes);
     await setPhone(false);
+  }, 60_000);
+
+  it("keeps each switch's text inside its row when the sheet is taller than its space at 360 (I-4179)", async () => {
+    await setPhone(true);
+    workspaceSettings.setPreference("previewMode", "game");
+    const { overflows, rows } = await inBrowser(await openMenuMarkup(), 360, "charcoal", "phone", readTextInsets);
+    await setPhone(false);
+    expect(overflows).toBe(true);
+    expect(rows).toHaveLength(6);
+    expect(rows.filter((row) => row.above < 8 || row.below < 8)).toEqual([]);
   }, 60_000);
 
   it("leaves the viewing-mode menu's rows where main has them", async () => {
