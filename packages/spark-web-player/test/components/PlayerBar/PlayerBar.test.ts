@@ -122,6 +122,21 @@ describe("PlayerBar state", () => {
     },
   );
 
+  it("shows the word Paused in the pause launch state only", () => {
+    const shownStatuses = (launchState: GameState["launchState"]) => {
+      const $ = mount({
+        state: reducePlayerBar(initialPlayerBarState, gameState({ launchState })),
+      });
+      return [...$("#middle-items")!.querySelectorAll<HTMLElement>('[role="status"]')]
+        .filter((status) => !status.hidden)
+        .map(({ textContent, title }) => ({ textContent, title }));
+    };
+    expect(shownStatuses("preview")).toEqual([]);
+    expect(shownStatuses("play")).toEqual([]);
+    expect(shownStatuses("pause")).toEqual([{ textContent: "Paused", title: "" }]);
+    expect(shownStatuses("ended")).toEqual([]);
+  });
+
   it("hides the location until the game has executed and marks a failed simulation", () => {
     const $ = mount({ state: initialPlayerBarState });
     expect($("#left-items")!.hidden).toBe(true);
