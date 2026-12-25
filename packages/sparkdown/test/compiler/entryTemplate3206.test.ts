@@ -121,7 +121,7 @@ layout phone {
 
 describe("a template built from a component takes only the kinds the component places (#3206)", () => {
   const source = `component badge {
-  box { slot.caption }
+  box { slot caption }
 }
 
 component framed {
@@ -169,13 +169,13 @@ layout phone {
   test("a template declared in a component takes the kind its caller fills into the component's slot", () => {
     const filled = `component thread {
   stream {
-    template.bubble { slot.message }
+    template.bubble { slot message }
   }
 }
 
 layout phone {
   thread {
-    fill.message { dialogue { text } }
+    fill message { dialogue { text } }
   }
 }
 `;
@@ -187,7 +187,7 @@ layout phone {
   test("a template whose caller slot every call leaves unfilled is reported as taking no line", () => {
     const unfilled = `component feed {
   stream {
-    template { slot.message }
+    template { slot message }
   }
 }
 
@@ -196,7 +196,7 @@ layout excerpt {
 }
 `;
     expect(warnings(unfilled).filter((w) => w.endsWith(NO_KIND))).toEqual([`3: ${NO_KIND}`]);
-    expect(warnings(unfilled.replace("  feed\n}", "  feed { fill.message { dialogue { text } } }\n}")).filter((w) => w.endsWith(NO_KIND))).toEqual([]);
+    expect(warnings(unfilled.replace("  feed\n}", "  feed { fill message { dialogue { text } } }\n}")).filter((w) => w.endsWith(NO_KIND))).toEqual([]);
   });
 
   test("a component call written directly inside a stream is told to go inside a template", () => {

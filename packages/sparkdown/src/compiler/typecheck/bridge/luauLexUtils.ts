@@ -15,12 +15,12 @@ import {
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprVarargs,
-  AstLocal,
   AstType,
   AstTypePack,
   TableItemKind,
   type AstTypeList,
   type SparkdownSource,
+  type VisibleLocals,
 } from "../luau/Ast";
 import { Location } from "../luau/Location";
 import { COMMENT, isSparkdownExpression, NEUTRAL } from "./LuauUnitNodes";
@@ -401,7 +401,7 @@ export function hasInterpolation(node: SyntaxNodeLike): boolean {
   return stringPartNodes(node, DOUBLE_QUOTED_INTERPOLATION).length > 0;
 }
 
-export function sparkdownExpression(token: Token, visibleLocals?: ReadonlyMap<string, AstLocal>): AstExpr {
+export function sparkdownExpression(token: Token, visible?: VisibleLocals): AstExpr {
   const node = token.node!;
   const source: SparkdownSource = { name: node.name, from: node.from, to: node.to, node };
   switch (node.name) {
@@ -415,9 +415,9 @@ export function sparkdownExpression(token: Token, visibleLocals?: ReadonlyMap<st
     case "LuauConditionalAlternatorBlock":
     case "LuauConditionalAlternatorLineStart":
     case "LuauSparkdownExplicitConditionalAlternatorBlock":
-      return new AstExprSparkdownConditionalAlternator(token.location, source, visibleLocals);
+      return new AstExprSparkdownConditionalAlternator(token.location, source, visible);
     default:
-      return new AstExprSparkdownSequentialAlternator(token.location, source, visibleLocals);
+      return new AstExprSparkdownSequentialAlternator(token.location, source, visible);
   }
 }
 

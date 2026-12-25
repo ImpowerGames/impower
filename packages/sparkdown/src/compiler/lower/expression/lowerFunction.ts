@@ -18,8 +18,6 @@ import {
   AstExprCall,
   AstExprFunction,
   AstExprGlobal,
-  AstExprSparkdownConditionalAlternator,
-  AstExprSparkdownSequentialAlternator,
   AstExprLocal,
   AstExprSparkdownNew,
   AstStatBlock,
@@ -62,7 +60,7 @@ import { lowerStatements } from "../lower";
 import { rawContext } from "../memo/recordingContext";
 import { definePropertyReads } from "../define/defineLocals";
 import { defineMethodReads } from "../define/defineMethods";
-import { alternatorPartsAst, alternatorScopesOf } from "../display/alternators";
+import { isAlternatorAst, readAlternatorScopes, type AstAlternator } from "../../typecheck/bridge/alternatorArms";
 import {
   documentText,
   enclosingNode,
@@ -292,9 +290,8 @@ function immediateBodyDeclarations(
       return false;
     }
     if (node instanceof AstStatFunction) return false;
-    const scopes = alternatorScopesOf(node, ctx);
-    if (scopes) {
-      for (const scope of scopes) for (const part of scope.parts) walk(part, declares);
+    if (isAlternatorAst(node)) {
+      for (const scope of readAlternatorScopes(node, documentText(ctx), ctx.luauCache)) for (const part of scope.parts) walk(part, declares);
       return false;
     }
     for (const name of declarationNames(node)) out.add(name);
@@ -325,7 +322,6 @@ interface FreeVarState {
   seen: Set<string>;
   bodyLocalsSeen: Set<string>;
   into: string[];
-  alternatorScopes: ReadonlyMap<string, AstLocal>[];
   ctx: LowerContext;
   bodyLocalReads?: BodyLocalRead[];
   unscoped: boolean;
@@ -382,47 +378,19 @@ function recordFreeLocalRead(
   else recordFreeReadAt(state, local.name, at, true);
 }
 
-function localInAlternatorScope(
-  scopes: readonly ReadonlyMap<string, AstLocal>[],
-  name: string,
-): AstLocal | undefined {
-  for (let i = scopes.length - 1; i >= 0; i--) {
-    const local = scopes[i]!.get(name);
-    if (local) return local;
-  }
-  return undefined;
-}
-
 function scanAlternatorFreeVars(
   state: FreeVarState,
-  node: AstExprSparkdownSequentialAlternator | AstExprSparkdownConditionalAlternator,
+  node: AstAlternator,
   readNames: (inner: AstNode) => boolean,
 ): void {
-  const candidate = node.source.node as SyntaxNode | undefined;
-  if (!candidate) return;
-  const groups = alternatorPartsAst(candidate, documentText(state.ctx)).map((scope) => scope.parts);
-  for (const part of groups.flat()) {
+  const parts = readAlternatorScopes(node, documentText(state.ctx), state.ctx.luauCache).flatMap((scope) => scope.parts);
+  for (const part of parts) {
     walk(part, (inner) => {
       for (const local of declaredLocals(inner)) state.locals.add(local);
       return true;
     });
   }
-  state.alternatorScopes.push(node.visibleLocals);
-  for (const group of groups) {
-    const armScope = new Map<string, AstLocal>();
-    state.alternatorScopes.push(armScope);
-    for (const part of group) {
-      walk(part, readNames);
-      if (!(part instanceof AstStatBlock)) continue;
-      for (const written of part.body) {
-        const stat = written instanceof AstStatSparkdownExplicit ? written.statement : written;
-        if (stat instanceof AstStatLocal) for (const local of stat.vars) armScope.set(local.name, local);
-        else if (stat instanceof AstStatLocalFunction) armScope.set(stat.name.name, stat.name);
-      }
-    }
-    state.alternatorScopes.pop();
-  }
-  state.alternatorScopes.pop();
+  for (const part of parts) walk(part, readNames);
 }
 
 export function freeVariables(
@@ -463,31 +431,23 @@ export function freeVariables(
     seen: new Set(),
     bodyLocalsSeen: new Set(),
     into: free,
-    alternatorScopes: [],
     ctx,
     bodyLocalReads,
     unscoped,
     outsideFunction,
   };
   const readGlobal = ({ name, location }: AstExprGlobal): void => {
-    const local = localInAlternatorScope(state.alternatorScopes, name);
-    if (local) recordFreeLocalRead(state, local, location);
-    else recordFreeReadAt(state, name, offsetAt(location.begin, ctx));
+    recordFreeReadAt(state, name, offsetAt(location.begin, ctx));
   };
   const readsLocal = ({ name, location }: AstExprGlobal): boolean =>
-    unscoped ||
-    !!localInAlternatorScope(state.alternatorScopes, name) ||
-    readsLocalAt(name, ctx, offsetAt(location.begin, ctx));
+    unscoped || readsLocalAt(name, ctx, offsetAt(location.begin, ctx));
   const readNames = (inner: AstNode): boolean => {
     if (inner instanceof AstExprGlobal) {
       readGlobal(inner);
     } else if (inner instanceof AstExprSparkdownNew) {
       const name = inner.definitionName;
       if (name instanceof AstExprGlobal && readsLocal(name)) readGlobal(name);
-    } else if (
-      inner instanceof AstExprSparkdownSequentialAlternator ||
-      inner instanceof AstExprSparkdownConditionalAlternator
-    ) {
+    } else if (isAlternatorAst(inner)) {
       scanAlternatorFreeVars(state, inner, readNames);
       return false;
     } else if (inner instanceof AstExprLocal) {
