@@ -3,7 +3,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { STORY_TEXT_KEY } from "@impower/sparkdown/src/display/storyParts";
 import ts from "typescript";
-import { ANY, array, type DefinitionType, named, NIL, optional, table, type TableType, union, withoutMembers, word } from "./definitionType";
+import { ANY, array, type DefinitionType, named, NIL, optional, table, type TableType, union, word } from "./definitionType";
 
 const GAME = resolve(dirname(fileURLToPath(import.meta.url)), "../../../src/game");
 const MODULES = join(GAME, "modules");
@@ -70,7 +70,7 @@ export function readEngineTypes(): EngineTypes {
         return [property.name, property.flags & ts.SymbolFlags.Optional ? optional(value) : value];
       });
     const values = checker.getIndexInfoOfType(type, ts.IndexKind.String);
-    return table(properties, values && withoutMembers(convert(values.type), properties.map(([, value]) => value)));
+    return table(properties, values && convert(values.type));
   };
 
   const definitionOf = (type: ts.Type): DefinitionType => (convert(type) === ANY ? ANY : tableOf(type));

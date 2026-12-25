@@ -1,7 +1,20 @@
 import { describe, expect, test } from "vitest";
 import { BUILTINS_PRELUDE } from "../harness/compilePrelude";
 import { readBuiltinTypes, typeAliasesIn } from "../harness/definition-types/builtinDefinitionTypes";
-import { ANY, compareDefinition, printType, type TypeComparison, valueFits } from "../harness/definition-types/definitionType";
+import {
+  ANY,
+  compareDefinition,
+  type DefinitionType,
+  named,
+  optional,
+  printType,
+  table,
+  type TableType,
+  type TypeComparison,
+  typeOfValue,
+  union,
+  valueFits,
+} from "../harness/definition-types/definitionType";
 import { readEngineTypes } from "../harness/definition-types/engineDefinitionTypes";
 
 const LIMIT = 60_000;
@@ -169,7 +182,10 @@ function misfits({ values } = builtins): string[] {
     const read = engine.definitions.get(definition) ?? engine.definitions.get(definition.split(".")[0]!);
     if (read?.kind !== "table") return [];
     return Object.entries(value)
-      .filter(([key, field]) => !key.startsWith("$") && !valueFits(field, read.properties.get(key) ?? read.values ?? ANY))
+      .filter(([key, field]) => {
+        const type = read.properties.get(key) ?? read.values;
+        return !key.startsWith("$") && !(type && valueFits(field, type));
+      })
       .map(([key]) => `${definition}.${key}`);
   });
 }
@@ -197,6 +213,7 @@ describe("the built-in definitions against the engine's types", { timeout: LIMIT
   test("every named built-in definition holds values the engine's type accepts", () => {
     expect(misfits()).toEqual([]);
     expect(misfits(readingAlone("channel.ambient", '"stack"', '"stak"'))).toEqual(["channel.ambient.play_behavior"]);
+    expect(misfits(readingAlone("channel.ambient", "play_behavior", "declare play_behavor"))).toEqual(["channel.ambient.play_behavor"]);
   });
 });
 
@@ -222,6 +239,48 @@ describe("the drift check", { timeout: LIMIT }, () => {
     ]);
   });
 
+  test("names a property that only one side makes optional inside a written table type", () => {
+    const withOrder = (path: string) => ({ property: `synth.${path}.order`, builtin: "number", engine: "number?" });
+    expect(driftAfter("synth", "  order: number?,", "  order: number,").mismatches).toEqual(
+      ["vibrato", "tremolo", "ring", "wahwah"].map(withOrder),
+    );
+
+    const synth = engine.definitions.get("synth") as TableType;
+    const vibrato = synth.properties.get("vibrato") as TableType;
+    const rate = optional(vibrato.properties.get("rate")!);
+    const drifted = table([...synth.properties, ["vibrato", table([...vibrato.properties, ["rate", rate]])]]);
+    expect(compareDefinition("synth", builtins.definitions.get("synth")!, drifted).mismatches).toEqual([
+      { property: "synth.vibrato.rate", builtin: "number", engine: "number?" },
+    ]);
+  });
+
+  test("names the property inside a table of any names", () => {
+    expect(driftAfter("morph", "  blend: MorphBlend?,", "  blend: string?,").mismatches).toEqual([
+      { property: "morph.layers[string].blend", builtin: "string?", engine: '("cut" | "fade" | "morph" | "scale")?' },
+    ]);
+  });
+
+  test("compares an open type that shares a type with a named property", () => {
+    const text = named("string");
+    const number = named("number");
+    const openMismatches = (shared: DefinitionType, builtin: DefinitionType, read: DefinitionType) =>
+      compareDefinition("kind", table([["mode", shared]], builtin), table([["mode", shared]], read)).mismatches;
+    const mismatch = (builtin: string, read: string) => [{ property: "kind[string]", builtin, engine: read }];
+    expect(openMismatches(text, optional(text), optional(text))).toEqual([]);
+    expect(openMismatches(text, text, optional(text))).toEqual(mismatch("string", "string?"));
+    expect(openMismatches(text, named("nil"), optional(text))).toEqual(mismatch("nil", "string?"));
+    expect(openMismatches(number, text, union([number, text]))).toEqual([]);
+    expect(openMismatches(number, number, union([number, text]))).toEqual(mismatch("number", "number | string"));
+  });
+
+  test("reads a styled text as a StoryText", () => {
+    const styled = { $parts: ["<color=red>MIA</color>"] };
+    const { properties } = engine.definitions.get("character") as TableType;
+    expect(valueFits(styled, properties.get("name")!)).toBe(true);
+    expect(valueFits(styled, properties.get("avatar")!)).toBe(false);
+    expect(printType(typeOfValue(styled))).toBe("StoryText");
+  });
+
   test("names a property that only the built-in definition has", () => {
     expect(driftAfter("mixer", "gain = 1", "gain = 1\n  pan = 0").engineLacks).toEqual(["mixer.pan"]);
   });
@@ -234,5 +293,6 @@ describe("the drift check", { timeout: LIMIT }, () => {
       '{ angle: number, stops: { { color: string?, opacity: number?, position: (number | string)? } }, type: "linear" | "radial" }',
     );
     expect(read("layeredimage")).toBe("{ assets: { [string]: filteredimage | image | layeredimage } | { filteredimage | image | layeredimage } }");
+    expect(read("morph")).toContain("[string]: (number | {");
   });
 });

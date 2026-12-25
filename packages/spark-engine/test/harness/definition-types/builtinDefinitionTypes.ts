@@ -20,7 +20,7 @@ import {
   readTypeAliases,
 } from "@impower/sparkdown/test/typecheck/writtenTypes";
 import { BUILTINS_PRELUDE, compilePrelude } from "../compilePrelude";
-import { ANY, array, type DefinitionType, named, NIL, printType, table, type TableType, typeOfValue, union, word } from "./definitionType";
+import { ANY, array, defaultTable, type DefinitionType, named, NIL, printType, table, type TableType, typeOfValue, union, word } from "./definitionType";
 
 type Struct = Record<string, unknown>;
 
@@ -76,7 +76,7 @@ export function readBuiltinTypes(source = BUILTINS_PRELUDE): BuiltinTypes {
       if (!key.startsWith("$")) properties.push([key, propertyType(child, value[key])]);
     }
     const [open] = levelOpenAnnotations(level);
-    return table(properties, open ? annotated(open) : isOpen ? ANY : undefined);
+    return defaultTable(properties, open ? annotated(open) : isOpen ? ANY : undefined);
   };
 
   const propertyType = (property: SyntaxNode, value: unknown): DefinitionType => {

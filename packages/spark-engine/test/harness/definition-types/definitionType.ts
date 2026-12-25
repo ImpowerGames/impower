@@ -1,9 +1,11 @@
+import { STORY_TEXT_KEY } from "@impower/sparkdown/src/display/storyParts";
+
 export type DefinitionType =
   | { kind: "named"; name: string }
   | { kind: "word"; value: string }
   | { kind: "union"; types: DefinitionType[] }
   | { kind: "array"; element: DefinitionType }
-  | { kind: "table"; properties: Map<string, DefinitionType>; values?: DefinitionType };
+  | { kind: "table"; properties: Map<string, DefinitionType>; values?: DefinitionType; isDefault?: boolean };
 
 export type TableType = Extract<DefinitionType, { kind: "table" }>;
 
@@ -14,6 +16,11 @@ export const table = (properties: Iterable<[string, DefinitionType]> = [], value
   kind: "table",
   properties: new Map(properties),
   ...(values && { values }),
+});
+
+export const defaultTable = (properties: Iterable<[string, DefinitionType]>, values?: DefinitionType): TableType => ({
+  ...table(properties, values),
+  isDefault: true,
 });
 
 export const ANY = named("any");
@@ -65,15 +72,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const fieldsOf = (value: Record<string, unknown>) => Object.entries(value).filter(([key]) => !key.startsWith("$"));
 
-const definitionKindOf = (value: Record<string, unknown>) =>
-  typeof value["$type"] === "string" && typeof value["$name"] === "string" ? value["$type"] : undefined;
+function typeNameOf(value: Record<string, unknown>): string | undefined {
+  if (STORY_TEXT_KEY in value) return "StoryText";
+  return typeof value["$type"] === "string" && typeof value["$name"] === "string" ? value["$type"] : undefined;
+}
 
 export function typeOfValue(value: unknown): DefinitionType {
   if (value === null || value === undefined) return NIL;
   if (Array.isArray(value)) return value.length ? array(union(value.map(typeOfValue))) : table();
   if (!isRecord(value)) return named(typeof value);
-  const kind = definitionKindOf(value);
-  return kind ? named(kind) : table(fieldsOf(value).map(([key, field]) => [key, typeOfValue(field)]));
+  const name = typeNameOf(value);
+  return name ? named(name) : defaultTable(fieldsOf(value).map(([key, field]) => [key, typeOfValue(field)]));
 }
 
 const isEmpty = (value: unknown) =>
@@ -84,7 +93,7 @@ export function valueFits(value: unknown, type: DefinitionType): boolean {
     case "named":
       if (type.name === "any") return true;
       if (type.name === "nil") return value === null || value === undefined;
-      return isRecord(value) ? definitionKindOf(value) === type.name : typeof value === type.name;
+      return isRecord(value) ? typeNameOf(value) === type.name : typeof value === type.name;
     case "word":
       return value === type.value;
     case "union":
@@ -92,7 +101,7 @@ export function valueFits(value: unknown, type: DefinitionType): boolean {
     case "array":
       return isEmpty(value) || (Array.isArray(value) && value.every((item) => valueFits(item, type.element)));
     case "table": {
-      if (!isEmpty(value) && (!isRecord(value) || definitionKindOf(value))) return false;
+      if (!isEmpty(value) && (!isRecord(value) || typeNameOf(value))) return false;
       const fields = new Map(isRecord(value) ? fieldsOf(value) : []);
       return (
         [...type.properties].every(([key, property]) => valueFits(fields.get(key), property)) &&
@@ -116,8 +125,17 @@ export interface TypeComparison {
 
 const ANY_NAME = "[string]";
 
-const holds = (type: DefinitionType, member: DefinitionType) =>
-  isAny(type) || membersOf(type).some((each) => printType(each) === printType(member));
+const hasMember = (type: DefinitionType, member: DefinitionType) =>
+  membersOf(type).some((each) => printType(each) === printType(member));
+
+const holds = (type: DefinitionType, held: DefinitionType) =>
+  isAny(type) || membersOf(held).every((member) => hasMember(type, member));
+
+function openTypeFor(ours: DefinitionType, { properties, values }: TableType & { values: DefinitionType }): DefinitionType {
+  const onlyNamed = [...properties.values()].flatMap(membersOf).filter((member) => !hasMember(ours, member));
+  const open = withoutMembers(values, onlyNamed);
+  return membersOf(open).every(isNil) ? values : open;
+}
 
 export function compareDefinition(definition: string, builtin: TableType, engine: TableType): TypeComparison {
   const found: TypeComparison = { mismatches: [], builtinLacks: [], engineLacks: [] };
@@ -133,7 +151,7 @@ export function compareDefinition(definition: string, builtin: TableType, engine
       else if (!holds(theirs.values, type)) mismatch(property, type, theirs.values);
     }
     for (const key of theirs.properties.keys()) if (!ours.properties.has(key)) found.builtinLacks.push(`${path}.${key}`);
-    if (ours.values && theirs.values) compare(`${path}${ANY_NAME}`, ours.values, theirs.values, false);
+    if (ours.values && theirs.values) compare(`${path}${ANY_NAME}`, ours.values, openTypeFor(ours.values, { ...theirs, values: theirs.values }), false);
     else if (ours.values) found.engineLacks.push(`${path}${ANY_NAME}`);
     else if (theirs.values) found.builtinLacks.push(`${path}${ANY_NAME}`);
   };
@@ -141,8 +159,8 @@ export function compareDefinition(definition: string, builtin: TableType, engine
   const compare = (property: string, ours: DefinitionType, read: DefinitionType, hasDefault: boolean) => {
     const theirs = hasDefault && !membersOf(ours).some(isNil) ? withoutMembers(read, [NIL]) : read;
     if (ours.kind === "array" && theirs.kind === "array") compare(`${property}[]`, ours.element, theirs.element, false);
-    else if (ours.kind === "table" && theirs.kind === "table" && (ours.properties.size > 0 || !theirs.values)) {
-      compareTables(property, ours, theirs, hasDefault);
+    else if (ours.kind === "table" && theirs.kind === "table" && (ours.properties.size > 0 || ours.values || !theirs.values)) {
+      compareTables(property, ours, theirs, hasDefault && !!ours.isDefault);
     } else if (printType(ours) !== printType(theirs)) mismatch(property, ours, theirs);
   };
 
