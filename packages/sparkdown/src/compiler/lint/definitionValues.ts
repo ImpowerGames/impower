@@ -1,6 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { rangesMeet } from "../diagnostics/compilerDiagnostics";
-import { type ConfigField, readDefine } from "../lower/define/configDefineReading";
+import { type ConfigField, type ConfigValue, readDefine } from "../lower/define/configDefineReading";
 import { listedKeyframes } from "../lower/define/definitionShape";
 import { amendRejection } from "../syntax/amendHeaders";
 import { amendModeOf, KIND_DEFAULTS } from "../syntax/amendSyntax";
@@ -30,8 +30,11 @@ import {
   AstTypeReference,
   AstTypeTypeof,
   AstTypeUnion,
+  QuoteStyle,
+  TableItemKind,
   UnaryOp,
   type AstExpr,
+  type AstExprTableItem,
   type AstStat,
   type AstType,
 } from "../typecheck/luau/Ast";
@@ -41,7 +44,6 @@ import type { Range } from "../types/diagnosticTypes";
 import type { ProgramDefinitions } from "../validators/opaque/undeclaredProperties";
 import { type ExpectedType, textForm } from "../validators/tables/definitionProperties";
 import { annotationAt, type DefinedTarget, definedTarget } from "./definitionAnnotationTypes";
-import type { SourceSpan } from "../lower/define/structSource";
 import { getDocumentLintFacts } from "./luauLintFacts";
 import { statementsUnit } from "./statementsUnit";
 
@@ -112,10 +114,23 @@ const typeNamed = (name: string): AstTypeReference => new AstTypeReference(HIDDE
 const valueOfType = (location: Location, type: AstType): AstExpr =>
   new AstExprTypeAssertion(location, new AstExprTypeAssertion(location, new AstExprConstantNil(location), typeNamed("any")), type);
 
-function typesAlsoHeld({ written, inner }: ExpectedType): AstType[] {
+function tableShape(fields: readonly ConfigField[], location: Location): AstExprTable {
+  const shapeOf = (value: ConfigValue): AstExpr => {
+    if (value.kind === "table") return tableShape(value.fields, HIDDEN);
+    return literalType(value.expr) ? value.expr : valueOfType(HIDDEN, typeNamed("any"));
+  };
+  const items = fields.flatMap((field): AstExprTableItem[] => {
+    if (field.kind === "pending") return [];
+    if (field.kind === "item") return [{ kind: TableItemKind.List, key: undefined, value: shapeOf(field.value) }];
+    return [{ kind: TableItemKind.Record, key: new AstExprConstantString(HIDDEN, field.key, QuoteStyle.QuotedSimple), value: shapeOf(field.value) }];
+  });
+  return new AstExprTable(location, items);
+}
+
+function typesAlsoHeld({ written, inner }: ExpectedType, own: string | undefined): AstType[] {
   const held = written.split(NEXT_TYPE).flatMap((type) => (type.startsWith(ALSO_HELD) ? [type.slice(ALSO_HELD.length)] : []));
   const codes = inner.length === 0 ? held : held.flatMap((type) => (type.startsWith("l") ? [...type.slice(1)] : []));
-  return [...new Set(codes)].flatMap((code) => (SCALAR_NAMES[code] ? [typeNamed(SCALAR_NAMES[code])] : []));
+  return [...new Set(codes)].filter((code) => code !== own).flatMap((code) => (SCALAR_NAMES[code] ? [typeNamed(SCALAR_NAMES[code])] : []));
 }
 
 function globalAt(expr: AstExpr): string | undefined {
@@ -183,7 +198,7 @@ class DefinitionValues {
         this.value(value.expr, expected, at);
       }
       if (value.kind === "table") {
-        if (!isAnnotated) this.table(value.span, this.expected(at));
+        if (!isAnnotated) this.table(value, this.expected(at));
         this.fields(value.fields, at);
       }
     }
@@ -215,10 +230,11 @@ class DefinitionValues {
     else this.check(withoutBody(expr), expected, written);
   }
 
-  private table({ from, to }: SourceSpan, expected: ExpectedType | undefined): void {
+  private table({ span, fields }: ConfigValue & { kind: "table" }, expected: ExpectedType | undefined): void {
     if (!expected || expected.inner.length > 0 || !takesNoTable(expected.written)) return;
     const lines = this.cache.lineIndex(this.text);
-    this.check(new AstExprTable(new Location(lines.position(from), lines.position(to)), []), expected, "{}");
+    const location = new Location(lines.position(span.from), lines.position(span.to));
+    this.check(tableShape(fields, location), expected, this.textAt(location));
   }
 
   private typeSetElsewhere(expr: AstExpr, path: readonly string[], written: string): string | undefined {
@@ -238,7 +254,7 @@ class DefinitionValues {
   private check(value: AstExpr, expected: ExpectedType, written: string): void {
     const { location } = value;
     const place = typeAt(this.target.type, expected);
-    const local = new AstLocal("_", new Location(location.begin, location.begin), undefined, 0, 0, literalType(value) ? place : unionOf(place, typesAlsoHeld(expected)));
+    const local = new AstLocal("_", new Location(location.begin, location.begin), undefined, 0, 0, unionOf(place, typesAlsoHeld(expected, literalType(value))));
     this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), key: `${pathText(expected)} = ${written}` });
   }
 }

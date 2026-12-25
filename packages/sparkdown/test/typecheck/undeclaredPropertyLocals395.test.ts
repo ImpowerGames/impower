@@ -436,7 +436,7 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
   test("is one type warning, beside those of the line's other mistakes in a `strict` script", async () => {
     for (const [mode, reported] of [
       ["nonstrict", ["sharpnes"]],
-      ["strict", ["n.x", "sharpnes", "(nil).x"]],
+      ["strict", ["n.x", "(nil).x", "sharpnes"]],
     ] as const) {
       const text = lines("---", `typecheck: ${mode}`, "---") + DEFINITIONS + lines("scene start", "  & local sword = new item()", "  & local n = 1", "  {n.x} {sword.sharpnes + {}} {(nil).x}", "end");
       const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);

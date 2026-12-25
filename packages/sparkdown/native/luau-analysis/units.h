@@ -67,6 +67,7 @@ private:
     void checkUnit(Luau::Frontend& frontend, const SparkdownTypes& types, const std::string& name, Unit& unit, double seconds, PropertyTypes properties);
     void refreshAnnotations(Luau::Frontend& frontend, const std::string& document, const Unit& unit);
     void forgetAnnotations(const std::string& document);
+    void leaveOutAnnotations(Unit& unit);
     void markStale(const std::set<std::string>& names);
     void refreshExports(Luau::Frontend& frontend, const std::string& name, Unit& prelude);
 };

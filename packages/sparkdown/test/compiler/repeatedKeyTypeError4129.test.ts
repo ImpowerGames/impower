@@ -6,7 +6,6 @@ const URI = "file:///project/main.sd";
 const STORY = "scene start\n  Hi.\nend\n";
 const KIND = "define gadget {\n  power = 0\n}\n";
 const MISTYPED = "Expected this to be 'number', but got 'string'";
-const MISTYPED_THEME = "Cannot assign 'string' to 'number' property";
 const TYPE_ERROR = /^(?:Cannot assign|Expected this to be) /;
 const FORMS = ['"x"', "1", "true"];
 
@@ -101,14 +100,17 @@ describe("a kind with a body of its own checks each value of a repeated key", ()
 
   test("only the mistyped value is reported", async () => {
     const text = `${KNOWN}define theme.mine {\n  pace = 1\n  pace = "x"\n}\n`;
-    expect(await reported(text)).toEqual([{ message: MISTYPED_THEME, line: 5, text: '"x"' }]);
+    expect(await reported(text)).toEqual([{ message: MISTYPED, line: 5, text: '"x"' }]);
   });
 
   test.each([
-    ["before", ['"x"', "label"], 5],
-    ["after", ["label", '"x"'], 6],
-  ])("a mistyped value written %s a variable is the only one reported", async (_, [first, last], line) => {
+    ["before", ['"x"', "label"]],
+    ["after", ["label", '"x"']],
+  ])("a mistyped value written %s a variable is reported, and so is the variable's own", async (_, [first, last]) => {
     const text = `store label = "y"\n${KNOWN}define theme.mine {\n  pace = ${first}\n  pace = ${last}\n}\n`;
-    expect(await reported(text)).toEqual([{ message: MISTYPED_THEME, line, text: '"x"' }]);
+    expect(await reported(text)).toEqual([
+      { message: MISTYPED, line: 5, text: first },
+      { message: MISTYPED, line: 6, text: last },
+    ]);
   });
 });

@@ -608,6 +608,20 @@ define gadget.phone {
 Neither mark changes the compiled value. A kind marked
 `["$recursive"] = true`, such as `style`, is not checked.
 
+### The types of a definition
+
+Luau has no definitions, so it has no types for them. Sparkdown gives each kind
+the type of a sealed table: a property has the type it is annotated with, or the
+type of its default, and every definition of the kind has the kind's properties
+and its own. The values of a `define`, an `override` and a `replace`, the
+definitions that a script names (`item.sword.sharpness`), what `new` makes and the
+expressions in displayed lines are checked against these types by Luau's checker,
+with Luau's messages, always as warnings. The modes are Luau's: `nocheck` checks
+nothing, and `nonstrict`, the default, and `strict` differ in script code and
+displayed lines as they do in Luau, while the values in a definition are checked
+the same in both. A type never changes a value. See
+[the type checker](../compiler/TYPECHECK.md#the-types-of-definitions).
+
 ### `override` and `replace`
 
 `override KIND.NAME { … }` and `override KIND { … }` merge properties into a

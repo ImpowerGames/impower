@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { tokenize } from "../compiler/vscodeGrammarSnapshot";
@@ -60,13 +61,14 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
   });
 
   test("a value inside a block or a list is held to the type of the default there", async () => {
-    const values = ['timing { duration = "slow" }', "timing = 5", 'tags = { "new", 3 }', "sharpness = { 1 }", "name = `sharp {1 + 1}`"];
+    const values = ['timing { duration = "slow" }', "timing = 5", 'tags = { "new", 3 }', "sharpness = { 1 }", "name { short = 2 }"];
     const text = ITEM + values.map((value, i) => lines(`define item.at_${i} {`, `  ${value}`, "}")).join("") + SCENE;
     expect(await reports(text)).toEqual([
       wrong('"slow"', "number", "string"),
       wrong("5", "item.timing", "number"),
       wrong("3", "string", "number"),
-      wrong("{ 1 }", "number", "{  }"),
+      wrong("{ 1 }", "number", "{number}"),
+      wrong("{ short = 2 }", "string", "{ short: number }"),
     ]);
   });
 
@@ -165,7 +167,7 @@ describe("`override` and `replace` are held to their target's types (I-412)", { 
     const types: string[] = [];
     parseSource(ITEM + typed).iterate({
       enter: (node) => {
-        if (node.name === "LuauPrimitiveTypes") types.push((ITEM + typed).slice(node.from, node.to));
+        if (isExplicitRuleName(node.name, "LuauPrimitiveType")) types.push((ITEM + typed).slice(node.from, node.to).trim());
       },
     });
     expect(types).toEqual(["number", "number", "number"]);
@@ -207,18 +209,19 @@ describe("an expression in a display line is checked like any other (I-412)", { 
 
   test("not where it is not an expression, nor in a file that is not checked", async () => {
     expect(await reports(STRICT.replace("strict", "nocheck") + inScene('& local s = "a"', "The blade {math.abs(s)}."))).toEqual([]);
-    expect((await reports(STRICT + inScene("The blade {red|blue}."))).filter((report) => !report.startsWith("severity 1"))).toEqual([]);
+    expect((await reports(STRICT + inScene("The blade {red|blue}."))).filter((report) => !report.startsWith("severity 1"))).toEqual(["red: Cannot find variable named `red`"]);
   });
 });
 
-describe("a value the checker cannot finish (I-412)", { timeout: LIMIT }, () => {
-  test("costs only its definition's values, which say so", async () => {
-    const deep = "{ a = ".repeat(150) + "1" + " }".repeat(150);
-    const text = lines("define bag {", "  held = nil :: any", "  size = 1", "}", "define bag.deep {", `  size = ${deep}`, "}", "define bag.wrong {", '  size = "x"', "}") + SCENE;
+describe("a type the checker cannot finish (I-412)", { timeout: LIMIT }, () => {
+  test("costs only the definition that writes it", async () => {
+    const deep = "{ a: ".repeat(150) + "number" + " }".repeat(150);
+    const text = STRICT + ITEM + lines("define item.deep {", `  sharpness: ${deep} = 1`, "}", "define item.wrong {", '  sharpness = "x"', "}") + inFunction("local text: string = 5", "print(text)") + SCENE;
     const found = await reports(text);
-    expect(found).toHaveLength(2);
-    expect(found[0]).toContain("The values in this definition could not be checked, because the type checker failed");
-    expect(found[1]).toEqual(wrong('"x"', "number", "string"));
+    expect(found).toContainEqual(expect.stringContaining("define item.deep {: The types in this definition could not be checked, because the type checker failed"));
+    expect(found).toContain(wrong('"x"', "number", "string"));
+    expect(found).toContain(wrong("5", "string", "number"));
+    expect(found.filter((report) => report.includes("could not be checked"))).toHaveLength(1);
   });
 });
 

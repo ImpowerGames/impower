@@ -18,6 +18,11 @@ constexpr std::size_t kRetainedExportVersions = 4;
 
 bool isAnnotation(const std::string& name) { return name.compare(0, std::strlen(kAnnotationMark), kAnnotationMark) == 0; }
 
+bool declaresAnnotation(AstStat* statement) {
+    auto local = statement->as<AstStatLocal>();
+    return local && local->vars.size > 0 && isAnnotation(local->vars.data[0]->name.value);
+}
+
 struct Mentions : AstVisitor {
     Unit& unit;
     explicit Mentions(Unit& unit)
@@ -354,6 +359,21 @@ void Units::forgetAnnotations(const std::string& document) {
     markStale(definitions.setAnnotations(document, nullptr));
 }
 
+void Units::leaveOutAnnotations(Unit& unit) {
+    AstStatBlock* root = unit.source->root;
+    auto leaveOut = [](AstArray<AstStat*>& body) {
+        while (body.size > 0 && declaresAnnotation(body.data[body.size - 1])) --body.size;
+    };
+    leaveOut(root->body);
+    for (StoryBlock& story : unit.reading.storyBlocks)
+        if (story.block == root)
+            for (auto* body : {&story.own, &story.withStory, &story.withReads}) leaveOut(*body);
+    unit.holdsAnnotations = false;
+    unit.reads.reset();
+    unit.forgetCheck();
+    forgetAnnotations(unit.source->name);
+}
+
 void Units::refreshAnnotations(Frontend& frontend, const std::string& document, const Unit& unit) {
     auto next = captureExports(frontend, unit.module);
     next->held = unit.held;
@@ -375,8 +395,8 @@ UnitCounts Units::check(Frontend& frontend, const SparkdownTypes& types, double 
             checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Unannotated);
             refreshAnnotations(frontend, unit.source->name, unit);
         });
-        if (unit.failure) forgetAnnotations(unit.source->name);
-        unit.stale = !unit.failure && definitions.holdAnnotations(unit.mentions);
+        if (unit.failure) leaveOutAnnotations(unit);
+        unit.stale = unit.stale || definitions.holdAnnotations(unit.mentions);
         if (!unit.stale) fresh.insert(name);
     }
     std::set<std::string> preludes;
