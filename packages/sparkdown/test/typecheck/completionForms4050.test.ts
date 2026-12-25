@@ -231,14 +231,21 @@ describe("the names among the completions (I-4050)", () => {
   }, LIMIT);
 
   it("keeps the program's names known to the checks and the queries after a completion", async () => {
-    const text = (...lines: string[]) => `---\ntypecheck: strict\n---\n${DEFINE}${inScene(...lines)}`;
-    await sparkdownCompletions(text("local other = BOB", "& f(¦"));
-    const edited = text("local another = BO¦B", "local text: string = f(1, 2)");
-    const read = await readAfterCompletions(edited);
-    const { checkedUnits, ...fresh } = await readFresh(edited);
-    expect(read).toEqual({ checkedUnits: 1, ...fresh });
-    expect(checkedUnits).toBe(2);
-    expect(fresh).toMatchObject({ warnings: ["Expected this to be 'string', but got 'number'"], type: { status: "ok", type: "any" } });
+    const text = (...lines: string[]) => `---\ntypecheck: strict\n---\n${DEFINE}define plain { name = "P" }\n${inScene(...lines)}`;
+    const reads = async (marked: string) => {
+      await sparkdownCompletions(text("local other = plain", "& f(¦"));
+      const edited = text(`local another = ${marked}`, "local text: string = f(1, 2)");
+      const read = await readAfterCompletions(edited);
+      const { checkedUnits, ...fresh } = await readFresh(edited);
+      expect(read).toEqual({ checkedUnits: 1, ...fresh });
+      expect(checkedUnits).toBe(2);
+      expect(fresh.warnings).toEqual(["Expected this to be 'string', but got 'number'"]);
+      return fresh.type;
+    };
+    expect(await reads("pla¦in")).toMatchObject({ status: "ok", type: "any" });
+    const undeclared = await reads("NO¦B");
+    expect(undeclared).toMatchObject({ status: "ok", type: "*error-type*" });
+    expect(await reads("BO¦B")).toEqual(undeclared);
   }, LIMIT);
 });
 
