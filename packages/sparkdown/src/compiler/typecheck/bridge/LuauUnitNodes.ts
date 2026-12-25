@@ -113,12 +113,16 @@ export function isLuauNodeName(name: string): boolean {
   return name.startsWith("Luau");
 }
 
+export function isStoryNodeName(name: string): boolean {
+  return !isLuauNodeName(name) && !NEUTRAL.test(name);
+}
+
 export function isCheckedLuau(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   const inStoryTextCode = storyTextCodePath();
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (inStoryTextCode(n)) continue;
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
-    if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
+    if (isStoryNodeName(n.name)) return false;
     if (VARIABLE_DEFINITION_NAMES.has(n.name)) {
       const modifier = findChild(findChildByName(n, `${n.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");
       if (modifier && !LUAU_SCOPE_MODIFIERS.has(read(modifier.from, modifier.to).trim())) return false;
