@@ -247,7 +247,11 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     if (canSeparateMore && (isUnfinished(*module) || holdsUnreducedOperator(*module, reads.beforeAssignment))) {
         module = check(reads.beforeAssignment, {}, mode, visible);
         settle(reads.beforeAssignment, reads.beforeAssignment);
-    } else if (!unit.onlyDefinitions) settle(reads.apart, reads.functionsToSettle);
+    } else if (!unit.onlyDefinitions) {
+        const bool all = holdsMismatchedCall(*module, reads.withEarlyFunctions);
+        settle(all ? reads.withEarlyFunctions : reads.apart, all ? reads.withEarlyFunctions : reads.functionsToSettle);
+    }
+    if (ownFunctions) ownFunctions->dropUnknown(*module);
     ownFunctions.reset();
     if (mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);

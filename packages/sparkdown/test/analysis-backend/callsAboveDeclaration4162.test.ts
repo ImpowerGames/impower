@@ -132,6 +132,39 @@ describe("a name with more than one value", () => {
   });
 });
 
+describe("a warning that only the order would cause", () => {
+  const NESTED = "function setup()\n  function g()\n    return 1\n  end\nend\n";
+
+  test.each([
+    ["nil", "store g = nil\n", NESTED],
+    ["a number, with a function that assigns it", "store g = 5\n", `${NESTED}function other()\n  g = 5\nend\n`],
+  ])("a store of %s above a function inside a function that declares its name is a known name", async (_name, store, rest) => {
+    expect(await warnings(script("strict", store, rest))).toEqual([]);
+  });
+
+  test.each([
+    ["a store", "store g = nil\n", "store g = nil"],
+    ["an assignment in a function", "function clear()\n  g = nil\nend\n", "g = nil"],
+  ])("%s of a function's name is a wrong value and not an unknown name, in both orders", async (_name, assignment, statement) => {
+    expect(await inBothOrders(assignment, "function g()\n  return 1\nend\n")).toEqual([wrong(statement, "(...any) -> number", "nil")]);
+  });
+
+  const SQUARE = "function square(x)\n  x.value = x.value * x.value\nend\n";
+  const TWICE = "function squaresquare(x)\n  square(x)\n  square(x)\nend\n";
+  const PRODUCT =
+    "x.value = x.value * x.value | WhereClauseNeeded: Type function instance mul<T, T> depends on generic function parameters but does not appear in the function signature; this construct cannot be type-checked at this time";
+
+  test.each([
+    ["an argument given twice", TWICE, []],
+    ["an argument given twice, two calls deep", `function four(x)\n  squaresquare(x)\nend\n${TWICE}`, []],
+    ["an argument with a field of its own", 'function named(x)\n  square(x)\n  x.name = "a"\nend\n', []],
+    ["a wrong argument beside it", `${TWICE}function five()\n  square(5)\nend\n`, [wrong("square(5)", "{ value: T }", "number")]],
+    ["a wrong argument of the caller", `${TWICE}function none()\n  squaresquare({})\nend\n`, [wrong("squaresquare({})", "{ value: T } & { value: U }", "{  }")]],
+  ])("%s to a function without annotations", async (_name, callers, expected) => {
+    expect(await inBothOrders(callers, SQUARE)).toEqual([...expected, PRODUCT].sort());
+  });
+});
+
 describe("names the file does not declare as functions", () => {
   test("a function of another file stays any value", async () => {
     const files = { [URI]: script("strict", inBody("greet(5)")), [OTHER]: script("strict", GREET) };

@@ -29,6 +29,7 @@ struct OrderedRead {
     bool early;
     bool insideFunction;
     std::vector<AstName> readers;
+    std::optional<Location> call;
 };
 
 struct ReadOrder : AstVisitor {
@@ -44,7 +45,14 @@ struct ReadOrder : AstVisitor {
     bool visit(AstTypePack*) override { return true; }
     bool visit(AstExprGlobal* node) override {
         auto entry = assigned.find(node->name);
-        reads.push_back({node, entry == assigned.end() || !entry->second, depth != 0, readers});
+        reads.push_back({node, entry == assigned.end() || !entry->second, depth != 0, readers, std::nullopt});
+        return false;
+    }
+    bool visit(AstExprCall* node) override {
+        const std::size_t first = reads.size();
+        node->func->visit(this);
+        if (node->func->is<AstExprGlobal>()) reads[first].call = node->location;
+        for (AstExpr* argument : node->args) argument->visit(this);
         return false;
     }
     bool visit(AstExprFunction* node) override {
@@ -171,17 +179,19 @@ GlobalReads findGlobalReads(const SourceModule& source, NotNull<InternalErrorRep
     }
     GlobalReads reads;
     ReadNames names(order.reads);
-    for (const auto& [node, early, insideFunction, readers] : order.reads) {
+    for (const auto& [node, early, insideFunction, readers, call] : order.reads) {
         auto function = order.functions.find(node->name);
         const bool ofFunction = function != order.functions.end();
         const bool ofRepeated = ofFunction && function->second > 1 && insideFunction;
         if (!order.assigned.count(node->name) || (!early && !ofRepeated && !own.count(node))) continue;
         GlobalRead read = separateRead(source, node);
         read.ofFunction = ofFunction;
+        read.call = call;
         reads.beforeAssignment.push_back(read);
         const bool settles = ofRepeated || (early && ofFunction && (!insideFunction || order.stored.count(node->name) || names.leadsBack(node->name, readers)));
         if (settles) reads.functionsToSettle.push_back(read);
         if (settles || own.count(node)) reads.apart.push_back(read);
+        if (settles || own.count(node) || ofFunction) reads.withEarlyFunctions.push_back(read);
     }
     reads.functions = std::move(order.functions);
     return reads;
@@ -194,6 +204,14 @@ std::vector<GlobalRead> findStoredReads(const SourceModule& source) {
     for (const OrderedRead& read : order.reads)
         if (order.stored.count(read.node->name)) reads.push_back(separateRead(source, read.node));
     return reads;
+}
+
+bool holdsMismatchedCall(const Module& module, const std::vector<GlobalRead>& reads) {
+    return std::any_of(module.errors.begin(), module.errors.end(), [&](const TypeError& error) {
+        return get<TypeMismatch>(error) && std::any_of(reads.begin(), reads.end(), [&](const GlobalRead& read) {
+            return read.ofFunction && read.call && read.call->encloses(error.location);
+        });
+    });
 }
 
 bool holdsUnreducedOperator(const Module& module, const std::vector<GlobalRead>& reads) {
@@ -239,6 +257,15 @@ HiddenValues::HiddenValues(ScopePtr scope, const std::map<AstName, std::size_t>&
 
 HiddenValues::~HiddenValues() {
     for (auto& [name, binding] : hidden) scope->bindings[name] = std::move(binding);
+}
+
+void HiddenValues::dropUnknown(Module& module) const {
+    module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), [&](const TypeError& error) {
+        auto unknown = get<UnknownSymbol>(error);
+        return unknown && unknown->context == UnknownSymbol::Binding && std::any_of(hidden.begin(), hidden.end(), [&](const auto& value) {
+            return unknown->name == value.first.c_str();
+        });
+    }), module.errors.end());
 }
 
 SeparateReads::SeparateReads(const std::vector<GlobalRead>& reads)
