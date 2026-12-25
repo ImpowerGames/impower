@@ -146,16 +146,16 @@ sparkdown [0..302]
  │   │       │   │   └─ LuauDefine_end 85
  │   │       │   │       └─ LuauDefine_end_c1 85
  │   │       │   ├─ Newline [85..86]: "\n"
- │   │       │   ├─ LuauVariableDefinition [86..109]
- │   │       │   │   ├─ LuauVariableDefinition_begin [86..92]
- │   │       │   │   │   ├─ LuauVariableDefinition_begin_c1 86
+ │   │       │   ├─ LuauPropertyDefinition [86..109]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin [86..92]
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 86
  │   │       │   │   │   │   └─ OptionalWhitespace 86
- │   │       │   │   │   ├─ LuauVariableDefinition_begin_c2 [86..91]
+ │   │       │   │   │   ├─ LuauPropertyDefinition_begin_c5 [86..91]
  │   │       │   │   │   │   └─ LuauScopeModifier [86..91]: "store"
- │   │       │   │   │   └─ LuauVariableDefinition_begin_c3 [91..92]
- │   │       │   │   │       └─ LuauVariableDefinition_begin_c3 [91..92]
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c6 [91..92]
+ │   │       │   │   │       └─ LuauPropertyDefinition_begin_c6 [91..92]
  │   │       │   │   │           └─ OptionalWhitespace [91..92]: " "
- │   │       │   │   ├─ LuauVariableDefinition_content [92..109]
+ │   │       │   │   ├─ LuauPropertyDefinition_content [92..109]
  │   │       │   │   │   └─ LuauVariableAssignment [92..109]
  │   │       │   │   │       ├─ LuauVariableAssignment_begin [92..97]
  │   │       │   │   │       │   ├─ LuauVariableAssignment_begin_c1 [92..97]
@@ -209,7 +209,7 @@ sparkdown [0..302]
  │   │       │   │   │       │       │       └─ LuauNumericDecimal_c2 109
  │   │       │   │   │       │       └─ LuauAssignmentOperation_end 109
  │   │       │   │   │       └─ LuauVariableAssignment_end 109
- │   │       │   │   └─ LuauVariableDefinition_end 109
+ │   │       │   │   └─ LuauPropertyDefinition_end 109
  │   │       │   ├─ Newline [109..110]: "\n"
  │   │       │   └─ Newline [110..111]: "\n"
  │   │       └─ LuauDefineBody_end 111
