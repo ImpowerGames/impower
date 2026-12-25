@@ -107,6 +107,22 @@ describe("type warnings that follow a compile (I-914)", () => {
     await vi.waitFor(() => expect(workspace.warnings()).toEqual([`4: ${MISMATCH}`, `6: ${MISMATCH}`]), WAIT);
   }, LIMIT);
 
+  it("shows a definition's wrong value in every mode but `nocheck`, and follows its edits (I-411)", async () => {
+    const source = (mode: string) => ["---", `typecheck: ${mode}`, "---", "define hero {", '  hp: number = "x"', "}", "scene start", "  Hello.", "end", ""].join("\n");
+    const workspace = await open({ [MAIN]: source("nonstrict") });
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`4: ${MISMATCH}`]), WAIT);
+    await type(workspace, 2, 3, "\n");
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+    await type(workspace, 3, 5, "1", MAIN, [15, 18]);
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([]), WAIT);
+    await type(workspace, 4, 5, '"y"', MAIN, [15, 16]);
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+    await type(workspace, 5, 1, "nocheck", MAIN, [11, 20]);
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([]), WAIT);
+    await type(workspace, 6, 1, "strict", MAIN, [11, 18]);
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+  }, LIMIT);
+
   it("ignores the answer to a program that a newer one replaced", async () => {
     const workspace = await open({ [MAIN]: TEXT });
     held.hold("check-units");

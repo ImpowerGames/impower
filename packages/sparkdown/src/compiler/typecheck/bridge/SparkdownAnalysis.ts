@@ -85,7 +85,7 @@ interface PlacedDocument {
 
 const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 
-const unitsOf = (units: CheckingUnits): LuauUnit[] => ("file" in units ? [units.file] : [units.prelude, ...units.flows, ...units.definitions]);
+export const unitsOf = (units: CheckingUnits): LuauUnit[] => ("file" in units ? [units.file] : [units.prelude, ...units.flows, ...units.definitions]);
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
   if (unit.kind === "definition") return documentMode === "nocheck" ? documentMode : "strict";

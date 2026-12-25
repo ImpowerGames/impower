@@ -3,6 +3,7 @@ import { isLuauFile } from "../compiler/syntax/parser";
 import { checkingUnits } from "../compiler/typecheck/bridge/LuauDocumentChecker";
 import {
   SparkdownAnalysis,
+  unitsOf,
   type AnalysisStats,
   type SparkdownAnalysisResult,
 } from "../compiler/typecheck/bridge/SparkdownAnalysis";
@@ -53,10 +54,11 @@ const asksForTypes = ({ documents }: TypeCheckRequest): boolean =>
   documents.some(({ mode, uri }) => mode !== "nocheck" || isLuauFile(uri));
 
 function inputsOf({ documents, globalNames }: TypeCheckRequest): string {
-  const read = documents.map(({ uri, text, tree, mode, cache }) => {
-    const units = checkingUnits(uri, text, tree, cache);
-    return [uri, mode, ..."file" in units ? [units.file.key] : [units.prelude, ...units.flows].map(({ key }) => key)];
-  });
+  const read = documents.map(({ uri, text, tree, mode, cache }) => [
+    uri,
+    mode,
+    ...unitsOf(checkingUnits(uri, text, tree, cache)).map(({ key }) => key),
+  ]);
   return JSON.stringify([read, [...new Set(globalNames)].sort()]);
 }
 

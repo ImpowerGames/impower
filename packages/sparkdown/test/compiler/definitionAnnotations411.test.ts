@@ -1,30 +1,34 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import { readDocumentUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../../src/compiler/typecheck/bridge/luauDocumentCache";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { programContent } from "../programListing";
+import { compileTyped } from "../typecheck/compiledTypes";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize } from "./vscodeGrammarSnapshot";
+
+vi.setConfig({ testTimeout: 60000 });
 
 const MAIN = "inmemory:///main.sd";
 const STORY = "\nscene start\n  A coin.\nend\n";
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), "__snapshots__/grammar/struct/define-annotations-411.sd");
 
-function compile(source: string) {
+async function compile(source: string) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text: source + STORY, version: 1, languageId: "sparkdown" }],
   });
-  return compiler.compile({ textDocument: { uri: MAIN } }).program;
+  return (await compileTyped(compiler, MAIN)).program;
 }
 
-const reportsOf = (program: ReturnType<typeof compile>) =>
+const reportsOf = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? []).map(({ range: { start, end }, code, severity, message }) => ({
     at: `${start.line}:${start.character}-${end.line}:${end.character}`,
     code: String(code),
@@ -32,10 +36,10 @@ const reportsOf = (program: ReturnType<typeof compile>) =>
     text: typeof message === "string" ? message : message.value,
   }));
 
-const problems = (source: string): string[] => reportsOf(compile(source)).map(({ at, text }) => `${at} ${text}`);
+const problems = async (source: string): Promise<string[]> => reportsOf(await compile(source)).map(({ at, text }) => `${at} ${text}`);
 
-const errors = (source: string): string[] =>
-  reportsOf(compile(source)).filter(({ severity }) => severity === DiagnosticSeverity.Error).map(({ at, text }) => `${at} ${text}`);
+const errors = async (source: string): Promise<string[]> =>
+  reportsOf(await compile(source)).filter(({ severity }) => severity === DiagnosticSeverity.Error).map(({ at, text }) => `${at} ${text}`);
 
 const define = (...lines: string[]) => `define hero {\n${lines.map((line) => `  ${line}\n`).join("")}}\n`;
 
@@ -71,19 +75,19 @@ describe("an annotated property checks its default (I-411)", () => {
     ["a parenthesised key", '(max hp): number = "x"', mismatch("1:21-1:24", "number", "string")],
     ["a comment before the type", 'hp: --[[how strong]] number = "x"', mismatch("1:32-1:35", "number", "string")],
     ["`typeof` a table", 'at: typeof({ x = 1 }) = { x = "x" }', mismatch("1:32-1:35", "number", "string")],
-  ])("%s", (_, line, expected) => {
-    expect(problems(define(line))).toEqual([expected]);
+  ])("%s", async (_, line, expected) => {
+    expect(await problems(define(line))).toEqual([expected]);
   });
 
-  test("each field of a line, and a property inside a block, checks on its own", () => {
-    expect(problems(define('hp: number = 1, mp: number = "x"; name: string = 2', "stats {", '  str: number = "y"', "}"))).toEqual([
+  test("each field of a line, and a property inside a block, checks on its own", async () => {
+    expect(await problems(define('hp: number = 1, mp: number = "x"; name: string = 2', "stats {", '  str: number = "y"', "}"))).toEqual([
       mismatch("1:31-1:34", "number", "string"),
       mismatch("1:51-1:52", "string", "number"),
       mismatch("3:18-3:21", "number", "string"),
     ]);
   });
 
-  test("a default that fits its annotation is reported nowhere, and neither is the name read for it", () => {
+  test("a default that fits its annotation is reported nowhere, and neither is the name read for it", async () => {
     const fits = define(
       'name: string = ""',
       "nickname: string? = nil",
@@ -92,33 +96,33 @@ describe("an annotated property checks its default (I-411)", () => {
       "any_value: any = missing_type_is_fine and 1 or 2",
       "greet: (string) -> string = function(who) return who end",
     ).replace("missing_type_is_fine", "true");
-    expect(problems(fits)).toEqual([]);
-    expect(problems(`---\ntypecheck: strict\n---\n${fits}`)).toEqual([]);
+    expect(await problems(fits)).toEqual([]);
+    expect(await problems(`---\ntypecheck: strict\n---\n${fits}`)).toEqual([]);
   });
 
-  test("the definitions a value names, and the types a script does not know, resolve as in script code", () => {
-    expect(problems(`define villain {\n  hp = 1\n}\n${define("foe: any = villain", "other: Missing = 1")}`)).toEqual([
+  test("the definitions a value names, and the types a script does not know, resolve as in script code", async () => {
+    expect(await problems(`define villain {\n  hp = 1\n}\n${define("foe: any = villain", "other: Missing = 1")}`)).toEqual([
       "5:9-5:16 Unknown type 'Missing'",
     ]);
   });
 
-  test("the warning is Luau's own, on the value", () => {
-    const [report] = reportsOf(compile(define("name: string = 5")));
+  test("the warning is Luau's own, on the value", async () => {
+    const [report] = reportsOf(await compile(define("name: string = 5")));
     expect(report).toMatchObject({ code: "TypeMismatch", severity: DiagnosticSeverity.Warning });
   });
 
-  test("`animation` and `theme` definitions check theirs", () => {
-    expect(problems('define theme.dark {\n  colors {\n    page: number = "x"\n  }\n}\n')).toEqual([
+  test("`animation` and `theme` definitions check theirs", async () => {
+    expect(await problems('define theme.dark {\n  colors {\n    page: number = "x"\n  }\n}\n')).toEqual([
       mismatch("2:19-2:22", "number", "string"),
     ]);
-    expect(problems('define animation.fade {\n  timing {\n    duration: string = 2\n  }\n}\n')).toContain(
+    expect(await problems('define animation.fade {\n  timing {\n    duration: string = 2\n  }\n}\n')).toContain(
       mismatch("2:23-2:24", "string", "number"),
     );
   });
 });
 
 describe("types an annotation leaves to the defaults (I-411)", () => {
-  test("a property without an annotation has its default's type, and one with an annotation has that", () => {
+  test("a property without an annotation has its default's type, and one with an annotation has that", async () => {
     const source = define(
       "...: string",
       "stats {",
@@ -129,26 +133,26 @@ describe("types an annotation leaves to the defaults (I-411)", () => {
       "  gear { 1, 2 }",
       "}",
     );
-    expect(problems(source)).toEqual([
+    expect(await problems(source)).toEqual([
       mismatch("2:8-8:3", "string", "{ brave: boolean, gear: {number}, nickname: string?, strength: number, title: string }"),
     ]);
   });
 
-  test("a definition without annotations gets no warning in any mode", () => {
+  test("a definition without annotations gets no warning in any mode", async () => {
     const wrong = define("greet = function(): string return 1 end", "hp = 1", "stats {", "  ...", '  str = "x"', "}");
     for (const mode of ["strict", "nonstrict", "nocheck"]) {
-      expect(problems(`---\ntypecheck: ${mode}\n---\n${wrong}`)).toEqual([]);
+      expect(await problems(`---\ntypecheck: ${mode}\n---\n${wrong}`)).toEqual([]);
     }
     expect(readDocumentUnits(parseSource(wrong), wrong).definitions).toEqual([]);
   });
 
-  test("beside an annotated property, a property without one gets no warning", () => {
-    expect(problems(define("hp: number = 1", "greet = function(): string return 1 end"))).toEqual([]);
+  test("beside an annotated property, a property without one gets no warning", async () => {
+    expect(await problems(define("hp: number = 1", "greet = function(): string return 1 end"))).toEqual([]);
   });
 });
 
 describe("`...: Type` types an open block's values (I-411)", () => {
-  test("each value of that level checks, and one with its own annotation checks against that", () => {
+  test("each value of that level checks, and one with its own annotation checks against that", async () => {
     const source = define(
       "stats {",
       "  ...: number",
@@ -159,20 +163,20 @@ describe("`...: Type` types an open block's values (I-411)", () => {
       "}",
       'name = "Ann"',
     );
-    expect(problems(source)).toEqual([mismatch("4:12-4:15", "number", "string"), mismatch("6:19-6:20", "string", "number")]);
+    expect(await problems(source)).toEqual([mismatch("4:12-4:15", "number", "string"), mismatch("6:19-6:20", "string", "number")]);
   });
 
-  test("it may follow the values it types, and a block inside is one value", () => {
-    expect(problems(define("stats {", '  a = "x"', "  inner { b = 1 }", "  ...: number", "}"))).toEqual([
+  test("it may follow the values it types, and a block inside is one value", async () => {
+    expect(await problems(define("stats {", '  a = "x"', "  inner { b = 1 }", "  ...: number", "}"))).toEqual([
       mismatch("2:8-2:11", "number", "string"),
       mismatch("3:10-3:19", "number", "{ b: number }"),
     ]);
   });
 
-  test("its type resolves with no value to check, and it opens the block as `...` does", () => {
-    expect(problems(define("stats {", "  ...: Missing", "}"))).toEqual(["2:9-2:16 Unknown type 'Missing'"]);
+  test("its type resolves with no value to check, and it opens the block as `...` does", async () => {
+    expect(await problems(define("stats {", "  ...: Missing", "}"))).toEqual(["2:9-2:16 Unknown type 'Missing'"]);
     const added = "define hero.ann {\n  stats {\n    wit = 2\n  }\n}\n";
-    expect(problems(define("stats {", "  ...: number", "  str = 1", "}") + added)).toEqual([]);
+    expect(await problems(define("stats {", "  ...: number", "  str = 1", "}") + added)).toEqual([]);
   });
 
   test.each([
@@ -180,44 +184,44 @@ describe("`...: Type` types an open block's values (I-411)", () => {
     ["a block comment", ["--[[ note ]]", "strength = 3"]],
     ["a comment after a value", ["strength = 3 -- note"]],
     ["a comment after a separator", ["strength = 3, -- note"]],
-  ])("a block is still one value with %s in it", (_, inside) => {
+  ])("a block is still one value with %s in it", async (_, inside) => {
     const source = define("...: string", "stats {", ...inside.map((line) => `  ${line}`), "}");
-    expect(problems(source)).toEqual([mismatch(`2:8-${3 + inside.length}:3`, "string", "{ strength: number }")]);
+    expect(await problems(source)).toEqual([mismatch(`2:8-${3 + inside.length}:3`, "string", "{ strength: number }")]);
   });
 
-  test("a second one in the same level is told that it does nothing, and the first types the values", () => {
+  test("a second one in the same level is told that it does nothing, and the first types the values", async () => {
     const repeated = (at: string, type: string) =>
       `${at} A \`...\` above already gives a type to the properties added here, so this one does nothing. Remove \`...: ${type}\`.`;
-    const reports = problems(define("stats {", "  ...: number", "  ...: Missing", '  strength = "x"', "  ...: string", "}"));
+    const reports = await problems(define("stats {", "  ...: number", "  ...: Missing", '  strength = "x"', "  ...: string", "}"));
     expect(reports.sort()).toEqual([
       repeated("3:7-3:16", "Missing"),
       "3:9-3:16 Unknown type 'Missing'",
       mismatch("4:15-4:18", "number", "string"),
       repeated("5:7-5:15", "string"),
     ]);
-    expect(problems(define("stats {", "  ...: number", "}", "names {", "  ...: string", "}"))).toEqual([]);
+    expect(await problems(define("stats {", "  ...: number", "}", "names {", "  ...: string", "}"))).toEqual([]);
   });
 
   test.each([
     ["on one line", ["  ...: { x: number } = 0"], "2:23-2:26"],
     ["over lines", ["  ...: { x: number,", "    y: string } = 0"], "3:18-3:21"],
-  ])("a value after its type %s is told that `...` takes none", (_, lines, at) => {
+  ])("a value after its type %s is told that `...` takes none", async (_, lines, at) => {
     const message = "`...` takes no value: it lets any property be added here. Write the property itself, as in `key = value`.";
-    expect(problems(define("stats {", ...lines, "}"))).toEqual([`${at} ${message}`]);
+    expect(await problems(define("stats {", ...lines, "}"))).toEqual([`${at} ${message}`]);
   });
 });
 
 describe("a `type` alias resolves in an annotation (I-411)", () => {
-  test.each(["before", "after"])("declared %s the definition", (place) => {
+  test.each(["before", "after"])("declared %s the definition", async (place) => {
     const alias = 'type Mood = "calm" | "angry"\n';
     const body = define('mood: Mood = "sad"', 'other: Mood? = "calm"', "...: Mood | number");
     const source = place === "before" ? alias + body : body + alias;
     const line = place === "before" ? 2 : 1;
-    expect(problems(source)).toEqual([mismatch(`${line}:15-${line}:20`, '"angry" | "calm"', '"sad"')]);
+    expect(await problems(source)).toEqual([mismatch(`${line}:15-${line}:20`, '"angry" | "calm"', '"sad"')]);
   });
 
-  test("with type parameters", () => {
-    expect(problems(`type List<T> = { T }\n${define('steps: List<number> = { "x" }')}`)).toEqual([
+  test("with type parameters", async () => {
+    expect(await problems(`type List<T> = { T }\n${define('steps: List<number> = { "x" }')}`)).toEqual([
       mismatch("2:26-2:29", "number", "string"),
     ]);
   });
@@ -250,8 +254,8 @@ describe("`key: Type = value` is a property, never a block header (I-411)", () =
 });
 
 describe("an annotation that cannot be read is an error where it is written (I-411)", () => {
-  test("its value stays, and the other properties still check", () => {
-    const program = compile(define("hp: number | = 3", 'mp: number = "x"'));
+  test("its value stays, and the other properties still check", async () => {
+    const program = await compile(define("hp: number | = 3", 'mp: number = "x"'));
     expect(reportsOf(program).map(({ at, text }) => `${at} ${text}`)).toEqual([
       "1:14-1:16 Expected type, got '='",
       mismatch("2:15-2:18", "number", "string"),
@@ -259,10 +263,10 @@ describe("an annotation that cannot be read is an error where it is written (I-4
     expect(program.context?.["hero"]).toMatchObject({ $default: { hp: 3, mp: "x" } });
   });
 
-  test("a type that cannot be read is told of once, whatever it is written over", () => {
-    expect(problems(define("stats {", "  ...: 5", "  strength = 3", "  charm = 4", "}"))).toEqual(["2:8-2:10 Expected type, got '5'"]);
-    expect(problems(define("...: { hp: number }", "stats {", "  hp: number | = 3", "}"))).toEqual(["3:16-3:18 Expected type, got '='"]);
-    const twice = problems(define("hp: { 5 } = 3", 'mp: number | = 4, sp: number = "x"'));
+  test("a type that cannot be read is told of once, whatever it is written over", async () => {
+    expect(await problems(define("stats {", "  ...: 5", "  strength = 3", "  charm = 4", "}"))).toEqual(["2:8-2:10 Expected type, got '5'"]);
+    expect(await problems(define("...: { hp: number }", "stats {", "  hp: number | = 3", "}"))).toEqual(["3:16-3:18 Expected type, got '='"]);
+    const twice = await problems(define("hp: { 5 } = 3", 'mp: number | = 4, sp: number = "x"'));
     expect(twice.filter((problem) => problem.includes("Expected type"))).toHaveLength(2);
     expect(twice.at(-1)).toBe(mismatch("2:33-2:36", "number", "string"));
     expect(twice).toHaveLength(3);
@@ -277,8 +281,8 @@ describe("an annotation that cannot be read is an error where it is written (I-4
     ["hp: Map.", "1:9-1:10", "."],
     ["(max hp): number |", "1:19-1:20", "|"],
     ["...: number |", "1:14-1:15", "|"],
-  ])("a type still being written asks for the rest of it, and the property below stays: `%s`", (line, at, operator) => {
-    const program = compile(define(line, 'mp: number = "x"'));
+  ])("a type still being written asks for the rest of it, and the property below stays: `%s`", async (line, at, operator) => {
+    const program = await compile(define(line, 'mp: number = "x"'));
     expect(reportsOf(program).map((report) => `${report.at} ${report.text}`)).toEqual([
       `${at} Expected a type after \`${operator}\`.`,
       mismatch("2:15-2:18", "number", "string"),
@@ -286,17 +290,17 @@ describe("an annotation that cannot be read is an error where it is written (I-4
     expect(program.context?.["hero"]).toMatchObject({ $default: { mp: "x" } });
   });
 
-  test("a comment after a value leaves its check alone when the next line cannot be read", () => {
-    expect(problems(define("hp: string = 3 -- how strong", "foo bar"))).toContain(mismatch("1:15-1:16", "string", "number"));
+  test("a comment after a value leaves its check alone when the next line cannot be read", async () => {
+    expect(await problems(define("hp: string = 3 -- how strong", "foo bar"))).toContain(mismatch("1:15-1:16", "string", "number"));
   });
 
-  test("a value that cannot be read is reported as it is without the annotation", () => {
-    const messages = (line: string) =>
-      reportsOf(compile(define(line)))
+  test("a value that cannot be read is reported as it is without the annotation", async () => {
+    const messages = async (line: string) =>
+      reportsOf(await compile(define(line)))
         .filter(({ severity }) => severity === DiagnosticSeverity.Error)
         .map(({ text }) => text);
     for (const value of ["", " 1 +", " (2", " {"]) {
-      expect(messages(`hp: number =${value}`), value).toEqual(messages(`hp =${value}`));
+      expect(await messages(`hp: number =${value}`), value).toEqual(await messages(`hp =${value}`));
     }
   });
 });
@@ -306,32 +310,32 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     `${at} Nothing is set here. Write \`${key}: ${type} = …\`` +
     (word ? ` to give it a value, or \`${key} = ${word}\` if \`${word}\` is the value.` : ".");
 
-  test("in a kind of the engine's own, a built-in type is one, and another word is a value after the wrong sign", () => {
-    const timing = (line: string) => errors(`define animation.fade {\n  timing { ${line} }\n}\n`);
-    expect(timing("duration: number")).toEqual([unset("1:11-1:27", "duration", "number", "number")]);
-    expect(timing('ease: "in" | "out"')).toEqual([unset("1:11-1:29", "ease", '"in" | "out"')]);
-    expect(timing("duration: fast")).toEqual([`1:19-1:20 ${COLON}`]);
-    expect(problems("define theme.dark {\n  colors { page: white }\n}\n")).toEqual([`1:15-1:16 ${COLON}`]);
+  test("in a kind of the engine's own, a built-in type is one, and another word is a value after the wrong sign", async () => {
+    const timing = async (line: string) => await errors(`define animation.fade {\n  timing { ${line} }\n}\n`);
+    expect(await timing("duration: number")).toEqual([unset("1:11-1:27", "duration", "number", "number")]);
+    expect(await timing('ease: "in" | "out"')).toEqual([unset("1:11-1:29", "ease", '"in" | "out"')]);
+    expect(await timing("duration: fast")).toEqual([`1:19-1:20 ${COLON}`]);
+    expect(await problems("define theme.dark {\n  colors { page: white }\n}\n")).toEqual([`1:15-1:16 ${COLON}`]);
   });
 
   test.each([
     ["bend", `1:8-1:9 ${COLON}`],
     ["string", unset("1:2-1:16", "method", "string", "string")],
-  ])("a morph is not also told that the property is absent: `method: %s`", (word, expected) => {
+  ])("a morph is not also told that the property is absent: `method: %s`", async (word, expected) => {
     const keyframes = '  keyframes {\n    (from) { eyes { state = "open" } }\n    (to) { eyes { state = "closed" } }\n  }\n';
-    expect(problems(`define morph.blink {\n  method: ${word}\n${keyframes}}\n`)).toEqual([expected]);
+    expect(await problems(`define morph.blink {\n  method: ${word}\n${keyframes}}\n`)).toEqual([expected]);
   });
 
-  test("after a value a comment that spans lines leaves the separator due, with a type and without", () => {
+  test("after a value a comment that spans lines leaves the separator due, with a type and without", async () => {
     const due = (at: string) => `${at} Put \`,\` or \`;\` between fields written on the same line.`;
-    expect(problems("define style.big {\n  size = 1 --[[ c\n  ]] color = 1\n}\n")).toEqual([due("2:4-2:14")]);
-    expect(problems(define("hp = 1 --[[ c", "]] mp = 1"))).toEqual([due("2:4-2:11")]);
-    expect(problems(define("hp: number = 1 --[[ c", "]] mp: number = 1"))).toEqual([due("2:4-2:19")]);
-    expect(problems(define("hp: number = 1 --[[ c ]] mp: number = 1"))).toEqual([due("1:27-1:41")]);
+    expect(await problems("define style.big {\n  size = 1 --[[ c\n  ]] color = 1\n}\n")).toEqual([due("2:4-2:14")]);
+    expect(await problems(define("hp = 1 --[[ c", "]] mp = 1"))).toEqual([due("2:4-2:11")]);
+    expect(await problems(define("hp: number = 1 --[[ c", "]] mp: number = 1"))).toEqual([due("2:4-2:19")]);
+    expect(await problems(define("hp: number = 1 --[[ c ]] mp: number = 1"))).toEqual([due("1:27-1:41")]);
   });
 
-  test("after a type with no value a comment that spans lines ends the line", () => {
-    expect(problems(define("hp: number --[[ c", "]] mp: number = 1"))).toEqual([unset("1:2-1:12", "hp", "number", "number")]);
+  test("after a type with no value a comment that spans lines ends the line", async () => {
+    expect(await problems(define("hp: number --[[ c", "]] mp: number = 1"))).toEqual([unset("1:2-1:12", "hp", "number", "number")]);
   });
 
   test.each([
@@ -366,16 +370,16 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ["a declared key in brackets", 'declare ["max hp"]: Mood?', unset("1:2-1:27", 'declare ["max hp"]', "Mood?")],
     ["a key in parentheses", "(max hp): number", unset("1:2-1:18", "(max hp)", "number", "number")],
     ["a key in another script", "名: number", unset("1:2-1:11", "名", "number", "number")],
-  ])("%s", (_, line, expected) => {
-    expect(problems(define(line, "mp = 2"))).toEqual([expected]);
-    expect(errors(`define animation.a {\n  ${line}\n}\n`)).toEqual([expected]);
+  ])("%s", async (_, line, expected) => {
+    expect(await problems(define(line, "mp = 2"))).toEqual([expected]);
+    expect(await errors(`define animation.a {\n  ${line}\n}\n`)).toEqual([expected]);
   });
 
   test.each(["x:", "x: ", "x: -- c", "x: --[[c]]", "x:,", "x: Map.", "x: number |", "declare x:", '["max hp"]: number', '["max hp"]:', '["max hp"]: Pair<number>', "reach: Pair<number>", "...:", "(max hp): number"])(
     "the fields and blocks after `%s` stay in the definition",
-    (line) => {
+    async (line) => {
       const source = define("stats {", `  ${line}`, "  after = 1", "}", "inner {", "  ...: number", '  bad = "x"', "}");
-      const reports = problems(source);
+      const reports = await problems(source);
       expect(reports).toHaveLength(2);
       expect(reports).toContain(mismatch("7:10-7:13", "number", "string"));
       expect(nodesNamed(source + STORY, "LuauDefine")).toEqual([source.trim()]);
@@ -399,16 +403,16 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ["nothing before a block comment", "x: --[[how strong]]"],
     ["nothing before another field", "x:, c = 2"],
     ["nothing, after a key in brackets", '["max hp"]:', "1:12-1:13"],
-  ])("a value after `:` is told to use `=`: %s", (_, line, at = "1:3-1:4") => {
-    expect(problems(define(line, "b = 1"))).toEqual([`${at} Expected '=' when parsing field, got ':'`]);
+  ])("a value after `:` is told to use `=`: %s", async (_, line, at = "1:3-1:4") => {
+    expect(await problems(define(line, "b = 1"))).toEqual([`${at} Expected '=' when parsing field, got ':'`]);
   });
 
-  test("a `:` in place of the `=`, after a type or before the value", () => {
-    expect(problems(define('name: string: "Alice"', "b = 1"))).toEqual([
+  test("a `:` in place of the `=`, after a type or before the value", async () => {
+    expect(await problems(define('name: string: "Alice"', "b = 1"))).toEqual([
       unset("1:2-1:14", "name", "string"),
       "1:14-1:15 Expected type, got ':'",
     ]);
-    expect(problems(define('name: = "Alice"', "b = 1"))).toEqual([
+    expect(await problems(define('name: = "Alice"', "b = 1"))).toEqual([
       "1:8-1:9 Expected identifier when parsing expression, got '='",
       "1:6-1:7 Expected '=' when parsing field, got ':'",
     ]);
@@ -418,20 +422,20 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     ["at the top", (line: string) => define(line, "b = 1"), 1],
     ["in a block", (line: string) => define("stats {", `  ${line}`, "  b = 1", "}"), 2],
     ["in an animation", (line: string) => `define animation.a {\n  ${line}\n  declare b = 1\n}\n`, 1],
-  ] as const)("`...` with no type after its `:`, or with a value: %s", (_, within, row) => {
+  ] as const)("`...` with no type after its `:`, or with a value: %s", async (_, within, row) => {
     const column = row * 2;
     const missing = `${row}:${column}-${row}:${column + 4} Expected a type after \`...:\`, as in \`...: number\`.`;
-    expect(problems(within("...:"))).toEqual([missing]);
-    expect(problems(within("...:, declare c = 2"))).toEqual([missing]);
-    expect(problems(within("...: --[[any]]"))).toEqual([missing]);
-    expect(problems(within("...: --[[any]] number"))).toEqual([]);
+    expect(await problems(within("...:"))).toEqual([missing]);
+    expect(await problems(within("...:, declare c = 2"))).toEqual([missing]);
+    expect(await problems(within("...: --[[any]]"))).toEqual([missing]);
+    expect(await problems(within("...: --[[any]] number"))).toEqual([]);
     const value = `${row}:${column + 12}-${row}:${column + 15} \`...\` takes no value: it lets any property be added here. Write the property itself, as in \`key = value\`.`;
-    expect(problems(within("...: number = 0"))).toEqual([value]);
-    expect(problems(within("...:number=0, c = 2"))).toEqual([value.replace(/^\S+/, `${row}:${column + 10}-${row}:${column + 19}`)]);
+    expect(await problems(within("...: number = 0"))).toEqual([value]);
+    expect(await problems(within("...:number=0, c = 2"))).toEqual([value.replace(/^\S+/, `${row}:${column + 10}-${row}:${column + 19}`)]);
   });
 
-  test("in a block, and beside another field", () => {
-    expect(problems(define("stats {", "  hp: number", "  mp: number?, sp = 2", "}"))).toEqual([
+  test("in a block, and beside another field", async () => {
+    expect(await problems(define("stats {", "  hp: number", "  mp: number?, sp = 2", "}"))).toEqual([
       unset("2:4-2:14", "hp", "number", "number"),
       unset("3:4-3:15", "mp", "number?"),
     ]);
@@ -439,24 +443,24 @@ describe("a property with a type and no value says how to give it one (I-411)", 
 
   test.each(["mp: number", "mp", "mp =", "mp:", "declare mp: number", "store mp: number", '["mp"]: number', "mp: Pair<number>", "...:", "7", "?"])(
     "a value keeps its warning while the line below it is still being written: `%s`",
-    (line) => {
-      expect(problems(define('hp: number = "x"', line))).toContain(mismatch("1:15-1:18", "number", "string"));
-      expect(problems(define("stats {", '  hp: number = "x"', `  ${line}`, "}"))).toContain(mismatch("2:17-2:20", "number", "string"));
+    async (line) => {
+      expect(await problems(define('hp: number = "x"', line))).toContain(mismatch("1:15-1:18", "number", "string"));
+      expect(await problems(define("stats {", '  hp: number = "x"', `  ${line}`, "}"))).toContain(mismatch("2:17-2:20", "number", "string"));
     },
   );
 
-  test.each(["hp: number = 3 +", 'hp: number = "x" 7', "hp: number = )"])("a value that cannot be read is not checked: `%s`", (line) => {
-    expect(problems(define(line, "mp: number")).filter((problem) => problem.includes("Expected this to be"))).toEqual([]);
+  test.each(["hp: number = 3 +", 'hp: number = "x" 7', "hp: number = )"])("a value that cannot be read is not checked: `%s`", async (line) => {
+    expect((await problems(define(line, "mp: number"))).filter((problem) => problem.includes("Expected this to be"))).toEqual([]);
   });
 
-  test("a `style`, where a type does nothing, is told of the value alone", () => {
-    expect(problems("define style.big {\n  color: red\n}\n")).toEqual([`1:7-1:8 ${COLON}`]);
+  test("a `style`, where a type does nothing, is told of the value alone", async () => {
+    expect(await problems("define style.big {\n  color: red\n}\n")).toEqual([`1:7-1:8 ${COLON}`]);
   });
 });
 
 describe("a line whose type has no value is a line with an error for the lints (I-411)", () => {
   const CALL = "`color` is a builtin type, so it cannot be called";
-  const calls = (source: string) => reportsOf(compile(source)).filter(({ text }) => text === CALL).length;
+  const calls = async (source: string) => reportsOf(await compile(source)).filter(({ text }) => text === CALL).length;
 
   test.each([
     ["a type", 'define hero { a = color("red"), b: number }\n'],
@@ -470,19 +474,19 @@ describe("a line whose type has no value is a line with an error for the lints (
     ["an unfinished type after a reserved word", 'define hero { a = color("red"), then: number | }\n'],
     ["an unfinished type after `...:`", 'define hero { a = color("red"), ...: number | }\n'],
     ["no type after `...:`", 'define hero { a = color("red"), ...: }\n'],
-  ])("%s", (_, source) => {
-    expect(calls(source)).toBe(0);
+  ])("%s", async (_, source) => {
+    expect(await calls(source)).toBe(0);
   });
 
-  test("a type that cannot be read before a value leaves an error on its line too", () => {
-    const texts = reportsOf(compile('define hero { a = color("red"), b: number | = 3 }\n')).map(({ text }) => text);
+  test("a type that cannot be read before a value leaves an error on its line too", async () => {
+    const texts = reportsOf(await compile('define hero { a = color("red"), b: number | = 3 }\n')).map(({ text }) => text);
     expect(texts).toContain("Expected type, got '='");
     expect(texts).not.toContain(CALL);
   });
 
-  test("with a value, or on another line, the call is reported", () => {
-    expect(calls('define hero { a = color("red"), b: number = 1 }\n')).toBe(1);
-    expect(calls('define hero {\n  a = color("red")\n  b: number\n}\n')).toBe(1);
+  test("with a value, or on another line, the call is reported", async () => {
+    expect(await calls('define hero { a = color("red"), b: number = 1 }\n')).toBe(1);
+    expect(await calls('define hero {\n  a = color("red")\n  b: number\n}\n')).toBe(1);
   });
 });
 
@@ -498,12 +502,12 @@ describe("a block comment between any two parts of an annotation changes nothing
     ["{ { a: number? } }", '{ { a = "x" } }'],
     ["(number) -> string", "3"],
     ["Box<number>", '"x"'],
-  ])("%s", (type, value) => {
+  ])("%s", async (type, value) => {
     for (const property of [`stat: ${type} = ${value}`, `stat: ${type}`]) {
       const gaps = [...property.matchAll(/"[^"]*"|->|\w+|[^\s\w]/g)].slice(1).map(({ index }) => index);
       const commented = gaps.map((at) => `${property.slice(0, at)}--[[ "{ ]]${property.slice(at)}`);
       const source = [property, ...commented].map((line, at) => `define hero${at} {\n  ${line}\n}\n`).join("");
-      const texts = reportsOf(compile(`type Box<T> = { of: T }\n${source}`)).map(({ text }) => text.replaceAll('--[[ "{ ]]', "").replace(/\s/g, ""));
+      const texts = reportsOf(await compile(`type Box<T> = { of: T }\n${source}`)).map(({ text }) => text.replaceAll('--[[ "{ ]]', "").replace(/\s/g, ""));
       expect(texts).toHaveLength(gaps.length + 1);
       expect(new Set(texts).size, property).toBe(1);
     }
@@ -511,13 +515,13 @@ describe("a block comment between any two parts of an annotation changes nothing
 });
 
 describe("words in a type are never read as the property's value (I-411)", () => {
-  test("an `avatar` looks for the picture its value names", () => {
+  test("an `avatar` looks for the picture its value names", async () => {
     const source = 'define character.ann {\n  avatar: "hero" | "villain" = "villain"\n}\n';
-    expect(problems(source)).toEqual(["1:32-1:39 Cannot find image named `villain`"]);
+    expect(await problems(source)).toEqual(["1:32-1:39 Cannot find image named `villain`"]);
   });
 
-  test("`aliases` are the names in the value, not in a type", () => {
-    expect(problems('define character.ann {\n  aliases: typeof({ x = 1 }) | { string } = { "ANN" }\n}\n')).toEqual([]);
+  test("`aliases` are the names in the value, not in a type", async () => {
+    expect(await problems('define character.ann {\n  aliases: typeof({ x = 1 }) | { string } = { "ANN" }\n}\n')).toEqual([]);
   });
 });
 
@@ -525,31 +529,31 @@ describe("an annotation where a type does nothing (I-411)", () => {
   const ignored = (at: string, written: string, kind = "style") =>
     `${at} A type does nothing in a ${kind}, because any property can be added to it. Remove \`${written}\`.`;
 
-  test("each annotation in a `style` warns, at every depth, and none is checked", () => {
+  test("each annotation in a `style` warns, at every depth, and none is checked", async () => {
     const source = 'define style.big {\n  color: number = "red"\n  hover {\n    ...: Missing\n    size : string = 1\n  }\n}\n';
-    const reports = reportsOf(compile(source));
+    const reports = reportsOf(await compile(source));
     expect(reports.map(({ at, text }) => `${at} ${text}`)).toEqual([
       ignored("1:7-1:15", ": number"),
       ignored("3:7-3:16", ": Missing"),
       ignored("4:9-4:17", ": string"),
     ]);
     expect(reports.every(({ code, severity }) => code === "ignored-annotation" && severity === DiagnosticSeverity.Warning)).toBe(true);
-    const written = compile(source).diagnostics?.[MAIN]?.map(({ message }) => typeof message === "string" ? message : message.kind);
+    const written = (await compile(source)).diagnostics?.[MAIN]?.map(({ message }) => typeof message === "string" ? message : message.kind);
     expect(written).toEqual(["markdown", "markdown", "markdown"]);
-    expect(problems('override style {\n  color: string = "red"\n}\n')).toEqual([ignored("1:7-1:15", ": string")]);
+    expect(await problems('override style {\n  color: string = "red"\n}\n')).toEqual([ignored("1:7-1:15", ": string")]);
   });
 
-  test.each(['"a" | "b"', "number", "number?"])("`color: %s` with no value in a `style` is told of the value alone, once", (type) => {
-    expect(problems(`define style.big {\n  color: ${type}\n}\n`)).toEqual([`1:7-1:8 ${COLON}`]);
+  test.each(['"a" | "b"', "number", "number?"])("`color: %s` with no value in a `style` is told of the value alone, once", async (type) => {
+    expect(await problems(`define style.big {\n  color: ${type}\n}\n`)).toEqual([`1:7-1:8 ${COLON}`]);
   });
 
-  test("a type error warning needs an annotation: a `style` without one is quiet", () => {
-    expect(problems('define style.big {\n  color = "red"\n}\n')).toEqual([]);
+  test("a type error warning needs an annotation: a `style` without one is quiet", async () => {
+    expect(await problems('define style.big {\n  color = "red"\n}\n')).toEqual([]);
   });
 
-  test("the bodies of `layout`, `screen` and `component` keep their own error", () => {
+  test("the bodies of `layout`, `screen` and `component` keep their own error", async () => {
     for (const keyword of ["layout", "screen", "component"]) {
-      const [report, ...rest] = reportsOf(compile(`${keyword} hall {\n  title: string = "a"\n}\n`));
+      const [report, ...rest] = reportsOf(await compile(`${keyword} hall {\n  title: string = "a"\n}\n`));
       expect(rest).toEqual([]);
       expect(report).toMatchObject({ code: "validation", severity: DiagnosticSeverity.Error });
       expect(report!.text).toMatch(/^A line in a layout, component or screen is an element or a control block/);
@@ -580,13 +584,13 @@ define hero.bob {
 `;
   const PLAIN = ANNOTATED.replace(/^( +(?:store )?(?:\w+|\["max hp"\])): .*?(?= = )/gm, "$1").replace("...: number", "...");
 
-  const instructions = (program: ReturnType<typeof compile>) =>
+  const instructions = (program: SparkProgram) =>
     programContent(program.chunks).filter((line) => /^ +\d+: /.test(line));
 
-  test("the definitions hold the same values", () => {
+  test("the definitions hold the same values", async () => {
     expect(PLAIN).not.toMatch(/^ +\S.*:/m);
-    const annotated = compile(ANNOTATED);
-    const plain = compile(PLAIN);
+    const annotated = await compile(ANNOTATED);
+    const plain = await compile(PLAIN);
     expect(annotated.context).toEqual(plain.context);
     expect(instructions(annotated).length).toBeGreaterThan(20);
     expect(instructions(annotated)).toEqual(instructions(plain));
@@ -596,23 +600,23 @@ define hero.bob {
     });
   });
 
-  test("a table inside a type is never the value", () => {
+  test("a table inside a type is never the value", async () => {
     const lines = ["at: typeof({ x = 1 }) = 7", '["k"]: typeof({ x = 1 }) = 8', "(p q): typeof({ x = 1 }) = 9", "stats { hp: typeof({ x = 1 }) = 10 }"];
-    const annotated = compile(define(...lines)).context?.["hero"];
+    const annotated = (await compile(define(...lines))).context?.["hero"];
     expect(annotated).toMatchObject({ $default: { at: 7, k: 8, "p q": 9, stats: { hp: 10 } } });
-    expect(annotated).toEqual(compile(define(...lines.map((line) => line.replace(": typeof({ x = 1 })", "")))).context?.["hero"]);
+    expect(annotated).toEqual((await compile(define(...lines.map((line) => line.replace(": typeof({ x = 1 })", ""))))).context?.["hero"]);
   });
 });
 
 describe("a definition inside a function is checked too (I-411)", () => {
   const inside = (parameters: string, ...lines: string[]) =>
     `function make(${parameters})\n${lines.map((line) => `  ${line}\n`).join("")}  return 1\nend\n`;
-  const typeErrors = (source: string) =>
-    reportsOf(compile(source))
+  const typeErrors = async (source: string) =>
+    reportsOf(await compile(source))
       .filter(({ code }) => TYPE_ERROR_KINDS.has(code))
       .map(({ at, text }) => `${at} ${text}`);
 
-  test("its values check, with the function's parameters, locals and types in scope", () => {
+  test("its values check, with the function's parameters, locals and types in scope", async () => {
     const source = inside(
       "power: number",
       'local title = "Sir"',
@@ -627,7 +631,7 @@ describe("a definition inside a function is checked too (I-411)", () => {
       "  }",
       "}",
     );
-    expect(typeErrors(source)).toEqual([
+    expect(await typeErrors(source)).toEqual([
       mismatch("4:17-4:22", "string", "number"),
       mismatch("5:19-5:24", "number", "string"),
       mismatch("6:17-6:22", "number", "string"),
@@ -635,22 +639,22 @@ describe("a definition inside a function is checked too (I-411)", () => {
     ]);
   });
 
-  test("a local stands in front of a `store` of the same name", () => {
+  test("a local stands in front of a `store` of the same name", async () => {
     const body = ["define foe {", "  name: string = score", "}"];
-    expect(typeErrors(`store score = 3\n${inside("score: string", ...body)}`)).toEqual([]);
-    expect(typeErrors(`store score = 3\n${inside("", ...body)}`)).toEqual([mismatch("3:19-3:24", "string", "number")]);
+    expect(await typeErrors(`store score = 3\n${inside("score: string", ...body)}`)).toEqual([]);
+    expect(await typeErrors(`store score = 3\n${inside("", ...body)}`)).toEqual([mismatch("3:19-3:24", "string", "number")]);
   });
 
-  test("the rest of the function warns as it does without the types", () => {
+  test("the rest of the function warns as it does without the types", async () => {
     const body = (type: string) => inside("power: number", "local label: string = power", `define foe { hp${type} = power }`, "missing()");
-    const plain = reportsOf(compile(body("")));
+    const plain = reportsOf(await compile(body("")));
     expect(plain.length).toBeGreaterThan(0);
-    expect(reportsOf(compile(body(": number")))).toEqual(plain);
+    expect(reportsOf(await compile(body(": number")))).toEqual(plain);
   });
 
-  test("a type that cannot be read is told of once, and the definition below checks", () => {
+  test("a type that cannot be read is told of once, and the definition below checks", async () => {
     const source = inside("", "define foe {", "  hp: number | = 3", "}", 'define coin { worth: number = "x" }');
-    expect(problems(source).filter((problem) => !problem.includes("is never used"))).toEqual([
+    expect((await problems(source)).filter((problem) => !problem.includes("is never used"))).toEqual([
       "2:16-2:18 Expected type, got '='",
       mismatch("4:32-4:35", "number", "string"),
     ]);
@@ -660,41 +664,41 @@ describe("a definition inside a function is checked too (I-411)", () => {
     ["`return`", ["return"]],
     ["`return` with a value", ["return 1"]],
     ["`break`", ["for i = 1, 3 do", "  break"], ["end"]],
-  ])("after %s its values check, and nothing else is reported", (_, before, after: string[] = []) => {
+  ])("after %s its values check, and nothing else is reported", async (_, before, after: string[] = []) => {
     const body = [...before, 'define foe { hp: number = "x" }', ...after];
     const source = `function make()\n${body.map((line) => `  ${line}\n`).join("")}end\nstore made = make()\n`;
     const at = before.length + 1;
-    expect(problems(source)).toEqual([mismatch(`${at}:28-${at}:31`, "number", "string")]);
+    expect(await problems(source)).toEqual([mismatch(`${at}:28-${at}:31`, "number", "string")]);
   });
 
   test.each([
     ["for", "for i = 1, 3"],
     ["while", "while power > 1"],
-  ])("a `%s` loop that lacks its `do` leaves the checks of the definitions in it and after it", (loop, header) => {
+  ])("a `%s` loop that lacks its `do` leaves the checks of the definitions in it and after it", async (loop, header) => {
     const source = inside("power: number", header, '  define foe { hp: number = "x" }', "end", 'define coin { worth: number = "y" }');
-    expect(problems(source).filter((problem) => !problem.includes("is never used"))).toEqual([
+    expect((await problems(source)).filter((problem) => !problem.includes("is never used"))).toEqual([
       `2:4-2:10 Expected 'do' when parsing ${loop} loop, got 'define'`,
       mismatch("2:30-2:33", "number", "string"),
       mismatch("4:32-4:35", "number", "string"),
     ]);
   });
 
-  test("the function runs as it does without the types", () => {
+  test("the function runs as it does without the types", async () => {
     const source = (a: string, b: string) =>
       `define foe {\n  hp = 1\n  name = ""\n}\n${inside("power: number", "local bonus = 2", "define foe.big {", `  hp${a} = power + bonus`, `  name${b} = "Ogre"`, "}")}`;
-    const instructions = (text: string) => programContent(compile(text).chunks).filter((line) => /^ +\d+: /.test(line));
-    const plain = instructions(source("", ""));
+    const instructions = async (text: string) => programContent((await compile(text)).chunks).filter((line) => /^ +\d+: /.test(line));
+    const plain = await instructions(source("", ""));
     expect(plain.length).toBeGreaterThan(20);
-    expect(instructions(source(": number", ": typeof({ hp = power })"))).toEqual(plain);
+    expect(await instructions(source(": number", ": typeof({ hp = power })"))).toEqual(plain);
   });
 });
 
 describe("a block comment of any level in a type (I-411)", () => {
-  test.each(["=", "===", "====", "=========="])("--[%s[", (level) => {
+  test.each(["=", "===", "====", "=========="])("--[%s[", async (level) => {
     const note = `--[${level}[ ]] = ]${level}]`;
     for (const line of [`mood: ${note} "calm" | "sad" = 1`, `mood: "calm" ${note} | "sad" = 1`, `mood: "calm" | "sad" ${note} = 1`]) {
       const at = line.length + 1;
-      expect(problems(define(line))).toEqual([mismatch(`1:${at}-1:${at + 1}`, '"calm" | "sad"', "number")]);
+      expect(await problems(define(line))).toEqual([mismatch(`1:${at}-1:${at + 1}`, '"calm" | "sad"', "number")]);
     }
   });
 });
@@ -710,12 +714,12 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["a group's", "items: (number | string = 1", unclosed("1:26-1:27", ")", "(", "column 10")],
     ["a type argument's", "items: Box<number = 1", unclosed("1:20-1:21", ">", "<", "column 13")],
     ["a generic function's", "items: <T = 1", unclosed("1:12-1:13", ">", "<", "column 10")],
-  ])("%s ends the type at the `=` of its value", (_, line, error) => {
+  ])("%s ends the type at the `=` of its value", async (_, line, error) => {
     const source = `${define(line, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
-    expect(problems(source)).toEqual([error, mismatch("2:15-2:20", "number", "string"), mismatch("5:17-5:20", "string", "number")]);
+    expect(await problems(source)).toEqual([error, mismatch("2:15-2:20", "number", "string"), mismatch("5:17-5:20", "string", "number")]);
   });
 
-  test.each(["const", "local", "store", "declare", "declare const", "read"])("after `%s` it ends there too", (word) => {
+  test.each(["const", "local", "store", "declare", "declare const", "read"])("after `%s` it ends there too", async (word) => {
     const start = word.length + 1;
     for (const [type, close, open, column] of [
       ["{ x: number", "}", "{", 10],
@@ -725,7 +729,7 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ] as const) {
       const equals = "  ".length + start + `items: ${type} `.length;
       const source = `${define(`${word} items: ${type} = 1`, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
-      expect(problems(source), type).toEqual([
+      expect(await problems(source), type).toEqual([
         unclosed(`1:${equals}-1:${equals + 1}`, close, open, `column ${start + column}`),
         mismatch("2:15-2:20", "number", "string"),
         mismatch("5:17-5:20", "string", "number"),
@@ -733,9 +737,9 @@ describe("a bracket that a type leaves open (I-411)", () => {
     }
   });
 
-  test("a `store` property at the start of its line", () => {
+  test("a `store` property at the start of its line", async () => {
     const source = `define hero {\nstore items: { x: number = { x = 1 }\nok: number = "bad"\n}\n${AFTER}`;
-    expect(problems(source)).toEqual([
+    expect(await problems(source)).toEqual([
       unclosed("1:25-1:26", "}", "{", "column 14"),
       mismatch("2:13-2:18", "number", "string"),
       mismatch("5:17-5:20", "string", "number"),
@@ -748,10 +752,10 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["an argument of an argument", ["pair: Pair<string, Pair<number, { x: number = 5 }>> = {}"], "1:46-1:47", "column 35"],
     ["an argument on a line of its own", ["pair: Pair<", "  { x: number = 5 }, string", "> = {}"], "2:16-2:17", "column 5"],
     ["the last argument on such a line", ["pair: Pair<", "  string, { x: number = 5 }", "> = {}"], "2:24-2:25", "column 13"],
-  ])("an `=` in a closed table type that is %s stays in the type", (_, lines, at, where) => {
+  ])("an `=` in a closed table type that is %s stays in the type", async (_, lines, at, where) => {
     const last = lines.length + 1;
     const source = `${define(...lines, 'ok: number = "bad"')}${AFTER}type Pair<A, B> = { a: A, b: B }\n`;
-    expect(problems(source)).toEqual([
+    expect(await problems(source)).toEqual([
       unclosed(at, "}", "{", where),
       mismatch(`${last}:15-${last}:20`, "number", "string"),
       mismatch(`${last + 3}:17-${last + 3}:20`, "string", "number"),
@@ -762,19 +766,19 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["Box<number", ">", "<", "column 13", "must be > 0"],
     ["(number | string", ")", "(", "column 10", "fine :)"],
     ["{ x: number", "}", "{", "column 10", "see }"],
-  ])("a closer in a comment after the value closes nothing: `%s`", (type, close, open, where, note) => {
+  ])("a closer in a comment after the value closes nothing: `%s`", async (type, close, open, where, note) => {
     const source = `${define(`limit: ${type} = 1 -- ${note}`, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
     const equals = `  limit: ${type} `.length;
-    expect(problems(source)).toEqual([
+    expect(await problems(source)).toEqual([
       unclosed(`1:${equals}-1:${equals + 1}`, close, open, where),
       mismatch("2:15-2:20", "number", "string"),
       mismatch("5:17-5:20", "string", "number"),
     ]);
   });
 
-  test("a `>` in the value's quoted text closes nothing", () => {
+  test("a `>` in the value's quoted text closes nothing", async () => {
     const source = `${define('label: Box<string = "<b>bold</b>"', 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
-    expect(problems(source)).toEqual([
+    expect(await problems(source)).toEqual([
       unclosed("1:20-1:21", ">", "<", "column 13"),
       mismatch("2:15-2:20", "number", "string"),
       mismatch("5:17-5:20", "string", "number"),
@@ -784,23 +788,23 @@ describe("a bracket that a type leaves open (I-411)", () => {
   test.each([
     ["no value", ["items: { x: number", "ok = 3"]],
     ["no value above an annotation", ["items: { x: number", "ok: number = 3"]],
-  ])("with %s it ends at the next line's `=`, and the definition keeps its own `}`", (_, lines) => {
-    expect(problems(define(...lines) + AFTER)).toEqual([
+  ])("with %s it ends at the next line's `=`, and the definition keeps its own `}`", async (_, lines) => {
+    expect(await problems(define(...lines) + AFTER)).toEqual([
       unclosed("2:2-2:4", "}", "{", "line 2", "ok"),
       mismatch("5:17-5:20", "string", "number"),
     ]);
   });
 
-  test("in a nested block and in a function", () => {
+  test("in a nested block and in a function", async () => {
     const lines = ["stats {", "  items: { x: number = 1", '  ok: number = "bad"', "}", 'hp: number = "bad"'];
     const expected = [
       unclosed("2:23-2:24", "}", "{", "column 12"),
       mismatch("3:17-3:22", "number", "string"),
       mismatch("5:15-5:20", "number", "string"),
     ];
-    expect(problems(define(...lines))).toEqual(expected);
+    expect(await problems(define(...lines))).toEqual(expected);
     const inFunction = `function make()\n${define(...lines)}  return 1\nend\n`;
-    expect(errors(inFunction)).toEqual([unclosed("3:23-3:24", "}", "{", "column 12")]);
+    expect(await errors(inFunction)).toEqual([unclosed("3:23-3:24", "}", "{", "column 12")]);
   });
 
   test.each([
@@ -810,40 +814,40 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["in a comment in a table type", 'mood: { x: --[[ x = 1 ]] number } = { x = "x" }', mismatch("1:44-1:47", "number", "string")],
     ["in a comment in a group", "mood: (number --[=[ = ]=] | string) = true", mismatch("1:40-1:44", "number | string", "boolean")],
     ["in the table of a `typeof`", 'mood: { of: typeof({ x = 1 }) } = { of = { x = "x" } }', mismatch("1:49-1:52", "number", "string")],
-  ])("an `=` %s does not end the type", (_, line, expected) => {
-    expect(problems(define(line, 'ok: number = "x"'))).toEqual([expected, mismatch("2:15-2:18", "number", "string")]);
+  ])("an `=` %s does not end the type", async (_, line, expected) => {
+    expect(await problems(define(line, 'ok: number = "x"'))).toEqual([expected, mismatch("2:15-2:18", "number", "string")]);
   });
 
-  test("in a block on one line the error stands at the `=`, the definition is one `}` short, and adding it clears everything", () => {
+  test("in a block on one line the error stands at the `=`, the definition is one `}` short, and adding it clears everything", async () => {
     const source = (type: string) => `define hero {\n  stats { items: ${type} = { x = 1 } }\n  ok: number = 3\n}\n${AFTER.replace("999", '"x"')}`;
-    expect(problems(source("{ x: number"))).toEqual([
+    expect(await problems(source("{ x: number"))).toEqual([
       expect.stringContaining("This define is missing its closing `}`"),
       unclosed("1:29-1:30", "}", "{", "column 18"),
     ]);
-    expect(problems(source("{ x: number }"))).toEqual([]);
+    expect(await problems(source("{ x: number }"))).toEqual([]);
   });
 
   test.each([
     ["a table type", "items: { x: number = 5 }", "1:21-1:22", "}", "{", "column 10"],
     ["a type argument in a table type", "items: { a: Box<number = 1 }", "1:25-1:26", ">", "<", "column 18"],
-  ])("an `=` in %s with no value after it is the error, and the lines below keep their checks", (_, line, at, close, open, where) => {
-    expect(problems(define(line, 'ok: number = "bad"') + AFTER)).toEqual([
+  ])("an `=` in %s with no value after it is the error, and the lines below keep their checks", async (_, line, at, close, open, where) => {
+    expect(await problems(define(line, 'ok: number = "bad"') + AFTER)).toEqual([
       unclosed(at, close, open, where),
       mismatch("2:15-2:20", "number", "string"),
       mismatch("5:17-5:20", "string", "number"),
     ]);
   });
 
-  test("a closed table type over several lines keeps its value", () => {
+  test("a closed table type over several lines keeps its value", async () => {
     const source = define("items: { x: number, -- wide = big", "  y: string,", '} = { x = "x", y = "y" }', 'ok: number = "x"');
-    expect(problems(source)).toEqual([mismatch("3:12-3:15", "number", "string"), mismatch("4:15-4:18", "number", "string")]);
-    expect(compile(source).context?.["hero"]).toMatchObject({ $default: { items: { x: "x", y: "y" } } });
+    expect(await problems(source)).toEqual([mismatch("3:12-3:15", "number", "string"), mismatch("4:15-4:18", "number", "string")]);
+    expect((await compile(source)).context?.["hero"]).toMatchObject({ $default: { items: { x: "x", y: "y" } } });
   });
 
-  test("a `{` alone after the `:` begins a value, and the lines after its `}` keep their checks", () => {
+  test("a `{` alone after the `:` begins a value, and the lines after its `}` keep their checks", async () => {
     const [colon, last] = [`1:7-1:8 ${COLON}`, mismatch("4:15-4:18", "number", "string")];
-    expect(problems(define("items: {", "  x = 1,", "}", 'ok: number = "x"'))).toEqual([colon, last]);
-    const typed = problems(define("items: {", "  x: number,", "} = { x = 1 }", 'ok: number = "x"'));
+    expect(await problems(define("items: {", "  x = 1,", "}", 'ok: number = "x"'))).toEqual([colon, last]);
+    const typed = await problems(define("items: {", "  x: number,", "} = { x = 1 }", 'ok: number = "x"'));
     expect(typed).toContain(colon);
     expect(typed.at(-1)).toBe(last);
   });
@@ -852,27 +856,27 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["a table type", 'items: { x: number } = { x = "x" }'],
     ["a list type", 'items: { number } = { "x" }'],
     ["a type argument", 'items: Box<{ x: number }> = { of = "x" }'],
-  ])("typing a field with %s gives at each letter what a fresh compile gives, and so does removing a bracket", (_, line) => {
+  ])("typing a field with %s gives at each letter what a fresh compile gives, and so does removing a bracket", async (_, line) => {
     const around = (typed: string) => `type Box<T> = { of: T }\n${define(typed, 'ok: number = "x"')}${AFTER}`;
     const compiler = new SparkdownCompiler();
     const text = around("") + STORY;
     compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
-    compiler.compile({ textDocument: { uri: MAIN } });
+    await compileTyped(compiler, MAIN);
     let version = 1;
-    const edit = (from: number, to: number, inserted: string) => {
+    const edit = async (from: number, to: number, inserted: string) => {
       version += 1;
       const range = { start: { line: 2, character: 2 + from }, end: { line: 2, character: 2 + to } };
       compiler.updateDocument({ textDocument: { uri: MAIN, version }, contentChanges: [{ range, text: inserted }] });
-      return reportsOf(compiler.compile({ textDocument: { uri: MAIN } }).program);
+      return reportsOf((await compileTyped(compiler, MAIN)).program);
     };
     for (let at = 0; at < line.length; at += 1) {
       const typed = line.slice(0, at + 1);
-      expect(edit(at, at, line[at]!), typed).toEqual(reportsOf(compile(around(typed))));
+      expect(await edit(at, at, line[at]!), typed).toEqual(reportsOf(await compile(around(typed))));
     }
     const close = line.search(/[}>]+ =/);
     const open = line.slice(0, close) + line.slice(close + 1);
-    expect(edit(close, close + 1, "")).toEqual(reportsOf(compile(around(open))));
-    expect(edit(close, close, line[close]!)).toEqual(reportsOf(compile(around(line))));
+    expect(await edit(close, close + 1, "")).toEqual(reportsOf(await compile(around(open))));
+    expect(await edit(close, close, line[close]!)).toEqual(reportsOf(await compile(around(line))));
   });
 
   test.each([
@@ -881,8 +885,8 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["a table as the default", "type Foo<T = { x: number }> = T"],
     ["a default for a list of types", "type Foo<T = number, U... = (number, string)> = { x: T, y: ((U...) -> ())? }"],
     ["defaults over lines", "type Foo<\n  T = number,\n  U = string\n> = { x: T, y: U? }"],
-  ])("the `=` of a type parameter's default is no value: %s", (_, alias) => {
-    expect(problems(`${define('f: Foo = { x = "bad" }')}${alias}\n`)).toEqual([mismatch("1:17-1:22", "number", "string")]);
+  ])("the `=` of a type parameter's default is no value: %s", async (_, alias) => {
+    expect(await problems(`${define('f: Foo = { x = "bad" }')}${alias}\n`)).toEqual([mismatch("1:17-1:22", "number", "string")]);
   });
 
   test.each([
@@ -890,14 +894,14 @@ describe("a bracket that a type leaves open (I-411)", () => {
     ["a parameter", "function make(a: { x: number = 5 })\n  return a\nend\n", "0:29-0:30", "column 18"],
     ["a local", "function make()\n  local a: { x: number = 5 } = { x = 5 }\n  return a\nend\n", "1:23-1:24", "column 12"],
     ["a property whose type is closed", define("items: { x: number = 5 } = { x = 5 }"), "1:21-1:22", "column 10"],
-  ])("a table type that closes after an `=` keeps its `}`: %s", (_, source, at, where) => {
-    expect(errors(source)).toEqual([unclosed(at, "}", "{", where)]);
+  ])("a table type that closes after an `=` keeps its `}`: %s", async (_, source, at, where) => {
+    expect(await errors(source)).toEqual([unclosed(at, "}", "{", where)]);
     expect(nodesNamed(source, "LuauTypeTableStruct")).toEqual(["{ x: number = 5 }"]);
   });
 
-  test("a type over several lines with no value is told of on one line", () => {
+  test("a type over several lines with no value is told of on one line", async () => {
     const source = define("size: { w: number, -- wide", "  h: number }", "ok = 1");
-    expect(problems(source)).toEqual(["1:2-2:15 Nothing is set here. Write `size: { w: number, h: number } = …`."]);
+    expect(await problems(source)).toEqual(["1:2-2:15 Nothing is set here. Write `size: { w: number, h: number } = …`."]);
   });
 });
 
@@ -906,9 +910,9 @@ describe("types in an `override` or `replace` that does not apply (I-411)", () =
     ["a layout, which cannot be merged", "override layout.main", 'title: string = "a"'],
     ["a path into a definition", "override item.coin.sub", "hp: string = 1"],
     ["a repeated `...`", "replace item", "...: number\n  ...: string"],
-  ])("in %s are not told of beside it", (_, header, line) => {
+  ])("in %s are not told of beside it", async (_, header, line) => {
     const source = `define item.coin {\n  worth = 1\n}\n${header} {\n  ${line}\n}\n`;
-    const rows = reportsOf(compile(source)).map(({ at }) => Number(at.split(":")[0]));
+    const rows = reportsOf(await compile(source)).map(({ at }) => Number(at.split(":")[0]));
     expect(rows).toContain(3);
     expect(rows.filter((row) => row > 3)).toEqual([]);
   });
@@ -920,17 +924,17 @@ describe("types in `override` and `replace` (I-411)", () => {
     `${TARGETS}${header} {\n  worth${worth} = 3\n  name${name} = "Gold"\n}\n`;
   const HEADERS = ["override item.coin", "replace item.coin", "override item"];
 
-  test.each(HEADERS)("`%s` checks the values it gives", (header) => {
-    expect(problems(amended(header, ": string", ": string"))).toEqual([mismatch("8:18-8:19", "string", "number")]);
-    expect(problems(amended(header, ": number", ": string"))).toEqual([]);
+  test.each(HEADERS)("`%s` checks the values it gives", async (header) => {
+    expect(await problems(amended(header, ": string", ": string"))).toEqual([mismatch("8:18-8:19", "string", "number")]);
+    expect(await problems(amended(header, ": number", ": string"))).toEqual([]);
   });
 
-  test.each(HEADERS)("`%s` gives the same definitions as without the types", (header) => {
-    const listed = (program: ReturnType<typeof compile>) =>
+  test.each(HEADERS)("`%s` gives the same definitions as without the types", async (header) => {
+    const listed = (program: SparkProgram) =>
       programContent(program.chunks).filter((line) => /^ +\d+: /.test(line));
-    const plain = compile(amended(header, "", ""));
-    const typed = compile(amended(header, ": number", ": string"));
-    const before = compile(TARGETS);
+    const plain = await compile(amended(header, "", ""));
+    const typed = await compile(amended(header, ": number", ": string"));
+    const before = await compile(TARGETS);
     expect(plain.context).not.toEqual(before.context);
     expect(typed.context).toEqual(plain.context);
     expect(listed(typed)).toEqual(listed(plain));
@@ -940,8 +944,8 @@ describe("types in `override` and `replace` (I-411)", () => {
 describe("modes (I-411)", () => {
   const WRONG = define("name: string = 5", "stats {", "  ...: number", '  str = "x"', "}");
   const CODE = "local count: number = \"x\"\n";
-  const kinds = (source: string) =>
-    reportsOf(compile(source))
+  const kinds = async (source: string) =>
+    reportsOf(await compile(source))
       .filter(({ code }) => TYPE_ERROR_KINDS.has(code))
       .map(({ at }) => Number(at.split(":")[0]));
 
@@ -951,17 +955,17 @@ describe("modes (I-411)", () => {
   test.each([
     ["the front matter", frontMatter],
     ["`config.typecheck.mode`", config],
-  ])("%s: a definition is checked strictly unless the mode is `nocheck`, and script code by the mode", (_, header) => {
-    const lines = (mode: string) => kinds(header(mode) + CODE + WRONG);
+  ])("%s: a definition is checked strictly unless the mode is `nocheck`, and script code by the mode", async (_, header) => {
+    const lines = async (mode: string) => await kinds(header(mode) + CODE + WRONG);
     const code = 3;
     const definition = [code + 2, code + 5];
-    expect(lines("strict")).toEqual([code, ...definition]);
-    expect(lines("nonstrict")).toEqual(definition);
-    expect(lines("nocheck")).toEqual([]);
+    expect(await lines("strict")).toEqual([code, ...definition]);
+    expect(await lines("nonstrict")).toEqual(definition);
+    expect(await lines("nocheck")).toEqual([]);
   });
 
-  test("with no mode set, a definition is checked and script code stays nonstrict", () => {
-    expect(kinds(CODE + WRONG)).toEqual([2, 5]);
+  test("with no mode set, a definition is checked and script code stays nonstrict", async () => {
+    expect(await kinds(CODE + WRONG)).toEqual([2, 5]);
   });
 });
 
@@ -1005,20 +1009,20 @@ describe("an edit reads only the definitions it changes again (I-411)", () => {
     expect(first === second).toBe(false);
   });
 
-  test("the warnings of a kept reading move with its lines, as a fresh check places them", () => {
+  test("the warnings of a kept reading move with its lines, as a fresh check places them", async () => {
     const compiler = new SparkdownCompiler();
     const text = `${hero}${foe}${STORY}`;
     compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
-    compiler.compile({ textDocument: { uri: MAIN } });
+    await compileTyped(compiler, MAIN);
     const start = { line: 0, character: 0 };
     compiler.updateDocument({ textDocument: { uri: MAIN, version: 2 }, contentChanges: [{ range: { start, end: start }, text: "\n\n" }] });
-    const moved = reportsOf(compiler.compile({ textDocument: { uri: MAIN } }).program);
+    const moved = reportsOf((await compileTyped(compiler, MAIN)).program);
     expect(moved.map(({ at, text: message }) => `${at} ${message}`)).toEqual([
       mismatch("3:15-3:18", "number", "string"),
       mismatch("6:11-6:12", "string", "number"),
       mismatch("10:15-10:18", "number", "string"),
     ]);
-    expect(moved).toEqual(reportsOf(compile(`\n\n${hero}${foe}`)));
+    expect(moved).toEqual(reportsOf(await compile(`\n\n${hero}${foe}`)));
   });
 });
 
