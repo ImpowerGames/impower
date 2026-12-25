@@ -233,8 +233,8 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
 
   test("a click before the swap is on its way to the player sends the end of the leave after the swap", async () => {
     const h = await startHeld(source("#replace=run", "#add=after #from=draft", LINES), "reply");
-    const endCompose = ui(h).endCompose.bind(ui(h));
-    ui(h).endCompose = (...args: unknown[]) => {
+    const endCompose = ui(h).composer.end.bind(ui(h).composer);
+    ui(h).composer.end = (...args: unknown[]) => {
       if ((args[0] as { swap?: boolean } | undefined)?.swap) {
         expect(ui(h).endLeave()).toBe(true);
         expect(h.messages.some((m) => m?.method === "ui/end-leave")).toBe(false);

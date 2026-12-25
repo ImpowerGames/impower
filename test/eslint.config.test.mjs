@@ -1249,10 +1249,12 @@ const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/reactive/PropResolver.ts",
   "packages/spark-engine/src/game/modules/ui/media/StyleImageController.ts",
   "packages/spark-engine/src/game/modules/ui/compose/BeatComposer.ts",
+  "packages/spark-engine/src/game/modules/ui/compose/BeatMotions.ts",
+  "packages/spark-engine/src/game/modules/ui/compose/PresenceTimeline.ts",
   "packages/spark-engine/src/game/modules/ui/compose/SettledPictures.ts",
 ];
 
-test("SparkleDomRenderer.ts, PropResolver.ts, StyleImageController.ts, BeatComposer.ts and SettledPictures.ts cannot import UIModule or the story VM's own modules", async () => {
+test("SparkleDomRenderer.ts, PropResolver.ts, StyleImageController.ts, BeatComposer.ts, BeatMotions.ts, PresenceTimeline.ts and SettledPictures.ts cannot import UIModule or the story VM's own modules", async () => {
   for (const file of UI_EXTRACTED_FILES) {
     for (const spec of [
       "../classes/UIModule",
