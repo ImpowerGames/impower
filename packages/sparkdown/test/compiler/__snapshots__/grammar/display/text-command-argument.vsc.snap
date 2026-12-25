@@ -1,4 +1,4 @@
-text.source.sparkdown [0..218]
+text.source.sparkdown [0..270]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..11]: "start"
@@ -51,11 +51,7 @@ text.source.sparkdown [0..218]
  │   │   ├─ keyword.style.control.keyword.sd [71..75]: "wait"
  │   │   ├─ keyword.operator.assignment.sd [75..76]: "="
  │   │   ├─ meta.argument.sd [76..86]
- │   │   │   ├─ string.unquoted.argument.sd [76..80]: "gold"
- │   │   │   ├─ punctuation.whitespace.extra.sd [80..81]: " "
- │   │   │   ├─ string.unquoted.argument.sd [81..84]: "and"
- │   │   │   ├─ punctuation.whitespace.extra.sd [84..85]: " "
- │   │   │   └─ constant.numeric.decimal.sd [85..86]: "2"
+ │   │   │   └─ string.unquoted.argument.sd [76..86]: "gold and 2"
  │   │   └─ keyword.operator.expression.end.tag.sd [86..87]: ">"
  │   ├─ markup.raw.space.sd [87..88]: " "
  │   ├─ meta.text.sd [88..97]
@@ -70,74 +66,106 @@ text.source.sparkdown [0..218]
  │   └─ markup.raw.punctuation.sd [101..102]: "."
  ├─ Newline [102..103]: "\n"
  ├─ punctuation.whitespace.optional.sd [103..105]: "  "
- ├─ string.display.text.chunk.sd [105..166]
+ ├─ string.display.text.chunk.sd [105..154]
  │   ├─ markup.raw.text.sd [105..107]: "Go"
  │   ├─ markup.raw.space.sd [107..108]: " "
- │   ├─ meta.text.sd [108..119]
+ │   ├─ meta.text.sd [108..118]
  │   │   ├─ keyword.operator.expression.begin.tag.sd [108..109]: "<"
- │   │   ├─ keyword.style.control.keyword.sd [109..114]: "color"
- │   │   ├─ keyword.operator.assignment.sd [114..115]: "="
- │   │   ├─ meta.argument.sd [115..118]
- │   │   │   └─ string.unquoted.argument.sd [115..118]: "red"
- │   │   └─ keyword.operator.expression.end.tag.sd [118..119]: ">"
- │   ├─ markup.raw.space.sd [119..120]: " "
- │   ├─ meta.text.sd [120..134]
- │   │   ├─ keyword.operator.expression.begin.tag.sd [120..121]: "<"
- │   │   ├─ keyword.style.control.keyword.sd [121..125]: "mark"
- │   │   ├─ keyword.operator.assignment.sd [125..126]: "="
- │   │   ├─ meta.argument.sd [126..133]
- │   │   │   └─ string.unquoted.argument.sd [126..133]: "#ff0000"
- │   │   └─ keyword.operator.expression.end.tag.sd [133..134]: ">"
- │   ├─ markup.raw.space.sd [134..135]: " "
- │   ├─ meta.text.sd [135..146]
- │   │   ├─ keyword.operator.expression.begin.tag.sd [135..136]: "<"
- │   │   ├─ keyword.style.control.keyword.sd [136..140]: "size"
- │   │   ├─ keyword.operator.assignment.sd [140..141]: "="
- │   │   ├─ meta.argument.sd [141..145]
- │   │   │   └─ string.unquoted.argument.sd [141..145]: "2rem"
- │   │   └─ keyword.operator.expression.end.tag.sd [145..146]: ">"
- │   ├─ markup.raw.space.sd [146..147]: " "
- │   ├─ meta.text.sd [147..161]
- │   │   ├─ keyword.operator.expression.begin.tag.sd [147..148]: "<"
- │   │   ├─ keyword.style.control.keyword.sd [148..153]: "align"
- │   │   ├─ keyword.operator.assignment.sd [153..154]: "="
- │   │   ├─ meta.argument.sd [154..160]
- │   │   │   └─ string.unquoted.argument.sd [154..160]: "center"
- │   │   └─ keyword.operator.expression.end.tag.sd [160..161]: ">"
- │   ├─ markup.raw.space.sd [161..162]: " "
- │   ├─ markup.raw.text.sd [162..165]: "now"
- │   └─ markup.raw.punctuation.sd [165..166]: "."
- ├─ Newline [166..167]: "\n"
- ├─ punctuation.whitespace.optional.sd [167..169]: "  "
- ├─ string.display.text.chunk.sd [169..213]
- │   ├─ markup.raw.text.sd [169..171]: "Go"
+ │   │   ├─ keyword.style.control.keyword.sd [109..113]: "wait"
+ │   │   ├─ keyword.operator.assignment.sd [113..114]: "="
+ │   │   ├─ meta.argument.sd [114..117]
+ │   │   │   └─ constant.numeric.decimal.sd [114..117]: "1e3"
+ │   │   └─ keyword.operator.expression.end.tag.sd [117..118]: ">"
+ │   ├─ markup.raw.space.sd [118..119]: " "
+ │   ├─ meta.text.sd [119..129]
+ │   │   ├─ keyword.operator.expression.begin.tag.sd [119..120]: "<"
+ │   │   ├─ keyword.style.control.keyword.sd [120..124]: "wait"
+ │   │   ├─ keyword.operator.assignment.sd [124..125]: "="
+ │   │   ├─ meta.argument.sd [125..128]
+ │   │   │   └─ string.unquoted.argument.sd [125..128]: "1 2"
+ │   │   └─ keyword.operator.expression.end.tag.sd [128..129]: ">"
+ │   ├─ markup.raw.space.sd [129..130]: " "
+ │   ├─ meta.text.sd [130..139]
+ │   │   ├─ keyword.operator.expression.begin.tag.sd [130..131]: "<"
+ │   │   ├─ keyword.style.control.keyword.sd [131..135]: "wait"
+ │   │   ├─ keyword.operator.assignment.sd [135..136]: "="
+ │   │   ├─ punctuation.whitespace.extra.sd [136..137]: " "
+ │   │   ├─ meta.argument.sd [137..138]
+ │   │   │   └─ constant.numeric.decimal.sd [137..138]: "5"
+ │   │   └─ keyword.operator.expression.end.tag.sd [138..139]: ">"
+ │   ├─ markup.raw.space.sd [139..140]: " "
+ │   ├─ meta.text.sd [140..149]
+ │   │   ├─ keyword.operator.expression.begin.tag.sd [140..141]: "<"
+ │   │   ├─ keyword.style.control.keyword.sd [141..145]: "wait"
+ │   │   ├─ keyword.operator.assignment.sd [145..146]: "="
+ │   │   ├─ meta.argument.sd [146..148]
+ │   │   │   └─ string.unquoted.argument.sd [146..148]: "5 "
+ │   │   └─ keyword.operator.expression.end.tag.sd [148..149]: ">"
+ │   ├─ markup.raw.space.sd [149..150]: " "
+ │   ├─ markup.raw.text.sd [150..153]: "now"
+ │   └─ markup.raw.punctuation.sd [153..154]: "."
+ ├─ Newline [154..155]: "\n"
+ ├─ punctuation.whitespace.optional.sd [155..157]: "  "
+ ├─ string.display.text.chunk.sd [157..218]
+ │   ├─ markup.raw.text.sd [157..159]: "Go"
+ │   ├─ markup.raw.space.sd [159..160]: " "
+ │   ├─ meta.text.sd [160..171]
+ │   │   ├─ keyword.operator.expression.begin.tag.sd [160..161]: "<"
+ │   │   ├─ keyword.style.control.keyword.sd [161..166]: "color"
+ │   │   ├─ keyword.operator.assignment.sd [166..167]: "="
+ │   │   ├─ meta.argument.sd [167..170]
+ │   │   │   └─ string.unquoted.argument.sd [167..170]: "red"
+ │   │   └─ keyword.operator.expression.end.tag.sd [170..171]: ">"
  │   ├─ markup.raw.space.sd [171..172]: " "
- │   ├─ meta.text.sd [172..192]
+ │   ├─ meta.text.sd [172..186]
  │   │   ├─ keyword.operator.expression.begin.tag.sd [172..173]: "<"
- │   │   ├─ keyword.style.control.keyword.sd [173..178]: "color"
- │   │   ├─ keyword.operator.assignment.sd [178..179]: "="
- │   │   ├─ meta.argument.sd [179..191]
- │   │   │   ├─ string.unquoted.argument.sd [179..185]: "rgb(1,"
- │   │   │   ├─ punctuation.whitespace.extra.sd [185..186]: " "
- │   │   │   ├─ string.unquoted.argument.sd [186..188]: "2,"
- │   │   │   ├─ punctuation.whitespace.extra.sd [188..189]: " "
- │   │   │   └─ string.unquoted.argument.sd [189..191]: "3)"
- │   │   └─ keyword.operator.expression.end.tag.sd [191..192]: ">"
- │   ├─ markup.raw.space.sd [192..193]: " "
- │   ├─ meta.text.sd [193..208]
- │   │   ├─ keyword.operator.expression.begin.tag.sd [193..194]: "<"
- │   │   ├─ keyword.style.control.keyword.sd [194..199]: "shout"
- │   │   ├─ keyword.operator.assignment.sd [199..200]: "="
- │   │   ├─ meta.argument.sd [200..207]
- │   │   │   ├─ string.unquoted.argument.sd [200..201]: "a"
- │   │   │   ├─ punctuation.whitespace.extra.sd [201..202]: " "
- │   │   │   ├─ string.unquoted.argument.sd [202..205]: "\"b\""
- │   │   │   ├─ punctuation.whitespace.extra.sd [205..206]: " "
- │   │   │   └─ string.unquoted.argument.sd [206..207]: "c"
- │   │   └─ keyword.operator.expression.end.tag.sd [207..208]: ">"
- │   ├─ markup.raw.space.sd [208..209]: " "
- │   ├─ markup.raw.text.sd [209..212]: "now"
- │   └─ markup.raw.punctuation.sd [212..213]: "."
- ├─ Newline [213..214]: "\n"
- ├─ keyword.control.end.luau [214..217]: "end"
- └─ Newline [217..218]: "\n"
+ │   │   ├─ keyword.style.control.keyword.sd [173..177]: "mark"
+ │   │   ├─ keyword.operator.assignment.sd [177..178]: "="
+ │   │   ├─ meta.argument.sd [178..185]
+ │   │   │   └─ string.unquoted.argument.sd [178..185]: "#ff0000"
+ │   │   └─ keyword.operator.expression.end.tag.sd [185..186]: ">"
+ │   ├─ markup.raw.space.sd [186..187]: " "
+ │   ├─ meta.text.sd [187..198]
+ │   │   ├─ keyword.operator.expression.begin.tag.sd [187..188]: "<"
+ │   │   ├─ keyword.style.control.keyword.sd [188..192]: "size"
+ │   │   ├─ keyword.operator.assignment.sd [192..193]: "="
+ │   │   ├─ meta.argument.sd [193..197]
+ │   │   │   └─ string.unquoted.argument.sd [193..197]: "2rem"
+ │   │   └─ keyword.operator.expression.end.tag.sd [197..198]: ">"
+ │   ├─ markup.raw.space.sd [198..199]: " "
+ │   ├─ meta.text.sd [199..213]
+ │   │   ├─ keyword.operator.expression.begin.tag.sd [199..200]: "<"
+ │   │   ├─ keyword.style.control.keyword.sd [200..205]: "align"
+ │   │   ├─ keyword.operator.assignment.sd [205..206]: "="
+ │   │   ├─ meta.argument.sd [206..212]
+ │   │   │   └─ string.unquoted.argument.sd [206..212]: "center"
+ │   │   └─ keyword.operator.expression.end.tag.sd [212..213]: ">"
+ │   ├─ markup.raw.space.sd [213..214]: " "
+ │   ├─ markup.raw.text.sd [214..217]: "now"
+ │   └─ markup.raw.punctuation.sd [217..218]: "."
+ ├─ Newline [218..219]: "\n"
+ ├─ punctuation.whitespace.optional.sd [219..221]: "  "
+ ├─ string.display.text.chunk.sd [221..265]
+ │   ├─ markup.raw.text.sd [221..223]: "Go"
+ │   ├─ markup.raw.space.sd [223..224]: " "
+ │   ├─ meta.text.sd [224..244]
+ │   │   ├─ keyword.operator.expression.begin.tag.sd [224..225]: "<"
+ │   │   ├─ keyword.style.control.keyword.sd [225..230]: "color"
+ │   │   ├─ keyword.operator.assignment.sd [230..231]: "="
+ │   │   ├─ meta.argument.sd [231..243]
+ │   │   │   └─ string.unquoted.argument.sd [231..243]: "rgb(1, 2, 3)"
+ │   │   └─ keyword.operator.expression.end.tag.sd [243..244]: ">"
+ │   ├─ markup.raw.space.sd [244..245]: " "
+ │   ├─ meta.text.sd [245..260]
+ │   │   ├─ keyword.operator.expression.begin.tag.sd [245..246]: "<"
+ │   │   ├─ keyword.style.control.keyword.sd [246..251]: "shout"
+ │   │   ├─ keyword.operator.assignment.sd [251..252]: "="
+ │   │   ├─ meta.argument.sd [252..259]
+ │   │   │   └─ string.unquoted.argument.sd [252..259]: "a \"b\" c"
+ │   │   └─ keyword.operator.expression.end.tag.sd [259..260]: ">"
+ │   ├─ markup.raw.space.sd [260..261]: " "
+ │   ├─ markup.raw.text.sd [261..264]: "now"
+ │   └─ markup.raw.punctuation.sd [264..265]: "."
+ ├─ Newline [265..266]: "\n"
+ ├─ keyword.control.end.luau [266..269]: "end"
+ └─ Newline [269..270]: "\n"

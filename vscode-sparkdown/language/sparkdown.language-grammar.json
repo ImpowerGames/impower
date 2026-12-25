@@ -8365,12 +8365,12 @@
     "TextCommandArgumentNumber": {
       "tag": "number",
       "name": "constant.numeric.decimal.sd",
-      "match": "([-+]?(?:\\d+(?:[.]\\d*)?|[.]\\d+))(?=$|(?:[^\\S\\n\\r]))"
+      "match": "([-+]?(?:\\d+(?:[.]\\d*)?|[.]\\d+)(?:[eE][-+]?\\d+)?)$"
     },
     "TextCommandArgumentText": {
       "tag": "string",
       "name": "string.unquoted.argument.sd",
-      "match": "([^\\s]+)"
+      "match": "(.+)"
     },
     "InlineTextAndLogic": {
       "patterns": [

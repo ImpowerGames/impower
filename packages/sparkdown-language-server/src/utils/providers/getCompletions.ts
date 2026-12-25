@@ -2163,12 +2163,45 @@ const addStructAccessPathCompletions = (
   }
 };
 
+const LUAU_DIVERT_PLACES: SparkdownNodeName[] = [
+  "LuauDivertTargetLiteral",
+  "LuauDivertMissingTarget",
+  "LuauEmptyDivert",
+  "LuauAlternatorSeparator",
+  "LuauAlternatorArms",
+];
+
+const enclosingRule = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
+  let parent = node.parent;
+  while (parent?.name.endsWith("_content")) parent = parent.parent;
+  return parent as GrammarSyntaxNode<SparkdownNodeName> | null;
+};
+
+const isStoryArms = (arms: GrammarSyntaxNode<SparkdownNodeName> | null): boolean => {
+  if (!arms || !isExplicitRuleName(arms.name, "LuauAlternatorArms")) return false;
+  const block = enclosingRule(arms);
+  const holder = block && enclosingRule(block);
+  if (!holder) return false;
+  if (isExplicitRuleName(holder.name, "LuauAlternatorArms")) return isStoryArms(holder);
+  return holder.name === "LuauInterpolatedStringExpression" && !enclosingRule(holder)?.name.startsWith("Luau");
+};
+
+const acceptsTerminator = (stack: GrammarSyntaxNode<SparkdownNodeName>[]) => {
+  const place = stack.find(
+    (n) => n.name === "Divert" || n.name === "ArmDivert" || LUAU_DIVERT_PLACES.some((rule) => isExplicitRuleName(n.name, rule)),
+  );
+  if (!place || place.name === "Divert" || place.name === "ArmDivert") return true;
+  return isStoryArms(isExplicitRuleName(place.name, "LuauAlternatorArms") ? place : enclosingRule(place));
+};
+
 const addDivertPathKeywords = (
   completions: Map<string, CompletionItem>,
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
   valueText: string,
   valueCursorOffset: number,
   insertTextPrefix: string = "",
 ) => {
+  if (!acceptsTerminator(stack)) return;
   const valueTextAfterCursor = valueText.slice(valueCursorOffset);
   if (!valueTextAfterCursor) {
     const parts = valueText?.split(".") || [];
@@ -3868,7 +3901,7 @@ const completionsAt = (
   ) {
     if (isCursorAfterNodeText(leftStack[0])) {
       const scopes = getDeclarationScopes(scripts, cursor);
-      addDivertPathKeywords(completions, "", 0, " ");
+      addDivertPathKeywords(completions, leftStack, "", 0, " ");
       addDivertPathCompletions(
         completions,
         scopes,
@@ -3889,7 +3922,7 @@ const completionsAt = (
   ) {
     if (isCursorAfterNodeText(leftStack[0])) {
       const scopes = getDeclarationScopes(scripts, cursor);
-      addDivertPathKeywords(completions, "", 0);
+      addDivertPathKeywords(completions, leftStack, "", 0);
       addDivertPathCompletions(
         completions,
         scopes,
@@ -3905,7 +3938,7 @@ const completionsAt = (
       const valueText = getNodeText(leftStack[0]);
       const valueCursorOffset = getCursorOffset(leftStack[0]);
       const scopes = getDeclarationScopes(scripts, cursor);
-      addDivertPathKeywords(completions, "", 0);
+      addDivertPathKeywords(completions, leftStack, "", 0);
       addDivertPathCompletions(
         completions,
         scopes,
@@ -3926,7 +3959,7 @@ const completionsAt = (
       const valueText = getNodeText(divertPathNode);
       const valueCursorOffset = getCursorOffset(divertPathNode);
       const scopes = getDeclarationScopes(scripts, cursor);
-      addDivertPathKeywords(completions, "", 0);
+      addDivertPathKeywords(completions, leftStack, "", 0);
       addDivertPathCompletions(
         completions,
         scopes,

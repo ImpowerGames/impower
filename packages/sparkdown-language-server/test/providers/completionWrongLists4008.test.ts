@@ -14,19 +14,43 @@ end
 
 scene go
 end
+
+branch outside
+end
 `;
 
 const sorted = (labels: string[]) => [...labels].sort();
 
 const storyTargets = (body: string) => labelsAt(`${STORY}\nscene last\n  ${body}\nend\n`);
 
-describe("an empty `->` in Luau code offers what it offers on a story line (I-4004)", () => {
-  const TARGETS = storyTargets("-> @1");
+const TERMINATORS = ["DONE", "END"];
+
+const withoutTerminators = (labels: string[]) => sorted(labels.filter((label) => !TERMINATORS.includes(label)));
+
+const withLetter = (line: string) => line.replace(/ ?@1/, " g@1");
+
+describe("an empty `->` in Luau code offers a story line's targets, and a terminator only where one is accepted (I-4004)", () => {
+  const STORY_LINE = storyTargets("-> @1");
+  const TARGETS = withoutTerminators(STORY_LINE);
 
   test("a story line offers the scenes and the terminators", () => {
-    expect(TARGETS).toEqual(expect.arrayContaining(["DONE", "END", "start", "go", "last"]));
-    expect(TARGETS).not.toContain("gold");
-    expect(TARGETS).not.toContain("save");
+    expect(STORY_LINE).toEqual(expect.arrayContaining(["DONE", "END", "start", "go", "last"]));
+    expect(STORY_LINE).not.toContain("gold");
+    expect(STORY_LINE).not.toContain("save");
+  });
+
+  test.each([
+    'You {cycle | -> @1 | "b" end}.',
+    'You {cycle |->@1| "b" end}.',
+    'You {cycle | "b" | -> @1 end}.',
+    'You {cycle | "a" -> @1 | "b" end}.',
+    'You {match 1 | 1 => -> @1 | "b" end}.',
+    'HERO: Hi {cycle | -> @1 | "b" end}',
+    'cycle | -> @1 | "b" end',
+    'cycle\n    | -> @1\n    | "b"\n  end',
+  ])("a story alternator's arm offers the terminators too: %s", (line) => {
+    expect(sorted(storyTargets(line)), "empty").toEqual(sorted(STORY_LINE));
+    expect(sorted(storyTargets(withLetter(line))), "a letter typed").toEqual(sorted(STORY_LINE));
   });
 
   test.each([
@@ -42,9 +66,13 @@ describe("an empty `->` in Luau code offers what it offers on a story line (I-40
     ["in a table", "& save({ -> @1 })"],
     ["at the end of a local's line", "local a = -> @1"],
     ["before a comment", "local a = -> @1 -- note"],
-    ["in an alternator's arm", 'You {cycle | -> @1 | "b" end}.'],
+    ["in a ternary", "You {if gold == 5 then -> @1 else 2}."],
+    ["in a call in an alternator's arm", 'You {cycle | count.visited(-> @1) | "b" end}.'],
+    ["in the arm of an alternator that is a value", "& local a = cycle | -> @1 | 2 end"],
+    ["in the arm of an alternator in a string", '& local a = "x {cycle | -> @1 | 2 end}"'],
   ])("%s", (_, line) => {
-    expect(sorted(storyTargets(line))).toEqual(sorted(TARGETS));
+    expect(sorted(storyTargets(line)), "empty").toEqual(TARGETS);
+    expect(sorted(storyTargets(withLetter(line))), "a letter typed").toEqual(TARGETS);
   });
 
   test.each([
@@ -52,9 +80,13 @@ describe("an empty `->` in Luau code offers what it offers on a story line (I-40
     ["in a call, with no space", "local a = count.visited(->@1)"],
     ["at a line's end", "local a = -> @1"],
     ["returned", "return -> @1"],
+    ["in an alternator's arm", "cycle | -> @1 | 2 end"],
+    ["in an assigned alternator's arm", "local a = cycle | -> @1 | 2 end"],
   ])("inside a function, %s", (_, line) => {
-    const top = labelsAt(`${STORY}-> @1\n`);
-    expect(sorted(labelsAt(`${STORY}function f()\n  ${line}\nend\n`))).toEqual(sorted(top));
+    const top = withoutTerminators(labelsAt(`${STORY}-> @1\n`));
+    const inside = (typed: string) => sorted(labelsAt(`${STORY}function f()\n  ${typed}\nend\n`));
+    expect(inside(line), "empty").toEqual(top);
+    expect(inside(withLetter(line)), "a letter typed").toEqual(top);
   });
 
   test("the name typed after the mark keeps its offers, and the inserted text follows the space", () => {
@@ -120,7 +152,7 @@ describe("a layout event's handler name offers the functions and scenes the comp
   ])("%s", (line) => {
     const labels = layout(line);
     expect(labels, line).toEqual(expect.arrayContaining(["save", "start", "go"]));
-    for (const wrong of ["gold", "hud", "middle", "math", "print", "true", "DONE", "END"]) expect(labels, line).not.toContain(wrong);
+    for (const wrong of ["gold", "hud", "middle", "outside", "math", "print", "true", "DONE", "END"]) expect(labels, line).not.toContain(wrong);
   });
 
   test("a component's element offers them too", () => {
@@ -153,6 +185,10 @@ describe("a layout condition with no left operand is still a condition (I-4007)"
     'if @1== 5 then\n    text "a"\n  end',
     'if gold then\n    text "a"\n  elseif @1 == 5 then\n    text "b"\n  end',
     'match @1 == 5 do\n    case true\n      text "a"\n  end',
+    "if @1 == 5",
+    "if @1== 5",
+    "if gold then\n  elseif @1 == 5",
+    "match @1 == 5",
   ])("%s", (lines) => {
     expect(layout(lines)).toEqual(IF);
   });
@@ -174,6 +210,29 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
     }
   });
 
+  test("a terminator is refused as a value and accepted in a story alternator's arm", { timeout: 240_000 }, () => {
+    const refusals = (body: string) =>
+      messagesOf(`${STORY}\n${body}\n`).filter((message) => message.includes("as variable divert targets"));
+    const story = (line: string) => `scene last\n  ${line}\nend`;
+    const code = (line: string) => `function f()\n  ${line}\nend`;
+    for (const body of [
+      story("You {-> END}."),
+      story("& local a = cycle | -> END | 2 end"),
+      story('& local a = "x {cycle | -> END | 2 end}"'),
+      code("return -> END"),
+      code("cycle | -> END | 2 end"),
+    ]) {
+      expect(refusals(body).length, body).toBeGreaterThan(0);
+    }
+    for (const body of [
+      story('You {cycle | -> END | "b" end}.'),
+      story('You {match 1 | 1 => -> END | "b" end}.'),
+      story('cycle | -> END | "b" end'),
+    ]) {
+      expect(refusals(body), body).toEqual([]);
+    }
+  });
+
   test("a handler that names a branch is refused, one that names a function or a scene is not", { timeout: 120_000 }, () => {
     const refusals = (name: string) =>
       messagesOf(`${STORY}\nlayout hud {\n  button "a" @click=${name}\n}\n`).filter((message) =>
@@ -182,10 +241,18 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
     expect(refusals("save")).toEqual([]);
     expect(refusals("go")).toEqual([]);
     expect(refusals("middle")).toHaveLength(1);
+    expect(refusals("outside")).toHaveLength(1);
   });
 
   test("a layout condition with no left operand leaves the layout closed", { timeout: 120_000 }, () => {
-    for (const head of ["if == 5 then", "if gold then\n  elseif == 5 then", "match == 5 do\n    case true"]) {
+    for (const head of [
+      "if == 5 then",
+      "if gold then\n  elseif == 5 then",
+      "match == 5 do\n    case true",
+      "if == 5",
+      "if gold then\n  elseif == 5",
+      "match == 5\n    case true",
+    ]) {
       const messages = messagesOf(`${STORY}\nlayout hud {\n  ${head}\n    text "a"\n  end\n}\n`);
       expect(
         messages.filter((message) => /missing its closing|statement must be inside|<eof>|control block:/.test(message)),

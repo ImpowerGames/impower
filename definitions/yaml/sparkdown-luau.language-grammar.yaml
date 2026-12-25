@@ -2575,7 +2575,7 @@ repository:
           - { include: "#Whitespace" }
 
   LuauSparkleBlockAssign:
-    # lookaround: `LuauSparkleBlockIf`, `LuauSparkleBlockElseif` and `LuauSparkleBlockMatch` own a condition whose left operand is missing (`if == 5`); `if = 5` stays an entry.
+    # lookaround: `LuauSparkleBlockIf`, `LuauSparkleBlockElseif` and `LuauSparkleBlockMatch` own a condition whose left operand is missing (`if == 5`). Listing them first would also hand them the entry `if = 5` and open a block at it.
     begin: ({{WS}}*)(?!{{SPARKLE_CONDITION_KEYWORDS}}{{SPARKLE_KEYWORD_END}}{{WS}}*[=][=])({{SPARKLE_ELEMENT_NAME}}|{{STRUCT_BLOCK_QUOTED}}|\[[^\]\n]*\])({{WS}}*)([=]|[:]{{WS}}+)
     beginCaptures:
       1:
@@ -5808,8 +5808,9 @@ repository:
       LuauAlternatorSeparator: LuauKeylessAlternatorSeparator
     end: (?={{BEAT}})|{{_LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}})|$|^
 
-  # lookaround: comes before the arm's body, whose `LuauArithmeticOperation`
-  # reads the `-` of a mark that has no target.
+  # lookaround: the arm's body, whose `LuauDivertMissingTarget` reads a mark
+  # as a value with no name, owns `-> 5`; this rule reads an arm's divert that
+  # is the mark alone, which the lowerer reports as an empty divert.
   LuauEmptyDivert:
     match: "{{LUAU_EMPTY_DIVERT_AHEAD}}({{WS}}*)([-][>])"
     captures:

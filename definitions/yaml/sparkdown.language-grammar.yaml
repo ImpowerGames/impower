@@ -5155,12 +5155,12 @@ repository:
   TextCommandArgumentNumber:
     tag: number
     name: constant.numeric.decimal.sd
-    match: ([-+]?(?:\d+(?:[.]\d*)?|[.]\d+))(?=$|{{WS}})
+    match: ([-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?)$
 
   TextCommandArgumentText:
     tag: string
     name: string.unquoted.argument.sd
-    match: ([^\s]+)
+    match: (.+)
 
   InlineTextAndLogic:
     patterns:
