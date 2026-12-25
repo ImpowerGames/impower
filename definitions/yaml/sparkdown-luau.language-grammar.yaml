@@ -483,7 +483,7 @@ variables:
   # heads are spelled out, since Oniguruma refuses the lists here.
   LUAU_STORY_STATEMENT_BEHIND: (?<!(?:^|[*][/]|{{LUAU_STORY_BODY_START_BEHIND}}){{WS}}*)(?<!^{{WS}}*(?:{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*)?{{LUAU_LINE_ALTERNATOR_END_BEHIND}})
   LUAU_LINE_ALTERNATOR_END_BEHIND: (?:shuffle|queue|cycle|chain|match|plural){{LUAU_NOT_ASSIGNED_BEHIND}}[^\n]*{{LUAU_NAME_START_BEHIND}}end{{WS}}*
-  LUAU_NOT_ASSIGNED_BEHIND: (?:{{WS}}+[^\s.,:=+*/%^]|[^a-zA-Z0-9_\s.,:=\[+*/%^])
+  LUAU_NOT_ASSIGNED_BEHIND: (?:{{WS}}+[^\s.,:=\[+*/%^]|[^a-zA-Z0-9_\s.,:=\[+*/%^])
   # lookaround: `Action` reads a name and a `(` after a block's opener, or
   # after the `end` of a block that begins its line, as story text. After a
   # declaration or an assignment on the same line they are a call, Luau's
@@ -498,12 +498,21 @@ variables:
   # of its own.
   LUAU_STORY_ASSIGNMENT_OPTION_BEHIND: (?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)(?<=^{{WS}}*{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
   # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`.
-  LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<!{{LUAU_UNTIL_BEHIND}}(?:[^"'`\n]|{{LUAU_REASSIGNMENT_STRING}})*)(?<={{LUAU_STORY_BODY_OPENER_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<!{{LUAU_NAME_START_BEHIND}}until(?:[^a-zA-Z0-9_"'`\\\[\]\n]{{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*|{{LUAU_AFTER_UNTIL_CLOSED_BEHIND}}{{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*))(?<={{LUAU_STORY_BODY_OPENER_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
   # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`. After a one-line
   # `repeat` the line is story text again, until a declaration or an
   # assignment that stands outside the condition's brackets and strings.
-  LUAU_STORY_ASSIGNMENT_AFTER_UNTIL_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<={{LUAU_UNTIL_BEHIND}}(?:;|{{LUAU_CONDITION_PIECE_BEHIND}})*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
-  LUAU_UNTIL_BEHIND: '{{LUAU_NAME_START_BEHIND}}until[^a-zA-Z0-9_\n]'
+  LUAU_STORY_ASSIGNMENT_AFTER_UNTIL_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<={{LUAU_NAME_START_BEHIND}}until{{LUAU_UNTIL_FIRST_BEHIND}}(?:;|{{LUAU_CONDITION_PIECE_BEHIND}})*{{LUAU_CLOSED_ASSIGNMENT_HEAD_BEHIND}})
+  LUAU_UNTIL_FIRST_BEHIND: (?:[^a-zA-Z0-9_=()\[\]{}"'`\n]|{{LUAU_CLOSED_PIECE_BEHIND}})
+  LUAU_CLOSED_ASSIGNMENT_HEAD_BEHIND: (?:{{LUAU_CLOSED_DECLARATION_BEHIND}}|{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/%^.]*{{LUAU_CLOSED_VALUE_BEHIND}})
+  LUAU_CLOSED_DECLARATION_BEHIND: '{{LUAU_SHARED_SCOPE_MODIFIER_WORD}}{{WS}}+{{LUAU_NAME_BEHIND}}{{WS}}*(?:[,:]{{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*|{{LUAU_CLOSED_VALUE_BEHIND}})?'
+  LUAU_CLOSED_VALUE_BEHIND: =(?:[^=>"'`\\\[\]\n]|{{LUAU_AFTER_UNTIL_CLOSED_BEHIND}}){{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*
+  # lookaround: read from an `until` to a call. An `until` inside a string
+  # leaves a quote or a `]` that nothing opened, and an escaped quote is no
+  # quote, so the word in a string is not taken for a loop's.
+  LUAU_AFTER_UNTIL_PIECE_BEHIND: (?:[^"'`\\\[\]\n]|\\.|{{LUAU_AFTER_UNTIL_CLOSED_BEHIND}})
+  LUAU_AFTER_UNTIL_CLOSED_BEHIND: (?:{{LUAU_REASSIGNMENT_STRING}}|{{LUAU_SQUARE_BEHIND}})
+  LUAU_SQUARE_BEHIND: \[(?:{{LUAU_REASSIGNMENT_INDEX_TEXT}}|{{LUAU_REASSIGNMENT_INDEX}})*\]
   LUAU_CONDITION_PIECE_BEHIND: (?:[^;=()\[\]{}"'`\n]|[=~<>]=|{{LUAU_CLOSED_PIECE_BEHIND}})
   LUAU_CLOSED_PIECE_BEHIND: (?:{{LUAU_REASSIGNMENT_STRING}}|{{LUAU_BRACKETS_BEHIND}})
   LUAU_BRACKETS_BEHIND: '[(\[{](?:{{LUAU_BRACKETED_BEHIND}}|{{LUAU_INNER_BRACKETS_BEHIND}})*[)\]}]'
