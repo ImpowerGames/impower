@@ -54,7 +54,7 @@ A pull request that resolves an issue must carry a closing reference in its body
 
 ## Place a filed ticket
 
-A Bug or Task, other than a maintainer request (below), is fully filed only when it has an open parent whose Scope covers it, carries that parent's milestone, is on a project, and all three are read back from the tracker. Every filing route finishes this step before it reports the ticket filed; a reused open issue that already has a parent keeps it. Pick an open parent from the tracker: the Feature or umbrella that owns the area, or the standing umbrellas for flaky tests (#3741, `node .agents/repos.mjs flakes`, with label `test: flake`), tooling defects (#1243), tooling maintenance (#1259), missing checks (#1260) and skill-process feedback (`<inbox>`). An orchestrate-issues coordinator that files or triages during its run places the ticket through its [triage](../orchestrate-issues/references/writer-reports.md#tickets-filed-during-the-run), which ends in the same read-backs.
+A Bug or Task, other than a maintainer request (below), is fully filed only when it has an open parent whose Scope covers it, carries that parent's milestone, is on a project, and all three are read back from the tracker. Every filing route finishes this step before it reports the ticket filed; a reused open issue that already has a parent keeps it. Pick an open parent from the tracker: the Feature or umbrella that owns the area, or the standing umbrellas for flaky tests (#3741, `node .agents/repos.mjs flakes`, with label `test: flake`), tooling defects (#1243), tooling maintenance (#1259), missing checks (#1260) and skill-process feedback (`<inbox>`). An orchestrate-issues coordinator that files or triages during its run places the ticket through its [triage](../orchestrate-issues/references/writer-reports.md#tickets-filed-during-the-run), and a slice it files through its [slicing steps](../orchestrate-issues/references/slicing.md#filing-and-re-parenting); both end in the same read-backs.
 
 ```sh
 gh api repos/<tickets>/issues/<parent> --jq .state                                       # confirm the parent is open
@@ -72,20 +72,20 @@ A maintainer request (label `maintainer: decision` or `maintainer: task`, filed 
 
 A root Feature filed by `file-feature` has no parent: it needs a milestone, set with the same PATCH call and read back, and a project, read back like every other ticket's.
 
-A sub-issue goes on each project its parent is on, and that project's own workflow normally adds it within seconds of the attach. A ticket with no parent (a root Feature, an umbrella Task, or a ticket no open Scope covers) goes on the project its milestone's tickets are on. It goes on the project named for its area when they are on several projects, when none of them is on a project, or when it has no milestone. A ticket labelled `perf: request` goes on [Performance Requests](https://github.com/orgs/ImpowerGames/projects/13) and no other project. Any agent may add any ticket to a project.
+A sub-issue goes on each project its parent is on, and that project's own workflow normally adds it within seconds of the attach. A ticket with no parent (a root Feature, an umbrella Task, or a ticket no open Scope covers) goes on a project its milestone's tickets are on, other than Maintainer Requests and Performance Requests, which add their tickets by label. Of those projects it takes the one named for its area that holds most of the milestone's tickets, or the one that holds most of them when none is named for its area. When the milestone's tickets are on no such project, or it has no milestone, it goes on the project named for its area. A ticket labelled `perf: request` goes on [Performance Requests](https://github.com/orgs/ImpowerGames/projects/13) and no other project. Any agent may add any ticket to a project.
 
 ```sh
 gh issue view <N> -R <tickets> --json projectItems --jq '[.projectItems[].title]'         # read back the ticket's projects
-gh issue list -R <tickets> --milestone "<milestone>" --state all --limit 1000 --json projectItems --jq '[.[].projectItems[].title] | unique'   # the projects a milestone's tickets are on
+gh issue list -R <tickets> --milestone "<milestone>" --state all --limit 1000 --json projectItems --jq '[.[].projectItems[].title] | group_by(.) | map({project: .[0], tickets: length})'   # how many of a milestone's tickets each project holds
 gh project list --owner ImpowerGames                                                      # find the project number
 gh project item-add <project-number> --owner ImpowerGames --url https://github.com/<tickets-owner>/<tickets-repo>/issues/<N>
 ```
 
 The project read-back answers `[]` for a ticket on no project: its parent is on none, or the workflow did not run. Read the parent's projects with the same call, place a parent that is on none first by the rules above, then add the ticket and read its projects back again. Adding a ticket to a project it is already on changes nothing.
 
-The milestone listing reads closed tickets as well as open ones, up to 1000 of them, because `gh issue list` otherwise reads only the 30 newest open tickets: that hides the other projects of a large milestone and answers `[]` for a milestone whose tickets are all closed.
+The milestone listing reads closed tickets as well as open ones, up to 1000 of them, because `gh issue list` otherwise reads only the 30 newest open tickets: that leaves most of a large milestone uncounted and answers `[]` for a milestone whose tickets are all closed.
 
-These calls need the `project` scope, the read-back included. When `gh` answers that the scope is missing, run `gh auth refresh --hostname github.com --scopes project` once and complete the browser authorization (an interactive step: stop and ask the maintainer to do it, then continue); never report the project step as impossible or leave it to the maintainer.
+These calls need the `project` scope. On a login without it the read-back answers `[]` with no error, while `gh project list` fails and names the missing scope, so an empty read-back counts only on a login where `gh project list --owner ImpowerGames` succeeds. When `gh` answers that the scope is missing, run `gh auth refresh --hostname github.com --scopes project` once and complete the browser authorization (an interactive step: stop and ask the maintainer to do it, then continue), then repeat every read that answered `[]`; never report the project step as impossible or leave it to the maintainer.
 
 ## Multi-line bodies for `gh` and `git` (silent-corruption footgun)
 
