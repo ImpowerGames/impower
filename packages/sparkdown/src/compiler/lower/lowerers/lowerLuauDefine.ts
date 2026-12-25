@@ -370,7 +370,8 @@ function propertyDefinitions(
     const readsVarargs = !!value && varargsIn(value.expr).length > 0;
     return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
   });
-  if (!kind || amendKeywordNode(node)) reportInitialValues(definitions, named, !kind, ctx);
+  const amends = !!amendKeywordNode(node);
+  if (!kind || amends) reportInitialValues(definitions, named, !amends, ctx);
   return definitions;
 }
 

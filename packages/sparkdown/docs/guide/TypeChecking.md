@@ -80,7 +80,7 @@ An `override` or `replace` block takes types in the same way. A definition insid
 
 A property needs a value as well as a type: `hp: number` on its own is an error, and the editor shows how to write it.
 
-`= nil` works in a definition that names a kind, such as `define hero`. In a definition of that kind, such as `define hero.ann`, `= nil` is an error with or without a type, so leave the property out there: it keeps the kind's value.
+`= nil` works in a definition that names a kind, such as `define hero`. In a definition of that kind, such as `define hero.ann`, and in an `override`, `= nil` is an error with or without a type, so leave the property out there: it keeps the value it has.
 
 A type does nothing in a `style`, and the editor says so if you write one there.
 
