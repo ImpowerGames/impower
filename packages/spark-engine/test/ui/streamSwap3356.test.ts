@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
@@ -72,7 +73,7 @@ const mountOf = (h: Harness): any => ui(h).streams._mounted.get("phone/0")?.[0];
 const rootIdsOf = (h: Harness, text: string): string[] => {
   const all = h.game.module.ui.streams.entries("phone");
   return mountOf(h).entries.flatMap((view: any, index: number) =>
-    all[index] && textOf(all[index]) === text ? ui(h).collectNodes(view.group).map((root: any) => root.id) : [],
+    all[index] && textOf(all[index]) === text ? collectNodes(view.group).map((root: any) => root.id) : [],
   );
 };
 
