@@ -5,10 +5,12 @@ import { EXPLICIT, VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, valueList
 import { isExplicitRuleName, luauNameAtStart } from "./ruleNames";
 import { VALUE_EXPECTED_TOKENS } from "./luauTreeHelpers";
 import { getLocalScope, LOCAL_SCOPE_NODES, localModifiers, type LocalScope } from "./localScopes";
-import { CHOOSE_BLOCKS, THEN_CLAUSES } from "./rootLocalParts";
-import { rootLocalsOf } from "./rootLocals";
 
 type Read = (from: number, to: number) => string;
+
+export interface BodyDeclarations {
+  declarationOf(name: string, at: number): number | null;
+}
 
 interface DeclaredName {
   node: SyntaxNode;
@@ -34,7 +36,10 @@ const {
   eventParameters,
   rootNames,
 } = LOCAL_SCOPE_NODES;
-const FLOW_CONTAINERS = new Set([...CHOOSE_BLOCKS, ...THEN_CLAUSES, ...EXPLICIT]);
+const FLOW_CONTAINERS = new Set([
+  ...nodeNameSet(["LuauSparkdownChooseBlock", "LuauSparkdownChooseThenClause"]),
+  ...EXPLICIT,
+]);
 const FUNCTION_PARAMETER = nodeNameSet(["LuauFunctionParameter"]);
 const VALUE_EXPECTED_AFTER = new Set([...VALUE_EXPECTED_TOKENS, ".", ":", "::"]);
 const LOOP_VARIABLE_DEPTH = 8;
@@ -190,6 +195,7 @@ export class LocalBindings {
   constructor(
     private readonly tree: Tree,
     private readonly read: Read,
+    private readonly bodies: BodyDeclarations,
   ) {}
 
   private text(node: SyntaxNode): string {
@@ -334,7 +340,7 @@ export class LocalBindings {
     const repeatHit = this.repeatLoopBinding(child, name, at);
     if (repeatHit !== null) return repeatHit;
     if (!scope.parent) {
-      return rootLocalsOf(this.tree, this.read).declarationOf(name, at);
+      return this.bodies.declarationOf(name, at);
     }
     const forHit = this.forLoopBinding(scope, child, name, at);
     if (forHit !== null) return forHit;
