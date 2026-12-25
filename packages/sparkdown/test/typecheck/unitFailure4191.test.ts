@@ -20,6 +20,8 @@ const SCENE_FAILED = `The types in this scene could not be checked, because ${RE
 const BRANCH_FAILED = `The types in this branch could not be checked, because ${REASON}`;
 const FILE_FAILED = `The types in this file could not be checked, because the type checker failed on its functions and its code outside scenes and branches: Internal recursion counter limit exceeded in TypeSimplifier::simplify`;
 const DEFINITION_FAILED = `The types in this definition could not be checked, because ${REASON}`;
+const FUNCTION_FAILED = `The types in this function could not be checked, because ${REASON}`;
+const FUNCTIONS_FAILED = `The types in these functions could not be checked, because ${REASON}`;
 const DEFINITIONS_FAILED = `The types in these definitions could not be checked, because ${REASON}`;
 const MISTAKE = `local n: number = "x"`;
 const mistakeAt = (line: number) => `${line}:20-${line}:23 TypeMismatch: Expected this to be 'number', but got 'string'`;
@@ -27,6 +29,7 @@ const mistakeAt = (line: number) => `${line}:20-${line}:23 TypeMismatch: Expecte
 const scene = (name: string, ...lines: string[]) => [`scene ${name}`, ...lines.map((line) => `  ${line}`), "end"];
 const func = (name: string, ...lines: string[]) => [`function ${name}()`, ...lines.map((line) => `  ${line}`), "end"];
 const failingDefinition = (define: string) => [`${define} hero {`, "  plain = 1", "  go: any = function()", `    ${TOO_DEEP}`, "  end", "}"];
+const failingFunctions = (define: string, ...names: string[]) => [`${define} hero {`, ...names.flatMap((name) => [`  function ${name}()`, `    ${TOO_DEEP}`, "  end"]), "}"];
 const mistakenDefinition = ["& define foe {", `  size: number = "x"`, "}"];
 
 function start(source: string[]) {
@@ -241,15 +244,52 @@ describe("an internal error of the type checker (I-4191)", () => {
     expect(shown(await check(checks, compiler))).toEqual(expected);
   }, LIMIT);
 
+  it.each<[string, string[], string[]]>([
+    [
+      "a definition of its own",
+      [...failingFunctions("define", "go"), ...scene("start", MISTAKE)],
+      [mistakeAt(9), `4:2-4:15 TypecheckUnavailable: ${FUNCTION_FAILED}`],
+    ],
+    [
+      "a definition with another function, which is still checked",
+      ["define hero {", "  function go()", `    ${TOO_DEEP}`, "  end", "  function stay()", `  ${MISTAKE}`, "  end", "}", ...scene("start", MISTAKE)],
+      [mistakeAt(12), `4:2-4:15 TypecheckUnavailable: ${FUNCTION_FAILED}`, mistakeAt(8)],
+    ],
+    [
+      "a definition in a function",
+      [...func("make", ...failingFunctions("define", "go")), ...scene("start", MISTAKE)],
+      [mistakeAt(11), `5:4-5:17 TypecheckUnavailable: ${FUNCTION_FAILED}`],
+    ],
+    [
+      "a definition in a scene, whose functions are checked together",
+      [...scene("start", ...failingFunctions("& define", "go", "stay")), ...scene("other", MISTAKE)],
+      [mistakeAt(14), `5:4-5:17 TypecheckUnavailable: ${FUNCTIONS_FAILED}`],
+    ],
+    [
+      "a definition whose scene failed, which is named once",
+      [...scene("start", `& ${TOO_DEEP}`, ...failingFunctions("& define", "go")), ...scene("other", MISTAKE)],
+      [`3:0-3:11 TypecheckUnavailable: ${SCENE_FAILED}`, mistakeAt(12)],
+    ],
+    [
+      "a definition whose function reads another definition, which is named once",
+      [...["define item {", "  uses = 1", "}"], ...["define pack {", "  size = function()", `    local deep = ${nested(150).replace("1", "item.uses")}`, "    return deep", "  end", "}"], ...scene("start", MISTAKE)],
+      [mistakeAt(13), `7:2-7:19 TypecheckUnavailable: ${FUNCTION_FAILED}`],
+    ],
+  ])("in a function of a definition is shown at that function: %s", async (_place, source, expected) => {
+    const { checks, compiler } = start(source);
+    expect(shown(await check(checks, compiler))).toEqual(expected);
+  }, LIMIT);
+
   it("where a definition's properties are read costs only that place", async () => {
+    const property = `  size = tostring(${nested(150).replace("1", "item.uses")})`;
     const { checks, compiler } = start([
       ...["define item {", "  uses = 1", "}"],
-      ...["define pack {", "  size = function()", `    local deep = ${nested(150).replace("1", "item.uses")}`, "    return deep", "  end", "}"],
+      ...["define pack {", property, "}"],
       ...scene("start", MISTAKE),
     ]);
     expect(shown(await check(checks, compiler))).toEqual([
-      mistakeAt(13),
-      `7:2-7:19 TypecheckUnavailable: The properties read here could not be checked, because ${REASON}`,
+      mistakeAt(10),
+      `7:2-7:${property.length} TypecheckUnavailable: The properties read here could not be checked, because ${REASON}`,
     ]);
   }, LIMIT);
 
