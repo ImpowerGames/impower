@@ -80,6 +80,12 @@ describe("the completions of a half-typed form in a scene (I-4050)", () => {
     }, LIMIT);
   });
 
+  it("& f(x, ¦ before a story line, which is read as the next argument, marks no local", async () => {
+    const found = await sparkdownCompletions(inScene(...VALUES, "& f(x, ¦", "Hello."));
+    expect(found.context).toBe("expression");
+    expect(["n", "s", "x"].map((name) => found.entries[name]!.typeCorrect)).toEqual(["none", "none", "none"]);
+  }, LIMIT);
+
   it.each([
     ["& x.¦", "property", ["n", "y"]],
     ["& f(x, ¦", "expression", ["n", "s", "x"]],
