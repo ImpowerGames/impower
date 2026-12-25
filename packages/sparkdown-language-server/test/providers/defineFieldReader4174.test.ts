@@ -1,5 +1,4 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { LuauTokenizer } from "@impower/sparkdown/src/compiler/typecheck/bridge/LuauTokenizer";
 import { Compiler } from "@impower/textmate-grammar-tree/src/compiler/classes/Compiler";
 import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
@@ -130,7 +129,7 @@ describe("the work of a completion does not grow with the text below the last fi
   const workBelow = (methods: number) => {
     const body = Array.from({ length: methods }, (_, index) => `  function cast${index}(self)\n    local amount = self.power * ${index} + 1\n    return amount\n  end\n`).join("");
     const source = `define spell.mine {\n  steps = 1\n${body}  po@1\n}\n`;
-    const counted = [vi.spyOn(LuauTokenizer.prototype, "location"), vi.spyOn(Compiler.prototype, "step")];
+    const counted = [vi.spyOn(String.prototype, "slice"), vi.spyOn(Compiler.prototype, "step")];
     const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
     const text = TYPES + source.replace("@1", "");
     documents.set({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
@@ -147,10 +146,10 @@ describe("the work of a completion does not grow with the text below the last fi
     return work;
   };
 
-  test("eight times the methods take at most eight times the steps", () => {
+  test("eight times the methods take less than four times the steps", () => {
     const few = workBelow(10);
     const many = workBelow(80);
     expect(few).toBeGreaterThan(0);
-    expect(many).toBeLessThanOrEqual(few * 8);
+    expect(many).toBeLessThan(few * 4);
   });
 });
