@@ -973,6 +973,11 @@ export class AstExprSparkdownNew extends AstExpr {
   ) {
     super(location);
   }
+
+  get definitionName(): AstExprLocal | AstExprGlobal | undefined {
+    const name = this.definition instanceof AstExprIndexName ? this.definition.expr : this.definition;
+    return name instanceof AstExprLocal || name instanceof AstExprGlobal ? name : undefined;
+  }
 }
 
 export class AstExprSparkdownCallShorthand extends AstExpr {
@@ -1192,6 +1197,7 @@ export function visitAst(node: AstNode, v: AstVisitor): void {
   else if (node instanceof AstTypePackExplicit) visitTypeList(v, node.typeList);
   else if (node instanceof AstTypePackVariadic) visitAst(node.variadicType, v);
   else if (node instanceof AstExprSparkdownNew) {
+    if (node.definitionName instanceof AstExprLocal) visitAst(node.definitionName, v);
     for (const a of node.args) visitAst(a, v);
   } else if (node instanceof AstExprSparkdownCallShorthand) visitAst(node.expr, v);
   else if (node instanceof AstExprSparkdownInterpString || node instanceof AstExprSparkdownStoryText) {
