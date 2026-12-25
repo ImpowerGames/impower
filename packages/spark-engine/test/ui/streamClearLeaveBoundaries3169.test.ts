@@ -96,7 +96,7 @@ const writes = (h: Harness, id: string) =>
     .map((m) => m.params.instructions.map((i: any) => i.text).join(""));
 
 const bubbleIds = (h: Harness, variant: string) =>
-  wire(h.messages).filter((m) => m?.method === "ui/create" && m.params.name === "dialogue bubble " + variant)
+  wire(h.messages).filter((m) => m?.method === "ui/create" && m.params.name === `dialogue bubble ${variant} incoming`)
     .map((m) => m.params.element as string);
 
 const page = (h: Harness) => {
@@ -158,9 +158,9 @@ test("reconnection during the leave restores the current run without waiting on 
 test("a reactive retirement started while the swap is realizing is finalized", async () => {
   const h = await atWait(story(before, extension));
   const ui = h.game.module.ui as any;
-  const endCompose = ui.endCompose.bind(ui);
+  const endCompose = ui.composer.end.bind(ui.composer);
   let retired: string | undefined;
-  ui.endCompose = (...args: unknown[]) => {
+  ui.composer.end = (...args: unknown[]) => {
     if ((args[0] as { swap?: boolean } | undefined)?.swap && !retired) {
       const bubble = page(h)[0].bubble;
       queueMicrotask(() => {

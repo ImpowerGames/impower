@@ -34,20 +34,21 @@ import {
   type AstLocal,
   type AstNode,
 } from "../../typecheck/luau/Ast";
-import type { LuauAstUnit, LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
+import { LOCAL_OUT_OF_SCOPE, type LuauAstUnit, type LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   admitsNil,
   bindingName,
   functionBindings,
-  rootDeclarationAnswer,
-  rootBindingPaths,
-  rootLocalAnswer,
-  rootSlotName,
   syntheticId,
   type FunctionBinding,
 } from "../luau/functionBindings";
+import {
+  bodyDeclarationAnswer,
+  bodyLocalAnswer,
+  mayAnswerDeclaration,
+} from "../luau/bodyLocalReads";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { reportErasedConstErrors } from "../luau/publishesConst";
 import { Location, Position } from "../../typecheck/luau/Location";
@@ -71,7 +72,6 @@ import {
   readBlockAst,
   type LuauSource,
 } from "../luau/luauAst";
-import { ROOT_IN_BLOCK, ROOT_NONE } from "../../syntax/rootLocals";
 import { followsLineEndingComma } from "../luau/lineContinuation";
 import { statementSource } from "../weave/debugMetadata";
 import {
@@ -319,12 +319,13 @@ interface FreeVarState {
   locals: Set<AstLocal>;
   free: string[];
   seen: Set<string>;
-  rootSeen: Set<string>;
+  bodyLocalsSeen: Set<string>;
   into: string[];
   alternatorScopes: ReadonlyMap<string, AstLocal>[];
   ctx: LowerContext;
-  rootReads?: RootRead[];
+  bodyLocalReads?: BodyLocalRead[];
   unscoped: boolean;
+  outsideFunction: boolean;
 }
 
 function isShadowedLocal(name: string, ctx: LowerContext): boolean {
@@ -342,19 +343,16 @@ function recordFreeReadAt(
   at: number,
   readsLocal = false,
   declared?: string,
-  blockLocal = false,
 ): void {
   if (state.bound.has(name) || state.seen.has(name)) return;
   if (!state.unscoped) {
     const shadowed = isShadowedLocal(name, state.ctx);
     let takenByLocal = false;
-    if (!readsLocal && !shadowed && !state.rootSeen.has(name)) {
-      state.rootSeen.add(name);
-      const answer = declared ?? rootLocalAnswer(name, at, state.ctx);
-      if (answer !== ROOT_IN_BLOCK) state.rootReads?.push({ name, answer });
-      takenByLocal =
-        !!state.rootReads &&
-        (blockLocal || declared !== undefined || rootBindingPaths(name, at, state.ctx) !== "none");
+    if (!readsLocal && !shadowed && !state.bodyLocalsSeen.has(name)) {
+      state.bodyLocalsSeen.add(name);
+      const answer = declared ?? bodyLocalAnswer(name, at, state.ctx);
+      state.bodyLocalReads?.push({ name, answer });
+      takenByLocal = !state.outsideFunction && mayAnswerDeclaration(answer);
     }
     if (!shadowed && !readsLocal && !takenByLocal) {
       if (state.ctx.globalCallableNames?.has(name)) return;
@@ -373,13 +371,8 @@ function recordFreeLocalRead(
   if (state.locals.has(local)) return;
   const at = offsetAt(location.begin, state.ctx);
   const declaredAt = offsetAt(local.location.begin, state.ctx);
-  const index = rawContext(state.ctx).rootLocals;
-  if (index?.answer(local.name, at) === ROOT_IN_BLOCK) {
-    recordFreeReadAt(state, local.name, at, false, undefined, true);
-    return;
-  }
-  const declared = index?.declared(local.name, declaredAt)
-    ? rootDeclarationAnswer(local.name, declaredAt, state.ctx)
+  const declared = rawContext(state.ctx).bodyLocals?.declared(local.name, declaredAt)
+    ? bodyDeclarationAnswer(local.name, declaredAt, state.ctx)
     : "";
   if (declared) recordFreeReadAt(state, local.name, at, false, declared);
   else recordFreeReadAt(state, local.name, at, true);
@@ -433,14 +426,16 @@ export function freeVariables(
   body: AstStatBlock | null,
   ctx: LowerContext,
   {
-    rootReads,
+    bodyLocalReads,
     node,
     defineReads,
+    outsideFunction = false,
     unscoped = false,
   }: {
-    rootReads?: RootRead[];
+    bodyLocalReads?: BodyLocalRead[];
     node?: SyntaxNode | null;
     defineReads?: string[];
+    outsideFunction?: boolean;
     unscoped?: boolean;
   } = {},
 ): string[] {
@@ -462,12 +457,13 @@ export function freeVariables(
     locals,
     free,
     seen: new Set(),
-    rootSeen: new Set(),
+    bodyLocalsSeen: new Set(),
     into: free,
     alternatorScopes: [],
     ctx,
-    rootReads,
+    bodyLocalReads,
     unscoped,
+    outsideFunction,
   };
   const readNames = (inner: AstNode): boolean => {
     if (inner instanceof AstExprGlobal) {
@@ -612,7 +608,7 @@ export function buildClosureExpression(
   synthName: string,
   upvals: string[],
   userArity: number,
-  rootCaptures?: ReadonlyMap<string, RootCapture>,
+  globals?: ReadonlySet<string>,
 ): Expression {
   const fnDivert = new DivertTarget(
     new Divert([new Identifier(synthName)]),
@@ -620,33 +616,22 @@ export function buildClosureExpression(
   );
   return new ClosureExpression(
     fnDivert,
-    upvals.map((name) => new VariablePointerExpression(name, rootCaptures?.get(name))),
+    upvals.map((name) => new VariablePointerExpression(name, globals?.has(name))),
     userArity,
   );
 }
 
-export interface RootRead {
+export interface BodyLocalRead {
   name: string;
   answer: string;
 }
 
-export type RootCapture = { slot: string } | "global";
-
-export function rootCaptureSlots(
-  reads: readonly RootRead[],
-  upvals: readonly string[],
+export function capturedGlobals(
+  reads: readonly BodyLocalRead[],
   ctx: LowerContext,
-): Map<string, RootCapture> | undefined {
-  if (ctx.functionScopeStack && ctx.functionScopeStack.length > 0) return undefined;
-  const captures = new Map<string, RootCapture>();
-  const captured = new Set(upvals);
-  for (const { name, answer } of reads) {
-    if (!captured.has(name)) continue;
-    const slot = rootSlotName(name, answer, ctx);
-    if (slot) captures.set(name, { slot });
-    else if (answer === ROOT_NONE) captures.set(name, "global");
-  }
-  return captures.size > 0 ? captures : undefined;
+): Set<string> | undefined {
+  if (ctx.functionScopeStack?.length) return undefined;
+  return new Set(reads.filter(({ answer }) => answer === LOCAL_OUT_OF_SCOPE).map(({ name }) => name));
 }
 
 export function lowerFunctionBody(
@@ -809,8 +794,8 @@ export function lowerFunctionExpression(
   }
 
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
-  const rootReads: RootRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, rootReads });
+  const bodyLocalReads: BodyLocalRead[] = [];
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads });
   recordCaptureRead(ctx, upvals);
   const userArity = func.args.length;
 
@@ -836,6 +821,6 @@ export function lowerFunctionExpression(
     synthName,
     upvals,
     userArity,
-    rootCaptureSlots(rootReads, upvals, ctx),
+    capturedGlobals(bodyLocalReads, ctx),
   );
 }

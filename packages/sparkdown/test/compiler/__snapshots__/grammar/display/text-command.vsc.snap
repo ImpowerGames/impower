@@ -125,7 +125,7 @@ text.source.sparkdown [0..285]
  │       │   ├─ keyword.operator.assignment.sd [169..170]: "="
  │       │   ├─ punctuation.whitespace.extra.sd [170..171]: " "
  │       │   ├─ meta.argument.sd [171..174]
- │       │   │   └─ constant.numeric.decimal.luau [171..174]: "0.5"
+ │       │   │   └─ constant.numeric.decimal.sd [171..174]: "0.5"
  │       │   └─ keyword.operator.expression.end.tag.sd [174..175]: ">"
  │       ├─ markup.raw.space.sd [175..176]: " "
  │       ├─ markup.raw.text.sd [176..179]: "now"
@@ -197,7 +197,7 @@ text.source.sparkdown [0..285]
  │       │   ├─ keyword.operator.assignment.sd [269..270]: "="
  │       │   ├─ punctuation.whitespace.extra.sd [270..271]: " "
  │       │   ├─ meta.argument.sd [271..274]
- │       │   │   └─ constant.numeric.decimal.luau [271..274]: "0.5"
+ │       │   │   └─ constant.numeric.decimal.sd [271..274]: "0.5"
  │       │   └─ keyword.operator.expression.end.tag.sd [274..275]: ">"
  │       ├─ markup.raw.space.sd [275..276]: " "
  │       ├─ markup.raw.text.sd [276..279]: "now"

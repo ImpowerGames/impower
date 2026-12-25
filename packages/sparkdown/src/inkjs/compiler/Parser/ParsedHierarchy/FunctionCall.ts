@@ -20,6 +20,7 @@ import {
   CALL_OPEN,
   CALL_RECEIVER_LAST,
   COUNT_TURNS,
+  COUNT_VISITED,
   ConstValue,
   NATIVE_CALL_ARGS,
   NATIVE_RECEIVER_LAST,
@@ -115,6 +116,10 @@ export class FunctionCall extends Expression {
     return this.builtinPath && this.builtinPath.length > 1
       ? this.builtinPath
       : null;
+  }
+
+  get authoredName(): string {
+    return this.builtinPath?.join(".") ?? this.name;
   }
 
   public mayReadLocal: boolean = false;
@@ -329,7 +334,7 @@ export class FunctionCall extends Expression {
         return;
       }
       if (this.args.length !== 1) {
-        emitter.unsupported(this.name);
+        emitter.unsupported(this.authoredName);
       }
       emitter.emitObject(this.args[0]!);
       this.emitCount(emitter);
@@ -355,7 +360,10 @@ export class FunctionCall extends Expression {
   }
 
   private emitCount(emitter: ProgramEmitter): void {
-    emitter.emit(Op.CountOf, 0, 0, this.isTurnsSince ? COUNT_TURNS : 0);
+    const flags =
+      (this.isTurnsSince ? COUNT_TURNS : 0) |
+      (this.countsAnyVisit ? COUNT_VISITED : 0);
+    emitter.emit(Op.CountOf, 0, 0, flags);
     if (this.countsAnyVisit) {
       emitter.emit(Op.Int, 0);
       emitter.emit(Op.Native, emitter.string(">"), 2);
@@ -501,7 +509,12 @@ export class FunctionCall extends Expression {
       this.CheckNativeArity(arity, context);
     }
 
-    if ((this.isTurnsSince || this.isReadCount) && !this._readsScriptValue) {
+    const countsSeveralTargets =
+      this.name === "count.turns" && this.args.length > 1;
+    if (
+      (this.isTurnsSince || this.isReadCount || countsSeveralTargets) &&
+      !this._readsScriptValue
+    ) {
       this.CheckCountTarget();
     }
   }
@@ -517,7 +530,7 @@ export class FunctionCall extends Expression {
 
       if (attemptingTurnCountOfVariableTarget) {
         this.Error(
-          `When getting the TURNS_SINCE() of a variable target, remove the '->' - i.e. it should just be TURNS_SINCE(${divert.variableDivertName})`,
+          `\`${divert.variableDivertName}\` is a variable, so remove the \`->\` before it: \`${this.authoredName}(${divert.variableDivertName})\`.`,
         );
 
         return;
@@ -527,7 +540,7 @@ export class FunctionCall extends Expression {
       // nothing more.
       if (divert.targetContent === null) {
         this.Error(
-          `Failed to find target for TURNS_SINCE: \`${divert.target}\``,
+          `\`${this.authoredName}\` cannot find a scene, branch or label at \`${divert.target}\`.`,
         );
       }
     } else if (this._variableReferenceToCount) {
@@ -537,12 +550,12 @@ export class FunctionCall extends Expression {
 
       if (this._variableReferenceToCount.resolvedAs === "count") {
         this.Error(
-          `Should be \`${FunctionCall.name}(-> ${this._variableReferenceToCount.name})\`. Usage without \`->\` only makes sense for variable targets.`,
+          `Should be \`${this.authoredName}(-> ${this._variableReferenceToCount.name})\`. Only a variable that holds a scene, branch or label is written without \`->\`.`,
         );
       }
     } else {
       this.Error(
-        `The ${this.name}() function should take one argument: a divert target to the target knot, stitch, gather or choice you want to check. e.g. TURNS_SINCE(-> myKnot)`,
+        `\`${this.authoredName}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${this.authoredName}(-> my_scene)\`.`,
       );
     }
   }

@@ -47,7 +47,6 @@ const ASSIGNED_NAME = "a name the program assigns is known before its assignment
 const FIXTURE_NAME = "Luau's test fixture declares a name the shipped checker does not have";
 const PLACED = "an unfinished inference is shown where it happened";
 const KNOWN_DIFFERENCES: Record<string, string> = {
-  typeof_unresolved_function: ASSIGNED_NAME,
   num_is_solved_after_num_or_str: ASSIGNED_NAME,
   fuzzer_missing_follow_in_ast_stat_fun: ASSIGNED_NAME,
   global_emplacing_steals_type_from_elsewhere: ASSIGNED_NAME,

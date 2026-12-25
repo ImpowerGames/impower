@@ -496,7 +496,7 @@ text.source.sparkdown [0..1057]
  │   │   │   ├─ keyword.style.control.keyword.sd [877..881]: "wait"
  │   │   │   ├─ keyword.operator.assignment.sd [881..882]: "="
  │   │   │   ├─ meta.argument.sd [882..883]
- │   │   │   │   └─ constant.numeric.decimal.luau [882..883]: "1"
+ │   │   │   │   └─ constant.numeric.decimal.sd [882..883]: "1"
  │   │   │   └─ keyword.operator.expression.end.tag.sd [883..884]: ">"
  │   │   └─ markup.raw.text.sd [884..888]: "Wait"
  │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [888..889]: "]"

@@ -3,12 +3,10 @@ import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, Scrip
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
 import {
-  AMENDED_VALUE_TYPE,
-  ASSIGNED_VALUE_TYPE,
-  DEFINED_VALUE_TYPE,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
   SCHEMA_SCALAR_TYPES,
+  WRITTEN_VALUE_TYPE,
 } from "./tables/declarationExpectations";
 import { LAYER_NAME, SPARKLE_LAYER_NAMES, STRUCT_LAYER_NAMES } from "./tables/layerNames";
 import { CALLABLE, CLOSE_MATCH, RESOLVED_SELECTOR } from "./tables/lookups";
@@ -31,7 +29,7 @@ import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
-import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
+import { COMPONENT_USES, ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
 import { OPEN_PATHS } from "./statement/openPaths";
 import { DEFINITION_HEADERS, REDEFINITIONS } from "./statement/redefinitions";
 import { SHOWING_NAMES } from "./statement/showingNames";
@@ -124,7 +122,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   WRITE_TARGETS,
 ];
 
-export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, UNREFERENCED_COLLISIONS];
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, COMPONENT_USES, UNREFERENCED_COLLISIONS];
 
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS];
 
@@ -133,8 +131,6 @@ export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
-  AMENDED_VALUE_TYPE,
-  ASSIGNED_VALUE_TYPE,
   BREAKPOINTS,
   CALLABLE,
   CHARACTER_ALIAS_TABLE,
@@ -142,7 +138,6 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   CLEARS_NO_STREAM,
   CLOSE_MATCH,
   CONTENT_NAMED,
-  DEFINED_VALUE_TYPE,
   ELEMENT_CLOSE_MATCH,
   ELEMENT_LABEL,
   ELEMENT_NAMED,
@@ -179,4 +174,5 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   SUBJECT_HOLDS_IMAGE,
   TEXT_FALLBACK,
   TYPES_OF_NAME,
+  WRITTEN_VALUE_TYPE,
 ];

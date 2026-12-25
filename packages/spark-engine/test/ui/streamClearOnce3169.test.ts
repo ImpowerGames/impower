@@ -528,7 +528,7 @@ end
     const replacement = wire(h.messages).find(
       (m: any) =>
         m?.method === "ui/create" &&
-        m.params.name === "dialogue bubble alternate" &&
+        m.params.name === "dialogue bubble alternate incoming" &&
         writtenTo(h, m.params.element).includes("kept"),
     )?.params.element;
     expect(replacement).toBeDefined();

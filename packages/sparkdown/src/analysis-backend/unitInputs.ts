@@ -8,14 +8,16 @@ interface RetainedUnit {
   source: string;
   mode: AnalysisMode;
   prelude: string;
+  onlyDefinitions: boolean;
   ast: Uint8Array;
 }
 
 interface UnitWire {
   units: { name: string; source: string; ast: Uint8Array }[];
-  unitContexts: { name: string; mode: number; prelude: string }[];
+  unitContexts: { name: string; mode: number; prelude: string; onlyDefinitions: boolean }[];
   removeUnits: string[];
   programNames?: string;
+  definitionShapes?: [type: string, shape: string][];
 }
 
 export interface CapturedUnits {
@@ -23,9 +25,10 @@ export interface CapturedUnits {
   contexts: AnalysisUnitContext[];
   removals: string[];
   programNames?: string;
+  definitionShapes?: [type: string, shape: string][];
 }
 
-const contextWire = (name: string, unit: RetainedUnit) => ({ name, mode: MODE_NUMBERS[unit.mode], prelude: unit.prelude });
+const contextWire = (name: string, unit: RetainedUnit) => ({ name, mode: MODE_NUMBERS[unit.mode], prelude: unit.prelude, onlyDefinitions: unit.onlyDefinitions });
 
 function requireName(name: string): void {
   if (!name || name.includes("\0") || name.length > 4096) throw Error("Invalid unit name");
@@ -35,23 +38,29 @@ function requireProgramName(name: string): string {
   if (name.includes("\n")) throw Error("Invalid program name");
   return name;
 }
+function requireShape(shape: string): string {
+  if (shape.includes("\0")) throw Error("Invalid definition shape");
+  return shape;
+}
 function requireMode(mode: AnalysisMode): void {
   if (!Object.hasOwn(MODE_NUMBERS, mode)) throw Error("Unsupported analysis mode");
 }
 
 export function captureUnits(update: AnalysisUpdate): CapturedUnits {
   return {
-    units: (update.units ?? []).map(({ name, version, source, mode, prelude, root }) => ({
+    units: (update.units ?? []).map(({ name, version, source, mode, prelude, onlyDefinitions, root, firstLine }) => ({
       name,
       version,
       source,
       mode,
       prelude: prelude ?? "",
-      ast: encodeUnitAst(root),
+      onlyDefinitions: onlyDefinitions ?? false,
+      ast: encodeUnitAst(root, firstLine),
     })),
     contexts: (update.unitContexts ?? []).map((context) => ({ ...context })),
     removals: [...(update.removeUnits ?? [])],
     ...(update.programNames ? { programNames: [...new Set(update.programNames.map(requireProgramName))].sort().join("\n") } : {}),
+    ...(update.definitionShapes ? { definitionShapes: Object.entries(update.definitionShapes).map(([type, shape]) => [requireProgramName(type), requireShape(shape)]) } : {}),
   };
 }
 
@@ -59,11 +68,13 @@ export class UnitInputs {
   constructor(
     private readonly units: ReadonlyMap<string, RetainedUnit> = new Map(),
     private readonly programNames = "",
+    private readonly definitionShapes: ReadonlyMap<string, string> = new Map(),
   ) {}
 
   get bytes(): number {
     let total = this.programNames.length;
     for (const unit of this.units.values()) total += unit.ast.length;
+    for (const shape of this.definitionShapes.values()) total += shape.length;
     return total;
   }
 
@@ -86,11 +97,11 @@ export class UnitInputs {
         throw Error("Unit versions must increase");
       units.set(name, unit);
     }
-    for (const { name, mode, prelude } of captured.contexts) {
+    for (const { name, mode, prelude, onlyDefinitions } of captured.contexts) {
       const unit = units.get(name);
       if (!unit) throw Error(`Unknown analysis unit: ${name}`);
       requireMode(mode);
-      units.set(name, { ...unit, mode, prelude: prelude ?? "" });
+      units.set(name, { ...unit, mode, prelude: prelude ?? "", onlyDefinitions: onlyDefinitions ?? false });
     }
     for (const [name, unit] of units) {
       if (!unit.prelude) continue;
@@ -98,7 +109,12 @@ export class UnitInputs {
       if (!prelude) throw Error(`Missing prelude of analysis unit: ${name}`);
       if (prelude.prelude) throw Error(`The prelude of an analysis unit has a prelude of its own: ${name}`);
     }
-    return new UnitInputs(units, captured.programNames ?? this.programNames);
+    const shapes = new Map(this.definitionShapes);
+    for (const [type, shape] of captured.definitionShapes ?? []) {
+      if (shape) shapes.set(type, shape);
+      else shapes.delete(type);
+    }
+    return new UnitInputs(units, captured.programNames ?? this.programNames, shapes);
   }
 
   wire(captured: CapturedUnits): UnitWire {
@@ -108,6 +124,7 @@ export class UnitInputs {
       unitContexts: [...contexts].map((name) => contextWire(name, this.units.get(name)!)),
       removeUnits: captured.removals,
       ...(captured.programNames === undefined ? {} : { programNames: captured.programNames }),
+      ...(captured.definitionShapes ? { definitionShapes: captured.definitionShapes } : {}),
     };
   }
 
@@ -117,6 +134,7 @@ export class UnitInputs {
       unitContexts: [...this.units].map(([name, unit]) => contextWire(name, unit)),
       removeUnits: [],
       programNames: this.programNames,
+      definitionShapes: [...this.definitionShapes],
     };
   }
 }

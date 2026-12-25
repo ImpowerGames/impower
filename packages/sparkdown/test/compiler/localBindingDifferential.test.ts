@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { collectLuauLints } from "../../src/compiler/lint/collectLuauLints";
 import { type AstNode, visitAst } from "../../src/compiler/typecheck/luau/Ast";
+import { bodyLocalsOf } from "../../src/compiler/typecheck/bridge/bodyLocals";
 import { LocalBindings } from "../../src/compiler/syntax/localBinding";
 
 const REPOSITORY = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -33,7 +34,7 @@ function compare(text: string): Comparison {
     });
   }
   const declarations = new Map(lints.names.declarations.map((declaration) => [declaration.local, declaration.from]));
-  const bindings = new LocalBindings(tree, read);
+  const bindings = new LocalBindings(tree, read, bodyLocalsOf(tree, () => text));
   const result: Comparison = { compared: 0, misplaced: 0, disagreements: [] };
   for (const reference of lints.names.references) {
     if (reference.inType || !resolved.has(reference.node)) {

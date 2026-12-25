@@ -1,7 +1,6 @@
 import type { Tree } from "@lezer/common";
 import type {
   AnalysisCompletionsResult,
-  AnalysisDiagnostic,
   AnalysisOutcome,
   AnalysisProject,
   AnalysisQueryResult,
@@ -10,6 +9,7 @@ import type {
   AnalysisTiming,
   AnalysisUnit,
   AnalysisUnitContext,
+  AnalysisUnitDiagnostics,
 } from "../../../analysis-backend/contract";
 import type { Range } from "../../types/diagnosticTypes";
 import type { TypecheckModeName } from "../../types/typecheckModes";
@@ -22,6 +22,7 @@ import {
   type LuauUnit,
 } from "./LuauDocumentChecker";
 import { completionPlace } from "./completionPlace";
+import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
@@ -33,6 +34,7 @@ export interface AnalysisDocumentInput {
   tree: Tree;
   mode: TypecheckModeName;
   cache?: LuauDocumentCache;
+  definitionReads?: readonly LuauUnit[];
 }
 
 export interface AnalyzedDocument {
@@ -116,10 +118,13 @@ function declaresTypeFunction(unit: LuauUnit, name: string): boolean {
 
 function readDocument(input: AnalysisDocumentInput): ReadDocument {
   const read = checkingUnits(input.uri, input.text, input.tree, input.cache);
-  const units = unitsOf(read);
+  const units = [...unitsOf(read), ...(input.definitionReads ?? [])];
   for (const unit of units) readSparkdownStatements(unit.root);
   return { input, units, isFile: "file" in read };
 }
+
+const checkedUnits = (read: readonly ReadDocument[]): LuauUnit[] =>
+  read.flatMap(({ input, units }) => units.filter((unit) => unitMode(unit, input.mode) !== "nocheck"));
 
 const unitIdentity = (unit: LuauUnit): string => `${unit.kind}\u0000${unit.key}`;
 
@@ -142,8 +147,9 @@ function takeMatches(units: readonly LuauUnit[], before: readonly PlacedUnit[]):
 
 export class SparkdownAnalysis {
   private documents = new Map<string, PlacedDocument>();
-  private readonly found = new Map<string, readonly AnalysisDiagnostic[]>();
+  private readonly found = new Map<string, Omit<AnalysisUnitDiagnostics, "name" | "version">>();
   private programNames: string | undefined;
+  private shapes: ReadonlyMap<string, string> = new Map();
   private nextUnit = 0;
   private requested = 0;
   private serial: Promise<unknown> = Promise.resolve();
@@ -160,10 +166,12 @@ export class SparkdownAnalysis {
     documents: readonly AnalysisDocumentInput[],
     programNames: Iterable<string>,
     request?: AnalysisRequest,
+    definitions?: DefinitionShapes,
   ): Promise<SparkdownAnalysisResult> {
     const ticket = ++this.requested;
     const names = [...new Set(programNames)].sort();
     const read = documents.map(readDocument);
+    const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions) : new Map<string, string>();
     return this.enqueue(async () => {
       const superseded = () => ticket !== this.requested;
       const stats: AnalysisStats = {
@@ -177,7 +185,7 @@ export class SparkdownAnalysis {
         check: undefined,
       };
       if (superseded()) return { status: "superseded", documents: [], stats };
-      const updated = await this.update(read, names, stats, request);
+      const updated = await this.update(read, names, shapes, stats, request);
       if (updated && updated.status !== "ok") return this.failure(updated, stats);
       if (superseded()) return { status: "superseded", documents: [], stats };
       const failed = await this.checkUnits(stats, request);
@@ -196,7 +204,7 @@ export class SparkdownAnalysis {
     stats.checkedUnits = checked.checkedUnits;
     stats.reusedUnits = checked.reusedUnits;
     stats.parsedModules = checked.parsedModules;
-    for (const { name, diagnostics } of checked.units) this.found.set(name, diagnostics);
+    for (const { name, diagnostics, undeclared } of checked.units) this.found.set(name, { diagnostics, undeclared });
     return undefined;
   }
 
@@ -221,8 +229,8 @@ export class SparkdownAnalysis {
         prelude: unit.kind === "flow" ? prelude : undefined,
         unit,
       };
-      const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }) };
-      if (changed) sent.push({ ...context, version: placed.version, source: uri, root: unit.root });
+      const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }), onlyDefinitions: unit.kind === "definitionRead" };
+      if (changed) sent.push({ ...context, version: placed.version, source: uri, root: unit.root, ...(unit.firstLine === undefined ? {} : { firstLine: unit.firstLine }) });
       else if (match.mode !== placed.mode || match.prelude !== placed.prelude) contexts.push(context);
       if (unit.kind === "prelude") prelude = name;
       return placed;
@@ -233,6 +241,7 @@ export class SparkdownAnalysis {
   private async update(
     read: readonly ReadDocument[],
     names: string[],
+    shapes: ReadonlyMap<string, string>,
     stats: AnalysisStats,
     request?: AnalysisRequest,
   ): Promise<AnalysisOutcome | undefined> {
@@ -244,11 +253,16 @@ export class SparkdownAnalysis {
     const removeUnits = [...this.documents.values()].flatMap((document) => document.units.map(({ name }) => name)).filter((name) => !kept.has(name));
     const namesKey = names.join("\n");
     const programNames = namesKey === this.programNames ? undefined : names;
+    const definitionShapes = Object.fromEntries([
+      ...[...this.shapes.keys()].filter((type) => !shapes.has(type)).map((type) => [type, ""]),
+      ...[...shapes].filter(([type, shape]) => this.shapes.get(type) !== shape),
+    ]);
+    const reshaped = Object.keys(definitionShapes).length > 0;
     stats.units = kept.size;
     stats.sentUnits = units.length;
     let outcome: AnalysisOutcome | undefined;
-    if (units.length || unitContexts.length || removeUnits.length || programNames) {
-      const update = { projectVersion: this.project.projectVersion + 1, units, unitContexts, removeUnits, ...(programNames ? { programNames } : {}) };
+    if (units.length || unitContexts.length || removeUnits.length || programNames || reshaped) {
+      const update = { projectVersion: this.project.projectVersion + 1, units, unitContexts, removeUnits, ...(programNames ? { programNames } : {}), ...(reshaped ? { definitionShapes } : {}) };
       outcome = await this.project.update(update, request);
       stats.update = outcome.timings;
       stats.decodedUnits = outcome.decodedUnits ?? 0;
@@ -256,6 +270,7 @@ export class SparkdownAnalysis {
     }
     this.documents = documents;
     this.programNames = namesKey;
+    this.shapes = shapes;
     for (const name of removeUnits) this.found.delete(name);
     return outcome;
   }
@@ -264,7 +279,8 @@ export class SparkdownAnalysis {
     const published = new DocumentDiagnostics();
     const prelude = document.units[0];
     for (const { name, unit } of document.units) {
-      for (const { range, kind, message, unknownGlobal } of this.found.get(name) ?? []) {
+      const { diagnostics, undeclared } = this.found.get(name) ?? { diagnostics: [], undeclared: [] };
+      for (const { range, kind, message, unknownGlobal } of diagnostics) {
         published.add(unit, {
           begin: range.start,
           end: range.end,
@@ -275,6 +291,9 @@ export class SparkdownAnalysis {
           }),
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
         });
+      }
+      for (const { range, kind, type, path, key } of undeclared) {
+        published.add(unit, { begin: range.start, end: range.end, code: kind, message: `${path.join(".")}.${key}`, undeclared: { type, path, key } });
       }
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);

@@ -31,7 +31,7 @@
     "complexity": 28
   },
   "packages/spark-engine/src/game/modules/ui/classes/UIModule.ts": {
-    "max-lines": 9995,
+    "max-lines": 8915,
     "max-lines-per-function": 248,
     "complexity": 95,
     "max-params": 11
@@ -207,8 +207,8 @@
     "max-params": 8
   },
   "packages/sparkdown/src/program/BinaryProgramWriter.ts": {
-    "max-lines": 1587,
-    "complexity": 55
+    "max-lines": 1575,
+    "complexity": 52
   },
   "packages/sparkdown/src/program/ChunkStore.ts": {
     "max-lines": 3745,
@@ -233,7 +233,7 @@
   },
   "packages/sparkdown/src/program/programFlows.ts": {
     "max-lines": 1087,
-    "max-lines-per-function": 302,
+    "max-lines-per-function": 296,
     "complexity": 37
   },
   "packages/sparkdown/src/program/programSceneAssets.ts": {

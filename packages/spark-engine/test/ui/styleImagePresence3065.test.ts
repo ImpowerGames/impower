@@ -305,7 +305,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
     p.holdBends();
-    const records = (ui as any)._presence as Map<{ id: string }, unknown>;
+    const records = (ui as any).timeline._presence as Map<{ id: string }, unknown>;
     const arriving = (id: string) => [...records].some(([element]) => element.id === id);
     await ui.openLayout("menu");
     await p.pump();
@@ -425,7 +425,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
     p.holdBends();
-    const records = (ui as any)._presence as Map<{ id: string }, unknown>;
+    const records = (ui as any).timeline._presence as Map<{ id: string }, unknown>;
     const arriving = (id: string) => [...records].some(([element]) => element.id === id);
     await ui.openLayout("badge");
     await p.pump();
@@ -718,7 +718,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     }
     await flushMicrotasks(20);
     expect(writesTo(p, "box").slice(before).map(shown)).toEqual([]);
-    expect((ui as any)._presence.get((ui as any).findElementById(box))?.presence).toBe("hide");
+    expect((ui as any).timeline._presence.get((ui as any).findElementById(box))?.presence).toBe("hide");
     stall.restore();
   });
 

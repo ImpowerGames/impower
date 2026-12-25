@@ -1923,49 +1923,6 @@ function isDefineTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return metatableMap(v as AbstractValue)?.get(DEFINE_MARKER) != null;
 }
 
-function displacedTypeRoot(
-  story: any,
-  parentName: string,
-  flat: ObjectValue,
-): ObjectValue | null {
-  const flatMeta = metatableMap(flat);
-  const flatParent = flatMeta?.get(DEFINE_PARENT_MARKER);
-  if (flatParent == null || coerceString(flatParent) === "") {
-    return null;
-  }
-  const displaced = story.state.variablesState.GetVariableWithName(
-    `$${parentName}_${parentName}`,
-  ) as AbstractValue | null;
-  if (!(displaced instanceof ObjectValue)) {
-    return null;
-  }
-  const rootMeta = metatableMap(displaced);
-  if (
-    coerceString(rootMeta?.get(DEFINE_MARKER) ?? null) !== parentName ||
-    rootMeta?.get(DEFINE_PARENT_MARKER) != null
-  ) {
-    return null;
-  }
-  return displaced;
-}
-
-function resolveParentType(
-  story: any,
-  parentName: string,
-  flat: ObjectValue,
-): ObjectValue {
-  const displaced = displacedTypeRoot(story, parentName, flat);
-  if (!displaced) {
-    return flat;
-  }
-  const rootMeta = metatableMap(displaced);
-  if (rootMeta && !rootMeta.has("__index")) {
-    writtenIn(story)(displaced.metatable);
-    rootMeta.set("__index", flat);
-  }
-  return displaced;
-}
-
 type Written = (table: ObjectValue | null | undefined) => void;
 const writtenIn =
   (story: any): Written =>
@@ -2131,8 +2088,7 @@ function typeTableNamed(story: any, name: string): ObjectValue | null {
   const flat = story.state.variablesState.GetVariableWithName(
     name,
   ) as AbstractValue | null;
-  if (!isDefineTable(flat)) return null;
-  return displacedTypeRoot(story, name, flat) ?? flat;
+  return isDefineTable(flat) ? flat : null;
 }
 
 function configParentIn(
@@ -2210,19 +2166,14 @@ function rootTableFor(
   name: string,
   table: ObjectValue,
 ): ObjectValue | null {
-  for (const key of [name, `$${name}_${name}`]) {
-    const held = story.state.variablesState.GetVariableWithName(
-      key,
-    ) as AbstractValue | null;
-    if (
-      held instanceof ObjectValue &&
-      held !== table &&
-      isRootTypeTable(held, name)
-    ) {
-      return held;
-    }
-  }
-  return null;
+  const held = story.state.variablesState.GetVariableWithName(
+    name,
+  ) as AbstractValue | null;
+  return held instanceof ObjectValue &&
+    held !== table &&
+    isRootTypeTable(held, name)
+    ? held
+    : null;
 }
 
 const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "screen", "component"]);
@@ -2240,6 +2191,10 @@ function isRecordTable(v: AbstractValue | null | undefined): v is ObjectValue {
     if (!map.has(String(i))) return true;
   }
   return false;
+}
+
+function isMergeable(v: AbstractValue | null | undefined): v is ObjectValue {
+  return isRecordTable(v) || (isPlainTable(v) && isDefineTable(v));
 }
 
 function copyRecords(
@@ -2263,15 +2218,45 @@ function restateMemberField(
   written: Written,
   active: Set<ObjectValue>,
 ): void {
-  const displaced = displacedField(type, key);
   const held = shadowedField(type, key);
-  if (held instanceof ObjectValue && isRecordTable(held) && isRecordTable(value)) {
-    mergeEntries(held, copyRecords(value) as ObjectValue, written, active);
-  } else if (displaced !== undefined || isUndeclared(type)) {
-    setDisplacedField(type, key, value, written);
+  const merged =
+    isMergeable(held) && isRecordTable(value)
+      ? mergedRecord(held, copyRecords(value) as ObjectValue, written, active)
+      : null;
+  if (displacedField(type, key) !== undefined || isUndeclared(type)) {
+    setDisplacedField(type, key, merged ?? value, written);
   } else {
-    setRestatedField(type, key, copyRecords(value), written);
+    setRestatedField(type, key, merged ?? copyRecords(value), written);
   }
+}
+
+function inheritanceOf(table: ObjectValue): ObjectValue | null {
+  const meta = metatableMap(table);
+  if (!meta?.has(DEFINE_MARKER)) return table.metatable;
+  const parent = meta.get("__index");
+  return parent ? new ObjectValue(new Map([["__index", parent]])) : null;
+}
+
+function newRecord(fields: ObjectValue, stated: ObjectValue, inherited: ObjectValue): ObjectValue {
+  const isDefinition = isDefineTable(fields);
+  const record = new ObjectValue(
+    new Map([...fields.value!].filter(([key]) => !isDefinition || !key.startsWith("__"))),
+  );
+  record.metatable = stated.metatable ?? inheritanceOf(inherited);
+  return record;
+}
+
+function mergedRecord(
+  held: ObjectValue,
+  value: ObjectValue,
+  written: Written,
+  active: Set<ObjectValue>,
+): ObjectValue {
+  const merged = newRecord(held, value, held);
+  active.add(held);
+  mergeEntries(merged, value, written, active);
+  active.delete(held);
+  return merged;
 }
 
 function mergeEntries(
@@ -2289,18 +2274,14 @@ function mergeEntries(
       restateMemberField(into, key, value, written, active);
       if (displaced || !isRecordTable(value)) continue;
     }
-    if (
-      held instanceof ObjectValue &&
-      held !== value &&
-      !active.has(held) &&
-      isRecordTable(value) &&
-      (isRecordTable(held) || (isPlainTable(held) && isDefineTable(held)))
-    ) {
+    if (!(held instanceof ObjectValue) || held === value || active.has(held) || !isRecordTable(value)) {
+      map.set(key, value);
+    } else if (isMemberNamed(into, held, key)) {
       active.add(held);
       mergeEntries(held, value, written, active);
       active.delete(held);
     } else {
-      map.set(key, value);
+      map.set(key, isMergeable(held) ? mergedRecord(held, value, written, active) : value);
     }
   }
 }
@@ -2322,11 +2303,14 @@ function fillMissingEntries(
       own !== value &&
       !active.has(own as ObjectValue) &&
       isRecordTable(own) &&
-      isRecordTable(value)
+      isMergeable(value)
     ) {
+      const filled = newRecord(own, own, value);
       active.add(own);
-      fillMissingEntries(own, value, written, active);
+      fillMissingEntries(filled, value, written, active);
       active.delete(own);
+      written(into);
+      map.set(key, filled);
     }
   }
 }
@@ -4133,7 +4117,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         kindName,
       ) as AbstractValue | null;
       if (existing instanceof ObjectValue) {
-        kind = resolveParentType(story, kindName, existing);
+        kind = existing;
       } else {
         kind = new ObjectValue(new Map<string, AbstractValue>());
         const kmt = new Map<string, AbstractValue>();
@@ -4187,7 +4171,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     ) as AbstractValue | null;
     let typeTable: ObjectValue;
     if (existing instanceof ObjectValue) {
-      typeTable = resolveParentType(story, typeName, existing);
+      typeTable = existing;
     } else {
       typeTable = new ObjectValue(new Map<string, AbstractValue>());
       const tmt = new Map<string, AbstractValue>();

@@ -1473,11 +1473,11 @@ end
 `;
     const h = await startHeld(source, "Got it.");
     const banner = ui(h).findElements("banner")[0];
-    expect([...ui(h).contentsOf(banner)]).toEqual(["image"]);
+    expect([...ui(h).timeline.contentsOf(banner)]).toEqual(["image"]);
     await pressHeld(h);
     expect(h.game.ending).not.toBeNull();
     expect(drafted(h, banner.id)).not.toBe("none");
-    expect([...ui(h).contentsOf(banner)]).toEqual(["image"]);
+    expect([...ui(h).timeline.contentsOf(banner)]).toEqual(["image"]);
     expect(draftIds(h).every((id) => drafted(h, id) === "none")).toBe(true);
   });
 });
@@ -1668,8 +1668,8 @@ end
 `;
     const h = await startHeld(source, "Got it.");
     const draft = ui(h).findElements("draft")[0];
-    expect([...ui(h).contentsOf(draft)].sort()).toEqual(["image", "text"]);
-    ui(h)._presence.set(draft, { presence: "show" });
+    expect([...ui(h).timeline.contentsOf(draft)].sort()).toEqual(["image", "text"]);
+    ui(h).timeline._presence.set(draft, { presence: "show" });
     ui(h).updateElement(draft, { attributes: { "data-presence": "initial" } });
     ui(h).composer.flush();
     h.reset();

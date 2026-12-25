@@ -8,6 +8,7 @@ import { DefinitionInspectorService, type DefinitionInspection } from "./inspect
 import { ProgramMaterializer } from "./materialize/ProgramMaterializer";
 import { CompiledProgramMessage, type CompiledProgramParams, type CompileProgramParams, type PreviewCompileProgramParams, type PreviewCompileProgramResult } from "./messages/compilationMessages";
 import type { EditDefinitionParams, InspectDefinitionParams } from "./messages/inspectionMessages";
+import type { PassWorkCounter } from "./diagnostics/passWork";
 import { RemovedCompilerFileMessage, SelectedCompilerDocumentMessage, type AddCompilerFileParams, type RemoveCompilerFileParams, type RemovedCompilerFileParams, type SelectCompilerDocumentParams, type SelectedCompilerDocumentParams, type UpdateCompilerDocumentParams, type UpdateCompilerFileParams } from "./messages/lifecycleMessages";
 import { StoryAssembler } from "./story/StoryAssembler";
 import { StoryChunkBuilder } from "./story/StoryChunkBuilder";
@@ -249,6 +250,7 @@ export class SparkdownCompiler {
       displayScriptPath: (scriptUri: string, mainUri: string) => workspace.displayScriptPath(scriptUri, mainUri),
       scriptFacts: (uri: string) => workspace.scriptFacts(uri),
       loweredStatements: (uri: string) => workspace.loweredStatements(uri),
+      globalFunctionsOf: (uri: string, passWork: PassWorkCounter) => workspace.scriptDeclarationsOf(uri, passWork)?.globalFunctions ?? [],
       projectPlace: (scripts: readonly string[]) => workspace.projectPlace(scripts),
       onMorphIssueCollected: () => compiler._materializer.noteMorphIssueCollection(),
       validateSynthFields: (program: SparkProgram) => {
