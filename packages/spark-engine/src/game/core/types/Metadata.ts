@@ -1,3 +1,4 @@
+import type { TypecheckModeName } from "@impower/sparkdown/src/compiler/types/typecheckModes";
 import type { Reference } from "./Reference";
 
 export interface Metadata extends Reference<"metadata"> {
@@ -19,5 +20,5 @@ export interface Metadata extends Reference<"metadata"> {
   cc: string;
   bl: string;
   br: string;
-  typecheck: string;
+  typecheck: TypecheckModeName | "";
 }
