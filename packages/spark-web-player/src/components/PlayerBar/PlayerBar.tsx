@@ -1,4 +1,7 @@
+import type { GameAspectRatio } from "@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage";
 import { Fragment, type Ref } from "preact";
+import type { AspectRatioChoice } from "./aspectRatioChoices";
+import AspectRatioMenu from "./AspectRatioMenu";
 import {
   gameStarting,
   playerBarLocation,
@@ -35,6 +38,9 @@ export interface PlayerBarProps {
   runRefusal?: string;
   replayShortcut?: string;
   previewSettings?: PreviewSettingsControl;
+  aspectRatioLock?: GameAspectRatio | null;
+  onOpenMenu?: () => void;
+  onChooseAspectRatio?: (choice: AspectRatioChoice) => void;
   onRun?: () => void;
   onStop?: () => void;
   onRestart?: () => void;
@@ -285,6 +291,9 @@ export default function PlayerBar({
   runRefusal,
   replayShortcut,
   previewSettings,
+  aspectRatioLock = null,
+  onOpenMenu,
+  onChooseAspectRatio,
   onRun,
   onStop,
   onRestart,
@@ -429,17 +438,20 @@ export default function PlayerBar({
           <PreviewSettingsMenu
             control={previewSettings}
             running={state.playing}
+            gameHeight={size?.height}
+            onOpenMenu={onOpenMenu}
           />
         ) : null}
         {controls.resize ? (
-          <div id="aspect-ratio-label">
-            {size?.aspectRatio ? `(${size.aspectRatio})` : ""}
-          </div>
-        ) : null}
-        {controls.resize ? (
-          <div id="size-label">
-            {size ? `${Math.round(size.width)} × ${Math.round(size.height)}` : ""}
-          </div>
+          <AspectRatioMenu
+            size={size}
+            lock={aspectRatioLock}
+            pageFillsPane={
+              previewSettings?.values.startingMode === "interactiveFiction"
+            }
+            onOpenMenu={onOpenMenu}
+            onChoose={onChooseAspectRatio}
+          />
         ) : null}
         {controls.fullscreen ? (
           <FullscreenButton onToggle={onToggleFullscreen} />

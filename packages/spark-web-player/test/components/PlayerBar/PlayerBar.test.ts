@@ -95,7 +95,7 @@ describe("PlayerBar state", () => {
         width: 960,
         height: 540,
         aspectRatio: "16:9",
-        fit: "auto",
+        fit: "height",
       }),
     );
     const $ = mount({ state, controls: { resize: true } });

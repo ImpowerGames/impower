@@ -82,6 +82,7 @@ import { GameEndedMessage } from "@impower/spark-engine/src/game/core/classes/me
 import { GameHitBreakpointMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameHitBreakpointMessage";
 import { GamePlayedBeatMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePlayedBeatMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
+import { GameAspectRatioLockedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAspectRatioLockedMessage";
 import {
   GameResizedMessage,
   type GameResizedParams,
@@ -216,6 +217,7 @@ import {
   type StartingValuesFields,
 } from "./route/startingValuesFields";
 import type { StartingValuesEvents } from "./route/StartingValuesViews";
+import type { AspectRatioChoice } from "./components/PlayerBar/aspectRatioChoices";
 import { SavesController } from "./saves/SavesController";
 import { renderSavesViews } from "./saves/renderSavesViews";
 import { draftKeyOf, rowMenuTakesPress, savesEscape } from "./saves/savesView";
@@ -333,6 +335,7 @@ export interface PlayerBarView {
   runRefusal?: string;
   workspace?: string;
   previewSettings?: PreviewSettings;
+  aspectRatioLock?: GameAspectRatio | null;
 }
 
 export interface GamePlayerRefs {
@@ -542,6 +545,7 @@ export class GamePlayerController {
   }
 
   _isResizing = false;
+  _hasResized = false;
   _resizeStartY = 0;
   _resizeStartHeight = 0;
   _gameResizeObserver?: ResizeObserver;
@@ -1468,6 +1472,7 @@ export class GamePlayerController {
 
   reportSize() {
     this.fitToRatio();
+    this.updateBarView({ aspectRatioLock: this._fitRatio });
     const rect = this.refs.game.getBoundingClientRect();
     const params: GameResizedParams = {
       width: rect.width,
@@ -1552,6 +1557,7 @@ export class GamePlayerController {
 
   protected handlePointerDownToolbar = (e: PointerEvent) => {
     this._isResizing = true;
+    this._hasResized = false;
     this._resizeStartY = e.clientY;
     this._resizeStartHeight = this.refs.game.getBoundingClientRect().height;
 
@@ -1580,6 +1586,13 @@ export class GamePlayerController {
       return;
     }
     const dy = e.clientY - this._resizeStartY;
+    if (!this._hasResized) {
+      if (Math.abs(dy) < 1) {
+        return;
+      }
+      this._hasResized = true;
+      this.announceAspectRatioLock(null);
+    }
     let newHeight = Math.round(this._resizeStartHeight + dy);
 
     const maxHeight = window.innerHeight - this.refs.toolbar.offsetHeight;
@@ -2368,17 +2381,36 @@ export class GamePlayerController {
     }
   };
 
+  protected fitToAspectRatio(choice: AspectRatioChoice) {
+    if (choice === "auto") {
+      this.setGameSize("auto");
+    } else {
+      this._fitRatio = choice;
+      this._fit = "ratio";
+    }
+    this.reportSize();
+  }
+
+  chooseAspectRatio(choice: AspectRatioChoice) {
+    this.fitToAspectRatio(choice);
+    this.announceAspectRatioLock(choice === "auto" ? null : choice);
+  }
+
+  protected announceAspectRatioLock(aspectRatio: GameAspectRatio | null) {
+    sendProtocolMessage(
+      GameAspectRatioLockedMessage.type.notification({ aspectRatio }),
+      this.host,
+    );
+  }
+
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {
     const { params } = message;
     if (params.aspectRatio === undefined) {
       this.setGameSize("height", { height: params.height });
-    } else if (params.aspectRatio === "auto") {
-      this.setGameSize("auto");
+      this.reportSize();
     } else {
-      this._fitRatio = params.aspectRatio;
-      this._fit = "ratio";
+      this.fitToAspectRatio(params.aspectRatio);
     }
-    this.reportSize();
     return ResizeGameMessage.type.response(message.id, {});
   };
 

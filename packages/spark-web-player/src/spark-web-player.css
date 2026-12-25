@@ -1058,13 +1058,13 @@ spark-web-player *:focus-visible {
   outline: none;
 }
 
-spark-web-player :is(.toolbar-button, .route-button, .saves-button, .preview-settings-row):focus-visible {
+spark-web-player :is(.toolbar-button, .route-button, .saves-button, .bar-menu-row):focus-visible {
   outline: 2px solid var(--swp-focus-color);
   outline-offset: -2px;
 }
 
 @media (forced-colors: active) {
-  spark-web-player :is(.toolbar-button, .route-button, .saves-button, .preview-settings-row):focus-visible {
+  spark-web-player :is(.toolbar-button, .route-button, .saves-button, .bar-menu-row):focus-visible {
     outline-color: Highlight;
   }
 }
@@ -1461,8 +1461,14 @@ spark-web-player #saves-menu {
   pointer-events: none;
 }
 
-spark-web-player #preview-settings-button {
+spark-web-player .bar-menu-button {
   flex: none;
+}
+
+spark-web-player .toolbar-button.bar-menu-button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+  background-color: transparent;
 }
 
 spark-web-player #preview-settings-button svg {
@@ -1470,20 +1476,24 @@ spark-web-player #preview-settings-button svg {
   height: var(--swp-toolbar-icon-size);
 }
 
-spark-web-player #preview-settings-button[aria-expanded="true"] {
+spark-web-player .toolbar-button.bar-menu-button[aria-expanded="true"] {
   background-color: var(--swp-toolbar-button-active-color);
 }
 
-spark-web-player #preview-settings-menu {
+spark-web-player .bar-menu-area {
   position: absolute;
-  inset: 6px;
+  right: 0;
+  bottom: 100%;
+  left: 0;
   z-index: 3;
+  flex-direction: row;
+  padding: 6px;
   align-items: flex-end;
   justify-content: flex-end;
   pointer-events: none;
 }
 
-spark-web-player .preview-settings-menu {
+spark-web-player .bar-menu {
   max-width: 100%;
   max-height: 100%;
   min-width: 200px;
@@ -1497,19 +1507,20 @@ spark-web-player .preview-settings-menu {
   color: var(--ink, CanvasText);
   font-size: 12px;
   white-space: nowrap;
+  cursor: default;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
-spark-web-player .preview-settings-menu,
-spark-web-player .preview-settings-menu * {
+spark-web-player .bar-menu,
+spark-web-player .bar-menu * {
   touch-action: pan-y;
 }
 
-spark-web-player .preview-settings-menu > * {
+spark-web-player .bar-menu > * {
   flex: none;
 }
 
-spark-web-player .preview-settings-row {
+spark-web-player .bar-menu-row {
   flex-direction: row;
   align-items: center;
   gap: 6px;
@@ -1523,16 +1534,16 @@ spark-web-player .preview-settings-row {
   cursor: pointer;
 }
 
-spark-web-player .preview-settings-row:not([aria-disabled="true"]):is(:hover, :focus-visible) {
+spark-web-player .bar-menu-row:not([aria-disabled="true"]):is(:hover, :focus-visible) {
   background: var(--control-hover, ButtonFace);
 }
 
-spark-web-player .preview-settings-row[aria-disabled="true"] {
+spark-web-player .bar-menu-row[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }
 
-spark-web-player .preview-settings-mark {
+spark-web-player .bar-menu-mark {
   flex: none;
   align-items: center;
   justify-content: center;
@@ -1540,25 +1551,25 @@ spark-web-player .preview-settings-mark {
   height: 16px;
 }
 
-spark-web-player .preview-settings-mark svg {
+spark-web-player .bar-menu-mark svg {
   width: 14px;
   height: 14px;
 }
 
-spark-web-player .preview-settings-dot {
+spark-web-player .bar-menu-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
 }
 
-spark-web-player .preview-settings-heading {
+spark-web-player .bar-menu-heading {
   padding: 4px 12px 2px 28px;
   color: var(--muted, GrayText);
   font-size: 11px;
 }
 
-spark-web-player .preview-settings-divider {
+spark-web-player .bar-menu-divider {
   height: 1px;
   margin: 4px 0;
   background: var(--edge, GrayText);
@@ -1649,12 +1660,13 @@ spark-web-player #launch-info {
   padding: var(--swp-toolbar-button-gap);
 }
 
-spark-web-player #aspect-ratio-label {
-  padding: var(--swp-toolbar-label-padding);
+spark-web-player .aspect-ratio-name {
+  width: 3.6em;
 }
-spark-web-player #size-label {
-  padding: var(--swp-toolbar-label-padding);
-  margin-right: var(--swp-toolbar-button-gap);
+
+spark-web-player .aspect-ratio-hint {
+  color: var(--muted, GrayText);
+  font-size: 11px;
 }
 
 spark-web-player #executed-label {
