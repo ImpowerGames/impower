@@ -6,9 +6,27 @@ import {
   AstStatSparkdownStore,
   isSparkdownNode,
   visitAst,
+  type AstExpr,
+  type AstExprGlobal,
   type AstNode,
   type AstStat,
+  type AstType,
 } from "../luau/Ast";
+import type { Location } from "../luau/Location";
+
+export class AstStatStoreAssign extends AstStatAssign {
+  declare vars: AstExprGlobal[];
+
+  constructor(
+    location: Location,
+    vars: AstExprGlobal[],
+    readonly annotations: readonly (AstType | undefined)[],
+    values: AstExpr[],
+    readonly equalsSignLocation: Location | undefined,
+  ) {
+    super(location, vars, values);
+  }
+}
 
 function luauStatements(stat: AstStat): AstStat[] {
   if (stat instanceof AstStatSparkdownExplicit) {
@@ -17,7 +35,7 @@ function luauStatements(stat: AstStat): AstStat[] {
     return statements;
   }
   if (stat instanceof AstStatSparkdownStore) {
-    const assignment = new AstStatAssign(stat.location, stat.vars, stat.values);
+    const assignment = new AstStatStoreAssign(stat.location, stat.vars, stat.annotations, stat.values, stat.equalsSignLocation);
     assignment.hasSemicolon = stat.hasSemicolon;
     return [assignment];
   }
