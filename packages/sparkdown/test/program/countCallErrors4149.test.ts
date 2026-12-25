@@ -23,6 +23,7 @@ describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
   test("arguments it does not take", () => {
     expect(reported(`local a = ${call}(5)`)).toEqual([[1, takes]]);
     expect(reported("One.", `Got {${call}("other")}.`)).toEqual([[2, takes]]);
+    expect(messagesOf(`local a = ${call}(-> start, -> other)`)).toEqual([takes]);
   });
 
   test("a target that does not exist", () => {
@@ -47,19 +48,25 @@ describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
   });
 
   test.for([
-    ["a number", "1", "1. Did you pass a visit count (`my_scene`) instead of the scene itself (`-> my_scene`)?"],
+    ["a number", "1", "1. Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"],
     ["a string", '"other"', "other"],
     ["nil", "nil", "nil"],
   ])("a variable that holds %s", ([, value, saw], context) => {
     const story = recordedScript(scene(`local x = ${value}`, `local a = ${call}(x)`, "Got {a}."), context);
     expect(storyRun(story, []).errors).toEqual([
-      `1: \`${call}\` expected a scene, branch or label, but saw ${saw}`,
+      `1: '${call}' expected a scene, branch or label, but saw ${saw}`,
     ]);
   });
 });
 
-test.each(["count.visits", "count.visited"])("two arguments to %s (#4149)", (call) => {
-  expect(messagesOf(`local a = ${call}(1, 2)`)).toEqual([
+test.each(["count.visits", "count.visited"])("no arguments to %s (#4149)", (call) => {
+  expect(messagesOf(`local a = ${call}()`)).toEqual([
     `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`,
   ]);
+});
+
+test("count.turns with arguments it does not take is the script's own to answer (#4149)", () => {
+  const own = "store count = { turns = function(a, b) return a + b end }\n";
+  expect(errorsOf(compileScript(own + scene("Got {count.turns(1, 2)}.")).program)).toEqual([]);
+  expect(messagesOf("Got {count.turns()}.")).toEqual([]);
 });

@@ -92,6 +92,10 @@ export class FunctionCall extends Expression {
     return this.name === "READ_COUNT";
   }
 
+  get isTurnsWithExtraArguments(): boolean {
+    return this.name === "count.turns" && this.args.length > 0;
+  }
+
   get isStateAwareStdLib(): boolean {
     return isStateAwareStdLib(this.name);
   }
@@ -509,7 +513,10 @@ export class FunctionCall extends Expression {
       this.CheckNativeArity(arity, context);
     }
 
-    if ((this.isTurnsSince || this.isReadCount) && !this._readsScriptValue) {
+    if (
+      (this.isTurnsSince || this.isReadCount || this.isTurnsWithExtraArguments) &&
+      !this._readsScriptValue
+    ) {
       this.CheckCountTarget();
     }
   }

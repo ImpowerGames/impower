@@ -537,9 +537,9 @@ describe("the beats of a save loaded into a release that differs", () => {
     loaded.onError = (message) => messages.push(message);
     expect(play(loaded).beats).toEqual(["Now 0 false -1."]);
     expect(messages).toEqual([
-      "RUNTIME WARNING: 'main' line 5: `count.visits` cannot find a scene, branch or label at `other`.",
-      "RUNTIME WARNING: 'main' line 5: `count.visited` cannot find a scene, branch or label at `other`.",
-      "RUNTIME WARNING: 'main' line 5: `count.turns` cannot find a scene, branch or label at `other`.",
+      "RUNTIME WARNING: 'main' line 5: 'count.visits' cannot find a scene, branch or label at 'other'.",
+      "RUNTIME WARNING: 'main' line 5: 'count.visited' cannot find a scene, branch or label at 'other'.",
+      "RUNTIME WARNING: 'main' line 5: 'count.turns' cannot find a scene, branch or label at 'other'.",
     ]);
   });
 

@@ -3356,10 +3356,10 @@ export class ProgramStory {
     if (!(target instanceof SymbolValue)) {
       const note =
         target instanceof IntValue
-          ? ". Did you pass a visit count (`my_scene`) instead of the scene itself (`-> my_scene`)?"
+          ? ". Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"
           : "";
       this.Error(
-        `\`${call}\` expected a scene, branch or label, but saw ${target}${note}`,
+        `'${call}' expected a scene, branch or label, but saw ${target}${note}`,
       );
     }
     const symbol = this.symbolIn(target.ref);
@@ -3370,7 +3370,7 @@ export class ProgramStory {
     } else {
       count = turns ? -1 : 0;
       this.Warning(
-        `\`${call}\` cannot find a scene, branch or label at \`${target.ref.label}\`.`,
+        `'${call}' cannot find a scene, branch or label at '${target.ref.label}'.`,
       );
     }
     state.PushEvaluationStack(new IntValue(count));
