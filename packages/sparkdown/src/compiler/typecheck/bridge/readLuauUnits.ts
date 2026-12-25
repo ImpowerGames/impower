@@ -24,7 +24,6 @@ import {
 import type {
   LuauAstUnit,
   LuauAstUnits,
-  LuauStatementSource,
   LuauSyntaxError,
   ReadContext,
   ReadOptions,
@@ -126,37 +125,23 @@ function readUnit(
 ): LuauAstUnit {
   let index: LineIndex = tokenizer.index;
   let lines: number[] | undefined;
-  let retainedEnd: Position | undefined;
-  for (const span of tokenizer.returnTriviaSpans) {
-    const end = tokenizer.index.position(span.to);
-    if (!retainedEnd || end.gt(retainedEnd)) retainedEnd = end;
-  }
   if (options.unitLines) {
     lines = unitLinesOf(kind, tokenizer, start, eofAt === undefined ? undefined : tokenizer.index.position(eofAt).line);
     const unitIndex = new UnitLineIndex(index, lines);
     const toUnit = (location: Location) => new Location(unitIndex.unitPosition(location.begin), unitIndex.unitPosition(location.end));
     for (const token of tokenizer.tokens) token.location = toUnit(token.location);
     for (const comment of tokenizer.hotcomments) comment.location = toUnit(comment.location);
-    if (retainedEnd) retainedEnd = unitIndex.unitPosition(retainedEnd);
     start = unitIndex.unitPosition(start);
     index = unitIndex;
   }
   const ctx: ReadContext = { text: tokenizer.text, index };
-  const lastEnd = tokenizer.tokens.at(-1)?.location.end;
-  const cutEof = tokenizer.wholePastCut?.token === tokenizer.tokens.at(-1) ? tokenizer.wholePastCut?.cut : undefined;
-  const eof =
-    eofAt !== undefined
-      ? index.position(eofAt)
-      : cutEof !== undefined
-        ? index.position(cutEof)
-        : retainedEnd && (!lastEnd || retainedEnd.gt(lastEnd))
-          ? retainedEnd
-          : undefined;
+  const eof = eofAt !== undefined ? index.position(eofAt) : tokenizer.inputEnd(index);
   const parser = new LuauParserState(tokenizer.tokens, ctx, new Location(start, start), eof);
   for (const span of tokenizer.returnTriviaSpans) parser.recordSourceDependency(span.from, span.to);
   parser.recordDepth = recordDepth;
   parser.storyFunctions = kind === "flow" ? 2 : kind === "file" ? 0 : 1;
   parser.eofOnNextLine = options.eofOnNextLine === true;
+  if (options.arms) parser.armTokenizer = () => new LuauTokenizer(tokenizer.text, tokenizer.index);
   let root: AstStatBlock;
   try {
     root = parseChunk(parser);
@@ -166,14 +151,7 @@ function readUnit(
     root = new AstStatBlock(new Location(start, start), []);
   }
   const tokens = tokenizer.tokens;
-  const statements: LuauStatementSource[] = parser.statements.map(({ statement, from, first, end, errorsFrom }) => {
-    const seen = new Set<number>();
-    for (let i = first; i < end; i++) {
-      const source = tokens[i]?.source ?? -1;
-      if (source >= 0) seen.add(source);
-    }
-    return { statement, from, nodes: [...seen].sort((a, b) => a - b).map((i) => nodes[i]!), errorsFrom };
-  });
+  const statements = parser.statementSources(nodes);
   const unit: LuauAstUnit = { kind, root, errors: parser.errors, hotcomments: tokenizer.hotcomments, statements, unreadStatements: parser.unreadStatements };
   if (lines) {
     unit.lines = lines;

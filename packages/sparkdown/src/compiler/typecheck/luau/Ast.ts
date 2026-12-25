@@ -6,6 +6,7 @@
 // tree is built: a name that refers to a local is an `AstExprLocal` pointing
 // at its `AstLocal`, and any other name is an `AstExprGlobal`.
 
+import type { AlternatorPart, AlternatorValue } from "../bridge/luauReadTypes";
 import type { Location, Position } from "./Location";
 
 export class AstLocal {
@@ -937,12 +938,20 @@ export class AstExprSparkdownStoryText extends AstExpr {
   }
 }
 
+export interface SparkdownAlternatorArm {
+  nodes: AlternatorPart["nodes"];
+  body: AstStatBlock;
+  value: AstExpr | undefined;
+  parts: readonly AlternatorPart[];
+}
+
 export class AstExprSparkdownConditionalAlternator extends AstExpr {
   readonly kind = "SparkdownConditionalAlternator";
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public condition?: AlternatorValue,
+    public arms: readonly SparkdownAlternatorArm[] = [],
   ) {
     super(location);
   }
@@ -953,7 +962,7 @@ export class AstExprSparkdownSequentialAlternator extends AstExpr {
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public arms: readonly SparkdownAlternatorArm[] = [],
   ) {
     super(location);
   }
@@ -1195,6 +1204,12 @@ export function visitAst(node: AstNode, v: AstVisitor): void {
   } else if (node instanceof AstExprSparkdownCallShorthand) visitAst(node.expr, v);
   else if (node instanceof AstExprSparkdownInterpString || node instanceof AstExprSparkdownStoryText) {
     for (const e of node.expressions) visitAst(e, v);
+  } else if (node instanceof AstExprSparkdownConditionalAlternator || node instanceof AstExprSparkdownSequentialAlternator) {
+    if (node instanceof AstExprSparkdownConditionalAlternator && node.condition) visitAst(node.condition.expr, v);
+    for (const arm of node.arms) {
+      visitAst(arm.body, v);
+      if (arm.value) visitAst(arm.value, v);
+    }
   } else if (node instanceof AstStatSparkdownExplicit) visitAst(node.statement, v);
   else if (node instanceof AstStatSparkdownStore) {
     for (const e of node.vars) visitAst(e, v);

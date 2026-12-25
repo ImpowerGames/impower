@@ -403,10 +403,8 @@ function collect(
         return;
       }
       case "arms": {
-        const to = origin + entry.to;
-        const around = entry.outlived ? reach : { ...FLOW_REACH, to };
-        const callsTo = around.place === "flow" ? to : around.callsTo;
-        collect(entry.entries, origin, { ...around, place: "arm", certainTo: -1, boundTo: -1, callsTo }, found, false);
+        const callsTo = reach.place === "flow" ? origin + entry.to : reach.callsTo;
+        collect(entry.entries, origin, { ...reach, place: "arm", certainTo: -1, boundTo: -1, callsTo }, found, false);
         return;
       }
       case "choose":

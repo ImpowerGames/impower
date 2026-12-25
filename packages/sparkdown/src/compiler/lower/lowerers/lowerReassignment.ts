@@ -8,11 +8,8 @@ import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHi
 import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import { type SyntaxNode } from "@lezer/common";
 import {
   AstExpr,
-  AstExprSparkdownConditionalAlternator,
-  AstExprSparkdownSequentialAlternator,
   AstStatAssign,
   AstStatCompoundAssign,
   AstStatExpr,
@@ -35,6 +32,7 @@ import {
   storeTarget,
   targetIdentifier,
 } from "../luau/propertyTargetAssignment";
+import { isAlternatorExpr } from "../../typecheck/bridge/readAlternatorArms";
 import { lowerAlternatorValue } from "../display/alternators";
 import { offsetAt } from "../luau/luauAst";
 import { publishesConst, reassignedConstName, reportReassignedConst } from "../luau/publishesConst";
@@ -110,9 +108,8 @@ export function lowerCallStatement(
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
-  if (stat.expr instanceof AstExprSparkdownSequentialAlternator || stat.expr instanceof AstExprSparkdownConditionalAlternator) {
-    const node = stat.expr.source.node as SyntaxNode | undefined;
-    const alternator = node ? lowerAlternatorValue(node, ctx, true) : null;
+  if (isAlternatorExpr(stat.expr)) {
+    const alternator = lowerAlternatorValue(stat.expr, ctx, true);
     return alternator ? wrapInWeave([alternator]) : {};
   }
   const call = lowerExpression(stat.expr, site.source, ctx);

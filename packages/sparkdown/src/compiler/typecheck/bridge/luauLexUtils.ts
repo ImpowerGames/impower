@@ -15,7 +15,6 @@ import {
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprVarargs,
-  AstLocal,
   AstType,
   AstTypePack,
   TableItemKind,
@@ -401,7 +400,7 @@ export function hasInterpolation(node: SyntaxNodeLike): boolean {
   return stringPartNodes(node, DOUBLE_QUOTED_INTERPOLATION).length > 0;
 }
 
-export function sparkdownExpression(token: Token, visibleLocals?: ReadonlyMap<string, AstLocal>): AstExpr {
+export function sparkdownExpression(token: Token): AstExpr {
   const node = token.node!;
   const source: SparkdownSource = { name: node.name, from: node.from, to: node.to, node };
   switch (node.name) {
@@ -415,9 +414,9 @@ export function sparkdownExpression(token: Token, visibleLocals?: ReadonlyMap<st
     case "LuauConditionalAlternatorBlock":
     case "LuauConditionalAlternatorLineStart":
     case "LuauSparkdownExplicitConditionalAlternatorBlock":
-      return new AstExprSparkdownConditionalAlternator(token.location, source, visibleLocals);
+      return new AstExprSparkdownConditionalAlternator(token.location, source);
     default:
-      return new AstExprSparkdownSequentialAlternator(token.location, source, visibleLocals);
+      return new AstExprSparkdownSequentialAlternator(token.location, source);
   }
 }
 

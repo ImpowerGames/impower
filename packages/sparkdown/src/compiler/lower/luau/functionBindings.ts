@@ -25,7 +25,6 @@ import {
 import { ERROR_NAME, readLuauParameters } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
-import { alternatorScopesOf } from "../display/alternators";
 import { documentText, offsetAt } from "./luauAst";
 
 const UNNAMED_BINDING = "_";
@@ -146,16 +145,6 @@ export function functionBindings(
       visit: (node) => {
         if (node === stat) return true;
         if (node instanceof AstExprFunction) return false;
-        const scopes = alternatorScopesOf(node, ctx);
-        if (scopes) {
-          for (const scope of scopes) {
-            for (const part of scope.parts) {
-              if (part instanceof AstStatBlock) walkBlock(part, scope);
-              else nested(part);
-            }
-          }
-          return false;
-        }
         if (node instanceof AstStatBlock) {
           walkBlock(node, blockRange(node));
           return false;

@@ -40,6 +40,7 @@ import {
   parameterNames,
   capturedGlobals,
   type BodyLocalRead,
+  unlistedNames,
 } from "../expression/lowerFunction";
 import { lowerStoreBase } from "../luau/propertyTargetAssignment";
 import { wrapInWeave } from "../weave/blockWrappers";
@@ -131,7 +132,7 @@ function lowerNestedNamedFunction(
 
   if (!isLocal) recordRebind(selfName, ctx);
 
-  const fn = buildFunction(func, node, synthName, ctx, upvals);
+  const fn = buildFunction(func, node, synthName, ctx, upvals, [], unlistedNames(bodyLocalReads));
   fn._authoredName = selfName || null;
   enclosingScope.push(fn);
 
@@ -202,7 +203,7 @@ function lowerPropertyTargetFunctionDefinition(
   const enclosingScope =
     stack && stack.length > 0 ? stack[stack.length - 1] : null;
   if (!enclosingScope && !ctx.hoistedKnots) return {};
-  const fn = buildFunction(func, node, synthName, ctx, upvals, leading);
+  const fn = buildFunction(func, node, synthName, ctx, upvals, leading, unlistedNames(bodyLocalReads));
   if (enclosingScope) {
     enclosingScope.push(fn);
   } else {

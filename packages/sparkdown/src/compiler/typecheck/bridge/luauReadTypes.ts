@@ -33,6 +33,23 @@ export interface LuauStatementSource {
   errorsFrom: number;
 }
 
+interface AlternatorReading {
+  nodes: readonly SyntaxNodeLike[];
+  errors: readonly LuauSyntaxError[];
+}
+
+export interface AlternatorValue extends AlternatorReading {
+  kind: "value";
+  expr: AstExpr;
+}
+
+export interface AlternatorStatements extends AlternatorReading {
+  kind: "statements";
+  statements: readonly LuauStatementSource[];
+}
+
+export type AlternatorPart = AlternatorValue | AlternatorStatements;
+
 export interface LuauAstUnit {
   kind: "file" | "prelude" | "flow" | "block";
   root: AstStatBlock;
@@ -48,6 +65,7 @@ export interface LuauAstUnit {
 
 export interface ReadOptions {
   unitLines?: boolean;
+  arms?: boolean;
   eofOnNextLine?: boolean;
   targetName?: string;
 }
@@ -150,6 +168,8 @@ export interface ScopeListener {
   chooseOpened(): void;
   chooseThen(at: Token): void;
   held(token: Token): void;
+  readonly depth: number;
+  unwind(depth: number, at: Token): void;
 }
 
 export interface FunctionState {

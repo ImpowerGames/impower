@@ -1,3 +1,4 @@
+import { isAlternatorExpr } from "../../typecheck/bridge/readAlternatorArms";
 import type { LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
 import {
   AstExpr,
@@ -29,10 +30,12 @@ function bindingOf(node: AstNode): string {
 
 function ownBindings(statements: readonly AstStat[]): string {
   const bindings: string[] = [];
+  const armBodies = new Set<AstStatBlock>();
   let index = 0;
   const visitor = {
     visit(node: AstNode) {
-      if (node instanceof AstStatBlock) return false;
+      if (node instanceof AstStatBlock) return armBodies.delete(node);
+      if (isAlternatorExpr(node)) for (const { body } of node.arms) armBodies.add(body);
       const binding = bindingOf(node);
       if (binding) bindings.push(`${binding}#${index}`);
       index += 1;
