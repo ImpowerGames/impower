@@ -643,7 +643,10 @@ describe("AssetItemResolver", () => {
       }),
     );
 
-    expect(resolver.resolveFontItems(["hud"]).map(({ weight }) => weight)).toEqual(["700", "100 900", undefined]);
+    const weights = resolver
+      .resolveFontItems(["hud"])
+      .flatMap((item) => (item.kind === "font" ? [item.weight] : []));
+    expect(weights).toEqual(["700", "100 900", undefined]);
   });
 
   it("caches layout font lookups until clearFontCache and filters synth or timed items appropriately", () => {
