@@ -140,9 +140,9 @@ async function lateRetirement(setup?: (h: Harness) => void) {
   const kept = bubbles(h).at(-1)!;
   const ui = uiOf(h);
   setup?.(h);
-  const endCompose = ui.endCompose.bind(ui);
+  const endCompose = ui.composer.end.bind(ui.composer);
   let swapped = false;
-  ui.endCompose = (...args: unknown[]) => {
+  ui.composer.end = (...args: unknown[]) => {
     if ((args[0] as { swap?: boolean } | undefined)?.swap && !swapped) {
       swapped = true;
       queueMicrotask(() => {
@@ -212,9 +212,9 @@ test.each(["click", "settle", "abandon"] as const)("a late retirement is destroy
 test("a late hide the renderer never answers does not stall the line, and a click ends it", async () => {
   const plays: { done: boolean }[] = [];
   const { h, kept } = await lateRetirement((h) => {
-    const ui = uiOf(h);
-    const playOut = ui.playOut.bind(ui);
-    ui.playOut = (line: unknown) => {
+    const { motions } = uiOf(h);
+    const playOut = motions.playOut.bind(motions);
+    motions.playOut = (line: unknown) => {
       const play = { done: false };
       plays.push(play);
       return playOut(line).finally(() => {
