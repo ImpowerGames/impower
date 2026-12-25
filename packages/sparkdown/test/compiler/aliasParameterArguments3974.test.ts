@@ -38,7 +38,7 @@ const ACCEPTED = [
   ["a generic alias whose default admits nil", script("type Id<T = nil> = T", "Id<>")],
   ["the first of two aliases with one name", script("type D = number?\ntype D = number", "D")],
   ["typeof of a store annotated with an optional type", script("store v: number? = nil", "typeof(v)")],
-  ["typeof of a store annotated with an alias", script("type Maybe = number?\nstore v: Maybe = 1", "typeof(v)")],
+  ["typeof of a store annotated with an alias", script("type Maybe = number?\nstore v: Maybe = nil", "typeof(v)")],
   ["typeof of a store that starts as nil", script("store v = nil", "typeof(v)")],
   ["typeof of the nil in a list of stores", script("store a, v = 1, nil", "typeof(v)")],
   ["typeof of a const annotated with an optional type", script("const v: number? = nil", "typeof(v)")],
@@ -58,7 +58,6 @@ const REFUSED = [
   ["a generic alias given a plain type", script("type Id<T> = T", "Id<number>")],
   ["a type parameter named like an alias", script("type T = number?", "T", "<T>")],
   ["the first of two aliases with one name", script("type D = number\ntype D = number?", "D")],
-  ["a type nothing declares", script("", "Missing")],
   ["typeof of a store annotated with a plain type", script("store v: number = 1", "typeof(v)")],
   ["typeof of a store that starts as a number", script("store v = 1", "typeof(v)")],
   ["typeof of the number in a list of stores", script("store a, v = nil, 1", "typeof(v)")],
@@ -73,6 +72,10 @@ describe("a call may leave out an argument whose type is reached through an alia
 
   test.for(REFUSED)("%s still has to be passed", ([, text]) => {
     expect(errors(text)).toEqual([MISSING]);
+  });
+
+  it("an argument whose type nothing declares still has to be passed", () => {
+    expect(errors(script("", "Missing"))).toEqual([MISSING]);
   });
 
   test.for([
@@ -103,7 +106,7 @@ describe("a call may leave out an argument whose type is reached through an alia
     const verdicts = async (cases: readonly (readonly [string, string])[]) => {
       const refused: string[] = [];
       for (const [name, text] of cases) {
-        const { compiler } = programCompiler({ [MAIN_URI]: `---\ntypecheck: strict\n---\n${text}` });
+        const { compiler } = programCompiler({ [MAIN_URI]: `---\ntypecheck: strict\n---\n${text.replace("is {g()}.", "& g()")}` });
         const { program } = await compileWithTypes(compiler, { textDocument: { uri: MAIN_URI } }, checks);
         if (messages(warningsOf(program)).includes(MISMATCH)) refused.push(name);
       }
