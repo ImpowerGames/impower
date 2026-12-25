@@ -34,7 +34,7 @@ import {
   VARIABLE_DEFINITION_CONTENT_NAMES,
   VARIABLE_DEFINITION_NAMES,
 } from "../../syntax/declarations";
-import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
+import { bodyLocalsOf, type BodyLocals } from "../../typecheck/bridge/bodyLocals";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -250,13 +250,13 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     return this._defineTypeNameIndex?.names ?? new Set<string>();
   }
 
-  private rootLocals(): RootLocals | undefined {
+  private bodyLocals(): BodyLocals | undefined {
     const tree = this.tree;
-    return tree && rootLocalsOf(tree, (from, to) => this.read(from, to));
+    return tree && bodyLocalsOf(tree, () => this.documentText(), this._luauCache);
   }
 
-  private rootLocalsForLowering(): LowerContext["rootLocals"] {
-    const locals = this.rootLocals();
+  private bodyLocalsForLowering(): LowerContext["bodyLocals"] {
+    const locals = this.bodyLocals();
     if (!locals) return undefined;
     return {
       answer: takesOffset((name: string, at: number) => locals.answer(name, at)),
@@ -449,7 +449,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       functionScopeStack: [],
       loopStack: [],
       diagnostics: chunkDiagnostics,
-      rootLocals: this.rootLocalsForLowering(),
+      bodyLocals: this.bodyLocalsForLowering(),
       globalCallableNames: {
         has: (name) => {
           const found = callableNames.has(name);
@@ -560,10 +560,10 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (!text || !tree) {
       return undefined;
     }
-    if (kind === "rootLocal" || kind === "rootDeclaration" || kind === "bindingPaths") {
-      const locals = this.rootLocals();
+    if (kind === "bodyLocal" || kind === "bodyDeclaration" || kind === "bindingPaths") {
+      const locals = this.bodyLocals();
       const answer =
-        kind === "rootLocal"
+        kind === "bodyLocal"
           ? (locals?.answer(name, from) ?? "")
           : kind === "bindingPaths"
             ? (locals?.bindingPaths(name, from) ?? "none")

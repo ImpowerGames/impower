@@ -532,7 +532,7 @@ export class PresenceTimeline {
     if (this._exits.size === 0) {
       return false;
     }
-    const elements = new Set(this._tree.findElements(target, true));
+    const elements = new Set(this._tree.findElements(target, true, undefined, "all"));
     return [...this._exits].some((exit) => exit.elements.some((el) => elements.has(el)));
   }
 

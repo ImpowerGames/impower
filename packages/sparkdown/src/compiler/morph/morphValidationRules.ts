@@ -353,15 +353,28 @@ export function paintFormProblems(entry: Record<string, unknown>, written: (fiel
   return problems;
 }
 
+const SECONDS_TEXT = /^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)\s*(ms|s)?$/i;
+
+function secondsIn(text: string): number | undefined {
+  const match = SECONDS_TEXT.exec(text.trim());
+  if (!match) return undefined;
+  const amount = Number(match[1]);
+  const seconds = match[2]?.toLowerCase() === "ms" ? Number((amount / 1000).toPrecision(15)) : amount;
+  return Number.isFinite(seconds) ? seconds : undefined;
+}
+
 function secondsProblem(field: string, value: unknown, positive: boolean): string | null {
   if (typeof value === "string") {
-    return `Timing values are numbers of seconds: write \`${field} = ${value.replace(/m?s$/, "")}\`${/ms$/.test(value) ? " (in seconds)" : ""}.`;
+    const seconds = secondsIn(value);
+    if (seconds === undefined) return "Timing values are numbers of seconds.";
+    const problem = secondsProblem(field, seconds, positive);
+    return problem ? `Timing values are numbers of seconds. ${problem}` : `Timing values are numbers of seconds: write \`${field} = ${seconds}\`.`;
   }
   if (typeof value !== "number" || !Number.isFinite(value)) return `\`${field}\` is a number of seconds.`;
   if (positive ? value <= 0 : value < 0) {
     return positive ? `\`${field}\` must be greater than 0.` : `\`${field}\` must not be negative.`;
   }
-  return null;
+  return positive && durationTooShort(value) ? MORPH_DURATION_MINIMUM_PROBLEM : null;
 }
 
 const REPLAY_POSITION_PROBLEM = (field: string, example: string) =>
@@ -461,7 +474,6 @@ export function checkTiming(timing: Record<string, unknown>, report: (field: str
         break;
       case "duration":
         seconds(field, value, true);
-        if (durationTooShort(value)) report(field, MORPH_DURATION_MINIMUM_PROBLEM);
         break;
       case "delay":
       case "iteration_delay_min":

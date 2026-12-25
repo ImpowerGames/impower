@@ -1,0 +1,28 @@
+import { LOCAL_MAYBE, LOCAL_OUT_OF_SCOPE, type BindingPaths } from "../../typecheck/bridge/readLuauAst";
+import type { LowerContext } from "../context";
+
+export function bodyLocalAnswer(name: string, at: number, ctx: LowerContext): string {
+  const answer = ctx.bodyLocals?.answer(name, at) ?? "";
+  ctx.recordRead?.({ kind: "bodyLocal", value: `${name}=${answer}`, node: name, from: at });
+  return answer;
+}
+
+export function bodyBindingPaths(name: string, at: number, ctx: LowerContext): BindingPaths {
+  const paths = ctx.bodyLocals?.bindingPaths(name, at) ?? "none";
+  ctx.recordRead?.({ kind: "bindingPaths", value: `${name}=${paths}`, node: name, from: at });
+  return paths;
+}
+
+export function bodyDeclarationAnswer(name: string, at: number, ctx: LowerContext): string {
+  const answer = ctx.bodyLocals?.declared(name, at) ?? "";
+  ctx.recordRead?.({ kind: "bodyDeclaration", value: `${name}=${answer}`, node: name, from: at });
+  return answer;
+}
+
+export function answersDeclaration(answer: string): boolean {
+  return answer !== "" && answer !== LOCAL_OUT_OF_SCOPE && answer !== LOCAL_MAYBE;
+}
+
+export function mayAnswerDeclaration(answer: string): boolean {
+  return answer === LOCAL_MAYBE || answersDeclaration(answer);
+}

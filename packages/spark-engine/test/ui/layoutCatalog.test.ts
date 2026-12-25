@@ -70,6 +70,14 @@ layout plain {
     expect(catalog.layoutHolds("plain", ["menu"])).toBe(false);
   });
 
+  test("a layout with a struct and no tree holds no element", () => {
+    const context = { layout: { menu: { $type: "layout", $name: "menu", menu: { text: "a" } } } };
+    const catalog = new LayoutCatalog({ sparkle: () => undefined, context: () => context });
+    catalog.rebuild();
+    expect(catalog.layoutHolds("menu", ["menu"])).toBe(false);
+    expect(catalog.layoutRootName("menu")).toBe("menu");
+  });
+
   test("rescans styles for @showing and line conditions only when the styles change", () => {
     const context: { style: Record<string, unknown> } = {
       style: { box: { "@showing(portrait)": { opacity: 0, "@speaker(MIA)": {} } } },

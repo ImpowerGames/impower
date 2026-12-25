@@ -137,13 +137,14 @@ void Units::setSource(const std::string& name, std::shared_ptr<SourceModule> sou
     unit.stale = true;
 }
 
-void Units::setContext(const std::string& name, Mode mode, const std::string& prelude) {
+void Units::setContext(const std::string& name, Mode mode, const std::string& prelude, bool onlyDefinitions) {
     auto found = units.find(name);
     if (found == units.end()) throw std::runtime_error("Unknown unit: " + name);
     Unit& unit = found->second;
-    if (unit.mode == mode && unit.prelude == prelude) return;
+    if (unit.mode == mode && unit.prelude == prelude && unit.onlyDefinitions == onlyDefinitions) return;
     unit.mode = mode;
     unit.prelude = prelude;
+    unit.onlyDefinitions = onlyDefinitions;
     unit.stale = true;
 }
 
@@ -157,7 +158,14 @@ void Units::setProgramNames(std::set<std::string> names) {
         if (intersects(unit.mentions, changed)) unit.stale = true;
 }
 
+void Units::setDefinitionShape(const std::string& type, const std::string& shape) {
+    if (!definitions.setShape(type, shape)) return;
+    for (auto& [name, unit] : units)
+        if (unit.mentions.count(type)) unit.stale = true;
+}
+
 void Units::forgetChecks() {
+    definitions.forgetTypes();
     for (auto& [name, unit] : units) {
         unit.module = nullptr;
         unit.environment = nullptr;
@@ -200,15 +208,17 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
         environment = prelude->second.exports;
     }
     if (!unit.reads) unit.reads = findGlobalReads(*unit.source, NotNull{&frontend.iceHandler});
+    const ScopePtr& visible = environment ? environment->valuesIn(programScope) : programScope;
+    const Mode mode = unit.onlyDefinitions ? Mode::NoCheck : unit.mode;
     AliasInstances aliases;
     TypeCheckLimits limits;
     limits.finishTime = TimeTrace::getClock() + seconds;
     ShowUnfinished showUnfinished;
-    auto check = [&](const std::vector<GlobalRead>& reads, const SettledTypes& settled) {
+    auto check = [&](const std::vector<GlobalRead>& reads, const SettledTypes& settled, Mode mode, const ScopePtr& parent) {
         SeparateReads separate(reads);
         auto module = Luau::check(
-            *unit.source, unit.mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
-            NotNull{frontend.fileResolver}, environment ? environment->valuesIn(programScope) : programScope, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
+            *unit.source, mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
+            NotNull{frontend.fileResolver}, parent, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
             [&](const ModuleName&, const ScopePtr& scope) {
                 if (environment) aliases = environment->installTypes(scope);
                 separate.bind(*scope, *frontend.builtinTypes, settled);
@@ -220,19 +230,19 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
         return module;
     };
     const GlobalReads& reads = *unit.reads;
-    auto module = check(reads.inOwnAssignment, {});
-    bool canSeparateMore = reads.beforeAssignment.size() > reads.inOwnAssignment.size();
+    auto module = check(reads.inOwnAssignment, {}, mode, visible);
+    bool canSeparateMore = !unit.onlyDefinitions && reads.beforeAssignment.size() > reads.inOwnAssignment.size();
     if (canSeparateMore && (isUnfinished(*module) || holdsUnreducedOperator(*module, reads.beforeAssignment))) {
-        module = check(reads.beforeAssignment, {});
+        module = check(reads.beforeAssignment, {}, mode, visible);
         SettledTypes settled = isUnfinished(*module) ? SettledTypes{} : settledTypes(*module, reads.beforeAssignment, frontend.builtinTypes);
         if (!settled.types.empty()) {
             AliasInstances before = aliases;
-            auto complete = check(reads.beforeAssignment, settled);
+            auto complete = check(reads.beforeAssignment, settled, mode, visible);
             if (isUnfinished(*complete)) aliases = std::move(before);
             else module = keepAlive(std::move(complete), settled.arena);
         }
     }
-    if (unit.mode == Mode::NoCheck) module->errors.clear();
+    if (mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
     for (auto& error : module->errors)
@@ -240,6 +250,10 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {
         return left.location.begin < right.location.begin;
     });
+    unit.undeclared.clear();
+    if (unit.mode != Mode::NoCheck)
+        if (ScopePtr scope = definitions.scopeFor(unit.mentions, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes))
+            unit.undeclared = definitions.undeclaredIn(*check(reads.inOwnAssignment, {}, Mode::Strict, scope), *unit.source);
     unit.module = std::move(module);
     unit.environment = std::move(environment);
     unit.stale = false;
@@ -272,7 +286,7 @@ std::size_t Units::check(Frontend& frontend, const SparkdownTypes& types, double
     std::size_t count = 0;
     auto run = [&](const std::string& name, Unit& unit) {
         checkUnit(frontend, name, unit, seconds);
-        report(name, *unit.module);
+        report(name, unit);
         ++count;
     };
     std::set<std::string> preludes;

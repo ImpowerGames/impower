@@ -8,14 +8,16 @@ import {
   topLevelNodeCount,
   TreeIndex,
 } from "../diagnostics/passWork";
-import { topLevelNodes } from "../syntax/cstTraversal";
+import { ancestorMatching, topLevelNodes } from "../syntax/cstTraversal";
 import {
   sceneStatementsAfterBranches,
+  scopeOf,
   topLevelStatements,
 } from "../syntax/declarations";
 import { AMEND_KEYWORDS, amendKeywordNode, configKindOf } from "../syntax/amendSyntax";
 import { headerKindNode } from "../syntax/defineSyntax";
 import { KeywordIndex } from "../syntax/findKeywordNodes";
+import { insideConstScope } from "../syntax/localScopes";
 import { hasLuauExtension } from "../syntax/parser";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { frontMatterFields } from "../syntax/serialization";
@@ -41,6 +43,7 @@ const OTHER_LOOP_NODES = nodeNameSet([
   "LuauSparkdownExplicitLoop",
 ]);
 const FUNCTION_BODY_NODES = nodeNameSet(["LuauFunctionBody"]);
+const FUNCTION_DEFINITION_NODES = nodeNameSet(["LuauFunctionDefinition"]);
 const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
   ["LuauLayout", "layout"],
   ["LuauScreen", "screen"],
@@ -162,8 +165,23 @@ function isUiSpanNode(doc: SparkdownDocument, node: SyntaxNode): boolean {
   return UI_DEFINE_TYPES.has(defineType) || configKindOf(node, read) !== null;
 }
 
+function declaresGlobalFunction(
+  tree: Tree,
+  nameFrom: number,
+  uri: string,
+  read: (from: number, to: number) => string,
+): boolean {
+  const definition = ancestorMatching(tree.resolveInner(nameFrom, 1), FUNCTION_DEFINITION_NODES, Infinity);
+  const scope = definition ? scopeOf(definition, read) : undefined;
+  if (scope === "const") {
+    return !hasLuauExtension(uri) && !insideConstScope(definition!);
+  }
+  return scope !== "local";
+}
+
 function extractDeclarations(
   doc: SparkdownDocument,
+  tree: Tree,
   documents: SparkdownDocumentRegistry,
   uri: string,
   flowEnds: [headerLine: number, endLine: number][],
@@ -173,6 +191,7 @@ function extractDeclarations(
     flowEnds,
     sceneSpans,
     functionLocations: [],
+    globalFunctions: [],
     sceneLocations: [],
     branchLocations: [],
     labelLocations: [],
@@ -193,6 +212,9 @@ function extractDeclarations(
     ];
     if (type === "function") {
       script.functionLocations.push([name, range]);
+      if (declaresGlobalFunction(tree, cur.from, uri, (from, to) => doc.read(from, to))) {
+        script.globalFunctions.push(name);
+      }
     } else if (type === "end") {
       const closed = path.findLastIndex(
         (part) => part.kind === "scene" || part.kind === "branch",
@@ -409,7 +431,7 @@ export class ScriptDeclarationIndex {
     return this._scriptDeclarations.get(passWork, scriptUri, tree, () => {
       const flowEnds = this.flowEndsOf(documents, scriptUri);
       const sceneSpans = this.sceneSpansOf(documents, scriptUri, flowEnds);
-      return extractDeclarations(doc, documents, scriptUri, flowEnds, sceneSpans);
+      return extractDeclarations(doc, tree, documents, scriptUri, flowEnds, sceneSpans);
     });
   }
 

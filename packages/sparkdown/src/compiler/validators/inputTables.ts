@@ -1,4 +1,4 @@
-import type { DefinitionAmendment, DefinitionLayers } from "../types/definitionTypes";
+import type { DefinitionLayers, WrittenValue } from "../types/definitionTypes";
 import type { AssetCollision } from "../types/diagnosticTypes";
 import type { InputTable, ProjectInputs } from "./contracts";
 
@@ -72,15 +72,21 @@ export const DEFINED_ENTRY: InputTable<readonly [type: string, name: string], un
   equal: sameJson,
 };
 
+export const PROGRAM_FILE: InputTable<string, boolean> = {
+  name: "programFile",
+  input: (src, inputs) => own(inputs.files, src) !== undefined,
+};
+
 export const BUILTIN_ENTRY: InputTable<readonly [type: string, name: string], boolean> = {
   name: "builtinEntry",
   input: ([type, name], inputs) => own(own(inputs.builtinContext, type) as object | undefined, name) !== undefined,
 };
 
-export const TARGET_AMENDMENTS: InputTable<readonly [type: string, name: string], readonly DefinitionAmendment[]> = {
-  name: "targetAmendments",
-  input: ([type, name], inputs) =>
-    (inputs.amendments ?? []).filter((amendment) => amendment.type === type && amendment.name === name),
+const NO_VALUES: readonly WrittenValue[] = Object.freeze([]);
+
+export const WRITTEN_VALUES: InputTable<readonly [type: string, name: string], readonly WrittenValue[]> = {
+  name: "writtenValues",
+  input: ([type, name], inputs) => inputs.writtenValues?.get(`${type}/${name}`) ?? NO_VALUES,
   equal: sameJson,
 };
 

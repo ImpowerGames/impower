@@ -2,7 +2,10 @@ import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { LocalBindings } from "../../src/compiler/syntax/localBinding";
-import { readParts, type PlacedPart } from "../../src/compiler/syntax/rootLocalParts";
+import { readParts, type Part } from "../../src/compiler/typecheck/bridge/bodyLocalParts";
+import { bodyLocalsOf } from "../../src/compiler/typecheck/bridge/bodyLocals";
+import { lineIndexFor } from "../../src/compiler/typecheck/bridge/luauDocumentCache";
+import type { ScopeEntry } from "../../src/compiler/typecheck/bridge/statementScopes";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { compileSource } from "./compileSnapshot";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
@@ -169,24 +172,32 @@ const COMMENTED: Record<string, string[]> = {
 
 const joined = (lines: string[]) => lines.join(" ").replace("-- c", "").replace("--[[c]]", "").replace(/ +/g, " ");
 
+function bindingsOf(text: string): LocalBindings {
+  const tree = parseSource(text);
+  return new LocalBindings(tree, (from, to) => text.slice(from, to), bodyLocalsOf(tree, () => text));
+}
+
 function boundVariable(text: string): string | null {
-  const bound = new LocalBindings(parseSource(text), (from, to) => text.slice(from, to)).bindingOf(text.indexOf("print(k)") + "print(".length);
+  const bound = bindingsOf(text).bindingOf(text.indexOf("print(k)") + "print(".length);
   return bound === null ? null : text.slice(bound, bound + 1);
 }
 
-function loopNames(parts: readonly PlacedPart[]): string[][] {
-  return parts.flatMap(({ part }) =>
-    part.kind === "block"
-      ? [...(part.node === "LuauForLoop" ? [[...part.loopNames]] : []), ...loopNames(part.children)]
-      : "children" in part ? loopNames(part.children) : [],
-  );
+const localNames = (entries: readonly ScopeEntry<Part>[]): string[] =>
+  entries.flatMap((entry) => (entry.kind === "local" ? [entry.name] : []));
+
+function loopNames(part: Part): string[][] {
+  if (part.kind !== "statement") return [];
+  const own = part.node === "LuauForLoop" ? [part.entries.flatMap((entry) => (entry.kind === "block" ? localNames(entry.entries) : []))] : [];
+  const within = (entries: readonly ScopeEntry<Part>[]): string[][] =>
+    entries.flatMap((entry) => (entry.kind === "statement" ? loopNames(entry.part) : entry.kind === "block" ? within(entry.entries) : []));
+  return [...own, ...within(part.entries)];
 }
 
 function functionLoopNames(text: string): string[][] {
   const body = runFunction(text).getChild("LuauFunctionDefinition_content")!.getChild("LuauFunctionBody")!.getChild("LuauFunctionBody_content")!;
   const nodes: SyntaxNode[] = [];
   for (let child = body.firstChild; child; child = child.nextSibling) nodes.push(child);
-  return loopNames(readParts(nodes, (from, to) => text.slice(from, to)));
+  return readParts(nodes, text, lineIndexFor(text)).flatMap(({ part }) => loopNames(part));
 }
 
 function layoutFor(header: string) {
@@ -318,7 +329,7 @@ describe("a header cut or split after any of its words", () => {
 
 describe("a header whose variables I-4003 reads, with no `do`", () => {
   const usesOfTable = (text: string) => {
-    const bindings = new LocalBindings(parseSource(text), (from, to) => text.slice(from, to));
+    const bindings = bindingsOf(text);
     const uses = [...text.matchAll(/\btable\b/g)].map(({ index }) => index);
     return uses.map((use) => {
       const bound = bindings.bindingOf(use);

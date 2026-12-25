@@ -2,6 +2,7 @@ import AnimationPlayer, { getEffectTiming, setsProperties, type AnimationEffect 
 import type PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { drivenByStyle } from "../../../../spark-dom/src/classes/PresencePlayer";
 import { endAtStyleOpacity } from "../../../../spark-dom/src/utils/endAtStyleOpacity";
+import { endSparing, spareReplaced } from "../../../../spark-dom/src/utils/keepAnimation";
 import { startAtOpacity } from "../../../../spark-dom/src/utils/startAtOpacity";
 import { takeOpacityFrom } from "../../../../spark-dom/src/utils/takeOpacityFrom";
 import { playsForward } from "../../../../spark-engine/src/game/modules/ui/utils/playsForward";
@@ -88,6 +89,7 @@ const withholdOpacity = (animation: globalThis.Animation): void => {
   const effect = animation.effect as KeyframeEffect;
   const written = keyframesOf(animation).map(({ computedOffset: _, ...keyframe }): Keyframe => keyframe);
   withheld.set(animation, written);
+  spareReplaced(animation);
   effect.setKeyframes(written.map(({ opacity: _, ...keyframe }): Keyframe => keyframe));
 };
 
@@ -99,6 +101,7 @@ const giveOpacity = (animation: globalThis.Animation): void => {
     if (animation.replaceState === "removed") {
       animation.persist();
     }
+    endSparing(animation);
   }
 };
 
@@ -236,7 +239,7 @@ const playShow = (
   const arrival = write.arrivals?.find(({ element }) => element === (layer as { __sdId?: string }).__sdId)?.id;
   const start = () => {
     for (const animation of earlier) {
-      if (!unstarted.has(animation)) {
+      if (!unstarted.has(animation) && animation.replaceState !== "removed") {
         animation.currentTime ??= 0;
       }
     }
@@ -244,7 +247,9 @@ const playShow = (
     const arrive = presence.arrival(layer, arrival, hidden);
     const shown = lasts ? own.map((animation) => (arrive ? "0" : opacityUnder(animation))) : [];
     for (const animation of earlier) {
-      withheld.delete(animation);
+      if (withheld.delete(animation)) {
+        endSparing(animation);
+      }
       layerHides.delete(animation);
       if (takeOpacityFrom(animation)) {
         [...before, ...players].forEach((each) => each.remove(animation));

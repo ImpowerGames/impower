@@ -100,7 +100,6 @@ describe("PlayerBar state", () => {
     );
     const $ = mount({ state, controls: { resize: true } });
     expect($("#left-items")!.hidden).toBe(false);
-    expect($("#launch-state-icon")!.getAttribute("data-state")).toBe("preview");
     expect($("#launch-label")!.textContent).toBe("main : 3");
     expect($("#execution-info")!.hidden).toBe(false);
     expect($("#connection-label")!.textContent).toBe("→  [ 2 ]  →");
@@ -110,10 +109,22 @@ describe("PlayerBar state", () => {
     expect($("#transport-items")).toBeNull();
   });
 
+  it.each(["preview", "play", "pause", "ended"] as const)(
+    "shows the location label alone in its box in the %s launch state",
+    (launchState) => {
+      const state = reducePlayerBar(
+        reducePlayerBar(initialPlayerBarState, gameState({ launchState })),
+        executed,
+      );
+      const $ = mount({ state });
+      expect([...$("#launch-info")!.children].map((child) => child.id)).toEqual(["launch-label"]);
+      expect($("#launch-info")!.textContent).toBe("main : 3");
+    },
+  );
+
   it("hides the location until the game has executed and marks a failed simulation", () => {
     const $ = mount({ state: initialPlayerBarState });
     expect($("#left-items")!.hidden).toBe(true);
-    expect($("#launch-state-icon")!.hasAttribute("data-state")).toBe(false);
     const failed = reducePlayerBar(
       initialPlayerBarState,
       GameExecutedMessage.type.notification({

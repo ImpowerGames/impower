@@ -1,8 +1,9 @@
 import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
-import type { BodyNode, ElementNode } from "../types/sparkleTypes";
+import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes";
 import { TEMPLATE_TAG } from "./layoutTree";
 import { controlFlowBodies } from "./layoutTree";
+import { componentBody } from "./outerElements";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
 
 const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "image", "stroke", "mask"]);
@@ -170,22 +171,17 @@ export const imageHoldersIn = (
   components: Readonly<Record<string, unknown>>,
 ): ImageHolderEntry[] => {
   const holders: ImageHolderEntry[] = [];
-  const componentOf = (tag: unknown, seen: ReadonlySet<string>): Record<string, unknown> | undefined => {
-    const component = typeof tag === "string" && !seen.has(tag) ? ownEntry(components, tag) : undefined;
-    return component && typeof component === "object" ? (component as Record<string, unknown>) : undefined;
+  const bodyOf = (node: ElementNode, seen: ReadonlySet<string>): BodyNode[] | undefined => {
+    const component = seen.has(node.tag) ? undefined : ownEntry(components, node.tag);
+    return component && typeof component === "object" ? componentBody(component as ComponentNode, node) : undefined;
   };
-  const placesImage = (children: unknown, seen: Set<string>): boolean =>
-    directChildElements(Array.isArray(children) ? (children as BodyNode[]) : undefined).some((child) => {
+  const placesImage = (children: readonly BodyNode[] | undefined, seen: ReadonlySet<string>): boolean =>
+    directChildElements(children).some((child) => {
       if (elementWords(child as unknown as Record<string, unknown>).includes("image")) return true;
-      const component = componentOf(child.tag, seen);
-      return component ? placesImage(component["children"], new Set([...seen, child.tag])) : false;
+      return placesImage(bodyOf(child, seen), new Set([...seen, child.tag]));
     });
-  const holdsImage = (node: Record<string, unknown>, seen: Set<string>): boolean => {
-    if (placesImage(node["children"], seen)) return true;
-    const tag = node["tag"];
-    const component = componentOf(tag, seen);
-    return component ? holdsImage(component, new Set([...seen, tag as string])) : false;
-  };
+  const holdsImage = (node: ElementNode): boolean =>
+    placesImage(node.children, new Set()) || placesImage(bodyOf(node, new Set()), new Set([node.tag]));
   interface Context {
     seen: ReadonlySet<string>;
     slots?: { fills: ReadonlyMap<string, readonly BodyNode[]>; caller: Context };
@@ -211,9 +207,9 @@ export const imageHoldersIn = (
     const walk = (nodes: readonly BodyNode[] | undefined, inBranch: boolean, at: Context): void => {
       for (const node of nodes ?? []) {
         if (node.kind === "element") {
-          const component = componentOf(node.tag, at.seen);
-          if (component) {
-            walk(component["children"] as BodyNode[] | undefined, inBranch, {
+          const body = bodyOf(node, at.seen);
+          if (body) {
+            walk(body, inBranch, {
               seen: new Set([...at.seen, node.tag]),
               slots: { fills: slotFills(node.children), caller: at },
             });
@@ -225,7 +221,7 @@ export const imageHoldersIn = (
             ...(parent ? { parent } : {}),
             siblings,
             index: siblings.length,
-            holds: holdsImage(node as unknown as Record<string, unknown>, new Set()),
+            holds: holdsImage(node),
             root,
             branch: inBranch,
             ...(inline ? { inline } : {}),
@@ -249,7 +245,8 @@ export const imageHoldersIn = (
     };
     walk(children, branch, context);
   };
-  visit((tree as { children?: BodyNode[] } | undefined)?.children, undefined, `${kind}:${name}`, false, {
+  const root = tree as { children?: BodyNode[] } | undefined;
+  visit(kind === "components" && root ? componentBody(root as ComponentNode) : root?.children, undefined, `${kind}:${name}`, false, {
     seen: kind === "components" ? new Set([name]) : new Set(),
   });
   return holders;

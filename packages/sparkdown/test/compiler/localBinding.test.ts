@@ -1,13 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { LocalBindings } from "../../src/compiler/syntax/localBinding";
+import { bodyLocalsOf } from "../../src/compiler/typecheck/bridge/bodyLocals";
 
 const URI = "file:///binding.sd";
 
 function bindingsOf(source: string) {
   const registry = new SparkdownDocumentRegistry(["references"]);
   registry.set({ textDocument: { uri: URI, text: source, version: 1, languageId: "sparkdown" } });
-  const bindings = new LocalBindings(registry.tree(URI)!, (from, to) => source.slice(from, to));
+  const bindings = new LocalBindings(
+    registry.tree(URI)!,
+    (from, to) => source.slice(from, to),
+    bodyLocalsOf(registry.tree(URI)!, () => source),
+  );
   const offset = (needle: string, occurrence = 1) => {
     let found = -1;
     for (let i = 0; i < occurrence; i++) {
