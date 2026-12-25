@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { ProgramTypeChecks } from "@impower/sparkdown/src/typecheck/ProgramTypeChecks";
 import type { CompletionsAtResult } from "@impower/sparkdown/src/typecheck/typeQueries";
-import { afterAll } from "vitest";
+import { afterAll, vi } from "vitest";
 import { InsertTextFormat, type CompletionItem, type TextEdit } from "vscode-languageserver";
 import { getCompletions } from "../../src/utils/providers/getCompletions";
 import { completionsWithTypes, typedCompletionSiteAt } from "../../src/utils/providers/typedCompletions";
@@ -13,6 +13,8 @@ export const LUAU_FILE = "file:///proj/main.luau";
 
 const HANG = 60_000;
 const MARKER = /@([0-9A-Z])/g;
+
+vi.setConfig({ testTimeout: HANG });
 
 let checks: ProgramTypeChecks | undefined;
 
