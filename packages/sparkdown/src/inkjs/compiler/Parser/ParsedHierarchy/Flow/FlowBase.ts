@@ -4,6 +4,7 @@ import { Divert } from "../Divert/Divert";
 import { DivertTarget } from "../Divert/DivertTarget";
 import { FlowLevel } from "./FlowLevel";
 import {
+  earlierDefine,
   reportDuplicateIdentifier,
   type NamedDeclaration,
 } from "../DuplicateIdentifier";
@@ -851,21 +852,18 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       }
 
       if (!varDecl.isPropertyDeclaration) {
-        let shownName = varDecl.structDefinition?.key;
-        if (!shownName && varDecl.isDefineDeclaration && varName.startsWith("$")) {
-          const sep = varName.indexOf("_", 1);
-          if (sep > 1 && sep < varName.length - 1) {
-            shownName = `${varName.slice(1, sep)}.${varName.slice(sep + 1)}`;
-          }
-        }
+        const first: NamedDeclaration =
+          this._firstDeclarations.get(varName) ?? declared(varab);
         this._firstDeclarations.set(
           varName,
-          reportDuplicateIdentifier<NamedDeclaration, NamedDeclaration>({
-            name: shownName || varName,
-            first: this._firstDeclarations.get(varName) ?? declared(varab),
-            second: declared(varDecl),
-            raiser: this,
-          }),
+          varab.isDefineDeclaration && varDecl.isDefineDeclaration
+            ? earlierDefine(first, varDecl)
+            : reportDuplicateIdentifier<NamedDeclaration, NamedDeclaration>({
+                name: varDecl.structDefinition?.key || varName,
+                first,
+                second: declared(varDecl),
+                raiser: this,
+              }),
         );
       }
 
@@ -915,12 +913,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     const overrideKey = rootOverrideKey(varDecl.variableName);
     const earlier = this.variableDeclarations.get(overrideKey);
     if (earlier) {
-      reportDuplicateIdentifier({
-        name: varDecl.variableName,
-        first: earlier,
-        second: varDecl,
-        raiser: this,
-      });
+      earlierDefine(earlier, varDecl);
       varDecl.RefuseAsDuplicate();
       return true;
     }

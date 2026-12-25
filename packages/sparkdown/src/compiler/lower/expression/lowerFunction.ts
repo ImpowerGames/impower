@@ -41,9 +41,8 @@ import {
   admitsNil,
   bindingName,
   functionBindings,
-  mayAnswerDeclaration,
   rootDeclarationAnswer,
-  rootFlowAnswer,
+  rootBindingPaths,
   rootLocalAnswer,
   rootSlotName,
   syntheticId,
@@ -355,9 +354,7 @@ function recordFreeReadAt(
       if (answer !== ROOT_IN_BLOCK) state.rootReads?.push({ name, answer });
       takenByLocal =
         !!state.rootReads &&
-        ((answer === ROOT_IN_BLOCK &&
-          (blockLocal || (state.ctx.rootLocals?.blockLocal(name, at) ?? false))) ||
-          mayAnswerDeclaration(rootFlowAnswer(name, at, state.ctx, answer)));
+        (blockLocal || declared !== undefined || rootBindingPaths(name, at, state.ctx) !== "none");
     }
     if (!shadowed && !readsLocal && !takenByLocal) {
       if (state.ctx.globalCallableNames?.has(name)) return;

@@ -227,7 +227,7 @@ const buildWorkers = async () => {
   console.log(STEP_COLOR, "Caching Resources...");
   console.log(SRC_COLOR, `  ${getRelativePath(publicOutDir)}`);
   const publicFilePaths = await glob(
-    `${publicOutDir}/**/*.{css,html,js,mjs,ico,svg,png,ttf,woff,woff2}`,
+    `${publicOutDir}/**/*.{css,html,js,mjs,ico,svg,png,ttf,wasm,woff,woff2}`,
   );
   const SW_VERSION = BUILD_ID;
   const SW_RESOURCES: string[] = ["/"];

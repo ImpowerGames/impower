@@ -46,6 +46,9 @@ export const leavesInTurn = (motion: OwnedMotion): boolean => motion.phase === "
 
 export const removesInTurn = (motion: OwnedMotion): boolean => Boolean(motion.removes) && !motion.late;
 
+export const swapsAfterLeave = (motions: readonly OwnedMotion[]): boolean =>
+  motions.some((m) => m.drops) && motions.every((m) => m.phase !== "leave" || m.late || m.ahead);
+
 export const endingAlone = (motion: OwnedMotion): OwnedMotion => {
   let done = false;
   const once = (end: () => void) => () => {

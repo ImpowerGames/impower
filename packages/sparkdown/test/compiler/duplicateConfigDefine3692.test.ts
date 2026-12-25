@@ -24,6 +24,9 @@ const errorsOf = (text: string): string[] => {
     .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
 };
 
+const again = (kind: string, name: string, line: number): string =>
+  `Redefinition of ${kind} \`${name}\`, previously defined at line ${line}. Use \`override ${kind}.${name} { … }\` to change it.`;
+
 const CONFIG_KINDS = ["animation", "theme", "framing", "texteffect"];
 
 describe("duplicate config defines (#3692)", () => {
@@ -33,7 +36,7 @@ describe("duplicate config defines (#3692)", () => {
       expect(
         errorsOf(`define ${kind}.card {\n}\n\ndefine ${kind}.card {\n}\n\n`),
       ).toEqual([
-        `Duplicate identifier \`${kind}.card\`. A define named \`${kind}.card\` already exists on line 1 of 'main'`,
+        again(kind, "card", 1),
       ]);
     },
   );
@@ -42,7 +45,7 @@ describe("duplicate config defines (#3692)", () => {
     expect(
       errorsOf(`define morph.card {\n}\n\ndefine morph.card {\n}\n\n`),
     ).toContain(
-      "Duplicate identifier `morph.card`. A define named `morph.card` already exists on line 1 of 'main'",
+      again("morph", "card", 1),
     );
   });
 
@@ -52,7 +55,7 @@ describe("duplicate config defines (#3692)", () => {
         `store x = 1\ndefine style.card {\n  opacity = x\n}\n\ndefine style.card {\n  opacity = x\n}\n\n`,
       ),
     ).toEqual([
-      "Duplicate identifier `style.card`. A define named `style.card` already exists on line 2 of 'main'",
+      again("style", "card", 2),
     ]);
   });
 
@@ -60,7 +63,7 @@ describe("duplicate config defines (#3692)", () => {
     expect(
       errorsOf(`define animation.card_flip {\n}\n\ndefine animation.card_flip {\n}\n\n`),
     ).toEqual([
-      "Duplicate identifier `animation.card_flip`. A define named `animation.card_flip` already exists on line 1 of 'main'",
+      again("animation", "card_flip", 1),
     ]);
   });
 });

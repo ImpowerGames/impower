@@ -379,16 +379,20 @@ ${mode} ware.torch {
 });
 
 describe("what stays as it was", () => {
-  test("define on a built-in still merges, without a warning", () => {
-    for (const tables of bothTables(`define config.ui {
+  test("define on a built-in still merges, with a warning", () => {
+    const program = compile(`define config.ui {
   screen_match_mode = "expand"
 }
-`)) {
+`);
+    expect(warningsOf(program)).toEqual([
+      [0, "Redefinition of config `ui`, previously defined in the built-in definitions. Use `override config.ui { … }` to change it."],
+    ]);
+    for (const tables of Object.values(tablesOf(program))) {
       expect(tables["config"]!["ui"]).toMatchObject({ screen_match_mode: "expand", layouts_element_name: "layouts" });
     }
   });
 
-  test("a layout with a built-in's name still takes its place, without a warning", () => {
+  test("a layout with a built-in's name still takes its place, with a warning", () => {
     const program = compile(`layout main {
   column {
     text "mine"
@@ -396,7 +400,9 @@ describe("what stays as it was", () => {
 }
 `);
     expect(errorsOf(program)).toEqual([]);
-    expect(warningsOf(program)).toEqual([]);
+    expect(warningsOf(program)).toEqual([
+      [0, "Redefinition of layout `main`, previously defined in the built-in definitions. Use `replace layout main { … }` to replace it."],
+    ]);
     expect(treeText(program, "layout", "main")).toContain("column");
   });
 

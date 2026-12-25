@@ -31,48 +31,35 @@ const { tolerateClosedOutput } = suiteApi;
   const root = path.join(scratch, "unknown-reservation");fs.mkdirSync(root);
   acquire("identity warmup", { ...live, root }).release();
   const file = slotFile(root, 2), token = "75937960-789a-4906-9fc3-7da9fd21a0a2";
-  const unknown = { version: 2, token, owner: { pid: 800004, start: "dead" }, phase: "launching", run: "missing-proof" };
-  const bytes = JSON.stringify(unknown);fs.writeFileSync(file, bytes);
-  await withReservationClock(async () => {
-    const waits = [], began = Date.now();
-    await assert.rejects(acquireWaiting("bounded unknown", { ...live, root, waitMs: 80, pollMs: 10,
-      onWait: row => waits.push(row.waiting) }), /recover-reservation.*waited.*Test Suite workflow/);
-    assert.equal(Date.now() - began, 80);
-    assert.deepEqual([...new Set(waits)], ["unknown reservation"]);
-  });
-  assert.equal(fs.readFileSync(file, "utf8"), bytes);
-  assert.throws(() => recoverReservations({ ...live, root }), /Recovery refused.*unknown/);
-  assert.equal(fs.readFileSync(file, "utf8"), bytes);
-  const completed = { ...unknown, phase: "reserved" };fs.writeFileSync(file, JSON.stringify(completed));
+  const launching = { version: 2, token, owner: { pid: 800004, start: "dead" }, phase: "launching", run: "missing-proof" };
+  const bytes = JSON.stringify(launching);fs.writeFileSync(file, bytes);
+  assert.equal(processApi.reservationState(launching, live.identify), "unknown", "a launch that left no proof proves nothing about its attempt");
   assert.throws(() => recoverReservations({ ...live, root, census: () => [123] }), /Vitest processes still present/);
-  assert.equal(read(file).token, token);
+  await assert.rejects(acquireWaiting("beside a stray Vitest process", { ...live, root, census: () => [123], waitMs: 80, pollMs: 10 }), /Vitest processes still present: 123/);
+  assert.equal(fs.readFileSync(file, "utf8"), bytes);
   assert.equal(await main(["recover-reservation"], { ...live, root }), 0);
   assert.equal(fs.existsSync(file), false);
   assert.equal(read(path.join(root, `recovered-${token}.json`)).token, token);
   const archive = path.join(root, `recovered-${token}.json`), archiveBytes = fs.readFileSync(archive, "utf8");
-  fs.writeFileSync(file, JSON.stringify(completed));
+  fs.writeFileSync(file, bytes);
   recoverReservations({ ...live, root });
   assert.equal(fs.readFileSync(archive, "utf8"), archiveBytes, "Interrupted archive/remove finishes without replacing the original archive");
-  fs.writeFileSync(file, JSON.stringify({ ...completed, exit: 1 }));
+  fs.writeFileSync(file, JSON.stringify({ ...launching, exit: 1 }));
   assert.throws(() => recoverReservations({ ...live, root }), /archive differs/);
   assert.equal(read(file).exit, 1);assert.equal(fs.readFileSync(archive, "utf8"), archiveBytes);
   fs.unlinkSync(file);
-  assert.deepEqual(recoverReservations({ ...live, root }), []);
+  assert.deepEqual(recoverReservations({ ...live, root }), { reservations: [], left: [] });
   await assert.rejects(main(["recover-reservation", "unexpected"], { ...live, root }), /takes no arguments/);
-  fs.writeFileSync(file, JSON.stringify(unknown));
-  const reservation = await acquireWaiting("unknown resolves", { ...live, root, waitMs: 1000, pollMs: 10,
-    onWait: () => fs.writeFileSync(file, JSON.stringify(completed)) });
-  reservation.release();
   const fake = { file, record: { token } }, error = new Error("guard busy");
   assert.match(releaseDiagnostic(fake, error), /slot is absent/);
-  fs.writeFileSync(file, JSON.stringify(completed));
+  fs.writeFileSync(file, bytes);
   assert.match(releaseDiagnostic(fake, error), /slot still holds this token.*recover-reservation/);
   fs.writeFileSync(file, JSON.stringify({ token: "replacement" }));
   assert.match(releaseDiagnostic(fake, error), /another token; preserve it/);
   assert.equal(read(file).token, "replacement");
   fs.writeFileSync(file, "{");
   assert.match(releaseDiagnostic(fake, error), /slot state unavailable/);
-  console.log("PASS: unknown reservations wait within their bound, guarded recovery preserves records, and release diagnostics name actual slot state");
+  console.log("PASS: a dead launch is recovered once no stray Vitest process runs, guarded recovery preserves records, and release diagnostics name actual slot state");
 }
 {
   const root = path.join(scratch, "exclusive-measurement");
@@ -123,13 +110,15 @@ const { tolerateClosedOutput } = suiteApi;
     if (pid === unrelatedRoot.pid) return unrelatedRoot;
     return pid === liveRoot.pid ? liveRoot : live.identify(pid);
   } };
-  fs.writeFileSync(file, JSON.stringify(legacy));
+  const besideActive = { ...legacy, token: "legacy-beside-active" };
+  fs.writeFileSync(file, JSON.stringify(besideActive));
   const archive = path.join(root, "recovered-expired-suite.json");
-  assert.throws(() => recoverReservations(recovery), /Recovery refused: suite unknown/,
-    "Legacy exit and absent recorded identities cannot prove containment beside an active suite");
-  assert.throws(() => acquire("beside unproven slot", recovery), /Existing suite unknown/);
-  assert.equal(fs.existsSync(archive), false);
-  assert.deepEqual(read(file), legacy);
+  assert.throws(() => recoverReservations({ ...recovery, census: () => [800006] }), /Vitest processes still present: 800006/,
+    "A version 1 record beside an active suite waits for a census that finds no stray process");
+  assert.deepEqual(read(file), besideActive);
+  assert.deepEqual(recoverReservations(recovery).reservations, [{ file, token: besideActive.token, run: besideActive.run }],
+    "A version 1 record whose recorded processes are gone is recovered beside an active suite");
+  assert.equal(fs.existsSync(file), false);
   fs.writeFileSync(file, JSON.stringify(expired));
   const rows = [
     { pid: owner.pid, created: 1, command: "node test-suite.mjs" },
@@ -147,10 +136,6 @@ const { tolerateClosedOutput } = suiteApi;
   assert.equal(read(file).token, expired.token);
   rows.pop();
   const ambiguous = slotFile(root, 3);
-  fs.writeFileSync(ambiguous, JSON.stringify({ ...expired, heldUptime: 50, phase: "running" }));
-  assert.throws(() => recoverReservations(recovery), /Recovery refused: suite unknown/);
-  assert.equal(fs.existsSync(archive), false);
-  fs.renameSync(ambiguous, path.join(root, "ambiguous-fixture.json"));
   const peer = { ...legacy, token: "720bbd95-5cd1-43aa-b55e-29e6eea984fa", child: null, root: liveRoot, phase: "running" };
   const peerBytes = JSON.stringify(peer);
   rows.push({ pid: liveRoot.pid, created: 3, command: "node vitest" });
@@ -197,9 +182,9 @@ const { tolerateClosedOutput } = suiteApi;
     fs.writeFileSync(ambiguous, inconsistent);
     const observe = ({ accounted }) => foreignVitestProcesses(
       rows.filter(row => row.pid !== liveRoot.pid || record.child?.pid === liveRoot.pid), 800009, { accounted, identify: recovery.identify });
-    assert.throws(() => recoverReservations({ ...recovery, census: observe }), /Recovery refused: suite unknown/,
+    assert.throws(() => recoverReservations({ ...recovery, census: observe }), /Recovery refused: Vitest processes still present: (800008, )?800010$/,
       message);
-    assert.throws(() => acquire("beside inconsistent supervision", { ...recovery, census: observe }), /Existing suite unknown/);
+    assert.throws(() => acquire("beside inconsistent supervision", { ...recovery, census: observe }), /^Error: Vitest processes still present: (800008, )?800010$/);
     assert.equal(fs.existsSync(archive), false);
     assert.deepEqual(read(file), expired);
     assert.equal(fs.readFileSync(ambiguous, "utf8"), inconsistent);
@@ -233,7 +218,7 @@ const { tolerateClosedOutput } = suiteApi;
       };
       const noSpawnArchive = path.join(root, `recovered-${token}.json`);
       fs.writeFileSync(file, JSON.stringify(noSpawn));
-      if (route === "manual") assert.equal(recoverReservations({ ...recovery, census }).length, 1);
+      if (route === "manual") assert.equal(recoverReservations({ ...recovery, census }).reservations.length, 1);
       else acquire("beside confirmed pre-spawn timeout", { ...recovery, census, pool: "reviewer" }).release();
       const { recoveredAt, ...archived } = read(noSpawnArchive);
       assert.ok(Number.isFinite(Date.parse(recoveredAt)));
@@ -255,14 +240,15 @@ const { tolerateClosedOutput } = suiteApi;
   fs.writeFileSync(file, preReadyBytes);
   fs.mkdirSync(bound.directory, { recursive: true });
   fs.writeFileSync(proofFile, "{");
-  assert.throws(() => recoverReservations({ ...recovery, census }), /Recovery refused: suite unknown/,
-    "A terminal no-launch record cannot bypass a present malformed proof");
-  assert.throws(() => acquire("beside malformed terminal proof", { ...recovery, census, pool: "reviewer" }), /Existing suite unknown/);
+  const strayBesideProof = options => census(options).concat(800006);
+  assert.throws(() => recoverReservations({ ...recovery, census: strayBesideProof }), /Recovery refused: Vitest processes still present: 800006/,
+    "A terminal no-launch record beside a malformed proof waits for a census that finds no stray process");
+  assert.throws(() => acquire("beside malformed terminal proof", { ...recovery, census: strayBesideProof, pool: "reviewer" }), /^Error: Vitest processes still present: 800006$/);
   assert.equal(fs.readFileSync(file, "utf8"), preReadyBytes);
-  assert.equal(fs.readFileSync(proofFile, "utf8"), "{");
   assert.equal(fs.existsSync(preReadyArchive), false);
-  fs.renameSync(proofFile, path.join(bound.directory, "malformed-fixture.json"));
-  assert.equal(recoverReservations({ ...recovery, census }).length, 1);
+  assert.equal(recoverReservations({ ...recovery, census }).reservations.length, 1,
+    "A terminal no-launch record whose processes are gone is recovered whatever its proof file holds");
+  assert.equal(fs.readFileSync(proofFile, "utf8"), "{");
   assert.equal(read(preReadyArchive).token, preReadyToken);
   for (const kind of ["launcher-proof", "signalled-before-authorization", "omitted-proof-path"]) {
     for (const route of ["manual", "admission"]) {
@@ -292,24 +278,16 @@ const { tolerateClosedOutput } = suiteApi;
         proof = "{";
       }
       if (proof !== undefined) fs.writeFileSync(proofFile, proof);
-      const bytes = JSON.stringify(record);
-      fs.writeFileSync(file, bytes);
+      fs.writeFileSync(file, JSON.stringify(record));
       const archive = path.join(root, `recovered-${token}.json`);
       const options = { ...recovery, census, pool: "reviewer" };
       const invoke = route === "manual" ? () => recoverReservations(options)
         : () => acquire("beside " + kind, options).release();
-      if (kind === "omitted-proof-path") {
-        assert.throws(invoke, /suite unknown/, kind + " should preserve contradictory evidence through " + route);
-        assert.equal(fs.readFileSync(file, "utf8"), bytes);
-        assert.equal(fs.existsSync(archive), false);
-        fs.renameSync(file, path.join(directory, "preserved-reservation.json"));
-      } else {
-        assert.doesNotThrow(invoke, kind + " should recover through " + route);
-        const { recoveredAt, ...archived } = read(archive);
-        assert.ok(Number.isFinite(Date.parse(recoveredAt)));
-        assert.deepEqual(archived, record);
-        assert.equal(fs.existsSync(file), false);
-      }
+      assert.doesNotThrow(invoke, kind + " should recover through " + route);
+      const { recoveredAt, ...archived } = read(archive);
+      assert.ok(Number.isFinite(Date.parse(recoveredAt)));
+      assert.deepEqual(archived, record);
+      assert.equal(fs.existsSync(file), false);
       if (proof !== undefined) assert.equal(fs.readFileSync(proofFile, "utf8"), proof);
       assert.equal(fs.readFileSync(ambiguous, "utf8"), peerBytes);
     }
@@ -320,6 +298,149 @@ const { tolerateClosedOutput } = suiteApi;
   assert.doesNotMatch(releaseDiagnostic({ file: active.file, record: expired }, releaseError), /recover-reservation/);
   active.release();
   console.log("PASS: guarded recovery retires a stale slot beside a live suite and refuses foreign Vitest processes");
+}
+{
+  const root = path.join(scratch, "dead-slots");fs.mkdirSync(root);
+  const at = "2026-01-01T00:00:00.000Z";
+  const roles = { owner: { pid: 810001, start: "dead owner" }, launcher: { pid: 810002, start: "dead launcher" },
+    helper: { pid: 810003, start: "dead helper" }, engine: { pid: 810004, start: "dead engine" } };
+  const options = { ...live, root, uptime: () => 1000 };
+  const running = (...names) => ({ ...options, identify: pid => names.map(name => roles[name]).find(role => role.pid === pid) ?? options.identify(pid) });
+  const beforeLaunch = { record: { phase: "launching", child: null }, supervision: { helperLaunchPhase: "may-start", authorizationPhase: "no-launch" } };
+  const started = { record: { phase: "running", child: roles.engine }, supervision: { authorizationPhase: "root-started", helper: roles.helper, root: roles.engine } };
+  const hold = (slot, shape, change = {}) => {
+    const token = randomUUID(), attempt = randomUUID(), run = path.join(root, `run-${token}`), directory = path.join(run, attempt);
+    const supervision = { version: 1, directory, attemptId: attempt, reservationToken: token, launchNonce: randomUUID(),
+      proofFile: path.join(directory, "tree-proof.json"), platform: "win32", launcher: roles.launcher, ...shape.supervision, ...change.supervision };
+    const record = { version: 2, token, owner: roles.owner, run, pool: "writer", slot, heldSince: at, heldUptime: 1, attempt, ...shape.record, ...change.record, supervision };
+    const file = slotFile(root, slot), bytes = JSON.stringify(record);
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(file, bytes);
+    return { file, bytes, record, supervision, archive: path.join(root, `recovered-${token}.json`) };
+  };
+  const proofOf = ({ attemptId, reservationToken, launchNonce }, change = {}) => JSON.stringify({ version: 1, attemptId, reservationToken, launchNonce,
+    helper: roles.helper, root: null, exit: null, signal: null, status: "not-run", timedOut: false, interrupted: false, startedAt: null, finishedAt: at,
+    communicationError: null, launchError: null, tree: { mechanism: "windows-job", empty: true, observation: "no-launch", activeProcesses: 0, observedAt: at }, ...change });
+  const proofBased = ({ record }, lookup = options) => processApi.reservationState(record, lookup.identify, { uptime: options.uptime });
+  const kept = ({ file, bytes, archive }, name) => {
+    assert.equal(fs.readFileSync(file, "utf8"), bytes, name);
+    assert.equal(fs.existsSync(archive), false, name);
+  };
+  const freedFor = ({ file, record, archive }, reservation, name) => {
+    const { recoveredAt, ...archived } = read(archive);
+    assert.ok(Number.isFinite(Date.parse(recoveredAt)), name);
+    assert.deepEqual(archived, record, name);
+    assert.equal(reservation.file, file, `${name}: the next run takes the freed slot`);
+    reservation.release();
+    assert.equal(fs.existsSync(file), false, name);
+  };
+
+  const unrecorded = hold(1, beforeLaunch);
+  fs.writeFileSync(unrecorded.supervision.proofFile, proofOf(unrecorded.supervision));
+  assert.equal(proofBased(unrecorded), "unknown", "the proof names a helper the reservation never recorded");
+  freedFor(unrecorded, acquire("after a helper nobody recorded", options), "a run that died before recording its helper");
+
+  const evidence = {
+    "no proof": () => {},
+    "a proof that does not parse": supervision => fs.writeFileSync(supervision.proofFile, "{"),
+    "a proof of another attempt": supervision => fs.writeFileSync(supervision.proofFile, proofOf({ ...supervision, attemptId: randomUUID() })),
+    "a proof of another reservation": supervision => fs.writeFileSync(supervision.proofFile, proofOf({ ...supervision, reservationToken: randomUUID() })),
+    "a proof of another launch": supervision => fs.writeFileSync(supervision.proofFile, proofOf({ ...supervision, launchNonce: randomUUID() })),
+    "a proof that names another engine": supervision => fs.writeFileSync(supervision.proofFile,
+      proofOf(supervision, { root: { pid: 810009, start: "another engine" }, status: "exited", exit: 0, startedAt: at })),
+  };
+  for (const [name, write] of Object.entries(evidence)) {
+    const dead = hold(1, started);
+    write(dead.supervision);
+    const proof = fs.existsSync(dead.supervision.proofFile) ? fs.readFileSync(dead.supervision.proofFile, "utf8") : null;
+    assert.equal(proofBased(dead), "unknown", name);
+    const stray = { ...options, census: () => [4242] };
+    assert.throws(() => acquire("beside a stray Vitest process", stray), /Vitest processes still present: 4242/, name);
+    assert.throws(() => recoverReservations(stray), /Recovery refused: Vitest processes still present: 4242/, name);
+    kept(dead, name);
+    freedFor(dead, acquire(`after ${name}`, options), name);
+    if (proof !== null) assert.equal(fs.readFileSync(dead.supervision.proofFile, "utf8"), proof, name);
+  }
+
+  const legacy = { token: "legacy-engine", owner: roles.owner, root: roles.engine, phase: "running", run: "legacy run" };
+  const legacyFile = slotFile(root, 1), legacyArchive = path.join(root, "recovered-legacy-engine.json");
+  for (const role of ["owner", "launcher", "helper", "engine"]) {
+    const held = hold(1, started), name = `a run whose ${role} still runs`;
+    const beside = acquire(`beside ${name}`, running(role));
+    assert.equal(beside.slot, 2, name);
+    beside.release();
+    assert.throws(() => recoverReservations(running(role)), /Recovery refused: suite running/, name);
+    kept(held, name);
+    fs.unlinkSync(held.file);
+  }
+  fs.writeFileSync(legacyFile, JSON.stringify(legacy));
+  const besideLegacy = acquire("beside a version 1 run whose root still runs", running("engine"));
+  assert.equal(besideLegacy.slot, 2);
+  besideLegacy.release();
+  assert.deepEqual(read(legacyFile), legacy);
+  assert.equal(processApi.reservationState(legacy, options.identify), "unknown", "a version 1 record that names a root and no child proves nothing");
+  const afterLegacy = acquire("after a version 1 run whose root ended", options);
+  assert.equal(afterLegacy.file, legacyFile);
+  assert.equal(read(legacyArchive).token, legacy.token);
+  afterLegacy.release();
+
+  const misbound = hold(1, started, { supervision: { reservationToken: randomUUID() } });
+  assert.equal(proofBased(misbound, running("helper")), "unknown", "supervision bound to another reservation proves nothing");
+  const besideMisbound = acquire("beside a helper that outlived its record's binding", running("helper"));
+  assert.equal(besideMisbound.slot, 2);
+  besideMisbound.release();
+  assert.throws(() => acquire("beside its engine", { ...running("engine"), census: ({ accounted }) => accounted.has(roles.engine.pid) ? [] : [roles.engine.pid] }),
+    error => error.waitable === "vitest processes" && /Vitest processes already running: 810004/.test(error.message),
+    "a record whose supervision does not bind accounts for no engine");
+  kept(misbound, "a run whose helper still runs");
+  freedFor(misbound, acquire("after that helper ended", options), "a run whose supervision names another reservation");
+
+  const partial = slotFile(root, 1), partialBytes = '{"progress":';
+  fs.writeFileSync(partial, partialBytes);
+  const unreadable = hold(2, started);
+  const cannotRead = { ...options, identify: pid => {
+    if (pid === roles.helper.pid) throw Object.assign(new Error("Process start identity unavailable"), { startUnreadable: true });
+    return options.identify(pid);
+  } };
+  const nameless = slotFile(root, 3), namelessBytes = JSON.stringify({ version: 2, token: "nameless", phase: "reserved", run: "nameless run" });
+  fs.writeFileSync(nameless, namelessBytes);
+  assert.throws(() => acquire("below the reserve of three occupied slots", { ...cannotRead, memory: () => 6143 }),
+    error => error.waitable === "memory" && error.requiredMb === 6144, "each slot that cannot be judged keeps its share of memory");
+  const beside = acquire("beside three slots that cannot be judged", cannotRead);
+  assert.equal(beside.slot, 4);
+  assert.throws(() => acquire(unreadable.record.run, cannotRead), error => error.waitable === "reservation" && /Existing suite running for/.test(error.message),
+    "a record that may still run keeps its run directory");
+  const dead = hold(5, beforeLaunch);
+  fs.writeFileSync(dead.supervision.proofFile, proofOf(dead.supervision));
+  const printed = [], log = console.log;
+  console.log = line => printed.push(line);
+  try { assert.equal(await main(["recover-reservation"], cannotRead), 0); }
+  finally { console.log = log; }
+  assert.deepEqual(JSON.parse(printed.join("")), { status: "recovered",
+    reservations: [{ file: dead.file, token: dead.record.token, run: dead.record.run }],
+    left: [
+      { file: partial, reason: "the record does not parse" },
+      { file: unreadable.file, reason: "a process it names cannot be read" },
+      { file: nameless, reason: "the record names no owner or no token" },
+    ] });
+  assert.equal(read(dead.archive).token, dead.record.token);
+  assert.equal(fs.existsSync(dead.file), false);
+  beside.release();
+  assert.equal(fs.readFileSync(partial, "utf8"), partialBytes);
+  assert.equal(fs.readFileSync(nameless, "utf8"), namelessBytes);
+  kept(unreadable, "a run whose helper cannot be read");
+  fs.writeFileSync(unreadable.file, JSON.stringify({ ...unreadable.record, exclusive: true }));
+  assert.throws(() => acquire("beside a measurement that may still run", cannotRead),
+    error => error.waitable === "reservation" && /A measurement holds the machine alone/.test(error.message));
+  fs.unlinkSync(unreadable.file);
+  const filled = [4, 5, 6].map(slot => acquire(`fills slot ${slot}`, { ...options, pool: slot === 6 ? "writer" : "reviewer" }));
+  assert.deepEqual(filled.map(reservation => reservation.slot), [2, 4, 5]);
+  const last = acquire("fills the last free slot", options);
+  assert.equal(last.slot, 6);
+  assert.throws(() => acquire("no slot left", { ...options, pool: "reviewer" }),
+    error => error.waitable === "reservation" && /Existing suite running in every slot \(6 of 6\)/.test(error.message) && error.message.includes(partial) && error.message.includes(nameless));
+  [...filled, last].forEach(reservation => reservation.release());
+  console.log("PASS: a slot is freed once every process its record names is gone, whatever its proof says, and a slot that cannot be judged holds only itself");
 }
 {
   const stream = new EventEmitter();tolerateClosedOutput(stream);
@@ -340,17 +461,24 @@ tolerateClosedOutput();tolerateClosedOutput(process.stderr);console.log('reader 
 {
   const root = path.join(scratch, "partial-record");
   fs.mkdirSync(root);
-  const file = slotFile(root, 2);
+  const partialSlot = slotFile(root, 2);
   const bytes = '{"progress":';
+  fs.writeFileSync(partialSlot, bytes);
+  const beside = await acquireWaiting("beside a partial record", { ...live, root, waitMs: 10000, pollMs: 10, onWait: row => assert.fail(row.detail) });
+  assert.equal(beside.slot, 1, "a record that does not parse holds only its own slot");
+  beside.release();
+  assert.equal(fs.readFileSync(partialSlot, "utf8"), bytes, "a record that does not parse stays intact");
+  fs.unlinkSync(partialSlot);
+  const file = path.join(root, "last-admitted.json");
   fs.writeFileSync(file, bytes);
   const waits = [];
   const reservation = await acquireWaiting("partial read", { ...live, root, waitMs: 10000, pollMs: 10, onWait: row => {
     waits.push(row);
     assert.equal(fs.readFileSync(file, "utf8"), bytes);
-    assert.equal(fs.existsSync(slotFile(root, 1)), false, "unreadable evidence cannot admit into an empty slot");
+    assert.equal(fs.existsSync(slotFile(root, 1)), false, "an unreadable admission marker cannot admit into an empty slot");
     fs.unlinkSync(file);
   } });
-  assert.equal(waits.length, 1, "a partial reservation is retried instead of refused");
+  assert.equal(waits.length, 1, "a partial admission marker is retried instead of refused");
   assert.equal(waits[0].waiting, "reservation record");
   assert.ok(waits[0].detail.includes(file), "the diagnostic names the unreadable file");
   reservation.release();
@@ -377,7 +505,7 @@ tolerateClosedOutput();tolerateClosedOutput(process.stderr);console.log('reader 
   await assert.rejects(acquireWaiting("unrelated parse failure", { ...live, root, waitMs: 80,
     memory: () => { throw new SyntaxError("memory transport parse failure"); }, onWait: () => { attempts++; } }), /memory transport parse failure/);
   assert.equal(attempts, 0, "unrelated parse errors are not admission retries");
-  console.log("PASS: partial reservation reads retry conservatively within the deadline and retain actionable refusal evidence");
+  console.log("PASS: a partial slot record holds only its slot, and partial admission marker reads retry within the deadline and retain actionable refusal evidence");
 }
 const waitingRows = () => fs.readdirSync(store).filter(name => name.startsWith("waiting-"));
 const until = async (condition, what, ms = 15000) => {
@@ -428,7 +556,7 @@ const until = async (condition, what, ms = 15000) => {
     assert.ok(rows.length > 0 && rows.every(row => row.waiting === "memory" && row.freeMb === 3071 && row.floorMb === 3072));
   });
   assert.equal(read(first.file).token, first.record.token, "the holder was not evicted");
-  assert.deepEqual(recoverReservations(live).map(entry => entry.file), [sixth.file], "recovery scans slot six");
+  assert.deepEqual(recoverReservations(live).reservations.map(entry => entry.file), [sixth.file], "recovery scans slot six");
   assert.equal(read(path.join(store, `recovered-${record.token}.json`)).token, record.token);
   holders.pop();
   holders.forEach(holder => holder.release());

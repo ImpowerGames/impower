@@ -25,6 +25,10 @@ describe("overriding the assets config", () => {
       source(`define config.assets {\n  loading_min = 1\n}\n`),
     );
     const assets = (h.game as any)?.context?.config?.assets;
+    const reported = Object.values((h.game as any)?.program?.diagnostics ?? {}).flat() as any[];
+    expect(reported.map(({ message }) => message?.value ?? message)).toContain(
+      "Redefinition of config `assets`, previously defined in the built-in definitions. Use `override config.assets { … }` to change it.",
+    );
     expect(assets?.loading_min).toBe(1);
     expect(assets?.predict_distance).toBe(32);
     expect(assets?.predict_cache_size).toBe(300);

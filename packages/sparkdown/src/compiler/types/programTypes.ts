@@ -1,3 +1,4 @@
+import type { Define, ValueMap } from "../../vm";
 import type { Presence } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type { AttributeVocabulary } from "../../attributes/types";
 import type { ProgramAddress } from "./programAddress";
@@ -106,6 +107,7 @@ export interface SceneAssets {
   layouts: string[];
   loads: string[];
   successors: string[];
+  arms?: Record<string, [number, number][][]>;
   calls: string[];
   dynamic?: true;
   dynamicBases?: string[];
@@ -113,7 +115,7 @@ export interface SceneAssets {
 
 export interface SceneAssetCapture {
   beats: SceneBeat[];
-  edges: Array<{ target: string; call: boolean }>;
+  edges: Array<{ target: string; call: boolean; scope?: [number, number][] }>;
   dynamic: boolean;
   dynamicBases: string[];
 }
@@ -180,6 +182,28 @@ export interface DefineBinding {
   site?: DefineSite;
 }
 
+export interface SynthAmendment {
+  readonly name: string;
+  readonly replaces: boolean;
+  readonly site: DefineSite;
+}
+
+export interface RanAmendment extends DefineSite {
+  readonly fields: ValueMap;
+}
+
+export interface RuntimeValues {
+  readonly defines: readonly Define[];
+  readonly amendments: readonly RanAmendment[];
+}
+
+export type StyleTable = { [name: string]: any };
+
+export interface StyleOrigins {
+  builtin: StyleTable;
+  authored: StyleTable;
+}
+
 export interface SparkProgram {
   uri: string;
   scripts: Record<string, number>;
@@ -195,10 +219,12 @@ export interface SparkProgram {
   definitionLayers?: DefinitionLayersByName;
   defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;
+  synthAmendments?: readonly SynthAmendment[];
   layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };
-  styles?: { [name: string]: any };
+  styles?: StyleTable;
+  styleOrigins?: StyleOrigins;
   sparkle?: {
     layouts?: { [name: string]: LayoutNode };
     screens?: { [name: string]: ScreenNode };

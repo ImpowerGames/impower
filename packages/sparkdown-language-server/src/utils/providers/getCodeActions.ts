@@ -26,7 +26,7 @@ import {
   runFixesOf,
   type RunFix,
 } from "@impower/sparkdown/src/compiler/story";
-import { redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
+import { redefinitionEdit, redefinitionOf, redundantDeclareOf, unknownPropertyOf } from "@impower/sparkdown/src/compiler/types";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   CodeAction,
@@ -171,6 +171,10 @@ const reportedFixes = (
   if (property) {
     return property;
   }
+  const redefinition = redefinitionOf(diagnostic.data);
+  if (redefinition) {
+    return redefinitionFixes(document, diagnostic, redefinition);
+  }
   const byMessage = QUICK_FIXES.get(messageOf(diagnostic));
   if (byMessage) {
     return byMessage(document, diagnostic, startSceneMissingIn);
@@ -261,6 +265,32 @@ const propertyFixes = (
   ];
 };
 
+const redefinitionFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+  redefinition: NonNullable<ReturnType<typeof redefinitionOf>>,
+): CodeAction[] => {
+  const edit = redefinitionEdit(redefinition, document.getText(), document.offsetAt(diagnostic.range.start));
+  if (!edit) {
+    return [];
+  }
+  const written = `${redefinition.write} ${document.getText(diagnostic.range)}`;
+  return [
+    quickFix(
+      `Write \`${written}\``,
+      `Changed to \`${written}\`.`,
+      document,
+      diagnostic,
+      [
+        {
+          range: { start: document.positionAt(edit.from), end: document.positionAt(edit.to) },
+          newText: edit.insert,
+        },
+      ],
+    ),
+  ];
+};
+
 export const getDiagnosticActions = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
@@ -309,7 +339,8 @@ const fixKindOf = (diagnostic: ActionableDiagnostic): FixKind | undefined =>
     ? "note"
     : closeMatchOf(diagnostic.data) ||
         unknownPropertyOf(diagnostic.data) ||
-        redundantDeclareOf(diagnostic.data)
+        redundantDeclareOf(diagnostic.data) ||
+        redefinitionOf(diagnostic.data)
       ? "name"
       : undefined;
 

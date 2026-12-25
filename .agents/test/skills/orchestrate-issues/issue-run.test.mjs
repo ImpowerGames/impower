@@ -413,8 +413,11 @@ try {
   assert.deepEqual(run.resolveWriterModel("claude", "gpt-6.2-astra", defaults), { model: "gpt-6.2-astra", source: "invocation" });
   assert.deepEqual(run.resolveWriterModel("claude", "neon", defaults), { model: "gemini-4-neon", source: "invocation" });
   assert.throws(() => run.resolveWriterModel("claude", "unknown-3", defaults), /no supported writer route/);
-  assert.throws(() => run.resolveWriterModel("claude", "fable", defaults), /refused/, "a run-wide Fable family writer is refused");
-  assert.throws(() => run.resolveWriterModel("claude", "claude-fable-5-2", defaults), /refused/, "a run-wide Fable writer stays refused");
+  for (const model of ["fable", "claude-fable-5-2"]) {
+    for (const request of [undefined, "Use orchestrate-issues for #100."]) assert.throws(() => run.resolveWriterModel("claude", model, defaults, { invocation: request }), /refused: the invocation never names Fable.*Name the model of every launch, and name Fable only when the user asked for it/, `a run-wide ${model} writer is refused when the request does not name it`);
+    for (const request of ["Use orchestrate-issues for #100 with Fable writers.", "Use orchestrate-issues for #100; writer claude-fable-5-2."]) assert.deepEqual(run.resolveWriterModel("claude", model, defaults, { invocation: request }), { model: "claude-fable-5-2", source: "invocation" }, `a run-wide ${model} writer is accepted when the request names it`);
+  }
+  assert.deepEqual(run.resolveWriterModel("claude", undefined, defaults, { invocation: "Use orchestrate-issues for #100 with Fable." }), { model: "claude-opus-5-6", source: "claude orchestrator default" }, "a request that names Fable changes no default");
   const fableAsk = "Use orchestrate-issues for #100. Give #3012 and #3015 Fable writers.";
   assert.equal(run.resolveTicketWriters(undefined, fableAsk, defaults), undefined);
   assert.deepEqual(run.resolveTicketWriters(["3012=claude-fable-5-2:xhigh", "#3015=claude-fable-5-2:xhigh"], fableAsk, defaults), { 3012: { model: "claude-fable-5-2", effort: "xhigh", source: "invocation" }, 3015: { model: "claude-fable-5-2", effort: "xhigh", source: "invocation" } });
@@ -515,6 +518,12 @@ try {
     assert.deepEqual([moved.ticketWriters[3012].model, moved.log.at(-1).replaced.ticketWriters], ["claude-opus-5-6", fable], "a resume naming another writer replaces it and logs the old one");
     assert.equal(assigned({ invocation: "Use orchestrate-issues for #108." }).record.ticketWriters, undefined, "a new request without assignments clears them");
     assert.throws(() => assigned({ invocation: "Use orchestrate-issues for #108.", ticketWriter: ["3012=claude-fable-5-2:xhigh"] }), /never names #3012/);
+  }
+  {
+    const whole = (extra) => init({ record: path.join(artifacts, "whole.json"), issue: 110, invocation: "Use orchestrate-issues for #110.", writerModel: "claude-fable-5-2", ...extra });
+    assert.throws(() => whole(), /the invocation never names Fable/);
+    assert.ok(!fs.existsSync(path.join(artifacts, "whole.json")), "a refused writer leaves no record");
+    assert.deepEqual(whole({ invocation: "Use orchestrate-issues for #110 with Fable writers." }).record.writer, { model: "claude-fable-5-2", source: "invocation" }, "init records the Fable writer the request names");
   }
   const second = path.join(artifacts, "second.json");
   assert.throws(() => init({ record: second, coordinator: "local_b" }), /already has coordinator local_a/);

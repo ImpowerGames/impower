@@ -680,7 +680,7 @@ export function resume(options, { github, host = os.hostname(), defaults = readW
   }
   const carried = prev.invocation.writerModel;
   const writerModel = options.writerModel ?? carried;
-  const writer = resolveWriterModel(harness, writerModel, defaults);
+  const writer = resolveWriterModel(harness, writerModel, defaults, { invocation, accepted: carried });
   if (options.writerModel === undefined && carried !== undefined) writer.source = `explicit override carried from ${prev.invocation.writerModelFrom ?? prev.coordinator.session}'s invocation`;
   let concurrency = defaultConcurrency({ totalMemory });
   if (options.concurrency !== undefined) concurrency = { limit: options.concurrency, basis: `invocation override (default would be ${concurrency.limit})` };

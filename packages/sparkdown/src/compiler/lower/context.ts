@@ -9,7 +9,7 @@ import type { SparkleJoins } from "./sparkle/sparkleContinuations";
 import type { CompilationConfig } from "./types";
 
 export interface LoweringRead {
-  kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "rootLocalIgnoringBlocks" | "declarationPosition";
+  kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "bindingPaths" | "declarationPosition";
   value: string;
   node: string;
   from: number;
@@ -45,7 +45,7 @@ export interface LowerContext {
   scopeDepth?: number;
   blockDepth?: number;
   globalCallableNames?: Pick<ReadonlySet<string>, "has">;
-  rootLocals?: Pick<RootLocals, "answer" | "answerIgnoringBlocks" | "blockLocal" | "declared">;
+  rootLocals?: Pick<RootLocals, "answer" | "bindingPaths" | "declared">;
   defineTypeNames?: Pick<ReadonlySet<string>, "has">;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
   layoutElementNames?: Pick<ReadonlySet<string>, "has">;

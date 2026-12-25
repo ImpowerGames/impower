@@ -6,7 +6,7 @@ define character.toby {
   name = "TOBY"
 }
 
-layout main {
+replace layout main {
   stage {
     backdrop { image }
     cast {
@@ -15,23 +15,23 @@ layout main {
   }
 }
 
-screen textbox {
+replace screen textbox {
   frame {
     box { image }
     slot
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action in textbox {
   action #clear { text }
 }
 
-define style.cast {
+override style.cast {
   position = "absolute"
   inset = 0
 }
@@ -44,7 +44,7 @@ define style.actor {
   width = "40%"
 }
 
-define style.portrait {
+override style.portrait {
   position = "absolute"
   inset = 0
   opacity = 1
@@ -53,7 +53,7 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
-define style.textbox {
+override style.textbox {
   position = "absolute"
   inset = 0
   display = "flex"
@@ -79,7 +79,7 @@ define style.box {
   (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-define style.speakername {
+override style.speakername {
   position = "absolute"
   top = "44px"
   left = "9%"
@@ -88,7 +88,7 @@ define style.speakername {
   font_weight = 700
 }
 
-define style.dialogue {
+override style.dialogue {
   position = "absolute"
   top = "96px"
   left = "9%"
@@ -96,7 +96,7 @@ define style.dialogue {
   padding = 0
 }
 
-define style.action {
+override style.action {
   position = "absolute"
   top = "84px"
   left = "9%"

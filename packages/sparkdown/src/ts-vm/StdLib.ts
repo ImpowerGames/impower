@@ -17,6 +17,7 @@ import {
   displacedField,
   inheritedEntries,
   inheritedEntry,
+  isDeclaredUnder,
   isMemberNamed,
   isUndeclared,
   markDeclared,
@@ -1720,7 +1721,7 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
         read(level);
         if (level.metatable) read(level.metatable);
       }
-      return instanceKeys(state, map);
+      return instanceKeys(state, home);
     };
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
@@ -1764,7 +1765,7 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
         read(level);
         if (level.metatable) read(level.metatable);
       }
-      return instanceKeys(state, map);
+      return instanceKeys(state, home);
     };
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
@@ -2002,15 +2003,15 @@ function instanceHome(type: ObjectValue): ObjectValue {
 
 function instanceKeys(
   type: ObjectValue,
-  home: Map<string, AbstractValue>,
+  home: ObjectValue,
 ): string[] {
   const keys: string[] = [];
-  const root = home === type.value;
-  for (const [key, member] of home) {
+  const isHome = home === type;
+  for (const [key, member] of home.value!) {
     if (
-      isDefineTable(member) &&
+      isDeclaredUnder(home, member, key) &&
       member !== type &&
-      (root || chainReaches(member, type))
+      (isHome || chainReaches(member, type))
     ) {
       keys.push(key);
     }
@@ -2192,6 +2193,10 @@ function isRecordTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return false;
 }
 
+function isMergeable(v: AbstractValue | null | undefined): v is ObjectValue {
+  return isRecordTable(v) || (isPlainTable(v) && isDefineTable(v));
+}
+
 function copyRecords(
   value: AbstractValue,
   copies = new Map<ObjectValue, ObjectValue>(),
@@ -2213,15 +2218,45 @@ function restateMemberField(
   written: Written,
   active: Set<ObjectValue>,
 ): void {
-  const displaced = displacedField(type, key);
   const held = shadowedField(type, key);
-  if (held instanceof ObjectValue && isRecordTable(held) && isRecordTable(value)) {
-    mergeEntries(held, copyRecords(value) as ObjectValue, written, active);
-  } else if (displaced !== undefined || isUndeclared(type)) {
-    setDisplacedField(type, key, value, written);
+  const merged =
+    isMergeable(held) && isRecordTable(value)
+      ? mergedRecord(held, copyRecords(value) as ObjectValue, written, active)
+      : null;
+  if (displacedField(type, key) !== undefined || isUndeclared(type)) {
+    setDisplacedField(type, key, merged ?? value, written);
   } else {
-    setRestatedField(type, key, copyRecords(value), written);
+    setRestatedField(type, key, merged ?? copyRecords(value), written);
   }
+}
+
+function inheritanceOf(table: ObjectValue): ObjectValue | null {
+  const meta = metatableMap(table);
+  if (!meta?.has(DEFINE_MARKER)) return table.metatable;
+  const parent = meta.get("__index");
+  return parent ? new ObjectValue(new Map([["__index", parent]])) : null;
+}
+
+function newRecord(fields: ObjectValue, stated: ObjectValue, inherited: ObjectValue): ObjectValue {
+  const isDefinition = isDefineTable(fields);
+  const record = new ObjectValue(
+    new Map([...fields.value!].filter(([key]) => !isDefinition || !key.startsWith("__"))),
+  );
+  record.metatable = stated.metatable ?? inheritanceOf(inherited);
+  return record;
+}
+
+function mergedRecord(
+  held: ObjectValue,
+  value: ObjectValue,
+  written: Written,
+  active: Set<ObjectValue>,
+): ObjectValue {
+  const merged = newRecord(held, value, held);
+  active.add(held);
+  mergeEntries(merged, value, written, active);
+  active.delete(held);
+  return merged;
 }
 
 function mergeEntries(
@@ -2239,18 +2274,14 @@ function mergeEntries(
       restateMemberField(into, key, value, written, active);
       if (displaced || !isRecordTable(value)) continue;
     }
-    if (
-      held instanceof ObjectValue &&
-      held !== value &&
-      !active.has(held) &&
-      isRecordTable(value) &&
-      (isRecordTable(held) || (isPlainTable(held) && isDefineTable(held)))
-    ) {
+    if (!(held instanceof ObjectValue) || held === value || active.has(held) || !isRecordTable(value)) {
+      map.set(key, value);
+    } else if (isMemberNamed(into, held, key)) {
       active.add(held);
       mergeEntries(held, value, written, active);
       active.delete(held);
     } else {
-      map.set(key, value);
+      map.set(key, isMergeable(held) ? mergedRecord(held, value, written, active) : value);
     }
   }
 }
@@ -2272,11 +2303,14 @@ function fillMissingEntries(
       own !== value &&
       !active.has(own as ObjectValue) &&
       isRecordTable(own) &&
-      isRecordTable(value)
+      isMergeable(value)
     ) {
+      const filled = newRecord(own, own, value);
       active.add(own);
-      fillMissingEntries(own, value, written, active);
+      fillMissingEntries(filled, value, written, active);
       active.delete(own);
+      written(into);
+      map.set(key, filled);
     }
   }
 }
@@ -4180,9 +4214,10 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     linkWaitingConfigChildren(story, written);
     return table;
   },
-  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg]) => {
+  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg, keepsWrittenArg]) => {
     const done = new BoolValue(true);
     if (!(tableArg instanceof ObjectValue)) return done;
+    if (keepsWrittenArg instanceof BoolValue && keepsWrittenArg.value) story.keepAmendment(tableArg);
     const name = coerceString(nameArg) ?? "";
     const kindName = coerceString(kindArg) ?? "";
     const replaces = coerceString(modeArg) === "replace";

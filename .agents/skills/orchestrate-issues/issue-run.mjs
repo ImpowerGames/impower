@@ -42,11 +42,11 @@ function resolveModelId(name) {
   catch (error) { if (error.code === "ENOENT") return name; throw error; }
 }
 
-export function resolveWriterModel(harness, override, defaults) {
-  if (typeof override === "string" && /fable/i.test(override)) throw new Error(`Writer model ${override} is refused: agents launch Opus and below only`);
+export function resolveWriterModel(harness, override, defaults, { invocation, accepted } = {}) {
   if (override !== undefined) {
     const resolved = resolveModelId(override);
-    if (typeof resolved !== "string" || /fable/i.test(resolved) || !routeVendor(resolved) || !defaults.routes[routeVendor(resolved)]) throw new Error(`Writer model ${override} has no supported writer route`);
+    if (/fable/i.test(resolved) && override !== accepted && !/\bfable\b/i.test(invocation ?? "")) throw new Error(`Writer model ${override} is refused: the invocation never names Fable. Name the model of every launch, and name Fable only when the user asked for it`);
+    if (typeof resolved !== "string" || !routeVendor(resolved) || !defaults.routes[routeVendor(resolved)]) throw new Error(`Writer model ${override} has no supported writer route`);
     return { model: resolved, source: "invocation" };
   }
   const entry = defaults.orchestrators[harness];
@@ -507,7 +507,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
   if (!options.coordinatorModel || !writerEfforts(options.coordinatorModel).includes(options.coordinatorEffort)) throw new Error("--coordinator-model and --coordinator-effort must be the coordinator's own metadata");
   if (options.coordinatorMode !== undefined && !PERMISSION_MODES.includes(options.coordinatorMode)) throw new Error(`--coordinator-mode must be the coordinator's own permission mode: ${PERMISSION_MODES.join(", ")}`);
   const title = options.slug === undefined ? undefined : orchestrationTitle(issue, options.slug);
-  const writer = resolveWriterModel(harness, options.writerModel, defaults);
+  const writer = resolveWriterModel(harness, options.writerModel, defaults, { invocation });
   const ticketWriters = resolveTicketWriters(options.ticketWriter, invocation, defaults);
   let concurrency = defaultConcurrency({ totalMemory });
   const diskAdmits = Math.floor((freeBytes ?? freeBytesAt(checkout)) / WRITER_DISK);

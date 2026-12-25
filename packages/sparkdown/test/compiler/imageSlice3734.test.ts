@@ -18,7 +18,7 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="35.238 83.52 163.0
 <g data-name="rim.action"><path data-name="frame" d="M35.238,83.52 L198.254,83.52 L192,128.04 L41,128.04 Z"/></g>
 </svg>`;
 
-const SCREEN = `screen textbox {
+const SCREEN = `replace screen textbox {
   frame {
     box { image }
     slot
@@ -209,7 +209,7 @@ describe("image_slice style transformation, band resolution, and validation (#37
 
   test("accepts valid image_slice values in define style.* and inline without diagnostics", () => {
     const { diagnostics } = compile(`${SCREEN}
-layout main {
+replace layout main {
   panel #image_slice="16 24" { image }
   badge #image_slice=none { image }
   chip #image_slice=12 #width=100 { image }
@@ -236,7 +236,7 @@ define style.panel {
   image_slice = "0"
 }
 
-define style.badge {
+override style.badge {
   image_slice = 16
   (@hovered) { image_slice = "var(--slice)" }
   (@focused) { image_slice = "10 var(--slice)" }
@@ -251,7 +251,7 @@ define style.badge {
 
   test("reports diagnostics for negative numbers, >4 tokens, unsupported units, separators, empty values, and unquoted multi-token inline values", () => {
     const { diagnostics } = compile(`${SCREEN}
-layout main {
+replace layout main {
   a #image_slice=-5 { image }
   b #image_slice=10px { image }
   c #image_slice="1 2 3 4 5" { image }

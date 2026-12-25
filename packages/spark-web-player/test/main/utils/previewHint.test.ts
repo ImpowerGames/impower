@@ -278,6 +278,46 @@ ${STORY}`;
     }
   });
 
+  it.each([
+    ["an if", ["  flag = true", "  if flag then"], "  else"],
+    ["a choice", ["  choose", "    + One"], "    + Two"],
+  ])("asks for no picture of the arm of %s the story did not take, as the engine does (#4102)", (_, first, second) => {
+    const lines = [
+      "scene A",
+      "  Line zero.",
+      ...first,
+      "      [[show portrait bunny]]",
+      "      Line one.",
+      second,
+      "      [[show portrait hat]]",
+      "      Line two.",
+      "  end",
+      "  [[show portrait cat]]",
+      "  Line three.",
+      "  done",
+      "end",
+      "",
+    ];
+    const branched = compile(lines.join("\n"));
+    const game = gameUnderTest({ program: branched } as any);
+    const { _predictor: predictor } = game.module.assets as any;
+    const ahead = (text: string) => {
+      const line = lines.findIndex((l) => l.trim() === text);
+      const { predicted } = planPreviewHint(branched, URI, line, undefined, false)!;
+      const theirs = predictor
+        .predictFrom("A", game.locator.addressAt(URI, line, { beat: "last" }), false, { audio: false, video: false })
+        .map((batch: any) => [keys(batch.items), batch.lines]);
+      const ours = (["next", "scene", "successors"] as const)
+        .map((batch) => [keys(predicted![batch]), predicted!.lines[batch]])
+        .filter(([items]) => items!.length > 0);
+      expect({ text, ours }).toEqual({ text, ours: theirs });
+      return srcs(inScene(predicted!));
+    };
+    expect(ahead("Line one.")).toEqual([src("cat")]);
+    expect(ahead("Line two.")).toEqual([src("cat")]);
+    expect(ahead("Line zero.")).toEqual([src("bunny"), src("hat"), src("cat")]);
+  });
+
   it("includes the sounds of the cursor's beat and of the beats ahead only while beat audio is on", () => {
     const story = `scene A
   ((play sound chime))
@@ -436,6 +476,26 @@ end
     expect(nowhere.state.scene).toBeUndefined();
     expect(nowhere.cursor).toEqual([]);
     expect(nowhere.predicted).toEqual({ next: [], scene: [], successors: [], lines: { next: [], scene: [], successors: [] } });
+  });
+});
+
+describe("a preview hint in a scene whose name starts with two underscores (I-4118)", () => {
+  const plain = compile(STORY);
+  const named = compile(
+    STORY.replace("scene A", "scene __A").replace("scene B", "scene __B").replace("-> B", "-> __B"),
+  );
+
+  it("asks for the pictures a scene with any other name asks for", () => {
+    for (const line of [2, 4, 13, 18]) {
+      const expected = planPreviewHint(plain, URI, line, undefined, false)!;
+      const hint = planPreviewHint(named, URI, line, undefined, false)!;
+      expect(hint.state.scene).toBe(`__${expected.state.scene}`);
+      expect(srcs(hint.cursor)).toEqual(srcs(expected.cursor));
+      expect(hint.predicted).toEqual(expected.predicted);
+    }
+    const first = planPreviewHint(named, URI, 2, undefined, false)!;
+    expect(srcs(inScene(first.predicted!))).toEqual(["bunny", "hat", "cat", "dog"].map(src));
+    expect(srcs(first.predicted!.successors)).toEqual([src("room2")]);
   });
 });
 

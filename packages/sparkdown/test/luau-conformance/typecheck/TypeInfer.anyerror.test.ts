@@ -145,7 +145,7 @@ portUpstreamFile("TypeInfer.anyerror.test.cpp", [
         local foo = ({} :: any)
         local bar = #foo
     `,
-    expect: [{ errors: 0 }, { type: "bar", equals: "number" }],
+    expect: [{ errors: 0 }, { type: "bar", equals: "number", kind: "PrimitiveType" }],
   },
   {
     name: "assign_prop_to_table_by_calling_any_yields_any",

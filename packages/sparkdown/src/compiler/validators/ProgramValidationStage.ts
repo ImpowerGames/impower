@@ -10,7 +10,6 @@ import { reconcileDiagnostics } from "../diagnostics/reconcileDiagnostics";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import type { VariableLiterals } from "../syntax/contextEntries";
 import { propSpan } from "../syntax/styleSyntax";
-import { SparkdownTypechecker } from "../typecheck/bridge/SparkdownTypechecker";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import {
   DiagnosticSeverity,
@@ -35,7 +34,11 @@ import {
   type MorphSources,
 } from "./opaque/morphIssues";
 import { checkSynthFields, type SynthFieldsHost } from "./opaque/synthFields";
-import { checkTypes, type TypeCheckHost } from "./opaque/typeCheck";
+import {
+  checkTypes,
+  type TypeCheckHost,
+  type TypeCheckRequest,
+} from "./opaque/typeCheck";
 import {
   ProjectValidationRunner,
   type CheckStep,
@@ -133,7 +136,7 @@ export class ProgramValidationStage {
   protected readonly _host: ValidationStageHost;
   protected readonly _runner: ProjectValidationRunner;
   protected _profilerId?: string;
-  protected _typechecker = new SparkdownTypechecker();
+  protected _typeCheckRequests = new WeakMap<SparkProgram, TypeCheckRequest>();
   protected _scriptRules = new ScriptRuleHost();
   protected _fastTierCopy = new FastTierCopy(this._scriptRules);
   protected _activeCommit = true;
@@ -178,12 +181,8 @@ export class ProgramValidationStage {
     this._profilerId = value;
   }
 
-  get typechecker(): SparkdownTypechecker {
-    return this._typechecker;
-  }
-
-  get typecheckStats() {
-    return this._typechecker.stats;
+  typeCheckRequest(program: SparkProgram): TypeCheckRequest | undefined {
+    return this._typeCheckRequests.get(program);
   }
 
   get lintHost(): GlobalNameLintsHost {
@@ -268,7 +267,10 @@ export class ProgramValidationStage {
       },
     });
     const runTypeCheck = (target: SparkProgram) => {
-      const base = (p: SparkProgram) => checkTypes(this.typeCheckHost, p);
+      const base = (p: SparkProgram) => {
+        const request = checkTypes(this.typeCheckHost, p);
+        if (this._activeCommit) this._typeCheckRequests.set(p, request);
+      };
       if (this.typeCheckOverride) {
         this.typeCheckOverride(target, base);
       } else {
@@ -301,7 +303,7 @@ export class ProgramValidationStage {
         name: "reconcile",
         reconcile: (placed) => this.reconcile(program, placed, fastTier),
       },
-      opaque("types", "validateTypes", () => runTypeCheck(program)),
+      opaque("typecheck-mode", "validateTypes", () => runTypeCheck(program)),
       opaque("synth-fields", "validateSynthFields", () =>
         checkSynthFields(this.synthFieldsHost, program),
       ),
@@ -363,6 +365,7 @@ export class ProgramValidationStage {
   protected validationScripts(program: SparkProgram): ValidationScripts {
     return {
       uris: Object.keys(program.scripts),
+      path: (uri) => this._host.displayScriptPath(uri, program.uri),
       document: (uri) => this._host.documents.get(uri),
       tree: (uri) =>
         this._host.documents.get(uri)
@@ -396,7 +399,6 @@ export class ProgramValidationStage {
     return {
       documents: this._host.documents,
       passWork: this._runner.work,
-      typechecker: this._typechecker,
       censusEntries: this._activeCensusEntries,
       preludeUri: this._host.preludeUri,
       profilerId: this._profilerId,

@@ -122,10 +122,10 @@ end
     const thread = ui.searchForAll(ui._root, "thread")[0];
     expect(panel, "card's panel is mounted").toBeDefined();
     expect(thread, "phone's thread is mounted").toBeDefined();
-    expect(ui.styled("show", [panel])).toBe(false);
-    expect(ui.styled("hide", [panel])).toBe(false);
-    expect(ui.styled("show", [thread])).toBe(true);
-    expect(ui.styled("hide", [thread])).toBe(true);
+    expect(ui.timeline.styled("show", [panel])).toBe(false);
+    expect(ui.timeline.styled("hide", [panel])).toBe(false);
+    expect(ui.timeline.styled("show", [thread])).toBe(true);
+    expect(ui.timeline.styled("hide", [thread])).toBe(true);
   });
 
   test("a line moves layouts only when an open layout's styles name `layout` in a transition, so the built-in chat's do not count while it is closed", async () => {
@@ -157,9 +157,9 @@ end
     await h.ready;
     const ui = h.game.module.ui as any;
     ui.constructLayoutsFromAst("card");
-    expect(ui.transitionsLayout()).toBe(false);
+    expect(ui.timeline.transitionsLayout()).toBe(false);
     ui.constructLayoutsFromAst("chat");
-    expect(ui.transitionsLayout()).toBe(true);
+    expect(ui.timeline.transitionsLayout()).toBe(true);
   });
 });
 
@@ -197,11 +197,11 @@ describe("the entry states the built-in chat uses (I-3293)", () => {
     const h = await play(STORY);
     await until(h, () => typingEntries(h).length > 0, "the first message types");
     const ui = h.game.module.ui as any;
-    ui.flushUIBatch();
+    ui.composer.flush();
     const before = h.messages.length;
     ui.streams.forget();
     ui.streams.typed();
-    ui.flushUIBatch();
+    ui.composer.flush();
     const typingWrites = wire(h.messages.slice(before)).filter(
       (m: any) => m?.params?.attributes && "data-typing" in m.params.attributes,
     );
@@ -214,11 +214,11 @@ describe("the entry states the built-in chat uses (I-3293)", () => {
     const [id] = typingEntries(h);
     const ui = h.game.module.ui as any;
     const mount = [...ui.streams._mounted.values()].flat()[0];
-    ui.flushUIBatch();
+    ui.composer.flush();
     const before = h.messages.length;
     const rebuilt = (el: unknown) => el !== mount.element;
     ui.streams.remounted(rebuilt, rebuilt, () => true);
-    ui.flushUIBatch();
+    ui.composer.flush();
     const marks = wire(h.messages.slice(before)).filter(
       (m: any) => m?.params?.element === id && m.params.attributes && "data-typing" in m.params.attributes,
     );
