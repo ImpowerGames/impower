@@ -1,7 +1,8 @@
 import { CHANGED_ARGUMENT } from "../../../../../program/stdlib/changedArguments";
 import { isStdLibConstantName, isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import type { FlowBase } from "../Flow/FlowBase";
-import { functionReadsOf, type Changes, type GivenCall, type Reference } from "../Flow/FunctionReads";
+import { functionReadsOf, type Changes, type Reference } from "../Flow/FunctionReads";
+import { CallChanges } from "./CallChanges";
 import type { DeclaredBlocks } from "./DeclaredBlocks";
 import { initialReads } from "./InitialReads";
 import type { VariableAssignment } from "./VariableAssignment";
@@ -27,12 +28,16 @@ export interface Changed {
   readonly named: ReadonlySet<VariableAssignment>;
 }
 
-interface ChangedIn {
-  readonly parameters: Set<number>;
-  readonly tables: Set<Reference>;
-}
+const ANY_TABLE_REACHED: Changes = {
+  names: [],
+  tables: [],
+  parameters: [],
+  self: false,
+  isUntraced: true,
+  anyTableReached: true,
+};
 
-const ANY_TABLE_REACHED: Changes = { names: [], tables: [], parameters: [], anyTableReached: true };
+const changesGiven = ({ parameters, self, isUntraced }: Changes): boolean => parameters.length > 0 || self || isUntraced;
 
 const UNNAMEABLE_LIBRARIES: ReadonlySet<string> = new Set(["buffer", "coroutine", "count", "debug", "task"]);
 
@@ -154,12 +159,14 @@ export class InitialRuns {
   private readonly _followed = new Map<VariableAssignment, InitialRun>();
   private readonly _runs = new Map<VariableAssignment, InitialRun | null>();
   private readonly _changed = new Map<VariableAssignment, Changed>();
-  private readonly _changedIn = new Map<string, ChangedIn>();
+  private readonly _callChanges: CallChanges;
 
   constructor(
     private readonly _blocks: DeclaredBlocks,
     private readonly _names: StoryNames,
-  ) {}
+  ) {
+    this._callChanges = new CallChanges(_blocks, _names);
+  }
 
   runOf(declaration: VariableAssignment): InitialRun | null {
     const known = this._runs.get(declaration);
@@ -196,7 +203,6 @@ export class InitialRuns {
     const { changes: own } = initialReads(declaration);
     const changes = [...(run?.changes ?? []), ...(own ? [own] : [])];
     const declarations = new Set<VariableAssignment>();
-    const named = new Set<VariableAssignment>();
     let isAny = !!run?.isUnread;
     for (const { names, tables, anyTableReached } of changes) {
       isAny ||= tables.some(({ name }) => name === GLOBALS_TABLE);
@@ -205,7 +211,6 @@ export class InitialRuns {
         for (const changed of this._blocks.declarationsNamed(table)) {
           const { reached, readsAny } = this.follow(changed);
           isAny ||= readsAny;
-          named.add(changed);
           declarations.add(changed);
           reached.forEach((held) => declarations.add(held));
         }
@@ -215,51 +220,20 @@ export class InitialRuns {
       isAny ||= readsAny;
       reached.forEach((held) => declarations.add(held));
     }
-    for (const table of this.changedByCalls(initialReads(declaration).calls).tables) {
-      this._blocks.declarationsNamed(table).forEach((changed) => named.add(changed));
-    }
-    return { isAny, declarations, named };
+    return { isAny, declarations, named: this.changedItself(declaration) };
   }
 
-  private changedByCalls(calls: readonly GivenCall[]): ChangedIn {
-    calls.forEach(({ name }) => this.settleChangedIn(name));
-    const changed: ChangedIn = { parameters: new Set(), tables: new Set() };
-    this.addChangedByCalls(calls, changed);
-    return changed;
-  }
-
-  private addChangedByCalls(calls: readonly GivenCall[], changed: ChangedIn): void {
-    for (const { name, given } of calls) {
-      const inner = this._changedIn.get(name)!;
-      inner.tables.forEach((table) => changed.tables.add(table));
-      for (const position of inner.parameters) {
-        const held = given[position];
-        if (held && "parameter" in held) changed.parameters.add(held.parameter);
-        else if (held) changed.tables.add(held);
-      }
-    }
-  }
-
-  private settleChangedIn(name: string): void {
-    if (this._changedIn.has(name)) return;
-    const callsIn = new Map<ChangedIn, readonly GivenCall[]>();
-    const names = new Set([name]);
-    for (const called of names) {
-      if (this._changedIn.has(called)) continue;
-      const flow = this._names.flowNamed(called);
-      const reads = flow?.isFunction ? functionReadsOf(flow._loweredFrom ?? flow) : undefined;
-      const changed: ChangedIn = {
-        parameters: new Set(reads?.changes.parameters),
-        tables: new Set(reads?.changes.tables),
-      };
-      this._changedIn.set(called, changed);
-      callsIn.set(changed, reads?.calls ?? []);
-      reads?.calls.forEach((call) => names.add(call.name));
-    }
-    const count = () => [...callsIn.keys()].reduce((sum, { parameters, tables }) => sum + parameters.size + tables.size, 0);
-    for (let before = -1, now = count(); now !== before; before = now, now = count()) {
-      callsIn.forEach((calls, changed) => this.addChangedByCalls(calls, changed));
-    }
+  private changedItself(declaration: VariableAssignment): ReadonlySet<VariableAssignment> {
+    const run = this.follow(declaration);
+    const { calls, callsValues, changes: own } = initialReads(declaration);
+    const byCalls = this._callChanges.of(calls);
+    const held = callsValues || byCalls.callsValues ? run.changes : [];
+    const tables = [...(own?.tables ?? []), ...byCalls.tables, ...held.flatMap((changes) => changes.tables)];
+    const isUntraced = !!own?.isUntraced || byCalls.isUntraced || held.some(changesGiven);
+    return new Set([
+      ...tables.flatMap((table) => this._blocks.declarationsNamed(table)),
+      ...(isUntraced ? run.touched : []),
+    ]);
   }
 
   private follow(declaration: VariableAssignment): InitialRun {
