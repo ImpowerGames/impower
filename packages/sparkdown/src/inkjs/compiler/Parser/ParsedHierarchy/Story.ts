@@ -41,9 +41,7 @@ import { ObjectExpression } from "./Expression/ObjectExpression";
 import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
 import { definedFieldsOf } from "./Variable/definedFields";
 import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
-import { FILE_ASSET_TYPES } from "../../../../compiler/diagnostics/messageFormatting";
-
-const FILE_ASSET_KINDS: ReadonlySet<string> = new Set(FILE_ASSET_TYPES);
+import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
 
 const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
   obj instanceof VariableReference && obj.path.length === 1 && obj.name === name;
@@ -361,12 +359,22 @@ export class Story extends FlowBase {
     if (name === GLOBALS_TABLE_NAME) return true;
     if (this.variableDeclarations.has(`$${name}_${field}`)) return false;
     const declaration = this.variableDeclarations.get(name);
-    if (declaration?.isPreludeDeclaration) return false;
-    if (declaration?.isDefineDeclaration) {
-      recordRead(`${name}.${field}`);
-      return !FILE_ASSET_KINDS.has(name) && definedFieldsOf(declaration).includes(field);
+    if (declaration?.isPreludeDeclaration || this.builtinGlobalNames.has(name)) {
+      return this.WritesBuiltinField(name, field);
     }
+    if (declaration?.isDefineDeclaration) return !!declaration.expression && !isFileAssetType(name);
     return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
+  }
+
+  private WritesBuiltinField(name: string, field: string): boolean {
+    recordRead(`${name}.${field}`);
+    const written = this.variableDeclarations.get(`$override_${name}`) ?? this.variableDeclarations.get(name);
+    return (
+      !!written &&
+      !written.isPreludeDeclaration &&
+      !isFileAssetType(name) &&
+      definedFieldsOf(written).includes(field)
+    );
   }
 
   private DeclaresFunction(name: string): boolean {

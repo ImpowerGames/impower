@@ -1,4 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { ChunkStore } from "../../src/program/ChunkStore";
 import {
   compileScript,
   errorsOf,
@@ -38,6 +41,9 @@ const published = (lines: readonly string[]) => {
 };
 
 const SKY = { $type: "image", $name: "sky" };
+const startingValue = (program: SparkProgram) =>
+  (buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Record<string, Record<string, any>>)["robot"]!["rob"].n;
+
 const SKY_DEFINITION = ["define image.sky {", '  src = "https://example.com/a.svg"', "}"];
 const SKY_FILE = {
   uri: "inmemory:///sky.png",
@@ -74,13 +80,37 @@ describe("a reference to another definition in a table", () => {
     ]),
   );
 
-  test.each(kept)("makes a program beside %s when it is an image file", (_name, value) => {
+  test.each<[string, string, Record<string, unknown>]>([
+    ["an operator", "n = { slot = image.sky, count = 1 + 2 }", { count: 3 }],
+    ["a computed key", "n = { slot = image.sky, [k] = 1 }", { dyn: 1 }],
+    ["a text with a value in it", 'n = { slot = image.sky, label = "x{k}" }', { label: "xdyn" }],
+  ])("is kept beside %s when it is an image file", (_name, value, beside) => {
     const text = script(['store k = "dyn"', ROBOT, `define robot.rob { ${value} }`, ...scene("it")]);
     const { program } = compileScript(text, { files: [...scriptFiles({ [MAIN_URI]: text }), SKY_FILE] as never });
     expect(errorsOf(program)).toEqual([]);
     expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([]);
-    expect(program.chunks).toBeDefined();
+    expect(startingValue(program)).toEqual({ slot: SKY, ...beside });
   });
+
+  test.each([false, true])("is kept beside an operator with the built-ins seeded: %s", (seedBuiltinsIntoStory) => {
+    const text = script([ROBOT, "define robot.rob { n = { slot = image.sky, count = 1 + 2 } }", ...scene("it")]);
+    const { program } = compileScript(text, { seedBuiltinsIntoStory });
+    expect(errorsOf(program)).toEqual([]);
+    expect(startingValue(program)).toEqual({ slot: SKY, count: 3 });
+  });
+
+  test.each(["n = { slot = image.sky, count = 3 }", "n = { slot = image.sky }"])(
+    "is kept in `%s` beside a store that takes the name of its built-in kind",
+    (value) => {
+      const text = script(["store image = { sky = 1 }", ROBOT, `define robot.rob { ${value} }`, ...scene("it")]);
+      const { program } = compileScript(text, { files: [...scriptFiles({ [MAIN_URI]: text }), SKY_FILE] as never });
+      expect(errorsOf(program)).toEqual([
+        [0, "Duplicate identifier `image`. A builtin define named `image` already exists"],
+      ]);
+      expect(program.context!["robot"]!["rob"].n.slot).toEqual(SKY);
+      expect(program.chunks!.tables!.structDefinitions["robot"]!["rob"].n.slot).toEqual(SKY);
+    },
+  );
 
   shows([
     [
@@ -104,12 +134,29 @@ describe("a reference to another definition in a table", () => {
       NAMED,
       "pet cat",
     ],
+    [
+      "is kept when it names a file by the name of a field its kind has",
+      ["define audio { loop = 1 }"],
+      "n = { slot = audio.loop, count = 1 + 2 }",
+      NAMED,
+      "audio loop",
+    ],
+    [
+      "is kept when it names a built-in definition of a kind the script changes",
+      ["define color { note = 3 }"],
+      "n = { slot = color.red, note = color.note }",
+      `${NAMED} {robot.rob.n.note}`,
+      "color red 3",
+    ],
   ]);
 
-  test("warns once on a name nothing declares", () => {
-    const { program } = compileScript(script([ROBOT, "define robot.rob { n = { slot = foo.bar, count = 1 + 2 } }"]));
+  test.each([
+    ["at the top level", [ROBOT, "define robot.rob { n = { slot = foo.bar, count = 1 + 2 } }"], 1],
+    ["beside a function's local", [ROBOT, "function make(own)", "define robot.rob { n = { own = own, slot = foo.bar } }", "end"], 2],
+  ] as const)("warns once on a name nothing declares %s", (_place, lines, at) => {
+    const { program } = compileScript(script(lines));
     expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([
-      [1, "Cannot find item or path named `foo.bar`"],
+      [at, "Cannot find item or path named `foo.bar`"],
     ]);
   });
 });
@@ -125,8 +172,18 @@ describe("a dotted name whose first word is a global of the script", () => {
     ["reads a constant's field", ["const cfg = { size = 7 }"], "n = { size = cfg.size }", "{robot.rob.n.size}", "7"],
     ["reads the globals table", BEFORE, "n = { size = _G.v, count = 1 + 2 }", "{robot.rob.n.size}", "4"],
     ["reads a field of a definition", BEFORE, "n = { size = settings.size, count = 1 + 2 }", "{robot.rob.n.size}", "5"],
+    ["reads a field of a built-in definition the script writes", ["define game { lives = 3 }"], "n = { size = game.lives, count = 1 + 2 }", "{robot.rob.n.size}", "3"],
+    ["reads nothing from a misspelt name of the script's own kind", ["define pet { }", "define pet.cat { }"], "n = { slot = pet.cta, count = 3 }", "{tostring(robot.rob.n.slot)} {robot.rob.n.count}", "nil 3"],
+    ["reads nothing from it beside an operator", ["define pet { }", "define pet.cat { }"], "n = { slot = pet.cta, count = 1 + 2 }", "{tostring(robot.rob.n.slot)} {robot.rob.n.count}", "nil 3"],
     ["reads a library's function", BEFORE, "n = { f = math.floor, count = 1 + 2 }", "{robot.rob.n.f(2.5)}", "2"],
   ]);
+
+  test.each([false, true])("reads a field of a built-in definition the script writes, with the built-ins seeded: %s", (seedBuiltinsIntoStory) => {
+    const lines = ["define game { lives = 3 }", ROBOT, "define robot.rob { n = { slot = game.lives, more = game.loading } }", ...scene("it")];
+    const { program } = compileScript(script(lines), { seedBuiltinsIntoStory });
+    expect(errorsOf(program)).toEqual([]);
+    expect(startingValue(program)).toEqual({ slot: 3, more: { $type: "game", $name: "loading" } });
+  });
 
   test("is not published as a reference", () => {
     const lines = (value: string) => [...BEFORE, ROBOT, `define robot.rob { ${value} }`];
@@ -165,6 +222,34 @@ describe("a dotted name whose first word is a global of the script", () => {
     expect(n).toEqual({ slot: SKY, ...(entry === "c = 3" ? { c: 3 } : {}) });
     expect(play(lines, context)).toEqual(got(`2 sky 7 3 ${shown}`));
   });
+});
+
+test("a field a definition gains as the story plays is read beside an operator", (context) => {
+  const lines = [
+    "define settings { other = 1 }",
+    ROBOT,
+    "function make(own)",
+    "  define robot.rob { n = { own = own, size = settings.size, more = settings.size + 1 } }",
+    "end",
+    "scene start",
+    "  & settings.size = 5",
+    "  & make(2)",
+    "  Got {robot.rob.n.own} {robot.rob.n.size} {robot.rob.n.more}.",
+    "end",
+  ];
+  compile(lines);
+  expect(play(lines, context)).toEqual(got("2 5 6"));
+});
+
+test("a definition starts without a global's field its line has not read yet", () => {
+  const program = compile([
+    "store cfg = { size = 7 }",
+    ROBOT,
+    "function make(own)",
+    "  define robot.rob { n = { own = own, slot = image.sky, size = cfg.size } }",
+    "end",
+  ]);
+  expect(startingValue(program)).toEqual({ slot: SKY });
 });
 
 describe("a library constant in a definition or a store", () => {
@@ -233,11 +318,18 @@ describe("what an edit elsewhere in the script changes", () => {
     expect(edit(added, "")).toEqual(first);
   });
 
-  test("follows a definition gaining and losing the field", () => {
-    const base = script([...BODY, "define cfg {", "  other = 1", "}"]);
+  test("follows a changed built-in definition gaining and losing the field", () => {
+    const base = script([
+      ROBOT,
+      "define robot.rob { n = { slot = image.sky, size = game.size } }",
+      ...scene("it"),
+      "define game {",
+      "  other = 1",
+      "}",
+    ]);
     const session = programCompiler({ [MAIN_URI]: base });
     const first = view(session.compile());
-    const line = BODY.length + 1;
+    const line = base.split("\n").indexOf("  other = 1");
     const rename = (version: number, before: string, text: string) => {
       session.compiler.updateDocument({
         textDocument: { uri: MAIN_URI, version },

@@ -110,14 +110,8 @@ export class StructPropertyDefinition extends ParsedObject {
       if (expression.path === null) {
         return fail("Property reference is invalid.");
       }
-      if (expression.path.length === 1) {
+      if (expression.path.length <= 2) {
         return undefined;
-      }
-      if (expression.path.length === 2) {
-        return {
-          $type: expression.path[0] || "",
-          $name: expression.path[1] || "",
-        };
       }
       if (expression.path.length > 2) {
         return fail("Property cannot reference another property.");
