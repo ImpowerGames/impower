@@ -601,6 +601,7 @@ define gadget.phone {
   declaration in a definition file; here it is read only before a property of a
   `define` body or block, in front of `store`, `const` and the other modifiers. A
   property, a method or a value named `declare` keeps its name.
+- `...: Type` gives the type of the values of the level it opens.
 - `...` on its own opens the level it is written in, so any property may be added
   there. A `...` in a function's parameters or body is Luau's vararg.
 

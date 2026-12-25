@@ -4,7 +4,7 @@ import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
 import { TYPECHECK_MODE_NAMES } from "../../types/typecheckModes";
 import { startsFrontMatterField } from "../../syntax/frontMatterSyntax";
-import { defineMemberContent, defineKindNode } from "../../syntax/defineSyntax";
+import { defineMemberContent, defineKindNode, propertyAssignment } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {
   value: string;
@@ -64,7 +64,7 @@ function writtenMode(define: SyntaxNodeLike, read: Read): TypecheckSetting | und
   for (let property = members?.firstChild ?? null; property; property = property.nextSibling) {
     if (property.name !== "LuauPropertyDefinition") continue;
     const variable = descendant(property, "LuauVariableName");
-    const assignment = descendant(property, "LuauAssignmentOperation");
+    const assignment = propertyAssignment(property);
     if (!variable || !assignment || read(variable.from, variable.to) !== "mode") continue;
     const operator = descendant(assignment, "LuauAssignmentOperator");
     return trimmed(read, operator ? operator.to : assignment.from, assignment.to);

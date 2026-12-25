@@ -1,6 +1,6 @@
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { lintComments } from "../luau/Linter";
-import type { Position } from "../luau/Location";
+import { type Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
 
@@ -32,11 +32,21 @@ export function inDocumentLines(unit: LuauUnit, message: string): string {
   return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
 }
 
+export function reportsAt({ reportedIn }: Pick<LuauUnit, "reportedIn">, { line, column }: Pick<Position, "line" | "column">): boolean {
+  return !reportedIn || isWithin(reportedIn, line, column);
+}
+
+function isWithin(spans: readonly Location[], line: number, column: number): boolean {
+  const at = new Position(line, column);
+  return spans.some(({ begin, end }) => begin.le(at) && end.ge(at));
+}
+
 export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Set<string>();
 
   add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
+    if (!reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column)) return;
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
