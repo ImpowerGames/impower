@@ -32,6 +32,9 @@ window.matchMedia = (query: string) =>
   disconnect() {}
 };
 
+const { default: workspace } = await import(
+  "../../src/modules/spark-editor/workspace/WorkspaceStore"
+);
 const { default: workspaceSettings } = await import(
   "../../src/modules/spark-editor/workspace/settings/WorkspaceSettings"
 );
@@ -55,6 +58,7 @@ type PreferenceKey = keyof typeof PREFERENCES_SCHEMA;
 
 const ALL_KEYS = Object.keys(PREFERENCES_SCHEMA) as PreferenceKey[];
 
+const initial = structuredClone(workspace.current);
 let host: HTMLDivElement | undefined;
 
 const settle = (ms = 0) =>
@@ -70,12 +74,10 @@ const setReducedMotion = (matches: boolean) =>
     );
   });
 
-const openAudioMenu = async () => {
+const openSettingsMenu = async () => {
   host = document.body.appendChild(document.createElement("div"));
   await act(async () => render(h(PreviewTopBar, {}), host!));
-  const trigger = Array.from(host.querySelectorAll("button")).find(
-    (button) => button.textContent === "Audio",
-  )!;
+  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Preview settings"]')!;
   trigger.focus();
   await act(async () => {
     trigger.dispatchEvent(
@@ -84,14 +86,15 @@ const openAudioMenu = async () => {
   });
   await settle(50);
   const menu = document.querySelector<HTMLElement>('[role="menu"]');
-  expect(menu, "the open Audio menu").not.toBeNull();
+  expect(menu, "the open Preview settings menu").not.toBeNull();
   return menu!;
 };
 
 const menuItems = (menu: HTMLElement) =>
   Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')).map(
     (item) => ({
-      name: item.textContent?.trim() ?? "",
+      name: item.querySelector("strong")?.textContent ?? "",
+      detail: item.querySelector("small")?.textContent ?? "",
       checked: item.getAttribute("aria-checked") === "true",
       disabled: item.hasAttribute("data-disabled"),
       element: item,
@@ -100,6 +103,19 @@ const menuItems = (menu: HTMLElement) =>
 
 const menuItem = (menu: HTMLElement, name: string) =>
   menuItems(menu).find((item) => item.name === name)!;
+
+const setRunning = (running: boolean) => {
+  workspace.current = {
+    ...workspace.current,
+    preview: {
+      ...workspace.current.preview,
+      modes: {
+        ...workspace.current.preview.modes,
+        game: { ...workspace.current.preview.modes.game, running },
+      },
+    },
+  };
+};
 
 const mountPreviewSection = async () => {
   const section = SETTINGS_SCOPES.flatMap((scope) => [...scope.sections]).find(
@@ -121,6 +137,7 @@ const switchState = (key: string) => ({
 
 beforeEach(async () => {
   localStorage.clear();
+  workspace.current = structuredClone(initial);
   workspaceSettings.resetPreferences(ALL_KEYS);
   workspaceSettings.setPreference("previewMode", "game");
   await setReducedMotion(false);
@@ -139,6 +156,35 @@ afterEach(async () => {
 
 const DETAIL = "Beats played in the preview play their sound, as Play From Here would.";
 
+const AUDIO_ROWS = [
+  ["previewPlayAudio", "Play beat audio"],
+  ["previewPlayInspectorAudio", "Play inspector audio"],
+] as const;
+
+const MENU_ROWS = {
+  game: [
+    "Game preview follows cursor",
+    "Auto-play beats",
+    "Play beat audio",
+    "Play inspector audio",
+    "Show idle animations",
+    "Color typing pauses",
+  ],
+  textstream: [
+    "Game preview follows cursor",
+    "Auto-play beats",
+    "Play beat audio",
+    "Play inspector audio",
+  ],
+  screenplay: [
+    "Sync screenplay and editor scroll position",
+    "Screenplay paper matches my theme",
+    "Screenplay paper texture",
+  ],
+} as const;
+
+const MODES = ["game", "textstream", "screenplay"] as const;
+
 describe("the Play audio preference (#2258)", () => {
   it("is off by default, a per-user preference", () => {
     expect(PREFERENCES_SCHEMA.previewPlayAudio.default).toBe(false);
@@ -146,10 +192,10 @@ describe("the Play audio preference (#2258)", () => {
   });
 
   it.each(["game", "textstream"] as const)(
-    "exposes independent beat and synth audition switches in the %s Audio menu",
+    "exposes independent beat and synth audition switches in the %s Preview settings menu, which stays open",
     async (mode) => {
       workspaceSettings.setPreference("previewMode", mode);
-      const menu = await openAudioMenu();
+      const menu = await openSettingsMenu();
       const item = menuItem(menu, "Play beat audio");
       expect(item).toMatchObject({ checked: false, disabled: false });
       expect(menuItem(menu, "Play inspector audio")).toMatchObject({ checked: true, disabled: false });
@@ -162,18 +208,68 @@ describe("the Play audio preference (#2258)", () => {
         await act(async () => menuItem(menu, label).element.click());
         expect(workspaceSettings.preferences.value.previewPlayAudio).toBe(beat);
         expect(workspaceSettings.preferences.value.previewPlayInspectorAudio).toBe(inspector);
+        await settle(20);
+        expect(document.querySelector('[role="menu"]')).toBe(menu);
+        expect(menuItem(menu, "Play beat audio").checked).toBe(beat);
+        expect(menuItem(menu, "Play inspector audio").checked).toBe(inspector);
       }
       expect(workspaceSettings.preferences.value.previewAutoPlayBeats).toBe(false);
     },
   );
 
+  it.each(MODES.flatMap((mode) => [false, true].map((running) => ({ mode, running }))))(
+    "lists the $mode Preview settings rows in order with running $running",
+    async ({ mode, running }) => {
+      workspaceSettings.setPreference("previewMode", mode);
+      setRunning(running);
+      const menu = await openSettingsMenu();
+      expect(host!.querySelector(`[aria-label="${running ? "Stop" : "Play From Here"}"]`)).not.toBeNull();
+      expect(menuItems(menu).map((item) => item.name)).toEqual(MENU_ROWS[mode]);
+    },
+  );
+
+  it.each(MODES)("has no Audio button in the stopped %s bar", async (mode) => {
+    workspaceSettings.setPreference("previewMode", mode);
+    host = document.body.appendChild(document.createElement("div"));
+    await act(async () => render(h(PreviewTopBar, {}), host!));
+    const names = Array.from(host.querySelectorAll("button")).map(
+      (button) => button.getAttribute("aria-label") ?? button.textContent,
+    );
+    expect(names).toContain("Preview settings");
+    expect(names).not.toContain("Audio");
+  });
+
+  it.each(AUDIO_ROWS)("shows %s as Settings, Preview does, and each follows the other", async (key, name) => {
+    const menu = await openSettingsMenu();
+    const bar = host!;
+    await mountPreviewSection();
+    try {
+      const { detail } = menuItem(menu, name);
+      expect(detail).not.toBe("");
+      expect(host!.querySelector(`#preview-${key}-name`)?.textContent).toBe(name);
+      expect(host!.querySelector(`#preview-${key}-detail`)?.textContent).toBe(detail);
+      const before = switchState(key).checked;
+      expect(menuItem(menu, name).checked).toBe(before);
+      await act(async () => menuItem(menu, name).element.click());
+      expect(switchState(key).checked).toBe(!before);
+      await act(async () => switchOf(key).click());
+      expect(menuItem(menu, name).checked).toBe(before);
+    } finally {
+      await act(async () => render(null, bar));
+    }
+  });
+
   it("stays enabled under reduced motion and while Auto-play beats is on", async () => {
     workspaceSettings.setPreference("previewAutoPlayBeats", true);
-    const menu = await openAudioMenu();
-    expect(menuItem(menu, "Play beat audio")).toMatchObject({ checked: false, disabled: false });
+    const menu = await openSettingsMenu();
+    const expectEnabled = () => {
+      expect(menuItem(menu, "Play beat audio")).toMatchObject({ checked: false, disabled: false });
+      expect(menuItem(menu, "Play inspector audio")).toMatchObject({ checked: true, disabled: false });
+    };
+    expectEnabled();
     await setReducedMotion(true);
     await settle(20);
-    expect(menuItem(menu, "Play beat audio")).toMatchObject({ checked: false, disabled: false });
+    expectEnabled();
   });
 
   it("is the same row in the Settings page's Preview section, directly under Auto-play beats", async () => {
