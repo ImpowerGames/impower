@@ -1,0 +1,450 @@
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import { SUPERSEDED } from "../../../core/classes/Connection";
+import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
+import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
+import type { Element } from "../classes/helpers/Element";
+import { EndLeaveMessage } from "../classes/messages/EndLeaveMessage";
+import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
+import type { WriteImageParams } from "../classes/messages/WriteImageMessage";
+import type { ElementTree } from "../tree/ElementTree";
+import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
+import { startHeld } from "../utils/heldStart";
+import { begin, endingAlone, leavesInTurn, removesInTurn, sparing, swapsAfterLeave } from "../utils/togetherMotions";
+import type { BeatMotionComposer, BeatMotionPort } from "./BeatMotionPort";
+import type { BeatWait } from "./Composition";
+
+interface BeatPicture {
+  elements: Element[];
+  write: RequestMessage<string, WriteImageParams>;
+}
+
+const moved = (result: unknown): boolean =>
+  result instanceof Set
+    ? result.size > 0
+    : Array.isArray(result)
+      ? result.length > 0
+      : false;
+
+export class BeatMotions {
+  protected _beat?: BeatWait;
+
+  protected _lineClock?: { time: number; hold: number };
+
+  protected _settlingMotion = false;
+
+  protected _beatPictures?: BeatPicture[];
+
+  protected _collectingBeatPictures = false;
+
+  constructor(
+    protected readonly _composer: BeatMotionComposer,
+    protected readonly _tree: Pick<ElementTree, "attached">,
+    protected readonly _port: BeatMotionPort,
+  ) {}
+
+  get beat(): BeatWait | undefined {
+    return this._beat;
+  }
+
+  get settling(): boolean {
+    return this._settlingMotion;
+  }
+
+  get collectingPictures(): boolean {
+    return this._collectingBeatPictures;
+  }
+
+  beginBeat(time: number, number = this._composer.startBeat(), wordsAfter = 0): Promise<number | null> | undefined {
+    this.abandonBeat();
+    const hold = wordsAfter * 1000;
+    this._lineClock = { time, hold };
+    this._beatPictures = [];
+    this._collectingBeatPictures = true;
+    if (!this._port.context()?.system?.composeBeats || !this._port.moving()) {
+      return undefined;
+    }
+    return new Promise<number | null>((resolve) => {
+      let settle = () => {};
+      const settling = new Promise<void>((done) => {
+        settle = done;
+      });
+      this._beat = {
+        time,
+        hold,
+        lag: this._port.settledStoryLag(),
+        number,
+        presenting: true,
+        held: [],
+        motions: [],
+        settling,
+        settle,
+        resolve,
+      };
+    });
+  }
+
+  closeBeat(): void {
+    this._collectingBeatPictures = false;
+    const beat = this._beat;
+    if (beat) {
+      beat.presenting = false;
+    }
+    if (beat && !beat.composition) {
+      this.startWords(beat, beat.time + beat.hold);
+    }
+  }
+
+  wordsTime<T extends number | undefined>(time: T, target = ""): T | number {
+    const clock = this._lineClock;
+    return time != null && time === clock?.time && !this.isCueText(target) ? time + clock.hold : time;
+  }
+
+  resumeTime(presented: { time?: number; cueTime?: number; lag?: number }, fresh: boolean, target = ""): number | undefined {
+    const cue = this.isCueText(target) ? presented.cueTime : undefined;
+    const time = cue ?? this.wordsTime(presented.time, target);
+    return fresh ? time : this.replayTime({ time, lag: presented.lag });
+  }
+
+  replayTime(presented: { time?: number; lag?: number }): number | undefined {
+    return presented.time == null
+      ? undefined
+      : presented.time + (this._port.storyLag() - (presented.lag ?? 0));
+  }
+
+  startMotions(beat: BeatWait): void {
+    if (this._port.transitionsLayout()) {
+      this.ownLayoutMotion(beat, "leave");
+    }
+    if (!beat.motions.some(leavesInTurn)) {
+      this.startPhase(beat, beat.motions.some((m) => m.phase === "move") ? "move" : "arrive");
+    }
+  }
+
+  beatSent(beat: BeatWait, waits: boolean): void {
+    if (waits) {
+      void this.playOut(beat);
+    } else {
+      this.startWords(beat, beat.time + beat.hold);
+    }
+  }
+
+  leaveHidden(beat: BeatWait, together = false): Element[] {
+    return [
+      ...new Set(beat.motions.flatMap((m) => (leavesInTurn(m) || (together && m.together) ? (m.hides ?? []) : []))),
+    ];
+  }
+
+  stage(elements: Element[]): void {
+    const beat = this._composer.composingBeat();
+    for (const element of beat ? elements : []) {
+      (beat!.staged ??= new WeakSet()).add(element);
+    }
+  }
+
+  own(beat: BeatWait, motion: OwnedMotion): void {
+    const alone = motion.phase === "leave" && (motion.together || beat.leavePlayed || beat.swapping);
+    const owned = alone ? endingAlone(motion) : motion;
+    beat.motions.push(owned);
+    if (!this._composer.startWithLine(beat, owned) && (owned.together || owned.phase === "leave")) {
+      begin(owned);
+    }
+  }
+
+  moveLayout(): Promise<unknown> {
+    this._composer.flush();
+    return this._port.emitSettled(LayoutMotionMessage.type.request({}));
+  }
+
+  leavesEnded(beat: BeatWait, waited = new Set<OwnedMotion>(), late = true): Promise<void> | undefined {
+    const pending = () => {
+      const found = beat.motions.filter(
+        (motion) =>
+          motion.phase === "leave" && !motion.resumes && !motion.together && (late || !motion.late) && motion.started && !waited.has(motion),
+      );
+      for (const motion of found) {
+        waited.add(motion);
+      }
+      return found;
+    };
+    const first = pending();
+    if (first.length === 0) {
+      return undefined;
+    }
+    return (async () => {
+      for (let leaving = first; leaving.length > 0; leaving = pending()) {
+        const settled = await Promise.race([
+          Promise.allSettled(leaving.map((motion) => motion.started)).then(() => false),
+          beat.settling.then(() => true),
+        ]);
+        if (settled) {
+          return;
+        }
+      }
+    })();
+  }
+
+  afterLeave(work: () => void): void {
+    const beat = this._beat;
+    if (beat?.swapping && !beat.leavePlayed) {
+      (beat.afterLeave ??= []).push(work);
+    } else {
+      work();
+    }
+  }
+
+  endLeave(beat = this._beat): boolean {
+    if (!beat?.swapping || beat.leavePlayed) {
+      return false;
+    }
+    if (beat.cut) {
+      return true;
+    }
+    beat.cut = true;
+    if (beat.swapSent) {
+      this._port.wire.send(EndLeaveMessage.type.notification({}));
+    } else {
+      beat.cutPending = true;
+    }
+    return true;
+  }
+
+  settleBeat(beat = this._beat): void {
+    if (beat && this._beat === beat) {
+      this.whileSettling(() => {
+        beat.settle();
+        this.endBeat(beat, null);
+        for (const motion of beat.motions) {
+          motion.settle();
+        }
+        this.endLeave(beat);
+        this.runAfterLeave(beat);
+      });
+    }
+  }
+
+  whileSettling(work: () => void): void {
+    const settling = this._settlingMotion;
+    this._settlingMotion = true;
+    try {
+      work();
+    } finally {
+      this._settlingMotion = settling;
+    }
+  }
+
+  notePicture(elements: Element[], write: () => BeatPicture["write"]): void {
+    this._beatPictures?.push({ elements, write: write() });
+  }
+
+  settleBeatPictures(): void {
+    const pictures = (this._beatPictures ?? [])
+      .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => this._tree.attached(el)) }))
+      .filter((picture) => picture.elements.length > 0);
+    this._beatPictures = undefined;
+    if (pictures.length === 0) {
+      return;
+    }
+    const settled = new Set(pictures.flatMap((picture) => picture.elements));
+    this._port.dropExits((element) => settled.has(element));
+    this._composer.flush();
+    for (const { elements, write } of pictures) {
+      void this._port.emitSettled({ ...write, params: { ...write.params, elements: elements.map((el) => el.id) } });
+    }
+  }
+
+  supersedeBeatPictures(elements: Element[]): void {
+    if (this._beatPictures && elements.length > 0) {
+      this._beatPictures = this._beatPictures
+        .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => !elements.includes(el)) }))
+        .filter((picture) => picture.elements.length > 0);
+    }
+  }
+
+  protected isCueText(target = ""): boolean {
+    return isSpeakerTarget(target, this._port.context()?.config?.["interpreter"]?.fallbacks?.text_cue);
+  }
+
+  protected startWords(beat: BeatWait, time: number, line = time - beat.hold): void {
+    if (time !== beat.time) {
+      this._port.retimeWords(beat, { time: this.replayTime(beat)!, line, words: time });
+    }
+    this.endBeat(beat, time);
+  }
+
+  protected endBeat(beat: BeatWait, time: number | null): void {
+    if (this._beat === beat) {
+      this._beat = undefined;
+    }
+    beat.resolve(time);
+  }
+
+  protected ownLayoutMotion(beat: BeatWait, phase: MotionPhase): void {
+    this.own(beat, {
+      phase,
+      ahead: true,
+      start: () => this.moveLayout(),
+      finish: () => {},
+      settle: () => {
+        this._composer.flush();
+        void this._port.emitSettled(LayoutMotionMessage.type.request({ settle: true }));
+      },
+    });
+  }
+
+  protected startPhase(beat: BeatWait, phase: MotionPhase): OwnedMotion[] {
+    if (phase === "arrive") {
+      beat.arriving = true;
+    }
+    const due = beat.motions.filter((m) => (phase === "leave" ? leavesInTurn(m) : m.phase === phase));
+    for (const motion of due) {
+      motion.started ??= motion.start();
+    }
+    return due;
+  }
+
+  protected runAfterLeave(beat: BeatWait): void {
+    for (const work of beat.afterLeave?.splice(0) ?? []) {
+      work();
+    }
+  }
+
+  protected abandonBeat(beat = this._beat): void {
+    if (beat && this._beat === beat) {
+      this.endBeat(beat, null);
+      for (const motion of beat.motions) {
+        if (motion.started) {
+          void motion.started.then(() => motion.finish());
+        } else {
+          motion.settle();
+        }
+      }
+      if (beat.afterLeave?.length) {
+        void Promise.allSettled(
+          beat.motions.filter((m) => m.phase === "leave" && m.started && !m.together).map((m) => m.started),
+        ).then(() => this.runAfterLeave(beat));
+      }
+    }
+  }
+
+  protected dropHeld(beat: BeatWait): void {
+    for (const message of beat.held) {
+      if ((message as { params?: WriteImageParams }).params?.reportsExit) {
+        this._port.wire.cancel((message as RequestMessage).id, {
+          code: SUPERSEDED,
+          message: "the beat that held it was settled",
+        });
+      }
+    }
+  }
+
+  protected async playOut(beat: BeatWait): Promise<void> {
+    let anyMoved = false;
+    const left = new Set<OwnedMotion>();
+    const play = async (phase: MotionPhase) => {
+      const due = this.startPhase(beat, phase);
+      if (phase === "leave") {
+        for (const motion of due) {
+          left.add(motion);
+        }
+      }
+      const results = await Promise.all(due.map((m) => m.started));
+      if (this._beat !== beat) {
+        this.dropHeld(beat);
+        return false;
+      }
+      anyMoved = anyMoved || results.some(moved);
+      if (phase !== "leave") {
+        for (const motion of due) {
+          motion.finish();
+        }
+      }
+      return true;
+    };
+    const removes = beat.motions.some(removesInTurn);
+    const swaps = swapsAfterLeave(beat.motions);
+    if (swaps) {
+      beat.swapping = true;
+      this.composeRemovals(beat, true);
+    }
+    if (!(await play("leave"))) {
+      return;
+    }
+    beat.leavePlayed = true;
+    this.runAfterLeave(beat);
+    if (removes && !swaps) {
+      this.composeRemovals(beat, false);
+    }
+    if ((removes || beat.motions.some((m) => m.phase === "move")) && !(await play("move"))) {
+      return;
+    }
+    const leaving = this.leavesEnded(beat, left);
+    if (leaving) {
+      await leaving;
+      if (this._beat !== beat) {
+        this.dropHeld(beat);
+        return;
+      }
+    }
+    for (let joins = beat.joins?.splice(0) ?? []; joins.length > 0; joins = beat.joins?.splice(0) ?? []) {
+      await Promise.race([Promise.all(joins), beat.settling]);
+      if (this._beat !== beat) {
+        this.dropHeld(beat);
+        return;
+      }
+    }
+    if (!(await play("arrive"))) {
+      return;
+    }
+    this.releaseHeld(beat, anyMoved ? this.leadTime() : beat.time);
+  }
+
+  protected releaseHeld(beat: BeatWait, time: number): void {
+    const planned = this.replayTime(beat)!;
+    const words = beat.hold > 0 ? Math.max(time, planned + beat.hold) : time;
+    startHeld(beat.held, beat, { time: planned, line: time, words });
+    this.startWords(beat, words, beat.hold > 0 ? time : words);
+    if (beat.held.length > 0) {
+      this._composer.sendBatch({ messages: sparing(beat.held, this._port.retiring()), time }, beat.number);
+    }
+  }
+
+  protected leadTime(): number {
+    return this._port.context()!.system.now() + BEAT_LEAD_MS;
+  }
+
+  protected composeRemovals(beat: BeatWait, swap: boolean): void {
+    const after = this.leaveHidden(beat).map((el) => el.id);
+    const composed = this._composer.begin("beat", beat.number);
+    this._composer.whileRemoving(() => {
+      for (const motion of beat.motions) {
+        if (motion.phase === "leave" && !motion.late) {
+          motion.finish();
+        }
+      }
+    });
+    if (this._port.transitionsLayout()) {
+      this.ownLayoutMotion(beat, "move");
+    }
+    if (swap || this._port.transitionsLayout() || Boolean(beat.entering?.length)) {
+      this.startPhase(beat, "move");
+    }
+    if (this._composer.registerBends(beat, "move", composed)) {
+      this.startPhase(beat, "move");
+    }
+    if (swap) {
+      this._composer.afterSent(() => {
+        beat.swapSent = true;
+        if (beat.cutPending) {
+          beat.cutPending = false;
+          this._port.wire.send(EndLeaveMessage.type.notification({}));
+        }
+      });
+    }
+    if (composed) {
+      void this._composer.end({
+        time: this.leadTime(),
+        ...(swap ? { swap, after } : {}),
+      });
+    }
+  }
+}

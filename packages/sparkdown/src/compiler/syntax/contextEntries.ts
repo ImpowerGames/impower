@@ -270,6 +270,10 @@ export class ContextVariable {
   constructor(readonly name: string) {}
 }
 
+export class UnreadValue {}
+
+export const UNREAD_VALUE = new UnreadValue();
+
 export class ResolvedContextValue {
   constructor(
     readonly value: unknown,
@@ -284,7 +288,9 @@ function copyAsRead(value: unknown, conditions: ResolvedContextValue[]): unknown
     conditions.push(value);
     return value.value;
   }
-  if (!value || typeof value !== "object" || value instanceof ContextVariable) return value;
+  if (!value || typeof value !== "object" || value instanceof ContextVariable || value instanceof UnreadValue) {
+    return value;
+  }
   const found = conditions.length;
   if (Array.isArray(value)) {
     const items = value.map((item) => copyAsRead(item, conditions));
@@ -308,6 +314,7 @@ export function withReadValues<T extends object>(value: T): T {
 export function resolveContextVariables(value: unknown, lookup: VariableLookup, unread: Record<string, unknown> = {}): unknown {
   if (value instanceof ContextVariable) return lookup(value.name) ?? undefined;
   if (value instanceof ResolvedContextValue) return value.isRead() ? value.value : undefined;
+  if (value instanceof UnreadValue) return undefined;
   if (Array.isArray(value)) {
     const items = value.map((item) => resolveContextVariables(item, lookup));
     return items.includes(undefined) ? undefined : items;
@@ -328,7 +335,9 @@ const holdingVariables = new WeakMap<object, boolean>();
 
 export function holdsContextVariable(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
-  if (value instanceof ContextVariable || value instanceof ResolvedContextValue) return true;
+  if (value instanceof ContextVariable || value instanceof ResolvedContextValue || value instanceof UnreadValue) {
+    return true;
+  }
   let holds = holdingVariables.get(value);
   if (holds === undefined) {
     holds = Object.values(value).some(holdsContextVariable);
