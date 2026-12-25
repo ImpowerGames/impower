@@ -59,7 +59,7 @@ async function integrated(
   const text = `---\ntypecheck: ${mode}\n---\n${luau}`;
   const state = analyzedState(newCompiler({ [URI]: text }), [URI]);
   const analysis = await newAnalysis();
-  const result = await analysis.check(state.documents, state.names, DEADLINE);
+  const result = await analysis.check(state.documents, state.names, DEADLINE, undefined, state.definitionNames);
   if (result.status !== "ok")
     throw new Error(`${result.status} ${result.message ?? ""}`);
   const [document] = result.documents;

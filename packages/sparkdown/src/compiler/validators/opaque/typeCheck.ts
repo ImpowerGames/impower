@@ -47,6 +47,7 @@ export interface TypeCheckRequest {
   program: string;
   documents: AnalysisDocumentInput[];
   globalNames: string[];
+  definitionNames: string[];
   definitions: ProgramDefinitions;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
 }
@@ -74,14 +75,16 @@ function assignedGlobals(host: TypeCheckHost, scripts: readonly string[]): strin
 export function typecheckGlobalNames(
   host: Pick<TypeCheckHost, "censusEntries" | "globalFunctionsOf">,
   program: SparkProgram,
-): string[] {
+): Pick<TypeCheckRequest, "globalNames" | "definitionNames"> {
   const names: string[] = [];
+  const definitions: string[] = [];
   for (const entry of host.censusEntries ?? []) {
-    names.push(entry.slice(entry.indexOf(":", entry.indexOf("|")) + 1));
+    const [declares, name] = entry.slice(entry.indexOf("|") + 1).split(":", 2) as [string, string];
+    (declares === "t" ? definitions : names).push(name);
   }
   for (const [type, structs] of Object.entries(program.context ?? {})) {
     names.push(type);
-    if (structs && typeof structs === "object") names.push(...Object.keys(structs));
+    if (structs && typeof structs === "object") definitions.push(...Object.keys(structs));
   }
   names.push(
     ...new Set(Object.keys(program.scripts).flatMap((uri) => host.globalFunctionsOf(uri))),
@@ -92,7 +95,7 @@ export function typecheckGlobalNames(
     ),
   );
   for (const key of STDLIB_SIGNATURES.keys()) names.push(key.split(".")[0]!);
-  return names.filter(isLuauName);
+  return { globalNames: names.filter(isLuauName), definitionNames: definitions.filter(isLuauName) };
 }
 
 function resolveProjectMode(
@@ -252,9 +255,9 @@ export function checkTypes(
     (scriptUri) => scriptUri !== host.preludeUri,
   );
   const projectMode = resolveProjectMode(host, program, userScripts, report);
-  const globalNames = typecheckGlobalNames(host, program);
+  const { globalNames, definitionNames } = typecheckGlobalNames(host, program);
   host.passWork.pass("typecheckGlobalNames", "keys").evaluated +=
-    globalNames.length;
+    globalNames.length + definitionNames.length;
   host.passWork.pass("validateTypes", "top-level nodes");
   const definitions = programDefinitions(program, host.definitions, assignedGlobals(host, userScripts));
   const request: TypeCheckRequest = {
@@ -263,6 +266,7 @@ export function checkTypes(
       (scriptUri) => documentInput(host, scriptUri, projectMode, definitions) ?? [],
     ),
     globalNames,
+    definitionNames,
     definitions,
     unresolved: new Map(
       userScripts.map((scriptUri) => [

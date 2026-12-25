@@ -42,7 +42,6 @@ const beatOf = (number: number, motions: OwnedMotion[] = []): BeatWait => ({
   hold: 0,
   lag: 0,
   number,
-  presenting: true,
   held: [],
   motions,
   settling: new Promise(() => {}),
@@ -69,7 +68,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
     beat: undefined as BeatWait | undefined,
     claims: new Map<string, number>(),
     settledClaims: new Map<string, number>(),
-    settling: { gone: [], hidden: [], entering: [] } as SettlingElements,
+    settling: { gone: [], hidden: [] } as SettlingElements,
     styled: [] as Element[],
     marks: 0,
     log: [] as string[],
@@ -438,17 +437,16 @@ describe("a beat whose elements move", () => {
     expect(t.now.log).toEqual(["bends 6 leave", "start 6", "sent 6 true"]);
   });
 
-  test("the batch says how the screen ends up, from what leaves, hides and enters", async () => {
+  test("the batch says how the screen ends up, from what leaves and hides", async () => {
     const t = moving([motion("leave")]);
     t.composer.noteBending([elementOf("box")]);
-    t.now.settling = { gone: [elementOf("old")], hidden: [elementOf("plate")], entering: [elementOf("new")] };
+    t.now.settling = { gone: [elementOf("old")], hidden: [elementOf("plate")] };
     t.now.settledClaims = new Map([["menu", 1]]);
     await t.composer.end();
     const { settledBy, settledPictures } = t.sent[0]!.params;
     expect(settledBy.map((m: Sent) => m.params)).toEqual([
       { element: "old", retired: true },
       { element: "plate", style: { display: "none" }, breakpoints: { sm: 400 } },
-      { element: "new", style: { display: null }, breakpoints: { sm: 400 } },
       { changes: { menu: 1 }, reset: true },
     ]);
     expect(names(settledPictures)).toEqual(["ui/write-image after box"]);

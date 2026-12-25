@@ -15,6 +15,7 @@ import { resolveAnimationTargets } from "../../../../spark-dom/src/utils/resolve
 import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenValue";
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
 import { STYLE_SCOPE, styleScopeOf } from "../utils/styleScopes";
+import { leaveToNext, takeOver } from "../utils/takeOver";
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import {
@@ -1413,7 +1414,9 @@ export default class UIManager extends Manager {
     this.endSpeech();
     this._layoutMotion.settle();
     this._presence.endAll();
+    this._leaving.removed.forEach((el) => this.removeElementById((el as any).__sdId));
     this._leaving.clear();
+    leaveToNext(this._elements.values());
     this._presenceRequests.hiding.clear();
     this._leaveCheck = undefined;
     this._leaveCut = false;
@@ -3884,6 +3887,7 @@ export default class UIManager extends Manager {
     this.holdFollowedPlaces();
     const starts = this.startsOf(ops, layouts);
     this._leaving.exclude(layouts);
+    this._leaving.pinResized();
     const moves = this._layoutMotion.play(layouts, starts);
     this._leaving.follow();
     return moves;
@@ -4693,6 +4697,7 @@ export default class UIManager extends Manager {
           applyAttribute(el, name, null);
         }
       }
+      takeOver(el, this);
       delete (el as any).__sdUpdatedAttrs;
       undoUpdatedStyle(el, params.style, (target, style) => this.updateStyle(target, style));
       const sig = createSignature(this._themeKey, params);
@@ -4902,7 +4907,7 @@ export default class UIManager extends Manager {
           }
         }
       }
-      await player.play();
+      await this.lifting([msg], () => player.play());
       for (const animation of played) {
         this.dropSettledAnimation(animation);
       }

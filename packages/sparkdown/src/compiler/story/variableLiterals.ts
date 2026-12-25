@@ -37,6 +37,9 @@ export {
 const DEFINE_CALL = "__defs";
 
 export function literalOfExpression(expression: Expression | null): VariableLiteral | null {
+  if ((expression instanceof NumberExpression || expression instanceof StringExpression) && expression.library?.hidden) {
+    return null;
+  }
   if (expression instanceof NumberExpression) return expression.value;
   if (expression instanceof StringExpression) {
     if (expression.content.length === 0) return "";

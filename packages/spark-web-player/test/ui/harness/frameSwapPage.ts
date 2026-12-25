@@ -74,7 +74,7 @@ function sample(): Sample {
     layouts: Array.from(box?.children ?? []).map((child) => {
       const el = child as HTMLElement;
       const style = getComputedStyle(el);
-      const letters = Array.from(el.querySelectorAll<HTMLElement>(".textletter"));
+      const letters = Array.from(el.querySelectorAll<HTMLElement>(".textletter")).filter((letter) => !letter.closest(".speakername"));
       return {
         name: el.className,
         presence: el.getAttribute("data-presence"),

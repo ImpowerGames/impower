@@ -9,7 +9,7 @@ import { StructDefinition } from "../../inkjs/compiler/Parser/ParsedHierarchy/St
 import { VariableAssignment as ParsedVariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import type { PassWork } from "../types/diagnosticTypes";
 import { isClosedFunctionFlow } from "../lower/weave/storyWeave";
-import { isRootDefine } from "./scopeDefineInstances";
+import { isRootDefine, isScopedDefine } from "./scopeDefineInstances";
 
 export type FlowRun = { flow: FlowBase; contentChunks: object[] };
 
@@ -131,8 +131,9 @@ export class FlowRunCache {
             n instanceof ParsedVariableAssignment
               ? n.variableName
               : n.identifier?.name;
-          if (globalName) {
-            declaredNames.push(`g:${globalName}`);
+          if (globalName && !isScopedDefine(n)) {
+            const declares = n instanceof StructDefinition ? "t" : "g";
+            declaredNames.push(`${declares}:${globalName}`);
           }
         }
         if (n.content) {

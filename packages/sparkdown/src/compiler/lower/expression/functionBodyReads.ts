@@ -1,5 +1,5 @@
 import { type SyntaxNode } from "@lezer/common";
-import type { FunctionReads, Reference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
+import type { FunctionReads, GivenCall, Reference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { isStoryNodeName } from "../../typecheck/bridge/LuauUnitNodes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { CHANGED_ARGUMENT, FIRST_ARGUMENT } from "../../../program/stdlib/changedArguments";
@@ -123,6 +123,13 @@ class BodyReader {
   private readonly _reassigned = new Set<AstLocal>();
   private _function: AstExprFunction | null = null;
   private _callee: AstExpr | null = null;
+  private readonly _calls: GivenCall[] = [];
+  private readonly _changedNames: string[] = [];
+  private readonly _changedTables: Reference[] = [];
+  private readonly _changedParameters: number[] = [];
+  private readonly _positionOf = new Map<AstLocal, number>();
+  private _changesAnyTable = false;
+  private _isUnread = false;
   private _namesAll = true;
 
   constructor(private readonly _parameters: ReadonlySet<string>) {
@@ -130,10 +137,24 @@ class BodyReader {
   }
 
   read(parameters: readonly AstLocal[], body: AstStatBlock): FunctionReads {
-    for (const parameter of parameters) this.declare(parameter);
+    parameters.forEach((parameter, position) => {
+      this._positionOf.set(parameter, position);
+      this.declare(parameter);
+    });
     this.noteReassigned(body);
     this.visit(body);
-    return { references: this._references, namesAll: this._namesAll };
+    return {
+      references: this._references,
+      changes: {
+        names: this._changedNames,
+        tables: this._changedTables,
+        parameters: this._changedParameters,
+        anyTableReached: this._changesAnyTable,
+      },
+      calls: this._calls,
+      isUnread: this._isUnread,
+      namesAll: this._namesAll,
+    };
   }
 
   private declare(local: AstLocal): void {
@@ -167,9 +188,11 @@ class BodyReader {
 
   private enter(node: AstNode): boolean {
     if (node instanceof AstType || node instanceof AstTypePack) return false;
-    if (node instanceof AstExpr) this._namesAll &&= node === this._callee || !CHANGED_ARGUMENT.has(calledName(node) ?? "");
+    if (node instanceof AstExpr && node !== this._callee && CHANGED_ARGUMENT.has(calledName(node) ?? "")) {
+      this.changeAnyTable();
+    }
     if (node instanceof AstExprGlobal) this.refer(node.name);
-    else if (node instanceof AstExprLocal) this._namesAll &&= this._functionOf.has(node.local);
+    else if (node instanceof AstExprLocal) this.requireRead(this._functionOf.has(node.local));
     else if (node instanceof AstExprIndexName) return this.enterMember(node);
     else if (node instanceof AstExprSparkdownNew) this.referToMade(node);
     else if (node instanceof AstExprCall) this.enterCall(node);
@@ -182,8 +205,53 @@ class BodyReader {
     else if (node instanceof AstStatRepeat) return this.enterRepeat(node);
     else if (node instanceof AstStatAssign) node.vars.forEach((target) => this.assign(target));
     else if (node instanceof AstStatCompoundAssign) this.assign(node.variable);
-    else this._namesAll &&= NAMED_NODES.some((named) => node instanceof named);
+    else this.requireRead(NAMED_NODES.some((named) => node instanceof named));
     return true;
+  }
+
+  private requireRead(isRead: boolean): void {
+    if (isRead) return;
+    this._isUnread = true;
+    this._namesAll = false;
+  }
+
+  private changeAnyTable(): void {
+    this._changesAnyTable = true;
+    this._namesAll = false;
+  }
+
+  private changeTable(written: AstExpr): void {
+    if (this.isOwnTable(written)) return;
+    const table = this.globalHolding(written);
+    if (!table) {
+      const parameter = this.parameterHolding(written);
+      if (parameter !== null) this._changedParameters.push(parameter);
+      return this.changeAnyTable();
+    }
+    this._changedTables.push(table);
+    this._namesAll = false;
+  }
+
+  private givenBy(argument: AstExpr): GivenCall["given"][number] {
+    const parameter = this.parameterHolding(argument);
+    return parameter !== null ? { parameter } : this.globalHolding(argument);
+  }
+
+  private parameterHolding(written: AstExpr): number | null {
+    const expr = ungrouped(written);
+    if (expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr) return this.parameterHolding(expr.expr);
+    if (!(expr instanceof AstExprLocal) || this._reassigned.has(expr.local)) return null;
+    return this._positionOf.get(expr.local) ?? null;
+  }
+
+  private globalHolding(written: AstExpr): Reference | null {
+    const expr = ungrouped(written);
+    if (expr instanceof AstExprGlobal) return this._parameters.has(expr.name) ? null : { name: expr.name };
+    if (expr instanceof AstExprIndexExpr) return this.globalHolding(expr.expr);
+    if (!(expr instanceof AstExprIndexName)) return null;
+    const base = ungrouped(expr.expr);
+    const held = this.globalHolding(base);
+    return held && base instanceof AstExprGlobal ? { name: held.name, member: expr.index } : held;
   }
 
   private refer(name: string, member?: string | null): void {
@@ -229,7 +297,12 @@ class BodyReader {
           ? method.expr
           : undefined;
     const isRandom = method?.op === ":" && method.index === DRAWS_RANDOM_NUMBER;
-    if (malformed || isRandom || (changed && !this.isOwnTable(changed))) this._namesAll = false;
+    this.requireRead(!malformed);
+    if (isRandom) this._namesAll = false;
+    if (changed) this.changeTable(changed);
+    if (callee instanceof AstExprGlobal && position === undefined) {
+      this._calls.push({ name: callee.name, given: args.map((argument) => this.givenBy(argument)) });
+    }
   }
 
   private enterFunction(node: AstExprFunction): boolean {
@@ -255,11 +328,16 @@ class BodyReader {
   private assign(written: AstExpr): void {
     const target = ungrouped(written);
     if (target instanceof AstExprIndexName || target instanceof AstExprIndexExpr) {
-      this._namesAll &&= this.isOwnTable(target.expr);
+      this.changeTable(target.expr);
     } else if (target instanceof AstExprLocal) {
       this._namesAll &&= this.isOwn(target.local);
+    } else if (!(target instanceof AstExprGlobal)) {
+      this.requireRead(false);
+    } else if (!this._parameters.has(target.name)) {
+      this._changedNames.push(target.name);
+      this._namesAll = false;
     } else {
-      this._namesAll &&= target instanceof AstExprGlobal && this._parameters.has(target.name) && this._function === null;
+      this._namesAll &&= this._function === null;
     }
   }
 
@@ -274,7 +352,13 @@ class BodyReader {
   }
 }
 
-const UNREAD: FunctionReads = { references: [], namesAll: false };
+const UNREAD: FunctionReads = {
+  references: [],
+  changes: { names: [], tables: [], parameters: [], anyTableReached: false },
+  calls: [],
+  isUnread: true,
+  namesAll: false,
+};
 
 export function functionBodyReads(
   node: SyntaxNode,
@@ -286,5 +370,5 @@ export function functionBodyReads(
 ): FunctionReads {
   if (!body) return UNREAD;
   const reads = new BodyReader(new Set(parameterNames)).read(parameters, body);
-  return holdsStorySyntax(node) ? { ...reads, namesAll: false } : reads;
+  return holdsStorySyntax(node) ? { ...reads, isUnread: true, namesAll: false } : reads;
 }

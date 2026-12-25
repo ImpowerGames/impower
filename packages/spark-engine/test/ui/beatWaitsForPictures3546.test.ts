@@ -54,6 +54,10 @@ define style.panel {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
+
+define style.main {
+  transition = "layout 0.2s"
+}
 `;
 
 const playing = (game: Game) => {
@@ -82,7 +86,7 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
 }
 
 async function scene(source = SOURCE) {
-  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing });
+  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, holdPresence: true, holdLayout: true, beforeConnect: playing });
   await h.ready;
   const clock = { now: 0 };
   h.game.context.system.now = () => clock.now;
@@ -96,6 +100,7 @@ async function scene(source = SOURCE) {
   await tick(action);
   clock.now = 300;
   h.releasePresence();
+  h.releaseLayout();
   await flushMicrotasks(40);
   await tick(action, 1);
   h.reset();
@@ -288,7 +293,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     expect(late.params.beat).not.toBe(next.params.beat);
   });
 
-  test("a restore while a beat plays out leaves every later batch of that beat, its removal batch included, with the beat's own number", async () => {
+  test("a restore while a beat plays out leaves every later batch of that beat with the beat's own number", async () => {
     const { h, clock } = await scene(WITH_PANEL);
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture, ...closesPanel } as any);
     await tick(coordinator);
@@ -298,6 +303,8 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     clock.now = 600;
     h.releasePresence();
     await flushMicrotasks(40);
+    h.releaseLayout();
+    await flushMicrotasks(40);
     await tick(coordinator, 1);
     clock.now = 900;
     h.releasePresence();
@@ -305,7 +312,6 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     await tick(coordinator, 1);
     const later = batches(h).slice(1);
     expect(imageWrites(later, "portrait").length).toBeGreaterThan(0);
-    expect(later.length).toBeGreaterThan(1);
     expect(later.map((batch: any) => batch.params.beat)).toEqual(later.map(() => first.params.beat));
   });
 
@@ -564,7 +570,8 @@ describe("a line whose layout change gives a styled box another picture names th
     const secondCandidate = candidates[candidates.length - 1]!;
     const secondPicture = secondCandidate.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames;
 
-    h.reset();
+    answerStyleImages(h, secondPicture);
+    await flushMicrotasks(40);
     for (let i = 0; i < 3; i += 1) {
       clock.now += 300;
       h.releasePresence();

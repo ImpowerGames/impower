@@ -274,8 +274,46 @@ export class UnreadValue {}
 
 export const UNREAD_VALUE = new UnreadValue();
 
+export class ResolvedContextValue {
+  constructor(
+    readonly value: unknown,
+    readonly isRead: () => boolean,
+  ) {}
+}
+
+const readCopies = new WeakMap<object, { conditions: readonly ResolvedContextValue[]; copy: object }>();
+
+function copyAsRead(value: unknown, conditions: ResolvedContextValue[]): unknown {
+  if (value instanceof ResolvedContextValue) {
+    conditions.push(value);
+    return value.value;
+  }
+  if (!value || typeof value !== "object" || value instanceof ContextVariable || value instanceof UnreadValue) {
+    return value;
+  }
+  const found = conditions.length;
+  if (Array.isArray(value)) {
+    const items = value.map((item) => copyAsRead(item, conditions));
+    return conditions.length > found ? items : value;
+  }
+  const fields: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(value)) setStructField(fields, key, copyAsRead(field, conditions));
+  return conditions.length > found ? fields : value;
+}
+
+export function withReadValues<T extends object>(value: T): T {
+  let held = readCopies.get(value);
+  if (!held) {
+    const conditions: ResolvedContextValue[] = [];
+    held = { copy: copyAsRead(value, conditions) as object, conditions };
+    readCopies.set(value, held);
+  }
+  return held.conditions.every((condition) => condition.isRead()) ? (held.copy as T) : value;
+}
+
 export function resolveContextVariables(value: unknown, lookup: VariableLookup, unread: Record<string, unknown> = {}): unknown {
   if (value instanceof ContextVariable) return lookup(value.name) ?? undefined;
+  if (value instanceof ResolvedContextValue) return value.isRead() ? value.value : undefined;
   if (value instanceof UnreadValue) return undefined;
   if (Array.isArray(value)) {
     const items = value.map((item) => resolveContextVariables(item, lookup));
@@ -297,7 +335,9 @@ const holdingVariables = new WeakMap<object, boolean>();
 
 export function holdsContextVariable(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
-  if (value instanceof ContextVariable || value instanceof UnreadValue) return true;
+  if (value instanceof ContextVariable || value instanceof ResolvedContextValue || value instanceof UnreadValue) {
+    return true;
+  }
   let holds = holdingVariables.get(value);
   if (holds === undefined) {
     holds = Object.values(value).some(holdsContextVariable);
