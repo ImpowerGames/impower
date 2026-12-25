@@ -61,11 +61,13 @@ function tokensAround(unit: LuauUnit, index: LineIndex, offset: number): TokensA
   return around;
 }
 
-export function storyLevelNode(node: SyntaxNodeLike): SyntaxNodeLike {
-  let at = node;
-  while (!isTopLevelNode(at) && at.parent && !STORY_BLOCK_CONTENT.test(at.parent.name)) at = at.parent;
-  return at;
+export function storyLevelPath(node: SyntaxNodeLike): SyntaxNodeLike[] {
+  const path = [node];
+  for (let at = node; !isTopLevelNode(at) && at.parent && !STORY_BLOCK_CONTENT.test(at.parent.name); at = at.parent) path.push(at.parent);
+  return path;
 }
+
+const storyLevelNode = (node: SyntaxNodeLike): SyntaxNodeLike => storyLevelPath(node).at(-1)!;
 
 function positionIn(unit: LuauUnit, index: LineIndex, line: number, column: number): AnalysisPosition {
   let before = -1;

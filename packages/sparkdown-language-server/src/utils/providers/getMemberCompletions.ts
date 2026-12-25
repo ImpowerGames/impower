@@ -108,7 +108,7 @@ const MEMBER_BEFORE = /([.:])\s*([A-Za-z_0-9]*)$/;
 
 const WORD_AFTER = /^[A-Za-z_0-9]*/;
 
-const PLAIN_FIELD = /^[A-Za-z_][A-Za-z_0-9]*$/;
+export const PLAIN_FIELD = /^[A-Za-z_][A-Za-z_0-9]*$/;
 
 const METHOD_COLON = /:(?=\s*\w+\s*$)/;
 

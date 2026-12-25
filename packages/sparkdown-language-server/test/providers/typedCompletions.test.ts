@@ -191,6 +191,52 @@ describe("completion with the type checker's answer (I-596)", () => {
     expect((await listInFunction(`${source}{ ["@1"] = true }`)).labels.sort()).toEqual(["back yard", "end", "hall"]);
   });
 
+  test("a key that is no Luau name, or a word Luau reserves, is offered in quotes only", async () => {
+    const source = 'type Room = "hall" | "café" | "true" | "function"\nlocal seen: { [Room]: boolean } = ';
+    const typed = 'local t: { ["café"]: number, ["true"]: number, ["function"]: number, plain: number } = ';
+    expect((await listInFunction(`${source}{ h@1 = true }`)).labels).toEqual(["hall"]);
+    expect((await listInFunction(`${typed}{ p@1 = 1 }`)).labels).toEqual(["plain"]);
+    expect((await listInFunction(`${typed}{} :: any\nlocal v = t.@1`)).labels).toEqual(["plain"]);
+    const quoted = await listInFunction(`${typed}{} :: any\nlocal v = t["@1"]`);
+    expect(quoted.labels.sort()).toEqual(["café", "function", "plain", "true"]);
+  });
+
+  test("a reserved word stays the word it is where a value can stand beside keys", async () => {
+    const list = await listInFunction('local t: { ["true"]: number, plain: number } = { p@1 }');
+    expect(list.item("plain")).toMatchObject({ kind: CompletionItemKind.Field, detail: "number" });
+    expect(list.item("true")).toMatchObject({ labelDetails: { description: "value" } });
+    expect(list.item("true")).not.toHaveProperty("detail");
+  });
+
+  test.each(["buffer", "vector", "integer"])("no way to reach the %s library offers what sparkdown does not have", async (library) => {
+    const plain = await listInFunction(`local v = ${library}.@1`);
+    expect(plain.answer.status === "ok" && plain.answer.entries.length).toBeGreaterThan(plain.untyped.length);
+    expect(plain.labels.sort()).toEqual(plain.untyped.sort());
+    for (const typed of [`local v = ${library}["@1"]`, `local v = ${library}[ [[@1]] ]`, `local l = ${library}\nlocal v = l.@1`]) {
+      expect((await listInFunction(typed)).labels).toEqual([]);
+    }
+  });
+
+  test("a library sparkdown has is offered in quotes, with nothing it lacks", async () => {
+    for (const library of ["math", "string", "table", "bit32", "coroutine", "utf8", "os", "debug"]) {
+      const { untyped } = await listInFunction(`local v = ${library}.@1`);
+      const { labels } = await listInFunction(`local v = ${library}["@1"]`);
+      expect(labels.length).toBeGreaterThan(0);
+      expect(untyped).toEqual(expect.arrayContaining(labels));
+    }
+  });
+
+  test("a table that holds a few fields of a type without values keeps them", async () => {
+    const list = await listInFunction("local t: { pos: vector, size: vector } = {} :: any\nlocal v = t.@1");
+    expect(list.labels.sort()).toEqual(["pos", "size"]);
+  });
+
+  test("a define inside a function is not asked for types", async () => {
+    const source = (body: string) => `function main()\n  define style.card {\n    ${body}\n  }\nend\n`;
+    expect((await listAt(source("co@1"))).asked).toBe(false);
+    expect((await listAt(source("color = r@1"))).asked).toBe(false);
+  });
+
   test("a type function is offered its own names and what it can read, and no name from outside", async () => {
     const list = await listAt(`define Hero {
   hp = 10

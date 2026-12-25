@@ -1,11 +1,11 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { isLuauFile, processLuauEscapes, RESERVED } from "@impower/sparkdown/src/compiler/syntax";
-import { SPARKDOWN_ONLY, storyLevelNode } from "@impower/sparkdown/src/compiler/typecheck";
+import { SPARKDOWN_ONLY, storyLevelPath } from "@impower/sparkdown/src/compiler/typecheck";
 import type { CompletionsAt, CompletionsAtResult, TypedCompletion } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
 import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
-import { isMemberOperator } from "./getMemberCompletions";
+import { isMemberOperator, PLAIN_FIELD } from "./getMemberCompletions";
 
 type Operator = "." | ":";
 
@@ -34,7 +34,6 @@ const enum Rank {
 const LINE_READ = 1024;
 const OPERATOR_BEFORE = /([.:])\s*$/;
 const CALLED_AFTER = /^[ \t]*\(|^["'{`]/;
-const PLAIN_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 const CHECKED = /^@checked /;
 const FUNCTION_TYPE = /^(?:@checked )?(?:<[^(]*>)?\(/;
 const TAKES_STRING_FIRST = /^(?:@checked )?\(string[,)]/;
@@ -45,11 +44,12 @@ const NAMED_ESCAPES: Readonly<Record<string, string>> = { "\n": "\\n", "\r": "\\
 const GENERATED_BODY = /  end$/;
 const SNIPPET_SPECIAL = /[\\$}]/g;
 const TYPE_FUNCTION_NODE = "LuauFunctionTypeDeclaration";
-const LIBRARY_MEMBERS: ReadonlySet<string | undefined> = new Set(["function", "constant", "library"]);
+const TYPE_WITHOUT_VALUES = /\b(?:buffer|vector|integer)\b/;
+const FEWEST_LIBRARY_MEMBERS = 10;
 
 const isCheckedLuau = (node: SyntaxNode): boolean => {
-  const { name } = storyLevelNode(node);
-  return name.startsWith("Luau") && !SPARKDOWN_ONLY.has(name);
+  const path = storyLevelPath(node);
+  return path.at(-1)!.name.startsWith("Luau") && !path.some(({ name }) => SPARKDOWN_ONLY.has(name));
 };
 
 const isInTypeFunction = (node: SyntaxNode): boolean => {
@@ -160,11 +160,11 @@ const itemFor = (label: string, entry: TypedCompletion, site: TypedCompletionSit
     case "type":
       return { label, labelDetails: { description: "type" }, kind: CompletionItemKind.TypeParameter, textEdit: { range, newText: label } };
     case "property":
-      if (!PLAIN_NAME.test(label) || RESERVED.has(label) || (operator?.text === ":" && isUncallable(entry))) return undefined;
+      if (!PLAIN_FIELD.test(label) || RESERVED.has(label) || (operator?.text === ":" && isUncallable(entry))) return undefined;
       return { label, kind: memberKind(entry), textEdit: { range, newText: label } };
     case "string": {
       const plain = valueOf(entry);
-      if (!isWholeLiteral(entry) && (!PLAIN_NAME.test(plain) || RESERVED.has(plain))) return undefined;
+      if (!isWholeLiteral(entry) && (!PLAIN_FIELD.test(plain) || RESERVED.has(plain))) return undefined;
       return { label, filterText: plain, kind: CompletionItemKind.Constant, textEdit: { range, newText: label } };
     }
     case "generatedFunction": {
@@ -211,8 +211,9 @@ const withStringMethods = (entries: TypedCompletion[]): TypedCompletion[] =>
     ? entries.map((entry) => (takesStringFirst(entry) ? { ...entry, replaceDotWithColon: true } : entry))
     : entries;
 
-const listsLibrary = (items: CompletionItem[], site: TypedCompletionSite) =>
-  !!site.operator && items.some(({ labelDetails }) => LIBRARY_MEMBERS.has(labelDetails?.description));
+const isUnportedLibrary = (entries: TypedCompletion[]) =>
+  entries.length >= FEWEST_LIBRARY_MEMBERS &&
+  entries.every(({ kind, type }) => kind === "property" && type !== null && TYPE_WITHOUT_VALUES.test(type));
 
 export const withTypedCompletions = (
   items: CompletionItem[] | null | undefined,
@@ -226,8 +227,10 @@ export const withTypedCompletions = (
   const add = (item: CompletionItem, rank: Rank, order: string) => joined.push({ ...item, sortText: rank + order });
   const keyword = answer.entries.some(({ kind }) => kind === "generatedFunction") ? items?.find(({ label }) => label === "function") : undefined;
   for (const item of items ?? []) {
-    const entry = entries.get(item.label);
-    if (entry && isKey(entry) && !site.operator && !site.quoted && itemFor(item.label, entry, site)) continue;
+    const found = entries.get(item.label);
+    const isOther = found && isKey(found) && !site.operator && !site.quoted;
+    if (isOther && itemFor(item.label, found, site)) continue;
+    const entry = isOther ? undefined : found;
     listed.add(item.label);
     const order = `${item.sortText ?? ""}${item === keyword ? "1" : ""}`;
     if (entry) {
@@ -237,7 +240,7 @@ export const withTypedCompletions = (
       add(item, item.tags?.includes(CompletionItemTag.Deprecated) ? Rank.Deprecated : Rank.Ordinary, order);
     }
   }
-  const added = listsLibrary(items ?? [], site) ? [] : [...entries];
+  const added = isUnportedLibrary(answer.entries) ? [] : [...entries];
   added.forEach(([label, entry], index) => {
     if (listed.has(label)) return;
     const item = itemFor(label, entry, site);
