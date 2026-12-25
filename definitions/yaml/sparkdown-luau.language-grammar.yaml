@@ -476,7 +476,10 @@ variables:
   # alternator on one line it is text as well, as its options are. The heads
   # are spelled out, since Oniguruma refuses the lists here.
   LUAU_STORY_STATEMENT_BEHIND: (?<!(?:^|[*][/]|{{LUAU_STORY_BODY_START_BEHIND}}){{WS}}*)(?<!^{{WS}}*(?:{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*)?{{LUAU_ONE_LINE_ALTERNATOR_BEHIND}})
-  LUAU_ONE_LINE_ALTERNATOR_BEHIND: (?:(?:shuffle|queue|cycle|chain)(?:{{WS}}+(?:queue|cycle|chain))?{{WS}}*[|]|(?:match|plural){{WS}}+(?:[^-+*/%^.=,:;\[\s]|-[^=\n])[^\n]*[|])[^\n]*
+  LUAU_ONE_LINE_ALTERNATOR_BEHIND: (?:{{LUAU_ONE_LINE_SEQUENTIAL_BEHIND}}|{{LUAU_ONE_LINE_CONDITIONAL_BEHIND}})[^\n]*
+  LUAU_ONE_LINE_SEQUENTIAL_BEHIND: (?:shuffle|{{LUAU_SEQUENTIAL_WORD_BEHIND}})(?:{{WS}}+{{LUAU_SEQUENTIAL_WORD_BEHIND}})?{{WS}}*[|]
+  LUAU_SEQUENTIAL_WORD_BEHIND: (?:queue|cycle|chain)
+  LUAU_ONE_LINE_CONDITIONAL_BEHIND: '{{LUAU_SHARED_CONDITIONAL_ALTERNATOR_HEAD}}{{WS}}+(?:[^-+*/%^.=,:;\[\s]|-[^=\n])[^\n]*[|]'
   # lookaround: `Action` reads a name and a `(` after a block's opener, or
   # after the `end` of a block that begins its line, as story text. After a
   # declaration or an assignment on the same line they are a call, Luau's
