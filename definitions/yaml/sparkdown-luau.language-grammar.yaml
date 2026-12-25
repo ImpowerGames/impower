@@ -185,11 +185,12 @@ variables:
   # lookaround: a closer of another bracket ends a type's bracket, since the bracket around it may own the closer (`({ x: number) -> string`). In a definition it is a stray one when the bracket's own closer follows on the line with no `=` before it (`{ x: number) } = { x = 1 }`), whatever other closers stand between: then the bracket keeps it for `LuauUnreadToken`, and its own closer never reaches the definition's body, which a `}` would close. Only the text after the closer tells the two apart.
   LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_BRACE_CLOSER}})(?!{{WS}}*(?:[)\]>]{{LUAU_DEFINE_TYPE_REST}}*)+[}])
   # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `)`. A `}` is such a closer too (`(number}) = 10`), though it closes the definition when no `)` follows.
-  LUAU_DEFINE_TYPE_PARENTHESIS_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}})(?!{{WS}}*(?:[}\]>]{{LUAU_DEFINE_TYPE_REST}}*)+[)])
+  LUAU_DEFINE_TYPE_PARENTHESIS_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}})(?!{{WS}}*{{LUAU_DEFINE_TYPE_STRAY_IN_PARENTHESES}}+[)])
   # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `]`.
   LUAU_DEFINE_TYPE_SQUARE_BRACKET_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER}})(?!{{WS}}*(?:[)}>]{{LUAU_DEFINE_TYPE_REST}}*)+\])
   # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `>`.
   LUAU_DEFINE_TYPE_GENERIC_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})(?!{{WS}}*(?:[)}\]]{{LUAU_DEFINE_TYPE_REST}}*)+[>])
+  LUAU_DEFINE_TYPE_STRAY_IN_PARENTHESES: (?:[}\]>]{{LUAU_DEFINE_TYPE_REST}}*)
   LUAU_DEFINE_TYPE_REST: (?:[,;]|{{LUAU_DEFINE_UNFINISHED_TYPE_PART}})
   # lookaround: `LUAU_TYPE_BINARY_OPERATORS` reads a function type's `->` whole, so a `>` right after a `-` is the arrow's, never a generic's closer.
   LUAU_TYPE_GENERIC_CLOSER: (?:(?<![-])[>])
@@ -624,7 +625,7 @@ variables:
   LUAU_DEFINE_GROUPED_CHOICE_START: (?:[(](?:{{LUAU_DEFINE_TYPE_QUOTED}}|{{LUAU_DEFINE_TYPE_COMMENT}}|[^()\[\]{}"'|&\r\n])*[|&])
   LUAU_DEFINE_LONG_STRING_OPEN: (?:\[=*\[)
   LUAU_DEFINE_CLOSED_TYPE: (?:{{LUAU_DEFINE_TYPE_LITERAL}}|{{LUAU_DEFINE_TYPE_PARENTHESES_WITH_STRAY_CLOSERS}}|{{LUAU_DEFINE_TYPE_GROUP}}|->)
-  LUAU_DEFINE_TYPE_PARENTHESES_WITH_STRAY_CLOSERS: (?:[(](?:{{LUAU_DEFINE_TYPE_CHAR}}|{{LUAU_DEFINE_TYPE_GROUP_2}})*(?:[}\]>]{{LUAU_DEFINE_TYPE_REST}}*)+[)])
+  LUAU_DEFINE_TYPE_PARENTHESES_WITH_STRAY_CLOSERS: (?:[(]{{LUAU_DEFINE_TYPE_GROUP_PART}}*{{LUAU_DEFINE_TYPE_STRAY_IN_PARENTHESES}}+[)])
   LUAU_DEFINE_TYPE_FOLLOW: (?:{{LUAU_DEFINE_TYPE_OPERATOR}}|{{LUAU_SINGLE_EQUALS}})
   LUAU_DEFINE_TYPE_OPERATOR: (?:[|&?]|->)
   LUAU_DEFINE_TABLE_TYPE_START: (?:(?:{{LUAU_DEFINE_TYPE_KEY}}?{{LUAU_DEFINE_TYPE_GAP}}[{]{{LUAU_DEFINE_TYPE_GAP}})*{{LUAU_DEFINE_TABLE_TYPE_ENTRY}})
@@ -653,7 +654,8 @@ variables:
   LUAU_DEFINE_FIELD_END: (?={{LUAU_LINE_TRIVIA_AHEAD}}(?:{{LUAU_LINE_END}}|{{LUAU_LINE_COMMENT_START}}|[,;}]))
   # lookaround: the `:` before a type is one `:` alone; the rival is `LuauTypeCastOperation`, which reads `::`.
   LUAU_DEFINE_TYPE_COLON: (?:[:](?![:]))
-  LUAU_DEFINE_TYPE_GROUP: (?:[({<\[](?:{{LUAU_DEFINE_TYPE_CHAR}}|{{LUAU_DEFINE_TYPE_GROUP_2}})*[)}>\]])
+  LUAU_DEFINE_TYPE_GROUP: (?:[({<\[]{{LUAU_DEFINE_TYPE_GROUP_PART}}*[)}>\]])
+  LUAU_DEFINE_TYPE_GROUP_PART: (?:{{LUAU_DEFINE_TYPE_CHAR}}|{{LUAU_DEFINE_TYPE_GROUP_2}})
   LUAU_DEFINE_TYPE_GROUP_2: (?:[({<\[](?:{{LUAU_DEFINE_TYPE_CHAR}}|{{LUAU_DEFINE_TYPE_GROUP_3}})*[)}>\]])
   LUAU_DEFINE_TYPE_GROUP_3: (?:[({<\[](?:{{LUAU_DEFINE_TYPE_CHAR}}|{{LUAU_DEFINE_TYPE_GROUP_4}})*[)}>\]])
   LUAU_DEFINE_TYPE_GROUP_4: (?:[({<\[]{{LUAU_DEFINE_TYPE_CHAR}}*[)}>\]])
