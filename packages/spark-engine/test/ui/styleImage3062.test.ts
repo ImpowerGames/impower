@@ -235,7 +235,7 @@ describe("a style's `image` (#3062)", () => {
     ui.setMotion(true);
     const beat = ui.startBeat();
     void ui.beginBeat(0, beat);
-    expect(ui._beat?.number).toBe(beat);
+    expect(ui.motions._beat?.number).toBe(beat);
     h.reset();
     await report(h, "ui_box:shape.action");
     const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
