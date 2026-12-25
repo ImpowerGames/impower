@@ -110,11 +110,11 @@ The entries differ from Luau's own at these places:
 
 The language server builds its list without types first, then asks for the entries and joins the two (`utils/providers/typedCompletions.ts`). It asks in functions, stores, types, marked statements, the conditions of story blocks and `.luau` files. It does not ask in story lines, or in defines, layouts, components, screens and the other forms only Sparkdown has (`SPARKDOWN_ONLY`), where the checker has no answer.
 
-- Every name offered without types stays, and the checker's entry for it adds its type, its parentheses and its place in the order. Only where a table's key is written, and the checker knows the keys that fit, are the other names left out; and a type function's body leaves out the names of the code around it, which it cannot read.
+- Every name offered without types stays, and the checker's entry for it adds its type, its parentheses and its place in the order. There are three exceptions. Where a table's key is written, and the checker knows the keys that fit, the other names are left out. After a `:`, a field that cannot be called is left out. A type function's body leaves out every name it cannot read: those the checker does not list, and those it lists without a type.
 - The order is: what fits the expected type, functions whose result fits it, everything else, deprecated names, and members that the written operator (`.` or `:`) does not suit. It is the first character of an item's `sortText`. A new function for a callback comes just before the keyword `function`.
 - An item's `detail` is its type, or the whole heading of a new function. The web editor shows it in the panel beside the list, above the documentation.
 - The entries add types, a value's fields, the strings a type allows, and a new function for a callback. They add no names of variables, since the list has those, and no members of a standard library, since Luau's libraries have members that sparkdown's do not (`buffer.readu8`).
-- A method chosen after a dot is written with a colon, in the same edit.
+- A method chosen after a dot is written with a colon, in the same edit. The checker marks some of a string's methods for this and not others (`sub`, but not `upper`), as Luau's own definitions do; the list treats every function there that takes a string first as a method.
 - `outdated` gives the list without types, marked incomplete, so that the editor asks again at the next letter. Any other status than `ok` leaves the list as it is.
 
 ## The TypeScript port's own reuse

@@ -61,7 +61,7 @@ function tokensAround(unit: LuauUnit, index: LineIndex, offset: number): TokensA
   return around;
 }
 
-function storyLevelNode(node: SyntaxNodeLike): SyntaxNodeLike {
+export function storyLevelNode(node: SyntaxNodeLike): SyntaxNodeLike {
   let at = node;
   while (!isTopLevelNode(at) && at.parent && !STORY_BLOCK_CONTENT.test(at.parent.name)) at = at.parent;
   return at;

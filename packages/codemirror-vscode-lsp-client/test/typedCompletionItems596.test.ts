@@ -128,6 +128,11 @@ describe("completions that carry types in the web editor (I-596)", () => {
     expect(option.displayLabel).toBe('"cat"');
   });
 
+  test("an empty quoted value shows its quotes", async () => {
+    const { option } = await offered("f(", [{ label: '""', filterText: "", textEdit: { range: range(2, 2), newText: '""' } }]);
+    expect(option.displayLabel ?? option.label).toBe('""');
+  });
+
   test("a list that is not complete is asked for again at the next letter", async () => {
     const items = [{ label: "name" }];
     expect((await offered("n", { isIncomplete: true, items })).result.validFor).toBeUndefined();

@@ -382,7 +382,7 @@ export function serverCompletionOption(
       command: string;
     };
   } = {
-    label: item.filterText ?? item.label,
+    label: item.filterText || item.label,
     ...(item.filterText ? { displayLabel: item.label } : {}),
     detail: item.labelDetails?.description,
     type: item.kind && kindToType[item.kind],

@@ -1,10 +1,12 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { isLuauFile, isTopLevelNode, RESERVED } from "@impower/sparkdown/src/compiler/syntax";
+import { isLuauFile, RESERVED } from "@impower/sparkdown/src/compiler/syntax";
+import { storyLevelNode } from "@impower/sparkdown/src/compiler/typecheck/bridge/completionPlace";
 import { SPARKDOWN_ONLY } from "@impower/sparkdown/src/compiler/typecheck/bridge/LuauUnitNodes";
 import type { CompletionsAt, CompletionsAtResult, TypedCompletion } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
 import { NAME_AFTER, NAME_BEFORE, stringPartNodeAt } from "./defineValueAt";
+import { isMemberOperator } from "./getMemberCompletions";
 
 type Operator = "." | ":";
 
@@ -31,23 +33,20 @@ const enum Rank {
 
 const LINE_READ = 1024;
 const OPERATOR_BEFORE = /([.:])\s*$/;
-const NOT_A_MEMBER_OPERATOR = /(?:\.\.|::|(?<![\p{L}\p{N}_])\d[\p{L}\p{N}_]*\.)\s*$/u;
 const CALLED_AFTER = /^[ \t]*\(|^["'{`]/;
 const PLAIN_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 const CHECKED = /^@checked /;
 const FUNCTION_TYPE = /^(?:@checked )?(?:<[^(]*>)?\(/;
+const TAKES_STRING_FIRST = /^(?:@checked )?\(string[,)]/;
 const UNKNOWN_TYPE = /^(?:any|unknown|\*error-type\*)$/;
 const GENERATED_BODY = /  end$/;
 const SNIPPET_SPECIAL = /[\\$}]/g;
-const STORY_BLOCK_CONTENT = /^LuauSparkdown(?:(?:If|Elseif|Else|Do|Choose)Block|(?:For|While|Repeat)Loop|ChooseThenClause)_content$/;
 const TYPE_FUNCTION_NODE = "LuauFunctionTypeDeclaration";
-const DECLARED_NAMES: ReadonlySet<string | undefined> = new Set(["var", "param", "const", "function"]);
 const LIBRARY_MEMBERS: ReadonlySet<string | undefined> = new Set(["function", "constant", "library"]);
 
 const isCheckedLuau = (node: SyntaxNode): boolean => {
-  let at = node;
-  while (!isTopLevelNode(at) && at.parent && !STORY_BLOCK_CONTENT.test(at.parent.name)) at = at.parent;
-  return at.name.startsWith("Luau") && !SPARKDOWN_ONLY.has(at.name);
+  const { name } = storyLevelNode(node);
+  return name.startsWith("Luau") && !SPARKDOWN_ONLY.has(name);
 };
 
 const isInTypeFunction = (node: SyntaxNode): boolean => {
@@ -75,9 +74,10 @@ export const typedCompletionSiteAt = (document: SparkdownDocument, tree: Tree, o
   const from = offset - NAME_BEFORE.exec(before)![0].length;
   const wordRest = NAME_AFTER.exec(after)![0].length;
   const upToWord = before.slice(0, before.length - (offset - from));
-  const operator = NOT_A_MEMBER_OPERATOR.test(upToWord) ? null : OPERATOR_BEFORE.exec(upToWord);
+  const written = OPERATOR_BEFORE.exec(upToWord);
+  const operatorFrom = from - (written?.[0].length ?? 0);
+  const operator = written && isMemberOperator(tree, operatorFrom) ? written : undefined;
   const quoted = quotedSlotAt(document, tree, offset);
-  const operatorFrom = operator ? from - operator[0].length : from;
   return {
     range: document.range(from, offset + wordRest),
     ...(operator && !quoted ? { operator: { text: operator[1] as Operator, range: document.range(operatorFrom, operatorFrom + 1) } } : {}),
@@ -155,7 +155,7 @@ const itemFor = (entry: TypedCompletion, site: TypedCompletionSite): CompletionI
       return { label, kind: memberKind(entry), textEdit: { range, newText: label } };
     case "string": {
       const plain = label.replace(/^"|"$/g, "");
-      if (operator && !PLAIN_NAME.test(plain)) return undefined;
+      if (operator && (!PLAIN_NAME.test(plain) || RESERVED.has(plain))) return undefined;
       return { label, filterText: plain, kind: CompletionItemKind.Constant, textEdit: { range, newText: label } };
     }
     case "generatedFunction": {
@@ -181,8 +181,17 @@ const isKey = ({ kind, name }: TypedCompletion) => kind === "property" || (kind 
 
 const isRefuted = (item: CompletionItem, { context, entries }: CompletionsAt, site: TypedCompletionSite): boolean => {
   if (context === "property") return !site.operator && !site.quoted && entries.length > 0 && entries.every(isKey);
-  return site.inTypeFunction && context !== "string" && DECLARED_NAMES.has(item.labelDetails?.description);
+  return site.inTypeFunction && !site.operator && context !== "string" && entries.length > 0 && !RESERVED.has(item.label);
 };
+
+const isOutsideTypeFunction = ({ kind, type }: TypedCompletion, site: TypedCompletionSite) => site.inTypeFunction && kind === "binding" && type === null;
+
+const takesStringFirst = ({ type }: TypedCompletion) => type !== null && TAKES_STRING_FIRST.test(type);
+
+const withStringMethods = (entries: TypedCompletion[]): TypedCompletion[] =>
+  entries.some((entry) => entry.replaceDotWithColon && takesStringFirst(entry))
+    ? entries.map((entry) => (takesStringFirst(entry) ? { ...entry, replaceDotWithColon: true } : entry))
+    : entries;
 
 const listsLibrary = (items: CompletionItem[], site: TypedCompletionSite) =>
   !!site.operator && items.some(({ labelDetails }) => LIBRARY_MEMBERS.has(labelDetails?.description));
@@ -192,7 +201,8 @@ export const withTypedCompletions = (
   answer: CompletionsAt,
   site: TypedCompletionSite,
 ): CompletionItem[] | null | undefined => {
-  const entries = new Map(answer.entries.map((entry) => [entry.name, entry]));
+  const readable = withStringMethods(answer.entries.filter((entry) => !isOutsideTypeFunction(entry, site)));
+  const entries = new Map(readable.map((entry) => [entry.name, entry]));
   const listed = new Set<string>();
   const joined: CompletionItem[] = [];
   const add = (item: CompletionItem, rank: Rank, order: string) => joined.push({ ...item, sortText: rank + order });
@@ -208,14 +218,14 @@ export const withTypedCompletions = (
       add(item, item.tags?.includes(CompletionItemTag.Deprecated) ? Rank.Deprecated : Rank.Ordinary, order);
     }
   }
-  const added = listsLibrary(items ?? [], site) ? [] : answer.entries;
+  const added = listsLibrary(items ?? [], site) ? [] : readable;
   added.forEach((entry, index) => {
     if (listed.has(entry.name)) return;
     const item = itemFor(entry, site);
     const order = entry.kind === "generatedFunction" ? keyword?.sortText : undefined;
     if (item) add(withEntry(item, entry, site), rankOf(entry), order ?? String((items?.length ?? 0) + index).padStart(10, "0"));
   });
-  return joined.length > 0 ? joined : items;
+  return joined.length > 0 || items?.length ? joined : items;
 };
 
 export const completionsWithTypes = async (

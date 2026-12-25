@@ -41,12 +41,101 @@ describe("completion with the type checker's answer (I-596)", () => {
     expect(list.accept("sub")).toBe("local s = word1:sub(¦)");
   });
 
+  test("every method that takes the string is written with a colon after a string, and none after the library", async () => {
+    const value = await listInFunction('local word = "hello"\nlocal s = word.@1');
+    for (const name of ["byte", "find", "format", "lower", "match", "reverse", "sub", "upper"]) {
+      expect(value.accept(name)).toBe(`local s = word:${name}(¦)`);
+    }
+    expect(value.accept("char")).toBe("local s = word.char(¦)");
+    const library = await listInFunction("local s = string.@1");
+    for (const name of ["sub", "upper"]) expect(library.accept(name)).toBe(`local s = string.${name}(¦)`);
+  });
+
+  test("a table's own function after a dot keeps the dot beside a method", async () => {
+    const list = await listInFunction("local t = {}\nfunction t:one() end\nfunction t.log(message) end\nfunction t.name(text: string) end\nt.@1");
+    expect(["one", "log", "name"].map((name) => list.accept(name))).toEqual(["t:one(¦)", "t.log(¦)", "t.name(¦)"]);
+  });
+
   test.each([
-    ["the declared type", 'local cfg: { mode: string } = { mode = "fast" }'],
-    ["the value", 'local cfg = { mode = "fast" }'],
-  ])("a colon offers no field that cannot be called, known from %s", async (_from, declared) => {
+    ["the declared type", 'local cfg: { mode: string } = { mode = "fast" }', []],
+    ["the value", 'local cfg = { mode = "fast" }', []],
+    ["the result of a call", 'local function speed(): string return "fast" end\nlocal cfg = { mode = speed() }', ["mode"]],
+  ])("a colon offers no field that cannot be called, known from %s", async (_from, declared, untyped) => {
     expect((await listInFunction(`${declared}\nlocal r = cfg.@1`)).labels).toEqual(["mode"]);
-    expect((await listInFunction(`${declared}\nlocal r = cfg:@1`)).labels).toEqual([]);
+    const list = await listInFunction(`${declared}\nlocal r = cfg:@1`);
+    expect(list.untyped).toEqual(untyped);
+    expect(list.labels).toEqual([]);
+  });
+
+  test("a colon keeps the function beside a field that cannot be called", async () => {
+    const list = await listInFunction(`
+      local function speed(): string return "fast" end
+      local cfg = { mode = speed(), run = function(self) end }
+      local r = cfg:@1
+    `);
+    expect(list.labels).toEqual(["run"]);
+  });
+
+  test("a table's key slot offers no other name when no key can be written as one", async () => {
+    const list = await listInFunction('local t: { ["two-words"]: number } = { n@1 = 1 }');
+    expect(list.untyped).toContain("main");
+    expect(list.labels).toEqual([]);
+  });
+
+  test.each(["-- Chosen.", "-- Chosen:", "--[[ Chosen. ]]", "--[[ Chosen: ]]"])("a comment before the cursor is no operator: %s", async (comment) => {
+    const call = await listInFunction(`
+      local function onClick(handler: (x: number) -> ()) end
+      onClick(
+        ${comment}
+        @1
+      )
+    `);
+    expect(call.labels).toContain("function(x: number)");
+    const text = await listInFunction(`
+      local function pet(kind: "cat" | "dog") end
+      pet(
+        ${comment}
+        @1
+      )
+    `);
+    expect(text.labels).toEqual(expect.arrayContaining(['"cat"', '"dog"']));
+    const keys = await listInFunction(`
+      local c: { host: string, port: number } = {
+        ${comment}
+        h@1 = 1
+      }
+    `);
+    expect([...keys.labels].sort()).toEqual(["host", "port"]);
+  });
+
+  test("a reserved word that is an allowed key is offered in quotes only", async () => {
+    const declared = 'local t: { ["end" | "ok"]: number } = {} :: any';
+    expect((await listInFunction(`${declared}\nlocal x = t.@1`)).labels).toEqual(["ok"]);
+    expect((await listInFunction(`${declared}\nlocal x = t["@1"]`)).labels).toEqual(["end", "ok"]);
+  });
+
+  test("a type function is offered its own names and what it can read, and no name from outside", async () => {
+    const list = await listAt(`define Hero {
+  hp = 10
+}
+
+store coins = 1
+
+scene intro
+  Hello.
+end
+
+function helper()
+end
+
+type function shape(arg)
+  local mine = arg
+  return @1
+end
+`);
+    expect(list.untyped).toEqual(expect.arrayContaining(["Hero", "coins", "intro", "helper", "plural"]));
+    expect(list.labels).toEqual(expect.arrayContaining(["arg", "mine", "types", "math", "print", "nil", "function"]));
+    for (const outside of ["Hero", "coins", "intro", "helper", "plural"]) expect(list.labels).not.toContain(outside);
   });
 
   test("a store's annotation offers types and its value the allowed strings", async () => {
