@@ -8,7 +8,7 @@ import {
   assetCommandOf,
   type AssetReferenceKind,
 } from "@impower/sparkdown/src/attributes/assetReference";
-import { endsOptionBody } from "@impower/sparkdown/src/compiler/syntax";
+import { armLevelsUnder, endsOptionBody } from "@impower/sparkdown/src/compiler/syntax";
 import { LSPPlugin } from "./plugin";
 
 export const INSERT_CONSTRUCTS = [
@@ -512,6 +512,12 @@ function settleCue(
   return { mode, line, indent };
 }
 
+function levelsUnderBar(tree: Tree, { from, indent }: SourceLine): number {
+  let node: SyntaxNode | null = tree.resolveInner(from + indent.length, 1);
+  while (node && node.name !== "LuauAlternatorSeparator") node = node.parent;
+  return node ? armLevelsUnder(node) : 0;
+}
+
 function planStoryBlock(
   source: string,
   lines: SourceLine[],
@@ -526,7 +532,7 @@ function planStoryBlock(
   );
   if (!body) return null;
   const header = lines[body.headerLine]!;
-  const indent = header.indent + (header.content.startsWith("|") ? STEP + STEP : STEP);
+  const indent = header.indent + STEP.repeat(1 + levelsUnderBar(structure.tree, header));
   let placement: Placement;
   if (index === body.headerLine) {
     placement = { mode: "after", line: index, indent };

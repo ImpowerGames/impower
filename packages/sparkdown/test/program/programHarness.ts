@@ -145,6 +145,15 @@ export function programSession(
     return { line: before.length - 1, character: before.at(-1)!.length };
   };
   const compile = () => quiet(() => (program = c.compile().program));
+  const replace = (from: number, to: number, insert: string): ProgramRoot => {
+    version += 1;
+    c.compiler.updateDocument({
+      textDocument: { uri: MAIN_URI, version },
+      contentChanges: [{ range: { start: posAt(from), end: posAt(to) }, text: insert }],
+    });
+    current = current.slice(0, from) + insert + current.slice(to);
+    return compile().chunks!;
+  };
   return {
     compiler: c.compiler,
     root: compile().chunks!,
@@ -159,16 +168,9 @@ export function programSession(
       if (at < 0) {
         throw new Error(`No ${JSON.stringify(before)} to edit.`);
       }
-      version += 1;
-      c.compiler.updateDocument({
-        textDocument: { uri: MAIN_URI, version },
-        contentChanges: [
-          { range: { start: posAt(at), end: posAt(at + before.length) }, text: after },
-        ],
-      });
-      current = current.slice(0, at) + after + current.slice(at + before.length);
-      return compile().chunks!;
+      return replace(at, at + before.length, after);
     },
+    replace,
     reseed() {
       reseedBinaryTable(c.compiler);
     },

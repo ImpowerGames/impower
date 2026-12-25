@@ -214,17 +214,44 @@ variables:
   CHOICE_CUE_VARIANT_SHORTHAND: (?:{{WS}}*[<>]{{WS}}*)
   CHOICE_CUE_VARIANT: (?:{{WS}}+\[(?:{{CHOICE_CUE_VARIANT_SHORTHAND}}|{{CHOICE_CUE_VARIANT_CHARACTER}}*)\])
   CHOICE_CUE_HEAD: (?:{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?)
-  # lookaround: `LuauAlternatorSeparator` takes the `|` that opens an arm, so a block display line written after it (BlockDialogue, BlockWrite, BlockTitle, BlockHeading, BlockTransitional, BlockAction) begins mid-line. No order of `patterns:` reaches it at a line start, a separate rule would lose the node name every reader keys on, taking the bar would take `LuauAlternatorSeparator` from the alternator whose arm readers need it as a direct child, and neither a parent's `end:` nor a tighter variable can recover the bar line's indent. So the lookbehind captures that indent (`\1`) and the bar (`\2`), behind a one-character lookbehind and a negative lookbehind that reads back only over the blanks and one bar before the position, which keep vscode-textmate from scanning to the line start at every position (GRAMMAR.md §16.5); `\3` is the whitespace the begin consumes.
-  _BLOCK_DISPLAY_START_: (?:^|(?<=[|]|{{WS}}))(?<![^\s|]{{WS}}*|[^\s|]{{WS}}*[|]{{WS}}*|[|]{{WS}}*[|]{{WS}}*)(?<=^({{WS}}*)(?:([|]){{WS}}*)?)({{WS}}*)
-  # lookaround: a block keeps a line that is blank, a comment (a `//` that whitespace or the line's end follows, as SparkdownInlineComment reads one, so `//italic//` is text), or indented past `\1\3`, the indent of the line its `_BLOCK_DISPLAY_START_` opened on; BLOCK_DISPLAY_INDENT_END reads it.
-  BLOCK_DISPLAY_LINE_OUTSIDE: (?!$|{{LINE_COMMENT_MARK}}|{{SPARKDOWN_BLOCK_COMMENT_START}}|\1\3{{WS}})
+  MID_LINE_BLOCK_OPENER: (?:[|]|=>|[*][/]|then|else|do|repeat|choose|end)
+  # lookaround: true wherever `MID_LINE_BLOCK_AFTER_OPENER` is, and false at almost every word of a text, which it tells from one or two characters.
+  MID_LINE_BLOCK_NEAR_OPENER: (?<={{MID_LINE_BLOCK_OPENER}}{{WS}}?|{{WS}}{{WS}})
+  # lookaround: as for `_MID_LINE_BLOCK_START_`. It reads back over the blanks that the opener's rule took with it, to a longest length, because Oniguruma tries a lookbehind without one at every length back to the line's start (GRAMMAR.md §16.5).
+  MID_LINE_BLOCK_AFTER_OPENER: (?<={{MID_LINE_BLOCK_OPENER}}{{WS}}{0,40})
+  # lookaround: a block's mark or cue after other text on its line follows text that other rules read: `LuauAlternatorSeparator` (an arm's `|`, with its name and `=>`), the control keywords, `SparkdownBlockComment`. `^` cannot match there and a begin that took the text would take it from those rules, so the begin asks for the end of it before the position. At a line's start the `Block…` rule of the same mark reads it.
+  _MID_LINE_BLOCK_START_: "{{MID_LINE_BLOCK_NEAR_OPENER}}{{MID_LINE_BLOCK_AFTER_OPENER}}({{WS}}*)"
+  # lookaround: a block display line holds only its mark and tags, which `Annotation` reads.
+  _BLOCK_TITLE_HEAD_: (\^)([:])({{WS}}*)(?={{EOL}})
+  # lookaround: as for `_BLOCK_TITLE_HEAD_`.
+  _BLOCK_HEADING_HEAD_: ([$])([:])({{WS}}*)(?={{EOL}})
+  # lookaround: as for `_BLOCK_TITLE_HEAD_`.
+  _BLOCK_TRANSITIONAL_HEAD_: ([%])([:])({{WS}}*)(?={{EOL}})
+  WRITE_TARGET_CHARACTER: (?:\\.|[^:\r\n])
+  # lookaround: as for `_BLOCK_TITLE_HEAD_`; a colon after a backslash belongs to `WriteTarget`.
+  _BLOCK_WRITE_HEAD_: ([@])({{WS}}*)({{WRITE_TARGET_CHARACTER}}*)((?<!\\)[:])({{WS}}*)(?={{EOL}})
+  # lookaround: as for `_BLOCK_TITLE_HEAD_`.
+  _BLOCK_DIALOGUE_HEAD_: ((?=\S){{DIALOGUE_CHARACTER_HEAD}})((?<!\\)[:])({{WS}}*)(?={{EOL}})
+  # lookaround: as for `_BLOCK_TITLE_HEAD_`.
+  _BLOCK_ACTION_HEAD_: ([:])({{WS}}*)(?={{EOL}})
+  # lookaround: a block keeps a line that is blank, a comment (a `//` that whitespace or the line's end follows, as SparkdownInlineComment reads one, so `//italic//` is text), or indented past `\1`, the indent of the line it opened on; BLOCK_DISPLAY_END reads it.
+  BLOCK_DISPLAY_LINE_OUTSIDE: (?!$|{{LINE_COMMENT_MARK}}|{{SPARKDOWN_BLOCK_COMMENT_START}}|\1{{WS}})
   # lookaround: a block ends at a line BLOCK_DISPLAY_LINE_OUTSIDE does not keep, leaving the line to its parent.
-  BLOCK_DISPLAY_INDENT_END: (?=^{{BLOCK_DISPLAY_LINE_OUTSIDE}})
-  # lookaround: holds after a bar only, which `\2` supplies only when `_BLOCK_DISPLAY_START_` captured one; BLOCK_DISPLAY_ARM_END reads it.
-  BLOCK_DISPLAY_BAR_BEHIND: (?<=[|])
-  # lookaround: a block opened after an arm's bar also ends, leaving the line to `LuauAlternatorSeparator`, at the next line that opens an arm, whatever its indent; a block opened at a line start has an empty `\2`, so BLOCK_DISPLAY_BAR_BEHIND fails and it never ends this way.
-  BLOCK_DISPLAY_ARM_END: (?=^{{WS}}*\2{{BLOCK_DISPLAY_BAR_BEHIND}})
-  BLOCK_DISPLAY_END: (?:{{BLOCK_DISPLAY_INDENT_END}}|{{BLOCK_DISPLAY_ARM_END}})
+  BLOCK_DISPLAY_END: (?=^{{BLOCK_DISPLAY_LINE_OUTSIDE}})
+  # lookaround: a block of dialogue also ends at an option, an arrow, a statement or a declaration, whatever its indent, so that `BlockLineContinue` does not read the line as dialogue.
+  BLOCK_DIALOGUE_STATEMENT_END: (?=^{{WS}}*(?:[*+]{{EOK}}|->|[&%$^]|scene{{LUAU_NAME_END}}|branch{{LUAU_NAME_END}}|function{{LUAU_NAME_END}}|define{{LUAU_NAME_END}}|const{{LUAU_NAME_END}}|store{{LUAU_NAME_END}}|local{{LUAU_NAME_END}}|{{LUAU_AMEND_HEADER_START}}))
+  # lookaround: a blank line or a comment, at any indent, neither sets the indent of a block opened mid-line nor ends the block; MID_LINE_BLOCK_BODY_END and MID_LINE_BLOCK_LINES_END read it.
+  MID_LINE_BLOCK_CODE_LINE: (?!{{WS}}*(?:$|{{LINE_COMMENT_MARK}}|{{SPARKDOWN_BLOCK_COMMENT_START}}))
+  # lookaround: `\G` holds at a line's start only while `MidLineBlockBody` has had no line, since its begin takes the line break, so this holds where `MidLineBlockLines` ended.
+  MID_LINE_BLOCK_LINES_ENDED: (?!\G)
+  # lookaround: before `MidLineBlockLines` opens, a line no deeper than `\1`, the indent of the line the block opened on, belongs to the rule that holds that line, not to the block.
+  MID_LINE_BLOCK_NOT_PAST_OPENING_LINE: (?!\1{{WS}})
+  # lookaround: a line indented less than `\1`, the first line's indent that `MidLineBlockLines` captures, belongs to the rule that holds the block.
+  MID_LINE_BLOCK_NOT_PAST_FIRST_LINE: (?!\1)
+  # lookaround: the body leaves the line that ends it to the rule that holds the block, and a line that opens the next arm to `LuauAlternatorSeparator`.
+  MID_LINE_BLOCK_BODY_END: (?=^{{MID_LINE_BLOCK_CODE_LINE}}(?:{{MID_LINE_BLOCK_LINES_ENDED}}|{{MID_LINE_BLOCK_NOT_PAST_OPENING_LINE}}|{{WS}}*[|]))
+  # lookaround: as for `MID_LINE_BLOCK_BODY_END`.
+  MID_LINE_BLOCK_LINES_END: (?=^{{MID_LINE_BLOCK_CODE_LINE}}(?:{{MID_LINE_BLOCK_NOT_PAST_FIRST_LINE}}|{{WS}}*[|]))
   LEADING_GLUE: "(?:[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}})"
   # lookaround: `(?!{{INLINE_GLUED_ALTERNATOR_START}})` leaves an opening `..` to LuauSparkdownInlineGluedSequentialAlternatorBlock and LuauSparkdownInlineGluedConditionalAlternatorBlock; GRAMMAR.md §10.1 gives why neither ordering nor `\G` replaces it.
   INLINE_LEADING_GLUE: (?:(?!{{INLINE_GLUED_ALTERNATOR_START}}){{LEADING_GLUE}})
@@ -3811,23 +3838,24 @@ repository:
   Title:
     patterns:
       - { include: "#BlockTitle" }
+      - { include: "#MidLineBlockTitle" }
       - { include: "#InlineTitle" }
 
   BlockTitle:
     tag: monospace
     name: string.display.title.block.sd
-    begin: "{{_BLOCK_DISPLAY_START_}}(\\^)([:])({{WS}}*)(?={{EOL}})"
+    begin: "^({{WS}}*){{_BLOCK_TITLE_HEAD_}}"
     beginCaptures:
-      3:
+      1:
         patterns:
           - { include: "#OptionalWhitespace" }
-      4:
+      2:
         patterns:
           - { include: "#TitleMark" }
-      5:
+      3:
         patterns:
           - { include: "#ColonSeparator" }
-      6:
+      4:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
@@ -3839,6 +3867,15 @@ repository:
       - { include: "#AssetLine" }
       - { include: "#BlockLineContinue" }
     end: "{{BLOCK_DISPLAY_END}}"
+
+  MidLineBlockTitle:
+    variantOf: BlockTitle
+    begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_TITLE_HEAD_}}"
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#MidLineBlockBody" }
+    end: (?=^)
+
   InlineTitle:
     tag: monospace
     name: string.display.title.inline.sd
@@ -3874,23 +3911,24 @@ repository:
   Heading:
     patterns:
       - { include: "#BlockHeading" }
+      - { include: "#MidLineBlockHeading" }
       - { include: "#InlineHeading" }
 
   BlockHeading:
     tag: regexp
     name: string.display.heading.block.sd
-    begin: "{{_BLOCK_DISPLAY_START_}}([$])([:])({{WS}}*)(?={{EOL}})"
+    begin: "^({{WS}}*){{_BLOCK_HEADING_HEAD_}}"
     beginCaptures:
-      3:
+      1:
         patterns:
           - { include: "#OptionalWhitespace" }
-      4:
+      2:
         patterns:
           - { include: "#HeadingMark" }
-      5:
+      3:
         patterns:
           - { include: "#ColonSeparator" }
-      6:
+      4:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
@@ -3902,6 +3940,15 @@ repository:
       - { include: "#AssetLine" }
       - { include: "#BlockLineContinue" }
     end: "{{BLOCK_DISPLAY_END}}"
+
+  MidLineBlockHeading:
+    variantOf: BlockHeading
+    begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_HEADING_HEAD_}}"
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#MidLineBlockBody" }
+    end: (?=^)
+
   InlineHeading:
     tag: regexp
     name: string.display.heading.inline.sd
@@ -3937,23 +3984,24 @@ repository:
   Transitional:
     patterns:
       - { include: "#BlockTransitional" }
+      - { include: "#MidLineBlockTransitional" }
       - { include: "#InlineTransitional" }
 
   BlockTransitional:
     tag: labelName
     name: string.display.transitional.block.sd
-    begin: "{{_BLOCK_DISPLAY_START_}}([%])([:])({{WS}}*)(?={{EOL}})"
+    begin: "^({{WS}}*){{_BLOCK_TRANSITIONAL_HEAD_}}"
     beginCaptures:
-      3:
+      1:
         patterns:
           - { include: "#OptionalWhitespace" }
-      4:
+      2:
         patterns:
           - { include: "#TransitionalMark" }
-      5:
+      3:
         patterns:
           - { include: "#ColonSeparator" }
-      6:
+      4:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
@@ -3965,6 +4013,15 @@ repository:
       - { include: "#AssetLine" }
       - { include: "#BlockLineContinue" }
     end: "{{BLOCK_DISPLAY_END}}"
+
+  MidLineBlockTransitional:
+    variantOf: BlockTransitional
+    begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_TRANSITIONAL_HEAD_}}"
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#MidLineBlockBody" }
+    end: (?=^)
+
   InlineTransitional:
     tag: labelName
     name: string.display.transitional.inline.sd
@@ -4000,30 +4057,31 @@ repository:
   Write:
     patterns:
       - { include: "#BlockWrite" }
+      - { include: "#MidLineBlockWrite" }
       - { include: "#InlineWrite" }
 
   BlockWrite:
     tag: definition(string)
     name: string.display.write.block.sd
-    begin: "{{_BLOCK_DISPLAY_START_}}([@])({{WS}}*)((?:\\\\.|[^:\\r\\n])*)((?<!\\\\)[:])({{WS}}*)(?={{EOL}})"
+    begin: "^({{WS}}*){{_BLOCK_WRITE_HEAD_}}"
     beginCaptures:
+      1:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+      2:
+        patterns:
+          - { include: "#WriteMark" }
       3:
+        emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
       4:
         patterns:
-          - { include: "#WriteMark" }
-      5:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      6:
-        patterns:
           - { include: "#WriteTarget" }
-      7:
+      5:
         patterns:
           - { include: "#ColonSeparator" }
-      8:
+      6:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
@@ -4035,10 +4093,19 @@ repository:
       - { include: "#AssetLine" }
       - { include: "#BlockLineContinue" }
     end: "{{BLOCK_DISPLAY_END}}"
+
+  MidLineBlockWrite:
+    variantOf: BlockWrite
+    begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_WRITE_HEAD_}}"
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#MidLineBlockBody" }
+    end: (?=^)
+
   InlineWrite:
     tag: definition(string)
     name: string.display.write.inline.sd
-    begin: ({{WS}}*)([@])({{WS}}*)((?:\\.|[^:\r\n])*)((?<!\\)[:])($|{{WS}}+)({{INLINE_LEADING_GLUE}})?
+    begin: ({{WS}}*)([@])({{WS}}*)({{WRITE_TARGET_CHARACTER}}*)((?<!\\)[:])($|{{WS}}+)({{INLINE_LEADING_GLUE}})?
     beginCaptures:
       1:
         patterns:
@@ -4080,24 +4147,25 @@ repository:
   Dialogue:
     patterns:
       - { include: "#BlockDialogue" }
+      - { include: "#MidLineBlockDialogue" }
       - { include: "#InlineDialogue" }
 
   BlockDialogue:
     tag: definition(string)
     name: string.display.dialogue.block.sd
-    begin: '{{_BLOCK_DISPLAY_START_}}((?=\S){{DIALOGUE_CHARACTER_HEAD}})((?<!\\)[:])({{WS}}*)(?={{EOL}})'
+    begin: "^({{WS}}*){{_BLOCK_DIALOGUE_HEAD_}}"
     beginCaptures:
-      3:
+      1:
         patterns:
           - { include: "#OptionalWhitespace" }
-      4:
+      2:
         patterns:
           - { include: "#Annotation" }
           - { include: "#DialogueCharacter" }
-      5:
+      3:
         patterns:
           - { include: "#ColonSeparator" }
-      6:
+      4:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
@@ -4108,7 +4176,16 @@ repository:
       - { include: "#BlockLineBlank" }
       - { include: "#AssetLine" }
       - { include: "#BlockLineContinue" }
-    end: '{{BLOCK_DISPLAY_END}}|(?=^{{WS}}*(?:[*+]{{EOK}}|->|[&%$^]|scene{{LUAU_NAME_END}}|branch{{LUAU_NAME_END}}|function{{LUAU_NAME_END}}|define{{LUAU_NAME_END}}|const{{LUAU_NAME_END}}|store{{LUAU_NAME_END}}|local{{LUAU_NAME_END}}|{{LUAU_AMEND_HEADER_START}}))'
+    end: "{{BLOCK_DISPLAY_END}}|{{BLOCK_DIALOGUE_STATEMENT_END}}"
+
+  MidLineBlockDialogue:
+    variantOf: BlockDialogue
+    begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_DIALOGUE_HEAD_}}"
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#MidLineDialogueBody" }
+    end: (?=^)
+
   InlineDialogue:
     tag: definition(string)
     name: string.display.dialogue.inline.sd
@@ -4272,19 +4349,20 @@ repository:
   Action:
     patterns:
       - { include: "#BlockAction" }
+      - { include: "#MidLineBlockAction" }
       - { include: "#InlineAction" }
       - { include: "#ImplicitAction" }
 
   BlockAction:
-    begin: "{{_BLOCK_DISPLAY_START_}}([:])({{WS}}*)(?={{EOL}})"
+    begin: "^({{WS}}*){{_BLOCK_ACTION_HEAD_}}"
     beginCaptures:
-      3:
+      1:
         patterns:
           - { include: "#OptionalWhitespace" }
-      4:
+      2:
         patterns:
           - { include: "#ColonSeparator" }
-      5:
+      3:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
@@ -4296,6 +4374,15 @@ repository:
       - { include: "#AssetLine" }
       - { include: "#BlockActionLineContinue" }
     end: "{{BLOCK_DISPLAY_END}}"
+
+  MidLineBlockAction:
+    variantOf: BlockAction
+    begin: "{{_MID_LINE_BLOCK_START_}}{{_BLOCK_ACTION_HEAD_}}"
+    patterns:
+      - { include: "#Annotation" }
+      - { include: "#MidLineActionBody" }
+    end: (?=^)
+
   InlineAction:
     begin: (?<![}])({{WS}}*)(?:({{LEADING_GLUE}})|([:])($|{{WS}}+))
     beginCaptures:
@@ -4427,6 +4514,54 @@ repository:
       2:
         patterns:
           - { include: "#DisplayLoadKeyword" }
+
+  # lookaround: the begin takes the line break after a block display line that opened mid-line, so `\G` holds at each line's start until MidLineBlockLines opens, and captures the indent of that line for MID_LINE_BLOCK_BODY_END; the rules before the block already read the line's text. `(?={{NL}})` comes first so that no other position reads back to the line's start.
+  MidLineBlockBody:
+    begin: (?={{NL}})(?<=^({{WS}}*)\S[^\r\n]*)({{NL}})
+    beginCaptures:
+      2:
+        patterns:
+          - { include: "#Newline" }
+    patterns:
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownLineComment" }
+      - { include: "#Newline" }
+      - { include: "#BlockLineBlank" }
+      - { include: "#MidLineBlockLines" }
+      - { include: "#Annotation" }
+      - { include: "#AssetLine" }
+      - { include: "#BlockLineContinue" }
+    end: "{{MID_LINE_BLOCK_BODY_END}}"
+  MidLineActionBody:
+    variantOf: MidLineBlockBody
+    replace:
+      MidLineBlockLines: MidLineActionLines
+      BlockLineContinue: BlockActionLineContinue
+  MidLineDialogueBody:
+    variantOf: MidLineBlockBody
+    replace:
+      MidLineBlockLines: MidLineDialogueLines
+    end: "{{MID_LINE_BLOCK_BODY_END}}|{{BLOCK_DIALOGUE_STATEMENT_END}}"
+
+  # lookaround: the begin only captures the indent of the block's first line and leaves the line to `BlockLineContinue` and the other patterns.
+  MidLineBlockLines:
+    begin: \G(?=({{WS}}+)[^\s|])
+    patterns:
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownLineComment" }
+      - { include: "#Annotation" }
+      - { include: "#Newline" }
+      - { include: "#BlockLineBlank" }
+      - { include: "#AssetLine" }
+      - { include: "#BlockLineContinue" }
+    end: "{{MID_LINE_BLOCK_LINES_END}}"
+  MidLineActionLines:
+    variantOf: MidLineBlockLines
+    replace:
+      BlockLineContinue: BlockActionLineContinue
+  MidLineDialogueLines:
+    variantOf: MidLineBlockLines
+    end: "{{MID_LINE_BLOCK_LINES_END}}|{{BLOCK_DIALOGUE_STATEMENT_END}}"
 
   BlockLineContinue:
     begin: ({{WS}}*)(?=\S)({{LEADING_GLUE}})?

@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { explicitRuleNames } from "./ruleNames";
@@ -29,6 +30,9 @@ export function alternatorArms<N extends SyntaxNodeLike>(node: N): NodeOf<N> | n
   }
   return null;
 }
+
+export const armLevelsUnder = (separator: SyntaxNode): number =>
+  getDescendent("LuauAlternatorAssignmentOperator", separator) ? 2 : 1;
 
 export function headSeparator<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
   const content = findChildByName(node as unknown as LinkedNode, `${node.name}_content`);

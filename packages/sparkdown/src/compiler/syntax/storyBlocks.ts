@@ -339,9 +339,7 @@ export const isExecutionGapLine = (
   return holdsOnlyComments(parsed, lineFrom, lineText, rest);
 };
 
-const CUE_INDENT = String.raw`\1\3`;
-
-const CUE_BAR = String.raw`\2`;
+const CUE_INDENT = String.raw`\1`;
 
 const MAX_END_PATTERNS = 64;
 
@@ -358,9 +356,7 @@ const endPatternFor = (cueIndent: string): RegExp => {
     throw new Error(`A cue indent is spaces and tabs, not ${JSON.stringify(cueIndent)}`);
   }
   const dialogueBlockEnd: string = GRAMMAR_DEFINITION.repository.BlockDialogue.end;
-  pattern = new RegExp(
-    dialogueBlockEnd.split(CUE_INDENT).join(cueIndent).split(CUE_BAR).join(""),
-  );
+  pattern = new RegExp(dialogueBlockEnd.split(CUE_INDENT).join(cueIndent));
   if (endPatterns.size >= MAX_END_PATTERNS) {
     const oldest = endPatterns.keys().next();
     if (!oldest.done) endPatterns.delete(oldest.value);

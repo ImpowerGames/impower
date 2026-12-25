@@ -117,6 +117,11 @@ const ALTERNATORS: [head: string, bars: [string, string, string]][] = [
   ["plural count", ["| zero => ", "| one => ", "| other => "]],
 ];
 
+const arm = (bar: string, first: string, ...later: string[]) => [
+  `    ${bar}${first}`,
+  ...later.map((line) => (bar.includes("=>") ? "        " : "      ") + line),
+];
+
 describe("formatting the lines of an alternator's arm", () => {
   test("leaves an arm with a second option as the guide writes it", () => {
     expectFormat(
@@ -151,27 +156,60 @@ describe("formatting the lines of an alternator's arm", () => {
     );
   });
 
-  test.each(ALTERNATORS)("puts the options of an arm of `%s` one level deeper than its `|`", (head, [a, b]) => {
+  test("leaves a `match` as the guide writes it, with the lines of an arm under its name", () => {
+    const formatted = text(
+      "scene s",
+      "  match mood",
+      "    | sad =>",
+      "        GUIDE:",
+      "          Welcome.",
+      "        Narration.",
+      "    | angry => It thunders.",
+      "        It pours.",
+      "    | other => Other.",
+      "  end",
+      "end",
+    );
+    const written = text(
+      "scene s",
+      "  match mood",
+      "    | sad =>",
+      "      GUIDE:",
+      "        Welcome.",
+      "      Narration.",
+      "    | angry => It thunders.",
+      "      It pours.",
+      "    | other => Other.",
+      "  end",
+      "end",
+    );
+    expect(formatSource(formatted)).toBe(formatted);
+    expect(formatSource(written)).toBe(formatted);
+  });
+
+  test.each(ALTERNATORS)("puts the options of an arm of `%s` where its lines stand", (head, [a, b]) => {
     expectFormat(
       text(
         "choose",
         "  * Stay",
         "    You stay.",
         `  ${head}`,
-        `    ${a}* Buy a horse`,
-        "        It neighs.",
-        "      * Buy a saddle",
-        "        It creaks.",
-        "      if gold > 5 then",
-        "        * Buy a cart",
-        "          It rolls.",
-        "      elseif gold > 2 then",
-        "        * Buy a wheel",
-        "      else",
-        "        * Buy nothing",
-        "      end",
-        `    ${b}* Buy a mule`,
-        "        It brays.",
+        ...arm(
+          a,
+          "* Buy a horse",
+          "  It neighs.",
+          "* Buy a saddle",
+          "  It creaks.",
+          "if gold > 5 then",
+          "  * Buy a cart",
+          "    It rolls.",
+          "elseif gold > 2 then",
+          "  * Buy a wheel",
+          "else",
+          "  * Buy nothing",
+          "end",
+        ),
+        ...arm(b, "* Buy a mule", "  It brays."),
         "  end",
         "  * Leave",
         "    You leave.",
@@ -180,71 +218,73 @@ describe("formatting the lines of an alternator's arm", () => {
     );
   });
 
-  test.each(ALTERNATORS)("puts the text, statements and blocks of an arm of `%s` one level deeper than its `|`", (head, [a, b, c]) => {
+  test.each(ALTERNATORS)("puts the text, statements and blocks of an arm of `%s` where its lines stand", (head, [a, b, c]) => {
     expectFormat(
       text(
         "scene s",
         `  ${head}`,
-        `    ${a}One.`,
-        "      Two.",
-        "      & x = 1",
-        "      if x > 0 then",
-        "        Three.",
-        "      else",
-        "        Four.",
-        "      end",
-        "      choose",
-        "        * Go",
-        "          You go.",
-        "      end",
-        `    ${b}queue`,
-        "        | In A.",
-        "          Still in A.",
-        "        | In B.",
-        "      end",
-        `    ${c}if x > 0 then`,
-        "        Five.",
-        "      end",
-        "      Six.",
+        ...arm(
+          a,
+          "One.",
+          "Two.",
+          "& x = 1",
+          "if x > 0 then",
+          "  Three.",
+          "else",
+          "  Four.",
+          "end",
+          "choose",
+          "  * Go",
+          "    You go.",
+          "end",
+        ),
+        ...arm(b, "queue", "  | In A.", "    Still in A.", "  | In B.", "end"),
+        ...arm(c, "if x > 0 then", "  Five.", "end", "Six."),
         "  end",
         "end",
       ),
     );
   });
 
-  test.each(ALTERNATORS)("puts the statements of an arm of `%s` in a function one level deeper than its `|`", (head, [a, b]) => {
+  test.each(ALTERNATORS)("puts the first line of an arm of `%s` where its lines stand when nothing follows on the `|` line", (head, [a, b]) => {
+    expectFormat(
+      text(
+        "scene s",
+        `  ${head}`,
+        ...arm(a.trimEnd(), "", "One.", "if x > 0 then", "  Two.", "end"),
+        ...arm(b.trimEnd(), "", "Three."),
+        "  end",
+        "end",
+      ),
+    );
+  });
+
+  test.each(ALTERNATORS)("puts the statements of an arm of `%s` in a function where its lines stand", (head, [a, b]) => {
     expectFormat(
       text(
         "function f(who, count)",
         `  ${head}`,
-        `    ${a}print(1)`,
-        "      print(2)",
-        `    ${b}if count > 0 then`,
-        "        print(3)",
-        "      end",
-        "      print(4)",
+        ...arm(a, "print(1)", "print(2)"),
+        ...arm(b, "if count > 0 then", "  print(3)", "end", "print(4)"),
         "  end",
         "end",
       ),
     );
   });
 
-  test.each(ALTERNATORS)("puts the lines under a cue in an arm of `%s` two levels deeper than its `|`", (head, [a, b]) => {
+  test.each(ALTERNATORS)("puts the lines under a cue in an arm of `%s` one level deeper than the cue", (head, [a, b]) => {
     const scene = (under: string) =>
       text(
         "scene s",
         `  ${head}`,
-        `    ${a}One.`,
-        "      GUIDE:",
-        `${under}Hello.`,
-        `${under}Goodbye.`,
-        `    ${b}Two.`,
+        ...arm(a, "One.", "GUIDE:", `${under}Hello.`, `${under}Goodbye.`),
+        ...arm(b, "Two."),
         "  end",
         "end",
       );
-    const formatted = scene("        ");
+    const formatted = scene("  ");
     expect(formatSource(formatted)).toBe(formatted);
-    expect(formatSource(scene("              "))).toBe(formatted);
+    expect(formatSource(scene("        "))).toBe(formatted);
   });
 
   test("counts levels, not columns, where a level is four spaces", () => {
@@ -253,9 +293,14 @@ describe("formatting the lines of an alternator's arm", () => {
       "    * Stay",
       "    match who",
       '        | "a" => * Buy a horse',
-      "                It neighs.",
-      "            * Buy a saddle",
+      "                    It neighs.",
+      "                * Buy a saddle",
       '        | "b" => * Buy a mule',
+      "    end",
+      "    cycle",
+      "        | * Buy a cart",
+      "                It rolls.",
+      "            * Buy a wheel",
       "    end",
       "end",
     );
