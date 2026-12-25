@@ -101,6 +101,11 @@ Parenthetical:
   assert.deepEqual(findings(source, "luau"), []);
   assert.match(exemption("LuauFunctionDefinition")!, /outermost body/);
   assert.match(exemption("LuauSparkdownExplicitDoBlock")!, /story scope/);
+  assert.match(exemption("LuauMethodDefinitionOverLines")!, /outermost body/);
+  for (const name of ["LuauDefineBody", "LuauDefineBlock", "LuauDefineTable", "LuauConfigTable"]) {
+    assert.match(exemption(name)!, /brace define/);
+  }
+  assert.equal(exemption("LuauTable"), undefined);
   assert.equal(exemption("LuauParenthetical"), undefined);
   assert.equal(exemption("LuauWhileLoop"), undefined);
 });

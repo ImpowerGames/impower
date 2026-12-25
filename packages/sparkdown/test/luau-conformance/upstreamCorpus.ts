@@ -16,7 +16,6 @@ export const UPSTREAM_SKIPS: Readonly<Record<string, string>> = {
   "coroutine.luau": "Sparkdown has no coroutines.",
   "coverage.luau": "Sparkdown has no coverage reporting.",
   "cyield.luau": "Sparkdown has no coroutines, so nothing yields from C.",
-  "debug.luau": "Sparkdown has no coroutines, so it has no tracebacks through threads.",
   "debugger.luau": "Sparkdown has no Luau debugger interface.",
   "errors.luau": "Sparkdown has no runtime compiler (loadstring).",
   "gc.luau": "Sparkdown has no garbage collector interface.",
@@ -93,9 +92,11 @@ const utf8Width = (bytes: Uint8Array, at: number): number => {
 export const upstreamLuau = (file: string): string =>
   applyUpstreamPatches(file, escapedText(readFileSync(join(UPSTREAM_DIR, file))));
 
+const UPSTREAM_STORE = `store result = ${UPSTREAM_RESULT}()`;
+
 export const upstreamSource = (luau: string): string =>
   [
-    `store result = ${UPSTREAM_RESULT}()`,
+    UPSTREAM_STORE,
     "",
     `function ${UPSTREAM_RESULT}()`,
     "  local _, value = pcall(conformance_file)",
@@ -107,6 +108,9 @@ export const upstreamSource = (luau: string): string =>
     "end",
     "",
   ].join("\n");
+
+export const upstreamOracleSource = (file: string): string =>
+  `${upstreamSource(upstreamLuau(file)).replace(UPSTREAM_STORE, "")}return ${UPSTREAM_RESULT}()\n`;
 
 export const upstreamCase = (file: string): CorpusCase => {
   const name = upstreamCaseName(file);
