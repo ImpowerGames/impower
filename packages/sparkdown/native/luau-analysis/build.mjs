@@ -11,6 +11,7 @@ const NATIVE_SOURCES = ["bridge.cpp", "definition-types.cpp", "error-kind.cpp", 
 const NATIVE_HEADERS = ["definition-types.h", "error-kind.h", "global-reads.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
 const BACKPORTS = [
   { patch: "patches/luau-750-shared-empty-pack.patch", target: "Analysis/src/ConstraintSolver.cpp", release: "0.750", commit: "d87dca357ec377579c12e68651356f7d08fbedfb" },
+  { patch: "patches/luau-750-infinite-type-finder.patch", target: "Analysis/src/ConstraintSolver.cpp", release: "0.750", commit: "d87dca357ec377579c12e68651356f7d08fbedfb" },
 ];
 const [sourceArg, sdkArg, outputArg] = process.argv.slice(2);
 if (!sourceArg || !sdkArg) throw Error("Usage: node build.mjs <clean Luau source> <Emscripten 4.0.10 SDK> [output]");
@@ -40,15 +41,15 @@ for (const target of targets) {
 mkdirSync(output, { recursive: true });
 const workspace = mkdtempSync(join(tmpdir(), "luau-analysis-build-"));
 for (const { patch, target, release, commit } of BACKPORTS) {
-  const compiled = sources.indexOf(join(source, target));
-  if (compiled < 0) throw Error(`${patch} changes ${target}, which the build does not compile`);
   const patched = join(workspace, target);
+  const compiled = sources.findIndex((file) => file === patched || file === join(source, target));
+  if (compiled < 0) throw Error(`${patch} changes ${target}, which the build does not compile`);
   mkdirSync(dirname(patched), { recursive: true });
-  writeFileSync(patched, readFileSync(join(source, target), "utf8").replaceAll("\r\n", "\n"));
+  writeFileSync(patched, readFileSync(sources[compiled], "utf8").replaceAll("\r\n", "\n"));
   try {
     run("git", ["-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", join(root, patch)], { cwd: workspace, env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(workspace) } });
   } catch (error) {
-    throw Error(`${patch} does not apply to ${target} at ${PIN}. It is a backport from Luau ${release} (${commit}): if the pin is at that release or later, delete the patch and its entry in BACKPORTS.\n${error.message}`);
+    throw Error(`${patch} does not apply to ${target} at ${PIN}. It is a backport from Luau ${release} (${commit}): if the pin is at that release or later, follow the README on removing backports.\n${error.message}`);
   }
   sources[compiled] = patched;
 }

@@ -113,12 +113,16 @@ export function isLuauNodeName(name: string): boolean {
   return name.startsWith("Luau");
 }
 
+export function isStoryNodeName(name: string): boolean {
+  return !isLuauNodeName(name) && !NEUTRAL.test(name);
+}
+
 export function isCheckedLuau(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   const inStoryTextCode = storyTextCodePath();
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (inStoryTextCode(n)) continue;
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
-    if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
+    if (isStoryNodeName(n.name)) return false;
     if (declaresOutsideLuau(n, read)) return false;
     if (isTopLevelNode(n)) return LUAU_STATEMENTS.has(n.name);
   }
@@ -141,7 +145,7 @@ export function isReadInOption(node: SyntaxNodeLike, read: (from: number, to: nu
     if (inStoryTextCode(n)) continue;
     if (ALTERNATORS_WITH_CODE.has(n.name)) return inStatement && inOption;
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
-    if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
+    if (isStoryNodeName(n.name)) return false;
     if (declaresOutsideLuau(n, read)) return false;
     if (LUAU_STATEMENTS.has(n.name)) inStatement = true;
     if (OPTION_HOLDERS.has(n.parent?.name ?? "")) inOption = followsSeparator(n);

@@ -154,7 +154,7 @@ A **multi-stage `Dockerfile`** built from the **monorepo root** (so `npm ci`
 uses the single root lockfile):
 
 1. *builder* — `npm ci` the workspace, `npm run build --workspace=impower-dev`.
-2. *runtime* — a slim `node:20-slim` with only the API bundle's external
+2. *runtime* — a slim `node:24-slim` with only the API bundle's external
    closure installed (`collect-runtime-deps.mjs` derives it from
    `out/api/index.js`), plus `out/`. Entry: `node out/api/index.js`.
 
