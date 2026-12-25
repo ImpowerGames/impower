@@ -2,6 +2,7 @@ import type { Tree } from "@lezer/common";
 import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import type { BodyDeclarations } from "../../syntax/localBinding";
+import { LOOPS, REPEAT_LOOPS } from "../../syntax/storyBlocks";
 import { placeParts, readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import type { ChooseEntry, ScopeEntry } from "./statementScopes";
@@ -77,10 +78,15 @@ interface PlacedLabel {
   at: number;
 }
 
+interface PlacedLoop extends Range {
+  slot: number;
+}
+
 interface LocalsIndex {
   declarations: Map<string, PlacedDeclaration[]>;
   flows: Flow[];
   labels: PlacedLabel[];
+  loops: PlacedLoop[];
 }
 
 const tables = new WeakMap<Tree, BodyLocals>();
@@ -197,10 +203,20 @@ export class BodyLocals {
     const [innermost] = around;
     if (flow !== innermost || at - this.startOf(slot) > declaration.boundTo) return false;
     const from = this.positionOf(declared);
+    const to = this.endOfLoops(from, at);
     return !this.index.labels.some((label) => {
       const position = this.startOf(label.slot) + label.at;
-      return label.flow === flow && from < position && position <= at;
+      return label.flow === flow && from < position && position <= to;
     });
+  }
+
+  protected endOfLoops(after: number, at: number): number {
+    let end = at;
+    for (const { slot, from, to } of this.index.loops) {
+      const start = this.startOf(slot);
+      if (after < start + from && start + from <= at && at < start + to) end = Math.max(end, start + to);
+    }
+    return end;
   }
 
   protected startOf(slot: number): number {
@@ -258,7 +274,7 @@ function sameParts(before: readonly PlacedPart[], after: readonly PlacedPart[]):
 }
 
 function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
-  const index: LocalsIndex = { declarations: new Map(), flows: [], labels: [] };
+  const index: LocalsIndex = { declarations: new Map(), flows: [], labels: [], loops: [] };
   const open: number[] = [];
   parts.forEach(({ part }, slot) => {
     if (part.kind === "end") {
@@ -272,6 +288,7 @@ function indexOf(parts: readonly PlacedPart[]): LocalsIndex {
     }
     const flow = open[open.length - 1] ?? -1;
     for (const at of labelsOf(part)) index.labels.push({ slot, flow, at });
+    for (const loop of loopsOf(part)) index.loops.push({ slot, ...loop });
     for (const declaration of declarationsOf(part)) {
       const placed = { slot, flow, declaration };
       const list = index.declarations.get(declaration.name);
@@ -297,6 +314,25 @@ function labelsOf(part: Part): readonly number[] {
     partLabels.set(part, labels);
   }
   return labels;
+}
+
+const NO_LOOPS: readonly Range[] = [];
+const partLoops = new WeakMap<Part, readonly Range[]>();
+
+function loopsOf(part: Part): readonly Range[] {
+  if (part.kind !== "statement") return NO_LOOPS;
+  let loops = partLoops.get(part);
+  if (!loops) {
+    const nested: PlacedPart[] = [];
+    placeParts(part.entries, 0, nested);
+    const isLoop = part.node in LOOPS || REPEAT_LOOPS.has(part.node);
+    loops = [
+      ...(isLoop ? [{ from: 0, to: part.length }] : NO_LOOPS),
+      ...nested.flatMap(({ at, part }) => loopsOf(part).map(({ from, to }) => ({ from: at + from, to: at + to }))),
+    ];
+    partLoops.set(part, loops);
+  }
+  return loops;
 }
 
 const partDeclarations = new WeakMap<Part, readonly Declaration[]>();
