@@ -148,6 +148,19 @@ describe("the names among the completions (I-4050)", () => {
     expect(entries["gold"]).toMatchObject({ kind: "binding", type: "number", typeCorrect: "correct" });
   }, LIMIT);
 
+  it.each([
+    ["a scene that reads it", inScene(...VALUES, "& f(x, ¦")],
+    ["a scene that assigns it", inScene(...VALUES, "& gold = 3", "& f(x, ¦")],
+    ["a scene that is not closed", "scene start\n  & gold = 3\n  local a = ¦"],
+    ["a function that assigns it", inFunction(...VALUES, "gold = 3", "return ¦")],
+    ["the value of another store", "store iron = f(¦)\n"],
+  ])("are the same for a store with an annotation as for one without, in %s", async (_name, rest) => {
+    const text = (annotation: string) => `store gold${annotation} = 5\n${rest.startsWith(FUNCTION) ? "" : FUNCTION}${rest}`;
+    const found = await sparkdownCompletions(text(": number"));
+    expect(found.entries["gold"]).toMatchObject({ kind: "binding", type: "number" });
+    expect(found).toEqual(await sparkdownCompletions(text("")));
+  }, LIMIT);
+
   it("are the same in a scene whose reads of definitions are checked too", async () => {
     const reads = ["local worn = character.BOB.mood", "Hello {character.BOB.mood}."];
     const text = (...lines: string[]) => `${DEFINE}${inScene(...VALUES, ...lines)}`;
@@ -168,6 +181,30 @@ describe("the names among the completions (I-4050)", () => {
     expect(read).toEqual({ checkedUnits: 1, ...fresh });
     expect(checkedUnits).toBe(2);
     expect(fresh).toMatchObject({ warnings: ["Expected this to be 'string', but got 'number'"], type: { status: "ok", type: "any" } });
+  }, LIMIT);
+});
+
+describe("a store with an annotation (I-4050)", () => {
+  const HERO = "type Hero = { name: string, bag: { size: number } }\n";
+  const VALUE = '{ name = "Ann", bag = { size = 1 } }';
+  const STORE = `${HERO}store hero: Hero = ${VALUE}\n`;
+
+  it.each([
+    ["a scene that reads it", (form: string) => inScene(form), (form: string) => `& ${form}`],
+    ["a scene that assigns it", (form: string) => inScene(`& hero = ${VALUE}`, form, "Hello."), (form: string) => `& ${form}`],
+    ["a function that reads it", (form: string) => inFunction(form), (form: string) => form],
+    ["a function that assigns it", (form: string) => inFunction(`hero = ${VALUE}`, form, "hero.bag.size = 2"), (form: string) => form],
+    ["a function above it", (form: string) => inFunction(form), (form: string) => form],
+  ])("has its members in %s, and its type at the place in the text", async (name, block, marked) => {
+    const text = (form: string) => (name.endsWith("above it") ? `${HERO}${block(form)}${STORE.replace(HERO, "")}` : `${STORE}${block(form)}`);
+    for (const form of ["hero.¦", "hero.bag.¦"])
+      expect([form, await sparkdownCompletions(text(marked(form)))]).toEqual([form, await luauCompletions(`${STORE.replace("store", "local")}${inFunction(form)}`)]);
+    const asked = text("local size = hero.b¦ag");
+    const { type, warnings } = await readFresh(asked);
+    const line = asked.split("¦")[0]!.split("\n").length - 1;
+    expect(warnings).toEqual([]);
+    expect(type).toMatchObject({ status: "ok", range: { start: { line, character: 20 }, end: { line, character: 23 } } });
+    expect(JSON.stringify(type)).toContain("size: number");
   }, LIMIT);
 });
 

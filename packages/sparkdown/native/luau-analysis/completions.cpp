@@ -2,6 +2,8 @@
 #include "AutocompleteCore.h"
 #include "Luau/AstQuery.h"
 #include "Luau/Scope.h"
+#include <algorithm>
+#include <iterator>
 #include <utility>
 
 namespace SparkdownAnalysis {
@@ -143,6 +145,15 @@ ScopePtr scopeAt(const Module& module, const std::vector<AstNode*>& ancestry, co
     return findScopeAtPosition(module, cursor.position);
 }
 
+bool isReadingName(const std::string& name) {
+    return std::any_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < ' '; });
+}
+
+void dropReadingNames(AutocompleteEntryMap& entries) {
+    for (auto entry = entries.begin(); entry != entries.end();)
+        entry = entry->second.kind == AutocompleteEntryKind::Binding && isReadingName(entry->first) ? entries.erase(entry) : std::next(entry);
+}
+
 }
 
 AutocompleteResult completionsAt(const Unit& unit, Frontend& frontend, TypeArena& arena, const Cursor& cursor) {
@@ -150,7 +161,9 @@ AutocompleteResult completionsAt(const Unit& unit, Frontend& frontend, TypeArena
     HiddenNames hidden(unit, globals);
     auto ancestry = ancestryAt(*unit.source, cursor);
     auto scope = scopeAt(*unit.module, ancestry, cursor);
-    return autocomplete_(unit.module, frontend.builtinTypes, &arena, ancestry, globals, scope, cursor.position, nullptr, noStrings);
+    auto result = autocomplete_(unit.module, frontend.builtinTypes, &arena, ancestry, globals, scope, cursor.position, nullptr, noStrings);
+    dropReadingNames(result.entryMap);
+    return result;
 }
 
 AutocompleteResult completionsAt(const ModulePtr& module, const SourceModule& source, Frontend& frontend, TypeArena& arena, Position position) {

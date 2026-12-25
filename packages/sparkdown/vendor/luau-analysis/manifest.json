@@ -5,7 +5,7 @@
   "compilerVersion": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 4.0.10 (b7dc6e5747465580df5984e723b9d1f10d8e804b)\r\nCopyright (C) 2025 the Emscripten authors (see AUTHORS.txt)\r\nThis is free and open source software under the MIT license.\r\nThere is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
   "nativeSha256": {
     "bridge.cpp": "a92944dcc5bec8bf7d4d7112b03088dd07485706160c75e762a5bde87e285335",
-    "completions.cpp": "01b5f6d82210eeff253f4af1f041b935fc81ec37153768771212bb1ab8ebb8e0",
+    "completions.cpp": "8288d02a95f56ec91c36f140a43389213cd89f143d95c0a651fadee10a3ecfe0",
     "definition-types.cpp": "582b326a4ee9d5ef88a208dfc2e2761ef513697d8333e9ceafe372fa2754b0dc",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "78504adf98dabc6b0eff1b3337e9ccca91d9c1b11ffbb9be318cfd13e2b21653",
@@ -59,8 +59,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "ec58be9dbd571287b65e82d65761739af9406bb69a9db55c4cb1eb501b1160a2",
-      "bytes": 3418181
+      "sha256": "5ed65df932de0a3e0b5877808bcff064fc7704b00263cbbf5bb65afbb54a9603",
+      "bytes": 3418368
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

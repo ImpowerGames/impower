@@ -54,7 +54,7 @@ A unit has no text, so three things that upstream reads from it arrive another w
 
 - **The tokens around the cursor.** The caller sends the end of the token before the cursor and the start of the one after it. An argument, a type or a member's name that is still missing lies between the two, wherever the reading put its node, and a cursor after the last token of an unclosed block is inside that block.
 - **Comments.** The caller asks nothing inside one.
-- **The program's names.** The names that a unit reads as `any`, and those that only the reading uses, are taken out of their scopes for the length of the call, so no entry has them. `StoryText` stays, since an annotation can name it.
+- **The program's names.** The names that a unit reads as `any`, and the name of a scene's own function, are taken out of their scopes for the length of the call, so no entry has them. Other names that only the reading uses, such as those of an annotated store, hold a control character, and an entry named so is dropped. `StoryText` stays, since an annotation can name it.
 
 Upstream leaves the second argument of an unclosed call (`f(x, `) without an expected type, because its search for the node at the cursor ends at the call. The bridge adds the missing argument to the path, so the locals that fit it are marked.
 
