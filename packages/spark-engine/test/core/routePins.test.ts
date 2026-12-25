@@ -1042,6 +1042,79 @@ describe.each(PLANNERS)("%s, given several pins", (_, planned) => {
     );
   }, 120_000);
 
+  test.each([
+    ["after", ["+ [Leave.]"], []],
+    ["before", [], ["+ [Leave.]"]],
+  ])("follows a pin in an `if` %s a plain option on the visit that leads to the line", (_place, before, after) => {
+    const lines = [
+      "store no = false",
+      "scene start",
+      "  -> stable(-> dead) ->",
+      "  -> stable(-> keep) ->",
+      "  After.",
+      "end",
+      "branch stable(dest)",
+      "  choose",
+      ...indent(before, "    "),
+      "    if no then",
+      "      + [Horse.]",
+      "        -> dest",
+      "    end",
+      ...indent(after, "    "),
+      "  end",
+      "  ->->",
+      "end",
+      "branch dead",
+      "  done",
+      "end",
+      "branch keep",
+      "  ->->",
+      "end",
+      "",
+    ];
+    expect(routeTo(lines, "After.", ["[Horse.]"])).toEqual([["auto", "Leave.", false], ...HORSE_ROUTE]);
+  }, 120_000);
+
+  test.each([
+    ["first", [...HORSE, "* [Goat.]"]],
+    ["last", ["* [Goat.]", ...HORSE]],
+  ])("follows both pins of a menu met twice, with the `if` one listed %s", (_place, menu) => {
+    const lines = [
+      "store no = false",
+      "scene start",
+      "  -> stable ->",
+      "  -> stable ->",
+      "  After.",
+      "end",
+      "branch stable",
+      "  choose",
+      ...indent(menu, "    "),
+      "    + [Leave.]",
+      "  end",
+      "  ->->",
+      "end",
+      "",
+    ];
+    const route = routeTo(lines, "After.", ["[Horse.]", "[Goat.]"]);
+    expect(route.map(([kind, text]) => [kind, text]).filter(([kind]) => kind === "pinned").sort()).toEqual([
+      ["pinned", "Goat."],
+      ["pinned", "Horse."],
+    ]);
+    expect(route.filter(([kind]) => kind === "forced")).toEqual([["forced", "no", false]]);
+  }, 120_000);
+
+  test.each([
+    ["a plain option", ["* [Goat.]", "  choose", "    + [Step 1.]", "  end"]],
+    ["an option in a true `if`", ["if yes then", "  * [Goat.]", "    choose", "      + [Step 1.]", "    end", "end"]],
+  ])("takes %s listed first through its own menu, and forces nothing for the second pin", (_form, goat) => {
+    const lines = ["store yes = true", ...clash([...goat, ...HORSE], ["+ [On.]"])];
+    expect(routeTo(lines, "After.", ["[Goat.]", "[Horse.]"])).toEqual([
+      ["pinned", "Goat.", true],
+      ["auto", "Step 1.", false],
+      ["auto", "Go.", false],
+    ]);
+  }, 120_000);
+
   test("follows a pin whose option leads through more menus than the others", () => {
     const horse = ["if no then", "  * [Horse.]", ...indent(steps, "    "), "end"];
     expect(routeTo(clash(horse, []), "After.", ["[Horse.]"]).slice(0, 3)).toEqual([

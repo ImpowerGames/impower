@@ -54,6 +54,7 @@ interface PassedPin {
 }
 
 interface MissedPin extends PassedPin {
+  readonly menu: number;
   readonly gated: boolean;
   readonly instead: boolean;
 }
@@ -69,6 +70,7 @@ interface FallbackNode {
   decisions: RouteOverride[];
   conditions: { selected: boolean }[];
   choices: RouteChoice[];
+  menuGates: readonly (readonly PassedPin[])[];
   gates: readonly PassedPin[];
   overrides: RouteOverride[];
 }
@@ -80,13 +82,12 @@ interface FallbackRunResult {
   decisions: RouteOverride[];
   conditions: { selected: boolean }[];
   choices: RouteChoice[];
-  gates: readonly PassedPin[];
   terminal: boolean;
 }
 
 interface FallbackPlan {
   readonly plan: RoutePlan;
-  readonly gates: readonly PassedPin[];
+  readonly menuGates: readonly (readonly PassedPin[])[];
 }
 
 interface FallbackBudget {
@@ -201,6 +202,7 @@ const makeStartNode = (
     decisions: [],
     conditions: [],
     choices: [],
+    menuGates: [],
     gates: [],
     overrides: [],
   };
@@ -213,6 +215,7 @@ const makeResumeNode = (resumeFrom: RouteResumePoint): FallbackNode => ({
   decisions: [...resumeFrom.decisions],
   conditions: [...resumeFrom.conditions],
   choices: [...resumeFrom.choices],
+  menuGates: resumeFrom.choices.map(() => []),
   gates: [],
   overrides: [],
 });
@@ -240,6 +243,7 @@ const forkCondition = (
     decisions: [...parent.decisions, recorded],
     conditions: [...parent.conditions, { selected: recorded.value }],
     choices: [...parent.choices],
+    menuGates: parent.menuGates,
     gates,
     overrides: [recorded],
   };
@@ -261,7 +265,8 @@ const forkChoice = (
     decisions: [...parent.decisions, ov],
     conditions: [...parent.conditions],
     choices: [...parent.choices, choice],
-    gates: parent.gates,
+    menuGates: [...parent.menuGates, parent.gates],
+    gates: [],
     overrides: [ov],
   };
 };
@@ -547,7 +552,6 @@ const runUntilDecisionOrBranch = (
     decisions: ctx.followed.decisions,
     conditions: ctx.followed.conditions,
     choices: node.choices,
-    gates: node.gates,
     terminal,
   };
 };
@@ -584,7 +588,7 @@ const runFallbackQueue = (
               conditions: result.conditions,
               choices: result.choices,
             },
-            gates: result.gates,
+            menuGates: node.menuGates,
           },
           nodeErrored,
         };
@@ -601,36 +605,37 @@ const runFallbackQueue = (
 };
 
 const missedPins = (
-  { plan, gates }: FallbackPlan,
+  { plan, menuGates }: FallbackPlan,
   pinned: PinnedOptions,
 ): MissedPin[] => {
   const taken = pinsTakenOn(plan.choices, pinned);
   const menuSites = plan.decisions.flatMap(({ kind }, at) => (kind === "choice" ? [at] : []));
-  const menus = plan.choices.map(({ sources = [], selected }, i) => {
-    const counts = pinnedOfferCounts(plan.choices.slice(0, i), pinned);
+  const offeredAt = new Map<string, number>();
+  const missed = plan.choices.flatMap(({ sources = [], selected }, menu): MissedPin[] => {
+    const at = menuSites[menu]!;
+    const counts = pinnedOfferCounts(plan.choices.slice(0, menu), pinned);
     const pins = pinnedAtMenu(pinned, sources, counts);
-    return {
-      at: menuSites[i]!,
-      takes: pins.includes(selected) ? sources[selected] : undefined,
-      offers: pins.map((option) => {
-        const source = sources[option]!;
-        return { key: pinnedOfferKey(source, (counts.get(source) ?? 0) + 1), source };
-      }),
-    };
+    const offered = pins.map((option): MissedPin => {
+      const source = sources[option]!;
+      const key = pinnedOfferKey(source, (counts.get(source) ?? 0) + 1);
+      offeredAt.set(key, menu);
+      return { key, source, at, menu, gated: false, instead: false };
+    });
+    const takes = pins.includes(selected) ? sources[selected] : undefined;
+    const gated = menuGates[menu]!
+      .filter(({ key, source }) => offeredAt.get(key) !== menu && !(takes && !isListedAfter(takes, source)))
+      .map((pin): MissedPin => ({ ...pin, menu, gated: true, instead: takes !== undefined }));
+    return takes ? gated : [...offered, ...gated];
   });
-  const offered: MissedPin[] = menus.flatMap(({ at, takes, offers }) =>
-    takes ? [] : offers.map((pin) => ({ ...pin, at, gated: false, instead: false })),
-  );
-  const offeredAt = new Map(offered.map(({ key, at }) => [key, at]));
-  const gated: MissedPin[] = gates.flatMap((pin) => {
-    const menu = menus.find((met) => met.at > pin.at);
-    if (!menu || taken.has(pin.key) || (menu.takes && !isListedAfter(menu.takes, pin.source))) {
-      return [];
-    }
-    return [{ ...pin, gated: true, instead: menu.takes !== undefined }];
-  });
-  const turn = ({ key, at }: MissedPin) => offeredAt.get(key) ?? at;
-  return [...offered, ...gated].sort((a, b) => turn(a) - turn(b));
+  const turn = ({ key, menu }: MissedPin) => offeredAt.get(key) ?? menu;
+  return missed
+    .filter(({ key }) => !taken.has(key))
+    .sort(
+      (a, b) =>
+        turn(a) - turn(b) ||
+        parseInt(a.source) - parseInt(b.source) ||
+        Number(a.gated) - Number(b.gated),
+    );
 };
 
 const takenOn = ({ plan }: FallbackPlan, pinned: PinnedOptions): number =>
@@ -642,6 +647,7 @@ const followMissedPins = (
   planFollowing: (pin: FollowedPin) => FallbackPlan | null,
 ): RoutePlan => {
   const follow = (from: FallbackPlan, start: number): FallbackPlan => {
+    let instead: FallbackPlan | null = null;
     for (const pin of missedPins(from, pinned)) {
       if (pin.at < start) {
         continue;
@@ -652,11 +658,14 @@ const followMissedPins = (
       }
       const next = follow(found, pin.at + 1);
       const gained = takenOn(next, pinned) - takenOn(from, pinned);
-      if (gained > 0 || (pin.instead && gained === 0)) {
+      if (gained > 0) {
         return next;
       }
+      if (pin.instead && gained === 0) {
+        instead ??= next;
+      }
     }
-    return from;
+    return instead ?? from;
   };
   return follow(natural, 0).plan;
 };
