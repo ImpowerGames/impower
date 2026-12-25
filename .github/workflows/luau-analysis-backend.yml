@@ -37,6 +37,22 @@ jobs:
         run: |
           cmp packages/sparkdown/vendor/luau-analysis/backend.wasm "$RUNNER_TEMP/analysis-rebuild/backend.wasm"
           cmp packages/sparkdown/vendor/luau-analysis/backend.js "$RUNNER_TEMP/analysis-rebuild/backend.js"
+      - name: A failing compiler stops the build
+        run: |
+          cp -r packages/sparkdown/native/luau-analysis "$RUNNER_TEMP/broken-native"
+          echo '#error deliberately broken' >> "$RUNNER_TEMP/broken-native/completions.cpp"
+          if node "$RUNNER_TEMP/broken-native/build.mjs" "$RUNNER_TEMP/luau-analysis" "$RUNNER_TEMP/emsdk" "$RUNNER_TEMP/broken-rebuild" --jobs 4 > "$RUNNER_TEMP/broken.log" 2>&1; then
+            echo "The build passed"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/broken.log"
+          grep -F "on $RUNNER_TEMP/broken-native/completions.cpp:" "$RUNNER_TEMP/broken.log"
+          grep -F "error: deliberately broken" "$RUNNER_TEMP/broken.log"
+          test ! -e "$RUNNER_TEMP/broken-rebuild/backend.js"
+          if pgrep -af "$RUNNER_TEMP/emsdk/upstream"; then
+            echo "A compiler is still running"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: luau-analysis-rebuild
