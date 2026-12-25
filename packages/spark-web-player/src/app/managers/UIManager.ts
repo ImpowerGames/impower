@@ -1412,6 +1412,7 @@ export default class UIManager extends Manager {
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
+    this._presence.settleAll();
     this._presence.endAll();
     this._leaving.clear();
     this._presenceRequests.hiding.clear();
@@ -3884,6 +3885,7 @@ export default class UIManager extends Manager {
     this.holdFollowedPlaces();
     const starts = this.startsOf(ops, layouts);
     this._leaving.exclude(layouts);
+    this._leaving.pinResized();
     const moves = this._layoutMotion.play(layouts, starts);
     this._leaving.follow();
     return moves;

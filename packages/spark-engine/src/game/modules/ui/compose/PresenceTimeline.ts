@@ -482,6 +482,9 @@ export class PresenceTimeline {
     if (effects.length > 0) {
       this.leaveByEffects(retiring, effects);
     }
+    if (!styled && effects.length === 0) {
+      this.retireNow(retiring);
+    }
   }
 
   retire(r: Retirement, holder?: RetirementHolder): void {

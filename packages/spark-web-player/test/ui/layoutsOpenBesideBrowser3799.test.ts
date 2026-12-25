@@ -362,6 +362,23 @@ describe("in Chromium, a layout that opens stands beside the one it replaces (I-
     });
   }, 120_000);
 
+  test("in a box that glides to its new height, an old layout that covers the box keeps its own size", async () => {
+    const extra = `override style.textbox { transition = "layout 0.4s linear" }
+override style.layoutaction { position = "absolute" inset = "0" }`;
+    await inPage(BUILTIN({ lines: TO_SPEECH, extra }), async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".textbox", ".layoutaction", ".action"], 1000);
+      const box = heights(moments, ".textbox");
+      expect(box.at(-1)! - box[0]!).toBeGreaterThan(50);
+      expect(box.length).toBeGreaterThan(2);
+      for (const selector of [".layoutaction", ".action"]) {
+        const [old] = moments[0]!.seen[selector]!;
+        const sizes = leaving(moments, selector).map(({ width, height }) => Math.hypot(width - old!.width, height - old!.height));
+        expect(sizes.length).toBeGreaterThan(4);
+        expect(Math.max(...sizes), selector).toBeLessThan(1);
+      }
+    });
+  }, 120_000);
+
   test.each([
     ["narration over speech", TO_NARRATION, ".dialogue", ".action", [255, 0, 0]],
     ["speech over narration", TO_SPEECH, ".action", ".dialogue", [0, 128, 0]],
@@ -480,6 +497,15 @@ end
         expect(moments.at(-1)!.seen[".saved"]).toEqual([]);
       },
     );
+    await inPage(
+      OVER(`[[open save]]
+<speed=0>One.
+[[close save using fade over 0.6s]] [[open bag]] <speed=0>Two.`),
+      async (page) => {
+        await call(page, "press", [], 1);
+        expect(await pixelWhereBothStand(page, ".saved", ".carried")).toEqual([0, 128, 0]);
+      },
+    );
   }, 120_000);
 
   test("a layout opened again while it still leaves is on screen when both fades have ended, also after the browser has collected them", async () => {
@@ -550,14 +576,21 @@ end
     await inPage(source, async (page) => {
       await call(page, "press", [], 500);
       expect(await call(page, "marked")).toBeGreaterThan(0);
-      await call(page, "stepBack", ".paused");
+      await call(page, "stepBack", ".paused", true);
       await only(page, ".paused");
     });
     await inPage(source, async (page) => {
       await call(page, "press", [], 500);
       expect(await call(page, "marked")).toBeGreaterThan(0);
-      await call(page, "loadSave", source, css, ".chosen");
+      await call(page, "loadSave", source, css, ".chosen", await call(page, "save"));
       await only(page, ".chosen");
+    });
+    await inPage(source, async (page) => {
+      const saved = await call(page, "save");
+      await call(page, "press", [], 500);
+      expect(await call(page, "marked")).toBeGreaterThan(0);
+      await call(page, "loadSave", source, css, ".paused", saved);
+      await only(page, ".paused");
     });
     await inPage(
       source,
@@ -572,10 +605,16 @@ end
 
   test("two pages traded `using screenfade` change places only while the screen is black", async () => {
     await inPage(MENU("[[open menu to settings using screenfade over 1s]]"), async (page) => {
-      const moments = await call<Moment[]>(page, "press", [".paused", ".chosen"], 1300);
+      const moments = await call<Moment[]>(page, "press", [".paused", ".chosen", ".screen"], 1300);
       const page_ = (seen: Record<string, Seen[]>) => [".paused", ".chosen"].filter((name) => seen[name]!.some((each) => each.shown > 0));
       const pages = moments.map(({ seen }) => page_(seen).join("+"));
       expect(pages.filter((name, i) => name !== pages[i - 1])).toEqual([".paused", ".chosen"]);
+      const traded = pages.indexOf(".chosen");
+      const black = seenOf(moments, ".screen").map(([screen]) => screen!.shown);
+      const frame = (moments[traded]!.at - moments[traded - 1]!.at) / 1000;
+      expect(Math.min(...black.slice(0, traded))).toBeLessThan(0.5);
+      expect(Math.min(...black.slice(traded - 1, traded + 1))).toBeGreaterThan(0.9 - 2 * frame);
+      expect(black.at(-1)).toBeLessThan(0.05);
     });
   }, 120_000);
 });

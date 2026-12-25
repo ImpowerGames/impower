@@ -1,4 +1,4 @@
-import { boot, click, holdLines, loadSave, preview, rest, step, stepBack } from "./pictureOpacityPage";
+import { boot, click, holdLines, loadSave, preview, rest, save, step, stepBack } from "./pictureOpacityPage";
 import { uiScale } from "./playerBoot";
 import { findTargets } from "../../../src/app/managers/BatchPage";
 
@@ -166,5 +166,6 @@ const under = (x: number, y: number): string => String((document.elementFromPoin
   scrollBy,
   preview,
   stepBack,
+  save,
   loadSave,
 };

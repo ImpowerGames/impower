@@ -2,7 +2,7 @@ import AnimationPlayer from "../../../../spark-dom/src/classes/AnimationPlayer";
 import { movePictureState } from "../../../../spark-dom/src/utils/placePicture";
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { AudioClock } from "../../../src/app/AudioClock";
-import { bootPlayer, flush } from "./playerBoot";
+import { bootPlayer, type BootedPlayer, flush } from "./playerBoot";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -63,7 +63,13 @@ function look(el: HTMLElement): Look {
 
 const looks = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`)).map(look);
 
-export async function boot(source: string, css: string, play: boolean, beforeConnect?: (game: any) => void) {
+export async function boot(
+  source: string,
+  css: string,
+  play: boolean,
+  beforeConnect?: (game: any) => void,
+  replaces?: BootedPlayer,
+) {
   ({ game, ui } = await bootPlayer(
     source,
     css,
@@ -79,6 +85,7 @@ export async function boot(source: string, css: string, play: boolean, beforeCon
       };
       beforeConnect?.(booting);
     },
+    replaces,
   ));
 }
 
@@ -205,21 +212,28 @@ async function replayBeat(from: number, line: number, selector: string, ms: numb
   return record(selector, ms);
 }
 
-export async function stepBack(selector: string): Promise<Look[]> {
-  await rest();
+export async function stepBack(selector: string, during = false): Promise<Look[]> {
+  if (!during) {
+    await rest();
+  }
   await Promise.all([game.rollBack("beat"), rest()]);
   return looks(selector);
 }
 
-export async function loadSave(source: string, css: string, selector: string): Promise<Look[]> {
-  await rest();
-  const saved = game.saveHere();
-  await boot(source, css, true, (loading) => {
+export const save = (): string => game.saveHere().data;
+
+export async function loadSave(source: string, css: string, selector: string, during?: string): Promise<Look[]> {
+  if (!during) {
+    await rest();
+  }
+  const saved = during ?? save();
+  const load = (loading: any) => {
     loading.context.system.previewing = undefined;
-    if (!loading.loadToResume(saved.data)) {
+    if (!loading.loadToResume(saved)) {
       throw new Error("the save did not load");
     }
-  });
+  };
+  await boot(source, css, true, load, during ? { game, ui } : undefined);
   await rest();
   return looks(selector);
 }

@@ -529,6 +529,16 @@ describe("an element that is removed", () => {
     expect(t.said()).toEqual([]);
   });
 
+  test("a layout with nothing to play goes at once, also when it closes after something outside a line", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    for (const after of [undefined, new Promise(() => {})]) {
+      t.timeline.retireLayout(t.add("menu"), { pin: "pin", styled: false, effects: [], after });
+      expect(t.said()).toEqual(["[destroy menu retired]", "release pin"]);
+      expect(t.timeline.retiring.size).toBe(0);
+    }
+  });
+
   test("what was waiting to be sent goes first, and the removal goes in a batch of its own", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);

@@ -143,16 +143,32 @@ export class LeavingElements {
   }
 
   pin(): void {
-    const taken = this._taken.splice(0).filter((el) => {
+    this.freeAll(this._taken.splice(0).filter((el) => {
       const leaver = this._leaving.get(el);
       return leaver?.spot && !leaver.free;
-    });
-    for (const el of taken) {
+    }));
+  }
+
+  pinResized(): void {
+    this.freeAll([...this._leaving].filter(([el, leaver]) => !leaver.written.has("position") && this.resized(el, leaver)).map(([el]) => el));
+  }
+
+  protected freeAll(elements: readonly HTMLElement[]): void {
+    for (const el of elements) {
       this._host.motion.leave(el);
     }
-    for (const el of taken) {
+    for (const el of elements) {
       this.free(el, this._leaving.get(el)!);
     }
+  }
+
+  protected resized(el: HTMLElement, { size, scale, spot }: Leaver): boolean {
+    const style = spot && el.getClientRects().length > 0 ? el.ownerDocument.defaultView?.getComputedStyle(el) : undefined;
+    if (!style || !size) {
+      return false;
+    }
+    const now = this.sizeOf(el, style, scale);
+    return Math.abs(now.width - size.width) > MOVED_PX || Math.abs(now.height - size.height) > MOVED_PX;
   }
 
   protected free(el: HTMLElement, leaver: Leaver): void {
@@ -203,7 +219,7 @@ export class LeavingElements {
       if (!held.box || !now.box || EXTENT.every((side) => Math.abs(held.box![side] - now.box![side]) <= MOVED_PX)) {
         return;
       }
-      this.free(el, leaver);
+      this.freeAll([el]);
     }
     const moved = { x: held.parent.x - now.parent.x, y: held.parent.y - now.parent.y };
     if (Math.abs(moved.x) > MOVED_PX || Math.abs(moved.y) > MOVED_PX) {
