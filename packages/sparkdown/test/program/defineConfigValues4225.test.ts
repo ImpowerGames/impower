@@ -272,6 +272,16 @@ describe("a field of a definition or of its kind, in a definition of any other k
     );
   });
 
+  test.each([
+    ["a store's nested field set from an overridden definition", ["define ware { p = 1 }", "override ware { p = 5 }", "store cfg = { a = { b = ware.p } }"], "cfg.a.b", 5],
+    ["a field beside the one an override of a built-in definition writes", ["override animation.spin { timing = { duration = 2 } }"], "animation.spin.timing.easing", "linear"],
+    ["a kind's default that a definition does not write", ["define animation.wobble { target = { x = 2 } }"], "animation.wobble.timing.easing", "ease"],
+  ])("%s is read with no error", (_name, before, value, expected) => {
+    const program = compile(["define tool { c = 0 }", ...before, `define tool.saw { c = ${value} }`]);
+    expect(runningDefinitions(program)["tool"]!["saw"].c).toBe(expected);
+    expect(errorsOf(program)).toEqual([]);
+  });
+
   test("a field a definition gains as the story plays is not an error", () => {
     const errors = (write: string) =>
       errorsOf(compile([...WARES, "define tool { declare c = ware.lamp.extra }", "function _set()", `  ${write}`, "end"]));
