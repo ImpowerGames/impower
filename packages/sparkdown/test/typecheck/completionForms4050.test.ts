@@ -148,6 +148,17 @@ describe("the names among the completions (I-4050)", () => {
     expect(entries["gold"]).toMatchObject({ kind: "binding", type: "number", typeCorrect: "correct" });
   }, LIMIT);
 
+  it("are the same in a scene whose reads of definitions are checked too", async () => {
+    const reads = ["local worn = character.BOB.mood", "Hello {character.BOB.mood}."];
+    const text = (...lines: string[]) => `${DEFINE}${inScene(...VALUES, ...lines)}`;
+    const { warnings } = await readFresh(text(...reads, "& f(¦"));
+    expect(warnings).toEqual([expect.stringContaining("mood"), expect.stringContaining("mood")]);
+    const found = await sparkdownCompletions(text(...reads, "& f(x, ¦"));
+    expect(found.entries["worn"]).toMatchObject({ kind: "binding", type: "any" });
+    expect(without(found, "worn")).toEqual(await sparkdownCompletions(text("& f(x, ¦")));
+    expect(await askSparkdown(text(reads[0]!, "Hello {character.BOB.¦mood}."))).toEqual({ status: "none" });
+  }, LIMIT);
+
   it("keeps the program's names known to the checks and the queries after a completion", async () => {
     const text = (...lines: string[]) => `---\ntypecheck: strict\n---\n${DEFINE}${inScene(...lines)}`;
     await sparkdownCompletions(text("local other = BOB", "& f(¦"));

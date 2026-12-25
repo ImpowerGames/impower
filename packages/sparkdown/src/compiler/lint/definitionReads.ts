@@ -32,6 +32,7 @@ export function definitionReadUnits(
         firstLine: begin.line,
         key: `${begin.column}\u0000${text.slice(from, to)}`,
         tokenRanges: [],
+        markRanges: [],
       },
     ];
   });
