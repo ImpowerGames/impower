@@ -501,6 +501,10 @@ function parseNew(p: LuauParserState): AstExpr {
     p.expectMatchAndConsume(")", matchParen);
     return new AstExprSparkdownNew(Location.span(token.location, end), className, classLocation, args, true, kindName, kindLocation, definition);
   }
+  if (p.is("{") || p.current().kind === "string" || p.current().kind === "rawstring") {
+    const argument = p.is("{") ? parseTableConstructor(p) : parseString(p);
+    return new AstExprSparkdownNew(Location.span(token.location, argument.location), className, classLocation, [argument], true, kindName, kindLocation, definition);
+  }
   return new AstExprSparkdownNew(token.location, className, classLocation, [], false, kindName, kindLocation, definition);
 }
 
