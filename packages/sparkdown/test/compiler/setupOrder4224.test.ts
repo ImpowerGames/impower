@@ -289,6 +289,20 @@ ${SCENE}`,
     expect([value("cost"), value("crate").n]).toEqual([2, 4]);
   });
 
+  test("a definition that restates a built-in one stays below a variable that reads the built-in", () => {
+    const { program, value } = started({
+      [MAIN_URI]: `store before = game.loading.percent + 0
+store cost = ware.price + 1
+define game {
+  loading = { percent = 5 }
+}
+store after = game.loading.percent + 0
+${WARE}${SCENE}`,
+    });
+    expect(errorsOf(program)).toEqual([]);
+    expect([value("before"), value("cost"), value("after")]).toEqual([0, 2, 5]);
+  });
+
   test("a variable and a definition that need each other are reported", () => {
     const { program, value } = quietly(() =>
       started({ [MAIN_URI]: `${HELD}define ware {\n  store price = 1\n  store twin = held\n}\n${SCENE}` }),

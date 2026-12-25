@@ -42,6 +42,11 @@ export class DeclaredBlocks {
     return [...(definitionsOf?.get(null) ?? []), ...((member && definitionsOf?.get(member)) || [])];
   }
 
+  firstDefinitionOfSame(block: VariableAssignment): VariableAssignment {
+    const { kind, member } = targetOf(block);
+    return this._kinds.get(kind)?.definitionsOf.get(member)?.[0] ?? block;
+  }
+
   builtOnBy(block: VariableAssignment): readonly VariableAssignment[] {
     const { kind, member } = targetOf(block);
     const { definitionsOf } = this.blocksOf(kind);
