@@ -22,7 +22,6 @@ import { LOCAL_SCOPE_NODES } from "../syntax/localScopes";
 import { hasLuauExtension } from "../syntax/parser";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { frontMatterFields } from "../syntax/serialization";
-import { bodyDeclarationsOf } from "../typecheck/bridge/bodyLocals";
 import type { SparkdownNodeName } from "../types/documentTypes";
 import type {
   ScriptBody,
@@ -216,11 +215,7 @@ function extractDeclarations(
   let path: { kind: "scene" | "branch" | "label"; name: string }[] = [];
   const cur = documents.annotations(uri).declarations.iter();
   const read = (from: number, to: number) => doc.read(from, to);
-  const bindings = new LocalBindings(
-    tree,
-    read,
-    bodyDeclarationsOf(tree, () => read(0, doc.length), documents.luauCacheFor(uri)),
-  );
+  const bindings = new LocalBindings(tree, read, documents.bodyDeclarations(uri));
   const pathName = () => path.map((part) => part.name).join(".");
   while (cur.value) {
     const type = cur.value.type;
