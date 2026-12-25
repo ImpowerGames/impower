@@ -16,6 +16,10 @@ export abstract class Expression extends ParsedObject {
     return false;
   }
 
+  get fillsRemainingPlaces(): boolean {
+    return false;
+  }
+
   protected override Prepare(): boolean {
     this.PrepareIntoContainer();
     return true;
