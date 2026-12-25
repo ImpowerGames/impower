@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
 
 const PIN = "7d5f73364fdbbaa984fa545071630eba73cfea98";
 const root = dirname(fileURLToPath(import.meta.url));
-const NATIVE_SOURCES = ["bridge.cpp", "error-kind.cpp", "sparkdown-types.cpp", "unit-ast.cpp", "unit-exports.cpp", "units.cpp"];
-const NATIVE_HEADERS = ["error-kind.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
+const NATIVE_SOURCES = ["bridge.cpp", "error-kind.cpp", "global-reads.cpp", "sparkdown-types.cpp", "unit-ast.cpp", "unit-exports.cpp", "units.cpp"];
+const NATIVE_HEADERS = ["error-kind.h", "global-reads.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
 const [sourceArg, sdkArg, outputArg] = process.argv.slice(2);
 if (!sourceArg || !sdkArg) throw Error("Usage: node build.mjs <clean Luau source> <Emscripten 4.0.10 SDK> [output]");
 const source = resolve(sourceArg), sdk = resolve(sdkArg);

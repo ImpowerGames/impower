@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const MAIN = "file:///project/main.sd";
 
@@ -8,13 +9,13 @@ const inFunction = (...body: string[]) =>
 
 const scene = (...body: string[]) => ["scene start", ...body.map((line) => `  ${line}`), "end", ""].join("\n");
 
-const reported = (text: string): string[] => {
+const reported = async (text: string): Promise<string[]> => {
   const compiler = testCompiler();
   compiler.configure({
     files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown", text }],
   } as any);
   const lines = text.split("\n");
-  return (compiler.compile({ textDocument: { uri: MAIN } }).program.diagnostics?.[MAIN] ?? [])
+  return ((await compileTyped(compiler, MAIN)).program.diagnostics?.[MAIN] ?? [])
     .map(({ range: { start, end }, severity, message }) => {
       const on = start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : "...";
       return {
@@ -125,7 +126,7 @@ const ROWS: [string, string, string[]][] = [
 ];
 
 describe("what a `//` in Luau code reports (#3153)", { timeout: 600000 }, () => {
-  test.each(ROWS)("%s", (_, text, diagnostics) => {
-    expect(reported(text)).toEqual(diagnostics);
+  test.each(ROWS)("%s", async (_, text, diagnostics) => {
+    expect(await reported(text)).toEqual(diagnostics);
   });
 });

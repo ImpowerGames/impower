@@ -3,6 +3,7 @@ import esbuild from "esbuild";
 import copy from "esbuild-plugin-copy-watch";
 import fs from "fs";
 import path from "path";
+import { removeStaleAnalysisArtifacts } from "../../packages/sparkdown/scripts/packageAnalysisArtifact.ts";
 
 const PRODUCTION = process.argv.includes("--production");
 const WATCH = process.argv.includes("--watch");
@@ -124,6 +125,7 @@ const config: esbuild.BuildOptions = {
 };
 
 async function main() {
+  removeStaleAnalysisArtifacts("out/workers");
   const ctx = await esbuild.context(config);
   if (WATCH) {
     const { watchBuild } = await import("../../scripts/esbuild-watch.mjs");
