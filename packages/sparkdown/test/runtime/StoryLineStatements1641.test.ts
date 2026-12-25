@@ -73,6 +73,32 @@ const STATEMENTS: [string, string, string][] = [
   ["a store after a function and after a scene", `function five() return 5 end; store a = 1\n${inScene("{five()} {a} {b}").trimEnd()}; store b = 2\n`, "5 1 2\n"],
 ];
 
+const AFTER_ALTERNATORS: [string, string, string][] = ["He left.", "He (quietly) left.", "; he left.", "{n} coins.", "He said x = 1; then left."].flatMap((text): [string, string, string][] => {
+  const shown = `${text.replace("{n}", "0")}\n`;
+  return [
+    [`\`${text}\` after a one-line \`cycle\` with an option that looks like an assignment`, inScene(`cycle | x = 1 | Shown. end ${text}`), `x = 1\n${shown}`],
+    [`\`${text}\` after a one-line \`match\``, inScene(`match n | 0 => x = 1; m = 2 | other => x = 2 end ${text}`), `x = 1; m = 2\n${shown}`],
+  ];
+});
+
+const AFTER_ENDS: [string, string, string][] = [
+  ...AFTER_ALTERNATORS,
+  ["text after the `end` on the last option's line", inScene("cycle", "| Shown.", "| m = 1 end He left."), "Shown.\nHe left.\n"],
+  ["a call-like word after the `end` on the last option's line", inScene("cycle", "| Shown.", "| m = 1 end He (quietly) left."), "Shown.\nHe (quietly) left.\n"],
+  ["text after an alternator's `end` on its own line", inScene("cycle", "| m = 1; n = 2", "| Shown.", "end He (quietly) left {m} {n}."), "He (quietly) left 1 2.\n"],
+  ["text after an option in an option", inScene("cycle", "| cycle | m = 1 | b end He (quietly) left.", "| Shown.", "end"), "m = 1\nHe (quietly) left.\n"],
+  ["an option that holds the word `end`", inScene("cycle | x = the end | Shown. end"), "x = the\n| Shown. end\n"],
+  ["a call-like word after a one-line `repeat`", inScene("repeat m += 1 until m > 2 He (quietly) left."), "He (quietly) left.\n"],
+];
+
+describe("text after an alternator's `end` or a loop is shown (I-1641)", () => {
+  test.for(AFTER_ENDS)("%s", ([, source, played], context) => {
+    const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
+    expect(errorMessages).toEqual([]);
+    expect(runToEnd(story)).toBe(played);
+  });
+});
+
 const STORY_TEXT = [
   "He waited; then he left.",
   "Mia; hello there.",

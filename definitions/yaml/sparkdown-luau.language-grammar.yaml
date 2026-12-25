@@ -462,8 +462,10 @@ variables:
   # block's text, or that follows a block comment there, as story text. Only
   # what stands before the `;` tells it from one that ends a statement, and
   # that statement's rule has closed by then, so neither its end nor the
-  # order of the body's rules can carry the choice.
-  LUAU_STORY_STATEMENT_BEHIND: (?<!(?:^|[*][/]|{{LUAU_STORY_BODY_START_BEHIND}}){{WS}}*)
+  # order of the body's rules can carry the choice. After the `end` of an
+  # alternator on one line it is text as well, as its options are. The heads
+  # are spelled out, since Oniguruma refuses the lists here.
+  LUAU_STORY_STATEMENT_BEHIND: (?<!(?:^|[*][/]|{{LUAU_STORY_BODY_START_BEHIND}}){{WS}}*)(?<!^{{WS}}*(?:shuffle|queue|cycle|chain|match|plural)[^a-zA-Z0-9_\n][^\n]*[|][^\n]*)
   # lookaround: `Action` reads a name and a `(` after a block's opener, or
   # after the `end` of a block that begins its line, as story text. After a
   # declaration or an assignment on the same line they are a call, Luau's
@@ -471,9 +473,13 @@ variables:
   # lookaheads Oniguruma refuses inside a lookbehind.
   LUAU_STORY_ASSIGNMENT_BEHIND: (?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)(?:{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}|{{LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND}})
   # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`.
-  LUAU_STORY_ASSIGNMENT_LINE_BEHIND: (?<=(?:^|{{LUAU_STORY_OPTION_START_BEHIND}}){{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  LUAU_STORY_ASSIGNMENT_LINE_BEHIND: (?<=^{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`, for an option on a line
+  # of its own. Only an alternator's body asks it: after the alternator's
+  # `end` the line is story text again.
+  LUAU_STORY_ASSIGNMENT_OPTION_BEHIND: (?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)(?<=^{{WS}}*{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
   # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`.
-  LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<={{LUAU_STORY_BODY_OPENER_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<!{{LUAU_NAME_START_BEHIND}}until[^a-zA-Z0-9_\n][^\n]*)(?<={{LUAU_STORY_BODY_OPENER_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
   LUAU_STORY_BODY_START_BEHIND: (?:{{LUAU_STORY_BODY_OPENER_BEHIND}}|{{LUAU_STORY_OPTION_START_BEHIND}})
   LUAU_STORY_OPTION_START_BEHIND: (?:[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
   LUAU_STORY_ASSIGNMENT_HEAD_BEHIND: (?:{{LUAU_STORY_DECLARED_NAME_BEHIND}}|{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/%^.]*=[^=>\n][^\n]*)
@@ -1293,6 +1299,18 @@ repository:
   LuauSparkdownFollowingStatement:
     variantOf: LuauSparkdownExplicitStatement
     begin: "(?:(?<=[;])(?={{WS}}*[^\\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})|(?={{WS}}+{{LUAU_STORY_FOLLOWING_START}}|{{WS}}*{{LUAU_BLOCK_COMMENT_ON_LINE}}){{LUAU_STORY_ASSIGNMENT_BEHIND}}|{{LUAU_STORY_AFTER_END}}{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}})({{WS}}*)"
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+    replace:
+      LuauInvalidStatementToken: LuauUnreadToken
+    end: "(?={{BEAT}})|$|(?=^)|(?={{WS}}*{{LUAU_CLOSER}})|(?={{WS}}*[&](?:$|{{WS}}))|(?={{WS}}*;)|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_STATEMENT_KEYWORDS}}{{LUAU_NAME_END}})|(?={{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_REASSIGNMENT_START}})|(?={{WS}}*{{LUAU_NAMED_DECLARATION_WORD}})|{{LUAU_DIVERT_AFTER_VALUE}}"
+
+  # lookaround: as for `LuauSparkdownFollowingStatement`, in an option.
+  LuauSparkdownFollowingOptionStatement:
+    variantOf: LuauSparkdownExplicitStatement
+    begin: "(?:(?={{WS}}+{{LUAU_STORY_FOLLOWING_START}}|{{WS}}*{{LUAU_BLOCK_COMMENT_ON_LINE}})|{{LUAU_STORY_AFTER_END}}){{LUAU_STORY_ASSIGNMENT_OPTION_BEHIND}}({{WS}}*)"
     beginCaptures:
       1:
         patterns:
@@ -3463,7 +3481,7 @@ repository:
       - { include: "#LuauDeclarations" }
       - { include: "#LuauReassignment" }
 
-  LuauSparkdownBlockBody:
+  LuauSparkdownBodyStatements:
     patterns:
       - { include: "#Run" }
       - { include: "#LuauSparkdownExplicitStatement" }
@@ -3472,6 +3490,20 @@ repository:
       - { include: "#LuauDeclarations" }
       - { include: "#LuauSparkdownControlBlock" }
       - { include: "#LuauSparkdownStatementSeparator" }
+
+  LuauSparkdownBlockBody:
+    patterns:
+      - { include: "#LuauSparkdownBodyStatements" }
+      - { include: "#LuauSparkdownFollowingStatement" }
+      - { include: "#SparkdownStatement" }
+      - { include: "#LuauExpression" }
+      - { include: "#ExtraWhitespace" }
+      - { include: "#Newline" }
+
+  LuauSparkdownOptionBody:
+    patterns:
+      - { include: "#LuauSparkdownBodyStatements" }
+      - { include: "#LuauSparkdownFollowingOptionStatement" }
       - { include: "#LuauSparkdownFollowingStatement" }
       - { include: "#SparkdownStatement" }
       - { include: "#LuauExpression" }
@@ -6021,7 +6053,7 @@ repository:
           - { include: "#OptionalWhitespace" }
     patterns:
       - { include: "#LuauKeylessAlternatorSeparator" }
-      - { include: "#LuauSparkdownBlockBody" }
+      - { include: "#LuauSparkdownOptionBody" }
     end: (?={{BEAT}})|({{WS}}*)(end){{LUAU_NAME_END}}({{_LUAU_END_TRAILING_COMMENTS_}})?|(?={{WS}}*{{LUAU_UNTIL}})
     endCaptures:
       1:
@@ -6103,7 +6135,7 @@ repository:
     begin: ^
     patterns:
       - { include: "#LuauAlternatorSeparator" }
-      - { include: "#LuauSparkdownBlockBody" }
+      - { include: "#LuauSparkdownOptionBody" }
     end: (?={{BEAT}})|(?={{WS}}*end{{LUAU_NAME_END}})|(?={{WS}}*{{LUAU_UNTIL}})
 
   # lookaround: opens before the bar `LuauAlternatorSeparator` reads, and the

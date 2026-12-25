@@ -341,9 +341,10 @@ export function lowerArms(
   let armNodes: SyntaxNode[] = [];
   let statements: SyntaxNode[] = [];
   const reportArm = () => {
-    if (valued && current) current.body = valueArmBody(armNodes, ctx, valued, needsNames && current.key === null);
+    const unnamed = needsNames && current?.key === null;
+    if (valued && current) current.body = valueArmBody(armNodes, ctx, valued, unnamed);
     else reportArmReading(armNodes, ctx, false);
-    if (statements[0]) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "option");
+    if (statements[0] && !unnamed) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "option");
     armNodes = [];
     statements = [];
   };

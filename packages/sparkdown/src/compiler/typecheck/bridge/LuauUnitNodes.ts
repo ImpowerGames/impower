@@ -132,15 +132,25 @@ const STORY_ALTERNATORS = new Set(["LuauSparkdownSequentialAlternatorBlock", "Lu
 export function isReadInOption(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   const inStoryTextCode = storyTextCodePath();
   let inStatement = false;
+  let inOption = false;
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (inStoryTextCode(n)) continue;
-    if (STORY_ALTERNATORS.has(n.name)) return inStatement;
+    if (STORY_ALTERNATORS.has(n.name)) return inStatement && inOption;
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
     if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
     if (declaresOutsideLuau(n, read)) return false;
     if (LUAU_STATEMENTS.has(n.name)) inStatement = true;
+    if (OPTION_HOLDERS.has(n.parent?.name ?? "")) inOption = followsSeparator(n);
   }
   return false;
+}
+
+const OPTION_HOLDERS = new Set(["LuauSparkdownSequentialAlternatorBlock_content", "LuauSparkdownAlternatorArmLines_content"]);
+
+function followsSeparator(node: SyntaxNodeLike): boolean {
+  let before = node.prevSibling;
+  while (before && before.name !== "LuauAlternatorSeparator") before = before.prevSibling;
+  return before !== null;
 }
 
 export function inLuauFunction(node: SyntaxNodeLike | null): boolean {

@@ -190,6 +190,19 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     expect(starts(syntaxErrors(`scene start\n  match n\n  | 0 => function() ${body}\n  | 1 => Shown.\n  end\nend\n`)).length).toBe(errors.length);
   });
 
+  test.each([
+    ["function() return (1 end", ["1:29 Expected ')' (to close '(' at column 27), got 'end'"]],
+    ["function() return a. end", ["1:29 Expected identifier, got 'end'", "2:2 Expected 'end' (to close 'function' at line 2), got '|'"]],
+  ])("a `match` header is not part of an option: %s", (header, errors) => {
+    expect(syntaxErrors(`scene start\n  match ${header}\n  | 0 => Zero.\n  | other => Other.\n  end\nend\n`).map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "))).toEqual(errors);
+  });
+
+  test("an option of a `match` with a call for a name has the one error for its name", () => {
+    const errors = syntaxErrors("scene start\n  match x\n  | f(function() x = 1 end) => Zero.\n  | other => Other.\n  end\nend\n");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("needs a name");
+  });
+
   test("a block that holds story text is read around the text", () => {
     const source = "scene start\n  cycle\n  | x = 1; if a ? b then\n      Hello; there.\n      x = 1; hello\n    end\n  | Shown.\n  end\nend\n";
     expect(syntaxErrors(source).map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "))).toEqual([
