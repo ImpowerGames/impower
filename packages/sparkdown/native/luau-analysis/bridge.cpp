@@ -35,7 +35,7 @@ std::string diagnostic(const Luau::TypeError& e) {
     if (auto symbol = Luau::get<Luau::UnknownSymbol>(e); symbol && symbol->context == Luau::UnknownSymbol::Binding)
         unknownName = ",\"unknownGlobal\":" + quote(symbol->name);
     return "{\"module\":" + quote(e.moduleName) + ",\"code\":" + std::to_string(e.code()) + ",\"kind\":" + quote(SparkdownAnalysis::errorKind(e)) +
-        unknownName + ",\"message\":" + quote(Luau::toString(e)) + ",\"range\":" + location(e.location) + "}";
+        unknownName + ",\"message\":" + quote(SparkdownAnalysis::withoutSeparateNames(Luau::toString(e))) + ",\"range\":" + location(e.location) + "}";
 }
 bool mayBeOutOfMemory(const Luau::ErrorVec& errors) {
     return std::any_of(errors.begin(), errors.end(), [](const Luau::TypeError& e) {
@@ -316,7 +316,8 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
 EMSCRIPTEN_KEEPALIVE const char* analysis_query_unit(const char* name, int line, int column, int maxLength) {
     return guard([&] {
         const auto& unit = get().units.checked(name);
-        return selectedTypeText(*unit.module, *unit.source, line, column, maxLength);
+        std::string selected = selectedTypeText(*unit.module, *unit.source, line, column, maxLength);
+        return SparkdownAnalysis::namesUnfinishedType(selected) ? std::string("{\"status\":\"ok\",\"type\":null}") : selected;
     });
 }
 EMSCRIPTEN_KEEPALIVE void analysis_dispose() { project.reset(); result.clear(); }

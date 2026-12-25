@@ -1,3 +1,4 @@
+import type { Define, ValueMap } from "../../vm";
 import type { Presence } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type { AttributeVocabulary } from "../../attributes/types";
 import type { ProgramAddress } from "./programAddress";
@@ -181,6 +182,21 @@ export interface DefineBinding {
   site?: DefineSite;
 }
 
+export interface SynthAmendment {
+  readonly name: string;
+  readonly replaces: boolean;
+  readonly site: DefineSite;
+}
+
+export interface RanAmendment extends DefineSite {
+  readonly fields: ValueMap;
+}
+
+export interface RuntimeValues {
+  readonly defines: readonly Define[];
+  readonly amendments: readonly RanAmendment[];
+}
+
 export type StyleTable = { [name: string]: any };
 
 export interface StyleOrigins {
@@ -203,6 +219,7 @@ export interface SparkProgram {
   definitionLayers?: DefinitionLayersByName;
   defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;
+  synthAmendments?: readonly SynthAmendment[];
   layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };

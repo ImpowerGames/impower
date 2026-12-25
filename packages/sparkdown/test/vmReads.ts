@@ -117,6 +117,7 @@ const note = (vm: Vm, host: Host): void => {
 };
 
 export const notingBeats = (backend: ProgramVmBackend): ProgramVmBackend => ({
+  ...backend,
   create: (root, host, options) => {
     const created = backend.create(root, host, options);
     note(created.vm, host);

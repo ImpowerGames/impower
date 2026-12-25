@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const implicit = (source: string) => diagnoseDetailed(source).filter((d) => d.code === "ImplicitReturn");
 const messages = (found: { message: string }[]) => found.map((d) => d.message);
@@ -105,11 +106,11 @@ describe("a function holding a syntax error", () => {
 
 describe("the type checker's return paths", () => {
   const URI = "inmemory:///main.sd";
-  const codepaths = (loop: string) => {
+  const codepaths = async (loop: string) => {
     const text = `---\ntitle: Paths\ntypecheck: strict\n---\n\nfunction f(a: boolean): number\n ${loop}\nend\n`;
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
-    const { program } = compiler.compile({ textDocument: { uri: URI } });
+    const { program } = await compileTyped(compiler, URI);
     return (program.diagnostics?.[URI] ?? []).filter((d) => d.code === "FunctionExitsWithoutReturning").length;
   };
 
@@ -118,8 +119,8 @@ describe("the type checker's return paths", () => {
     ["a while true without a break", "while true do\n  if a then return 1 end\n end", 0],
     ["a while 1 without a break", "while 1 do\n  if a then return 1 end\n end", 1],
     ["a final error", "if a then return 1 end\n error('stop')", 0],
-  ])("%s", (_label, body, expected) => {
-    expect(codepaths(body)).toBe(expected);
+  ])("%s", async (_label, body, expected) => {
+    expect(await codepaths(body)).toBe(expected);
   });
 });
 

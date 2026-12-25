@@ -33,11 +33,16 @@ struct MagicStoryTextConcat final : MagicFunction {
     explicit MagicStoryTextConcat(JoinTypes types)
         : types(types) {}
 
-    bool isStoryText(std::optional<TypeId> ty) const { return ty && follow(*ty) == types.storyText; }
+    bool isStoryText(std::optional<TypeId> ty) const {
+        if (!ty) return false;
+        auto options = get<UnionType>(follow(*ty));
+        if (!options) return follow(*ty) == types.storyText;
+        return begin(options) != end(options) && std::all_of(begin(options), end(options), [&](TypeId option) { return follow(option) == types.storyText; });
+    }
     bool mayHoldStoryText(std::optional<TypeId> ty) const {
         if (!ty) return false;
         auto options = get<UnionType>(follow(*ty));
-        return options && std::any_of(options->options.begin(), options->options.end(), [&](TypeId option) { return follow(option) == types.storyText; });
+        return options && std::any_of(begin(options), end(options), [&](TypeId option) { return follow(option) == types.storyText; });
     }
 
     std::optional<Join> join(const AstExprCall& call, TypePackId arguments) const {
