@@ -7,6 +7,7 @@ import { Mode, type HotComment } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
 import { readSparkdownStatements } from "./SparkdownReading";
+import { declareAssignedStores, declareStores } from "./storeDeclarations";
 
 const MODES: Record<TypecheckModeName, Mode> = {
   nonstrict: Mode.Nonstrict,
@@ -84,9 +85,26 @@ export function readDocumentUnits(
   return read;
 }
 
+const storeUnits = new WeakMap<LuauAstUnits, SparkdownUnits>();
+
 export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDocumentCache): SparkdownUnits {
   const read = readDocumentUnits(tree, documentText, false, cache);
-  return { prelude: checkedUnit(read.prelude), flows: read.flows.map(checkedUnit), definitions: read.definitions.map(checkedUnit) };
+  let units = storeUnits.get(read);
+  if (!units) {
+    const prelude = declareStores(read.prelude.root);
+    const withStores = (module: LuauAstUnit): LuauUnit => {
+      const unit = checkedUnit(module);
+      const { root, names } = declareAssignedStores(unit.root, prelude.names);
+      return names.size ? { ...unit, root, key: `${unit.key}\u0000${[...names].join(",")}` } : unit;
+    };
+    units = {
+      prelude: { ...checkedUnit(read.prelude), root: prelude.root },
+      flows: read.flows.map(withStores),
+      definitions: read.definitions.map(withStores),
+    };
+    storeUnits.set(read, units);
+  }
+  return units;
 }
 
 export function runFileUnit(
