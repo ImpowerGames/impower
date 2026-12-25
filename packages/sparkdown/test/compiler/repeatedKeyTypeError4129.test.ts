@@ -61,10 +61,12 @@ describe("a value's type error stands on the value that has the wrong type", () 
   });
 
   test.each([
-    ["first", ['"x"', "2"], 7],
-    ["last", ["2", '"x"'], 8],
-  ])("the %s of a key's two values in an override is mistyped", (_, [first, last], line) => {
-    const text = `${KIND}define gadget.mine {\n  power = 1\n}\noverride gadget.mine {\n  power = ${first}\n  power = ${last}\n}\n`;
+    ["first", "override", ['"x"', "2"], 7],
+    ["last", "override", ["2", '"x"'], 8],
+    ["first", "replace", ['"x"', "2"], 7],
+    ["last", "replace", ["2", '"x"'], 8],
+  ] as const)("the %s of a key's two values written in `%s` is mistyped", (_, keyword, [first, last], line) => {
+    const text = `${KIND}define gadget.mine {\n  power = 1\n}\n${keyword} gadget.mine {\n  power = ${first}\n  power = ${last}\n}\n`;
     expect(reported(text)).toEqual([{ message: MISTYPED, line, text: '"x"' }]);
   });
 
@@ -97,5 +99,13 @@ describe("a kind with a body of its own checks each value of a repeated key", ()
   test("only the mistyped value is reported", () => {
     const text = `${KNOWN}define theme.mine {\n  pace = 1\n  pace = "x"\n}\n`;
     expect(reported(text)).toEqual([{ message: MISTYPED, line: 5, text: '"x"' }]);
+  });
+
+  test.each([
+    ["before", ['"x"', "label"], 5],
+    ["after", ["label", '"x"'], 6],
+  ])("a mistyped value written %s a variable is the only one reported", (_, [first, last], line) => {
+    const text = `store label = "y"\n${KNOWN}define theme.mine {\n  pace = ${first}\n  pace = ${last}\n}\n`;
+    expect(reported(text)).toEqual([{ message: MISTYPED, line, text: '"x"' }]);
   });
 });
