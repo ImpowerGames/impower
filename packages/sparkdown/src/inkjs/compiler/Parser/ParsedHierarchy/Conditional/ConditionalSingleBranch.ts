@@ -99,7 +99,11 @@ export class ConditionalSingleBranch extends ParsedObject {
   // newline a branch that is not inline starts with, and a jump to `end`.
   // The true branch of a `{ cond: a | b }` conditional tests the
   // conditional's own value, which it consumes.
-  public EmitBranch(emitter: ProgramEmitter, end: ProgramLabel): void {
+  public EmitBranch(
+    emitter: ProgramEmitter,
+    end: ProgramLabel,
+    alternatorPlace = 0,
+  ): void {
     const duplicatesStackValue = this.matchingEquality && !this.isElse;
     if (duplicatesStackValue) {
       emitter.emit(Op.Dup);
@@ -119,7 +123,7 @@ export class ConditionalSingleBranch extends ParsedObject {
           }
         }
       }
-      skip = emitter.jump(Op.JumpIfFalse, JUMP_DECISION);
+      skip = emitter.jump(Op.JumpIfFalse, JUMP_DECISION, alternatorPlace);
     }
     if (!this.isInline) {
       emitter.emit(Op.Newline);

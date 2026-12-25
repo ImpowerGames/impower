@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { REFUSED_VALUE } from "../compiler/valueRefusals";
 import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-const textsOf = (defines: string, lines: string, context: RecordingContext) => {
+const textsOf = (defines: string, lines: string, context: RecordingContext, refusals: readonly string[] = []) => {
   const { story, errorMessages } = makeRuntimeStoryFromSource(
     `${defines}
 function names(t)
@@ -29,7 +30,7 @@ end
   const errors = [...errorMessages];
   story.onError = (message: string) => errors.push(message);
   const texts = continueBeats(story).map(({ text }) => text.trim());
-  expect(errors).toEqual([]);
+  expect(errors).toEqual(refusals);
   return texts;
 };
 
@@ -62,6 +63,7 @@ define foe.goblin {
 `,
         "  [{names(foe)}] [{levels(foe)}] [{names(palette)}] {foe.red.level}",
         context,
+        [REFUSED_VALUE],
       ),
     ).toEqual(["[goblin] [1=1] [red] 91"]);
   });
@@ -107,6 +109,7 @@ define foe.red {
 `,
         "  [{names(foe)}] {foe.red.level}",
         context,
+        [REFUSED_VALUE],
       ),
     ).toEqual(["[red,goblin] 2"]);
   });

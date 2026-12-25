@@ -150,6 +150,16 @@ define style.backdrop {
     expect(styleName?.symbolIds).toContain("style.backdrop");
   });
 
+  test.each(["layout", "screen", "component"])("replace %s: a block inside it is a property of the named target", (kind) => {
+    const refs = collectReferences(`replace ${kind} hud {
+  backdrop {
+    image = "bg"
+  }
+}
+`);
+    expect(find(refs, "backdrop", "property")?.symbolIds).toContain(`${kind}.hud.backdrop`);
+  });
+
   test("animation: $extends parent is a read-ref to the same type", () => {
     const refs = collectReferences(`define animation.pan_right as animation {
   target = layer.self
