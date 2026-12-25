@@ -39,9 +39,11 @@ import { ClosureExpression } from "./Expression/ClosureExpression";
 import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
-import { definedFieldsOf } from "./Variable/definedFields";
+import { definedFieldsOf, defines } from "./Variable/definedFields";
 import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
 import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
+
+const hasUndeclaredMembers = (kind: string): boolean => isFileAssetType(kind) || kind === "style";
 
 const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
   obj instanceof VariableReference && obj.path.length === 1 && obj.name === name;
@@ -362,15 +364,15 @@ export class Story extends FlowBase {
     if (declaration?.isPreludeDeclaration || this.builtinGlobalNames.has(name)) {
       return this.WritesBuiltinField(name, field);
     }
-    if (declaration?.isDefineDeclaration) return !!declaration.expression && !isFileAssetType(name);
+    if (declaration?.isDefineDeclaration) return !!declaration.expression && !hasUndeclaredMembers(name);
     return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
   }
 
   private DeclaresDefinition(kind: string, name: string): boolean {
     const joined = `$${kind}_${name}`;
     return [joined, `$${kind}_${joined}`].some((key) => {
-      const definition = this.variableDeclarations.get(key)?.structDefinition;
-      return definition?.type?.name === kind && definition.name?.name === name;
+      const declaration = this.variableDeclarations.get(key);
+      return !!declaration && defines(declaration, kind, name);
     });
   }
 
@@ -380,7 +382,7 @@ export class Story extends FlowBase {
     return (
       !!written &&
       !written.isPreludeDeclaration &&
-      !isFileAssetType(name) &&
+      !hasUndeclaredMembers(name) &&
       definedFieldsOf(written).includes(field)
     );
   }

@@ -142,6 +142,20 @@ describe("a reference to another definition in a table", () => {
       "audio loop",
     ],
     [
+      "is kept when it names a style by the name of a field the script's own style kind has",
+      ['define style { color = "blue" }', 'define style.color { color = "red" }'],
+      "n = { slot = style.color, count = 1 + 2 }",
+      NAMED,
+      "style color",
+    ],
+    [
+      "is kept when it names an animation by the name of a field the script's own animation kind has",
+      ["define animation { declare speed = 3 }", "define animation.speed { timing { duration = 1 } }"],
+      "n = { slot = animation.speed, count = 1 + 2 }",
+      NAMED,
+      "animation speed",
+    ],
+    [
       "is kept when it names a built-in definition of a kind the script changes",
       ["define color { note = 3 }"],
       "n = { slot = color.red, note = color.note }",
