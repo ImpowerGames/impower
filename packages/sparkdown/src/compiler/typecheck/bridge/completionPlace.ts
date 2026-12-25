@@ -38,7 +38,9 @@ function isInComment(node: SyntaxNodeLike, text: string, offset: number): boolea
 function isInUnreadExpression(node: SyntaxNodeLike, text: string, offset: number): boolean {
   const inStoryTextCode = storyTextCodePath();
   for (let at: SyntaxNodeLike | null = node; at; at = at.parent) {
-    if (inStoryTextCode(at) || !(at.name === DOUBLE_QUOTED_INTERPOLATION || isSparkdownExpression(at))) continue;
+    if (inStoryTextCode(at)) continue;
+    const isDefinitionOfKind = at.name === "LuauNewExpression" && text.slice(at.from, offset).includes(".");
+    if (!isDefinitionOfKind && at.name !== DOUBLE_QUOTED_INTERPOLATION && !isSparkdownExpression(at)) continue;
     const [from, to] = trimmedRange(text, at.from, at.to);
     if (from < offset && offset <= to) return true;
   }

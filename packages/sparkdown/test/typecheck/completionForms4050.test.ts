@@ -206,6 +206,29 @@ describe("the names among the completions (I-4050)", () => {
     expect(await askSparkdown(text(reads[0]!, "Hello {character.BOB.¦mood}."))).toEqual({ status: "none" });
   }, LIMIT);
 
+  it.each([
+    ["a scene", inScene, "& "],
+    ["a function", inFunction, ""],
+  ])("give a local that holds what `new` makes as the checker reads it, in %s", async (_name, block, mark) => {
+    const KIND = 'define item {\n  sharpness = 1\n}\n';
+    const text = (...lines: string[]) => `${KIND}${block(...VALUES, "local sword = new item()", ...lines)}`;
+    const { warnings } = await readFresh(text(`${mark}print(sword.sharpnes)`, "local a = sw¦ord"));
+    expect(warnings).toEqual([expect.stringContaining("sharpnes")]);
+    const { entries } = await sparkdownCompletions(text(`${mark}print(sword.sharpnes)`, `${mark}f(x, ¦`));
+    expect(entries["sword"]).toMatchObject({ kind: "binding", type: "any" });
+    expect(entries["n"]).toMatchObject({ type: "number", typeCorrect: "correct" });
+    expect(await sparkdownCompletions(text(`${mark}sword.¦`))).toEqual({ context: "property", entries: {} });
+    expect(Object.keys((await sparkdownCompletions(text("local b = new item(x.¦)"))).entries)).toEqual(["n", "y"]);
+  }, LIMIT);
+
+  it("are the same after a scene's choices, which the checks of definitions read as assignments, as before them", async () => {
+    const KIND = 'define item {\n  sharpness = 1\n}\n';
+    const CHOICES = ["choose", "* Go", "  & sword = new item()", "* Stay", "  Hello {sword.sharpnes}.", "end", "Hello {sword.sharpnes}."];
+    const text = (...lines: string[]) => `${KIND}${inScene(...VALUES, "local sword = new item()", ...lines)}`;
+    for (const form of ["& f(x, ¦", "& x.¦", "local a = ¦", "local a: ¦"])
+      expect([form, await sparkdownCompletions(text(...CHOICES, form))]).toEqual([form, await sparkdownCompletions(text(form))]);
+  }, LIMIT);
+
   it("keeps the program's names known to the checks and the queries after a completion", async () => {
     const text = (...lines: string[]) => `---\ntypecheck: strict\n---\n${DEFINE}${inScene(...lines)}`;
     await sparkdownCompletions(text("local other = BOB", "& f(¦"));
@@ -301,6 +324,7 @@ describe("the places without a completion (I-4050)", () => {
     ["an interpolated string", '& local a = "Hello {x.¦}"'],
     ["the text of a story text literal", "& local a = @`Hello ¦`"],
     ["a divert target", "local a = -> st¦art"],
+    ["the definition after a kind that `new` makes", "local a = new item.sw¦ord()"],
   ])("%s, which the checker reads as one value, has none", async (_place, line) => {
     expect(await askSparkdown(inScene(...VALUES, line, "Hello."))).toEqual({ status: "none" });
   }, LIMIT);
