@@ -65,10 +65,10 @@ An option belongs to the nearest `choose` around it. That decides how the lines 
 
 | After an option | Is read as |
 | --- | --- |
-| an `if`, loop or alternator that holds options | the end of the option's lines. Its options join the menu where they stand. |
-| an `if`, loop or alternator without options | part of what runs when the player picks the option |
+| an `if`, `do`, loop or alternator that holds options | the end of the option's lines. Its options join the menu where they stand. |
+| an `if`, `do`, loop or alternator without options | part of what runs when the player picks the option |
 | a `choose … end` | a menu of its own, shown when the player picks the option |
-| text between that `if`'s `end` and the next `*` | text that plays before the menu shows |
+| anything between the `end` of a block that holds options and the next option | part of what runs before the menu shows |
 
 In an arm of an alternator, the lines after an option run when the player picks it, up to the next option, the next block that holds options or the next `|`.
 
