@@ -116,3 +116,71 @@ describe("a type alias that refers to itself without its type pack (I-4122)", ()
     LIMIT,
   );
 });
+
+describe("a type alias that refers to itself with other arguments for its type pack (I-4193)", () => {
+  it.each([
+    ["types for the pack", ["type T<A, P...> = { next: T<A, number> }"], "3:26"],
+    ["the alias's own type for the pack", ["type T<A, P...> = { next: T<A, A> }"], "3:26"],
+    ["types for an only pack", ["type T<P...> = { next: T<number> }"], "3:23"],
+    ["in a function's result", ["type T<A, P...> = { run: (P...) -> T<A, number> }"], "3:35"],
+    ["the pack's default, written as types", ["type T<A, P... = (number)> = { next: T<A, number> }"], "3:37"],
+    ["a default that names a parameter", ["type T<A, P... = (A)> = { next: T<A> }"], "3:32"],
+    ["a type default that wraps a parameter", ["type T<A, B = {A}> = { next: T<A>, value: B }"], "3:29"],
+  ])(
+    "is reported at the reference, beside the script's own errors: %s",
+    async (_form, aliases, at) => {
+      expect(await warningsOf(...aliases, ...MISTAKE)).toEqual([`${at} ${RECURSIVE}`, mistakeAt(4 + aliases.length)]);
+    },
+    LIMIT,
+  );
+
+  it(
+    "is reported once for two aliases that refer to each other",
+    async () => {
+      const aliases = ["type T<A, P...> = { next: U<A, number> }", "type U<A, P...> = { next: T<A, number> }"];
+      const found = await warningsOf(...aliases, ...MISTAKE);
+      expect(found.map((warning) => warning.replace(/^[34]:26 /, ""))).toEqual([RECURSIVE, mistakeAt(6)]);
+    },
+    LIMIT,
+  );
+
+  it(
+    "is reported in a scene, and the scene's own errors stay",
+    async () => {
+      expect(await warningsOf("scene start", "  type T<A, P...> = { next: T<A, number> }", '  local n: number = "x"', "end")).toEqual([
+        `4:28 ${RECURSIVE}`,
+        mistakeAt(5),
+      ]);
+    },
+    LIMIT,
+  );
+
+  it(
+    "keeps the types of the alias's other fields",
+    async () => {
+      const { checks, compiler } = start(
+        "type T<A, P...> = { next: T<A, number>?, value: A }",
+        "function f(list: T<string, boolean>)",
+        "  local wrong: number = list.value",
+        "  return wrong",
+        "end",
+      );
+      expect(await warnings(checks, compiler)).toEqual([`3:26 ${RECURSIVE}`, "5:24 TypeMismatch: Expected this to be 'number', but got 'string'"]);
+    },
+    LIMIT,
+  );
+
+  it.each([
+    ["the empty pack", "type T<A, P...> = { next: T<A, ()> }"],
+    ["a default of any number of types, left out", "type T<A, P... = ...number> = { next: T<A> }"],
+    ["the defaults of two packs, left out", "type T<A, P... = (number), Q... = (string)> = { next: T<A> }"],
+    ["the default of an only pack, left out", "type T<P... = (number)> = { next: T }"],
+    ["a type parameter's own default", "type T<A, B = number> = { next: T<A, number>, value: B }"],
+  ])(
+    "is no error when the arguments end the expansion: %s",
+    async (_form, alias) => {
+      expect(await warningsOf(alias, ...MISTAKE)).toEqual([mistakeAt(5)]);
+    },
+    LIMIT,
+  );
+});

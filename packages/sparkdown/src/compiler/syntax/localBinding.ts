@@ -366,8 +366,11 @@ export class LocalBindings {
     if (!node || node.from !== at) return null;
     const own = this.ownDeclaration(node);
     if (own !== undefined) return own?.from ?? null;
-    const name = this.text(node);
-    for (let child: SyntaxNode = node, scope = node.parent; scope; child = scope, scope = scope.parent) {
+    return this.bindingAround(node, this.text(node), at);
+  }
+
+  bindingAround(node: SyntaxNode, name: string, at: number): number | null {
+    for (let child = node, scope = node.parent; scope; child = scope, scope = scope.parent) {
       const bound = this.bindingInScope(scope, child, name, at);
       if (bound !== null) return bound;
       if (!scope.parent) return null;
