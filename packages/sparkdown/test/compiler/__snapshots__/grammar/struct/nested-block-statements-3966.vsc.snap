@@ -236,8 +236,7 @@ text.source.sparkdown [0..503]
  ├─ Newline [370..371]: "\n"
  ├─ meta.function.luau [371..374]
  │   └─ meta.embedded.block.luau [371..374]
- │       ├─ meta.function.luau [371..373]
- │       │   └─ punctuation.whitespace.extra.sd [371..373]: "  "
+ │       ├─ punctuation.whitespace.extra.sd [371..373]: "  "
  │       └─ punctuation.definition.template-expression.end.sd [373..374]: "}"
  ├─ Newline [374..375]: "\n"
  ├─ meta.function.luau [375..376]
