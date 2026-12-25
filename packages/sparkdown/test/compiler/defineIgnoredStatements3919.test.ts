@@ -44,7 +44,6 @@ const STATEMENTS: string[][] = [
   ["type Count = number"],
   ["local first"],
   ["local first, second = 1, 2"],
-  ["new ring { size = 1 }"],
   ["@native function spin() return 1 end"],
 ];
 
@@ -71,6 +70,14 @@ describe.each(BODIES)("a statement in the body of %s", (_name, header) => {
     const found = reported(configured(text));
     expect(found.filter(({ code }) => code === IGNORED_STATEMENT_CODE)).toEqual([warning]);
     expect(found.filter(({ severity }) => severity === DiagnosticSeverity.Error)).toEqual([]);
+  });
+
+  test.each(["new ring { size = 1 }", "new ring({ size = 1 })"])("a `new` that is no field's value is an error at its line: %s", (written) => {
+    const before = `${TYPE}${header}\n  power = 5\n`;
+    const line = before.split("\n").length - 1;
+    expect(reported(configured(`${before}  ${written}\n  ring = 6\n}\n`))).toMatchObject([
+      { text: NOT_A_FIELD, severity: DiagnosticSeverity.Error, from: [line, 2], to: [line, 2 + written.length] },
+    ]);
   });
 
   test.each(["return", "return;", "return -- done"])("is reported with no value, as the last line: %s", (written) => {
