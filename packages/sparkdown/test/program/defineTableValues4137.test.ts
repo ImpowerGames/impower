@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
+import { programListing } from "../programListing";
 import {
   compileScript,
   errorsOf,
   MAIN_URI,
   programCompiler,
+  programSession,
   recordedScript,
   scriptFiles,
   storyRun,
@@ -199,8 +201,9 @@ describe("a dotted name whose first word is a global of the script", () => {
     ["reads the globals table", BEFORE, "n = { size = _G.v, count = 1 + 2 }", "{robot.rob.n.size}", "4"],
     ["reads a field of a definition", BEFORE, "n = { size = settings.size, count = 1 + 2 }", "{robot.rob.n.size}", "5"],
     ["reads a field of a built-in definition the script writes", ["define game { lives = 3 }"], "n = { size = game.lives, count = 1 + 2 }", "{robot.rob.n.size}", "3"],
-    ["reads nothing from a misspelt name of the script's own kind", ["define pet { }", "define pet.cat { }"], "n = { slot = pet.cta, count = 3 }", "{tostring(robot.rob.n.slot)} {robot.rob.n.count}", "nil 3"],
-    ["reads nothing from it beside an operator", ["define pet { }", "define pet.cat { }"], "n = { slot = pet.cta, count = 1 + 2 }", "{tostring(robot.rob.n.slot)} {robot.rob.n.count}", "nil 3"],
+    ["stays a reference when it is a misspelt name of the script's own kind", ["define pet { }", "define pet.cat { }"], "n = { slot = pet.cta, count = 3 }", `${NAMED} {robot.rob.n.count}`, "pet cta 3"],
+    ["stays a reference then beside an operator too", ["define pet { }", "define pet.cat { }"], "n = { slot = pet.cta, count = 1 + 2 }", `${NAMED} {robot.rob.n.count}`, "pet cta 3"],
+    ["stays a reference when only a block that runs later adds the field", ["define settings { size = 5 }", "override settings { declare width = 6 }"], "n = { slot = settings.width, count = 1 + 2 }", NAMED, "settings width"],
     ["reads a library's function", BEFORE, "n = { f = math.floor, count = 1 + 2 }", "{robot.rob.n.f(2.5)}", "2"],
   ]);
 
@@ -264,21 +267,91 @@ describe("a dotted name whose first word is a global of the script", () => {
   });
 });
 
-test("a field a definition gains as the story plays is read beside an operator", (context) => {
-  const lines = [
+describe("a field a definition gains as the story plays", () => {
+  const making = (write: string) => [
     "define settings { other = 1 }",
     ROBOT,
     "function make(own)",
-    "  define robot.rob { n = { own = own, size = settings.size, more = settings.size + 1 } }",
+    "  define robot.rob { n = { own = own, size = settings.size } }",
     "end",
     "scene start",
-    "  & settings.size = 5",
+    `  & ${write}`,
     "  & make(2)",
-    "  Got {robot.rob.n.own} {robot.rob.n.size} {robot.rob.n.more}.",
+    "  Got {robot.rob.n.own} {type(robot.rob.n.size)}.",
     "end",
   ];
-  compile(lines);
-  expect(play(lines, context)).toEqual(got("2 5 6"));
+
+  test.for([
+    ["settings.size = 5", "2 number"],
+    ['settings["size"] = 5', "2 number"],
+    ["settings.size, settings.width = 5, 6", "2 number"],
+    ["settings.width = 5", "2 table"],
+  ] as const)("is read where the script has `%s`", ([write, shown], context) => {
+    const lines = making(write);
+    compile(lines);
+    expect(play(lines, context)).toEqual(got(shown));
+  });
+
+  test("is read where a function's local gives it its value", (context) => {
+    const lines = making("settings.width = 1").map((line) => (line === "function make(own)" ? `${line}\n  define settings { size = own }` : line));
+    lines.splice(0, 1);
+    expect(play(lines, context)).toEqual(got("2 number"));
+  });
+
+  test("is read for a key the compiler cannot name", (context) => {
+    const lines = ['store key = "size"', ...making("settings[key] = 5")];
+    compile(lines);
+    expect(play(lines, context)).toEqual(got("2 number"));
+  });
+
+  test("follows the edits of the statement that writes it and of its neighbours", () => {
+    const base = script([
+      "define settings { other = 1 }",
+      ROBOT,
+      "function change()",
+      "  local first = 1",
+      "  if first == 1 then",
+      "    settings.size = 5",
+      "  end",
+      "  return first",
+      "end",
+      "define robot.rob { n = { size = settings.size } }",
+      ...scene("it"),
+    ]);
+    const session = programSession(base);
+    const edits = [
+      ["local first = 1", "local first = 12"],
+      ["return first", "return first + 1"],
+      ["settings.size = 5", "settings.width = 5"],
+      ["local first = 12", "local first = 1"],
+      ["settings.width = 5", "settings.size = 5"],
+      ["return first + 1", "return first"],
+    ] as const;
+    let text = base;
+    expect(programListing(session.root)).toEqual(programListing(compileScript(base).program.chunks!));
+    for (const [before, after] of edits) {
+      text = text.replace(before, after);
+      expect(programListing(session.edit(before, after)), `${before} to ${after}`).toEqual(
+        programListing(compileScript(text).program.chunks!),
+      );
+    }
+  });
+});
+
+describe("a typed property set to a name of the script's own kind that nothing has", () => {
+  const WARES = ["define ware { price = 1 }", "define ware.lamp { price = 5 }"];
+  const errorsWith = (lines: string[]) =>
+    errorsOf(compileScript(script([...WARES, ...lines, ...scene("it")]), { seedBuiltinsIntoStory: true }).program);
+
+  test.each(["define ware.other", "override ware.lamp", "replace ware.lamp"])("is reported in `%s`", (block) => {
+    expect(errorsWith([`${block} {`, "  price = ware.stand", "}"])).toEqual([
+      [3, "Cannot assign 'object' to 'number' property"],
+    ]);
+  });
+
+  test("is not reported when the script writes a field of that name", () => {
+    expect(errorsWith(["define ware.other {", "  price = ware.stand", "}", "function set()", "  ware.stand = 3", "end"])).toEqual([]);
+  });
 });
 
 test("a definition starts without a global's field its line has not read yet", () => {

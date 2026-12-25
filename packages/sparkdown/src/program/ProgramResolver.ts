@@ -52,8 +52,8 @@ import {
   holdsWhatTheStoryWalks,
   ownNumberedNames,
 } from "./memoObjects";
-import { holdsContextVariable, resolveContextVariables, withReadValues } from "../compiler/syntax/contextEntries";
-import { definedFieldsOf } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/definedFields";
+import { publishedStruct } from "../compiler/lower/define/publishedValues";
+import { fieldWritesUnder, ownFieldWrites, writesFieldIn } from "./fieldWrites";
 import { structDefinitionTable } from "./StructDefinition";
 import type { ProgramStoryTables } from "./ProgramRoot";
 import type { StructDefinition as RuntimeStructDefinition } from "./StructDefinition";
@@ -120,6 +120,7 @@ type ResolutionEvent =
 interface UnitShape {
   defs: Map<string, string[]>;
   variables: Set<string>;
+  fieldWrites: Set<string>;
   consts: ConstantDeclaration[];
   structs: StructDefinition[];
   gathers: ParsedObject[];
@@ -327,11 +328,6 @@ const parametersOf = (flow: FlowBase) =>
         `${arg.identifier?.name ?? ""}${arg.isByReference ? "&" : ""}${arg.isVararg ? "..." : ""}${arg.isDivertTarget ? ">" : ""}${arg.admitsNil ? "?" : ""}`,
     )
     .join(",");
-
-const publishedStruct = (written: object): unknown => {
-  const value = withReadValues(written);
-  return holdsContextVariable(value) ? resolveContextVariables(value, () => undefined) : value;
-};
 
 export class ProgramResolver {
   static traceVisits = false;
@@ -672,7 +668,7 @@ export class ProgramResolver {
         }
       }
       const runtimeStructs = story.DeclareStoryTables(
-        consts, structs, this.runtimeStructOf, this.declaredVariables(shapes),
+        consts, structs, this.runtimeStructOf, this.declaredVariables(shapes), this.writtenFields(shapes),
       );
 
       const unregisterable = new Set(story.unregisterableConstants);
@@ -822,6 +818,10 @@ export class ProgramResolver {
       this._order.some((unit) =>
         (shapes.get(unit) ?? unit.record!.shape).variables.has(name),
       );
+  }
+
+  protected writtenFields(shapes: Map<Unit, UnitShape>): (kind: string, field: string) => boolean {
+    return writesFieldIn(() => this._order.map((unit) => (shapes.get(unit) ?? unit.record!.shape).fieldWrites));
   }
 
   protected readFacts(unit: Unit): void {
@@ -1202,6 +1202,7 @@ export class ProgramResolver {
     const shape: UnitShape = {
       defs: new Map(),
       variables: new Set(),
+      fieldWrites: new Set(),
       consts: [],
       structs: [],
       gathers: [],
@@ -1266,6 +1267,10 @@ export class ProgramResolver {
       inFlow: boolean,
     ) => {
       let inner = context;
+      for (const written of ownFieldWrites(obj)) {
+        if (!shape.fieldWrites.has(written)) def(written, "field");
+        shape.fieldWrites.add(written);
+      }
       if (obj instanceof FlowBase) {
         inner = `${context}/${flowName(obj)}`;
         defFlow(obj, inner, ownerOf(unit));
@@ -1282,7 +1287,6 @@ export class ProgramResolver {
             kinded("vars", rootOverrideKey(name), how);
             kinded("vars", `$${type || name}_${name}`, how);
           }
-          for (const field of new Set(type ? [] : definedFieldsOf(obj))) def(`${name}.${field}`, "field");
         } else if (obj.isNewTemporaryDeclaration) {
           kinded(
             "vars",
@@ -1824,6 +1828,7 @@ export class ProgramResolver {
       autoGlobals: tally.autoGlobals,
       declares: tally.declares,
       localScopes: tally.localScopes,
+      fieldWrites: [...new Set(fieldWritesUnder(objects))],
     };
   }
 

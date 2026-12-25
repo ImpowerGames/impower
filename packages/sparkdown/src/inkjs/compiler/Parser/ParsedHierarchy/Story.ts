@@ -40,7 +40,8 @@ import { ClosureExpression } from "./Expression/ClosureExpression";
 import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
 import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
-import { definedFieldsOf, defines } from "./Variable/definedFields";
+import { defines } from "./Variable/definedFields";
+import { ANY_FIELD, fieldKey } from "../../../../program/fieldWrites";
 import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
 import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
 
@@ -362,10 +363,11 @@ export class Story extends FlowBase {
     if (name === GLOBALS_TABLE_NAME) return true;
     if (this.DeclaresDefinition(name, field)) return false;
     const declaration = this.variableDeclarations.get(name);
-    if (declaration?.isPreludeDeclaration || this.builtinGlobalNames.has(name)) {
-      return this.WritesBuiltinField(name, field);
+    if (declaration?.isDefineDeclaration || this.builtinGlobalNames.has(name)) {
+      recordRead(fieldKey(name, field));
+      recordRead(fieldKey(name, ANY_FIELD));
+      return !hasUndeclaredMembers(name) && this._writesField(name, field);
     }
-    if (declaration?.isDefineDeclaration) return !!declaration.expression && !hasUndeclaredMembers(name);
     return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
   }
 
@@ -377,16 +379,7 @@ export class Story extends FlowBase {
     });
   }
 
-  private WritesBuiltinField(name: string, field: string): boolean {
-    recordRead(`${name}.${field}`);
-    const written = this.variableDeclarations.get(rootOverrideKey(name)) ?? this.variableDeclarations.get(name);
-    return (
-      !!written &&
-      !written.isPreludeDeclaration &&
-      !hasUndeclaredMembers(name) &&
-      definedFieldsOf(written).includes(field)
-    );
-  }
+  private _writesField: (kind: string, field: string) => boolean = () => false;
 
   private DeclaresFunction(name: string): boolean {
     recordRead(name);
@@ -598,8 +591,10 @@ export class Story extends FlowBase {
       struct: StructDefinition,
     ) => RuntimeStructDefinition,
     declaresVariable: (name: string) => boolean,
+    writesField: (kind: string, field: string) => boolean,
   ): RuntimeStructDefinition[] {
     this._declaresVariable = declaresVariable;
+    this._writesField = writesField;
     // Find all constants before main export begins, so that VariableReferences know
     // whether to generate a runtime variable reference or the literal value
     this.constants = new RecordingMap(() => "consts");
