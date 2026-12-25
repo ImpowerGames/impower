@@ -20,9 +20,9 @@ import {
   oneLineValueNeedsBrackets,
   reportAlternatorHead,
   tokenAfter,
-  valuedConditionNodes,
   type ValuedArms,
 } from "../display/alternators";
+import { valuedConditionNodes } from "../../typecheck/bridge/alternatorArms";
 import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { isTrivia } from "../../syntax/luauTreeHelpers";

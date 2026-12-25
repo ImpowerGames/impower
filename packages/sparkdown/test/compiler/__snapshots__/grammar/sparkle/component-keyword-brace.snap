@@ -110,8 +110,10 @@ sparkdown [0..165]
  │   │       │   │   │       │   ├─ Whitespace [91..95]: "    "
  │   │       │   │   │       │   ├─ LuauSparkleElement [95..99]
  │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [95..99]
- │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [95..99]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementName [95..99]: "slot"
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleElement_begin_c1 [95..99]
+ │   │       │   │   │       │   │   │   │   └─ LuauSparkleEntryElementName [95..99]: "slot"
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleElement_begin_c2 99
+ │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c3 99
  │   │       │   │   │       │   │   └─ LuauSparkleElement_end 99
  │   │       │   │   │       │   ├─ Newline [99..100]: "\n"
  │   │       │   │   │       │   └─ Whitespace [100..102]: "  "
