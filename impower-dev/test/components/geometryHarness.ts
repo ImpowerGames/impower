@@ -1,8 +1,9 @@
 import { compile } from "@tailwindcss/node";
 import { resolve } from "node:path";
-import { chromium } from "playwright";
+import { chromium, type Browser } from "playwright";
 import { render, type VNode } from "preact";
 import { act } from "preact/test-utils";
+import { afterAll, beforeAll } from "vitest";
 
 export type Theme = "charcoal" | "chalk";
 export type Layout = "phone" | "compact" | "desktop";
@@ -69,6 +70,8 @@ export const stylesFor = async (markup: string) => {
   return compiler.build(candidates);
 };
 
+let browser: Browser | undefined;
+
 export const inChromium = async <T, A = undefined>(
   node: VNode | string,
   { width, theme = "charcoal", layout = "desktop", touch = false }: { width: number; theme?: Theme; layout?: Layout; touch?: boolean },
@@ -77,15 +80,26 @@ export const inChromium = async <T, A = undefined>(
 ): Promise<T> => {
   const markup = typeof node === "string" ? node : await markupOf(node);
   const css = await stylesFor(markup);
-  const browser = await chromium.launch();
+  if (!browser) throw new Error("inChromium runs inside a test, after the harness has started Chromium");
+  const context = await browser.newContext({ viewport: { width, height: 900 }, isMobile: touch, hasTouch: touch });
   try {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, isMobile: touch, hasTouch: touch });
+    const page = await context.newPage();
     await page.setContent(
       `<!doctype html><html data-theme="${theme}" data-layout="${layout}"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head><body style="margin:0">${markup}</body></html>`,
     );
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     return (await page.evaluate(read, arg as A)) as T;
   } finally {
-    await browser.close();
+    await context.close();
   }
 };
+
+beforeAll(async () => {
+  browser = await chromium.launch();
+  await inChromium('<div class="flex"></div>', { width: 430 }, () => document.readyState);
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  browser = undefined;
+});

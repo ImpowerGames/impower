@@ -197,11 +197,11 @@ describe("the entry states the built-in chat uses (I-3293)", () => {
     const h = await play(STORY);
     await until(h, () => typingEntries(h).length > 0, "the first message types");
     const ui = h.game.module.ui as any;
-    ui.flushUIBatch();
+    ui.composer.flush();
     const before = h.messages.length;
     ui.streams.forget();
     ui.streams.typed();
-    ui.flushUIBatch();
+    ui.composer.flush();
     const typingWrites = wire(h.messages.slice(before)).filter(
       (m: any) => m?.params?.attributes && "data-typing" in m.params.attributes,
     );
@@ -214,11 +214,11 @@ describe("the entry states the built-in chat uses (I-3293)", () => {
     const [id] = typingEntries(h);
     const ui = h.game.module.ui as any;
     const mount = [...ui.streams._mounted.values()].flat()[0];
-    ui.flushUIBatch();
+    ui.composer.flush();
     const before = h.messages.length;
     const rebuilt = (el: unknown) => el !== mount.element;
     ui.streams.remounted(rebuilt, rebuilt, () => true);
-    ui.flushUIBatch();
+    ui.composer.flush();
     const marks = wire(h.messages.slice(before)).filter(
       (m: any) => m?.params?.element === id && m.params.attributes && "data-typing" in m.params.attributes,
     );

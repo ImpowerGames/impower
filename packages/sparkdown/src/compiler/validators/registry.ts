@@ -31,6 +31,7 @@ import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, P
 import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
 import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
 import { OPEN_PATHS } from "./statement/openPaths";
+import { DEFINITION_HEADERS, REDEFINITIONS } from "./statement/redefinitions";
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
 import { STORY_TAGS } from "./statement/storyTags";
@@ -105,6 +106,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   CLEAR_ANIMATIONS,
   CLEAR_TARGETS,
   DEFINE_KINDS,
+  DEFINITION_HEADERS,
   DEFINITION_PROPERTIES,
   MORPH_CLAUSES,
   OPEN_PATHS,
@@ -122,7 +124,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
 
 export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, UNREFERENCED_COLLISIONS];
 
-export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES];
+export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS];
 
 export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
   validateMorphs: [KEYFRAMES_MIXED_CODE, IGNORED_LIST_FIELD_CODE],

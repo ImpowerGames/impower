@@ -335,9 +335,9 @@ describe("dotted classes", () => {
 
   test("a dotted class is no longer warned about", () => {
     for (const source of [
-      `layout main {\n  row.hud #gap=12 {\n    text "x"\n  }\n}\n`,
-      `layout main {\n  text.title "Hi"\n}\n`,
-      `layout main {\n  row.hud #gap=12 { text.title "x" }\n}\n`,
+      `replace layout main {\n  row.hud #gap=12 {\n    text "x"\n  }\n}\n`,
+      `replace layout main {\n  text.title "Hi"\n}\n`,
+      `replace layout main {\n  row.hud #gap=12 { text.title "x" }\n}\n`,
     ]) {
       expect(diagnosticsOf(source)).toEqual([]);
     }

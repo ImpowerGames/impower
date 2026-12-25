@@ -5,6 +5,8 @@ const URI = "inmemory:///main.sd";
 
 const CONTROL_BOX = "&:where(:not(label)), > :where(.control)";
 const TINT_ALPHA = 0.1;
+const TINT = "&:where(:not(@busy)) @before";
+const TINT_ON = "@hovered @before, @pressed @before, @focused @before";
 
 const TEXTLESS: { name: string; holds: (path: string, alpha: number) => boolean }[] = [
   ...["loadingbackdrop", "loadingbar", "loadingfill", "cutscene", "progress", "progressfill"].map((style) => ({
@@ -15,6 +17,7 @@ const TEXTLESS: { name: string; holds: (path: string, alpha: number) => boolean 
     name: `${style} control box`,
     holds: (path: string) => path.startsWith(`${style} ${CONTROL_BOX}`),
   })),
+  { name: "hover and pressed tint", holds: (path) => path.endsWith(` ${TINT}`) },
   { name: `tint under ${TINT_ALPHA * 100}% opacity`, holds: (_path: string, alpha: number) => alpha < TINT_ALPHA },
 ];
 
@@ -61,6 +64,7 @@ const parseColor = (value: unknown, ink?: unknown, depth = 0): Rgba | undefined 
   if (typeof value !== "string" || depth > 4) return undefined;
   const v = value.trim().replace(/^"|"$/g, "");
   if (v === "transparent" || v === "none") return [0, 0, 0, 0];
+  if (v === "currentColor") return parseColor(ink, undefined, depth + 1) ?? BLACK;
   const mix = v.match(/^color-mix\(\s*in srgb\s*,\s*currentColor\s+([\d.]+)%\s*,\s*transparent\s*\)$/i);
   if (mix) {
     const current = parseColor(ink, undefined, depth + 1) ?? BLACK;
@@ -126,6 +130,13 @@ const backgroundPairs = (styles: Record<string, any>): Pair[] => {
   return pairs;
 };
 
+const shownTint = (block: any): unknown =>
+  block?.[TINT_ON]?.opacity ??
+  Object.values(block ?? {})
+    .filter((child) => child && typeof child === "object")
+    .map(shownTint)
+    .find((opacity) => opacity !== undefined);
+
 describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme", (scheme) => {
   const styles = stylesIn(scheme);
   const all = backgroundPairs(styles);
@@ -155,6 +166,40 @@ describe.each(SCHEMES)("builtin styles that set a background, in the %s scheme",
 
   test("every one sets a text colour that reads against it at 4.5:1 or better", () => {
     expect(measured.filter((r) => r.ratio < 4.5)).toEqual([]);
+  });
+
+  test("text under the hover and pressed tint reads at 4.5:1 or better", () => {
+    const tinted = all.filter((p) => p.path.endsWith(` ${TINT}`));
+    expect(tinted.length).toBeGreaterThan(4);
+    const under = tinted.flatMap(({ style, path }) => {
+      const owner = path.slice(0, -TINT.length - 1);
+      const opacity = Number(shownTint(styles[style]));
+      return pairs
+        .filter((p) => p.path === owner || p.path.startsWith(`${owner} &.`))
+        .map((p) => {
+          const ink = parseColor(p.ink)!;
+          const surface = parseColor(p.background, p.ink)!;
+          const tint: Rgba = [ink[0], ink[1], ink[2], opacity];
+          const ratio = Math.min(...[WHITE, BLACK].map((page) => {
+            const face = over(tint, over(surface, page));
+            return contrast(over(ink, face), face);
+          }));
+          return { at: p.path, ratio: Number(ratio.toFixed(2)) };
+        });
+    });
+    expect(under.filter((r) => r.ratio < 4.5)).toEqual([]);
+  });
+
+  test("every hover and pressed tint is written the same", () => {
+    const tints = all
+      .filter((p) => p.path.endsWith(` ${TINT}`))
+      .map(({ style, path }) => {
+        const [holder] = TINT.split(" @before");
+        const inner = path.slice(style.length + 1, -TINT.length).trim();
+        return (inner ? styles[style][inner] : styles[style])[holder!];
+      });
+    expect(tints).toHaveLength(6);
+    for (const tint of tints) expect(tint).toEqual(tints[0]);
   });
 
   test("each exclusion still matches a builtin background", () => {

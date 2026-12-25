@@ -14,7 +14,7 @@ portUpstreamFile("TypeInfer.primitives.test.cpp", [
         local s = "Hello, World!"
         local t = #s
     `,
-    expect: [{ errors: 0 }, { type: "t", equals: "number" }],
+    expect: [{ errors: 0 }, { type: "t", sameAs: { builtin: "number" } }],
   },
   {
     name: "string_index",

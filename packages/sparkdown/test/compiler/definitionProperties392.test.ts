@@ -392,7 +392,7 @@ test("typing the marks reports at each letter what a cold compile does", { timeo
 
 describe("the built-in types", () => {
   test("a misspelled setting of a built-in configuration warns", () => {
-    expect(problems("define config.assets {\n  predict_distanse = 10\n}\n")).toEqual([
+    expect(problems("override config.assets {\n  predict_distanse = 10\n}\n")).toEqual([
       unknown("predict_distanse", "config `assets`", "predict_distance"),
     ]);
   });
@@ -401,11 +401,11 @@ describe("the built-in types", () => {
     expect(
       problems(
         [
-          "define config.assets {\n  predict_distance = 10\n  loading_min = 1\n}\n",
-          "define config.ui {\n  match = 0.5\n  breakpoints {\n    phone = 300\n  }\n}\n",
-          "define config.interpreter {\n  directives {\n    whisper = \"&\"\n  }\n  fallbacks {\n    layer = \"portrait\"\n  }\n}\n",
-          "define config.movie {\n  stop_music = false\n}\n",
-          "define config.typecheck {\n  mode = \"strict\"\n}\n",
+          "override config.assets {\n  predict_distance = 10\n  loading_min = 1\n}\n",
+          "override config.ui {\n  match = 0.5\n  breakpoints {\n    phone = 300\n  }\n}\n",
+          "override config.interpreter {\n  directives {\n    whisper = \"&\"\n  }\n  fallbacks {\n    layer = \"portrait\"\n  }\n}\n",
+          "override config.movie {\n  stop_music = false\n}\n",
+          "override config.typecheck {\n  mode = \"strict\"\n}\n",
         ].join("\n"),
       ),
     ).toEqual([]);
@@ -643,7 +643,9 @@ describe("the built-in types", () => {
   });
 
   test("a project's define of a built-in name is checked against it and its type", () => {
-    expect(problems("define transition.screenfade {\n  screen = animation.whitepulse\n}\n")).toEqual([]);
+    expect(problems("define transition.screenfade {\n  screen = animation.whitepulse\n}\n")).toEqual([
+      "Redefinition of transition `screenfade`, previously defined in the built-in definitions. Use `override transition.screenfade { … }` to change it.",
+    ]);
     expect(problems("define transition.mine as screenfade {\n  screen = animation.whitepulse\n}\n")).toEqual([]);
     expect(problems("define transition.mine {\n  screen = animation.whitepulse\n}\n")).toEqual([
       unknown("screen", "transition `mine`"),

@@ -25,6 +25,24 @@ const isWrittenBefore = (a: NamedDeclaration, b: NamedDeclaration): boolean => {
   );
 };
 
+const inWrittenOrder = <A extends NamedDeclaration, B extends NamedDeclaration>(
+  first: A,
+  second: B,
+): [earlier: A | B, later: A | B] =>
+  !first.isPreludeDeclaration && (!!second.isPreludeDeclaration || isWrittenBefore(second, first))
+    ? [second, first]
+    : [first, second];
+
+const markReported = ({ identifier }: NamedDeclaration): void => {
+  if (identifier) identifier.alreadyHadError = true;
+};
+
+export function earlierDefine<A extends NamedDeclaration, B extends NamedDeclaration>(first: A, second: B): A | B {
+  const [earlier, later] = inWrittenOrder(first, second);
+  markReported(later);
+  return earlier;
+}
+
 export function reportDuplicateIdentifier<
   A extends NamedDeclaration,
   B extends NamedDeclaration,
@@ -39,12 +57,7 @@ export function reportDuplicateIdentifier<
   second: B;
   raiser: ParsedObject;
 }): A | B {
-  const swapped =
-    !first.isPreludeDeclaration &&
-    (!!second.isPreludeDeclaration || isWrittenBefore(second, first));
-  const [earlier, later]: [A | B, A | B] = swapped
-    ? [second, first]
-    : [first, second];
+  const [earlier, later] = inWrittenOrder(first, second);
   raiser.Error(
     earlier.isPreludeDeclaration
       ? `Duplicate identifier \`${name}\`. A builtin ${earlier.authoredKind} named \`${name}\` already exists`
@@ -54,8 +67,6 @@ export function reportDuplicateIdentifier<
     raiser,
     { code: DUPLICATE_NAME_CODE },
   );
-  if (later.identifier) {
-    later.identifier.alreadyHadError = true;
-  }
+  markReported(later);
   return earlier;
 }

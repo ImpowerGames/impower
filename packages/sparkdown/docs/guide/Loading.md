@@ -6,7 +6,7 @@ The engine loads a scene's images, fonts, sounds, and video before the story nee
 
 While the story runs, the engine keeps the assets of the next few beats loading in the background, through every branch, and follows the scene's diverts into the scenes it can reach next. The next line that shows pictures loads alongside the current one, so clicking on to it rarely waits. Every line still waits for its own images and audio before it displays, so a slow connection delays a line rather than showing it without its portrait.
 
-Once a line has finished typing and no move or transition is running, the player also draws the pictures of the lines ahead, nearest first and through every branch, so the next line does not wait for them. When the next line changes a picture on screen into another with a morph, the frames of that change are drawn as well. Those lines run up to the `predict_distance`th line that loads something, counting only lines the story can still reach from the current one. At the end of a scene they go on into each next scene a `load` has loaded, as far as `load_distance` reaches, unless `predict_distance` is `0`, which keeps them to the current scene. Each picture is drawn at the largest size it reaches while it stays on screen over those lines, from its framings, its style scale and the scale keyframes of its effects, so a later zoom does not draw it again. A looping idle animation does not hold this back, a click that skips the typing starts it at once, and any click or key stops it. The editor's preview draws the pictures of the lines after the cursor the same way, without the frames of changes, which it does not play.
+Once a line has finished typing and no move or transition is running, the player also draws the pictures of the lines ahead, nearest first and through every branch, so the next line does not wait for them. When the next line changes a picture on screen into another with a morph, the frames of that change are drawn as well. Those lines run up to the `predict_distance`th line that shows text, counting only lines the story can still reach from the current one: once it is inside one arm of an `if` or under one option of a choice, the other arms and the scenes only they lead to are left out, except inside a `while`, `for` or `repeat`, whose next turn can take them. A story that comes round by a divert has them loaded ahead again once it is back before the choice. A scene that an option leads to on the option's own line, or that an arm of a `match` leads to, is still loaded ahead. At the end of a scene they go on into each next scene a `load` has loaded, as far as `load_distance` reaches, unless `predict_distance` is `0`, which keeps them to the current scene. Each picture is drawn at the largest size it reaches while it stays on screen over those lines, from its framings, its style scale and the scale keyframes of its effects, so a later zoom does not draw it again. A looping idle animation does not hold this back, a click that skips the typing starts it at once, and any click or key stops it. The editor's preview draws the pictures of the lines after the cursor the same way, without the frames of changes, which it does not play.
 
 In the editor's preview, the line under the cursor waits for its own images before it shows, and for the sounds heard there while beat audio is on. The lines after it then load as they would if the story were played from that line. Their sounds load only while beat audio is on, and videos do not load. Moving the cursor to another line starts over from that line, and whatever was still waiting to load only for the old one is dropped.
 
@@ -15,7 +15,7 @@ Fonts load per layout. A font is loaded when a layout whose styles use it mounts
 These are the settings and their defaults:
 
 ```sparkdown
-define config.assets {
+override config.assets {
   predict_distance = 32
   predict_cache_size = 300
   load_distance = 0
@@ -31,7 +31,7 @@ define config.assets {
 | Key | Meaning |
 | --- | --- |
 | `predict_distance` | Beats ahead of the current one whose assets keep loading, in play and in the editor's preview. `0` means the rest of the current scene. |
-| `predict_cache_size` | Megabytes prediction may keep loaded. What is on screen, playing, mounted, or brought in by `load` does not count. Beyond it, files no line ahead uses are dropped first, the least recently used first, and then the files of the lines ahead that do not fit, those for the lines furthest ahead first. The files of the nearest line ahead that shows or plays something always stay, so one line whose own files are larger than this goes above it. A dropped file loads again once there is room for it or its line is the nearest one. A sound counts at its decoded size, four bytes for each sample of each channel, which is many times the size of a compressed file. Pictures drawn ahead count too, each canvas and frame at its drawn width times height times four bytes: when they do not fit, the drawings for the lines furthest ahead are dropped first, and a drawing a shown line uses is never dropped. `0` means never drop any. |
+| `predict_cache_size` | Megabytes prediction may keep loaded. What is on screen, playing, mounted, or brought in by `load` does not count. Files and the pictures drawn ahead share it in one order: a nearer line's come before a further line's, and a line's files before its drawings, counting only lines the story can still reach. The in-between frames of a movement come last for every line but the nearest one, so they never take the room of a coming line's files or still pictures. Beyond it, files no line ahead uses are dropped first, the least recently used first, and then the files and drawings of the lines furthest ahead. The nearest line ahead that loads something always has room: its files stay even when they alone are larger than this, and its drawings may take up to this much. What was dropped is loaded or drawn again once there is room for it or its line is the nearest one. A sound counts at its decoded size, four bytes for each sample of each channel, which is many times the size of a compressed file. A picture drawn ahead counts each canvas and frame at its drawn width times height times four bytes, and a drawing a shown line uses is never dropped. `0` means never drop any. |
 | `load_distance` | Beats of a scene a `load` waits for. `0` means the whole scene. |
 | `load_cache_size` | Megabytes `load` may keep pinned across the loaded scenes still on the callstack. A scene beyond it keeps what fits, in flow order, and streams the rest as it is reached. `0` means no cap: a `load` keeps its whole scene. |
 | `trim_layers` | Whether each layer file of a layered picture is cut to the box of its painted pixels as it loads, and counted at that size against `predict_cache_size` and `load_cache_size`. Pictures look the same either way; `false` only stops the cutting. Single images, SVG files and masks are never cut. |
@@ -93,11 +93,11 @@ The directive loads each named scene or world in turn behind the loading screen.
 The loading screen is the built-in `loading` layout. Restyle it the way you restyle any layout:
 
 ```sparkdown
-define style.loadingbackdrop {
+override style.loadingbackdrop {
   background_color = "black"
 }
 
-define style.loadingfill {
+override style.loadingfill {
   background_color = "gold"
 }
 ```
@@ -105,7 +105,7 @@ define style.loadingfill {
 Or replace it entirely:
 
 ```sparkdown
-layout loading {
+replace layout loading {
   column {
     text "Loading {game.loading.name}… {game.loading.percent}%"
     loadingbar {

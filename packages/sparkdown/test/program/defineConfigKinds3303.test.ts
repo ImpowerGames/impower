@@ -370,11 +370,11 @@ describe("the editor's readers of a define of the six kinds", () => {
       referencesOf(source)
         .filter((r) => r.text === "ui_box")
         .map(({ kind, symbolIds }) => ({ kind, symbolIds }));
-    const quoted = pictureReads('define style.card {\n  image = "ui_box"\n}\n');
+    const quoted = pictureReads('override style.card {\n  image = "ui_box"\n}\n');
     expect(quoted.length).toBeGreaterThan(0);
-    const bare = pictureReads("define style.card {\n  image = ui_box\n}\n");
+    const bare = pictureReads("override style.card {\n  image = ui_box\n}\n");
     for (const link of quoted) expect(bare).not.toContainEqual(link);
-    const { program } = compileScript(`const ui_box = "ui_box"\ndefine style.card {\n  image = ui_box\n}\n${SCENE}`);
+    const { program } = compileScript(`const ui_box = "ui_box"\noverride style.card {\n  image = ui_box\n}\n${SCENE}`);
     expect(diagnosticsOf(program).filter((d) => d.severity === 1 || d.severity === 2)).toEqual([]);
   });
 

@@ -564,7 +564,9 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "cover",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -576,12 +578,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             "element": "e-5",
             "name": "screentextbox",
             "parent": "e-4",
-            "style": {
-              "display": "flex",
-              "flex_direction": "column",
-              "inset": "0",
-              "position": "absolute",
-            },
+            "style": undefined,
             "type": "div",
           },
         },
@@ -720,7 +717,9 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
           "kind": "request",
           "method": "ui/create",
           "params": {
-            "attributes": undefined,
+            "attributes": {
+              "data-layout-root": "slot",
+            },
             "breakpoints": {
               "lg": 1536,
               "md": 1152,
@@ -732,10 +731,7 @@ exports[`choices > click first choice → clear + advance round-trip > ui-after-
             "element": "e-12",
             "name": "layoutaction",
             "parent": "e-8",
-            "style": {
-              "display": "flex",
-              "flex_direction": "column",
-            },
+            "style": undefined,
             "type": "div",
           },
         },

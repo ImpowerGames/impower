@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const URI = "file:///proj/main.sd";
 const STORY = ["", "scene start", '  local x: number = "hello"', "  He walks into the room.", "end", ""];
@@ -14,8 +15,8 @@ const compilerFor = (text: string) => {
   return compiler;
 };
 
-const diagnostics = (compiler: SparkdownCompiler) =>
-  (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map(
+const diagnostics = async (compiler: SparkdownCompiler) =>
+  ((await compileTyped(compiler, URI)).program.diagnostics?.[URI] ?? []).map(
     ({ range, severity, code, message }) => ({
       range,
       severity,
@@ -24,8 +25,8 @@ const diagnostics = (compiler: SparkdownCompiler) =>
     }),
   );
 
-const unclosed = (compiler: SparkdownCompiler) =>
-  diagnostics(compiler)
+const unclosed = async (compiler: SparkdownCompiler) =>
+  (await diagnostics(compiler))
     .filter(({ message }) => message.includes("missing its closing"))
     .map(({ range, severity, message }) => ({ range, severity, message }));
 
@@ -45,33 +46,33 @@ describe("a front matter with no closing `---` is reported on its opening `---` 
     ["an indented closing line", ["---", "title: A", "  ---", ...STORY], 0, 3],
     ["a closing line of two dashes", ["---", "title: A", "--", ...STORY], 0, 3],
     ["a second front matter below a closed one", ["---", "title: A", "---", "", "---", ...STORY], 4, 3],
-  ])("%s", (_, lines, line, dashes) => {
+  ])("%s", async (_, lines, line, dashes) => {
     for (const eol of ["\n", "\r\n"]) {
-      expect(unclosed(compilerFor(lines.join(eol)))).toEqual([reportAt(line, dashes)]);
+      expect(await unclosed(compilerFor(lines.join(eol)))).toEqual([reportAt(line, dashes)]);
     }
   });
 
-  test("the lines it takes in get no report of their own", () => {
-    const messages = diagnostics(compilerFor(["---", "title: The Heist", "typecheck = strict", ...STORY].join("\n"))).map(
+  test("the lines it takes in get no report of their own", async () => {
+    const messages = (await diagnostics(compilerFor(["---", "title: The Heist", "typecheck = strict", ...STORY].join("\n")))).map(
       ({ message }) => message,
     );
     expect(messages.filter((message) => message.startsWith("Expected a front matter field"))).toEqual([]);
   });
 
-  test("the report follows an edit that closes and reopens it", () => {
+  test("the report follows an edit that closes and reopens it", async () => {
     const compiler = compilerFor(["---", "title: A", "typecheck: strict", ...STORY].join("\n"));
-    expect(unclosed(compiler)).toEqual([reportAt(0)]);
+    expect(await unclosed(compiler)).toEqual([reportAt(0)]);
     const at = { line: 3, character: 0 };
     compiler.updateDocument({
       textDocument: { uri: URI, version: 2 },
       contentChanges: [{ range: { start: at, end: at }, text: "---" }],
     } as never);
-    expect(diagnostics(compiler).map(({ code }) => code)).toEqual(["TypeMismatch"]);
+    expect((await diagnostics(compiler)).map(({ code }) => code)).toEqual(["TypeMismatch"]);
     compiler.updateDocument({
       textDocument: { uri: URI, version: 3 },
       contentChanges: [{ range: { start: at, end: { line: 3, character: 3 } }, text: "" }],
     } as never);
-    expect(unclosed(compiler)).toEqual([reportAt(0)]);
+    expect(await unclosed(compiler)).toEqual([reportAt(0)]);
   });
 });
 
@@ -83,6 +84,6 @@ test.each([
   ["a closing line below an indented value", ["---", "notes:", "  one", "  two", "---", ...STORY]],
   ["a dashed comment", ["--- note", ...STORY]],
   ["no front matter", STORY],
-])("%s is not reported", (_, lines) => {
-  expect(unclosed(compilerFor(lines.join("\n")))).toEqual([]);
+])("%s is not reported", async (_, lines) => {
+  expect(await unclosed(compilerFor(lines.join("\n")))).toEqual([]);
 });

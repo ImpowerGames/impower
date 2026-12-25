@@ -57,6 +57,10 @@ export class Game<T extends M = {}> extends GameSurface {
     return this._context;
   }
 
+  get styleOrigins() {
+    return this._programView.styleOrigins();
+  }
+
   protected _stored: string[] = [];
   public get stored() {
     return this._stored;

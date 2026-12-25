@@ -61,7 +61,7 @@ export function configDeclarationAt(
 ): { kind: ConfigDefineKind; name: string; node: SyntaxNode } | null {
   for (const node of stack) {
     if (node.name !== "LuauDefine") continue;
-    const kind = configKindOf(node, read);
+    const kind = configDefineBodyKind(node, read);
     return kind ? { kind, name: configDefinitionName(node, read), node } : null;
   }
   return null;

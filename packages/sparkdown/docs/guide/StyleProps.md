@@ -44,13 +44,80 @@ define style.panel { -- applies to any element with the `panel` class
   padding = "16px"
 }
 
-define style.button { -- the tag is a class too, so this styles EVERY button
+override style.button { -- the tag is a class too, so this styles EVERY button
   cursor = "pointer"
 }
 
-layout main {
+replace layout main {
   column.panel { -- gets the `panel` style
     button "OK" -- gets the `button` style
+  }
+}
+```
+
+### What you set wins
+
+The built-in elements, layouts and screens have styles of their own. What you set in a style of the same name wins over the built-in one in every state: at rest, hovered, pressed, focused and checked, at every screen size, in both colour schemes, and as a variant such as `button.secondary` or a child of `group`.
+
+```sparkdown
+override style.button {
+  background_color = "black" -- black at rest, hovered, pressed and focused
+}
+
+override style.speakerinfo {
+  font_size = "60px" -- 60px on a phone too, where the built-in size is smaller
+}
+```
+
+What you leave out keeps its built-in value. To give a state a look of its own, write that state: `(@hovered) { background_color = "navy" }`.
+
+A layout's or a screen's own box covers the whole stage, or fills its slot when it is in a screen. Its place can be changed the same way, with a style of the layout's name:
+
+```sparkdown
+define style.inventory {
+  position = "absolute"
+  inset = "10% 20%"
+}
+```
+
+The box is held to all four edges of the stage. To put it in a corner or against one edge, give it a size and let go of the opposite edges with `"auto"`:
+
+```sparkdown
+define style.inventory {
+  top = "auto"
+  left = "auto"
+  bottom = 0
+  right = 0 -- the bottom right corner
+  width = "50%"
+  height = "30%"
+}
+```
+
+#### The hover and pressed tint
+
+A built-in button, link, choice, reply or menu label shows that it is hovered, pressed or focused with a **tint**: a faint layer of the element's own text colour, drawn over its whole face, border and corners included. The tint is lighter or darker than whatever is under it, so it shows on any background colour or picture you set and never replaces it. A busy element shows its spinner instead of the tint. Text fields, dropdowns and sliders show a thin outline.
+
+The tint is the element's `@before`. Change its strength or colour, or take it away, there:
+
+```sparkdown
+override style.button {
+  (@hovered) {
+    (@before) { opacity = 0.3 }
+  }
+}
+
+override style.choice {
+  (@before) { background_color = "transparent" } -- no tint
+}
+```
+
+A mark of your own, such as a star beside a button's label, goes in `@after`, which is free unless the element has a tooltip. In `@before` it takes the tint's place over the whole element and stays invisible until the element is hovered:
+
+```sparkdown
+override style.button {
+  (@after) {
+    content = "★"
+    margin_left = "6px"
   }
 }
 ```
@@ -62,7 +129,7 @@ and interaction states. A nested rule is a selector in parentheses followed by a
 block of properties, `(selector) { … }`:
 
 ```sparkdown
-define style.dialogue {
+override style.dialogue {
   height = "100%"
   -- a direct child `text`
   (> text) {
@@ -80,7 +147,7 @@ define style.dialogue {
   (@hovered) { background_color = "black" }
 }
 
-define style.button {
+override style.button {
   -- a button that also has the `secondary` class
   (&.secondary) { background_color = "black" }
 }
@@ -169,7 +236,7 @@ The frame fades in over 280ms, takes 80ms for any later change of look, and goes
 An element that shows a picture takes the same blocks. Here a portrait fades in when a line gives it a picture, and fades out when it is left without one:
 
 ```sparkdown
-define style.portrait {
+override style.portrait {
   opacity = 1
   transition_duration = "220ms"
   (@initial) { opacity = 0 }
@@ -211,7 +278,7 @@ define animation.pop {
   timing { duration = 0.26 }
 }
 
-define style.badge {
+override style.badge {
   (@show) {
     animation = "pop"
   }
@@ -282,12 +349,12 @@ A second picture written after one that waits starts once that wait is over, and
 A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a style, `__accent = "red"` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
 
 ```sparkdown
-define style.card {
+override style.card {
   __accent = "red"
   border_color = "var(__accent)"
 }
 
-layout main {
+replace layout main {
   column.card #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }
@@ -531,7 +598,7 @@ A background is drawn still, and takes no options. To choose a layered picture's
 `image` sets the picture an element shows in its `image`, the same place where a script line's `[[show box ui_box:shape.action]]` shows one. The element needs an `image` inside it.
 
 ```sparkdown
-screen textbox {
+replace screen textbox {
   frame {
     box { image }
     slot

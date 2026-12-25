@@ -153,12 +153,14 @@ define style.parcel {
 }
 `;
     const valuesOf = (...blocks: string[]) => {
-      const program = clean([BASE, ...blocks].join("\n"));
+      const program = compile([BASE, ...blocks].join("\n"));
+      expect(errorsOf(program)).toEqual([]);
       const compiled = (program.context as Tables)["style"]!;
       const own = live(program)["style"] ?? {};
       const written = (style: Record<string, unknown> | undefined) =>
         Object.fromEntries(Object.entries(style ?? {}).filter(([key]) => !key.startsWith("$")));
       return {
+        warnings: messagesOf(program),
         compiled: written(compiled[name]),
         live: written(own[name]),
         shown: written((overlayStructs(compiled, own) as Tables)[name]),
@@ -176,9 +178,10 @@ define style.parcel {
       ["override", VARIABLE, "color = ink", "white"],
       ["override", 'text_color = "black"\n  color = tint', LITERAL, "blue"],
     ])("after `%s`: %j, then %j", (word, first, second, color) => {
-      const both = valuesOf(block(word, first), block("override", second));
+      const { warnings, ...both } = valuesOf(block(word, first), block("override", second));
       expect(both.shown).toMatchObject({ color });
-      if (!first.includes("\n")) expect(both).toEqual(valuesOf(block("override", second)));
+      expect(warnings).toEqual(word === "define" ? [expect.stringMatching(/^Redefinition of (`style`|style `parcel`), previously defined /)] : []);
+      if (!first.includes("\n")) expect({ warnings: [], ...both }).toEqual(valuesOf(block("override", second)));
     });
 
     test("in a state's block, one property at a time", () => {
@@ -186,6 +189,7 @@ define style.parcel {
         block("override", "(@hover) {\n    color = tint\n    border_color = tint\n  }"),
         block("override", '(@hover) {\n    color = "blue"\n  }'),
       );
+      expect(both.warnings).toEqual([]);
       expect(both.shown).toMatchObject({ "@hover": { color: "blue", border_color: "red" } });
     });
   });

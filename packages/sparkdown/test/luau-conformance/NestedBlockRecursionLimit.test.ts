@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const SNIPPET_URI = "inmemory:///snip.luau";
 const source = "do ".repeat(595) + "local a = 1" + " end".repeat(595);
@@ -31,15 +32,13 @@ function configureCompiler(text: string) {
   return compiler;
 }
 
-function compile() {
-  const compiler = configureCompiler(source);
-  return compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } })
-    .program;
+async function compile() {
+  return (await compileTyped(configureCompiler(source), "inmemory:///main.sd")).program;
 }
 
 describe("595 nested do blocks (#1688)", () => {
-  it("report CodeTooComplex", () => {
-    const program = compile();
+  it("report CodeTooComplex", async () => {
+    const program = await compile();
     const messages = (program.diagnostics?.[SNIPPET_URI] ?? []).map((d) =>
       typeof d.message === "string" ? d.message : d.message.value,
     );

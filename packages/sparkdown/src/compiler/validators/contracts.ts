@@ -137,6 +137,7 @@ export interface StatementValidator<Item, Fact = never> {
 export interface FactPlace {
   uri: string;
   line: number;
+  path?: string;
 }
 
 export type GroupOutcome = Outcome & { fact: number };

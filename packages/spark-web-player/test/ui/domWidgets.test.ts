@@ -81,7 +81,7 @@ end
     await h.ready;
     await flushMicrotasks();
     const styleEl = h.overlay.ownerDocument.querySelector(
-      ".style-styles",
+      ".style-builtins",
     ) as HTMLElement | null;
     expect(styleEl).toBeTruthy();
     const css = styleEl!.textContent ?? "";

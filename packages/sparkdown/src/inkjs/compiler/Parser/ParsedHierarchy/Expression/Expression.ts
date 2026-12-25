@@ -12,6 +12,10 @@ export abstract class Expression extends ParsedObject {
     return true;
   }
 
+  get yieldsOneValue(): boolean {
+    return false;
+  }
+
   protected override Prepare(): boolean {
     this.PrepareIntoContainer();
     return true;

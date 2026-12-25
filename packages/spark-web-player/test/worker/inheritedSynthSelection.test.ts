@@ -287,6 +287,37 @@ it("withholds a child's audition while its cross-file ancestor has a pitch synta
   }
 }, 120_000);
 
+it("names the block that set a wrong value when another block of the synth is inspected", async () => {
+  const script = `scene start
+  The bell sounds.
+end
+define synth.a {
+  shape = "sine"
+}
+override synth.a {
+  envelope = { attack = "slow" }
+}
+define synth.b as a {
+  volume = 0.2
+}
+`;
+  const player = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: script }],
+    startFrom: { file: MAIN_URI, line: 1 },
+  });
+  const inspect = async (line: number) =>
+    ((await player.page.sendRequest(InspectDefinitionMessage, { type: "synth", uri: MAIN_URI, line })) as InspectSynthResponse).target?.diagnostic;
+  const wrong = "envelope.attack expects a finite number.";
+  try {
+    await player.compile();
+    expect(await inspect(3)).toBe(`Synth a has an error in main.sd on line 7. ${wrong}`);
+    expect(await inspect(6)).toBe(wrong);
+    expect(await inspect(9)).toBe(`Inherited synth a has an error in main.sd on line 7. ${wrong}`);
+  } finally {
+    player.dispose();
+  }
+}, 120_000);
+
 it("withholds the fallback of a direct synth whose authored default is malformed", async () => {
   const script = `scene start
   The bell sounds.

@@ -9,7 +9,7 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
 <g data-name="header.on"><path data-name="wedge" d="M0,0 L10,0 L5,5Z"/></g>
 </svg>`;
 
-const SCREEN = `screen textbox {
+const SCREEN = `replace screen textbox {
   frame {
     box { image }
     slot
@@ -162,7 +162,7 @@ define style.frame {
   (@media (min-width: 1px)) { image = "ui_box" }
 }
 `;
-    const held = compile(`screen textbox {
+    const held = compile(`replace screen textbox {
   box { image }
   px
   slot
@@ -171,7 +171,7 @@ define style.frame {
 ${style}`);
     expect(held.diagnostics).toEqual([]);
     expect(held.program.styleImages).toEqual({ box: {} });
-    const empty = compile(`screen textbox {
+    const empty = compile(`replace screen textbox {
   box
   slot
 }
@@ -181,7 +181,7 @@ ${style}`);
   });
 
   test("reads no subject from inside a selector's arguments", () => {
-    const { program, diagnostics } = compile(`screen textbox {
+    const { program, diagnostics } = compile(`replace screen textbox {
   box { image }
   badge
   slot
@@ -196,7 +196,7 @@ define style.box {
   });
 
   test("warns for the style's own element when one arm of a grouped selector is the element itself", () => {
-    const { program, diagnostics } = compile(`screen textbox {
+    const { program, diagnostics } = compile(`replace screen textbox {
   box {
     badge { image }
   }
@@ -218,7 +218,7 @@ define style.box {
   }
 }
 `;
-    const held = compile(`screen textbox {
+    const held = compile(`replace screen textbox {
   frame {
     image
     badge { image }
@@ -229,7 +229,7 @@ define style.box {
 ${style}`);
     expect(held.diagnostics).toEqual([]);
     expect(held.program.styleImages).toEqual({ frame: {}, "frame > badge": {} });
-    const empty = compile(`screen textbox {
+    const empty = compile(`replace screen textbox {
   frame {
     badge { image }
     slot
@@ -302,7 +302,7 @@ define style.frame {
   (> *) { image = "ui_box" }
 }
 `;
-    const held = compile(`screen textbox {
+    const held = compile(`replace screen textbox {
   frame {
     box { image }
   }
@@ -312,7 +312,7 @@ define style.frame {
 ${style}`);
     expect(held.program.styleImages).toEqual({ "frame > *": { always: true } });
     expect(held.diagnostics).toEqual([]);
-    const empty = compile(`screen textbox {
+    const empty = compile(`replace screen textbox {
   frame {
     box
   }
@@ -321,7 +321,7 @@ ${style}`);
 
 ${style}`);
     expect(empty.diagnostics).toEqual([{ message: "`frame > *` has no `image` to show a picture in.", text: "image" }]);
-    const childless = compile(`screen textbox {
+    const childless = compile(`replace screen textbox {
   frame
   slot
 }
@@ -331,7 +331,7 @@ ${style}`);
   });
 
   test("lists a nested block's subject with the elements it sits in, so a same-name element elsewhere is a different subject", () => {
-    const { program, diagnostics } = compile(`screen textbox {
+    const { program, diagnostics } = compile(`replace screen textbox {
   frame {
     box { image }
   }
@@ -380,7 +380,7 @@ layout menu {
   });
 
   test("reads a compound selector's element, not its class", () => {
-    const { program, diagnostics } = compile(`screen textbox {
+    const { program, diagnostics } = compile(`replace screen textbox {
   frame {
     box.raised
     tray.raised { image }
@@ -414,7 +414,7 @@ define style.box {
   });
 
   test("lists every subject of a grouped nested selector, and warns for each that holds no `image`", () => {
-    const { program, diagnostics } = compile(`screen textbox {
+    const { program, diagnostics } = compile(`replace screen textbox {
   frame {
     box { image }
     tray { image }
