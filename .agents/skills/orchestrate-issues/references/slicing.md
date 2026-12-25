@@ -28,8 +28,9 @@ Mis-grouping is the costly failure. A Bug that does not belong holds every other
 1. File each slice as a Task through the [filing routes](../../references/runner-filing.md), as a sub-issue of the parent or of the container its Bugs came from. The prompt names the Bugs it holds, the shared mechanism with its `file:line` evidence, the file set, the Effort to set and the blocker. Under file-task, the blocker is a "Blocked by" sentence that `record-blockers.mjs` records.
 2. Move each Bug under its slice with `gh api -X POST repos/<tickets>/issues/<slice>/sub_issues -F sub_issue_id=<id> -F replace_parent=true`, where `<id>` is `gh api repos/<tickets>/issues/<N> --jq .id`. Then read the slice's sub-issues back.
 3. Copy the parent's milestone to the slice, since GitHub copies none from a parent: read its number with `gh api repos/<tickets>/issues/<parent> --jq .milestone.number`, set it with `gh api -X PATCH repos/<tickets>/issues/<slice> -F milestone=<number>`, and read `.milestone.title` back. A parent with no milestone leaves the slice without one.
-4. Set the slice's Priority through the [issue-fields procedure](../../references/issue-fields.md) and read it back, since the filing routes set only Effort. A slice whose Bugs carry no Priority is left without one.
-5. Run `snapshot` again, so the plan reads the new tree.
+4. Read the slice's projects back with `gh issue view <slice> -R <tickets> --json projectItems --jq '[.projectItems[].title]'`, since the filing route leaves a slice's placement to the coordinator. When the answer is `[]`, put the slice on its parent's project as the [shared step](../../references/publishing.md#place-a-filed-ticket) describes and read its projects back again.
+5. Set the slice's Priority through the [issue-fields procedure](../../references/issue-fields.md) and read it back, since the filing routes set only Effort. A slice whose Bugs carry no Priority is left without one.
+6. Run `snapshot` again, so the plan reads the new tree.
 
 ## Dispatched slices and Bugs that arrive mid-run
 
