@@ -295,6 +295,70 @@ end
     ]);
   });
 
+  const OPTION = ["* [South.]", "  choose", "    * [Dock.]", "  end"];
+  const inBlock = (head: string, end = "end") => [head, ...OPTION.map((line) => `  ${line}`), end];
+  const inArm = (head: string, bar: string) => [
+    head,
+    `  ${bar}${OPTION[0]}`,
+    ...OPTION.slice(1).map((line) => `      ${line}`),
+    "end",
+  ];
+  const HOLDERS: [string, string[]][] = [
+    ["an if", inBlock("if a then")],
+    ["an elseif", ["if a then", ...inBlock("elseif b then")]],
+    ["an else", ["if a then", ...inBlock("else")]],
+    ["a do", inBlock("do")],
+    ["a for", inBlock("for i = 1, 2 do")],
+    ["a while", inBlock("while a do")],
+    ["a repeat", inBlock("repeat", "until a")],
+    ...["queue", "cycle", "chain", "shuffle"].map(
+      (head): [string, string[]] => [`a ${head}`, inArm(head, "| ")],
+    ),
+    ["a match", inArm("match(a)", '| "x" => ')],
+    ["a plural", inArm("plural(n)", "| one => ")],
+  ];
+
+  test.each(HOLDERS)(
+    "%s after an option adds its option to the menu, and a menu under that option is listed",
+    (_, block) => {
+      const source = [
+        "scene start",
+        "  choose",
+        "    * [North.]",
+        "      Gone north.",
+        ...block.map((line) => `    ${line}`),
+        "    * [West.]",
+        "  end",
+        "end",
+        "",
+      ];
+      const [scene] = symbolsOf(source.join("\n"));
+      expect(shape(scene?.children)).toEqual([
+        [
+          "Enum",
+          "[North.]",
+          [
+            ["EnumMember", "[North.]"],
+            ["EnumMember", "[South.]"],
+            ["Enum", "[Dock.]", [["EnumMember", "[Dock.]"]]],
+            ["EnumMember", "[West.]"],
+          ],
+        ],
+      ]);
+      expect(lines(scene?.children?.[0]?.children?.[0])).toEqual([2, 3, 2]);
+    },
+  );
+
+  test.each(HOLDERS)("a menu in %s of a scene is listed", (_, block) => {
+    const menu = block.map((line) => line.replace("* [South.]", "South."));
+    const [scene] = symbolsOf(
+      ["scene start", ...menu.map((line) => `  ${line}`), "end", ""].join("\n"),
+    );
+    expect(shape(scene?.children)).toEqual([
+      ["Enum", "[Dock.]", [["EnumMember", "[Dock.]"]]],
+    ]);
+  });
+
   test("an option's name leaves out its comments", () => {
     const [scene] = symbolsOf(`scene Hall
   choose
