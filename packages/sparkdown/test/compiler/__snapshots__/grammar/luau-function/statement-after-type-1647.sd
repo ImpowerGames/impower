@@ -36,6 +36,13 @@ function f7(): {}
   return z
 end
 function f8(): "x"do end end
+function f9(): T<
+  number
+>count = 2
+  local g: T<
+    number
+>count = 3
+end
 function b()
   local k = function(): {}return {} end
   local r: {}do local i = 1 end

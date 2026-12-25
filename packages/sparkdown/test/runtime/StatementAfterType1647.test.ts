@@ -71,6 +71,8 @@ describe("a statement whose name directly follows a complete type (I-1647)", () 
     ["a union member line in a body", body(["type V = {}", "| {}a = 9"])],
     ["an intersection member line in a body", body(["type V = {}", "& {}a = 9"])],
     ["a member line that ends in an optional", body(["type V = {}", "| number?a = 9"])],
+    ["a return type whose type arguments close in column 0", "store a = 1\nfunction f(): T<\n  number\n>a = 9\n  return a\nend\nscene start\n  Value {f()}.\nend\n"],
+    ["a local whose type arguments close in column 0", "store a = 1\nfunction f()\n  local v: T<\n  number\n>a = 9\n  return a\nend\nscene start\n  Value {f()}.\nend\n"],
     ["a call", "store a = 1\nfunction set()\n  a = 9\nend\nfunction f(): {}set()\nreturn a\nend\nscene start\n  Value {f()}.\nend\n"],
     ["a return type, a `return`", "store a = 1\nfunction f(): {}return 9\nend\nscene start\n  Value {f()}.\nend\n"],
     ["a return type, a `local`", "store a = 1\nfunction f(): {}local b = 9 return b\nend\nscene start\n  Value {f()}.\nend\n"],
@@ -81,7 +83,7 @@ describe("a statement whose name directly follows a complete type (I-1647)", () 
     ["a story line's union", "store a = 1\nscene start\n  & local v: {} | {}a = 9\n  Value {a}.\nend\n"],
     ["a story line's cast", "store a = 1\nscene start\n  & local v = nil :: {}a = 9\n  Value {a}.\nend\n"],
   ] as const)("after %s", ([, source], context) => {
-    expect(typeNames(source).filter((name) => name !== "V")).toEqual([]);
+    expect(typeNames(source).filter((name) => name !== "V" && name !== "T")).toEqual([]);
     expect(run(context, source)).toEqual({ errors: [], output: "Value 9.\n" });
   });
 

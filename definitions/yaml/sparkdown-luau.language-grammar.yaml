@@ -916,7 +916,7 @@ variables:
   LUAU_TYPE_WHITESPACE_END: (?:{{WS}}(?!{{WS}}*(?:{{LUAU_TYPE_OPTIONAL_OPERATOR}}|[&]|[|])))
   # lookaround: `LuauReassignment` and the other statement rules own a word that directly follows a complete type (`local v: {}a = 9`), and `LuauNamedTypeReference` and `LuauTypeName` read a name wherever it stands in a type, so only the ends of the type rules, and those of the declaration around them, can hand it back. A closing character completes a type, and so does a `?` that a type precedes; the `>` of `->` and the `]` of a comment do not.
   LUAU_STATEMENT_AFTER_TYPE: (?:(?<={{LUAU_CLOSED_TYPE_BEHIND}}){{LUAU_STATEMENT_CODE_AHEAD}})
-  LUAU_CLOSED_TYPE_BEHIND: (?:[)}"'`]|[^-]>|{{LUAU_TYPE_END}}{{WS}}*[?])
+  LUAU_CLOSED_TYPE_BEHIND: (?:[)}"'`]|[^-]>|^>|{{LUAU_TYPE_END}}{{WS}}*[?])
   LUAU_TYPE_BINARY_OPERATORS: (?:[&]|[|]|[-][>])
   LUAU_TYPE_LINE_BREAK: (?:^{{WS}}*[^|\s])
   LUAU_ANNOTATION_LINE_BREAK: (?:^{{WS}}*[^:|\s])
@@ -3621,7 +3621,7 @@ repository:
       - { include: "#LuauCommaSeparator" }
       - { include: "#LuauVariableDefinitionValue" }
       - { include: "#LuauUnreadableCharacter" }
-    end: "(?={{BEAT}})|(?=^|$|[;)\\]}])|(?={{WS}}+{{LUAU_SHARED_DECLARATION_END_GUARD}})|(?={{LUAU_DECLARATION_STOP}})|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|{{LUAU_SEPARATOR_AHEAD}}|{{LUAU_STATEMENT_AFTER_TYPE}}"
+    end: "(?={{BEAT}})|(?=^|$|[;)\\]}])|(?={{WS}}+{{LUAU_SHARED_DECLARATION_END_GUARD}})|(?={{LUAU_DECLARATION_STOP}})|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|{{LUAU_STATEMENT_AFTER_TYPE}}|{{LUAU_SEPARATOR_AHEAD}}"
 
   LuauSparkdownVariableDefinition:
     contentName: meta.embedded.line.luau
@@ -5366,7 +5366,7 @@ repository:
       - { include: "#LuauUnreadableCharacter" }
     # lookaround: LuauAssignmentOperation and LuauTypeAnnotationOperation own declaration values and annotations; this declaration ends only after their content is complete.
     # See bounded-exit rationale above for the structural alternatives.
-    end: "(?={{BEAT}})|(?=^|$|[;)\\]}])|(?={{WS}}+{{LUAU_SHARED_DECLARATION_END_GUARD}})|(?={{LUAU_DECLARATION_STOP}})|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|{{LUAU_SEPARATOR_AHEAD}}|{{LUAU_STATEMENT_AFTER_TYPE}}"
+    end: "(?={{BEAT}})|(?=^|$|[;)\\]}])|(?={{WS}}+{{LUAU_SHARED_DECLARATION_END_GUARD}})|(?={{LUAU_DECLARATION_STOP}})|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|{{LUAU_STATEMENT_AFTER_TYPE}}|{{LUAU_SEPARATOR_AHEAD}}"
 
   LuauSparkdownExplicitTargetTypeCast:
     # lookaround: LuauVariableDefinition owns bindings; this target cast opens only after a scope modifier and binding name.
