@@ -248,8 +248,7 @@ export const skippable = (node: SyntaxNodeLike): boolean =>
 const closerOf = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
   const endNode = findChildByName(node as unknown as LinkedNode, `${node.name}_end`);
   if (!endNode || endNode.from === endNode.to) return null;
-  const keyword = getDescendent(name, endNode);
-  return keyword && keyword.to <= endNode.to ? (keyword as NodeOf<N>) : null;
+  return (getDescendent(name, endNode) as NodeOf<N> | undefined) ?? null;
 };
 
 export const untilKeywordOf = <N extends SyntaxNodeLike>(repeat: N): NodeOf<N> | null => closerOf(repeat, "LuauUntilKeyword");
