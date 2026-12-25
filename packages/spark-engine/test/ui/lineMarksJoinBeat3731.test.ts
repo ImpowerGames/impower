@@ -216,7 +216,7 @@ describe("data-speaker updates in the line's own batch rather than an earlier on
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 
-  test("a batch flushed while a leaving beat is in flight does not leak data-speaker clear", async () => {
+  test("data-speaker is cleared in the line's first batch, and a batch flushed while dialogue still leaves carries no line marks", async () => {
     const h = createHarness(SOURCE, 0, {
       reactive: true,
       autoOpenAll: false,
@@ -322,7 +322,7 @@ describe("data-speaker updates in the line's own batch rather than an earlier on
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 
-  test("non-owner display composition during pending leave does not leak data-speaker clear", async () => {
+  test("data-speaker is cleared in the line's first batch, and a display composed while dialogue still leaves carries no line marks", async () => {
     const h = createHarness(SOURCE, 0, {
       reactive: true,
       autoOpenAll: false,

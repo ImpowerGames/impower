@@ -301,7 +301,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     expect(animations[2]!.startTime).toBeCloseTo(800, 6);
   });
 
-  test("letting go of a paused page lets its animations finish rather than leaving them held", async () => {
+  test("letting go of a paused page finishes its animations rather than leaving them held", async () => {
     const page = makePage();
     const el = page.overlay.querySelector(".portrait") as HTMLElement;
     (el as any).__sdId = "portrait-el";
@@ -317,9 +317,8 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     page.pause();
     expect(animations[0]!.playState).toBe("paused");
     page.ui.onDispose();
-    expect(animations[0]!.playState).toBe("running");
-    page.frame(800);
     expect(animations[0]!.playState).toBe("finished");
+    await flushMicrotasks(20);
   });
 
   test("a line written whole while paused goes up and answers without waiting for resume", async () => {
