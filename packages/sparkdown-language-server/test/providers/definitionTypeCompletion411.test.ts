@@ -73,6 +73,12 @@ describe("type names complete after `:` in a definition (I-411)", () => {
     ["in a comment after the colon", "  mood: -- @1"],
     ["in a block comment still open", "  mood: --[[ @1"],
     ["in a method", "  function greet(name: @1)\n  end"],
+    ["at a method call in a method's body", "  function wave()\n    obj:wa@1\n  end"],
+    ["at a method call's colon in a method's body", "  function wave()\n    obj:@1\n  end"],
+    ["at a method call in a method on one line", "  function wave() obj:wa@1 end"],
+    ["at a method call in a function value", "  wave = function()\n    obj:wa@1\n  end"],
+    ["at a method call in a nested block's method", "  stats {\n    function wave()\n      obj:wa@1\n    end\n  }"],
+    ["at a method call in a nested block's function value", "  stats {\n    wave = function()\n      obj:wa@1\n    end\n  }"],
   ])("not %s", (_, body) => {
     expect(inHero(body)).not.toContain("Mood");
   });
