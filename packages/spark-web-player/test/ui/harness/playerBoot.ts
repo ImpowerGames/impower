@@ -47,6 +47,12 @@ function compile(source: string) {
 export interface BootedPlayer {
   game: any;
   ui: any;
+  router: MessageRouter;
+}
+
+export function letGo({ router, ui }: BootedPlayer): void {
+  router.disconnect();
+  ui.onDispose();
 }
 
 export function uiScale(): number {
@@ -75,8 +81,8 @@ export async function bootPlayer(
 ): Promise<BootedPlayer> {
   const program = compile(source);
   if (replaces) {
+    letGo(replaces);
     replaces.game.destroy();
-    replaces.ui.onDispose();
   } else {
     document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
   }
@@ -145,5 +151,5 @@ export async function bootPlayer(
     game.start();
     await flush(30);
   }
-  return { game, ui };
+  return { game, ui, router };
 }

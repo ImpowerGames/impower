@@ -229,6 +229,13 @@ export function createHarness(
             reply(inner);
           }
         }
+        if (inner?.method === "ui/animate" && "id" in inner) {
+          if (opts?.holdAnimations) {
+            heldAnimations.push(inner);
+          } else {
+            reply(inner);
+          }
+        }
         if (inner?.method === "ui/write-image" && "id" in inner && inner.params?.reportsExit) {
           if (opts?.holdExits) {
             heldExits.push(inner);

@@ -563,7 +563,7 @@ export function lintStatementLayout(root: AstNode, offsets: Offsets, out: LuauLi
         const line = offsets.line(stat.location.begin);
         if (!complete(stat) || !complete(previous) || previous instanceof AstStatError || stat instanceof AstStatError) continue;
         if (offsets.line(previous.location.end) !== line || sameLines.has(line)) continue;
-        if (previous.hasSemicolon || stat.hasExplicitMark || (previous instanceof AstStatLocal && stat instanceof AstStatBlock)) continue;
+        if (previous.hasSemicolon || stat.explicitMark || (previous instanceof AstStatLocal && stat instanceof AstStatBlock)) continue;
         out.push({ code: "SameLineStatement", ...offsets.range(stat.location), message: "A new statement is on the same line; add semi-colon on previous statement to silence" });
         sameLines.add(line);
       }
@@ -579,7 +579,7 @@ export function lintStatementLayout(root: AstNode, offsets: Offsets, out: LuauLi
         for (const stat of node.body) {
           if (!complete(stat)) continue;
           const line = offsets.line(stat.location.begin);
-          stack.push({ start: stat.location.begin, lastLine: line, flagged: false });
+          stack.push({ start: (stat.explicitMark ?? stat.location).begin, lastLine: line, flagged: false });
           visitAst(stat, visitor);
           stack.pop();
         }

@@ -594,7 +594,7 @@ function readFlowUnit(
   } else {
     const last = tokenizer.tokens[tokenizer.tokens.length - 1]!;
     let at = last.to;
-    for (const island of tokenizer.storyIslandEnds) if (island.unclosed && island.end > at) at = island.end;
+    for (const island of tokenizer.storyIslandEnds) if (island.end > at) at = island.end;
     tokenizer.synthetic("keyword", "end", at);
   }
   insertStoryBreaks(tokenizer, tree);

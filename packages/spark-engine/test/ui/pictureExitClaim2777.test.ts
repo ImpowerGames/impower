@@ -444,7 +444,7 @@ scene start
 end
 `,
       0,
-      { reactive: true, autoOpenAll: false, holdExits: true, beforeConnect: live },
+      { reactive: true, autoOpenAll: false, holdExits: true, holdAnimations: true, beforeConnect: live },
     );
     await h.ready;
     await flushMicrotasks(10);

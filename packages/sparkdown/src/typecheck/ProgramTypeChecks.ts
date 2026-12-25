@@ -7,6 +7,7 @@ import {
   type AnalysisStats,
   type SparkdownAnalysisResult,
 } from "../compiler/typecheck/bridge/SparkdownAnalysis";
+import { TYPECHECK_UNAVAILABLE_CODE } from "../compiler/typecheck/bridge/unitDiagnostics";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../compiler/types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../compiler/types/documentTypes";
 import { placeTypeDiagnostics, type TypeCheckRequest } from "../compiler/validators/opaque/typeCheck";
@@ -25,8 +26,6 @@ import {
 } from "./typeQueries";
 import { waitingMessages } from "./waitingMessages";
 import { withinLimit } from "./withinLimit";
-
-export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
 
 interface HostTiming {
   waitMs: number;
