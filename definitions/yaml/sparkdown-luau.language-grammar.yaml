@@ -479,23 +479,34 @@ variables:
   LUAU_ONE_LINE_ALTERNATOR_BEHIND: (?:{{LUAU_ONE_LINE_SEQUENTIAL_BEHIND}}|{{LUAU_ONE_LINE_CONDITIONAL_BEHIND}})[^\n]*
   LUAU_ONE_LINE_SEQUENTIAL_BEHIND: (?:shuffle|{{LUAU_SEQUENTIAL_WORD_BEHIND}})(?:{{WS}}+{{LUAU_SEQUENTIAL_WORD_BEHIND}})?{{WS}}*[|]
   LUAU_SEQUENTIAL_WORD_BEHIND: (?:queue|cycle|chain)
-  LUAU_ONE_LINE_CONDITIONAL_BEHIND: '{{LUAU_SHARED_CONDITIONAL_ALTERNATOR_HEAD}}{{WS}}+(?:[^-+*/%^.=,:;\[\s]|-[^=\n])[^\n]*[|]'
+  LUAU_ONE_LINE_CONDITIONAL_BEHIND: '{{LUAU_SHARED_CONDITIONAL_ALTERNATOR_HEAD}}(?:{{LUAU_CLOSED_PIECE_BEHIND}}{{LUAU_CONDITION_PIECE_BEHIND}}*|{{WS}}+{{LUAU_VALUE_FIRST_BEHIND}}[^\n]*)[|]'
+  LUAU_VALUE_FIRST_BEHIND: (?:[^-+*/%^.=,:;\[\s]|-[^=\n])
   # lookaround: `Action` reads a name and a `(` after a block's opener, or
   # after the `end` of a block that begins its line, as story text. After a
   # declaration or an assignment on the same line they are a call, Luau's
   # next statement. The heads are spelled without `LUAU_IDENTIFIER`, whose
-  # lookaheads Oniguruma refuses inside a lookbehind.
-  LUAU_STORY_ASSIGNMENT_BEHIND: (?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)(?:{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}|{{LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND}})
+  # lookaheads Oniguruma refuses inside a lookbehind. The first check keeps a
+  # long line of prose cheap: with no such sign the others are not tried.
+  LUAU_STORY_ASSIGNMENT_BEHIND: (?<={{LUAU_ASSIGNMENT_SIGN_BEHIND}}[^\n]*)(?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)(?:{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}|{{LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND}}|{{LUAU_STORY_ASSIGNMENT_AFTER_UNTIL_BEHIND}})
+  LUAU_ASSIGNMENT_SIGN_BEHIND: (?:=|{{LUAU_SHARED_SCOPE_MODIFIER_WORD}})
   # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`.
   LUAU_STORY_ASSIGNMENT_LINE_BEHIND: (?<=^{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
   # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`, for an option on a line
   # of its own.
   LUAU_STORY_ASSIGNMENT_OPTION_BEHIND: (?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)(?<=^{{WS}}*{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
   # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`.
-  LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<!{{LUAU_NAME_START_BEHIND}}until[^a-zA-Z0-9_\n]{{LUAU_UNTIL_CONDITION_BEHIND}}*)(?<={{LUAU_STORY_BODY_OPENER_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
-  # lookaround: text on the line since an `until`, with no statement after
-  # its condition: no `;`, no assignment, and every string closed.
-  LUAU_UNTIL_CONDITION_BEHIND: (?:[^;=\n"'`]|[=~<>]=|"[^"\n]*"|'[^'\n]*'|`[^`\n]*`)
+  LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<!{{LUAU_UNTIL_BEHIND}}(?:[^"'`\n]|{{LUAU_REASSIGNMENT_STRING}})*)(?<={{LUAU_STORY_BODY_OPENER_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`. After a one-line
+  # `repeat` the line is story text again, until a declaration or an
+  # assignment that stands outside the condition's brackets and strings.
+  LUAU_STORY_ASSIGNMENT_AFTER_UNTIL_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<={{LUAU_UNTIL_BEHIND}}(?:;|{{LUAU_CONDITION_PIECE_BEHIND}})*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  LUAU_UNTIL_BEHIND: '{{LUAU_NAME_START_BEHIND}}until[^a-zA-Z0-9_\n]'
+  LUAU_CONDITION_PIECE_BEHIND: (?:[^;=()\[\]{}"'`\n]|[=~<>]=|{{LUAU_CLOSED_PIECE_BEHIND}})
+  LUAU_CLOSED_PIECE_BEHIND: (?:{{LUAU_REASSIGNMENT_STRING}}|{{LUAU_BRACKETS_BEHIND}})
+  LUAU_BRACKETS_BEHIND: '[(\[{](?:{{LUAU_BRACKETED_BEHIND}}|{{LUAU_INNER_BRACKETS_BEHIND}})*[)\]}]'
+  LUAU_INNER_BRACKETS_BEHIND: '[(\[{](?:{{LUAU_BRACKETED_BEHIND}}|{{LUAU_INNERMOST_BRACKETS_BEHIND}})*[)\]}]'
+  LUAU_INNERMOST_BRACKETS_BEHIND: '[(\[{]{{LUAU_BRACKETED_BEHIND}}*[)\]}]'
+  LUAU_BRACKETED_BEHIND: (?:[^()\[\]{}"'`\n]|{{LUAU_REASSIGNMENT_STRING}})
   LUAU_STORY_BODY_START_BEHIND: (?:{{LUAU_STORY_BODY_OPENER_BEHIND}}|{{LUAU_STORY_OPTION_START_BEHIND}})
   LUAU_STORY_OPTION_START_BEHIND: (?:[|]{{WS}}*{{LUAU_ARM_KEY_BEHIND}}?)
   LUAU_STORY_ASSIGNMENT_HEAD_BEHIND: (?:{{LUAU_STORY_DECLARED_NAME_BEHIND}}|{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/%^.]*=[^=>\n][^\n]*)

@@ -231,6 +231,26 @@ describe("a `;` after an alternator's `end` begins the next statement", () => {
   });
 });
 
+describe("a marked statement with an error in an option reports it once (I-4257)", () => {
+  const STATEMENTS = ["a = (2 ]", "a = 2 $", "a = (2"];
+  test.each(STATEMENTS)("& %s", (statement) => {
+    const official = officialErrorList(`${statement}\n`);
+    expect(official).toHaveLength(1);
+    const message = (error: string) => error.replace(/^\S+ /, "").replace(/at (?:line|column) \d+/, "at N");
+    const start = Number(/^0:(\d+)/.exec(official[0]!)![1]);
+    for (const [head, option, line, column] of [
+      ["queue", `| & ${statement}`, 2, 6],
+      ["cycle", `| & ${statement}`, 2, 6],
+      ["match n", `| 1 =>\n    & ${statement}`, 3, 6],
+    ] as const) {
+      const errors = syntaxErrors(`scene start\n  ${head}\n  ${option}\n  end\nend\n`);
+      expect(errors, head).toHaveLength(1);
+      expect(message(errors[0]!), head).toBe(message(official[0]!));
+      expect(errors[0]!.startsWith(`${line}:${start + column}-`), `${head} ${errors[0]}`).toBe(true);
+    }
+  });
+});
+
 describe("a misplaced `store` in an option has its errors once", () => {
   test("a missing `else`", () => {
     const errors = syntaxErrors("scene start\n  cycle\n  | store x = (if a then b)\n  | Shown.\n  end\nend\n");

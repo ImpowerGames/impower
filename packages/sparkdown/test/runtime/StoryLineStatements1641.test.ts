@@ -13,6 +13,11 @@ store o = { get = function(self) return t end }
 
 const SAME_LINE = "A new statement is on the same line; add semi-colon on previous statement to silence";
 const UNSEPARATED = new Set([
+  "a call after a `repeat` with no body and an assignment",
+  ...["f({ a = 1 })", "(function() local q = 1 return q end)()", "#[[a;b]] == 3", "m > 2"].flatMap((condition) => [
+    `a call after \`until ${condition}\` and an assignment`,
+    `a call after \`until ${condition}\` and a declared name`,
+  ]),
   "a call after a string that holds the word `until`",
   "a call after a one-line `repeat` and an assignment",
   "a call after a value",
@@ -77,6 +82,11 @@ const STATEMENTS: [string, string, string][] = [
   ]),
   ["a call after a string that holds the word `until`", inScene('if n == 0 then local a = "until dawn" _bump() end', "{n}"), "10\n"],
   ["a call after a one-line `repeat` and an assignment", inScene("repeat m += 1 until m > 2; n = 1 _bump()", "{n} {m}"), "11 3\n"],
+  ...["f({ a = 1 })", "(function() local q = 1 return q end)()", "#[[a;b]] == 3", "m > 2"].flatMap((condition): [string, string, string][] => [
+    [`a call after \`until ${condition}\` and an assignment`, inScene("local f = function(v) return v end", `repeat m += 3 until ${condition} n = 1 _bump()`, "{n} {m}"), "11 3\n"],
+    [`a call after \`until ${condition}\` and a declared name`, inScene("local f = function(v) return v end", `repeat m += 3 until ${condition} local a _bump()`, "{n} {m}"), "10 3\n"],
+  ]),
+  ["a call after a `repeat` with no body and an assignment", inScene("repeat until m == 0 n = 1 _bump()", "{n}"), "11\n"],
   ["a statement after an alternator's `end` in an `if`", inScene("if n == 0 then", "  cycle", "  | One.", "  | Two.", "  end; m = 3", "end", "{m}"), "One.\n3\n"],
   ["two stores", `store a = 5; store b = 1\n${inScene("{a} {b}")}`, "5 1\n"],
   ["a constant, a type and a store", `const a = 5; type T = number; store b: T = 1;\n${inScene("{a} {b}")}`, "5 1\n"],
@@ -101,6 +111,19 @@ const AFTER_ENDS: [string, string, string][] = [
   ["text after an option's block", inScene("cycle", "| m = 1; do n = 2 end He (quietly) left {m} {n}.", "| Other.", "end"), "He (quietly) left 1 2.\n"],
   ["a `;` after a one-line alternator in an option", inScene("cycle", "| cycle | m = 1 | b end ; he left.", "| Other.", "end"), "m = 1\n; he left.\n"],
   ["an option that holds the word `end`", inScene("cycle | x = the end | Shown. end"), "x = the\n| Shown. end\n"],
+  ...["f({ a = 1 })", "f({ a = 1, b = { 2 } })", "(function() local q = 1 return q end)()", "#[[a;b]] == 3"].flatMap((condition): [string, string, string][] => {
+    const line = `repeat m += 1 until ${condition} He (quietly) left.`;
+    const f = "local f = function(v) return v end";
+    return [
+      [`a call-like word after \`until ${condition}\``, inScene(f, line), "He (quietly) left.\n"],
+      [`a call-like word after \`until ${condition}\` in an option`, inScene(f, "cycle", `| ${line}`, "| Other.", "end"), "He (quietly) left.\n"],
+    ];
+  }),
+  ...["match(n)", "plural(n)", "match(f({ a = 1 }).a - 1)"].map((head): [string, string, string] => [
+    `a \`;\` after a one-line \`${head}\``,
+    inScene("local f = function(v) return v end", `${head} | 0 => A. | other => A. end ; he left.`),
+    "A.\n; he left.\n",
+  ]),
   ["a call-like word after a one-line `repeat`", inScene("repeat m += 1 until m > 2 He (quietly) left."), "He (quietly) left.\n"],
 ];
 
