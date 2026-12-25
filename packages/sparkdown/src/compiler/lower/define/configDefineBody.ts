@@ -162,7 +162,13 @@ function configFieldForm(kind: ConfigDefineKind, path: readonly string[], key: s
   return holdsBlock ? "block" : "either";
 }
 
-function isKnownBlockField(kind: ConfigDefineKind | null, path: readonly string[], key: string): boolean {
+function neverHoldsList(kind: ConfigDefineKind | null, path: readonly string[]): boolean {
+  if (kind === "animation") return path.length === 2 && path[0] === "keyframes";
+  return kind === "morph" && path.length === 1 && path[0] === "layers";
+}
+
+function isBareNameField(kind: ConfigDefineKind | null, path: readonly string[], key: string): boolean {
+  if (neverHoldsList(kind, path)) return true;
   if (kind === "morph") return isMorphField(path, key);
   if (!kind || !TIMELINE_KINDS.has(kind)) return false;
   if (path.length === 1 && path[0] === "timing") return TIMELINE_TIMING_FIELDS.has(key);
@@ -187,7 +193,7 @@ const recordingReports = (
   unassigned: (start, field, path) => {
     const form = configFieldForm(kind, path, ctx.read(field.name.from, field.name.to).trim());
     if (path.length === 0) reportUnassignedBodyField(start, field, ctx, structureErrors, true, form);
-    else reportUnassignedBlockField(field, ctx, form);
+    else reportUnassignedBlockField(field, ctx, form, !neverHoldsList(kind, path));
   },
   compound: (node, operator) => reportCompoundAssignment(node, operator, ctx),
   property: (node) => {
@@ -354,12 +360,13 @@ function readUnassignedField<N extends SyntaxNodeLike>(
   path: readonly string[],
 ): SyntaxNodeLike | null {
   const top = path.length === 0;
-  if (reader.storesValues || (!top && fields.some((field) => field.kind === "item" && !field.misread))) return null;
+  const inList = !top && !neverHoldsList(reader.kind, path) && fields.some((field) => field.kind === "item" && !field.misread);
+  if (reader.storesValues || inList) return null;
   const { ctx, reports } = reader;
   const text = fieldTextOf(ctx);
   const field: UnassignedField<N> | null = top
     ? bodyFieldWithoutAssignment(child as N, text, true)
-    : blockFieldWithoutAssignment(child as N, text, true, (key) => isKnownBlockField(reader.kind, path, key));
+    : blockFieldWithoutAssignment(child as N, text, true, (key) => isBareNameField(reader.kind, path, key));
   if (!field) return null;
   reports?.unassigned(child as N, field, path);
   const { key, keyFrom, last, name } = field;
