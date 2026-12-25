@@ -1,4 +1,4 @@
-import type { TypecheckModeName } from "@impower/sparkdown/src/compiler/types/typecheckModes";
+import type { TypecheckModeName } from "@impower/sparkdown/src/compiler/types";
 import type { Reference } from "./Reference";
 
 export interface Metadata extends Reference<"metadata"> {

@@ -1,21 +1,26 @@
 import type { SyntaxNode } from "@lezer/common";
-import { writtenKeyNode } from "@impower/sparkdown/src/compiler/syntax/declarations";
-import { defineHeader, defineMemberContent, propertyAnnotation } from "@impower/sparkdown/src/compiler/syntax/defineSyntax";
-import { blockLevel, levelOpenAnnotations, propertyBlock } from "@impower/sparkdown/src/compiler/syntax/definitionAnnotations";
-import { createSparkdownParser } from "@impower/sparkdown/src/compiler/syntax/parser";
-import { readLuauFile } from "@impower/sparkdown/src/compiler/typecheck/bridge/readLuauAst";
+import {
+  blockLevel,
+  createSparkdownParser,
+  defineHeader,
+  defineMemberContent,
+  levelOpenAnnotations,
+  propertyAnnotation,
+  propertyBlock,
+  writtenKeyNode,
+} from "@impower/sparkdown/src/compiler/syntax";
 import {
   type AstType,
-  AstStatTypeAlias,
   AstTypeGroup,
   AstTypeOptional,
   AstTypeReference,
   AstTypeSingletonString,
   AstTypeTable,
   AstTypeUnion,
-} from "@impower/sparkdown/src/compiler/typecheck/luau/Ast";
+  readTypeAliases,
+} from "@impower/sparkdown/test/typecheck/writtenTypes";
 import { BUILTINS_PRELUDE, compilePrelude } from "../compilePrelude";
-import { ANY, array, type DefinitionType, named, NIL, table, type TableType, typeOfValue, union, word } from "./definitionType";
+import { ANY, array, type DefinitionType, named, NIL, printType, table, type TableType, typeOfValue, union, word } from "./definitionType";
 
 type Struct = Record<string, unknown>;
 
@@ -34,13 +39,6 @@ export function readBuiltinTypes(source = BUILTINS_PRELUDE): BuiltinTypes {
   const read = (node: SyntaxNode) => source.slice(node.from, node.to);
   const aliases = new Map<string, AstType>();
 
-  const parseAliases = (text: string) => {
-    const tree = createSparkdownParser("inmemory:///types.luau").parse(text);
-    const { root, errors } = readLuauFile(tree, text);
-    if (errors.length) throw new Error(`Cannot read the type in ${JSON.stringify(text)}: ${JSON.stringify(errors)}`);
-    return root.body.filter((statement) => statement instanceof AstStatTypeAlias);
-  };
-
   const convert = (type: AstType): DefinitionType => {
     if (type instanceof AstTypeGroup) return convert(type.type);
     if (type instanceof AstTypeOptional) return NIL;
@@ -52,8 +50,7 @@ export function readBuiltinTypes(source = BUILTINS_PRELUDE): BuiltinTypes {
     }
     if (type instanceof AstTypeTable) {
       const { indexer, props } = type;
-      const key = indexer && convert(indexer.indexType);
-      if (key?.kind === "named" && key.name === "number" && props.length === 0) return array(convert(indexer!.resultType));
+      if (indexer && printType(convert(indexer.indexType)) === "number") return array(convert(indexer.resultType));
       return table(
         props.map((prop) => [prop.name, convert(prop.type)]),
         indexer && convert(indexer.resultType),
@@ -62,10 +59,10 @@ export function readBuiltinTypes(source = BUILTINS_PRELUDE): BuiltinTypes {
     throw new Error(`The built-in definitions use a type this test cannot read: ${type.kind}`);
   };
 
-  for (const alias of parseAliases(typeAliasesIn(source))) aliases.set(alias.name, alias.type);
+  for (const alias of readTypeAliases(typeAliasesIn(source))) aliases.set(alias.name, alias.type);
 
   const annotated = (annotation: SyntaxNode): DefinitionType =>
-    convert(parseAliases(`type T = ${read(annotation).replace(/^\s*:/, "")}`)[0]!.type);
+    convert(readTypeAliases(`type T = ${read(annotation).replace(/^\s*:/, "")}`)[0]!.type);
 
   const keyOf = (property: SyntaxNode) => read(writtenKeyNode(property)!).replace(/^\["|"\]$/g, "").trim();
 
