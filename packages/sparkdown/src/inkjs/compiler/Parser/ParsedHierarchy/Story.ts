@@ -371,7 +371,7 @@ export class Story extends FlowBase {
 
   private DeclaresDefinition(kind: string, name: string): boolean {
     const joined = `$${kind}_${name}`;
-    return [joined, `$${kind}_${joined}`].some((key) => {
+    return [joined, `$${kind}_${joined}`, `$${joined}_${joined}`].some((key) => {
       const declaration = this.variableDeclarations.get(key);
       return !!declaration && defines(declaration, kind, name);
     });
@@ -379,7 +379,7 @@ export class Story extends FlowBase {
 
   private WritesBuiltinField(name: string, field: string): boolean {
     recordRead(`${name}.${field}`);
-    const written = this.variableDeclarations.get(`$override_${name}`) ?? this.variableDeclarations.get(name);
+    const written = this.variableDeclarations.get(rootOverrideKey(name)) ?? this.variableDeclarations.get(name);
     return (
       !!written &&
       !written.isPreludeDeclaration &&

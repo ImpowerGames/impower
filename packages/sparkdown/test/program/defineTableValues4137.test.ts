@@ -156,6 +156,18 @@ describe("a reference to another definition in a table", () => {
       "animation speed",
     ],
     [
+      "is kept when it names an animation that joins to the letters of an earlier definition and of a field",
+      [
+        "define animation { declare big_x = 3 }",
+        "define animation_big { }",
+        "define animation_big.x { }",
+        "define animation.big_x { timing { duration = 1 } }",
+      ],
+      "n = { slot = animation.big_x, count = 1 + 2 }",
+      NAMED,
+      "animation big_x",
+    ],
+    [
       "is kept when it names a built-in definition of a kind the script changes",
       ["define color { note = 3 }"],
       "n = { slot = color.red, note = color.note }",
