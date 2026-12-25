@@ -155,9 +155,7 @@ class Probe extends SparkdownCompiler {
       uri: URI,
       scripts: {},
       files: {},
-      functionLocations: Object.fromEntries(
-        functionNames.map((name) => [name, [0, 0, 0, 0, 0] as const]),
-      ),
+      chunks: { isFunctionNamed: (name) => functionNames.includes(name) } as SparkProgram["chunks"],
     } as SparkProgram;
     this._materializer.populateSceneAssets(program, true, new Map(Object.entries(captures)));
     return program.sceneAssets!;
@@ -288,5 +286,82 @@ describe("perf fixture", () => {
       expect(scene?.image).toContain(`location_${s % 10}`);
       expect(scene?.beats.find((b) => b.image)?.image).toEqual([`location_${s % 10}`]);
     }
+  });
+});
+
+describe("a flow's kind (I-4118)", () => {
+  const program = compile(`function __helper()
+  return 1
+end
+
+function outer()
+  local function shared()
+    return 1
+  end
+  return shared()
+end
+
+scene start
+  & __helper()
+  -> __cellar
+end
+
+scene __cellar
+  [[show backdrop room]]
+  In the cellar.
+  branch __inner
+    [[show portrait hat]]
+    Deeper in.
+    -> __for_1
+  end
+end
+
+scene __for_1
+  [[show portrait bunny]]
+  In the loop.
+  -> shared
+end
+
+scene shared
+  Together.
+end
+`);
+  const sceneAssets = program.sceneAssets!;
+
+  it("is a scene for every scene, whatever its name", () => {
+    for (const name of ["start", "__cellar", "__for_1", "shared"]) {
+      expect([name, sceneAssets[name]!.kind]).toEqual([name, "scene"]);
+    }
+  });
+
+  it("is a function for a declared function whose name starts with two underscores", () => {
+    expect(sceneAssets["__helper"]!.kind).toBe("function");
+    expect(sceneAssets["outer"]!.kind).toBe("function");
+    expect(sceneAssets["start"]!.calls).toEqual(["__helper"]);
+  });
+
+  it("lists a jump to such a scene as what comes next, and keeps each scene's own pictures", () => {
+    expect(sceneAssets["start"]!.successors).toEqual(["__cellar"]);
+    expect(sceneAssets["start"]!.image).toEqual([]);
+    expect(sceneAssets["__cellar"]!.successors).toEqual(["__for_1"]);
+    expect(sceneAssets["__cellar"]!.calls).toEqual([]);
+    expect(sceneAssets["__cellar"]!.image).toEqual(["room", "hat"]);
+    expect(sceneAssets["__for_1"]!.successors).toEqual(["shared"]);
+  });
+
+  it("follows an edit that turns a function into a scene of the same name", () => {
+    const source = (flow: string) => `scene start\n  Hi.\nend\n\n${flow}\n`;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [script(source("function __room()\n  return 1\nend")), ...ASSETS],
+    });
+    const before = compiler.compile({ textDocument: { uri: URI } }).program.sceneAssets!;
+    expect(before["__room"]!.kind).toBe("function");
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ text: source("scene __room\n  Hello.\nend") }],
+    });
+    const after = compiler.compile({ textDocument: { uri: URI } }).program.sceneAssets!;
+    expect(after["__room"]!.kind).toBe("scene");
   });
 });
