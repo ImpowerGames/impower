@@ -31,6 +31,7 @@ public:
 
     Luau::ScopePtr scopeFor(const std::set<std::string>& mentions, const Luau::ScopePtr& visible, const Luau::ScopePtr& program, Luau::AstNameTable& names, const Luau::BuiltinTypes& builtins);
     std::vector<UndeclaredProperty> undeclaredIn(const Luau::Module& module, const Luau::SourceModule& source) const;
+    const DefinitionLevel* levelOf(Luau::TypeId type) const;
 
 private:
     struct Kind {
@@ -42,7 +43,6 @@ private:
     std::map<Luau::TypeId, DefinitionLevel> levels;
 
     void forgetTable(Kind& kind);
-    const DefinitionLevel* levelOf(Luau::TypeId type) const;
 };
 
 }

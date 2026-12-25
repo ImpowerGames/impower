@@ -44,6 +44,7 @@ const LINTED_NODES = nodeNameSet([
 ]);
 
 const lintNodeTypes = new WeakMap<NodeSet, Uint8Array>();
+const CHOOSE_CONTENT = "LuauSparkdownChooseBlock_content";
 const OPERATION = /^Luau\w*Operation(_content)?$/;
 const BEGIN_OR_END = /_(begin|end)(_c\d+)*$/;
 
@@ -59,6 +60,7 @@ export interface DocumentLintFacts {
   outside: OutsideReading[];
   defineValues: AstExpr[];
   narrativeIfs: Set<number>;
+  choices: NameRange[];
   names: LuauNameFacts;
   roots: NameRoot[];
   uncertainGlobalUses: Set<number>;
@@ -76,7 +78,7 @@ const documentFactsCache = new WeakMap<Tree, DocumentLintFacts>();
 function lintSyntaxNodes(tree: Tree, text: string): SyntaxNode[] {
   const found: { name: string; from: number; to: number }[] = [];
   const flags = (name: string) =>
-    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" ? 1 : 0) |
+    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" || name === CHOOSE_CONTENT ? 1 : 0) |
     (name.startsWith("Luau") && name.endsWith("Keyword") ? 2 : 0);
   const eligible = (bits: number, from: number, to: number) => {
     if (bits & 1) return true;
@@ -295,6 +297,22 @@ function narrativeIfStarts(nodes: SyntaxNode[]): Set<number> {
   return starts;
 }
 
+function choiceRanges(nodes: SyntaxNode[]): NameRange[] {
+  const choices: NameRange[] = [];
+  for (const node of nodes) {
+    if (node.name !== CHOOSE_CONTENT) continue;
+    let open: NameRange | undefined;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      const isChoice = child.name === "Choice";
+      if (!isChoice && child.name !== "LuauSparkdownChooseThenClause") continue;
+      if (open) open.to = child.from;
+      open = isChoice ? { from: child.from, to: node.to } : undefined;
+      if (open) choices.push(open);
+    }
+  }
+  return choices;
+}
+
 function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
   const flows: { from: number; to: number; names: Set<string> }[] = [];
   const open: { from: number; to: number; names: Set<string> }[] = [];
@@ -456,6 +474,7 @@ export function getDocumentLintFacts(
     outside,
     defineValues: definePropertyValues(nodes, text, cache),
     narrativeIfs: narrativeIfStarts(nodes),
+    choices: choiceRanges(nodes),
     names,
     roots,
     uncertainGlobalUses: uncertainGlobalUses(names, outsideRanges, flows, errorLines),

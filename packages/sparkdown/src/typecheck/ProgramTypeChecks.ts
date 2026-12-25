@@ -1,9 +1,9 @@
 import type { AnalysisBackend, AnalysisRequest, AnalysisStatus } from "../analysis-backend/contract";
 import { isLuauFile } from "../compiler/syntax/parser";
-import { checkingUnits } from "../compiler/typecheck/bridge/LuauDocumentChecker";
 import { readDefinitionShapes } from "../compiler/typecheck/bridge/definitionShapes";
 import {
   SparkdownAnalysis,
+  unitsToCheck,
   type AnalysisStats,
   type SparkdownAnalysisResult,
 } from "../compiler/typecheck/bridge/SparkdownAnalysis";
@@ -69,10 +69,7 @@ const asksForTypes = ({ documents }: TypeCheckRequest): boolean =>
   documents.some(({ mode, uri }) => mode !== "nocheck" || isLuauFile(uri));
 
 function inputsOf({ documents, globalNames, definitions }: TypeCheckRequest): string {
-  const read = documents.map(({ uri, text, tree, mode, cache, definitionReads = [] }) => {
-    const units = checkingUnits(uri, text, tree, cache);
-    return { uri, mode, units: [...("file" in units ? [units.file] : [units.prelude, ...units.flows]), ...definitionReads] };
-  });
+  const read = documents.map((document) => ({ uri: document.uri, mode: document.mode, units: unitsToCheck(document).units }));
   const shapes = readDefinitionShapes(read.flatMap(({ units }) => units), definitions);
   return JSON.stringify([
     read.map(({ uri, mode, units }) => [uri, mode, ...units.map(({ key }) => key)]),

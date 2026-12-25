@@ -1,6 +1,9 @@
 #include "definition-types.h"
+#include "unit-ast.h"
 #include "Luau/Ast.h"
 #include "Luau/Error.h"
+#include "Luau/TypePack.h"
+#include <algorithm>
 #include <iterator>
 #include <sstream>
 #include <stdexcept>
@@ -13,6 +16,7 @@ using namespace Luau;
 namespace {
 
 constexpr const char* kItem = "0";
+constexpr const char* kDefaults = "$default";
 
 struct ShapeReader {
     std::istringstream lines;
@@ -32,7 +36,7 @@ struct ShapeReader {
         TypeId any = builtins.anyType;
         TableType table;
         table.state = TableState::Sealed;
-        std::optional<TypeId> item;
+        std::optional<TypeId> item, made;
         bool keyed = false, open = false, ended = false;
         for (std::string line; !ended && std::getline(lines, line);) {
             if (line.empty()) throw std::runtime_error("Empty definition shape line");
@@ -42,6 +46,7 @@ struct ShapeReader {
             case 'N': table.props[key] = Property::rw(inner(key), any); break;
             case 'K': keyed = true; [[fallthrough]];
             case 'I': item = inner(kItem); break;
+            case 'D': made = inner(kDefaults); break;
             case 'O': open = true; break;
             case 'E': ended = true; break;
             default: throw std::runtime_error("Unknown definition shape line");
@@ -52,6 +57,8 @@ struct ShapeReader {
         else if (item) table.indexer = TableIndexer{keyed ? any : builtins.numberType, *item};
         else if (open) table.indexer = TableIndexer{builtins.stringType, any};
         TypeId type = arena.addType(std::move(table));
+        if (at.path.size() == 1) made = type;
+        if (made) getMutable<TableType>(type)->props[kMakeName] = Property::readonly(*made);
         persist(type);
         if (!at.path.empty()) levels.emplace(type, at);
         return type;
@@ -62,20 +69,27 @@ struct IndexedKeys : AstVisitor {
     using Place = std::tuple<unsigned, unsigned, unsigned, unsigned>;
     struct Site {
         Location key;
+        AstExpr* holder = nullptr;
         bool written = false;
     };
     std::map<Place, Site> sites;
 
     static Place placeOf(const Location& at) { return {at.begin.line, at.begin.column, at.end.line, at.end.column}; }
+    void read(AstExpr* node, const Location& key, AstExpr* holder) {
+        Site& site = sites[placeOf(node->location)];
+        site.key = key;
+        site.holder = holder;
+    }
     void write(AstExpr* target) {
         if (target->is<AstExprIndexName>() || target->is<AstExprIndexExpr>()) sites[placeOf(target->location)].written = true;
     }
     bool visit(AstExprIndexName* node) override {
-        sites[placeOf(node->location)].key = node->indexLocation;
+        if (node->index == kMakeName) return true;
+        read(node, node->indexLocation, node->expr);
         return true;
     }
     bool visit(AstExprIndexExpr* node) override {
-        sites[placeOf(node->location)].key = node->index->location;
+        read(node, node->index->location, node->expr);
         return true;
     }
     bool visit(AstStatAssign* node) override {
@@ -89,6 +103,73 @@ struct IndexedKeys : AstVisitor {
     bool visit(AstStatFunction* node) override {
         write(node->name);
         return true;
+    }
+};
+
+std::vector<TypeId> optionsOf(TypeId type) {
+    type = follow(type);
+    auto options = get<UnionType>(type);
+    return options ? std::vector<TypeId>(begin(options), end(options)) : std::vector<TypeId>{type};
+}
+
+bool mayHaveKey(TypeId type, const std::string& key) {
+    if (get<PrimitiveType>(type)) return false;
+    auto table = get<TableType>(type);
+    return !table || table->indexer || table->props.count(key);
+}
+
+struct OtherValues : KnownValues {
+    const DefinitionTypes& definitions;
+    const Module& module;
+    const AstArray<AstStat*> statements;
+    struct Given {
+        TypeId value;
+        const AstStat* function;
+    };
+    std::multimap<const DefinitionLevel*, Given> found;
+
+    OtherValues(const DefinitionTypes& definitions, const Module& module, const SourceModule& source)
+        : definitions(definitions), module(module), statements(source.root->body) {
+        for (const TypeError& error : module.errors) {
+            if (auto mismatch = get<TypeMismatch>(error)) add(mismatch->wantedType, mismatch->givenType, error.location);
+            else if (auto packs = get<TypePackMismatch>(error)) {
+                auto given = begin(packs->givenTp);
+                for (auto wanted = begin(packs->wantedTp); wanted != end(packs->wantedTp) && given != end(packs->givenTp); ++wanted, ++given) add(*wanted, *given, error.location);
+            }
+        }
+    }
+    static bool isFunction(AstStat* statement) { return statement->is<AstStatFunction>() || statement->is<AstStatLocalFunction>(); }
+    const AstStat* functionAt(const Location& where) const {
+        for (AstStat* statement : statements)
+            if (isFunction(statement) && statement->location.contains(where.begin)) return statement;
+        AstStat* last = statements.size ? statements.data[statements.size - 1] : nullptr;
+        return last && isFunction(last) && last->location.end <= where.begin ? last : nullptr;
+    }
+    void add(TypeId wanted, TypeId given, const Location& where) {
+        for (TypeId holder : optionsOf(wanted))
+            if (const DefinitionLevel* level = definitions.levelOf(holder))
+                for (TypeId value : optionsOf(given)) found.emplace(level, Given{value, functionAt(where)});
+    }
+    bool visit(AstStatAssign* node) override {
+        for (std::size_t i = 0; i < node->vars.size && i < node->values.size; ++i) {
+            const TypeId* wanted = module.astTypes.find(node->vars.data[i]);
+            const TypeId* given = module.astTypes.find(node->values.data[i]);
+            if (wanted && given) add(*wanted, *given, node->location);
+        }
+        return KnownValues::visit(node);
+    }
+    bool isDefinition(AstExprIndexName* expr) const override {
+        const TypeId* type = module.astTypes.find(expr);
+        const DefinitionLevel* level = type ? definitions.levelOf(*type) : nullptr;
+        return level && level->path.size() == 1;
+    }
+    bool mayBeIn(AstExpr* holder) const {
+        return !isKnown(holder);
+    }
+    bool haveKey(const DefinitionLevel* level, const std::string& key, const Location& where) const {
+        auto [value, last] = found.equal_range(level);
+        const AstStat* function = functionAt(where);
+        return std::any_of(value, last, [&](const auto& entry) { return entry.second.function == function && mayHaveKey(entry.second.value, key); });
     }
 };
 
@@ -168,13 +249,18 @@ const DefinitionLevel* DefinitionTypes::levelOf(TypeId type) const {
 std::vector<UndeclaredProperty> DefinitionTypes::undeclaredIn(const Module& module, const SourceModule& source) const {
     std::map<IndexedKeys::Place, UndeclaredProperty> found;
     std::optional<IndexedKeys> indexed;
+    std::optional<OtherValues> others;
     for (const TypeError& error : module.errors) {
         auto missed = missedKey(error);
         const DefinitionLevel* level = missed ? levelOf(missed->table) : nullptr;
         if (!level) continue;
-        if (!indexed) source.root->visit(&indexed.emplace());
+        if (!indexed) {
+            source.root->visit(&indexed.emplace());
+            source.root->visit(&others.emplace(*this, module, source));
+        }
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
         if (site == indexed->sites.end()) continue;
+        if (others->haveKey(level, missed->key, error.location) && others->mayBeIn(site->second.holder)) continue;
         const Location& at = site->second.key;
         found.emplace(IndexedKeys::placeOf(at), UndeclaredProperty{at, *level, missed->key, site->second.written});
     }

@@ -1,22 +1,37 @@
 import type { Tree } from "@lezer/common";
 import { globalsIn } from "../typecheck/bridge/definitionShapes";
-import { readDocumentUnits, type LuauUnit } from "../typecheck/bridge/LuauDocumentChecker";
+import { readDocumentUnits, type DefinitionReads, type LuauUnit, type UnitStory } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
-import { AstStatBlock, AstStatExpr } from "../typecheck/luau/Ast";
+import type { LuauAstUnit } from "../typecheck/bridge/readLuauAst";
+import { AstStatBlock, AstStatExpr, type AstExpr, type AstStat } from "../typecheck/luau/Ast";
 import { getDocumentLintFacts } from "./luauLintFacts";
 import { Offsets } from "./luauLintSupport";
+import { placeStory, unitStory, type PlacedStatement } from "./storyStatements";
 
-export function definitionReadUnits(
+const placedStory = new WeakMap<Tree, ReadonlyMap<LuauAstUnit, readonly PlacedStatement[]>>();
+
+export function readDefinitionReads(
   tree: Tree,
   text: string,
   luauFile: boolean,
   isType: (name: string) => boolean,
   cache: LuauDocumentCache = new LuauDocumentCache(),
-): LuauUnit[] {
+): DefinitionReads {
   const { starts } = cache.lineIndex(text);
-  const facts = getDocumentLintFacts(tree, text, starts, readDocumentUnits(tree, text, luauFile, cache), cache);
+  const read = readDocumentUnits(tree, text, luauFile, cache);
+  const facts = getDocumentLintFacts(tree, text, starts, read, cache);
   const offsets = new Offsets(starts, undefined);
-  return facts.outside.flatMap(({ expr }): LuauUnit[] => {
+  let placed = placedStory.get(tree);
+  if (!placed) placedStory.set(tree, (placed = placeStory(read, facts, starts)));
+  const story = new Map<AstStat, UnitStory>();
+  const inFlows = new Set<AstExpr>();
+  for (const [{ root }, statements] of placed) {
+    if (!globalsIn(root).some(({ name }) => isType(name))) continue;
+    story.set(root.body.at(-1)!, unitStory(statements, text, offsets));
+    for (const statement of statements) if ("expr" in statement) inFlows.add(statement.expr);
+  }
+  const units = facts.outside.flatMap(({ expr }): LuauUnit[] => {
+    if (inFlows.has(expr)) return [];
     const types = globalsIn(expr).filter(({ name }) => isType(name));
     if (types.length === 0) return [];
     if (types.some(({ location }) => facts.uncertainGlobalUses.has(offsets.of(location.begin)))) return [];
@@ -36,4 +51,5 @@ export function definitionReadUnits(
       },
     ];
   });
+  return { units, story };
 }
