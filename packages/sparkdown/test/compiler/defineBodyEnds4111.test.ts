@@ -319,9 +319,9 @@ describe("a compound operator after a key in a definition (I-3941)", () => {
   });
 
   test("a value left unfinished on the line above does not take its key", () => {
-    const { reports } = read(define(["ring =", "color += 1", "power = 3"]));
-    expect(reports.some((report) => report.includes("Expected"))).toBe(true);
-    expect(read(define(["ring =", "color += 1", "power = 3"])).fields.power).toBe(3);
+    const { fields, reports } = read(define(["ring =", "color += 1", "power = 3"]));
+    expect(fields).toEqual({ ring: 0, power: 3, color: 0 });
+    expect(reports).toEqual(["error 1:7-8 Expected identifier when parsing expression, got 'color'", `error 2:8-10 ${only("color")}`]);
   });
 
   test.each(CONFIG_KINDS)("a %s stores nothing from it", (kind) => {

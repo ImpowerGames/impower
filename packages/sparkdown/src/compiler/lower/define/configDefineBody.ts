@@ -614,9 +614,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
       : null;
     const at = word ?? propNode;
     reports?.at(storedFieldError(reports.kind, modifier), at.from, at.to);
-    const { consumed } = propertyValueNodes(propNode, ctx);
-    const last = consumed[consumed.length - 1];
-    return last ? Math.max(last.to, propNode.to) : propNode.to;
+    return propertyEnd(propNode, propertyValueNodes(propNode, ctx));
   }
   const content = findChildByName(propNode, "LuauPropertyDefinition_content");
   const blockAssignment = content ? findChildByName(content, "LuauDefineBlockAssignment") : null;

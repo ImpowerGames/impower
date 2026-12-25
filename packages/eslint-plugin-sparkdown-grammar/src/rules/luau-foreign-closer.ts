@@ -17,7 +17,7 @@ export const EXEMPT: readonly { names: RegExp; reason: string }[] = [
   {
     names: /^LuauDefine(?:Body|Block|BlockAssignment)$/,
     reason:
-      "a brace define's body, the define's outermost body, or a block in it, which reads a stray closer word as `LuauStrayCloser`, and ends before a `)` or `]`, or before an `end` that begins a line no further in than the define, only so the block or bracket around a define left without its `}` takes it",
+      "a brace define's body, the define's outermost body, or a block in it, which reads a stray closer word as `LuauStrayCloser`, and ends before a `)` or `]`, or before an `end` that follows the define (for the body, one no further in than the define's line; for a block, one in the first column; for both, one on the define's own line with no `}` after it), only so the block or bracket around a define left without its `}` takes it",
   },
 ];
 

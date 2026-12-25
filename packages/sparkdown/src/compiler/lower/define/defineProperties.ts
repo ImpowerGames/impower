@@ -298,7 +298,7 @@ export function reportDefineProperty(
   if (!last || (!findAssignmentValueNode(opNode ?? null) && last.to <= propNode.to)) return null;
   const value = whole ?? readExpressionAst(consumed, ctx);
   if (value && value.source.errors.length === 0) return null;
-  const end = Math.max(propNode.to, last.to);
+  const end = propertyEnd(propNode, { consumed });
   const colon = getDescendent("LuauStructInvalidColon", propNode);
   const withEquals = (text: string, from: number) =>
     colon && colon.from >= from && colon.from < from + text.length

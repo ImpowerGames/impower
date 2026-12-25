@@ -1,4 +1,4 @@
-text.source.sparkdown [0..628]
+text.source.sparkdown [0..711]
  ├─ meta.function.luau [0..20]
  │   ├─ keyword.control.define.luau [0..6]: "define"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
@@ -422,14 +422,61 @@ text.source.sparkdown [0..628]
  │   ├─ punctuation.whitespace.extra.sd [600..601]: " "
  │   └─ punctuation.definition.template-expression.end.sd [601..602]: "}"
  ├─ Newline [602..603]: "\n"
- ├─ keyword.control.scene.sd [603..608]: "scene"
- ├─ punctuation.whitespace.required.sd [608..609]: " "
- ├─ keyword.control.section.sd [609..614]: "start"
- ├─ Newline [614..615]: "\n"
- ├─ punctuation.whitespace.optional.sd [615..617]: "  "
- ├─ string.display.text.chunk.sd [617..623]
- │   ├─ markup.raw.text.sd [617..622]: "Hello"
- │   └─ markup.raw.punctuation.sd [622..623]: "."
- ├─ Newline [623..624]: "\n"
- ├─ keyword.control.end.luau [624..627]: "end"
- └─ Newline [627..628]: "\n"
+ ├─ meta.function.luau [603..629]
+ │   ├─ punctuation.whitespace.optional.sd [603..605]: "  "
+ │   ├─ keyword.control.define.luau [605..611]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [611..612]: " "
+ │   ├─ entity.name.type.define.kind.luau [612..618]: "gadget"
+ │   ├─ meta.template.expression.accessor.sd [618..619]: "."
+ │   ├─ entity.name.type.define.luau [619..627]: "indented"
+ │   ├─ punctuation.whitespace.extra.sd [627..628]: " "
+ │   └─ meta.embedded.block.luau [628..629]
+ │       └─ punctuation.definition.template-expression.begin.sd [628..629]: "{"
+ ├─ Newline [629..630]: "\n"
+ ├─ meta.function.luau [630..642]
+ │   └─ meta.embedded.block.luau [630..642]
+ │       ├─ punctuation.whitespace.optional.sd [630..634]: "    "
+ │       ├─ variable.other.readwrite.luau [634..638]: "size"
+ │       ├─ punctuation.whitespace.optional.sd [638..639]: " "
+ │       ├─ keyword.operator.assignment.luau [639..640]: "="
+ │       ├─ punctuation.whitespace.optional.sd [640..641]: " "
+ │       └─ constant.numeric.decimal.luau [641..642]: "1"
+ ├─ Newline [642..643]: "\n"
+ ├─ meta.function.luau [643..650]
+ │   └─ meta.embedded.block.luau [643..650]
+ │       ├─ punctuation.whitespace.extra.sd [643..647]: "    "
+ │       └─ invalid.illegal.unread.luau [647..650]
+ │           └─ invalid.illegal.unread.luau [647..650]: "end"
+ ├─ Newline [650..651]: "\n"
+ ├─ meta.function.luau [651..663]
+ │   └─ meta.embedded.block.luau [651..663]
+ │       ├─ punctuation.whitespace.optional.sd [651..655]: "    "
+ │       ├─ variable.other.readwrite.luau [655..659]: "edge"
+ │       ├─ punctuation.whitespace.optional.sd [659..660]: " "
+ │       ├─ keyword.operator.assignment.luau [660..661]: "="
+ │       ├─ punctuation.whitespace.optional.sd [661..662]: " "
+ │       └─ constant.numeric.decimal.luau [662..663]: "2"
+ ├─ Newline [663..664]: "\n"
+ ├─ punctuation.whitespace.sd [664..666]: "  "
+ ├─ keyword.control.end.luau [666..669]: "end"
+ ├─ Newline [669..670]: "\n"
+ ├─ storage.modifier.scope.luau [670..675]: "store"
+ ├─ punctuation.whitespace.optional.sd [675..676]: " "
+ ├─ meta.embedded.line.luau [676..685]
+ │   ├─ variable.other.readwrite.luau [676..681]: "other"
+ │   ├─ punctuation.whitespace.optional.sd [681..682]: " "
+ │   ├─ keyword.operator.assignment.luau [682..683]: "="
+ │   ├─ punctuation.whitespace.optional.sd [683..684]: " "
+ │   └─ constant.numeric.decimal.luau [684..685]: "1"
+ ├─ Newline [685..686]: "\n"
+ ├─ keyword.control.scene.sd [686..691]: "scene"
+ ├─ punctuation.whitespace.required.sd [691..692]: " "
+ ├─ keyword.control.section.sd [692..697]: "start"
+ ├─ Newline [697..698]: "\n"
+ ├─ punctuation.whitespace.optional.sd [698..700]: "  "
+ ├─ string.display.text.chunk.sd [700..706]
+ │   ├─ markup.raw.text.sd [700..705]: "Hello"
+ │   └─ markup.raw.punctuation.sd [705..706]: "."
+ ├─ Newline [706..707]: "\n"
+ ├─ keyword.control.end.luau [707..710]: "end"
+ └─ Newline [710..711]: "\n"
