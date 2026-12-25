@@ -318,7 +318,7 @@ function lowerArmElement(
 
 function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined): boolean {
   if (node.name === STATEMENT_SEPARATOR) return last !== undefined && last.from === node.prevSibling?.from;
-  return LUAU_STATEMENTS.has(node.name);
+  return isArmStatement(node);
 }
 
 export function lowerArms(
@@ -647,13 +647,17 @@ function isFunctionValue(node: SyntaxNode): boolean {
   return !content || !findChildByName(content, "LuauFunctionDeclarationName");
 }
 
+function isArmStatement(node: SyntaxNode): boolean {
+  return LUAU_STATEMENTS.has(node.name) && !isFunctionValue(node);
+}
+
 function reportArmReading(
   nodes: readonly SyntaxNode[],
   ctx: LowerContext,
   unlowered: boolean,
 ): void {
   if (nodes.length === 0) return;
-  const values = unlowered ? nodes : nodes.filter((node) => !LUAU_STATEMENTS.has(node.name));
+  const values = unlowered ? nodes : nodes.filter((node) => !isArmStatement(node));
   if (values.some(containsUnreadToken)) {
     reportSyntaxErrors(readExpressionAst(values, ctx)?.source.errors ?? [], ctx);
     return;
