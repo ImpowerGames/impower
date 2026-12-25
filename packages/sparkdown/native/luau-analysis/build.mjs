@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
 
 const PIN = "7d5f73364fdbbaa984fa545071630eba73cfea98";
 const root = dirname(fileURLToPath(import.meta.url));
-const NATIVE_SOURCES = ["bridge.cpp", "definition-types.cpp", "error-kind.cpp", "global-reads.cpp", "sparkdown-types.cpp", "unit-ast.cpp", "unit-exports.cpp", "units.cpp"];
-const NATIVE_HEADERS = ["definition-types.h", "error-kind.h", "global-reads.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
+const NATIVE_SOURCES = ["bridge.cpp", "completions.cpp", "definition-types.cpp", "error-kind.cpp", "global-reads.cpp", "sparkdown-types.cpp", "unit-ast.cpp", "unit-exports.cpp", "units.cpp"];
+const NATIVE_HEADERS = ["completions.h", "definition-types.h", "error-kind.h", "global-reads.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
 const BACKPORTS = [
   { patch: "patches/luau-750-shared-empty-pack.patch", target: "Analysis/src/ConstraintSolver.cpp", release: "0.750", commit: "d87dca357ec377579c12e68651356f7d08fbedfb" },
   { patch: "patches/luau-750-infinite-type-finder.patch", target: "Analysis/src/ConstraintSolver.cpp", release: "0.750", commit: "d87dca357ec377579c12e68651356f7d08fbedfb" },
@@ -54,7 +54,7 @@ for (const { patch, target, release, commit } of BACKPORTS) {
   sources[compiled] = patched;
 }
 const args = ["-std=c++17", "-O2", "-fwasm-exceptions", "-DNDEBUG", ...targets.map(t => `-I${join(source, t, "include")}`),
-  `-I${join(source, "VM/src")}`, ...NATIVE_SOURCES.map(file => join(root, file)), ...sources,
+  `-I${join(source, "VM/src")}`, `-I${join(source, "Analysis/src")}`, ...NATIVE_SOURCES.map(file => join(root, file)), ...sources,
   "-sMODULARIZE=1", "-sEXPORT_ES6=1", "-sENVIRONMENT=web,worker,node", "-sEXPORT_NAME=createLuauAnalysis",
   "-sALLOW_MEMORY_GROWTH=1", "-sMAXIMUM_MEMORY=268435456", "-sINITIAL_MEMORY=16777216", "-sSTACK_SIZE=2097152",
   "-sABORTING_MALLOC=0", "-sERROR_ON_UNDEFINED_SYMBOLS=1",

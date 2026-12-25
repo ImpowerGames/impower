@@ -86,6 +86,26 @@ A unit is sent to the checker when its key changes. A moved unit is not sent, si
 
 A check that a newer one overtakes before it starts sends nothing, one overtaken while its units are sent checks nothing, and one overtaken while it checks publishes nothing. A type query names the version it asks about, and any version but the last one checked is refused, as is every query after a reset or an interruption until the next check.
 
+## Completions
+
+`ProgramTypeChecks.completionsAt` answers with the entries that Luau's own autocomplete gives at a position, from the last check of the document's current version (`compiler/completionsAt` in the worker, `completionsAt` in the language server's workspace). Nothing the editor shows uses it yet. Its status is one of four:
+
+- `ok`: the entries, and what the place takes (a statement, an expression, a type, a property, ...).
+- `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or no document of the program is type checked.
+- `outdated`: the version asked about is not the current one, or its check did not end within the wait (`COMPLETION_WAIT_MS`).
+- `unavailable`: the types could not be checked.
+
+The entries hold what the checker knows: the unit's locals, the document's own functions, stores and type aliases with their types, and Luau's globals. A name that the checker reads as `any` (a define, a scene, a name of another file) is not among them.
+
+The entries differ from Luau's own at these places:
+
+- `f(x, ` with the call still open marks the locals that fit the second argument. Luau marks none, because its search for the node at the cursor ends at the call. In the closed call `f(x, )` neither marks any, since Luau's parser puts no argument there.
+- `local a: ` with a space after the colon gives the types in scope. Luau answers with the keywords that begin a statement; it gives the types only right after the colon.
+- After `return ` with a statement on the next line, Luau also offers `end`.
+- A cursor at the very end of a document, in a function or a block that is not closed, is inside it, so its locals are offered. Luau places it outside.
+- A place in a comment has the status `none`. Luau gives an empty list there, and after a `--!` at the start of a file the names of its directives (`strict`, `nocheck`, ...).
+- A story line after a call that is still open (`& f(x, ` and then `Hello.`) is read as the call's next argument, so no local is marked for the argument before it.
+
 ## The TypeScript port's own reuse
 
 `bridge/SparkdownTypechecker.ts` runs the port's solver over the same units, for the tests that compare the two. It caches a unit's result under its document, its key, its mode and what it can see: the names the program declares, and for a flow its file's prelude exports. A changed prelude is checked again, and its flows are reused only when a conservative graph comparison proves its exported values and aliases unchanged under the same program environment and checking mode. The comparison preserves names, sharing, generic parameters and defaults, table state, read/write properties, metatables, metadata and ordering; unsupported or unresolved state invalidates unless it is the identical shared cell. Changes that cannot be proved equivalent check every flow of the file again; changes to the names the program declares check every unit again. Reuse is verified against a cold check's diagnostics and type graphs (`test/compiler/typecheckIncremental.test.ts`).
