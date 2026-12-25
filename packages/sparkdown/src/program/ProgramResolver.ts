@@ -53,7 +53,7 @@ import {
   ownNumberedNames,
 } from "./memoObjects";
 import { publishedStruct } from "../compiler/lower/define/publishedValues";
-import { fieldWritesUnder, writesFieldIn } from "./fieldWrites";
+import { fieldWritesUnder, writtenIn } from "./fieldWrites";
 import { structDefinitionTable } from "./StructDefinition";
 import type { ProgramStoryTables } from "./ProgramRoot";
 import type { StructDefinition as RuntimeStructDefinition } from "./StructDefinition";
@@ -820,8 +820,8 @@ export class ProgramResolver {
       );
   }
 
-  protected writtenFields(shapes: Map<Unit, UnitShape>): (kind: string, field: string) => boolean {
-    return writesFieldIn(() => this._order.map((unit) => (shapes.get(unit) ?? unit.record!.shape).fieldWrites));
+  protected writtenFields(shapes: Map<Unit, UnitShape>): (key: string) => boolean {
+    return writtenIn(() => this._order.map((unit) => (shapes.get(unit) ?? unit.record!.shape).fieldWrites));
   }
 
   protected readFacts(unit: Unit): void {

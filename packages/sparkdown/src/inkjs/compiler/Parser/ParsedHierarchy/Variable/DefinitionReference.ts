@@ -17,6 +17,12 @@ export class DefinitionReference extends VariableReference {
   private readonly _table: ObjectExpression;
   private _namesDefinition = true;
 
+  public warnsOfUnknownName = true;
+
+  public libraryRefusal: string | null = null;
+
+  public isPublishedOnly = false;
+
   constructor(
     pathIdentifiers: Identifier[],
     private readonly _isPlaceholder = false,
@@ -55,6 +61,10 @@ export class DefinitionReference extends VariableReference {
   public override ResolveWith(context: Story): void {
     const { $type, $name } = this.definitionName;
     this._namesDefinition = !context.ReadsGlobalField($type, $name);
+    if (this.libraryRefusal !== null && !this._namesDefinition && !context.HidesLibrary($type)) {
+      this.Error(this.libraryRefusal, this.diagnosticSource);
+      return;
+    }
     super.ResolveWith(context);
   }
 
@@ -68,7 +78,13 @@ export class DefinitionReference extends VariableReference {
     else emitter.emit(Op.Const, 0, ConstValue.Nil);
   }
 
+  public override isOmittedFrom(emitter: ProgramEmitter): boolean {
+    const isOmitted = this.isPublishedOnly && this._namesDefinition;
+    if (isOmitted) emitter.recordResolution(this.resolutionKey);
+    return isOmitted;
+  }
+
   protected override get reportsUnresolvedPath(): boolean {
-    return !this._isPlaceholder && !!this.identifier?.debugMetadata && !hasTypedValueCheck(this.definitionName.$type);
+    return this.warnsOfUnknownName && !this._isPlaceholder && !!this.identifier?.debugMetadata && !hasTypedValueCheck(this.definitionName.$type);
   }
 }
