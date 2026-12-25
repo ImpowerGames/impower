@@ -1,5 +1,6 @@
 import type { Tree } from "@lezer/common";
-import type { AstStatBlock } from "../luau/Ast";
+import type { StoryStatements } from "../../../analysis-backend/contract";
+import type { AstStat, AstStatBlock } from "../luau/Ast";
 import type { Location, Position } from "../luau/Location";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
@@ -29,13 +30,28 @@ export interface LuauUnit {
   firstLine?: number;
   key: string;
   tokenRanges: Location[];
+  story?: UnitStory;
 }
+
+export interface UnitStory {
+  statements: StoryStatements;
+  lines: number[];
+  key: string;
+}
+
+export interface DefinitionReads {
+  units: readonly LuauUnit[];
+  story: ReadonlyMap<AstStat, UnitStory>;
+}
+
+export const STORY_LINES = 1 << 24;
 
 export function documentPosition(unit: LuauUnit, position: Pick<Position, "line" | "column">): { line: number; character: number } {
   return { line: documentLine(unit, position.line), character: position.column };
 }
 
 export function documentLine(unit: LuauUnit, line: number): number {
+  if (line >= STORY_LINES) return unit.story?.lines[line - STORY_LINES] ?? 0;
   const index = Math.min(Math.max(line, 0), unit.lines.length - 1);
   return unit.lines[index] ?? 0;
 }
@@ -74,7 +90,7 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [] }
+      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], flowRanges: [] }
       : readLuauUnits(tree, documentText, { unitLines: true }, cache);
     for (const unit of [read.prelude, ...read.flows]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
