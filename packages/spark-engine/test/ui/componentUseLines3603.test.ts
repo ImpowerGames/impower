@@ -40,15 +40,10 @@ const layoutsOpen = (h: Harness): string[] =>
     (name) => !["main", "loading", "ending"].includes(name),
   );
 
-const createdNames = (h: Harness): string[] =>
-  (wire(h.messages) as any[]).filter((m) => m?.method === "ui/create").map((m) => String(m.params?.name ?? ""));
+const created = (h: Harness): { name: string; attributes?: Record<string, unknown> }[] =>
+  (wire(h.messages) as any[]).filter((m) => m?.method === "ui/create").map(({ params }) => params);
 
-const SPOKEN = `component spoken {
-  if flag then
-    dialogue { text }
-  end
-}
-`;
+const createdNames = (h: Harness): string[] => created(h).map(({ name }) => String(name ?? ""));
 
 const PLAIN = `component spoken {
   dialogue { text }
@@ -140,14 +135,14 @@ layout scene_ui {
 
   test("a live `#clear` on a use reads the loop variable of the caller", async () => {
     const source = story(
-      `component heading_of(clears) {
+      `component heading_of {
   title { text }
 }
 
 layout scene_ui {
   action { text }
   for clears in {false, true} do
-    heading_of("own") #clear={clears}
+    heading_of #clear={clears}
   end
 }
 `,
@@ -156,22 +151,63 @@ layout scene_ui {
        First line.
        Second line.`,
     );
-    expect(drawnElements(await played(source, "First line."))("title")).toEqual(["Chapter", ""]);
+    const { play, after } = await everyWay(source, "First line.", "Second line.", (h) => drawnElements(h)("title"));
+    expect(play).toEqual(["Chapter", ""]);
+    expect(after).toEqual(["Chapter", ""]);
   });
 
-  test("the branch that is showing is the one a line is routed to", async () => {
+  test("a live `#clear` in a component's body reads the component's own parameter for each use", async () => {
     const source = story(
-      `${SPOKEN}
+      `component heading_of(clears) {
+  title #clear={clears} { text }
+}
+
+layout scene_ui {
+  action { text }
+  for clears in {false, true} do
+    heading_of(clears)
+  end
+}
+`,
+      `[[open scene_ui]]
+       ^: Chapter
+       First line.
+       Second line.`,
+    );
+    const { play, after } = await everyWay(source, "First line.", "Second line.", (h) => drawnElements(h)("title"));
+    expect(play).toEqual(["Chapter", ""]);
+    expect(after).toEqual(["Chapter", ""]);
+  });
+
+  test.each([
+    ["if", "if flag then\n    dialogue { text }\n  else\n    row\n  end"],
+    ["match", "match flag do\n    case true\n      dialogue { text }\n    else\n      row\n  end"],
+    ["for", "for n in (if flag then {1} else {}) do\n    dialogue { text }\n  end"],
+  ])("a use of a component that starts with `%s` takes a line only while its line element shows", async (_, body) => {
+    const source = (flag: boolean) =>
+      story(
+        `component spoken {
+  ${body}
+}
+
 layout phone {
-  spoken #variant=receive
+  spoken.incoming #variant=receive
   action { text }
 }
 `,
-      `[[open phone]]
-       MIA [receive]: hello`,
-    );
-    const h = await played(source, "hello");
-    expect(drawnElements(h)("dialogue")).toContain("hello");
+        `[[open phone]]
+         She sits.
+         MIA [receive]: hello
+         She waits.`,
+      ).replace("store flag = true", `store flag = ${flag}`);
+    const read = (h: Harness) => ({
+      holds: ["receive", "send"].filter((variant) => h.game.module.ui.layoutHoldsLine("phone", "dialogue", { variant })),
+      open: layoutsOpen(h).toSorted(),
+    });
+    const showing = await everyWay(source(true), "hello", "She waits.", read);
+    expect(showing.play).toEqual({ holds: ["receive"], open: ["phone"] });
+    const hidden = await everyWay(source(false), "hello", "She waits.", read);
+    expect(hidden.play).toEqual({ holds: [], open: ["dialogue", "phone"] });
   });
 });
 
@@ -190,7 +226,9 @@ layout log {
        MIA: two`,
     );
     const h = await played(source, "two");
-    expect(createdNames(h).filter((name) => name === "dialogue spoken mine").length).toBeGreaterThanOrEqual(2);
+    const lines = created(h).filter(({ name }) => name === "dialogue spoken mine");
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    expect(lines.map(({ attributes }) => attributes?.["title"])).toEqual(lines.map(() => "said"));
     expect(h.game.module.ui.streams.entries("log")).toHaveLength(2);
   });
 

@@ -55,8 +55,7 @@ export const enclosingElementNames = (
 const outerIsStream = (name: string | undefined, program: SparkProgram | undefined): boolean => {
   const components = program?.sparkle?.components ?? {};
   const component = name !== undefined && Object.hasOwn(components, name) ? components[name] : undefined;
-  const outer = component ? outerElements(component, components) : undefined;
-  return outer?.reach === "one" && outer.elements.some(isStream);
+  return component !== undefined && outerElements(component, components).reached.some(isStream);
 };
 
 export const addPropPlace = (

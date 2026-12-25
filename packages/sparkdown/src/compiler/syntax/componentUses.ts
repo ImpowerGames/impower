@@ -1,6 +1,6 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes";
-import { controlFlowBodies, outerElements, type OuterReach } from "./outerElements";
+import { controlFlowBodies, outerElements, type OuterElements, type OuterMiss } from "./outerElements";
 
 export interface ComponentUseWarning {
   at: object;
@@ -8,15 +8,26 @@ export interface ComponentUseWarning {
   message: string;
 }
 
-const UNREACHED: Readonly<Record<Exclude<OuterReach, "one">, (name: string) => string>> = {
+const wrapBody = (name: string): string => `Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`;
+
+const UNREACHED: Readonly<Record<OuterMiss["reach"], (name: string) => string>> = {
   several: (name) =>
-    `\`${name}\` has several outer elements, and a prop or an event written on its use needs one to go to. Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`,
-  none: (name) =>
-    `\`${name}\` has no outer element of its own for it to go to. Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`,
+    `\`${name}\` shows several elements or components side by side, and a prop or an event written on its use needs one to go to. ${wrapBody(name)}`,
+  none: (name) => `\`${name}\` has no outer element of its own for it to go to. ${wrapBody(name)}`,
 };
 
-export const notApplied = (written: string, name: string, reach: Exclude<OuterReach, "one">): string =>
-  `\`${written}\` is not applied: ${UNREACHED[reach](name)}`;
+export const notApplied = (written: string, used: string, { reached, misses }: OuterElements): string | undefined => {
+  const miss = misses.find(({ reach }) => reach === "several") ?? misses[0];
+  if (!miss) {
+    return undefined;
+  }
+  if (reached.length === 0) {
+    return `\`${written}\` is not applied: ${UNREACHED[miss.reach](used)}`;
+  }
+  return miss.name === used
+    ? `\`${written}\` is not applied while \`${used}\` shows only its slot. ${wrapBody(used)}`
+    : `\`${written}\` is not applied while \`${miss.name}\` shows: ${UNREACHED[miss.reach](miss.name)}`;
+};
 
 export const textNotShown = ({ tag, classes }: ElementNode, takesParams: boolean): string => {
   const parameter = takesParams ? "" : `Give the component a parameter, as in \`component ${tag}(label)\`. `;
@@ -34,15 +45,15 @@ const useWarnings = (
   if (text) {
     warnings.push({ at: text, code: "component-use", message: textNotShown(use, (component.params ?? []).length > 0) });
   }
-  const { reach } = outerElements(component, components ?? {});
-  if (reach !== "one") {
-    for (const [prop, value] of Object.entries(use.props)) {
-      warnings.push({ at: value, code: "component-use", message: notApplied(`#${prop}`, use.tag, reach) });
+  const outer = outerElements(component, components ?? {});
+  const unreached = (at: object, written: string) => {
+    const message = notApplied(written, use.tag, outer);
+    if (message !== undefined) {
+      warnings.push({ at, code: "component-use", message });
     }
-    for (const event of use.events) {
-      warnings.push({ at: event, code: "component-use", message: notApplied(`@${event.event}`, use.tag, reach) });
-    }
-  }
+  };
+  Object.entries(use.props).forEach(([prop, value]) => unreached(value, `#${prop}`));
+  use.events.forEach((event) => unreached(event, `@${event.event}`));
   return warnings;
 };
 

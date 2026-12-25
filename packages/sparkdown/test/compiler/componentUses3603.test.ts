@@ -41,7 +41,7 @@ const START = "\nscene start\n  Hello.\nend\n";
 const warned = (text: string) => found(compile(text + START), text + START);
 
 const SEVERAL = (written: string, name: string) =>
-  `\`${written}\` is not applied: \`${name}\` has several outer elements, and a prop or an event written on its use needs one to go to. Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`;
+  `\`${written}\` is not applied: \`${name}\` shows several elements or components side by side, and a prop or an event written on its use needs one to go to. Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`;
 
 const NONE = (written: string, name: string) =>
   `\`${written}\` is not applied: \`${name}\` has no outer element of its own for it to go to. Wrap the body of \`${name}\` in one element, such as \`box { … }\`.`;
@@ -78,6 +78,60 @@ describe("what a component's use cannot pass on is marked where it is written (I
     expect(warned(text)).toEqual([`11 #lang=fr | ${SEVERAL("#lang", "around")}`]);
   });
 
+  test.each([
+    [
+      "a component with several elements in one branch",
+      `${PAIR}
+component tile {
+  if true then
+    pair
+  else
+    column
+  end
+}
+`,
+      "while `pair` shows: `pair` shows several elements or components side by side, and a prop or an event written on its use needs one to go to. Wrap the body of `pair` in one element, such as `box { … }`.",
+    ],
+    [
+      "a component without an element in one branch",
+      `component passing {
+  slot
+}
+
+component tile {
+  if true then
+    passing
+  else
+    column
+  end
+}
+`,
+      "while `passing` shows: `passing` has no outer element of its own for it to go to. Wrap the body of `passing` in one element, such as `box { … }`.",
+    ],
+    [
+      "its slot alone in one branch",
+      `component tile {
+  if true then
+    slot
+  else
+    column
+  end
+}
+`,
+      "while `tile` shows only its slot. Wrap the body of `tile` in one element, such as `box { … }`.",
+    ],
+  ])("a component that shows %s is marked for that branch only", (_, component, words) => {
+    const marks = warned(used(component, "tile.wide #lang=fr"));
+    expect(marks.map((mark) => mark.slice(mark.indexOf(" ") + 1))).toEqual([
+      `#lang=fr | \`#lang\` is not applied ${words}`,
+    ]);
+  });
+
+  test("a component beside one that holds only a slot is told to wrap its body", () => {
+    const text = used("component passing {\n  slot\n}\n\ncomponent tile {\n  passing\n  column\n}\n", "tile #lang=fr");
+    expect(warned(text)).toEqual([`11 #lang=fr | ${SEVERAL("#lang", "tile")}`]);
+  });
+
   test("a use inside a component, a screen, a branch and a loop", () => {
     const text = `${PAIR}
 component around {
@@ -110,6 +164,7 @@ layout phone in shell {
   test.each([
     ["one element", "component tile {\n  box { slot }\n}\n"],
     ["one element beside a slot", "component tile {\n  box\n  slot\n}\n"],
+    ["one element beside a slot in a branch", "component tile {\n  box\n  if true then\n    slot\n  end\n}\n"],
     ["one element in each branch", "component tile {\n  if true then\n    box\n  else\n    row\n  end\n}\n"],
     ["one element in each case", 'component tile {\n  match "a" do\n    case "a"\n      box\n    else\n      row\n  end\n}\n'],
     ["one element in each pass", "component tile {\n  for n in {1, 2} do\n    box\n  end\n}\n"],

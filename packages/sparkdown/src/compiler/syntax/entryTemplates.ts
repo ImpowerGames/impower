@@ -192,7 +192,7 @@ const placedStreamPropProblems = (node: ElementNode, components: NonNullable<Tem
   }
   const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
   const outer = component ? outerElements(component, components) : undefined;
-  return !outer || outer.reach === "one" ? streamPropProblems(node, outer?.elements.some(isStream) ?? false) : [];
+  return !outer || outer.reached.length > 0 ? streamPropProblems(node, outer?.reached.some(isStream) ?? false) : [];
 };
 
 const checkedPropProblems = (node: ElementNode): PropProblem[] => {

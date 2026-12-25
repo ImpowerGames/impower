@@ -94,20 +94,6 @@ export function controlFlowBodies(node: IfNode | MatchNode | ForNode): (readonly
   }
 }
 
-const outerNodes = (nodes: readonly BodyNode[] | undefined): ElementNode[] =>
-  (nodes ?? []).flatMap((node) => {
-    switch (node.kind) {
-      case "element":
-        return [node];
-      case "if":
-      case "match":
-      case "for":
-        return controlFlowBodies(node).flatMap(outerNodes);
-      default:
-        return [];
-    }
-  });
-
 const shownAtOnce = (nodes: readonly BodyNode[] | undefined): number =>
   (nodes ?? []).reduce((count, node) => {
     switch (node.kind) {
@@ -187,11 +173,14 @@ export function componentBody(component: ComponentNode, use?: ElementNode): Body
   return body;
 }
 
-export type OuterReach = "one" | "several" | "none";
+export interface OuterMiss {
+  name: string;
+  reach: "several" | "none";
+}
 
 export interface OuterElements {
-  reach: OuterReach;
-  elements: readonly ElementNode[];
+  reached: readonly ElementNode[];
+  misses: readonly OuterMiss[];
 }
 
 export function outerElements(
@@ -199,17 +188,39 @@ export function outerElements(
   components: Components,
   within: readonly string[] = [component.name],
 ): OuterElements {
-  const elements: ElementNode[] = [];
-  let several = shownAtOnce(component.children) > 1;
-  for (const node of outerNodes(component.children)) {
+  const { name, children } = component;
+  if (shownAtOnce(children) > 1) {
+    return { reached: [], misses: [{ name, reach: "several" }] };
+  }
+  const reached: ElementNode[] = [];
+  const misses: OuterMiss[] = [];
+  const element = (node: ElementNode): void => {
     const inner = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
     if (!inner) {
-      elements.push(node);
+      reached.push(node);
     } else if (!within.includes(node.tag)) {
       const found = outerElements(inner, components, [...within, node.tag]);
-      several ||= found.reach === "several";
-      elements.push(...found.elements);
+      reached.push(...found.reached);
+      misses.push(
+        ...(found.reached.length > 0
+          ? found.misses
+          : [{ name: node.tag, reach: found.misses.some(({ reach }) => reach === "several") ? "several" : "none" } as const]),
+      );
     }
-  }
-  return { reach: elements.length === 0 ? "none" : several ? "several" : "one", elements };
+  };
+  const list = (nodes: readonly BodyNode[]): void => {
+    const own = nodes.find((node) => node.kind === "element");
+    const bodies = nodes.flatMap((node) =>
+      node.kind === "if" || node.kind === "match" || node.kind === "for" ? controlFlowBodies(node) : [],
+    );
+    if (own) {
+      element(own);
+    } else if (bodies.length > 0) {
+      bodies.forEach((body) => list(body ?? []));
+    } else if (nodes.length > 0) {
+      misses.push({ name, reach: "none" });
+    }
+  };
+  list(children);
+  return reached.length + misses.length > 0 ? { reached, misses } : { reached, misses: [{ name, reach: "none" }] };
 }

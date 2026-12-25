@@ -270,6 +270,7 @@ export function layoutStreamCallers(
 export interface TemplatedPaths {
   owners: ReadonlyMap<ElementNode, readonly LayoutTreePath[]>;
   regions: ReadonlyMap<object, readonly LayoutTreePath[]>;
+  everyRegion: ReadonlyMap<object, readonly LayoutTreePath[]>;
 }
 
 const pathsBySparkle = new WeakMap<object, Map<string, TemplatedPaths>>();
@@ -277,26 +278,33 @@ const pathsBySparkle = new WeakMap<object, Map<string, TemplatedPaths>>();
 const samePath = (a: LayoutTreePath, b: LayoutTreePath): boolean =>
   a.length === b.length && a.every((step, index) => step === b[index]);
 
+const noteRegions = (regions: Map<object, LayoutTreePath[]>, path: LayoutTreePath): void =>
+  path.forEach((step, index) => {
+    if (step.kind !== "branch" && step.kind !== "loop") {
+      return;
+    }
+    const before = path.slice(0, index);
+    const known = regions.get(step.node) ?? [];
+    if (!known.some((other) => samePath(other, before))) {
+      regions.set(step.node, [...known, before]);
+    }
+  });
+
 function findTemplatedPaths(sparkle: SparkProgram["sparkle"] | undefined, layoutName: string): TemplatedPaths {
   const owners = new Map<ElementNode, LayoutTreePath[]>();
   const regions = new Map<object, LayoutTreePath[]>();
+  const everyRegion = new Map<object, LayoutTreePath[]>();
   walkLayoutTree(sparkle, layoutName, ({ node, template, screen, path }) => {
-    if (template || screen || !isTemplated(node)) {
+    if (template) {
       return;
     }
-    owners.set(node, [...(owners.get(node) ?? []), path]);
-    path.forEach((step, index) => {
-      if (step.kind !== "branch" && step.kind !== "loop") {
-        return;
-      }
-      const before = path.slice(0, index);
-      const known = regions.get(step.node) ?? [];
-      if (!known.some((other) => samePath(other, before))) {
-        regions.set(step.node, [...known, before]);
-      }
-    });
+    noteRegions(everyRegion, path);
+    if (!screen && isTemplated(node)) {
+      owners.set(node, [...(owners.get(node) ?? []), path]);
+      noteRegions(regions, path);
+    }
   });
-  return { owners, regions };
+  return { owners, regions, everyRegion };
 }
 
 export function templatedPaths(

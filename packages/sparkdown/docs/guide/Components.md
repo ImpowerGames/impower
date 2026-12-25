@@ -181,8 +181,9 @@ A body with **several** elements side by side gives each of them the name and
 the use's classes, but a prop or an event has no single element to go to. It is
 not applied, and the editor warns where it is written. A body that is only a
 `slot` has no outer element at all: its props and events get the same warning,
-and there is nothing to carry the name or the classes either. Wrap the body in
-one element to fix either:
+and there is nothing to carry the name or the classes either. When only one
+branch of a body is like this, the warning says when the prop or event is lost.
+Wrap the body in one element to fix any of them:
 
 ```sparkdown
 component labelled_bar(label, value) {
