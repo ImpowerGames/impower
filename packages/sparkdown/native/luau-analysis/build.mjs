@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
 
 const PIN = "7d5f73364fdbbaa984fa545071630eba73cfea98";
 const root = dirname(fileURLToPath(import.meta.url));
-const NATIVE_SOURCES = ["bridge.cpp", "error-kind.cpp", "global-reads.cpp", "sparkdown-types.cpp", "unit-ast.cpp", "unit-exports.cpp", "units.cpp"];
-const NATIVE_HEADERS = ["error-kind.h", "global-reads.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
+const NATIVE_SOURCES = ["bridge.cpp", "definition-types.cpp", "error-kind.cpp", "global-reads.cpp", "sparkdown-types.cpp", "unit-ast.cpp", "unit-exports.cpp", "units.cpp"];
+const NATIVE_HEADERS = ["definition-types.h", "error-kind.h", "global-reads.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
 const BACKPORTS = [
   { patch: "patches/luau-750-shared-empty-pack.patch", target: "Analysis/src/ConstraintSolver.cpp", release: "0.750", commit: "d87dca357ec377579c12e68651356f7d08fbedfb" },
 ];

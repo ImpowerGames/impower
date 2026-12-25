@@ -6,6 +6,7 @@ import {
   isTemplated,
   limitsLine,
   templateSignature,
+  writtenName,
   layoutCasts,
   layoutStreams,
   walkLayoutTree,
@@ -27,6 +28,7 @@ export interface ClearPlace {
   layouts: Set<string>;
   prop: PropValue;
   name: string;
+  fullName: string;
   owner?: string;
   template?: ElementNode;
   limited: boolean;
@@ -200,7 +202,8 @@ export class ClearPlaces {
       kind,
       layouts: new Set<string>(),
       prop,
-      name: nameOf(node),
+      name: writtenName(node),
+      fullName: nameOf(node),
       ...(owner === undefined ? {} : { owner }),
       ...(template ? { template } : {}),
       limited: limitsLine(node),

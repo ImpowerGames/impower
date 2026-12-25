@@ -5,6 +5,7 @@ import type { ThemeVariables } from "../../../sparkle-style-transformer/src/type
 import { getCssTokenValue } from "../utils/getCssTokenValue";
 import type AnimationHold from "./AnimationHold";
 import { getMilliseconds } from "../utils/getMilliseconds";
+import { keepAnimation } from "../utils/keepAnimation";
 
 export interface AnimationInstance {
   element: Element;
@@ -283,6 +284,7 @@ export default class AnimationPlayer {
           instance.animation.startTime = document.timeline.currentTime;
           instance.animation.play();
         }
+        keepAnimation(instance.animation);
         await (this._hold
           ? this._hold.add(instance.animation)
           : instance.animation.finished);

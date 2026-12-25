@@ -86,6 +86,7 @@ import {
   CHOICE_START,
   DONE_HOLD,
   COUNT_TURNS,
+  COUNT_VISITED,
   ConstValue,
   JUMP_DECISION,
   JUMP_LUAU,
@@ -2683,7 +2684,7 @@ export class ProgramStory {
         );
         break;
       case Op.CountOf:
-        this.countOf((flags & COUNT_TURNS) !== 0);
+        this.countOf(flags);
         break;
       case Op.VisitIndex:
         state.PushEvaluationStack(
@@ -3343,18 +3344,24 @@ export class ProgramStory {
     this.Error(message);
   }
 
-  protected countOf(turns: boolean): void {
+  protected countOf(flags: number): void {
     const state = this._state;
+    const turns = (flags & COUNT_TURNS) !== 0;
+    const call = turns
+      ? "count.turns"
+      : flags & COUNT_VISITED
+        ? "count.visited"
+        : "count.visits";
     const target = state.PopEvaluationStack();
     if (!(target instanceof SymbolValue)) {
       const note =
         target instanceof IntValue
-          ? ". Did you accidentally pass a read count ('knot_name') instead of a target ('-> knot_name')?"
+          ? " Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"
           : "";
+      const saw =
+        target instanceof StringValue ? `the string '${target}'` : `${target}`;
       this.Error(
-        "TURNS_SINCE / READ_COUNT expected a divert target (knot, stitch, label name), but saw " +
-          target +
-          note,
+        `'${call}' expected a scene, branch or label, but saw ${saw}.${note}`,
       );
     }
     const symbol = this.symbolIn(target.ref);
@@ -3365,10 +3372,7 @@ export class ProgramStory {
     } else {
       count = turns ? -1 : 0;
       this.Warning(
-        "Failed to find container for " +
-          (turns ? "TURNS_SINCE" : "READ_COUNT") +
-          " lookup at " +
-          target.ref.label,
+        `'${call}' cannot find a scene, branch or label at '${target.ref.label}'.`,
       );
     }
     state.PushEvaluationStack(new IntValue(count));

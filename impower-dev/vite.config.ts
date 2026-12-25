@@ -36,7 +36,9 @@ import {
 } from "./src/build/themeColor.js";
 
 const indir = "src";
-const outdir = "out";
+const OUTDIR_FLAG = "--outdir=";
+const outdir =
+  process.argv.find((arg) => arg.startsWith(OUTDIR_FLAG))?.slice(OUTDIR_FLAG.length) || "out";
 
 const workersInDir = `${indir}/workers`;
 

@@ -1,6 +1,6 @@
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import type { RootLocals } from "../syntax/rootLocals";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
+import type { BodyLocals } from "../typecheck/bridge/readLuauAst";
 import type { InkDiagnostic } from "../types/diagnosticTypes";
 import type { FunctionBinding } from "./luau/functionBindings";
 import type { StatementMemoSession } from "./memo/StatementMemoSession";
@@ -9,7 +9,7 @@ import type { SparkleJoins } from "./sparkle/sparkleContinuations";
 import type { CompilationConfig } from "./types";
 
 export interface LoweringRead {
-  kind: "routing" | "unreachable" | "rootLocal" | "rootDeclaration" | "bindingPaths" | "declarationPosition";
+  kind: "routing" | "unreachable" | "bodyLocal" | "bodyDeclaration" | "bindingPaths" | "declarationPosition";
   value: string;
   node: string;
   from: number;
@@ -45,7 +45,7 @@ export interface LowerContext {
   scopeDepth?: number;
   blockDepth?: number;
   globalCallableNames?: Pick<ReadonlySet<string>, "has">;
-  rootLocals?: Pick<RootLocals, "answer" | "bindingPaths" | "declared">;
+  bodyLocals?: Pick<BodyLocals, "answer" | "bindingPaths" | "declared">;
   defineTypeNames?: Pick<ReadonlySet<string>, "has">;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
   layoutElementNames?: Pick<ReadonlySet<string>, "has">;

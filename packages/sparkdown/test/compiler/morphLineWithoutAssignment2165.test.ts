@@ -39,7 +39,7 @@ const missingInBlock = (key: string) =>
   `Nothing is set here, because the \`=\` after \`${key}\` is missing. Write \`${key} = …\`, or put \`,\` between two list entries.`;
 
 const NEEDS_TWO = "A morph needs at least two keyframes to move between.";
-const PLAIN_DELAY = "Timing values are numbers of seconds: write `delay = soon`.";
+const PLAIN_DELAY = "Timing values are numbers of seconds.";
 const EASING = "`easing` is a timing function, such as `\"ease-out\"` or `\"steps(3)\"`.";
 
 describe("a morph line without its `=` is reported on its own line (I-2165)", () => {
@@ -76,7 +76,7 @@ describe("a morph line without its `=` is reported on its own line (I-2165)", ()
       [3, "true", expect.any(String)],
     ]);
     expect(keyframes('state = "open"; rim 1; opacity = true')).toEqual([
-      [3, "rim 1", missing("rim")],
+      [3, "rim 1", "Nothing is set here, because `rim` has neither an `=` nor a `{ … }` after it."],
       [3, "true", expect.any(String)],
     ]);
   });

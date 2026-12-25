@@ -52,7 +52,8 @@ there is no custom asset-loader plugin.
 
 ## `build.ts` — the production targets
 
-`npm run build` runs, in order:
+`npm run build` runs, in order (`npm run build -- --outdir=<dir>` writes to `<dir>`
+instead of `out/`, a path relative to `impower-dev`):
 
 1. **`clean`** — wipe `out/`.
 2. **`copyPublic`** — copy `src/public` → `out/public` (fonts, icons, manifest).

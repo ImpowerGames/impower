@@ -1,4 +1,5 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
+import { writtenParam } from "@impower/sparkdown/src/compiler/syntax";
 import type { Binding } from "@impower/sparkdown/src/compiler/types";
 import type { CallRecord, Deps, HostFieldPath, ValueMap, Vm } from "@impower/sparkdown/src/vm";
 import { QuietReads } from "../utils/templatedScopes";
@@ -100,7 +101,7 @@ export class VmBindingRuntime {
     const unset = params.find((name) => ownEntry(env, name) == null);
     if (unset !== undefined && !this._passesNil) {
       if (this._port.vm().hasFunction(exprId)) {
-        this.fail(what, `\`${unset}\` has no value`);
+        this.fail(what, `\`${writtenParam(unset)}\` has no value`);
       }
       return undefined;
     }
