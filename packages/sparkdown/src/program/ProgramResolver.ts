@@ -53,7 +53,7 @@ import {
   ownNumberedNames,
 } from "./memoObjects";
 import { publishedStruct } from "../compiler/lower/define/publishedValues";
-import { fieldWritesUnder, ownFieldWrites, writesFieldIn } from "./fieldWrites";
+import { fieldWritesUnder, writesFieldIn } from "./fieldWrites";
 import { structDefinitionTable } from "./StructDefinition";
 import type { ProgramStoryTables } from "./ProgramRoot";
 import type { StructDefinition as RuntimeStructDefinition } from "./StructDefinition";
@@ -912,6 +912,9 @@ export class ProgramResolver {
       return storyValues;
     };
     for (const unit of units) {
+      const shape = shapes?.get(unit) ?? unit.record!.shape;
+      shape.fieldWrites = new Set(fieldWritesUnder(unit.members));
+      if (shapes) for (const written of shape.fieldWrites) shape.defs.set(written, ["field"]);
       for (const member of unit.members) {
         for (const obj of this.alongContent(member)) {
           for (const held of detachedGlobalsTableWrites(obj)) {
@@ -1267,10 +1270,6 @@ export class ProgramResolver {
       inFlow: boolean,
     ) => {
       let inner = context;
-      for (const written of ownFieldWrites(obj)) {
-        if (!shape.fieldWrites.has(written)) def(written, "field");
-        shape.fieldWrites.add(written);
-      }
       if (obj instanceof FlowBase) {
         inner = `${context}/${flowName(obj)}`;
         defFlow(obj, inner, ownerOf(unit));

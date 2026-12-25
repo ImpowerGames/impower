@@ -20,19 +20,20 @@ function definedKind(declaration: VariableAssignment): string | null {
   return isKind ? declaration.variableName : null;
 }
 
-function writtenTable(base: Expression): string | null {
+function writtenTable(base: Expression, write: ParsedObject): string | null {
   if (base instanceof DefineTableExpression) return definedKind(base.declaration);
-  return base instanceof VariableReference && base.path.length === 1 ? base.name : null;
+  const isName = base instanceof VariableReference && base.path.length === 1;
+  return isName && !write.story.BindsLocally(base.name, write) ? base.name : null;
 }
 
-export function ownFieldWrites(obj: ParsedObject): readonly string[] {
+function ownFieldWrites(obj: ParsedObject): readonly string[] {
   if (obj instanceof VariableAssignment) {
     const kind = definedKind(obj);
     return kind === null ? [] : definedFieldsOf(obj).map((field) => fieldKey(kind, field));
   }
   if (obj instanceof StorePropertyAssignment) {
     const { base, key } = obj.writtenTarget ?? { base: obj.baseExpression, key: obj.keyExpression };
-    const table = writtenTable(base);
+    const table = writtenTable(base, obj);
     if (table === null) return [];
     return [fieldKey(table, key instanceof StringExpression && key.isSingleString ? key.toString() : ANY_FIELD)];
   }

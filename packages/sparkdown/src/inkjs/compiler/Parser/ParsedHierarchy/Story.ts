@@ -407,16 +407,17 @@ export class Story extends FlowBase {
     if (assignment.isDeclaration) {
       return false;
     }
-    const bound =
-      assignment.boundLocally ??
-      this.IsBoundLocallyAt(assignment.variableName, assignment, (flow) => {
-        const around = asOrNull(ClosestFlowBase(flow), FlowBase) ?? this;
-        return sitesNaming(
-          flow,
-          functionSitesUnder(around).get(flow.identifier?.name ?? "") ?? [],
-        );
-      });
-    return !bound;
+    return !(assignment.boundLocally ?? this.BindsLocally(assignment.variableName, assignment));
+  }
+
+  public BindsLocally(name: string, node: ParsedObject): boolean {
+    return this.IsBoundLocallyAt(name, node, (flow) => {
+      const around = asOrNull(ClosestFlowBase(flow), FlowBase) ?? this;
+      return sitesNaming(
+        flow,
+        functionSitesUnder(around).get(flow.identifier?.name ?? "") ?? [],
+      );
+    });
   }
 
   /** The global `obj` writes: a plain assignment's name where it writes the

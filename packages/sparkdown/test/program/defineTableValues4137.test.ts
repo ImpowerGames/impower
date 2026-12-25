@@ -338,6 +338,58 @@ describe("a field a definition gains as the story plays", () => {
   });
 });
 
+describe("a write to a local or a parameter that has the name of a kind", () => {
+  const PRICED = ["define ware { price = 1 }", "define ware.other {", "  price = ware.stand", "}"];
+  const errorsIn = (lines: readonly string[]) =>
+    errorsOf(compileScript(script([...PRICED, ...lines, ...scene("it")])).program);
+  const REPORTED = [[2, "Cannot assign 'object' to 'number' property"]];
+
+  test.each([
+    ["a local", ["function set()", "  local ware = {}", "  ware.stand = 3", "end"]],
+    ["a parameter", ["function set(ware)", "  ware.stand = 3", "end"]],
+    ["a loop's variable", ["function set(all)", "  for _, ware in all do", "    ware.stand = 3", "  end", "end"]],
+    ["a local a closure captures", ["function set()", "  local ware = {}", "  local change = function()", "    ware.stand = 3", "  end", "  change()", "end"]],
+    ["a scene's local", ["scene shop", "  & local ware = {}", "  & ware.stand = 3", "end"]],
+  ])("is not a write of the kind's field: %s", (_name, lines) => {
+    expect(errorsIn(lines)).toEqual(REPORTED);
+  });
+
+  test.each([
+    ["beside a local that has closed", ["function set()", "  do", "    local ware = {}", "  end", "  ware.stand = 3", "end"]],
+    ["in a closure", ["function set()", "  local change = function()", "    ware.stand = 3", "  end", "  change()", "end"]],
+  ])("a write of the kind's field still counts: %s", (_name, lines) => {
+    expect(errorsIn(lines)).toEqual([]);
+  });
+
+  test.each([
+    ["a function's local", ["function set()", "  local first = 1", "  ware.stand = 3", "  return first", "end"], "  local first = 1", "  local ware = {}"],
+    ["a parameter", ["function set(first)", "  ware.stand = 3", "  return first", "end"], "set(first)", "set(ware)"],
+    ["a scene's local", ["scene shop", "  & local first = 1", "  & ware.stand = 3", "end"], "& local first = 1", "& local ware = {}"],
+  ])("follows an edit that makes and removes %s", (_name, lines, without, within) => {
+    const base = script([...PRICED, ...lines, ...scene("it")]);
+    const session = programCompiler({ [MAIN_URI]: base });
+    let text = base;
+    let version = 1;
+    const edit = (before: string, after: string) => {
+      const at = text.indexOf(before);
+      const line = text.slice(0, at).split("\n").length - 1;
+      const character = at - (text.lastIndexOf("\n", at - 1) + 1);
+      version += 1;
+      session.compiler.updateDocument({
+        textDocument: { uri: MAIN_URI, version },
+        contentChanges: [{ range: { start: { line, character }, end: { line, character: character + before.length } }, text: after }],
+      } as never);
+      text = text.replace(before, after);
+      const { program } = session.compile();
+      expect(programListing(program.chunks!)).toEqual(programListing(compileScript(text).program.chunks!));
+      return errorsOf(program).filter(([line]) => line === 2);
+    };
+    expect(errorsOf(session.compile().program).filter(([line]) => line === 2)).toEqual([]);
+    expect(edit(without, within)).toEqual(REPORTED);
+    expect(edit(within, without)).toEqual([]);
+  });
+});
+
 describe("a typed property set to a name of the script's own kind that nothing has", () => {
   const WARES = ["define ware { price = 1 }", "define ware.lamp { price = 5 }"];
   const errorsWith = (lines: string[]) =>
