@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { textOf } from "../luau-conformance/flowBodies";
-import { compileScript, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
+import { compileScript, errorsOf, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
 
@@ -19,6 +19,16 @@ describe("a local of an arm in braces, below the arm (I-4024)", () => {
     const belowIf = await unknown("if true then", "  & local a = 1", "  Shown {a}.", "end");
     expect(belowIf).toEqual(["1:18 Unknown global 'a'; consider assigning to it first"]);
     expect(await unknown("Shown {cycle | local a = 1 a | 2 end}.")).toEqual(belowIf);
+  });
+});
+
+describe("a `|` after an `until` condition (I-4024)", () => {
+  test.each([
+    ["that begins its line", ["repeat", "  Shown.", "until x | y"]],
+    ["on its loop's line", ["& repeat x = true until x | y"]],
+  ])("%s, outside an alternator, is an error and no text", (_name, loop) => {
+    const { program } = compileScript(textOf(["store x = true", "store y = true", ...scene([...loop, "After."])]));
+    expect(errorsOf(program).map(([, message]) => message)).toContain("Expected identifier when parsing expression, got '|'");
   });
 });
 

@@ -109,6 +109,8 @@ export function explicitRuleNames(name: string): string[] {
 export const nodeNameSet = (names: SparkdownNodeName[]): Set<string> =>
   new Set<string>(names.flatMap(explicitRuleNames));
 
+export const ATTRIBUTES = nodeNameSet(["LuauAttribute", "LuauAttributeList"]);
+
 export function isExplicitRuleName(actual: string | undefined | null, original: string): boolean {
   return actual != null && (actual === original || actual === explicitRuleName(original) || actual === narrativeRuleName(original));
 }

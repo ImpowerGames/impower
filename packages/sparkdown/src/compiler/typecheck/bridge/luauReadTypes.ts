@@ -1,6 +1,16 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { VALUE_EXPECTED_TOKENS } from "../../syntax/luauTreeHelpers";
-import { AstAttrType, AstExpr, AstStat, AstStatBlock, AstType, BinaryOp } from "../luau/Ast";
+import {
+  AstAttrType,
+  AstExpr,
+  AstStat,
+  AstStatBlock,
+  AstType,
+  BinaryOp,
+  type AstExprSparkdownConditionalAlternator,
+  type AstExprSparkdownSequentialAlternator,
+  type SparkdownAlternatorArm,
+} from "../luau/Ast";
 import { Position, type Location } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 
@@ -50,6 +60,16 @@ export interface AlternatorStatements extends AlternatorReading {
 }
 
 export type AlternatorPart = AlternatorValue | AlternatorStatements;
+
+export interface AlternatorArm extends SparkdownAlternatorArm {
+  nodes: AlternatorPart["nodes"];
+  parts: readonly AlternatorPart[];
+}
+
+export type AstExprAlternator = (AstExprSparkdownConditionalAlternator | AstExprSparkdownSequentialAlternator) & {
+  condition?: AlternatorValue;
+  arms: readonly AlternatorArm[];
+};
 
 export interface LuauAstUnit {
   kind: "file" | "prelude" | "flow" | "block";

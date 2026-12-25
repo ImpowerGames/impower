@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { ALTERNATOR_CANDIDATES, opensAlternator, STORY_CONDITIONAL_HEAD } from "../../syntax/alternators";
 import { isDefineMemberContent, loweredDefinePropertyOf, loweredDefineStatementOf } from "../../syntax/defineSyntax";
-import { COMMENT, explicitRuleNames, isExplicitRuleName, LUAU_NAME_SOURCE, NEUTRAL, REASSIGNMENT_NAMES, RESERVED } from "../../syntax/ruleNames";
+import { COMMENT, explicitRuleNames, findExplicitChild, isExplicitRuleName, LUAU_NAME_SOURCE, NEUTRAL, REASSIGNMENT_NAMES, RESERVED } from "../../syntax/ruleNames";
 import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
 import { isLuauDocument } from "../../syntax/parser";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
@@ -105,6 +105,14 @@ export function storyTextCodePath(): (node: SyntaxNodeLike) => boolean {
     interpolated = isExplicitRuleName(node.name, "LuauStoryTextInterpolation");
     return interpolated;
   };
+}
+
+const FUNCTION_NAMES = ["LuauFunctionDeclarationName", "LuauAccessPath"];
+
+export function isFunctionValue(node: SyntaxNodeLike): boolean {
+  if (!isExplicitRuleName(node.name, "LuauFunctionDefinition")) return false;
+  const content = findExplicitChild(node, `${node.name}_content`);
+  return !content || !FUNCTION_NAMES.some((name) => findExplicitChild(content, name));
 }
 
 export const LUAU_SCOPE_MODIFIERS = new Set(["local", "const"]);

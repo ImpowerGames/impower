@@ -45,23 +45,27 @@ import {
   AstStatSparkdownExplicit,
   AstStatWhile,
   visitAst,
+  type AstExpr,
   type AstNode,
   type AstStat,
-  type SparkdownAlternatorArm,
 } from "../../typecheck/luau/Ast";
-import { armParts, contentNodes, continuesValue } from "../../typecheck/bridge/alternatorParts";
 import {
   LUAU_STATEMENTS,
   enclosingAlternator,
   isLuauNodeName,
 } from "../../typecheck/bridge/LuauUnitNodes";
 import {
+  armParts,
+  contentNodes,
+  continuesValue,
+  isAlternatorExpr,
   nextLuauToken,
+  type AlternatorArm as ReadArm,
   type AlternatorPart,
   type AlternatorStatements,
   type AlternatorValue,
+  type AstExprAlternator,
 } from "../../typecheck/bridge/readLuauAst";
-import { isAlternatorExpr, type AstExprAlternator } from "../../typecheck/bridge/readAlternatorArms";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
@@ -416,7 +420,7 @@ function inArmScope(scoped: boolean, ctx: LowerContext, lowerBody: () => ParsedO
 }
 
 function valueArmBody(
-  arm: SparkdownAlternatorArm,
+  arm: ReadArm,
   ctx: LowerContext,
   mode: ValuedArms,
   unnamed: boolean,
@@ -456,7 +460,7 @@ const declaresLocal = (stat: AstStat): boolean =>
 
 const DIVERT_LITERALS = nodeNameSet(["LuauDivertTargetLiteral", "LuauEmptyDivert"]);
 
-function displayArmBody(arm: SparkdownAlternatorArm, ctx: LowerContext): ParsedObject[] {
+function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
   const diverts = new Set<SyntaxNode>();
   const body = inArmScope(arm.body.body.some(declaresLocal), ctx, () => {
     const out: ParsedObject[] = [];
@@ -468,7 +472,7 @@ function displayArmBody(arm: SparkdownAlternatorArm, ctx: LowerContext): ParsedO
         if (rest.length > 0) lowerStoryArmValue(rest, out, ctx);
       } else if (isStatements(part)) {
         out.push(...lowerArmStatements(part, ctx, true));
-      } else if (ARM_VALUES.has(part.nodes[part.nodes.length - 1]!.name) || ARM_VALUES.has(child.name)) {
+      } else if (isAlternatorExpr(part.expr) || ARM_VALUES.has(part.nodes[part.nodes.length - 1]!.name) || ARM_VALUES.has(child.name)) {
         const value = lowerAlternatorPartValue(part, ctx);
         if (!value) continue;
         value.outputWhenComplete = true;
@@ -580,7 +584,7 @@ function reportReadPart(part: AlternatorPart, ctx: LowerContext): void {
   reportReadingErrors(partSource(part, ctx).errors, nodes[0]!, ctx, scope);
 }
 
-function reportReadArm(arm: SparkdownAlternatorArm, ctx: LowerContext, diverts?: ReadonlySet<SyntaxNode>): void {
+function reportReadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<SyntaxNode>): void {
   const nodes = (arm.nodes as readonly SyntaxNode[]).filter((node) => !diverts?.has(node));
   if (nodes.some(containsUnreadToken)) {
     reportArmReading(nodes, ctx, true);
@@ -594,7 +598,8 @@ function reportReadArm(arm: SparkdownAlternatorArm, ctx: LowerContext, diverts?:
 }
 
 export function reportNestedAlternators(root: AstNode, ctx: LowerContext): void {
-  const report = (expr: AstExprAlternator) => {
+  const report = (expr: AstExpr) => {
+    if (!isAlternatorExpr(expr)) return true;
     reportAlternatorHead(expr, ctx);
     for (const arm of expr.arms) reportReadArm(arm, ctx);
     return false;

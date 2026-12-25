@@ -6,7 +6,6 @@
 // tree is built: a name that refers to a local is an `AstExprLocal` pointing
 // at its `AstLocal`, and any other name is an `AstExprGlobal`.
 
-import type { AlternatorPart, AlternatorValue } from "../bridge/luauReadTypes";
 import type { Location, Position } from "./Location";
 
 export class AstLocal {
@@ -939,10 +938,8 @@ export class AstExprSparkdownStoryText extends AstExpr {
 }
 
 export interface SparkdownAlternatorArm {
-  nodes: AlternatorPart["nodes"];
   body: AstStatBlock;
   value: AstExpr | undefined;
-  parts: readonly AlternatorPart[];
 }
 
 export class AstExprSparkdownConditionalAlternator extends AstExpr {
@@ -950,7 +947,7 @@ export class AstExprSparkdownConditionalAlternator extends AstExpr {
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public condition?: AlternatorValue,
+    public condition?: { expr: AstExpr },
     public arms: readonly SparkdownAlternatorArm[] = [],
   ) {
     super(location);

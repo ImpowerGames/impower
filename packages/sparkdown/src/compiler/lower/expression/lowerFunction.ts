@@ -597,7 +597,7 @@ export function lowerFunctionBody(
     hoisted,
     nested,
   } = inFunctionScopes(
-    [...(func.self ? [func.self] : []), ...func.args],
+    [...(func.self ? [func.self] : []), ...func.args, ...capturedNames.map((name) => ({ name }))],
     [...parameterNames(func), ...capturedNames],
     func.body,
     ctx,

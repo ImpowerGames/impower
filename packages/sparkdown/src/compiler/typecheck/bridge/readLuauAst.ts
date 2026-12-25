@@ -45,6 +45,8 @@ import {
 } from "./luauReadTypes";
 import { parseLoneExpressionOrError } from "./readLuauExpressions";
 
+export { armParts, contentNodes, continuesValue } from "./alternatorParts";
+export { isAlternatorExpr } from "./readAlternatorArms";
 export { LuauDocumentCache } from "./luauDocumentCache";
 export {
   LOCAL_BY_NAME,
@@ -57,9 +59,11 @@ export { readsNoTokens, skipComment } from "./luauLexUtils";
 export {
   ERROR_NAME,
   statementAt,
+  type AlternatorArm,
   type AlternatorPart,
   type AlternatorStatements,
   type AlternatorValue,
+  type AstExprAlternator,
   type LuauAstUnit,
   type LuauAstUnits,
   type LuauStatementSource,

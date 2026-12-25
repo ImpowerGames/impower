@@ -4,7 +4,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
 import type { DebugMetadata } from "../../diagnostics/DebugMetadata";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
-import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
+import { ERROR_NAME, isAlternatorExpr } from "../../typecheck/bridge/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
@@ -102,7 +102,6 @@ import {
 import { lowerFunctionExpression, reportReadingErrors, type ReadingErrorScope } from "./lowerFunction";
 import { lowerTable } from "./lowerTable";
 import { lowerAlternatorValue, soleLocalAlternators } from "../display/alternators";
-import { isAlternatorExpr } from "../../typecheck/bridge/readAlternatorArms";
 import { numberLiteralValue } from "../../syntax/literals";
 import { lowerStoryText } from "./lowerStoryText";
 import {
@@ -511,7 +510,7 @@ export function lowerNamePath(
   const dotted = identifiers.map((id) => id.name).join(".");
   const constVal = lookupStdLibConstant(dotted);
   if (constVal !== undefined) {
-    const hidingPaths = pathsHiding(names[0]!, ctx);
+    const hidingPaths = pathsHidingPath(names, ctx);
     if (hidingPaths !== "every") {
       const constant = lowerStdLibConstant(constVal);
       constant.library = new LibraryConstant(names.map((name) => name.name), hidingPaths === "some");
@@ -606,13 +605,16 @@ function pathsCallingLocal(
 ): BindingPaths {
   if (resolveCallableBinding(name, ctx) === "local") return "every";
   if (lookupGlobalStdLibBuiltin(name) === null) return "none";
-  return local && !listsLocal(local, ctx) ? "every" : pathsHidingStdLib(name, ctx, at);
+  return pathsHiding(name, at, ctx, local);
 }
 
-function pathsHiding({ name, location, local }: PathName, ctx: LowerContext): BindingPaths {
-  if (local && !listsLocal(local, ctx)) return "every";
-  return pathsHidingStdLib(name, ctx, offsetAt(location.begin, ctx));
+function pathsHiding(name: string, at: number, ctx: LowerContext, local?: AstLocal): BindingPaths {
+  const paths = pathsHidingStdLib(name, ctx, at);
+  return local && !listsLocal(local, ctx) ? "every" : paths;
 }
+
+const pathsHidingPath = ([first]: readonly PathName[], ctx: LowerContext): BindingPaths =>
+  pathsHiding(first!.name, offsetAt(first!.location.begin, ctx), ctx, first!.local);
 
 const STDLIB_NAMESPACES: ReadonlySet<string> = new Set(
   GRAMMAR_DEFINITION.variables.LUAU_STANDARD_LIB_CONSTANTS as string[],
@@ -634,7 +636,7 @@ function resolveStdlibMethodCall(
   const isNamespace = STDLIB_NAMESPACES.has(receiverName) || isStdLibNamespaceName(receiverName);
   const hidingPaths =
     builtin || isNamespace
-      ? pathsHiding(receiverNames![0]!, ctx)
+      ? pathsHidingPath(receiverNames!, ctx)
       : "none";
   if (isColonForm && (hidingPaths === "every" || (hidingPaths === "some" && !builtin))) {
     return { stdlibMember: null };

@@ -8,17 +8,14 @@ import {
   AstStatExpr,
   type AstExpr,
   type AstStat,
-  type SparkdownAlternatorArm,
 } from "../luau/Ast";
 import { armParts, armsOf, conditionNodesOf, type ArmNodes, type ArmPartNodes } from "./alternatorParts";
 import type { LuauParserState } from "./LuauParserState";
 import type { LuauTokenizer } from "./LuauTokenizer";
 import { sparkdownExpression } from "./luauLexUtils";
-import type { AlternatorPart, AlternatorValue, Token } from "./luauReadTypes";
+import type { AlternatorArm, AlternatorPart, AlternatorValue, AstExprAlternator, Token } from "./luauReadTypes";
 import { parseLoneExpressionOrError } from "./readLuauExpressions";
 import { parseOpenChunk } from "./readLuauStatements";
-
-export type AstExprAlternator = AstExprSparkdownConditionalAlternator | AstExprSparkdownSequentialAlternator;
 
 export function isAlternatorExpr(node: unknown): node is AstExprAlternator {
   return node instanceof AstExprSparkdownConditionalAlternator || node instanceof AstExprSparkdownSequentialAlternator;
@@ -36,7 +33,7 @@ export function readSparkdownExpression(p: LuauParserState, token: Token): AstEx
   return expr;
 }
 
-function readArm(p: LuauParserState, tokenizer: () => LuauTokenizer, { from, to, nodes }: ArmNodes): SparkdownAlternatorArm {
+function readArm(p: LuauParserState, tokenizer: () => LuauTokenizer, { from, to, nodes }: ArmNodes): AlternatorArm {
   const localsBegin = p.saveLocals();
   const parts = armParts(nodes, true)
     .filter((part) => part.nodes.length > 0)
@@ -59,10 +56,10 @@ function readValue(p: LuauParserState, tokenizer: LuauTokenizer, nodes: readonly
   return { kind: "value", nodes, expr: parseLoneExpressionOrError(inner), errors: inner.errors };
 }
 
-function readStatements(p: LuauParserState, tokenizer: LuauTokenizer, { nodes, condition }: ArmPartNodes): AlternatorPart {
+function readStatements(p: LuauParserState, tokenizer: LuauTokenizer, { nodes, ownOfLast }: ArmPartNodes): AlternatorPart {
   nodes.forEach((node, i) => {
     tokenizer.source = i;
-    if (i > 0 && condition) tokenizer.readCondition(node, condition);
+    if (ownOfLast && i === nodes.length - 1) tokenizer.readOwn(node, ownOfLast);
     else tokenizer.read(node);
   });
   tokenizer.source = -1;

@@ -5,7 +5,7 @@ import { findExplicitChild, isExplicitRuleName, luauNameAtStart, nodeNameSet } f
 import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
-import { isSparkdownExpression, LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
+import { isFunctionValue, isSparkdownExpression, LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
 import { findDescendant, isErrorNode, isNeutral, readsNoValueToken, type LineIndex } from "./luauLexUtils";
 import { BLOCK_CLOSERS, type Name, type ScopeListener, type Token } from "./luauReadTypes";
 import { parseChunk } from "./readLuauStatements";
@@ -34,7 +34,7 @@ export type ScopeEntry<P> =
   | BlockEntry<P>
   | ChooseEntry<P>
   | { kind: "arms"; to: number; entries: ScopeEntry<P>[] }
-  | { kind: "statement"; at: number; part: P };
+  | { kind: "statement"; at: number; part: P; to?: number };
 
 interface Span {
   from: number;
@@ -72,12 +72,6 @@ function firstWord(node: SyntaxNodeLike, text: string): string | undefined {
   let from = node.from;
   while (from < node.to && /\s/.test(text[from]!)) from++;
   return luauNameAtStart(text.slice(from, Math.min(node.to, from + 16)));
-}
-
-function isFunctionValue(node: SyntaxNodeLike): boolean {
-  if (!isExplicitRuleName(node.name, "LuauFunctionDefinition")) return false;
-  const content = findExplicitChild(node, `${node.name}_content`);
-  return !content || !findExplicitChild(content, "LuauFunctionDeclarationName");
 }
 
 function isOwnStatement(node: SyntaxNodeLike, text: string): boolean {
@@ -240,8 +234,14 @@ class StatementTokenizer<P> extends LuauTokenizer {
 class ArmTokenizer<P> extends StatementTokenizer<P> {
   protected override started = true;
 
-  override readCondition(until: SyntaxNodeLike): void {
-    this.read(until);
+  override readOwn(statement: SyntaxNodeLike, own: readonly SyntaxNodeLike[]): void {
+    if (!isExplicitRuleName(statement.name, "LuauUntilCondition")) {
+      super.readOwn(statement, own);
+      return;
+    }
+    this.read(statement);
+    const held = this.tokens[this.tokens.length - 1];
+    if (held?.kind === "statement" && held.node === statement) held.to = own[own.length - 1]!.to;
   }
 }
 
@@ -301,7 +301,8 @@ class ScopeRecorder<P> implements ScopeListener {
 
   held(token: Token): void {
     if (token.kind === "statement") {
-      this.add({ kind: "statement", at: this.placeOf(token), part: this.partOf(token) });
+      const endsEarly = token.to < token.node!.to;
+      this.add({ kind: "statement", at: this.placeOf(token), part: this.partOf(token), ...(endsEarly && { to: token.to - this.statement.from }) });
       return;
     }
     const scope = this.open[this.open.length - 1];

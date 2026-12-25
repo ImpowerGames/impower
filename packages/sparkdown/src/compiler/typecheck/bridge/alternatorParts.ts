@@ -7,9 +7,9 @@ import {
   headSeparator,
 } from "../../syntax/alternators";
 import { containerValueNodes, isTrivia } from "../../syntax/luauTreeHelpers";
-import { containsUnreadToken, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
-import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
-import { LUAU_STATEMENTS } from "./LuauUnitNodes";
+import { ATTRIBUTES, containsUnreadToken, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
+import { enclosingUnclosedIslandEnd, REPEAT_LOOPS } from "../../syntax/storyBlocks";
+import { isFunctionValue, LUAU_STATEMENTS } from "./LuauUnitNodes";
 
 const CONTINUATIONS = nodeNameSet([
   "LuauArithmeticOperation",
@@ -45,12 +45,12 @@ const BARE_ARGUMENTS = nodeNameSet([
   "LuauMultilineString",
 ]);
 
-const FUNCTION_NAMES = nodeNameSet(["LuauFunctionDeclarationName", "LuauAccessPath"]);
-
 const ARM_ASSIGNMENTS = nodeNameSet([
   "LuauAssignmentOperation",
   "LuauSparkdownAssignmentOperation",
 ]);
+
+const ASSIGNMENTS = nodeNameSet(["LuauReassignment"]);
 
 export function contentNodes(node: SyntaxNode): SyntaxNode[] {
   const children: SyntaxNode[] = [];
@@ -96,15 +96,10 @@ export function continuesValue(value: readonly SyntaxNode[], node: SyntaxNode): 
 export interface ArmPartNodes {
   statement: boolean;
   nodes: SyntaxNode[];
-  condition?: SyntaxNode[];
+  ownOfLast?: SyntaxNode[];
 }
 
-const isAttribute = (node: SyntaxNode): boolean => isExplicitRuleName(node.name, "LuauAttribute");
-
-function isFunctionValue(node: SyntaxNode): boolean {
-  if (!isExplicitRuleName(node.name, "LuauFunctionDefinition")) return false;
-  return !contentNodes(node).some(({ name }) => FUNCTION_NAMES.has(name));
-}
+const isAttribute = (node: SyntaxNode): boolean => ATTRIBUTES.has(node.name);
 
 function unwrapNamedFunction(node: SyntaxNode): SyntaxNode[] {
   if (!isExplicitRuleName(node.name, "LuauAttributedFunctionValue")) return [node];
@@ -131,8 +126,27 @@ function addUntil(repeat: ArmPartNodes, until: SyntaxNode, functionValues: boole
   if (containsUnreadToken(until)) return [];
   const [condition, ...after] = armParts(contentNodes(until), functionValues);
   if (!condition || condition.statement || after.length === 0) return [];
-  repeat.condition = condition.nodes;
+  repeat.ownOfLast = condition.nodes;
   return after;
+}
+
+function addAssignment(parts: ArmPartNodes[], node: SyntaxNode): void {
+  const part: ArmPartNodes = { statement: true, nodes: [node] };
+  parts.push(part);
+  const content = contentNodes(node);
+  let i = content.findIndex(({ name }) => ARM_ASSIGNMENTS.has(name));
+  if (i < 0 || containsUnreadToken(node)) return;
+  let value = contentNodes(content[i]!).filter(({ name }) => name !== "LuauAssignmentOperator");
+  while (++i < content.length) {
+    const next = content[i]!;
+    if (next.name === "LuauCommaSeparator") value = [];
+    else if (value.length === 0 || continuesValue(value, next)) value.push(next);
+    else break;
+  }
+  if (i === content.length) return;
+  const begin = node.getChild(`${node.name}_begin`);
+  part.ownOfLast = [...(begin ? [begin] : []), ...content.slice(0, i)];
+  parts.push(...armParts(content.slice(i), true));
 }
 
 export function armParts(nodes: readonly SyntaxNode[], functionValues = false): ArmPartNodes[] {
@@ -142,7 +156,7 @@ export function armParts(nodes: readonly SyntaxNode[], functionValues = false): 
     if (last && addToAttributes(last, node, functionValues)) continue;
     if (
       last?.nodes.length === 1 &&
-      isExplicitRuleName(last.nodes[0]!.name, "LuauRepeatLoop") &&
+      REPEAT_LOOPS.has(last.nodes[0]!.name) &&
       isExplicitRuleName(node.name, "LuauUntilCondition")
     ) {
       parts.push(...addUntil(last, node, functionValues));
@@ -150,6 +164,8 @@ export function armParts(nodes: readonly SyntaxNode[], functionValues = false): 
       parts.push({ statement: false, nodes: containerValueNodes(node) });
     } else if (functionValues && isFunctionValue(node)) {
       parts.push({ statement: false, nodes: [node] });
+    } else if (functionValues && ASSIGNMENTS.has(node.name)) {
+      addAssignment(parts, node);
     } else if (LUAU_STATEMENTS.has(node.name)) {
       parts.push({ statement: true, nodes: [node] });
     } else if (last && !last.statement && continuesValue(last.nodes, node)) {

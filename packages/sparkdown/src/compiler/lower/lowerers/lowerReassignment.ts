@@ -32,7 +32,7 @@ import {
   storeTarget,
   targetIdentifier,
 } from "../luau/propertyTargetAssignment";
-import { isAlternatorExpr } from "../../typecheck/bridge/readAlternatorArms";
+import { isAlternatorExpr } from "../../typecheck/bridge/readLuauAst";
 import { lowerAlternatorValue } from "../display/alternators";
 import { offsetAt } from "../luau/luauAst";
 import { publishesConst, reassignedConstName, reportReassignedConst } from "../luau/publishesConst";

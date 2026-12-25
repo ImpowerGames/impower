@@ -11,6 +11,7 @@ describe("an arm's statements are read as Luau reads them (I-4024)", () => {
     ["a value after a `repeat`'s condition on its line", ["return cycle | local n = 0 repeat n = n + 1 until n == 2 n + 1 end"], "3"],
     ["a call after a `repeat`'s condition on its line", ["return cycle | local n = 0 repeat n = n + 1 until n == 2 tostring(n) end"], "2"],
     ["a statement after a `repeat`'s condition on its line", ["return cycle | local n = 0 repeat n = n + 1 until n == 2 local m = n + 5 m end"], "7"],
+    ["a `repeat` whose condition ends its arm", ["return match 2 | 1 => local n = 0 repeat n = n + 1 until n == 2 | 2 => 3 end"], "3"],
     ["a condition that reads the loop's own local", ["return cycle | local n = 0 repeat local z = n n = n + 1 until z == 2 n end"], "3"],
     ["a function under one attribute", ["return cycle | @native function g() return 3 end type(g) end"], "function"],
     ["a function under two attributes", ["return cycle | @native @checked function g() return 3 end type(g) end"], "function"],

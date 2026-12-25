@@ -1,5 +1,4 @@
-import { isAlternatorExpr } from "../../typecheck/bridge/readAlternatorArms";
-import type { LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
+import { isAlternatorExpr, type LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
 import {
   AstExpr,
   AstExprIndexName,

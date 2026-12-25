@@ -392,7 +392,7 @@ function collect(
         if (entry.part.kind !== "statement") return;
         const next = entries[i + 1];
         const condition = next?.kind === "statement" && next.part.kind === "condition" ? next : undefined;
-        const end = condition && origin + condition.at + condition.part.length;
+        const end = condition && origin + (condition.to ?? condition.at + condition.part.length);
         collect(entry.part.entries, origin + entry.at, reach, found, false, end);
         return;
       }

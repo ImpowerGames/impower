@@ -184,8 +184,8 @@ export class LuauTokenizer {
     this.readChildren(node);
   }
 
-  readCondition(_until: SyntaxNodeLike, condition: readonly SyntaxNodeLike[]): void {
-    for (const node of condition) this.read(node);
+  readOwn(_statement: SyntaxNodeLike, own: readonly SyntaxNodeLike[]): void {
+    for (const node of own) this.read(node);
   }
 
   inputEnd(index: LineIndex): Position | undefined {
