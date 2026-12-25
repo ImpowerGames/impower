@@ -54,11 +54,10 @@ import {
   BLOCK_SEPARATORS,
   OPEN_MARK,
   type DefineProperty,
-  coerceScalarLiteral,
-  expressionToContextValue,
   fieldEndLine,
   isMapTable,
   nameExpression,
+  propertyContextValue,
   propertyExpression,
   propertyValuesOf,
   reportUnseparated,
@@ -302,7 +301,7 @@ function buildDefineContext(
       ...(parent ? { $extends: parent } : {}),
     };
     for (const prop of named) {
-      const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+      const value = propertyContextValue(prop, ctx);
       if (value !== undefined) setStructField(struct, prop.name, value);
     }
     return { [type]: { [name]: struct } };
@@ -311,7 +310,7 @@ function buildDefineContext(
   if (!type) return undefined;
   const struct: Record<string, unknown> = { $type: type, $name: "$default" };
   for (const prop of named) {
-    const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+    const value = propertyContextValue(prop, ctx);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
   if (type === "texteffect" && KEYFRAMES_KEY in struct) {
@@ -342,7 +341,7 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
   }
 }
 
-function reportAmendedValues(
+function reportInitialValues(
   definitions: readonly StructPropertyDefinition[],
   named: readonly DefineProperty[],
   ctx: LowerContext,
@@ -357,6 +356,35 @@ function reportAmendedValues(
       ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
     });
   });
+}
+
+function propertyDefinitions(
+  node: SyntaxNode,
+  kind: Identifier | null,
+  named: readonly DefineProperty[],
+  ctx: LowerContext,
+): StructPropertyDefinition[] {
+  const definitions = named.map(({ name, expr, value }) => {
+    const readsVarargs = !!value && varargsIn(value.expr).length > 0;
+    return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
+  });
+  if (!kind || amendKeywordNode(node)) reportInitialValues(definitions, named, ctx);
+  return definitions;
+}
+
+function structDefinition(
+  properties: StructPropertyDefinition[],
+  kind: Identifier | null,
+  name: Identifier,
+  parent: Identifier | null,
+): StructDefinition | null {
+  if (!kind) return null;
+  const definition = new StructDefinition(properties);
+  definition.name = name;
+  definition.type = kind;
+  definition.asParent = parent;
+  definition.identifier = name;
+  return definition;
 }
 
 export function lowerLuauDefine(
@@ -413,19 +441,8 @@ export function lowerLuauDefine(
     new StringExpression([new Text(parentIdentifier?.name ?? "")]),
   ]);
 
-  let structDef: StructDefinition | null = null;
-  if (kindIdentifier) {
-    const propertyDefs = named.map((p) => {
-      const readsVarargs = !!p.value && varargsIn(p.value.expr).length > 0;
-      return new StructPropertyDefinition(new Identifier(p.name), readsVarargs ? null : p.expr);
-    });
-    if (amendKeywordNode(nodeRef.node)) reportAmendedValues(propertyDefs, named, ctx);
-    structDef = new StructDefinition(propertyDefs);
-    structDef.name = nameIdentifier;
-    structDef.type = kindIdentifier;
-    structDef.asParent = parentIdentifier;
-    structDef.identifier = nameIdentifier;
-  }
+  const propertyDefs = propertyDefinitions(nodeRef.node, kindIdentifier, named, ctx);
+  const structDef = structDefinition(propertyDefs, kindIdentifier, nameIdentifier, parentIdentifier);
 
   const declaration = new VariableAssignment({
     variableIdentifier: nameIdentifier,
