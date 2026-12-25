@@ -35,6 +35,7 @@ import { getCodeLenses } from "./utils/providers/getCodeLenses";
 import { getColorPresentations } from "./utils/providers/getColorPresentations";
 import { getAnnotatedScripts } from "./utils/annotations/getAnnotatedScripts";
 import { getCompletions } from "./utils/providers/getCompletions";
+import { completionsWithTypes, typedCompletionSiteAt } from "./utils/providers/typedCompletions";
 import {
   resolveCompletion,
   type CompletionItemResolveData,
@@ -259,7 +260,7 @@ try {
     return result;
   });
 
-  connection.onCompletion((params) => {
+  connection.onCompletion(async (params) => {
     const uri = params.textDocument.uri;
     const document = workspace.document(uri);
     const tree = workspace.tree(uri);
@@ -284,7 +285,9 @@ try {
         }
       }
     }
-    return result;
+    const site =
+      document && tree && typedCompletionSiteAt(document, tree, document.offsetAt(params.position));
+    return completionsWithTypes(result, site, () => workspace.completionsAt(uri, params.position));
   });
 
   connection.onCompletionResolve(async (item) => {

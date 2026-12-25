@@ -14,6 +14,7 @@ import {
 import {
   ChangeDesc,
   ChangeSet,
+  ChangeSpec,
   EditorState,
   Extension,
   Text,
@@ -237,6 +238,7 @@ export const serverCompletionSource: CompletionSource = (context) => {
       if (!result) return null;
       const items = Array.isArray(result) ? result : result.items;
       const itemDefaults = Array.isArray(result) ? {} : result.itemDefaults;
+      const isIncomplete = !Array.isArray(result) && result.isIncomplete;
       items.sort((a, b) => {
         if (a.sortText != null && b.sortText != null) {
           const aSortText = a.sortText;
@@ -262,6 +264,7 @@ export const serverCompletionSource: CompletionSource = (context) => {
         serverCompletionOption(item, index, itemDefaults, validFor, plugin, {
           result: range,
           item: ranges[index] ?? range,
+          before: additionalChanges(item, state.doc),
         }),
       );
       const floor = Math.max(
@@ -270,7 +273,9 @@ export const serverCompletionSource: CompletionSource = (context) => {
       );
       const listResult = (end: number): CompletionResult => ({
         from: range.from,
-        validFor: keepsWord(state.sliceDoc(range.from, pos), triggerCharacters),
+        ...(isIncomplete
+          ? {}
+          : { validFor: keepsWord(state.sliceDoc(range.from, pos), triggerCharacters) }),
         options,
         commitCharacters: itemDefaults?.commitCharacters,
         map: (current, changes) =>
@@ -302,7 +307,18 @@ interface OffsetRange {
 interface CompletionRequestRange {
   result: OffsetRange;
   item: OffsetRange;
+  before?: ChangeSpec[];
 }
+
+const additionalChanges = (
+  item: lsp.CompletionItem,
+  doc: Text,
+): ChangeSpec[] | undefined =>
+  item.additionalTextEdits?.map(({ range, newText }) => ({
+    from: convertFromPosition(doc, range.start),
+    to: convertFromPosition(doc, range.end),
+    insert: newText,
+  }));
 
 function keepsRanges(floor: number, end: number, changes: ChangeDesc) {
   let kept = true;
@@ -366,7 +382,8 @@ export function serverCompletionOption(
       command: string;
     };
   } = {
-    label: item.label,
+    label: item.filterText ?? item.label,
+    ...(item.filterText ? { displayLabel: item.label } : {}),
     detail: item.labelDetails?.description,
     type: item.kind && kindToType[item.kind],
     boost: -index,
@@ -425,6 +442,12 @@ export function serverCompletionOption(
     from: number,
     to: number,
   ) => {
+    if (request?.before) {
+      const changes = view.state.changes(request.before);
+      view.dispatch({ changes, userEvent: "input.complete" });
+      from = changes.mapPos(from, 1);
+      to = changes.mapPos(to, 1);
+    }
     edit(view, completion, from, to);
     if (item.command?.command === "editor.action.triggerSuggest") {
       startCompletion(view);
@@ -494,7 +517,12 @@ export function completionChanges(
   if (!changes) {
     return null;
   }
-  return changes instanceof ChangeSet ? changes : state.changes(changes);
+  const inserted = changes instanceof ChangeSet ? changes : state.changes(changes);
+  if (!request?.before) {
+    return inserted;
+  }
+  const before = state.changes(request.before);
+  return before.compose(inserted.map(before));
 }
 
 export interface CompletionPreviewEvent {

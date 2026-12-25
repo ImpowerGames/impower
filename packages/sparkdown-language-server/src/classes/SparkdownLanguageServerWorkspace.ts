@@ -223,12 +223,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     uri: string,
     ask: (target: TypeQueryTarget) => Promise<TypeQueryResult<T>>,
   ): Promise<TypeQueryResult<T>> {
-    if (!this._documentVersions.has(uri)) {
+    const version = this._documentVersions.get(uri);
+    if (version === undefined) {
       return { status: "outdated" };
     }
     const program = (await this.currentProgram(uri)) ?? this.luauDocumentDiagnostics.get(uri)?.program;
-    const version = this._documentVersions.get(uri);
-    if (!program || version === undefined || program.scripts?.[uri] !== version) {
+    if (this._documentVersions.get(uri) !== version || program?.scripts?.[uri] !== version) {
       return { status: "outdated" };
     }
     try {

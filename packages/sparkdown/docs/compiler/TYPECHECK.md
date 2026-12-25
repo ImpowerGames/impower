@@ -88,7 +88,7 @@ A check that a newer one overtakes before it starts sends nothing, one overtaken
 
 ## Completions
 
-`ProgramTypeChecks.completionsAt` answers with the entries that Luau's own autocomplete gives at a position, from the last check of the document's current version (`compiler/completionsAt` in the worker, `completionsAt` in the language server's workspace). Nothing the editor shows uses it yet. Its status is one of four:
+`ProgramTypeChecks.completionsAt` answers with the entries that Luau's own autocomplete gives at a position, from the last check of the document's current version (`compiler/completionsAt` in the worker, `completionsAt` in the language server's workspace). Its status is one of four:
 
 - `ok`: the entries, and what the place takes (a statement, an expression, a type, a property, ...).
 - `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or no document of the program is type checked.
@@ -105,6 +105,16 @@ The entries differ from Luau's own at these places:
 - A cursor at the very end of a document, in a function or a block that is not closed, is inside it, so its locals are offered. Luau places it outside.
 - A place in a comment has the status `none`. Luau gives an empty list there, and after a `--!` at the start of a file the names of its directives (`strict`, `nocheck`, ...).
 - A story line after a call that is still open (`& f(x, ` and then `Hello.`) is read as the call's next argument, so no local is marked for the argument before it.
+
+### What the editor's list takes from it
+
+The language server builds its list without types first, then asks for the entries and joins the two (`utils/providers/typedCompletions.ts`). It asks in functions, stores, types, marked statements, the conditions of story blocks and `.luau` files. It does not ask in story lines, defines or layouts, where the checker has no answer.
+
+- Every name offered without types stays, and the checker's entry for it adds its type, its parentheses and its place in the order. Only where a table's key is written, and the checker knows the keys that fit, are the other names left out; and a type function's body leaves out the names of the code around it, which it cannot read.
+- The order is: what fits the expected type, functions whose result fits it, everything else, deprecated names, and members that the written operator (`.` or `:`) does not suit. It is the first character of an item's `sortText`.
+- The entries add types, a value's fields, the strings a type allows, and a new function for a callback. They add no names of variables, since the list has those, and no members of a standard library, since Luau's libraries have members that sparkdown's do not (`buffer.readu8`).
+- A method chosen after a dot is written with a colon.
+- `outdated` gives the list without types, marked incomplete, so that the editor asks again at the next letter. Any other status than `ok` leaves the list as it is.
 
 ## The TypeScript port's own reuse
 
