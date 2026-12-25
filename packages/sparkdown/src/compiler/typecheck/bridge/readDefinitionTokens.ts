@@ -190,7 +190,8 @@ class DefinitionTokens {
     const isPastValue = (node: SyntaxNodeLike) => this.index.position(node.from).ge(end);
     if (errors.length > 0) {
       const after = nodes.findIndex((node) => isPastValue(node) && !this.isBlank(node));
-      if (after < 1 || this.index.position(nodes[after]!.from).line === end.line) return undefined;
+      const isOnValueLine = after > 0 && this.index.position(nodes[after]!.from).line === end.line;
+      if (after < 1 || (isOnValueLine && nodes[after]!.name !== "LuauStrayCloser")) return undefined;
       return this.value(nodes.slice(0, after));
     }
     const first = this.out.tokens.length;
