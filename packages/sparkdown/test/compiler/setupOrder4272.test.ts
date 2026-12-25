@@ -153,6 +153,50 @@ end
     const text = `${add}${WARE}store box = { n = 0 }\nstore done = add(box, ware)\n${FIVE}`;
     expect(setUp({ [MAIN_URI]: text + SCENE }, ["done", "ware.price"])).toEqual([5, 5]);
   });
+
+  test.each([
+    [
+      "in a table beside one that changes what it is given",
+      "function price_of(t)\n  return t.price\nend\nfunction cut(t)\n  t.price = 0\n  return 0\nend\nstore helpers = { price_of = price_of, cut = cut }\n",
+      "helpers.price_of(ware)",
+      5,
+    ],
+    [
+      "that changes a copy",
+      "function cheaper(t)\n  local copy = table.clone(t)\n  copy.price = copy.price - 1\n  return copy.price\nend\n",
+      "cheaper(ware)",
+      4,
+    ],
+    [
+      "that changes the parts of a text",
+      'function title(t)\n  local words = string.split(t.name, " ")\n  words[2] = "torch"\n  return table.concat(words, " ")\nend\n',
+      "title(ware)",
+      "New torch",
+    ],
+    [
+      "that changes a table another function made",
+      'function parts(text)\n  return { text }\nend\nfunction title(t)\n  local words = parts(t.name)\n  words[1] = words[1] .. "!"\n  return words[1]\nend\n',
+      "title(ware)",
+      "New lamp!",
+    ],
+    [
+      "that sorts the values it is given",
+      "function low(...)\n  local values = table.pack(...)\n  table.sort(values)\n  return values[1]\nend\n",
+      "low(ware.price, 9)",
+      5,
+    ],
+    [
+      "that fills a list it was not given",
+      "function names(list, t)\n  local out = list or {}\n  table.insert(out, t.name)\n  return #out .. out[1]\nend\n",
+      "names(nil, ware)",
+      "1New lamp",
+    ],
+  ])("still reaches a function %s", (_name, functions, call, expected) => {
+    const named = 'define ware {\n  price = 1\n  name = "Old lamp"\n}\n';
+    const renamed = 'override ware {\n  price = 5\n  name = "New lamp"\n}\n';
+    const text = `${functions}${named}store s = ${call}\n${renamed}${SCENE}`;
+    expect(setUp({ [MAIN_URI]: text }, ["s", "ware.price", "ware.name"])).toEqual([expected, 5, "New lamp"]);
+  });
 });
 
 describe("a block whose own value changes something keeps its written place, as a definition does", () => {
