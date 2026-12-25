@@ -260,6 +260,20 @@ describe("a value that can be one of several kinds", { timeout: LIMIT }, () => {
       expect([value, await check(DEFINITIONS + TOOL + lines("function make()", ...body, `  return ${value}`, "end") + inFunction(`print(${read})`))]).toEqual([value, []]);
   });
 
+  test("is any value when a function gives a property of a definition", async () => {
+    const pack = lines("define pack.starter {", "  items = { 1 }", "}");
+    const change = "  item.sword.grip = new tool()";
+    const given: [string[], string][] = [
+      [["function make()", change, "  return item.sword.grip", "end"], "make().weight"],
+      [["function make()", change, "  local grip = item.sword.grip", "  return grip", "end"], "make().weight"],
+      [["function change()", change, "end", "function make()", "  return item.sword.grip", "end"], "make().weight"],
+      [["function make()", "  pack.starter.items[2] = new tool()", "  return pack.starter.items", "end"], "make()[2].weight"],
+      [["function make()", "  table.insert(pack.starter.items, new tool())", "  return pack.starter.items", "end"], "make()[2].weight"],
+    ];
+    for (const [functions, read] of given)
+      expect([functions, await check(DEFINITIONS + TOOL + pack + lines(...functions) + inFunction(`print(${read})`))]).toEqual([functions, []]);
+  });
+
   test("is followed from a function whose one return gives what `new` makes, a definition or a local that holds one", async () => {
     const weight = missing("weight", "item");
     const from = (...body: string[]) => check(DEFINITIONS + TOOL + lines("function make()", ...body, "end") + inFunction("print(make().weight)"));

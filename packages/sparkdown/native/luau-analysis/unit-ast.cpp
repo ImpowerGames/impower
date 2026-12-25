@@ -707,9 +707,7 @@ void KnownValues::store(AstLocal* local, const AstArray<AstExpr*>& values, std::
 }
 
 bool KnownValues::isDefinition(AstExprIndexName* path) const {
-    AstExpr* root = path;
-    while (auto index = root->as<AstExprIndexName>()) root = index->expr;
-    return root->is<AstExprGlobal>();
+    return path->expr->is<AstExprGlobal>();
 }
 
 bool KnownValues::isKnown(AstExpr* expr) const {
