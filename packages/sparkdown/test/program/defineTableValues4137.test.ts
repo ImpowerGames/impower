@@ -610,3 +610,25 @@ describe("a property with a type before its value", () => {
     expect(program.context!["hero"]!["$default"].plain).toEqual({ slot: SKY });
   });
 });
+
+describe("the line the script wrote for a value known only at run time", () => {
+  const linesOf = (...before: string[]) =>
+    compile([
+      ...before,
+      "define ware { price = 1 }",
+      "define ware.other { price = cfg.size }",
+      "define ware.lamp { price = math.pi }",
+      "define ware.shelf { price = 3 }",
+    ]).runtimeLines?.["ware"];
+
+  test("is kept for a global's field and for a library constant the script hides", () => {
+    expect(linesOf("store cfg = { size = 7 }", OWN_MATH)).toEqual({
+      other: { price: "price = cfg.size" },
+      lamp: { price: "price = math.pi" },
+    });
+  });
+
+  test("is not kept for a library constant nothing hides", () => {
+    expect(linesOf("store cfg = { size = 7 }")).toEqual({ other: { price: "price = cfg.size" } });
+  });
+});
