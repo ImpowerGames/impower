@@ -1,5 +1,6 @@
 import type { ProgramAddress } from "../compiler/types/programAddress";
 import type {
+  ScriptAlternator,
   ScriptBody,
   ScriptLoop,
   ScriptStructure,
@@ -26,6 +27,13 @@ export interface RouteOption {
   pinned?: true;
 }
 
+export interface ForcedArm {
+  script: number;
+  line: number;
+  head: string;
+  arm: number | "past";
+}
+
 export interface RouteDecision {
   kind: RouteDecisionKind;
   site: ProgramAddress;
@@ -39,7 +47,16 @@ export interface RouteDecision {
   verdict?: boolean;
   passes?: number;
   loop?: { script: number; line: number };
+  forcedArm?: ForcedArm;
 }
+
+export type AlternatorOf = (site: ProgramAddress) =>
+  | {
+      script: number;
+      key: string;
+      read: () => ScriptAlternator | undefined;
+    }
+  | undefined;
 
 export type LineOf = (
   address: ProgramAddress,
@@ -112,11 +129,73 @@ const formatChoiceDecision = (
   };
 };
 
+const forcedArmVisit = (
+  decisions: RoutePlan["decisions"],
+  index: number,
+  alternatorOf: AlternatorOf,
+): { last: number; arm: ForcedArm } | undefined => {
+  const forced = decisions[index] as ConditionOverride;
+  const alternator = alternatorOf(forced.site);
+  const source = alternator?.read();
+  if (!alternator || !source) {
+    return undefined;
+  }
+  const testAt = (i: number): ConditionOverride | undefined => {
+    const decision = decisions[i] as ConditionOverride;
+    return alternatorOf(decision.site)?.key === alternator.key
+      ? decision
+      : undefined;
+  };
+  let tested = 1;
+  let first = forced.site;
+  for (let i = index - 1; decisions[i]?.kind === "condition"; i -= 1) {
+    const test = testAt(i);
+    if (!test) {
+      continue;
+    }
+    if (test.value || test.site >= first) {
+      break;
+    }
+    first = test.site;
+    tested += 1;
+  }
+  let last = index;
+  let test = forced;
+  for (
+    let i = index + 1;
+    !test.value && decisions[i]?.kind === "condition";
+    i += 1
+  ) {
+    const next = testAt(i);
+    if (!next) {
+      continue;
+    }
+    if (next.site <= test.site) {
+      break;
+    }
+    test = next;
+    last = i;
+    tested += 1;
+  }
+  const arm = test.value ? tested : tested + 1;
+  const line = source.arms[arm - 1];
+  return {
+    last,
+    arm: {
+      script: alternator.script,
+      line: line ?? source.line,
+      head: source.head,
+      arm: line === undefined ? "past" : arm,
+    },
+  };
+};
+
 export const routeDecisions = (
   route: RoutePlan,
   lineOf: LineOf,
   structureOf?: StructureOf,
   pinned: PinnedOptions = NO_PINS,
+  alternatorOf?: AlternatorOf,
 ): RouteDecision[] => {
   const decisions: RouteDecision[] = [];
   const tracking: ChoiceTracking = {
@@ -125,6 +204,7 @@ export const routeDecisions = (
     offeredAt: new Map<ProgramAddress, Set<string>>(),
     menus: 0,
   };
+  let reported = -1;
   route.decisions.forEach((decision, index) => {
     if (decision.kind === "choice") {
       decisions.push(
@@ -132,11 +212,14 @@ export const routeDecisions = (
       );
       return;
     }
-    if (!decision.departs) {
+    if (!decision.departs || index <= reported) {
       return;
     }
+    const visit =
+      alternatorOf && forcedArmVisit(route.decisions, index, alternatorOf);
+    reported = visit?.last ?? index;
     const clipped = structureOf
-      ? clippedLoop(route, index, lineOf, structureOf)
+      ? clippedLoop(route, reported, lineOf, structureOf)
       : undefined;
     decisions.push(
       clipped === undefined
@@ -144,7 +227,9 @@ export const routeDecisions = (
             kind: "forced",
             site: decision.site,
             override: index,
-            verdict: decision.value,
+            ...(visit
+              ? { forcedArm: visit.arm }
+              : { verdict: decision.value }),
           }
         : {
             kind: "clipped",
