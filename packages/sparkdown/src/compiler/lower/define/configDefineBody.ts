@@ -20,13 +20,16 @@ import {
   isDefineMethodCall,
   isDefineStatementStart,
   parenKeyText,
+  propertyAnnotation,
   propertyKeyNode,
 } from "../../syntax/defineSyntax";
 import { writtenKeyNode } from "../../syntax/declarations";
+import { lastOpenNode, unvaluedAnnotation } from "../../syntax/definitionAnnotations";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import {
   containerValueNodes,
   findOwnDeclarationName,
+  lastSignificantLeaf,
   isSyntaxTrivia as isTrivia,
   lineTextSpan,
 } from "../../syntax/luauTreeHelpers";
@@ -75,8 +78,10 @@ import {
   reportCompoundAssignment,
   reportDefineProperty,
   reportDefineStatement,
+  reportAfterOpenMark,
   reportUnassignedBlockField,
   reportUnassignedBodyField,
+  reportUnvaluedProperty,
 } from "./defineProperties";
 import {
   BLOCK_SEPARATORS,
@@ -84,6 +89,7 @@ import {
   NOT_A_FIELD,
   constantBracketKey,
   fieldEndLine,
+  lacksValueAfterColon,
   modifiersOf,
   propertyValueNodes,
   propertyValuesOf,
@@ -133,6 +139,8 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
   unclosed(block: N): void;
   reading(errors: readonly LuauSyntaxError[], node: N): void;
   statement(node: N): N;
+  unvalued(node: N, path: readonly string[], key: string): boolean;
+  open(mark: N): SyntaxNodeLike;
   unassigned(start: N, field: UnassignedField<N>, path: readonly string[]): void;
   compound(node: N, operator: NodeOf<N>): void;
   property(node: N): ReportedProperty;
@@ -190,6 +198,8 @@ const recordingReports = (
   reading: (errors, node) => reportReadingErrors(errors, node, ctx, "expression"),
   statement: (node) =>
     reportDefineStatement(node, ctx, structureErrors, node.name === "LuauMethodDefinition"),
+  unvalued: (node, path, key) => reportUnvaluedProperty(node, ctx, configFieldForm(kind, path, key)),
+  open: (mark) => reportAfterOpenMark(mark, ctx),
   unassigned: (start, field, path) => {
     const form = configFieldForm(kind, path, ctx.read(field.name.from, field.name.to).trim());
     if (path.length === 0) reportUnassignedBodyField(start, field, ctx, structureErrors, true, form);
@@ -484,7 +494,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   let openLine: number | null = null;
   const checkSeparated = (node: SyntaxNodeLike) => {
     if (openLine !== ctx.lineNumber(node.from)) return;
-    reports?.unseparated(node as N);
+    if (!top || !lacksValueAfterColon(node)) reports?.unseparated(node as N);
     markMisread(fields);
   };
   let child: SyntaxNodeLike | null = content?.firstChild ?? null;
@@ -493,12 +503,13 @@ function readConfigMembers<N extends SyntaxNodeLike>(
       openLine = null;
     } else if (child.name === OPEN_MARK) {
       checkSeparated(child);
-      openLine = ctx.lineNumber(child.to);
+      child = reports?.open(child as N) ?? lastOpenNode(child);
+      openLine = fieldEndLine(child, ctx);
     } else if (child.name === "LuauPropertyDefinition") {
       checkSeparated(child);
       const end = readConfigProperty(reader, child, fields, path);
       if (end !== null) child = skipSiblingThrough(child, end);
-      openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
+      openLine = fieldEndLine(child, ctx);
     } else if (child.name === "LuauDefineBlock") {
       checkSeparated(child);
       const span = { from: child.from, to: child.to };
@@ -535,15 +546,24 @@ function readConfigMembers<N extends SyntaxNodeLike>(
 const holdsOpenMark = (content: SyntaxNodeLike | null): boolean =>
   !!content && findChildByName(content, OPEN_MARK) !== null;
 
-function wordsBeforeKey(propNode: SyntaxNodeLike): { declared?: SourceSpan; modifiersFrom?: number } {
+function wordsBeforeKey(propNode: SyntaxNodeLike): { declared?: SourceSpan; modifiersFrom?: number; typeTo?: number } {
   const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
   const declare = begin ? getDescendent("LuauDeclareModifier", begin) : null;
   const modifier = begin ? getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin) : null;
+  const annotation = propertyAnnotation(propNode);
+  const typeEnd = annotation && lastSignificantLeaf(annotation);
   return {
     ...(declare ? { declared: { from: declare.from, to: declare.to } } : {}),
     ...(modifier ? { modifiersFrom: modifier.from } : {}),
+    ...(typeEnd ? { typeTo: typeEnd.to } : {}),
   };
 }
+
+const pendingField = (propNode: SyntaxNodeLike, key: string, keySpan: SourceSpan, to: number): ConfigField => {
+  const words = wordsBeforeKey(propNode);
+  const last = words.typeTo === undefined ? null : lastSignificantLeaf(propNode);
+  return { kind: "pending", key, keySpan, ...words, line: { from: keySpan.from, to: last?.to ?? to } };
+};
 
 function readBlockAssignedProperty<N extends SyntaxNodeLike>(
   reader: ConfigBodyReaderState<N>,
@@ -593,13 +613,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
   if (!parts) return readEnd;
   const reading = parts.reading;
   if (!reading) {
-    fields.push({
-      kind: "pending",
-      key: parts.key.name,
-      keySpan,
-      ...wordsBeforeKey(propNode),
-      line: { from: keySpan.from, to: propNode.to },
-    });
+    fields.push(pendingField(propNode, parts.key.name, keySpan, propNode.to));
     return readEnd;
   }
   const readTo = rangeOf(reading.expr.location, reader.ctx).to;
@@ -618,6 +632,19 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
     if (!lowerExpression(reading.expr, reading.source, lowering)) dropped.add(field);
   });
   return readTo;
+}
+
+function readStoredField<N extends SyntaxNodeLike>(
+  { ctx, reports, storesValues }: ConfigBodyReaderState<N>,
+  propNode: SyntaxNodeLike,
+): number | null {
+  const { scope, access } = modifiersOf(propNode, ctx);
+  const modifier = [scope, access].find((word) => STORED_MODIFIERS.has(word));
+  if (!modifier || storesValues) return null;
+  const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
+  const at = (begin && getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin)) ?? propNode;
+  reports?.at(storedFieldError(reports.kind, modifier), at.from, at.to);
+  return propertyEnd(propNode, propertyValueNodes(propNode, ctx));
 }
 
 function readCompoundProperty<N extends SyntaxNodeLike>(
@@ -646,24 +673,20 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   path: readonly string[],
 ): number | null {
   const { ctx, reports } = reader;
-  const { scope, access } = modifiersOf(propNode, ctx);
-  const modifier = [scope, access].find((word) => STORED_MODIFIERS.has(word));
-  if (modifier && !reader.storesValues) {
-    const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
-    const word = begin
-      ? (getDescendent(["LuauScopeModifier", "LuauAccessModifier"], begin) ?? null)
-      : null;
-    const at = word ?? propNode;
-    reports?.at(storedFieldError(reports.kind, modifier), at.from, at.to);
-    return propertyEnd(propNode, propertyValueNodes(propNode, ctx));
+  const keyNode = writtenKeyNode(propNode) ?? propNode;
+  const keySpan = { from: keyNode.from, to: keyNode.to };
+  const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
+  if (reports ? reports.unvalued(propNode as N, path, key ?? "") : unvaluedAnnotation(propNode)) {
+    if (key !== null) fields.push(pendingField(propNode, key, keySpan, propNode.to));
+    return propNode.to;
   }
+  const storedTo = readStoredField(reader, propNode);
+  if (storedTo !== null) return storedTo;
   const content = findChildByName(propNode, "LuauPropertyDefinition_content");
   const blockAssignment = content ? findChildByName(content, "LuauDefineBlockAssignment") : null;
   if (blockAssignment) {
     return readBlockAssignedProperty(reader, propNode, blockAssignment, fields, path);
   }
-  const keyNode = writtenKeyNode(propNode) ?? propNode;
-  const keySpan = { from: keyNode.from, to: keyNode.to };
   const compoundEnd = readCompoundProperty(reader, propNode, keyNode, fields);
   if (compoundEnd !== null) return compoundEnd;
   if (reports) {
@@ -672,16 +695,9 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   const { consumed, reading: whole } = propertyValueNodes(propNode, ctx);
   const reading = consumed.length > 0 ? (whole ?? readExpressionAst(consumed, ctx)) : null;
   const end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
-  const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
   const expr = reading?.expr ?? null;
   if (key !== null && !expr) {
-    fields.push({
-      kind: "pending",
-      key,
-      keySpan,
-      ...wordsBeforeKey(propNode),
-      line: { from: keySpan.from, to: Math.max(end, propNode.to) },
-    });
+    fields.push(pendingField(propNode, key, keySpan, Math.max(end, propNode.to)));
   }
   if (key === null || !expr) return end;
   fields.push({

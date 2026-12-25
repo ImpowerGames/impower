@@ -73,6 +73,7 @@ export class LuauTokenizer {
   luauThroughout = false;
   hyphenatedNamesWhole = false;
   wholePastCut?: { token: Token; cut: number };
+  readDefinition?: (define: SyntaxNodeLike) => readonly Token[];
   private closedBefore?: { at: number; owned: ReadonlySet<string> };
   private headerOnlyLoopEnd?: number;
   protected lexedTo = -1;
@@ -389,7 +390,15 @@ export class LuauTokenizer {
   private readLuauLeafOrStructure(node: SyntaxNodeLike, from: number, to: number): boolean {
     const name = node.name;
     if (endsStatementBefore(name, this.tokens[this.tokens.length - 1]?.text)) this.statementBreak(from, to);
-    if (SPARKDOWN_ONLY.has(name)) return true;
+    if (SPARKDOWN_ONLY.has(name)) {
+      if (name === "LuauDefine" && this.readDefinition) {
+        for (const token of this.readDefinition(node)) {
+          token.source = this.source;
+          this.tokens.push(token);
+        }
+      }
+      return true;
+    }
     if (name === "LuauScopeModifier") {
       this.readLuauScopeModifier(node, from, to);
       return true;
