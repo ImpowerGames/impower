@@ -76,6 +76,8 @@ describe("the braces of a double-quoted string on a code line", { timeout: LIMIT
 
   test("report a name nothing declares once", async () => {
     expect(await found('& print("it is {nowhere}")')).toEqual(["18 nowhere unresolved-variable: Cannot find variable named `nowhere`"]);
+    expect(await found('& print("it is {{nowhere}}")')).toEqual(["19 nowhere UnknownSymbol: Unknown global 'nowhere'; consider assigning to it first"]);
+    expect(await found("& print(`it is {{nowhere}}`)")).toEqual(["19 nowhere UnknownSymbol: Unknown global 'nowhere'; consider assigning to it first"]);
   });
 
   test("give no warning on values a string takes", async () => {
