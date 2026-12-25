@@ -214,7 +214,7 @@ export class BodyLocals {
     let end = at;
     for (const { slot, from, to } of this.index.loops) {
       const start = this.startOf(slot);
-      if (after < start + from && start + from <= at && at < start + to) end = Math.max(end, start + to);
+      if (after < start + from && start + from <= at) end = Math.max(end, start + to);
     }
     return end;
   }
