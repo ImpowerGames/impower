@@ -5,9 +5,24 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bundleBench, count, value } from "./benchLauncher.mjs";
+import { ANALYSIS_WORKER, bundleBench, count, TYPE_CHECK_FIGURES, value } from "./benchLauncher.mjs";
 import { imageOptions, tokenAround } from "./preview-bench.mjs";
 import { writePreviewFixture } from "./preview-fixture.mjs";
+
+export const USAGE = [
+  "node scripts/bench/language-server-bench.mjs (--project <dir> --line <N> --word <text> | --fixture)",
+  "  --file <path>         the script to edit, inside the project (default main.sd)",
+  "  --options <a,b,...>   what each sample puts in place of the word, in turn",
+  "  --samples <K>         measured edits (default 12)",
+  "  --warmup <W>          discarded edits first (default 4)",
+  "  --json <file>         also write the report with every sample",
+  "",
+  "wall clock and process CPU:",
+  "  compile               from handing over the edit (updateDocument) to compile() returning, without the type check",
+  "  transport encode      encoding the program for the language server",
+  "  together              both: how long an edit keeps the compiler's thread busy before its type check",
+  ...TYPE_CHECK_FIGURES,
+].join("\n");
 
 export function projectFile(file) {
   const rel = file.split("\\").join("/").replace(/^\.\//, "");
@@ -71,6 +86,7 @@ function listFiles(dir, out = []) {
 }
 
 async function main(args) {
+  if (args.includes("--help")) return console.log(USAGE);
   const options = parseLanguageServerBenchArgs(args);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-language-server-bench-"));
   try {
@@ -92,7 +108,7 @@ async function main(args) {
     if (!replacements.length) throw new Error(`no image file starts with ${around.prefix}: pass --options`);
     const script = await bundleBench("languageServerBench.ts", scratch, null);
     const json = options.json ? path.resolve(options.json) : undefined;
-    const config = { project, file: options.file, line, word, options: replacements, samples: options.samples, warmup: options.warmup, json };
+    const config = { project, file: options.file, line, word, options: replacements, samples: options.samples, warmup: options.warmup, json, analysisWorker: ANALYSIS_WORKER };
     const run = spawnSync(process.execPath, ["--max-old-space-size=4096", script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true });
     process.exitCode = run.status === 0 ? 0 : 1;
   } finally {

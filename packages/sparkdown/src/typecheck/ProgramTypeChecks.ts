@@ -21,9 +21,17 @@ import {
 
 export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
 
+interface HostTiming {
+  waitMs: number;
+  inputsMs: number;
+  openMs: number;
+}
+
+export interface TypeCheckStats extends AnalysisStats, HostTiming {}
+
 export type TypeCheckOutcome =
-  | { status: "checked"; diagnostics: Record<string, SparkDiagnostic[]>; stats?: AnalysisStats }
-  | { status: "unavailable"; message: string; diagnostics: Record<string, SparkDiagnostic[]>; stats?: AnalysisStats }
+  | { status: "checked"; diagnostics: Record<string, SparkDiagnostic[]>; stats?: TypeCheckStats }
+  | { status: "unavailable"; message: string; diagnostics: Record<string, SparkDiagnostic[]>; stats?: TypeCheckStats }
   | { status: "superseded" };
 
 export interface ProgramTypeChecksOptions {
@@ -63,7 +71,7 @@ function inputsOf({ documents, globalNames, definitions }: TypeCheckRequest): st
   ]);
 }
 
-function unavailable(program: string, reason: string, stats?: AnalysisStats): TypeCheckOutcome {
+function unavailable(program: string, reason: string, stats?: TypeCheckStats): TypeCheckOutcome {
   const message = `Types could not be checked, because ${reason}`;
   const start = { line: 0, character: 0 };
   return {
@@ -148,10 +156,16 @@ export class ProgramTypeChecks {
 
   private async run(session: ProgramSession, request: TypeCheckRequest, ticket: number): Promise<TypeCheckOutcome> {
     const overtaken = () => session.closed.signal.aborted || ticket !== session.ticket;
+    const asked = performance.now();
     await new Promise((resolve) => setTimeout(resolve, 0));
+    const waitMs = performance.now() - asked;
     if (overtaken()) return SUPERSEDED;
     if (!asksForTypes(request)) return { status: "checked", diagnostics: {} };
-    if (session.stopped?.inputs === inputsOf(request)) return session.stopped.outcome;
+    const reading = performance.now();
+    const inputs = inputsOf(request);
+    const opening = performance.now();
+    const inputsMs = opening - reading;
+    if (session.stopped?.inputs === inputs) return session.stopped.outcome;
     let analysis: SparkdownAnalysis | undefined;
     try {
       analysis = await this.opened(session, overtaken);
@@ -159,6 +173,7 @@ export class ProgramTypeChecks {
       return overtaken() ? SUPERSEDED : unavailable(session.program, `the type checker did not load: ${messageOf(error)}`);
     }
     if (!analysis || overtaken()) return SUPERSEDED;
+    const openMs = performance.now() - opening;
     try {
       const limits = { deadlineMs: this.checkDeadlineMs, signal: session.closed.signal };
       let result = await analysis.check(request.documents, request.globalNames, limits, request.definitions);
@@ -168,7 +183,7 @@ export class ProgramTypeChecks {
         if (reset.status !== "ok") return unavailable(session.program, this.reasonFor(reset.status, reset.message));
         result = await analysis.check(request.documents, request.globalNames, limits, request.definitions);
       }
-      return overtaken() ? SUPERSEDED : this.outcomeOf(session, request, result);
+      return overtaken() ? SUPERSEDED : this.outcomeOf(session, request, result, { waitMs, inputsMs, openMs });
     } catch (error) {
       if (overtaken()) return SUPERSEDED;
       return unavailable(session.program, `the type checker failed: ${messageOf(error)}`);
@@ -207,8 +222,9 @@ export class ProgramTypeChecks {
     return `the type checker failed${message ? `: ${message}` : ""}`;
   }
 
-  private outcomeOf(session: ProgramSession, request: TypeCheckRequest, result: SparkdownAnalysisResult): TypeCheckOutcome {
-    const { status, message, documents, stats } = result;
+  private outcomeOf(session: ProgramSession, request: TypeCheckRequest, result: SparkdownAnalysisResult, host: HostTiming): TypeCheckOutcome {
+    const { status, message, documents } = result;
+    const stats: TypeCheckStats = { ...result.stats, ...host };
     if (status === "superseded") return SUPERSEDED;
     if (status === "ok") {
       session.stopped = undefined;
