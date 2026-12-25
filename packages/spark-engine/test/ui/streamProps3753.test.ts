@@ -3,6 +3,7 @@ import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { SPEAKER_TARGETS } from "../../src/game/core/classes/presenters/InteractiveFictionPresenter";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
@@ -203,7 +204,7 @@ ${story(phone(""), "RAFFLES: one\nRAFFLES: two")}`,
       return {
         stack: attribute(mount.element.id, "data-stream-stack"),
         above: mount.entries.map((view: any) =>
-          ui.collectNodes(view.group).some((root: any) => attribute(root.id, "data-stream-reserved") != null),
+          collectNodes(view.group).some((root: any) => attribute(root.id, "data-stream-reserved") != null),
         ),
       };
     };

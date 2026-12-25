@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
@@ -104,8 +105,8 @@ const page = (h: Harness) => {
   const mount = ui.streams._mounted.get("phone/0")?.[0];
   return mount?.entries?.map((view: any, index: number) => ({
     text: ui.streams.entries("phone")[index]?.text.dialogue?.map((e: any) => e.text).join(""),
-    id: ui.collectNodes(view.group)[0]?.id,
-    bubble: ui.collectNodes(view.group)[0]?.children[0]?.id,
+    id: collectNodes(view.group)[0]?.id,
+    bubble: collectNodes(view.group)[0]?.children[0]?.id,
     reserved: Boolean(view.reserved),
     carried: Boolean(view.carried),
   }));

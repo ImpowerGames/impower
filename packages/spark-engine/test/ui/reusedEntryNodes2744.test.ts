@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const SOURCE = `define character.raffles {
@@ -73,7 +74,7 @@ const bubbleIds = (h: Harness): string[] => {
   const ui: any = h.game.module.ui;
   const mount = ui.streams._mounted.get("phone/0")?.[0];
   return (mount?.entries ?? []).flatMap((view: any) =>
-    ui.collectNodes(view.group).map((el: any) => el.id),
+    collectNodes(view.group).map((el: any) => el.id),
   );
 };
 
