@@ -81,4 +81,30 @@ describe("an incremental compile of a library call in a block (I-1468)", () => {
     expect(session.text).toContain(from);
     expect(programListing(session.edit(before, after))).toEqual(cold(text));
   });
+
+  const FLOWS: [name: string, open: string[], close: string[]][] = [
+    ["a scene", ["scene start"], ["end"]],
+    ["a branch", ["scene start", "  -> later", "  branch later"], ["  end", "end"]],
+  ];
+  const far = (name: string) => Array.from({ length: 6 }, (_, line) => `    ${name} ${line}.`);
+  const DISTANT: [name: string, find: string, replacement: string][] = [
+    ["a label", "    Mark.\n", "    label here\n"],
+    ["a label in a block", "      Deep.\n", "      label here\n"],
+    ["another local", `    ${MATH}\n`, "    local other = 1\n"],
+  ];
+  const DISTANT_EDITS = FLOWS.flatMap(([flow, open, close]) =>
+    DISTANT.map(([edit, find, replacement]) => ({ flow, open, close, edit, find, replacement })),
+  );
+
+  test.for(DISTANT_EDITS)(
+    "lowers a call again when $edit comes and goes many lines above it, in $flow",
+    ({ open, close, find, replacement }) => {
+      const text = script([...open, `    ${MATH}`, ...far("Above"), "    Mark.", "    do", "      Deep.", "    end", ...far("Below"), `    ${READ}`, ...close]);
+      const cold = [text.replace(find, replacement), text].map((source) => programListing(compileScript(source).program.chunks!));
+      const session = programSession(text);
+      const edited = [programListing(session.edit(find, replacement)), programListing(session.edit(replacement, find))];
+      expect(edited).toEqual(cold);
+      expect(cold[0]).not.toEqual(cold[1]);
+    },
+  );
 });
