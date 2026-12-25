@@ -9,6 +9,7 @@ export interface LuauSyntaxError {
   message: string;
   sparkdown?: true;
   missingDo?: { loop: number; from: number; to: number };
+  missingAttributedFunction?: true;
   pastChunkEnd?: Location;
   malformed?: MalformedConstruct;
   unread?: true;
