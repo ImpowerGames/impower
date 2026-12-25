@@ -105,6 +105,16 @@ describe("a later assignment is checked against the annotation", () => {
       [mismatch("1:6-9", "number", "string"), mismatch("5:6-7", "string", "number")],
     ],
     [
+      "in one function above two stores, the first reading the later constant",
+      `function f()\n  a = 5\n  b = "y"\nend\nconst one = 1\nconst two = "x"\nstore a: typeof(two) = "x"\nstore b: typeof(one) = 1\n${scene()}`,
+      [mismatch("1:6-7", "string", "number"), mismatch("2:6-9", "number", "string")],
+    ],
+    [
+      "in a table's function above, when the annotation reads an annotated store",
+      `const t = {}\nfunction t.go()\n  a = "y"\nend\nstore b: number = 1\nstore a: typeof(b) = 1\n${scene()}`,
+      [mismatch("2:6-9", "number", "string")],
+    ],
+    [
       "in a function the constant's value calls, where the store is any",
       `function f(): number\n  a = "y"\n  return 1\nend\nconst base = f()\nstore a: typeof(base) = "x"\nfunction g(): string\n  return a\nend\n${scene()}`,
       [badValue(5)],
