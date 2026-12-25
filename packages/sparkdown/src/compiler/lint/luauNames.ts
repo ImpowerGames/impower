@@ -329,8 +329,6 @@ function visitStatementOrExpr(state: RootWalkState, visitor: { visit(node: AstNo
     return false;
   } else if (node instanceof AstExprLocal || node instanceof AstExprGlobal) {
     recordReference(state, node, "read");
-  } else if (node instanceof AstExprSparkdownNew && node.definition) {
-    visitAst(node.definition, visitor);
   }
   return true;
 }
@@ -366,6 +364,7 @@ function walkNameRoot(state: RootWalkState): void {
         visitFunctionExpr(state, visitor, node);
         return false;
       }
+      if (node instanceof AstExprSparkdownNew && node.definition) visitAst(node.definition, visitor);
       if (isNameHolder(node)) recordHolder(state, node);
       return visitStatementOrExpr(state, visitor, node);
     },
