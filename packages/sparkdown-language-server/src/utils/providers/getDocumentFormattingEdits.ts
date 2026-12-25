@@ -82,19 +82,26 @@ function shouldInsertSpaceBetween(
 ): boolean {
   if (prevChar === " " || prevChar === "\t") return false;
   if (nextChar === " " || nextChar === "\t") return false;
+  if (prevChar === "|" && nextChar === ":") return true;
   if (NO_SPACE_BEFORE.has(nextChar)) return false;
   if (NO_SPACE_AFTER.has(prevChar)) return false;
   if (CALL_LIKE_OPENERS.has(nextChar) && isWordChar(prevChar)) return false;
   return true;
 }
 
-const INDENTING_BLOCKS = nodeNameSet([
+const DISPLAY_BLOCK_NAMES = [
   "BlockTitle",
   "BlockHeading",
   "BlockTransitional",
   "BlockWrite",
   "BlockDialogue",
   "BlockAction",
+] as const;
+
+const DISPLAY_BLOCKS = nodeNameSet(DISPLAY_BLOCK_NAMES);
+
+const INDENTING_BLOCKS = nodeNameSet([
+  ...DISPLAY_BLOCK_NAMES,
   "LuauFunctionDefinition",
   "LuauFunctionTypeDeclaration",
   "LuauSparkdownRepeatLoop",
@@ -451,7 +458,10 @@ function standsInArm(
   const line = stack[i];
   if (!line || line.name === "LuauAlternatorSeparator") return false;
   for (let before = line.node.prevSibling; before; before = before.prevSibling) {
-    if (before.name === "LuauAlternatorSeparator") return true;
+    if (before.name === "LuauAlternatorSeparator") {
+      const opened = before.nextSibling;
+      return !opened || opened.from === line.from || !DISPLAY_BLOCKS.has(opened.name);
+    }
   }
   return false;
 }
