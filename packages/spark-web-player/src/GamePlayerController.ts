@@ -83,10 +83,7 @@ import { GameHitBreakpointMessage } from "@impower/spark-engine/src/game/core/cl
 import { GamePlayedBeatMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePlayedBeatMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
 import { GameAspectRatioLockedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAspectRatioLockedMessage";
-import {
-  GameResizedMessage,
-  type GameResizedParams,
-} from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
+import { GameResizedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
 import { GameRolledMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameRolledMessage";
 import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
 import { GameStartedThreadMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedThreadMessage";
@@ -102,7 +99,6 @@ import { PauseGameMessage } from "@impower/spark-engine/src/game/core/classes/me
 import {
   ResizeGameMessage,
   type GameAspectRatio,
-  type GameFit,
 } from "@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage";
 import { PlayBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/PlayBeatMessage";
 import { SetAutoPlayBeatsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetAutoPlayBeatsMessage";
@@ -110,9 +106,7 @@ import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocol
 import { SkipBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage";
 import {
   clearPlayerBarExecution,
-  COMMON_ASPECT_RATIOS,
   initialPlayerBarState,
-  matchAspectRatio,
   playerStatuses,
   reducePlayerBar,
   relativeScriptPath,
@@ -217,6 +211,7 @@ import {
   type StartingValuesFields,
 } from "./route/startingValuesFields";
 import type { StartingValuesEvents } from "./route/StartingValuesViews";
+import { GameFrame } from "./GameFrame";
 import type { AspectRatioChoice } from "./components/PlayerBar/aspectRatioChoices";
 import { SavesController } from "./saves/SavesController";
 import { renderSavesViews } from "./saves/renderSavesViews";
@@ -227,7 +222,6 @@ import {
   SavesViewActionMessage,
 } from "./saves/savesViewMessages";
 
-const MIN_HEIGHT = 100;
 
 const profileMessageHandling =
   (handler: (message: any) => any) => async (message: { method: string }) => {
@@ -544,13 +538,6 @@ export class GamePlayerController {
     return this._loadingInitialProgram;
   }
 
-  _isResizing = false;
-  _hasResized = false;
-  _resizeStartY = 0;
-  _resizeStartHeight = 0;
-  _gameResizeObserver?: ResizeObserver;
-  _fit: GameFit = "auto";
-  _fitRatio: GameAspectRatio | null = null;
   _stepping = false;
   _ending: GameEnding | null = null;
   protected _bar: PlayerBarState = initialPlayerBarState;
@@ -564,7 +551,7 @@ export class GamePlayerController {
 
   protected _protocols = new ProtocolObserver(profileMessageHandling);
 
-  protected readonly _resizable: boolean;
+  protected readonly _frame: GameFrame;
 
   protected readonly _hosted: boolean;
 
@@ -594,7 +581,21 @@ export class GamePlayerController {
   ) {
     this.host = host;
     this.refs = refs;
-    this._resizable = options.resizable ?? true;
+    this._frame = new GameFrame(refs, {
+      resizable: options.resizable ?? true,
+      onSnapping: (snapping) => this.updateBarView({ snapping }),
+      onLock: (aspectRatioLock) => this.updateBarView({ aspectRatioLock }),
+      onChooseLock: (aspectRatio) =>
+        sendProtocolMessage(
+          GameAspectRatioLockedMessage.type.notification({ aspectRatio }),
+          this.host,
+        ),
+      onResize: (size) => {
+        const notification = GameResizedMessage.type.notification(size);
+        this.updateBar(reducePlayerBar(this._bar, notification));
+        sendProtocolMessage(notification, this.host);
+      },
+    });
     this._hosted = options.hosted ?? false;
     this._placeholders = options.placeholders ?? false;
     const registrations = new Map<string, AnyDefinitionInspectorRegistration>();
@@ -720,6 +721,10 @@ export class GamePlayerController {
     sendProtocolMessage(OpenPreviewSettings.notification({}), this.host);
   }
 
+  chooseAspectRatio(choice: AspectRatioChoice) {
+    this._frame.chooseAspectRatio(choice);
+  }
+
   closeSaves() {
     if (this._saves.open) {
       this._saves.events.onOpen(false);
@@ -738,30 +743,12 @@ export class GamePlayerController {
     this.publishGameState();
     window.addEventListener("contextmenu", this.handleContextMenu, true);
     window.addEventListener("dragstart", this.handleDragStart);
-    window.addEventListener("resize", this.handleResize);
     window.addEventListener("pointerdown", this.handleUserInteraction, true);
     window.addEventListener("keydown", this.handleUserInteraction, true);
     window.addEventListener("blur", this._inspectors.blur);
     window.addEventListener("focus", this._inspectors.focus);
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
-    if (this._resizable) {
-      this.refs.toolbar?.addEventListener(
-        "pointerdown",
-        this.handlePointerDownToolbar,
-      );
-      this.refs.toolbar?.addEventListener(
-        "pointermove",
-        this.handlePointerMoveToolbar,
-      );
-      this.refs.toolbar?.addEventListener(
-        "pointerup",
-        this.handlePointerUpToolbar,
-      );
-    }
-    this._gameResizeObserver = new ResizeObserver(this.handleResize);
-    this._gameResizeObserver.observe(this.refs.game);
-    this._gameResizeObserver.observe(this.refs.viewport);
-    this.reportSize();
+    this._frame.connect();
     window.addEventListener("pointerdown", this.handleSavesPointerDown, true);
     window.addEventListener("keydown", this.handleSavesKeyDown, true);
     this.renderSaves();
@@ -810,7 +797,6 @@ export class GamePlayerController {
     this.releaseGames().catch(console.error);
     window.removeEventListener("contextmenu", this.handleContextMenu);
     window.removeEventListener("dragstart", this.handleDragStart);
-    window.removeEventListener("resize", this.handleResize);
     window.removeEventListener("pointerdown", this.handleUserInteraction, true);
     window.removeEventListener("keydown", this.handleUserInteraction, true);
     window.removeEventListener("blur", this._inspectors.blur);
@@ -819,19 +805,7 @@ export class GamePlayerController {
       "visibilitychange",
       this.handleVisibilityChange,
     );
-    this.refs.toolbar?.removeEventListener(
-      "pointerdown",
-      this.handlePointerDownToolbar,
-    );
-    this.refs.toolbar?.removeEventListener(
-      "pointermove",
-      this.handlePointerMoveToolbar,
-    );
-    this.refs.toolbar?.removeEventListener(
-      "pointerup",
-      this.handlePointerUpToolbar,
-    );
-    this._gameResizeObserver?.disconnect();
+    this._frame.disconnect();
     this._barListeners.clear();
   }
 
@@ -1468,167 +1442,12 @@ export class GamePlayerController {
     );
   };
 
-  protected _lastSizeReport?: GameResizedParams;
-
-  reportSize() {
-    this.fitToRatio();
-    this.updateBarView({ aspectRatioLock: this._fitRatio });
-    const rect = this.refs.game.getBoundingClientRect();
-    const params: GameResizedParams = {
-      width: rect.width,
-      height: rect.height,
-      aspectRatio: matchAspectRatio(rect.width, rect.height),
-      fit: this._fit,
-    };
-    const last = this._lastSizeReport;
-    if (
-      last &&
-      last.width === params.width &&
-      last.height === params.height &&
-      last.aspectRatio === params.aspectRatio &&
-      last.fit === params.fit
-    ) {
-      return;
-    }
-    this._lastSizeReport = params;
-    const notification = GameResizedMessage.type.notification(params);
-    this.updateBar(reducePlayerBar(this._bar, notification));
-    sendProtocolMessage(notification, this.host);
-  }
-
-  protected setGameSize(
-    fit: GameFit,
-    size?: { width?: number; height: number; minHeight?: boolean },
-  ) {
-    this._fit = fit;
-    if (fit !== "ratio") {
-      this._fitRatio = null;
-    }
-    const style = this.refs.game.style;
-    style.width = size?.width != null ? `${size.width}px` : "";
-    style.height = size ? `${size.height}px` : "";
-    style.minHeight = size?.minHeight ? `${size.height}px` : "";
-    style.alignSelf = size?.width != null ? "center" : "";
-  }
-
-  protected fitToRatio() {
-    const ratio = this._fitRatio;
-    if (this._fit !== "ratio" || !ratio) {
-      return;
-    }
-    const [w, h] = ratio.split(":").map(Number) as [number, number];
-    const availableWidth = this.refs.viewport.clientWidth;
-    const availableHeight =
-      this.refs.viewport.clientHeight - (this.refs.toolbar?.offsetHeight ?? 0);
-    const width = Math.max(0, Math.min(availableWidth, (availableHeight * w) / h));
-    const height = (width * h) / w;
-    const style = this.refs.game.style;
-    if (
-      style.width === `${width}px` &&
-      style.height === `${height}px` &&
-      style.alignSelf === "center"
-    ) {
-      return;
-    }
-    this.setGameSize("ratio", {
-      width,
-      height,
-      minHeight: true,
-    });
-  }
-
-  protected dragWidth() {
-    return this._fit === "ratio"
-      ? this.refs.viewport.clientWidth
-      : this.refs.game.offsetWidth;
-  }
-
-  protected handleResize = () => {
-    this.reportSize();
-  };
-
   protected handleContextMenu = (e: Event) => {
     e.preventDefault();
   };
 
   protected handleDragStart = (e: DragEvent) => {
     e.preventDefault();
-  };
-
-  protected handlePointerDownToolbar = (e: PointerEvent) => {
-    this._isResizing = true;
-    this._hasResized = false;
-    this._resizeStartY = e.clientY;
-    this._resizeStartHeight = this.refs.game.getBoundingClientRect().height;
-
-    document.body.style.cursor = "ns-resize";
-
-    const width = this.dragWidth();
-    let minDiff = Infinity;
-    let snapped = false;
-
-    for (const [w, h] of COMMON_ASPECT_RATIOS) {
-      const expectedHeight = Math.round((width * h) / w);
-      const diff = Math.abs(expectedHeight - this._resizeStartHeight);
-      if (diff < 10 && diff < minDiff) {
-        minDiff = diff;
-        snapped = true;
-      }
-    }
-
-    this.updateBarView({ snapping: snapped });
-
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-
-  protected handlePointerMoveToolbar = (e: PointerEvent) => {
-    if (!this._isResizing || !this.refs.toolbar) {
-      return;
-    }
-    const dy = e.clientY - this._resizeStartY;
-    if (!this._hasResized) {
-      if (Math.abs(dy) < 1) {
-        return;
-      }
-      this._hasResized = true;
-      this.announceAspectRatioLock(null);
-    }
-    let newHeight = Math.round(this._resizeStartHeight + dy);
-
-    const maxHeight = window.innerHeight - this.refs.toolbar.offsetHeight;
-    newHeight = Math.max(MIN_HEIGHT, Math.min(maxHeight, newHeight));
-
-    const width = this.dragWidth();
-    let closestMatch = newHeight;
-    let minDiff = Infinity;
-    let snapped = false;
-
-    for (const [w, h] of COMMON_ASPECT_RATIOS) {
-      const expectedHeight = Math.round((width * h) / w);
-      const diff = Math.abs(expectedHeight - newHeight);
-      if (diff < 10 && diff < minDiff) {
-        closestMatch = expectedHeight;
-        minDiff = diff;
-        snapped = true;
-      }
-    }
-
-    if (closestMatch === maxHeight) {
-      this.setGameSize("auto");
-    } else {
-      this.setGameSize("height", { height: closestMatch, minHeight: true });
-    }
-
-    this.updateBarView({ snapping: snapped });
-
-    this.reportSize();
-  };
-
-  protected handlePointerUpToolbar = (e: PointerEvent) => {
-    this._isResizing = false;
-    document.body.style.cursor = "";
-    this.updateBarView({ snapping: false });
-    (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
   };
 
   ensureAudioContext = async (): Promise<void> => {
@@ -2381,35 +2200,12 @@ export class GamePlayerController {
     }
   };
 
-  protected fitToAspectRatio(choice: AspectRatioChoice) {
-    if (choice === "auto") {
-      this.setGameSize("auto");
-    } else {
-      this._fitRatio = choice;
-      this._fit = "ratio";
-    }
-    this.reportSize();
-  }
-
-  chooseAspectRatio(choice: AspectRatioChoice) {
-    this.fitToAspectRatio(choice);
-    this.announceAspectRatioLock(choice === "auto" ? null : choice);
-  }
-
-  protected announceAspectRatioLock(aspectRatio: GameAspectRatio | null) {
-    sendProtocolMessage(
-      GameAspectRatioLockedMessage.type.notification({ aspectRatio }),
-      this.host,
-    );
-  }
-
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {
     const { params } = message;
     if (params.aspectRatio === undefined) {
-      this.setGameSize("height", { height: params.height });
-      this.reportSize();
+      this._frame.fitToHeight(params.height);
     } else {
-      this.fitToAspectRatio(params.aspectRatio);
+      this._frame.fitToAspectRatio(params.aspectRatio);
     }
     return ResizeGameMessage.type.response(message.id, {});
   };
