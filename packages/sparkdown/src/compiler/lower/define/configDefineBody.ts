@@ -27,8 +27,9 @@ import {
   isSyntaxTrivia as isTrivia,
   lineTextSpan,
 } from "../../syntax/luauTreeHelpers";
-import { morphFieldForm } from "../../syntax/morphFieldForms";
+import { isMorphField, morphFieldForm } from "../../syntax/morphFieldForms";
 import { nodeNameSet, UNREAD_TOKENS } from "../../syntax/ruleNames";
+import { TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "../../syntax/textEffectFields";
 import {
   blockFieldWithoutAssignment,
   bodyFieldWithoutAssignment,
@@ -133,6 +134,7 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
 }
 
 interface ConfigBodyReaderState<N extends SyntaxNodeLike> {
+  readonly kind: ConfigDefineKind | null;
   readonly storesValues: boolean;
   readonly ctx: LowerContext;
   readonly reports: ConfigBodyReports<N> | null;
@@ -152,6 +154,13 @@ function configFieldForm(kind: ConfigDefineKind, path: readonly string[], key: s
   if (!TIMELINE_KINDS.has(kind)) return "either";
   const holdsBlock = path.length === 0 ? TIMELINE_BLOCKS.has(key) : path.length === 1 && path[0] === "keyframes" && isKeyframePosition(key);
   return holdsBlock ? "block" : "either";
+}
+
+function isKnownBlockField(kind: ConfigDefineKind | null, path: readonly string[], key: string): boolean {
+  if (kind === "morph") return isMorphField(path, key);
+  if (!kind || !TIMELINE_KINDS.has(kind)) return false;
+  if (path.length === 1 && path[0] === "timing") return TIMELINE_TIMING_FIELDS.has(key);
+  return kind === "texteffect" && path.length === 2 && path[0] === "keyframes" && TEXT_EFFECT_KEYFRAME_FIELDS.has(key);
 }
 
 const recordingReports = (
@@ -240,6 +249,7 @@ export function readConfigDefineBody(
   diagnostics.push(...structureErrors);
   const report: ConfigDefineReport = { diagnostics, lowerings: [] };
   const reader: ConfigBodyReaderState<SyntaxNode> = {
+    kind,
     storesValues: false,
     ctx: recording,
     reports: recordingReports(kind, recording, structureErrors, report),
@@ -252,7 +262,7 @@ export function readConfigDefineFields<N extends SyntaxNodeLike>(
   kind: ConfigDefineKind,
   ctx: LowerContext,
 ): ConfigDefineBody {
-  const reader: ConfigBodyReaderState<N> = { storesValues: false, ctx, reports: null };
+  const reader: ConfigBodyReaderState<N> = { kind, storesValues: false, ctx, reports: null };
   return { ...readBody(define, kind, ctx, reader), report: null };
 }
 
@@ -262,7 +272,7 @@ export function readDefineFields(
 ): DefineFields {
   const content = defineMemberContent(define);
   return {
-    fields: readConfigMembers({ storesValues: true, ctx, reports: null }, content, []),
+    fields: readConfigMembers({ kind: null, storesValues: true, ctx, reports: null }, content, []),
     openKeys: holdsOpenMark(content),
     content: memberSpan(define, content),
   };
@@ -339,8 +349,10 @@ function readUnassignedField<N extends SyntaxNodeLike>(
   const top = path.length === 0;
   if (reader.storesValues || (!top && fields.some((field) => field.kind === "item" && !field.misread))) return null;
   const { ctx, reports } = reader;
-  const read = top ? bodyFieldWithoutAssignment : blockFieldWithoutAssignment;
-  const field: UnassignedField<N> | null = read(child as N, fieldTextOf(ctx), true);
+  const text = fieldTextOf(ctx);
+  const field: UnassignedField<N> | null = top
+    ? bodyFieldWithoutAssignment(child as N, text, true)
+    : blockFieldWithoutAssignment(child as N, text, true, (key) => isKnownBlockField(reader.kind, path, key));
   if (!field) return null;
   reports?.unassigned(child as N, field, path);
   const { key, keyFrom, last, name } = field;
