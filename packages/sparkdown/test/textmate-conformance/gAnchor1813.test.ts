@@ -135,6 +135,23 @@ const GRAMMARS = {
     },
     Grouped: { name: FIRST, match: "(?:\\G)[a-z]+" },
   }),
+  negatedAtStart: grammarOf({
+    Block: {
+      name: "block.mini",
+      begin: "<",
+      end: ">",
+      patterns: [{ include: "#Later" }, { include: "#Word" }, { include: "#Gap" }],
+    },
+    Later: { name: "later.mini", match: "(?!\\G)[a-z]" },
+  }),
+  negatedInEnd: grammarOf({
+    Block: {
+      name: "block.mini",
+      begin: "<",
+      end: ">|(?!\\G)(?=b)",
+      patterns: [{ name: "letter.mini", match: "[a-z]" }, { include: "#Gap" }],
+    },
+  }),
   escapedBackslash: grammarOf(
     { Literal: { name: "literal.mini", match: "\\\\G" } },
     [{ include: "#Literal" }, { include: "#Word" }, { include: "#Gap" }],
@@ -163,6 +180,10 @@ const CASES: [keyof typeof GRAMMARS, string, string | null][] = [
   ["negatedAfterConsumed", "<ab>\n", null],
   ["lookaheadAfterConsumed", "<ab>\n", null],
   ["repeatedGroup", "<aa>\n", "a"],
+  ["negatedAtStart", "<ab cd>\n", null],
+  ["negatedAtStart", "\u{1F600}< ab>\n", null],
+  ["negatedInEnd", "<bab>\n", null],
+  ["negatedInEnd", "\u{1F600}<bab>\n", null],
   ["groupedAfterAstral", "\u{1F600}<ab>\n", "ab"],
 ];
 

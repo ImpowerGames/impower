@@ -310,7 +310,7 @@ function parseSpecialStat(p: LuauParserState, token: Token): AstStat | undefined
   if (p.isAttribute()) return parseAttributeStat(p);
   if (token.kind === "mark") return parseExplicit(p);
   if (token.kind === "store") {
-    if (!token.luauCodeStore || p.isName(p.lookahead()) || p.is("function", p.lookahead())) return parseStore(p);
+    if (opensStore(p)) return parseStore(p, []);
     p.tokens[p.pos] = { ...token, kind: "name" };
     return undefined;
   }
@@ -380,13 +380,19 @@ function parseExplicit(p: LuauParserState): AstStat {
   return new AstStatSparkdownExplicit(Location.span(mark, statement.location), statement, mark);
 }
 
-function parseStore(p: LuauParserState): AstStat {
-  const start = p.current().location;
+function opensStore(p: LuauParserState): boolean {
+  const token = p.current();
+  return token.kind === "store" && (!token.luauCodeStore || p.isName(p.lookahead()) || p.is("function", p.lookahead()));
+}
+
+function parseStore(p: LuauParserState, attributes: AstAttr[]): AstStat {
+  const start = attributes[0]?.location ?? p.current().location;
   p.next();
   if (p.is("function")) {
-    const stat = parseFunctionStat(p, []) as AstStatFunction;
+    const stat = parseFunctionStat(p, attributes) as AstStatFunction;
     return new AstStatFunction(Location.span(start, stat.location), stat.name, stat.func);
   }
+  if (attributes.length !== 0) reportAttributedDeclaration(p);
   const names: Binding[] = [];
   let equalsSignLocation: Location | undefined;
   const values: AstExpr[] = [];
@@ -426,6 +432,10 @@ function parseChoose(p: LuauParserState): AstStat {
   return new AstStatSparkdownChoose(Location.span(begin.location, end), body, gather);
 }
 
+function reportAttributedDeclaration(p: LuauParserState): AstStat {
+  return p.reportMissingAttributedFunction(`Expected 'function' after local declaration with attribute, but got ${describe(p.rejected())} instead`);
+}
+
 function parseAttributeStat(p: LuauParserState): AstStat {
   const startLocation = p.current().location;
   const attributes = parseAttributes(p);
@@ -436,12 +446,9 @@ function parseAttributeStat(p: LuauParserState): AstStat {
     p.next();
     return parseLocal(p, start, attributes, true);
   }
-  return p.reportStatError(
-    p.rejected().location,
-    [],
-    [],
-    `Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got ${describe(p.current())} instead`,
-    "attribute",
+  if (opensStore(p)) return parseStore(p, attributes);
+  return p.reportMissingAttributedFunction(
+    `Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got ${describe(p.rejected())} instead`,
   );
 }
 
@@ -662,7 +669,7 @@ function parseLocal(p: LuauParserState, start: Location, attributes: AstAttr[], 
     return new AstStatLocalFunction(new Location(start.begin, body.location.end), variable!, body, isConst);
   }
   if (attributes.length !== 0) {
-    return p.reportStatError(p.rejected().location, [], [], `Expected 'function' after local declaration with attribute, but got ${describe(p.current())} instead`, "attribute");
+    return reportAttributedDeclaration(p);
   }
   const names: Binding[] = [];
   parseBindingList(p, names, false, isConst, true);

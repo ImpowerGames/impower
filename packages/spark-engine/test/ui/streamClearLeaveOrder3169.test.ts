@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
@@ -62,12 +63,12 @@ const hides = (h: Harness) => h.heldPresence().filter((message) =>
 const roots = (h: Harness, index = 0): string[] => {
   const ui = uiOf(h);
   const mount = ui.streams._mounted.get(`phone/${index}`)?.[0];
-  return mount.entries.map((view: any) => ui.collectNodes(view.group)[0].id);
+  return mount.entries.map((view: any) => collectNodes(view.group)[0]!.id);
 };
 const bubbles = (h: Harness, index = 0): string[] => {
   const ui = uiOf(h);
   const mount = ui.streams._mounted.get(`phone/${index}`)?.[0];
-  return mount.entries.map((view: any) => ui.collectNodes(view.group)[0].children[0].id);
+  return mount.entries.map((view: any) => collectNodes(view.group)[0]!.children[0]!.id);
 };
 
 async function tick(h: Harness, deltaMS: number) {
