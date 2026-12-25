@@ -53,6 +53,7 @@ export default function SparkWebPlayer({
   const savesButtonRef = useRef<HTMLDivElement>(null);
   const savesMenuRef = useRef<HTMLDivElement>(null);
   const saveNoteRef = useRef<HTMLDivElement>(null);
+  const previewSettingsMenuRef = useRef<HTMLDivElement>(null);
 
   const controllerRef = useRef<GamePlayerControllerType | null>(null);
   const [inspectorPreview, setInspectorPreview] = useState<InspectorPreview | null>(null);
@@ -145,6 +146,9 @@ export default function SparkWebPlayer({
           />
         ) : null}
         {strip ? <div id="saves-menu" ref={savesMenuRef} /> : null}
+        {strip ? (
+          <div id="preview-settings-menu" ref={previewSettingsMenuRef} />
+        ) : null}
         {flag(consoleDrawer) && !flag(hostDisplay) ? <ConsoleDrawer /> : null}
       </div>
       {strip ? (
@@ -165,8 +169,16 @@ export default function SparkWebPlayer({
           routeButtonRef={routeButtonRef}
           savesButtonRef={savesButtonRef}
           runRefusal={bar.view.runRefusal}
-          previewAudio={bar.view.previewAudio}
-          onPreviewAudio={(source, enabled) => controllerRef.current?.changePreviewAudio(source, enabled)}
+          previewSettings={
+            bar.view.previewSettings && {
+              values: bar.view.previewSettings,
+              menuHost: previewSettingsMenuRef,
+              onOpenMenu: () => controllerRef.current?.closeSaves(),
+              onChange: (change) =>
+                controllerRef.current?.changePreviewSetting(change),
+              onOpenSettings: () => controllerRef.current?.openPreviewSettings(),
+            }
+          }
           replayShortcut={replayShortcut || undefined}
           onRun={() => void controllerRef.current?.run()}
           onStop={() => void controllerRef.current?.stop()}
