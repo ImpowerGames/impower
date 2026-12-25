@@ -216,13 +216,13 @@ layout phone {
   {
     name: "a component with several slots",
     source: `component frame {
-  top { slot.head }
+  top { slot head }
   bottom { slot }
 }
 
 layout phone {
   frame {
-    fill.head {
+    fill head {
       dialogue #variant=receive { text }
     }
     action { text }
@@ -237,7 +237,7 @@ layout phone {
 
 layout phone {
   frame {
-    fill.head {
+    fill head {
       dialogue #variant=receive { text }
     }
   }
@@ -630,14 +630,14 @@ layout phone {
     source: `store alt = false
 
 component frame {
-  top { slot.head }
+  top { slot head }
   bottom { slot }
 }
 
 layout phone {
   frame {
     if alt then
-      fill.head {
+      fill head {
         dialogue #variant=receive { text }
       }
     end
@@ -662,21 +662,21 @@ layout phone in inbox {
   {
     name: "a component that passes one named slot on and drops another",
     source: `component inner {
-  box { slot.kept }
+  box { slot kept }
 }
 
 component outer {
   inner {
-    fill.kept { slot.a }
+    fill kept { slot a }
   }
 }
 
 layout phone {
   outer {
-    fill.a {
+    fill a {
       dialogue #variant=receive { text }
     }
-    fill.b {
+    fill b {
       action { text }
     }
   }

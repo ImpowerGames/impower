@@ -567,7 +567,7 @@ export class BeatComposer {
       return true;
     }
     const beat = this._port.beat();
-    return beat ? open.beat === beat && open.beat.presenting : open.number === number;
+    return beat ? open.beat === beat : open.number === number;
   }
 
   protected adoptHeld(held: Composition, number?: number): boolean {
@@ -710,11 +710,11 @@ export class BeatComposer {
   }
 
   protected settledBy(beat: BeatWait): IMessage[] | undefined {
-    const { gone, hidden, entering } = this._port.settlingElements(beat);
+    const { gone, hidden } = this._port.settlingElements(beat);
     const claims = this._port.showingClaims(true);
     const sent = this._showingSent ?? new Map<string, number>();
     const same = claims.size === sent.size && [...claims].every(([name, count]) => sent.get(name) === count);
-    if (gone.length === 0 && hidden.length === 0 && entering.length === 0 && same) {
+    if (gone.length === 0 && hidden.length === 0 && same) {
       return undefined;
     }
     const breakpoints = this._port.breakpoints();
@@ -722,9 +722,6 @@ export class BeatComposer {
       ...gone.map((element) => DestroyElementMessage.type.request({ element: element.id, retired: true })),
       ...hidden.map((element) =>
         UpdateElementMessage.type.request({ element: element.id, style: { display: "none" }, breakpoints }),
-      ),
-      ...entering.map((element) =>
-        UpdateElementMessage.type.request({ element: element.id, style: { display: null }, breakpoints }),
       ),
       ShowingMessage.type.notification({ changes: Object.fromEntries(claims), reset: true }),
     ];

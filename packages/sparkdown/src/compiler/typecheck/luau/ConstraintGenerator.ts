@@ -465,14 +465,6 @@ function copyTypeFun(tf: TypeFun): TypeFun {
 class GlobalPrepopulator implements AstVisitor {
   readonly uninitializedGlobals = new Set<string>();
 
-  visitSparkdownInterpString(): boolean {
-    return false;
-  }
-
-  visitSparkdownCallShorthand(): boolean {
-    return false;
-  }
-
   constructor(
     readonly globalScope: Scope,
     readonly arena: TypeArena,

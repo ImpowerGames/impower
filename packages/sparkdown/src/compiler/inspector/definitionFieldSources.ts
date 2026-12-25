@@ -8,7 +8,7 @@ import { findWithin } from "../syntax/declarations";
 import { formatFieldNumber } from "../diagnostics/messageFormatting";
 import { luauKeyText, luauNumberText, quoteLuauString } from "../syntax/ruleNames";
 import { readPropertyKey } from "./definitionDeclarationAt";
-import { defineBody, defineMemberContent, endsItsLine } from "../syntax/defineSyntax";
+import { defineBody, defineMemberContent, endsItsLine, propertyAssignment } from "../syntax/defineSyntax";
 
 import type {
   DefinitionEditResult,
@@ -171,6 +171,7 @@ const propertyStart = (property: SyntaxNode): number =>
 
 const BLOCK_TRIVIA = new Set([
   "LuauDefineOpenMark",
+  "LuauDefineOpenType",
   "Newline",
   "ExtraWhitespace",
   "Whitespace",
@@ -197,7 +198,7 @@ function propertyEntry(document: DiagnosticDocument, property: SyntaxNode, cache
       value: blockValue(document, block, cache),
     };
   }
-  const assignment = findWithin(property, "LuauAssignmentOperation");
+  const assignment = propertyAssignment(property);
   const operator = assignment && findWithin(assignment, "LuauAssignmentOperator");
   if (!key || !assignment || !operator) return undefined;
   const content = assignment.getChild("LuauAssignmentOperation_content") ?? assignment;

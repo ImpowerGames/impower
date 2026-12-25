@@ -433,7 +433,7 @@ export class AstExprError extends AstExpr {
 
 export abstract class AstStat extends AstNode {
   hasSemicolon = false;
-  hasExplicitMark = false;
+  explicitMark?: Location;
 }
 
 export class AstStatBlock extends AstStat {
@@ -937,12 +937,17 @@ export class AstExprSparkdownStoryText extends AstExpr {
   }
 }
 
+export interface VisibleLocals {
+  readonly locals: ReadonlyMap<string, AstLocal>;
+  readonly functionDepth: number;
+}
+
 export class AstExprSparkdownConditionalAlternator extends AstExpr {
   readonly kind = "SparkdownConditionalAlternator";
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public visible: VisibleLocals = { locals: new Map(), functionDepth: 0 },
   ) {
     super(location);
   }
@@ -953,7 +958,7 @@ export class AstExprSparkdownSequentialAlternator extends AstExpr {
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public visible: VisibleLocals = { locals: new Map(), functionDepth: 0 },
   ) {
     super(location);
   }
@@ -972,6 +977,11 @@ export class AstExprSparkdownNew extends AstExpr {
     public definition?: AstExpr,
   ) {
     super(location);
+  }
+
+  get definitionName(): AstExprLocal | AstExprGlobal | undefined {
+    const name = this.definition instanceof AstExprIndexName ? this.definition.expr : this.definition;
+    return name instanceof AstExprLocal || name instanceof AstExprGlobal ? name : undefined;
   }
 }
 
@@ -1003,11 +1013,10 @@ export class AstExprSparkdownFlowArgument extends AstExpr {
 
 export class AstStatSparkdownExplicit extends AstStat {
   readonly kind = "SparkdownExplicit";
-  override hasExplicitMark = true;
   constructor(
     location: Location,
     public statement: AstStat,
-    public markLocation: Location,
+    public override explicitMark: Location,
   ) {
     super(location);
   }
@@ -1192,6 +1201,7 @@ export function visitAst(node: AstNode, v: AstVisitor): void {
   else if (node instanceof AstTypePackExplicit) visitTypeList(v, node.typeList);
   else if (node instanceof AstTypePackVariadic) visitAst(node.variadicType, v);
   else if (node instanceof AstExprSparkdownNew) {
+    if (node.definitionName instanceof AstExprLocal) visitAst(node.definitionName, v);
     for (const a of node.args) visitAst(a, v);
   } else if (node instanceof AstExprSparkdownCallShorthand) visitAst(node.expr, v);
   else if (node instanceof AstExprSparkdownInterpString || node instanceof AstExprSparkdownStoryText) {

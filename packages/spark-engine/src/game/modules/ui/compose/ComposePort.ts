@@ -17,7 +17,6 @@ export interface MessageWire {
 export interface SettlingElements {
   gone: Element[];
   hidden: Element[];
-  entering: Element[];
 }
 
 export interface ComposePort {

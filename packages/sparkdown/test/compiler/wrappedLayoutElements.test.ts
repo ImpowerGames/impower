@@ -336,26 +336,22 @@ layout tail {
     expect(errorsOf(wrapped)).toEqual([]);
   });
 
-  test("a slot's or a fill's name may stand on a continuation line", () => {
+  test("a fill's block may stand on a later line than its name", () => {
     const wrapped = `component card(title) {
   column {
-    slot
-      .footer
+    slot footer
   }
-  slot
-    .header
+  slot header
 }
 
 layout hud {
   card("x") {
-    fill
-      .footer
+    fill footer
     { text "Hi" }
   }
   card("y")
   {
-    fill
-      .footer
+    fill footer
     {
       text "There"
     }
@@ -364,17 +360,17 @@ layout hud {
 `;
     const oneLine = `component card(title) {
   column {
-    slot.footer
+    slot footer
   }
-  slot.header
+  slot header
 }
 
 layout hud {
   card("x") {
-    fill.footer { text "Hi" }
+    fill footer { text "Hi" }
   }
   card("y") {
-    fill.footer { text "There" }
+    fill footer { text "There" }
   }
 }
 `;

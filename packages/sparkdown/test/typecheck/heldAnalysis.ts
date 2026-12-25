@@ -8,6 +8,7 @@ export class HeldAnalysis {
   started = 0;
   stopped = 0;
   refusal?: string;
+  nativeSeconds?: number;
   private holding?: string;
   private held: (() => void)[] = [];
 
@@ -43,8 +44,10 @@ export class HeldAnalysis {
     const worker = new Worker(new URL("../../src/analysis-backend/node-worker.mjs", import.meta.url));
     this.started++;
     return {
-      send: (message: unknown) => {
-        const { operation } = message as { operation: string };
+      send: (sent: unknown) => {
+        const { operation, payload } = sent as { operation: string; payload: object };
+        const limited = operation === "check-units" && this.nativeSeconds !== undefined;
+        const message = limited ? { ...(sent as object), payload: { ...payload, seconds: this.nativeSeconds } } : sent;
         this.sent.push(operation);
         if (operation === this.holding) this.held.push(() => worker.postMessage(message));
         else worker.postMessage(message);

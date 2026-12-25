@@ -13,6 +13,7 @@ import {
   OWN_KEYWORD_KINDS,
   parenKeyText,
   propertyKeyNode,
+  propertyValueCandidates,
 } from "../../../syntax/defineSyntax";
 import { amendKeywordNode } from "../../../syntax/amendSyntax";
 import { CHARACTER_ALIAS_ID } from "../../../syntax/dialogue";
@@ -365,7 +366,8 @@ function characterPropertyReferences(
   }
   if (propName === "name") {
     const references: RefRange[] = [];
-    const stringNode = getDescendent("LuauDoubleQuotedString", propertyNode);
+    const written = propertyValueCandidates(propertyNode).opNode;
+    const stringNode = written && getDescendent("LuauDoubleQuotedString", written);
     const contentNode = stringNode ? getDescendent("LuauDoubleQuotedString_content", stringNode) : null;
     if (contentNode) {
       const value = processLuauEscapes(read(contentNode.from, contentNode.to));
@@ -377,7 +379,7 @@ function characterPropertyReferences(
         }).range(contentNode.from, contentNode.to),
       );
     }
-    const literal = contentNode ? null : getDescendent("LuauStoryTextLiteral", propertyNode);
+    const literal = contentNode ? null : written && getDescendent("LuauStoryTextLiteral", written);
     const run = literal ? storyTextRun(literal as SyntaxNode, { read }) : undefined;
     if (run) {
       references.push(
@@ -391,7 +393,8 @@ function characterPropertyReferences(
     return references;
   }
   if (propName === "avatar") {
-    const stringNode = getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], propertyNode);
+    const written = propertyValueCandidates(propertyNode).opNode;
+    const stringNode = written && getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], written);
     const contentNode = stringNode
       ? getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], stringNode)
       : null;

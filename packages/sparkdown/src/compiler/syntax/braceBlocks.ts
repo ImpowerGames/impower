@@ -80,6 +80,7 @@ export function braceBodyOwner(body: SyntaxNode): SyntaxNode {
 
 export function sparkleElementKeyParts(element: SyntaxNode): {
   name: SyntaxNode | null;
+  slotName: SyntaxNode | null;
   words: SyntaxNode[];
   call: boolean;
 } {
@@ -87,6 +88,7 @@ export function sparkleElementKeyParts(element: SyntaxNode): {
   const content = findChildByName(element, "LuauSparkleElement_content");
   const words: SyntaxNode[] = [];
   let name: SyntaxNode | null = null;
+  let slotName: SyntaxNode | null = null;
   let call = false;
   const walk = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
@@ -96,6 +98,9 @@ export function sparkleElementKeyParts(element: SyntaxNode): {
         case "BuiltinComponentName":
           name ??= child;
           break;
+        case "LuauSparkleSlotName":
+          slotName = child;
+          break;
         default:
           walk(child);
       }
@@ -104,7 +109,7 @@ export function sparkleElementKeyParts(element: SyntaxNode): {
   if (begin) walk(begin);
   if (content?.firstChild?.name === "LuauSparkleCallArguments") call = true;
   if (content) words.push(...sparklePartWords(content));
-  return { name, words, call };
+  return { name, slotName, words, call };
 }
 
 export function sparklePartWords(content: SyntaxNode): SyntaxNode[] {
@@ -151,9 +156,9 @@ export function braceBodyKey(
 ): string | null {
   const owner = braceBodyOwner(body);
   if (owner.name === "LuauSparkleElement") {
-    const { name, words, call } = sparkleElementKeyParts(owner);
+    const { name, slotName, words, call } = sparkleElementKeyParts(owner);
     if (call) return null;
-    return [name, ...words]
+    return [name, slotName, ...words]
       .filter((n): n is SyntaxNode => !!n)
       .map((n) => read(n.from, n.to).trim())
       .join(" ");

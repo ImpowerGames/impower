@@ -10,9 +10,24 @@ Use a clean checkout of `luau-lang/luau` at `7d5f73364fdbbaa984fa545071630eba73c
 node packages/sparkdown/native/luau-analysis/build.mjs /absolute/luau /absolute/emsdk
 ```
 
-The build checks the exact Git commit, tracked-source cleanliness and compiler version, reads the official target sources from `Sources.cmake`, and links Common, Ast, Bytecode, Compiler, Config, Analysis and VM with unresolved symbols forbidden. They are unmodified but for the backport below. The sources and headers the build adds are the ones `build.mjs` lists in `NATIVE_SOURCES` and `NATIVE_HEADERS`; the order of `NATIVE_SOURCES` is part of the artifact, since it decides how the linker numbers functions. Generated glue and license text use canonical LF line endings across build hosts. `vendor/luau-analysis/manifest.json` records the SHA-256 hashes of the added sources, the backport, the source manifest and the artifacts, the compiler identification, the flags and the artifact sizes. The `reproducible-build` job of the Luau Analysis Backend workflow rebuilds the artifact and fails unless `backend.wasm` and `backend.js` are the same bytes. The upstream MIT license is distributed alongside the separate artifact. Neither runtime-conformance parser artifact is used or modified.
+Each source is compiled to an object of its own, several at a time, and the objects are linked in the order of the sources. The number of compilers does not change the artifact. By default it is the number of processor cores, but at most one compiler for each GiB of memory that is free when the build starts, and at least one. `--jobs <n>` sets it, for example to leave cores and memory to other work:
 
-The build carries one backport, `patches/luau-750-shared-empty-pack.patch`, which it applies to a copy of `ConstraintSolver.cpp` and stops if it does not apply. It is the first of the two changes Luau 0.750 (commit `d87dca357ec377579c12e68651356f7d08fbedfb`) made to how an alias that refers to itself is expanded: a type pack the alias is not given is one shared empty pack, so checking `type T<A, P...> = { next: T<A> }` ends. The second change is left out, because it reports `RecursiveRestraintViolation` for a pack filled in with its own default (`type T<A, P... = (number)> = { next: T<A> }`), which the pinned commit accepts. Without it, an alias that refers to itself and gives its pack as types (`type T<A, P...> = { next: T<A, number> }`) still stops the check with an internal error. Delete the patch and its entry in `BACKPORTS` in `build.mjs` when the pin moves to Luau 0.750 or later. The test fixture (`test/luau-conformance/upstream/VENDORING.md`) does not carry it.
+```
+node packages/sparkdown/native/luau-analysis/build.mjs /absolute/luau /absolute/emsdk --jobs 4
+```
+
+On a Windows laptop with 32 logical cores the build takes about 19 minutes with one compiler, 6 with four and 4 with six. On the four cores of GitHub's runner it takes about 2 minutes.
+
+When a compiler fails, the build ends the others, prints the source and the compiler's message, and does not link.
+
+The build checks the exact Git commit, tracked-source cleanliness and compiler version, reads the official target sources from `Sources.cmake`, and links Common, Ast, Bytecode, Compiler, Config, Analysis and VM with unresolved symbols forbidden. They are unmodified but for the backports below. The sources and headers the build adds are the ones `build.mjs` lists in `NATIVE_SOURCES` and `NATIVE_HEADERS`; the order of `NATIVE_SOURCES` is part of the artifact, since it decides how the linker numbers functions. Generated glue and license text use canonical LF line endings across build hosts. `vendor/luau-analysis/manifest.json` records the SHA-256 hashes of the added sources, the backports, the source manifest and the artifacts, the compiler identification, the flags and the artifact sizes. The `reproducible-build` job of the Luau Analysis Backend workflow rebuilds the artifact and fails unless `backend.wasm` and `backend.js` are the same bytes. It also checks that a source that does not compile stops the build. The upstream MIT license is distributed alongside the separate artifact. Neither runtime-conformance parser artifact is used or modified.
+
+The build carries two backports, the two changes Luau 0.750 (commit `d87dca357ec377579c12e68651356f7d08fbedfb`) made to how an alias that refers to itself is expanded. It applies them in the order of `BACKPORTS` in `build.mjs`, the second on top of the first, to a copy of `ConstraintSolver.cpp`, and stops if one does not apply.
+
+- `patches/luau-750-shared-empty-pack.patch`: a type pack the alias is not given is one shared empty pack, so checking `type T<A, P...> = { next: T<A> }` ends.
+- `patches/luau-750-infinite-type-finder.patch`: the reference is compared with the alias's parameters by the arguments it has once extra types, defaults and missing packs are filled in, so `type T<A, P...> = { next: T<A, number> }` is a `RecursiveRestraintViolation` where it stopped the check with an internal error. The patch adds two exceptions Luau does not have. A pack filled in with its own default (`type T<A, P... = (number)> = { next: T<A> }`), which the pinned commit accepts and Luau 0.750 reports, stays accepted. A pack left unknown because two or more are missing has only its own error, `IncorrectGenericParameterCount`.
+
+When the pin moves to Luau 0.750 or later, delete the first patch and its entry in `BACKPORTS`, and reduce the second to its two exceptions. The test fixture (`test/luau-conformance/upstream/VENDORING.md`) carries neither.
 
 `backend.js`, `backend.wasm`, `manifest.json` and `LICENSE.txt` belong together. Every loader verifies the artifact's hash before it compiles it.
 
@@ -46,6 +61,18 @@ A type the comparison does not know counts as changed. A unit keeps the exports 
 
 A definition or configuration change rebuilds the native frontend and checks every unit again from the trees the worker holds. `checkUnits` checks what is out of date and returns a replacement list of diagnostics for each unit it checked, and nothing for the units it reused. `AnalysisUnitsResult` reports the units checked and reused and the source modules parsed, `AnalysisOutcome.decodedUnits` the trees an update delivered, and `timings` the bytes in each direction. A `require` in a unit resolves nothing and reports nothing, and its value is `any`, the type Luau declares for it, as in the TypeScript port; in a `.luau` document an unresolved `require` reports `UnknownRequire` and its value is `*error-type*`. Reading types, module returns and required modules from `.luau` documents goes through `check` and `queryType`; `queryUnitType` reads the type at a unit's position.
 
+## Completions
+
+`queryCompletions` answers with the entries that upstream's `autocomplete` gives at a position of a checked `.luau` document, and `queryUnitCompletions` with those at a position of a checked unit. Both read the last check and check nothing. An entry has upstream's name, kind, type, `typeCorrect`, parentheses, `insertText` and flags, with the enumerations as strings and the type's text cut at the length the caller gives. `completions.cpp` calls `autocomplete_`, the function behind `autocomplete`, whose header is internal to upstream's Analysis (`Analysis/src/AutocompleteCore.h`), since a unit is not a module that `Frontend` knows.
+
+A unit has no text, so three things that upstream reads from it arrive another way:
+
+- **The tokens around the cursor.** The caller sends the end of the token before the cursor and the start of the one after it. An argument, a type or a member's name that is still missing lies between the two, wherever the reading put its node, and a cursor after the last token of an unclosed block is inside that block.
+- **Comments.** The caller asks nothing inside one.
+- **The program's names.** The names that a unit reads as `any`, and the name of a scene's own function, are taken out of their scopes for the length of the call, so no entry has them. Other names that only the reading uses, such as those of an annotated store, hold a control character, and an entry named so is dropped. `StoryText` stays, since an annotation can name it.
+
+Upstream leaves the second argument of an unclosed call (`f(x, `) without an expected type, because its search for the node at the cursor ends at the call. The bridge adds the missing argument to the path, so the locals that fit it are marked.
+
 ## Hosts
 
 `scripts/packageAnalysisArtifact.ts` copies `backend.wasm` and its license next to the built workers as `luau-analysis.<hash>.wasm`, where the name carries the start of the file's SHA-256. The build of the language server calls it, the web editor serves and caches the file from its root, and the extension ships it in `out/workers`.
@@ -54,7 +81,7 @@ The compiler worker checks each open program in an analysis worker of its own (`
 
 `impower-dev/test/build/typeCheckerLoadBrowser.test.ts` builds the web editor for production, opens it in Chromium and expects one type warning, so it covers the page's fetch, the service worker's cache and the inlined analysis worker. `build-vscode-extension.yml` compares the file in `out/workers` with `manifest.json`. No CI check runs the extension host's own read (`vscode.workspace.fs.readFile` in `vscode-sparkdown/src/utils/executeLanguageCommand.ts`), because that needs a VS Code download; check a change to it with the `drive-vscode-web` skill.
 
-A compile answers without waiting for its types. `ProgramTypeChecks` then checks the program and sends `compiler/didCheckTypes`, which names the compile it belongs to. It sends nothing for a compile that a newer one of the same program replaced. At most four programs have an analysis worker at a time: a program that needs one waits until another program's is idle, which then ends, and a program whose worker ended gets a new one at its next check or type query. Until the answer arrives the language server keeps the last type warnings and moves them with the author's edits. A check that fails, runs past its deadline or cannot load the file removes them and shows one warning that says why. `compiler/typeAt` answers the type at a position, and waits for the check of the document's current version first. `compileWithTypes` is the form for a one-shot Node compile: it waits for the check, and throws when the types could not be checked.
+A compile answers without waiting for its types. `ProgramTypeChecks` then checks the program and sends `compiler/didCheckTypes`, which names the compile it belongs to. It sends nothing for a compile that a newer one of the same program replaced. At most four programs have an analysis worker at a time: a program that needs one waits until another program's is idle, which then ends, and a program whose worker ended gets a new one at its next check or type query. Until the answer arrives the language server keeps the last type warnings and moves them with the author's edits. A check that fails, runs past its deadline or cannot load the file removes them and shows one warning that says why. `compiler/typeAt` answers the type at a position, and waits for the check of the document's current version first. `compiler/completionsAt` answers the completions there in the same way, but waits at most `COMPLETION_WAIT_MS`: after that it answers `outdated`, and the check goes on. `compileWithTypes` is the form for a one-shot Node compile: it waits for the check, and throws when the types could not be checked.
 
 ## Isolation and limits
 
@@ -63,6 +90,8 @@ The official new solver is used. Luau-prefixed boolean flags are enabled in each
 String ABI arguments are encoded into heap-backed UTF-8 buffers and freed after every native call, including failures. They do not use Emscripten's string argument stack conversion, whose temporary allocation cannot support the accepted input budget on the 2 MiB WASM stack.
 
 Each request has a host deadline (default 2 seconds, initialization 10 seconds, maximum 60 seconds) and optional AbortSignal. A worker can be terminated while native WASM is executing. The official per-module deadline is a secondary guard at twice the host deadline; the host deadline is authoritative because Luau's type-function VM can turn native timeout exceptions into ordinary runtime diagnostics. Cancellation and deadline outcomes invalidate checked handles and require reset. The pinned Frontend API exposes VM heap exhaustion only as runtime diagnostic text, which a user error can imitate. Both return generic error with the original structured diagnostic and safely require reset; the configured VM heap budget remains enforced. Only reliable allocation exceptions/aborts are classified as memory-limit.
+
+An `InternalCompilerError` that Luau throws while it checks a compiler unit does not end the check. `Units::check` drops everything that check made (the unit's module and exports, and the results of the units that use it as their prelude) and reports the unit as `unchecked` with the error's message. The rest of the project stays usable, because `Luau::check` writes only to the module, arena, scopes and type-function VM it makes for that check. `TimeLimitError` and `UserCancelError` derive from `InternalCompilerError` and are let through, as is every other exception, and those still end the check and require reset.
 
 ## Measurements
 
@@ -79,6 +108,6 @@ Timing totals and deadlines begin when the serialized operation starts; queue wa
 Run focused production tests with:
 
 ```
-node scripts/test-suite.mjs run packages/sparkdown test/analysis-backend/cache-lifecycle.test.ts test/analysis-backend/missing-modules.test.ts test/analysis-backend/analysis-backend.test.ts test/analysis-backend/unitAst.test.ts test/analysis-backend/unitLifecycle.test.ts test/analysis-backend/unitReuse.test.ts --wait 600
+node scripts/test-suite.mjs run packages/sparkdown test/analysis-backend/cache-lifecycle.test.ts test/analysis-backend/missing-modules.test.ts test/analysis-backend/analysis-backend.test.ts test/analysis-backend/unitAst.test.ts test/analysis-backend/unitLifecycle.test.ts test/analysis-backend/unitReuse.test.ts test/typecheck/completionForms4050.test.ts test/typecheck/upstreamCompletions4050.test.ts --wait 600
 node scripts/typecheck.mjs packages/sparkdown/
 ```

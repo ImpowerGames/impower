@@ -2,7 +2,7 @@ component card(title) {
   column.card {
     text.title "{title}"
     slot
-    slot.footer
+    slot footer
   }
 }
 
@@ -25,7 +25,7 @@ layout inventory {
     }
     card("Inventory", hero.hp) {
       text "body"
-      fill.footer { button.secondary "Ok" @click=close_menu }
+      fill footer { button.secondary "Ok" @click=close_menu }
     }
     input #value = {x} #__custom_gap=4 @input=set_x
     -- a plain comment with a brace {

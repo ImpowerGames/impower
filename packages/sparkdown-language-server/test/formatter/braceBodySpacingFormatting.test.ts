@@ -15,7 +15,7 @@ describe("formatting the spacing of a brace body", () => {
   column {
     text   .title   .big "a"   .after #w=1   .y
     card("x")   .c
-    fill.footer   .f { text }
+    box   .f { text }
     button @click={ go() }   .wide
   }
 }
@@ -24,7 +24,7 @@ describe("formatting the spacing of a brace body", () => {
   column {
     text.title.big "a" .after #w=1 .y
     card("x") .c
-    fill.footer.f { text }
+    box.f { text }
     button @click={ go() } .wide
   }
 }
@@ -49,6 +49,31 @@ describe("formatting the spacing of a brace body", () => {
     custom_.title.big
     ñandú_2.x
     card() .c
+  }
+}
+`,
+    );
+  });
+
+  test("the name after `slot` or `fill` takes one space before it and one before its block", () => {
+    expectFormat(
+      `component a {
+  column {
+    slot   footer
+    slot   side   -- the side
+    box{slot   caption;slot}
+    fill   footer   { text }
+    fill   { text }
+  }
+}
+`,
+      `component a {
+  column {
+    slot footer
+    slot side -- the side
+    box { slot caption; slot }
+    fill footer { text }
+    fill { text }
   }
 }
 `,

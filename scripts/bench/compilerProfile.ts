@@ -2,6 +2,7 @@ import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { setRetainProfilerEntries } from "@impower/sparkdown/src/compiler/diagnostics";
 import { generatePerfScreenplay } from "../../packages/sparkdown/test/compiler/perfFixture";
+import { newTypeChecks, timeTypeCheck, typeCheckLines, type TypeCheckTimes } from "./typeCheckPhases";
 
 interface PhaseStat {
   total: number;
@@ -35,11 +36,11 @@ function report(label: string, stats: Map<string, PhaseStat>) {
   }
 }
 
-const config: { scenes: number; edits: number; warmup: number } = JSON.parse(
-  process.argv[2] ?? JSON.stringify({ scenes: 280, edits: 10, warmup: 3 }),
-);
+const config: { scenes: number; edits: number; warmup: number; analysisWorker: string } = JSON.parse(process.argv[2] ?? "null");
+if (!config?.analysisWorker) throw new Error("run through scripts/bench/compiler-profile.mjs");
 
 setRetainProfilerEntries(true);
+const checks = newTypeChecks(config.analysisWorker);
 const realWarn = console.warn;
 const realError = console.error;
 console.warn = () => {};
@@ -82,10 +83,12 @@ try {
 
   {
     const t0 = performance.now();
-    compiler.compile({ textDocument: { uri } });
+    const { program } = compiler.compile({ textDocument: { uri } });
     const t1 = performance.now();
+    const typed = await timeTypeCheck(checks, compiler.validation.typeCheckRequest(program), { ms: t1 - t0, end: t1 });
     console.log(`\nCOLD compile() wall: ${(t1 - t0).toFixed(1)}ms`);
     report("COLD COMPILE", collectMeasures());
+    console.log(["", ...typeCheckLines("COLD TYPE CHECK, after compile()", "compile()", [typed])].join("\n"));
   }
 
   const WARMUP = config.warmup;
@@ -93,6 +96,7 @@ try {
   const editWalls: number[] = [];
   const updateWalls: number[] = [];
   const compileWalls: number[] = [];
+  const typeChecks: TypeCheckTimes[] = [];
   const marker = `This is dialogue line one in scene ${Math.floor(
     sceneCount / 2,
   )}.`;
@@ -126,13 +130,15 @@ try {
     const tU1 = performance.now();
     doc = doc.slice(0, insertOffset) + "x" + doc.slice(insertOffset);
     const tC0 = performance.now();
-    compiler.compile({ textDocument: { uri } });
+    const { program } = compiler.compile({ textDocument: { uri } });
     const tC1 = performance.now();
     const tEdit1 = performance.now();
+    const typed = await timeTypeCheck(checks, compiler.validation.typeCheckRequest(program), { ms: tEdit1 - tEdit0, end: tEdit1 });
     if (e >= WARMUP) {
       updateWalls.push(tU1 - tU0);
       compileWalls.push(tC1 - tC0);
       editWalls.push(tEdit1 - tEdit0);
+      typeChecks.push(typed);
     }
   }
 
@@ -153,7 +159,9 @@ try {
   console.log(`  compile()     : ${fmt(stat(compileWalls))}`);
   console.log(`  TOTAL per-edit: ${fmt(stat(editWalls))}`);
   report("PER-EDIT phase totals (across measured edits)", editStats);
+  console.log(["", ...typeCheckLines("PER-EDIT TYPE CHECK, after compile()", "updateDocument and compile()", typeChecks)].join("\n"));
 } finally {
+  await checks.dispose();
   console.warn = realWarn;
   console.error = realError;
   setRetainProfilerEntries(false);

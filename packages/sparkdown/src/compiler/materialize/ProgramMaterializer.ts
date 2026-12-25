@@ -12,6 +12,7 @@ import { contextTypeOrder } from "../morph/collectMorphDiagnostics";
 import {
   getContextEntry,
   holdsContextVariable,
+  withReadValues,
   resolveContextVariables,
   setContextEntry,
   type VariableFields,
@@ -38,6 +39,7 @@ import {
   type MorphSourcesSnapshot,
   type MorphWorkStats,
 } from "./morphChannel";
+import { runtimeLines } from "./runtimeLines";
 import { SceneAssetsChannel } from "./sceneAssetsChannel";
 import {
   populateDeclarationLocations,
@@ -47,7 +49,7 @@ import {
 const now = () =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
 
-type ContextFacts = Pick<ContextBuild, "definedEntries" | "collisions">;
+type ContextFacts = Pick<ContextBuild, "context" | "definedEntries" | "collisions">;
 
 export interface MaterializePassSummary {
   name: string;
@@ -77,7 +79,7 @@ export interface MaterializeWorkspaceHost {
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
   ): ContextSources;
-  builtinContext(): object | undefined;
+  builtinContext(): Context | undefined;
   builtinDefinitionLayers(): DefinitionLayerByName | undefined;
 }
 
@@ -136,7 +138,8 @@ interface ResolvedContribution {
   unread?: Context;
 }
 
-function resolvedContribution(contribution: Context, literals: VariableLiterals): ResolvedContribution {
+function resolvedContribution(written: Context, literals: VariableLiterals): ResolvedContribution {
+  const contribution = withReadValues(written);
   if (!holdsContextVariable(contribution)) return { values: contribution };
   const unread: Context = {};
   const values = resolveContextVariables(contribution, (name) => literals.get(name), unread) as Context;
@@ -155,9 +158,10 @@ function definitionsHolding(definitions: Context | undefined, contribution: Cont
 }
 
 function resolvedAmendment(amendment: DefinitionAmendment, literals: VariableLiterals): DefinitionAmendment {
-  if (!holdsContextVariable(amendment.struct)) return amendment;
+  const written = withReadValues(amendment.struct);
+  if (!holdsContextVariable(written)) return written === amendment.struct ? amendment : { ...amendment, struct: written };
   const variables: Record<string, unknown> = {};
-  const struct = resolveContextVariables(amendment.struct, (name) => literals.get(name), variables) as Record<string, unknown>;
+  const struct = resolveContextVariables(written, (name) => literals.get(name), variables) as Record<string, unknown>;
   return { ...amendment, struct, variables };
 }
 
@@ -369,6 +373,13 @@ export class ProgramMaterializer<
         commit,
       ),
     );
+    const lines = runtimeLines(
+      plan.contributions.writtenValues,
+      plan.variableLiterals,
+      contextFacts.context,
+      this._host.builtinContext(),
+    );
+    if (lines) program.runtimeLines = lines;
     this.recordTimedPass(
       program,
       "engine-channels",

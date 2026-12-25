@@ -267,11 +267,11 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     expect(paths.sort()).toEqual([false, true]);
   }, 120_000);
 
-  it("settles a click during the departure on the beat's end frame", async () => {
+  it("settles a click while one layout leaves and another arrives on the beat's end frame", async () => {
     const player = await stillAt(SWAPS, "Arrive.");
     const started = holdTransitions(player);
     await replay(player);
-    expect(seen(started)).toEqual(["hide Outgoing 1500ms"]);
+    expect(seen(started)).toEqual(["hide Outgoing 1500ms", "show Styled 1500ms"]);
     player.workerState.gameState.game!.connection.receive({
       jsonrpc: "2.0",
       method: "event",
@@ -285,15 +285,17 @@ describe("Replay beat plays a styled arrival (#3088)", () => {
     expect(player.overlay.querySelectorAll("[data-presence]")).toHaveLength(0);
   }, 120_000);
 
-  it("lets a layout the beat closes leave before the one it opens arrives on Replay Beat, while Play From Here shows the beat whole (#3748)", async () => {
+  it("plays a layout the beat closes and the one it opens at the same time on Replay Beat, while Play From Here shows the beat whole (#3748)", async () => {
     const replayed = await stillAt(SWAPS, "Arrive.");
     const replayStarted = holdTransitions(replayed);
     await replay(replayed);
-    expect(seen(replayStarted)).toEqual(["hide Outgoing 1500ms"]);
-    endAll(replayStarted);
-    await replayed.tick(100, 6);
     expect(seen(replayStarted)).toEqual(["hide Outgoing 1500ms", "show Styled 1500ms"]);
-    endAll(replayStarted);
+    expect(replayed.overlay.textContent).toContain("Outgoing");
+    replayStarted[0]!.end();
+    await replayed.tick(100, 6);
+    expect(replayed.overlay.textContent).not.toContain("Outgoing");
+    expect(beatPlaying(replayed)).toBe(true);
+    replayStarted[1]!.end();
     await playToEnd(replayed);
     expect(replayed.overlay.textContent).toContain("Styled");
     expect(replayed.overlay.textContent).not.toContain("Outgoing");

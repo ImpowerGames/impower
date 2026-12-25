@@ -369,6 +369,7 @@ async function beside(stream = false) {
     reactive: true,
     autoOpenAll: false,
     holdPresence: true,
+    holdAnimations: true,
     beforeConnect: playing,
   });
   await h.ready;
@@ -471,7 +472,7 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     expect(animations()).toHaveLength(1);
   });
 
-  test("a line that replaces a waiting one settles the arrival the waiting one had not played", async () => {
+  test("a line that replaces one whose layout still arrives leaves that arrival to end by itself", async () => {
     const h = await beside();
     const ui = h.game.module.ui as any;
     await ui.openLayout("menu", undefined, true);
@@ -481,10 +482,14 @@ describe("everything a line changes waits for its motion (#2739)", () => {
     await tick(new Coordinator(h.game, h.nextBeat()!));
     const notes = ui._mountedLayouts.get("notes").element.id;
     expect(presenceOf(h, notes)).toBe("initial");
-    expect(motions(h).filter((m: any) => m.presence === "show")).toEqual([]);
+    const shows = () => motions(h).filter((m: any) => m.element === notes);
+    expect(shows()).toEqual([{ element: notes, presence: "show" }]);
 
     await tick(new Coordinator(h.game, { end: 0, text: { action: typed("Next.") } } as any));
-    expect(presenceOf(h, notes)).toBeNull();
+    h.releasePresence();
+    await flushMicrotasks(40);
+    expect(shows()).toHaveLength(1);
+    expect(ui._mountedLayouts.get("notes").element.id).toBe(notes);
   });
 
   test("a line shown in a box and a stream at once holds the typing in both", async () => {
