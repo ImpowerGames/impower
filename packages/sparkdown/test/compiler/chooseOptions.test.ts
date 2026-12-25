@@ -571,6 +571,65 @@ describe("what stands after an option", () => {
   });
 });
 
+describe("statements that share a line in an option", () => {
+  const HELD: [string, (options: string[]) => string[]][] = [
+    ["directly in the menu", (options) => options],
+    ["in an if", (options) => ["if yes then", ...options.map(indented), "end"]],
+    ["in a loop", (options) => ["for i = 1, 1 do", ...options.map(indented), "end"]],
+    ["in an alternator's arm", (options) => ["cycle", `  | ${options[0]}`, ...options.slice(1).map((line) => `    ${line}`), "end"]],
+  ];
+
+  const withAdd = (menu: string[]) =>
+    menuScript(menu).replace("scene start", "function add(x)\n  coins += x\nend\n\nscene start").replace("  After.", "  After {n} {coins}.");
+
+  const RUN: [string, string[], string[], string[]][] = [
+    ["an assignment and a call", ["n = 1; add(n)"], ["n = 5; add(n); n += 1"], ["1 4", "6 8"]],
+    ["a marked assignment and a call", ["& n = 1; add(n)"], ["Text."], ["1 4", "0 3"]],
+    ["a local and a call", ["local a = 4; add(a)", "n = a"], ["local a = 5; add(a); n = a"], ["4 7", "5 8"]],
+    ["a statement after a block's end", ["n = 1", "if yes then", "  n = 7; add(n)", "end; n += 1"], ["n = 2;"], ["8 10", "2 3"]],
+    ["a cycle whose arm holds them", ["cycle", "  | n = 1; add(n)", "  | Two.", "end"], ["n = 2; add(n)"], ["1 4", "2 5"]],
+  ];
+
+  it.each(HELD.flatMap(([place, hold]) => RUN.map(([name, first, second, ends]) => [`${name}, ${place}`, hold, first, second, ends] as const)))(
+    "run for the option they are written under: %s",
+    (_, hold, first, second, ends) => {
+      const text = withAdd([...hold(["* First", ...first.map(indented), "* Second", ...second.map(indented)]), ...LAST]);
+      const [one, two, last] = [0, 1, 2].map((pick) => {
+        const { beats, menus } = played(text, [pick]);
+        expect(menus).toEqual([["First", "Second", "Last"]]);
+        return beats.at(-1);
+      });
+      expect([one, two, last]).toEqual([...ends.map((end) => `After ${end}.`), "After 0 3."]);
+    },
+  );
+
+  it("run before the menu shows when they come before an arm's first option", () => {
+    const text = withAdd(["match n", "  | 0 => n = 3; add(n)", "    * First", "      n += 1; add(n)", "    * Second", "end", ...LAST]);
+    expect([0, 1, 2].map((pick) => played(text, [pick]).beats.at(-1))).toEqual(["After 4 10.", "After 3 6.", "After 3 6."]);
+  });
+
+  it.each([
+    ["words that are no statement", "n = 1; hello"],
+    ["two values with a stray mark", "n = 1 ? 2"],
+    ["a value cut short", "n = 2 +"],
+    ["a declared value cut short", "local a = 2 +"],
+  ])("have the same messages in every place, and the next option keeps its text: %s", (_, fault) => {
+    const readings = HELD.map(([, hold]) => {
+      const text = withAdd([...hold(["* First", `  ${fault}`, "* Second", "  Took Second.", "  n = 2"]), ...LAST]);
+      const lines = text.split("\n");
+      const messages = messagesOf(text).map((message) => {
+        const at = message.indexOf(":");
+        return `${lines[Number(message.slice(0, at))]!.trim()}${message.slice(at)}`;
+      });
+      const { beats, menus } = run(text, [1]);
+      return { messages, beats: beats.slice(0, 2), menus };
+    });
+    expect(readings[0]!.messages.length).toBeGreaterThan(0);
+    expect(readings[0]).toMatchObject({ beats: ["Second", "Took Second."], menus: [["First", "Second", "Last"]] });
+    for (const reading of readings) expect(reading).toEqual(readings[0]);
+  });
+});
+
 describe("a menu shown again", () => {
   const TWICE = [
     "scene start",

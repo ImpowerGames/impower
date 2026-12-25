@@ -252,8 +252,11 @@ const hoistChoiceBody = (
   const at = owner.bodies.findIndex((shape) => shape === body);
   owner.bodies.splice(at, 1);
   const statements = body.statements;
-  const endsBody = (statement: StatementShape): boolean =>
-    statement.objects.some(isChoice) || holdsOption(statement);
+  const endsBody = (at: number): boolean => {
+    const { objects, from, to } = statements[at]!;
+    const next = statements[at + 1]?.from ?? body.nextStart;
+    return objects.some(isChoice) || holdsOption({ from, to: Math.min(to, next) });
+  };
   let choiceBody: BodyShape | undefined;
   let choiceFollows = false;
   statements.forEach((statement, i) => {
@@ -262,7 +265,7 @@ const hoistChoiceBody = (
     );
     if (choice) {
       let next = i + 1;
-      while (next < statements.length && !endsBody(statements[next]!)) {
+      while (next < statements.length && !endsBody(next)) {
         next += 1;
       }
       choiceBody = {
@@ -277,7 +280,7 @@ const hoistChoiceBody = (
       absorbStatementReads(owner, statement);
       return;
     }
-    if (choiceBody && !endsBody(statement)) {
+    if (choiceBody && !endsBody(i)) {
       choiceBody.statements.push(statement);
       if (choiceFollows && statement.objects.some(isLabel)) {
         owner.reads.other.push("choose:a label between gated choices");
