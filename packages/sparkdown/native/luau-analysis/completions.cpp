@@ -152,27 +152,6 @@ ScopePtr scopeAt(const Module& module, const std::vector<AstNode*>& ancestry, co
     return findScopeAtPosition(module, cursor.position);
 }
 
-class BlocksOpenTo {
-public:
-    BlocksOpenTo(const std::vector<AstNode*>& ancestry, const Cursor& cursor) {
-        if (cursor.tokenAfter) return;
-        const Position past{cursor.position.line, cursor.position.column + 1};
-        for (AstNode* node : ancestry)
-            if (node->is<AstStatBlock>() && node->location.end < past) {
-                shorter.emplace_back(node, node->location.end);
-                node->location.end = past;
-            }
-    }
-    ~BlocksOpenTo() {
-        for (const auto& [node, end] : shorter) node->location.end = end;
-    }
-    BlocksOpenTo(const BlocksOpenTo&) = delete;
-    BlocksOpenTo& operator=(const BlocksOpenTo&) = delete;
-
-private:
-    std::vector<std::pair<AstNode*, Position>> shorter;
-};
-
 bool isReadingName(const std::string& name) {
     return std::any_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < ' '; });
 }
@@ -189,7 +168,6 @@ AutocompleteResult completionsAt(const Unit& unit, Frontend& frontend, TypeArena
     HiddenNames hidden(unit, globals);
     auto ancestry = ancestryAt(*unit.source, cursor);
     auto scope = scopeAt(*unit.module, ancestry, cursor);
-    BlocksOpenTo open(ancestry, cursor);
     auto result = autocomplete_(unit.module, frontend.builtinTypes, &arena, ancestry, globals, scope, cursor.position, nullptr, noStrings);
     dropReadingNames(result.entryMap);
     return result;

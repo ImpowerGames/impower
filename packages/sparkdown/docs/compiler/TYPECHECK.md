@@ -80,7 +80,7 @@ A check that a newer one overtakes before it starts sends nothing, one overtaken
 `ProgramTypeChecks.completionsAt` answers with the entries that Luau's own autocomplete gives at a position, from the last check of the document's current version (`compiler/completionsAt` in the worker, `completionsAt` in the language server's workspace). Nothing the editor shows uses it yet. Its status is one of four:
 
 - `ok`: the entries, and what the place takes (a statement, an expression, a type, a property, ...).
-- `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or no document of the program is type checked.
+- `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or no document of the program is type checked.
 - `outdated`: the version asked about is not the current one, or its check did not end within the wait (`COMPLETION_WAIT_MS`).
 - `unavailable`: the types could not be checked.
 
@@ -91,7 +91,7 @@ The entries differ from Luau's own at these places:
 - `f(x, ` with the call still open marks the locals that fit the second argument. Luau marks none, because its search for the node at the cursor ends at the call. In the closed call `f(x, )` neither marks any, since Luau's parser puts no argument there.
 - `local a: ` with a space after the colon gives the types in scope. Luau answers with the keywords that begin a statement; it gives the types only right after the colon.
 - After `return ` with a statement on the next line, Luau also offers `end`.
-- A cursor at the very end of a document, after a function that is not closed, is inside that function, so its locals are offered. Luau places it outside.
+- A cursor at the very end of a document, in a function or a block that is not closed, is inside it, so its locals are offered. Luau places it outside.
 - A place in a comment has the status `none`. Luau gives an empty list there, and after a `--!` at the start of a file the names of its directives (`strict`, `nocheck`, ...).
 - A story line after a call that is still open (`& f(x, ` and then `Hello.`) is read as the call's next argument, so no local is marked for the argument before it.
 

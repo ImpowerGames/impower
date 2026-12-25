@@ -149,15 +149,16 @@ describe("a block that is still open at the end of the document (I-4050)", () =>
     ["repeat in if", ["if outer then", "repeat"], ["until outer", "end"]],
     ["do after a closed do", ["do local secret = 1 end", "do"], ["end"]],
     ["do after a closed while", ["while outer do local secret = 1 end", "do"], ["end"]],
-  ])("%s has the entries that Luau gives before its end", async (_name, opening, closing) => {
+  ])("%s has the entries that Luau gives before its end, but for the words that need the end", async (_name, opening, closing) => {
+    const WORDS = ["end", "until", "break", "continue"];
     const text = (header: string, form: string, ...after: string[]) => [header, "local outer = 1", ...opening, "local open = 2", form, ...after].join("\n  ");
     for (const [form, typed] of [["& ¦", "¦"], ["local a = ¦", "local a = ¦"], ["& open = ¦", "open = ¦"]] as const) {
       const luau = await luauCompletions(text("function run()", typed, ...closing, "end"));
       expect(Object.keys(luau.entries)).toEqual(expect.arrayContaining(["open", "outer"]));
       const found = await sparkdownCompletions(text("scene start", form));
-      expect([form, without(found, "end", "until")]).toEqual([form, without(luau, "end", "until", "run")]);
+      expect([form, without(found, ...WORDS)]).toEqual([form, without(luau, ...WORDS, "run")]);
       const inFunction = await sparkdownCompletions(text("function run()", typed));
-      expect([typed, without(inFunction, "end", "until")]).toEqual([typed, without(luau, "end", "until")]);
+      expect([typed, without(inFunction, ...WORDS)]).toEqual([typed, without(luau, ...WORDS)]);
     }
   }, LIMIT);
 });
