@@ -258,6 +258,8 @@ const BLOCK_CONTENT = "LuauDefineBlock_content";
 
 const inBlockContent = (node: SyntaxNodeLike): boolean => node.parent?.name === BLOCK_CONTENT;
 
+export const isDefineLineStart = (node: SyntaxNodeLike): boolean => isDefineMemberContent(node.parent) || inBlockContent(node);
+
 export function endsItsLine(node: SyntaxNodeLike): boolean {
   if (node.name === "LuauTernaryExpression" && !inBlockContent(node)) return false;
   let last: SyntaxNodeLike | null | undefined = node;

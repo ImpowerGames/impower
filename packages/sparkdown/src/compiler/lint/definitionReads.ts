@@ -4,6 +4,7 @@ import { readDocumentUnits, type DefinitionReads, type LuauUnit, type UnitStory 
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { LuauAstUnit } from "../typecheck/bridge/readLuauAst";
 import { AstStatBlock, AstStatExpr, type AstExpr, type AstStat } from "../typecheck/luau/Ast";
+import type { FieldKeysReader } from "./fieldKeyReads";
 import { getDocumentLintFacts } from "./luauLintFacts";
 import { Offsets } from "./luauLintSupport";
 import { placeStory, unitStory, type PlacedStatement } from "./storyStatements";
@@ -15,11 +16,12 @@ export function readDefinitionReads(
   text: string,
   luauFile: boolean,
   isType: (name: string) => boolean,
+  fieldKeys: FieldKeysReader,
   cache: LuauDocumentCache = new LuauDocumentCache(),
 ): DefinitionReads {
   const { starts } = cache.lineIndex(text);
   const read = readDocumentUnits(tree, text, luauFile, cache);
-  const facts = getDocumentLintFacts(tree, text, starts, read, cache);
+  const facts = getDocumentLintFacts(tree, text, starts, read, cache, fieldKeys);
   const offsets = new Offsets(starts, undefined);
   let placed = placedStory.get(tree);
   if (!placed) placedStory.set(tree, (placed = placeStory(read, facts, starts)));

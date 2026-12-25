@@ -1,7 +1,7 @@
 import type {
   AnalysisBackend, AnalysisCheckResult, AnalysisCompletion, AnalysisCompletionContext, AnalysisCompletionsResult, AnalysisConfiguration, AnalysisCursor, AnalysisDefinition, AnalysisDiagnostic, AnalysisDocument,
   AnalysisHandle, AnalysisOutcome, AnalysisPosition, AnalysisProject, AnalysisQueryResult,
-  AnalysisRequest, AnalysisStatus, AnalysisTiming, AnalysisUndeclaredProperty, AnalysisUnitsResult, AnalysisUpdate,
+  AnalysisRequest, AnalysisStatus, AnalysisTiming, AnalysisUndeclaredProperty, AnalysisUnitDiagnostics, AnalysisUnitsResult, AnalysisUpdate,
 } from "./contract";
 import { captureUnits, MODE_NUMBERS, UnitInputs } from "./unitInputs";
 
@@ -15,7 +15,7 @@ type NativeDiagnostic = Omit<AnalysisDiagnostic, "documentVersion">;
 interface NativeResult {
   status: AnalysisStatus; message?: string; diagnostics?: NativeDiagnostic[];
   checkedModules?: number; modules?: string[]; type?: string | null; truncated?: boolean; timings: AnalysisTiming;
-  units?: Array<{ unit: string; diagnostics: NativeDiagnostic[]; undeclared: AnalysisUndeclaredProperty[] }>;
+  units?: Array<{ unit: string; diagnostics: NativeDiagnostic[]; undeclared: AnalysisUndeclaredProperty[]; unchecked?: AnalysisUnitDiagnostics["unchecked"] }>;
   context?: AnalysisCompletionContext; entries?: AnalysisCompletion[];
   checkedUnits?: number; reusedUnits?: number; parsedModules?: number; decodedUnits?: number;
 }
@@ -279,9 +279,9 @@ class WasmProject implements AnalysisProject {
       const start = performance.now();
       const r = this.unavailable() ?? await this.request("check-units", { seconds: (options?.deadlineMs ?? 2000) / 1000 * 2 }, options);
       this.unitsChecked = r.status === "ok";
-      const units = (r.units ?? []).map(({ unit, diagnostics, undeclared }) => {
+      const units = (r.units ?? []).map(({ unit, diagnostics, undeclared, unchecked }) => {
         const version = this.units.versionOf(unit)!;
-        return { name: unit, version, diagnostics: diagnostics.map(d => ({ ...d, documentVersion: version })), undeclared };
+        return { name: unit, version, diagnostics: diagnostics.map(d => ({ ...d, documentVersion: version })), undeclared, ...(unchecked ? { unchecked } : {}) };
       });
       const result = { ...this.outcome(r), units, checkedUnits: r.checkedUnits ?? 0, reusedUnits: r.reusedUnits ?? 0, parsedModules: r.parsedModules ?? 0 };
       result.timings.totalMs = performance.now() - start;
