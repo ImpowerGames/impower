@@ -90,9 +90,12 @@ function parseReturnType(p: LuauParserState): AstTypePack {
   const result: AstType[] = [];
   const resultNames: (AstArgumentName | undefined)[] = [];
   let varargAnnotation: AstTypePack | undefined;
-  if (!p.is(")")) varargAnnotation = parseTypeList(p, result, resultNames);
-  const location = Location.span(begin.location, p.current().location);
-  p.expectMatchAndConsume(")", begin, true, p.reports === reportsBefore ? "type" : undefined);
+  const location = p.stoppingRecoveryAt("->", () => {
+    if (!p.is(")")) varargAnnotation = parseTypeList(p, result, resultNames);
+    const span = Location.span(begin.location, p.current().location);
+    p.expectMatchAndConsume(")", begin, true, p.reports === reportsBefore ? "type" : undefined);
+    return span;
+  });
 
   if (!p.is("->") && resultNames.length === 0) {
     if (result.length === 1) {
@@ -216,9 +219,12 @@ function parseFunctionType(p: LuauParserState, allowPack: boolean): AstTypeOrPac
   const params: AstType[] = [];
   const names: (AstArgumentName | undefined)[] = [];
   let varargAnnotation: AstTypePack | undefined;
-  if (!p.is(")")) varargAnnotation = parseTypeList(p, params, names);
-  const closeArgsLocation = p.current().location;
-  p.expectMatchAndConsume(")", parameterStart, true, p.reports === reportsBefore ? "type" : undefined);
+  const closeArgsLocation = p.stoppingRecoveryAt("->", () => {
+    if (!p.is(")")) varargAnnotation = parseTypeList(p, params, names);
+    const { location } = p.current();
+    p.expectMatchAndConsume(")", parameterStart, true, p.reports === reportsBefore ? "type" : undefined);
+    return location;
+  });
   if (names.length !== 0) forceFunctionType = true;
   const returnTypeIntroducer = p.is("->") || p.is(":");
   if (params.length === 1 && !varargAnnotation && !forceFunctionType && !returnTypeIntroducer) {

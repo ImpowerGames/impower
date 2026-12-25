@@ -69,6 +69,7 @@ export class LuauParserState {
   followerStart: Position | undefined;
   statementErrorBegin: Position | undefined;
   readonly abandonedClosers: { text: string }[] = [];
+  private readonly recoveryStops: string[] = [];
   endMismatchSuspect: Token | undefined;
   readonly statementSpans: StatementSpan[][] = [];
   readonly errorsAtUnread = new Set<number>();
@@ -375,6 +376,19 @@ export class LuauParserState {
     this.report(this.current().location, message, malformed ?? (this.isAnnotationColon() ? "annotation" : undefined));
   }
 
+  stoppingRecoveryAt<T>(text: string, read: () => T): T {
+    this.recoveryStops.push(text);
+    try {
+      return read();
+    } finally {
+      this.recoveryStops.pop();
+    }
+  }
+
+  private stopsRecovery(): boolean {
+    return this.is("end") || this.recoveryStops.some((text) => this.is(text));
+  }
+
   expectMatchAndConsume(text: string, begin: Token, searchForMissing = false, construct?: MalformedConstruct): boolean {
     if (this.is(text)) {
       this.nextExpected();
@@ -383,7 +397,7 @@ export class LuauParserState {
     this.expectMatchAndConsumeFail(text, begin, "", construct);
     if (searchForMissing) {
       const line = this.previousLocation().end.line;
-      while (this.current().kind !== "eof" && !this.current().unclosedEnd && this.current().location.begin.line === line && !this.is(text) && !this.is("end")) this.next();
+      while (this.current().kind !== "eof" && !this.current().unclosedEnd && this.current().location.begin.line === line && !this.is(text) && !this.stopsRecovery()) this.next();
       if (this.is(text)) {
         this.nextExpected();
         return true;
