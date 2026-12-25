@@ -652,7 +652,6 @@ const storyBlockKeywords = (stack: GrammarSyntaxNode<SparkdownNodeName>[], offse
   return keywords;
 };
 
-const DIVERT_MARKS: (string | undefined)[] = ["DivertMark", "LuauEmptyDivertMark"];
 
 const isWhitespaceNode = (name?: SparkdownNodeName) =>
   name === "RequiredWhitespace" ||
@@ -2002,7 +2001,7 @@ const addAssetMembers = (
   addFieldMembers(completions, members);
 };
 
-const VALUE_RULES: SparkdownNodeName[] = ["LuauAccessPath", "LuauDivertTargetLiteral", "LuauDivertMissingTarget", "LuauEmptyDivert"];
+const VALUE_RULES: SparkdownNodeName[] = ["LuauAccessPath", "LuauDivertTargetLiteral"];
 
 const HANDLER_TYPES: DeclarationType[] = ["function", "scene"];
 
@@ -2786,9 +2785,6 @@ const completionsAt = (
       getDeclarationScopes(scripts, cursor),
       document.range(handlerTyping.from, handlerTyping.to),
     );
-    return buildCompletions();
-  }
-  if (leftStack.some((node) => node.name === "TextCommandArgument")) {
     return buildCompletions();
   }
 
@@ -3859,7 +3855,11 @@ const completionsAt = (
     return buildCompletions();
   }
 
-  const valueNode = leftStack.find((n) => VALUE_RULES.some((rule) => isExplicitRuleName(n.type.name, rule)));
+  const divertMark = isWhitespaceNode(leftStack[0]?.name) ? prevNode.name : leftStack[0]?.name;
+  const inLuauDivert = divertMark === "LuauEmptyDivertMark";
+  const valueNode = inLuauDivert
+    ? undefined
+    : leftStack.find((n) => VALUE_RULES.some((rule) => isExplicitRuleName(n.type.name, rule)));
   const accessPathNode = isExplicitRuleName(valueNode?.type.name, "LuauAccessPath") ? valueNode : undefined;
   const inDefineAssetReference =
     DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
@@ -3894,10 +3894,12 @@ const completionsAt = (
   }
 
   if (
-    DIVERT_MARKS.includes(leftStack[0]?.name) &&
-    !getNodeText(
-      getDescendentInsideParent("Divert_content", "Divert", leftStack),
-    )
+    !isWhitespaceNode(leftStack[0]?.name) &&
+    (inLuauDivert ||
+      (divertMark === "DivertMark" &&
+        !getNodeText(
+          getDescendentInsideParent("Divert_content", "Divert", leftStack),
+        )))
   ) {
     if (isCursorAfterNodeText(leftStack[0])) {
       const scopes = getDeclarationScopes(scripts, cursor);
@@ -3915,10 +3917,11 @@ const completionsAt = (
   }
   if (
     isWhitespaceNode(leftStack[0]?.name) &&
-    DIVERT_MARKS.includes(prevNode.name) &&
-    !getNodeText(
-      getDescendentInsideParent("Divert_content", "Divert", leftStack),
-    ).trim()
+    (inLuauDivert ||
+      (divertMark === "DivertMark" &&
+        !getNodeText(
+          getDescendentInsideParent("Divert_content", "Divert", leftStack),
+        ).trim()))
   ) {
     if (isCursorAfterNodeText(leftStack[0])) {
       const scopes = getDeclarationScopes(scripts, cursor);

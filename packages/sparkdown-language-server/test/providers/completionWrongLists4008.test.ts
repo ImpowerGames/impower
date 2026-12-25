@@ -67,6 +67,17 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["at the end of a local's line", "local a = -> @1"],
     ["before a comment", "local a = -> @1 -- note"],
     ["in a ternary", "You {if gold == 5 then -> @1 else 2}."],
+    ["in a divert's arguments", "-> go(-> @1)"],
+    ["after another argument of a divert", "-> go(2, -> @1)"],
+    ["in a call in a divert's arguments", "-> go(save(-> @1))"],
+    ["in a tunnel's arguments", "->-> go(-> @1)"],
+    ["in a thread's arguments", "<- go(-> @1)"],
+    ["in the arguments of a choice's divert", "choose\n    * Pick -> go(-> @1)\n  end"],
+    ["in the arguments of an arm's divert", 'cycle | -> go(-> @1) | "b" end'],
+    ["in a loop's condition", "while count.visited(-> @1) do\n  end"],
+    ["in the arm of an alternator that is an argument", "& save(cycle | -> @1 | 2 end)"],
+    ["in the arm of an alternator that is an argument in a line", "You {save(cycle | -> @1 | 2 end)}."],
+    ["in the arm of an alternator that is an argument in an arm", 'You {cycle | save(cycle | -> @1 | 2 end) | "b" end}.'],
     ["in a call in an alternator's arm", 'You {cycle | count.visited(-> @1) | "b" end}.'],
     ["in the arm of an alternator that is a value", "& local a = cycle | -> @1 | 2 end"],
     ["in the arm of an alternator in a string", '& local a = "x {cycle | -> @1 | 2 end}"'],
@@ -153,6 +164,17 @@ describe("a layout event's handler name offers the functions and scenes the comp
     const labels = layout(line);
     expect(labels, line).toEqual(expect.arrayContaining(["save", "start", "go"]));
     for (const wrong of ["gold", "hud", "middle", "outside", "math", "print", "true", "DONE", "END"]) expect(labels, line).not.toContain(wrong);
+  });
+
+  test("a chosen name replaces the whole name under the cursor, and nothing after it", () => {
+    const [before, after] = ['  button "a" @click=', " #color=red"];
+    const { items } = complete(`${STORY}\nlayout hud {\n${before}sa@1ve${after}\n}\n`);
+    const edit = items.find((item) => item.label === "go")?.textEdit;
+    const line = STORY.split("\n").length + 1;
+    expect(edit).toEqual({
+      newText: "go",
+      range: { start: { line, character: before.length }, end: { line, character: before.length + 4 } },
+    });
   });
 
   test("a component's element offers them too", () => {
