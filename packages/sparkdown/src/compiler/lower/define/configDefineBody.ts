@@ -79,6 +79,7 @@ import {
   NOT_A_FIELD,
   constantBracketKey,
   fieldEndLine,
+  lacksValueAfterColon,
   modifiersOf,
   propertyValueNodes,
   propertyValuesOf,
@@ -444,7 +445,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
   let openLine: number | null = null;
   const checkSeparated = (node: SyntaxNodeLike) => {
     if (openLine !== ctx.lineNumber(node.from)) return;
-    reports?.unseparated(node as N);
+    if (!top || !lacksValueAfterColon(node)) reports?.unseparated(node as N);
     markMisread(fields);
   };
   let child: SyntaxNodeLike | null = content?.firstChild ?? null;

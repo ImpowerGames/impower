@@ -334,6 +334,33 @@ describe("a property with a type and no value says how to give it one (I-411)", 
     expect(await problems(define("hp: number = 1 --[[ c ]] mp: number = 1"))).toEqual([due("1:27-1:41")]);
   });
 
+  test.each(["gear { 1, 2 }", "gear {}", "gear { ... }", "gear { deep { 1 } }", "gear: 5", "gear { a = 1 }"])(
+    "after `%s`, whose own level has no `=`, such a comment leaves the separator due as well",
+    async (field) => {
+      const due = "Put `,` or `;` between fields written on the same line.";
+      for (const [open, row] of [["define hero {", 2], ["define style.big {", 2], ["define hero {\n  stats {", 3], ["override hero {", 2]] as const) {
+        const close = open.includes("stats") ? "}\n}\n" : "}\n";
+        const reports = await problems(`${open}\n  ${field} --[[ c\n  ]] mp = 1\n${close}`);
+        expect(reports.filter((report) => report.endsWith(due)).map((report) => report.split(":")[0]), open).toEqual([String(row)]);
+      }
+    },
+  );
+
+  test.each(["color: red", "color:"])("before `%s`, a line with an error of its own, a missing separator is told of only in a nested block", async (field) => {
+    const due = "Put `,` or `;` between fields written on the same line.";
+    for (const gap of [" ", " --[[ c\n  ]] "]) {
+      for (const open of ["define style.big {", "define hero {", "override hero {"]) {
+        const reports = await problems(`${open}\n  size = 1${gap}${field}\n}\n`);
+        expect(reports.length, open).toBeGreaterThan(0);
+        expect(reports.filter((report) => report.endsWith(due)), open).toEqual([]);
+      }
+      for (const open of ["define style.big {", "define hero {"]) {
+        const reports = await problems(`${open}\n  aim {\n  size = 1${gap}${field}\n  }\n}\n`);
+        expect(reports.filter((report) => report.endsWith(due)), open).toHaveLength(1);
+      }
+    }
+  });
+
   test("after a type with no value a comment that spans lines ends the line", async () => {
     expect(await problems(define("hp: number --[[ c", "]] mp: number = 1"))).toEqual([unset("1:2-1:12", "hp", "number", "number")]);
   });
@@ -763,17 +790,24 @@ describe("a bracket that a type leaves open (I-411)", () => {
   });
 
   test.each([
-    ["Box<number", ">", "<", "column 13", "must be > 0"],
-    ["(number | string", ")", "(", "column 10", "fine :)"],
-    ["{ x: number", "}", "{", "column 10", "see }"],
-  ])("a closer in a comment after the value closes nothing: `%s`", async (type, close, open, where, note) => {
-    const source = `${define(`limit: ${type} = 1 -- ${note}`, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
+    ["Box<number", ">", "<", "column 13", "-- must be > 0"],
+    ["(number | string", ")", "(", "column 10", "-- fine :)"],
+    ["{ x: number", "}", "{", "column 10", "-- see }"],
+    ["Box<number", ">", "<", "column 13", "--[[ must be > 0 ]]"],
+    ["(number | string", ")", "(", "column 10", "--[=[ fine :) ]=]"],
+    ["{ x: number", "}", "{", "column 10", "--[[ see } ]]"],
+  ])("a closer in a comment after the value closes nothing: `%s`, `%s`, `%s`, %s, `%s`", async (type, close, open, where, note) => {
+    const source = `${define(`limit: ${type} = 1 ${note}`, 'ok: number = "bad"')}${AFTER}type Box<T> = { of: T }\n`;
     const equals = `  limit: ${type} `.length;
     expect(await problems(source)).toEqual([
       unclosed(`1:${equals}-1:${equals + 1}`, close, open, where),
       mismatch("2:15-2:20", "number", "string"),
       mismatch("5:17-5:20", "string", "number"),
     ]);
+  });
+
+  test("a closed table type keeps its `=` and its `}` with a block comment between them", async () => {
+    expect(await errors(define("items: { x: number = 5 --[[ see } ]] } = { x = 5 }"))).toEqual([unclosed("1:21-1:22", "}", "{", "column 10")]);
   });
 
   test("a `>` in the value's quoted text closes nothing", async () => {

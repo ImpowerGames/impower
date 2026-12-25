@@ -17,7 +17,8 @@ import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { ContextVariable } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { hasTypedValueCheck, propertyAssignment, propertyValueCandidates } from "../../syntax/defineSyntax";
+import { hasTypedValueCheck, propertyValueCandidates } from "../../syntax/defineSyntax";
+import { unvaluedAnnotation } from "../../syntax/definitionAnnotations";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -479,6 +480,9 @@ const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same li
 const UNCLOSED_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 
+export const lacksValueAfterColon = (field: SyntaxNodeLike): boolean =>
+  unvaluedAnnotation(field) !== null || lastSignificantLeaf(field)?.name === "LuauStructInvalidColon";
+
 export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   ctx.diagnostics?.push({
     message: UNSEPARATED_FIELDS,
@@ -487,12 +491,12 @@ export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   });
 }
 
-const endsWithoutValue = (field: SyntaxNodeLike): boolean =>
-  field.name === "LuauDefineOpenType" || (field.name === "LuauPropertyDefinition" && !propertyAssignment(field));
+const endsAtType = (field: SyntaxNodeLike): boolean =>
+  field.name === "LuauDefineOpenType" || unvaluedAnnotation(field) !== null;
 
 export function fieldEndLine(field: SyntaxNodeLike, ctx: LowerContext): number {
   const { from, to } = field;
-  const end = endsWithoutValue(field) ? (lastSignificantLeaf(field) ?? field).to : to;
+  const end = endsAtType(field) ? (lastSignificantLeaf(field) ?? field).to : to;
   return ctx.lineNumber(Math.max(from, from + ctx.read(from, end).trimEnd().length - 1));
 }
 

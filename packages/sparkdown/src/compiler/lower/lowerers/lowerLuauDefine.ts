@@ -57,6 +57,7 @@ import {
   expressionToContextValue,
   fieldEndLine,
   isMapTable,
+  lacksValueAfterColon,
   nameExpression,
   propertyExpression,
   propertyValuesOf,
@@ -108,7 +109,9 @@ function collectDefineMembers(
       child = child.nextSibling;
       continue;
     } else if (child.name === "LuauPropertyDefinition") {
-      if (body && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
+      if (body && openLine === ctx.lineNumber(child.from) && !lacksValueAfterColon(child)) {
+        reportUnseparated(child, ctx);
+      }
       const read = readDefineProperty(child, hasName, inBody(child), ctx, structureErrors);
       if (read.property) properties.push(read.property);
       if (read.end !== null) child = skipSiblingThrough(child, read.end);

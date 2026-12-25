@@ -156,15 +156,16 @@ variables:
   LUAU_NOT_TYPE_BRACE_CLOSER: (?:[)\]]|{{LUAU_TYPE_GENERIC_CLOSER}})
   LUAU_NOT_TYPE_GENERIC_CLOSER: (?:[)\]}])
   LUAU_TYPE_VALUE_QUOTED: (?:"[^"\n]*"|'[^'\n]*')
-  LUAU_TYPE_VALUE_TEXT: (?:[^(){}\[\]"'\n]|{{LUAU_TYPE_VALUE_QUOTED}})
+  LUAU_TYPE_VALUE_COMMENT: (?:{{LUAU_COMMENT_START}}\[{{LUAU_BLOCK_COMMENT_REST}})
+  # lookaround: `LuauComment` reads a `--`, and a closer in a comment closes nothing. The text goes on after a block comment and stops at a line comment.
+  LUAU_TYPE_VALUE_TEXT: (?:[^(){}\[\]"'\n-]|[-](?![-])|{{LUAU_TYPE_VALUE_COMMENT}}|{{LUAU_TYPE_VALUE_QUOTED}})
   LUAU_TYPE_VALUE_NESTED_1: (?:{{LUAU_TYPE_VALUE_TEXT}}|[({\[]{{LUAU_TYPE_VALUE_TEXT}}*[)}\]])
   LUAU_TYPE_VALUE_NESTED_2: (?:{{LUAU_TYPE_VALUE_TEXT}}|[({\[]{{LUAU_TYPE_VALUE_NESTED_1}}*[)}\]])
   LUAU_TYPE_VALUE_NESTED_3: (?:{{LUAU_TYPE_VALUE_TEXT}}|[({\[]{{LUAU_TYPE_VALUE_NESTED_2}}*[)}\]])
-  # lookaround: a closer in a line comment (`LuauComment`) closes nothing.
-  LUAU_TYPE_CLOSER_AFTER_VALUE: (?:(?:(?!{{LUAU_LINE_COMMENT_START}}){{LUAU_TYPE_VALUE_NESTED_3}})*[)}\]])
-  LUAU_TYPE_ARGUMENT_VALUE_TEXT: (?:[^>"'\n-]|{{LUAU_TYPE_VALUE_QUOTED}}|[-][>]?)
-  # lookaround: as for `LUAU_TYPE_CLOSER_AFTER_VALUE`.
-  LUAU_TYPE_GENERIC_CLOSER_AFTER_VALUE: (?:(?:(?!{{LUAU_LINE_COMMENT_START}}){{LUAU_TYPE_ARGUMENT_VALUE_TEXT}})*[>])
+  LUAU_TYPE_CLOSER_AFTER_VALUE: (?:{{LUAU_TYPE_VALUE_NESTED_3}}*[)}\]])
+  # lookaround: as for `LUAU_TYPE_VALUE_TEXT`.
+  LUAU_TYPE_ARGUMENT_VALUE_TEXT: (?:[^>"'\n-]|[-][>]|[-](?![->])|{{LUAU_TYPE_VALUE_COMMENT}}|{{LUAU_TYPE_VALUE_QUOTED}})
+  LUAU_TYPE_GENERIC_CLOSER_AFTER_VALUE: (?:{{LUAU_TYPE_ARGUMENT_VALUE_TEXT}}*[>])
   # lookaround: a type's bracket that a definition's property leaves open ends at the `=` of the property's value (`items: { x: number = { x = 1 }`), which `LuauAssignmentOperation` reads. An `=` that the bracket's own closer follows on its line was written inside the type (`{ x: number = 5 } = { x = 5 }`), so the bracket keeps it for `LuauUnreadToken` and closes at its closer.
   LUAU_DEFINE_TYPE_VALUE_AHEAD: (?:{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_CLOSER_AFTER_VALUE}}))
   # lookaround: as for `LUAU_DEFINE_TYPE_VALUE_AHEAD`, with the `>` that closes a type's arguments.
