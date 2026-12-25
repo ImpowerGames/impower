@@ -123,6 +123,7 @@ export interface Token {
   methodColon?: true;
   authoredIsland?: number;
   unread?: true;
+  strayInTable?: true;
   lexemesOf?: { token: Token; count: number };
   broken?: true;
   malformedName?: { to: number; text: string; location: Location };

@@ -19,7 +19,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import { topLevelNodes } from "../syntax/cstTraversal";
-import { definePropertyNodes, isDefineMemberContent, propertyExpressions } from "../syntax/defineSyntax";
+import { definePropertyNodes, isDefineMemberContent, isDefineMethodCall, propertyExpressions } from "../syntax/defineSyntax";
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
 import { collectNameFacts, type LuauNameFacts, type NameRange, type NameRoot } from "./luauNames";
@@ -239,6 +239,7 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
     context: number;
     read: () => OutsideReading;
   }
+  const lineOf = (offset: number) => text.slice(0, offset).split("\n").length;
   const readings: Reading[] = [];
   for (const node of nodes) {
     if (!LINTED_NODES.has(node.name) || statementNodes.has(key(node))) continue;
@@ -247,6 +248,7 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
     const context = above ? above.from : -1;
     const method = isDefineMemberContent(node.parent);
     if (node.name === "LuauMethodDefinition") {
+      if (isDefineMethodCall(node, lineOf)) continue;
       readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text, cache), statements: false, method }) });
     } else if (node.name === "LuauSparkleHandlerClosure") {
       const content = node.getChild("LuauSparkleHandlerClosure_content");

@@ -1,6 +1,7 @@
 import { BASELINE_NOTE, defineBaselinedRule, type Finding } from "../utils/baseline.ts";
 import { getGrammarIndex, type GrammarIndex } from "../utils/grammar-index.ts";
 import { findPair, isMapping, isScalar, isSequence, type YAMLMapping } from "../utils/yaml-ast.ts";
+import { variantSource } from "./no-unreferenced-rule.ts";
 import { resolveVariables, withoutBackreferences } from "./scoped-end-has-bailout.ts";
 
 export const UNREAD_TOKEN = "LuauUnreadToken";
@@ -44,7 +45,7 @@ export function closerBounded(
   if (!regex) return undefined;
   const consumed = CLOSERS.find((token) => consumes(regex, token));
   const closer = consumed !== undefined && !ORDINARY.some((token) => consumes(regex, token)) ? consumed : undefined;
-  if (patternIncludes(mapping).includes(BLOCK_BODY)) return { why: `it holds \`#${BLOCK_BODY}\``, closer, regex };
+  if (patternIncludes(index, mapping).includes(BLOCK_BODY)) return { why: `it holds \`#${BLOCK_BODY}\``, closer, regex };
   if (closer !== undefined) return { why: `its \`end:\` consumes \`${closer}\``, closer, regex };
   return undefined;
 }
@@ -85,8 +86,10 @@ function consumesAnything(regex: RegExp): boolean {
   return false;
 }
 
-function patternIncludes(mapping: YAMLMapping): string[] {
+function patternIncludes(index: GrammarIndex, mapping: YAMLMapping): string[] {
   const pair = findPair(mapping, "patterns");
+  const source = pair ? undefined : variantSource(mapping, index.grammar.rules);
+  if (source?.original) return patternIncludes(index, source.original).map((name) => source.replaced.get(name) ?? name);
   if (!pair || !isSequence(pair.value)) return [];
   const names: string[] = [];
   for (const entry of pair.value.entries) {
@@ -102,13 +105,13 @@ function patternIncludes(mapping: YAMLMapping): string[] {
 }
 
 function includesUnreadToken(index: GrammarIndex, mapping: YAMLMapping, seen = new Set<string>()): boolean {
-  for (const name of patternIncludes(mapping)) {
+  for (const name of patternIncludes(index, mapping)) {
     if (name === UNREAD_TOKEN) return true;
     if (!name || seen.has(name)) continue;
     seen.add(name);
     const pair = index.grammar.rules.get(name);
     if (!pair || !isMapping(pair.value)) continue;
-    const isSwitch = ["match", "begin", "end"].every((key) => !findPair(pair.value as YAMLMapping, key));
+    const isSwitch = ["match", "begin", "end", "variantOf"].every((key) => !findPair(pair.value as YAMLMapping, key));
     if (isSwitch && includesUnreadToken(index, pair.value, seen)) return true;
   }
   return false;
@@ -144,7 +147,7 @@ const { rule, find } = defineBaselinedRule(
       if (!findPair(mapping, "begin") || !end || !isScalar(end.value) || typeof end.value.value !== "string") continue;
       const regex = compile(index, end.value.value);
       if (!regex) continue;
-      const includes = patternIncludes(mapping);
+      const includes = patternIncludes(index, mapping);
       const bounded = closerBounded(index, mapping);
       if (bounded !== undefined) {
         if (exemption(owner.name) !== undefined || includes[includes.length - 1] === UNREAD_TOKEN) continue;

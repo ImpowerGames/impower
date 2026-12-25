@@ -253,10 +253,16 @@ export function reportDefineStatement(
     }
     last = through;
   }
-  const reported = start.name === "LuauStrayCloser" ? errors.slice(0, 1) : errors;
+  const reported =
+    start.name === "LuauStrayCloser" ? errors.slice(0, 1).filter((error) => !isReportedAt(error, ctx)) : errors;
   reportStatementErrors(start, last, reported, ctx, structureErrors);
   if (errors.length === 0 && structureErrors.length === 0) reportIgnoredStatement(start, last, ctx);
   return last;
+}
+
+function isReportedAt(error: LuauStatementError, ctx: LowerContext): boolean {
+  const source = makeSource(error.from, error.to, ctx);
+  return ctx.diagnostics?.some((diagnostic) => sameRange(diagnostic.source, source)) ?? false;
 }
 
 function ownedFunctionName(start: SyntaxNode): SyntaxNode | null {

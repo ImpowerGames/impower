@@ -186,6 +186,18 @@ export const statementsOf = (content: SyntaxNode): SyntaxNode[] => {
   return statements;
 };
 
+export const unmarkedStatements = (node: SyntaxNode): SyntaxNode[] => {
+  if (EXPLICIT.has(node.name)) {
+    const content = childEndingWith(node, "_content");
+    return content ? statementsOf(content).flatMap(unmarkedStatements) : [];
+  }
+  if (node.name === "LuauFunctionAttributes") {
+    const definition = findWithin(node, "LuauFunctionDefinition");
+    return definition ? [definition] : [];
+  }
+  return [node];
+};
+
 const isTrivia = (node: SyntaxNode): boolean =>
   node.name.endsWith("Whitespace") || node.name.endsWith("Comment");
 
