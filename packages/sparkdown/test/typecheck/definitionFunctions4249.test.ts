@@ -162,6 +162,16 @@ describe("a definition written in a function is checked with the names around it
   });
 });
 
+test("a definition written in a function whose property has a type is checked strictly with that function", async () => {
+  const text = inHero("make: any = function(p: number)", '  local near = "n"', ...NESTED, "end");
+  const line = linesAbove(text, "local s") + 3;
+  const start = text.split("\n")[line - 3]!.indexOf("= p") + 2;
+  const warnings = [mismatch(`${line}:${start}-${line}:${start + 1}`, "string", "number"), unknown(text, "nope")];
+  expect(await warningsIn("strict", text)).toEqual(warnings);
+  expect(await warningsIn("nonstrict", text)).toEqual(warnings);
+  expect(await warningsIn("nocheck", text)).toEqual([]);
+});
+
 test("an edit checks only the function it changes, and warnings move with their lines", async () => {
   const text = fileIn("strict", inHero("function first()", "  nope()", "end", "function second()", "  local n = 1", "  return n", "end"));
   const { compiler } = programCompiler({ [MAIN_URI]: text });

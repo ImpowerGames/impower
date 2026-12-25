@@ -86,6 +86,7 @@ class DefinitionTokens {
   ) {
     this.out = new LuauTokenizer(text, index);
     this.out.source = 0;
+    this.out.readDefinition = functionTokensOf(text, index);
   }
 
   read(): DefinitionTokensRead | undefined {
@@ -346,10 +347,13 @@ export function holdsFunctions(define: SyntaxNodeLike, text: string, index: Line
   return functionsIn(define, text, index).length > 0;
 }
 
+const functionTokensOf = (text: string, index: LineIndex) => (define: SyntaxNodeLike) =>
+  functionsIn(define, text, index).flatMap((inner) => functionTokens(inner, text, index).tokens);
+
 function functionTokens({ node, name }: DefinitionFunction, text: string, index: LineIndex): LuauTokenizer {
   const out = new LuauTokenizer(text, index);
   out.source = 0;
-  out.readDefinition = (define) => functionsIn(define, text, index).flatMap((inner) => functionTokens(inner, text, index).tokens);
+  out.readDefinition = functionTokensOf(text, index);
   const [from, to] = trimmedRange(text, node.from, node.to);
   const write = (at: number, ...tokens: [kind: "keyword" | "name" | "symbol", text: string][]) => {
     for (const [kind, written] of tokens) out.synthetic(kind, written, at);
