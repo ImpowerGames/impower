@@ -56,7 +56,7 @@ define framing.vista_close {
   zoom = 1.2
 }
 
-layout main {
+replace layout main {
   stage {
     animation
     backdrop {
@@ -90,7 +90,7 @@ define style.sigil {
   aspect_ratio = 1
 }
 
-define style.cast {
+override style.cast {
   position = "absolute"
   top = "2%"
   right = 0
@@ -101,7 +101,7 @@ define style.cast {
   justify_content = "center"
 }
 
-define style.portrait {
+override style.portrait {
   position = "relative"
   aspect_ratio = "4/3"
   height = "100%"

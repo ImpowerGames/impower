@@ -31,8 +31,8 @@ export const sweepShardOf = (fileUrl: string): void => {
   const unseeded = new ScriptSweeper(false);
   const seeded = new ScriptSweeper(true);
   for (const { path, text } of shardScripts(distinctScripts(repositoryScripts(REPO_ROOT)), index)) {
-    test(path, () => {
-      expect({ unseeded: unseeded.faults(text), seeded: seeded.faults(text) }, path).toEqual({
+    test(path, async () => {
+      expect({ unseeded: await unseeded.faults(text), seeded: await seeded.faults(text) }, path).toEqual({
         unseeded: [],
         seeded: [],
       });

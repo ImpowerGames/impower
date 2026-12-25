@@ -143,6 +143,29 @@ describe("AssetManager", () => {
     expect(cache.has("/file:/later.png?v=1")).toBe(false);
   });
 
+  it("counts the drawings listed before a line was shown one line nearer once a prediction says so (#4073)", async () => {
+    const { manager, cache } = makeApp();
+    await manager.onInit();
+    cache.configure({ predictBytes: 1_000_000 });
+    cache.followDrawings({ listedAfter: 4, keptAhead: () => [], makeRoom: () => true }, "listed");
+    const predict = async (linesShown: number) => {
+      manager.onReceiveNotification(
+        notification("assets/prefetch", {
+          items: ["one", "two"].map((name) => ({ kind: "image", src: `/file:/${name}.png?v=1` })),
+          priority: 2,
+          replace: true,
+          lines: [1, 2],
+          linesShown,
+        }) as any,
+      );
+      await flush();
+    };
+    await predict(4);
+    expect(cache.drawingRoom(2)).toBeLessThan(1_000_000);
+    await predict(5);
+    expect(cache.drawingRoom(2)).toBe(1_000_000);
+  });
+
   it("reports progress back as notifications, once per pin per turn", async () => {
     const { manager, emitted } = makeApp();
     await manager.onInit();

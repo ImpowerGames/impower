@@ -1,6 +1,7 @@
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
+import type { TypeAnalysisOptions } from "@impower/sparkdown/src/worker/installTypeChecks";
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 
 export class LoopbackConnection extends MessageConnection {
@@ -27,7 +28,9 @@ export class LoopbackConnection extends MessageConnection {
     this._listeners.delete(listener);
   }
 
-  close() {}
+  close() {
+    this._listeners.clear();
+  }
 }
 
 export const silentConnection = new Proxy(
@@ -39,6 +42,10 @@ export class TestWorkspace extends SparkdownLanguageServerWorkspace {
   declare worker: ReturnType<typeof installSparkdownWorker>;
   declare page: LoopbackConnection;
 
+  protected get typeAnalysis(): TypeAnalysisOptions | undefined {
+    return undefined;
+  }
+
   protected override startCompilerWorker() {
     const page = new LoopbackConnection();
     const worker = new LoopbackConnection();
@@ -46,7 +53,7 @@ export class TestWorkspace extends SparkdownLanguageServerWorkspace {
     worker.peer = page;
     this.page = page;
     this._compilerChannelConnection = page as never;
-    this.worker = installSparkdownWorker(worker, { vmBackend: vmBackendUnderTest });
+    this.worker = installSparkdownWorker(worker, { vmBackend: vmBackendUnderTest, typeAnalysis: this.typeAnalysis });
     this._initializedCompiler = true;
   }
 }

@@ -86,11 +86,17 @@ describe.each(MODES)("a builtin's name in an %s compile", (_mode, seeded) => {
     ]);
   });
 
-  test("a builtin instance or root may be overridden, and a second override of a root is a duplicate", () => {
-    expect(compiled(`define color.slate80 {\n}\n${START}`, seeded)).toEqual([]);
+  test("a builtin instance or root may be defined with a warning, and a second define of a root is a duplicate", () => {
+    const again = (at: string, shown: string, where: string, target: string) =>
+      `${at} Redefinition of ${shown}, previously defined ${where}. Use \`override ${target} { … }\` to change it.`;
+    const builtins = "in the built-in definitions";
+    expect(compiled(`define color.slate80 {\n}\n${START}`, seeded)).toEqual([
+      again("0:7-0:20", "color `slate80`", builtins, "color.slate80"),
+    ]);
     const root = "define game {\n  x = 1\n}\n";
-    expect(compiled(`${root}${START}`, seeded)).toEqual([]);
-    expect(compiled(`${root}${root}${START}`, seeded)).toEqual([duplicate("3:7-3:11", "game", "define", 1)]);
+    const first = again("0:7-0:11", "`game`", builtins, "game");
+    expect(compiled(`${root}${START}`, seeded)).toEqual([first]);
+    expect(compiled(`${root}${root}${START}`, seeded)).toEqual([first, again("3:7-3:11", "`game`", "at line 1", "game")]);
   });
 });
 
@@ -298,7 +304,7 @@ describe("the report follows an edit", () => {
 test("a typed define declared twice reports once, on the second name (#675)", () => {
   const define = 'define character.thing {\n  name = "A"\n}\n';
   expect(compiled(`${define}\n${define}${START}`)).toEqual([
-    duplicate("4:17-4:22", "character.thing", "define", 1),
+    "4:7-4:22 Redefinition of character `thing`, previously defined at line 1. Use `override character.thing { … }` to change it.",
   ]);
 });
 

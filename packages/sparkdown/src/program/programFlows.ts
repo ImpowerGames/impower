@@ -54,6 +54,7 @@ export interface StatementRecord {
     to: number,
     cuts?: readonly { from: number; to: number }[],
   ) => string;
+  positionOf?: (offset: number) => { line: number; column: number };
   lineEnd?: (line: number) => number;
 }
 
@@ -75,6 +76,11 @@ export interface ProgramFlows {
   functions: number;
   walked: number;
 }
+
+const readersOf = (record: StatementRecord) => ({
+  fingerprintOf: record.fingerprintOf,
+  positionOf: record.positionOf,
+});
 
 export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
   const flows: FlowSource[] = [];
@@ -352,7 +358,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
           syntax:
             run === 0 ? record.syntax : () => `${record.syntax()}\u0000${run}`,
           reads: record.reads,
-          fingerprintOf: record.fingerprintOf,
+          ...readersOf(record),
           uri: record.uri,
           globals: [],
         },
@@ -700,7 +706,7 @@ const evaluatorFlow = (
     syntax: () =>
       (syntax ??= `${name}\u0000${record.columnAt?.(own.from) ?? 0}\u0000${sourceOf()}`),
     reads: "",
-    fingerprintOf: record.fingerprintOf,
+    ...readersOf(record),
     bodies: [bodyOf(own.body, statements, lineAt, firstLine, record.fingerprintOf)],
     lineEnd: record.lineEnd,
     defines: name,
@@ -843,7 +849,7 @@ const statementOfRecord = (
       fingerprint: record.fingerprint,
       syntax: record.syntax,
       reads: shape ? readsKeyOf(shape) : record.reads,
-      fingerprintOf: record.fingerprintOf,
+      ...readersOf(record),
     };
   }
   return statementOf(block, objects, record.range, record.line, shape, record);
@@ -893,7 +899,7 @@ const statementOf = (
     syntax: () =>
       (syntax ??= `${shape.node}\u0000${record.columnAt?.(shape.from) ?? 0}\u0000${ownSource()}`),
     reads: readsKeyOf(shape),
-    fingerprintOf: record.fingerprintOf,
+    ...readersOf(record),
     bodies,
     lineEnd: record.lineEnd,
   };
@@ -929,7 +935,7 @@ const nestedStatement = (
       syntax: () =>
         (syntax ??= `${shape.node}\u0000${record.columnAt!(shape.from)}\u0000${sourceOf()}`),
       reads: readsKeyOf(shape),
-      fingerprintOf: record.fingerprintOf,
+      ...readersOf(record),
     };
   }
   const objects = shape.objects
@@ -961,7 +967,7 @@ const nestedStatement = (
     syntax: () =>
       (syntax ??= `${shape.node}\u0000${record.columnAt!(shape.from)}\u0000${sourceOf()}`),
     reads: readsKeyOf(shape),
-    fingerprintOf: record.fingerprintOf,
+    ...readersOf(record),
   };
 };
 

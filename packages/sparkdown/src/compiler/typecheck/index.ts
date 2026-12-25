@@ -18,4 +18,3 @@ export {
   type LuauValueShape,
   type LuauWrite,
 } from "./bridge/readLuauWrites";
-export { SparkdownTypechecker } from "./bridge/SparkdownTypechecker";

@@ -1,6 +1,7 @@
 import * as esbuild from "esbuild";
 import fs from "fs";
 import path from "path";
+import { packageAnalysisArtifact } from "../sparkdown/scripts/packageAnalysisArtifact.ts";
 
 /** @typedef {import('esbuild').BuildOptions} BuildOptions **/
 
@@ -36,13 +37,14 @@ const LOG_PREFIX =
 const workerInputs = new Set();
 
 /** @type {import('esbuild').Plugin} **/
-const esbuildInlineWorkerPlugin = (extraConfig) => ({
+const esbuildInlineWorkerPlugin = (outerWorker) => ({
   name: "esbuild-inline-worker",
   setup(build) {
     build.onStart(() => {
-      workerInputs.clear();
+      if (!outerWorker) workerInputs.clear();
     });
     build.onLoad({ filter: /\.worker\.(?:ts|js)$/ }, async (args) => {
+      if (args.path === outerWorker) return undefined;
       const result = await esbuild.build({
         entryPoints: [args.path],
         write: false,
@@ -50,8 +52,9 @@ const esbuildInlineWorkerPlugin = (extraConfig) => ({
         minify: PRODUCTION,
         format: "esm",
         target: "esnext",
-        plugins: [rawPlugin],
-        ...(extraConfig || {}),
+        define: { "import.meta.url": '""' },
+        external: ["module"],
+        plugins: [rawPlugin, esbuildInlineWorkerPlugin(args.path)],
         metafile: true,
       });
       for (const input of Object.keys(result.metafile?.inputs ?? {})) {
@@ -115,6 +118,8 @@ const config = {
 };
 
 async function main() {
+  const artifact = packageAnalysisArtifact(OUTDIR);
+  console.log(LOG_PREFIX + `packaged ${artifact}`);
   const ctx = await esbuild.context(config);
   if (WATCH) {
     // workaround(esbuild): ctx.watch() polls the build graph's files instead of using change notifications (seen with esbuild 0.25.12)

@@ -7,7 +7,7 @@
 Here's a quick example of what a Sparkle layout looks like:
 
 ```sparkdown
-layout main { -- a layout named main
+replace layout main { -- a layout named main
   column #child_gap=24 { -- an element with a prop, and a block of children
     text "Welcome, {player.name}!" -- an element with an interpolated {value}
     button.start "Begin" @click=start_game -- an element with a class and a bound event
@@ -38,7 +38,7 @@ A **layout** is a tree of UI — a menu, a HUD, a dialog, an inventory panel.
 You create one with the `layout` keyword, and everything inside its `{ … }` is what it displays:
 
 ```sparkdown
-layout main {
+replace layout main {
   column #child_gap=24 #child_align=center {
     text "Feature Creeper"
     button "Start" @click=start_game
@@ -55,10 +55,11 @@ function quit_game() end
 ```
 
 - **The layout's name** (like `main`) identifies it.
+- **`replace`** puts your layout in the place of one that already exists. Sparkdown has a `main` layout of its own, so yours needs the word; a layout with a new name is written without it.
 - **A layout named `main` shows automatically** when the game starts. Other layouts are shown on demand — see [Layouts & Navigation](./Layouts.md). A layout named `loading` is the loading screen the `load` arrow shows — see [Loading & Preloading](./Loading.md).
 - **Everything between `{` and `}`** is the element tree.
 
-Every declaration takes a brace body. A data or config kind is declared with `define KIND.NAME { … }`, such as `define character.hero { … }` or `define style.card { … }`, and `layout`, `component` and `screen` are declared with their own keyword, as in `layout main { … }`. The story's `scene` and `branch` close with `end`, and a Luau block inside a function or a handler keeps Luau's own openers, such as `then` and `do`, and closes with `end`.
+Every declaration takes a brace body. A data or config kind is declared with `define KIND.NAME { … }`, such as `define character.hero { … }` or `define style.toolbar { … }`, and `layout`, `component` and `screen` are declared with their own keyword, as in `layout settings { … }`. To change one that already exists, see [Changing an existing definition](./AnimationTheme.md#changing-an-existing-definition). The story's `scene` and `branch` close with `end`, and a Luau block inside a function or a handler keeps Luau's own openers, such as `then` and `do`, and closes with `end`.
 
 The story never falls into a scene or a branch, or out of one. A scene runs its own lines from top to bottom and skips every `branch` written in it, including what the branch holds up to its `end`; the scene's lines after that `end` run next. A branch runs only when the story goes to it, and reaching its `end` does not return to the scene. A scene that starts with a branch does not enter it, so write `-> name` where the branch should run:
 
@@ -217,7 +218,7 @@ column.panel.scrollable {
 }
 ```
 
-> The element name itself counts as a class, so `define style.button { … }` styles every button.
+> The element name itself counts as a class, so `override style.button { … }` styles every button.
 
 A style then targets the class:
 
@@ -267,7 +268,7 @@ row #background_color={team_color} {
 A prop written with no value, such as `#clear`, is switched on. `#clear` decides how long the content the story writes into an element lasts:
 
 ```sparkdown
-layout main {
+replace layout main {
   stage {
     backdrop { image }
     portrait #clear { image }

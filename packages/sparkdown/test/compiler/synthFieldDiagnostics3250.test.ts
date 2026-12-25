@@ -57,7 +57,7 @@ define synth.bigcoin as coin {
       },
       { message: "envelope.points[1].level expects a finite number.", severity: 1, line: 4 },
     ]);
-    expect(problems(compile(`define synth {
+    expect(problems(compile(`override synth {
   volume = 0.4
 }
 

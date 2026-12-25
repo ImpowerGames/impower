@@ -48,6 +48,8 @@ export const within = (inner: Scope, outer: Scope): boolean =>
       inner[index]![0] === decision && inner[index]![1] === arm,
   );
 
+const isLoopBody = (arm: number): boolean => arm < 0;
+
 export const reachable = (a: Scope, b: Scope): boolean => {
   for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
     const [decisionA, armA] = a[index]!;
@@ -57,6 +59,9 @@ export const reachable = (a: Scope, b: Scope): boolean => {
     }
     if (armA !== armB) {
       return false;
+    }
+    if (isLoopBody(armA)) {
+      return true;
     }
   }
   return true;

@@ -3,7 +3,10 @@
 #include "Luau/TimeTrace.h"
 #include <algorithm>
 #include <iterator>
+#include <map>
 #include <stdexcept>
+
+LUAU_FASTFLAG(DebugLuauAlwaysShowConstraintSolvingIncomplete)
 
 namespace SparkdownAnalysis {
 
@@ -40,12 +43,87 @@ struct Mentions : AstVisitor {
     }
 };
 
+struct ShowUnfinished {
+    bool before = FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete;
+    ShowUnfinished() { FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete.value = true; }
+    ~ShowUnfinished() { FFlag::DebugLuauAlwaysShowConstraintSolvingIncomplete.value = before; }
+};
+
+bool isUnfinished(const Module& module) {
+    return std::any_of(module.errors.begin(), module.errors.end(), [](const TypeError& error) { return get<ConstraintSolvingIncompleteError>(error) != nullptr; });
+}
+
+struct UnfinishedExpression : AstVisitor {
+    const Module& module;
+    std::optional<Location> found;
+    explicit UnfinishedExpression(const Module& module)
+        : module(module) {}
+    static bool isUnfinishedType(TypeId type) { return get<BlockedType>(follow(type)) || get<PendingExpansionType>(follow(type)); }
+    bool visit(AstExpr* node) override {
+        if (found) return false;
+        const TypeId* type = module.astTypes.find(node);
+        if (type && isUnfinishedType(*type)) found = node->location;
+        return !found;
+    }
+    bool visit(AstExprFunction*) override { return !found; }
+    bool visit(AstStatForIn* node) override {
+        auto scope = module.astScopes.find(node);
+        for (AstLocal* variable : node->vars) {
+            if (found || !scope) break;
+            auto binding = (*scope)->bindings.find(Symbol(variable));
+            if (binding != (*scope)->bindings.end() && isUnfinishedType(binding->second.typeId)) found = variable->location;
+        }
+        return !found;
+    }
+};
+
+bool showsUnfinishedType(const TypeError& error) {
+    if (auto internal = get<InternalError>(error)) return internal->message.find("blocked type") != std::string::npos;
+    return namesUnfinishedType(toString(error));
+}
+
+std::optional<Location> firstLocation(ErrorVec::const_iterator from, ErrorVec::const_iterator to) {
+    std::optional<Location> first;
+    for (; from != to; ++from)
+        if (from->location != Location() && (!first || from->location.begin < first->begin)) first = from->location;
+    return first;
+}
+
+void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
+    ErrorVec& errors = module.errors;
+    auto finished = std::stable_partition(errors.begin(), errors.end(), [](const TypeError& error) { return !get<ConstraintSolvingIncompleteError>(error); });
+    if (finished == errors.begin()) {
+        errors.clear();
+        return;
+    }
+    auto shown = std::stable_partition(errors.begin(), finished, [](const TypeError& error) { return !showsUnfinishedType(error); });
+    if (shown == errors.end()) return;
+    std::optional<Location> where = firstLocation(shown, finished);
+    if (!where) {
+        UnfinishedExpression expression(module);
+        source.root->visit(&expression);
+        where = expression.found;
+    }
+    if (!where) where = firstLocation(errors.begin(), shown);
+    errors.erase(shown, errors.end());
+    errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
+}
+
 bool intersects(const std::set<std::string>& left, const std::set<std::string>& right) {
     const auto& fewer = left.size() < right.size() ? left : right;
     const auto& more = left.size() < right.size() ? right : left;
     return std::any_of(fewer.begin(), fewer.end(), [&](const std::string& name) { return more.count(name) != 0; });
 }
 
+}
+
+bool namesUnfinishedType(const std::string& text) {
+    for (const std::string marker : {"*blocked-", "*blocked-tp-", "*pending-expansion-"})
+        for (std::size_t at = text.find(marker); at != std::string::npos; at = text.find(marker, at + 1)) {
+            std::size_t end = text.find_first_not_of("0123456789", at + marker.size());
+            if (end != std::string::npos && end > at + marker.size() && text[end] == '*') return true;
+        }
+    return false;
 }
 
 void Units::setSource(const std::string& name, std::shared_ptr<SourceModule> source) {
@@ -55,6 +133,7 @@ void Units::setSource(const std::string& name, std::shared_ptr<SourceModule> sou
     unit.declaresTypeFunctions = false;
     Mentions mentions(unit);
     unit.source->root->visit(&mentions);
+    unit.reads.reset();
     unit.stale = true;
 }
 
@@ -120,18 +199,42 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
         if (prelude == units.end() || !prelude->second.exports) throw std::runtime_error("Missing prelude of unit: " + name);
         environment = prelude->second.exports;
     }
+    if (!unit.reads) unit.reads = findGlobalReads(*unit.source, NotNull{&frontend.iceHandler});
+    AliasInstances aliases;
     TypeCheckLimits limits;
     limits.finishTime = TimeTrace::getClock() + seconds;
-    auto module = Luau::check(
-        *unit.source, unit.mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
-        NotNull{frontend.fileResolver}, environment ? environment->valuesIn(programScope) : programScope, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
-        [&](const ModuleName&, const ScopePtr& scope) {
-            if (environment) environment->installTypes(scope);
-        },
-        frontend.options, limits, false, frontend.stats, {});
-    if (module->timeout) throw TimeLimitError(name);
-    if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
+    ShowUnfinished showUnfinished;
+    auto check = [&](const std::vector<GlobalRead>& reads, const SettledTypes& settled) {
+        SeparateReads separate(reads);
+        auto module = Luau::check(
+            *unit.source, unit.mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
+            NotNull{frontend.fileResolver}, environment ? environment->valuesIn(programScope) : programScope, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
+            [&](const ModuleName&, const ScopePtr& scope) {
+                if (environment) aliases = environment->installTypes(scope);
+                separate.bind(*scope, *frontend.builtinTypes, settled);
+            },
+            frontend.options, limits, false, frontend.stats, {});
+        if (module->timeout) throw TimeLimitError(name);
+        if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
+        separate.unbind(*module);
+        return module;
+    };
+    const GlobalReads& reads = *unit.reads;
+    auto module = check(reads.inOwnAssignment, {});
+    bool canSeparateMore = reads.beforeAssignment.size() > reads.inOwnAssignment.size();
+    if (canSeparateMore && (isUnfinished(*module) || holdsUnreducedOperator(*module, reads.beforeAssignment))) {
+        module = check(reads.beforeAssignment, {});
+        SettledTypes settled = isUnfinished(*module) ? SettledTypes{} : settledTypes(*module, reads.beforeAssignment, frontend.builtinTypes);
+        if (!settled.types.empty()) {
+            AliasInstances before = aliases;
+            auto complete = check(reads.beforeAssignment, settled);
+            if (isUnfinished(*complete)) aliases = std::move(before);
+            else module = keepAlive(std::move(complete), settled.arena);
+        }
+    }
     if (unit.mode == Mode::NoCheck) module->errors.clear();
+    dropAliasErrors(*module, *unit.source, aliases);
+    replaceUnfinishedErrors(*module, *unit.source);
     for (auto& error : module->errors)
         if (error.moduleName.empty()) error.moduleName = unit.source->name;
     std::stable_sort(module->errors.begin(), module->errors.end(), [](const TypeError& left, const TypeError& right) {

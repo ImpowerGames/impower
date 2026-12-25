@@ -11,12 +11,12 @@ An element is on screen while it has content: text a line wrote into it, or a pi
 How long content lasts is up to [`#clear`](./Structure.md#clear-content-that-lasts-one-line):
 
 ```sparkdown
-layout dialogue in textbox {
+replace layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout heading {
+replace layout heading {
   heading { text }
 }
 ```
@@ -45,7 +45,7 @@ A transition moves only the properties it names, so an `@initial` look whose pro
 A line's words wait for the motion the line brings in. The elements it moves or resizes go to their new place, the elements it adds play their arrival, and then the line starts typing. A speaker's picture, a part emptied by `#clear` and the content of an `if`, `match` or `for` leave while that happens, and the words do not wait for them. A layout that leaves goes first: it plays its `@hide`, and then the rest moves and the next layout arrives. The sample's first line of dialogue waits for the box to fade in, and the first line after the heading waits for nothing to leave, since the heading leaves at once:
 
 ```sparkdown
-define style.heading {
+override style.heading {
   opacity = 1
   transition = "opacity 0.6s"
   (@initial) { opacity = 0 }
@@ -96,22 +96,22 @@ The easing of the last two overshoots and settles, so the box bounces a little a
 A line goes to every open layout that holds its kind, and when none does, the layout named after the kind opens by itself and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). A screen's body holds the elements its layouts share, and `slot` says where the open layout goes ([The screen's own elements and `slot`](./Layouts.md#the-screens-own-elements-and-slot)):
 
 ```sparkdown
-screen textbox {
+replace screen textbox {
   frame {
     slot
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action in textbox {
   action #clear { text }
 }
 
-layout heading {
+replace layout heading {
   heading { text }
 }
 ```
@@ -167,7 +167,7 @@ layout phone {
 Two speakers trade lines in one box, each on their own side. Start with a layout that holds dialogue limited to `left` and `right`, inside the `textbox` screen so it shares the frame:
 
 ```sparkdown
-layout exchange in textbox {
+replace layout exchange in textbox {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }
@@ -225,7 +225,7 @@ define style.names {
   justify_content = "space-between"
 }
 
-define style.speakername {
+override style.speakername {
   opacity = 0.5
   transition = "opacity 0.2s"
   (@initial) { opacity = 0 }
@@ -344,7 +344,7 @@ The thread fills from the top, as a stream does without `#stack`. Each run's roo
 A `cast` keeps one entry per character, so a character's picture is one element that moves between spots ([A cast keeps one entry per character](./Streams.md#a-cast-keeps-one-entry-per-character)):
 
 ```sparkdown
-layout main {
+replace layout main {
   stage {
     cast {
       template.actor {
@@ -375,7 +375,7 @@ define style.actor {
   (@latest) { (> portrait) { filter = "none" } }
 }
 
-define style.portrait {
+override style.portrait {
   filter = "brightness(55%) saturate(85%)"
   transition_property = "filter"
   transition_duration = "0.26s"
@@ -597,7 +597,7 @@ define style.rule {
   background_color = "#e5bd2f"
 }
 
-define style.continuemark {
+override style.continuemark {
   position = "absolute"
   right = "-1.65em"
   top = "0.5em"

@@ -521,7 +521,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
         return stuck ? new Promise<PictureBitmap>(() => {}) : Promise.resolve(vector(src));
       },
     });
-    t.app.assetCache = { hasGivenUp: (src: string) => src === FILE && stuck, picture: () => undefined, keepWhole: () => {}, predictionRoom: Infinity };
+    t.app.assetCache = { hasGivenUp: (src: string) => src === FILE && stuck, picture: () => undefined, keepWhole: () => {}, drawingRoom: () => Infinity, followDrawings: () => {}, forgetDrawings: () => {} };
     const applied = () => t.events.filter((event) => event === "applied").length;
     const root = () => t.pictureOf("image")?.querySelector(":scope > .morph")?.shadowRoot;
     for (let update = 1; update < 4; update++) {
@@ -550,7 +550,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     const t = await setup({
       load: (src) => new Promise((resolve) => (finish = () => resolve(vector(src)))),
     });
-    t.app.assetCache = { hasGivenUp: (src: string) => src === FILE && stuck, picture: () => undefined, keepWhole: () => {}, predictionRoom: Infinity };
+    t.app.assetCache = { hasGivenUp: (src: string) => src === FILE && stuck, picture: () => undefined, keepWhole: () => {}, drawingRoom: () => Infinity, followDrawings: () => {}, forgetDrawings: () => {} };
     const applied = () => t.events.filter((event) => event === "applied").length;
     const roots = () => Array.from(t.pictureOf("image")?.querySelectorAll(":scope > .morph") ?? []).map((el) => el.shadowRoot!);
     const placeholder = () => roots().some((root) => root.querySelector("[data-undrawn]"));
