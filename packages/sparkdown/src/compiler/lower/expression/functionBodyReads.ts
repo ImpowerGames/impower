@@ -125,6 +125,8 @@ class BodyReader {
   private _callee: AstExpr | null = null;
   private readonly _changedNames: string[] = [];
   private readonly _changedTables: Reference[] = [];
+  private readonly _changedParameters: number[] = [];
+  private _parameterLocals: readonly AstLocal[] = [];
   private _changesAnyTable = false;
   private _isUnread = false;
   private _namesAll = true;
@@ -134,12 +136,18 @@ class BodyReader {
   }
 
   read(parameters: readonly AstLocal[], body: AstStatBlock): FunctionReads {
+    this._parameterLocals = parameters;
     for (const parameter of parameters) this.declare(parameter);
     this.noteReassigned(body);
     this.visit(body);
     return {
       references: this._references,
-      changes: { names: this._changedNames, tables: this._changedTables, anyTableReached: this._changesAnyTable },
+      changes: {
+        names: this._changedNames,
+        tables: this._changedTables,
+        parameters: this._changedParameters,
+        anyTableReached: this._changesAnyTable,
+      },
       isUnread: this._isUnread,
       namesAll: this._namesAll,
     };
@@ -211,9 +219,20 @@ class BodyReader {
   private changeTable(written: AstExpr): void {
     if (this.isOwnTable(written)) return;
     const table = this.globalHolding(written);
-    if (!table) return this.changeAnyTable();
+    if (!table) {
+      const parameter = this.parameterHolding(written);
+      if (parameter >= 0) this._changedParameters.push(parameter);
+      return this.changeAnyTable();
+    }
     this._changedTables.push(table);
     this._namesAll = false;
+  }
+
+  private parameterHolding(written: AstExpr): number {
+    const expr = ungrouped(written);
+    if (expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr) return this.parameterHolding(expr.expr);
+    if (!(expr instanceof AstExprLocal) || this._reassigned.has(expr.local)) return -1;
+    return this._parameterLocals.indexOf(expr.local);
   }
 
   private globalHolding(written: AstExpr): Reference | null {
@@ -323,7 +342,7 @@ class BodyReader {
 
 const UNREAD: FunctionReads = {
   references: [],
-  changes: { names: [], tables: [], anyTableReached: false },
+  changes: { names: [], tables: [], parameters: [], anyTableReached: false },
   isUnread: true,
   namesAll: false,
 };

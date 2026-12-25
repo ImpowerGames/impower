@@ -8,6 +8,7 @@ export interface Reference {
 export interface Changes {
   readonly names: readonly string[];
   readonly tables: readonly Reference[];
+  readonly parameters: readonly number[];
   readonly anyTableReached: boolean;
 }
 

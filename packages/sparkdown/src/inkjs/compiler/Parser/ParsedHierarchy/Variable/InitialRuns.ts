@@ -1,3 +1,4 @@
+import { CHANGED_ARGUMENT } from "../../../../../program/stdlib/changedArguments";
 import { isStdLibConstantName, isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import type { FlowBase } from "../Flow/FlowBase";
 import { functionReadsOf, type Changes, type Reference } from "../Flow/FunctionReads";
@@ -23,7 +24,10 @@ export interface InitialRun {
 export interface Changed {
   readonly isAny: boolean;
   readonly declarations: ReadonlySet<VariableAssignment>;
+  readonly named: ReadonlySet<VariableAssignment>;
 }
+
+const ANY_TABLE_REACHED: Changes = { names: [], tables: [], parameters: [], anyTableReached: true };
 
 const UNNAMEABLE_LIBRARIES: ReadonlySet<string> = new Set(["buffer", "coroutine", "count", "debug", "task"]);
 
@@ -85,8 +89,8 @@ class RunFollower {
     for (const reference of references) {
       const read = this.declarationsNamed(reference);
       read.forEach((declaration) => this.touched.add(declaration));
-      this.readsAny ||= read.length === 0 && READS_ANY.has(reference.name);
     }
+    this.noteHeld(references);
     this.reach(references, flows);
     return this;
   }
@@ -95,12 +99,23 @@ class RunFollower {
     return this._blocks.declarationsNamed(reference);
   }
 
+  private noteHeld(references: readonly Reference[]): void {
+    for (const reference of references) {
+      if (this.declarationsNamed(reference).length > 0) continue;
+      this.readsAny ||= READS_ANY.has(reference.name);
+      if (!CHANGED_ARGUMENT.has(pathOf(reference))) continue;
+      this.changes.push(ANY_TABLE_REACHED);
+      this.namesAll = false;
+    }
+  }
+
   private reach(references: readonly Reference[], flows: Iterable<string>): void {
     for (const reference of references) {
       for (const declaration of this.declarationsNamed(reference)) {
         if (this.reached.has(declaration)) continue;
         this.reached.add(declaration);
         const held = initialReads(declaration);
+        this.noteHeld(held.references);
         this.reach(held.references, held.flows);
       }
       if (this._names.flowNamed(reference.name)?.isFunction) this.enter(reference.name);
@@ -175,14 +190,18 @@ export class InitialRuns {
     const { changes: own } = initialReads(declaration);
     const changes = [...(run?.changes ?? []), ...(own ? [own] : [])];
     const declarations = new Set<VariableAssignment>();
+    const named = new Set<VariableAssignment>();
     let isAny = !!run?.isUnread;
     for (const { names, tables, anyTableReached } of changes) {
       isAny ||= tables.some(({ name }) => name === GLOBALS_TABLE);
       for (const name of names) this._blocks.declarationsNamed({ name }).forEach((named) => declarations.add(named));
       for (const table of tables) {
-        for (const named of this._blocks.declarationsNamed(table)) {
-          declarations.add(named);
-          this.reachedBy(named).forEach((reached) => declarations.add(reached));
+        for (const changed of this._blocks.declarationsNamed(table)) {
+          const { reached, readsAny } = this.follow(changed);
+          isAny ||= readsAny;
+          named.add(changed);
+          declarations.add(changed);
+          reached.forEach((held) => declarations.add(held));
         }
       }
       if (!anyTableReached) continue;
@@ -190,7 +209,18 @@ export class InitialRuns {
       isAny ||= readsAny;
       reached.forEach((held) => declarations.add(held));
     }
-    return { isAny, declarations };
+    for (const table of this.givenToChange(declaration)) {
+      this._blocks.declarationsNamed(table).forEach((changed) => named.add(changed));
+    }
+    return { isAny, declarations, named };
+  }
+
+  private givenToChange(declaration: VariableAssignment): Reference[] {
+    return initialReads(declaration).calls.flatMap(({ name, given }) => {
+      const flow = this._names.flowNamed(name);
+      const reads = flow?.isFunction && functionReadsOf(flow._loweredFrom ?? flow);
+      return reads ? reads.changes.parameters.flatMap((parameter) => given[parameter] ?? []) : [];
+    });
   }
 
   private follow(declaration: VariableAssignment): InitialRun {

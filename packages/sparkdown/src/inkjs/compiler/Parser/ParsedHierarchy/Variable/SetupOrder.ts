@@ -165,9 +165,10 @@ class InitialOrder {
       : [...named].filter((declaration) => !isStore(declaration));
     const reached = this.stepsDeclaring(
       candidates.filter((block) => {
-        const isNamed = named.has(block);
-        if (block.amends) return isNamed || !this.changes(step, block);
-        return (isNamed && !this.isDefinedAbove(step, block)) || !this.isChangedOnTheWay(step, block);
+        const isKept = block.amends
+          ? this._runs.changedBy(step.declaration).named.has(block)
+          : this.isDefinedAbove(step, block);
+        return (named.has(block) && !isKept) || !this.isChangedOnTheWay(step, block);
       }),
     );
     this._reached.set(step, reached);
@@ -178,9 +179,19 @@ class InitialOrder {
     return this._stepOf.get(this._blocks.firstDefinitionOfSame(block))!.index < index;
   }
 
-  private isChangedOnTheWay({ index }: Step, block: VariableAssignment): boolean {
-    const end = this._stepOf.get(block)!.index;
-    return this.changers.some((changer) => changer.index >= index && changer.index < end && this.changes(changer, block));
+  private isChangedOnTheWay(step: Step, block: VariableAssignment): boolean {
+    const placeOf = block.amends
+      ? ({ declaration }: Step) => this._names.placeOf(declaration) ?? -1
+      : ({ index }: Step) => index;
+    const start = placeOf(step);
+    const end = placeOf(this._stepOf.get(block)!);
+    return this.changers.some(
+      (changer) =>
+        !changer.declaration.amends &&
+        placeOf(changer) >= start &&
+        placeOf(changer) < end &&
+        this.changes(changer, block),
+    );
   }
 
   private changes({ declaration }: Step, block: VariableAssignment): boolean {

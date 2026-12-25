@@ -17,6 +17,11 @@ export interface Target {
   readonly parent?: string | null;
 }
 
+export interface GivenCall {
+  readonly name: string;
+  readonly given: readonly (Reference | null)[];
+}
+
 export interface InitialReads {
   readonly references: readonly Reference[];
   readonly calledLibraries: ReadonlySet<string>;
@@ -24,6 +29,7 @@ export interface InitialReads {
   readonly runsStoryCode: boolean;
   readonly makesInstances: boolean;
   readonly changes: Changes | null;
+  readonly calls: readonly GivenCall[];
   readonly defines: Target | null;
   readonly statesInit: boolean;
 }
@@ -57,6 +63,7 @@ function readInitially(declaration: VariableAssignment): InitialReads {
   const flows = new Set<string>();
   let runsStoryCode = false;
   let makesInstances = false;
+  const calls: GivenCall[] = [];
   const changedTables: Reference[] = [];
   let changesTable = false;
   let changesAnyTable = false;
@@ -80,6 +87,10 @@ function readInitially(declaration: VariableAssignment): InitialReads {
       if (!defines && !FunctionCall.IsBuiltIn(object.name)) {
         runsStoryCode = true;
         references.push({ name: object.name });
+        calls.push({
+          name: object.name,
+          given: object.args.map((argument) => (argument instanceof VariableReference ? referenceOf(argument) : null)),
+        });
       }
       const library = object.builtinPath?.[0];
       if (library !== undefined) {
@@ -110,9 +121,18 @@ function readInitially(declaration: VariableAssignment): InitialReads {
     for (const value of discarded) visit(value, false);
   }
   const changes = changesTable
-    ? { names: [], tables: changedTables, anyTableReached: changesAnyTable }
+    ? { names: [], tables: changedTables, parameters: [], anyTableReached: changesAnyTable }
     : null;
-  return { references, calledLibraries, flows, runsStoryCode, makesInstances, changes, ...defined(declaration) };
+  return {
+    references,
+    calledLibraries,
+    flows,
+    runsStoryCode,
+    makesInstances,
+    changes,
+    calls,
+    ...defined(declaration),
+  };
 }
 
 export function initialReads(declaration: VariableAssignment): InitialReads {

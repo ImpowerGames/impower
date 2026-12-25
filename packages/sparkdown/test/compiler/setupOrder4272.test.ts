@@ -86,10 +86,55 @@ describe("a block that reads a variable a call changes", () => {
     expect(setUp({ [MAIN_URI]: text + SCENE }, ["ware.price"])).toEqual([expected]);
   });
 
+  test("stays below the call when a variable above looks another definition up in the table of globals", () => {
+    const find = "function find(name)\n  return _G[name].depth\nend\n";
+    const text = `${find}${COUNT}define pan {\n  depth = 2\n}\nstore p = find("pan")\nstore rate = bump()\n${WARE}${BLOCK}`;
+    expect(setUp({ [MAIN_URI]: text + SCENE }, ["p", "ware.price", "rate"])).toEqual([2, 1, 1]);
+  });
+
   test("is applied ahead of the call when a variable above the call reads the definition, as a definition is", () => {
     const calls = `${COUNT}store p = ware.price + 0\nstore rate = bump()\n`;
     for (const text of [`${calls}define ware {\n  price = total\n}\n`, `${WARE}${calls}${BLOCK}`]) {
       expect(setUp({ [MAIN_URI]: text + SCENE }, ["p", "ware.price", "rate"])).toEqual([0, 0, 1]);
+    }
+  });
+});
+
+describe("a block that sets what a value above it changes", () => {
+  const WARE = "define ware {\n  price = 1\n}\n";
+  const FIVE = "override ware {\n  price = 5\n}\n";
+  const DISCOUNT = "function discount(t, by)\n  t.price = t.price - by\n  return t.price\nend\n";
+
+  test.each([
+    ["with `rawset`", `${WARE}store done = rawset(ware, "price", 2)\n${FIVE}`, "ware.price", 5],
+    ["in a function it gives the definition to", `${DISCOUNT}${WARE}store done = discount(ware, 1)\n${FIVE}`, "ware.price", 5],
+    ["in a function that names the definition", `function cut()\n  ware.price = 0\n  return 1\nend\n${WARE}store done = cut()\n${FIVE}`, "ware.price", 5],
+    ["in a built-in definition", 'store done = rawset(game, "loading", math.abs)\noverride game {\n  loading = { percent = 5 }\n}\n', "game.loading.percent", 5],
+    ["and one above it, which the value changes", `${DISCOUNT}${WARE}${FIVE}store done = discount(ware, 1)\n`, "ware.price", 4],
+  ])("%s", (_name, text, path, expected) => {
+    expect(setUp({ [MAIN_URI]: text + SCENE }, [path])).toEqual([expected]);
+  });
+
+  test("still reaches an instance above it whose constructor sets its own fields", () => {
+    const ware = "define ware {\n  store price = 1\n  init()\n    self.cost = self.price\n  end\n}\n";
+    expect(setUp({ [MAIN_URI]: `${ware}store held = new ware()\n${FIVE}${SCENE}` }, ["held.price", "held.cost"])).toEqual([5, 5]);
+  });
+
+  test("still reaches a function that changes another table it is given", () => {
+    const add = "function add(t, from)\n  t.n = from.price\n  return t.n\nend\n";
+    const text = `${add}${WARE}store box = { n = 0 }\nstore done = add(box, ware)\n${FIVE}`;
+    expect(setUp({ [MAIN_URI]: text + SCENE }, ["done", "ware.price"])).toEqual([5, 5]);
+  });
+});
+
+describe("a value that changes something without naming what changes it", () => {
+  test.each([
+    ["by a library function a table holds", `store tools = { set = rawset }\nstore done = tools.set(game, "loading", math.abs)\n${RESTATED}`, "game.loading.percent", 5],
+    ["by a library function it hands to another", `function apply(f, t)\n  f(t, "loading", math.abs)\n  return 1\nend\nstore done = apply(rawset, game)\n${RESTATED}`, "game.loading.percent", 5],
+    ["in the table of globals, which a table holds", `store total = 0\nstore box = { env = _G }\nstore done = rawset(box.env, "total", 5)\ndefine ware {\n  price = total\n}\n`, "ware.price", 5],
+  ])("%s", (_name, text, path, expected) => {
+    for (const beside of ["", UNRELATED]) {
+      expect(setUp({ [MAIN_URI]: text + beside + SCENE }, [path])).toEqual([expected]);
     }
   });
 });
