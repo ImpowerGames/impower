@@ -787,6 +787,9 @@ export class CompilerWorkspace {
       schema: synth.schema,
       defaults: synth.defaults,
       scriptPath: synth.scriptPath,
+      get preludeUri() {
+        return workspace.preludeUri;
+      },
       dialogueDefaults: () =>
         getContextEntry(
           this._prelude.compiled().context,

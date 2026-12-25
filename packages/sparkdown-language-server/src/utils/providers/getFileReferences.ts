@@ -1,5 +1,5 @@
 import { own } from "@impower/sparkdown/src/morph/own";
-import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
+import { getContextEntry, innermostNodeAt } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type SyntaxNode } from "@lezer/common";
 import { DocumentHighlight, DocumentHighlightKind, Location, type Range } from "vscode-languageserver";
@@ -64,7 +64,8 @@ const roleOf = (
   if (type === "font") {
     return "font";
   }
-  const node = workspace.tree(uri)?.resolveInner(from, 1) ?? null;
+  const tree = workspace.tree(uri);
+  const node = tree ? innermostNodeAt(tree, from) : null;
   if (insideDefine(node)) {
     return "define";
   }

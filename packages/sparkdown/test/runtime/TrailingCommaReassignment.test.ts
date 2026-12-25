@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { unknownGlobalsIn } from "../typecheck/compiledTypes";
 
 function run(context: RecordingContext, source: string) {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -141,10 +142,10 @@ describe("Luau code: a reassignment comma with nothing after it", () => {
       "function f()\n  local a, g, n = 0, 0, 3\n  a, g = 1,\n    n\n    + 4,\n  return g\nend\nscene start\n  Value {f()}.\nend\n",
       "return",
     ],
-  ])("before %s: the error, and the keyword stays with its block", (_name, source, got) => {
-    const { errorMessages, warningMessages } = collectDiagnostics(source);
+  ])("before %s: the error, and the keyword stays with its block", async (_name, source, got) => {
+    const { errorMessages } = collectDiagnostics(source);
     expect(errorMessages).toEqual([missingValue(got)]);
-    expect(warningMessages.filter((w) => w.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(source)).toEqual([]);
   });
 
   test("before an assignment, the second `=` is the error", () => {
@@ -215,12 +216,12 @@ describe("narrative body: the reassignment ends at its line", () => {
     expect(errorMessages).toEqual(["Expected identifier when parsing expression, got <eof>"]);
   });
 
-  test("before prose: the error, and the story line is untouched", () => {
-    const { errorMessages, warningMessages } = collectDiagnostics(
-      "store a, b = 0, 0\nscene start\n  a, b = 1,\n  The hero has {a} health.\nend\n",
-    );
+  test("before prose: the error, and the story line is untouched", async () => {
+    const source =
+      "store a, b = 0, 0\nscene start\n  a, b = 1,\n  The hero has {a} health.\nend\n";
+    const { errorMessages } = collectDiagnostics(source);
     expect(errorMessages).toEqual(["Expected identifier when parsing expression, got <eof>"]);
-    expect(warningMessages.filter((w) => w.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(source)).toEqual([]);
   });
 
   test.each([
@@ -238,12 +239,12 @@ describe("narrative body: the reassignment ends at its line", () => {
     expect(errorMessages).toEqual([]);
   });
 
-  test("in a sparkdown `if` around story: the error, and the story line is untouched", () => {
-    const { errorMessages, warningMessages } = collectDiagnostics(
-      "store a, b = 0, 0\nscene start\n  if true then\n    a, b = 1,\n    The hero has {a} health.\n  end\nend\n",
-    );
+  test("in a sparkdown `if` around story: the error, and the story line is untouched", async () => {
+    const source =
+      "store a, b = 0, 0\nscene start\n  if true then\n    a, b = 1,\n    The hero has {a} health.\n  end\nend\n";
+    const { errorMessages } = collectDiagnostics(source);
     expect(errorMessages).toEqual(["Expected identifier when parsing expression, got <eof>"]);
-    expect(warningMessages.filter((w) => w.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(source)).toEqual([]);
   });
 });
 

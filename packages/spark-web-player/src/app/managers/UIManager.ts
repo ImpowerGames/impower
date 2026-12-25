@@ -14,6 +14,7 @@ import {
 import { resolveAnimationTargets } from "../../../../spark-dom/src/utils/resolveAnimationTargets";
 import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenValue";
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
+import { STYLE_SCOPE, styleScopeOf } from "../utils/styleScopes";
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import {
@@ -494,7 +495,6 @@ function movesPicture(instruction: WriteImageInstruction): boolean {
   return Number(delay) > 0 || Number(duration) > 0;
 }
 
-const STYLE_SCOPE = "spark-web-player #game";
 const TEXT_EFFECT_SHEET_ID = "spark-texteffect-styles";
 
 const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
@@ -949,7 +949,8 @@ export default class UIManager extends Manager {
       morphs.reportStill = (params) => this.app.emit(MorphStillMessage.type.notification(params));
       morphs.keepWhole = (srcs) => (this.app.assets?.cache ?? this.app.assetCache)?.keepWhole(srcs);
       morphs.placeholders = this.app.placeholders === true;
-      morphs.frameBudget = () => (this.app.assets?.cache ?? this.app.assetCache)?.predictionRoom ?? Infinity;
+      morphs.frameBudget = (distance) => (this.app.assets?.cache ?? this.app.assetCache)?.drawingRoom(distance) ?? Infinity;
+      morphs.onForecast = (change) => (this.app.assets?.cache ?? this.app.assetCache)?.followDrawings(morphs, change);
       morphs.residentPicture = (src) => {
         const cache = this.app.assets?.cache ?? this.app.assetCache;
         if (cache?.hasGivenUp(src)) {
@@ -1406,6 +1407,8 @@ export default class UIManager extends Manager {
       prepared.later?.release();
     }
     this.releasePins();
+    if (this.morphs) this.morphs.onForecast = undefined;
+    (this.app.assets?.cache ?? this.app.assetCache)?.forgetDrawings(this.morphs);
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
@@ -4085,7 +4088,7 @@ export default class UIManager extends Manager {
   }
 
   protected writeContent(el: HTMLElement, content: Parameters<typeof getElementContent>[0], breakpoints: Record<string, number>) {
-    el.textContent = getElementContent(content, { breakpoints, scope: STYLE_SCOPE, theme: this._theme });
+    el.textContent = getElementContent(content, { breakpoints, scope: styleScopeOf(content), theme: this._theme });
   }
 
   protected animating(el: Element): boolean {
@@ -4975,7 +4978,7 @@ export default class UIManager extends Manager {
       this._drawAhead.interrupt();
     }
     if (DrawAheadMessage.type.isNotification(msg)) {
-      this._drawAhead.receive(msg.params.pictures, msg.params.previewing);
+      this._drawAhead.receive(msg.params.pictures, msg.params.previewing, msg.params.linesShown);
       return;
     }
     this.endPreviewCutscene(msg);

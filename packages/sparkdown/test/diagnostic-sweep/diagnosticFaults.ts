@@ -1,5 +1,6 @@
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { Range, SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 export const SCRIPT_URI = "file:///main.sd";
 
@@ -54,7 +55,7 @@ export class ScriptSweeper {
     this._compiler.configure({ seedBuiltinsIntoStory: seeded });
   }
 
-  reports(text: string): ScriptReports {
+  async reports(text: string): Promise<ScriptReports> {
     this._version += 1;
     this._compiler.configure({
       files: [
@@ -80,14 +81,14 @@ export class ScriptSweeper {
       }
     };
     try {
-      const { program } = this._compiler.compile({ textDocument: { uri: SCRIPT_URI } });
+      const { program } = await compileTyped(this._compiler, SCRIPT_URI);
       return { diagnostics: program.diagnostics ?? {}, hidden };
     } finally {
       Object.assign(console, saved);
     }
   }
 
-  faults(text: string): string[] {
-    return faultsIn(text, this.reports(text));
+  async faults(text: string): Promise<string[]> {
+    return faultsIn(text, await this.reports(text));
   }
 }

@@ -495,7 +495,12 @@ class TestLanguageServer extends SparkdownLanguageServerWorkspace {
     this._projectLoaded = true;
     this._compilerConfigured = true;
     this._scriptFilePattern = /[.]sd$/;
+    this.debouncedCompile = (async () => undefined) as never;
+  }
+
+  override startCompilerWorker() {
     this._compilerChannelConnection = {
+      addEventListener() {},
       sendRequest: async (type: { method: string }, params: any) => {
         if (type.method === "compiler/removeFile") {
           await this.removals;
@@ -506,10 +511,7 @@ class TestLanguageServer extends SparkdownLanguageServerWorkspace {
         return { textDocument: params.textDocument };
       },
     } as never;
-    this.debouncedCompile = (async () => undefined) as never;
   }
-
-  override startCompilerWorker() {}
 
   seed(file: { uri: string; text?: string; version?: number; languageId?: string }) {
     const watched = {

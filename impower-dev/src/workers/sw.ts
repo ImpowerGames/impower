@@ -32,7 +32,7 @@ const SW_NODE_ENV: string =
     : "development";
 
 const RESOURCE_URL_REGEX =
-  /.*[.](?:css|html|js|mjs|ico|svg|png|ttf|woff|woff2)$/;
+  /.*[.](?:css|html|js|mjs|ico|svg|png|ttf|wasm|woff|woff2)$/;
 
 const cacheThenNetwork = async (url: string) => {
   const cache = await caches.open(SW_CACHE_NAME);

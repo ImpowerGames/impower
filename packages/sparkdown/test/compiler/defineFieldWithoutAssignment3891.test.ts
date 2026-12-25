@@ -139,7 +139,7 @@ describe("a line without its `=` in a block of a config define keeps the block's
   });
 
   test("the ticket's one-line block", () => {
-    const { reports } = compile("define style.button {\n  (> text) { color: red }\n}\n");
+    const { reports } = compile("override style.button {\n  (> text) { color: red }\n}\n");
     expect(reports).toEqual([[1, "error", ":", COLON]]);
   });
 

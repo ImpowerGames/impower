@@ -31,6 +31,7 @@ import type * as lsp from "vscode-languageserver-protocol";
 import { LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 import { convertFromPosition } from "./pos";
+import { snippetTemplate } from "./snippetTemplate";
 import {
   registerCompletionDocs,
   trackExplicitRequest,
@@ -405,7 +406,7 @@ export function serverCompletionOption(
     if (
       insertTextFormat === (2 satisfies typeof lsp.InsertTextFormat.Snippet)
     ) {
-      snippet(applyText.replaceAll(/\$(\d+)/g, "$${$1}"))(
+      snippet(snippetTemplate(applyText))(
         view as EditorView,
         completion,
         from,

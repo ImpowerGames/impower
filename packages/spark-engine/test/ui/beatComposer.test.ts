@@ -448,7 +448,7 @@ describe("a beat whose elements move", () => {
     expect(settledBy.map((m: Sent) => m.params)).toEqual([
       { element: "old", retired: true },
       { element: "plate", style: { display: "none" }, breakpoints: { sm: 400 } },
-      { element: "new", style: { display: "flex" }, breakpoints: { sm: 400 } },
+      { element: "new", style: { display: null }, breakpoints: { sm: 400 } },
       { changes: { menu: 1 }, reset: true },
     ]);
     expect(names(settledPictures)).toEqual(["ui/write-image after box"]);

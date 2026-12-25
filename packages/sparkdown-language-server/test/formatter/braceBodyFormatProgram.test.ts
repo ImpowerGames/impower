@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { NO_START_SCENE_MESSAGE } from "@impower/sparkdown/src/compiler/diagnostics";
+import { DiagnosticSeverity, REDEFINITION_CODE } from "@impower/sparkdown/src/compiler/types";
 import { formatSource } from "./formatSource";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -58,6 +59,7 @@ function program(text: string) {
     context: normalize(result.context),
     sparkle: normalize(result.sparkle),
     diagnostics: (result.diagnostics?.[URI] ?? [])
+      .filter(({ code, severity }) => code !== REDEFINITION_CODE || severity !== DiagnosticSeverity.Warning)
       .map((d) => ({
         severity: d.severity,
         message: typeof d.message === "string" ? d.message : d.message.value,

@@ -1,16 +1,21 @@
 #pragma once
+#include "global-reads.h"
 #include "sparkdown-types.h"
 #include "unit-exports.h"
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace SparkdownAnalysis {
+
+bool namesUnfinishedType(const std::string& text);
 
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
     Luau::Mode mode = Luau::Mode::Nonstrict;
     std::string prelude;
     std::set<std::string> mentions;
+    std::optional<GlobalReads> reads;
     bool declaresTypeFunctions = false;
     Luau::ModulePtr module;
     std::shared_ptr<UnitExports> environment;

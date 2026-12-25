@@ -37,7 +37,7 @@ const animation = (key: string) => `define animation.fade {
 }
 `;
 
-const nested = (key: string) => `define style.button {
+const nested = (key: string) => `override style.button {
   cursor = "pointer"
   ${key}{
     color = "red"
@@ -62,7 +62,7 @@ const scalar = (key: string) => `define gadget.lamp {
 }
 `;
 
-const configScalar = (key: string) => `define style.button {
+const configScalar = (key: string) => `override style.button {
   cursor = "pointer"
   ${key}= "red"
   opacity = 1

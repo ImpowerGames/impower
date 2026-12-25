@@ -92,10 +92,31 @@ describe("a program view's flows", () => {
   test("tell a function from a scene, and a jump away from the story's start", () => {
     const view = viewOf();
     expect(view.isFunctionFlow("pay")).toBe(true);
-    expect(view.isFunctionFlow("__generated")).toBe(true);
     expect(view.isFunctionFlow("vault")).toBe(false);
     expect(view.jumpEndsTunnelAtBase(addressOn(view, "In the vault."))).toBe(true);
     expect(view.jumpEndsTunnelAtBase(addressOn(view, "From start."))).toBe(false);
+  });
+
+  test("tell a function from a scene by what each declares, whatever their names (I-4118)", () => {
+    const source = [
+      "function __pay()",
+      "  return 1",
+      "end",
+      "",
+      "scene start",
+      "  Hi.",
+      "end",
+      "",
+      "scene __vault",
+      "  Hello.",
+      "end",
+    ].join("\n");
+    const { program: named } = compileSrc(source);
+    for (const from of [named, { ...named, sceneAssets: undefined }]) {
+      const view = viewOf(from);
+      expect(view.isFunctionFlow("__pay")).toBe(true);
+      expect(view.isFunctionFlow("__vault")).toBe(false);
+    }
   });
 
   test("list the globals the scripts declare, and list them again for the next program", () => {
@@ -154,6 +175,38 @@ describe("a program view's scene map", () => {
     expect(changed({ attic: scene(beats) })).toBe(true);
     expect(changed({ vault: scene(beats, { successors: ["attic"] }) })).toBe(true);
     expect(changed({ vault: scene(beats, { dynamic: true }) })).toBe(true);
+  });
+
+  const line = (scope?: [number, number][], image?: string[]): SceneAssets["beats"][number] => ({
+    address: elsewhere,
+    text: true,
+    ...(scope ? { scope } : {}),
+    ...(image ? { image } : {}),
+  });
+  const arms = (beats: SceneAssets["beats"], right: [number, number][][] | undefined) =>
+    withScenes({ vault: scene(beats, { successors: ["right"], ...(right ? { arms: { right } } : {}) }) });
+  const moved = (before: SparkProgram, after: SparkProgram) =>
+    viewOf(after).didSceneMapChange(before, null);
+
+  test("changes when a divert or a line that loads something moves to another arm, in or out of one", () => {
+    const inElse = arms([line([[7, 0]])], [[[7, 1]]]);
+    expect(moved(inElse, arms([line([[7, 0]])], [[[7, 0]]]))).toBe(true);
+    expect(moved(inElse, arms([line([[7, 0]])], undefined))).toBe(true);
+    expect(moved(arms([line([[7, 0]])], undefined), inElse)).toBe(true);
+    const picture = (arm: number) => arms([line([[7, 0]]), line([[7, arm]], ["door"])], undefined);
+    expect(moved(picture(0), picture(1))).toBe(true);
+  });
+
+  test("changes when a block becomes a loop", () => {
+    const before = arms([line([[7, 0]], ["door"])], undefined);
+    expect(moved(before, arms([line([[7, -1]], ["door"])], undefined))).toBe(true);
+    expect(moved(arms([line([[7, -1]], ["door"])], undefined), arms([line([[9, -2]], ["door"])], undefined))).toBe(false);
+  });
+
+  test("is the same when only the numbers of the blocks move, or a line that loads nothing is added to an arm", () => {
+    const before = arms([line([[7, 0]]), line([[7, 1], [9, 0]], ["door"])], [[[7, 1]]]);
+    expect(moved(before, arms([line([[21, 2]]), line([[21, 3], [30, 1]], ["door"])], [[[21, 3]]]))).toBe(false);
+    expect(moved(before, arms([line([[7, 0]]), line([[7, 0]]), line([[7, 1], [9, 0]], ["door"])], [[[7, 1]]]))).toBe(false);
   });
 
   test("settles once for each program", () => {

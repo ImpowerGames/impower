@@ -127,19 +127,19 @@ describe("a `//` in a `define` body", () => {
   const NOT_A_VALUE = "Initial value must be a number, string, boolean, or reference";
 
   test("is floor division in a value, and takes no brace", () => {
-    const { reports, program } = compiled("define style.card {\n  padding = {n // 2}\n  gap = 8\n}\n");
+    const { reports, program } = compiled("override style.card {\n  padding = {n // 2}\n  gap = 8\n}\n");
     expect(reports).toEqual([{ severity: 1, message: NOT_A_VALUE, at: "n // 2" }]);
     expect(program.styles.card.gap).toBe("8");
   });
 
   test("is no comment after a value", () => {
-    expect(compiled('define style.card {\n  color = "red" // tail\n  gap = 8\n}\n').reports).toEqual([
+    expect(compiled('override style.card {\n  color = "red" // tail\n  gap = 8\n}\n').reports).toEqual([
       { severity: 1, message: NOT_A_VALUE, at: '"red" // tail' },
     ]);
   });
 
   test("is no comment on a line of its own", () => {
-    const { reports, program } = compiled("define style.card {\n  // note\n  gap = 8\n}\n");
+    const { reports, program } = compiled("override style.card {\n  // note\n  gap = 8\n}\n");
     expect(reports).toEqual([
       { severity: 1, message: "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.", at: "// note" },
     ]);
@@ -148,7 +148,7 @@ describe("a `//` in a `define` body", () => {
 
   test("leaves `--` and `--[[ ]]` the comments", () => {
     const { reports, program } = compiled(
-      'define style.card {\n  -- note\n  --[[ block ]]\n  color = "red" -- tail\n  gap = 8 --[[ tail ]]\n}\n',
+      'override style.card {\n  -- note\n  --[[ block ]]\n  color = "red" -- tail\n  gap = 8 --[[ tail ]]\n}\n',
     );
     expect(reports).toEqual([]);
     expect(program.styles.card.color).toBe("red");

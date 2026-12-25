@@ -40,6 +40,7 @@ export class FixtureFailure extends Error {
   constructor(
     readonly kind: FixtureFailureKind,
     message: string,
+    readonly handlerCalls?: number,
   ) {
     super(`${kind}: ${message}`);
     this.name = "FixtureFailure";
@@ -170,11 +171,19 @@ export class OfficialFixture {
     }
     const answer = JSON.parse(this.text(pointer)) as
       | { value: T }
-      | { failure: FixtureFailureKind; message: string };
+      | {
+          failure: FixtureFailureKind;
+          message: string;
+          handlerCalls?: number;
+        };
     if (!("failure" in answer)) return answer.value;
     if (answer.failure !== "request" && answer.failure !== "internal-error")
       shared = undefined;
-    throw new FixtureFailure(answer.failure, answer.message);
+    throw new FixtureFailure(
+      answer.failure,
+      answer.message,
+      answer.handlerCalls,
+    );
   }
 
   get discarded(): boolean {

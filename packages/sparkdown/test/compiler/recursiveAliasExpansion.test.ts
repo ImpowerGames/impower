@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { PortedTypeChecks } from "../typecheck/compiledTypes";
 
 const MAIN = "inmemory:///main.sd";
 const STORY = ["", "scene start", "  & run()", "end", ""];
@@ -11,7 +12,8 @@ function reports(lines: readonly string[]): string[] {
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
   const { program } = compiler.compile({ textDocument: { uri: MAIN } });
-  return (program.diagnostics?.[MAIN] ?? [])
+  const types = new PortedTypeChecks().check(compiler, program)[MAIN] ?? [];
+  return [...(program.diagnostics?.[MAIN] ?? []), ...types]
     .filter((d) => d.severity === DiagnosticSeverity.Error || d.severity === DiagnosticSeverity.Warning)
     .map((d) => `${d.range.start.line + 1}:${d.range.start.character + 1} ${typeof d.message === "string" ? d.message : d.message.value}`);
 }

@@ -5,14 +5,11 @@ import { lookupGlobalStdLibBuiltin } from "../../../program/stdlib/StdLibSignatu
 import type { LowerContext } from "../context";
 import { takesOffset } from "../memo/recordingContext";
 import {
-  answersDeclaration,
-  mayAnswerDeclaration,
   resolveFunctionBinding,
-  rootFlowAnswer,
-  rootLocalAnswer,
+  rootBindingPaths,
   type FunctionBinding,
 } from "../luau/functionBindings";
-import { ROOT_IN_BLOCK } from "../../syntax/rootLocals";
+import type { BindingPaths } from "../../syntax/rootLocals";
 import { currentStatement } from "../memo/statementShape";
 import { validateStdLibDeprecation } from "../luau/luauAst";
 
@@ -21,6 +18,7 @@ export function makeGlobalFunctionCall(
   args: Expression[],
   range?: { from: number; to: number },
   ctx?: LowerContext,
+  mayReadLocal = false,
 ): FunctionCall {
   const resolved = lookupGlobalStdLibBuiltin(name.name);
   if (!resolved) return new FunctionCall(name, args);
@@ -29,6 +27,7 @@ export function makeGlobalFunctionCall(
   }
   const call = new FunctionCall(new Identifier(resolved), args);
   call.builtinPath = [resolved];
+  call.mayReadLocal = mayReadLocal;
   return call;
 }
 
@@ -51,17 +50,17 @@ export function resolveCallableBinding(
   return null;
 }
 
-export function localHidesStdLib(
+export function pathsHidingStdLib(
   name: string,
   ctx: LowerContext,
   at: number,
-): boolean {
+): BindingPaths {
   const locals = ctx.declaredLocalsStack ?? [];
   for (let i = locals.length - 1; i >= 0; i--) {
     const frame = locals[i]!;
-    if (frame.has(name) && localInScope(frame, name, at)) return true;
+    if (frame.has(name) && localInScope(frame, name, at)) return "every";
   }
-  return answersDeclaration(rootFlowAnswer(name, at, ctx));
+  return rootBindingPaths(name, at, ctx);
 }
 
 export function readsLocalAt(name: string, ctx: LowerContext, at: number): boolean {
@@ -69,11 +68,7 @@ export function readsLocalAt(name: string, ctx: LowerContext, at: number): boole
   if (ctx.declaredLocalsStack?.some((frame) => frame.has(name) && localInScope(frame, name, at))) {
     return true;
   }
-  const answer = rootLocalAnswer(name, at, ctx);
-  return (
-    (answer === ROOT_IN_BLOCK && (ctx.rootLocals?.blockLocal(name, at) ?? false)) ||
-    mayAnswerDeclaration(rootFlowAnswer(name, at, ctx, answer))
-  );
+  return rootBindingPaths(name, at, ctx) !== "none";
 }
 
 export function isLocal(name: string, ctx: LowerContext): boolean {

@@ -942,16 +942,16 @@ describe("a naming collision", () => {
     ].join("\n");
     const duplicate = 'define character.raffles {\n  name = "Again"\n}\n\n';
     const s = session({ [MAIN_URI]: text });
-    expect(messages(s.program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
+    expect(messages(s.program).filter((m) => m.includes("Redefinition of"))).toEqual([]);
     s.edit("scene MAIN", `${duplicate}scene MAIN`);
-    const reported = messages(s.program).filter((m) => m.includes("Duplicate identifier `character.raffles`"));
+    const reported = messages(s.program).filter((m) => m.includes("Redefinition of character `raffles`"));
     expect(reported.length).toBeGreaterThan(0);
     expect(reported.some((m) => /line 1\b/.test(m))).toBe(true);
     expect(collisionLines(s.program)).toContain(text.split("\n").indexOf("scene MAIN"));
     expect(messages(s.program)).toEqual(messages(cold({ [MAIN_URI]: s.text })));
     expect(s.store.passesLastBuild.identity).toBeLessThanOrEqual(4);
     s.edit(duplicate, "");
-    expect(messages(s.program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
+    expect(messages(s.program).filter((m) => m.includes("Redefinition of"))).toEqual([]);
   });
 });
 
@@ -1093,7 +1093,7 @@ const messageText = (d: { message: unknown }): string =>
 
 function collisionLines(program: SparkProgram): number[] {
   return (program.diagnostics?.[MAIN_URI] ?? [])
-    .filter((d) => messageText(d).includes("Duplicate identifier"))
+    .filter((d) => messageText(d).includes("Redefinition of"))
     .map((d) => d.range.start.line);
 }
 
