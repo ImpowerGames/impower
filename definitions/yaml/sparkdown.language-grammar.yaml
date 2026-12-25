@@ -1393,6 +1393,15 @@ variables:
   # cannot be required to precede a name character.
   SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*(?:[-](?![-]){{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)+)
   SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_LUAU_COMMENT}}|{{SPARKLE_HEAD_STRAY_SLASH}}|[.](?:{{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_CLASS_NAME}})|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
+  SPARKLE_SLOT_KEYWORD: (?:(?:slot|fill){{SPARKLE_SLOT_KEYWORD_END}})
+  # lookaround: LuauSparkleElement reads a longer element name that begins with one of these words (`slots`, `fill_bar`, `slot-side`), and LuauComment reads the `--` right after one (`slot--note`); LuauSparkleSlotElement is tried first, so the word itself must refuse the longer name.
+  SPARKLE_SLOT_KEYWORD_END: (?![0-9_\p{L}]|{{IDENTIFIER_AT_PART_START}}|{{SPARKLE_LONE_HYPHEN}})
+  # lookaround: LuauComment reads the `--` that a lone hyphen's next hyphen would start.
+  SPARKLE_LONE_HYPHEN: (?:[-](?![-]))
+  # lookaround: LuauSparkleBlockIf, LuauSparkleBlockFor, LuauSparkleBlockMatch and their clauses own these words where one follows a default slot on its line (`if open then slot end`); the name is a begin's capture, so no rule order can give the word back to them.
+  SPARKLE_SLOT_NAME: (?:(?!{{SPARKLE_CONTROL_WORD}}{{SPARKLE_KEYWORD_END}}){{SPARKLE_SLOT_NAME_TEXT}})
+  SPARKLE_SLOT_NAME_TEXT: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}|{{SPARKLE_ELEMENT_NAME}})
+  SPARKLE_CONTROL_WORD: (?:{{SPARKLE_CONDITION_KEYWORDS}}|{{LUAU_IF_BRANCH_END_KEYWORDS}}|{{LUAU_MATCH_CASE_END_KEYWORDS}}|for)
   SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
   SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})
@@ -1433,6 +1442,8 @@ patterns:
   - { include: "#LuauDeclarations" }
   - { include: "#LuauSparkdownControlBlock" }
   - { include: "#LuauEndKeyword" }
+  - { include: "#LuauSparkdownStatementSeparator" }
+  - { include: "#LuauSparkdownFollowingStatement" }
 
   - { include: "#SparkdownStatement" }
 

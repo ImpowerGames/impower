@@ -107,14 +107,14 @@ component card(title) {
   box {
     text.card_title "{title}"
     slot -- the default slot
-    slot.footer -- a named slot
+    slot footer -- a named slot
   }
 }
 
 layout sheet {
   card("Inventory") {
     text "10 / 20 slots" -- unnamed children fill the default slot
-    fill.footer {
+    fill footer {
       button "Sort" @click=sort_bag
     }
   }
@@ -124,6 +124,10 @@ layout sheet {
 - **`slot`** marks the default slot; **`slot <name>`** marks a named one.
 - On the caller side, unnamed children in the block fill the default slot;
   **`fill <name> { … }`** targets a named slot.
+- The word after `slot` or `fill` on its line is the name, and the line takes
+  nothing else before its block: a class, prop, event, text or parenthesised
+  value there is ignored, with a warning. To write an element after the default
+  slot on one line, put a `;` between them: `box { slot; text "after" }`.
 - Slot content is written in the **caller's** scope, so it reads the caller's
   state — not the component's parameters.
 

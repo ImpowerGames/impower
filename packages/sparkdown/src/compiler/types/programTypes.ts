@@ -216,6 +216,7 @@ export interface SparkProgram {
     [type: string]: { [name: string]: any };
   };
   contextRevision?: string;
+  runtimeLines?: { [type: string]: { [name: string]: { [property: string]: string } } };
   definitionLayers?: DefinitionLayersByName;
   defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;

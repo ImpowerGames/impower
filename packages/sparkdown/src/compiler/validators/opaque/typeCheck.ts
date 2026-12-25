@@ -5,6 +5,7 @@ import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import { scriptLints } from "../../lint/scriptLints";
+import { unassignedFieldKeys } from "../../lower/define/unassignedFieldKeys";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
 import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
@@ -66,7 +67,7 @@ function assignedGlobals(host: TypeCheckHost, scripts: readonly string[]): strin
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
     if (!doc || !tree) return [];
-    return scriptLints(uri, doc, tree, undefined, host.documents.luauCacheFor(uri)).names.globals.map(({ name }) => name);
+    return scriptLints(uri, doc, tree, unassignedFieldKeys, undefined, host.documents.luauCacheFor(uri)).names.globals.map(({ name }) => name);
   });
 }
 
@@ -176,7 +177,7 @@ function documentInput(
     cache,
     ...(mode === "nocheck"
       ? {}
-      : { definitionReads: readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, cache) }),
+      : { definitionReads: readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, unassignedFieldKeys, cache) }),
   };
 }
 

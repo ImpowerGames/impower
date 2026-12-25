@@ -35,6 +35,10 @@ export class ArmOptions {
     this.option = null;
   }
 
+  leavesBody(part: readonly SyntaxNode[]): boolean {
+    return this.raises && (part[0]!.name === "Choice" || holdsMenuOption(part[0]!));
+  }
+
   lower(part: readonly SyntaxNode[], arm: AlternatorArm, lowerInto: LowerInto): void {
     if (!this.raises) {
       lowerInto(arm);
@@ -42,7 +46,7 @@ export class ArmOptions {
     }
     const first = part[0]!;
     const isOption = first.name === "Choice";
-    if (isOption || holdsMenuOption(first)) this.option = null;
+    if (this.leavesBody(part)) this.option = null;
     this.ctx.inChoosePreamble = !this.option && !isOption;
     if (this.option) {
       this.lowerInBody(part, this.option, lowerInto);

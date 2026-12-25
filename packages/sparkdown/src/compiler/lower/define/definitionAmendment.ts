@@ -89,7 +89,7 @@ export function amendmentBlock(
   node: SyntaxNode,
   ctx: LowerContext,
 ): CompiledBlock {
-  const { context, content, definitionLayers, sparkle, ...rest } = block;
+  const { context, content, definitionLayers, sparkle, writtenValues, ...rest } = block;
   const [type, structs] = Object.entries(context ?? {})[0] ?? [];
   const [name, struct] = Object.entries(structs ?? {})[0] ?? [];
   if (!type || !name || !struct) return rest;
@@ -111,6 +111,7 @@ export function amendmentBlock(
   return {
     ...rest,
     ...statement,
+    ...(writtenValues ? { writtenValues: { ...writtenValues, mode } } : {}),
     amendment: { record, ...(definitionLayers ? { layers: definitionLayers } : {}) },
   };
 }

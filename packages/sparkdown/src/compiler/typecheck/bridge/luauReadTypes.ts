@@ -1,6 +1,6 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { VALUE_EXPECTED_TOKENS } from "../../syntax/luauTreeHelpers";
-import { AstAttrType, AstExpr, AstStat, AstStatBlock, AstType, BinaryOp } from "../luau/Ast";
+import { AstAttrType, AstExpr, AstStat, AstStatBlock, AstType, BinaryOp, type VisibleLocals } from "../luau/Ast";
 import { Position, type Location } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 
@@ -35,7 +35,7 @@ export interface LuauStatementSource {
 }
 
 export interface LuauAstUnit {
-  kind: "file" | "prelude" | "flow" | "block";
+  kind: "file" | "prelude" | "flow" | "definition" | "block";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -46,17 +46,21 @@ export interface LuauAstUnit {
   key?: string;
   tokenRanges?: Location[];
   markRanges?: Location[];
+  reportedIn?: readonly Location[];
+  unreadTypes?: readonly Location[];
 }
 
 export interface ReadOptions {
   unitLines?: boolean;
   eofOnNextLine?: boolean;
   targetName?: string;
+  visible?: VisibleLocals;
 }
 
 export interface LuauAstUnits {
   prelude: LuauAstUnit;
   flows: LuauAstUnit[];
+  definitions: LuauAstUnit[];
   flowRanges: readonly { from: number; to: number }[];
 }
 

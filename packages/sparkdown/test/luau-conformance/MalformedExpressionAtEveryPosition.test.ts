@@ -204,7 +204,7 @@ describe("the reported layouts", () => {
   test.each([
     ["scene start\n  local a = ;\n  Hello.\nend", ["1:12-1:13 Expected identifier when parsing expression, got ';'"]],
     ["scene start\n  local a = 1 +;\n  Hello.\nend", ["1:15-1:16 Expected identifier when parsing expression, got ';'"]],
-    ["scene start\n  local a, b = 1, ;\n  Hello.\nend", ["1:16-1:17 Expected identifier when parsing expression, got ';'"]],
+    ["scene start\n  local a, b = 1, ;\n  Hello.\nend", ["1:18-1:19 Expected identifier when parsing expression, got ';'"]],
     ["scene start\n  local a = ;\nend", ["1:12-1:13 Expected identifier when parsing expression, got ';'"]],
     ["function f   \n  local a = ;\nend", ["1:12-1:13 Expected identifier when parsing expression, got ';'"]],
     ["function f()\n  local a = 1 +; local b = 2 +;\nend", [
@@ -365,7 +365,6 @@ describe("the reported layouts", () => {
       "1:2-1:3 statement must be inside a scene or branch; the top level holds declarations only",
     ]],
     ["store x = 1 +;", [
-      "0:13-0:14 statement must be inside a scene or branch; the top level holds declarations only",
       "0:13-0:14 Expected identifier when parsing expression, got ';'",
     ]],
     ["store x = 1 +\nstore z = 2", ["0:13-1:0 Expected identifier when parsing expression, got <eof>"]],

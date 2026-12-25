@@ -38,10 +38,18 @@ export function lastLineEnd(text: string, to: number): number {
   return end;
 }
 
+export const isMarkedStatement = (node: SyntaxNodeLike): boolean => {
+  const begin = node.name === "LuauSparkdownExplicitStatement" && findChildByName(node, `${node.name}_begin`);
+  return !!begin && !!getDescendent("LuauExplicitStatementMark", begin);
+};
+
+const isUnmarkedStatement = (node: SyntaxNodeLike): boolean =>
+  STORY_STATEMENTS.has(node.name) && !isMarkedStatement(node);
+
 export function storyIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (n.name === "LuauFunctionBody") return enclosingUnclosedIslandEnd(n, text);
-    if (n.name === "LuauSparkdownExplicitStatement") return n.to;
+    if (isMarkedStatement(n)) return n.to;
     if (STORY_STATEMENTS.has(n.name)) return unclosedIslandEnd(n, text) ?? lastLineEnd(text, n.to);
     if (isStoryCondition(n)) return lastLineEnd(text, n.to);
     if (n.name === "LuauSparkdownExplicitUntilCondition" && isStoryUntilCondition(n)) return lastLineEnd(text, n.to);
@@ -100,7 +108,7 @@ function unclosedOpener(island: SyntaxNodeLike): SyntaxNodeLike | null {
 }
 
 export function unclosedIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
-  if (node.name !== "LuauSparkdownVariableDefinition" && node.name !== "LuauSparkdownReassignment") return undefined;
+  if (!isUnmarkedStatement(node)) return undefined;
   if (!isStoryStatementIsland(node)) return undefined;
   const opener = unclosedOpener(node);
   return opener ? lastLineEnd(text, opener.to) : undefined;
@@ -122,7 +130,7 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNodeLike, text: string): 
   if (known !== undefined) return known ?? undefined;
   let end: number | undefined;
   for (let n: SyntaxNodeLike | null = parent; n && n.name.startsWith("Luau"); n = n.parent) {
-    if ((n.name === "LuauSparkdownVariableDefinition" || n.name === "LuauSparkdownReassignment") && isStoryStatementIsland(n)) {
+    if (isUnmarkedStatement(n) && isStoryStatementIsland(n)) {
       end = unclosedIslandEnd(n, text);
       break;
     }
@@ -132,16 +140,12 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNodeLike, text: string): 
 }
 
 const isCutIsland = (node: SyntaxNodeLike, text: string): boolean =>
-  (node.name === "LuauSparkdownVariableDefinition" || node.name === "LuauSparkdownReassignment") &&
-  unclosedIslandEnd(node, text) !== undefined;
+  isUnmarkedStatement(node) && unclosedIslandEnd(node, text) !== undefined;
 
 export function cutIslands(tree: Tree, text: string, from = 0, to = tree.length): { from: number; to: number }[] {
   const islands: { from: number; to: number }[] = [];
   eachNodeTouching(tree, from, to, (ref) => {
-    if (
-      (ref.name === "LuauSparkdownVariableDefinition" || ref.name === "LuauSparkdownReassignment") &&
-      isCutIsland(ref.node, text)
-    ) {
+    if (STORY_STATEMENTS.has(ref.name) && isCutIsland(ref.node, text)) {
       islands.push({ from: ref.from, to: ref.to });
     }
   });
@@ -176,7 +180,7 @@ export function isStoryHeaderOnlyLoop(node: SyntaxNodeLike): boolean {
 export function isStoryStatementIsland(node: SyntaxNodeLike): boolean {
   if (node.name === "LuauSparkdownExplicitUntilCondition") return isStoryUntilCondition(node);
   if (isHeaderOnlyLoop(node)) return !inMarkedStatementOrFunction(node);
-  if (node.name !== "LuauSparkdownVariableDefinition" && node.name !== "LuauSparkdownReassignment") return false;
+  if (!isUnmarkedStatement(node)) return false;
   for (let n = node.parent; n; n = n.parent) {
     if (n.name === "LuauFunctionBody" || STORY_STATEMENTS.has(n.name)) return false;
   }

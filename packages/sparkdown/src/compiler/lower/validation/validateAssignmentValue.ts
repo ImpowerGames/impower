@@ -45,6 +45,7 @@ import {
   nextLuauToken,
   readLuauExpressionAfter,
 } from "../../typecheck/bridge/readLuauAst";
+import { storyRunOnStart } from "../../typecheck/bridge/luauStatementError";
 import type { LowerContext } from "../context";
 import { commaBeforeStatement, typeOperatorLineValue } from "../luau/lineContinuation";
 import { offsetAt, readExpressionAst } from "../luau/luauAst";
@@ -452,6 +453,12 @@ function findContinuationOp(continuation: readonly SyntaxNode[]): SyntaxNode | n
   return null;
 }
 
+function followsRunOn(declaration: SyntaxNode, comma: SyntaxNode, ctx: LowerContext): boolean {
+  const text = wholeDocument(declaration, (from, to) => ctx.read(from, to), ctx.documentText);
+  const runOn = storyRunOnStart(declaration, text, ctx.luauCache);
+  return runOn !== undefined && runOn <= comma.from;
+}
+
 function validateVariableDefinition(
   node: SyntaxNode,
   continuation: readonly SyntaxNode[],
@@ -483,7 +490,7 @@ function validateVariableDefinition(
     validateListComma(beforeStatement, true, ctx);
   } else if (lastContinued?.name === "LuauCommaSeparator") {
     validateListComma(lastContinued, true, ctx);
-  } else if (state.unresolvedComma && !valuesAfterComma) {
+  } else if (state.unresolvedComma && !valuesAfterComma && !followsRunOn(node, state.unresolvedComma, ctx)) {
     validateListComma(state.unresolvedComma, state.unresolvedAfterAssignment, ctx);
   }
   if (!state.lastTarget) return;

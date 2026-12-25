@@ -130,6 +130,7 @@ describe("a property added with `declare` completes where it is known (#392)", {
     const open = await hoverAt(text.indexOf("...") + 1);
     expect(open?.marked).toBe("...");
     expect(open?.value).toContain("Lets any property be added at this level");
+    expect(open?.value).toContain("write a type after it: `...: number`");
     for (const other of [text.indexOf("(...)") + 2, text.indexOf("local declare") + 8, text.lastIndexOf("...") + 1]) {
       expect((await hoverAt(other))?.value ?? "").not.toMatch(/Adds a property|Lets any property/);
     }
