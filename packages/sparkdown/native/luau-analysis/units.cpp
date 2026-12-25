@@ -1,5 +1,4 @@
 #include "units.h"
-#include "unit-ast.h"
 #include "Luau/TimeTrace.h"
 #include <algorithm>
 #include <iterator>
@@ -78,14 +77,14 @@ struct UnfinishedExpression : AstVisitor {
 };
 
 bool showsUnfinishedType(const TypeError& error) {
-    if (auto internal = get<InternalError>(error)) return internal->message.find("blocked type") != std::string::npos;
-    return namesUnfinishedType(toString(error));
+    auto internal = get<InternalError>(error);
+    return (internal && internal->message.find("blocked type") != std::string::npos) || namesUnfinishedType(toString(error));
 }
 
 std::optional<Location> firstLocation(ErrorVec::const_iterator from, ErrorVec::const_iterator to) {
     std::optional<Location> first;
     for (; from != to; ++from)
-        if (from->location != Location() && (!first || from->location.begin < first->begin)) first = from->location;
+        if (!get<InternalError>(*from) && from->location != Location() && (!first || from->location.begin < first->begin)) first = from->location;
     return first;
 }
 
@@ -104,9 +103,9 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
         source.root->visit(&expression);
         where = expression.found;
     }
-    if (!where) where = firstLocation(errors.begin(), shown);
+    bool replaces = shown != finished;
     errors.erase(shown, errors.end());
-    errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
+    if (where || replaces) errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
 }
 
 bool intersects(const std::set<std::string>& left, const std::set<std::string>& right) {
@@ -126,12 +125,14 @@ bool namesUnfinishedType(const std::string& text) {
     return false;
 }
 
-void Units::setSource(const std::string& name, std::shared_ptr<SourceModule> source) {
+void Units::setSource(const std::string& name, UnitAst ast) {
     Unit& unit = units[name];
-    unit.source = std::move(source);
+    unit.source = std::move(ast.source);
+    unit.reading = std::move(ast.reading);
     unit.mentions.clear();
     unit.declaresTypeFunctions = false;
     Mentions mentions(unit);
+    ReadForDefinitions forDefinitions(unit.reading);
     unit.source->root->visit(&mentions);
     unit.reads.reset();
     unit.stale = true;
@@ -252,8 +253,10 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     });
     unit.undeclared.clear();
     if (unit.mode != Mode::NoCheck)
-        if (ScopePtr scope = definitions.scopeFor(unit.mentions, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes))
-            unit.undeclared = definitions.undeclaredIn(*check(reads.inOwnAssignment, {}, Mode::Strict, scope), *unit.source);
+        if (ScopePtr scope = definitions.scopeFor(unit.mentions, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes)) {
+            ReadForDefinitions forDefinitions(unit.reading);
+            unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, scope), *unit.source);
+        }
     unit.module = std::move(module);
     unit.environment = std::move(environment);
     unit.stale = false;

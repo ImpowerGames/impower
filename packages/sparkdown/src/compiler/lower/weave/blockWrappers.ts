@@ -21,6 +21,13 @@ export function wrapInScope(body: ParsedObject[]): ParsedObject[] {
   ];
 }
 
+export function endPassScope(): ParsedObject[] {
+  return [
+    new Wrap({ kind: "endScope" }),
+    new Wrap({ kind: "beginScope" }),
+  ];
+}
+
 export function wrapInWeave(
   content: ParsedObject[],
   range?: { from: number; to: number },

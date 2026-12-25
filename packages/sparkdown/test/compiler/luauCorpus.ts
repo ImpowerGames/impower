@@ -3,7 +3,7 @@ import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
 import { conformanceLuau, luauInputs } from "./luauFixtures";
 import type { CapturedSnippet } from "./luauPortCapture";
 
-export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete" | "line-start";
+export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete" | "line-start" | "statement-line";
 
 export interface CorpusInput {
   name: string;
@@ -22,6 +22,7 @@ export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   lint: 89,
   autocomplete: 77,
   "line-start": 50,
+  "statement-line": 9,
 };
 
 export type CorpusCheck = "incomplete" | "extent" | "syntax" | "statements" | "incremental";
@@ -40,9 +41,6 @@ const INTEGER_REASON = "Luau accepts the literals; Sparkdown deliberately reject
 const CLASS_DIVERGENCE = "docs/runtime/DIVERGENCES.md#no-class-declarations";
 const CLASS_REASON = "`class` opens no declaration, so the `:` before the table type of a `public` field is left unread";
 const LOOP_HEADER_REASON = "a function value in a `for … in` header closes the loop at the function's `end`, since the loop's rule ends after any `end`";
-const STRAY_BRACKET_REASON = "a story block's condition with a stray bracket in an open parenthesis compiles with no error";
-const LOST_LOOP_REASON =
-  "a story `while` condition with a stray bracket in an open parenthesis reports no syntax error and ends the loop there, so the loop's `end` closes the scene";
 const UNREAD_CHARACTER_REASON = "a character Luau has no token for, after a returned name in a scene, gets no syntax error";
 
 export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
@@ -55,12 +53,6 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
   { input: "conformance/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "file/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "typecheck/TypeInfer.functions.test.cpp/fuzz_must_follow_in_overload_resolution", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
-  {
-    input: "typecheck/TypeInfer.tables.test.cpp/evil_table_unification",
-    check: "statements",
-    issue: 1641,
-    reason: "an assignment whose target before a comma calls a method begins at its last target",
-  },
   { input: "typecheck/TypeInfer.classes.test.cpp/read_nested_field_of_uninitialized", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
   { input: "typecheck/TypeInfer.classes.test.cpp/typeof_indexing_ice_in_class_prop_typeof", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
   { input: "typecheck/TypeInfer.classes.test.cpp/variadic_constructor", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
@@ -85,9 +77,6 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     issue: 1647,
     reason: "a statement written directly after the closing brace of a type on its line is read into the type",
   },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:6", check: "syntax", issue: 1641, reason: STRAY_BRACKET_REASON },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:11", check: "syntax", issue: 1641, reason: LOST_LOOP_REASON },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:14", check: "syntax", issue: 1641, reason: STRAY_BRACKET_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:2", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:5", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
 ];
@@ -104,7 +93,16 @@ export interface UnrepresentedForm {
 
 export const UNREPRESENTED_FORMS: UnrepresentedForm[] = [{ form: /^\s*external(?:[^\S\n]|--\[(=*)\[.*?\]\1\])+[A-Za-z_]\w*\s*\(/, reason: "`external` declares a function the game supplies, and Luau has no such statement" }];
 
+const DIVERT_REASON = "a divert ends a story line of statements, and Luau has no such statement";
+
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
+  {
+    input: "sd/compiler/__snapshots__/grammar/display/story-line-look-alikes-1641.sd:31",
+    reason: "the text after the loop's `until` condition is a line of story, which the unit's lines hold as written",
+  },
+  { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:5", reason: DIVERT_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:6", reason: DIVERT_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:7", reason: DIVERT_REASON },
   {
     input: "sd/compiler/__snapshots__/grammar/boundary/inline-content-after-end.sd:2",
     reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
@@ -112,10 +110,6 @@ export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
   {
     input: "sd/compiler/__snapshots__/grammar/names/at-behind-loop-end-2109.sd:23",
     reason: "an `&` line that is only `end` closes a loop opened on an earlier `&` line, so it is no statement on its own; Sparkdown reports the loop",
-  },
-  {
-    input: "sd/compiler/__snapshots__/grammar/struct/override-replace-396.sd:79",
-    reason: "a `replace` line in a scene opens a declaration at its `{`, so the call between the braces is a method with no body; Sparkdown reports the declaration as misplaced",
   },
 ];
 
@@ -222,6 +216,22 @@ export function lineStartInputs(): CorpusInput[] {
   ]);
 }
 
+const STATEMENT_LINES = [
+  "local n = 5; local q = 1; return n + q",
+  "local n = 5 local q = 1; n = 2; q += n return q",
+  "local n = 5 print(n); n = 2 print(n)",
+  "local n = 5 --[[c]] n = 2 --[[d]] print(n);",
+  "a:b()[1], c = 1, 2",
+  "a:b()[1] = 1",
+  "a : b(g(1), ')')().c = 1; a.b:c().d += 2",
+  "c, a:b().d = 1, 2",
+  "local n = 5; if n then n = 1; print(n) end; repeat n += 1; print(n) until n > 5; n = 0",
+];
+
+export function statementLineInputs(): CorpusInput[] {
+  return STATEMENT_LINES.map((line) => placeSnippet(`statement-line/${line}`, "statement-line", line));
+}
+
 export function corpusInputs(ports: Map<string, PortedCase[]>, snippets: CapturedSnippet[]): CorpusInput[] {
-  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets), ...lineStartInputs()];
+  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets), ...lineStartInputs(), ...statementLineInputs()];
 }

@@ -524,6 +524,29 @@ const UI_FOUNDATION_SYNTAX = importFormSyntax(
   "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
 );
 
+const UI_VM_RUNTIME_FILES = [
+  "packages/spark-engine/src/game/modules/ui/reactive/VmBindingRuntime.ts",
+];
+
+const UI_VM_SOURCE = "/(^|[\\\\/])sparkdown[\\\\/]src[\\\\/]vm([\\\\/]|$)/";
+
+const UI_VM_TYPES_ONLY_SYNTAX = [
+  `ImportDeclaration[source.value=${UI_VM_SOURCE}][specifiers.length=0]`,
+  `ImportDeclaration[source.value=${UI_VM_SOURCE}][importKind!="type"]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+  `ImportDeclaration[source.value=${UI_VM_SOURCE}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
+  `ExportNamedDeclaration[source.value=${UI_VM_SOURCE}][exportKind!="type"]`,
+  `ExportAllDeclaration[source.value=${UI_VM_SOURCE}][exportKind!="type"]`,
+  `TSImportEqualsDeclaration[moduleReference.expression.value=${UI_VM_SOURCE}][importKind!="type"]`,
+  `ImportExpression[source.value=${UI_VM_SOURCE}]`,
+  `ImportExpression[source.quasis.0.value.raw=${UI_VM_SOURCE}]`,
+  `CallExpression[callee.name="require"][arguments.0.value=${UI_VM_SOURCE}]`,
+  `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${UI_VM_SOURCE}]`,
+].map((selector) => ({
+  selector,
+  message:
+    "Under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose} only reactive/VmBindingRuntime.ts imports @impower/sparkdown/src/vm at run time: take its types with `import type`, and reach the story VM through VmBindingRuntime.",
+}));
+
 const UI_RECORD_SYNTAX = importFormSyntax(
   "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
   "UIStateStore.ts and LayoutCatalog.ts hold records and program facts only: import neither Connection, message classes nor Element there.",
@@ -1077,6 +1100,19 @@ export default withVitestRetryRules([
         ...ROUTE_BARREL_SYNTAX,
         ...COMPILER_BARREL_SYNTAX,
         ...UI_FOUNDATION_SYNTAX,
+        ...UI_VM_TYPES_ONLY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: UI_VM_RUNTIME_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...UI_FOUNDATION_SYNTAX,
       ],
     },
   },
@@ -1089,6 +1125,7 @@ export default withVitestRetryRules([
         ...ROUTE_BARREL_SYNTAX,
         ...COMPILER_BARREL_SYNTAX,
         ...UI_FOUNDATION_SYNTAX,
+        ...UI_VM_TYPES_ONLY_SYNTAX,
         ...UI_RECORD_SYNTAX,
       ],
     },

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "vitest";
 import { caseLinesOf, readArea, writeCase } from "../corpus/caseFiles";
-import type { CorpusCase } from "../corpus/caseFormat";
+import { MAIN_FILE, type CorpusCase } from "../corpus/caseFormat";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 import { loadOfficialLuauVm, type LuauVm } from "./officialLuauVm";
 import {
@@ -13,7 +13,7 @@ import {
   upstreamCase,
   upstreamCaseName,
   upstreamFiles,
-  upstreamLuau,
+  upstreamOracleSource,
 } from "./upstreamCorpus";
 import { UPSTREAM_PATCHES } from "./upstreamPatches";
 
@@ -70,8 +70,8 @@ describe("the vendored upstream Luau conformance files", () => {
   });
 
   for (const file of cased) {
-    test(`${file} runs to its end in the official Luau VM and returns "OK"`, () => {
-      const run = vm(upstreamLuau(file), { chunkname: `=${file}` });
+    test(`${file} runs to its end as its case holds it in the official Luau VM and returns "OK"`, () => {
+      const run = vm(upstreamOracleSource(file), { chunkname: `=${MAIN_FILE}` });
       expect(run.error).toBeNull();
       expect(run.returned).toBe("OK");
     });

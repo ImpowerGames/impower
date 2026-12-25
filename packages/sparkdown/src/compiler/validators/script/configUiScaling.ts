@@ -14,7 +14,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import { LuauDocumentCache, luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/bridge/readLuauAst";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
-import { defineHeader, defineKindNode, defineMemberContent } from "../../syntax/defineSyntax";
+import { defineHeader, defineKindNode, defineMemberContent, propertyAssignment } from "../../syntax/defineSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
@@ -244,7 +244,7 @@ function assignmentParts(property: SyntaxNodeLike): {
   const content = findChildByName(property, "LuauPropertyDefinition_content");
   if (!content) return null;
   const variable = getDescendent("LuauVariableName", content);
-  const assignment = getDescendent("LuauAssignmentOperation", content);
+  const assignment = propertyAssignment(property);
   if (!variable || !assignment) return null;
   const operator = getDescendent("LuauAssignmentOperator", assignment);
   return {

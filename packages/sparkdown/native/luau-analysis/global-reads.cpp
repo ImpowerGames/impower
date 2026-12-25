@@ -26,6 +26,7 @@ struct ReadsOf : AstVisitor {
 
 struct ReadOrder : AstVisitor {
     std::map<AstName, bool> assigned;
+    std::set<AstName> stored;
     std::vector<std::pair<AstExprGlobal*, bool>> reads;
     std::vector<AstExprGlobal*> own;
     bool visit(AstType*) override { return true; }
@@ -45,6 +46,7 @@ struct ReadOrder : AstVisitor {
         std::vector<AstName> opened;
         for (AstExpr* target : node->vars) {
             auto global = target->as<AstExprGlobal>();
+            if (global) stored.insert(global->name);
             if (!global || !assigned.try_emplace(global->name, false).second) continue;
             opened.push_back(global->name);
             ReadsOf reads(global->name, own);
@@ -81,6 +83,11 @@ struct Unsettled : TypeOnceVisitor {
 
 constexpr char kSeparateMark = '\x01';
 
+GlobalRead separateRead(const SourceModule& source, AstExprGlobal* node) {
+    std::string separate = std::string(node->name.value) + kSeparateMark;
+    return {node, node->name, source.names->getOrAdd(separate.c_str())};
+}
+
 }
 
 std::string withoutSeparateNames(std::string text) {
@@ -105,11 +112,19 @@ GlobalReads findGlobalReads(const SourceModule& source, NotNull<InternalErrorRep
     GlobalReads reads;
     for (const auto& [node, early] : order.reads) {
         if (!order.assigned.count(node->name) || (!early && !own.count(node))) continue;
-        std::string separate = std::string(node->name.value) + kSeparateMark;
-        GlobalRead read{node, node->name, source.names->getOrAdd(separate.c_str())};
+        GlobalRead read = separateRead(source, node);
         reads.beforeAssignment.push_back(read);
         if (own.count(node)) reads.inOwnAssignment.push_back(read);
     }
+    return reads;
+}
+
+std::vector<GlobalRead> findStoredReads(const SourceModule& source) {
+    ReadOrder order;
+    source.root->visit(&order);
+    std::vector<GlobalRead> reads;
+    for (const auto& [node, early] : order.reads)
+        if (order.stored.count(node->name)) reads.push_back(separateRead(source, node));
     return reads;
 }
 

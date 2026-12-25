@@ -889,12 +889,15 @@ export class Divert extends ParsedObject {
     const minRequired = targetIsVariadicTarget
       ? 0
       : targetFlow!.args!.findLastIndex((arg) => !arg.admitsNil) + 1;
+    const fillsRemaining =
+      this.isFunctionCall && !!this.args.at(-1)?.fillsRemainingPlaces;
+    const missesRequired = numArgs < minRequired && !fillsRemaining;
     const exceedsMax = !targetIsVariadicTarget && numArgs > paramCount;
-    if (numArgs < minRequired || exceedsMax) {
+    if (missesRequired || exceedsMax) {
       let butClause: string;
       if (numArgs === 0) {
         butClause = "but there weren't any passed to it";
-      } else if (numArgs < minRequired) {
+      } else if (missesRequired) {
         butClause = `but only got ${numArgs}`;
       } else {
         butClause = `but got ${numArgs}`;

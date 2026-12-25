@@ -1,7 +1,7 @@
 import { Location } from "../luau/Location";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { LineIndex } from "./luauLexUtils";
-import type { DocumentEdit, Token } from "./luauReadTypes";
+import type { DocumentEdit, LuauAstUnit, Token } from "./luauReadTypes";
 
 const NO_LOCATION = new Location();
 const RESUME_GAP = 64;
@@ -90,7 +90,14 @@ export function firstTokenFrom(tokens: readonly Token[], from: number): number {
   return lo;
 }
 
+export interface KeptDefinition {
+  unit: LuauAstUnit | null;
+  line: number;
+  from: number;
+}
+
 export class LuauDocumentCache {
+  definitions: ReadonlyMap<string, KeptDefinition> = new Map();
   private lastIndex: LineIndex | undefined;
   private indexEdit: DocumentEdit | undefined;
   private lastAhead: Ahead | undefined;

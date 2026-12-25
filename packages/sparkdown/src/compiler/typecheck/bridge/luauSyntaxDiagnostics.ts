@@ -7,7 +7,7 @@ import { LuauDocumentCache } from "./luauDocumentCache";
 import { luauOffsetPosition, luauPositionOffset, type LuauSyntaxError } from "./readLuauAst";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
-import { inDocumentLines } from "./unitDiagnostics";
+import { inDocumentLines, reportsAt } from "./unitDiagnostics";
 
 export type { LuauSyntaxDiagnostic };
 
@@ -17,6 +17,7 @@ const MISSING_BLOCK_CLOSER = /^Expected '(?:end|until)' \(to close '(?:then|do|r
 
 function inReportOrder(unit: LuauUnit) {
   return unit.errors
+    .filter(({ location }) => reportsAt(unit, location.begin))
     .map((error, index) => ({ error, index }))
     .sort((a, b) => {
       const pa = a.error.location.begin;
@@ -77,12 +78,14 @@ export function luauSyntaxDiagnostics(
     missingDo
       ? { start: placeOf(missingDo.from), written: placeOf(missingDo.to) }
       : { start: documentPosition(unit, location.begin), written: documentPosition(unit, location.end) };
+  const isStoreIndependent = (error: LuauSyntaxError) => !!(error.missingDo || error.missingAttributedFunction);
   const reported = new Set<string>();
   const report = (unit: LuauUnit, pureLuau: boolean) => {
     for (const syntaxError of inReportOrder(unit)) {
       if (syntaxError.sparkdown) continue;
       const message = syntaxError.message;
       const { missingDo } = syntaxError;
+      const storeIndependent = isStoreIndependent(syntaxError);
       const { start, written } = writtenAt(unit, syntaxError);
       const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
       if (missingDo ? !pureLuau && inStoryStore(placeOf(missingDo.loop)) : isSparkdownSyntax(end)) continue;
@@ -90,9 +93,9 @@ export function luauSyntaxDiagnostics(
       const stoppedAt = syntaxError.pastChunkEnd;
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
-        if (!missingDo && inStoryStore(start)) continue;
+        if (!storeIndependent && inStoryStore(start)) continue;
         if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-        const owned = missingDo || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
+        const owned = storeIndependent || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
         if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
@@ -109,5 +112,6 @@ export function luauSyntaxDiagnostics(
   }
   report(units.prelude, false);
   for (const flow of units.flows) report(flow, false);
+  for (const definition of units.definitions) report(definition, true);
   return diagnostics;
 }

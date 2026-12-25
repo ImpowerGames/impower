@@ -314,19 +314,17 @@ end
 
 This is what happens today, not a rule of the language (I-4026).
 
-They differ in a `for`, a `for in` and a `repeat` too, whose passes share one scope: from the second pass on, a name above a local of the loop reads the one the pass before left. A `while` opens a scope for each pass and reads as Luau does.
+Each pass of a loop (`for`, `for in`, `while`, `repeat`) opens a scope of its own, as in Luau, so a name above a local of the loop reads the outer one on every pass, and so does a closure written there. The `until` of a `repeat` is in its pass's scope and reads the body's locals:
 
 ```sparkdown
 scene start
   local a = 1
   for i = 1, 2 do
-    {a}                              -- 1, then 2 today; 1 and 1 in Luau
+    {a}                              -- 1, then 1
     local a = 2
   end
 end
 ```
-
-This is what happens today, not a rule of the language (I-4159).
 
 A scene runs its own lines and skips its branches, the lines after a branch's `end` included, and a branch runs only when the story goes to it and ends at its `end` without returning to the scene; a scene that starts with a branch does not enter it, unlike an ink knot, which falls into its first stitch. A flow's `end` reached through a tunnel ends the story, since a tunnel returns only through `->->`, and one reached through a thread ends the thread. A divert to a scene, or to a branch of another scene, opens fresh scopes for it, so a local the flow declared earlier is nil there, as Lua refuses a `goto` into a local's scope; a jump to a label inside the same flow keeps the flow's locals. A divert or a tunnel from a scene or one of its branches into a branch of that scene, to a label in one or to a label in the scene's own body, keeps the scene's parameters and locals readable and writable there, since a branch runs as part of its scene; a divert from a branch to a label in the scene's own body closes the branch's locals. Any other tunnel runs its flow in a frame of its own and leaves the caller's locals as they were when it returns, and a thread enters its flow with fresh scopes. A closure written in the flow (a function value, a `local function`, an inline handler) captures the flow's locals as upvalues, and a function or a `define`'s method written at the top level reads the global of the name, as a Luau function cannot read another function's locals ([`FUNCTIONS.md`](./FUNCTIONS.md)).
 
@@ -413,6 +411,8 @@ several names (`x, y = 1, 2`). Declarations work without
 `&` because they start with a recognizable keyword: `store` and
 `const` at a script's top level, and `local` in a scene, a branch or a
 choice's body.
+
+A line that begins with a declaration or an assignment is Luau to its end, so `local n = 5; local q = 1; bump()` declares both names and makes the call. A call that begins the line, or that follows a block's `end` on a line begun by neither, is display text without an `&`; after an `end`, a `;` before the call works too (`do n = 1 end; bump()`). A `;` in a line that begins as text is part of the text. A divert may end a line of statements: `gold = gold - 1 -> shop` pays and goes to `shop`. Nothing may follow the divert on its line, a block's `end` included.
 
 ### `store` declaration keyword
 
@@ -601,6 +601,7 @@ define gadget.phone {
   declaration in a definition file; here it is read only before a property of a
   `define` body or block, in front of `store`, `const` and the other modifiers. A
   property, a method or a value named `declare` keeps its name.
+- `...: Type` gives the type of the values of the level it opens.
 - `...` on its own opens the level it is written in, so any property may be added
   there. A `...` in a function's parameters or body is Luau's vararg.
 

@@ -14,7 +14,8 @@ import { collectDefineTypeNames } from "../syntax/defineSyntax";
 import { sharedSparkdownParser } from "../syntax";
 import { documentString, documentText, editedDocumentText } from "./documentString";
 import { profile } from "../diagnostics/profile";
-import { carryBodyLocals } from "../typecheck/bridge/bodyLocals";
+import { bodyDeclarationsOf, carryBodyLocals } from "../typecheck/bridge/bodyLocals";
+import type { BodyDeclarations } from "../syntax/localBinding";
 import { noteTreeEdit } from "../syntax/treeEdits";
 import { type SparkdownAnnotatorConfigs, type SparkdownAnnotators, SparkdownCombinedAnnotator, type SparkdownCombinedAnnotatorSnapshot } from "./SparkdownCombinedAnnotator";
 import { SparkdownDocument } from "./SparkdownDocument";
@@ -205,6 +206,13 @@ export class SparkdownDocumentRegistry {
 
   luauCacheFor(uri: string): LuauDocumentCache | undefined {
     return this._documentStates.get(uri)?.luauCache;
+  }
+
+  bodyDeclarations(uri: string): BodyDeclarations {
+    const { tree, text, luauCache } = this.getDocumentState(uri);
+    return tree && text
+      ? bodyDeclarationsOf(tree, () => documentString(text), luauCache)
+      : { declarationOf: () => null };
   }
 
   protected getDocumentState(uri: string): TextDocumentState {

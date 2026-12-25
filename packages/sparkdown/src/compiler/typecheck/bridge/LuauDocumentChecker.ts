@@ -1,5 +1,6 @@
 import type { Tree } from "@lezer/common";
-import type { AstStatBlock } from "../luau/Ast";
+import type { StoryStatements } from "../../../analysis-backend/contract";
+import type { AstStat, AstStatBlock } from "../luau/Ast";
 import type { Location, Position } from "../luau/Location";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
@@ -21,7 +22,7 @@ export function modeFromName(name: string): Mode | undefined {
 }
 
 export interface LuauUnit {
-  kind: "file" | "prelude" | "flow" | "definitionRead";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionRead";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -29,13 +30,31 @@ export interface LuauUnit {
   firstLine?: number;
   key: string;
   tokenRanges: Location[];
+  markRanges: Location[];
+  reportedIn?: readonly Location[];
+  unreadTypes?: readonly Location[];
+  story?: UnitStory;
 }
+
+export interface UnitStory {
+  statements: StoryStatements;
+  lines: number[];
+  key: string;
+}
+
+export interface DefinitionReads {
+  units: readonly LuauUnit[];
+  story: ReadonlyMap<AstStat, UnitStory>;
+}
+
+export const STORY_LINES = 1 << 24;
 
 export function documentPosition(unit: LuauUnit, position: Pick<Position, "line" | "column">): { line: number; character: number } {
   return { line: documentLine(unit, position.line), character: position.column };
 }
 
 export function documentLine(unit: LuauUnit, line: number): number {
+  if (line >= STORY_LINES) return unit.story?.lines[line - STORY_LINES] ?? 0;
   const index = Math.min(Math.max(line, 0), unit.lines.length - 1);
   return unit.lines[index] ?? 0;
 }
@@ -55,12 +74,13 @@ export { isLuauFile };
 
 function checkedUnit(read: LuauAstUnit): LuauUnit {
   if (read.kind === "block") throw new Error("A lowering block is not a document checking unit");
-  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [] };
+  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [], ...(read.reportedIn && { reportedIn: read.reportedIn }), ...(read.unreadTypes && { unreadTypes: read.unreadTypes }) };
 }
 
 export interface SparkdownUnits {
   prelude: LuauUnit;
   flows: LuauUnit[];
+  definitions: LuauUnit[];
 }
 
 const documentUnits = new WeakMap<Tree, LuauAstUnits>();
@@ -74,9 +94,9 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [] }
+      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], definitions: [], flowRanges: [] }
       : readLuauUnits(tree, documentText, { unitLines: true }, cache);
-    for (const unit of [read.prelude, ...read.flows]) readSparkdownStatements(unit.root);
+    for (const unit of [read.prelude, ...read.flows, ...read.definitions]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;
@@ -89,13 +109,15 @@ export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDoc
   let units = storeUnits.get(read);
   if (!units) {
     const prelude = declareStores(read.prelude.root);
+    const withStores = (module: LuauAstUnit): LuauUnit => {
+      const unit = checkedUnit(module);
+      const { root, names } = declareAssignedStores(unit.root, prelude.names);
+      return names.size ? { ...unit, root, key: `${unit.key}\u0000${[...names].join(",")}` } : unit;
+    };
     units = {
       prelude: { ...checkedUnit(read.prelude), root: prelude.root },
-      flows: read.flows.map((flow) => {
-        const unit = checkedUnit(flow);
-        const { root, names } = declareAssignedStores(unit.root, prelude.names);
-        return names.size ? { ...unit, root, key: `${unit.key}\u0000${[...names].join(",")}` } : unit;
-      }),
+      flows: read.flows.map(withStores),
+      definitions: read.definitions.map(withStores),
     };
     storeUnits.set(read, units);
   }

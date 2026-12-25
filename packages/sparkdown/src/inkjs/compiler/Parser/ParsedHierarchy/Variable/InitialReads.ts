@@ -1,9 +1,11 @@
+import { CHANGED_ARGUMENT } from "../../../../../program/stdlib/changedArguments";
 import { DivertTarget } from "../Divert/DivertTarget";
 import { CallValueExpression } from "../Expression/CallValueExpression";
 import { ClosureExpression } from "../Expression/ClosureExpression";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression } from "../Expression/ObjectExpression";
 import { StringExpression } from "../Expression/StringExpression";
+import type { Reference } from "../Flow/FunctionReads";
 import { FunctionCall } from "../FunctionCall";
 import type { ParsedObject } from "../Object";
 import type { VariableAssignment } from "./VariableAssignment";
@@ -15,16 +17,13 @@ export interface Target {
   readonly parent?: string | null;
 }
 
-interface Reference {
-  readonly name: string;
-  readonly member?: string | null | undefined;
-}
-
 export interface InitialReads {
   readonly references: readonly Reference[];
   readonly calledLibraries: ReadonlySet<string>;
+  readonly flows: ReadonlySet<string>;
   readonly runsStoryCode: boolean;
   readonly makesInstances: boolean;
+  readonly changesTable: boolean;
   readonly defines: Target | null;
   readonly statesInit: boolean;
 }
@@ -53,19 +52,30 @@ function defined({ expression }: VariableAssignment): Pick<InitialReads, "define
 function readInitially(declaration: VariableAssignment): InitialReads {
   const references: Reference[] = [];
   const calledLibraries = new Set<string>();
+  const flows = new Set<string>();
   let runsStoryCode = false;
   let makesInstances = false;
+  let changesTable = false;
   const visit = (object: ParsedObject, isDefined: boolean): void => {
     if (object instanceof ClosureExpression || object instanceof DivertTarget) {
       runsStoryCode ||= !isDefined;
+      const { divert } = object instanceof ClosureExpression ? object.fn : object;
+      flows.add(divert.writtenTargetName);
       return;
     }
     if (object instanceof FunctionCall) {
       const defines = DEFINING_CALLS.has(object.name);
       makesInstances ||= object.name === "__new";
-      runsStoryCode ||= !defines && !FunctionCall.IsBuiltIn(object.name);
+      changesTable ||= CHANGED_ARGUMENT.has(object.authoredName);
+      if (!defines && !FunctionCall.IsBuiltIn(object.name)) {
+        runsStoryCode = true;
+        references.push({ name: object.name });
+      }
       const library = object.builtinPath?.[0];
-      if (library !== undefined) calledLibraries.add(library);
+      if (library !== undefined) {
+        calledLibraries.add(library);
+        references.push({ name: library });
+      }
       const [made, ...given] = object.args;
       if (object.name === "__new" && made instanceof VariableReference) {
         references.push({ name: made.path[0] ?? made.name, member: made.path[1] ?? null });
@@ -89,7 +99,7 @@ function readInitially(declaration: VariableAssignment): InitialReads {
     if (expression) visit(expression, false);
     for (const value of discarded) visit(value, false);
   }
-  return { references, calledLibraries, runsStoryCode, makesInstances, ...defined(declaration) };
+  return { references, calledLibraries, flows, runsStoryCode, makesInstances, changesTable, ...defined(declaration) };
 }
 
 export function initialReads(declaration: VariableAssignment): InitialReads {

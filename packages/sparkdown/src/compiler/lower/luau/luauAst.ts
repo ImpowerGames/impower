@@ -23,6 +23,7 @@ import {
   readLuauMethod,
   readLuauPlainValue,
   readLuauStatements,
+  readLuauStoryStatements,
   type LuauAstUnit,
   type LuauSyntaxError,
 } from "../../typecheck/bridge/readLuauAst";
@@ -150,6 +151,18 @@ export function readBlockAst(
   const unit = readLuauBlock(nodes, documentText(ctx), afterType, {}, ctx.luauCache);
   reportNestedAlternators(unit.root, ctx);
   return { unit, source: { top: topOf(first), errors: unit.errors } };
+}
+
+export function readStoryStatementsAst(
+  nodes: readonly SyntaxNode[],
+  ctx: LowerContext,
+): { unit: LuauAstUnit; source: LuauSource } | null {
+  const first = nodes[0];
+  if (!first) return null;
+  const top = topOf(first);
+  const unit = readLuauStoryStatements(nodes, top, documentText(ctx), ctx.luauCache);
+  reportNestedAlternators(unit.root, ctx);
+  return { unit, source: { top, errors: unit.errors } };
 }
 
 export function methodSyntaxErrors(

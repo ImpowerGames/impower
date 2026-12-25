@@ -48,13 +48,20 @@ export function lowerConfigDefine(
     diagnostics,
   });
   const written = reading.fields.flatMap((field): WrittenValue[] => {
-    if (field.kind !== "field" || field.written === undefined) return [];
+    if (field.kind !== "field") return [];
+    const line = ctx.read(field.line.from, field.line.to).trim();
     const value = values.get(field);
+    const known = value instanceof ConfigVariable ? undefined : withoutVariables(value);
     return [
       {
         property: ctx.read(field.keySpan.from, field.keySpan.to).trim(),
-        written: field.written,
-        value: value instanceof ConfigVariable ? undefined : withoutVariables(value),
+        key: field.key,
+        written: field.written ?? line,
+        line,
+        value: known,
+        table: field.value.kind === "table" && !Array.isArray(value),
+        runtime: known !== value,
+        nil: field.written === "nil",
       },
     ];
   });

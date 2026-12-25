@@ -29,7 +29,7 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
-import { withAmendments } from "./Variable/AmendmentOrder";
+import { inSetupOrder } from "./Variable/SetupOrder";
 import { rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
@@ -736,10 +736,13 @@ export class Story extends FlowBase {
   }
 
   public DeclaredGlobals(): Iterable<readonly [string, VariableAssignment]> {
-    return withAmendments(
+    return inSetupOrder(
       this.variableDeclarations,
       this.amendments.filter((amendment) => this._declaredAmendments.has(amendment)),
-      (name) => this.variableDeclarations.has(name) || !!this._subFlowsByName.get(name)?.isFunction,
+      {
+        declaresVariable: (name) => this.variableDeclarations.has(name),
+        flowNamed: (name) => this._subFlowsByName.get(name),
+      },
     );
   }
 

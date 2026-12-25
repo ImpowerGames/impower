@@ -9,6 +9,7 @@ export interface LuauSyntaxError {
   message: string;
   sparkdown?: true;
   missingDo?: { loop: number; from: number; to: number };
+  missingAttributedFunction?: true;
   pastChunkEnd?: Location;
   malformed?: MalformedConstruct;
   unread?: true;
@@ -34,7 +35,7 @@ export interface LuauStatementSource {
 }
 
 export interface LuauAstUnit {
-  kind: "file" | "prelude" | "flow" | "block";
+  kind: "file" | "prelude" | "flow" | "definition" | "block";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -44,6 +45,9 @@ export interface LuauAstUnit {
   lines?: number[];
   key?: string;
   tokenRanges?: Location[];
+  markRanges?: Location[];
+  reportedIn?: readonly Location[];
+  unreadTypes?: readonly Location[];
 }
 
 export interface ReadOptions {
@@ -55,6 +59,8 @@ export interface ReadOptions {
 export interface LuauAstUnits {
   prelude: LuauAstUnit;
   flows: LuauAstUnit[];
+  definitions: LuauAstUnit[];
+  flowRanges: readonly { from: number; to: number }[];
 }
 
 export interface LuauTrivia {
@@ -118,6 +124,7 @@ export interface Token {
   methodColon?: true;
   authoredIsland?: number;
   unread?: true;
+  strayInTable?: true;
   lexemesOf?: { token: Token; count: number };
   broken?: true;
   malformedName?: { to: number; text: string; location: Location };

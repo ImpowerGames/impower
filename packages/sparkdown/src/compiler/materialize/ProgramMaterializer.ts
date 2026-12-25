@@ -39,6 +39,7 @@ import {
   type MorphSourcesSnapshot,
   type MorphWorkStats,
 } from "./morphChannel";
+import { runtimeLines } from "./runtimeLines";
 import { SceneAssetsChannel } from "./sceneAssetsChannel";
 import {
   populateDeclarationLocations,
@@ -48,7 +49,7 @@ import {
 const now = () =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
 
-type ContextFacts = Pick<ContextBuild, "definedEntries" | "collisions">;
+type ContextFacts = Pick<ContextBuild, "context" | "definedEntries" | "collisions">;
 
 export interface MaterializePassSummary {
   name: string;
@@ -78,7 +79,7 @@ export interface MaterializeWorkspaceHost {
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
   ): ContextSources;
-  builtinContext(): object | undefined;
+  builtinContext(): Context | undefined;
   builtinDefinitionLayers(): DefinitionLayerByName | undefined;
 }
 
@@ -372,6 +373,13 @@ export class ProgramMaterializer<
         commit,
       ),
     );
+    const lines = runtimeLines(
+      plan.contributions.writtenValues,
+      plan.variableLiterals,
+      contextFacts.context,
+      this._host.builtinContext(),
+    );
+    if (lines) program.runtimeLines = lines;
     this.recordTimedPass(
       program,
       "engine-channels",

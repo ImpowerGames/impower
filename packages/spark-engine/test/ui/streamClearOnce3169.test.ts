@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Game } from "../../src/game/core/classes/Game";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import type { Instructions } from "../../src/game/core/types/Instructions";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
@@ -57,7 +58,7 @@ const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
 
 const mountOf = (h: Harness): any => (h.game.module.ui.streams as any)._mounted.get("phone/0")?.[0];
 
-const rootsOf = (h: Harness, view: any): any[] => (h.game.module.ui as any).collectNodes(view.group);
+const rootsOf = (view: any): any[] => collectNodes(view.group);
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) =>
@@ -83,12 +84,12 @@ const lastSent = (h: Harness, id: string, field: "style" | "attributes", key: st
 
 const said = (h: Harness, root: any): string => {
   const entries = h.game.module.ui.streams.entries("phone");
-  const view = mountOf(h).entries.findIndex((v: any) => rootsOf(h, v).includes(root));
+  const view = mountOf(h).entries.findIndex((v: any) => rootsOf(v).includes(root));
   return (entries[view]?.text["dialogue"] ?? []).map((event) => event.text).join("");
 };
 
 const entryRoots = (h: Harness): any[] =>
-  mountOf(h).entries.flatMap((view: any) => rootsOf(h, view));
+  mountOf(h).entries.flatMap((view: any) => rootsOf(view));
 
 const placed = (h: Harness): string[] =>
   (mountOf(h).element.children as any[])
@@ -484,7 +485,7 @@ end
     let indicator = "";
     const h = await clearAfter(BOUNDARIES, "kept", (h) => {
       const ui = h.game.module.ui as any;
-      const [kept] = ui.collectNodes(mountOf(h).entries.at(-1).group);
+      const [kept] = collectNodes(mountOf(h).entries.at(-1).group);
       const [element] = ui.searchForAll(kept, "continuemark");
       indicator = element.id;
       expect(
@@ -514,8 +515,7 @@ end
       await tick(h, 100);
     }
     expect(shown(h)).toBe("last");
-    const ui = h.game.module.ui as any;
-    const kept = ui.collectNodes(mountOf(h).entries[1].group)[0].id;
+    const kept = collectNodes(mountOf(h).entries[1].group)[0]!.id;
     expect(lastSent(h, kept, "attributes", "data-carried")).toBe("");
     h.reset();
     await press(h);
