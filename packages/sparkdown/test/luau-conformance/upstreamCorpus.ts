@@ -16,7 +16,6 @@ export const UPSTREAM_SKIPS: Readonly<Record<string, string>> = {
   "coroutine.luau": "Sparkdown has no coroutines.",
   "coverage.luau": "Sparkdown has no coverage reporting.",
   "cyield.luau": "Sparkdown has no coroutines, so nothing yields from C.",
-  "debug.luau": "Sparkdown has no coroutines, so it has no tracebacks through threads.",
   "debugger.luau": "Sparkdown has no Luau debugger interface.",
   "errors.luau": "Sparkdown has no runtime compiler (loadstring).",
   "gc.luau": "Sparkdown has no garbage collector interface.",

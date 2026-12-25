@@ -19,6 +19,152 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
         "Sparkdown has no plain braces in a double-quoted string, where they begin an interpolation; single quotes write the same string",
     },
   ],
+  "debug.luau": [
+    {
+      find: `function bar()
+	coroutine.yield()
+end`,
+      replace: `--[==[ function bar()
+	coroutine.yield()
+end ]==]`,
+      reason:
+        "Sparkdown has no coroutines; the function only yields one",
+    },
+    {
+      find: `local co = coroutine.create(bar)
+coroutine.resume(co)
+
+assert(debug.traceback(co):find("bar") > 0)
+assert(debug.traceback(co, "hello"):find("hello") > 0)
+assert(debug.traceback(co, "hello"):find("bar") > 0)
+assert(debug.traceback(co, "hello", 2):find("hello") > 0)
+assert(debug.traceback(co, "hello", 2):find("bar") == nil)`,
+      replace: `--[==[ local co = coroutine.create(bar)
+coroutine.resume(co)
+
+assert(debug.traceback(co):find("bar") > 0)
+assert(debug.traceback(co, "hello"):find("hello") > 0)
+assert(debug.traceback(co, "hello"):find("bar") > 0)
+assert(debug.traceback(co, "hello", 2):find("hello") > 0)
+assert(debug.traceback(co, "hello", 2):find("bar") == nil) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so debug.traceback has no thread to trace",
+    },
+    {
+      find: `local co2 = coroutine.create(halp)
+coroutine.resume(co2, 0 / 0, 42)
+
+assert(debug.traceback(co2) == "debug.luau:31 function halp\\n")
+assert(debug.info(co2, 0, "l") == 31)
+assert(debug.info(co2, 0, "f") == halp)`,
+      replace: `--[==[ local co2 = coroutine.create(halp)
+coroutine.resume(co2, 0 / 0, 42)
+
+assert(debug.traceback(co2) == "debug.luau:31 function halp\\n")
+assert(debug.info(co2, 0, "l") == 31)
+assert(debug.info(co2, 0, "f") == halp) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so there is no failed thread whose top frame can be read",
+    },
+    {
+      find: `assert(qux(co):find("function or level expected"))
+assert(qux(co, 1):find("string expected"))`,
+      replace: `--[==[ assert(qux(co):find("function or level expected"))
+assert(qux(co, 1):find("string expected")) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so debug.info has no thread argument",
+    },
+    {
+      find: `assert(baz(co, 1, "n") == "bar")
+assert(baz(co, 2, "n") == nil)`,
+      replace: `--[==[ assert(baz(co, 1, "n") == "bar")
+assert(baz(co, 2, "n") == nil) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so debug.info has no thread argument",
+    },
+    {
+      find: `-- don't leave garbage on the other thread
+local wrapped1 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "llf") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped1)
+
+local wrapped2 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "ff") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped2)
+
+local wrapped3 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "?f") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped3)`,
+      replace: `--[==[ -- don't leave garbage on the other thread
+local wrapped1 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "llf") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped1)
+
+local wrapped2 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "ff") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped2)
+
+local wrapped3 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "?f") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped3) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so debug.info has no other thread to leave values on",
+    },
+  ],
   "errors.luau": [
     ...[
       `assert(doit("unpack({}, 1, n=2^30)"))`,

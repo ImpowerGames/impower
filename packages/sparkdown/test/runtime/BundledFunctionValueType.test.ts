@@ -1,60 +1,18 @@
-import { build, type Plugin } from "esbuild";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { bundleRuntimeHarness, type BundledRuntimeHarness } from "./bundledRuntimeHarness";
 
-type Harness = typeof import("./runtimeTestHarness");
-
-const here = dirname(fileURLToPath(import.meta.url));
-
-const rawPlugin: Plugin = {
-  name: "raw",
-  setup(b) {
-    b.onResolve({ filter: /\?raw$/ }, (args) => ({
-      path: resolve(args.resolveDir, args.path.slice(0, -4)),
-      namespace: "raw-loader",
-    }));
-    b.onLoad({ filter: /.*/, namespace: "raw-loader" }, (args) => ({
-      contents: readFileSync(args.path, "utf8"),
-      loader: "text",
-    }));
-  },
-};
-
-let bundleDir = "";
-let bundleText = "";
-let harness: Harness;
+let bundle: BundledRuntimeHarness;
 
 beforeAll(async () => {
-  const result = await build({
-    stdin: {
-      contents: 'export * from "./runtimeTestHarness";',
-      resolveDir: here,
-      loader: "ts",
-      sourcefile: "entry.ts",
-    },
-    bundle: true,
-    write: false,
-    format: "esm",
-    platform: "node",
-    logLevel: "silent",
-    plugins: [rawPlugin],
-  });
-  bundleText = result.outputFiles[0]!.text;
-  bundleDir = mkdtempSync(join(tmpdir(), "bundled-function-value-"));
-  const file = join(bundleDir, "harness.mjs");
-  writeFileSync(file, bundleText);
-  harness = (await import(/* @vite-ignore */ pathToFileURL(file).href)) as Harness;
+  bundle = await bundleRuntimeHarness();
 }, 120_000);
 
 afterAll(() => {
-  if (bundleDir) rmSync(bundleDir, { recursive: true, force: true });
+  bundle?.remove();
 });
 
 const run = (lines: string[]) => {
-  const { story, errorMessages } = harness.makeRuntimeStoryFromSource(
+  const { story, errorMessages } = bundle.harness.makeRuntimeStoryFromSource(
     [...lines, ""].join("\n"),
   );
   expect(errorMessages).toEqual([]);
@@ -66,7 +24,7 @@ const run = (lines: string[]) => {
 
 describe("a function value in the bundled runtime", () => {
   test("the bundle renames the function value class, as the game's does", () => {
-    expect(bundleText).toMatch(/class _SymbolValue\b/);
+    expect(bundle.text).toMatch(/class _SymbolValue\b/);
   });
 
   test("table.sort calls a named comparator, which reports its own error", () => {
