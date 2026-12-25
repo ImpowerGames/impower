@@ -53,6 +53,7 @@ async function start(options: Parameters<typeof createHarness>[2] = {}): Promise
   const h = createHarness(SOURCE, 0, {
     reactive: true,
     autoOpenAll: false,
+    holdAnimations: true,
     beforeConnect: (game: any) => {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
