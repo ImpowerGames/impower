@@ -487,7 +487,7 @@ describe("the suggestion preview", () => {
         await endpoint.connect(() => {});
         return { start: () => {} };
       };
-      controller.updateLaunchStateIcon = () => {};
+      controller.updateLaunchState = () => {};
       await controller.startGameAndApp();
 
       expect(played).toEqual([playable]);

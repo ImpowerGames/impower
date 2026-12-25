@@ -122,8 +122,3 @@ export const ShowingDefinitionInspector = new MessageProtocolNotificationType<
   "preview/showingInspector",
   { type: string | null }
 >("preview/showingInspector");
-
-export const ChangePreviewAudioPreference = new MessageProtocolNotificationType<
-  "preview/changeAudioPreference",
-  { source: "beat" | "inspector"; enabled: boolean }
->("preview/changeAudioPreference");
