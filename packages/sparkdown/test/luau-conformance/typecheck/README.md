@@ -4,7 +4,7 @@ This directory ports Luau's own type-checker tests, from `tests/` in [luau-lang/
 
 ## What runs
 
-Every case checks that Sparkdown reads its snippets as Luau: the parse check. A case's type assertions run only when its upstream file is switched on, in `CHECKED_AREAS` in `portedCases.ts`; each checker slice switches on the files it implements. A case whose file is off reports as skipped once its parse check passes. Setting `LUAU_TYPECHECK_AREAS` to `all`, or to a comma-separated list of upstream files, switches files on for one run. The checker is the port of Luau's type checker in `src/compiler/typecheck/luau/`; `checkLuau` checks a snippet with the globals of the case's fixture (`Fixture`, `BuiltinsFixture`, its new-solver-only child `TypeStateFixture`, `NegationFixture`, `IsSubtypeFixture`, `ExternTypeFixture`, or `RefinementExternTypeFixture`). From the repository root:
+Every case checks that Sparkdown reads its snippets as Luau: the parse check. A case's type assertions run only when its upstream file is switched on, in `OFFICIAL_AREAS` in `portedCases.ts`. A case whose file is off reports as skipped once its parse check passes. Setting `LUAU_TYPECHECK_AREAS` to `all`, or to a comma-separated list of upstream files, switches files on for one run in the TypeScript port of Luau's type checker in `src/compiler/typecheck/luau/`, which no compile uses; `checkLuau` checks a snippet with the globals of the case's fixture (`Fixture`, `BuiltinsFixture`, its new-solver-only child `TypeStateFixture`, `NegationFixture`, `IsSubtypeFixture`, `ExternTypeFixture`, or `RefinementExternTypeFixture`). From the repository root:
 
 ```bash
 LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test/luau-conformance/typecheck/TypeInfer.primitives.test.ts --wait 900
@@ -14,7 +14,7 @@ LUAU_TYPECHECK_AREAS=all node scripts/test-suite.mjs run packages/sparkdown test
 
 A file listed in `OFFICIAL_AREAS` in `portedCases.ts` runs its assertions in Luau's own type checker. Switching a file on is that one entry; its cases do not change. `LUAU_OFFICIAL_AREAS`, set like `LUAU_TYPECHECK_AREAS`, switches files on for one run. The parse check still reads each snippet with Sparkdown's grammar.
 
-A file that `CHECKED_AREAS` or `LUAU_TYPECHECK_AREAS` also names runs on both checkers: each case registers a second test, whose name ends in `(TypeScript checker)`, unless only Luau's own checker can run it. New files go in `OFFICIAL_AREAS` only.
+A file that `LUAU_TYPECHECK_AREAS` also names runs on both checkers: each case registers a second test, whose name ends in `(TypeScript checker)`, unless only Luau's own checker can run it.
 
 `../officialCheck.ts` runs a check in the module `../upstream/VENDORING.md` describes (see "Official type-checker fixture"): Luau at the cases' pin, with upstream's own test fixtures. Its types are handles to Luau's types, so identity, subtyping, pack lengths and printing are answered by Luau, never worked out from printed text. What this path does that the TypeScript port cannot:
 
@@ -78,7 +78,7 @@ These parts of a case need the official checker, and so do `{ builtin: "class" }
 - `fixture` is the upstream fixture, which decides the globals and types in scope; a plain `TEST_CASE` has none, and gives the fixture it builds to each check.
 - The Luau source is carried verbatim. A case with one check writes it as `source`; a case that checks several sources, or needs a field on one of them, lists them under `checks`. `module` records the name upstream gives a source it resolves with `require`. A source upstream only registers, and never checks itself, goes in `moduleSources`.
 - `mode` is the mode passed to `check(mode, source)`. Without one, a snippet is checked in strict mode, as Luau's test fixture checks it, and a `--!` directive in the snippet overrides that as it does in Luau.
-- `flags` preserves each requested `ScopedFastFlag`. When an area executes, flags are validated against the explicitly audited fixed settings below; unknown and opposite values fail rather than silently running a default configuration.
+- `flags` preserves each requested `ScopedFastFlag`, except that a case may leave out `DebugLuauForceOldSolver: false`: that is the default, and the fixture refuses to run the old solver. When an area executes, flags are validated against the explicitly audited fixed settings below; unknown and opposite values fail rather than silently running a default configuration.
 - `limits` records the `ScopedFastInt`s the case sets, each named without its `FInt::` or `DFInt::` prefix and given the value upstream sets for an optimized build without sanitizers. The TypeScript port cannot set them, so there the case fails as not implemented; Luau's own checker sets them.
 - `ignoreMissingAnnotations: true` stands for `ignoreMissingAnnotations(result)`: `TypeAnnotationRequired` errors are dropped before any assertion.
 - Where a case branches on `FFlag::DebugLuauForceOldSolver`, only the new-solver branch is ported. A branch on any other flag, or an `#if 0` block, is resolved as Luau's CI runs the new solver, with `--fflags=true`: every flag the case does not set is on, except the `Debug` and `Test` flags, and the `#else` part is the one compiled.

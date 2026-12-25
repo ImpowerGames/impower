@@ -10,10 +10,10 @@ import type {
   AnalysisUnit,
   AnalysisUnitContext,
 } from "../../../analysis-backend/contract";
+import type { Range } from "../../types/diagnosticTypes";
 import type { TypecheckModeName } from "../../types/typecheckModes";
 import { AstStatTypeFunction, visitAst } from "../luau/Ast";
-import { parseMode } from "../luau/Frontend";
-import { Mode } from "../luau/Module";
+import { Mode, parseMode } from "../luau/Module";
 import {
   checkingUnits,
   documentLine,
@@ -55,6 +55,10 @@ export interface SparkdownAnalysisResult {
   message?: string;
   documents: readonly AnalyzedDocument[];
   stats: AnalysisStats;
+}
+
+export interface AnalyzedType extends AnalysisQueryResult {
+  range: Range;
 }
 
 interface ReadDocument {
@@ -280,18 +284,21 @@ export class SparkdownAnalysis {
     position: { line: number; character: number },
     maxLength?: number,
     request?: AnalysisRequest,
-  ): Promise<AnalysisQueryResult | undefined> {
+  ): Promise<AnalyzedType | undefined> {
     return this.enqueue(async () => {
       const document = this.documents.get(uri);
       if (!this.project.unitsChecked || document?.version !== version) throw new Error("Stale analysis document");
       for (const placed of document.units) {
         const line = placed.unit.lines.indexOf(position.line);
         if (line < 0) continue;
-        const holds = placed.unit.tokenRanges.some(({ begin, end }) => {
+        const token = placed.unit.tokenRanges.find(({ begin, end }) => {
           const afterBegin = line > begin.line || (line === begin.line && position.character >= begin.column);
           return afterBegin && (line < end.line || (line === end.line && position.character < end.column));
         });
-        if (holds) return this.project.queryUnitType(placed.name, placed.version, { line, column: position.character }, maxLength, request);
+        if (!token) continue;
+        const found = await this.project.queryUnitType(placed.name, placed.version, { line, column: position.character }, maxLength, request);
+        const at = ({ line, column }: { line: number; column: number }) => ({ line: documentLine(placed.unit, line), character: column });
+        return { ...found, range: { start: at(token.begin), end: at(token.end) } };
       }
       return undefined;
     });

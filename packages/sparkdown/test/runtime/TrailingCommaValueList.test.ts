@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { collectDiagnostics, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { unknownGlobalsIn } from "../typecheck/compiledTypes";
 
 function run(context: RecordingContext, source: string) {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -207,10 +208,10 @@ describe("Luau code: a comma with nothing after it", () => {
     ],
     ["return", "function f()\n  local a, g = 1,\n  return 4\nend\nscene start\n  Value {f()}.\nend\n", "return"],
     ["local", "function f()\n  local a, g = 1,\n  local b = 4\n  return b\nend\nscene start\n  Value {f()}.\nend\n", "local"],
-  ])("before %s: the error, and the keyword stays with its block", (_name, source, got) => {
-    const { errorMessages, warningMessages } = collectDiagnostics(source);
+  ])("before %s: the error, and the keyword stays with its block", async (_name, source, got) => {
+    const { errorMessages } = collectDiagnostics(source);
     expect(errorMessages).toEqual([missingValue(got)]);
-    expect(warningMessages.filter((w) => w.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(source)).toEqual([]);
   });
 
   test("before an assignment, the second `=` is the error", () => {
@@ -309,23 +310,22 @@ describe("narrative body: the declaration ends at its line", () => {
     ["prose", "store hp = 100,\n\nThe hero has {hp} health.\n", 1],
     ["an em-dash action line", "store hp = 100,\n\n-- The hero staggers to his feet.\n\nHe has {hp} health.\n", 2],
     ["dialogue", "store hp = 100,\n\nALICE:\n  The hero has {hp} health.\n", 1],
-  ])("before %s: the error, and the story line is untouched", (_name, source, lines) => {
-    const { errorMessages, warningMessages } = collectDiagnostics(
-      `${source}scene start\nend\n`,
-    );
+  ])("before %s: the error, and the story line is untouched", async (_name, declaration, lines) => {
+    const source = `${declaration}scene start\nend\n`;
+    const { errorMessages } = collectDiagnostics(source);
     expect(errorMessages).toEqual([
       missingAtLineEnd,
       ...Array(lines).fill(placed),
     ]);
-    expect(warningMessages.filter((w) => w.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(source)).toEqual([]);
   });
 
-  test("before a scene: the error, and the scene is untouched", () => {
-    const { errorMessages, warningMessages } = collectDiagnostics(
-      "store hp = 100,\nscene start\n  Hi.\nend\n",
-    );
+  test("before a scene: the error, and the scene is untouched", async () => {
+    const source =
+      "store hp = 100,\nscene start\n  Hi.\nend\n";
+    const { errorMessages } = collectDiagnostics(source);
     expect(errorMessages).toEqual([missingAtLineEnd]);
-    expect(warningMessages.filter((w) => w.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(source)).toEqual([]);
   });
 
   test.for([

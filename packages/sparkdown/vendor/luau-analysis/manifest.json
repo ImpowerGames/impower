@@ -4,19 +4,21 @@
   "compiler": "Emscripten 4.0.10",
   "compilerVersion": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 4.0.10 (b7dc6e5747465580df5984e723b9d1f10d8e804b)\r\nCopyright (C) 2025 the Emscripten authors (see AUTHORS.txt)\r\nThis is free and open source software under the MIT license.\r\nThere is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
   "nativeSha256": {
-    "bridge.cpp": "4b0cd92975652977211f2fa13aed7b5dcab7cb364efc0c7caa900ddb4074a4a2",
+    "bridge.cpp": "e9f02d9796f95ad92ab1d34395eb7c6315d2b0dc79334cf154fc38332fe19d10",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
-    "sparkdown-types.cpp": "bb53f5126ee1dca82d39e5bb3709e0f4bd3ffa5e1fc78a5ee124764c7221285b",
+    "global-reads.cpp": "78504adf98dabc6b0eff1b3337e9ccca91d9c1b11ffbb9be318cfd13e2b21653",
+    "sparkdown-types.cpp": "d19bfd302bc4c7709510f9cc967efe14755cbd4ed8a4b53a42a1b2cd9526e81c",
     "unit-ast.cpp": "4ee88ea6c3ce17a382820b8eb1f6d297382f2bfd3a4bed1e3757a50dc64b4a93",
-    "unit-exports.cpp": "923d60ed4323fb98b4c6835fd6760ccf3cef7fbafd60299b6898888aa6ff631d",
-    "units.cpp": "0f8a8b63c49b8ed486a1a08c8b93a6b13a8cc811801a545526034e6fbc856b03",
+    "unit-exports.cpp": "06882efa59d40ea5dd1f21638db58e77b9693f98d62e5ca22bde0d712a341393",
+    "units.cpp": "f52ce8cfa4126510e4dfc4c9d7f2f131057cd430648581fd3412c75a81967fe4",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
+    "global-reads.h": "91be6603b7edc14464a236ff509e4d9f602c9db6eae2916d69c36de57606d78e",
     "sparkdown-types.h": "edab88e1beb3bc9d50e69b1feaead60040e2610f118506b6a2ec6b5c1bd28799",
     "unit-ast.h": "75d0cbc9e1e0adbea8b627785d73ce387857b1181e055270ef15cbf28a68239e",
-    "unit-exports.h": "a5a4495c38434da945012808e37ccbd07eb1395064c5e5a314a40f779cadfafc",
-    "units.h": "c40c015f996ffa5f095d5b3b7bad159316467e0a50057459256321a246e62e55"
+    "unit-exports.h": "802b5f6ecb0744164e371ad4008720b573f95799e53a66ccc5609cfe3e874cf0",
+    "units.h": "86524d1d9d9aa12f429954746a3f01ea9c52ad75e8eeff2a312a06a7044bd097"
   },
-  "sourceManifestSha256": "ec32f86bfd3ae5db6826d6e0f33c82400fa294e67e5291fdbe1fbb23f36c1df6",
+  "sourceManifestSha256": "25f18a413eb6ed1f618e5a7ad99e92548d3e40b41c97a2b0709effae9bc22514",
   "compilerScriptSha256": "017f735c953318fdaaa4af68c8d4bf13936a787ddbd5dad804d532b0223b6c2f",
   "flags": [
     "-std=c++17",
@@ -52,8 +54,8 @@
       "bytes": 16991
     },
     "backend.wasm": {
-      "sha256": "a3dccb6f30eaa62fb373284b3ee23f34e031c036e49edf64effa4284d9827d6f",
-      "bytes": 3264704
+      "sha256": "974964fe83efa84451d18d436a05a8ec07468ce7c62123b244b0ff195add9077",
+      "bytes": 3294234
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

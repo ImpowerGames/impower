@@ -6,6 +6,7 @@ import { testCompiler } from "../engineUnderTest";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { recordedStory, type RecordingContext } from "../corpus/recordedStory";
 import { officialSyntaxErrors } from "../compiler/officialSyntax";
+import { unknownGlobalsIn } from "../typecheck/compiledTypes";
 
 function compileAndCapture(source: string, context: RecordingContext): {
   errors: string[];
@@ -622,14 +623,13 @@ describe("if expression without an else", () => {
     ["no else on one line", "  local y = if true then 1\n", MISSING_ELSE],
     ["a bare if", "  local y = if\n", MISSING_CONDITION],
     ["no then after elseif", "  local y = if false then 1\n    elseif true\n", MISSING_THEN],
-  ])("%s: reports it and keeps what follows", ([_name, partial, message], context) => {
-    const ctx = makeRuntimeStoryFromSource(
-      `function f()\n${partial}  return y\nend\nfunction g()\n  return 6\nend\nscene start\n  The door is open.\n  Sum {g()}.\n  You walk through it.\nend\n`, context,
-    );
+  ])("%s: reports it and keeps what follows", async ([_name, partial, message], context) => {
+    const source = `function f()\n${partial}  return y\nend\nfunction g()\n  return 6\nend\nscene start\n  The door is open.\n  Sum {g()}.\n  You walk through it.\nend\n`;
+    const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages.filter((m) => m.includes("when parsing"))).toEqual(
       expect.arrayContaining([expect.stringContaining(message)]),
     );
-    expect(ctx.warningMessages.filter((m) => m.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(source)).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe(
       "The door is open.\nSum 6.\nYou walk through it.\n",
     );
@@ -655,12 +655,12 @@ describe("if expression without an else", () => {
     ["a then arm with only a cast","  local y = if true then\n    :: number\n  else 2\n", MISSING_CONDITION, "2:21-2:25"],
     ["an empty elseif arm", "  local y = if false then 1\n    elseif true then\n    else 2\n", `${MISSING_CONDITION}, got 'else'`, "4:5-4:9"],
     ["no then after elseif", "  local y = if false then 1\n    elseif true\n", MISSING_THEN, "3:5-3:11"],
-  ])("%s: reports Luau's errors and keeps what follows", ([_name, partial, message], context) => {
+  ])("%s: reports Luau's errors and keeps what follows", async ([_name, partial, message], context) => {
     const source = `function f()\n${partial}  return y\nend\nfunction g()\n  return 6\nend\nscene start\n  Sum {g()}.\n  You walk through it.\nend\n`;
     expect(ifDiagnostics(source)).toEqual(expect.arrayContaining([expect.stringContaining(message)]));
     expect(sortedIfDiagnostics(source)).toEqual(officialFunctionIfDiagnostics(source));
     const ctx = makeRuntimeStoryFromSource(source, context);
-    expect(ctx.warningMessages.filter((m) => m.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(source)).toEqual([]);
     expect(ctx.story.ContinueMaximally()).toBe("Sum 6.\nYou walk through it.\n");
   });
 

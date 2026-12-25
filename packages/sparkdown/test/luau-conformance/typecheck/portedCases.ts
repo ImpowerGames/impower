@@ -207,16 +207,6 @@ export function checksOf(c: PortedCase): PortedStep[] {
   return [check];
 }
 
-export const CHECKED_AREAS: readonly string[] = [
-  "TypeInfer.primitives.test.cpp",
-  "TypeInfer.const.test.cpp",
-  "TypeInfer.negations.test.cpp",
-  "TypeInfer.anyerror.test.cpp",
-  "TypeInfer.unknownnever.test.cpp",
-  "TypeInfer.singletons.test.cpp",
-  "TypeInfer.annotations.test.cpp",
-];
-
 export const OFFICIAL_AREAS: readonly string[] = [
   "NonStrictTypeChecker.test.cpp",
   "NonstrictMode.test.cpp",
@@ -271,7 +261,6 @@ export function areaIsChecked(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return (
-    CHECKED_AREAS.includes(file) ||
     areaIsOfficial(file, env) ||
     areaIsForced(file, env["LUAU_TYPECHECK_AREAS"])
   );
@@ -283,8 +272,7 @@ export function checkersOf(
 ): { check: typeof checkLuau; label: string }[] {
   if (!areaIsOfficial(file, env)) return [{ check: checkLuau, label: "" }];
   const official = { check: checkOfficialLuau, label: "" };
-  return CHECKED_AREAS.includes(file) ||
-    areaIsForced(file, env["LUAU_TYPECHECK_AREAS"])
+  return areaIsForced(file, env["LUAU_TYPECHECK_AREAS"])
     ? [official, { check: checkLuau, label: " (TypeScript checker)" }]
     : [official];
 }

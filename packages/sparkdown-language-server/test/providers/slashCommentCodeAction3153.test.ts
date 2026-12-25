@@ -1,6 +1,7 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { compileTyped } from "@impower/sparkdown/test/typecheck/compiledTypes";
 import { describe, expect, test, vi } from "vitest";
 import type { CodeAction, Diagnostic } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -19,7 +20,7 @@ const scene = (...body: string[]) => lines("scene start", ...body.map((line) => 
 const inFunction = (...body: string[]) =>
   lines("function f()", ...body.map((line) => `  ${line}`), "end") + scene("& f()", "Hello.");
 
-const compile = (text: string, uri: string): SparkProgram => {
+const compile = async (text: string, uri: string): Promise<SparkProgram> => {
   const luau = uri === UTIL;
   const compiler = new SparkdownCompiler();
   compiler.configure({
@@ -38,14 +39,14 @@ const compile = (text: string, uri: string): SparkProgram => {
   const { warn, error, log } = console;
   console.warn = console.error = console.log = () => {};
   try {
-    return compiler.compile({ textDocument: { uri } }).program;
+    return (await compileTyped(compiler, uri)).program;
   } finally {
     Object.assign(console, { warn, error, log });
   }
 };
 
-const diagnosticsOf = (text: string, uri: string) =>
-  (compile(text, uri).diagnostics?.[uri] ?? []) as Diagnostic[];
+const diagnosticsOf = async (text: string, uri: string) =>
+  ((await compile(text, uri)).diagnostics?.[uri] ?? []) as Diagnostic[];
 
 const messageOf = (d: { message: string | { value: string } }) =>
   typeof d.message === "string" ? d.message : d.message.value;
@@ -71,8 +72,8 @@ const applied = (text: string, uri: string, action: CodeAction) =>
     action.edit!.changes![uri]!,
   );
 
-const fixesOn = (text: string, uri = MAIN) =>
-  diagnosticsOf(text, uri).map((diagnostic) => ({
+const fixesOn = async (text: string, uri = MAIN) =>
+  (await diagnosticsOf(text, uri)).map((diagnostic) => ({
     on: TextDocument.create(uri, "sparkdown", 1, text).getText(diagnostic.range),
     result: markerFixes(text, uri, [diagnostic]).map((action) => applied(text, uri, action)),
   }));
@@ -143,28 +144,28 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ...IN_A_SCRIPT.map((row) => [`main.sd: ${row.name}`, row] as const),
     ...IN_AN_INTERFACE_BODY.map((row) => [`main.sd: ${row.name}`, row] as const),
     ...IN_A_LUAU_FILE.map((row) => [`util.luau: ${row.name}`, row] as const),
-  ])("%s", (_, { text, uri = MAIN, elsewhere = [] }) => {
+  ])("%s", async (_, { text, uri = MAIN, elsewhere = [] }) => {
     const commented = text.replace("//", "--");
-    const fixes = fixesOn(text, uri);
+    const fixes = await fixesOn(text, uri);
     const onTheComment = fixes.filter(({ on }) => !elsewhere.includes(on));
     expect(onTheComment.length).toBeGreaterThan(0);
     for (const { on, result } of onTheComment) {
       expect(result, on).toEqual([commented]);
     }
     expect(fixes.filter(({ on }) => elsewhere.includes(on)).flatMap(({ result }) => result)).toEqual([]);
-    expect(diagnosticsOf(commented, uri).map(messageOf)).toEqual([]);
+    expect((await diagnosticsOf(commented, uri)).map(messageOf)).toEqual([]);
   });
 
-  test("`local x = 1 // tweak later` becomes `local x = 1 -- tweak later`", () => {
+  test("`local x = 1 // tweak later` becomes `local x = 1 -- tweak later`", async () => {
     const text = inFunction("local x = 1 // tweak later", "print(x)");
-    for (const { result } of fixesOn(text)) {
+    for (const { result } of await fixesOn(text)) {
       expect(result).toEqual([inFunction("local x = 1 -- tweak later", "print(x)")]);
     }
   });
 
-  test("the message of a diagnostic plays no part in the choice", () => {
+  test("the message of a diagnostic plays no part in the choice", async () => {
     const text = inFunction("local x = 1 // tweak later", "print(x)");
-    const [diagnostic] = diagnosticsOf(text, MAIN);
+    const [diagnostic] = await diagnosticsOf(text, MAIN);
     const reworded = [{ ...diagnostic!, message: "Reworded." }];
     expect(markerFixes(text, MAIN, reworded).map((action) => applied(text, MAIN, action))).toEqual([
       inFunction("local x = 1 -- tweak later", "print(x)"),
@@ -190,8 +191,8 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["a one-line `define`'s field", 'define character.hero { name = "Hero" // note }\n' + scene("Hello.")],
     ["a compound assignment", inFunction("local x = 4", "x //= nope", "print(x)")],
     ["a marker that would open a long comment", inFunction("local x = 1 //[[ note", "print(x)")],
-  ])("offers nothing on %s", (_, text) => {
-    const fixes = fixesOn(text);
+  ])("offers nothing on %s", async (_, text) => {
+    const fixes = await fixesOn(text);
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
   });
@@ -204,8 +205,8 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["the body's `}` follows a `--[[ ]]`", lines('layout hud { text "Hi" // note --[[ more ]] }') + scene("Hello.")],
     ["a `--[[` runs on to the next line", inBody("layout", "// note --[[ more", "]]", 'text "Hi"')],
     ["the marker would open a long comment", inBody("layout", "//[[ note", 'text "Hi"')],
-  ])("offers nothing in an interface body where %s", (_, text) => {
-    const fixes = fixesOn(text);
+  ])("offers nothing in an interface body where %s", async (_, text) => {
+    const fixes = await fixesOn(text);
     expect(fixes.map(({ on }) => on.slice(0, 2))).toEqual(["//"]);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
   });
@@ -214,15 +215,15 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["the `do` of a `for`", inBody("layout", "for i = 1, nope // note do", '  text "Hi"', "end")],
     ["the `do` of a `match`", inBody("layout", "match nope // note do", "  case 1", '    text "Hi"', "end")],
     ["the `then` of an `if`", inBody("layout", "if nope // note then", '  text "Hi"', "end")],
-  ])("offers nothing in an interface body where %s follows", (_, text) => {
-    const fixes = fixesOn(text);
+  ])("offers nothing in an interface body where %s follows", async (_, text) => {
+    const fixes = await fixesOn(text);
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
   });
 
-  test("the comment after a division in an interface body is the one that changes", () => {
+  test("the comment after a division in an interface body is the one that changes", async () => {
     const text = inBody("layout", "row #child_gap={n // 2} // half of it");
-    expect(fixesOn(text)).toEqual([
+    expect(await fixesOn(text)).toEqual([
       { on: "// half of it", result: [inBody("layout", "row #child_gap={n // 2} -- half of it")] },
     ]);
   });
@@ -237,8 +238,8 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["holds a comma", "local x = 1 // later, maybe"],
     ["is followed by a `--[[ ]]`", "local x = 1 // note --[[ more ]]"],
     ["opens with three slashes", "local x = 1 /// note here"],
-  ])("offers nothing on a comment that %s", (_, line) => {
-    const fixes = fixesOn(inFunction(line, "print(x)"));
+  ])("offers nothing on a comment that %s", async (_, line) => {
+    const fixes = await fixesOn(inFunction(line, "print(x)"));
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
   });
@@ -256,8 +257,8 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["a `[` closed on a later line", ["local x = 1 // note[", "  2]", "print(x)"]],
     ["a `[[` closed on a later line", ["local x = 1 // note [[ more", "]]", "print(x)"]],
     ["an operator", ["local x = 1 // note +", "  2", "print(x)"]],
-  ])("offers nothing where %s follows on the line", (_, body) => {
-    const fixes = fixesOn(inFunction(...body));
+  ])("offers nothing where %s follows on the line", async (_, body) => {
+    const fixes = await fixesOn(inFunction(...body));
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
   });
@@ -271,10 +272,10 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["a long string argument", "[[s]]"],
     ["a table argument", "{ 1 }"],
     ["a method", ":m()"],
-  ])("offers nothing where the next line of code goes on with %s", (_, next) => {
+  ])("offers nothing where the next line of code goes on with %s", async (_, next) => {
     for (const between of [[], ["", "-- why"]]) {
       const text = inFunction("local c: any = nil", "local x = 8 // nope c", ...between, next, "print(x, c)");
-      const fixes = fixesOn(text);
+      const fixes = await fixesOn(text);
       expect(fixes.length).toBeGreaterThan(0);
       expect(fixes.flatMap(({ result }) => result)).toEqual([]);
     }
@@ -287,49 +288,49 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["type", "Foo = number"],
     ["type", "function g() end"],
     ["type Foo", "<T> = T"],
-  ])("offers nothing where `%s` opens a declaration the next line, `%s`, goes on with", (words, next) => {
+  ])("offers nothing where `%s` opens a declaration the next line, `%s`, goes on with", async (words, next) => {
     for (const [text, uri] of [
       [inFunction("local y = 10", `local x = 8 // nope ${words}`, next, "print(x, y)"), MAIN],
       [lines("local y = 10", `local x = 8 // nope ${words}`, next, "print(x, y)"), UTIL],
     ] as const) {
-      const fixes = fixesOn(text, uri);
+      const fixes = await fixesOn(text, uri);
       expect(fixes.length).toBeGreaterThan(0);
       expect(fixes.flatMap(({ result }) => result)).toEqual([]);
     }
   });
 
-  test("offers nothing where the words end in a mark the next line of code goes on from", () => {
+  test("offers nothing where the words end in a mark the next line of code goes on from", async () => {
     for (const words of ["nope.", "nope:", "nope .."]) {
-      const fixes = fixesOn(inFunction(`local x = 8 // ${words}`, "print(x)"));
+      const fixes = await fixesOn(inFunction(`local x = 8 // ${words}`, "print(x)"));
       expect(fixes.length).toBeGreaterThan(0);
       expect(fixes.flatMap(({ result }) => result)).toEqual([]);
     }
   });
 
-  test("a story line that starts with a bracket does not hold the fix back", () => {
+  test("a story line that starts with a bracket does not hold the fix back", async () => {
     const text = "store x = 1\n" + scene("& x = 2 // note", "(quietly) {x}");
-    expect(fixesOn(text).flatMap(({ result }) => result)).toContain(text.replace("//", "--"));
+    expect((await fixesOn(text)).flatMap(({ result }) => result)).toContain(text.replace("//", "--"));
   });
 
   test.each(["x = 2", "x = 2,", "x = 2;", 'x = "a // b"', "x = 'two words'", "x = true", "x = nil", "x = nope", "x = 0x1F", "x = 1.5e2"])(
     "a whole entry that opens its line, `%s`, takes the marker",
-    (entry) => {
+    async (entry) => {
       const text = inFunction("local x = 1", `// ${entry}`, "print(x)");
-      expect(fixesOn(text).flatMap(({ result }) => result)).toContain(text.replace("//", "--"));
+      expect((await fixesOn(text)).flatMap(({ result }) => result)).toContain(text.replace("//", "--"));
     },
   );
 
   test.each(["b,", "x == 2", "x = 2 + 1", "x = f(1)", "x = { 1 }", "x = 2, y = 3", "x = 2 y", "x.y = 2", "x = -1", "x = end", "end = 1", 'x = "a'])(
     "a line that opens with `// %s` is no whole entry, and is offered nothing",
-    (entry) => {
-      const fixes = fixesOn(inFunction("local x = 1", `// ${entry}`, "print(x)"));
+    async (entry) => {
+      const fixes = await fixesOn(inFunction("local x = 1", `// ${entry}`, "print(x)"));
       expect(fixes.length).toBeGreaterThan(0);
       expect(fixes.flatMap(({ result }) => result)).toEqual([]);
     },
   );
 
-  test("an entry after code on its line is offered nothing", () => {
-    const fixes = fixesOn(inFunction("local x = 1 // y = 2", "print(x)"));
+  test("an entry after code on its line is offered nothing", async () => {
+    const fixes = await fixesOn(inFunction("local x = 1 // y = 2", "print(x)"));
     expect(fixes.length).toBeGreaterThan(0);
     expect(fixes.flatMap(({ result }) => result)).toEqual([]);
   });
@@ -345,30 +346,30 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     expect(markerFixes(text, MAIN, everyMarker)).toEqual([]);
   });
 
-  test("a floor division that reports nothing is offered nothing", () => {
+  test("a floor division that reports nothing is offered nothing", async () => {
     for (const text of [
       inFunction("local half = 7 // 2", "print(half)"),
       inFunction("local a = 1", "local b = 2", "local x = a // b", "print(x)"),
       inFunction("local a = 1", "local b = 2", "local x = a", "// b", "print(x)"),
     ]) {
-      expect(diagnosticsOf(text, MAIN)).toEqual([]);
+      expect(await diagnosticsOf(text, MAIN)).toEqual([]);
     }
   });
 
   test.each([
     ["the comment after a division", "local x = 4 // 2 // half of it", "local x = 4 // 2 -- half of it"],
     ["the comment after a division in brackets", "local x = (4 // 2) // half of it", "local x = (4 // 2) -- half of it"],
-  ])("changes the marker that opens %s", (_, written, commented) => {
+  ])("changes the marker that opens %s", async (_, written, commented) => {
     const text = inFunction(written, "print(x)");
-    const last = fixesOn(text).at(-1)!;
+    const last = (await fixesOn(text)).at(-1)!;
     expect(last.result).toEqual([inFunction(commented, "print(x)")]);
-    expect(diagnosticsOf(inFunction(commented, "print(x)"), MAIN).map(messageOf)).toEqual([]);
+    expect((await diagnosticsOf(inFunction(commented, "print(x)"), MAIN)).map(messageOf)).toEqual([]);
   });
 
-  test("is offered beside a fix the diagnostic already has, which stays the preferred one", () => {
+  test("is offered beside a fix the diagnostic already has, which stays the preferred one", async () => {
     const text = inFunction("local total = 4", "local x = 1 // totel", "print(x + total)");
     const document = TextDocument.create(MAIN, "sparkdown", 1, text);
-    const diagnostics = diagnosticsOf(text, MAIN).map((diagnostic) => ({
+    const diagnostics = (await diagnosticsOf(text, MAIN)).map((diagnostic) => ({
       ...diagnostic,
       data: { closeMatch: { name: "totel", match: "total" }, expect: "totel" },
     }));
@@ -383,8 +384,8 @@ describe("the quick fix from `//` to `--` (#3153)", { timeout: 600000 }, () => {
     ["main.sd", MAIN, inFunction("local x = 1 // tweak later", "print(x)")],
     ["util.luau", UTIL, lines("local x = 1 // tweak later", "print(x)")],
     ["an interface body", MAIN, inBody("layout", "// note", 'text "Hi"')],
-  ])("both editors are given the same fix in %s", (_, uri, text) => {
-    const program = compile(text, uri);
+  ])("both editors are given the same fix in %s", async (_, uri, text) => {
+    const program = await compile(text, uri);
     const documents = new SparkdownDocumentRegistry([]);
     documents.add({ textDocument: { uri, languageId: "sparkdown", version: 1, text } });
     const workspace = Object.create(

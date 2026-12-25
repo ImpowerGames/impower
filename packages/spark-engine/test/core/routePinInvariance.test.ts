@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { Game } from "../../src/game/core/classes/Game";
 import type {
@@ -59,6 +60,7 @@ function preview(
   const source: ScriptSource = {
     lineText: (uri, at) => compiler.documents.get(uri)?.getLineText(at),
     structure: (uri) => compiler.structureOf(uri),
+    alternator: (uri, line, column) => alternatorAt(compiler.documents, uri, line, column),
   };
   return {
     route: game.previewRouteOf(game.plannedRoute, source),

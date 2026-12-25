@@ -15,6 +15,7 @@ import {
   type ViteDevServer,
 } from "vite";
 import { filterSVG } from "@impower/sparkdown/src/compiler/syntax";
+import { ANALYSIS_ARTIFACT_PATTERN } from "../packages/sparkdown/src/analysis-backend/artifact";
 import {
   parseImageFilterParam,
   serializeImageFilterParam,
@@ -723,10 +724,10 @@ const viteStaticallyRenderedPagesPlugin = (): Plugin => ({
               fs.mkdirSync(outDevDir, { recursive: true });
             }
             const publicFilePaths = await glob(
-              `${publicInDir}/**/*.{css,html,js,mjs,ico,svg,png,ttf,woff,woff2}`,
+              `${publicInDir}/**/*.{css,html,js,mjs,ico,svg,png,ttf,wasm,woff,woff2}`,
             );
             const devFilePaths = await glob(
-              `${outDevDir}/**/*.{css,html,js,mjs,ico,svg,png,ttf,woff,woff2}`,
+              `${outDevDir}/**/*.{css,html,js,mjs,ico,svg,png,ttf,wasm,woff,woff2}`,
             );
             for (const p of publicFilePaths
               .map((p) => p.replace(/\\/g, "/").replace(publicInDir, ""))
@@ -766,6 +767,18 @@ const viteStaticallyRenderedPagesPlugin = (): Plugin => ({
             );
             return;
           }
+        }
+
+        if (url && ANALYSIS_ARTIFACT_PATTERN.test(url.slice(1))) {
+          const filePath = path.join(outDevDir, url.slice(1));
+          if (!fs.existsSync(filePath)) return next();
+          res.statusCode = 200;
+          res.setHeader(
+            "Content-Type",
+            url.endsWith(".wasm") ? "application/wasm" : "text/plain",
+          );
+          res.end(fs.readFileSync(filePath));
+          return;
         }
 
         if (url === "/manifest.webmanifest") {

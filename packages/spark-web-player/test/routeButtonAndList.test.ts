@@ -179,6 +179,22 @@ describe("the route list", () => {
     ]);
   });
 
+  test("an alternator's entry names the arm the preview forced, or says it went past them all", () => {
+    const p = player();
+    const route = exampleRoute();
+    route.decisions = [
+      { kind: "forced", location: at(12), text: "cycle", arm: 2 },
+      { kind: "forced", location: at(15), text: "queue", arm: "past" },
+    ];
+    p.report({ route });
+    p.button()!.click();
+    expect(p.entries()).toEqual([
+      "12 | cycle forced to arm 2 | Forced",
+      "15 | queue forced past its last arm | Forced",
+      "21 | Target line | ",
+    ]);
+  });
+
   test("draws Auto as the hollow pin and Pinned as the filled pin, in the entries and the toggles", () => {
     const p = player();
     const route = exampleRoute();
@@ -236,7 +252,7 @@ describe("the route list", () => {
     );
     expect(counts).toEqual(["0", "1", "1", "1"]);
     expect(p.toggle("Forced").title).toBe(
-      "Conditions the preview forced to reach the target line; the game would not go this way",
+      "Conditions and arms the preview forced to reach the target line; the game would not go this way",
     );
     p.toggle("Auto").click();
     expect(p.toggle("Auto").getAttribute("aria-pressed")).toBe("false");

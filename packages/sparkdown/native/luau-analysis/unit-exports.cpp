@@ -1,7 +1,10 @@
 #include "unit-exports.h"
 #include "Luau/AstJsonEncoder.h"
+#include "Luau/AstQuery.h"
 #include "Luau/Clone.h"
 #include "Luau/TypePack.h"
+#include "Luau/VisitType.h"
+#include <algorithm>
 #include <stdexcept>
 #include <unordered_map>
 #include <vector>
@@ -22,6 +25,49 @@ std::optional<Binding> callableOf(const Module& owner, const AstStatTypeFunction
     if (!scope || !*scope || !(*scope)->parent) return std::nullopt;
     return (*scope)->parent->linearSearchForBinding(function->name.value, false);
 }
+
+bool isStuck(const TypeFunctionInstanceType* instance) { return instance && instance->state == TypeFunctionInstanceState::Stuck; }
+
+struct StuckInstances : TypeOnceVisitor {
+    bool found = false;
+    StuckInstances()
+        : TypeOnceVisitor("StuckInstances", true) {}
+    bool visit(TypeId, const TypeFunctionInstanceType& instance) override {
+        found = found || isStuck(&instance);
+        return !found;
+    }
+};
+
+bool reportedAt(const TypeFun& alias) {
+    if (isStuck(get<TypeFunctionInstanceType>(follow(alias.type)))) return true;
+    if (!alias.typeParams.empty() || !alias.typePackParams.empty()) return false;
+    StuckInstances instances;
+    instances.traverse(alias.type);
+    return instances.found;
+}
+
+struct AliasReferences : AstVisitor {
+    const Module& module;
+    const AliasInstances& aliases;
+    std::vector<std::pair<Location, bool>> found;
+    AliasReferences(const Module& module, const AliasInstances& aliases)
+        : module(module), aliases(aliases) {}
+    const std::pair<Location, bool>* at(const Location& location) const {
+        auto entry = std::find_if(found.begin(), found.end(), [&](const auto& reference) { return reference.first == location; });
+        return entry == found.end() ? nullptr : &*entry;
+    }
+    bool visit(AstType*) override { return true; }
+    bool visit(AstTypePack*) override { return true; }
+    bool visit(AstTypeReference* node) override {
+        if (node->prefix) return true;
+        auto alias = aliases.find(node->name.value);
+        if (alias == aliases.end()) return true;
+        ScopePtr scope = findScopeAtPosition(module, node->location.begin);
+        auto resolved = scope ? scope->lookupType(node->name.value) : std::nullopt;
+        if (resolved && resolved->type == alias->second.type) found.emplace_back(node->location, alias->second.reported);
+        return true;
+    }
+};
 
 template<class Id> class Correspondence {
 public:
@@ -296,8 +342,34 @@ const ScopePtr& UnitExports::valuesIn(const ScopePtr& program) {
     return valueScope;
 }
 
-void UnitExports::installTypes(const ScopePtr& scope) const {
-    for (const auto& [name, alias] : types) scope->privateTypeBindings[name] = alias;
+AliasInstances UnitExports::installTypes(const ScopePtr& scope) const {
+    AliasInstances aliases;
+    TypeArena* arena = scope->returnType->owningArena;
+    for (const auto& [name, alias] : types) {
+        TypeFun installed = alias;
+        if (auto instance = get<TypeFunctionInstanceType>(follow(alias.type))) {
+            installed.type = arena->addType(TypeFunctionInstanceType(*instance));
+            const AstStatTypeFunction* function = instance->userFuncData.definition;
+            if (!function || name != function->name.value) aliases.emplace(name, AliasInstance{installed.type, reported.count(name) != 0});
+        } else if (reported.count(name)) {
+            aliases.emplace(name, AliasInstance{installed.type, true});
+        }
+        scope->privateTypeBindings[name] = std::move(installed);
+    }
+    return aliases;
+}
+
+void dropAliasErrors(Module& module, const SourceModule& source, const AliasInstances& aliases) {
+    if (aliases.empty()) return;
+    AliasReferences references(module, aliases);
+    source.root->visit(&references);
+    auto repeats = [&](const TypeError& error) {
+        bool unapplied = get<UnappliedTypeFunction>(error) != nullptr;
+        if (!unapplied && !get<UninhabitedTypeFunction>(error) && !get<UserDefinedTypeFunctionError>(error)) return false;
+        auto reference = references.at(error.location);
+        return reference && (unapplied || reference->second);
+    };
+    module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), repeats), module.errors.end());
 }
 
 std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr& module) {
@@ -323,6 +395,7 @@ std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr&
     for (const auto* bindings : {&scope->exportedTypeBindings, &scope->privateTypeBindings})
         for (const auto& [name, alias] : *bindings) {
             if (exports->types.count(name)) continue;
+            if (reportedAt(alias)) exports->reported.insert(name);
             TypeFun copy = clone(alias, exports->arena, clones);
             persist(copy.type);
             for (const GenericTypeDefinition& parameter : copy.typeParams) {

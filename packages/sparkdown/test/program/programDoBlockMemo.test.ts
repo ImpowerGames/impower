@@ -3,6 +3,7 @@ import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { memosOf } from "../../src/compiler/lower/memo";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { MAIN_URI, programCompiler, programSession } from "./programHarness";
+import { unknownGlobalsIn } from "../typecheck/compiledTypes";
 
 function quiet<T>(fn: () => T): T {
   const { warn, error } = console;
@@ -54,7 +55,7 @@ function replay(start: string, edits: [string, string][]) {
     const cold = quiet(() => diagnosticsOf(programCompiler({ [MAIN_URI]: session.text }).compile().program));
     expect(diagnostics, `after edit ${i + 1}`).toEqual(cold);
   }
-  return { served: servesABlockStatement(session.compiler), diagnostics };
+  return { served: servesABlockStatement(session.compiler), diagnostics, text: session.text };
 }
 
 const BODY_DIAGNOSTICS = [
@@ -64,18 +65,18 @@ const BODY_DIAGNOSTICS = [
 ];
 
 describe("a do block served from its memo reports its body's diagnostics (#1846)", () => {
-  it("under a broken `for` header, which reads as a do block", () => {
-    const { served, diagnostics } = replay(script(" 1, 2 do"), ELSEWHERE);
+  it("under a broken `for` header, which reads as a do block", async () => {
+    const { served, diagnostics, text } = replay(script(" 1, 2 do"), ELSEWHERE);
     expect(served, "the last compile serves the block from its memo").toBe(true);
     expect(diagnostics).toEqual(expect.arrayContaining(BODY_DIAGNOSTICS));
-    expect(diagnostics.filter((d) => d.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(text)).toEqual([]);
   });
 
-  it("under a `for` header an edit breaks", () => {
-    const { served, diagnostics } = replay(script("  for k = 1, 2 do"), [["  for k =", " "], ...ELSEWHERE]);
+  it("under a `for` header an edit breaks", async () => {
+    const { served, diagnostics, text } = replay(script("  for k = 1, 2 do"), [["  for k =", " "], ...ELSEWHERE]);
     expect(served, "the last compile serves the block from its memo").toBe(true);
     expect(diagnostics).toEqual(expect.arrayContaining(BODY_DIAGNOSTICS));
-    expect(diagnostics.filter((d) => d.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(text)).toEqual([]);
   });
 
   it("and drops them once a name its body reads is declared", () => {
@@ -83,10 +84,10 @@ describe("a do block served from its memo reports its body's diagnostics (#1846)
     expect(diagnostics.filter((d) => d.includes("`i`"))).toEqual([]);
   });
 
-  it("as a plain do block", () => {
-    const { served, diagnostics } = replay(script("  do"), [...ELSEWHERE, ["local f0 = 0", "local f0 = 1"]]);
+  it("as a plain do block", async () => {
+    const { served, diagnostics, text } = replay(script("  do"), [...ELSEWHERE, ["local f0 = 0", "local f0 = 1"]]);
     expect(served, "the last compile serves the block from its memo").toBe(true);
     expect(diagnostics).toEqual(expect.arrayContaining(BODY_DIAGNOSTICS));
-    expect(diagnostics.filter((d) => d.includes("Unknown global"))).toEqual([]);
+    expect(await unknownGlobalsIn(text)).toEqual([]);
   });
 });
