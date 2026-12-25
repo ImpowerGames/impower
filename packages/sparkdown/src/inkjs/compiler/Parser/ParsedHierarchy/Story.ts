@@ -38,7 +38,12 @@ import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";
 import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
-import { VariableReference } from "./Variable/VariableReference";
+import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
+import { definedFieldsOf } from "./Variable/definedFields";
+import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
+import { FILE_ASSET_TYPES } from "../../../../compiler/diagnostics/messageFormatting";
+
+const FILE_ASSET_KINDS: ReadonlySet<string> = new Set(FILE_ASSET_TYPES);
 
 const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
   obj instanceof VariableReference && obj.path.length === 1 && obj.name === name;
@@ -350,6 +355,18 @@ export class Story extends FlowBase {
       this.DeclaresFunction(name) ||
       this.MayAssignGlobally(name)
     );
+  }
+
+  public ReadsGlobalField(name: string, field: string): boolean {
+    if (name === GLOBALS_TABLE_NAME) return true;
+    if (this.variableDeclarations.has(`$${name}_${field}`)) return false;
+    const declaration = this.variableDeclarations.get(name);
+    if (declaration?.isPreludeDeclaration) return false;
+    if (declaration?.isDefineDeclaration) {
+      recordRead(`${name}.${field}`);
+      return !FILE_ASSET_KINDS.has(name) && definedFieldsOf(declaration).includes(field);
+    }
+    return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
   }
 
   private DeclaresFunction(name: string): boolean {

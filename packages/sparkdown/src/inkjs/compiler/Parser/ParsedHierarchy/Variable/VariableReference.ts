@@ -27,7 +27,7 @@ import {
   VARARGS_LOCAL_NAME,
 } from "../../../../../program/ProgramSymbols";
 
-const GLOBALS_TABLE_NAME = "_G";
+export const GLOBALS_TABLE_NAME = "_G";
 
 export class VariableReference extends Expression {
   // - Normal variables have a single item in their "path"
@@ -202,6 +202,10 @@ export class VariableReference extends Expression {
     }
   }
 
+  protected get reportsUnresolvedPath(): boolean {
+    return true;
+  }
+
   private IsDeclaredBase(name: string, context: Story): boolean {
     if (name === GLOBALS_TABLE_NAME) return true;
     const struct = context.ResolveStruct(name);
@@ -266,6 +270,7 @@ export class VariableReference extends Expression {
     path: string[],
     source: ParsedObject | Identifier,
   ): void {
+    if (!this.reportsUnresolvedPath) return;
     const pathStr = path.join(".");
 
     // `math.pi()`: a call through a registered stdlib constant. The path

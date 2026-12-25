@@ -51,6 +51,8 @@ import {
   holdsWhatTheStoryWalks,
   ownNumberedNames,
 } from "./memoObjects";
+import { holdsContextVariable, resolveContextVariables, withReadValues } from "../compiler/syntax/contextEntries";
+import { definedFieldsOf } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/definedFields";
 import { structDefinitionTable } from "./StructDefinition";
 import type { ProgramStoryTables } from "./ProgramRoot";
 import type { StructDefinition as RuntimeStructDefinition } from "./StructDefinition";
@@ -324,6 +326,11 @@ const parametersOf = (flow: FlowBase) =>
         `${arg.identifier?.name ?? ""}${arg.isByReference ? "&" : ""}${arg.isVararg ? "..." : ""}${arg.isDivertTarget ? ">" : ""}${arg.admitsNil ? "?" : ""}`,
     )
     .join(",");
+
+const publishedStruct = (written: object): unknown => {
+  const value = withReadValues(written);
+  return holdsContextVariable(value) ? resolveContextVariables(value, () => undefined) : value;
+};
 
 export class ProgramResolver {
   static traceVisits = false;
@@ -720,10 +727,7 @@ export class ProgramResolver {
         (value) => this.initialize(value),
         this.runtimeStructOf,
       );
-      tables = {
-        structDefinitions: structDefinitionTable(runtimeStructs),
-        constantNames: story.RegisteredConstantNames(),
-      };
+      const constantNames = story.RegisteredConstantNames();
 
       for (const unit of fresh) {
         this.readFacts(unit);
@@ -736,6 +740,10 @@ export class ProgramResolver {
         passes.stopped = true;
         this._needsCold = true;
       }
+      tables = {
+        structDefinitions: structDefinitionTable(runtimeStructs, publishedStruct),
+        constantNames,
+      };
     } catch (e) {
       this._needsCold = true;
       throw e;
@@ -1272,6 +1280,7 @@ export class ProgramResolver {
             kinded("vars", `$prelude_${name}`, how);
             kinded("vars", `$${type || name}_${name}`, how);
           }
+          for (const field of new Set(type ? [] : definedFieldsOf(obj))) def(`${name}.${field}`, "field");
         } else if (obj.isNewTemporaryDeclaration) {
           kinded(
             "vars",

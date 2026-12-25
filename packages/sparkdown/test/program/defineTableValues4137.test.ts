@@ -1,0 +1,253 @@
+import { describe, expect, test } from "vitest";
+import {
+  compileScript,
+  errorsOf,
+  MAIN_URI,
+  programCompiler,
+  recordedScript,
+  scriptFiles,
+  storyRun,
+  warningsOf,
+  type RecordingContext,
+} from "./programHarness";
+
+const script = (lines: readonly string[]) => [...lines, ""].join("\n");
+
+const scene = (line: string) => ["scene start", `  Got ${line}.`, "end"];
+
+const play = (lines: readonly string[], context: RecordingContext) => {
+  const { beats, errors } = storyRun(recordedScript(script(lines), context), []);
+  return { texts: beats.map((beat) => beat.text.trim()), errors };
+};
+
+const got = (text: string) => ({ texts: [`Got ${text}.`], errors: [] });
+
+const compile = (lines: readonly string[]) => {
+  const { program } = compileScript(script(lines.includes("scene start") ? lines : [...lines, ...scene("it")]));
+  expect(errorsOf(program)).toEqual([]);
+  return program;
+};
+
+const published = (lines: readonly string[]) => {
+  const program = compile(lines);
+  const { $type, $name, ...context } = program.context!["robot"]!["rob"];
+  expect({ $type, $name }).toEqual({ $type: "robot", $name: "rob" });
+  const { $type: _type, $name: _name, ...struct } = program.chunks!.tables!.structDefinitions["robot"]!["rob"];
+  expect(struct).toEqual(context);
+  return context;
+};
+
+const SKY = { $type: "image", $name: "sky" };
+const SKY_DEFINITION = ["define image.sky {", '  src = "https://example.com/a.svg"', "}"];
+const SKY_FILE = {
+  uri: "inmemory:///sky.png",
+  type: "image",
+  name: "sky",
+  ext: "png",
+  src: "/sky.png",
+};
+const ROBOT = "define robot { }";
+const OWN_MATH = "store math = { pi = 3 }";
+const NAMED = "{tostring(robot.rob.n.slot['$type'])} {tostring(robot.rob.n.slot['$name'])}";
+
+type Row = [name: string, before: string[], value: string, read: string, shown: string];
+
+const shows = (rows: Row[]) =>
+  test.for<Row>(rows)("%s", ([, before, value, read, shown], context) => {
+    const lines = [...before, ROBOT, `define robot.rob { ${value} }`, ...scene(read)];
+    compile(lines);
+    expect(play(lines, context)).toEqual(got(shown));
+  });
+
+describe("a reference to another definition in a table", () => {
+  const kept: [name: string, value: string, read: string, shown: string][] = [
+    ["an operator", "n = { slot = image.sky, count = 1 + 2 }", "{tostring(robot.rob.n.count)}", "3"],
+    ["a computed key", "n = { slot = image.sky, [k] = 1 }", "{tostring(robot.rob.n.dyn)}", "1"],
+    ["a text with a value in it", 'n = { slot = image.sky, label = "x{k}" }', "{robot.rob.n.label}", "xdyn"],
+    ["a function", "n = { slot = image.sky, f = function() return 4 end }", "{robot.rob.n.f()}", "4"],
+  ];
+
+  shows(
+    kept.flatMap(([name, value, read, shown]): Row[] => [
+      [`is kept beside ${name} when it is a definition`, ['store k = "dyn"', ...SKY_DEFINITION], value, `${NAMED} ${read}`, `image sky ${shown}`],
+      [`is kept beside ${name} when no script defines it`, ['store k = "dyn"'], value, `${NAMED} ${read}`, `image sky ${shown}`],
+    ]),
+  );
+
+  test.each(kept)("makes a program beside %s when it is an image file", (_name, value) => {
+    const text = script(['store k = "dyn"', ROBOT, `define robot.rob { ${value} }`, ...scene("it")]);
+    const { program } = compileScript(text, { files: [...scriptFiles({ [MAIN_URI]: text }), SKY_FILE] as never });
+    expect(errorsOf(program)).toEqual([]);
+    expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([]);
+    expect(program.chunks).toBeDefined();
+  });
+
+  shows([
+    [
+      "is kept in nested tables and in a list",
+      SKY_DEFINITION,
+      "n = { slot = image.sky, deep = { slot = image.sky, c = 1 + 2 }, list = { image.sky, 2 * 2 } }",
+      `${NAMED} {robot.rob.n.deep.slot['$name']} {robot.rob.n.deep.c} {robot.rob.n.list[1]['$name']} {robot.rob.n.list[2]}`,
+      "image sky sky 3 sky 4",
+    ],
+    [
+      "is kept when it names a definition of the script's own kind",
+      [ROBOT.replace("robot", "pet"), "define pet.cat { }"],
+      "n = { slot = pet.cat, count = 1 + 2 }",
+      `${NAMED} {robot.rob.n.count}`,
+      "pet cat 3",
+    ],
+    [
+      "is kept when the kind has a field of the same name",
+      ["define pet { cat = 5 }", "define pet.cat { }"],
+      "n = { slot = pet.cat, count = 1 + 2 }",
+      NAMED,
+      "pet cat",
+    ],
+  ]);
+
+  test("warns once on a name nothing declares", () => {
+    const { program } = compileScript(script([ROBOT, "define robot.rob { n = { slot = foo.bar, count = 1 + 2 } }"]));
+    expect(warningsOf(program).filter(([, message]) => message.startsWith("Cannot find"))).toEqual([
+      [1, "Cannot find item or path named `foo.bar`"],
+    ]);
+  });
+});
+
+describe("a dotted name whose first word is a global of the script", () => {
+  const BEFORE = ["store cfg = { size = 7 }", "store v = 4", "define settings { size = 5 }"];
+
+  shows([
+    ["has the global's value beside an operator", BEFORE, "n = { size = cfg.size, count = v + 1 }", "{robot.rob.n.size} {robot.rob.n.count}", "7 5"],
+    ["has it beside a constant", BEFORE, "n = { size = cfg.size, count = 3 }", "{robot.rob.n.size} {robot.rob.n.count}", "7 3"],
+    ["has it as the whole value", BEFORE, "n = cfg.size", "{robot.rob.n}", "7"],
+    ["has it beside a reference", BEFORE, "n = { slot = image.sky, size = cfg.size }", `${NAMED} {robot.rob.n.size}`, "image sky 7"],
+    ["reads a constant's field", ["const cfg = { size = 7 }"], "n = { size = cfg.size }", "{robot.rob.n.size}", "7"],
+    ["reads the globals table", BEFORE, "n = { size = _G.v, count = 1 + 2 }", "{robot.rob.n.size}", "4"],
+    ["reads a field of a definition", BEFORE, "n = { size = settings.size, count = 1 + 2 }", "{robot.rob.n.size}", "5"],
+    ["reads a library's function", BEFORE, "n = { f = math.floor, count = 1 + 2 }", "{robot.rob.n.f(2.5)}", "2"],
+  ]);
+
+  test("is not published as a reference", () => {
+    const lines = (value: string) => [...BEFORE, ROBOT, `define robot.rob { ${value} }`];
+    expect(published(lines("n = cfg.size"))).toEqual({});
+    expect(published(lines("n = { slot = image.sky, size = cfg.size }"))).toEqual({ n: { slot: SKY } });
+    expect(published(lines("n = { slot = image.sky, size = settings.size }"))).toEqual({ n: { slot: SKY } });
+  });
+
+  test("hides the value of the parent's field", () => {
+    const program = compile([
+      "store cfg = { size = 7 }",
+      ROBOT,
+      "define robot.old { size = 1 }",
+      "define robot.rob as old { size = cfg.size }",
+    ]);
+    expect(Object.keys(program.context!["robot"]!["rob"])).not.toContain("size");
+  });
+
+  test.for([
+    ["beside a constant", "c = 3", "3"],
+    ["beside an operator", "c = 1 + 2", "3"],
+  ])("has the global's value %s in a definition a function's local is read by", ([, entry, shown], context) => {
+    const lines = [
+      "store cfg = { size = 7 }",
+      OWN_MATH,
+      ROBOT,
+      "function make(own)",
+      `  define robot.rob { n = { own = own, slot = image.sky, size = cfg.size, pi = math.pi, ${entry} } }`,
+      "end",
+      "scene start",
+      "  & make(2)",
+      `  Got {robot.rob.n.own} {robot.rob.n.slot['$name']} {robot.rob.n.size} {robot.rob.n.pi} {robot.rob.n.c}.`,
+      "end",
+    ];
+    const { n } = compile(lines).chunks!.tables!.structDefinitions["robot"]!["rob"];
+    expect(n).toEqual({ slot: SKY, ...(entry === "c = 3" ? { c: 3 } : {}) });
+    expect(play(lines, context)).toEqual(got(`2 sky 7 3 ${shown}`));
+  });
+});
+
+describe("a library constant in a definition or a store", () => {
+  shows([
+    ["reads the script's own library", [OWN_MATH], "n = math.pi", "{robot.rob.n}", "3"],
+    ["reads it beside a reference", [OWN_MATH], "n = { slot = image.sky, size = math.pi }", `${NAMED} {robot.rob.n.size}`, "image sky 3"],
+    ["reads it negated beside a reference", [OWN_MATH], "n = { slot = image.sky, size = -math.pi }", "{robot.rob.n.size}", "-3"],
+    ["reads the library where nothing hides it", [], "n = { slot = image.sky, size = math.pi }", "{robot.rob.n.size}", "3.141592653589793"],
+  ]);
+
+  const VALUES = "n = math.pi, m = { slot = image.sky, size = math.pi }, o = { size = -math.pi }, p = half";
+  const defining = (...before: string[]) => [...before, "store half = math.pi", ROBOT, `define robot.rob { ${VALUES} }`];
+
+  test.each([
+    ["a store", OWN_MATH],
+    ["a constant", "const math = { pi = 3 }"],
+    ["an assignment", "function f()\n  math = { pi = 3 }\nend"],
+  ])("is not published where %s hides the library", (_name, own) => {
+    expect(published(defining(own))).toEqual({ m: { slot: SKY }, o: {} });
+  });
+
+  test("is published where nothing hides the library", () => {
+    const { context, chunks } = compile(defining());
+    const fields = { n: Math.PI, m: { slot: SKY, size: Math.PI }, o: { size: -Math.PI } };
+    expect(context!["robot"]!["rob"]).toMatchObject({ ...fields, p: Math.PI });
+    expect(chunks!.tables!.structDefinitions["robot"]!["rob"]).toMatchObject(fields);
+  });
+});
+
+describe("what an edit elsewhere in the script changes", () => {
+  const BODY = [
+    ROBOT,
+    "define robot.rob { n = { slot = image.sky, size = cfg.size, pi = math.pi } }",
+    ...scene("it"),
+  ];
+  const view = ({ program }: ReturnType<ReturnType<typeof programCompiler>["compile"]>) => ({
+    context: program.context!["robot"]!["rob"],
+    struct: program.chunks!.tables!.structDefinitions["robot"]!["rob"],
+    warnings: warningsOf(program),
+  });
+  const cold = (text: string) => view(programCompiler({ [MAIN_URI]: text }).compile());
+
+  test.each([
+    ["a store of the name", "store cfg = { size = 7 }"],
+    ["a definition with the field", "define cfg { size = 7 }"],
+    ["a definition of the name", "define cfg.size { }"],
+    ["the script's own library", OWN_MATH],
+  ])("follows %s being added and removed", (_name, added) => {
+    const base = script(BODY);
+    const session = programCompiler({ [MAIN_URI]: base });
+    let version = 1;
+    const edit = (before: string, text: string) => {
+      version += 1;
+      session.compiler.updateDocument({
+        textDocument: { uri: MAIN_URI, version },
+        contentChanges: [
+          { range: { start: { line: BODY.length, character: 0 }, end: { line: BODY.length, character: before.length } }, text },
+        ],
+      } as never);
+      return view(session.compile());
+    };
+    const first = view(session.compile());
+    const second = edit("", added);
+    expect(second).toEqual(cold(base + added));
+    expect(second).not.toEqual(first);
+    expect(edit(added, "")).toEqual(first);
+  });
+
+  test("follows a definition gaining and losing the field", () => {
+    const base = script([...BODY, "define cfg {", "  other = 1", "}"]);
+    const session = programCompiler({ [MAIN_URI]: base });
+    const first = view(session.compile());
+    const line = BODY.length + 1;
+    const rename = (version: number, before: string, text: string) => {
+      session.compiler.updateDocument({
+        textDocument: { uri: MAIN_URI, version },
+        contentChanges: [{ range: { start: { line, character: 2 }, end: { line, character: 2 + before.length } }, text }],
+      } as never);
+      return view(session.compile());
+    };
+    const second = rename(2, "other", "size");
+    expect(second).toEqual(cold(base.replace("other", "size")));
+    expect(second.context).not.toEqual(first.context);
+    expect(rename(3, "size", "other")).toEqual(first);
+  });
+});

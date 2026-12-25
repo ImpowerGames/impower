@@ -15,6 +15,7 @@ export const setStructField = (
 
 export const structDefinitionTable = (
   structs: readonly StructDefinition[],
+  publishedValue: (value: object) => unknown = (value) => value,
 ): StructDefinitionTable => {
   const table: StructDefinitionTable = Object.create(null);
   for (const struct of structs) {
@@ -24,7 +25,7 @@ export const structDefinitionTable = (
       const definitions: Record<string, any> =
         (table[type] ??= Object.create(null));
       if (name) {
-        definitions[name] = struct.value;
+        definitions[name] = publishedValue(struct.value);
       }
     }
   }

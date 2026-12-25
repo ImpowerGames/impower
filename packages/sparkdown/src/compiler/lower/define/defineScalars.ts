@@ -12,12 +12,13 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
+import { DefinitionReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionReference";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { ContextVariable } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { hasTypedValueCheck, propertyValueCandidates } from "../../syntax/defineSyntax";
+import { propertyValueCandidates } from "../../syntax/defineSyntax";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -46,6 +47,7 @@ import { PartsExpression, pieceObjects, staticStoryParts } from "../display/part
 import { pathNames } from "../expression/lowerExpression";
 import { staticStoryText } from "../expression/lowerStoryText";
 import { rangeOf, readExpressionAst, readPlainValueAst, type LuauSource } from "../luau/luauAst";
+import { publishedConstant, publishedReference } from "./publishedValues";
 import { makeSource } from "../weave/debugMetadata";
 
 export class ConfigVariable {
@@ -186,10 +188,7 @@ export const nameExpression = (name: string, bytes?: Uint8Array): StringExpressi
 
 const isBareWord = (expr: VariableReference): boolean => expr.path.length === 1 && !expr.readsVarargs;
 
-function structRefPath(expr: VariableReference): [string, string] | null {
-  const path = expr.path;
-  return path.length === 2 ? [path[0]!, path[1]!] : null;
-}
+const isDottedPair = (expr: VariableReference): boolean => expr.path.length === 2;
 
 function contextKey(key: ObjectExpressionKey): string | null {
   if (typeof key === "number") return String(key);
@@ -197,32 +196,16 @@ function contextKey(key: ObjectExpressionKey): string | null {
   return key instanceof StringExpression && key.isSingleString ? key.toString() : null;
 }
 
-export function holdsStructRef(expr: Expression | null): boolean {
-  if (expr instanceof VariableReference) return structRefPath(expr) !== null;
+function holdsStructRef(expr: Expression | null): boolean {
+  if (expr instanceof VariableReference) return isDottedPair(expr);
   return (
     expr instanceof ObjectExpression &&
     expr.entries.some((entry) => holdsStructRef(entry.value))
   );
 }
 
-function referenceTable(expr: VariableReference): ObjectExpression | null {
-  const path = structRefPath(expr);
-  return (
-    path &&
-    new ObjectExpression([
-      new ObjectExpressionEntry("$type", nameExpression(path[0])),
-      new ObjectExpressionEntry("$name", nameExpression(path[1])),
-    ])
-  );
-}
-
-function structReference(expr: VariableReference): ObjectExpression | null {
-  const reference = referenceTable(expr);
-  if (reference && !hasTypedValueCheck(structRefPath(expr)![0]) && expr.identifier?.debugMetadata) {
-    reference.addCheckedReferences([new VariableReference(expr.pathIdentifiers)]);
-  }
-  return reference;
-}
+const definitionReference = (expr: VariableReference, isPlaceholder = false): DefinitionReference | null =>
+  isDottedPair(expr) ? new DefinitionReference(expr.pathIdentifiers, isPlaceholder) : null;
 
 export const readsOneOf = (expr: VariableReference, names: ReadonlySet<string>): boolean =>
   names.has(expr.path[0] ?? "");
@@ -230,7 +213,7 @@ export const readsOneOf = (expr: VariableReference, names: ReadonlySet<string>):
 export function withoutReadsOf(expr: Expression, names: ReadonlySet<string>): Expression | null {
   if (expr instanceof VariableReference) {
     if (readsOneOf(expr, names)) return null;
-    if (!isBareWord(expr)) return referenceTable(expr);
+    if (!isBareWord(expr)) return definitionReference(expr, true);
     const start = new VariableReference(expr.pathIdentifiers);
     start.mayBeUndefined = true;
     return start;
@@ -255,17 +238,33 @@ export function propertyExpression(
   variables: ReadonlySet<string> = new Set(),
 ): Expression {
   if (coerceScalarLiteral(prop.value, ctx) !== undefined || !holdsStructRef(prop.expr)) return prop.expr;
-  return withStructRefs(prop.expr, variables) ?? prop.expr;
+  return withDefinitionReferences(prop.expr, variables);
 }
 
-export function withStructRefs(
+function withDefinitionReferences(expr: Expression, variables: ReadonlySet<string>): Expression {
+  if (!(expr instanceof ObjectExpression)) return withStructRefs(expr, variables) ?? expr;
+  const entries = expr.entries.map(
+    ({ key, value }) =>
+      new ObjectExpressionEntry(
+        key instanceof StringExpression ? (withStructRefs(key) ?? key) : key,
+        withDefinitionReferences(value, variables),
+      ),
+  );
+  return withValueRangeOf(expr, new ObjectExpression(entries, expr.spreadsLast));
+}
+
+function withValueRangeOf<T extends Expression>(expr: Expression, copy: T): T {
+  const valueRange = expr.valueRange ?? expr.ownDebugMetadata;
+  if (valueRange) copy.valueRange = valueRange;
+  return copy;
+}
+
+function withStructRefs(
   expr: Expression | null,
   variables: ReadonlySet<string> = new Set(),
 ): Expression | null {
   const copy = copyWithStructRefs(expr, variables);
-  const valueRange = expr?.valueRange ?? expr?.ownDebugMetadata;
-  if (copy && valueRange) copy.valueRange = valueRange;
-  return copy;
+  return expr && copy && withValueRangeOf(expr, copy);
 }
 
 function copyWithStructRefs(
@@ -273,10 +272,15 @@ function copyWithStructRefs(
   variables: ReadonlySet<string>,
 ): Expression | null {
   if (expr instanceof NumberExpression) {
-    return new NumberExpression(expr.value, expr.subtype);
+    const copy = new NumberExpression(expr.value, expr.subtype);
+    copy.library = expr.library;
+    return copy;
   }
   if (expr instanceof StringExpression) {
-    return expr.isSingleString ? nameExpression(expr.toString(), expr.bytes ?? undefined) : null;
+    if (!expr.isSingleString) return null;
+    const copy = nameExpression(expr.toString(), expr.bytes ?? undefined);
+    copy.library = expr.library;
+    return copy;
   }
   if (expr instanceof PartsExpression) {
     const parts = staticStoryParts(expr);
@@ -285,30 +289,20 @@ function copyWithStructRefs(
   if (expr instanceof VariableReference) {
     return isBareWord(expr) || readsOneOf(expr, variables)
       ? new VariableReference(expr.pathIdentifiers)
-      : structReference(expr);
+      : definitionReference(expr);
   }
-  if (expr instanceof ObjectExpression) {
-    const entries: ObjectExpressionEntry[] = [];
-    for (const entry of expr.entries) {
-      const key = entry.key instanceof Expression ? withStructRefs(entry.key) : entry.key;
-      const value = withStructRefs(entry.value, variables);
-      if (
-        !(key instanceof StringExpression || typeof key === "string" || typeof key === "number") ||
-        !value
-      ) {
-        return null;
-      }
-      entries.push(new ObjectExpressionEntry(key, value));
-    }
-    return new ObjectExpression(entries, expr.spreadsLast);
-  }
-  return null;
+  return expr instanceof ObjectExpression && expr.entries.length === 0
+    ? new ObjectExpression([], expr.spreadsLast)
+    : null;
 }
 
 export function expressionToContextValue(expr: Expression | null): unknown {
   if (!expr) return undefined;
-  if (expr instanceof NumberExpression) return expr.value;
-  if (expr instanceof StringExpression) return expr.isSingleString ? expr.toString() : undefined;
+  if (expr instanceof NumberExpression) return publishedConstant(expr.value, expr.library);
+  if (expr instanceof StringExpression) {
+    return expr.isSingleString ? publishedConstant(expr.toString(), expr.library) : undefined;
+  }
+  if (expr instanceof DefinitionReference) return publishedReference(expr);
   if (expr instanceof PartsExpression) {
     const parts = staticStoryParts(expr);
     return parts && !parts.some((part) => part.kind === "directive")
@@ -316,9 +310,7 @@ export function expressionToContextValue(expr: Expression | null): unknown {
       : undefined;
   }
   if (expr instanceof VariableReference) {
-    if (isBareWord(expr)) return new ContextVariable(expr.name);
-    const path = structRefPath(expr);
-    return path ? { $type: path[0], $name: path[1] } : undefined;
+    return isBareWord(expr) ? new ContextVariable(expr.name) : undefined;
   }
   if (expr instanceof ObjectExpression) {
     const entries = expr.entries;
