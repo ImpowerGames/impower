@@ -53,6 +53,13 @@ function utf16Position(source: { source: string }, p: AnalysisPosition): Analysi
 function validateQuery(position: AnalysisPosition, maxLength: number) {
   if (![position.line, position.column].every(n => Number.isSafeInteger(n) && n >= 0) || !Number.isSafeInteger(maxLength) || maxLength < 1 || maxLength > 65536) throw Error("Invalid query bounds");
 }
+interface NativeQuery<T> {
+  operation: string;
+  position: AnalysisPosition;
+  maxLength: number;
+  options: AnalysisRequest | undefined;
+  read: (r: NativeResult) => T;
+}
 const readType = (r: NativeResult) => ({ type: r.type ?? null, truncated: r.truncated ?? false });
 const readCompletions = (r: NativeResult) => ({ context: r.context ?? ("unknown" as const), entries: r.entries ?? [] });
 class WasmProject implements AnalysisProject {
@@ -231,7 +238,7 @@ class WasmProject implements AnalysisProject {
       return result;
     });
   }
-  private query<T extends object>(operation: string, target: () => object, position: AnalysisPosition, maxLength: number, options: AnalysisRequest | undefined, read: (r: NativeResult) => T): Promise<AnalysisOutcome & T> {
+  private query<T extends object>(target: () => object, { operation, position, maxLength, options, read }: NativeQuery<T>): Promise<AnalysisOutcome & T> {
     return this.enqueue(async () => {
       const start = performance.now();
       const unavailable = this.unavailable();
@@ -243,24 +250,26 @@ class WasmProject implements AnalysisProject {
       return result;
     });
   }
-  private queryDocument<T extends object>(operation: string, { ...handle }: AnalysisHandle, { ...position }: AnalysisPosition, maxLength: number, options: AnalysisRequest | undefined, read: (r: NativeResult) => T) {
-    return this.query(operation, () => {
+  private queryDocument<T extends object>({ ...handle }: AnalysisHandle, asked: NativeQuery<T>) {
+    const position = { ...asked.position };
+    return this.query(() => {
       const document = this.documents.get(handle.module);
       if (handle.sessionId !== this.sessionId || handle.projectVersion !== this.projectVersion || !document || handle.documentVersion !== document.version || !this.checked.has(handle.module)) throw Error("Stale or unchecked analysis handle");
       return { module: handle.module, line: position.line, column: byteColumn(document, position) };
-    }, position, maxLength, options, read);
+    }, { ...asked, position });
   }
-  private queryUnit<T extends object>(operation: string, name: string, version: number, { ...position }: AnalysisPosition, maxLength: number, options: AnalysisRequest | undefined, read: (r: NativeResult) => T, around: object = {}) {
-    return this.query(operation, () => {
+  private queryUnit<T extends object>(name: string, version: number, asked: NativeQuery<T>, around: object = {}) {
+    const position = { ...asked.position };
+    return this.query(() => {
       if (!this.unitsChecked || this.units.versionOf(name) !== version) throw Error("Stale or unchecked analysis unit");
       return { name, line: position.line, column: position.column, ...around };
-    }, position, maxLength, options, read);
+    }, { ...asked, position });
   }
   queryType(handle: AnalysisHandle, position: AnalysisPosition, maxLength = 4096, options?: AnalysisRequest): Promise<AnalysisQueryResult> {
-    return this.queryDocument("query", handle, position, maxLength, options, readType);
+    return this.queryDocument(handle, { operation: "query", position, maxLength, options, read: readType });
   }
   queryCompletions(handle: AnalysisHandle, position: AnalysisPosition, maxLength = 256, options?: AnalysisRequest): Promise<AnalysisCompletionsResult> {
-    return this.queryDocument("complete", handle, position, maxLength, options, readCompletions);
+    return this.queryDocument(handle, { operation: "complete", position, maxLength, options, read: readCompletions });
   }
   checkUnits(options?: AnalysisRequest): Promise<AnalysisUnitsResult> {
     return this.enqueue(async () => {
@@ -277,11 +286,11 @@ class WasmProject implements AnalysisProject {
     });
   }
   queryUnitType(name: string, version: number, position: AnalysisPosition, maxLength = 4096, options?: AnalysisRequest): Promise<AnalysisQueryResult> {
-    return this.queryUnit("query-unit", name, version, position, maxLength, options, readType);
+    return this.queryUnit(name, version, { operation: "query-unit", position, maxLength, options, read: readType });
   }
   queryUnitCompletions(name: string, version: number, cursor: AnalysisCursor, maxLength = 256, options?: AnalysisRequest): Promise<AnalysisCompletionsResult> {
     const before = { ...cursor.tokenBefore }, after = cursor.tokenAfter && { ...cursor.tokenAfter };
-    return this.queryUnit("complete-unit", name, version, cursor, maxLength, options, readCompletions, { before, after });
+    return this.queryUnit(name, version, { operation: "complete-unit", position: cursor, maxLength, options, read: readCompletions }, { before, after });
   }
   reset(options?: AnalysisRequest): Promise<AnalysisOutcome> {
     return this.enqueue(async () => {
