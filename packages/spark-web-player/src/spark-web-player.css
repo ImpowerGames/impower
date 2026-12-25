@@ -1054,59 +1054,17 @@ spark-web-player .synth-inspector-fields :is(button, input, select):focus-visibl
   }
 }
 
-spark-web-player .preview-audio-menu {
-  z-index: 3;
-  flex: none;
-  justify-content: center;
-}
-
-spark-web-player .preview-audio-menu summary {
-  cursor: pointer;
-  padding: 0.25rem;
-}
-
-spark-web-player .preview-audio-menu summary:focus-visible {
-  outline: 2px solid var(--swp-focus-color, Highlight);
-  outline-offset: -2px;
-}
-
-spark-web-player .preview-audio-options {
-  position: absolute;
-  inset-block-end: 100%;
-  min-width: max-content;
-  padding: 0.375rem;
-  background: var(--panel, Canvas);
-  border: 1px solid var(--edge, GrayText);
-  border-radius: var(--control-radius, 0.25rem);
-}
-
-spark-web-player .preview-audio-menu:not([open]) .preview-audio-options {
-  display: none;
-}
-
-spark-web-player .preview-audio-options label {
-  flex-direction: row;
-  gap: 0.375rem;
-  align-items: center;
-  padding: 0.25rem;
-}
-
-spark-web-player .preview-audio-options label:has(input:focus-visible) {
-  outline: 2px solid var(--swp-focus-color, Highlight);
-  outline-offset: -2px;
-}
-
 spark-web-player *:focus-visible {
   outline: none;
 }
 
-spark-web-player :is(.toolbar-button, .route-button, .saves-button):focus-visible {
+spark-web-player :is(.toolbar-button, .route-button, .saves-button, .preview-settings-row):focus-visible {
   outline: 2px solid var(--swp-focus-color);
   outline-offset: -2px;
 }
 
 @media (forced-colors: active) {
-  spark-web-player :is(.toolbar-button, .route-button, .saves-button):focus-visible {
+  spark-web-player :is(.toolbar-button, .route-button, .saves-button, .preview-settings-row):focus-visible {
     outline-color: Highlight;
   }
 }
@@ -1503,6 +1461,109 @@ spark-web-player #saves-menu {
   pointer-events: none;
 }
 
+spark-web-player #preview-settings-button {
+  flex: none;
+}
+
+spark-web-player #preview-settings-button svg {
+  width: var(--swp-toolbar-icon-size);
+  height: var(--swp-toolbar-icon-size);
+}
+
+spark-web-player #preview-settings-button[aria-expanded="true"] {
+  background-color: var(--swp-toolbar-button-active-color);
+}
+
+spark-web-player #preview-settings-menu {
+  position: absolute;
+  inset: 6px;
+  z-index: 3;
+  align-items: flex-end;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+spark-web-player .preview-settings-menu {
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 200px;
+  padding: 4px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  border: 1px solid var(--edge, GrayText);
+  border-radius: var(--radius, 6px);
+  background: var(--panel, Canvas);
+  color: var(--ink, CanvasText);
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+
+spark-web-player .preview-settings-menu,
+spark-web-player .preview-settings-menu * {
+  touch-action: pan-y;
+}
+
+spark-web-player .preview-settings-menu > * {
+  flex: none;
+}
+
+spark-web-player .preview-settings-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 12px 0 6px;
+  border-radius: var(--control-radius, 4px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+spark-web-player .preview-settings-row:not([aria-disabled="true"]):is(:hover, :focus-visible) {
+  background: var(--control-hover, ButtonFace);
+}
+
+spark-web-player .preview-settings-row[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+spark-web-player .preview-settings-mark {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+spark-web-player .preview-settings-mark svg {
+  width: 14px;
+  height: 14px;
+}
+
+spark-web-player .preview-settings-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+spark-web-player .preview-settings-heading {
+  padding: 4px 12px 2px 28px;
+  color: var(--muted, GrayText);
+  font-size: 11px;
+}
+
+spark-web-player .preview-settings-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--edge, GrayText);
+}
+
 spark-web-player #save-note {
   position: absolute;
   top: 8px;
@@ -1557,36 +1618,10 @@ spark-web-player #location-items {
   background-color: inherit;
 }
 
-spark-web-player #launch-state-icon,
 spark-web-player #fullscreen-icon {
   background-color: currentColor;
   width: var(--swp-toolbar-icon-size);
   height: var(--swp-toolbar-icon-size);
-}
-
-spark-web-player #launch-state-icon {
-  margin-right: var(--swp-toolbar-button-gap);
-}
-
-spark-web-player #launch-state-icon:not([data-state]) {
-  display: none;
-}
-
-spark-web-player #launch-state-icon[data-state="preview"] {
-  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M7.99993 6.00316C9.47266 6.00316 10.6666 7.19708 10.6666 8.66981C10.6666 10.1426 9.47266 11.3365 7.99993 11.3365C6.52715 11.3365 5.33324 10.1426 5.33324 8.66981C5.33324 7.19708 6.52715 6.00316 7.99993 6.00316ZM7.99993 7.00315C7.07946 7.00315 6.33324 7.74935 6.33324 8.66981C6.33324 9.59028 7.07946 10.3365 7.99993 10.3365C8.9204 10.3365 9.6666 9.59028 9.6666 8.66981C9.6666 7.74935 8.9204 7.00315 7.99993 7.00315ZM7.99993 3.66675C11.0756 3.66675 13.7307 5.76675 14.4673 8.70968C14.5344 8.97755 14.3716 9.24908 14.1037 9.31615C13.8358 9.38315 13.5643 9.22041 13.4973 8.95248C12.8713 6.45205 10.6141 4.66675 7.99993 4.66675C5.38454 4.66675 3.12664 6.45359 2.50182 8.95555C2.43491 9.22341 2.16348 9.38635 1.89557 9.31948C1.62766 9.25255 1.46471 8.98115 1.53162 8.71321C2.26701 5.76856 4.9229 3.66675 7.99993 3.66675Z"/></svg>');
-}
-
-spark-web-player #launch-state-icon[data-state="play"] {
-  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.25 3l1.166-.624 8 5.333v1.248l-8 5.334-1.166-.624V3zm1.5 1.401v7.864l5.898-3.932L5.75 4.401z"/></svg>');
-}
-
-spark-web-player #launch-state-icon[data-state="pause"] {
-  color: var(--swp-pause-color);
-  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M4.5 3H6v10H4.5V3zm7 0v10H10V3h1.5z"/></svg>');
-}
-
-spark-web-player #launch-state-icon[data-state="ended"] {
-  mask-image: url('data:image/svg+xml,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M4 4h8v8H4z"/></svg>');
 }
 
 spark-web-player #fullscreen-icon {
@@ -1849,6 +1884,7 @@ spark-web-player #completion-status[data-state="stale"] {
   color: var(--swp-pause-color);
 }
 
+spark-web-player #paused-status,
 spark-web-player #ending-status {
   margin-left: auto;
   overflow: hidden;
@@ -1865,8 +1901,20 @@ spark-web-player #viewport:not(.fullscreen) #ending-status {
   pointer-events: auto;
 }
 
+spark-web-player #paused-status[hidden],
 spark-web-player #ending-status[hidden] {
   display: none;
+}
+
+spark-web-player #middle-items:has(#paused-status:not([hidden])) {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+}
+
+spark-web-player #middle-items:has(#paused-status:not([hidden]))::before {
+  content: "";
+  height: 100%;
 }
 
 spark-web-player #middle-items:has(#ending-status:not([hidden])) {

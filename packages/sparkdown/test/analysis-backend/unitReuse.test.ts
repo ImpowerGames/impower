@@ -249,6 +249,34 @@ end
     expect(work(story)).toEqual({ checked: 0, reused: 5, sent: 0 });
   });
 
+  test("an exported alias of a type function that starts and stops failing (I-3965)", async () => {
+    const session = await AnalysisSession.start(
+      strict(`type function pick(t)
+  error("boom")
+end
+export type Picked = pick<number>
+
+scene uses
+  local v: Picked = "text"
+end
+
+scene none
+  local ok: number = 1
+end
+`),
+    );
+    const mismatch = (expected: string) => expect.stringContaining(`10:20-10:26 TypeMismatch: Expected this to be '${expected}', but got 'string'`);
+    expect(sameAsFresh(await session.step())).toEqual(expect.arrayContaining([mismatch("pick<number>")]));
+
+    const repaired = await session.edit(`error("boom")`, "return t");
+    expect(sameAsFresh(repaired)).toEqual([mismatch("number")]);
+    expect(repaired.checked).toBe(2);
+
+    const broken = await session.edit("return t", `error("boom")`);
+    expect(sameAsFresh(broken)).toEqual(expect.arrayContaining([mismatch("pick<number>")]));
+    expect(broken.checked).toBe(2);
+  });
+
   test("shared and separate tables, generics, defaults, metatables and property access", async () => {
     const session = await AnalysisSession.start(
       strict(`type Node = { value: number, next: Node? }

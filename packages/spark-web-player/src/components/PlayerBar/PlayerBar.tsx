@@ -1,5 +1,4 @@
 import { Fragment, type Ref } from "preact";
-import { useEffect, useRef } from "preact/hooks";
 import {
   gameStarting,
   playerBarLocation,
@@ -9,6 +8,9 @@ import {
   skipRefusal,
   type PlayerBarState,
 } from "./playerBarState";
+import PreviewSettingsMenu, {
+  type PreviewSettingsControl,
+} from "./PreviewSettingsMenu";
 import { GAME_STARTING_REASON, REPLAY_BEAT } from "./replayBeat";
 import { useHoldRepeat } from "./useHoldRepeat";
 
@@ -32,8 +34,7 @@ export interface PlayerBarProps {
   savesButtonRef?: Ref<HTMLDivElement>;
   runRefusal?: string;
   replayShortcut?: string;
-  previewAudio?: { beat: boolean; inspector: boolean };
-  onPreviewAudio?: (source: "beat" | "inspector", enabled: boolean) => void;
+  previewSettings?: PreviewSettingsControl;
   onRun?: () => void;
   onStop?: () => void;
   onRestart?: () => void;
@@ -248,49 +249,27 @@ function ReplayBeatButton({
   );
 }
 
-function AudioMenu({
-  previewAudio,
-  onPreviewAudio,
-}: {
-  previewAudio: { beat: boolean; inspector: boolean };
-  onPreviewAudio?: (source: "beat" | "inspector", enabled: boolean) => void;
-}) {
-  const menuRef = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const closeOnOutsidePress = (e: PointerEvent) => {
-      const menu = menuRef.current;
-      if (menu?.open && !menu.contains(e.target as Node)) {
-        menu.open = false;
-      }
-    };
-    const closeOnEscape = (e: KeyboardEvent) => {
-      const menu = menuRef.current;
-      if (e.key === "Escape" && menu?.open) {
-        e.preventDefault();
-        e.stopPropagation();
-        menu.open = false;
-        menu.querySelector("summary")?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", closeOnOutsidePress, true);
-    document.addEventListener("keydown", closeOnEscape, true);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePress, true);
-      document.removeEventListener("keydown", closeOnEscape, true);
-    };
-  }, []);
+function FullscreenButton({ onToggle }: { onToggle?: () => void }) {
   return (
-    <details
-      ref={menuRef}
-      class="preview-audio-menu"
-      onPointerDown={stopPointer}
+    <button
+      type="button"
+      id="fullscreen-button"
+      class="toolbar-button"
+      aria-label="Fullscreen"
+      title="Fullscreen"
+      onPointerDown={(e) => {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        e.stopPropagation();
+      }}
+      onPointerUp={(e) => {
+        (e.currentTarget as HTMLElement).releasePointerCapture(
+          e.pointerId,
+        );
+      }}
+      onClick={() => onToggle?.()}
     >
-      <summary>Audio</summary>
-      <div class="preview-audio-options">
-        <label><input type="checkbox" checked={previewAudio.beat} onChange={(e) => onPreviewAudio?.("beat", e.currentTarget.checked)} />Play beat audio</label>
-        <label><input type="checkbox" checked={previewAudio.inspector} onChange={(e) => onPreviewAudio?.("inspector", e.currentTarget.checked)} />Play inspector audio</label>
-      </div>
-    </details>
+      <span id="fullscreen-icon" />
+    </button>
   );
 }
 
@@ -305,8 +284,7 @@ export default function PlayerBar({
   savesButtonRef,
   runRefusal,
   replayShortcut,
-  previewAudio,
-  onPreviewAudio,
+  previewSettings,
   onRun,
   onStop,
   onRestart,
@@ -321,6 +299,7 @@ export default function PlayerBar({
   const location = executed ? playerBarLocation(executed, workspace) : null;
   const connection = location?.connection ?? null;
   const { completion, ending } = state.statuses;
+  const paused = state.launchState === "pause";
   const size = state.size;
   const debugging =
     !!controls.step && state.playing && state.launchState !== "ended";
@@ -357,9 +336,6 @@ export default function PlayerBar({
           shortcut={replayShortcut}
           onReplayBeat={onReplayBeat}
         />
-      ) : null}
-      {previewAudio && !state.playing ? (
-        <AudioMenu previewAudio={previewAudio} onPreviewAudio={onPreviewAudio} />
       ) : null}
       {controls.skip || debugging ? (
         <div id="transport-items">
@@ -412,10 +388,6 @@ export default function PlayerBar({
           aria-label={location?.failure ?? undefined}
         >
           <div id="launch-info">
-            <span
-              id="launch-state-icon"
-              data-state={state.launchState ?? undefined}
-            />
             <span id="launch-label">{location?.launch ?? ""}</span>
           </div>
           <div id="execution-info" hidden={!connection}>
@@ -442,6 +414,9 @@ export default function PlayerBar({
         >
           {completion?.text ?? ""}
         </span>
+        <span id="paused-status" role="status" hidden={!paused}>
+          {paused ? "Paused" : ""}
+        </span>
         <span
           id="ending-status"
           role="status"
@@ -454,6 +429,12 @@ export default function PlayerBar({
       </div>
       <div id="right-items">
         <div id="saves-button" ref={savesButtonRef} />
+        {previewSettings ? (
+          <PreviewSettingsMenu
+            control={previewSettings}
+            running={state.playing}
+          />
+        ) : null}
         {controls.resize ? (
           <div id="aspect-ratio-label">
             {size?.aspectRatio ? `(${size.aspectRatio})` : ""}
@@ -465,25 +446,7 @@ export default function PlayerBar({
           </div>
         ) : null}
         {controls.fullscreen ? (
-          <button
-            type="button"
-            id="fullscreen-button"
-            class="toolbar-button"
-            aria-label="Fullscreen"
-            title="Fullscreen"
-            onPointerDown={(e) => {
-              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-              e.stopPropagation();
-            }}
-            onPointerUp={(e) => {
-              (e.currentTarget as HTMLElement).releasePointerCapture(
-                e.pointerId,
-              );
-            }}
-            onClick={() => onToggleFullscreen?.()}
-          >
-            <span id="fullscreen-icon" />
-          </button>
+          <FullscreenButton onToggle={onToggleFullscreen} />
         ) : null}
       </div>
     </div>
