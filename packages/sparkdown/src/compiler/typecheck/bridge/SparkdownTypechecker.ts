@@ -74,18 +74,21 @@ export class SparkdownTypechecker {
     return this._frontend;
   }
 
-  beginCompile(programNames: Iterable<string>): void {
+  beginCompile(programNames: Iterable<string>, definitionNames: Iterable<string> = []): void {
     this.used = new Set();
     this.documentChecks = new Map();
     this.stats = { checked: 0, reused: 0 };
     const globals = this.frontend.globals.globalScope;
     const names = [...new Set(programNames)].sort();
-    const key = names.join("\n");
+    const types = [...new Set([...names, ...definitionNames])].sort();
+    const key = JSON.stringify([names, types]);
     if (this.programScope?.key !== key) {
       const any = this.frontend.builtinTypes.anyType;
       const scope = Scope.child(globals);
       for (const name of names) {
         if (!globals.bindings.has(name)) scope.bindings.set(name, { typeId: any, location: new Location() });
+      }
+      for (const name of types) {
         if (!globals.lookupType(name)) scope.privateTypeBindings.set(name, new TypeFun(any));
       }
       this.programScope = { key, scope };

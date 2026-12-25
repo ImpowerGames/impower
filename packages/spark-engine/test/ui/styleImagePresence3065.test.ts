@@ -387,7 +387,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(whole.at(-1).params.instant).toBe(true);
   });
 
-  test("a line that closes the element bends it to its `@hide` picture, removes it after the bend, then types", async () => {
+  test("a line that closes the element bends it to its `@hide` picture, and removes it after the bend while the words type", async () => {
     const p = await opened();
     const ui = p.h.game.module.ui;
     const root = (ui as any)._mountedLayouts.get("menu").element.id;
@@ -413,11 +413,10 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(destroyed(p, root)).toEqual([]);
     const texts = () =>
       p.sent.filter((m) => m?.method === "ui/write-text" && m.params.target === "dialogue" && m.params.instructions.length > 0);
-    expect(texts().map((m) => Boolean(m.params.held))).toEqual([true]);
+    expect(texts().filter((m) => !m.params.held)).toHaveLength(1);
     await p.releaseBends();
     await tick();
     expect(destroyed(p, root)).toHaveLength(1);
-    expect(texts().filter((m) => !m.params.held).length).toBeGreaterThan(0);
   });
 
   test("an `image` in `@show` holds through the arrival and bends to the settled picture when it ends, and the arrival lasts until that bend ends", async () => {

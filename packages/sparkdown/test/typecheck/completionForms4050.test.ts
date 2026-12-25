@@ -167,7 +167,8 @@ describe("the names among the completions (I-4050)", () => {
   it("leaves out the names that the checker reads as any and the names that only the checker uses", async () => {
     const text = (line: string) => `${DEFINE}store gold = 5\n${inScene(...VALUES, line)}scene cellar\n  Hello.\nend\n`;
     const hidden = ["BOB", "cellar", "start", "character"];
-    expect(analyzedState(newCompiler({ [URI]: text("local a = 1") }), [URI]).names).toEqual(expect.arrayContaining(hidden));
+    const { names, definitionNames } = analyzedState(newCompiler({ [URI]: text("local a = 1") }), [URI]);
+    expect([...names, ...definitionNames]).toEqual(expect.arrayContaining(hidden));
     for (const form of ["& f(¦", "local a: ¦", "local a = ¦"]) {
       const { entries } = await sparkdownCompletions(text(form));
       const names = Object.keys(entries);

@@ -32,6 +32,14 @@ export const keepAnimation = (animation: Animation): void => {
   animation.onremove = () => endReplaced(animation);
 };
 
+export const keepsAnimations = (element: Element): boolean => settingOn(element).length > 0;
+
+export const endKeptAnimations = (element: Element): void => {
+  const animations = kept.get(element);
+  kept.delete(element);
+  animations?.forEach((animation) => animation.cancel());
+};
+
 export const moveKeptAnimations = (from: Element, to: Element): void => {
   const animations = settingOn(from);
   kept.delete(from);
