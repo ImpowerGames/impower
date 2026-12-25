@@ -220,7 +220,7 @@ export function reassignmentParts(node: SyntaxNode): SyntaxNode[] {
   return parts;
 }
 
-export const UNREAD_TOKENS: ReadonlySet<string> = nodeNameSet(["LuauUnreadName", "LuauUnreadCharacter", "LuauUnreadableCharacter", "LuauUnreadStatementMark", "LuauStrayCloser", "LuauTypeIntersectionLineOperator"]);
+export const UNREAD_TOKENS: ReadonlySet<string> = nodeNameSet(["LuauUnreadName", "LuauUnreadCharacter", "LuauUnreadableCharacter", "LuauUnreadStatementMark", "LuauUnreadCloser", "LuauStrayCloser", "LuauTypeIntersectionLineOperator"]);
 
 export function isUnreadTokenAt(anyNode: SyntaxNode, offset: number): boolean {
   let root = anyNode;

@@ -3591,7 +3591,7 @@ repository:
 
   LuauSparkdownControlBlock:
     patterns:
-      - { include: "#LuauSparkdownExplicitUntilCondition" }
+      - { include: "#LuauSparkdownUntilCondition" }
       - { include: "#LuauStrayUntilStatement" }
       - { include: "#LuauSparkdownForLoop" }
       - { include: "#LuauSparkdownWhileLoop" }
@@ -3666,6 +3666,14 @@ repository:
 
   LuauUnreadStatementMark:
     match: "[&]"
+
+  LuauUnreadCloser:
+    match: "[)\\]}]"
+
+  LuauUnreadStoryConditionCharacter:
+    patterns:
+      - { include: "#LuauUnreadableCharacter" }
+      - { include: "#LuauUnreadCloser" }
 
   LuauStrayCloser:
     tag: invalid
@@ -3749,7 +3757,7 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
-      - { include: "#LuauSparkdownExplicitLoopCondition" }
+      - { include: "#LuauSparkdownLoopCondition" }
       - { include: "#LuauSparkdownBlockBody" }
     end: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|$|(?={{WS}}*{{LUAU_CLOSER}})
 
@@ -3835,7 +3843,7 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
-      - { include: "#LuauSparkdownExplicitLoopCondition" }
+      - { include: "#LuauSparkdownLoopCondition" }
       - { include: "#LuauSparkdownBlockBody" }
     end: (?={{BEAT}})|(?<={{LUAU_NAME_START_BEHIND}}end)|$|(?={{WS}}*{{LUAU_CLOSER}})
 
@@ -4076,6 +4084,12 @@ repository:
       1: { emit: true, patterns: [{ include: "#OptionalWhitespace" }] }
       2: { patterns: [{ include: "#LuauThenKeyword" }] }
 
+  LuauSparkdownIfCondition:
+    variantOf: LuauSparkdownExplicitIfCondition
+    replace:
+      LuauUnreadableCharacter: LuauUnreadStoryConditionCharacter
+    end: ({{WS}}*)(then){{LUAU_NAME_END}}|(?={{BEAT}}|{{END}})|$
+
   LuauSparkdownExplicitLoop:
     begin: ({{WS}}*)(for|while){{LUAU_NAME_END}}({{WS}}*)
     beginCaptures:
@@ -4106,6 +4120,12 @@ repository:
       - { include: "#LuauUnreadableCharacter" }
       - { include: "#LuauUnreadStatementMark" }
     end: (?={{BEAT}}|{{END}}|[)\]}]|{{WS}}*do{{LUAU_NAME_END}})|$
+
+  LuauSparkdownLoopCondition:
+    variantOf: LuauSparkdownExplicitLoopCondition
+    replace:
+      LuauUnreadableCharacter: LuauUnreadStoryConditionCharacter
+    end: (?={{BEAT}}|{{END}}|{{WS}}*do{{LUAU_NAME_END}})|$
 
   LuauSparkdownExplicitRepeatLoop:
     begin: ({{WS}}*)(repeat){{LUAU_NAME_END}}({{WS}}*)
@@ -5377,6 +5397,17 @@ repository:
       - { include: "#LuauUnreadableCharacter" }
     end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;&])|(?={{WS}}*[)\\]}])"
 
+  # lookaround: as for `LuauSparkdownExplicitUntilCondition`. The begin also
+  # looks ahead for a closing bracket, so that `until ]` opens the condition and
+  # leaves the bracket to `LuauUnreadCloser`, which would otherwise be story text
+  # to `Action`.
+  LuauSparkdownUntilCondition:
+    variantOf: LuauSparkdownExplicitUntilCondition
+    begin: (?<={{LUAU_NAME_START_BEHIND}}until)({{WS}}*)(?:{{LUAU_EXPRESSION_START}}|(?=[)\]}]))
+    replace:
+      LuauUnreadableCharacter: LuauUnreadStoryConditionCharacter
+    end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;&])"
+
   LuauSparkdownExplicitDeclarations:
     patterns:
       - { include: "#LuauSparkdownExplicitExpressionDeclarations" }
@@ -5462,7 +5493,7 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
-      - { include: "#LuauSparkdownExplicitIfCondition" }
+      - { include: "#LuauSparkdownIfCondition" }
       - { include: "#LuauSparkdownBlockBody" }
     end: (?={{BEAT}})|({{WS}}*)(end){{LUAU_NAME_END}}({{_LUAU_END_TRAILING_COMMENTS_}})?|(?={{WS}}*{{LUAU_UNTIL}})
     endCaptures:
@@ -5582,7 +5613,7 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
     patterns:
-      - { include: "#LuauSparkdownExplicitIfCondition" }
+      - { include: "#LuauSparkdownIfCondition" }
       - { include: "#LuauSparkdownBlockBody" }
     end: (?={{BEAT}})|(?={{WS}}*{{LUAU_IF_BRANCH_END_KEYWORDS}})|(?={{WS}}*{{LUAU_UNTIL}})
 
