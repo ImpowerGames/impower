@@ -5,7 +5,11 @@ import { isTopLevelNode } from "../../syntax/cstTraversal";
 import type { Position } from "../luau/Location";
 import type { LuauUnit } from "./LuauDocumentChecker";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
+import { DOUBLE_QUOTED_INTERPOLATION } from "./luauReadTypes";
+import { isSparkdownExpression, storyTextCodePath } from "./LuauUnitNodes";
 import { COMMENT_NODE } from "./readLuauUnits";
+
+const STORY_BLOCK_CONTENT = /^LuauSparkdown(?:(?:If|Elseif|Else|Do|Choose)Block|(?:For|While|Repeat)Loop|ChooseThenClause)_content$/;
 
 export interface CompletionPlace {
   unit: LuauUnit;
@@ -31,6 +35,16 @@ function isInComment(node: SyntaxNodeLike, text: string, offset: number): boolea
   return false;
 }
 
+function isInUnreadExpression(node: SyntaxNodeLike, text: string, offset: number): boolean {
+  const inStoryTextCode = storyTextCodePath();
+  for (let at: SyntaxNodeLike | null = node; at; at = at.parent) {
+    if (inStoryTextCode(at) || !(at.name === DOUBLE_QUOTED_INTERPOLATION || isSparkdownExpression(at))) continue;
+    const [from, to] = trimmedRange(text, at.from, at.to);
+    if (from < offset && offset <= to) return true;
+  }
+  return false;
+}
+
 function tokensAround(unit: LuauUnit, index: LineIndex, offset: number): TokensAround {
   const around: TokensAround = { unit };
   const offsetOf = ({ line, column }: Position) => index.starts[unit.lines[line]!]! + column;
@@ -45,9 +59,9 @@ function tokensAround(unit: LuauUnit, index: LineIndex, offset: number): TokensA
   return around;
 }
 
-function topLevelNode(node: SyntaxNodeLike): SyntaxNodeLike {
+function storyLevelNode(node: SyntaxNodeLike): SyntaxNodeLike {
   let at = node;
-  while (!isTopLevelNode(at) && at.parent) at = at.parent;
+  while (!isTopLevelNode(at) && at.parent && !STORY_BLOCK_CONTENT.test(at.parent.name)) at = at.parent;
   return at;
 }
 
@@ -78,13 +92,13 @@ export function completionPlace(
   const column = Math.min(character, index.lineEnd(line) - start);
   const offset = start + column;
   const node: SyntaxNodeLike = tree.resolveInner(offset, -1);
-  if (isInComment(node, text, offset)) return undefined;
+  if (isInComment(node, text, offset) || isInUnreadExpression(node, text, offset)) return undefined;
   const places = units.map((unit) => tokensAround(unit, index, offset));
   const place = places.find(({ unit }) => unit.kind === "file") ?? latest(places);
   if (!place) return undefined;
   const { unit, before, after } = place;
   if (unit.kind !== "file" && before) {
-    const enclosing = topLevelNode(node);
+    const enclosing = storyLevelNode(node);
     const isWithin = enclosing.name.startsWith("Luau") && enclosing.from <= before.from;
     if (!isWithin && !/^[ \t]*$/.test(text.slice(before.to, offset))) return undefined;
   }

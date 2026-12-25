@@ -87,6 +87,10 @@ struct MissingBetween : AstVisitor {
     bool visit(AstExprIndexName* node) override {
         return note(node->index == kParseNameError, node->indexLocation.begin);
     }
+    bool visit(AstStatRepeat* node) override {
+        if (!node->body->hasEnd) node->body->visit(this);
+        return node->body->hasEnd;
+    }
 };
 
 bool isClosedDo(AstNode* node, AstNode* parent) {
@@ -136,14 +140,38 @@ std::vector<AstNode*> ancestryAt(const SourceModule& source, const Cursor& curso
 
 ScopePtr scopeAt(const Module& module, const std::vector<AstNode*>& ancestry, const Cursor& cursor) {
     AstNode* block = nullptr;
-    for (size_t at = ancestry.size(); at-- > 0 && !block;)
-        if (ancestry[at]->is<AstStatBlock>() && !isClosedDo(ancestry[at], at ? ancestry[at - 1] : nullptr)) block = ancestry[at];
+    AstNode* parent = nullptr;
+    for (size_t at = ancestry.size(); at-- > 0 && !block;) {
+        parent = at ? ancestry[at - 1] : nullptr;
+        if (ancestry[at]->is<AstStatBlock>() && !isClosedDo(ancestry[at], parent)) block = ancestry[at];
+    }
     if (!cursor.tokenAfter && block && block->location.end <= cursor.position)
-        if (auto open = module.astScopes.find(block))
+        if (auto open = module.astScopes.find(parent && parent->is<AstStatRepeat>() ? parent : block))
             for (const auto& [location, scope] : module.scopes)
                 if (scope.get() == *open) return scope;
     return findScopeAtPosition(module, cursor.position);
 }
+
+class BlocksOpenTo {
+public:
+    BlocksOpenTo(const std::vector<AstNode*>& ancestry, const Cursor& cursor) {
+        if (cursor.tokenAfter) return;
+        const Position past{cursor.position.line, cursor.position.column + 1};
+        for (AstNode* node : ancestry)
+            if (node->is<AstStatBlock>() && node->location.end < past) {
+                shorter.emplace_back(node, node->location.end);
+                node->location.end = past;
+            }
+    }
+    ~BlocksOpenTo() {
+        for (const auto& [node, end] : shorter) node->location.end = end;
+    }
+    BlocksOpenTo(const BlocksOpenTo&) = delete;
+    BlocksOpenTo& operator=(const BlocksOpenTo&) = delete;
+
+private:
+    std::vector<std::pair<AstNode*, Position>> shorter;
+};
 
 bool isReadingName(const std::string& name) {
     return std::any_of(name.begin(), name.end(), [](char c) { return static_cast<unsigned char>(c) < ' '; });
@@ -161,6 +189,7 @@ AutocompleteResult completionsAt(const Unit& unit, Frontend& frontend, TypeArena
     HiddenNames hidden(unit, globals);
     auto ancestry = ancestryAt(*unit.source, cursor);
     auto scope = scopeAt(*unit.module, ancestry, cursor);
+    BlocksOpenTo open(ancestry, cursor);
     auto result = autocomplete_(unit.module, frontend.builtinTypes, &arena, ancestry, globals, scope, cursor.position, nullptr, noStrings);
     dropReadingNames(result.entryMap);
     return result;

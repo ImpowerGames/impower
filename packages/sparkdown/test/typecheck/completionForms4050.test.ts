@@ -135,6 +135,33 @@ describe("the place after a closed block at the end of a document (I-4050)", () 
   }, LIMIT);
 });
 
+describe("a block that is still open at the end of the document (I-4050)", () => {
+  it.each([
+    ["do", ["do"], ["end"]],
+    ["if", ["if outer then"], ["end"]],
+    ["else", ["if outer then", "else"], ["end"]],
+    ["while", ["while outer do"], ["end"]],
+    ["for", ["for i = 1, 2 do"], ["end"]],
+    ["for in", ["for i in pairs({}) do"], ["end"]],
+    ["repeat", ["repeat"], ["until outer"]],
+    ["do in do", ["do", "do"], ["end", "end"]],
+    ["do in while", ["while outer do", "do"], ["end", "end"]],
+    ["repeat in if", ["if outer then", "repeat"], ["until outer", "end"]],
+    ["do after a closed do", ["do local secret = 1 end", "do"], ["end"]],
+    ["do after a closed while", ["while outer do local secret = 1 end", "do"], ["end"]],
+  ])("%s has the entries that Luau gives before its end", async (_name, opening, closing) => {
+    const text = (header: string, form: string, ...after: string[]) => [header, "local outer = 1", ...opening, "local open = 2", form, ...after].join("\n  ");
+    for (const [form, typed] of [["& ¦", "¦"], ["local a = ¦", "local a = ¦"], ["& open = ¦", "open = ¦"]] as const) {
+      const luau = await luauCompletions(text("function run()", typed, ...closing, "end"));
+      expect(Object.keys(luau.entries)).toEqual(expect.arrayContaining(["open", "outer"]));
+      const found = await sparkdownCompletions(text("scene start", form));
+      expect([form, without(found, "end", "until")]).toEqual([form, without(luau, "end", "until", "run")]);
+      const inFunction = await sparkdownCompletions(text("function run()", typed));
+      expect([typed, without(inFunction, "end", "until")]).toEqual([typed, without(luau, "end", "until")]);
+    }
+  }, LIMIT);
+});
+
 describe("the names among the completions (I-4050)", () => {
   it("leaves out the names that the checker reads as any and the names that only the checker uses", async () => {
     const text = (line: string) => `${DEFINE}store gold = 5\n${inScene(...VALUES, line)}scene cellar\n  Hello.\nend\n`;
@@ -229,6 +256,57 @@ describe("the places without a completion (I-4050)", () => {
     ["an empty document", "¦"],
   ])("%s has none", async (_place, text) => {
     expect(await askSparkdown(text)).toEqual({ status: "none" });
+  }, LIMIT);
+
+  const BLOCKS: Record<string, [string[], string[]]> = {
+    "if": [["if s then"], ["end"]],
+    "elseif": [["if s then", "Hello.", "elseif n then"], ["end"]],
+    "else": [["if s then", "Hello.", "else"], ["end"]],
+    "do": [["do"], ["end"]],
+    "while": [["while s do"], ["end"]],
+    "for": [["for i = 1, 3 do"], ["end"]],
+    "repeat": [["repeat"], ["until s"]],
+    "choose": [["choose", "* Go"], ["end"]],
+    "choose then": [["choose", "* Go", "then"], ["end"]],
+    "if in do": [["do", "if s then"], ["end", "end"]],
+  };
+  const STORY = [
+    ["Hello ¦"],
+    ["Hello {x.¦}"],
+    ["ANN: Hello ¦"],
+    ["* Go {x.¦}"],
+    ["// x.¦"],
+    ["/* x.¦ */"],
+    ["-- x.¦"],
+    ["Hello.", "¦", "Hello."],
+    ["local a = 1", "Hello {x.¦}"],
+    ["local a = 1", "", "¦"],
+  ];
+
+  it.each(Object.entries(BLOCKS))("the story of a scene's %s block has none, and its statements have theirs", async (_name, [opening, closing]) => {
+    const text = (...lines: string[]) => inScene(...VALUES, ...opening, ...lines, ...closing);
+    const answers: unknown[] = [];
+    for (const story of STORY) answers.push([story, await askSparkdown(text(...story))]);
+    expect(answers).toEqual(STORY.map((story) => [story, { status: "none" }]));
+    for (const form of ["& x.¦", "local a = x.¦"]) {
+      const { context, entries } = await sparkdownCompletions(text("Hello.", form, "Hello."));
+      expect([form, context, Object.keys(entries)]).toEqual([form, "property", ["n", "y"]]);
+    }
+  }, LIMIT);
+
+  it.each([
+    ["the subject of an alternator", 'local a = plural(x.¦)|one=>"a"|other=>"b"'],
+    ["an arm of an alternator", 'local a = plural(n)|one=>x.¦|other=>"b"'],
+    ["an interpolated string", '& local a = "Hello {x.¦}"'],
+    ["the text of a story text literal", "& local a = @`Hello ¦`"],
+    ["a divert target", "local a = -> st¦art"],
+  ])("%s, which the checker reads as one value, has none", async (_place, line) => {
+    expect(await askSparkdown(inScene(...VALUES, line, "Hello."))).toEqual({ status: "none" });
+  }, LIMIT);
+
+  it("the code of a story text literal has its members", async () => {
+    const { context, entries } = await sparkdownCompletions(inScene(...VALUES, "& local a = @`Hello {x.¦}`"));
+    expect([context, Object.keys(entries)]).toEqual(["property", ["n", "y"]]);
   }, LIMIT);
 
   it("a blank line of a function has the statements of its block", async () => {
