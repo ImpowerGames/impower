@@ -18,7 +18,7 @@ export interface Leave {
 export type RetirementHolder = "presence" | "beside";
 
 export interface Retirement {
-  name?: string;
+  closes?: boolean;
   held: Set<string>;
   element: Element;
   epoch: number;

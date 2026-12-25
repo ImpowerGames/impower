@@ -25,7 +25,7 @@ import { completionPlace } from "./completionPlace";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
-import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic, withoutRepeatedFailures } from "./unitDiagnostics";
 
 export interface AnalysisDocumentInput {
   uri: string;
@@ -216,7 +216,7 @@ export class SparkdownAnalysis {
     stats.checkedUnits = checked.checkedUnits;
     stats.reusedUnits = checked.reusedUnits;
     stats.parsedModules = checked.parsedModules;
-    for (const { name, diagnostics, undeclared } of checked.units) this.found.set(name, { diagnostics, undeclared });
+    for (const { name, version, ...found } of checked.units) this.found.set(name, found);
     return undefined;
   }
 
@@ -290,8 +290,19 @@ export class SparkdownAnalysis {
   private publish(document: PlacedDocument): AnalyzedDocument {
     const published = new DocumentDiagnostics();
     const prelude = document.units[0];
+    const { text, cache } = document.input;
+    const failures = withoutRepeatedFailures(
+      new Map(
+        document.units.flatMap(({ name, unit, mode }) => {
+          const failure = this.found.get(name)?.unchecked?.failure;
+          return failure === undefined || mode === "nocheck" ? [] : [[unit, failure] as const];
+        }),
+      ),
+    );
     for (const { name, unit } of document.units) {
       const { diagnostics, undeclared } = this.found.get(name) ?? { diagnostics: [], undeclared: [] };
+      const failure = failures.get(unit);
+      if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
       for (const { range, kind, message, unknownGlobal } of diagnostics) {
         published.add(unit, {
           begin: range.start,
@@ -310,6 +321,10 @@ export class SparkdownAnalysis {
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);
     return { uri: document.uri, version: document.version, diagnostics: published.diagnostics };
+  }
+
+  private hasTypes({ name }: PlacedUnit): boolean {
+    return !this.found.get(name)?.unchecked;
   }
 
   private checkedDocument(uri: string, version: number): PlacedDocument {
@@ -335,6 +350,7 @@ export class SparkdownAnalysis {
           return afterBegin && (line < end.line || (line === end.line && position.character < end.column));
         });
         if (!token) continue;
+        if (!this.hasTypes(placed)) return undefined;
         const found = await this.project.queryUnitType(placed.name, placed.version, { line, column: position.character }, maxLength, request);
         const at = ({ line, column }: { line: number; column: number }) => ({ line: documentLine(placed.unit, line), character: column });
         return { ...found, range: { start: at(token.begin), end: at(token.end) } };
@@ -355,7 +371,8 @@ export class SparkdownAnalysis {
       const index = lineIndexFor(input.text, input.cache);
       const place = completionPlace(input.text, input.tree, index, units.map(({ unit }) => unit), position);
       const placed = place && units.find(({ unit }) => unit === place.unit);
-      return placed && this.project.queryUnitCompletions(placed.name, placed.version, place.cursor, maxLength, request);
+      if (!placed || !this.hasTypes(placed)) return undefined;
+      return this.project.queryUnitCompletions(placed.name, placed.version, place.cursor, maxLength, request);
     });
   }
 
