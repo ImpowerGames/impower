@@ -19,7 +19,7 @@ import {
 } from "../syntax/contextEntries";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
-import type { DefinitionAmendment, DefinitionLayerByName, WrittenValues } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayerByName, WrittenValue, WrittenValues } from "../types/definitionTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -164,16 +164,18 @@ function resolvedAmendment(amendment: DefinitionAmendment, literals: VariableLit
 function writtenValuesByTarget(
   written: readonly WrittenValues[],
   literals: VariableLiterals,
-): Map<string, WrittenValues["values"][]> {
-  const byTarget = new Map<string, WrittenValues["values"][]>();
+): Map<string, readonly WrittenValue[]> {
+  const byTarget = new Map<string, readonly WrittenValue[]>();
   for (const { type, name, values } of written) {
     const resolved = holdsContextVariable(values)
-      ? (resolveContextVariables(values, (variable) => literals.get(variable)) as WrittenValues["values"])
+      ? values.map((entry) => ({
+          ...entry,
+          value: resolveContextVariables(entry.value, (variable) => literals.get(variable)),
+        }))
       : values;
     const key = `${type}/${name}`;
     const found = byTarget.get(key);
-    if (found) found.push(resolved);
-    else byTarget.set(key, [resolved]);
+    byTarget.set(key, found ? [...found, ...resolved] : resolved);
   }
   return byTarget;
 }

@@ -14,7 +14,7 @@ import {
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import { lowerStructDeclaration } from "../define/configDefineDeclaration";
 import { ConfigVariable, withoutVariables } from "../define/defineScalars";
-import { type WrittenValue, writtenValuesOf } from "../define/writtenValues";
+import type { WrittenValue } from "../../types/definitionTypes";
 
 export function lowerConfigDefine(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -48,16 +48,16 @@ export function lowerConfigDefine(
     diagnostics,
   });
   const written = reading.fields.flatMap((field): WrittenValue[] => {
-    if (field.kind !== "field" || !field.assigned) return [];
+    if (field.kind !== "field" || field.written === undefined) return [];
     const value = values.get(field);
     return [
       {
-        key: field.keySpan,
-        assigned: field.assigned,
+        property: ctx.read(field.keySpan.from, field.keySpan.to).trim(),
+        written: field.written,
         value: value instanceof ConfigVariable ? undefined : withoutVariables(value),
       },
     ];
   });
-  block.writtenValues = writtenValuesOf(kind, name, written, ctx);
+  block.writtenValues = { type: kind, name, values: written };
   return block;
 }

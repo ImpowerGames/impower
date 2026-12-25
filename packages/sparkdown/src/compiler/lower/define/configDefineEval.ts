@@ -75,7 +75,7 @@ export type ConfigField =
       declared?: SourceSpan;
       modifiersFrom?: number;
       line: SourceSpan;
-      assigned?: SourceSpan;
+      written?: string;
       value: ConfigValue;
     }
   | { kind: "item"; line: SourceSpan; value: ConfigValue; misread?: true }

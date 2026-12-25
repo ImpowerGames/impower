@@ -32,6 +32,7 @@ import {
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import type { WrittenValue } from "../../types/definitionTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { ErrorType } from "../../types/Error";
@@ -63,7 +64,7 @@ import {
   withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
-import { assignedSpan, type WrittenValue, writtenValuesOf } from "../define/writtenValues";
+import { assignedText } from "../define/writtenValues";
 import { placingValues } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import { recordCaptureRead } from "../expression/bindings";
@@ -280,19 +281,13 @@ function buildDefineEntries(
 const definedValue = (prop: DefineProperty, ctx: LowerContext): unknown =>
   coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
 
-function definedValues(
-  type: string,
-  name: string,
-  named: readonly DefineProperty[],
-  ctx: LowerContext,
-): CompiledBlock["writtenValues"] {
-  const written = named.flatMap((prop): WrittenValue[] => {
+const writtenValuesOf = (named: readonly DefineProperty[], ctx: LowerContext): WrittenValue[] =>
+  named.flatMap((prop) => {
     const key = writtenKeyNode(prop.node);
-    const assigned = assignedSpan(prop.node);
-    return key && assigned ? [{ key, assigned, value: definedValue(prop, ctx) }] : [];
+    const written = assignedText(prop.node, ctx);
+    if (!key || written === undefined) return [];
+    return [{ property: ctx.read(key.from, key.to).trim(), written, value: definedValue(prop, ctx) }];
   });
-  return writtenValuesOf(type, name, written, ctx);
-}
 
 function buildDefineContext(
   kindIdentifier: Identifier | null,
@@ -315,7 +310,7 @@ function buildDefineContext(
       const value = definedValue(prop, ctx);
       if (value !== undefined) setStructField(struct, prop.name, value);
     }
-    return { context: { [type]: { [name]: struct } }, writtenValues: definedValues(type, name, named, ctx) };
+    return { context: { [type]: { [name]: struct } }, writtenValues: { type, name, values: writtenValuesOf(named, ctx) } };
   }
   const type = nameIdentifier.name ?? "";
   if (!type) return {};

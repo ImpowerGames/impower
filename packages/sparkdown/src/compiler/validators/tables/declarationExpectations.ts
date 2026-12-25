@@ -6,7 +6,6 @@ import {
   schemaOptionsAt,
 } from "../getExpectedSelectorTypes";
 import { storyTextOf } from "../../../display/storyParts";
-import type { WrittenValues } from "../../types/definitionTypes";
 import type { DerivedTable } from "../contracts";
 import { sameStrings, WRITTEN_VALUES } from "../inputTables";
 
@@ -38,11 +37,6 @@ const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Nu
 const sameValueType = (a: AssignedValueType | undefined, b: AssignedValueType | undefined): boolean =>
   a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber && a?.storyText === b?.storyText;
 
-const writtenIn = (values: WrittenValues["values"], property: string, written: string): unknown => {
-  const texts = Object.hasOwn(values, property) ? values[property]! : undefined;
-  return texts && Object.hasOwn(texts, written) ? texts[written] : undefined;
-};
-
 export const WRITTEN_VALUE_TYPE: DerivedTable<
   readonly [...DeclarationKey, written: string],
   AssignedValueType | undefined
@@ -51,8 +45,7 @@ export const WRITTEN_VALUE_TYPE: DerivedTable<
   compute: ([type, name, property, written], read) => {
     const value: any = read
       .get(WRITTEN_VALUES, [type, name])
-      .map((values) => writtenIn(values, property, written))
-      .findLast((found) => found !== undefined);
+      .findLast((entry) => entry.property === property && entry.written === written)?.value;
     if (value === undefined) return undefined;
     return {
       typeOf: typeof value,
