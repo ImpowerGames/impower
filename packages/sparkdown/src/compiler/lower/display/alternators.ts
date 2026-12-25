@@ -507,7 +507,7 @@ const REASSIGNMENTS = nodeNameSet(["LuauReassignment"]);
 
 function reportArmWithoutValue(last: AlternatorPart | undefined, ctx: LowerContext): void {
   const node = last?.nodes[0];
-  if (!node || !REASSIGNMENTS.has(node.name)) return;
+  if (!node || !REASSIGNMENTS.has(node.name) || last.errors.length > 0) return;
   reportSyntaxErrors(readExpressionAst(last.nodes as readonly SyntaxNode[], ctx)?.source.errors.slice(0, 1) ?? [], ctx);
 }
 

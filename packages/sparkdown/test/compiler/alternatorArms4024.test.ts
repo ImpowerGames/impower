@@ -112,6 +112,11 @@ describe("a mistake in a statement of an arm (I-4024)", () => {
     }
   });
 
+  test("tells only the mistake of an assignment that ends its arm", () => {
+    expect(inArm("local a = 1 a = 2 !")).toEqual(["Expected identifier when parsing expression, got '!'"]);
+    expect(inArm("local a = 1 a = 2")).toEqual(["Expected the end of the expression, got '='"]);
+  });
+
   const OUTSIDE = (keyword: string) => `${keyword} statement must be inside a loop`;
   test.each(["break", "continue"])("tells once that a `%s` with no loop around the alternator leaves none", (keyword) => {
     const inFunction = (...body: string[]) => messages(["function f()", ...body, "end"]);
