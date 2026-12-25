@@ -479,6 +479,26 @@ end
   });
 });
 
+describe("a preview hint in a scene whose name starts with two underscores (I-4118)", () => {
+  const plain = compile(STORY);
+  const named = compile(
+    STORY.replace("scene A", "scene __A").replace("scene B", "scene __B").replace("-> B", "-> __B"),
+  );
+
+  it("asks for the pictures a scene with any other name asks for", () => {
+    for (const line of [2, 4, 13, 18]) {
+      const expected = planPreviewHint(plain, URI, line, undefined, false)!;
+      const hint = planPreviewHint(named, URI, line, undefined, false)!;
+      expect(hint.state.scene).toBe(`__${expected.state.scene}`);
+      expect(srcs(hint.cursor)).toEqual(srcs(expected.cursor));
+      expect(hint.predicted).toEqual(expected.predicted);
+    }
+    const first = planPreviewHint(named, URI, 2, undefined, false)!;
+    expect(srcs(inScene(first.predicted!))).toEqual(["bunny", "hat", "cat", "dog"].map(src));
+    expect(srcs(first.predicted!.successors)).toEqual([src("room2")]);
+  });
+});
+
 describe("predictDistanceOf", () => {
   const withAssets = (assets: Record<string, unknown> | undefined) =>
     ({ context: { config: { assets } } }) as unknown as SparkProgram;
