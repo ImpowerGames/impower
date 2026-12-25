@@ -1,18 +1,18 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { isLuauFile, RESERVED } from "@impower/sparkdown/src/compiler/syntax";
-import { storyLevelNode } from "@impower/sparkdown/src/compiler/typecheck/bridge/completionPlace";
-import { SPARKDOWN_ONLY } from "@impower/sparkdown/src/compiler/typecheck/bridge/LuauUnitNodes";
+import { isLuauFile, processLuauEscapes, RESERVED } from "@impower/sparkdown/src/compiler/syntax";
+import { SPARKDOWN_ONLY, storyLevelNode } from "@impower/sparkdown/src/compiler/typecheck";
 import type { CompletionsAt, CompletionsAtResult, TypedCompletion } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
-import { NAME_AFTER, NAME_BEFORE, stringPartNodeAt } from "./defineValueAt";
+import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 import { isMemberOperator } from "./getMemberCompletions";
 
 type Operator = "." | ":";
 
 interface TextSlot {
+  open: string;
   range: Range;
-  quote: string;
+  hasCode: boolean;
 }
 
 export interface TypedCompletionSite {
@@ -39,6 +39,9 @@ const CHECKED = /^@checked /;
 const FUNCTION_TYPE = /^(?:@checked )?(?:<[^(]*>)?\(/;
 const TAKES_STRING_FIRST = /^(?:@checked )?\(string[,)]/;
 const UNKNOWN_TYPE = /^(?:any|unknown|\*error-type\*)$/;
+const CONTROL = /[\x00-\x1f]/;
+const ESCAPABLE = /[\x00-\x1f\\{"'`]/g;
+const NAMED_ESCAPES: Readonly<Record<string, string>> = { "\n": "\\n", "\r": "\\r", "\t": "\\t" };
 const GENERATED_BODY = /  end$/;
 const SNIPPET_SPECIAL = /[\\$}]/g;
 const TYPE_FUNCTION_NODE = "LuauFunctionTypeDeclaration";
@@ -54,18 +57,6 @@ const isInTypeFunction = (node: SyntaxNode): boolean => {
   return false;
 };
 
-const quotedSlotAt = (document: SparkdownDocument, tree: Tree, offset: number): TextSlot | undefined => {
-  const string = stringPartNodeAt(tree, offset);
-  if (string?.part !== "text") return undefined;
-  const { node } = string;
-  const quote = document.read(node.from, node.from + 1);
-  const end = node.getChild(`${node.name}_end`);
-  const closed = !!end && document.read(end.from, end.to).startsWith(quote);
-  const lineEnd = offset + /^[^\r\n]*/.exec(document.read(offset, offset + LINE_READ))![0].length;
-  const to = Math.max(offset, closed ? end.from : Math.min(node.to, lineEnd));
-  return { range: document.range(node.from + 1, to), quote };
-};
-
 export const typedCompletionSiteAt = (document: SparkdownDocument, tree: Tree, offset: number): TypedCompletionSite | undefined => {
   const node = tree.resolveInner(offset, -1);
   if (!isLuauFile(document.uri) && !isCheckedLuau(node)) return undefined;
@@ -77,7 +68,10 @@ export const typedCompletionSiteAt = (document: SparkdownDocument, tree: Tree, o
   const written = OPERATOR_BEFORE.exec(upToWord);
   const operatorFrom = from - (written?.[0].length ?? 0);
   const operator = written && isMemberOperator(tree, operatorFrom) ? written : undefined;
-  const quoted = quotedSlotAt(document, tree, offset);
+  const string = stringPartNodeAt(tree, offset);
+  const text = string?.part === "text" ? quotedTextAt(string.node, offset, (start, end) => document.read(start, end)) : undefined;
+  if (string?.part === "text" && !text) return undefined;
+  const quoted = text && { open: text.open, range: document.range(text.from, text.to), hasCode: holdsCode(string!.node) };
   return {
     range: document.range(from, offset + wordRest),
     ...(operator && !quoted ? { operator: { text: operator[1] as Operator, range: document.range(operatorFrom, operatorFrom + 1) } } : {}),
@@ -99,7 +93,7 @@ const typeText = ({ type, truncated }: TypedCompletion): string | undefined => (
 const asSnippet = (text: string): string => text.replace(SNIPPET_SPECIAL, (special) => `\\${special}`);
 
 const withCall = (item: CompletionItem, { parens }: TypedCompletion, site: TypedCompletionSite): CompletionItem => {
-  if (parens === "none" || site.called || item.insertTextFormat === InsertTextFormat.Snippet) return item;
+  if (parens === "none" || site.called || site.quoted || item.insertTextFormat === InsertTextFormat.Snippet) return item;
   const name = asSnippet(item.textEdit?.newText ?? item.insertText ?? item.label);
   const text = parens === "cursorInside" ? `${name}($0)` : `${name}()$0`;
   const called = { ...item, insertTextFormat: InsertTextFormat.Snippet };
@@ -128,23 +122,38 @@ const memberKind = ({ type }: TypedCompletion) =>
 const isUncallable = ({ wrongIndexType, type }: TypedCompletion) =>
   wrongIndexType && type !== null && !FUNCTION_TYPE.test(type) && !UNKNOWN_TYPE.test(type);
 
-const textInQuotes = (entry: TypedCompletion, quote: string): string | undefined => {
-  if (entry.kind === "property") return /[\\{}\r\n]/.test(entry.name) || entry.name.includes(quote) ? undefined : entry.name;
-  return quote === "'" ? entry.name : entry.name.replace(/\{/g, "\\{");
+const isWholeLiteral = ({ kind, name }: TypedCompletion) => kind === "string" && name.startsWith('"');
+
+const valueOf = (entry: TypedCompletion): string =>
+  entry.kind === "string" ? processLuauEscapes(isWholeLiteral(entry) ? entry.name.slice(1, -1) : entry.name) : entry.name;
+
+const escaped = (character: string, quote: string): string => {
+  if (character === "{") return quote === "'" ? character : "\\{";
+  if (character < " ") return NAMED_ESCAPES[character] ?? `\\${String(character.charCodeAt(0)).padStart(3, "0")}`;
+  return character === "\\" || character === quote ? `\\${character}` : character;
 };
 
-const itemFor = (entry: TypedCompletion, site: TypedCompletionSite): CompletionItem | undefined => {
-  const { name: label, kind } = entry;
+const writtenIn = (value: string, open: string): string | undefined => {
+  if (!open.startsWith("[")) return value.replace(ESCAPABLE, (character) => escaped(character, open));
+  const close = open.replaceAll("[", "]");
+  return CONTROL.test(value) || `${value}${close}`.indexOf(close) < value.length ? undefined : value;
+};
+
+const labelOf = (entry: TypedCompletion, { quoted }: TypedCompletionSite): string | undefined => {
+  if (!quoted) return isWholeLiteral(entry) ? `"${writtenIn(valueOf(entry), '"')}"` : entry.name;
+  if (quoted.hasCode || (entry.kind !== "string" && entry.kind !== "property")) return undefined;
+  return writtenIn(valueOf(entry), quoted.open);
+};
+
+const itemFor = (label: string, entry: TypedCompletion, site: TypedCompletionSite): CompletionItem | undefined => {
+  const { kind } = entry;
   const { range, quoted, operator } = site;
   if (!label) return undefined;
   if (quoted) {
-    if (kind !== "string" && kind !== "property") return undefined;
-    const newText = textInQuotes(entry, quoted.quote);
-    if (newText === undefined) return undefined;
     return {
       label,
       kind: kind === "string" ? CompletionItemKind.Constant : CompletionItemKind.Field,
-      textEdit: { range: quoted.range, newText },
+      textEdit: { range: quoted.range, newText: label },
     };
   }
   switch (kind) {
@@ -154,8 +163,8 @@ const itemFor = (entry: TypedCompletion, site: TypedCompletionSite): CompletionI
       if (!PLAIN_NAME.test(label) || RESERVED.has(label) || (operator?.text === ":" && isUncallable(entry))) return undefined;
       return { label, kind: memberKind(entry), textEdit: { range, newText: label } };
     case "string": {
-      const plain = label.replace(/^"|"$/g, "");
-      if (operator && (!PLAIN_NAME.test(plain) || RESERVED.has(plain))) return undefined;
+      const plain = valueOf(entry);
+      if (!isWholeLiteral(entry) && (!PLAIN_NAME.test(plain) || RESERVED.has(plain))) return undefined;
       return { label, filterText: plain, kind: CompletionItemKind.Constant, textEdit: { range, newText: label } };
     }
     case "generatedFunction": {
@@ -177,11 +186,20 @@ const itemFor = (entry: TypedCompletion, site: TypedCompletionSite): CompletionI
   }
 };
 
-const isKey = ({ kind, name }: TypedCompletion) => kind === "property" || (kind === "string" && !name.startsWith('"'));
+const isKey = (entry: TypedCompletion) => entry.kind === "property" || (entry.kind === "string" && !isWholeLiteral(entry));
 
 const isRefuted = (item: CompletionItem, { context, entries }: CompletionsAt, site: TypedCompletionSite): boolean => {
   if (context === "property") return !site.operator && !site.quoted && entries.length > 0 && entries.every(isKey);
   return site.inTypeFunction && !site.operator && context !== "string" && entries.length > 0 && !RESERVED.has(item.label);
+};
+
+const byLabel = (readable: TypedCompletion[], site: TypedCompletionSite): Map<string, TypedCompletion> => {
+  const entries = new Map<string, TypedCompletion>();
+  for (const entry of readable) {
+    const label = labelOf(entry, site);
+    if (label !== undefined && (entry.kind === "property" || !entries.has(label))) entries.set(label, entry);
+  }
+  return entries;
 };
 
 const isOutsideTypeFunction = ({ kind, type }: TypedCompletion, site: TypedCompletionSite) => site.inTypeFunction && kind === "binding" && type === null;
@@ -202,13 +220,14 @@ export const withTypedCompletions = (
   site: TypedCompletionSite,
 ): CompletionItem[] | null | undefined => {
   const readable = withStringMethods(answer.entries.filter((entry) => !isOutsideTypeFunction(entry, site)));
-  const entries = new Map(readable.map((entry) => [entry.name, entry]));
+  const entries = byLabel(readable, site);
   const listed = new Set<string>();
   const joined: CompletionItem[] = [];
   const add = (item: CompletionItem, rank: Rank, order: string) => joined.push({ ...item, sortText: rank + order });
   const keyword = answer.entries.some(({ kind }) => kind === "generatedFunction") ? items?.find(({ label }) => label === "function") : undefined;
   for (const item of items ?? []) {
     const entry = entries.get(item.label);
+    if (entry && isKey(entry) && !site.operator && !site.quoted && itemFor(item.label, entry, site)) continue;
     listed.add(item.label);
     const order = `${item.sortText ?? ""}${item === keyword ? "1" : ""}`;
     if (entry) {
@@ -218,10 +237,10 @@ export const withTypedCompletions = (
       add(item, item.tags?.includes(CompletionItemTag.Deprecated) ? Rank.Deprecated : Rank.Ordinary, order);
     }
   }
-  const added = listsLibrary(items ?? [], site) ? [] : readable;
-  added.forEach((entry, index) => {
-    if (listed.has(entry.name)) return;
-    const item = itemFor(entry, site);
+  const added = listsLibrary(items ?? [], site) ? [] : [...entries];
+  added.forEach(([label, entry], index) => {
+    if (listed.has(label)) return;
+    const item = itemFor(label, entry, site);
     const order = entry.kind === "generatedFunction" ? keyword?.sortText : undefined;
     if (item) add(withEntry(item, entry, site), rankOf(entry), order ?? String((items?.length ?? 0) + index).padStart(10, "0"));
   });

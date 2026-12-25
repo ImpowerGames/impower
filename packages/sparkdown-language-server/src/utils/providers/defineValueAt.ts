@@ -50,6 +50,25 @@ export const stringPartNodeAt = (tree: Tree, offset: number): StringPartAt | und
   return enclosing && { part: CODE_IN_STRING_NODES.has(enclosing.name) ? "code" : "text", node: enclosing };
 };
 
+export interface QuotedText {
+  open: string;
+  from: number;
+  to: number;
+}
+
+const STRING_OPENER = /^(?:["'`]|\[=*\[)/;
+
+export const quotedTextAt = (node: SyntaxNode, offset: number, read: Read): QuotedText | undefined => {
+  const open = STRING_OPENER.exec(read(node.from, node.from + 256))?.[0];
+  if (!open || offset < node.from + open.length) return undefined;
+  const close = open.replaceAll("[", "]");
+  const end = node.getChild(`${node.name}_end`);
+  const closed = !!end && read(end.from, end.to).startsWith(close);
+  const from = node.from + open.length;
+  const to = closed ? end.from : offset + NAME_AFTER.exec(read(offset, offset + 256))![0].length;
+  return /[\r\n]/.test(read(from, to)) ? undefined : { open, from, to };
+};
+
 export const stringPartAt = (tree: Tree, offset: number) => stringPartNodeAt(tree, offset)?.part;
 
 export const insideString = (tree: Tree, offset: number) => stringPartAt(tree, offset) === "text";

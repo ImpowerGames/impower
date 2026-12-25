@@ -31,6 +31,7 @@ export interface TypedList {
   items: CompletionItem[];
   labels: string[];
   untyped: string[];
+  getUntyped(label: string): CompletionItem["textEdit"];
   asked: boolean;
   answer: CompletionsAtResult;
   context: string | undefined;
@@ -123,6 +124,7 @@ export async function typedDocument(marked: string, uri = SCRIPT): Promise<Typed
       items,
       labels: items.map(({ label }) => label),
       untyped: (untyped ?? []).map(({ label }) => label),
+      getUntyped: (label) => untyped?.find((found) => found.label === label)?.textEdit,
       asked: site !== undefined,
       answer,
       context: answer.status === "ok" ? answer.context : undefined,

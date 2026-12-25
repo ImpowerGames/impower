@@ -47,7 +47,7 @@ import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, type CompletionItem } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import { standardLibraryMembers } from "./standardLibraryCompletions";
-import { holdsCode, stringPartNodeAt } from "./defineValueAt";
+import { holdsCode, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 
 type Quote = '"' | "'";
 
@@ -247,16 +247,10 @@ const quotedIndexSite = (tree: Tree, offset: number, read: Read): MemberSite | n
   if (string?.part !== "text" || !node || holdsCode(node)) return null;
   const content = node.parent;
   if (content?.name !== "LuauPropertyIndexer_content") return null;
-  const quote = read(node.from, node.from + 1);
-  if (quote !== '"' && quote !== "'") return null;
+  const text = quotedTextAt(node, offset, read);
+  if (text?.open !== '"' && text?.open !== "'") return null;
   if (significantChild(content)?.from !== node.from || significantChild(content, true)?.to !== node.to) return null;
-  const end = node.getChild(`${node.name}_end`);
-  return {
-    receiver: readReceiver(tree, content.parent!.from, read),
-    operator: quote,
-    from: node.from + 1,
-    to: end && end.from < end.to && read(end.from, end.to) === quote ? end.from : offset,
-  };
+  return { receiver: readReceiver(tree, content.parent!.from, read), operator: text.open, from: text.from, to: text.to };
 };
 
 const continuesOnNextLine = (operator: SyntaxNode, offset: number, luauFile: boolean): boolean => {

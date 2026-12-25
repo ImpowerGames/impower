@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import type { CompletionItem } from "vscode-languageserver";
+import { CompletionItemKind, type CompletionItem } from "vscode-languageserver";
 import { completionsWithTypes, type TypedCompletionSite } from "../../src/utils/providers/typedCompletions";
 import { inFunction, typedDocument } from "./typedCompletionHarness";
 
@@ -112,6 +112,83 @@ describe("completion with the type checker's answer (I-596)", () => {
     const declared = 'local t: { ["end" | "ok"]: number } = {} :: any';
     expect((await listInFunction(`${declared}\nlocal x = t.@1`)).labels).toEqual(["ok"]);
     expect((await listInFunction(`${declared}\nlocal x = t["@1"]`)).labels).toEqual(["end", "ok"]);
+  });
+
+  const MOOD = `type Mood = "happy" | 'a{b}' | 'q"q' | "don't" | 'back\\\\slash' | "two\\nlines"\nlocal function setMood(m: Mood, n: number?) end\n`;
+
+  test.each([
+    ['setMood("h@1)', 'setMood("happy¦)'],
+    ['setMood("h@1, 2)', 'setMood("happy¦, 2)'],
+    ['setMood("h@1', 'setMood("happy¦'],
+    ['setMood("h@1ap, 2)', 'setMood("happy¦, 2)'],
+    ["setMood('h@1, 2)", "setMood('happy¦, 2)"],
+    ["setMood(`h@1, 2)", "setMood(`happy¦, 2)"],
+    ["setMood([[h@1, 2)", "setMood([[happy¦, 2)"],
+    ["setMood([[@1]])", "setMood([[happy¦]])"],
+    ["setMood([=[h@1ap]=], 2)", "setMood([=[happy¦]=], 2)"],
+    ['setMood("h@1ap", 2)', 'setMood("happy¦", 2)'],
+  ])("a chosen string keeps what stands around it: %s", async (typed, chosen) => {
+    expect((await listInFunction(MOOD + typed)).accept("happy")).toBe(chosen);
+  });
+
+  test.each([
+    ['setMood("@1")', ["a\\{b}", "back\\\\slash", "don't", "happy", 'q\\"q', "two\\nlines"]],
+    ["setMood('@1')", ["a{b}", "back\\\\slash", "don\\'t", "happy", 'q"q', "two\\nlines"]],
+    ["setMood(`@1`)", ["a\\{b}", "back\\\\slash", "don't", "happy", 'q"q', "two\\nlines"]],
+    ["setMood([[@1]])", ["a{b}", "back\\slash", "don't", "happy", 'q"q']],
+  ])("an allowed string is written as its quotes need: %s", async (typed, written) => {
+    expect((await listInFunction(MOOD + typed)).labels.sort()).toEqual([...written].sort());
+  });
+
+  test("a long string is not offered where it would end early", async () => {
+    const source = `type Code = "a[b[1]]" | "ends]" | "plain"\nlocal function run(code: Code) end\n`;
+    expect((await listInFunction(`${source}run([[@1]])`)).labels).toEqual(["plain"]);
+    expect((await listInFunction(`${source}run([=[@1]=])`)).labels.sort()).toEqual(["a[b[1]]", "ends]", "plain"]);
+  });
+
+  test("nothing is offered inside a long string's opening, beside code in a string or in a string of two lines", async () => {
+    for (const typed of ["setMood([@1[h]])", 'setMood("{1}h@1")', "setMood(@`h@1`)", "setMood([[h@1\nmore]])"]) {
+      expect((await listInFunction(MOOD + typed)).labels).toEqual([]);
+    }
+  });
+
+  test("a key in quotes is offered once, with its type, and is never called", async () => {
+    const source = `local t: { ["a'b"]: number, ['a"b']: number, ["a\\\\b"]: number, run: () -> () } = {} :: any\n`;
+    const single = await listInFunction(`${source}local v = t['@1']`);
+    expect(single.labels.sort()).toEqual(['a"b', "a\\'b", "a\\\\b", "run"].sort());
+    for (const name of ["a\\'b", "a\\\\b"]) expect(single.item(name)!.detail).toBe("number");
+    expect((await listInFunction(`${source}local v = t["@1"]`)).labels.sort()).toEqual(['a\\"b', "a'b", "a\\\\b", "run"].sort());
+    expect((await listInFunction(`${source}local v = t[ [[@1]] ]`)).accept("run")).toBe("local v = t[ [[run¦]] ]");
+  });
+
+  test.each([
+    ['local v = u["h@1', 'local v = u["hp¦'],
+    ['local v = u["h@1]', 'local v = u["hp¦]'],
+    ['local v = u["h@1p]', 'local v = u["hp¦]'],
+    ['local v = u["h@1p"]', 'local v = u["hp¦"]'],
+  ])("a key in quotes is written the same with types and without: %s", async (typed, chosen) => {
+    const list = await listInFunction(`local u = { hp = 1 }\n${typed}`);
+    expect(list.untyped).toEqual(["hp"]);
+    expect(list.accept("hp")).toBe(chosen);
+    expect(list.getUntyped("hp")).toEqual(list.item("hp")!.textEdit);
+  });
+
+  test.each(["{ h@1 = 1 }", "{ h@1 }"])("a table's key is shown as the key when something else has its name: %s", async (table) => {
+    const list = await listAt(
+      `store mode = "fast"\n\nfunction main()\n  local function hp() end\n  local t: { hp: number, mode: string, type: string, other: number } = ${table}\nend\n`,
+    );
+    for (const [name, type] of [["hp", "number"], ["mode", "string"], ["type", "string"], ["other", "number"]] as const) {
+      const shown = list.items.filter(({ label }) => label === name);
+      expect(shown).toHaveLength(1);
+      expect(shown[0]).toMatchObject({ kind: CompletionItemKind.Field, detail: type });
+      expect(shown[0]).not.toHaveProperty("labelDetails");
+    }
+  });
+
+  test("an allowed key that is no plain name is offered in quotes only", async () => {
+    const source = 'type Room = "hall" | "back yard" | "end"\nlocal seen: { [Room]: boolean } = ';
+    expect((await listInFunction(`${source}{ h@1 = true }`)).labels).toEqual(["hall"]);
+    expect((await listInFunction(`${source}{ ["@1"] = true }`)).labels.sort()).toEqual(["back yard", "end", "hall"]);
   });
 
   test("a type function is offered its own names and what it can read, and no name from outside", async () => {
