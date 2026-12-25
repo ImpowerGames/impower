@@ -86,11 +86,11 @@ describe("a statement whose name directly follows a complete type (I-1647)", () 
   });
 
   test.for([
-    ["a union whose operator ends a line", "store a = 1\nfunction f(): {} |\n  number\n  a = 9\n  return a\nend\nscene start\n  Value {f()}.\nend\n", ["number"]],
+    ["a union whose operator ends a line", "store a = 1\nfunction f(): {} |\n  number\n  a = 9\n  return a\nend\nscene start\n  Value {f()}.\nend\n", []],
     ["a comment before a type", body(["local v: --[[c]]T = 9", "a = v"]), ["T"]],
     ["a function type without spaces", body(["local v: ()->T = nil", "a = 9"]), ["T"]],
   ] as const)("%s keeps its type", ([, source, names], context) => {
-    expect(typeNames(source)).toEqual(names.filter((name) => name !== "number"));
+    expect(typeNames(source)).toEqual(names);
     expect(run(context, source)).toEqual({ errors: [], output: "Value 9.\n" });
   });
 });

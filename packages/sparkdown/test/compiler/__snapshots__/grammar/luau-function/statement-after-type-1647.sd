@@ -1,0 +1,38 @@
+function h()
+  local a = 1
+  local v: {}a = 9
+  local o: number?a = 9
+  local g: T<number>a = 9
+  local p: () -> ()a = 9
+  local s: "x"a = 9
+  local u: {} | {}a, o = 9, 8
+  type T<A> = {A}a = 9
+  type U = {}
+  | {}a = 9
+  type I = {}
+  & {}a = 9
+  type J = {}type K = number
+  local n: {}local m: {}function k() end
+  return a
+end
+function f(): {}
+| {}a = 9
+return {a = a}
+end
+function f2(): {}
+  | {}a = 9
+  return {a = a}
+end
+function f3(): {}a = 9
+  return {a = a}
+end
+function f4(): (number)a = 9
+  return a
+end
+store count = 0
+scene start
+  & local v: {}count = 2
+  & local w: {} | number?count = 3
+  & local y: T<number>count += 1
+  The count is {count}.
+end

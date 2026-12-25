@@ -50,6 +50,12 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     issue: 3945,
     reason: "the `...` in `x.n0<A...>(l0)` is left unread",
   },
+  {
+    input: "typecheck/TypeInfer.test.cpp/fuzzer_missing_follow_in_function_call",
+    check: "incomplete",
+    issue: 1575,
+    reason: "the unit is broken Luau, and the `:` in `userda290013136ta:(0x...` is left unread, as a method's colon with no name before a `(` is after any name",
+  },
   { input: "conformance/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "file/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "typecheck/TypeInfer.functions.test.cpp/fuzz_must_follow_in_overload_resolution", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
