@@ -30,6 +30,7 @@ import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
 import { withAmendments } from "./Variable/AmendmentOrder";
+import { rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
@@ -1022,7 +1023,7 @@ export class Story extends FlowBase {
     name: string | undefined,
   ): VariableAssignment | null {
     const declared = name
-      ? (this.variableDeclarations.get(`$override_${name}`) ??
+      ? (this.variableDeclarations.get(rootOverrideKey(name)) ??
         this.variableDeclarations.get(name))
       : undefined;
     return declared?.isDefineDeclaration &&

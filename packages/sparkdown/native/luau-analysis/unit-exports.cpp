@@ -5,6 +5,7 @@
 #include "Luau/TypePack.h"
 #include "Luau/VisitType.h"
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <unordered_map>
 #include <vector>
@@ -14,6 +15,8 @@ namespace SparkdownAnalysis {
 using namespace Luau;
 
 namespace {
+
+constexpr std::size_t kAnyArguments = std::numeric_limits<std::size_t>::max();
 
 const AstStatTypeFunction* typeFunctionOf(const TypeFun& alias) {
     auto instance = get<TypeFunctionInstanceType>(follow(alias.type));
@@ -26,24 +29,39 @@ std::optional<Binding> callableOf(const Module& owner, const AstStatTypeFunction
     return (*scope)->parent->linearSearchForBinding(function->name.value, false);
 }
 
-bool isStuck(const TypeFunctionInstanceType* instance) { return instance && instance->state == TypeFunctionInstanceState::Stuck; }
+std::optional<TypeId> stuckInstance(TypeId type) {
+    type = follow(type);
+    if (auto error = get<ErrorType>(type); error && error->synthetic) type = follow(*error->synthetic);
+    auto instance = get<TypeFunctionInstanceType>(type);
+    return instance && instance->state == TypeFunctionInstanceState::Stuck ? std::optional<TypeId>(type) : std::nullopt;
+}
 
 struct StuckInstances : TypeOnceVisitor {
     bool found = false;
+    std::vector<std::pair<TypeId, TypeId>> hidden;
     StuckInstances()
         : TypeOnceVisitor("StuckInstances", true) {}
-    bool visit(TypeId, const TypeFunctionInstanceType& instance) override {
-        found = found || isStuck(&instance);
-        return !found;
+    bool visit(TypeId type, const TypeFunctionInstanceType&) override {
+        found = found || stuckInstance(type);
+        return true;
+    }
+    bool visit(TypeId type, const ErrorType&) override {
+        if (auto instance = stuckInstance(type)) {
+            found = true;
+            hidden.emplace_back(type, *instance);
+        }
+        return true;
     }
 };
 
-bool reportedAt(const TypeFun& alias) {
-    if (isStuck(get<TypeFunctionInstanceType>(follow(alias.type)))) return true;
-    if (!alias.typeParams.empty() || !alias.typePackParams.empty()) return false;
-    StuckInstances instances;
-    instances.traverse(alias.type);
-    return instances.found;
+std::size_t argumentsThatRepeat(const TypeFun& alias, bool holdsStuckInstance) {
+    if (stuckInstance(alias.type)) return kAnyArguments;
+    if (alias.typeParams.empty() && alias.typePackParams.empty()) return holdsStuckInstance ? kAnyArguments : 0;
+    for (std::size_t i = 0; i < alias.typeParams.size(); ++i) {
+        const auto& parameter = alias.typeParams[i];
+        if (follow(parameter.ty) == follow(alias.type)) return parameter.defaultValue && stuckInstance(*parameter.defaultValue) ? i + 1 : 0;
+    }
+    return 0;
 }
 
 struct AliasReferences : AstVisitor {
@@ -64,7 +82,7 @@ struct AliasReferences : AstVisitor {
         if (alias == aliases.end()) return true;
         ScopePtr scope = findScopeAtPosition(module, node->location.begin);
         auto resolved = scope ? scope->lookupType(node->name.value) : std::nullopt;
-        if (resolved && resolved->type == alias->second.type) found.emplace_back(node->location, alias->second.reported);
+        if (resolved && resolved->type == alias->second.type) found.emplace_back(node->location, node->parameters.size < alias->second.repeatsBelow);
         return true;
     }
 };
@@ -346,13 +364,15 @@ AliasInstances UnitExports::installTypes(const ScopePtr& scope) const {
     AliasInstances aliases;
     TypeArena* arena = scope->returnType->owningArena;
     for (const auto& [name, alias] : types) {
+        auto repeats = repeatsBelow.find(name);
+        std::size_t below = repeats == repeatsBelow.end() ? 0 : repeats->second;
         TypeFun installed = alias;
         if (auto instance = get<TypeFunctionInstanceType>(follow(alias.type))) {
             installed.type = arena->addType(TypeFunctionInstanceType(*instance));
             const AstStatTypeFunction* function = instance->userFuncData.definition;
-            if (!function || name != function->name.value) aliases.emplace(name, AliasInstance{installed.type, reported.count(name) != 0});
-        } else if (reported.count(name)) {
-            aliases.emplace(name, AliasInstance{installed.type, true});
+            if (!function || name != function->name.value) aliases.emplace(name, AliasInstance{installed.type, below});
+        } else if (below) {
+            aliases.emplace(name, AliasInstance{installed.type, below});
         }
         scope->privateTypeBindings[name] = std::move(installed);
     }
@@ -395,7 +415,15 @@ std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr&
     for (const auto* bindings : {&scope->exportedTypeBindings, &scope->privateTypeBindings})
         for (const auto& [name, alias] : *bindings) {
             if (exports->types.count(name)) continue;
-            if (reportedAt(alias)) exports->reported.insert(name);
+            StuckInstances instances;
+            instances.traverse(alias.type);
+            bool holdsStuckInstance = instances.found;
+            for (const auto& parameter : alias.typeParams)
+                if (parameter.defaultValue) instances.traverse(*parameter.defaultValue);
+            for (const auto& parameter : alias.typePackParams)
+                if (parameter.defaultValue) instances.traverse(*parameter.defaultValue);
+            for (const auto& [error, instance] : instances.hidden) clones.seenTypes.emplace(error, clone(instance, exports->arena, clones));
+            if (std::size_t below = argumentsThatRepeat(alias, holdsStuckInstance)) exports->repeatsBelow.emplace(name, below);
             TypeFun copy = clone(alias, exports->arena, clones);
             persist(copy.type);
             for (const GenericTypeDefinition& parameter : copy.typeParams) {

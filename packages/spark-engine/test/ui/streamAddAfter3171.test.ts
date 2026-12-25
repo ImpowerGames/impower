@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Game } from "../../src/game/core/classes/Game";
 import type { Instructions } from "../../src/game/core/types/Instructions";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
@@ -216,7 +217,7 @@ describe("a stream template with `#add=after` (I-3171)", () => {
       await tick(h, 50);
     }
     const kept = mountOf(h).entries[0];
-    const roots = ui(h).collectNodes(kept.group);
+    const roots = collectNodes(kept.group);
     expect(roots.every((root: any) => lastSent(h, root.id, "attributes", "data-carried") === "")).toBe(true);
   });
 
@@ -239,7 +240,7 @@ describe("a stream template with `#add=after` (I-3171)", () => {
         "could try picking it",
       ]);
       const children = (mountOf(h).element.children as any[]).map((child) => child.id);
-      const order = mountOf(h).entries.map((view: any) => children.indexOf(ui(h).collectNodes(view.group)[0].id));
+      const order = mountOf(h).entries.map((view: any) => children.indexOf(collectNodes(view.group)[0]!.id));
       expect(order).toEqual([...order].sort((a: number, b: number) => a - b));
     },
   );
@@ -526,7 +527,7 @@ const liveWrites = (h: Harness, text: string) =>
 const rootIdsOf = (h: Harness, text: string): string[] => {
   const all = h.game.module.ui.streams.entries("phone");
   return mountOf(h).entries.flatMap((view: any, index: number) =>
-    all[index] && textOf(all[index]) === text ? ui(h).collectNodes(view.group).map((root: any) => root.id) : [],
+    all[index] && textOf(all[index]) === text ? collectNodes(view.group).map((root: any) => root.id) : [],
   );
 };
 
@@ -865,7 +866,7 @@ end
     const mount = ui(h).casts._mounted.get("stage/0")?.[0];
     const ids: string[] = [...mount.views.values()].flatMap((view: any) =>
       ui(h)
-        .entryTargets(ui(h).collectNodes(view.group), "dialogue")
+        .entryTargets(collectNodes(view.group), "dialogue")
         .map((el: any) => el.id),
     );
     expect(ids.length).toBeGreaterThan(0);
@@ -1204,7 +1205,7 @@ SAM [send]: Got it. >
     expect(destroyed(h, old[0]!)).toBe(false);
     expect(destroyed(h, kept[0]!)).toBe(false);
     expect(bubblePresence(h)).toEqual([]);
-    const latest = ui(h).collectNodes(mountOf(h).entries.at(-1).group)[0].id;
+    const latest = collectNodes(mountOf(h).entries.at(-1).group)[0]!.id;
     expect(lastSent(h, latest, "attributes", "data-latest")).toBe("");
     expect(lastSent(h, kept[0]!, "attributes", "data-latest")).toBe(null);
     expect(carried(h)).toEqual([]);

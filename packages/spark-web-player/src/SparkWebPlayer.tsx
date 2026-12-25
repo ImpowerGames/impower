@@ -1,3 +1,4 @@
+import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   GamePlayerController as GamePlayerControllerType,
@@ -5,7 +6,10 @@ import type {
   PlayerBarView,
 } from "./GamePlayerController";
 import ConsoleDrawer from "./components/PlayerConsole/ConsoleDrawer";
-import PlayerBar from "./components/PlayerBar/PlayerBar";
+import PlayerBar, {
+  type PlayerBarProps,
+} from "./components/PlayerBar/PlayerBar";
+import type { PreviewSettingsControl } from "./components/PlayerBar/PreviewSettingsMenu";
 import { requestReplayBeat } from "./components/PlayerBar/replayBeat";
 import {
   initialPlayerBarState,
@@ -30,6 +34,33 @@ export type SparkWebPlayerProps = Partial<typeof propDefaults>;
 const flag = (v: unknown): boolean =>
   v !== false && v !== "false" && v != null;
 
+type ControllerRef = RefObject<GamePlayerControllerType>;
+
+const barCommands = (controller: ControllerRef): Partial<PlayerBarProps> => ({
+  onRun: () => void controller.current?.run(),
+  onStop: () => void controller.current?.stop(),
+  onRestart: () => void controller.current?.restart(),
+  onReplayBeat: requestReplayBeat,
+  onSkip: (direction) => void controller.current?.skipBeat(direction),
+  onPause: () => void controller.current?.pauseGame(),
+  onResume: () => void controller.current?.resumeGame(),
+  onStep: (traversal) => void controller.current?.stepGame(traversal),
+  onToggleFullscreen: () => controller.current?.toggleFullscreen(),
+});
+
+const previewSettingsControl = (
+  values: PlayerBarView["previewSettings"],
+  menuHost: RefObject<HTMLElement>,
+  controller: ControllerRef,
+): PreviewSettingsControl | undefined =>
+  values && {
+    values,
+    menuHost,
+    onOpenMenu: () => controller.current?.closeSaves(),
+    onChange: (change) => controller.current?.changePreviewSetting(change),
+    onOpenSettings: () => controller.current?.openPreviewSettings(),
+  };
+
 export default function SparkWebPlayer({
   toolbar,
   runButton,
@@ -53,6 +84,7 @@ export default function SparkWebPlayer({
   const savesButtonRef = useRef<HTMLDivElement>(null);
   const savesMenuRef = useRef<HTMLDivElement>(null);
   const saveNoteRef = useRef<HTMLDivElement>(null);
+  const previewSettingsMenuRef = useRef<HTMLDivElement>(null);
 
   const controllerRef = useRef<GamePlayerControllerType | null>(null);
   const [inspectorPreview, setInspectorPreview] = useState<InspectorPreview | null>(null);
@@ -145,6 +177,9 @@ export default function SparkWebPlayer({
           />
         ) : null}
         {strip ? <div id="saves-menu" ref={savesMenuRef} /> : null}
+        {strip ? (
+          <div id="preview-settings-menu" ref={previewSettingsMenuRef} />
+        ) : null}
         {flag(consoleDrawer) && !flag(hostDisplay) ? <ConsoleDrawer /> : null}
       </div>
       {strip ? (
@@ -165,18 +200,13 @@ export default function SparkWebPlayer({
           routeButtonRef={routeButtonRef}
           savesButtonRef={savesButtonRef}
           runRefusal={bar.view.runRefusal}
-          previewAudio={bar.view.previewAudio}
-          onPreviewAudio={(source, enabled) => controllerRef.current?.changePreviewAudio(source, enabled)}
+          previewSettings={previewSettingsControl(
+            bar.view.previewSettings,
+            previewSettingsMenuRef,
+            controllerRef,
+          )}
           replayShortcut={replayShortcut || undefined}
-          onRun={() => void controllerRef.current?.run()}
-          onStop={() => void controllerRef.current?.stop()}
-          onRestart={() => void controllerRef.current?.restart()}
-          onReplayBeat={requestReplayBeat}
-          onSkip={(direction) => void controllerRef.current?.skipBeat(direction)}
-          onPause={() => void controllerRef.current?.pauseGame()}
-          onResume={() => void controllerRef.current?.resumeGame()}
-          onStep={(traversal) => void controllerRef.current?.stepGame(traversal)}
-          onToggleFullscreen={() => controllerRef.current?.toggleFullscreen()}
+          {...barCommands(controllerRef)}
         />
       ) : null}
       {strip ? <div id="route-list" ref={routeListRef} hidden /> : null}

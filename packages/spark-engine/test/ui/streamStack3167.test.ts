@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
@@ -51,7 +52,7 @@ const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
 
 const mountOf = (h: Harness): any => (h.game.module.ui.streams as any)._mounted.get("phone/0")?.[0];
 
-const rootsOf = (h: Harness, view: any): any[] => (h.game.module.ui as any).collectNodes(view.group);
+const rootsOf = (view: any): any[] => collectNodes(view.group);
 
 const lastSent = (h: Harness, id: string, field: "style" | "attributes", key: string) => {
   let value: unknown;
@@ -78,7 +79,7 @@ const sentAnywhere = (h: Harness, field: "style" | "attributes", key: string) =>
 
 const said = (h: Harness, root: any): string => {
   const entries = h.game.module.ui.streams.entries("phone");
-  const view = mountOf(h).entries.findIndex((v: any) => rootsOf(h, v).includes(root));
+  const view = mountOf(h).entries.findIndex((v: any) => rootsOf(v).includes(root));
   return (entries[view]?.text["dialogue"] ?? []).map((event) => event.text).join("");
 };
 
@@ -89,7 +90,7 @@ interface Placed {
 }
 
 const entryRoots = (h: Harness): any[] =>
-  mountOf(h).entries.flatMap((view: any) => rootsOf(h, view));
+  mountOf(h).entries.flatMap((view: any) => rootsOf(view));
 
 const inDocument = (h: Harness): Placed[] =>
   (mountOf(h).element.children as any[])
