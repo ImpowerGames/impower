@@ -63,11 +63,13 @@ describe("names that stay known", () => {
   });
 });
 
-test("another file's local function is unknown, whether a script or a module declares it", async () => {
-  const text = "function b()\n  f()\n  g()\n  h()\nend\n";
-  const others = {
-    [OTHER_URI]: "function a()\n  local function f() end\nend\n",
-    [LUAU_URI]: "local function g() end\nconst function h() end\n",
-  };
-  expect(await typeWarnings(text, others)).toEqual([unknown(1, 2, "f"), unknown(2, 2, "g"), unknown(3, 2, "h")]);
+test("another script's local function is unknown", async () => {
+  const others = { [OTHER_URI]: "function a()\n  local function f() end\nend\n" };
+  expect(await typeWarnings("function b()\n  f()\nend\n", others)).toEqual([unknown(1, 2, "f")]);
+});
+
+test("a module the script runs gives it its global functions, not its local or constant ones", async () => {
+  const text = 'run "tools.luau"\nfunction b()\n  k()\n  g()\n  h()\nend\n';
+  const others = { [LUAU_URI]: "function k() end\nlocal function g() end\nconst function h() end\n" };
+  expect(await typeWarnings(text, others)).toEqual([unknown(3, 2, "g"), unknown(4, 2, "h")]);
 });
