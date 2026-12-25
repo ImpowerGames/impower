@@ -884,7 +884,7 @@ export class GamePlayerController {
     return relativeScriptPath(path, this._options?.workspace);
   }
 
-  protected updateLaunchStateIcon() {
+  protected updateLaunchState() {
     if (this._disposed) {
       return;
     }
@@ -2448,7 +2448,7 @@ export class GamePlayerController {
     message: EnableGameDebugMessage.Request,
   ) => {
     const debugging = await this.setDebugging(true);
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return debugging
       ? EnableGameDebugMessage.type.response(message.id, {})
       : EnableGameDebugMessage.type.error(message.id, {
@@ -2461,7 +2461,7 @@ export class GamePlayerController {
     message: DisableGameDebugMessage.Request,
   ) => {
     const stopped = await this.setDebugging(false);
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return stopped
       ? DisableGameDebugMessage.type.response(message.id, {})
       : DisableGameDebugMessage.type.error(message.id, {
@@ -2476,7 +2476,7 @@ export class GamePlayerController {
     }
     markPlayStarted();
     const { started: success, refusal } = await this.startPlay();
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return success
       ? StartGameMessage.type.response(message.id, { success })
       : StartGameMessage.type.error(message.id, {
@@ -3004,7 +3004,7 @@ export class GamePlayerController {
     if (!told && !wasPaused) {
       app?.unpause();
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return told
       ? PauseGameMessage.type.response(message.id, { run })
       : PauseGameMessage.type.error(message.id, {
@@ -3022,7 +3022,7 @@ export class GamePlayerController {
     if (!told && wasPaused) {
       app?.pause();
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return told
       ? UnpauseGameMessage.type.response(message.id, {})
       : UnpauseGameMessage.type.error(message.id, {
@@ -3072,7 +3072,7 @@ export class GamePlayerController {
     }
     if (answer?.held && this._workerPlay === play) {
       this.controlledApp?.pause();
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
     if (answer) {
       return type.response(message.id, { ...answer, run });
@@ -3119,7 +3119,7 @@ export class GamePlayerController {
     const wasPaused = app?.paused;
     app?.unpause();
     if (this.startPending(this._workerPlay)) {
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
       return ContinueGameMessage.type.response(message.id, { done: false, run });
     }
     let answer: { done: boolean } | undefined;
@@ -3134,7 +3134,7 @@ export class GamePlayerController {
       if (!answer && wasPaused) {
         app?.pause();
       }
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
     if (answer) {
       return ContinueGameMessage.type.response(message.id, { ...answer, run });
@@ -3340,7 +3340,7 @@ export class GamePlayerController {
         }
       }
       void this._saves.programChanged();
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     },
     true,
   );
@@ -3604,7 +3604,7 @@ export class GamePlayerController {
       if (built.compiled) {
         app.start();
       }
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
       this.renderSaves();
       return built.compiled === true;
     } catch (e) {
@@ -3661,7 +3661,7 @@ export class GamePlayerController {
   async destroyGameAndApp() {
     await this.releaseGames();
     if (this._mounted) {
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
   }
 
@@ -3750,7 +3750,7 @@ export class GamePlayerController {
       app.unpause();
       void this.tellWorkerPlay(UnpauseGameMessage.type, {});
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     this.setEndingStatus(ending);
     sendProtocolMessage(
       GameEndedMessage.type.notification({ ...ending, run: play.run }),
@@ -3764,7 +3764,7 @@ export class GamePlayerController {
       return;
     }
     play.ended = undefined;
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     this.setEndingStatus(null);
   }
 
