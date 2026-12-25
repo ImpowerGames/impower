@@ -191,7 +191,9 @@ export class GameFrame {
         return;
       }
       drag.moved = true;
-      this._options.onChooseLock(null);
+      if (this._lock) {
+        this._options.onChooseLock(null);
+      }
     }
     const maxHeight = window.innerHeight - toolbar.offsetHeight;
     const dragged = Math.max(

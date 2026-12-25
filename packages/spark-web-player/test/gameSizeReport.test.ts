@@ -260,7 +260,7 @@ const stubAudio = () =>
     },
   );
 
-const lock = async (host: HTMLElement, aspectRatio: "16:9" | "9:16") => {
+const lock = async (host: HTMLElement, aspectRatio: "auto" | "16:9" | "9:16") => {
   const request = ResizeGameMessage.type.request({ aspectRatio });
   const answered = new Promise<void>((resolve) => {
     host.addEventListener(MessageProtocol.event, (event) => {
@@ -329,6 +329,25 @@ it("releases a lock once for a vertical drag and tells the host", async () => {
     press("pointerdown", 100, 360);
     press("pointerup", 100, 360);
     expect(changes).toEqual([null]);
+  } finally {
+    controller.dispose();
+    host.remove();
+  }
+});
+
+it("tells the host of no lock change for a drag while the host holds the lock off", async () => {
+  const { host, toolbar, reports, controller } = mount();
+  try {
+    stubAudio();
+    await lock(host, "16:9");
+    await lock(host, "auto");
+    const changes = lockChanges(host);
+    const press = presser(toolbar);
+    press("pointerdown", 100, 600);
+    press("pointermove", 100, 343);
+    press("pointerup", 100, 343);
+    expect(reports.at(-1)).toMatchObject({ height: 343, fit: "height" });
+    expect(changes).toEqual([]);
   } finally {
     controller.dispose();
     host.remove();
