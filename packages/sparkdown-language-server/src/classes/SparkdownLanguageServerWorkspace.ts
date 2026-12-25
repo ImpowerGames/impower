@@ -13,11 +13,19 @@ import {
 } from "@impower/sparkdown/src/compiler/documents";
 import {
   CheckedTypesMessage,
+  CompletionsAtMessage,
   ReadAnalysisArtifactMessage,
   TypeAtMessage,
   type CheckedTypesParams,
 } from "@impower/sparkdown/src/typecheck/typecheckMessages";
-import type { TypeAtResult, TypeQueryResult, TypeQueryTarget } from "@impower/sparkdown/src/typecheck/typeQueries";
+import {
+  COMPLETION_WAIT_MS,
+  type CompletionsAtResult,
+  type TypeAtResult,
+  type TypeQueryResult,
+  type TypeQueryTarget,
+} from "@impower/sparkdown/src/typecheck/typeQueries";
+import { withinLimit } from "@impower/sparkdown/src/typecheck/withinLimit";
 import { FAST_TIER_ORIGIN } from "@impower/sparkdown/src/compiler/types";
 import type { MarkupContent, Position, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
@@ -204,10 +212,20 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     );
   }
 
+  async completionsAt(uri: string, position: Position, { maxLength }: { maxLength?: number } = {}): Promise<CompletionsAtResult> {
+    const answer = this.askTypes(uri, (target) =>
+      this._compilerChannelConnection.sendRequest(CompletionsAtMessage, { ...target, position, maxLength }),
+    );
+    return (await withinLimit(answer, COMPLETION_WAIT_MS)) ?? { status: "outdated" };
+  }
+
   protected async askTypes<T extends object>(
     uri: string,
     ask: (target: TypeQueryTarget) => Promise<TypeQueryResult<T>>,
   ): Promise<TypeQueryResult<T>> {
+    if (!this._documentVersions.has(uri)) {
+      return { status: "outdated" };
+    }
     const program = (await this.currentProgram(uri)) ?? this.luauDocumentDiagnostics.get(uri)?.program;
     const version = this._documentVersions.get(uri);
     if (!program || version === undefined || program.scripts?.[uri] !== version) {

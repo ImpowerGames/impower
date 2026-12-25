@@ -7,17 +7,35 @@ import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLan
 export class LoopbackConnection extends MessageConnection {
   peer?: LoopbackConnection;
   protected _listeners = new Set<(e: MessageEvent) => void>();
+  private _held?: (() => void)[];
 
   constructor() {
     super((message) => {
       const copy = structuredClone(message);
       const peer = this.peer;
-      setTimeout(() => {
+      const deliver = () => {
         for (const listener of [...(peer?._listeners ?? [])]) {
           listener({ data: copy } as MessageEvent);
         }
-      }, 0);
+      };
+      if (this._held) {
+        this._held.push(deliver);
+      } else {
+        setTimeout(deliver, 0);
+      }
     });
+  }
+
+  hold() {
+    this._held ??= [];
+  }
+
+  release() {
+    const held = this._held ?? [];
+    this._held = undefined;
+    for (const deliver of held) {
+      deliver();
+    }
   }
 
   override addEventListener(_event: "message", listener: (e: MessageEvent) => void) {
