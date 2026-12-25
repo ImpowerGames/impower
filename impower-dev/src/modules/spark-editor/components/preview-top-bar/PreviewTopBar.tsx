@@ -46,6 +46,7 @@ import type WorkspaceWindow from "../../workspace/WorkspaceWindow";
 import { AspectRatioSettings } from "../preview-bar";
 import { SavesMenuButton } from "../preview-saves";
 import workspaceShortcuts from "../../workspace/shortcuts/WorkspaceShortcuts";
+import { Fragment } from "preact";
 import { useRef } from "preact/hooks";
 import { ControlButton } from "./ControlButton";
 import { LoadingRing } from "./LoadingRing";
@@ -141,25 +142,18 @@ export const PREVIEW_TOGGLES: Record<
   },
 };
 
-export const QUICK_TOGGLES: Record<PreviewMode, PreviewToggleKey[]> = {
+export const QUICK_TOGGLES: Record<PreviewMode, PreviewToggleKey[][]> = {
   game: [
-    "previewFollowsCursor",
-    "previewAutoPlayBeats",
-    "previewPlayAudio",
-    "previewPlayInspectorAudio",
-    "previewIdleAnimations",
-    "previewTypingPauses",
+    ["previewFollowsCursor", "previewAutoPlayBeats"],
+    ["previewPlayAudio", "previewPlayInspectorAudio"],
+    ["previewIdleAnimations", "previewTypingPauses"],
   ],
   textstream: [
-    "previewFollowsCursor",
-    "previewAutoPlayBeats",
-    "previewPlayAudio",
-    "previewPlayInspectorAudio",
+    ["previewFollowsCursor", "previewAutoPlayBeats"],
+    ["previewPlayAudio", "previewPlayInspectorAudio"],
   ],
   screenplay: [
-    "previewScreenplaySync",
-    "screenplayPaper",
-    "screenplayPaperTexture",
+    ["previewScreenplaySync", "screenplayPaper", "screenplayPaperTexture"],
   ],
 };
 
@@ -354,36 +348,41 @@ function SettingsMenu({ mode, allowSynth }: { mode: PreviewMode; allowSynth: boo
             requestDefinitionPreview(synth);
           }}>Edit Synth</DropdownItem>
         ) : null}
-        {QUICK_TOGGLES[mode].map((key) => {
-          const { name, detail } = PREVIEW_TOGGLES[key];
-          const locked = lockedPreviewSwitch(preferences, reducedMotion, key);
-          const checked = locked ?? isToggleOn(preferences, key);
-          return (
-            <DropdownCheckboxItem
-              key={key}
-              checked={checked}
-              disabled={locked != null}
-              onCheckedChange={(next) =>
-                key === "screenplayPaper"
-                  ? setPreference(key, next ? "theme" : "paper")
-                  : setPreference(key, next)
-              }
-              onSelect={(e) => e.preventDefault()}
-              inset="narrow"
-              class="group min-h-14 items-center gap-3 py-2"
-            >
-              <CheckIcon class="text-accent invisible group-aria-checked:visible" />
-              <span class="flex min-w-0 flex-1 flex-col whitespace-normal">
-                <strong class="text-sm/[1.4] font-semibold group-aria-checked:text-accent">
-                  {name}
-                </strong>
-                <small class="text-[11px]/[1.5] text-muted group-aria-checked:font-semibold">
-                  {detail}
-                </small>
-              </span>
-            </DropdownCheckboxItem>
-          );
-        })}
+        {QUICK_TOGGLES[mode].map((section, index) => (
+          <Fragment key={index}>
+            {index > 0 ? <DropdownSeparator /> : null}
+            {section.map((key) => {
+              const { name, detail } = PREVIEW_TOGGLES[key];
+              const locked = lockedPreviewSwitch(preferences, reducedMotion, key);
+              const checked = locked ?? isToggleOn(preferences, key);
+              return (
+                <DropdownCheckboxItem
+                  key={key}
+                  checked={checked}
+                  disabled={locked != null}
+                  onCheckedChange={(next) =>
+                    key === "screenplayPaper"
+                      ? setPreference(key, next ? "theme" : "paper")
+                      : setPreference(key, next)
+                  }
+                  onSelect={(e) => e.preventDefault()}
+                  inset="narrow"
+                  class="group min-h-14 items-center gap-3 py-2"
+                >
+                  <CheckIcon class="text-accent invisible group-aria-checked:visible" />
+                  <span class="flex min-w-0 flex-1 flex-col whitespace-normal">
+                    <strong class="text-sm/[1.4] font-semibold group-aria-checked:text-accent">
+                      {name}
+                    </strong>
+                    <small class="text-[11px]/[1.5] text-muted group-aria-checked:font-semibold">
+                      {detail}
+                    </small>
+                  </span>
+                </DropdownCheckboxItem>
+              );
+            })}
+          </Fragment>
+        ))}
         {playsGame(mode) ? <ColorSchemeSettings /> : null}
         {phone ? <AspectRatioSettings mode={mode} inset="narrow" itemClass={RADIO_ROW_LIKE_CHECKBOX_ROW} /> : null}
         <DropdownItem

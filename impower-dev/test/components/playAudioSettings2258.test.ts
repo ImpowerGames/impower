@@ -101,6 +101,15 @@ const menuItems = (menu: HTMLElement) =>
     }),
   );
 
+const menuOutline = (menu: HTMLElement) =>
+  Array.from(
+    menu.querySelectorAll('[role="menuitemcheckbox"], [role="separator"], [role="group"]'),
+  ).map((part) =>
+    part.getAttribute("role") === "separator"
+      ? DIVIDER
+      : (part.getAttribute("aria-label") ?? part.querySelector("strong")?.textContent),
+  );
+
 const menuItem = (menu: HTMLElement, name: string) =>
   menuItems(menu).find((item) => item.name === name)!;
 
@@ -161,20 +170,29 @@ const AUDIO_ROWS = [
   ["previewPlayInspectorAudio", "Play inspector audio"],
 ] as const;
 
+const DIVIDER = "divider";
+
 const MENU_ROWS = {
   game: [
     "Game preview follows cursor",
     "Auto-play beats",
+    DIVIDER,
     "Play beat audio",
     "Play inspector audio",
+    DIVIDER,
     "Show idle animations",
     "Color typing pauses",
+    DIVIDER,
+    "Device color scheme",
   ],
   textstream: [
     "Game preview follows cursor",
     "Auto-play beats",
+    DIVIDER,
     "Play beat audio",
     "Play inspector audio",
+    DIVIDER,
+    "Device color scheme",
   ],
   screenplay: [
     "Sync screenplay and editor scroll position",
@@ -218,13 +236,13 @@ describe("the Play audio preference (#2258)", () => {
   );
 
   it.each(MODES.flatMap((mode) => [false, true].map((running) => ({ mode, running }))))(
-    "lists the $mode Preview settings rows in order with running $running",
+    "lists the $mode Preview settings rows and dividers in order with running $running",
     async ({ mode, running }) => {
       workspaceSettings.setPreference("previewMode", mode);
       setRunning(running);
       const menu = await openSettingsMenu();
       expect(host!.querySelector(`[aria-label="${running ? "Stop" : "Play From Here"}"]`)).not.toBeNull();
-      expect(menuItems(menu).map((item) => item.name)).toEqual(MENU_ROWS[mode]);
+      expect(menuOutline(menu)).toEqual(MENU_ROWS[mode]);
     },
   );
 
