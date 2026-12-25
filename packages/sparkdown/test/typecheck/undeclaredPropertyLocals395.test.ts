@@ -215,6 +215,8 @@ describe("a value that can be one of several kinds", { timeout: LIMIT }, () => {
     expect(await kinds(...make, "print(make().zzqx)")).toEqual([missing("zzqx", "item")]);
     const pick = ["local function pick()", "  if key then return new item.sword() end", "  local function other() return new tool() end", "  return new item.axe()", "end"];
     expect(await kinds(...pick, "print(pick().edge, pick().rune, pick().weight)")).toEqual([missing("weight", "sword")]);
+    const wider = ["local function pick()", "  if key then return new item() end", "  return new item.axe()", "end"];
+    expect(await kinds(...wider, "local made = pick()", "print(made.edge, made.weight)")).toEqual([missing("weight", "item")]);
     expect(await kinds("local function pick() return if key then item.sword else item.axe end", "print(pick().edge, pick().rune)")).toEqual([]);
   });
 
