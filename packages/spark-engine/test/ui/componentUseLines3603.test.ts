@@ -90,6 +90,36 @@ layout phone {
     expect(variantLayoutKinds(h.game.program.sparkle, "phone", "send")).toEqual([]);
   });
 
+  test.each([
+    ["`spoken` takes a line beside a plain element of its kind", "spoken", ["hello", "hello"]],
+    ["a component around it takes the line too", "message", ["hello", "hello"]],
+    ["a class on the use gives the line to the plain element alone", "spoken.big", ["hello"]],
+    ["a class in the body does too", "marked", ["hello"]],
+  ])("the component's name is not a class the author wrote: %s", async (_, use, drawn) => {
+    const source = story(
+      `${PLAIN}
+component message {
+  spoken
+}
+
+component marked {
+  dialogue.marked { text }
+}
+
+layout phone {
+  dialogue { text }
+  ${use}
+  action { text }
+}
+`,
+      `[[open phone]]
+       MIA: hello
+       She waits.`,
+    );
+    const { play } = await everyWay(source, "hello", "She waits.", (h) => drawnElements(h)("dialogue"));
+    expect(play).toEqual(drawn);
+  });
+
   test("each speaker's line goes to the use that names them", async () => {
     const source = story(
       `${PLAIN}

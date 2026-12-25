@@ -6,6 +6,7 @@ import {
   limitsLine,
   clearMarkOf,
   componentBody,
+  writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ComponentNode, ScreenNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
@@ -31,6 +32,7 @@ export type ContentKind = "text" | "image";
 
 export interface ElementPlace {
   name?: string;
+  written?: string;
   path?: string;
   pass?: string;
   certain: boolean;
@@ -362,6 +364,7 @@ export class LayoutCatalog {
       return [
         {
           name: [node.tag, ...node.classes].join(" "),
+          written: writtenName(node),
           ...(base === undefined ? {} : { path: `${base}${here}` }),
           certain,
           children: inside(certain),
@@ -607,7 +610,7 @@ export class LayoutCatalog {
   ): { places: ElementPlace[]; certain: boolean } {
     const name = target.split("#")[0]!;
     const matches = this.placesNamed(name, open);
-    const named = matches.filter((place) => place.name === name);
+    const named = matches.filter((place) => place.name === name || place.written === name);
     return {
       places:
         named.length > 0

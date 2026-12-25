@@ -4,6 +4,7 @@ import type { BodyNode, ElementNode, PropValue } from "../types/sparkleTypes";
 import { controlFlowBodies, foldLayoutTree, walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
 import { chooseTemplate, elementNames, type TemplateLabelOf } from "./layoutStreams";
 import { isTemplated } from "./layoutTree";
+import { writtenName } from "./outerElements";
 
 export type Sparkle = SparkProgram["sparkle"];
 
@@ -66,7 +67,7 @@ export function showsLine(
 }
 
 const namedExactly = (element: LayoutTreeElement, kind: string): boolean =>
-  !element.template && element.node.tag === kind && (element.node.classes ?? []).length === 0;
+  !element.template && writtenName(element.node) === kind;
 
 function exactReceivers(
   sparkle: Sparkle | undefined,

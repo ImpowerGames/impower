@@ -140,15 +140,30 @@ const propsWith = (own: ElementNode["props"], use: ElementNode["props"]): Elemen
     ...Object.entries(use).map(([name, prop]) => [name, propFromCaller(prop)] as const),
   ]);
 
+const componentNames = new WeakMap<ElementNode, ReadonlySet<string>>();
+
+const writtenClasses = (node: ElementNode): string[] => {
+  const given = componentNames.get(node);
+  return given ? node.classes.filter((name) => !given.has(name)) : node.classes;
+};
+
+export const writtenName = (node: ElementNode): string => [node.tag, ...writtenClasses(node)].join(" ");
+
 function dressedBody(component: ComponentNode, use?: ElementNode): BodyNode[] {
   const applies = use !== undefined && shownAtOnce(component.children) === 1;
   const events = applies ? use.events.map(eventFromCaller) : [];
-  return dressed(component.children, (node) => ({
-    ...node,
-    classes: [...new Set([...node.classes, component.name, ...(use?.classes ?? [])])],
-    props: applies ? propsWith(node.props, use.props) : node.props,
-    events: [...node.events, ...events],
-  }));
+  const given = [component.name, ...((use && componentNames.get(use)) ?? [])];
+  return dressed(component.children, (node) => {
+    const written = [...node.classes, ...(use ? writtenClasses(use) : [])];
+    const element = {
+      ...node,
+      classes: [...new Set([...node.classes, component.name, ...(use?.classes ?? [])])],
+      props: applies ? propsWith(node.props, use.props) : node.props,
+      events: [...node.events, ...events],
+    };
+    componentNames.set(element, new Set(given.filter((name) => !written.includes(name))));
+    return element;
+  });
 }
 
 const namedBodies = new WeakMap<ComponentNode, BodyNode[]>();

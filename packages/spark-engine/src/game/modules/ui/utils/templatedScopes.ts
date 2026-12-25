@@ -14,6 +14,7 @@ import {
   type StreamPropName,
   type LayoutTreePath,
   type TemplateLabel,
+  writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Binding,
@@ -348,12 +349,8 @@ export class TemplatedScopes {
     node: IfNode | MatchNode | ForNode,
     mounted: () => number | undefined,
   ): number | undefined {
-    const { regions, everyRegion } = templatedPaths(this._reads.sparkle(), layout);
-    const standing = regions.has(node) ? undefined : mounted();
-    if (standing !== undefined) {
-      return standing;
-    }
-    const paths = everyRegion.get(node);
+    const { regions } = templatedPaths(this._reads.sparkle(), layout);
+    const paths = regions.get(node);
     if (!paths || !this.moved(layout)) {
       return mounted();
     }
@@ -710,6 +707,7 @@ export class TemplatedScopes {
       return [
         {
           name: [node.tag, ...node.classes].join(" "),
+          written: writtenName(node),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,
           certain: true,

@@ -133,7 +133,8 @@ layout sheet {
 
 The element a component's body is made of is its **outer element**: the `box`
 in the `card` above. It carries the component's name as a class, so
-`style.card` styles every card and the body doesn't repeat the name.
+`style.card` styles every card and the body doesn't repeat the name. The name
+doesn't change which lines the element takes.
 
 Classes, `#props` and `@events` written where you use a component go to its
 outer element, so you can place, size or restyle one use without adding a

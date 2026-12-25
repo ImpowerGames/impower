@@ -2,6 +2,7 @@ import {
   DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
   toDataAttributeName,
+  writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
 import type { Event } from "../../../core/types/Event";
@@ -29,6 +30,8 @@ export class ElementTree {
   protected readonly _searches = new Map<Element, Map<string, readonly Element[]>>();
 
   protected readonly _elementPaths = new WeakMap<Element, string>();
+
+  protected readonly _writtenNames = new WeakMap<Element, string>();
 
   protected readonly _limits = new WeakMap<Element, LineLabels>();
 
@@ -214,10 +217,15 @@ export class ElementTree {
   }
 
   notePath(el: Element, node: ElementNode, base: string | undefined): void {
+    this._writtenNames.set(el, writtenName(node));
     const path = this._catalog.nodePath(node);
     if (path !== undefined && base !== undefined) {
       this._elementPaths.set(el, `${base}${path}`);
     }
+  }
+
+  protected isNamed(el: Element, target: string): boolean {
+    return el.name === target || this._writtenNames.get(el) === target;
   }
 
   elementPath(el: Element): string | undefined {
@@ -378,8 +386,8 @@ export class ElementTree {
       return this.findElements(target, true);
     }
     const candidates = this.writeCandidates(target);
-    const settled = candidates.some((el) => el.name === target && !this.limited(el));
-    return candidates.filter((el) => el.name === target || (!settled && !holdsContent(el)));
+    const settled = candidates.some((el) => this.isNamed(el, target) && !this.limited(el));
+    return candidates.filter((el) => this.isNamed(el, target) || (!settled && !holdsContent(el)));
   }
 
   lineTargets(target: string, line: LineLabels | undefined): Element[] {
@@ -413,11 +421,11 @@ export class ElementTree {
     admit?: (el: Element) => boolean,
   ): Element[] {
     if (!writes) {
-      const named = matches.filter((el) => el.name === name);
+      const named = matches.filter((el) => this.isNamed(el, name));
       return named.length > 0 ? named : matches;
     }
     const pool = admit ? matches.filter(admit) : matches;
-    const named = pool.filter((el) => el.name === name);
+    const named = pool.filter((el) => this.isNamed(el, name));
     return named.length > 0 ? named : pool.filter((el) => !holdsContent(el));
   }
 
