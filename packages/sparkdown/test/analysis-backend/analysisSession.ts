@@ -46,6 +46,7 @@ export function newCompiler(files: Readonly<Record<string, string>>): SparkdownC
 export interface Analyzed {
   documents: AnalysisDocumentInput[];
   names: string[];
+  definitionNames: string[];
   program: SparkProgram;
 }
 
@@ -58,15 +59,16 @@ export function analyzedState(compiler: SparkdownCompiler, uris: readonly string
     const mode = setting && modeFromName(setting.value) !== undefined ? (setting.value as TypecheckModeName) : "nonstrict";
     return { uri, version: document.version, text: document.read(0, document.length), tree, mode, cache: compiler.documents.luauCacheFor(uri) };
   });
-  return { documents, names: compiler.validation.typeCheckRequest(program)!.globalNames, program };
+  const { globalNames: names, definitionNames } = compiler.validation.typeCheckRequest(program)!;
+  return { documents, names, definitionNames, program };
 }
 
 export const line = ({ start, end, code, message }: TypecheckDiagnostic): string =>
   `${start.line}:${start.character}-${end.line}:${end.character} ${code}: ${message}`;
 
-export function currentCheckerDiagnostics({ documents, names }: Analyzed): Record<string, string[]> {
+export function currentCheckerDiagnostics({ documents, names, definitionNames }: Analyzed): Record<string, string[]> {
   const checker = new SparkdownTypechecker();
-  checker.beginCompile(names);
+  checker.beginCompile(names, definitionNames);
   return Object.fromEntries(
     documents.map(({ uri, text, tree, mode }) => [uri, checker.checkDocument(uri, text, tree, modeFromName(mode)!).map(line)]),
   );
@@ -94,7 +96,7 @@ export interface Observed {
 }
 
 export async function observe(analysis: SparkdownAnalysis, state: Analyzed): Promise<Observed> {
-  const result = await analysis.check(state.documents, state.names, DEADLINE);
+  const result = await analysis.check(state.documents, state.names, DEADLINE, undefined, state.definitionNames);
   if (result.status !== "ok") throw new Error(`Analysis failed: ${result.status} ${result.message ?? ""}`);
   return {
     diagnostics: Object.fromEntries(result.documents.map(({ uri, diagnostics }) => [uri, diagnostics.map(line)])),
