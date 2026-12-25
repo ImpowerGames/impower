@@ -1,14 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { dumpTree, stripAnsi } from "../compiler/grammarSnapshot";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { makeRuntimeStoryFromSource as makeUnrecordedStory } from "./runtimeTestHarness";
 
 function run(context: RecordingContext, source: string) {
   const ctx = makeRuntimeStoryFromSource(source, context);
   return { errors: ctx.errorMessages, output: ctx.story.ContinueMaximally() };
 }
 
-function play(context: RecordingContext, source: string) {
-  const ctx = makeRuntimeStoryFromSource(source, context);
+function play(source: string) {
+  const ctx = makeUnrecordedStory(source);
   const raised: string[] = [];
   ctx.story.onError = (message: string) => raised.push(message);
   return { errors: ctx.errorMessages, raised, output: ctx.story.ContinueMaximally() };
@@ -159,10 +160,10 @@ describe("what directly follows a declaration's type in a story (I-1647)", () =>
   });
 
   const texts = ["a story line", "an arm's line", "a block's line"].flatMap((place) => [...STORY_TEXT, "return"].map((text) => [text, place] as const));
-  test.for(texts)("`%s` on %s reads as it does after a space", ([text, place], context) => {
+  test.for(texts)("`%s` on %s reads as it does after a space", ([text, place]) => {
     const write = PLACES[place]!;
-    const adjacent = play(context, write(`local v: (number)${text}`));
-    expect(adjacent).toEqual(play(context, write(`local v: (number) ${text}`)));
+    const adjacent = play(write(`local v: (number)${text}`));
+    expect(adjacent).toEqual(play(write(`local v: (number) ${text}`)));
     expect([...adjacent.errors, ...adjacent.raised]).not.toEqual([]);
     expect(adjacent.output).not.toContain(text);
   });
