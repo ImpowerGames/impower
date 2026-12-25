@@ -16,9 +16,11 @@ import {
   DefineCellBinding,
   defineCellName,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefineCellBinding";
+import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { setStructField } from "../../../program/StructDefinition";
-import { amendKeywordNode } from "../../syntax/amendSyntax";
+import { amendKeywordNode, KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { UNREAD_VALUE } from "../../syntax/contextEntries";
 import { writtenKeyNode } from "../../syntax/declarations";
 import {
   compoundOperator,
@@ -289,8 +291,21 @@ const writtenValuesOf = (named: readonly DefineProperty[], ctx: LowerContext): W
   named.flatMap((prop) => {
     const key = writtenKeyNode(prop.node);
     const written = assignedText(prop.node, ctx);
-    if (!key || written === undefined) return [];
-    return [{ property: ctx.read(key.from, key.to).trim(), written, value: propertyContextValue(prop, ctx) }];
+    if (!key) return [];
+    const line = ctx.read(key.from, prop.value ? rangeOf(prop.value.expr.location, ctx).to : prop.node.to).trim();
+    const value = propertyContextValue(prop, ctx);
+    return [
+      {
+        property: ctx.read(key.from, key.to).trim(),
+        key: prop.name,
+        written: written ?? line,
+        line,
+        value,
+        table: isMapTable(prop.expr),
+        runtime: value === undefined || value === UNREAD_VALUE,
+        nil: prop.expr instanceof NullExpression,
+      },
+    ];
   });
 
 function buildDefineContext(
@@ -326,7 +341,10 @@ function buildDefineContext(
   if (type === "texteffect" && KEYFRAMES_KEY in struct) {
     struct[KEYFRAMES_KEY] = keyframesAsList(struct[KEYFRAMES_KEY], true);
   }
-  return { context: { [type]: { $default: struct } } };
+  return {
+    context: { [type]: { $default: struct } },
+    writtenValues: { type, name: KIND_DEFAULTS, values: writtenValuesOf(named, ctx) },
+  };
 }
 
 function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerContext): void {

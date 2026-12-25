@@ -5,6 +5,8 @@ import {
   FLOWS,
   getContextEntry,
   isTreeEntry,
+  KIND_DEFAULTS,
+  luauKeyText,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -82,14 +84,20 @@ const valueText = (value: unknown): string => {
   if (value === null || typeof value !== "object") {
     return typeof value === "string" ? JSON.stringify(value) : String(value);
   }
+  const { $type, $name } = value as { $type?: unknown; $name?: unknown };
+  if (typeof $type === "string" && typeof $name === "string" && Object.keys(value).length === 2) return `${$type}.${$name}`;
   const parts = Array.isArray(value)
     ? value.map(valueText)
-    : fieldsOf(value).map(([key, field]) => `${key} = ${valueText(field)}`);
+    : fieldsOf(value).map(([key, field]) => `${luauKeyText(key)} = ${valueText(field)}`);
   return parts.length > 0 ? `{ ${parts.join(", ")} }` : "{}";
 };
 
-const currentValues = (target: string, entry: unknown): string[] => {
-  const fields = fieldsOf(entry);
+const currentValues = (target: string, entry: unknown, runtime: Record<string, string> = {}): string[] => {
+  const known = new Map(fieldsOf(entry).map(([key, value]) => [key, `${luauKeyText(key)} = ${valueText(value)}`]));
+  const fields = [
+    ...Object.entries(runtime).flatMap(([key, line]) => (known.has(key) ? [] : [line])),
+    ...[...known].map(([key, line]) => (Object.hasOwn(runtime, key) ? runtime[key] : line)),
+  ];
   if (fields.length === 0) return [];
   return [
     "",
@@ -97,7 +105,7 @@ const currentValues = (target: string, entry: unknown): string[] => {
     "",
     "```sparkdown",
     `${target} {`,
-    ...fields.slice(0, SHOWN_PROPERTIES).map(([key, value]) => `  ${key} = ${valueText(value)}`),
+    ...fields.slice(0, SHOWN_PROPERTIES).map((line) => `  ${line}`),
     ...(fields.length > SHOWN_PROPERTIES ? ["  -- …"] : []),
     "}",
     "```",
@@ -137,10 +145,11 @@ export const getAmendHover = (
     ? getContextEntry(program?.context, kind, name)
     : getContextEntry(program?.context, name, "$default");
   if (!name || !entry || isTreeEntry(kind || name, entry) !== (keyword !== "") || (mode === "override" ? keyword : !kind)) return null;
+  const runtime = getContextEntry(program?.runtimeLines, kind || name, kind ? name : KIND_DEFAULTS);
   const target = keyword ? `${keyword} ${name}` : kind ? `${kind}.${name}` : name;
   const lines = keyword
     ? [replacedTree(target)]
-    : [amendedDefinition(mode, target, !kind), ...currentValues(target, entry)];
+    : [amendedDefinition(mode, target, !kind), ...currentValues(target, entry, runtime)];
   return {
     contents: { kind: MarkupKind.Markdown, value: lines.join("\n") },
     range: document.range(part.from, part.to),
