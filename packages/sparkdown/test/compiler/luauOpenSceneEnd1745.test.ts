@@ -46,11 +46,8 @@ describe("the supplied end of an unfinished scene (I-1745)", () => {
     expect(found.filter((e) => !MISSING_END.test(e.message))).toEqual([]);
   });
 
-  test("a statement that runs on into story text keeps Luau's own errors only", () => {
-    expect(lineErrors("scene start\n  local a = 1 2 end").map((e) => e.replace(/^\S+ /, ""))).toEqual([
-      "Expected identifier when parsing expression, got '2'",
-      "Expected <eof>, got 'end'",
-    ]);
+  test("a statement that runs on into story text reports only the token it stops at", () => {
+    expect(lineErrors("scene start\n  local a = 1 2 end")).toEqual(["1:14 Expected identifier when parsing expression, got '2'"]);
   });
 
   test("a number that ends an unfinished function is not joined to the scene's end", () => {
