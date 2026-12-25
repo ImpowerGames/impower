@@ -372,14 +372,9 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     });
     const values = [declaration.expression, ...declaration.discarded];
     (current.source.objects as ParsedObject[]).push(...values);
-    const bodies = declared.has(declaration) ? [] : bodiesOfValues(values, record, current.source.bodies?.at(-1));
-    declared.add(declaration);
-    if (bodies.length > 0) {
-      (current.source as { bodies?: BodySource[] }).bodies = [
-        ...(current.source.bodies ?? []),
-        ...bodies,
-      ];
-      current.source.lineEnd = record.lineEnd;
+    if (!declared.has(declaration)) {
+      declared.add(declaration);
+      addBodies(current.source, values, record);
     }
   }
   out.declarations.forEach((declaration, i) => {
@@ -759,14 +754,22 @@ const functionBodiesOf = (
   });
 };
 
-const bodiesOfValues = (
+const addBodies = (
+  source: DeclarationSource,
   values: readonly ParsedObject[],
   record: StatementRecord,
-  last: BodySource | undefined,
-): BodySource[] =>
-  values.some(holdsDivertTarget)
-    ? functionBodiesOf(values, record, last ? last.firstLine + last.span : record.line)
-    : [];
+) => {
+  if (!values.some(holdsDivertTarget)) {
+    return;
+  }
+  const last = source.bodies?.at(-1);
+  const above = last ? last.firstLine + last.span : record.line;
+  const bodies = functionBodiesOf(values, record, above);
+  if (bodies.length > 0) {
+    (source as { bodies?: BodySource[] }).bodies = [...(source.bodies ?? []), ...bodies];
+    source.lineEnd = record.lineEnd;
+  }
+};
 
 const holdsDivertTarget = (obj: ParsedObject): boolean => {
   let holds = divertTargetHolders.get(obj);
