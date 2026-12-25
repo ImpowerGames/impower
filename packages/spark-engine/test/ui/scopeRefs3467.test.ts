@@ -373,6 +373,73 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
   });
 });
 
+describe("a loop that loses one of its rows", () => {
+  const ROWS = `layout main {
+  for it in items do
+    text "{it.name}"
+    box { card(it) }
+  end
+}
+`;
+
+  const LOSES = STORES.replace("component card", `function drop_first()
+  items = { items[2] }
+end
+
+component card`);
+
+  const ROW_LEFT = ["card: shield", "shield"];
+
+  test("releases that row's values at once and keeps the other's", async () => {
+    const { h, refs, run } = await connected(ROWS, {}, LOSES);
+    expect(refs.count()).toBe(4);
+    await run("drop_first");
+    expect(shownTexts(h).sort()).toEqual(ROW_LEFT);
+    expect(refs.count()).toBe(2);
+    expect(refs.refused()).toBe(0);
+    expect(runtimeErrors(h)).toEqual([]);
+  });
+
+  const leaving = async () => {
+    const shown = await connected(ROWS, { holdPresence: true }, LOSES);
+    const { h, refs, ui, run } = shown;
+    h.releasePresence();
+    await flushMicrotasks(10);
+    ui.timeline.moving = () => true;
+    ui.timeline.styled = () => true;
+    await run("drop_first");
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    expect(shownTexts(h).sort()).toEqual(ROW_LEFT);
+    expect(refs.count()).toBe(4);
+    return shown;
+  };
+
+  test("releases that row's values once its elements have left", async () => {
+    const { h, refs, ui } = await leaving();
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect(shownTexts(h).sort()).toEqual(ROW_LEFT);
+    expect(refs.count()).toBe(2);
+    expect(ui.bindings.refs.held).toBe(2);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("releases everything when the game resets while the row is leaving", async () => {
+    const { h, refs, ui } = await leaving();
+    h.game.reset();
+    expect(refs.count()).toBe(0);
+    expect(ui.bindings.refs.held).toBe(0);
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect(refs.count()).toBe(0);
+    await h.reconnect();
+    await settle(h);
+    expect(refs.count()).toBe(4);
+    expect(refs.refused()).toBe(0);
+    expect(runtimeErrors(h)).toEqual([]);
+  });
+});
+
 const SHOWN = `layout main {
   card(hero)
   for it in items do
@@ -413,7 +480,7 @@ describe("a rebuilt screen holds what the first one held", () => {
     await run("empty_items");
     expect(refs.count()).toBe(1);
     expect(h.game.load(saved)).toBe(true);
-    ui._refreshAll = true;
+    ui.reconciler.refreshAllNext();
     ui.refreshLayouts();
     await flushMicrotasks(10);
     expect(refs.count()).toBe(5);
@@ -466,7 +533,7 @@ describe("a rebuilt screen holds what the first one held", () => {
     expect(refs.count()).toBe(10);
     ui.onReplayEnd();
     expect(refs.count()).toBe(5);
-    ui._refreshAll = true;
+    ui.reconciler.refreshAllNext();
     ui.refreshLayouts();
     expect(refs.count()).toBe(5);
     expect(refs.refused()).toBe(0);

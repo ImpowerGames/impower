@@ -111,10 +111,6 @@ export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
     input: "sd/compiler/__snapshots__/grammar/names/at-behind-loop-end-2109.sd:23",
     reason: "an `&` line that is only `end` closes a loop opened on an earlier `&` line, so it is no statement on its own; Sparkdown reports the loop",
   },
-  {
-    input: "sd/compiler/__snapshots__/grammar/struct/override-replace-396.sd:79",
-    reason: "a `replace` line in a scene opens a declaration at its `{`, so the call between the braces is a method with no body; Sparkdown reports the declaration as misplaced",
-  },
 ];
 
 const HEADER = "function run()";
