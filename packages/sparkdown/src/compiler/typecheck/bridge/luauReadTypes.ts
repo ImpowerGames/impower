@@ -268,6 +268,7 @@ export const SPARKDOWN_TOKENS: ReadonlySet<TokenKind> = new Set([
 ]);
 
 export const BLOCK_DELIMITERS: ReadonlySet<string> = new Set(["end", "else", "then", "do"]);
+export const OPENERS: ReadonlySet<string> = new Set(["(", "[", "{"]);
 export const CLOSERS: ReadonlySet<string> = new Set([")", "]", "}"]);
 export const BLOCK_CLOSERS = new Set(["end", "else", "elseif", "until"]);
 export const BRACKET_CLOSERS = new Set([")", "]", "}", ">"]);
