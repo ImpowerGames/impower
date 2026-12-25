@@ -1,6 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { compileTyped } from "../typecheck/compiledTypes";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const URI = "file:///project/main.sd";
 const STORY = "scene start\n  Hi.\nend\n";

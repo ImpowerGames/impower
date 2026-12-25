@@ -58,7 +58,7 @@ const SCALAR_NAMES: Readonly<Record<string, string>> = { n: "number", s: "string
 
 const SCALARS: ReadonlySet<string> = new Set(["number", "string", "boolean"]);
 
-type Definitions = Pick<ProgramDefinitions, "isType" | "expectedType" | "assignedType">;
+type Definitions = Pick<ProgramDefinitions, "isType" | "expectedType" | "assignedType" | "view">;
 
 function literalType(expr: AstExpr): string | undefined {
   if (expr instanceof AstExprGroup) return literalType(expr.expr);
@@ -225,7 +225,7 @@ class DefinitionValues {
     const range = { start: { line: begin.line, character: begin.column }, end: { line: end.line, character: end.column } };
     if (this.errors.some((error) => rangesMeet(error, range))) return;
     const written = this.textAt(expr.location);
-    const elsewhere = this.typeSetElsewhere(expr, path, written);
+    const elsewhere = this.kindOfMissing(expr) ?? this.typeSetElsewhere(expr, path, written);
     if (elsewhere) this.check(valueOfType(expr.location, typeNamed(elsewhere)), expected, `${elsewhere} ${written}`);
     else this.check(withoutBody(expr), expected, written);
   }
@@ -235,6 +235,12 @@ class DefinitionValues {
     const lines = this.cache.lineIndex(this.text);
     const location = new Location(lines.position(span.from), lines.position(span.to));
     this.check(tableShape(fields, location), expected, this.textAt(location));
+  }
+
+  private kindOfMissing(expr: AstExpr): string | undefined {
+    if (!(expr instanceof AstExprIndexName) || !(expr.expr instanceof AstExprGlobal)) return undefined;
+    const kind = expr.expr.name;
+    return this.definitions.isType(kind) && this.definitions.view.entry(kind, expr.index) === undefined ? kind : undefined;
   }
 
   private typeSetElsewhere(expr: AstExpr, path: readonly string[], written: string): string | undefined {

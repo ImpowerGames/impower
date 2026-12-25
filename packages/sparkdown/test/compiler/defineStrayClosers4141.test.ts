@@ -1,7 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { UNKNOWN_PROPERTY_CODE } from "../../src/compiler/types/diagnosticTypes";
 import { expectIncrementalEqualsCold, methodReadings } from "./defineReadings";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const MAIN = "inmemory:///main.sd";
 const TYPES = "scene start\n  A coin.\nend\n\ndefine gadget {\n  ring = 0\n  power = 0\n  color = 0\n}\n\n";

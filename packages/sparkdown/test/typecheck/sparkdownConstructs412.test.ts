@@ -79,6 +79,11 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     expect(await reports(framing + SCENE, { [OTHER]: stores })).toEqual([wrong("title", "number", "string")]);
   });
 
+  test("a definition given as a value is one of its kind, whether anything defines it or not", async () => {
+    const text = ITEM + lines("define item.axe {", "  sharpness = item.sword", "  name = item.missing", "}") + SCENE;
+    expect(await reports(text)).toEqual([wrong("item.sword", "number", "item"), wrong("item.missing", "string", "item")]);
+  });
+
   test("a type in a definition is held to its kind's type", async () => {
     const text = ITEM + lines("define item.axe {", '  sharpness: string = "dull"', '  name: string = "Axe"', "}") + SCENE;
     expect(await reports(text)).toEqual([wrong("string", "number", "string")]);

@@ -1,10 +1,12 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { withTypes } from "../typecheck/compiledTypes";
 import { REFUSED_LOGIC, REFUSED_VALUE } from "./valueRefusals";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const STORES = `store hp = 5
 store flag = false

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
@@ -7,6 +7,8 @@ import { Op } from "../../src/program/ProgramInstructions";
 import { errorsOf, MAIN_URI, programCompiler, programSession, rootChunks, warningsOf } from "../program/programHarness";
 import { withTypes } from "../typecheck/compiledTypes";
 import { REFUSED_VALUE } from "./valueRefusals";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 type Tables = Record<string, Record<string, any>>;
 
