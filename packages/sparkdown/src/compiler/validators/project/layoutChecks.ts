@@ -54,12 +54,6 @@ export const LAYOUT_VARIANT_CLAIMS: DerivedTable<string, readonly string[]> = {
   equal: sameStrings,
 };
 
-const takesKind = (read: ProjectReadView, kind: string): boolean =>
-  BUILT_IN_LINE_KINDS.includes(kind) || read.get(WRITTEN_TARGET, kind);
-
-const namesComponentOnly = (read: ProjectReadView, kind: string): boolean =>
-  Object.hasOwn(sparkleRecord(read).components ?? {}, kind) && !takesKind(read, kind);
-
 export const VARIANT_LAYOUTS: ProjectCheck<string> = {
   name: "variant-layouts",
   keys(read) {
@@ -79,7 +73,7 @@ export const VARIANT_LAYOUTS: ProjectCheck<string> = {
         if (variantClaimKey(claim.kind, claim.variant) === claimKey && !claims.some((known) => known.at === claim.at)) claims.push(claim);
       }
     }
-    if (layouts.length < 2 || namesComponentOnly(read, claims[0]!.kind)) return [];
+    if (layouts.length < 2) return [];
     const listed = layouts.map((name) => `\`${name}\``);
     return claims.map(
       (claim): ProjectOutcome => ({
@@ -131,7 +125,7 @@ export const ENTRY_TEMPLATES: ProjectCheck<SparkleRootKey> = {
       { name: key[1], ...(root?.children ? { children: root.children } : {}) },
       {
         components: sparkle.components,
-        takesKind: (kind) => takesKind(read, kind),
+        takesKind: (kind) => BUILT_IN_LINE_KINDS.includes(kind) || read.get(WRITTEN_TARGET, kind),
         callersOf: templateCallers(sparkle),
       },
     );

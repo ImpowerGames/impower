@@ -229,6 +229,27 @@ layout radio {
     expect(marks.map(({ range }) => range.start.line + 1)).toEqual([6, 10]);
   });
 
+  test("a class two layouts claim a variant for is marked, whether or not a component has its name", () => {
+    const text = (component: string) => `component ${component} {
+  box
+}
+
+layout phone {
+  box.note #variant=receive { text }
+}
+
+layout radio {
+  box.note #variant=receive { text }
+}
+`;
+    const marked = (component: string) =>
+      (compile(text(component)).diagnostics?.[URI] ?? [])
+        .filter(({ code }) => code === "variant-layouts")
+        .map(({ range }) => range.start.line + 1);
+    expect(marked("other")).toEqual([6, 10, 6, 10]);
+    expect(marked("note")).toEqual(marked("other"));
+  });
+
   test("a line's variant and speaker are matched against the use", () => {
     const { sparkle } = compile(used(SPOKEN, "spoken #variant=receive #speaker=mia"));
     const holds = (variant?: string, speaker?: string) =>
