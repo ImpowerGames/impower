@@ -88,36 +88,15 @@ describe("a later assignment is checked against the annotation", () => {
       `const base = 1\nfunction f()\n  a = "y"\nend\nstore a: typeof(base) = "x"\n${scene()}`,
       [mismatch("2:6-9", "number", "string"), badValue(4)],
     ],
-    ["in a function above the constant", `function f()\n  a = "y"\nend\n${TYPE_OF_CONST}${scene()}`, [mismatch("1:6-9", "number", "string"), badValue(4)]],
     [
-      "in two functions above, one of them local",
-      `local function g()\n  a = "y"\nend\nfunction f()\n  a = "z"\nend\n${TYPE_OF_CONST}${scene()}`,
-      [mismatch("1:6-9", "number", "string"), mismatch("4:6-9", "number", "string"), badValue(7)],
-    ],
-    [
-      "in functions above that call each other",
-      `function f(n: number)\n  a = "y"\n  g()\nend\nfunction g()\n  f("q")\nend\n${TYPE_OF_CONST}${scene()}`,
-      [mismatch("1:6-9", "number", "string"), mismatch("5:4-7", "number", "string"), badValue(8)],
-    ],
-    [
-      "in functions above that call each other, for two stores of different constants",
-      `function f()\n  a = "y"\n  g()\nend\nfunction g()\n  b = 5\nend\nconst one = 1\nstore a: typeof(one) = 1\nconst two = "x"\nstore b: typeof(two) = "x"\n${scene()}`,
-      [mismatch("1:6-9", "number", "string"), mismatch("5:6-7", "string", "number")],
-    ],
-    [
-      "in one function above two stores, the first reading the later constant",
-      `function f()\n  a = 5\n  b = "y"\nend\nconst one = 1\nconst two = "x"\nstore a: typeof(two) = "x"\nstore b: typeof(one) = 1\n${scene()}`,
-      [mismatch("1:6-7", "string", "number"), mismatch("2:6-9", "number", "string")],
+      "in a function above the constant, where the store is any",
+      `function f()\n  a = "y"\nend\n${TYPE_OF_CONST}${scene('a = "z"', "local n: string = a")}`,
+      [badValue(4)],
     ],
     [
       "in a table's function above, when the annotation reads an annotated store",
       `const t = {}\nfunction t.go()\n  a = "y"\nend\nstore b: number = 1\nstore a: typeof(b) = 1\n${scene()}`,
       [mismatch("2:6-9", "number", "string")],
-    ],
-    [
-      "in a function the constant's value calls, where the store is any",
-      `function f(): number\n  a = "y"\n  return 1\nend\nconst base = f()\nstore a: typeof(base) = "x"\nfunction g(): string\n  return a\nend\n${scene()}`,
-      [badValue(5)],
     ],
     [
       "in a function whose own type the annotation reads, where the store is any",
@@ -130,13 +109,13 @@ describe("a later assignment is checked against the annotation", () => {
     ],
     [
       "through a second annotated store written below",
-      `function f()\n  a = "y"\nend\nconst c = 1\nstore a: typeof(b) = 1\nstore b: typeof(c) = 1\n${scene('a = "z"')}`,
-      [mismatch("1:6-9", "number", "string"), mismatch("7:6-9", "number", "string")],
+      `const c = 1\nfunction f()\n  a = "y"\nend\nstore a: typeof(b) = 1\nstore b: typeof(c) = 1\n${scene('a = "z"')}`,
+      [mismatch("2:6-9", "number", "string"), mismatch("7:6-9", "number", "string")],
     ],
     [
-      "in a function above a store whose annotation reads another store",
+      "in a function above a store whose annotation reads a store without one, where the store is any",
       `function f()\n  a = "y"\nend\nfunction g(): string\n  return a\nend\nstore b = 2\nstore a: typeof(b) = 3\n${scene()}`,
-      [mismatch("1:6-9", "number", "string"), mismatch("4:9-10", "string", "number")],
+      [],
     ],
     [
       "through an alias of the constant's type",

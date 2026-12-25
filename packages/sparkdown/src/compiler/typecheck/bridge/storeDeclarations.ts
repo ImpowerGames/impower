@@ -55,12 +55,6 @@ function namedIn(root: AstNode): Set<Declared> {
   return named;
 }
 
-function namedByStatement(stat: AstStat): Set<Declared> {
-  if (!annotated(stat)) return namedIn(stat);
-  const parts = [...stat.values, ...stat.annotations.filter((type) => type !== undefined)];
-  return new Set(parts.flatMap((part) => [...namedIn(part)]));
-}
-
 function typedStore(name: string, location: Location, type?: AstType): AstStat {
   const value = new AstExprSparkdownFlowArgument(location);
   return new AstStatAssign(location, [new AstExprGlobal(location, name)], [type ? new AstExprTypeAssertion(location, value, type) : value]);
@@ -93,61 +87,30 @@ export function declareStores(prelude: AstStatBlock): StoreDeclarations {
   body.forEach((stat, index) => {
     for (const declared of declaredBy(stat)) if (!firstDeclared.has(declared)) firstDeclared.set(declared, index);
   });
-  const typeReads = new Map([...stores].map(([name, { type }]) => [name, namedIn(type)]));
-  const readByTypes = new Set([...typeReads.values()].flatMap((reads) => [...reads]));
-  const named = readByTypes.size ? body.map(namedByStatement) : [];
-  const typed = new Map<number, AstStat[]>([[ABOVE_ALL, []]]);
-  const functionsAfter = new Map<number, number>();
+  const checked = body.map((stat) => (annotated(stat) ? checkedValues(stat) : [stat]));
+  const above: AstStat[] = [];
   const placed = new Map<string, number>();
-
-  const functionsToMove = (name: string, place: number): { functions: Set<number>; after: number } | undefined => {
-    const functions = new Set<number>();
-    const pending = named.flatMap((names, index) => (index <= place && names.has(name) ? [index] : []));
-    let after = place;
-    for (const index of pending) {
-      if (functions.has(index)) continue;
-      const stat = body[index]!;
-      const own = stat instanceof AstStatFunction || stat instanceof AstStatLocalFunction ? declaredBy(stat) : [];
-      if (!own.length || own.some((declared) => readByTypes.has(declared))) return undefined;
-      functions.add(index);
-      const last = functionsAfter.get(index) ?? place;
-      if (last > after) {
-        after = last;
-        pending.push(...functions);
-        functions.clear();
-      }
-      for (let other = 0; other <= after; other++) if (other !== index && own.some((declared) => named[other]!.has(declared))) pending.push(other);
-    }
-    return { functions, after };
-  };
 
   const placeStore = (name: string): number => {
     const known = placed.get(name);
     if (known !== undefined) return known;
     placed.set(name, ABOVE_ALL);
     const { location, type } = stores.get(name)!;
-    const reads = [...typeReads.get(name)!].map((read) =>
+    const reads = [...namedIn(type)].map((read) =>
       typeof read === "string" && stores.has(read) ? placeStore(read) : (firstDeclared.get(read) ?? ABOVE_ALL),
     );
     const place = Math.max(ABOVE_ALL, ...reads);
-    const moved = functionsToMove(name, place);
-    if (!moved) {
-      typed.get(ABOVE_ALL)!.push(typedStore(name, location));
+    if (checked.slice(0, place + 1).some((statements) => statements.some((stat) => namedIn(stat).has(name)))) {
+      above.push(typedStore(name, location));
       return ABOVE_ALL;
     }
-    for (const index of moved.functions) functionsAfter.set(index, moved.after);
-    typed.set(place, [...(typed.get(place) ?? []), typedStore(name, location, type)]);
+    (checked[place] ?? above).push(typedStore(name, location, type));
     placed.set(name, place);
     return place;
   };
   for (const name of stores.keys()) placeStore(name);
 
-  const checked = body.flatMap((stat, index): AstStat[] => [
-    ...(functionsAfter.has(index) ? [] : annotated(stat) ? checkedValues(stat) : [stat]),
-    ...(typed.get(index) ?? []),
-    ...body.filter((_, moved) => functionsAfter.get(moved) === index),
-  ]);
-  return { root: new AstStatBlock(prelude.location, [...typed.get(ABOVE_ALL)!, ...checked]), names: new Set(stores.keys()) };
+  return { root: new AstStatBlock(prelude.location, [...above, ...checked.flat()]), names: new Set(stores.keys()) };
 }
 
 function assignedNames(root: AstNode, names: ReadonlySet<string>): string[] {
