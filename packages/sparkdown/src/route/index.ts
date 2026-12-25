@@ -1,8 +1,10 @@
-export type { ScriptStructure } from "../compiler/types/programAddress";
+export type { ScriptAlternator, ScriptStructure } from "../compiler/types/programAddress";
 export { planRoute } from "./planRoute";
 export { planRouteFallback } from "./planRouteFallback";
 export {
   routeDecisions,
+  type AlternatorOf,
+  type ForcedArm,
   type LineOf,
   type RouteDecision,
   type RouteDecisionKind,
