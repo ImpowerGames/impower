@@ -228,4 +228,56 @@ ${block("define ware", "size = mine")}${block("define ware.lamp", "size = mine")
       ),
     ).toBe("7,2 lamp 8,2 mine 1,2");
   });
+
+  test("keeps the held definition's fields when a definition has the field's name", (context) => {
+    expect(
+      lineOf(
+        `${PAINTS}${block("define ware", "size = favourite")}${block("define ware.size", "price = 5")}${block("define ware.lamp", "price = 6")}${block("override ware", "size = { shade = 7 }")}`,
+        `${fieldsOf("ware.lamp.size")} red ${fieldsOf("paint.red")}`,
+        context,
+      ),
+    ).toBe("7,3,2 red 5,3,2");
+  });
+
+  test.for(["ware", "ware.lamp"])("takes the class of an instance the override gives: %s", (name, context) => {
+    const base = name === "ware" ? "" : block("define ware", "price = 1");
+    expect(
+      lineOf(
+        `${PAINTS}${block("define cloth", "weave = 4")}store mine = new paint()
+store other = new cloth()
+${base}${block(`define ${name}`, "size = mine")}${block(`override ${name}`, "size = other")}`,
+        `{${name}.size.weave},{${name}.size.gloss} mine {mine.weave},{mine.gloss} other {other.weave},{other.gloss}`,
+        context,
+      ),
+    ).toBe("4,nil mine nil,2 other 4,nil");
+  });
+
+  test("lists only the fields of the held definition and the override", (context) => {
+    expect(
+      lineOf(
+        `define paint {
+  store coats = 1
+}
+define paint.red {
+  store glow = 3
+}
+function picked()
+  return paint.red
+end
+store favourite = picked()
+${block("define ware", "size = favourite")}${block("override ware", "size = { shade = 7 }")}
+function names(t)
+  local out = {}
+  for name in pairs(t) do
+    table.insert(out, name)
+  end
+  table.sort(out)
+  return table.concat(out, ",")
+end
+`,
+        "{names(ware.size)}",
+        context,
+      ),
+    ).toBe("coats,glow,shade");
+  });
 });
