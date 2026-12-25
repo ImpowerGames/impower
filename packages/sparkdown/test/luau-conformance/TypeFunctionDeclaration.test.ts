@@ -470,6 +470,22 @@ end
 
   const REQUIRES_LIST = "Type functions always require `<>` when referenced.";
   const F = "type function F(t)\n  return t\nend\n";
+  const FAILING = `type function F(t)\n  error("no")\nend\n`;
+  const STUCK_ALIAS_USES: [string, string, string][] = [
+    ["an alias of one that raises an error", `${FAILING}type U = F<string>\n`, `  local _x: U = "a"\n`],
+    ["an alias of an alias of one that raises an error", `${FAILING}type E = F<string>\ntype U = E\n`, `  local _x: U = "a"\n`],
+    ["an optional alias of one that raises an error", `${FAILING}type U = F<string>?\n`, `  local _x: U = "a"\n`],
+    ["a table alias with a field of one that raises an error", `${FAILING}type U = { x: F<string> }\n`, `  local _x: U = { x = "a" }\n`],
+    ["an alias of one that raises an error, with a parameter it does not use", `${FAILING}type U<T> = F<string>\n`, `  local _x: U<number> = "a"\n`],
+    ["a table alias with a parameter and one that raises an error", `${FAILING}type U<T> = { a: T, x: F<string> }\n`, `  local _x: U<number> = { a = 1, x = "a" }\n`],
+    ["a default argument that raises an error", `${FAILING}type U<T = F<string>> = T\n`, `  local _x: U = "a"\n`],
+    ["a default argument that raises an error, replaced by one that cannot be reduced", `${FAILING}type U<T = F<string>> = T\n`, `  local _x: U<keyof<number>> = "a"\n`],
+    ["a second default argument that raises an error", `${FAILING}type U<A, T = F<string>> = T\n`, `  local _x: U<number> = "a"\n`],
+    ["a default pack that raises an error", `${FAILING}type U<T... = (F<string>)> = (T...) -> ()\n`, `  local _x: U = 5\n`],
+    ["an alias of a builtin that cannot be reduced", "type U = keyof<number>\n", `  local _x: U = "a"\n`],
+    ["one applied to an alias of a builtin that cannot be reduced", `${F}type U = keyof<number>\n`, `  local _x: F<U> = "a"\n`],
+  ];
+  const exportAliases = (declarations: string) => declarations.replace(/^type (?!function)/gm, "export type ");
   const ALIAS_USES: [string, string, string][] = [
     ["an alias of one", `${F}type U = F<string>\n`, `  local _x: U = "a"\n`],
     ["an alias used twice", `${F}type U = F<string>\n`, `  local _x: U = "a"\n  local _y: U = "b"\n`],
@@ -482,7 +498,6 @@ end
     ["an alias of a builtin that cannot be reduced, used twice", "type U = keyof<number>\n", `  local _x: U = "a"\n  local _y: U = "b"\n`],
     ["an optional alias of a builtin that cannot be reduced", "type U = keyof<number>\ntype V = U?\n", `  local _x: V = "a"\n`],
     ["an alias of a builtin that cannot be reduced, inside other types", "type U = keyof<number>\n", `  local _x: {U} = {"a"}\n  local _y: (U) -> U? = nil :: any\n`],
-    ["an alias of one that raises an error", `type function F(t)\n  error("no")\nend\ntype U = F<string>\n`, `  local _x: U = "a"\n`],
     ["one applied to an alias that cannot be reduced", `${F}type U = keyof<number>\n`, `  local _x: F<U> = "a"\n`],
     ["an alias with a parameter it does not use", `${F}type U<T> = F<string>\n`, `  local _x: U<number> = "a"\n`],
     ["a default argument that applies one", `${F}type U<T = F<string>> = T\n`, `  local _x: U = "a"\n`],
@@ -540,6 +555,22 @@ end
     ],
   ])("a use in a scene of one %s reports its errors and nothing else (I-914)", async (_, declaration, body, expected) => {
     expect(await scriptDiagnostics(`---\ntypecheck: strict\n---\n${declaration}scene start\n${body}end\n`)).toEqual(expected);
+  });
+
+  describe.each(["private", "exported"])("%s aliases that hold one that cannot be reduced (I-3965)", (visibility) => {
+    test.each(STUCK_ALIAS_USES)("%s reports a wrong value in strict, in a function, a scene and a branch", async (_, declarations, body) => {
+      const head = `---\ntypecheck: strict\n---\n${visibility === "exported" ? exportAliases(declarations) : declarations}`;
+      const inFunction = await scriptDiagnostics(`${head}function _f()\n\n\n${body}end\n\nscene start\nend\n`);
+      expect(inFunction.at(-1)).toMatch(/Expected this to be '.*', but got '.*'/);
+      expect(await scriptDiagnostics(`${head}scene start\n\n\n${body}end\n`)).toEqual(inFunction);
+      expect(await scriptDiagnostics(`${head}scene start\n  -> one\n  branch one\n${body}  end\nend\n`)).toEqual(inFunction);
+    });
+
+    test.each(STUCK_ALIAS_USES)("%s reports nothing in nonstrict", async (_, declarations, body) => {
+      const head = `---\ntypecheck: nonstrict\n---\n${visibility === "exported" ? exportAliases(declarations) : declarations}`;
+      expect(await scriptDiagnostics(`${head}function _f()\n${body}end\n\nscene start\nend\n`)).toEqual([]);
+      expect(await scriptDiagnostics(`${head}scene start\n${body}end\n`)).toEqual([]);
+    });
   });
 
   describe.each(["strict", "nonstrict"])("in %s mode", (mode) => {

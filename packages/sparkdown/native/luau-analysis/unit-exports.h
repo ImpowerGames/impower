@@ -11,7 +11,7 @@ namespace SparkdownAnalysis {
 
 struct AliasInstance {
     Luau::TypeId type;
-    bool reported;
+    std::size_t repeatsBelow;
 };
 
 using AliasInstances = std::map<std::string, AliasInstance>;
@@ -21,7 +21,7 @@ struct UnitExports {
     Luau::TypeArena arena;
     std::map<std::string, Luau::Binding> values;
     std::map<std::string, Luau::TypeFun> types;
-    std::set<std::string> reported;
+    std::map<std::string, std::size_t> repeatsBelow;
     Luau::ScopePtr typeFunctionScope;
     std::size_t serial = 0;
 
