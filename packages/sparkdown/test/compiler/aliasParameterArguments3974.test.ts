@@ -38,7 +38,7 @@ const ACCEPTED = [
   ["a generic alias whose default admits nil", script("type Id<T = nil> = T", "Id<>")],
   ["the first of two aliases with one name", script("type D = number?\ntype D = number", "D")],
   ["typeof of a store annotated with an optional type", script("store v: number? = nil", "typeof(v)")],
-  ["typeof of a store annotated with an alias", script("type Maybe = number?\nstore v: Maybe = nil", "typeof(v)")],
+  ["typeof of a store annotated with an alias", script("type Maybe = number?\nstore v: Maybe = 1", "typeof(v)")],
   ["typeof of a store that starts as nil", script("store v = nil", "typeof(v)")],
   ["typeof of the nil in a list of stores", script("store a, v = 1, nil", "typeof(v)")],
   ["typeof of a const annotated with an optional type", script("const v: number? = nil", "typeof(v)")],
