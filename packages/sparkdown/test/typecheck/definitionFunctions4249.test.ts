@@ -64,18 +64,18 @@ describe("the body gets the warnings the same body has outside the definition", 
   test.each([
     ["a declared result", "(): number", 'return "x"'],
     ["typed parameters", "(who: string, ...: number)", "local a: number = who\n    local b: string = ...\n    return a, b"],
-    ["type parameters", "<T>(x: T): T", "return 1"],
+    ["type parameters", "<T>(x: T): number", 'local y: T = x\n    return y and "s"'],
     ["a parameter without a type", "(x)", "return x.y + 1"],
     ["a call of the file's function", "()", "return say(1)"],
     ["a type of the file", "()", 'local mood: Mood = "sad"\n    return mood'],
-    ["a store without a type", "()", 'gold = "x"\n    return gold'],
+    ["a store with a type", "()", 'gold = "x"\n    return gold'],
     ["a global of its own", "()", 'x = 1\n    x = "s"\n    return x'],
     ["a function inside it", "()", "function inner() return nope end\n    return inner()"],
     ["a syntax error", "()", "local x: = 1\n    nope()\n    x + 1"],
   ])("%s", async (_name, header, body) => {
-    const above = 'type Mood = "calm" | "angry"\nstore gold = 1\nfunction say(who: string)\n  return who\nend\n';
+    const above = 'type Mood = "calm" | "angry"\nstore gold: number = 1\nfunction say(who: string)\n  return who\nend\n';
     const written = `greet${header}\n    ${body}\n  end\n`;
-    const outside = `${above}function ${written}`;
+    const outside = `${above}  function ${written}`;
     for (const mode of ["strict", "nonstrict"] as const) {
       const expected = moved(await warningsIn(mode, outside), 1);
       if (mode === "strict") expect(expected).not.toEqual([]);
@@ -102,9 +102,9 @@ test("`self`, the definitions and the parameters cause no warning", async () => 
 });
 
 test("the bare name of the definition's own members is unknown in its functions", async () => {
-  const text = inHero('title = "Dr"', "function first() return 1 end", "function second()", "  first()", "  second()", "  return title", "end");
+  const text = inHero('rank = "Dr"', "function first() return 1 end", "function second()", "  first()", "  second()", "  return rank", "end");
   expect(await warningsIn("strict", text)).toEqual(
-    ["first", "second", "title"].map((name, i) => `${7 + i}:${i < 2 ? 4 : 11}-${7 + i}:${(i < 2 ? 4 : 11) + name.length} Unknown global '${name}'; consider assigning to it first`),
+    ["first", "second", "rank"].map((name, i) => `${7 + i}:${i < 2 ? 4 : 11}-${7 + i}:${(i < 2 ? 4 : 11) + name.length} Unknown global '${name}'; consider assigning to it first`),
   );
 });
 

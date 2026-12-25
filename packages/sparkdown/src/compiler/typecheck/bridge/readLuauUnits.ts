@@ -360,7 +360,7 @@ function writeFunctionsInto(tokenizer: LuauTokenizer, cache: LuauDocumentCache |
 }
 
 function reportFunctionsAlone(unit: LuauAstUnit, written: readonly LuauTokenizer[]): LuauAstUnit {
-  return { ...unit, kind: "definitionFunction", reportedIn: written.map(({ tokens }) => spanOf(tokens)) };
+  return { ...unit, kind: "definitionFunction", errors: [], reportedIn: written.map(({ tokens }) => spanOf(tokens)) };
 }
 
 function reportDefinitionsAlone(unit: LuauAstUnit, written: readonly DefinitionTokensRead[]): LuauAstUnit {
@@ -394,7 +394,7 @@ function readUnitsOfDefinition(
     const { types: read, functions } = readDefinition(node, documentText, index, cache);
     const functionUnits = functions.map((tokenizer) => {
       const { begin } = tokenizer.tokens[0]!.location;
-      return readUnit("definitionFunction", tokenizer, [ref(node)], 1, new Position(begin.line, 0), options);
+      return { ...readUnit("definitionFunction", tokenizer, [ref(node)], 1, new Position(begin.line, 0), options), errors: [] };
     });
     if (!read) return { functions: functionUnits, isSelfContained: true };
     const unit = readUnit("definition", read.tokenizer, [ref(node)], 1, start, options);
