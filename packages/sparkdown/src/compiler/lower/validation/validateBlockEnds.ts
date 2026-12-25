@@ -63,6 +63,7 @@ const CLOSER_KEYWORDS = nodeNameSet([
   "LuauElseifKeyword",
   "LuauUntilKeyword",
   "LuauStrayCloser",
+  "LuauStrayEnd",
 ]);
 
 const STORY_BLOCKS = nodeNameSet([
