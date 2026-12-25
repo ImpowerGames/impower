@@ -40,7 +40,5 @@ define style.mine {
   width = 3]
 }
 scene start
-  if true then define gadget.open { size = { 1 end
-  if true then define gadget.other { hover { size = 1 end
   Hello.
 end

@@ -171,6 +171,7 @@ describe("a field after a mistaken statement and a comma (I-4228)", () => {
     ["the arguments on a line of their own", ["print(", "  1", ")"]],
     ["an argument on the first line", ["print(1,", "  2)"]],
     ["names for arguments", ["print(a,", "  b)"]],
+    ["one name twice", ["print(", "  a,", "  a", ")"]],
     ["a call among the arguments", ["print(", "  math.abs(1),", "  ')'", ")"]],
   ])("a call over several lines, with %s, keeps the field after it", (_name, call) => {
     for (const separator of [";", ","]) {

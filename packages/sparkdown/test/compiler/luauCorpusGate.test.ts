@@ -195,6 +195,16 @@ describe("Luau corpus gate", () => {
     }
   });
 
+  test("reads a method in a definition as a function, and a call there as no unit", () => {
+    const unitsOf = (body: string) => {
+      const text = `scene start\n  define gadget.mine {\n${body}\n  }\nend\n`;
+      return fixtureUnits(parseSource(text), text).map((unit) => unit.luau);
+    };
+    expect(unitsOf("    go(\n      a\n    )\n    end")).toEqual(["function go(\n      a\n    )\n    end"]);
+    expect(unitsOf("    print(1)")).toEqual([]);
+    expect(unitsOf("    print(\n      1\n    ); ring = 2")).toEqual([]);
+  });
+
   test.each([
     ["external = 1", "external = 1", 0, false],
     ["external()", "external()", 0, false],
