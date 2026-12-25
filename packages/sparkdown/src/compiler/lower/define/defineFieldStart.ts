@@ -13,6 +13,7 @@ export interface DefineFieldStart {
   typed: string;
   path: string[];
   form: ConfigDefineContainer["form"];
+  separated: boolean;
 }
 
 type Read = (from: number, to: number) => string;
@@ -88,9 +89,8 @@ function readFieldStart(tree: Tree, defineFrom: number, from: number, text: stri
   if (!define) return null;
   const ctx = { ...createLowerContextFromSource(text), diagnostics: [] };
   if (!(keepsConfigField(define, from, ctx) ?? keepsPlainField(define, ctx))) return null;
-  if (isReportedUnseparated(from, ctx)) return null;
   const cursor = configDefineCursor(readDefine(define, ctx.read), from + PLACED.length, ctx.read);
-  return cursor && { typed, path: cursor.path, form: cursor.container.form };
+  return cursor && { typed, path: cursor.path, form: cursor.container.form, separated: !isReportedUnseparated(from, ctx) };
 }
 
 export function defineFieldStartAt(

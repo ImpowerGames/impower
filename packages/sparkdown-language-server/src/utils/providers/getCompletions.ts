@@ -3693,6 +3693,7 @@ const completionsAt = (
     }
     if (
       keying &&
+      (!fieldStart || fieldStart.separated) &&
       (!configDefine || bodyCursor) &&
       (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (fieldStart && /^\s*$/.test(entryBefore))) &&
       (fieldStart || !stringPartAt(tree, documentCursorOffset))
