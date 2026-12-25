@@ -5,6 +5,7 @@ import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import { opensAlternator } from "../../src/compiler/syntax/alternators";
 import { scopeOf } from "../../src/compiler/syntax/declarations";
 import { FLOW_HEADERS, LUAU_SCOPE_MODIFIERS, LUAU_STATEMENTS, NEUTRAL, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
+import { STATEMENT_SEPARATOR } from "../../src/compiler/syntax/ruleNames";
 
 const grammarNames = new Set(Object.keys(GRAMMAR_DEFINITION.repository));
 const ordinaryNames = new Map<string, string>();
@@ -548,6 +549,11 @@ export function checkerTextUnits(tree: Tree, documentText: string, validParamete
   const prelude = new UnitLines(index);
   const flows: Flow[] = [];
   const open: Flow[] = [];
+  let kept: { from: number; lines: UnitLines } | undefined;
+  const keepStatement = (lines: UnitLines, node: SyntaxNode) => {
+    keepLuau(lines, node);
+    kept = { from: node.from, lines };
+  };
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (FLOW_HEADERS.has(node.name)) {
       const enclosing = open[open.length - 1];
@@ -577,9 +583,11 @@ export function checkerTextUnits(tree: Tree, documentText: string, validParamete
       const closed = open.pop();
       if (closed && !open.includes(closed)) closed.end = node;
     } else if (node.name === "LuauFunctionDefinition" && (open.length === 0 || scopeOf(node, (from, to) => documentText.slice(from, to)) !== "local")) {
-      keepLuau(prelude, node);
+      keepStatement(prelude, node);
     } else if (LUAU_STATEMENTS.has(oracleName(node.name)) || node.name === "LuauFunctionDefinition") {
-      keepLuau(open[open.length - 1]?.body ?? prelude, node);
+      keepStatement(open[open.length - 1]?.body ?? prelude, node);
+    } else if (node.name === STATEMENT_SEPARATOR && kept && kept.from === node.prevSibling?.from) {
+      keepStatement(kept.lines, node);
     }
   }
 

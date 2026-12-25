@@ -251,18 +251,28 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
         return module;
     };
     const GlobalReads& reads = *unit.reads;
-    auto module = check(reads.inOwnAssignment, {}, mode, visible);
-    bool canSeparateMore = !unit.onlyDefinitions && reads.beforeAssignment.size() > reads.inOwnAssignment.size();
+    std::optional<HiddenValues> ownFunctions;
+    if (!environment) ownFunctions.emplace(programScope, reads.functions);
+    auto module = check(reads.apart, {}, mode, visible);
+    auto settle = [&](const std::vector<GlobalRead>& apart, const std::vector<GlobalRead>& names) {
+        if (names.empty() || isUnfinished(*module)) return;
+        SettledTypes settled = settledTypes(*module, names, frontend.builtinTypes);
+        if (settled.types.empty()) return;
+        AliasInstances before = aliases;
+        auto complete = check(apart, settled, mode, visible);
+        if (isUnfinished(*complete)) aliases = std::move(before);
+        else module = keepAlive(std::move(complete), settled.arena);
+    };
+    bool canSeparateMore = !unit.onlyDefinitions && reads.beforeAssignment.size() > reads.apart.size();
     if (canSeparateMore && (isUnfinished(*module) || holdsUnreducedOperator(*module, reads.beforeAssignment))) {
         module = check(reads.beforeAssignment, {}, mode, visible);
-        SettledTypes settled = isUnfinished(*module) ? SettledTypes{} : settledTypes(*module, reads.beforeAssignment, frontend.builtinTypes);
-        if (!settled.types.empty()) {
-            AliasInstances before = aliases;
-            auto complete = check(reads.beforeAssignment, settled, mode, visible);
-            if (isUnfinished(*complete)) aliases = std::move(before);
-            else module = keepAlive(std::move(complete), settled.arena);
-        }
+        settle(reads.beforeAssignment, reads.beforeAssignment);
+    } else if (!unit.onlyDefinitions) {
+        const bool all = holdsMismatchedCall(*module, reads.withEarlyFunctions);
+        settle(all ? reads.withEarlyFunctions : reads.apart, all ? reads.withEarlyFunctions : reads.functionsToSettle);
     }
+    if (ownFunctions) ownFunctions->dropUnknown(*module);
+    ownFunctions.reset();
     if (mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
@@ -306,33 +316,35 @@ void Units::refreshExports(Frontend& frontend, const std::string& name, Unit& pr
 
 UnitCounts Units::check(Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report) {
     prepareProgramScope(frontend, types);
-    UnitCounts counts;
-    auto run = [&](const std::string& name, Unit& unit) {
-        confineFailure(unit, [&] { checkUnit(frontend, name, unit, seconds); });
-        report(name, unit);
-        ++counts.checked;
-    };
     std::set<std::string> preludes;
-    for (auto& [name, unit] : units) {
+    for (const auto& [name, unit] : units)
         if (!unit.prelude.empty()) preludes.insert(unit.prelude);
-        else if (unit.stale) run(name, unit);
-    }
     for (const auto& name : preludes) {
         auto found = units.find(name);
         if (found == units.end() || !found->second.prelude.empty()) throw std::runtime_error("Missing prelude unit: " + name);
-        Unit& prelude = found->second;
-        if (prelude.failure) continue;
-        confineFailure(prelude, [&] { refreshExports(frontend, name, prelude); });
-        if (prelude.failure) report(name, prelude);
     }
+    UnitCounts counts;
+    auto settle = [&](const std::string& name, Unit& unit) {
+        bool changed = unit.stale;
+        if (unit.stale) confineFailure(unit, [&] { checkUnit(frontend, name, unit, seconds); });
+        if (!unit.failure && preludes.count(name)) {
+            confineFailure(unit, [&] { refreshExports(frontend, name, unit); });
+            changed = changed || unit.failure;
+        }
+        if (!changed) return;
+        report(name, unit);
+        ++counts.checked;
+    };
+    for (auto& [name, unit] : units)
+        if (unit.prelude.empty()) settle(name, unit);
     for (auto& [name, unit] : units) {
         if (unit.prelude.empty()) continue;
         if (units.at(unit.prelude).failure) {
             unit.forgetCheck();
             report(name, unit);
             ++counts.skipped;
-        } else if (unit.stale) {
-            run(name, unit);
+        } else {
+            settle(name, unit);
         }
     }
     return counts;

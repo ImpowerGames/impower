@@ -40,7 +40,7 @@ function isInUnreadExpression(node: SyntaxNodeLike, text: string, offset: number
   for (let at: SyntaxNodeLike | null = node; at; at = at.parent) {
     if (inStoryTextCode(at)) continue;
     const isDefinitionOfKind = at.name === "LuauNewExpression" && text.slice(at.from, offset).includes(".");
-    if (!isDefinitionOfKind && at.name !== DOUBLE_QUOTED_INTERPOLATION && !isSparkdownExpression(at)) continue;
+    if (!isDefinitionOfKind && at.name !== "LuauDefine" && at.name !== DOUBLE_QUOTED_INTERPOLATION && !isSparkdownExpression(at)) continue;
     const [from, to] = trimmedRange(text, at.from, at.to);
     if (from < offset && offset <= to) return true;
   }
@@ -95,7 +95,7 @@ export function completionPlace(
   const offset = start + column;
   const node: SyntaxNodeLike = tree.resolveInner(offset, -1);
   if (isInComment(node, text, offset) || isInUnreadExpression(node, text, offset)) return undefined;
-  const places = units.map((unit) => tokensAround(unit, index, offset));
+  const places = units.filter(({ kind }) => kind !== "definition").map((unit) => tokensAround(unit, index, offset));
   const place = places.find(({ unit }) => unit.kind === "file") ?? latest(places);
   if (!place) return undefined;
   const { unit, before, after } = place;

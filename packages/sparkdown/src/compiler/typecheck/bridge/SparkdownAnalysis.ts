@@ -25,7 +25,7 @@ import { completionPlace } from "./completionPlace";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
-import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic, withoutRepeatedFailures } from "./unitDiagnostics";
 
 export interface AnalysisDocumentInput {
   uri: string;
@@ -94,14 +94,15 @@ const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 export function unitsToCheck({ uri, text, tree, cache, definitionReads }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
   const read = checkingUnits(uri, text, tree, cache);
   if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
-  const flows = read.flows.map((unit): LuauUnit => {
+  const withStory = (unit: LuauUnit): LuauUnit => {
     const story = definitionReads?.story.get(unit.root.body.at(-1)!);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
-  });
-  return { units: [read.prelude, ...flows, ...(definitionReads?.units ?? [])], isFile: false };
+  };
+  return { units: [read.prelude, ...read.flows.map(withStory), ...read.definitions.map(withStory), ...(definitionReads?.units ?? [])], isFile: false };
 }
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
+  if (unit.kind === "definition") return documentMode === "nocheck" ? documentMode : "strict";
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
     case Mode.Strict:
       return "strict";
@@ -237,7 +238,7 @@ export class SparkdownAnalysis {
         version: changed ? (match?.version ?? 0) + 1 : match.version,
         key,
         mode: unitMode(unit, mode),
-        prelude: unit.kind === "flow" ? prelude : undefined,
+        prelude: unit.kind === "flow" || unit.kind === "definition" ? prelude : undefined,
         unit,
       };
       const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }), onlyDefinitions: unit.kind === "definitionRead" };
@@ -290,9 +291,18 @@ export class SparkdownAnalysis {
     const published = new DocumentDiagnostics();
     const prelude = document.units[0];
     const { text, cache } = document.input;
-    for (const { name, unit, mode } of document.units) {
-      const { diagnostics, undeclared, unchecked } = this.found.get(name) ?? { diagnostics: [], undeclared: [] };
-      if (unchecked?.failure !== undefined && mode !== "nocheck") published.addFailure(unit, unchecked.failure, text, lineIndexFor(text, cache));
+    const failures = withoutRepeatedFailures(
+      new Map(
+        document.units.flatMap(({ name, unit, mode }) => {
+          const failure = this.found.get(name)?.unchecked?.failure;
+          return failure === undefined || mode === "nocheck" ? [] : [[unit, failure] as const];
+        }),
+      ),
+    );
+    for (const { name, unit } of document.units) {
+      const { diagnostics, undeclared } = this.found.get(name) ?? { diagnostics: [], undeclared: [] };
+      const failure = failures.get(unit);
+      if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
       for (const { range, kind, message, unknownGlobal } of diagnostics) {
         published.add(unit, {
           begin: range.start,

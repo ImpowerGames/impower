@@ -1,0 +1,35 @@
+scene start
+  He waited; then he left.
+  Mia; hello there.
+  x; y = 2
+  He gave me x; y = 2
+  Local news; nothing more.
+  get(); b = 1
+  ; b = 2
+  ;) A wink.
+  /* note */ ;) Another.
+  ALICE: Wait; b = 1
+  TEACHER: f(x) = 3
+  TEACHER:f(x) = 3
+  TEACHER: f(x).y = 3
+  b == 1; c = 2
+  [[pic]]; b = 2
+  if b then ;) He smiles; he waves.
+  end
+  cycle
+  | ;) A wink.
+  | Mia; hello there.
+  end
+  match b
+  | happy => He smiles (barely); he waves.
+  | 0 => He (barely) smiles.
+  | sad => ;) A wink.
+  end
+  cycle | ;) A wink. | b = 1; c = 2 end
+  cycle | x = 1 | Shown. end He (quietly) left.
+  match x | 0 => x = 1; m = 2 | other => x = 2 end; he left.
+  repeat x += 1 until x > 2 He (quietly) left.
+  cycle
+  | Shown.
+  | x = 1 end He (quietly) left.
+end

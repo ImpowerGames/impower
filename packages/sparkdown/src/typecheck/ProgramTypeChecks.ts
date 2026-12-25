@@ -24,6 +24,7 @@ import {
   type TypeQueryResult,
   type TypeQueryTarget,
 } from "./typeQueries";
+import { waitingMessages } from "./waitingMessages";
 import { withinLimit } from "./withinLimit";
 
 interface HostTiming {
@@ -44,6 +45,7 @@ export interface ProgramTypeChecksOptions {
   queryWaitMs?: number;
   completionWaitMs?: number;
   maxPrograms?: number;
+  receivedMessages?: () => number;
 }
 
 type Asked<T> = { answer: T } | { failed: string } | undefined;
@@ -114,15 +116,23 @@ export class ProgramTypeChecks {
   private readonly queryWaitMs: number;
   private readonly completionWaitMs: number;
   private readonly maxPrograms: number;
+  private readonly receivedMessages: () => number;
 
   constructor(
     private readonly backend: AnalysisBackend,
-    { checkDeadlineMs = 10_000, queryWaitMs = 3_000, completionWaitMs = COMPLETION_WAIT_MS, maxPrograms = 4 }: ProgramTypeChecksOptions = {},
+    {
+      checkDeadlineMs = 10_000,
+      queryWaitMs = 3_000,
+      completionWaitMs = COMPLETION_WAIT_MS,
+      maxPrograms = 4,
+      receivedMessages = () => 0,
+    }: ProgramTypeChecksOptions = {},
   ) {
     this.checkDeadlineMs = checkDeadlineMs;
     this.queryWaitMs = queryWaitMs;
     this.completionWaitMs = completionWaitMs;
     this.maxPrograms = maxPrograms;
+    this.receivedMessages = receivedMessages;
   }
 
   check(request: TypeCheckRequest): Promise<TypeCheckOutcome> {
@@ -166,15 +176,16 @@ export class ProgramTypeChecks {
   private async run(session: ProgramSession, request: TypeCheckRequest, ticket: number): Promise<TypeCheckOutcome> {
     const overtaken = () => session.closed.signal.aborted || ticket !== session.ticket;
     const asked = performance.now();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitingMessages(this.receivedMessages);
     const waitMs = performance.now() - asked;
     if (overtaken()) return SUPERSEDED;
     if (!asksForTypes(request)) return { status: "checked", diagnostics: {} };
     const reading = performance.now();
-    const inputs = inputsOf(request);
+    const { stopped } = session;
+    const repeated = stopped !== undefined && stopped.inputs === inputsOf(request);
     const opening = performance.now();
     const inputsMs = opening - reading;
-    if (session.stopped?.inputs === inputs) return session.stopped.outcome;
+    if (repeated) return stopped.outcome;
     let analysis: SparkdownAnalysis | undefined;
     try {
       analysis = await this.opened(session, overtaken);

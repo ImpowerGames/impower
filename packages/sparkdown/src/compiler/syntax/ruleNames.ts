@@ -172,7 +172,10 @@ export const luauNameAtStart = (text: string): string | undefined => LUAU_NAME_A
 export const isLuauName = (text: string): boolean => LUAU_NAME_WHOLE.test(text);
 
 export const luauKeyText = (key: string): string =>
-  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
+  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteScriptString(key)}]`;
+
+export const quoteScriptString = (s: string) =>
+  quoteLuauString(s).replace(/[{\p{Zl}\p{Zp}]/gu, (c) => (c === "{" ? "\\{" : `\\u{${c.charCodeAt(0).toString(16)}}`));
 
 export const quoteLuauString = (s: string) =>
   `"${s.replace(/[\\"\n\r\t\u0000-\u001f]/g, (c) =>
@@ -220,13 +223,15 @@ export function reassignmentParts(node: SyntaxNode): SyntaxNode[] {
   return parts;
 }
 
-export const UNREAD_TOKENS: ReadonlySet<string> = nodeNameSet(["LuauUnreadName", "LuauUnreadCharacter", "LuauUnreadableCharacter", "LuauUnreadStatementMark", "LuauStrayCloser", "LuauTypeIntersectionLineOperator"]);
+export const UNREAD_TOKENS: ReadonlySet<string> = nodeNameSet(["LuauUnreadName", "LuauUnreadCharacter", "LuauUnreadableCharacter", "LuauUnreadStatementMark", "LuauUnreadCloser", "LuauStrayCloser", "LuauTypeIntersectionLineOperator"]);
 
 export function isUnreadTokenAt(anyNode: SyntaxNode, offset: number): boolean {
   let root = anyNode;
   while (root.parent) root = root.parent;
   return UNREAD_TOKENS.has(root.resolveInner(offset, 1).name);
 }
+
+export const STATEMENT_SEPARATOR = "LuauSparkdownStatementSeparator";
 
 export const containsUnreadToken = (node: SyntaxNodeLike): boolean =>
   findFrom(node, (inner) => UNREAD_TOKENS.has(inner.name)) !== null;

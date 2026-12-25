@@ -19,11 +19,15 @@ const REASON = "the type checker failed: Internal recursion counter limit exceed
 const SCENE_FAILED = `The types in this scene could not be checked, because ${REASON}`;
 const BRANCH_FAILED = `The types in this branch could not be checked, because ${REASON}`;
 const FILE_FAILED = `The types in this file could not be checked, because the type checker failed on its functions and its code outside scenes and branches: Internal recursion counter limit exceeded in TypeSimplifier::simplify`;
+const DEFINITION_FAILED = `The types in this definition could not be checked, because ${REASON}`;
+const DEFINITIONS_FAILED = `The types in these definitions could not be checked, because ${REASON}`;
 const MISTAKE = `local n: number = "x"`;
 const mistakeAt = (line: number) => `${line}:20-${line}:23 TypeMismatch: Expected this to be 'number', but got 'string'`;
 
 const scene = (name: string, ...lines: string[]) => [`scene ${name}`, ...lines.map((line) => `  ${line}`), "end"];
 const func = (name: string, ...lines: string[]) => [`function ${name}()`, ...lines.map((line) => `  ${line}`), "end"];
+const failingDefinition = (define: string) => [`${define} hero {`, "  plain = 1", "  go: any = function()", `    ${TOO_DEEP}`, "  end", "}"];
+const mistakenDefinition = ["& define foe {", `  size: number = "x"`, "}"];
 
 function start(source: string[]) {
   const held = new HeldAnalysis();
@@ -42,8 +46,8 @@ function edit(compiler: SparkdownCompiler, line: number, text: string) {
   });
 }
 
-const check = (checks: ProgramTypeChecks, compiler: SparkdownCompiler) =>
-  checks.check(compiler.validation.typeCheckRequest(compiler.compile({ textDocument: { uri: URI } }).program)!);
+const check = (checks: ProgramTypeChecks, compiler: SparkdownCompiler, uri = URI) =>
+  checks.check(compiler.validation.typeCheckRequest(compiler.compile({ textDocument: { uri } }).program)!);
 
 const shown = (outcome: TypeCheckOutcome) =>
   outcome.status === "checked"
@@ -204,5 +208,57 @@ describe("an internal error of the type checker (I-4191)", () => {
       [other]: ["---", "typecheck: nocheck", "---", ...scene("broken", TOO_DEEP), ""].join("\n"),
     });
     expect(shown(await check(checks, compiler))).toEqual([mistakeAt(5)]);
+  }, LIMIT);
+
+  it.each<[string, string[], string[]]>([
+    [
+      "a definition of its own",
+      [...failingDefinition("define"), ...scene("start", MISTAKE)],
+      [mistakeAt(10), `3:0-3:13 TypecheckUnavailable: ${DEFINITION_FAILED}`],
+    ],
+    [
+      "a definition in a function",
+      [...func("make", "local k = 1", ...failingDefinition("define")), ...scene("start", MISTAKE)],
+      [mistakeAt(13), `7:4-7:24 TypecheckUnavailable: ${DEFINITION_FAILED}`],
+    ],
+    [
+      "a definition in a scene",
+      [...scene("start", ...failingDefinition("& define"), `& ${MISTAKE}`), ...scene("other", MISTAKE)],
+      ["10:22-10:25 TypeMismatch: Expected this to be 'number', but got 'string'", mistakeAt(13), `6:4-6:24 TypecheckUnavailable: ${DEFINITION_FAILED}`],
+    ],
+    [
+      "two definitions in a scene, checked together",
+      [...scene("start", ...mistakenDefinition, ...failingDefinition("& define")), ...scene("other", MISTAKE)],
+      [mistakeAt(15), `5:4-5:22 TypecheckUnavailable: ${DEFINITIONS_FAILED}`],
+    ],
+    [
+      "a definition whose scene failed, which is named once",
+      [...scene("start", `& ${TOO_DEEP}`, ...mistakenDefinition), ...scene("other", MISTAKE)],
+      [`3:0-3:11 TypecheckUnavailable: ${SCENE_FAILED}`, mistakeAt(10)],
+    ],
+  ])("in the written types of a definition is shown at that definition: %s", async (_place, source, expected) => {
+    const { checks, compiler } = start(source);
+    expect(shown(await check(checks, compiler))).toEqual(expected);
+  }, LIMIT);
+
+  it("where a definition's properties are read costs only that place", async () => {
+    const { checks, compiler } = start([
+      ...["define item {", "  uses = 1", "}"],
+      ...["define pack {", "  size = function()", `    local deep = ${nested(150).replace("1", "item.uses")}`, "    return deep", "  end", "}"],
+      ...scene("start", MISTAKE),
+    ]);
+    expect(shown(await check(checks, compiler))).toEqual([
+      mistakeAt(13),
+      `7:2-7:19 TypecheckUnavailable: The properties read here could not be checked, because ${REASON}`,
+    ]);
+  }, LIMIT);
+
+  it("in a .luau file is shown on its first line", async () => {
+    const uri = "inmemory:///main.luau";
+    const { checks } = start([]);
+    const compiler = newCompiler({ [uri]: ["--!strict", "local a = 1", TOO_DEEP, ""].join("\n") });
+    expect(shown(await check(checks, compiler, uri))).toEqual([
+      `0:0-0:9 TypecheckUnavailable: The types in this file could not be checked, because ${REASON}`,
+    ]);
   }, LIMIT);
 });

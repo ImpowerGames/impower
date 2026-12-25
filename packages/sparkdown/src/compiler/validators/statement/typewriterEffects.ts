@@ -1,6 +1,6 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { defineMemberContent, defineWrittenKindNode } from "../../syntax/defineSyntax";
+import { defineMemberContent, defineWrittenKindNode, propertyAssignment } from "../../syntax/defineSyntax";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
 
@@ -21,7 +21,7 @@ function unquoteStringLiteral(raw: string): string | undefined {
 }
 
 function findValueNode(propNode: NodeView): NodeView | undefined {
-  const opNode = getDescendent("LuauAssignmentOperation", propNode);
+  const opNode = propertyAssignment(propNode);
   if (!opNode) return undefined;
   const content = findChildByName(opNode, "LuauAssignmentOperation_content") ?? opNode;
   for (let child = content.firstChild; child; child = child.nextSibling) {

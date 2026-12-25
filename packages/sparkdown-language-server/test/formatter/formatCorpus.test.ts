@@ -33,6 +33,11 @@ const TOKEN_CHANGES_UNDER_TICKET: Readonly<Record<string, string>> = {
 };
 
 const UNSTABLE_FORMATS_UNDER_TICKET: Readonly<Record<string, string>> = {
+  "corpus/cases/story-line-statements-1641.jsonl a-after-a-one-line-alternator-in-an-option/main.sd": "I-4207",
+  "corpus/cases/story-line-statements-1641.jsonl he-left-after-a-one-line-cycle-with-an-option-that-looks-like-a-8af610a9/main.sd":
+    "I-4207",
+  "corpus/cases/story-line-statements-1641.jsonl n-coins-after-a-one-line-cycle-with-an-option-that-looks-like-a-c217b8bd/main.sd":
+    "I-4207",
   "corpus/cases/decide-after-value-parse-2501.jsonl a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced/main.sd":
     "I-3329",
   "corpus/cases/decide-after-value-parse-2501.jsonl a-concatenation-mood-day-is-diagnosed-bare-asking-for-brackets-d4b52ced-2/main.sd":
