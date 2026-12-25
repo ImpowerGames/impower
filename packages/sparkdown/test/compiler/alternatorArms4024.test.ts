@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { textOf } from "../luau-conformance/flowBodies";
+import { play, textOf } from "../luau-conformance/flowBodies";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
@@ -82,7 +82,7 @@ describe("an edit in an arm (I-4024)", () => {
     ["renames the local above the arm", "local kept = x", "local held = x"],
   ];
 
-  test.each(EDITS)("%s: the incremental compile agrees with a cold one, and so does taking it back", (_name, before, after) => {
+  const agreesAfter = (body: string, before: string, after: string) => {
     const session = programSession(body);
     const cold = (text: string) => compileScript(text).program;
     const agrees = () => {
@@ -97,6 +97,66 @@ describe("an edit in an arm (I-4024)", () => {
       agrees();
       expect(session.text).toBe(body);
     }
+  };
+
+  test.each(EDITS)("%s: the incremental compile agrees with a cold one, and so does taking it back", (_name, before, after) => {
+    agreesAfter(body, before, after);
+  });
+
+  const LOOPS = [
+    "store z = 5",
+    "function f(n)",
+    "  local first = 1",
+    "  do",
+    "    local opened = n",
+    "    repeat local z = true until z local one = z",
+    "    local between = 0",
+    "    repeat local math = true until math local two = math.abs(-3)",
+    "    local three = function() return z end",
+    "    first = first + one + two + three()",
+    "    local closed = 0",
+    "  end",
+    "  local last = 2",
+    "  return cycle | repeat local z = true until z == true (function() return z + first + last end)() | 2 end",
+    "end",
+    "scene start",
+    "  & local kept = 1",
+    "  if kept then",
+    "    & local early = 3",
+    "    Shown {cycle | repeat local z = true until z math.abs(-z) | 2 end}.",
+    "    Between the two.",
+    "    Shown {cycle | repeat local math = true until math == true (function() return math.abs(-4) end)() | 2 end}.",
+    "    & local v = cycle | repeat local z = true until z == true (function() return z end)() | 2 end",
+    "    & local below = function() return z end",
+    "    Below {below()} {v} {f(1)}.",
+    "    & local late = 3",
+    "  end",
+    "  After the block.",
+    "end",
+    "",
+  ];
+
+  test("a name read after an `until` condition on its line is the outer one", (context) => {
+    expect(play(LOOPS, context)).toEqual({ texts: ["Shown 5.", "Between the two.", "Shown 4.", "Below 5 5 21.", "After the block."], errors: [] });
+  });
+
+  test.each([
+    ["above the store", "store z = 5", "store y = 1\nstore z = 5"],
+    ["above the block of a function", "local first = 1", "local first = 12"],
+    ["at the start of the block", "local opened = n", "local opened = n + 1"],
+    ["between two loops", "local between = 0", "local between = 10"],
+    ["at the end of the block", "local closed = 0", "local closed = 10"],
+    ["between the block and an arm", "local last = 2", "local last = 23"],
+    ["above a block of the scene", "local kept = 1", "local kept = 12"],
+    ["at the start of the scene's block", "local early = 3", "local early = 34"],
+    ["between two lines with arms", "Between the two.", "Between them."],
+    ["at the end of the scene's block", "local late = 3", "local late = 34"],
+    ["below the block", "After the block.", "After."],
+    ["that adds a local of the loop's name above it", "local opened = n", "local z = n"],
+    ["that adds a local of the loop's name between two lines", "    Between the two.", "    & local z = 9"],
+    ["that removes the line between two loops", "    local between = 0\n", ""],
+  ] as [name: string, before: string, after: string][])("an edit %s ends each loop's local with its `until` condition, as a cold compile does", (_name, before, after) => {
+    agreesAfter(LOOPS.join("\n"), before, after);
   });
 
   test("lowers again only its line and the lines beside it", () => {
