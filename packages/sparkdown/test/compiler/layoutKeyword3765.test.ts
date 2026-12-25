@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { MAIN_URI, programCompiler, scriptFiles } from "../program/programHarness";
+import { withTypes } from "../typecheck/compiledTypes";
 
 const compile = (files: Record<string, string>) => programCompiler(files).compile().program as any;
 
@@ -101,11 +102,15 @@ describe("a compiled program names a piece of interface a layout (I-3861)", () =
     expect(reported({ [MAIN_URI]: lines(...source) })).toEqual([]);
   });
 
-  test("a type annotation may name `layout`, as it may name `screen` and `component`, and `view` is no type", () => {
-    const types = (type: string) =>
-      messages(lines(...HUD, `function f(target: ${type})`, "  return target", "end", "", "scene start", "  {f(1)}", "end"));
-    expect(["layout", "screen", "component"].flatMap(types)).toEqual([]);
-    expect(types("view")).toEqual(["Unknown type 'view'"]);
+  test("a type annotation may name `layout`, as it may name `screen` and `component`, and `view` is no type", async () => {
+    const types = async (type: string) => {
+      const source = lines(...HUD, `function f(target: ${type})`, "  return target", "end", "", "scene start", "  {f(1)}", "end");
+      const { compiler, compile } = programCompiler({ [MAIN_URI]: source });
+      const { program } = await withTypes(compiler, compile().program);
+      return Object.values(program.diagnostics ?? {}).flat().map(({ message }) => message);
+    };
+    for (const type of ["layout", "screen", "component"]) expect(await types(type), type).toEqual([]);
+    expect(await types("view")).toEqual(["Unknown type 'view'"]);
   });
 });
 

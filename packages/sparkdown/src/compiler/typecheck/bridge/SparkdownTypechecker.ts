@@ -1,21 +1,42 @@
 import type { Tree } from "@lezer/common";
 import { registerBuiltinGlobals } from "../luau/BuiltinDefinitions";
 import { cloneTypeFun, TypeCloner } from "../luau/Clone";
-import { errorToString, UnknownSymbolContext } from "../luau/Error";
+import { errorToString, LuauTypeError, UnknownSymbolContext } from "../luau/Error";
 import { equivalentExports } from "./EquivalentExports";
-import { Frontend } from "../luau/Frontend";
+import { accumulateErrors, Frontend } from "../luau/Frontend";
 import { Location } from "../luau/Location";
-import {
-  checkingUnits,
-  checkLuauUnit,
-  type LuauUnit,
-  type LuauUnitCheck,
-} from "./LuauDocumentChecker";
+import { checkingUnits, type LuauUnit } from "./LuauDocumentChecker";
 import type { LuauDocumentCache } from "./luauDocumentCache";
+import { readSparkdownStatements } from "./SparkdownReading";
 import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
-import { Mode } from "../luau/Module";
+import { Mode, parseMode, type Module, type SourceModule } from "../luau/Module";
 import { Scope } from "../luau/Scope";
 import { follow, persist, persistPack, TypeArena, TypeFun } from "../luau/Type";
+
+export interface LuauUnitCheck {
+  unit: LuauUnit;
+  sourceModule: SourceModule;
+  module: Module;
+  errors: LuauTypeError[];
+  mode: Mode;
+}
+
+export function checkLuauUnit(frontend: Frontend, name: string, unit: LuauUnit, defaultMode: Mode, environmentScope?: Scope): LuauUnitCheck {
+  readSparkdownStatements(unit.root);
+  const hotcomments = unit.kind === "file" ? unit.hotcomments : [];
+  const sourceModule: SourceModule = {
+    name,
+    humanReadableName: name,
+    root: unit.root,
+    mode: parseMode(hotcomments),
+    hotcomments,
+    parseErrors: unit.errors.map((e) => new LuauTypeError(e.location, { kind: "SyntaxError", message: e.message }, name)),
+  };
+  const result = frontend.checkSourceModule(sourceModule, defaultMode, environmentScope);
+  const mode = sourceModule.mode ?? defaultMode;
+  const errors = accumulateErrors([...sourceModule.parseErrors, ...result.module.errors]);
+  return { unit, sourceModule, module: result.module, errors, mode };
+}
 
 interface CachedUnit {
   check: LuauUnitCheck;

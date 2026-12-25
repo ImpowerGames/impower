@@ -74,7 +74,7 @@ export class SparkdownCompiler {
   get lastProgramBuild() { return this._story.lastProgramBuild; }
   get chunkStore() { return this._story.chunkStore; }
   get programResolver() { return this._story.programResolver; }
-  get typecheckStats() { return this._validation.typecheckStats; }
+  get validation() { return this._validation; }
 
   addEventListener<K extends keyof SparkdownCompilerEvents>(event: K, listener: SparkdownCompilerEvents[K]) { this._events[event].add(listener); }
   removeEventListener<K extends keyof SparkdownCompilerEvents>(event: K, listener: SparkdownCompilerEvents[K]) { this._events[event].delete(listener); }
@@ -139,7 +139,7 @@ export class SparkdownCompiler {
   compile(params: CompileProgramParams): CompiledProgramParams {
     const { textDocument, program, produced } = this.compilePipeline(params, true);
     this._session.commitCanonical();
-    const event: CompiledProgramParams & { produced: boolean } = { textDocument, program, produced };
+    const event: CompiledProgramParams & { produced: boolean } = { textDocument, program, types: "unchecked", produced };
     this._events[CompiledProgramMessage.method].forEach((l) => l?.(event));
     const { produced: _produced, ...result } = event;
     return result;

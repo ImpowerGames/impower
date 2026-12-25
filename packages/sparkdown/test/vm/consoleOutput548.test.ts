@@ -2,12 +2,15 @@ import { describe, expect, test } from "vitest";
 import type { LogLevel } from "../../src/vm";
 import { fixedHost } from "../engineUnderTest";
 import { compileScript } from "../program/programHarness";
+import { withTypes } from "../typecheck/compiledTypes";
 import { rootOf, script, vmOf } from "./storyVmHarness";
 
-const messagesOf = (text: string): string[] =>
-  Object.values(compileScript(text).program.diagnostics ?? {})
+const messagesOf = async (text: string): Promise<string[]> => {
+  const { compiler, program } = compileScript(text);
+  return Object.values((await withTypes(compiler, program)).program.diagnostics ?? {})
     .flat()
     .map(({ message }: any) => String(message?.value ?? message));
+};
 
 const played = (...lines: string[]) => {
   const text = script(...lines);
@@ -119,23 +122,23 @@ describe("display with text", () => {
 });
 
 describe("the names a script cannot take", () => {
-  test("log is not a builtin", () => {
-    expect(messagesOf(script(...inFunction('log("x")'))).join("\n")).toContain("log");
+  test("log is not a builtin", async () => {
+    expect((await messagesOf(script(...inFunction('log("x")')))).join("\n")).toContain("log");
     const own = script("scene start", "  {log(1)}", "end", "", "function log(x)", "  return x + 1", "end");
-    expect(messagesOf(own)).toEqual([]);
+    expect(await messagesOf(own)).toEqual([]);
   });
 
-  test.each(["print", "warn"])("%s is reported when a script assigns it", (name) => {
-    expect(messagesOf(script(...inFunction(`${name} = nil`)))).toEqual(
-      messagesOf(script(...inFunction("print = nil"))).map((message) => message.replaceAll("print", name)),
+  test.each(["print", "warn"])("%s is reported when a script assigns it", async (name) => {
+    expect(await messagesOf(script(...inFunction(`${name} = nil`)))).toEqual(
+      (await messagesOf(script(...inFunction("print = nil")))).map((message) => message.replaceAll("print", name)),
     );
-    expect(messagesOf(script(...inFunction(`${name} = nil`)))).not.toEqual([]);
+    expect(await messagesOf(script(...inFunction(`${name} = nil`)))).not.toEqual([]);
   });
 
-  test("a function named warn draws the reports a function named print draws", () => {
+  test("a function named warn draws the reports a function named print draws", async () => {
     const own = (name: string) =>
       messagesOf(script("scene start", "  Hi.", "end", "", `function ${name}(x)`, "  return x", "end"));
-    expect(own("warn")).toEqual(own("print").map((message) => message.replaceAll("print", "warn")));
-    expect(own("warn")).not.toEqual([]);
+    expect(await own("warn")).toEqual((await own("print")).map((message) => message.replaceAll("print", "warn")));
+    expect(await own("warn")).not.toEqual([]);
   });
 });
