@@ -44,6 +44,7 @@ export interface AnalysisUpdate {
 }
 export interface AnalysisTiming {
   initializationMs: number;
+  conversionMs: number;
   checkingMs: number;
   encodingMs: number;
   transferMs: number;

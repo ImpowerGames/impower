@@ -48,7 +48,7 @@ export function diagnosticsUsage(editor) {
     "  --options <a,b,...>     what each sample types over the word, in turn (one value alternates with the word)",
     `  --samples <K>           measured samples (default ${DIAGNOSTICS_DEFAULTS.samples})`,
     `  --warmup <W>            discarded samples first (default ${DIAGNOSTICS_DEFAULTS.warmup})`,
-    `  --timeout <ms>          how long one sample may wait for the project compile's diagnostics (default ${DIAGNOSTICS_DEFAULTS.timeout})`,
+    `  --timeout <ms>          how long one sample may wait for the project compile and its type check (default ${DIAGNOSTICS_DEFAULTS.timeout})`,
     `  --settle <ms>           the language server must have sent and received nothing for this long before a sample types (default ${DIAGNOSTICS_DEFAULTS.settle})`,
     "  --json <file>           also write the full report, with every sample's events",
     "  --shot <file>           save a screenshot of the editor on the first measured edited sample",
@@ -178,13 +178,39 @@ export function installServerHook() {
         : [];
       log.push({ t, method, uri: message.params?.uri, version: message.params?.version ?? null, count: diagnostics.length, diagnostics });
     } else if (direction === "out" && method === "compiler/didCompile") {
-      log.push({ t, method, scripts: { ...(message.params?.program?.scripts ?? {}) } });
+      log.push({ t, method, program: message.params?.program?.uri ?? null, typeCheck: message.params?.typeCheck ?? null, scripts: { ...(message.params?.program?.scripts ?? {}) } });
     } else if (direction === "in" && method === "textDocument/didChange") {
       log.push({ t, method, uri: message.params?.textDocument?.uri, version: message.params?.textDocument?.version ?? null });
     } else if (method != null) {
       log.push({ t, method, direction });
     }
   };
+  const data = Object.getOwnPropertyDescriptor(scope.MessageEvent?.prototype ?? {}, "data");
+  const answers = new WeakSet();
+  if (data?.get) {
+    Object.defineProperty(scope.MessageEvent.prototype, "data", {
+      ...data,
+      get() {
+        const message = data.get.call(this);
+        if (message?.method === "compiler/didCheckTypes" && !answers.has(this)) {
+          answers.add(this);
+          const { program, typeCheck, status, message: reason, diagnostics } = message.params ?? {};
+          const t = clock();
+          scope.__diagnosticTimingLast = Math.max(scope.__diagnosticTimingLast ?? -Infinity, t);
+          log.push({
+            t,
+            method: message.method,
+            program,
+            typeCheck: typeCheck ?? null,
+            status: status ?? null,
+            ...(reason === undefined ? {} : { reason }),
+            warnings: Object.fromEntries(Object.entries(diagnostics ?? {}).map(([uri, list]) => [uri, list.length])),
+          });
+        }
+        return message;
+      },
+    });
+  }
   const post = scope.postMessage;
   scope.postMessage = function (message, ...rest) {
     record("out", message, clock());
@@ -233,19 +259,30 @@ export function sameFile(uri, file) {
   return decoded.split("\\").join("/").toLowerCase().endsWith(want);
 }
 
+const answersCompile = (answer, compile) =>
+  compile.method === "compiler/didCompile" && compile.typeCheck != null && compile.typeCheck === answer.typeCheck && compile.program === answer.program;
+
 export function classifyServerEvents(events, uri) {
+  const compileOf = (event, index) => ({ index, version: event.scripts?.[uri] ?? null });
   let compile = null;
-  let afterCompile = false;
+  let types = null;
   return events.map((event, index) => {
     if (event.method === "compiler/didCompile") {
-      compile = { index, version: event.scripts?.[uri] ?? null };
-      afterCompile = true;
+      compile = compileOf(event, index);
+      types = null;
+      return { ...event, index };
+    }
+    if (event.method === "compiler/didCheckTypes") {
+      const compiled = events.findIndex((candidate) => answersCompile(event, candidate));
+      compile = compiled < 0 ? null : compileOf(events[compiled], compiled);
+      types = index;
       return { ...event, index };
     }
     if (event.method === "textDocument/publishDiagnostics") {
-      return { ...event, index, compile: afterCompile ? compile : null };
+      return { ...event, index, compile, types };
     }
-    afterCompile = false;
+    compile = null;
+    types = null;
     return { ...event, index };
   });
 }
@@ -281,7 +318,7 @@ export function attributeDiagnosticsSample({ keys, server, file }) {
   const compiled = compiles.find((e) => (e.scripts?.[uri] ?? -1) >= version);
   const earlierCompiles = compiles.filter((e) => e.index < (compiled?.index ?? Infinity)).length;
   const forEdit = classified.filter((e) => e.method === "textDocument/publishDiagnostics" && e.uri === uri && e.version != null && e.version >= version && !(e.compile && (e.compile.version ?? -1) < version));
-  const project = compiled ? forEdit.find((e) => e.compile?.index === compiled.index) : undefined;
+  const project = compiled ? forEdit.find((e) => e.types === null && e.compile?.index === compiled.index) : undefined;
   const first = forEdit[0];
   const result = { ...base, earlierCompiles };
   if (!compiled) {
@@ -300,10 +337,27 @@ export function attributeDiagnosticsSample({ keys, server, file }) {
   const firstAt = first && first.index < projectAt.index ? first : projectAt;
   const firstDiagnostics = firstAt.method === "textDocument/publishDiagnostics" && Array.isArray(firstAt.diagnostics) ? firstAt.diagnostics : null;
   const projectDiagnostics = project && Array.isArray(project.diagnostics) ? project.diagnostics : null;
+  const holding = compiles.filter((e) => e.index >= compiled.index && (e.scripts?.[uri] ?? -1) >= version);
+  const answer = classified.find((e) => e.method === "compiler/didCheckTypes" && holding.some((candidate) => answersCompile(e, candidate)));
+  const answered = answer && holding.find((candidate) => answersCompile(answer, candidate));
+  const typesFailure = !answer
+    ? holding.every((e) => e.typeCheck == null)
+      ? `the type warnings never arrive: the compile of ${uri} version ${version} asked for no type check`
+      : `the type warnings never arrived: no compiler/didCheckTypes answered a compile of ${uri} version ${version}`
+    : answer.status !== "checked"
+      ? `the type warnings never arrived: the type check answered ${answer.status}${answer.reason ? `, ${answer.reason}` : ""}`
+      : undefined;
+  const typesPublish = answer
+    ? answer.index < answered.index
+      ? forEdit.find((e) => e.types === null && e.compile?.index === answered.index)
+      : forEdit.find((e) => e.types === answer.index)
+    : undefined;
+  const typesAt = answer && (typesPublish ?? (answer.index < answered.index ? answered : answer));
   return {
     ...result,
     firstMs: ms(firstAt.t - key.t),
     projectMs: ms(projectAt.t - key.t),
+    ...(typesFailure ? { failure: typesFailure } : { typesMs: ms(typesAt.t - key.t), typesSent: Boolean(typesPublish), typeWarnings: answer.warnings?.[uri] ?? 0 }),
     beforeProject: firstAt !== projectAt,
     projectSent: Boolean(project),
     diagnostics: project?.count ?? null,
@@ -324,9 +378,11 @@ export function summarizeDiagnostics(samples) {
     failures: samples.length - passed.length,
     firstMs: stats(passed.map((s) => s.firstMs)),
     projectMs: stats(passed.map((s) => s.projectMs)),
+    typesMs: stats(passed.map((s) => s.typesMs)),
     deliveryMs: stats(passed.map((s) => s.deliveryMs)),
     beforeProject: passed.filter((s) => s.beforeProject).length,
     projectNotResent: passed.filter((s) => !s.projectSent).length,
+    typesNotResent: passed.filter((s) => !s.typesSent).length,
   };
 }
 
@@ -349,16 +405,18 @@ export const HOW_TAKEN = [
   "The clock starts at the keydown of the last key a sample types, read in the page as performance.timeOrigin + event.timeStamp.",
   "The language server's events are read in its own worker: its postMessage is wrapped and a message listener added; a sent message is stamped performance.timeOrigin + performance.now() as it is posted, and a received one performance.timeOrigin + event.timeStamp, before the server's own listener handles it.",
   "first: the first textDocument/publishDiagnostics for the edited file carrying the edit's version or later, leaving out one that a compile of an older version sent.",
-  "project: the publishDiagnostics that follows the compiler/didCompile whose program holds the edit's version; when the server sends none because the file's diagnostics and version are unchanged, the didCompile itself.",
+  "project: the publishDiagnostics that follows the compiler/didCompile whose program holds the edit's version; when the server sends none because the file's diagnostics and version are unchanged, the didCompile itself. It stops before the type warnings.",
+  "types: the publishDiagnostics that follows the compiler/didCheckTypes answering that compile; when the server sends none because the file's diagnostics are unchanged, the moment the server reads the didCheckTypes. That answer comes from the compiler's worker, so it is stamped when the server first reads its MessageEvent's data.",
   "delivery: from the key to the language server receiving the edit's textDocument/didChange.",
 ];
 
-export const projectCompiledInServer = () => {
+export const typesCheckedInServer = () => {
   const log = globalThis.__diagnosticTiming ?? [];
   let change = null;
   for (let i = log.length - 1; i >= 0 && !change; i--) if (log[i].method === "textDocument/didChange") change = log[i];
   if (!change) return false;
-  return log.some((e) => e.method === "compiler/didCompile" && (e.scripts?.[change.uri] ?? -1) >= change.version);
+  const compiles = log.filter((e) => e.method === "compiler/didCompile" && (e.scripts?.[change.uri] ?? -1) >= change.version);
+  return compiles.some((c) => c.typeCheck == null || log.some((e) => e.method === "compiler/didCheckTypes" && e.typeCheck === c.typeCheck && e.program === c.program));
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -402,15 +460,15 @@ export const latestChangeInServer = () => {
 
 export const EDIT_HOLD_FLOOR_MS = 250;
 
-export async function waitEditCompiled(adapter, settleMs, timeout) {
+export async function waitEditChecked(adapter, settleMs, timeout) {
   const until = Date.now() + timeout;
   const hold = Math.max(settleMs, EDIT_HOLD_FLOOR_MS);
   for (;;) {
     const left = until - Date.now();
-    if (left <= 0 || !(await waitFor(() => adapter.evaluateServer(projectCompiledInServer), left))) return false;
+    if (left <= 0 || !(await waitFor(() => adapter.evaluateServer(typesCheckedInServer), left))) return false;
     const seen = await adapter.evaluateServer(latestChangeInServer);
     await sleep(hold);
-    if ((await adapter.evaluateServer(latestChangeInServer)) === seen && (await adapter.evaluateServer(projectCompiledInServer))) return true;
+    if ((await adapter.evaluateServer(latestChangeInServer)) === seen && (await adapter.evaluateServer(typesCheckedInServer))) return true;
   }
 }
 
@@ -494,13 +552,13 @@ export async function runDiagnosticSamples(options, adapter, report) {
       await adapter.evaluatePage(takePageKeys);
       await typeOption(adapter, option, { prefix, suffix, hasSelection: current.length > 0 });
       current = option;
-      const compiled = await waitEditCompiled(adapter, options.settle, options.timeout);
+      const checked = await waitEditChecked(adapter, options.settle, options.timeout);
       const server = await adapter.evaluateServer(takeServerEvents);
       const keys = await adapter.evaluatePage(takePageKeys);
       const sample = { index: i + 1, warmup: i < options.warmup, option, ...attributeDiagnosticsSample({ keys, server, file: options.file }), events: { keys, server } };
       if (!quiet) sample.notQuiet = `the language server was still busy ${options.timeout} ms after the previous sample`;
-      if (!compiled && !sample.failure) sample.failure = `no project compile of the edit finished within ${options.timeout} ms`;
-      adapter.progress?.(`sample ${i + 1}/${total}${sample.warmup ? " (warm-up)" : ""}: ${sample.failure ?? `first ${sample.firstMs} ms, project ${sample.projectMs} ms`}${quiet ? "" : "; the server never went quiet before it"}`);
+      if (!checked && !sample.failure) sample.failure = `no project compile of the edit and its type check finished within ${options.timeout} ms`;
+      adapter.progress?.(`sample ${i + 1}/${total}${sample.warmup ? " (warm-up)" : ""}: ${sample.failure ?? `first ${sample.firstMs} ms, project ${sample.projectMs} ms, types ${sample.typesMs} ms`}${quiet ? "" : "; the server never went quiet before it"}`);
       const after = adapter.peekLine ? await adapter.peekLine() : await adapter.readLine();
       if (after !== expectLine(option)) {
         if (typeof after === "string" && after.startsWith(prefix) && after.endsWith(suffix) && after.length >= prefix.length + suffix.length) {
@@ -533,7 +591,7 @@ export async function runDiagnosticSamples(options, adapter, report) {
         await adapter.selectToken(around.start, current.length);
         await typeOption(adapter, around.token, { prefix, suffix, hasSelection: current.length > 0 });
         await adapter.dismiss();
-        await waitEditCompiled(adapter, options.settle, options.timeout);
+        await waitEditChecked(adapter, options.settle, options.timeout);
       }
       report.restored = await adapter.readLine();
       report.restoredMatches = report.restored === lineText;
