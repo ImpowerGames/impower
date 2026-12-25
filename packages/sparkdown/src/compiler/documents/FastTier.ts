@@ -1,4 +1,5 @@
 import { scriptLintDiagnostics } from "../lint/scriptLints";
+import { unassignedFieldKeys } from "../lower/define/unassignedFieldKeys";
 import { topLevelStatements } from "../syntax/declarations";
 import { fastTierDiagnostics, NO_RULE_DIAGNOSTICS, type FastTierDiagnostics } from "../diagnostics/fastTierDiagnostics";
 import { loweringDiagnostics } from "../diagnostics/loweringDiagnostics";
@@ -91,7 +92,7 @@ export class FastTier {
             compilations: annotations.compilations,
             topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
           }),
-      lints: scriptLintDiagnostics(uri, document, tree, undefined, luauCache),
+      lints: scriptLintDiagnostics(uri, document, tree, unassignedFieldKeys, undefined, luauCache),
     });
   }
 }
