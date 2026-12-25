@@ -19,7 +19,8 @@ import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import { topLevelNodes } from "../syntax/cstTraversal";
-import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions } from "../syntax/defineSyntax";
+import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
+import { endsLine, isLineContinuation, isSyntaxTrivia } from "../syntax/luauTreeHelpers";
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
 import type { UnreadLines } from "../syntax/unreadLines";
@@ -178,7 +179,13 @@ function endsExpression(node: SyntaxNode, text: string): boolean {
   return node.name.startsWith("Punctuation") && /[,;]/.test(text.slice(node.from, node.to));
 }
 
-const startsDefineMember = (node: SyntaxNode): boolean => isDefineLineStart(node) && isDefineMember(node);
+function startsDefineLine(node: SyntaxNode, text: string): boolean {
+  if (!isDefineLineStart(node) || isSyntaxTrivia(node)) return false;
+  if (isDefineMember(node)) return true;
+  let before = node.prevSibling;
+  while (before && !endsLine(before) && isSyntaxTrivia(before)) before = before.prevSibling;
+  return !!before && endsLine(before) && !isLineContinuation(node) && readsDefineStatement(node, (from, to) => text.slice(from, to));
+}
 
 function expressionAround(node: SyntaxNode, text: string): SyntaxNode[] {
   for (let parent = node.parent; parent && !isOpaque(parent); parent = parent.parent) {
@@ -199,8 +206,8 @@ function expressionAround(node: SyntaxNode, text: string): SyntaxNode[] {
   const at = children.findIndex((child) => child.from === part.from && child.to === part.to && child.name === part.name);
   let first = at;
   let last = at;
-  while (first > 0 && !endsExpression(children[first - 1]!, text)) first--;
-  while (last < children.length - 1 && !endsExpression(children[last + 1]!, text) && !startsDefineMember(children[last + 1]!)) last++;
+  while (first > 0 && !startsDefineLine(children[first]!, text) && !endsExpression(children[first - 1]!, text)) first--;
+  while (last < children.length - 1 && !endsExpression(children[last + 1]!, text) && !startsDefineLine(children[last + 1]!, text)) last++;
   while (first < at && NEUTRAL.test(children[first]!.name)) first++;
   while (last > at && NEUTRAL.test(children[last]!.name)) last--;
   return children.slice(first, last + 1);
