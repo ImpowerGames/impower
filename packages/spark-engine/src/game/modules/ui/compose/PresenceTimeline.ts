@@ -123,6 +123,7 @@ export class PresenceTimeline {
 
   reset(): void {
     this._motions.settleBeat();
+    this.settleRetired();
     this._exits.clear();
     this._inlineLayout = false;
   }
@@ -673,6 +674,12 @@ export class PresenceTimeline {
       for (const [element, motion] of motions) {
         this.settleElement(element, motion);
       }
+    });
+    this.settleRetired();
+  }
+
+  protected settleRetired(): void {
+    this._motions.whileSettling(() => {
       for (const retiring of [...this._retiring]) {
         this.retireNow(retiring);
       }

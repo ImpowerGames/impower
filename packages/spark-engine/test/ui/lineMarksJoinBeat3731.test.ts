@@ -182,8 +182,8 @@ const lineMarksOutsideBeats = (messages: any[]): unknown[] =>
           : [],
   );
 
-describe("data-speaker updates with layout retirement rather than an earlier batch (#3731)", () => {
-  test("dialogue -> action clears data-speaker in the same beat batch that retires dialogue and commits action", async () => {
+describe("data-speaker updates in the line's own batch rather than an earlier one (#3731)", () => {
+  test("dialogue -> action clears data-speaker in the line's first batch, beside dialogue's departure and action's arrival (#3799)", async () => {
     const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, beforeConnect: live });
     await h.ready;
     await flushMicrotasks(10);
@@ -204,15 +204,15 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
       ),
     );
 
-    expect(lineClearIndex).toBeGreaterThan(0);
-    expect(actionCommitIndex).toBeGreaterThan(0);
-    expect(lineClearIndex).toBe(actionCommitIndex);
-    expect(batches[lineClearIndex]?.params?.beat).toBeDefined();
+    expect(lineClearIndex).toBe(0);
+    expect(actionCommitIndex).toBe(0);
+    expect(batches[0]?.params?.beat).toBeDefined();
     expect(
-      flattenBatch(batches[lineClearIndex]?.params?.messages ?? []).some(
-        (m: any) => m?.method === "ui/destroy",
+      flattenBatch(batches[0]?.params?.messages ?? []).flatMap((m: any) =>
+        m?.method === "ui/presence" ? m.params.effects.filter((effect: any) => effect.lifts && effect.removed) : [],
       ),
-    ).toBe(true);
+    ).toHaveLength(1);
+    expect(flattenBatch(h.messages).filter((m: any) => m?.method === "ui/destroy")).toHaveLength(1);
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 
@@ -244,12 +244,6 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
     (h.game.module.ui as any).markFocused(["frame"], 0);
     await flushMicrotasks(20);
 
-    const leakedDuringLeave = h.messages.some((b: any) =>
-      flattenBatch(b.params?.messages ?? []).some(
-        (m: any) => m?.method === "ui/showing" && m.params?.line !== undefined && m.params.line.speaker === undefined,
-      ),
-    );
-    expect(leakedDuringLeave).toBe(false);
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
 
     h.releasePresence();
@@ -266,9 +260,8 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
         (m: any) => m?.method === "ui/showing" && m.params?.changes?.action === 1,
       ),
     );
-    expect(lineClearIndex).toBeGreaterThan(0);
-    expect(lineClearIndex).toBe(actionCommitIndex);
-    expect(batches[lineClearIndex]?.params?.beat).toBeDefined();
+    expect([lineClearIndex, actionCommitIndex]).toEqual([0, 0]);
+    expect(batches[0]?.params?.beat).toBeDefined();
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 
@@ -359,12 +352,7 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
     ui.composer.composeDisplay(() => expect(ui.composer.kind).toBe("display"));
     await flushMicrotasks(20);
 
-    const leaked = h.messages.some((b: any) =>
-      flattenBatch(b.params?.messages ?? []).some(
-        (m: any) => m?.method === "ui/showing" && m.params?.line !== undefined && m.params.line.speaker === undefined,
-      ),
-    );
-    expect(leaked).toBe(false);
+    expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
 
     h.releasePresence();
     await flushMicrotasks(30);
@@ -380,9 +368,8 @@ describe("data-speaker updates with layout retirement rather than an earlier bat
         (m: any) => m?.method === "ui/showing" && m.params?.changes?.action === 1,
       ),
     );
-    expect(lineClearIndex).toBeGreaterThan(0);
-    expect(lineClearIndex).toBe(actionCommitIndex);
-    expect(batches[lineClearIndex]?.params?.beat).toBeDefined();
+    expect([lineClearIndex, actionCommitIndex]).toEqual([0, 0]);
+    expect(batches[0]?.params?.beat).toBeDefined();
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 });
