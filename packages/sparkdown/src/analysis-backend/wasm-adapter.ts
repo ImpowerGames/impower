@@ -1,5 +1,5 @@
 import type {
-  AnalysisBackend, AnalysisCheckResult, AnalysisConfiguration, AnalysisDefinition, AnalysisDiagnostic, AnalysisDocument,
+  AnalysisBackend, AnalysisCheckResult, AnalysisCompletion, AnalysisCompletionContext, AnalysisCompletionsResult, AnalysisConfiguration, AnalysisCursor, AnalysisDefinition, AnalysisDiagnostic, AnalysisDocument,
   AnalysisHandle, AnalysisOutcome, AnalysisPosition, AnalysisProject, AnalysisQueryResult,
   AnalysisRequest, AnalysisStatus, AnalysisTiming, AnalysisUnitsResult, AnalysisUpdate,
 } from "./contract";
@@ -16,6 +16,7 @@ interface NativeResult {
   status: AnalysisStatus; message?: string; diagnostics?: NativeDiagnostic[];
   checkedModules?: number; modules?: string[]; type?: string | null; truncated?: boolean; timings: AnalysisTiming;
   units?: Array<{ unit: string; diagnostics: NativeDiagnostic[] }>;
+  context?: AnalysisCompletionContext; entries?: AnalysisCompletion[];
   checkedUnits?: number; reusedUnits?: number; parsedModules?: number; decodedUnits?: number;
 }
 const emptyTiming = (): AnalysisTiming => ({ initializationMs: 0, checkingMs: 0, encodingMs: 0, transferMs: 0, totalMs: 0, inputBytes: 0, outputBytes: 0, linearMemoryBytes: 0 });
@@ -52,6 +53,8 @@ function utf16Position(source: { source: string }, p: AnalysisPosition): Analysi
 function validateQuery(position: AnalysisPosition, maxLength: number) {
   if (![position.line, position.column].every(n => Number.isSafeInteger(n) && n >= 0) || !Number.isSafeInteger(maxLength) || maxLength < 1 || maxLength > 65536) throw Error("Invalid query bounds");
 }
+const readType = (r: NativeResult) => ({ type: r.type ?? null, truncated: r.truncated ?? false });
+const readCompletions = (r: NativeResult) => ({ context: r.context ?? ("unknown" as const), entries: r.entries ?? [] });
 class WasmProject implements AnalysisProject {
   private readonly sessionId = crypto.randomUUID();
   projectVersion = 0;
@@ -228,20 +231,36 @@ class WasmProject implements AnalysisProject {
       return result;
     });
   }
-  queryType(handle: AnalysisHandle, position: AnalysisPosition, maxLength = 4096, options?: AnalysisRequest): Promise<AnalysisQueryResult> {
-    handle = { ...handle };
-    position = { ...position };
+  private query<T extends object>(operation: string, target: () => object, position: AnalysisPosition, maxLength: number, options: AnalysisRequest | undefined, read: (r: NativeResult) => T): Promise<AnalysisOutcome & T> {
     return this.enqueue(async () => {
       const start = performance.now();
       const unavailable = this.unavailable();
-      const document = this.documents.get(handle.module);
-      if (handle.sessionId !== this.sessionId || handle.projectVersion !== this.projectVersion || handle.documentVersion !== document?.version || !this.checked.has(handle.module)) throw Error("Stale or unchecked analysis handle");
+      const place = target();
       validateQuery(position, maxLength);
-      const r = unavailable ?? await this.request("query", { module: handle.module, line: position.line, column: byteColumn(document!, position), maxLength }, options);
-      const result = { ...this.outcome(r), type: r.type ?? null, truncated: r.truncated ?? false };
+      const r = unavailable ?? await this.request(operation, { ...place, maxLength }, options);
+      const result = { ...this.outcome(r), ...read(r) };
       result.timings.totalMs = performance.now() - start;
       return result;
     });
+  }
+  private queryDocument<T extends object>(operation: string, { ...handle }: AnalysisHandle, { ...position }: AnalysisPosition, maxLength: number, options: AnalysisRequest | undefined, read: (r: NativeResult) => T) {
+    return this.query(operation, () => {
+      const document = this.documents.get(handle.module);
+      if (handle.sessionId !== this.sessionId || handle.projectVersion !== this.projectVersion || !document || handle.documentVersion !== document.version || !this.checked.has(handle.module)) throw Error("Stale or unchecked analysis handle");
+      return { module: handle.module, line: position.line, column: byteColumn(document, position) };
+    }, position, maxLength, options, read);
+  }
+  private queryUnit<T extends object>(operation: string, name: string, version: number, { ...position }: AnalysisPosition, maxLength: number, options: AnalysisRequest | undefined, read: (r: NativeResult) => T, around: object = {}) {
+    return this.query(operation, () => {
+      if (!this.unitsChecked || this.units.versionOf(name) !== version) throw Error("Stale or unchecked analysis unit");
+      return { name, line: position.line, column: position.column, ...around };
+    }, position, maxLength, options, read);
+  }
+  queryType(handle: AnalysisHandle, position: AnalysisPosition, maxLength = 4096, options?: AnalysisRequest): Promise<AnalysisQueryResult> {
+    return this.queryDocument("query", handle, position, maxLength, options, readType);
+  }
+  queryCompletions(handle: AnalysisHandle, position: AnalysisPosition, maxLength = 256, options?: AnalysisRequest): Promise<AnalysisCompletionsResult> {
+    return this.queryDocument("complete", handle, position, maxLength, options, readCompletions);
   }
   checkUnits(options?: AnalysisRequest): Promise<AnalysisUnitsResult> {
     return this.enqueue(async () => {
@@ -258,17 +277,11 @@ class WasmProject implements AnalysisProject {
     });
   }
   queryUnitType(name: string, version: number, position: AnalysisPosition, maxLength = 4096, options?: AnalysisRequest): Promise<AnalysisQueryResult> {
-    position = { ...position };
-    return this.enqueue(async () => {
-      const start = performance.now();
-      const unavailable = this.unavailable();
-      if (!this.unitsChecked || this.units.versionOf(name) !== version) throw Error("Stale or unchecked analysis unit");
-      validateQuery(position, maxLength);
-      const r = unavailable ?? await this.request("query-unit", { name, line: position.line, column: position.column, maxLength }, options);
-      const result = { ...this.outcome(r), type: r.type ?? null, truncated: r.truncated ?? false };
-      result.timings.totalMs = performance.now() - start;
-      return result;
-    });
+    return this.queryUnit("query-unit", name, version, position, maxLength, options, readType);
+  }
+  queryUnitCompletions(name: string, version: number, cursor: AnalysisCursor, maxLength = 256, options?: AnalysisRequest): Promise<AnalysisCompletionsResult> {
+    const before = { ...cursor.tokenBefore }, after = cursor.tokenAfter && { ...cursor.tokenAfter };
+    return this.queryUnit("complete-unit", name, version, cursor, maxLength, options, readCompletions, { before, after });
   }
   reset(options?: AnalysisRequest): Promise<AnalysisOutcome> {
     return this.enqueue(async () => {

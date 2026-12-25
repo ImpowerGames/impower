@@ -33,7 +33,7 @@ import type {
 } from "./luauReadTypes";
 import { parseChunk, readsAsParameterList } from "./readLuauStatements";
 
-const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
+export const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
 const WRAPPER = /_(begin|content|end)(_c\d+)*$/;
 
 interface Vararg {

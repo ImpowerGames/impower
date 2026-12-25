@@ -60,6 +60,27 @@ function unitsOf(text: string, version: number): AnalysisUnit[] {
   ];
 }
 
+describe("a tree is read the same into memory that an earlier tree used", () => {
+  test("a function type keeps the names of its parameters", async () => {
+    const analysis = await newAnalysis();
+    const parameters = Array.from({ length: 40 }, (_, index) => `argument${index}: number`).join(", ");
+    const functions = (count: number) =>
+      Array.from({ length: count }, (_, index) => `function take${index}(use: (${parameters}) -> ())\n  take${index}()\nend\n`).join("");
+    const lost: string[] = [];
+    for (const [index, count] of [12, 1, 12].entries()) {
+      const version = index + 1;
+      expect(await analysis.check(stateOf(functions(count), version).documents, [], DEADLINE)).toMatchObject({ status: "ok" });
+      for (let taken = 0; taken < count; taken++) {
+        const position = { line: taken * 3 + 1, character: `  take${taken}(`.length };
+        const found = await analysis.queryCompletions(URI, version, position, undefined, DEADLINE);
+        const generated = found?.entries.find(({ name }) => name === "function (anonymous autofilled)")?.insertText;
+        if (!generated?.startsWith(`function(${parameters})`)) lost.push(`version ${version}, take${taken}: ${generated}`);
+      }
+    }
+    expect(lost).toEqual([]);
+  });
+});
+
 describe("results belong to the version they were asked for", () => {
   test("a check that a newer one overtakes publishes nothing and does not send its units", async () => {
     const analysis = await newAnalysis();

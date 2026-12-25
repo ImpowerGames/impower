@@ -3,6 +3,7 @@
 #include "Luau/Ast.h"
 #include <algorithm>
 #include <cstring>
+#include <memory>
 #include <stdexcept>
 #include <type_traits>
 #include <vector>
@@ -175,7 +176,7 @@ private:
     template<class T> AstArray<T> copy(const std::vector<T>& values) {
         if (values.empty()) return {nullptr, 0};
         auto data = static_cast<T*>(source->allocator->allocate(values.size() * sizeof(T)));
-        std::copy(values.begin(), values.end(), data);
+        std::uninitialized_copy(values.begin(), values.end(), data);
         return {data, values.size()};
     }
     template<class Read> auto list(Read read) {

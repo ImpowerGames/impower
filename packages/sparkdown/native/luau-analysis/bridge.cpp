@@ -5,6 +5,7 @@
 #include "Luau/ToString.h"
 #include "Luau/Parser.h"
 #include "Luau/TypePack.h"
+#include "completions.h"
 #include "error-kind.h"
 #include "unit-ast.h"
 #include "units.h"
@@ -124,7 +125,8 @@ std::string location(const Luau::Location& l) {
     return "{\"start\":{\"line\":" + std::to_string(l.begin.line) + ",\"column\":" + std::to_string(l.begin.column) +
         "},\"end\":{\"line\":" + std::to_string(l.end.line) + ",\"column\":" + std::to_string(l.end.column) + "}}";
 }
-std::string typeText(Luau::TypeId type, size_t maxLength) {
+struct TypeText { std::string text; bool truncated; };
+TypeText typeText(Luau::TypeId type, size_t maxLength) {
     Luau::ToStringOptions options; options.maxTypeLength = maxLength; options.maxTableLength = 0;
     auto detailed = Luau::toStringDetailed(type, options);
     auto text = std::move(detailed.name);
@@ -134,7 +136,7 @@ std::string typeText(Luau::TypeId type, size_t maxLength) {
         while (boundary > 0 && (static_cast<unsigned char>(text[boundary]) & 0xc0) == 0x80) --boundary;
         text.resize(boundary);
     }
-    return "{\"status\":\"ok\",\"type\":" + quote(text) + ",\"truncated\":" + (truncated ? "true}" : "false}");
+    return {std::move(text), truncated};
 }
 std::optional<Luau::TypeId> selectedType(const Luau::Module& module, const Luau::SourceModule& source, Luau::Position position) {
     if (auto local = Luau::findExprOrLocalAtPosition(source, position).getLocal())
@@ -149,7 +151,44 @@ std::optional<Luau::TypeId> selectedType(const Luau::Module& module, const Luau:
 }
 std::string selectedTypeText(const Luau::Module& module, const Luau::SourceModule& source, int line, int column, int maxLength) {
     auto type = selectedType(module, source, Luau::Position(line, column));
-    return type ? typeText(*type, size_t(maxLength)) : std::string("{\"status\":\"ok\",\"type\":null}");
+    if (!type) return "{\"status\":\"ok\",\"type\":null}";
+    auto [text, truncated] = typeText(*type, size_t(maxLength));
+    return "{\"status\":\"ok\",\"type\":" + quote(text) + ",\"truncated\":" + (truncated ? "true}" : "false}");
+}
+const char* const kCompletionContexts[] = {"unknown", "expression", "statement", "property", "type", "keyword", "string", "hotComment"};
+const char* const kCompletionKinds[] = {"property", "binding", "keyword", "string", "type", "module", "generatedFunction", "requirePath", "hotComment"};
+const char* const kTypeCorrectness[] = {"none", "correct", "correctFunctionResult"};
+const char* const kCompletionParens[] = {"none", "cursorAfter", "cursorInside"};
+std::string completionsText(const Luau::AutocompleteResult& found, size_t maxLength) {
+    std::map<std::string, const Luau::AutocompleteEntry*> entries;
+    for (const auto& [name, entry] : found.entryMap) entries.emplace(name, &entry);
+    std::string json = std::string("{\"status\":\"ok\",\"context\":\"") + kCompletionContexts[int(found.context)] + "\",\"entries\":[";
+    bool first = true;
+    auto flag = [&](const char* name, bool value) { json += std::string(",\"") + name + "\":" + (value ? "true" : "false"); };
+    for (const auto& [name, entry] : entries) {
+        if (!first) json += ','; first = false;
+        json += "{\"name\":" + quote(name) + ",\"kind\":\"" + kCompletionKinds[int(entry->kind)] + "\"";
+        TypeText type{"", false};
+        if (entry->type) type = typeText(*entry->type, maxLength);
+        bool typed = entry->type && !SparkdownAnalysis::namesUnfinishedType(type.text);
+        json += ",\"type\":" + (typed ? quote(type.text) : std::string("null"));
+        flag("truncated", typed && type.truncated);
+        json += std::string(",\"typeCorrect\":\"") + kTypeCorrectness[int(entry->typeCorrect)] + "\",\"parens\":\"" + kCompletionParens[int(entry->parens)] + "\"";
+        flag("wrongIndexType", entry->wrongIndexType);
+        flag("indexedWithSelf", entry->indexedWithSelf);
+        flag("deprecated", entry->deprecated);
+        flag("replaceDotWithColon", entry->replaceDotWithColon);
+        if (entry->insertText) json += ",\"insertText\":" + quote(*entry->insertText);
+        json += '}';
+    }
+    return json + "]}";
+}
+std::pair<Luau::ModulePtr, const Luau::SourceModule*> checkedModule(const char* name) {
+    auto& p = get();
+    auto module = p.frontend->moduleResolver.getModule(name);
+    auto source = p.frontend->getSourceModule(name);
+    if (!module || !source || p.frontend->isDirty(name)) throw std::runtime_error("Module requires check before query");
+    return {std::move(module), source};
 }
 }
 extern "C" {
@@ -253,11 +292,15 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check(const char* name, double seconds
 }
 EMSCRIPTEN_KEEPALIVE const char* analysis_query(const char* name, int line, int column, int maxLength) {
     return guard([&] {
-        auto& p = get();
-        auto module = p.frontend->moduleResolver.getModule(name);
-        auto source = p.frontend->getSourceModule(name);
-        if (!module || !source || p.frontend->isDirty(name)) throw std::runtime_error("Module requires check before query");
+        auto [module, source] = checkedModule(name);
         return selectedTypeText(*module, *source, line, column, maxLength);
+    });
+}
+EMSCRIPTEN_KEEPALIVE const char* analysis_query_completions(const char* name, int line, int column, int maxLength) {
+    return guard([&] {
+        auto [module, source] = checkedModule(name);
+        Luau::TypeArena arena;
+        return completionsText(SparkdownAnalysis::completionsAt(module, *source, *get().frontend, arena, Luau::Position(line, column)), size_t(maxLength));
     });
 }
 EMSCRIPTEN_KEEPALIVE const char* analysis_unit_source(const char* name, const char* moduleName, const std::uint8_t* ast, unsigned size) {
@@ -318,6 +361,16 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_query_unit(const char* name, int line,
         const auto& unit = get().units.checked(name);
         std::string selected = selectedTypeText(*unit.module, *unit.source, line, column, maxLength);
         return SparkdownAnalysis::namesUnfinishedType(selected) ? std::string("{\"status\":\"ok\",\"type\":null}") : selected;
+    });
+}
+EMSCRIPTEN_KEEPALIVE const char* analysis_query_unit_completions(
+    const char* name, int line, int column, int beforeLine, int beforeColumn, int afterLine, int afterColumn, int maxLength) {
+    return guard([&] {
+        auto& p = get();
+        Luau::TypeArena arena;
+        SparkdownAnalysis::Cursor cursor{Luau::Position(line, column), Luau::Position(beforeLine, beforeColumn), std::nullopt};
+        if (afterLine >= 0) cursor.tokenAfter = Luau::Position(afterLine, afterColumn);
+        return completionsText(SparkdownAnalysis::completionsAt(p.units.checked(name), *p.frontend, arena, cursor), size_t(maxLength));
     });
 }
 EMSCRIPTEN_KEEPALIVE void analysis_dispose() { project.reset(); result.clear(); }

@@ -90,6 +90,11 @@ export async function handleAnalysisRequest(message, initialize) {
       result = call("analysis_query_unit", ["string", "number", "number", "number"], [payload.name, payload.line, payload.column, payload.maxLength]);
     } else if (operation === "query") {
       result = call("analysis_query", ["string", "number", "number", "number"], [payload.module, payload.line, payload.column, payload.maxLength]);
+    } else if (operation === "complete-unit") {
+      const { name, line, column, before, after = { line: -1, column: -1 }, maxLength } = payload;
+      result = call("analysis_query_unit_completions", ["string", ...Array(7).fill("number")], [name, line, column, before.line, before.column, after.line, after.column, maxLength]);
+    } else if (operation === "complete") {
+      result = call("analysis_query_completions", ["string", "number", "number", "number"], [payload.module, payload.line, payload.column, payload.maxLength]);
     } else if (operation === "dispose") {
       native.ccall("analysis_dispose", null, [], []);
       native = undefined;

@@ -40,13 +40,25 @@ A type the comparison does not know counts as changed. A unit keeps the exports 
 
 A definition or configuration change rebuilds the native frontend and checks every unit again from the trees the worker holds. `checkUnits` checks what is out of date and returns a replacement list of diagnostics for each unit it checked, and nothing for the units it reused. `AnalysisUnitsResult` reports the units checked and reused and the source modules parsed, `AnalysisOutcome.decodedUnits` the trees an update delivered, and `timings` the bytes in each direction. A `require` in a unit resolves nothing and reports nothing, and its value is `any`, the type Luau declares for it, as in the TypeScript port; in a `.luau` document an unresolved `require` reports `UnknownRequire` and its value is `*error-type*`. Reading types, module returns and required modules from `.luau` documents goes through `check` and `queryType`; `queryUnitType` reads the type at a unit's position.
 
+## Completions
+
+`queryCompletions` answers with the entries that upstream's `autocomplete` gives at a position of a checked `.luau` document, and `queryUnitCompletions` with those at a position of a checked unit. Both read the last check and check nothing. An entry has upstream's name, kind, type, `typeCorrect`, parentheses, `insertText` and flags, with the enumerations as strings and the type's text cut at the length the caller gives. `completions.cpp` calls `autocomplete_`, the function behind `autocomplete`, whose header is internal to upstream's Analysis (`Analysis/src/AutocompleteCore.h`), since a unit is not a module that `Frontend` knows.
+
+A unit has no text, so three things that upstream reads from it arrive another way:
+
+- **The tokens around the cursor.** The caller sends the end of the token before the cursor and the start of the one after it. An argument, a type or a member's name that is still missing lies between the two, wherever the reading put its node, and a cursor after the last token of an unclosed block is inside that block.
+- **Comments.** The caller asks nothing inside one.
+- **The program's names.** The names that a unit reads as `any`, and those that only the reading uses, are taken out of their scopes for the length of the call, so no entry has them. `StoryText` stays, since an annotation can name it.
+
+Upstream leaves the second argument of an unclosed call (`f(x, `) without an expected type, because its search for the node at the cursor ends at the call. The bridge adds the missing argument to the path, so the locals that fit it are marked.
+
 ## Hosts
 
 `scripts/packageAnalysisArtifact.ts` copies `backend.wasm` and its license next to the built workers as `luau-analysis.<hash>.wasm`, where the name carries the start of the file's SHA-256. The build of the language server calls it, the web editor serves and caches the file from its root, and the extension ships it in `out/workers`.
 
 The compiler worker checks each open program in an analysis worker of its own (`src/worker/analysis.worker.ts`, inlined into the compiler worker) and asks its host for the file's bytes with `compiler/readAnalysisArtifact`. The language server passes that on to the page or the extension host as the command `sparkdown.readAnalysisArtifact`. The bytes are read and compiled once per compiler worker, and every project shares the compiled module.
 
-A compile answers without waiting for its types. `ProgramTypeChecks` then checks the program and sends `compiler/didCheckTypes`, which names the compile it belongs to. It sends nothing for a compile that a newer one of the same program replaced. At most four programs have an analysis worker at a time: a program that needs one waits until another program's is idle, which then ends, and a program whose worker ended gets a new one at its next check or type query. Until the answer arrives the language server keeps the last type warnings and moves them with the author's edits. A check that fails, runs past its deadline or cannot load the file removes them and shows one warning that says why. `compiler/typeAt` answers the type at a position, and waits for the check of the document's current version first. `compileWithTypes` is the form for a one-shot Node compile: it waits for the check, and throws when the types could not be checked.
+A compile answers without waiting for its types. `ProgramTypeChecks` then checks the program and sends `compiler/didCheckTypes`, which names the compile it belongs to. It sends nothing for a compile that a newer one of the same program replaced. At most four programs have an analysis worker at a time: a program that needs one waits until another program's is idle, which then ends, and a program whose worker ended gets a new one at its next check or type query. Until the answer arrives the language server keeps the last type warnings and moves them with the author's edits. A check that fails, runs past its deadline or cannot load the file removes them and shows one warning that says why. `compiler/typeAt` answers the type at a position, and waits for the check of the document's current version first. `compiler/completionsAt` answers the completions there in the same way, but waits at most `COMPLETION_WAIT_MS`: after that it answers `outdated`, and the check goes on. `compileWithTypes` is the form for a one-shot Node compile: it waits for the check, and throws when the types could not be checked.
 
 ## Isolation and limits
 
@@ -71,6 +83,6 @@ Timing totals and deadlines begin when the serialized operation starts; queue wa
 Run focused production tests with:
 
 ```
-node scripts/test-suite.mjs run packages/sparkdown test/analysis-backend/cache-lifecycle.test.ts test/analysis-backend/missing-modules.test.ts test/analysis-backend/analysis-backend.test.ts test/analysis-backend/unitAst.test.ts test/analysis-backend/unitLifecycle.test.ts test/analysis-backend/unitReuse.test.ts --wait 600
+node scripts/test-suite.mjs run packages/sparkdown test/analysis-backend/cache-lifecycle.test.ts test/analysis-backend/missing-modules.test.ts test/analysis-backend/analysis-backend.test.ts test/analysis-backend/unitAst.test.ts test/analysis-backend/unitLifecycle.test.ts test/analysis-backend/unitReuse.test.ts test/typecheck/completionForms4050.test.ts test/typecheck/upstreamCompletions4050.test.ts --wait 600
 node scripts/typecheck.mjs packages/sparkdown/
 ```

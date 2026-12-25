@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
 
 const PIN = "7d5f73364fdbbaa984fa545071630eba73cfea98";
 const root = dirname(fileURLToPath(import.meta.url));
-const NATIVE_SOURCES = ["bridge.cpp", "error-kind.cpp", "global-reads.cpp", "sparkdown-types.cpp", "unit-ast.cpp", "unit-exports.cpp", "units.cpp"];
-const NATIVE_HEADERS = ["error-kind.h", "global-reads.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
+const NATIVE_SOURCES = ["bridge.cpp", "completions.cpp", "error-kind.cpp", "global-reads.cpp", "sparkdown-types.cpp", "unit-ast.cpp", "unit-exports.cpp", "units.cpp"];
+const NATIVE_HEADERS = ["completions.h", "error-kind.h", "global-reads.h", "sparkdown-types.h", "unit-ast.h", "unit-exports.h", "units.h"];
 const [sourceArg, sdkArg, outputArg] = process.argv.slice(2);
 if (!sourceArg || !sdkArg) throw Error("Usage: node build.mjs <clean Luau source> <Emscripten 4.0.10 SDK> [output]");
 const source = resolve(sourceArg), sdk = resolve(sdkArg);
@@ -36,7 +36,7 @@ for (const target of targets) {
 }
 mkdirSync(output, { recursive: true });
 const args = ["-std=c++17", "-O2", "-fwasm-exceptions", "-DNDEBUG", ...targets.map(t => `-I${join(source, t, "include")}`),
-  `-I${join(source, "VM/src")}`, ...NATIVE_SOURCES.map(file => join(root, file)), ...sources,
+  `-I${join(source, "VM/src")}`, `-I${join(source, "Analysis/src")}`, ...NATIVE_SOURCES.map(file => join(root, file)), ...sources,
   "-sMODULARIZE=1", "-sEXPORT_ES6=1", "-sENVIRONMENT=web,worker,node", "-sEXPORT_NAME=createLuauAnalysis",
   "-sALLOW_MEMORY_GROWTH=1", "-sMAXIMUM_MEMORY=268435456", "-sINITIAL_MEMORY=16777216", "-sSTACK_SIZE=2097152",
   "-sABORTING_MALLOC=0", "-sERROR_ON_UNDEFINED_SYMBOLS=1",

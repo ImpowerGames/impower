@@ -192,3 +192,30 @@ describe("type warnings that follow a compile (I-914)", () => {
     expect(await quietly(() => workspace.typeAt(MAIN, { line: 4, character: 8 }))).toMatchObject({ status: "ok", type: "string" });
   }, LIMIT);
 });
+
+describe("the checker's completions through the workspace (I-4050)", () => {
+  const PLACE = { line: 5, character: 10 };
+  const offered = async (workspace: TypedWorkspace) => {
+    const answer = await quietly(() => workspace.completionsAt(MAIN, PLACE));
+    return answer.status === "ok" ? answer.entries.map(({ name }) => name) : answer.status;
+  };
+
+  it("answers for the edited text, and says that it is outdated while that text is checked", async () => {
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["size"]), WAIT);
+    held.hold("check-units");
+    await type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    await compiled(workspace, 2);
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(2), WAIT);
+    expect(await offered(workspace)).toBe("outdated");
+    held.release();
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
+  }, LIMIT);
+
+  it("has no answer for a document that the workspace does not hold", async () => {
+    const workspace = await open({ [MAIN]: TEXT });
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+    expect(await quietly(() => workspace.completionsAt("file:///project/gone.sd", PLACE))).toEqual({ status: "outdated" });
+    expect(await quietly(() => workspace.typeAt("file:///project/gone.sd", PLACE))).toEqual({ status: "outdated" });
+  }, LIMIT);
+});
