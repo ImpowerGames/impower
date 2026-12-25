@@ -92,12 +92,13 @@ export function lowerLuauForLoop(
   const stepLabel = `__for_${id}_step`;
   const breakLabel = `__for_${id}_break`;
 
-  ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
+  const outerScopeDepth = ctx.scopeDepth ?? 0;
   ctx.loopStack?.push({
     continueLabel: stepLabel,
     breakLabel,
-    scopeDepth: ctx.scopeDepth,
+    scopeDepth: outerScopeDepth + 1,
   });
+  ctx.scopeDepth = outerScopeDepth + 2;
   const body = openBody(
     ctx,
     node.from,
@@ -106,7 +107,7 @@ export function lowerLuauForLoop(
   );
   const bodyStatements = lowerStatements(bodyContent, ctx, FOR_BODY_SKIP, body);
   ctx.loopStack?.pop();
-  ctx.scopeDepth--;
+  ctx.scopeDepth = outerScopeDepth;
 
   const copyLoopVar = new VariableAssignment({
     variableIdentifier: astIdentifier(stat.variable, ctx),
@@ -115,7 +116,11 @@ export function lowerLuauForLoop(
   });
 
   const toStep = new Divert([new Identifier(stepLabel)]);
-  const branch = new ConditionalSingleBranch([copyLoopVar, ...bodyStatements, toStep]);
+  const branch = new ConditionalSingleBranch([
+    copyLoopVar,
+    ...wrapInScope(bodyStatements),
+    toStep,
+  ]);
   branch.ownExpression = buildLoopCondition(idxName, stopName, stepName);
   branch.isElse = false;
 

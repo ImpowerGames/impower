@@ -4,7 +4,7 @@ import { topLevelNodes } from "../../syntax/cstTraversal";
 import {
   assignmentListName,
   scopeOf,
-  topLevelStatements,
+  statementsOutsideFlows,
   unmarkedStatements,
   valueListAssignmentName,
   VARIABLE_DEFINITION_CONTENT_NAMES,
@@ -61,12 +61,7 @@ export class FileDeclarations {
   }
 
   protected get statements(): readonly SyntaxNode[] {
-    if (!this._statements) {
-      const nodes = topLevelNodes(this.tree);
-      const outsideFlows = topLevelStatements(nodes, this.readText);
-      this._statements = nodes.filter((node) => outsideFlows.has(node.from)).flatMap(unmarkedStatements);
-    }
-    return this._statements;
+    return (this._statements ??= statementsOutsideFlows(topLevelNodes(this.tree)).flatMap(unmarkedStatements));
   }
 
   protected types(): Declared {

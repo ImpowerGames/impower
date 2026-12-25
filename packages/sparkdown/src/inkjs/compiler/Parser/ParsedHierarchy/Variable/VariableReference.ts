@@ -45,6 +45,10 @@ export class VariableReference extends Expression {
     return this.name === VARARGS_LOCAL_NAME;
   }
 
+  override get fillsRemainingPlaces(): boolean {
+    return this.readsVarargs;
+  }
+
   /**
    * Derived, not a preparation-time flag: constants are known before any
    * preparation runs, and a stored flag would be STICKY across compiles.

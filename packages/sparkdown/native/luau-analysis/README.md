@@ -10,7 +10,17 @@ Use a clean checkout of `luau-lang/luau` at `7d5f73364fdbbaa984fa545071630eba73c
 node packages/sparkdown/native/luau-analysis/build.mjs /absolute/luau /absolute/emsdk
 ```
 
-The build checks the exact Git commit, tracked-source cleanliness and compiler version, reads the official target sources from `Sources.cmake`, and links Common, Ast, Bytecode, Compiler, Config, Analysis and VM with unresolved symbols forbidden. They are unmodified but for the backports below. The sources and headers the build adds are the ones `build.mjs` lists in `NATIVE_SOURCES` and `NATIVE_HEADERS`; the order of `NATIVE_SOURCES` is part of the artifact, since it decides how the linker numbers functions. Generated glue and license text use canonical LF line endings across build hosts. `vendor/luau-analysis/manifest.json` records the SHA-256 hashes of the added sources, the backports, the source manifest and the artifacts, the compiler identification, the flags and the artifact sizes. The `reproducible-build` job of the Luau Analysis Backend workflow rebuilds the artifact and fails unless `backend.wasm` and `backend.js` are the same bytes. The upstream MIT license is distributed alongside the separate artifact. Neither runtime-conformance parser artifact is used or modified.
+Each source is compiled to an object of its own, several at a time, and the objects are linked in the order of the sources. The number of compilers does not change the artifact. By default it is the number of processor cores, but at most one compiler for each GiB of memory that is free when the build starts, and at least one. `--jobs <n>` sets it, for example to leave cores and memory to other work:
+
+```
+node packages/sparkdown/native/luau-analysis/build.mjs /absolute/luau /absolute/emsdk --jobs 4
+```
+
+On a Windows laptop with 32 logical cores the build takes about 19 minutes with one compiler, 6 with four and 4 with six. On the four cores of GitHub's runner it takes about 2 minutes.
+
+When a compiler fails, the build ends the others, prints the source and the compiler's message, and does not link.
+
+The build checks the exact Git commit, tracked-source cleanliness and compiler version, reads the official target sources from `Sources.cmake`, and links Common, Ast, Bytecode, Compiler, Config, Analysis and VM with unresolved symbols forbidden. They are unmodified but for the backports below. The sources and headers the build adds are the ones `build.mjs` lists in `NATIVE_SOURCES` and `NATIVE_HEADERS`; the order of `NATIVE_SOURCES` is part of the artifact, since it decides how the linker numbers functions. Generated glue and license text use canonical LF line endings across build hosts. `vendor/luau-analysis/manifest.json` records the SHA-256 hashes of the added sources, the backports, the source manifest and the artifacts, the compiler identification, the flags and the artifact sizes. The `reproducible-build` job of the Luau Analysis Backend workflow rebuilds the artifact and fails unless `backend.wasm` and `backend.js` are the same bytes. It also checks that a source that does not compile stops the build. The upstream MIT license is distributed alongside the separate artifact. Neither runtime-conformance parser artifact is used or modified.
 
 The build carries two backports, the two changes Luau 0.750 (commit `d87dca357ec377579c12e68651356f7d08fbedfb`) made to how an alias that refers to itself is expanded. It applies them in the order of `BACKPORTS` in `build.mjs`, the second on top of the first, to a copy of `ConstraintSolver.cpp`, and stops if one does not apply.
 
