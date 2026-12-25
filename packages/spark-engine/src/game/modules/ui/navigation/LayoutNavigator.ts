@@ -1,0 +1,763 @@
+import { LAYOUT_VERBS, LayoutVerb, isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { PRESENCE_ATTRIBUTE, templatesReadScope } from "@impower/sparkdown/src/compiler/syntax";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type { LayoutInstruction } from "../../../core/types/Instruction";
+import type { AssetModule } from "../../assets/classes/AssetModule";
+import type { Element } from "../classes/helpers/Element";
+import type { BeatComposer } from "../compose/BeatComposer";
+import type { BeatMotions } from "../compose/BeatMotions";
+import type { ElementEffect } from "../compose/Presence";
+import type { PresenceTimeline } from "../compose/PresenceTimeline";
+import type { VmBindingRuntime } from "../reactive/VmBindingRuntime";
+import type { OpenLayout } from "../state/UIStateStore";
+import type { ElementTree } from "../tree/ElementTree";
+import type { ElementState } from "../types/ElementState";
+import {
+  beatOffset,
+  layoutAnimations,
+  layoutArrivesByStyle,
+  layoutTransitionParts,
+  withEntries,
+  withTiming,
+  type AnimationContext,
+  type LayoutClauses,
+} from "../utils/lineAnimations";
+import { openedName, opensInside } from "../utils/openPath";
+import type { LayoutMounts } from "./LayoutMounts";
+import { leafOf, pathStartsWith, samePath, topOf, type LayoutPath } from "./layoutPaths";
+import { MANAGED_LAYOUTS, type LayoutTree, type ShownLayout } from "./layoutTree";
+import type { MountedLayout, MountedLayouts } from "./MountedLayouts";
+import { askedPath, nextOpenLayouts, openKeys } from "./openLayouts";
+
+type NavigatorContext = AnimationContext & { readonly system: { previewing?: unknown; simulating?: unknown } };
+
+export interface LayoutNavigatorPort {
+  context(): NavigatorContext;
+  sparkle(): SparkProgram["sparkle"];
+  assets(): Pick<AssetModule, "prepareLayout" | "releaseLayout" | "retireLayout"> | undefined;
+  replaying(): boolean;
+  reactive(): boolean;
+  loading(): boolean;
+  epoch(): number;
+  superseded(epoch: number): boolean;
+  open(): OpenLayout[] | undefined;
+  recordOpen(instructions: LayoutInstruction[]): void;
+  toggle(name: string, shown: boolean): void;
+  updateElement(element: Element, state: ElementState): void;
+  updateElementUncounted(element: Element, state: ElementState): void;
+  destroyElement(element: Element): void;
+  hideUnwritten(root: Element): void;
+  reveal(): void;
+  live(element: Element): boolean;
+  restoreIn(root: Element): Promise<void>[];
+  joinBeforeClose(showing: string, instant: boolean): Promise<unknown> | undefined;
+  scopesMounted(showing: string): void;
+  warn(message: string): void;
+}
+
+export interface LayoutMove {
+  clauses?: LayoutClauses[];
+  instant?: boolean;
+  routed?: boolean;
+  parts?: ElementEffect[];
+}
+
+interface PendingOpen {
+  path: LayoutPath;
+  cancelled: boolean;
+  cancel: () => void;
+  abandoned: Promise<void>;
+  done: () => void;
+}
+
+interface Premount {
+  key: string;
+  mounted: MountedLayout[];
+  hidden: Element;
+}
+
+interface LayoutStep {
+  e: LayoutInstruction;
+  path: string[] | undefined;
+}
+
+interface Departures {
+  closing: MountedLayout[];
+  pending: PendingOpen[];
+}
+
+const code = (word: string) => "`" + word + "`";
+
+export class LayoutNavigator {
+  protected readonly _pending = new Set<PendingOpen>();
+
+  protected _premounts = new Map<string, Premount>();
+
+  protected readonly _frameHolds = new Map<string, number>();
+
+  protected readonly _mountWaiters = new Map<string, Array<() => void>>();
+
+  protected readonly _work = new Set<Promise<void>>();
+
+  protected readonly _unknownVerbs = new Set<string>();
+
+  constructor(
+    protected readonly _mounted: MountedLayouts,
+    protected readonly _mounts: LayoutMounts,
+    protected readonly _tree: LayoutTree,
+    protected readonly _stage: {
+      bindings: Pick<VmBindingRuntime, "withoutChanges">;
+      composer: Pick<BeatComposer, "composing" | "composingBeat" | "ownMount" | "releaseMount">;
+      motions: Pick<BeatMotions, "own">;
+      timeline: Pick<
+        PresenceTimeline,
+        "animateElements" | "arrive" | "isLeavingRoot" | "looksOf" | "moving" | "noteLeavingRoot" | "retireLayout"
+      >;
+      styleImages: { forgetStyleImagePlaces(): void };
+      elements: Pick<ElementTree, "findElements"> & { screenEdits: number };
+    },
+    protected readonly _port: LayoutNavigatorPort,
+  ) {}
+
+  get waiting(): boolean {
+    return this._pending.size > 0;
+  }
+
+  get hiddenRoots(): Set<Element> {
+    return new Set([...this._premounts.values()].map(({ hidden }) => hidden));
+  }
+
+  shown(showing: MountedLayout | undefined): showing is MountedLayout {
+    return showing !== undefined && ![...this._premounts.values()].some(({ mounted }) => mounted.includes(showing));
+  }
+
+  forgetPremounts(): void {
+    this._premounts = new Map();
+  }
+
+  settled(): Promise<void> | null {
+    return this._work.size === 0 ? null : Promise.allSettled([...this._work]).then(() => undefined);
+  }
+
+  whenMounted(name: string): Promise<void> {
+    if (this._mounted.named(name).length > 0) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this._mountWaiters.set(name, [...(this._mountWaiters.get(name) ?? []), resolve]);
+    });
+  }
+
+  premountOpened(events: readonly LayoutInstruction[]): void {
+    const sparkle = this._port.sparkle();
+    if (!this._port.reactive() || !sparkle?.layouts || this._port.replaying()) {
+      return;
+    }
+    for (const { path } of this.stepsOf(events)) {
+      if (!path || !this._mounts.missing(path).some(({ name, frame }) => !frame && templatesReadScope(sparkle, name))) {
+        continue;
+      }
+      const mounted = this._stage.bindings.withoutChanges(() => this._mounts.mount(path));
+      const layouts = mounted.filter(({ frame }) => !frame);
+      this._port.hideUnwritten(layouts[0]!.element);
+      const hidden = mounted[0]!.element;
+      this._port.updateElement(hidden, { style: { visibility: "hidden" } });
+      const key = this._tree.keyOf(path);
+      this._premounts.set(key, { key, mounted, hidden });
+      layouts.forEach((showing) => this._port.scopesMounted(showing.key));
+    }
+  }
+
+  async openLayout(name: string, move: LayoutMove = {}): Promise<void> {
+    const asked = this._tree.placeOf(name);
+    const standing = this._mounted.get(this._tree.keyOf(asked));
+    if (!standing || !this.shown(standing)) {
+      await this.open(this._tree.withDefaults(asked), move);
+    }
+  }
+
+  async open(path: LayoutPath, { clauses, instant = false, routed = false, parts = [] }: LayoutMove = {}): Promise<void> {
+    const leaf = leafOf(path);
+    if (!this._port.reactive()) {
+      this._tree.showings(path).filter(({ frame }) => !frame).forEach(({ name }) => this._port.toggle(name, true));
+      return;
+    }
+    const { system } = this._port.context();
+    if (leaf === "loading" && (system.previewing || system.simulating)) {
+      return;
+    }
+    const premount = this.takePremount(path);
+    const missing: readonly ShownLayout[] = premount?.mounted ?? this._mounts.missing(path);
+    if (missing.length === 0) {
+      return;
+    }
+    const fonts = this.prepare(missing);
+    const wait = fonts && this.beginWait(path);
+    if (wait) {
+      const epoch = this._port.epoch();
+      try {
+        await Promise.race([fonts, wait.abandoned]);
+      } catch (error) {
+        wait.done();
+        throw error;
+      }
+      const standing = this._mounted.get(this._tree.keyOf(path));
+      const overtaken = standing !== undefined && standing !== premount?.mounted.at(-1);
+      if (wait.cancelled || overtaken || this._port.superseded(epoch) || (leaf === "loading" && !this._port.loading())) {
+        wait.done();
+        this.abandon(wait, missing, premount);
+        return;
+      }
+    }
+    const mounted = this.arrive(path, premount, routed, wait);
+    await this.enter(mounted, { clauses, instant, routed, parts });
+  }
+
+  async closeLayout(name: string, move: LayoutMove = {}): Promise<void> {
+    if (!this._port.reactive()) {
+      this._port.toggle(name, false);
+      return;
+    }
+    this.cancel([...this._pending].filter(({ path }) => leafOf(this._tree.unitOf(path)) === name));
+    await Promise.all(this.unitsNamed(name).map((showing) => this.close(showing, move)));
+  }
+
+  async closeShowings(keys: readonly string[], move: LayoutMove = {}): Promise<void> {
+    this.cancel([...this._pending].filter(({ path }) => this._tree.keysOf(path).some((key) => keys.includes(key))));
+    const closing = new Set(keys.flatMap((key) => this._mounted.get(key) ?? []));
+    await Promise.all(
+      [...closing].filter(({ parent }) => !parent || !closing.has(parent)).map((showing) => this.close(showing, move)),
+    );
+  }
+
+  strays(): string[] {
+    const open = new Set(openKeys(this._port.open(), this._tree));
+    return [...this._mounted.keys()].filter((key) => !MANAGED_LAYOUTS.has(key) && !open.has(key));
+  }
+
+  unmounted(): string[][] {
+    return (this._port.open() ?? []).flatMap(({ path }) => (this._mounts.missing(path).length > 0 ? [path] : []));
+  }
+
+  restore(paths: readonly LayoutPath[]): Promise<void> {
+    this._port.recordOpen([]);
+    return this.track(
+      this.holdingFrames(paths.flatMap((path) => this.frameIn(path)), () =>
+        Promise.all(paths.map((path) => this.open(path, { instant: true, routed: true }))),
+      ).then(() => undefined),
+    );
+  }
+
+  applyLayoutInstructions(instructions: LayoutInstruction[], instant: boolean): Promise<void> {
+    return this.track(this.runLayoutInstructions(instructions, instant));
+  }
+
+  protected track(work: Promise<void>): Promise<void> {
+    this._work.add(work);
+    const settled = () => {
+      this._work.delete(work);
+    };
+    work.then(settled, settled);
+    return work;
+  }
+
+  protected async runLayoutInstructions(layout: LayoutInstruction[], instant: boolean): Promise<void> {
+    const instructions = layout.filter((e) => {
+      if (!isLayoutVerb(e.control)) {
+        this.reportUnknownVerb(e.control as never);
+        return false;
+      }
+      return e.control !== LayoutVerb.clear;
+    });
+    const steps = this.stepsOf(instructions);
+    this._port.recordOpen(instructions);
+    if (this._port.replaying()) {
+      return;
+    }
+    if (instructions.some((e) => !e.auto)) {
+      this._stage.elements.screenEdits += 1;
+    }
+    const epoch = this._port.epoch();
+    const segments: LayoutStep[][] = [[]];
+    for (const step of steps) {
+      if (opensInside(step.e)) {
+        segments.push([step], []);
+      } else {
+        segments[segments.length - 1]!.push(step);
+      }
+    }
+    for (const segment of segments) {
+      if (this._port.superseded(epoch)) {
+        return;
+      }
+      const [first] = segment;
+      if (first && opensInside(first.e)) {
+        await this.take(first, instant);
+      } else if (first) {
+        await this.takeTogether(segment, instant, epoch);
+      }
+    }
+  }
+
+  protected async takeTogether(steps: readonly LayoutStep[], instant: boolean, epoch: number): Promise<void> {
+    const byLayout = new Map<string, LayoutStep[]>();
+    for (const step of steps) {
+      const key = step.e.name ?? "";
+      byLayout.set(key, [...(byLayout.get(key) ?? []), step]);
+    }
+    const opened = new Set(
+      steps.flatMap(({ e, path }) => (e.control === LayoutVerb.open && path ? this.frameIn(path) : [])),
+    );
+    await this.holdingFrames([...opened], () =>
+      Promise.all(
+        [...byLayout.values()].map(async (group) => {
+          for (const step of group) {
+            if (this._port.superseded(epoch)) {
+              return;
+            }
+            await this.take(step, instant);
+          }
+        }),
+      ),
+    );
+  }
+
+  protected take(step: LayoutStep, instant: boolean): Promise<void> {
+    const { elements } = this._stage;
+    if (!step.e.auto) {
+      return this.takeOwn(step, instant);
+    }
+    const edits = elements.screenEdits;
+    const done = this.takeOwn(step, instant);
+    elements.screenEdits = edits;
+    return done;
+  }
+
+  protected takeOwn(step: LayoutStep, instant: boolean): Promise<void> {
+    const { e } = step;
+    const clauses: LayoutClauses[] = [
+      { ...(e.using ? { using: e.using } : {}), after: e.after, ...beatOffset(e), over: e.over, ease: e.ease },
+      ...withEntries(e).map((entry) => ({ with: entry.name, ...withTiming(entry) })),
+    ];
+    const { parts, ridesArrival } = this.transitionParts(step, clauses, instant);
+    if (!ridesArrival) {
+      this.playParts(parts);
+    }
+    const move = { clauses, instant, routed: Boolean(e.auto) };
+    if (e.control === LayoutVerb.open) {
+      return this.openInside(step, { ...move, parts: ridesArrival ? parts : [] });
+    }
+    return this._tree.isScreen(e.name) ? this.closeScreen(e.name, move) : this.closeLayout(e.name, move);
+  }
+
+  protected openInside(step: LayoutStep, move: LayoutMove): Promise<void> {
+    const { e, path } = step;
+    const inside = opensInside(e);
+    if (!this._port.reactive()) {
+      return this.open(path ?? [openedName(e)], move);
+    }
+    const { closing, pending } = this.replacedBy(step);
+    if (path && !inside && closing.length === 0 && pending.length === 0) {
+      return this.open(path, move);
+    }
+    return this.holdingFrames(path && inside ? this.frameIn(path) : [], async () => {
+      this.cancel(pending);
+      await Promise.all([
+        ...closing.map((showing) => this.close(showing, move)),
+        ...(path ? [this.open(path, inside ? { ...move, routed: false } : move)] : []),
+      ]);
+    });
+  }
+
+  protected async closeScreen(screen: string, move: LayoutMove): Promise<void> {
+    const { closing, pending } = this.inFrameOf(screen);
+    this.cancel(pending);
+    await Promise.all(closing.map((showing) => this.close(showing, move)));
+  }
+
+  protected stepsOf(instructions: readonly LayoutInstruction[]): LayoutStep[] {
+    let open = this._port.open();
+    return instructions.map((e) => {
+      open = nextOpenLayouts(open, e, this._tree);
+      if (e.control !== LayoutVerb.open) {
+        return { e, path: undefined };
+      }
+      const asked = askedPath(e, this._tree);
+      const shows = asked && open?.find(({ path }) => pathStartsWith(path, asked));
+      const alone = !asked && !opensInside(e) && this._tree.isLayout(e.name) ? this._tree.placeOf(e.name) : undefined;
+      return { e, path: shows?.path ?? alone };
+    });
+  }
+
+  protected unitsNamed(name: string): MountedLayout[] {
+    return this._mounted.named(name).filter((showing) => samePath(this._tree.unitOf(showing.path), showing.path));
+  }
+
+  protected inFrameOf(screen: string, stays: (path: LayoutPath) => boolean = () => false): Departures {
+    const inside = (path: LayoutPath) => this._tree.inFrame(path) && topOf(path) === screen && !stays(path);
+    return {
+      closing: [...this._mounted.values()].filter(
+        (showing) => showing.path.length === 2 && inside(showing.path) && this.shown(showing),
+      ),
+      pending: [...this._pending].filter(({ path }) => inside(path)),
+    };
+  }
+
+  protected replacedBy({ e, path }: LayoutStep): Departures {
+    const stays = (at: LayoutPath) =>
+      MANAGED_LAYOUTS.has(leafOf(at)) || Boolean(path && pathStartsWith(at, this._tree.unitOf(path)));
+    const framed = opensInside(e) && this._tree.showsSeveral(e.name) ? this.inFrameOf(e.name, stays) : undefined;
+    if (!path) {
+      return framed ?? { closing: [], pending: [] };
+    }
+    const keys = new Set(this._tree.keysOf(path));
+    const turned = [...this._mounted.values()].filter(
+      (showing) =>
+        !keys.has(showing.key) && showing.parent && !showing.parent.frame && keys.has(showing.parent.key) && this.shown(showing),
+    );
+    const unit = this._tree.unitOf(path);
+    const passed = [...this._pending].filter(
+      (open) => pathStartsWith(open.path, unit) && !pathStartsWith(open.path, path) && !pathStartsWith(path, open.path),
+    );
+    return { closing: [...(framed?.closing ?? []), ...turned], pending: [...(framed?.pending ?? []), ...passed] };
+  }
+
+  protected departingLayouts(step: LayoutStep): { closing: MountedLayout[]; changes: boolean } {
+    const { e, path } = step;
+    const changed = ({ closing, pending }: Departures) => closing.length > 0 || pending.some(({ cancelled }) => !cancelled);
+    if (e.control === LayoutVerb.close) {
+      const leaving = this._tree.isScreen(e.name)
+        ? this.inFrameOf(e.name)
+        : {
+            closing: this.unitsNamed(e.name).filter((showing) => this.shown(showing)),
+            pending: [...this._pending].filter((open) => leafOf(this._tree.unitOf(open.path)) === e.name),
+          };
+      return { closing: leaving.closing, changes: changed(leaving) };
+    }
+    const replaced = this.replacedBy(step);
+    return { closing: replaced.closing, changes: !opensInside(e) || changed(replaced) || !this.showsPath(path) };
+  }
+
+  protected showsPath(path: LayoutPath | undefined): boolean {
+    return path !== undefined && this.shown(this._mounted.get(this._tree.keyOf(path)));
+  }
+
+  protected transitionParts(
+    step: LayoutStep,
+    clauses: LayoutClauses[],
+    instant: boolean,
+  ): { parts: ElementEffect[]; ridesArrival: boolean } {
+    const none = { parts: [], ridesArrival: false };
+    if (instant || !this._port.reactive()) {
+      return none;
+    }
+    const written = layoutTransitionParts(this._port.context(), clauses, instant);
+    if (written.length === 0) {
+      return none;
+    }
+    const { closing, changes } = this.departingLayouts(step);
+    const ridesArrival =
+      step.e.control === LayoutVerb.open &&
+      closing.length === 0 &&
+      (!opensInside(step.e) || !this.showsPath(step.path));
+    if (!changes) {
+      return { parts: [], ridesArrival };
+    }
+    const departing = new Set(closing.map(({ element }) => element));
+    const surrounds = new Set(
+      [...this._mounted.frames(), ...this._mounted.values()].filter(({ hosts }) => hosts).map(({ element }) => element),
+    );
+    const persists = (element: Element): boolean => {
+      for (let at: Element | null | undefined = element; at; at = at.parent) {
+        if (departing.has(at) || surrounds.has(at)) {
+          return false;
+        }
+      }
+      return this._port.live(element);
+    };
+    const arms = [...new Set(written.flatMap(({ arm }) => (arm ? [arm] : [])))];
+    const parts = arms.flatMap((arm) =>
+      this._stage.elements
+        .findElements(arm, false)
+        .filter(persists)
+        .map((element) => ({ element, animations: written.filter((part) => part.arm === arm) })),
+    );
+    return { parts, ridesArrival };
+  }
+
+  protected playParts(effects: ElementEffect[]): void {
+    if (effects.length === 0) {
+      return;
+    }
+    const { timeline, composer, motions } = this._stage;
+    const playing = timeline.animateElements(effects);
+    const beat = composer.composingBeat();
+    if (beat) {
+      motions.own(beat, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
+    }
+  }
+
+  prepare(showings: readonly ShownLayout[]): Promise<unknown> | undefined {
+    const assets = this._port.assets();
+    const fonts = showings.flatMap(({ name, key, frame }) => (frame ? [] : (assets?.prepareLayout(name, key) ?? [])));
+    return fonts.length > 1 ? Promise.all(fonts) : fonts[0];
+  }
+
+  protected beginWait(path: LayoutPath): PendingOpen {
+    let cancel = () => {};
+    const abandoned = new Promise<void>((resolve) => {
+      cancel = resolve;
+    });
+    const { composer } = this._stage;
+    let release = () => {};
+    const mount = new Promise<void>((resolve) => {
+      release = () => {
+        composer.releaseMount(mount);
+        resolve();
+      };
+    });
+    const wait: PendingOpen = {
+      path,
+      cancelled: false,
+      cancel,
+      abandoned,
+      done: () => {
+        this._pending.delete(wait);
+        release();
+      },
+    };
+    this._pending.add(wait);
+    composer.ownMount(mount);
+    return wait;
+  }
+
+  protected cancel(opens: readonly PendingOpen[]): void {
+    for (const open of opens) {
+      open.cancelled = true;
+      open.cancel();
+    }
+  }
+
+  protected abandon({ path, cancelled }: PendingOpen, missing: readonly ShownLayout[], premount: Premount | undefined): void {
+    const [top] = premount?.mounted ?? [];
+    if (
+      top &&
+      premount!.mounted.length > 1 &&
+      this._mounted.get(top.key) === top &&
+      !this._stage.timeline.isLeavingRoot(top.element)
+    ) {
+      this._port.updateElement(top.element, { style: { visibility: null } });
+    }
+    if (cancelled) {
+      missing
+        .filter(({ key, path: at, frame }) => {
+          const wanted = [...this._pending].some((open) => pathStartsWith(open.path, at));
+          return !frame && !wanted && !this._mounted.has(key);
+        })
+        .forEach(({ key }) => this._port.assets()?.releaseLayout(key));
+    }
+    this.frameIn(path).forEach((frame) => this.releaseIdleFrame(frame));
+  }
+
+  protected takePremount(path: LayoutPath): Premount | undefined {
+    const key = this._tree.keyOf(path);
+    const premount = this._premounts.get(key);
+    this._premounts.delete(key);
+    return premount?.mounted.every((showing) => this._mounted.get(showing.key) === showing) ? premount : undefined;
+  }
+
+  protected arrive(
+    path: LayoutPath,
+    premount: Premount | undefined,
+    routed: boolean,
+    wait: PendingOpen | undefined,
+  ): MountedLayout[] {
+    const { bindings, elements } = this._stage;
+    const edits = elements.screenEdits;
+    try {
+      if (premount) {
+        this._port.updateElementUncounted(premount.hidden, { style: { visibility: null } });
+      }
+      const mounted = premount?.mounted ?? bindings.withoutChanges(() => this._mounts.mount(path));
+      const layouts = mounted.filter(({ frame }) => !frame);
+      this._port.hideUnwritten(layouts[0]!.element);
+      layouts.forEach(({ name }) => this.notifyMounted(name));
+      this._port.reveal();
+      return mounted;
+    } finally {
+      wait?.done();
+      if (routed) {
+        elements.screenEdits = edits;
+      }
+    }
+  }
+
+  protected async enter(
+    mounted: readonly MountedLayout[],
+    { clauses, instant, routed, parts }: Required<Omit<LayoutMove, "clauses">> & Pick<LayoutMove, "clauses">,
+  ): Promise<void> {
+    const { timeline, composer, motions } = this._stage;
+    const arriving = mounted[0]!.element;
+    const layouts = mounted.filter(({ frame }) => !frame);
+    const { element } = layouts[0]!;
+    const restored = Promise.all(this._port.restoreIn(arriving));
+    const styled = this.movesByStyle("enter", layouts, clauses, instant);
+    const enter = routed ? [] : layoutAnimations(this._port.context(), "enter", clauses, instant, styled);
+    const own = enter.length ? [{ element, animations: enter }] : [];
+    const accompanying = instant ? [] : parts;
+    const effects = () => [...own, ...accompanying.filter((part) => this._port.live(part.element))];
+    if (styled) {
+      timeline.arrive([arriving]);
+    }
+    if ((own.length || accompanying.length) && !instant) {
+      const beat = composer.composingBeat();
+      if (beat) {
+        let started = false;
+        motions.own(beat, {
+          phase: "arrive",
+          together: true,
+          start: () => {
+            started = true;
+            return timeline.animateElements(effects());
+          },
+          finish: () => {},
+          settle: () => {
+            if (started) {
+              this._port.updateElement(element, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
+            }
+          },
+        });
+      } else {
+        const entering = timeline.animateElements(effects());
+        if (!styled && !composer.composing) {
+          await entering;
+        }
+      }
+    }
+    await restored;
+  }
+
+  protected movesByStyle(
+    direction: "enter" | "exit",
+    showings: readonly MountedLayout[],
+    clauses: LayoutClauses[] | undefined,
+    instant: boolean,
+  ): boolean {
+    const { timeline } = this._stage;
+    return (
+      showings.some(({ name }) => layoutArrivesByStyle(direction, clauses, timeline.looksOf({ layout: name }))) &&
+      !instant &&
+      timeline.moving()
+    );
+  }
+
+  protected async close(
+    showing: MountedLayout,
+    { clauses, instant = false, routed = false }: LayoutMove = {},
+  ): Promise<void> {
+    this.cancel([...this._pending].filter(({ path }) => pathStartsWith(path, showing.path)));
+    if (!this.shown(showing)) {
+      return;
+    }
+    const { timeline, styleImages, composer } = this._stage;
+    const inside = this._mounted.within(showing);
+    this.dropPremountsIn(inside);
+    const frame = showing.parent?.frame ? showing.parent : undefined;
+    const leaving = frame && !this.held(frame, showing) ? frame : undefined;
+    if (leaving) {
+      this._mounted.delete(leaving);
+    } else {
+      this._mounts.leaveSlot(showing);
+    }
+    const element = leaving?.element ?? showing.element;
+    timeline.noteLeavingRoot(element);
+    styleImages.forgetStyleImagePlaces();
+    const travels = inside.flatMap(({ key }) => this._port.joinBeforeClose(key, instant) ?? []);
+    const travel = travels.length > 1 ? Promise.all(travels) : travels[0];
+    const styled = this.movesByStyle("exit", inside, clauses, instant);
+    const exit = routed ? [] : layoutAnimations(this._port.context(), "exit", clauses, instant, styled);
+    const effects = exit.length ? [{ element, animations: exit }] : [];
+    const assets = this._port.assets();
+    if (travel || styled || (effects.length && !instant && composer.composing)) {
+      this._mounted.delete(...inside);
+      const pins = inside.flatMap(({ name, key }) => assets?.retireLayout(name, key) ?? []);
+      timeline.retireLayout(element, { pins, styled, effects, ...(travel ? { after: travel } : {}) });
+      return;
+    }
+    if (effects.length && !instant) {
+      await timeline.animateElements(effects);
+    }
+    this._port.destroyElement(element);
+    this._mounted.delete(...inside);
+    inside.forEach(({ key }) => assets?.releaseLayout(key));
+    if (frame && !leaving) {
+      this.releaseIdleFrame(frame.name);
+    }
+  }
+
+  protected dropPremountsIn(showings: readonly MountedLayout[]): void {
+    for (const [key, { mounted }] of this._premounts) {
+      if (mounted.some((showing) => showings.includes(showing))) {
+        this._premounts.delete(key);
+      }
+    }
+  }
+
+  protected notifyMounted(name: string): void {
+    const waiters = this._mountWaiters.get(name) ?? [];
+    this._mountWaiters.delete(name);
+    waiters.forEach((resolve) => resolve());
+  }
+
+  protected frameIn(path: LayoutPath): string[] {
+    return this._tree.inFrame(path) ? [topOf(path)] : [];
+  }
+
+  protected held(frame: MountedLayout, except?: MountedLayout): boolean {
+    const unit = except && this._tree.unitOf(except.path);
+    return (
+      (this._frameHolds.get(frame.name) ?? 0) > 0 ||
+      this._mounted.children(frame).some((showing) => showing !== except) ||
+      [...this._pending].some(
+        ({ path }) => this.frameIn(path).includes(frame.name) && !(unit && pathStartsWith(path, unit)),
+      )
+    );
+  }
+
+  protected releaseIdleFrame(name: string): void {
+    const frame = this._mounted.frame(name);
+    if (frame && !this.held(frame)) {
+      this._mounted.delete(frame);
+      this._port.destroyElement(frame.element);
+    }
+  }
+
+  protected async holdingFrames<T>(frames: readonly string[], work: () => Promise<T>): Promise<T> {
+    for (const frame of frames) {
+      this._frameHolds.set(frame, (this._frameHolds.get(frame) ?? 0) + 1);
+    }
+    try {
+      return await work();
+    } finally {
+      for (const frame of frames) {
+        const holds = (this._frameHolds.get(frame) ?? 1) - 1;
+        if (holds > 0) {
+          this._frameHolds.set(frame, holds);
+        } else {
+          this._frameHolds.delete(frame);
+        }
+        this.releaseIdleFrame(frame);
+      }
+    }
+  }
+
+  protected reportUnknownVerb(verb: never): void {
+    const name = String(verb);
+    if (!this._unknownVerbs.has(name)) {
+      this._unknownVerbs.add(name);
+      this._port.warn(
+        `${code(name)} is not a layout command, so it was skipped; the layout commands are ${LAYOUT_VERBS.map(code).join(", ")}.`,
+      );
+    }
+  }
+}

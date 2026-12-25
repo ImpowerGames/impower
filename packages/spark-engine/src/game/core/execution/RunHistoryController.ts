@@ -4,7 +4,7 @@ import type { AssetModule } from "../../modules/assets/classes/AssetModule";
 import type { AudioModule } from "../../modules/audio/classes/AudioModule";
 import type { InterpreterModule } from "../../modules/interpreter/classes/InterpreterModule";
 import type { UIModule, UIState } from "../../modules/ui/classes/UIModule";
-import { openNames } from "../../modules/ui/navigation/openLayouts";
+import { pathKey } from "../../modules/ui/navigation/layoutPaths";
 import { CheckpointStore, type CheckpointHost } from "../classes/CheckpointStore";
 import type { Connection } from "../classes/Connection";
 import { GameRolledMessage } from "../classes/messages/GameRolledMessage";
@@ -33,7 +33,7 @@ export interface RollHost {
     UIModule,
     | "attributes"
     | "clearChoices"
-    | "closeLayout"
+    | "closeShowings"
     | "heldTextElements"
     | "image"
     | "onRestore"
@@ -68,6 +68,10 @@ interface Stage {
   layout: string[];
 }
 
+const placesOf = (layout: RecursiveReadonly<UIState>["layout"]): string[] => [
+  ...new Set((layout ?? []).flatMap(({ path }) => path.map((_, index) => pathKey(path.slice(0, index + 1))))),
+];
+
 const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
   text: Object.keys(state.text ?? {}),
   image: Object.keys(state.image ?? {}),
@@ -84,7 +88,7 @@ const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
       Object.keys(set ?? {}),
     ]),
   ),
-  layout: openNames(state.layout),
+  layout: placesOf(state.layout),
 });
 
 const unsetKeys = (
@@ -324,12 +328,8 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
         cleared.push(ui.attributes.applyChanges(target, unset));
       }
     }
-    const open = openNames(now.layout);
-    for (const name of stage.layout) {
-      if (!open.includes(name)) {
-        cleared.push(ui.closeLayout(name, undefined, true));
-      }
-    }
+    const open = placesOf(now.layout);
+    cleared.push(ui.closeShowings(stage.layout.filter((place) => !open.includes(place))));
     return cleared;
   }
 }

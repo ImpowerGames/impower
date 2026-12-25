@@ -13,3 +13,5 @@ export const isInside = (path: LayoutPath, outer: LayoutPath): boolean =>
   path.length > outer.length && pathStartsWith(path, outer);
 
 export const pathKey = (path: LayoutPath): string => path.join("/");
+
+export const showingName = (key: string): string => key.slice(key.lastIndexOf("/") + 1);

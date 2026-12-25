@@ -809,7 +809,7 @@ layout options in menu {
       h.reset();
       await ui.openLayout("home");
       await flushMicrotasks(10);
-      const frame = (ui as any)._mountedScreens.get("menu").element.id;
+      const frame = (ui as any)._mountedLayouts.frame("menu").element.id;
       expect(presenceOf(h, frame)).toBe("initial");
       expect(motions(h)).toEqual([{ element: frame, presence: "show" }]);
       await settle(h);
@@ -818,7 +818,7 @@ layout options in menu {
       await flushMicrotasks(10);
       expect(motions(h)).toEqual([{ element: frame, presence: "hide", lifts: true, removed: true }]);
       expect(destroyed(h, frame)).toEqual([]);
-      expect((ui as any)._mountedScreens.size).toBe(0);
+      expect((ui as any)._mountedLayouts.frames().length).toBe(0);
       await settle(h);
       expect(destroyed(h, frame)).toHaveLength(1);
     });
@@ -831,12 +831,12 @@ layout options in menu {
       await ui.openLayout("home");
       await flushMicrotasks(10);
       await settle(h);
-      const frame = (ui as any)._mountedScreens.get("menu").element.id;
-      const home = (ui as any)._mountedLayouts.get("home").element.id;
+      const frame = (ui as any)._mountedLayouts.frame("menu").element.id;
+      const home = (ui as any)._mountedLayouts.get("menu/home").element.id;
       h.reset();
-      await ui.openInside("menu", "options");
+      await ui.applyLayoutInstructions([{ control: "open", name: "menu", to: ["options"] }], false);
       await flushMicrotasks(10);
-      const options = (ui as any)._mountedLayouts.get("options").element.id;
+      const options = (ui as any)._mountedLayouts.get("menu/options").element.id;
       expect(motions(h)).toEqual(
         expect.arrayContaining([
           { element: home, presence: "hide", lifts: true, removed: true },

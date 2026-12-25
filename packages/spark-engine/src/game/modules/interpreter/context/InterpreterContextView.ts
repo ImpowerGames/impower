@@ -17,7 +17,7 @@ import {
   type StoryPart,
 } from "@impower/sparkdown/src/display/storyParts";
 import type { GameContext } from "../../../core/types/GameContext";
-import type { ImageInstruction } from "../../../core/types/Instruction";
+import type { ImageInstruction, LayoutInstruction } from "../../../core/types/Instruction";
 import { presenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import {
@@ -26,7 +26,8 @@ import {
   withTiming,
   type AnimationContext,
 } from "../../ui/utils/lineAnimations";
-import { openedName } from "../../ui/utils/openPath";
+import { layoutTreeOf } from "../../ui/navigation/layoutTree";
+import { openedName, opensInside } from "../../ui/utils/openPath";
 import { Matcher } from "../classes/helpers/Matcher";
 import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions } from "../types/InstructionOptions";
@@ -54,6 +55,8 @@ export class InterpreterContextView {
   protected _characterNames: CharacterNames = Object.create(null);
 
   protected _matcherCache = new Map<string, Matcher>();
+
+  protected readonly tree = layoutTreeOf(() => this.sparkle);
 
   protected _layoutElementNames: Set<string> | undefined;
 
@@ -273,9 +276,23 @@ export class InterpreterContextView {
       this.context as unknown as AnimationContext,
       opened,
       clauses,
-      (direction) =>
-        presenceLooks(sparkle, styles, { layout: direction === "enter" ? openedName(opened) : opened.name }),
+      (direction) => {
+        const looks = this.layoutsMoving(direction, opened).map((layout) => presenceLooks(sparkle, styles, { layout }));
+        return looks.find(({ show, hide }) => (direction === "enter" ? show : hide)) ?? looks[0]!;
+      },
     );
+  }
+
+  protected layoutsMoving(direction: "enter" | "exit", opened: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {
+    const { name, to } = opened;
+    const { tree } = this;
+    const inside = opensInside(opened);
+    if (direction === "exit") {
+      return inside && tree.lists(name) ? [...tree.entriesOf(name)] : inside ? [name] : tree.defaultPath(name);
+    }
+    const path = tree.opened(name, inside ? to : undefined);
+    const shown = path ? tree.showings(tree.withDefaults(path)).filter(({ frame }) => !frame) : [];
+    return shown.length > 0 ? shown.map((layout) => layout.name) : [openedName(opened)];
   }
 
   pictureHold(chunk: Chunk, over: number | undefined): number {

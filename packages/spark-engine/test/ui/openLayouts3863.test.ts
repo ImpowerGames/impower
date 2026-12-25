@@ -8,7 +8,7 @@ import {
   samePath,
   topOf,
 } from "../../src/game/modules/ui/navigation/layoutPaths";
-import { layoutTreeOf, type LayoutTree } from "../../src/game/modules/ui/navigation/layoutTree";
+import { layoutTreeOf } from "../../src/game/modules/ui/navigation/layoutTree";
 import {
   autoNames,
   nextOpenLayouts,
@@ -27,16 +27,15 @@ const SCREENS: Record<string, string | undefined> = {
   dialogue: "textbox",
 };
 
-const tree: LayoutTree = {
-  isScreen: (name) => ["menu", "textbox"].includes(name),
-  pathTo: (name) => {
-    if (!Object.hasOwn(SCREENS, name)) {
-      return undefined;
-    }
-    const screen = SCREENS[name];
-    return screen ? [screen, name] : [name];
-  },
+const treeWith = (...more: string[]) => {
+  const layouts = Object.entries(SCREENS).map(([name, screen]) => [name, { name, children: [], ...(screen ? { screen } : {}) }]);
+  const own = more.map((name) => [name, { name, children: [] }]);
+  const screens = ["menu", "textbox"].map((name) => [name, { name, children: [] }]);
+  const sparkle = { layouts: Object.fromEntries([...layouts, ...own]), screens: Object.fromEntries(screens) };
+  return layoutTreeOf(() => sparkle as never);
 };
+
+const tree = treeWith();
 
 const open = (name: string, more: Partial<LayoutInstruction> = {}): LayoutInstruction => ({
   control: "open",
@@ -106,7 +105,7 @@ describe("the list of open layouts after one instruction (I-3863)", () => {
   });
 
   test("a layout with the name of its screen's opener stays when the screen opens another", () => {
-    const own: LayoutTree = { isScreen: () => false, pathTo: (name) => (name === "menu" ? ["menu"] : tree.pathTo(name)) };
+    const own = treeWith("menu");
     expect(nextOpenLayouts([{ path: ["menu"] }, PAUSE], open("menu", { to: ["settings"] }), own)).toEqual([
       { path: ["menu"] },
       SETTINGS,
@@ -127,16 +126,16 @@ describe("the list of open layouts after several instructions (I-3863)", () => {
   test("is what each instruction leaves for the next, in the order the layouts opened", () => {
     const after = openLayoutsAfter(undefined, events, tree);
     expect(after).toEqual([{ path: ["textbox", "dialogue"], auto: true }, SETTINGS, { path: ["log"] }]);
-    expect(openNames(after)).toEqual(["dialogue", "settings", "log"]);
-    expect(autoNames(after)).toEqual(["dialogue"]);
+    expect(openNames(after, tree)).toEqual(["dialogue", "settings", "log"]);
+    expect(autoNames(after, tree)).toEqual(["dialogue"]);
   });
 
   test("is the list as it stood when there are none", () => {
     const before = [HUD];
     expect(openLayoutsAfter(before, [], tree)).toBe(before);
     expect(openLayoutsAfter(undefined, [], tree)).toBeUndefined();
-    expect(openNames(undefined)).toEqual([]);
-    expect(autoNames(undefined)).toEqual([]);
+    expect(openNames(undefined, tree)).toEqual([]);
+    expect(autoNames(undefined, tree)).toEqual([]);
   });
 });
 
@@ -182,7 +181,7 @@ describe("what the open list reads from the program (I-3863)", () => {
   });
 
   test("a name is a screen unless a layout has it", () => {
-    expect(["menu", "both", "hud", "constructor", ""].map(read.isScreen)).toEqual([true, false, false, false, false]);
+    expect(["menu", "both", "hud", "constructor", ""].map((name) => read.isScreen(name))).toEqual([true, false, false, false, false]);
     expect(layoutTreeOf(() => undefined).isScreen("menu")).toBe(false);
     expect(layoutTreeOf(() => undefined).pathTo("hud")).toBeUndefined();
   });

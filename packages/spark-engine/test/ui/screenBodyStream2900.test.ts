@@ -40,7 +40,7 @@ async function play(source: string) {
     entries: () => (ui.streams.entries("phone") as StreamEntry[]).map(said),
     holds: () => ui.layoutHolds("phone", ["dialogue"]) as boolean,
     mounted: () =>
-      [...ui._mountedLayouts.keys()].filter((name: string) => !["main", "loading", "ending"].includes(name)),
+      [...ui._mountedLayouts.values()].map(({ name }) => name).filter((name: string) => !["main", "loading", "ending"].includes(name)),
     shown: (target: string) => (ui._state.text?.[target] ?? []).map((e: any) => e.text ?? "").join(""),
   };
 }

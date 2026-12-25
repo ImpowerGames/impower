@@ -282,7 +282,7 @@ describe("the motions of a line", () => {
     const { beat } = t.beatOf();
     const held = WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: false, time: 1000, elements: ["a", "b"] });
     beat.held.push(held);
-    t.now.retiring = [{ element: t.elements["a"]!, held: new Set(), epoch: 1, root: undefined }];
+    t.now.retiring = [{ element: t.elements["a"]!, held: new Set(), epoch: 1, root: undefined, pins: [] }];
     const move = t.motion("move", "move");
     t.motions.own(beat, move.owned);
     await t.play(beat);

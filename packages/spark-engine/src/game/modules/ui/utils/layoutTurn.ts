@@ -1,7 +1,7 @@
 import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { LayoutTree } from "../navigation/layoutTree";
-import { nextOpenLayouts, openName, openScreen } from "../navigation/openLayouts";
+import { nextOpenLayouts } from "../navigation/openLayouts";
 import type { OpenLayout } from "../state/UIStateStore";
 import { opensInside } from "./openPath";
 
@@ -15,7 +15,8 @@ export interface LayoutTurn {
   changed: ReadonlySet<string>;
 }
 
-const screensOf = (layouts: readonly OpenLayout[]) => new Set(layouts.flatMap((entry) => openScreen(entry) ?? []));
+const rootsOf = (layouts: readonly OpenLayout[], tree: LayoutTree, frames: boolean) =>
+  new Set(layouts.flatMap(({ path }) => tree.showings(path).flatMap(({ root, frame }) => (frame === frames ? [root] : []))));
 
 export function layoutTurn(
   before: OpenLayout[],
@@ -23,16 +24,15 @@ export function layoutTurn(
   restored: boolean,
   tree: LayoutTree,
 ): LayoutTurn {
-  const screensBefore = screensOf(before);
-  const screensKept = new Set(screensBefore);
+  const framesKept = rootsOf(before, tree, true);
   const opened = new Set<string>();
   let after = before;
   let reached = before;
-  const keepScreens = () => {
-    const held = screensOf(after);
-    for (const screen of screensKept) {
-      if (!held.has(screen)) {
-        screensKept.delete(screen);
+  const keepFrames = () => {
+    const held = rootsOf(after, tree, true);
+    for (const frame of framesKept) {
+      if (!held.has(frame)) {
+        framesKept.delete(frame);
       }
     }
   };
@@ -47,39 +47,34 @@ export function layoutTurn(
       }
       const inside = opensInside(event);
       if (inside) {
-        keepScreens();
+        keepFrames();
       }
       const next = nextOpenLayouts(after, event, tree) ?? [];
-      for (const name of next.map(openName)) {
-        if (!after.some((open) => openName(open) === name)) {
-          opened.add(name);
+      const shown = rootsOf(after, tree, false);
+      for (const root of rootsOf(next, tree, false)) {
+        if (!shown.has(root)) {
+          opened.add(root);
         }
       }
       after = next;
       if (inside) {
-        keepScreens();
+        keepFrames();
       }
     }
-    keepScreens();
+    keepFrames();
   }
   const standing = new Set(["layout:main"]);
   const fresh = new Set<string>();
-  for (const entry of after) {
-    const name = openName(entry);
-    const screen = openScreen(entry);
-    (opened.has(name) ? fresh : standing).add(`layout:${name}`);
-    if (screen) {
-      (screensKept.has(screen) ? standing : fresh).add(`screen:${screen}`);
-    }
+  for (const root of rootsOf(after, tree, false)) {
+    (opened.has(root) ? fresh : standing).add(root);
+  }
+  for (const frame of rootsOf(after, tree, true)) {
+    (framesKept.has(frame) ? standing : fresh).add(frame);
   }
   const closed = new Set(
-    [...before.map((entry) => `layout:${openName(entry)}`), ...[...screensBefore].map((screen) => `screen:${screen}`)].filter(
-      (root) => !standing.has(root),
-    ),
+    [...rootsOf(before, tree, false), ...rootsOf(before, tree, true)].filter((root) => !standing.has(root)),
   );
-  const changed = new Set(
-    [...closed, ...[...opened].map((name) => `layout:${name}`), ...fresh].filter((root) => !standing.has(root)),
-  );
+  const changed = new Set([...closed, ...opened, ...fresh].filter((root) => !standing.has(root)));
   return { before, after, reached, standing, fresh, closed, changed };
 }
 
