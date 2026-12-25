@@ -81,7 +81,7 @@ describe("a statement whose name directly follows a complete type (I-1647)", () 
     ["a story line's union", "store a = 1\nscene start\n  & local v: {} | {}a = 9\n  Value {a}.\nend\n"],
     ["a story line's cast", "store a = 1\nscene start\n  & local v = nil :: {}a = 9\n  Value {a}.\nend\n"],
   ] as const)("after %s", ([, source], context) => {
-    expect(typeNames(source)).not.toContain("a");
+    expect(typeNames(source).filter((name) => name !== "V")).toEqual([]);
     expect(run(context, source)).toEqual({ errors: [], output: "Value 9.\n" });
   });
 
