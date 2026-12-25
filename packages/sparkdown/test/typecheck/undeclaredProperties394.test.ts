@@ -125,6 +125,19 @@ describe("a property no definition declares", { timeout: LIMIT }, () => {
     expect(await found("print(character.hero.battle_cry)")).toEqual([missing("battle_cry", "hero")]);
   });
 
+  test("is reported where a script calls it as a method", async () => {
+    expect(await found("character.hero:gret()")).toEqual([missing("gret", "hero", "`greet`")]);
+  });
+
+  test("is reported through a local that holds the definition, until the name holds something else", async () => {
+    expect(await found("local h = character.hero", "print(h.mood)", "h.stats.strenght = 1")).toEqual([
+      missing("mood", "hero"),
+      extended("strenght", "character `hero`", "`strength`"),
+    ]);
+    expect(await found("local h = character.hero", "do", "  local h = key", "  print(h.mood)", "end")).toEqual([]);
+    expect(await found("local h = character.hero", "h = key", "print(h.mood)")).toEqual([]);
+  });
+
   test("is reported in both modes that check, and not in `nocheck`", async () => {
     const written = DEFINITIONS + inFunction("print(character.hero.mood)");
     const inMode = (mode: string) => check(`---\ntypecheck: ${mode}\n---\n${written}`);
