@@ -1,6 +1,7 @@
 import { ErrorType } from "../../types/Error";
 import { readAlpha, readColor } from "../../syntax/color";
 import { isSafeCssEasing } from "../../syntax/contextEntries";
+import { TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "../../syntax/textEffectFields";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type {
   TextEffectColor,
@@ -15,26 +16,6 @@ import type { SourceSpan, StructSource } from "../define/structSource";
 import { makeSource } from "../weave/debugMetadata";
 
 const TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set(["keyframes", "timing"]);
-
-const KEYFRAME_FIELDS: ReadonlySet<string> = new Set([
-  "translate",
-  "rotate",
-  "scale",
-  "opacity",
-  "color",
-  "offset",
-  "easing",
-]);
-
-const TIMING_FIELDS: ReadonlySet<string> = new Set([
-  "duration",
-  "delay",
-  "easing",
-  "iterations",
-  "direction",
-  "fill",
-  "stagger_delay",
-]);
 
 const DIRECTIONS: ReadonlySet<string> = new Set([
   "normal",
@@ -217,7 +198,7 @@ function validateKeyframeField(
   value: unknown,
   builtinColors: BuiltinColors,
 ): string | undefined {
-  if (!KEYFRAME_FIELDS.has(key)) {
+  if (!TEXT_EFFECT_KEYFRAME_FIELDS.has(key)) {
     return `\`${key}\` is not a \`texteffect\` keyframe property. A keyframe sets \`translate\`, \`rotate\`, \`scale\`, \`opacity\`, \`color\`, \`offset\` and \`easing\`.`;
   }
   if (value instanceof ConfigVariable) {
@@ -283,7 +264,7 @@ function validateKeyframeEntry(
   for (const [key, value] of Object.entries(entry)) {
     const error = validateKeyframeField(entry, key, value, builtinColors);
     if (!error) continue;
-    const span = KEYFRAME_FIELDS.has(key)
+    const span = TEXT_EFFECT_KEYFRAME_FIELDS.has(key)
       ? (entrySource?.values.get(key) ?? entrySource?.keys.get(key) ?? itemSpan)
       : (entrySource?.keys.get(key) ?? itemSpan);
     report(error, span);
@@ -329,7 +310,7 @@ function validateTimingField(
   key: string,
   value: unknown,
 ): string | undefined {
-  if (!TIMING_FIELDS.has(key)) {
+  if (!TIMELINE_TIMING_FIELDS.has(key)) {
     return `\`${key}\` is not a \`texteffect\` timing field. \`timing\` takes \`duration\`, \`delay\`, \`easing\`, \`iterations\`, \`direction\`, \`fill\` and \`stagger_delay\`.`;
   }
   if (value instanceof ConfigVariable) {
@@ -391,7 +372,7 @@ function validateTiming(
   for (const [key, value] of Object.entries(timing)) {
     const error = validateTimingField(timing, key, value);
     if (!error) continue;
-    const span = TIMING_FIELDS.has(key)
+    const span = TIMELINE_TIMING_FIELDS.has(key)
       ? (timingSource?.values.get(key) ?? timingSource?.keys.get(key) ?? source?.keys.get("timing"))
       : (timingSource?.keys.get(key) ?? source?.keys.get("timing"));
     report(error, span);
