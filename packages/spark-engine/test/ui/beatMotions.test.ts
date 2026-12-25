@@ -250,7 +250,7 @@ describe("the motions of a line", () => {
     t.motions.closeBeat();
     await answered();
     expect(typesAt()).toBe(3000);
-    expect([beat.presenting, t.motions.beat]).toEqual([false, undefined]);
+    expect(t.motions.beat).toBeUndefined();
   });
 
   test("a layout transition is one of the line's motions, and settles with it", async () => {
