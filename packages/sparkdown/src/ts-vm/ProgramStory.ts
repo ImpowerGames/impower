@@ -3356,10 +3356,12 @@ export class ProgramStory {
     if (!(target instanceof SymbolValue)) {
       const note =
         target instanceof IntValue
-          ? ". Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"
+          ? " Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"
           : "";
+      const saw =
+        target instanceof StringValue ? `the string '${target}'` : `${target}`;
       this.Error(
-        `'${call}' expected a scene, branch or label, but saw ${target}${note}`,
+        `'${call}' expected a scene, branch or label, but saw ${saw}.${note}`,
       );
     }
     const symbol = this.symbolIn(target.ref);

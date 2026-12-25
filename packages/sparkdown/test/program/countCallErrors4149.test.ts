@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   compileScript,
   errorsOf,
+  programSession,
   recordedScript,
   storyRun,
 } from "./programHarness";
@@ -49,14 +50,29 @@ describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
 
   test.for([
     ["a number", "1", "1. Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"],
-    ["a string", '"other"', "other"],
-    ["nil", "nil", "nil"],
+    ["a string", '"other"', "the string 'other'."],
+    ["nil", "nil", "nil."],
   ])("a variable that holds %s", ([, value, saw], context) => {
     const story = recordedScript(scene(`local x = ${value}`, `local a = ${call}(x)`, "Got {a}."), context);
     expect(storyRun(story, []).errors).toEqual([
       `1: '${call}' expected a scene, branch or label, but saw ${saw}`,
     ]);
   });
+});
+
+test("a colon call takes the dotted name, and a builtin's own name stays as written (#4149)", () => {
+  const takes = (call: string) =>
+    `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`;
+  expect(messagesOf("local a = count:visited(5)")).toEqual([takes("count.visited")]);
+  expect(messagesOf("local a = READ_COUNT(5)")).toEqual([takes("READ_COUNT")]);
+});
+
+test("the error goes when the call is corrected (#4149)", () => {
+  const session = programSession(scene("Got {count.visited(-> other)}."));
+  session.edit("-> other", "other");
+  expect(errorsOf(session.program)).toHaveLength(1);
+  session.edit("(other)", "(-> other)");
+  expect(errorsOf(session.program)).toEqual([]);
 });
 
 test.each(["count.visits", "count.visited"])("no arguments to %s (#4149)", (call) => {
