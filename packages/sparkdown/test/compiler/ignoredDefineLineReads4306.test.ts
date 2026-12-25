@@ -69,6 +69,7 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
     ["a field's value below an ignored line", define("hero", 'color "a" "b"', 'x = color("red")'), [refused("color", "2:6-2:11")]],
     ["a block below a line with a syntax error", define("hero", "1 + 2", 'x { color "red" }'), [refused("color", "2:6-2:11")]],
     ["two list entries on two lines", define("hero", "x {", '  color "red"', '  color "blue"', "}"), [refused("color", "2:4-2:9"), refused("color", "3:4-3:9")]],
+    ["a list entry below an `if` value", define("hero", "x {", "  if true then 1 else 2", '  color "red"', "}"), [refused("color", "3:4-3:9")]],
     ["a function", `function paint()\n  color("red")\nend\n${SCENE}`, [refused("color", "1:2-1:7")]],
     ["a scene", `scene start\n  & color "red"\nend\n`, [refused("color", "1:4-1:9")]],
     ["a field's value", define("hero", 'x = color("red")'), [refused("color", "1:6-1:11")]],
