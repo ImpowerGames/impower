@@ -47,6 +47,8 @@ const ASSIGNED_NAME = "a name the program assigns is known before its assignment
 const FIXTURE_NAME = "Luau's test fixture declares a name the shipped checker does not have";
 const PLACED = "an unfinished inference is shown where it happened";
 const KNOWN_DIFFERENCES: Record<string, string> = {
+  global_emplacing_steals_type_from_elsewhere: ASSIGNED_NAME,
+  fuzzer_pack_check_missing_follow: ASSIGNED_NAME,
   fuzz_simplify_combinatorial_explosion: ASSIGNED_NAME,
   fuzz_missing_follow_table_freeze: ASSIGNED_NAME,
   fuzzer_simplify_table_indexer: ASSIGNED_NAME,
