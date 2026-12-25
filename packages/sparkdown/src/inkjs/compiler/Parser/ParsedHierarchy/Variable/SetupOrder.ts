@@ -64,6 +64,14 @@ class InitialOrder {
     return this._runs.runsUnnamed(declaration) || initialReads(declaration).changes !== null;
   }
 
+  private isAppliedLast({ declaration }: Step): boolean {
+    return !!declaration.amends && this._runs.readsAny(declaration);
+  }
+
+  private placeOf({ declaration }: Step): number {
+    return this._names.placeOf(declaration) ?? -1;
+  }
+
   movesBlocks(): boolean {
     return this._steps.some(
       (step) => isStore(step.declaration) && this.reachedBy(step).some(({ index }) => index > step.index),
@@ -71,7 +79,11 @@ class InitialOrder {
   }
 
   entries(): Declared[] {
-    for (const step of this._steps) this.place(step, true);
+    const changing = this._amendments.filter((step) => this.isChanger(step) && !this.isAppliedLast(step));
+    for (const step of this._steps) {
+      while (changing.length > 0 && this.placeOf(changing[0]!) < this.placeOf(step)) this.place(changing.shift()!);
+      this.place(step, true);
+    }
     return [...this._placed].flatMap(({ entries }) => entries);
   }
 
@@ -131,14 +143,25 @@ class InitialOrder {
     const known = this._needed.get(step);
     if (known) return known;
     const { declaration, index } = step;
-    const needed = this._runs.runsUnnamed(declaration)
-      ? this._steps.slice(0, index)
-      : inOrder([
-          ...this.stepsDeclaring(this.declarationsNeededBy(declaration)),
-          ...(this._runs.runOf(declaration) ? this.changers : []),
-        ]).filter((other) => other.index < index);
+    const needed =
+      this._runs.runsUnnamed(declaration) && !declaration.amends
+        ? this._steps.slice(0, index)
+        : inOrder([
+            ...this.stepsDeclaring(this.declarationsNeededBy(declaration)),
+            ...this.settledAbove(step),
+          ]).filter((other) => other.index < index);
     this._needed.set(step, needed);
     return needed;
+  }
+
+  private settledAbove(step: Step): readonly Step[] {
+    if (!this._runs.runOf(step.declaration)) return [];
+    if (!step.declaration.amends) return this.changers;
+    const place = this.placeOf(step);
+    const settled = this._runs.runsUnnamed(step.declaration)
+      ? this._steps.filter((other) => !other.declaration.amends || this.isChanger(other))
+      : this.changers;
+    return settled.filter((other) => this.placeOf(other) < place);
   }
 
   private declarationsNeededBy(declaration: VariableAssignment): readonly VariableAssignment[] {
@@ -180,16 +203,13 @@ class InitialOrder {
   }
 
   private isChangedOnTheWay(step: Step, block: VariableAssignment): boolean {
-    const placeOf = block.amends
-      ? ({ declaration }: Step) => this._names.placeOf(declaration) ?? -1
-      : ({ index }: Step) => index;
-    const start = placeOf(step);
-    const end = placeOf(this._stepOf.get(block)!);
+    const start = this.placeOf(step);
+    const end = this.placeOf(this._stepOf.get(block)!);
     return this.changers.some(
       (changer) =>
-        !changer.declaration.amends &&
-        placeOf(changer) >= start &&
-        placeOf(changer) < end &&
+        !this.isAppliedLast(changer) &&
+        this.placeOf(changer) >= start &&
+        this.placeOf(changer) < end &&
         this.changes(changer, block),
     );
   }
@@ -204,12 +224,9 @@ class InitialOrder {
   }
 
   private amendmentsSettledBefore(step: Step): readonly Step[] {
-    if (this._amendments.length === 0 || step.declaration.amends || !this.isChanger(step)) return [];
-    const place = this._names.placeOf(step.declaration);
-    if (place === undefined) return [];
-    return this._amendments.filter(
-      ({ declaration }) => this._names.placeOf(declaration)! < place && this.changes(step, declaration),
-    );
+    if (this._amendments.length === 0 || !this.isChanger(step)) return [];
+    const place = this.placeOf(step);
+    return this._amendments.filter((block) => this.placeOf(block) < place && this.changes(step, block.declaration));
   }
 
   private missableBy(step: Step): readonly Step[] {

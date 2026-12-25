@@ -118,6 +118,31 @@ describe("a block that sets what a value above it changes", () => {
     expect(setUp({ [MAIN_URI]: text + SCENE }, [path])).toEqual([expected]);
   });
 
+  test.each([
+    ["the first asked about first", "f", "g"],
+    ["the second asked about first", "g", "f"],
+  ])("in functions that call each other, with %s", (_name, first, second) => {
+    const mutual = `function f(a, n)
+  if n > 0 then
+    g(a, n - 1)
+  end
+  h(a)
+  return 1
+end
+function g(b, n)
+  f(b, n)
+  return 1
+end
+function h(c)
+  rawset(c, "price", 2)
+  return 1
+end
+`;
+    const pan = "define pan {\n  price = 1\n}\n";
+    const text = `${mutual}${WARE}${pan}store one = ${first}(pan, 1)\nstore two = ${second}(ware, 1)\n${FIVE}override pan {\n  price = 7\n}\n`;
+    expect(setUp({ [MAIN_URI]: text + SCENE }, ["ware.price", "pan.price"])).toEqual([5, 7]);
+  });
+
   test("still reaches an instance above it whose constructor sets its own fields", () => {
     const ware = "define ware {\n  store price = 1\n  init()\n    self.cost = self.price\n  end\n}\n";
     expect(setUp({ [MAIN_URI]: `${ware}store held = new ware()\n${FIVE}${SCENE}` }, ["held.price", "held.cost"])).toEqual([5, 5]);
@@ -127,6 +152,50 @@ describe("a block that sets what a value above it changes", () => {
     const add = "function add(t, from)\n  t.n = from.price\n  return t.n\nend\n";
     const text = `${add}${WARE}store box = { n = 0 }\nstore done = add(box, ware)\n${FIVE}`;
     expect(setUp({ [MAIN_URI]: text + SCENE }, ["done", "ware.price"])).toEqual([5, 5]);
+  });
+});
+
+describe("a block whose own value changes something keeps its written place, as a definition does", () => {
+  const OTHER = "define other {\n  x = 1\n}\n";
+  const READS = "define ware {\n  price = total\n}\n";
+  const BLOCK = "override other {\n  x = bump()\n}\n";
+  const DEFINITION = "define extra {\n  x = bump()\n}\n";
+
+  const valuesOf = (text: string, paths: readonly string[]) => {
+    const { compiler, compile } = programCompiler({ [MAIN_URI]: text + SCENE }, { seedBuiltinsIntoStory: true });
+    expect(errorsOf(compile().program).map(([, message]) => message)).toEqual([
+      "Initial value must be a number, string, boolean, or reference",
+    ]);
+    return paths.map((path) => read(compiler, path));
+  };
+
+  test.each([
+    ["a definition below it reads the new value", (middle: string) => `${middle}${READS}`, ["ware.price"], [1]],
+    ["a definition above it reads the old value", (middle: string) => `${READS}${middle}`, ["ware.price"], [0]],
+    ["a variable below it reads the new value", (middle: string) => `${middle}store seen = total + 0\n`, ["seen"], [1]],
+    ["a variable above it that reads the definition below it", (middle: string) => `store p = ware.price + 0\n${middle}${READS}`, ["p", "ware.price"], [0, 0]],
+    [
+      "a variable above it that reads a built-in definition restated below it",
+      (middle: string) => `store p = game.loading.percent + 0\n${middle}define game {\n  loading = { percent = total }\n}\n`,
+      ["p", "game.loading.percent"],
+      [0, 1],
+    ],
+    [
+      "a block above it reads the old value",
+      (middle: string) => `define ware {\n  price = 9\n}\noverride ware {\n  price = total\n}\n${middle}`,
+      ["ware.price"],
+      [0],
+    ],
+    [
+      "a block below it reads the new value",
+      (middle: string) => `define ware {\n  price = 9\n}\n${middle}override ware {\n  price = total\n}\n`,
+      ["ware.price"],
+      [1],
+    ],
+  ])("%s", (_name, script, paths, expected) => {
+    for (const middle of [BLOCK, DEFINITION]) {
+      expect(valuesOf(COUNT + OTHER + script(middle), paths)).toEqual(expected);
+    }
   });
 });
 

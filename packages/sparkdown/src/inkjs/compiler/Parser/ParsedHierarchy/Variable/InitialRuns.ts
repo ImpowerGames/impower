@@ -221,12 +221,16 @@ export class InitialRuns {
     return { isAny, declarations, named };
   }
 
-  private changedByCalls(
-    calls: readonly GivenCall[],
-    changed: ChangedIn = { parameters: new Set(), tables: new Set() },
-  ): ChangedIn {
+  private changedByCalls(calls: readonly GivenCall[]): ChangedIn {
+    calls.forEach(({ name }) => this.settleChangedIn(name));
+    const changed: ChangedIn = { parameters: new Set(), tables: new Set() };
+    this.addChangedByCalls(calls, changed);
+    return changed;
+  }
+
+  private addChangedByCalls(calls: readonly GivenCall[], changed: ChangedIn): void {
     for (const { name, given } of calls) {
-      const inner = this.changedIn(name);
+      const inner = this._changedIn.get(name)!;
       inner.tables.forEach((table) => changed.tables.add(table));
       for (const position of inner.parameters) {
         const held = given[position];
@@ -234,20 +238,28 @@ export class InitialRuns {
         else if (held) changed.tables.add(held);
       }
     }
-    return changed;
   }
 
-  private changedIn(name: string): ChangedIn {
-    const known = this._changedIn.get(name);
-    if (known) return known;
-    const flow = this._names.flowNamed(name);
-    const reads = flow?.isFunction ? functionReadsOf(flow._loweredFrom ?? flow) : undefined;
-    const changed: ChangedIn = {
-      parameters: new Set(reads?.changes.parameters),
-      tables: new Set(reads?.changes.tables),
-    };
-    this._changedIn.set(name, changed);
-    return reads ? this.changedByCalls(reads.calls, changed) : changed;
+  private settleChangedIn(name: string): void {
+    if (this._changedIn.has(name)) return;
+    const callsIn = new Map<ChangedIn, readonly GivenCall[]>();
+    const names = new Set([name]);
+    for (const called of names) {
+      if (this._changedIn.has(called)) continue;
+      const flow = this._names.flowNamed(called);
+      const reads = flow?.isFunction ? functionReadsOf(flow._loweredFrom ?? flow) : undefined;
+      const changed: ChangedIn = {
+        parameters: new Set(reads?.changes.parameters),
+        tables: new Set(reads?.changes.tables),
+      };
+      this._changedIn.set(called, changed);
+      callsIn.set(changed, reads?.calls ?? []);
+      reads?.calls.forEach((call) => names.add(call.name));
+    }
+    const count = () => [...callsIn.keys()].reduce((sum, { parameters, tables }) => sum + parameters.size + tables.size, 0);
+    for (let before = -1, now = count(); now !== before; before = now, now = count()) {
+      callsIn.forEach((calls, changed) => this.addChangedByCalls(calls, changed));
+    }
   }
 
   private follow(declaration: VariableAssignment): InitialRun {
