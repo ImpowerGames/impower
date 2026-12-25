@@ -914,7 +914,7 @@ variables:
   # a bare `continue` begin an access path.
   LUAU_CONTINUE_STATEMENT_AHEAD: (?:{{LUAU_NAME_END}}(?!{{WS}}*(?:{{LUAU_ASSIGNMENT_OPERATORS}}|[,.:(\[{"'`])))
   LUAU_TYPE_WHITESPACE_END: (?:{{WS}}(?!{{WS}}*(?:{{LUAU_TYPE_OPTIONAL_OPERATOR}}|[&]|[|])))
-  # lookaround: the statement rules own a word that directly follows a complete type (`local v: {}a = 9`), and the type rules read a name wherever it stands, so only their ends, and those of the declaration around them, can hand it back. A closing character completes a type, and so does a `?` that a type precedes; the `>` of `->` and the `]` of a comment do not.
+  # lookaround: `LuauReassignment` and the other statement rules own a word that directly follows a complete type (`local v: {}a = 9`), and `LuauNamedTypeReference` and `LuauTypeName` read a name wherever it stands in a type, so only the ends of the type rules, and those of the declaration around them, can hand it back. A closing character completes a type, and so does a `?` that a type precedes; the `>` of `->` and the `]` of a comment do not.
   LUAU_STATEMENT_AFTER_TYPE: (?:(?<={{LUAU_CLOSED_TYPE_BEHIND}}){{LUAU_STATEMENT_CODE_AHEAD}})
   LUAU_CLOSED_TYPE_BEHIND: (?:[)}"'`]|[^-]>|{{LUAU_TYPE_END}}{{WS}}*[?])
   LUAU_TYPE_BINARY_OPERATORS: (?:[&]|[|]|[-][>])
@@ -971,6 +971,7 @@ variables:
   LUAU_FUNCTION_BODY_AT_COMMENT_CLOSE: (?<!{{LUAU_FUNCTION_HEADER}})(?=\]=*\]{{LUAU_TYPE_CODE_AHEAD}})
   LUAU_FUNCTION_BODY_AT_SPACED_STATEMENT: (?<={{LUAU_TYPE_END}})(?<!{{LUAU_FUNCTION_HEADER}})(?={{WS}}+{{LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD}}\S)
   LUAU_FUNCTION_BODY_AFTER_PARAMETERS: (?<=[)])(?={{LUAU_NOT_END_OR_COMMENT_AHEAD}}(?:[\w"'`(\[{&\-@#;]|::))
+  # lookaround: `LuauFunctionDeclarationName` and `LuauFunctionParameters` own what follows the header, which the lookbehind leaves to them, and `LuauFunctionDefinition`'s own `end:` owns an `end` right after the return type (`function f(): {}end`).
   LUAU_FUNCTION_BODY_AT_ADJACENT_STATEMENT: (?<!{{LUAU_FUNCTION_HEADER}})(?!end{{LUAU_NAME_END}}){{LUAU_STATEMENT_AFTER_TYPE}}
   LUAU_FUNCTION_BODY_AT_SEMICOLON_OR_COMMENT: (?<={{LUAU_TYPE_END}}{{WS}}*)(?<!{{LUAU_FUNCTION_HEADER}}{{WS}}*)(?={{WS}}*(?:;|{{LUAU_COMMENT_START}}\[=*\[))
   LUAU_FUNCTION_BODY_AT_LINE_BREAK: (?<={{LUAU_TYPE_END}}){{WS}}*(?=\n)
