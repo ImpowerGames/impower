@@ -36,6 +36,7 @@ const createFixture = (
   let filesEpoch = 1;
   const host: DefinitionInspectorHost = {
     documents,
+    preludeUri: "file:///prelude.sd",
     filesEpoch: () => filesEpoch,
     schema: () => options.schema ?? { shape: ["sine", "triangle"] },
     defaults: () => options.defaults ?? { shape: "sine", volume: 0.5 },

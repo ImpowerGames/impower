@@ -1,10 +1,11 @@
-import type { Host, ProgramSet, Vm, VmCreated, VmOptions } from "../vm";
+import type { Host, ProgramSet, ValueMap, Vm, VmCreated, VmOptions } from "../vm";
 import type { ProgramRoot } from "./ProgramRoot";
 import { StoryVm, createStoryVm } from "../ts-vm/storyVm/StoryVm";
 
 export interface ProgramVmBackend {
   create(root: ProgramRoot, host: Host, options?: VmOptions): VmCreated;
   update(vm: Vm, root: ProgramRoot): ProgramSet;
+  amendments?(vm: Vm): readonly { readonly address: number; readonly fields: ValueMap }[];
 }
 
 export const STORY_VM_BACKEND: ProgramVmBackend = {
@@ -15,4 +16,5 @@ export const STORY_VM_BACKEND: ProgramVmBackend = {
     }
     return vm.setProgramRoot(root);
   },
+  amendments: (vm) => (vm instanceof StoryVm ? vm.story.amendments : []),
 };

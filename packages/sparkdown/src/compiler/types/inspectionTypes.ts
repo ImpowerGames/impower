@@ -3,7 +3,7 @@ import type { Tree } from "@lezer/common";
 import type { AnnotatedRangeValue, Range, ValidationMark } from "./diagnosticTypes";
 import type { AmendMode } from "./definitionTypes";
 import type { DiagnosticDocument } from "./documentTypes";
-import type { SparkProgram } from "./programTypes";
+import type { DefineSite, SparkProgram } from "./programTypes";
 
 export const SYNTH_TYPE = "synth";
 
@@ -126,4 +126,9 @@ export interface SynthHost {
   schema(): any;
   defaults(): Record<string, unknown> | undefined;
   scriptPath(uri: string, mainUri: string): string;
+}
+
+export interface SynthValues {
+  resolve(binding: string): Record<string, unknown> | undefined;
+  written(site: DefineSite): Record<string, unknown> | undefined;
 }

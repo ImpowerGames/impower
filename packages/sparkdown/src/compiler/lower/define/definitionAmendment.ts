@@ -19,6 +19,7 @@ import { assignmentValues, propertyNameNode } from "../../syntax/declarations";
 import { defineMemberContent, ownKeywordNode } from "../../syntax/defineSyntax";
 import { writtenKeys } from "../../syntax/inheritDefaults";
 import type { AmendMode, DefinitionAmendment } from "../../types/definitionTypes";
+import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { LowerContext } from "../context";
 import type { CompiledBlock } from "../types";
 import { wrapInWeave } from "../weave/blockWrappers";
@@ -87,6 +88,7 @@ function amendmentDeclaration(
       textExpression(changesKind ? "" : type),
       textExpression(mode),
       contextValueToExpression(type === "style" ? writtenKeys(struct) : {}),
+      contextValueToExpression(type === SYNTH_TYPE),
     ]),
     isGlobalDeclaration: true,
     isDefineDeclaration: true,

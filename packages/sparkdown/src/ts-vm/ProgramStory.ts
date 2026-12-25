@@ -166,6 +166,8 @@ import {
   type StoryPart,
 } from "../display/storyParts";
 import { DIRECTIVE_CLOSE, PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "./PartsValue";
+import { copyFields } from "./storyVm/storyValues";
+import type { ValueMap } from "../vm";
 
 const OPERATOR_NATIVES = new Set([
   NativeFunctionCall.Add,
@@ -430,6 +432,14 @@ export class ProgramStory {
   protected readonly _carriedTablePaths = new WeakSet<object>();
   protected _declarationsClean = false;
   protected _declarationRunning: number | null = null;
+
+  amendments: { readonly address: ProgramAddress; readonly fields: ValueMap }[] = [];
+
+  keepAmendment(table: ObjectValue): void {
+    if (this._declarationRunning === null) return;
+    const address = addressOf(this._declarationRunning, 0);
+    this.amendments.push({ address, fields: copyFields(table, () => true) });
+  }
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
   protected _declarationOffset = 0;
@@ -3391,6 +3401,7 @@ export class ProgramStory {
   protected runDeclarations(): void {
     const state = this._state;
     this._declarationsClean = false;
+    this.amendments = [];
     const pause = this.pauseBeforeEvaluatingConditions;
     this.pauseBeforeEvaluatingConditions = false;
     const onExecute = this.onExecute;
