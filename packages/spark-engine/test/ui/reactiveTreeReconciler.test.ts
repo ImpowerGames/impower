@@ -149,7 +149,11 @@ function screenOf(initial: Record<string, Stored>, components: ComponentNode[] =
   const log: string[] = [];
   const said = (el: Element): string => words.get(el) ?? el.children.map(said).join("|");
   let ids = 0;
+  const tree = { relimit: () => {}, screenEdits: 0 };
   const updateElement = (el: Element, state: { content?: { text?: string } }) => {
+    if (reconciler.refreshing) {
+      tree.screenEdits += 1;
+    }
     if (state.content?.text !== undefined) {
       words.set(el, state.content.text);
       log.push(`write ${state.content.text}`);
@@ -158,6 +162,7 @@ function screenOf(initial: Record<string, Stored>, components: ComponentNode[] =
   const dom = new SparkleDomRenderer<ReactiveScope>(bindings, props, {
     createElement: (parent, { type = "div", name = "", content }, before) => {
       const el = new Element(parent, String((ids += 1)), type, name, before);
+      tree.screenEdits += 1;
       if (content) {
         updateElement(el, { content: content as { text?: string } });
       }
@@ -173,6 +178,7 @@ function screenOf(initial: Record<string, Stored>, components: ComponentNode[] =
   });
   const destroyElement = (el: Element) => {
     log.push(`destroy ${said(el)}`);
+    tree.screenEdits += 1;
     const gone = new Set<Element>();
     const collect = (node: Element) => {
       gone.add(node);
@@ -185,7 +191,6 @@ function screenOf(initial: Record<string, Stored>, components: ComponentNode[] =
   const motion = { shows: false, hides: false };
   const leaving: { el: Element; swaps: boolean }[] = [];
   const arrived: string[][] = [];
-  const tree = { relimit: () => {}, screenEdits: 0 };
   const rewritten: number[] = [];
   const reconciler: ReactiveTreeReconciler = new ReactiveTreeReconciler(
     bindings,
@@ -217,6 +222,7 @@ function screenOf(initial: Record<string, Stored>, components: ComponentNode[] =
         if (children[children.indexOf(el) + 1] !== (before ?? undefined)) {
           log.push(`move ${said(el)} before ${before ? said(before) : "nothing"}`);
           el.parent!.moveChildBefore(el, before);
+          tree.screenEdits += 1;
         }
       },
       destroyElement,
@@ -235,7 +241,6 @@ function screenOf(initial: Record<string, Stored>, components: ComponentNode[] =
     arrived,
     rewritten,
     reported,
-    tree,
     bindings,
     mount: (...children: BodyNode[]) => reconciler.mountChildren(root, children, scope, null),
     change: (values: Record<string, Stored> = {}) => {
@@ -363,7 +368,7 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
   });
 
   test("the entries of a stream and of a cast refresh, and a cast is written again only for an entry that changed the screen", () => {
-    const { reconciler, scope, root, change, shown, tree, rewritten } = screenOf({ mood: "sad", open: false });
+    const { reconciler, scope, root, change, shown, rewritten } = screenOf({ mood: "sad", open: false, late: false });
     const entry = (...children: BodyNode[]) => {
       const within = makeScope({});
       return { scope: within, group: reconciler.mountChildren(root, children, within, null) };
@@ -371,15 +376,16 @@ describe("ReactiveTreeReconciler builds and updates the groups of a screen", () 
     scope.streams.push({ element: root, entries: [entry(text(reads("mood")))] } as never);
     const still = entry(text(says("still")));
     const moving = entry(when("open", [text(says("new"))]));
-    scope.casts.push({ element: root, views: new Map([[1, still], [2, moving]]) } as never);
-    const refresh = reconciler as unknown as { refreshCondRegion(...args: unknown[]): void };
-    const { refreshCondRegion } = refresh;
-    refresh.refreshCondRegion = function (...args) {
-      tree.screenEdits += 1;
-      refreshCondRegion.apply(this, args);
-    };
-    change({ mood: "glad", open: true });
-    expect(shown()).toEqual(["glad", "still", "new"]);
+    const shut = entry(when("late", [text(says("late"))]));
+    const speaking = entry(text(reads("mood")));
+    scope.casts.push({ element: root, views: new Map([[1, still], [2, moving], [3, shut], [4, speaking]]) } as never);
+    change({ open: true, late: false });
+    expect(shown()).toEqual(["sad", "still", "sad", "new"]);
+    expect(rewritten.splice(0)).toEqual([2]);
+    change({ mood: "glad" });
+    expect(shown()).toEqual(["glad", "still", "glad", "new"]);
+    expect(rewritten.splice(0)).toEqual([4]);
+    change({ open: false });
     expect(rewritten).toEqual([2]);
   });
 
