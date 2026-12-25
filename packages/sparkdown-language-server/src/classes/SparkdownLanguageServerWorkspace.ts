@@ -62,7 +62,7 @@ import { getCodeActions, getDiagnosticActions, type ActionableDiagnostic } from 
 import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
 import { getTodoNotes } from "../utils/providers/getTodoNotes";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
-import { nextTask } from "../utils/nextTask";
+import { nextTask } from "@impower/sparkdown/src/workspace/utils/timing/nextTask";
 import { type DocumentEdit, DocumentEdits, KEPT_EDITS } from "./DocumentEdits";
 import { ProgramTypeWarnings } from "./ProgramTypeWarnings";
 import {
