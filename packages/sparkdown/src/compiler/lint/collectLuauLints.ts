@@ -34,6 +34,7 @@ import {
   lintUninitializedLocals,
   lintUnreachable,
   type DefineMemberReading,
+  type LintedFunction,
   lintUnusedLocals,
 } from "./luauScopeLints";
 
@@ -74,11 +75,12 @@ interface ScriptLintRun {
 function lintFunctionsIn(run: ScriptLintRun, functions: AstExprFunction[], offsets: Offsets, errors: readonly { location: Location }[]): void {
   for (const fn of functions) {
     const broken = errors.some((error) => fn.location.overlaps(error.location));
-    lintUnusedLocals(fn, run.tree, run.text, offsets, run.out, broken, run.arms, run.members.filter((member) => member.expr !== fn));
-    lintLocalShadows(fn, run.tree, run.text, offsets, run.out, run.globalShadows, run.published, run.arms);
+    const linted: LintedFunction = { fn, tree: run.tree, text: run.text, offsets, arms: run.arms };
+    lintUnusedLocals(linted, run.out, broken, run.members.filter((member) => member.expr !== fn));
+    lintLocalShadows(linted, run.out, run.globalShadows, run.published);
     if (typeOnlyFunctions.has(fn)) continue;
-    lintPlaceholderReads(fn, offsets, run.out, run.arms);
-    lintUninitializedLocals(fn, run.tree, run.text, offsets, run.out, broken, run.arms);
+    lintPlaceholderReads(linted, run.out);
+    lintUninitializedLocals(linted, run.out, broken);
     lintUnreachable(fn, offsets, run.out);
     if (!broken) lintImplicitReturns(fn, offsets, run.out);
   }
