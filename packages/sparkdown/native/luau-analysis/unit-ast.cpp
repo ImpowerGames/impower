@@ -109,6 +109,7 @@ public:
         }
         source->root = node<AstStatBlock>();
         if (!source->root || at != end) fail("Incomplete unit AST");
+        findUnfollowed();
         return {source, std::move(reading)};
     }
 
@@ -119,7 +120,9 @@ private:
     std::vector<std::string_view> strings;
     std::vector<AstLocal*> locals;
     DefinitionReading reading;
-    std::size_t returnsWithValues = 0;
+    using Values = AstArray<AstExpr*>;
+    std::vector<Values> returned;
+    std::vector<std::pair<AstExprFunction*, std::vector<Values>>> results;
 
     [[noreturn]] static void fail(const char* message) { throw std::runtime_error(message); }
 
@@ -293,6 +296,22 @@ private:
         reading.newValues.push_back({value, any, made});
         return value;
     }
+    void findUnfollowed() {
+        if (results.empty()) return;
+        std::vector<ReturnsAny> found;
+        {
+            ReadForDefinitions forDefinitions(reading);
+            KnownValues values;
+            source->root->visit(&values);
+            for (const auto& [function, returns] : results) {
+                const Values& first = returns.front();
+                if (returns.size() == 1 && std::all_of(first.begin(), first.end(), [&](AstExpr* value) { return values.isKnown(value); })) continue;
+                const Position at = function->location.begin;
+                found.push_back({function, anyPack(Location(at, at))});
+            }
+        }
+        reading.unfollowed = std::move(found);
+    }
     AstTypePack* anyPack(const Location& where) {
         Allocator& a = *source->allocator;
         AstType* any = a.alloc<AstTypeReference>(where, std::nullopt, source->names->getOrAdd("any"), std::nullopt, where);
@@ -391,12 +410,12 @@ private:
             auto functionDepth = number();
             auto debugname = name();
             auto argLocation = optionalLocation();
-            const std::size_t outerReturns = std::exchange(returnsWithValues, 0);
+            auto outerReturns = std::exchange(returned, {});
             auto body = required<AstStatBlock>();
-            const std::size_t returns = std::exchange(returnsWithValues, outerReturns);
+            auto returns = std::exchange(returned, outerReturns);
             auto function = a.alloc<AstExprFunction>(where, attributes, generics, genericPacks, self, arguments, vararg, varargLocation, body, functionDepth,
                 debugname, returnAnnotation, varargAnnotation, argLocation);
-            if (returns > 1 && !returnAnnotation) reading.severalReturns.push_back({function, anyPack(Location(where.begin, where.begin))});
+            if (!returns.empty() && !returnAnnotation) results.emplace_back(function, std::move(returns));
             return function;
         }
         case Tag::ExprTable:
@@ -469,7 +488,7 @@ private:
             return a.alloc<AstStatContinue>(where);
         case Tag::StatReturn: {
             auto values = nodes<AstExpr>();
-            if (values.size > 0) ++returnsWithValues;
+            if (values.size > 0) returned.push_back(values);
             return a.alloc<AstStatReturn>(where, values);
         }
         case Tag::StatExpr:
@@ -532,7 +551,7 @@ private:
             auto function = name();
             auto nameLocation = location();
             auto body = required<AstExprFunction>();
-            if (!reading.severalReturns.empty() && reading.severalReturns.back().function == body) reading.severalReturns.pop_back();
+            if (!results.empty() && results.back().first == body) results.pop_back();
             bool exported = flag();
             return a.alloc<AstStatTypeFunction>(where, function, nameLocation, body, exported, flag());
         }
@@ -662,13 +681,60 @@ ReadForDefinitions::ReadForDefinitions(const DefinitionReading& reading)
     : reading(reading) {
     for (const NewValue& value : reading.newValues) value.value->expr = value.made;
     for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.withStory;
-    for (const ReturnsAny& several : reading.severalReturns) several.function->returnAnnotation = several.any;
+    for (const ReturnsAny& result : reading.unfollowed) result.function->returnAnnotation = result.any;
 }
 
 ReadForDefinitions::~ReadForDefinitions() {
     for (const NewValue& value : reading.newValues) value.value->expr = value.any;
     for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.own;
-    for (const ReturnsAny& several : reading.severalReturns) several.function->returnAnnotation = nullptr;
+    for (const ReturnsAny& result : reading.unfollowed) result.function->returnAnnotation = nullptr;
+}
+
+bool KnownValues::visit(AstStatLocal* node) {
+    for (std::size_t i = 0; i < node->vars.size; ++i) store(node->vars.data[i], node->values, i);
+    return true;
+}
+
+bool KnownValues::visit(AstStatAssign* node) {
+    for (std::size_t i = 0; i < node->vars.size; ++i)
+        if (auto target = node->vars.data[i]->as<AstExprLocal>()) store(target->local, node->values, i);
+    return true;
+}
+
+void KnownValues::store(AstLocal* local, const AstArray<AstExpr*>& values, std::size_t at) {
+    std::vector<AstExpr*>& held = stored[local];
+    if (values.size > 0) held.push_back(values.data[std::min(at, values.size - 1)]);
+}
+
+bool KnownValues::isDefinition(AstExprIndexName* path) const {
+    AstExpr* root = path;
+    while (auto index = root->as<AstExprIndexName>()) root = index->expr;
+    return root->is<AstExprGlobal>();
+}
+
+bool KnownValues::isKnown(AstExpr* expr) const {
+    std::set<AstLocal*> seen;
+    return isKnown(expr, seen);
+}
+
+bool KnownValues::isKnown(AstExpr* expr, std::set<AstLocal*>& seen) const {
+    if (auto group = expr->as<AstExprGroup>()) return isKnown(group->expr, seen);
+    if (expr->is<AstExprGlobal>()) return true;
+    if (auto either = expr->as<AstExprIfElse>()) return isKnown(either->trueExpr, seen) && isKnown(either->falseExpr, seen);
+    if (auto both = expr->as<AstExprBinary>()) {
+        if (both->op == AstExprBinary::And) return isKnown(both->right, seen);
+        return both->op == AstExprBinary::Or && isKnown(both->left, seen) && isKnown(both->right, seen);
+    }
+    if (auto index = expr->as<AstExprIndexName>()) {
+        if (auto arguments = index->expr->as<AstExprTable>(); arguments && index->index == kMakeName)
+            return isKnown(arguments->items.data[arguments->items.size - 1].value, seen);
+        return (index->index == kMakeName || isDefinition(index)) && isKnown(index->expr, seen);
+    }
+    auto name = expr->as<AstExprLocal>();
+    auto held = name ? stored.find(name->local) : stored.end();
+    if (held == stored.end()) return false;
+    if (!seen.insert(name->local).second) return true;
+    return std::all_of(held->second.begin(), held->second.end(), [&](AstExpr* value) { return isKnown(value, seen); });
 }
 
 UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName) {

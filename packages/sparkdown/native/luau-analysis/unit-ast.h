@@ -1,7 +1,10 @@
 #pragma once
+#include "Luau/Ast.h"
 #include "Luau/Module.h"
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -32,7 +35,22 @@ struct ReturnsAny {
 struct DefinitionReading {
     std::vector<NewValue> newValues;
     std::vector<StoryBlock> storyBlocks;
-    std::vector<ReturnsAny> severalReturns;
+    std::vector<ReturnsAny> unfollowed;
+};
+
+struct KnownValues : Luau::AstVisitor {
+    std::map<Luau::AstLocal*, std::vector<Luau::AstExpr*>> stored;
+
+    bool visit(Luau::AstStatLocal* node) override;
+    bool visit(Luau::AstStatAssign* node) override;
+    bool isKnown(Luau::AstExpr* expr) const;
+
+protected:
+    virtual bool isDefinition(Luau::AstExprIndexName* path) const;
+
+private:
+    void store(Luau::AstLocal* local, const Luau::AstArray<Luau::AstExpr*>& values, std::size_t at);
+    bool isKnown(Luau::AstExpr* expr, std::set<Luau::AstLocal*>& seen) const;
 };
 
 struct UnitAst {

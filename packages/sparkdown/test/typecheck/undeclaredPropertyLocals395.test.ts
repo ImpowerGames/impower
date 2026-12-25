@@ -244,6 +244,30 @@ describe("a value that can be one of several kinds", { timeout: LIMIT }, () => {
     expect(await kinds("local function make()", "  if key then return new item().weight end", "  local made = new item()", "  return made.weight", "end")).toEqual([weight, weight]);
   });
 
+  test("is any value when a function gives something out of a list, a call or a property", async () => {
+    const mixed = ["  local all = { new item() }", "  all[2] = new tool()"];
+    const inserted = ["  local all = { new item() }", "  table.insert(all, new tool())"];
+    const given: [string[], string, string][] = [
+      [mixed, "all[2]", "make().weight"],
+      [mixed, "all", "make()[2].weight"],
+      [inserted, "all[2]", "make().weight"],
+      [inserted, "all", "make()[2].weight"],
+      [["  local it = new item()"], "it.grip", "make().weight"],
+      [[...mixed, "  local one = new item()", "  one = all[2]"], "one", "make().weight"],
+      [[...mixed, "  local function other() return all[2] end"], "other()", "make().weight"],
+    ];
+    for (const [body, value, read] of given)
+      expect([value, await check(DEFINITIONS + TOOL + lines("function make()", ...body, `  return ${value}`, "end") + inFunction(`print(${read})`))]).toEqual([value, []]);
+  });
+
+  test("is followed from a function whose one return gives what `new` makes, a definition or a local that holds one", async () => {
+    const weight = missing("weight", "item");
+    const from = (...body: string[]) => check(DEFINITIONS + TOOL + lines("function make()", ...body, "end") + inFunction("print(make().weight)"));
+    expect(await from("  return new item()")).toEqual([weight]);
+    expect(await from("  return item.sword")).toEqual([missing("weight", "sword")]);
+    expect(await from("  local sword = new item()", "  sword.uses = 2", "  return sword")).toEqual([weight]);
+  });
+
   test("is not changed by a function that returns two kinds and is not called", async () => {
     const make = lines("function make(flag)", "  if flag then return new item() end", "  return new tool()", "end");
     expect(await check(DEFINITIONS + TOOL + make + inFunction("local list = { new item() }", "print(list[1].weight)"))).toEqual([missing("weight", "item")]);
