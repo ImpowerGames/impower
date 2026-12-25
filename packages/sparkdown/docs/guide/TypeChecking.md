@@ -67,9 +67,27 @@ end
 
 The editor underlines `"full"` and `"none"`, each with the warning "Expected this to be 'number', but got 'string'". Wherever you use `hp`, it is a `number`. A store without an annotation has the type of its first value.
 
+## Properties of your definitions
+
+A property that a `define` does not have is warned about where your script reads or writes it, in every mode but `nocheck`:
+
+```sparkdown
+define character.hero {
+  name = "Hero"
+  declare mood = "calm"
+}
+
+scene start
+  & character.hero.mood = "happy"
+  Hello {character.hero.name}.
+end
+```
+
+Misspell the name you write, `character.hero.moood = "happy"`, and the editor says "Cannot add property `moood` to character `hero`. Did you mean `mood`?". Misspell the one you read, `{character.hero.nmae}`, and it says "Key `nmae` not found in table `hero`. Did you mean `name`?". Both have a quick fix that corrects the name. A property is known when the definition, its parent or its type has it, so add a new one with `declare`. A level that holds `...` takes any name.
+
 ## What is not checked
 
-- A scene or a `define` is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares.
+- A scene or a `define` is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. Of a `define`, only the names of its properties are checked, not their values.
 - A `store` whose annotation is the `typeof` a value, such as `store hp: typeof(base) = 3`, is accepted as any type if a line above that value names the store, for example in a function. Write the type itself, `store hp: number = 3`, to have it checked everywhere.
 - Sparkdown's own expressions, such as `plural(n)|one=>"is"|other=>"are"` or `-> start`, are accepted as any type too.
 - A scene and its branches share one `...`. Where they give it different types, such as `branch first(...: string)` and `branch second(...: number)`, `...` is accepted as any type in that scene.

@@ -36,6 +36,7 @@ import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   blockFieldWithoutAssignment,
   FIELD_COLON,
+  type FieldForm,
   type FieldText,
   type UnassignedField,
 } from "../../syntax/unassignedFields";
@@ -181,29 +182,41 @@ export const fieldTextOf = (ctx: LowerContext): FieldText => ({
   lineOf: (pos) => ctx.lineNumber(pos),
 });
 
-function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boolean, ctx: LowerContext): string {
+function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boolean, form: FieldForm, ctx: LowerContext): string {
   const { mistake, keyFrom, key } = field;
-  if (mistake.kind === "colon") return FIELD_COLON;
+  if (mistake.kind === "colon" && form !== "block") return FIELD_COLON;
   const written = ctx.read(keyFrom, key.to).trim();
-  if (mistake.kind === "split") {
-    const form = mistake.opener === "=" ? `${written} = …` : `${written} { … }`;
-    return `Nothing is set here, because the \`${mistake.opener}\` is on a later line. Write \`${form}\` with the \`${mistake.opener}\` on the line of its key.`;
+  const opener = mistake.kind === "split" ? mistake.opener : null;
+  if (form === "block" && opener !== "{") {
+    return `Nothing is set here, because \`${written}\` holds a block. Write \`${written} { … }\`.`;
+  }
+  if (opener && !(form === "value" && opener === "{")) {
+    const later = `Nothing is set here, because the \`${opener}\` is on a later line.`;
+    return form === "unknown"
+      ? `${later} A key and its \`${opener}\` go on one line.`
+      : `${later} Write \`${opener === "=" ? `${written} = …` : `${written} { … }`}\` with the \`${opener}\` on the line of its key.`;
+  }
+  const maybeEntries = inBlock && mistake.kind === "unassigned" && mistake.valueIsName;
+  if (form === "unknown") {
+    const bare = `Nothing is set here, because \`${written}\` has neither an \`=\` nor a \`{ … }\` after it.`;
+    return maybeEntries ? `${bare} If these are two list entries, put \`,\` between them.` : bare;
   }
   const missing = `Nothing is set here, because the \`=\` after \`${written}\` is missing. Write \`${written} = …\``;
-  return inBlock && mistake.valueIsName ? `${missing}, or put \`,\` between two list entries.` : `${missing}.`;
+  return maybeEntries ? `${missing}, or put \`,\` between two list entries.` : `${missing}.`;
 }
 
 function reportUnassignedField(
   field: UnassignedField<SyntaxNode>,
   inBlock: boolean,
   accepted: boolean,
+  form: FieldForm,
   ctx: LowerContext,
 ): void {
   const { mistake, keyFrom, key, last } = field;
   const written = lineTextSpan(keyFrom, mistake.kind === "split" ? key.to : last.to, ctx) ?? key;
-  const { from, to } = mistake.kind === "colon" ? mistake.colon : written;
+  const { from, to } = mistake.kind === "colon" && form !== "block" ? mistake.colon : written;
   ctx.diagnostics?.push({
-    message: unassignedFieldMessage(field, inBlock, ctx),
+    message: unassignedFieldMessage(field, inBlock, form, ctx),
     ...(accepted ? { code: IGNORED_STATEMENT_CODE } : {}),
     severity: accepted ? ErrorType.Warning : ErrorType.Error,
     source: makeSource(from, to, ctx),
@@ -216,20 +229,21 @@ export function reportUnassignedBodyField(
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
   config: boolean,
+  form: FieldForm = "either",
 ): void {
   const { mistake } = field;
   if (config || (mistake.kind === "split" && mistake.opener === "=")) {
-    reportUnassignedField(field, false, false, ctx);
+    reportUnassignedField(field, false, false, form, ctx);
     return;
   }
   const { read } = fieldTextOf(ctx);
   const { errors } = luauStatementErrors(start, field.keyFrom, read, field.last.to, ctx.documentText, ctx.luauCache);
   const accepted = errors.length === 0;
-  if (!accepted || structureErrors.length === 0) reportUnassignedField(field, false, accepted, ctx);
+  if (!accepted || structureErrors.length === 0) reportUnassignedField(field, false, accepted, form, ctx);
 }
 
-export function reportUnassignedBlockField(field: UnassignedField<SyntaxNode>, ctx: LowerContext): void {
-  reportUnassignedField(field, true, false, ctx);
+export function reportUnassignedBlockField(field: UnassignedField<SyntaxNode>, ctx: LowerContext, form: FieldForm = "either"): void {
+  reportUnassignedField(field, true, false, form, ctx);
 }
 
 function reportIgnoredStatement(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext): void {

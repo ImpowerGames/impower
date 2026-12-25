@@ -5,8 +5,9 @@ import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTypes";
+import type { File } from "../../types/programTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, sameJson } from "../inputTables";
+import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson } from "../inputTables";
 
 export interface PropertyOwner {
   type: string;
@@ -39,6 +40,8 @@ interface Layer {
 type DefinitionKey = readonly [amends: boolean, type: string, name: string, ...path: string[]];
 
 const KEYFRAMES = "keyframes";
+
+const ITEM = "0";
 
 const NOTHING_KNOWN: KnownDefinitionProperties = Object.freeze({
   described: false,
@@ -156,21 +159,25 @@ const chainOf = (read: ProjectReadView, amends: boolean, type: string, name: str
   return amends ? layers : layers.filter(({ own, amended }) => !(own && amended));
 };
 
+const knownAt = (layers: readonly Layer[], type: string, path: readonly string[]): KnownDefinitionProperties => {
+  if (layers.length === 0) return NOTHING_KNOWN;
+  const properties = propertiesOf(layers);
+  const listed = properties.length === 0 && layers.some(({ shape }) => shape.items !== undefined);
+  return {
+    described: listed || layers.some(({ shape }) => shape.keys !== undefined || shape.open === true),
+    open: layers.some(({ shape }) => shape.open === true),
+    listed,
+    styled: type === "animation" && path.length === 2 && path[0] === KEYFRAMES,
+    properties,
+  };
+};
+
 export const KNOWN_PROPERTIES: DerivedTable<DefinitionKey, KnownDefinitionProperties> = {
   name: "knownDefinitionProperties",
   compute: ([amends, type, name, ...path], read) => {
     let layers = chainOf(read, amends, type, name);
     for (const segment of path) layers = stepInto(layers, segment);
-    if (layers.length === 0) return NOTHING_KNOWN;
-    const properties = propertiesOf(layers);
-    const listed = properties.length === 0 && layers.some(({ shape }) => shape.items !== undefined);
-    return {
-      described: listed || layers.some(({ shape }) => shape.keys !== undefined || shape.open === true),
-      open: layers.some(({ shape }) => shape.open === true),
-      listed,
-      styled: type === "animation" && path.length === 2 && path[0] === KEYFRAMES,
-      properties,
-    };
+    return knownAt(layers, type, path);
   },
   equal: sameJson,
 };
@@ -193,6 +200,71 @@ export const PROPERTY_PATHS: DerivedTable<
     return paths;
   },
   equal: sameJson,
+};
+
+const UNWRITABLE = /[\n\0]/;
+
+const writeShape = (lines: string[], layers: readonly Layer[], type: string, path: readonly string[]): void => {
+  const { open, properties } = knownAt(layers, type, path);
+  if (open) lines.push("O");
+  for (const { key } of properties) {
+    const inner = stepInto(layers, key);
+    if (UNWRITABLE.test(key)) {
+      lines.push("O");
+    } else if (knownAt(inner, type, [...path, key]).described) {
+      lines.push(`N${key}`);
+      writeShape(lines, inner, type, [...path, key]);
+    } else {
+      lines.push(`P${key}`);
+    }
+  }
+  const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
+  if (knownAt(items, type, [...path, ITEM]).described) {
+    lines.push(type === "animation" && path.length === 1 && path[0] === KEYFRAMES ? "K" : "I");
+    writeShape(lines, items, type, [...path, ITEM]);
+  }
+  lines.push("E");
+};
+
+const OWN: DefinitionShape = { declares: "own" };
+
+const FILE_KEYS: Required<Record<Exclude<keyof File, "text">, DefinitionShape>> = {
+  uri: OWN,
+  type: OWN,
+  name: OWN,
+  ext: OWN,
+  src: OWN,
+  data: OWN,
+  width: OWN,
+  height: OWN,
+  attribute_vocabulary: OWN,
+  version: OWN,
+  languageId: OWN,
+};
+
+const FILE_SHAPE: DefinitionShape = { keys: FILE_KEYS };
+
+const readableLayers = (read: ProjectReadView, type: string, name: string): Layer[] => {
+  const layers = chainOf(read, true, type, name);
+  const src = ownValue(read.entry(type, name), "src");
+  if (layers.length === 0 || typeof src !== "string" || !read.get(PROGRAM_FILE, src)) return layers;
+  return [...layers, { owner: { type, name }, own: false, shape: FILE_SHAPE, introduced: true }];
+};
+
+export const TYPE_SHAPES: DerivedTable<string, string | undefined> = {
+  name: "definitionTypeShapes",
+  compute: (type, read) => {
+    const lines = ["O"];
+    for (const name of read.names(type)) {
+      if (name.startsWith("$") || UNWRITABLE.test(name)) continue;
+      const layers = readableLayers(read, type, name);
+      if (!knownAt(layers, type, []).described) continue;
+      lines.push(`N${name}`);
+      writeShape(lines, layers, type, []);
+    }
+    return lines.length > 1 ? `${[...lines, "E"].join("\n")}\n` : undefined;
+  },
+  equal: (a, b) => a === b,
 };
 
 export const RECURSIVE_TYPES: DerivedTable<string, boolean> = {
@@ -242,8 +314,6 @@ export interface PropertySuggestion {
   path?: readonly string[];
   blocks?: readonly string[];
 }
-
-const ITEM = "0";
 
 const isWithin = (block: readonly string[], path: readonly string[]): boolean =>
   block.every((segment, at) => path[at] === segment);

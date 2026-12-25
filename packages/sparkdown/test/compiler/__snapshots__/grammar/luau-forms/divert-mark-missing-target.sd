@@ -1,0 +1,16 @@
+function f()
+  local a = count.visited(-> )
+  local b = ->
+  local c = { ->, 1 }
+  return ->
+end
+scene start
+  You {count.visited(->)}.
+  You {-> }.
+  & f(-> , 2)
+  if count.visited(-> ) > 2 then
+    Hi.
+  end
+  local d = 5 - 2
+  local e = 5 > 2
+end

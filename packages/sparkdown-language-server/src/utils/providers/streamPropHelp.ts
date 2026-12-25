@@ -1,6 +1,6 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { onlyOnStream, STREAM_PROP_NAMES } from "@impower/sparkdown/src/compiler/syntax";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
@@ -16,6 +16,7 @@ export const getStreamPropHover = (
   document: SparkdownDocument,
   tree: Tree,
   position: Position,
+  program?: SparkProgram,
 ): Hover | null => {
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
@@ -36,7 +37,7 @@ export const getStreamPropHover = (
   if (onValue && !LITERAL_VALUE.test(assigned)) {
     return null;
   }
-  if (addPropPlace(stack, (from, to) => document.read(from, to)) !== "stream") {
+  if (addPropPlace(stack, (from, to) => document.read(from, to), program) !== "stream") {
     return {
       contents: { kind: MarkupKind.Markdown, value: onlyOnStream(prop) },
       range: document.range(attribute.from, attribute.to),

@@ -60,7 +60,6 @@ import {
   SET_DECLARE,
   SET_GLOBAL,
   SET_VARARGS,
-  SET_ROOT_SLOTTED,
   TABLE_SPREAD,
   auxOf,
   encodeWord0,
@@ -120,7 +119,7 @@ export interface BlockInput {
 
 export interface FunctionInput {
   symbol: number;
-  params: readonly { name: string; vararg: boolean; rootSlot?: string | null }[];
+  params: readonly { name: string; vararg: boolean }[];
   hoisted: readonly ParsedObject[];
   range: DebugMetadata | null;
 }
@@ -649,15 +648,8 @@ export class BinaryProgramWriter implements ProgramEmitter {
         this.variable(param.name),
         0,
         SET_DECLARE |
-          (param.vararg ? SET_VARARGS : 0) |
-          (param.rootSlot ? SET_ROOT_SLOTTED : 0),
+          (param.vararg ? SET_VARARGS : 0),
       );
-    }
-    for (const param of params) {
-      if (param.rootSlot) {
-        this.emit(Op.VarPtr, this.variable(param.name));
-        this.emit(Op.SetVar, this.variable(param.rootSlot), 0, SET_DECLARE);
-      }
     }
   }
 

@@ -1,0 +1,99 @@
+import { DivertTarget } from "../Divert/DivertTarget";
+import { CallValueExpression } from "../Expression/CallValueExpression";
+import { ClosureExpression } from "../Expression/ClosureExpression";
+import { NumberExpression } from "../Expression/NumberExpression";
+import { ObjectExpression } from "../Expression/ObjectExpression";
+import { StringExpression } from "../Expression/StringExpression";
+import { FunctionCall } from "../FunctionCall";
+import type { ParsedObject } from "../Object";
+import type { VariableAssignment } from "./VariableAssignment";
+import { VariableReference } from "./VariableReference";
+
+export interface Target {
+  readonly kind: string;
+  readonly member: string | null;
+  readonly parent?: string | null;
+}
+
+interface Reference {
+  readonly name: string;
+  readonly member?: string | null | undefined;
+}
+
+export interface InitialReads {
+  readonly references: readonly Reference[];
+  readonly calledLibraries: ReadonlySet<string>;
+  readonly runsStoryCode: boolean;
+  readonly makesInstances: boolean;
+  readonly defines: Target | null;
+  readonly statesInit: boolean;
+}
+
+const DEFINING_CALLS: ReadonlySet<string> = new Set(["__def", "__defs", "__amend"]);
+
+const readsByDeclaration = new WeakMap<VariableAssignment, InitialReads>();
+
+function defined({ expression }: VariableAssignment): Pick<InitialReads, "defines" | "statesInit"> {
+  if (!(expression instanceof FunctionCall) || !DEFINING_CALLS.has(expression.name)) {
+    return { defines: null, statesInit: false };
+  }
+  const [table, name, kind, parent] = expression.args.map((argument) =>
+    argument instanceof StringExpression ? argument.toString() : argument,
+  );
+  const written = typeof name === "string" ? name : "";
+  return {
+    defines:
+      kind && typeof kind === "string"
+        ? { kind, member: written, parent: typeof parent === "string" ? parent : null }
+        : { kind: written, member: null },
+    statesInit: table instanceof ObjectExpression && table.entries.some(({ key }) => key === "init"),
+  };
+}
+
+function readInitially(declaration: VariableAssignment): InitialReads {
+  const references: Reference[] = [];
+  const calledLibraries = new Set<string>();
+  let runsStoryCode = false;
+  let makesInstances = false;
+  const visit = (object: ParsedObject, isDefined: boolean): void => {
+    if (object instanceof ClosureExpression || object instanceof DivertTarget) {
+      runsStoryCode ||= !isDefined;
+      return;
+    }
+    if (object instanceof FunctionCall) {
+      const defines = DEFINING_CALLS.has(object.name);
+      makesInstances ||= object.name === "__new";
+      runsStoryCode ||= !defines && !FunctionCall.IsBuiltIn(object.name);
+      const library = object.builtinPath?.[0];
+      if (library !== undefined) calledLibraries.add(library);
+      const [made, ...given] = object.args;
+      if (object.name === "__new" && made instanceof VariableReference) {
+        references.push({ name: made.path[0] ?? made.name, member: made.path[1] ?? null });
+        for (const child of made.content) visit(child, false);
+        for (const argument of given) visit(argument, false);
+        return;
+      }
+      for (const argument of object.args) visit(argument, defines);
+      return;
+    }
+    if (object instanceof CallValueExpression) runsStoryCode = true;
+    if (object instanceof VariableReference) {
+      references.push({ name: object.path[0] ?? object.name, member: object.path[1] });
+    }
+    if ((object instanceof NumberExpression || object instanceof StringExpression) && object.library) {
+      references.push({ name: object.library.library });
+    }
+    for (const child of object.content) visit(child, isDefined);
+  };
+  for (const { expression, discarded } of [declaration, ...declaration.statementGlobals]) {
+    if (expression) visit(expression, false);
+    for (const value of discarded) visit(value, false);
+  }
+  return { references, calledLibraries, runsStoryCode, makesInstances, ...defined(declaration) };
+}
+
+export function initialReads(declaration: VariableAssignment): InitialReads {
+  const reads = readsByDeclaration.get(declaration) ?? readInitially(declaration);
+  readsByDeclaration.set(declaration, reads);
+  return reads;
+}

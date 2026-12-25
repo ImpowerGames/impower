@@ -361,7 +361,7 @@ end
 `);
     expect(shown(h)).toBe("hello");
     expect(mounted(h)).toEqual(["phone"]);
-    expect(created(h, "dialogue bubble")).toHaveLength(1);
+    expect(created(h, "dialogue bubble incoming")).toHaveLength(1);
     const root = created(h, "template dialogue").at(-1);
     expect(root).toBeDefined();
     const last = (name: string) =>
@@ -419,12 +419,12 @@ end
     const roots = created(h, "template dialogue");
     expect(roots).toHaveLength(1);
     expect(roots[0].attributes).toMatchObject({ "data-variant": "receive", "data-speaker": "bunny" });
-    expect(created(h, "dialogue bubble original")).toHaveLength(1);
-    expect(created(h, "dialogue bubble changed")).toEqual([]);
+    expect(created(h, "dialogue bubble original incoming")).toHaveLength(1);
+    expect(created(h, "dialogue bubble changed incoming")).toEqual([]);
     setGlobal(h.game.vm, "alt", true);
     ui(h).refreshLayouts();
     await settle(h);
-    expect(created(h, "dialogue bubble changed")).toHaveLength(1);
+    expect(created(h, "dialogue bubble changed incoming")).toHaveLength(1);
     expect(created(h, "template dialogue")).toHaveLength(1);
   });
 
