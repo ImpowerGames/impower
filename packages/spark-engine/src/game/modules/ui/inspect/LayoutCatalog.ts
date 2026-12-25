@@ -30,6 +30,8 @@ export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set(["main", "loading", 
 
 export type ContentKind = "text" | "image";
 
+export type NamesRead = "line" | "all";
+
 export interface ElementPlace {
   name?: string;
   written?: string;
@@ -295,7 +297,7 @@ export class LayoutCatalog {
             );
           }
         } else {
-          const name = [node.tag, ...node.classes].join(" ");
+          const name = writtenName(node);
           if (node.children.some(isEmptyContent)) {
             this._slotPaths.add(`${base}${here}`);
           }
@@ -517,22 +519,29 @@ export class LayoutCatalog {
     return trees;
   }
 
-  protected placesNamed(name: string, places: readonly ElementPlace[], found: ElementPlace[] = []): ElementPlace[] {
+  protected placesNamed(
+    name: string,
+    places: readonly ElementPlace[],
+    names: NamesRead,
+    found: ElementPlace[] = [],
+  ): ElementPlace[] {
     const words = name.split(" ");
-    found.push(...places.filter((place) => words.every((word) => place.name?.split(" ").includes(word))));
+    const wordsOf = (place: ElementPlace) => (names === "line" ? (place.written ?? place.name) : place.name)?.split(" ");
+    found.push(...places.filter((place) => words.every((word) => wordsOf(place)?.includes(word))));
     for (const place of places) {
-      this.placesNamed(name, place.children, found);
+      this.placesNamed(name, place.children, names, found);
     }
     return found;
   }
 
-  contentPlaces(target: string): ReadonlyMap<string, readonly string[]> {
+  contentPlaces(target: string, names: NamesRead): ReadonlyMap<string, readonly string[]> {
     const name = target.split("#")[0]!;
-    let places = this._placesOf.get(name);
+    const key = `${names}|${name}`;
+    let places = this._placesOf.get(key);
     if (!places) {
       const found = new Map<string, readonly string[]>();
       for (const [root, tree] of this.placeTrees()) {
-        const named = this.placesNamed(name, tree);
+        const named = this.placesNamed(name, tree, names);
         if (named.length > 0) {
           found.set(
             root,
@@ -541,7 +550,7 @@ export class LayoutCatalog {
         }
       }
       places = found;
-      this._placesOf.set(name, places);
+      this._placesOf.set(key, places);
     }
     return places;
   }
@@ -586,8 +595,9 @@ export class LayoutCatalog {
   indexedPlace(
     target: string,
     layouts: readonly OpenLayout[],
+    names: NamesRead = "line",
   ): string | null | undefined {
-    const { places, certain } = this.numberedPlaces(target, this.openPlaces(layouts, this.placeTrees()));
+    const { places, certain } = this.numberedPlaces(target, this.openPlaces(layouts, this.placeTrees()), names);
     if (!certain) {
       return undefined;
     }
@@ -601,15 +611,16 @@ export class LayoutCatalog {
       return [`layout:${openName(entry)}`, ...(screen ? [`screen:${screen}`] : [])];
     });
     const trees = this.treesOf(placesIn, new Set(["layout:main", ...open]));
-    return this.numberedPlaces(target, this.openPlaces(layouts, trees)).places;
+    return this.numberedPlaces(target, this.openPlaces(layouts, trees), "all").places;
   }
 
   protected numberedPlaces(
     target: string,
     open: readonly ElementPlace[],
+    names: NamesRead,
   ): { places: ElementPlace[]; certain: boolean } {
     const name = target.split("#")[0]!;
-    const matches = this.placesNamed(name, open);
+    const matches = this.placesNamed(name, open, names);
     const named = matches.filter((place) => place.name === name || place.written === name);
     return {
       places:

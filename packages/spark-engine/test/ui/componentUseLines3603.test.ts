@@ -64,7 +64,7 @@ layout phone {
     for (const h of [await played(source, "hello"), await previewed(source, "hello")]) {
       expect(layoutsOpen(h)).toEqual(["phone"]);
       expect(drawnElements(h)("dialogue")).toEqual(["hello"]);
-      expect(variantLayoutKinds(h.game.program.sparkle, "phone", "receive")).toEqual(["dialogue", "spoken", "incoming"]);
+      expect(variantLayoutKinds(h.game.program.sparkle, "phone", "receive")).toEqual(["dialogue", "incoming"]);
     }
     expect(layoutsOpen(await played(source, "plainly"))).not.toContain("phone");
   });
@@ -118,6 +118,116 @@ layout phone {
     );
     const { play } = await everyWay(source, "hello", "She waits.", (h) => drawnElements(h)("dialogue"));
     expect(play).toEqual(drawn);
+  });
+
+  const NAMED_AFTER_KINDS: [name: string, component: string, use: string, line: string, kind: string][] = [
+    ["dialogue", "component dialogue {\n  box.bubble { text }\n}", "dialogue", "MIA: Chapter", "dialogue"],
+    ["title", "component title {\n  box.bubble { text }\n}", "title", "^: Chapter", "title"],
+    ["title, passed its text", "component title(label) {\n  text.bubble \"{label}\"\n}", 'title("Inventory")', "^: Chapter", "title"],
+  ];
+
+  test.each(NAMED_AFTER_KINDS)("a line passes over a component named after its kind: %s", async (_, component, use, line, kind) => {
+    const source = story(
+      `${component}
+
+layout gallery {
+  ${use}
+  box.plain.${kind} { text }
+  action { text }
+}
+`,
+      `[[open gallery]]
+       ${line}
+       First line.
+       Second line.`,
+    );
+    const { play } = await everyWay(source, "First line.", "Second line.", (h) => ({
+      bubble: drawnElements(h)("bubble"),
+      plain: drawnElements(h)("plain"),
+    }));
+    expect(play).toEqual({ bubble: use.includes("(") ? [] : [""], plain: ["Chapter"] });
+  });
+
+  test.each(NAMED_AFTER_KINDS)("a line no layout takes still goes to its kind's own layout: %s", async (_, component, use, line, kind) => {
+    const source = story(
+      `${component}
+
+layout gallery {
+  ${use}
+  action { text }
+}
+`,
+      `[[open gallery]]
+       She sits.
+       ${line}
+       First line.`,
+    );
+    const h = await previewed(source, kind === "dialogue" ? "Chapter" : "First line.");
+    expect(layoutsOpen(h)).toEqual(kind === "dialogue" ? ["gallery", "dialogue"] : ["gallery"]);
+    const written = (wire(h.messages) as any[])
+      .filter((m) => m?.method === "ui/write-text" && m.params.instructions?.map((event: any) => event.text ?? "").join("") === "Chapter")
+      .map(({ params }) => params.target);
+    expect(written).toEqual([kind]);
+  });
+
+  test("a line written to a component's name goes nowhere, and one written to a class on its use arrives", async () => {
+    const source = story(
+      `component card {
+  box.panel { text }
+}
+
+layout gallery {
+  card
+  card.note
+  action { text }
+}
+`,
+      `[[open gallery]]
+       @card: To the card.
+       @note: To the note.
+       First line.
+       Second line.`,
+    );
+    const { play } = await everyWay(source, "First line.", "Second line.", (h) => drawnElements(h)("panel"));
+    expect(play).toEqual(["", "To the note."]);
+  });
+
+  test("`show` and `hide` still find an element by its component's name, and forget it when its layout closes", async () => {
+    const source = story(
+      `component shot_of {
+  photo { image }
+}
+
+layout gallery {
+  shot_of
+  action { text }
+}
+
+layout other {
+  action { text }
+}
+`,
+      `[[open gallery]]
+       [[show shot_of mia@happy]]
+       First line.
+       [[hide shot_of]]
+       Second line.
+       [[show shot_of sam@calm]]
+       Third line.
+       [[close gallery]]
+       [[open other]]
+       Fourth line.
+       [[close other]]
+       [[open gallery]]
+       Fifth line.
+       Sixth line.`,
+    );
+    const photo = (h: Harness) => drawnElements(h)("photo");
+    const first = await everyWay(source, "First line.", "Second line.", photo);
+    expect([first.play, first.after]).toEqual([["mia@happy"], [""]]);
+    expect(photo(await played(source, "Third line."))).toEqual(["sam@calm"]);
+    const fifth = await everyWay(source, "Fifth line.", "Sixth line.", photo);
+    expect(fifth.play).toEqual([""]);
   });
 
   test("each speaker's line goes to the use that names them", async () => {
@@ -209,6 +319,142 @@ layout scene_ui {
     expect(after).toEqual(["Chapter", ""]);
   });
 
+  const SIDE_BY_SIDE = "photo { image }\n  shot_of #clear={flag}\n  shot_of #clear={flag}";
+  const IN_A_LOOP = "photo { image }\n  for n in { 1, 2 } do\n    shot_of #clear={flag}\n  end";
+
+  test.each([
+    ["one element by number, written side by side", SIDE_BY_SIDE, "photo#2", ["mia@happy", "", "sam@calm"]],
+    ["one element by number, in the passes of a loop", IN_A_LOOP, "photo#2", ["mia@happy", "", "sam@calm"]],
+    ["one element by the component's name and a number, written side by side", SIDE_BY_SIDE, "shot_of#1", ["mia@happy", "", "sam@calm"]],
+    ["one element by the component's name and a number, in the passes of a loop", IN_A_LOOP, "shot_of#1", ["mia@happy", "", "sam@calm"]],
+    ["the elements of a component by its name", SIDE_BY_SIDE, "shot_of", ["mia@happy", "sam@calm", "sam@calm"]],
+  ])("an emptied element is filled by a picture sent to %s", async (_, body, target, filled) => {
+    const source = story(
+      `component shot_of {
+  photo { image }
+}
+
+layout gallery {
+  action { text }
+  ${body}
+}
+`,
+      `[[open gallery]]
+       [[show photo mia@happy]]
+       She sits.
+       She turns.
+       flag = false
+       [[show ${target} sam@calm]]
+       First line.
+       Second line.`,
+    );
+    const { play, after } = await everyWay(source, "First line.", "Second line.", (h) => drawnElements(h)("photo"));
+    expect(play).toEqual(filled);
+    expect(after).toEqual(play);
+  });
+
+  test("a line forgets the layout it left, though another holds a component named after its kind", async () => {
+    const source = story(
+      `component title {
+  box.bubble { text }
+}
+
+layout gallery {
+  box.plain.title { text }
+  action { text }
+}
+
+layout other {
+  title
+}
+`,
+      `[[open gallery]]
+       [[open other]]
+       ^: Chapter
+       She sits.
+       [[close gallery]]
+       She stands.
+       [[open gallery]]
+       First line.
+       Second line.`,
+    );
+    const { play } = await everyWay(source, "First line.", "Second line.", (h) => drawnElements(h)("plain"));
+    expect(play).toEqual([""]);
+    const savedTitle = async (line: string) => ((await played(source, line)).game.module.ui as any)._state.text?.title;
+    expect(await savedTitle("She sits.")).toBeDefined();
+    expect(await savedTitle("She stands.")).toBeUndefined();
+  });
+
+  test("a picture sent to a component's name takes the place of the one its style draws", async () => {
+    const source = story(
+      `component shot_of {
+  photo { image }
+}
+
+define style.shot_of {
+  image = "sam@calm"
+}
+
+layout gallery {
+  shot_of
+  photo { image }
+  action { text }
+}
+`,
+      `[[open gallery]]
+       [[show shot_of mia@happy]]
+       First line.`,
+    );
+    const ui = (await played(source, "First line.")).game.module.ui as any;
+    expect(ui.styleImages.styleImageReach("shot_of").map((el: { name: string }) => el.name)).toEqual(["photo shot_of"]);
+  });
+
+  test("an element with the written `#clear` empties at the next line, though a component names it", async () => {
+    const source = story(
+      `component card {
+  box.panel #clear { text }
+}
+
+layout gallery {
+  card.note
+  action { text }
+}
+`,
+      `[[open gallery]]
+       @note: To the note.
+       First line.
+       Second line.
+       Third line.`,
+    );
+    const { after } = await everyWay(source, "First line.", "Second line.", (h) => drawnElements(h)("panel"));
+    expect(after).toEqual([""]);
+  });
+
+  test("a picture on its way out, or beside a cast, is found by its component's name", async () => {
+    const source = story(
+      `component shot_of {
+  photo { image }
+}
+
+layout gallery {
+  shot_of
+  cast {
+    template.actor { shot_of }
+  }
+  action { text }
+}
+`,
+      `[[open gallery]]
+       [[show shot_of mia@happy]]
+       First line.`,
+    );
+    const ui = (await played(source, "First line.")).game.module.ui as any;
+    const [photo] = ui.textElements("photo");
+    ui.timeline.beginExit([photo!]);
+    expect(ui.timeline.exiting("shot_of")).toBe(true);
+    expect(ui.casts.standing("shot_of", "mia@happy").map(({ key }: { key: string }) => key)).toContain("");
+  });
+
   test.each([
     ["if", "if flag then\n    dialogue { text }\n  else\n    row\n  end"],
     ["match", "match flag do\n    case true\n      dialogue { text }\n    else\n      row\n  end"],
@@ -260,6 +506,33 @@ layout log {
     expect(lines.length).toBeGreaterThanOrEqual(2);
     expect(lines.map(({ attributes }) => attributes?.["title"])).toEqual(lines.map(() => "said"));
     expect(h.game.module.ui.streams.entries("log")).toHaveLength(2);
+  });
+
+  test("a line in an entry passes over a component named after its kind", async () => {
+    const source = story(
+      `component dialogue {
+  box.bubble { text }
+}
+
+layout log {
+  stream {
+    template.entry {
+      dialogue
+      box.plain.dialogue { text }
+    }
+  }
+}
+`,
+      `[[open log]]
+       MIA: one
+       MIA: two`,
+    );
+    const h = await played(source, "two");
+    const written = (wire(h.messages) as any[])
+      .filter(({ method, params }) => method === "ui/write-text" && params.instructions?.map((event: any) => event.text ?? "").join("") === "one")
+      .flatMap(({ params }) => params.elements);
+    const names = new Map(created(h).map((params: any) => [params.element, params.name]));
+    expect(written.map((id) => names.get(id))).toEqual(["box plain dialogue"]);
   });
 
   test("a class on a use inside a template says which lines the template takes", async () => {
@@ -331,6 +604,17 @@ layout stage_ui {
          MIA: here
          She waits.`,
       );
+    const drawnIn = async (clear: string) =>
+      (wire((await played(source(clear).replace("[[mia@happy]]", "[[show face mia@happy]]"), "She waits.")).messages) as any[])
+        .filter(({ method }) => method === "ui/write-image")
+        .filter(({ params }) => (params.instructions ?? []).some((event: any) => event.content?.imageNames === "mia@happy")).length;
+    expect(await drawnIn("")).toBeGreaterThan(0);
+    const saved = async (clear: string) =>
+      ((await played(source(clear).replace("[[mia@happy]]", "[[show face mia@happy]]"), "She waits.")).game.module.ui.casts.entries("stage_ui") as CastEntry[]).map(
+        ({ image }) => image?.["face"]?.length ?? 0,
+      );
+    expect(await saved("")).toEqual([1]);
+    expect(await saved("#clear={flag}")).toEqual([0]);
     const pictures = async (clear: string) =>
       ((await played(source(clear), "She waits.")).game.module.ui.casts.entries("stage_ui") as CastEntry[]).map(
         ({ image }) => {

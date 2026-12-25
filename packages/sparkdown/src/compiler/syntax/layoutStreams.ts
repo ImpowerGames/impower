@@ -3,7 +3,7 @@ import type { BodyNode, ComponentNode, ElementNode, StreamNode } from "../types/
 import { hashText } from "../../morph/hash";
 import { liveEntryProps, liveStreamProps, writtenStreamProp, type EntryPropName } from "./streamProps";
 import { controlFlowBodies, fillsOf, isCast, isStream, isTemplated, walkLayoutTree, type LayoutTreePath, type TemplateCaller } from "./layoutTree";
-import { componentBody } from "./outerElements";
+import { componentBody, lineNames } from "./outerElements";
 
 export type TemplateLabel = "variant" | "speaker";
 
@@ -78,7 +78,7 @@ export function templateKindsOf(
         }
         const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
         if (!component) {
-          elementNames(node).forEach((name) => kinds.add(name));
+          lineNames(node).forEach((name) => kinds.add(name));
           visit(node.children, stack, slots);
         } else if (!stack.includes(node.tag)) {
           visit(componentBody(component, node), [...stack, node.tag], { fills: fillsOf(node), slots, stack });

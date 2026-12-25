@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { imageHolders, subjectHolds } from "../../src/compiler/syntax/layoutElementNames";
 import { layoutStreams, templateKinds } from "../../src/compiler/syntax/layoutStreams";
-import { holdsLine } from "../../src/compiler/syntax/variantLayouts";
+import { holdsElement, holdsLine, variantLayoutKinds } from "../../src/compiler/syntax/variantLayouts";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 
 const URI = "file:///main.sd";
@@ -236,6 +236,39 @@ layout radio {
     expect(holds("receive", "mia")).toBe(true);
     expect(holds("send", "mia")).toBe(false);
     expect(holds("receive", "sam")).toBe(false);
+  });
+
+  test("a component's name leaves its element named exactly after its kind, and a class on the use does not", () => {
+    const holds = (use: string) =>
+      holdsLine(
+        compile(used(SPOKEN, `if true then\n    dialogue { text }\n  else\n    ${use}\n  end`)).sparkle,
+        "phone",
+        "dialogue",
+        {},
+      );
+    expect(holds("spoken")).toBe(true);
+    expect(holds("spoken.big")).toBe(false);
+  });
+
+  test("a component named after a kind of line does not hold that kind, and a class on its use does", () => {
+    const { sparkle } = compile(used("component title {\n  box { text }\n}\n", "title.dialogue"));
+    expect(holdsLine(sparkle, "phone", "title", {})).toBe(false);
+    expect(holdsLine(sparkle, "phone", "dialogue", {})).toBe(true);
+    expect(holdsElement(sparkle, "phone", new Set(["title"]))).toBe(false);
+  });
+
+  test("a component named after a kind of line claims no variant for that kind", () => {
+    const { sparkle } = compile(used("component title {\n  box { text }\n}\n", "title.dialogue #variant=receive"));
+    expect(variantLayoutKinds(sparkle, "phone", "receive")).toEqual(["box", "dialogue"]);
+  });
+
+  test("a template does not take the kind its component is named after, so a later template can", () => {
+    const text = used(
+      "component dialogue {\n  box { text }\n}\n",
+      "stream {\n    template.entry { dialogue }\n    template.reply { box.dialogue { text } }\n  }",
+    ) + START;
+    const { sparkle } = compile(text);
+    expect(holdsLine(sparkle, "phone", "dialogue", {})).toBe(true);
   });
 
   test("a template takes the kinds named on a use inside it", () => {

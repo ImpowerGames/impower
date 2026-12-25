@@ -144,10 +144,16 @@ const componentNames = new WeakMap<ElementNode, ReadonlySet<string>>();
 
 const writtenClasses = (node: ElementNode): string[] => {
   const given = componentNames.get(node);
-  return given ? node.classes.filter((name) => !given.has(name)) : node.classes;
+  const classes = node.classes ?? [];
+  return given ? classes.filter((name) => !given.has(name)) : classes;
 };
 
+export const carriesComponentName = (node: ElementNode): boolean => Boolean(componentNames.get(node)?.size);
+
 export const writtenName = (node: ElementNode): string => [node.tag, ...writtenClasses(node)].join(" ");
+
+export const lineNames = (node: ElementNode): string[] =>
+  [node.tag, node.name, ...writtenClasses(node)].filter((name): name is string => Boolean(name));
 
 function dressedBody(component: ComponentNode, use?: ElementNode): BodyNode[] {
   const applies = use !== undefined && shownAtOnce(component.children) === 1;

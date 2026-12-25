@@ -4,7 +4,7 @@ import type { BodyNode, ElementNode, PropValue } from "../types/sparkleTypes";
 import { controlFlowBodies, foldLayoutTree, walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
 import { chooseTemplate, elementNames, type TemplateLabelOf } from "./layoutStreams";
 import { isTemplated } from "./layoutTree";
-import { writtenName } from "./outerElements";
+import { lineNames, writtenName } from "./outerElements";
 
 export type Sparkle = SparkProgram["sparkle"];
 
@@ -46,7 +46,7 @@ export function showsLine(
   line: LineLabels,
   { boundShows = false, anySpeaker = false, labelOf }: ShowsLineOptions = {},
 ): boolean {
-  if (element.cast || isTemplated(element.node) || !elementNames(element.node).includes(kind)) {
+  if (element.cast || isTemplated(element.node) || !lineNames(element.node).includes(kind)) {
     return false;
   }
   if (element.template) {
@@ -149,7 +149,7 @@ export const holdsElement = (
     layoutName,
     (element) =>
       (!outsideCasts || !element.cast) &&
-      elementNames(element.node).some((name) => names.has(name)),
+      lineNames(element.node).some((name) => names.has(name)),
     "some",
   );
 
