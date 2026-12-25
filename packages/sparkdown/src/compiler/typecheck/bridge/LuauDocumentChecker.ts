@@ -6,6 +6,7 @@ import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typech
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
+import type { TreeNodeRef } from "./luauReadTypes";
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { declareAssignedStores, declareStores } from "./storeDeclarations";
@@ -28,6 +29,7 @@ export interface LuauUnit {
   hotcomments: HotComment[];
   lines: number[];
   firstLine?: number;
+  header?: TreeNodeRef;
   key: string;
   tokenRanges: Location[];
   markRanges: Location[];
@@ -72,7 +74,7 @@ export { isLuauFile };
 
 function checkedUnit(read: LuauAstUnit): LuauUnit {
   if (read.kind === "block") throw new Error("A lowering block is not a document checking unit");
-  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [] };
+  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [], ...(read.header ? { header: read.header } : {}) };
 }
 
 export interface SparkdownUnits {

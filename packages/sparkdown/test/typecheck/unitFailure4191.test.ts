@@ -1,0 +1,208 @@
+import { afterEach, describe, expect, it } from "vitest";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { ProgramTypeChecks, type TypeCheckOutcome } from "../../src/typecheck/ProgramTypeChecks";
+import { AnalysisSession, disposeAnalyses, newCompiler, URI } from "../analysis-backend/analysisSession";
+import { HeldAnalysis } from "./heldAnalysis";
+
+const LIMIT = 240_000;
+const live: ProgramTypeChecks[] = [];
+
+afterEach(async () => {
+  await Promise.all(live.splice(0).map((checks) => checks.dispose()));
+  await disposeAnalyses();
+});
+
+const nested = (depth: number) => "{ a = ".repeat(depth) + "1" + " }".repeat(depth);
+const TOO_DEEP = `local deep = ${nested(150)}`;
+const LONG_CHAIN = Array.from({ length: 600 }, (_, i) => `type T${i} = { a: ${i ? `T${i - 1}` : "number"} }`).join("\n  ");
+const REASON = "the type checker failed: Internal recursion counter limit exceeded in TypeSimplifier::simplify";
+const SCENE_FAILED = `The types in this scene could not be checked, because ${REASON}`;
+const BRANCH_FAILED = `The types in this branch could not be checked, because ${REASON}`;
+const FILE_FAILED = `The types in this file could not be checked, because the type checker failed on its functions and its code outside scenes and branches: Internal recursion counter limit exceeded in TypeSimplifier::simplify`;
+const MISTAKE = `local n: number = "x"`;
+const mistakeAt = (line: number) => `${line}:20-${line}:23 TypeMismatch: Expected this to be 'number', but got 'string'`;
+
+const scene = (name: string, ...lines: string[]) => [`scene ${name}`, ...lines.map((line) => `  ${line}`), "end"];
+const func = (name: string, ...lines: string[]) => [`function ${name}()`, ...lines.map((line) => `  ${line}`), "end"];
+
+function start(source: string[]) {
+  const held = new HeldAnalysis();
+  const checks = new ProgramTypeChecks(held.backend, { checkDeadlineMs: 60_000, queryWaitMs: 60_000, completionWaitMs: 60_000 });
+  live.push(checks);
+  const compiler = newCompiler({ [URI]: ["---", "typecheck: strict", "---", ...source, ""].join("\n") });
+  return { held, checks, compiler };
+}
+
+function edit(compiler: SparkdownCompiler, line: number, text: string) {
+  const document = compiler.documents.get(URI)!;
+  const end = { line, character: document.getLineText(line).replace(/\n$/, "").length };
+  compiler.updateDocument({
+    textDocument: { uri: URI, version: document.version + 1 },
+    contentChanges: [{ range: { start: { line, character: 0 }, end }, text }],
+  });
+}
+
+const check = (checks: ProgramTypeChecks, compiler: SparkdownCompiler) =>
+  checks.check(compiler.validation.typeCheckRequest(compiler.compile({ textDocument: { uri: URI } }).program)!);
+
+const shown = (outcome: TypeCheckOutcome) =>
+  outcome.status === "checked"
+    ? Object.values(outcome.diagnostics).flatMap((list) =>
+        list.map(({ range: { start, end }, code, message }) => `${start.line}:${start.character}-${end.line}:${end.character} ${code}: ${message}`),
+      )
+    : [outcome.status];
+
+const counts = (outcome: TypeCheckOutcome) => {
+  const { checkedUnits, reusedUnits } = (outcome.status === "checked" && outcome.stats) || {};
+  return { checkedUnits, reusedUnits };
+};
+
+const at = (version: number, line: number, character: number) => ({
+  program: URI,
+  textDocument: { uri: URI, version },
+  position: { line, character },
+});
+
+describe("an internal error of the type checker (I-4191)", () => {
+  it("costs only the scene it happened in, which says so on its header", async () => {
+    const { checks, compiler } = start([...scene("broken", TOO_DEEP, MISTAKE), ...scene("other", MISTAKE)]);
+    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:12 TypecheckUnavailable: ${SCENE_FAILED}`, mistakeAt(8)]);
+  }, LIMIT);
+
+  it("costs only the branch it happened in", async () => {
+    const { checks, compiler } = start(["scene start", `  ${MISTAKE}`, "  branch broken", `    ${TOO_DEEP}`, "  end", "end"]);
+    expect(shown(await check(checks, compiler))).toEqual([
+      mistakeAt(4),
+      `5:2-5:15 TypecheckUnavailable: ${BRANCH_FAILED}`,
+    ]);
+  }, LIMIT);
+
+  it("leaves the checker in order: the same error again, then the text put right, with no reset", async () => {
+    const { held, checks, compiler } = start([...scene("broken", TOO_DEEP), ...scene("other", MISTAKE)]);
+    const failed = `3:0-3:12 TypecheckUnavailable: ${SCENE_FAILED}`;
+    expect(shown(await check(checks, compiler))).toEqual([failed, mistakeAt(7)]);
+
+    edit(compiler, 4, `  local deeper = ${nested(160)}`);
+    const again = await check(checks, compiler);
+    expect(shown(again)).toEqual([failed, mistakeAt(7)]);
+    expect(counts(again)).toEqual({ checkedUnits: 1, reusedUnits: 2 });
+
+    edit(compiler, 7, "  local n: number = 1");
+    const elsewhere = await check(checks, compiler);
+    expect(shown(elsewhere)).toEqual([failed]);
+    expect(counts(elsewhere)).toEqual({ checkedUnits: 1, reusedUnits: 2 });
+
+    edit(compiler, 4, `  ${MISTAKE}`);
+    const repaired = await check(checks, compiler);
+    expect(shown(repaired)).toEqual([mistakeAt(4)]);
+    expect(counts(repaired)).toEqual({ checkedUnits: 1, reusedUnits: 2 });
+    expect(await checks.typeAt(at(4, 4, 8))).toMatchObject({ status: "ok", type: "number" });
+    expect(held.started).toBe(1);
+    expect(held.count("reset")).toBe(0);
+  }, LIMIT);
+
+  it.each([
+    ["in the simplifier, in a scene", TOO_DEEP, "local inScene = 1"],
+    ["in the solver, in a scene", LONG_CHAIN, "local inScene = 1"],
+    ["in the simplifier, in a function", TOO_DEEP, "local inFunction = 1"],
+    ["in the solver, in a function", LONG_CHAIN, "local inFunction = 1"],
+  ])("leaves a checker that answers as a new one does: %s", async (_place, broken, place) => {
+    const session = await AnalysisSession.start(
+      [
+        "---",
+        "typecheck: strict",
+        "---",
+        "store held: { name: string }? = nil",
+        "type function optional(t)",
+        "  return types.unionof(t, types.singleton(nil))",
+        "end",
+        "type Pair<A, B...> = { first: A, rest: (B...) -> Pair<A, B...>? }",
+        ...func("pick", "local inFunction = 1", "local pair: Pair<number, string>? = nil", "return pair"),
+        ...scene("one", "local inScene = 1", 'local wrong: optional<number> = "x"', "local pair = pick()"),
+        ...scene("two", "local n = if held then held.name else 1", "local pair = pick()", 'local m: number = pair and pair.first or "x"'),
+        "",
+      ].join("\n"),
+    );
+    const { warm: before } = await session.edit("local wrong:", "local  wrong:");
+    expect(before.diagnostics[URI]!.length).toBeGreaterThan(1);
+    for (const [find, replacement] of [[place, broken], ["local n =", "local  n ="], [broken, place]] as const) {
+      const { warm, fresh } = await session.edit(find, replacement);
+      expect(warm.diagnostics).toEqual(fresh.diagnostics);
+      expect(warm.types).toEqual(fresh.types);
+      expect(warm.diagnostics[URI]!.some((shown) => shown.includes("TypecheckUnavailable"))).toBe(replacement !== place);
+    }
+  }, LIMIT);
+
+  it("in the functions of a file leaves its scenes unchecked until they can be, and says it once", async () => {
+    const { held, checks, compiler } = start([...func("broken", "local deep = 1", "return 1"), ...scene("start", "local s: string = broken()"), ...scene("other", MISTAKE)]);
+    const good = ["8:20-8:28 TypeMismatch: Expected this to be 'string', but got 'number'", mistakeAt(11)];
+    expect(shown(await check(checks, compiler))).toEqual(good);
+
+    edit(compiler, 4, `  ${TOO_DEEP}`);
+    const failed = [`3:0-3:17 TypecheckUnavailable: ${FILE_FAILED}`];
+    const broken = await check(checks, compiler);
+    expect(shown(broken)).toEqual(failed);
+    expect(counts(broken)).toEqual({ checkedUnits: 1, reusedUnits: 0 });
+
+    edit(compiler, 11, `  local m: number = "x"`);
+    const edited = await check(checks, compiler);
+    expect(shown(edited)).toEqual(failed);
+    expect(counts(edited)).toEqual({ checkedUnits: 0, reusedUnits: 1 });
+
+    edit(compiler, 4, "  local deep = 1");
+    const repaired = await check(checks, compiler);
+    expect(shown(repaired)).toEqual(good);
+    expect(counts(repaired)).toEqual({ checkedUnits: 3, reusedUnits: 0 });
+    expect(held.started).toBe(1);
+    expect(held.count("reset")).toBe(0);
+  }, LIMIT);
+
+  it("in one file leaves the scenes of another checked", async () => {
+    const other = "inmemory:///other.sd";
+    const { checks } = start([]);
+    const compiler = newCompiler({
+      [URI]: ["---", "typecheck: strict", "---", "include other.sd", ...func("broken", TOO_DEEP), ...scene("start", MISTAKE), ""].join("\n"),
+      [other]: ["---", "typecheck: strict", "---", ...scene("elsewhere", MISTAKE), ""].join("\n"),
+    });
+    const outcome = await check(checks, compiler);
+    const list = (uri: string) => (outcome.status === "checked" ? (outcome.diagnostics[uri] ?? []).map(({ code }) => code) : [outcome.status]);
+    expect(list(URI)).toEqual(["TypecheckUnavailable"]);
+    expect(list(other)).toEqual(["TypeMismatch"]);
+  }, LIMIT);
+
+  it("answers no type and no completions in what it left unchecked, and keeps the rest", async () => {
+    const { held, checks, compiler } = start([...scene("broken", TOO_DEEP, "local b = 1"), ...scene("other", "local n = 1")]);
+    await check(checks, compiler);
+    expect(await checks.typeAt(at(1, 5, 8))).toEqual({ status: "none" });
+    expect(await checks.completionsAt(at(1, 5, 12))).toEqual({ status: "none" });
+    expect(await checks.typeAt(at(1, 8, 8))).toMatchObject({ status: "ok", type: "number" });
+    expect(held.count("check-units")).toBe(1);
+
+    const skipped = start([...func("broken", TOO_DEEP), ...scene("start", "local n = 1")]);
+    await check(skipped.checks, skipped.compiler);
+    expect(await skipped.checks.typeAt(at(1, 7, 8))).toEqual({ status: "none" });
+    expect(await skipped.checks.completionsAt(at(1, 7, 12))).toEqual({ status: "none" });
+    expect(skipped.held.count("check-units")).toBe(1);
+  }, LIMIT);
+
+  it("is not what Luau's own time limit is, which still ends the whole check", async () => {
+    const { held, checks, compiler } = start([...scene("start", MISTAKE), ...scene("other", MISTAKE)]);
+    held.nativeSeconds = 0;
+    const slow = await check(checks, compiler);
+    expect(slow).toMatchObject({ status: "unavailable", message: "Types could not be checked, because the check took longer than 60 seconds" });
+
+    held.nativeSeconds = undefined;
+    edit(compiler, 4, "  local n: number = 1");
+    expect(shown(await check(checks, compiler))).toEqual([mistakeAt(7)]);
+  }, LIMIT);
+
+  it("is not shown in a file that turned the checker off", async () => {
+    const other = "inmemory:///other.sd";
+    const { checks } = start([]);
+    const compiler = newCompiler({
+      [URI]: ["---", "typecheck: strict", "---", "include other.sd", ...scene("start", MISTAKE), ""].join("\n"),
+      [other]: ["---", "typecheck: nocheck", "---", ...scene("broken", TOO_DEEP), ""].join("\n"),
+    });
+    expect(shown(await check(checks, compiler))).toEqual([mistakeAt(5)]);
+  }, LIMIT);
+});

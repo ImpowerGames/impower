@@ -14,6 +14,10 @@ A compile answers without checking types, and says so: the result of `SparkdownC
 
 When the checker does not load, runs out of time or runs out of memory, the program gets one warning that says so (`TypecheckUnavailable`), and no other checker takes its place.
 
+When the checker stops with an internal error of its own while it checks one unit (see [What is checked](#what-is-checked)), such as for a table nested more than about a hundred levels deep, only that unit goes unchecked. It gets one `TypecheckUnavailable` warning with the checker's message, on the header of the scene or branch, or on the first line of any other unit, and every other unit is checked as usual. The unit is checked again when its text or something it depends on changes, and until then a request for a type or completions in it finds none.
+
+The prelude is the exception, since every scene and branch of its file reads its names and types. When the prelude fails, they are not checked either and show no warnings, and the one warning is at the prelude. They are not checked against what the prelude last exported, because the warnings would then describe text the author has since changed. The next check in which the prelude succeeds checks them all.
+
 ## What is checked
 
 The checker reads the Luau AST that `readLuauAst.ts` builds from Sparkdown's syntax tree, the tree the editor highlights, so the checker and the highlighter read the same text as Luau. The converter reads the tree's Luau tokens the way Luau's parser reads Luau text, because the tree keeps operators as flat chains and types without precedence while the checker needs Luau's own tree, locations and name resolution; `test/compiler/luauTreeAst.test.ts` checks that it builds the AST Luau's parser builds. Positions are the document's own, counted in UTF-16 code units. Builtin definitions are prepared JSON ASTs, generated at build time by the pinned official Luau parser and decoded into checker nodes by `DefinitionFile.ts`. The compiler does not load that parser or parse definition text at runtime; see [`scripts/DEFINITION_AST.md`](../../scripts/DEFINITION_AST.md) for generation and the internal definition API.

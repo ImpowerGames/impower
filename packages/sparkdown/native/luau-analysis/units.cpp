@@ -108,6 +108,22 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
     errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
 }
 
+template<class Work>
+void confineFailure(Unit& unit, Work work) {
+    try {
+        unit.failure.reset();
+        work();
+    } catch (const TimeLimitError&) {
+        throw;
+    } catch (const UserCancelError&) {
+        throw;
+    } catch (const InternalCompilerError& error) {
+        unit.forgetCheck();
+        unit.failure = error.message;
+        unit.stale = false;
+    }
+}
+
 bool intersects(const std::set<std::string>& left, const std::set<std::string>& right) {
     const auto& fewer = left.size() < right.size() ? left : right;
     const auto& more = left.size() < right.size() ? right : left;
@@ -123,6 +139,16 @@ bool namesUnfinishedType(const std::string& text) {
             if (end != std::string::npos && end > at + marker.size() && text[end] == '*') return true;
         }
     return false;
+}
+
+void Unit::forgetCheck() {
+    module = nullptr;
+    undeclared.clear();
+    environment = nullptr;
+    exports = nullptr;
+    exported = nullptr;
+    failure.reset();
+    stale = true;
 }
 
 void Units::setSource(const std::string& name, UnitAst ast) {
@@ -167,13 +193,7 @@ void Units::setDefinitionShape(const std::string& type, const std::string& shape
 
 void Units::forgetChecks() {
     definitions.forgetTypes();
-    for (auto& [name, unit] : units) {
-        unit.module = nullptr;
-        unit.environment = nullptr;
-        unit.exports = nullptr;
-        unit.exported = nullptr;
-        unit.stale = true;
-    }
+    for (auto& [name, unit] : units) unit.forgetCheck();
     programScope = nullptr;
 }
 
@@ -284,13 +304,13 @@ void Units::refreshExports(Frontend& frontend, const std::string& name, Unit& pr
         if (unit.prelude == name && !unit.stale && unit.environment && unit.environment->serial < oldest) unit.stale = true;
 }
 
-std::size_t Units::check(Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report) {
+UnitCounts Units::check(Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report) {
     prepareProgramScope(frontend, types);
-    std::size_t count = 0;
+    UnitCounts counts;
     auto run = [&](const std::string& name, Unit& unit) {
-        checkUnit(frontend, name, unit, seconds);
+        confineFailure(unit, [&] { checkUnit(frontend, name, unit, seconds); });
         report(name, unit);
-        ++count;
+        ++counts.checked;
     };
     std::set<std::string> preludes;
     for (auto& [name, unit] : units) {
@@ -300,11 +320,22 @@ std::size_t Units::check(Frontend& frontend, const SparkdownTypes& types, double
     for (const auto& name : preludes) {
         auto found = units.find(name);
         if (found == units.end() || !found->second.prelude.empty()) throw std::runtime_error("Missing prelude unit: " + name);
-        refreshExports(frontend, name, found->second);
+        Unit& prelude = found->second;
+        if (prelude.failure) continue;
+        confineFailure(prelude, [&] { refreshExports(frontend, name, prelude); });
+        if (prelude.failure) report(name, prelude);
     }
-    for (auto& [name, unit] : units)
-        if (!unit.prelude.empty() && unit.stale) run(name, unit);
-    return count;
+    for (auto& [name, unit] : units) {
+        if (unit.prelude.empty()) continue;
+        if (units.at(unit.prelude).failure) {
+            unit.forgetCheck();
+            report(name, unit);
+            ++counts.skipped;
+        } else if (unit.stale) {
+            run(name, unit);
+        }
+    }
+    return counts;
 }
 
 }

@@ -3,6 +3,9 @@ import { lintComments } from "../luau/Linter";
 import type { Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
+import { trimmedRange, type LineIndex } from "./luauLexUtils";
+
+export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
 
 export interface UndeclaredProperty {
   type: string;
@@ -32,6 +35,20 @@ export function inDocumentLines(unit: LuauUnit, message: string): string {
   return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
 }
 
+function failureMessage({ kind, header }: LuauUnit, failure: string): string {
+  const unchecked = (what: string, where = "") => `${what} could not be checked, because the type checker failed${where}: ${failure}`;
+  switch (kind) {
+    case "flow":
+      return unchecked(`The types in this ${header?.name === "Branch" ? "branch" : "scene"}`);
+    case "prelude":
+      return unchecked("The types in this file", " on its functions and its code outside scenes and branches");
+    case "file":
+      return unchecked("The types in this file");
+    case "definitionRead":
+      return unchecked("The properties read here");
+  }
+}
+
 export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Set<string>();
@@ -50,6 +67,16 @@ export class DocumentDiagnostics {
     if (this.reported.has(key)) return;
     this.reported.add(key);
     this.diagnostics.push(diagnostic);
+  }
+
+  addFailure(unit: LuauUnit, failure: string, text: string, index: LineIndex): void {
+    const line = documentLine(unit, 0);
+    const { from, to } = unit.header ?? { from: index.starts[line]!, to: index.lineEnd(line) };
+    const [start, end] = trimmedRange(text, from, to).map((offset) => {
+      const { line, column } = index.position(offset);
+      return { line, character: column };
+    }) as [TypecheckDiagnostic["start"], TypecheckDiagnostic["end"]];
+    this.diagnostics.push({ start, end, code: TYPECHECK_UNAVAILABLE_CODE, message: failureMessage(unit, failure) });
   }
 
   addCommentDirectives(unit: LuauUnit, hotcomments: readonly HotComment[]): void {
