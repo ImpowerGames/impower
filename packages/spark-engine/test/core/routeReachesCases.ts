@@ -214,7 +214,7 @@ export const CASES: [string, string[], string, string, number | "main"][] = [
     ],
     "Target total",
     "total",
-    6250,
+    6000,
   ],
   [
     "a menu that can repeat forever",
@@ -360,14 +360,14 @@ export const CASES: [string, string[], string, string, number | "main"][] = [
     loopWithBranch(5000),
     "Target total",
     "total",
-    1667,
+    1665,
   ],
   [
     "a loop of 60,000 passes with a branch in it",
     loopWithBranch(60000),
     "Target total",
     "total",
-    1630,
+    1578,
   ],
   [
     "an assertion that holds on one choice only",

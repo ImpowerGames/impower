@@ -47,6 +47,7 @@ export interface AnalysisUpdate {
 }
 export interface AnalysisTiming {
   initializationMs: number;
+  conversionMs: number;
   checkingMs: number;
   encodingMs: number;
   transferMs: number;
@@ -80,6 +81,22 @@ export interface AnalysisUnitsResult extends AnalysisOutcome {
   parsedModules: number;
 }
 export interface AnalysisQueryResult extends AnalysisOutcome { type: string | null; truncated: boolean }
+export interface AnalysisCursor extends AnalysisPosition { tokenBefore: AnalysisPosition; tokenAfter?: AnalysisPosition }
+export type AnalysisCompletionContext = "unknown" | "expression" | "statement" | "property" | "type" | "keyword" | "string" | "hotComment";
+export interface AnalysisCompletion {
+  name: string;
+  kind: "property" | "binding" | "keyword" | "string" | "type" | "module" | "generatedFunction" | "requirePath" | "hotComment";
+  type: string | null;
+  truncated: boolean;
+  typeCorrect: "none" | "correct" | "correctFunctionResult";
+  parens: "none" | "cursorAfter" | "cursorInside";
+  wrongIndexType: boolean;
+  indexedWithSelf: boolean;
+  deprecated: boolean;
+  replaceDotWithColon: boolean;
+  insertText?: string;
+}
+export interface AnalysisCompletionsResult extends AnalysisOutcome { context: AnalysisCompletionContext; entries: AnalysisCompletion[] }
 export interface AnalysisProject {
   readonly projectVersion: number;
   readonly initialization: AnalysisTiming;
@@ -87,8 +104,10 @@ export interface AnalysisProject {
   update(update: AnalysisUpdate, request?: AnalysisRequest): Promise<AnalysisOutcome>;
   check(module: string, request?: AnalysisRequest): Promise<AnalysisCheckResult>;
   queryType(handle: AnalysisHandle, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisQueryResult>;
+  queryCompletions(handle: AnalysisHandle, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisCompletionsResult>;
   checkUnits(request?: AnalysisRequest): Promise<AnalysisUnitsResult>;
   queryUnitType(name: string, version: number, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisQueryResult>;
+  queryUnitCompletions(name: string, version: number, cursor: AnalysisCursor, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisCompletionsResult>;
   reset(request?: AnalysisRequest): Promise<AnalysisOutcome>;
   dispose(): Promise<void>;
 }

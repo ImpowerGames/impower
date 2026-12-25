@@ -1,5 +1,6 @@
 import type { Tree } from "@lezer/common";
 import type {
+  AnalysisCompletionsResult,
   AnalysisOutcome,
   AnalysisProject,
   AnalysisQueryResult,
@@ -20,8 +21,9 @@ import {
   type DefinitionReads,
   type LuauUnit,
 } from "./LuauDocumentChecker";
+import { completionPlace } from "./completionPlace";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
-import type { LuauDocumentCache } from "./luauDocumentCache";
+import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
 
@@ -48,6 +50,7 @@ export interface AnalysisStats {
   checkedUnits: number;
   reusedUnits: number;
   parsedModules: number;
+  readMs: number;
   update: AnalysisTiming | undefined;
   check: AnalysisTiming | undefined;
 }
@@ -79,6 +82,7 @@ interface PlacedUnit {
 }
 
 interface PlacedDocument {
+  input: AnalysisDocumentInput;
   uri: string;
   version: number;
   isFile: boolean;
@@ -174,8 +178,10 @@ export class SparkdownAnalysis {
   ): Promise<SparkdownAnalysisResult> {
     const ticket = ++this.requested;
     const names = [...new Set(programNames)].sort();
+    const reading = performance.now();
     const read = documents.map(readDocument);
     const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions) : new Map<string, string>();
+    const readMs = performance.now() - reading;
     return this.enqueue(async () => {
       const superseded = () => ticket !== this.requested;
       const stats: AnalysisStats = {
@@ -185,6 +191,7 @@ export class SparkdownAnalysis {
         checkedUnits: 0,
         reusedUnits: 0,
         parsedModules: 0,
+        readMs,
         update: undefined,
         check: undefined,
       };
@@ -239,7 +246,7 @@ export class SparkdownAnalysis {
       if (unit.kind === "prelude") prelude = name;
       return placed;
     });
-    return { uri, version, isFile: document.isFile, units };
+    return { input: document.input, uri, version, isFile: document.isFile, units };
   }
 
   private async update(
@@ -304,6 +311,12 @@ export class SparkdownAnalysis {
     return { uri: document.uri, version: document.version, diagnostics: published.diagnostics };
   }
 
+  private checkedDocument(uri: string, version: number): PlacedDocument {
+    const document = this.documents.get(uri);
+    if (!this.project.unitsChecked || document?.version !== version) throw new Error("Stale analysis document");
+    return document;
+  }
+
   queryType(
     uri: string,
     version: number,
@@ -312,8 +325,7 @@ export class SparkdownAnalysis {
     request?: AnalysisRequest,
   ): Promise<AnalyzedType | undefined> {
     return this.enqueue(async () => {
-      const document = this.documents.get(uri);
-      if (!this.project.unitsChecked || document?.version !== version) throw new Error("Stale analysis document");
+      const document = this.checkedDocument(uri, version);
       for (const placed of document.units) {
         const line = placed.unit.lines.indexOf(position.line);
         if (line < 0) continue;
@@ -327,6 +339,22 @@ export class SparkdownAnalysis {
         return { ...found, range: { start: at(token.begin), end: at(token.end) } };
       }
       return undefined;
+    });
+  }
+
+  queryCompletions(
+    uri: string,
+    version: number,
+    position: { line: number; character: number },
+    maxLength?: number,
+    request?: AnalysisRequest,
+  ): Promise<AnalysisCompletionsResult | undefined> {
+    return this.enqueue(async () => {
+      const { input, units } = this.checkedDocument(uri, version);
+      const index = lineIndexFor(input.text, input.cache);
+      const place = completionPlace(input.text, input.tree, index, units.map(({ unit }) => unit), position);
+      const placed = place && units.find(({ unit }) => unit === place.unit);
+      return placed && this.project.queryUnitCompletions(placed.name, placed.version, place.cursor, maxLength, request);
     });
   }
 
