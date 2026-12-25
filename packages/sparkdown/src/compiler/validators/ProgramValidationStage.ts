@@ -401,6 +401,7 @@ export class ProgramValidationStage {
       passWork: this._runner.work,
       censusEntries: this._activeCensusEntries,
       preludeUri: this._host.preludeUri,
+      definitions: this._host.config.definitions,
       profilerId: this._profilerId,
     };
   }

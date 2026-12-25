@@ -1,0 +1,84 @@
+import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
+import { isAuthoredLuauName } from "../../lint/luauNames";
+import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
+import { isLuauName, quoteLuauString } from "../../syntax/ruleNames";
+import type { DefinitionShapes } from "../../typecheck/bridge/definitionReads";
+import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics";
+import type { SparkDiagnostic } from "../../types/diagnosticTypes";
+import type { SparkProgram } from "../../types/programTypes";
+import type { ProjectReadView } from "../contracts";
+import { finishedProgramView } from "../programView";
+import { oneOf, ownerText } from "../statement/definitionProperties";
+import {
+  isRecursiveType,
+  knownDefinitionProperties,
+  knownProperty,
+  suggestedProperty,
+  TYPE_SHAPES,
+} from "../tables/definitionProperties";
+
+export interface ProgramDefinitions extends DefinitionShapes {
+  view: ProjectReadView;
+}
+
+const WRITE = "CannotExtendTable";
+
+export function programDefinitions(
+  program: SparkProgram,
+  definitions: object | undefined,
+  assignedGlobals: readonly string[],
+): ProgramDefinitions {
+  const view = finishedProgramView(program, { definitions });
+  const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
+  const shadowing = new Set(assignedGlobals);
+  const isType = (name: string): boolean =>
+    Object.hasOwn(context, name) &&
+    !shadowing.has(name) &&
+    !OWN_KEYWORD_KINDS.has(name) &&
+    ![functionLocations, sceneLocations, knotLocations].some((locations) => Object.hasOwn(locations, name));
+  return {
+    view,
+    isType,
+    shapeOf: (type) => (isRecursiveType(view, type) ? undefined : view.get(TYPE_SHAPES, type)),
+  };
+}
+
+function suggestedKeys(
+  view: ProjectReadView,
+  { type, path: [name, ...path], key }: UndeclaredProperty,
+  inBrackets: boolean,
+): string[] {
+  const suggestion = suggestedProperty(view, type, name!, path, key, true);
+  if (!suggestion) return [];
+  if (!suggestion.path) {
+    const keys = [suggestion.key, ...(suggestion.others ?? [])];
+    return inBrackets ? keys : keys.filter(isLuauName);
+  }
+  const isInside = path.every((segment, at) => suggestion.path![at] === segment);
+  const inner = suggestion.path.slice(path.length);
+  return isInside && !inBrackets && inner.every(isLuauName) ? [inner.join(".")] : [];
+}
+
+export function undeclaredProperty(
+  { view }: ProgramDefinitions,
+  undeclared: UndeclaredProperty,
+  code: string,
+  written: string,
+): Pick<SparkDiagnostic, "message" | "data"> | undefined {
+  const { type, path, key } = undeclared;
+  const [name, ...inner] = path;
+  if (name === undefined || key.startsWith("$") || !isAuthoredLuauName(key)) return undefined;
+  if (knownProperty(knownDefinitionProperties(view, type, name, inner, true), type, key)) return undefined;
+  const problem =
+    code === WRITE
+      ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`
+      : `Key \`${key}\` not found in table \`${name}\``;
+  const inBrackets = written !== key;
+  const keys = suggestedKeys(view, undeclared, inBrackets);
+  if (keys.length === 0) return { message: problem };
+  const [match, ...others] = inBrackets ? keys.map(quoteLuauString) : keys;
+  return {
+    message: `${problem}. Did you mean ${oneOf(keys)}?`,
+    data: { ...closeMatchDataOf(key, match!, others), expect: written },
+  };
+}
