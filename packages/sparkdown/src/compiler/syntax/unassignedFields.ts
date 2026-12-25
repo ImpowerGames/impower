@@ -78,8 +78,7 @@ function pathParts(node: SyntaxNodeLike): SyntaxNodeLike[] {
 
 function loneName(node: SyntaxNodeLike): SyntaxNodeLike | null {
   const parts = pathParts(node);
-  if (parts.length !== 1 || parts[0]!.name !== "LuauVariable") return null;
-  return getDescendent("LuauVariableName", parts[0]!) ?? null;
+  return parts.length === 1 && parts[0]!.name === "LuauVariable" ? parts[0]! : null;
 }
 
 function writtenKey(start: SyntaxNodeLike, { read, lineOf }: FieldText, config: boolean): WrittenKey | null {
