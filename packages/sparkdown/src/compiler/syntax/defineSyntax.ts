@@ -772,9 +772,10 @@ function lineFirst(node: SyntaxNodeLike): SyntaxNodeLike {
 }
 
 function separatesField(node: SyntaxNodeLike): boolean {
-  if (node.name !== "LuauSemicolonSeparator") return false;
+  if (node.name !== "LuauSemicolonSeparator" && node.name !== "LuauCommaSeparator") return false;
   const next = nextOnLine(node);
   if (!next) return false;
+  if (node.name === "LuauCommaSeparator" && REASSIGNMENT_NAMES.has(next.name)) return true;
   return next.name === "LuauDefineOpenMark" || (isDefineMember(next) && !assignsWithoutKey(next)) || separatesField(next);
 }
 
