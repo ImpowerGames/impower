@@ -316,20 +316,15 @@ function lowerArmElement(
   lowerStoryArmPart(part, current, armNodes, ctx);
 }
 
-export function lowerArms(
-  content: SyntaxNode | null,
-  ctx: LowerContext,
-  valued: ValuedArms | false = false,
-  needsNames = false,
-): AlternatorArm[] {
-  return outsideStatements(ctx, () => armsIn(content, ctx, valued, needsNames));
+export function lowerArms(...args: Parameters<typeof armsIn>): AlternatorArm[] {
+  return outsideStatements(args[1], () => armsIn(...args));
 }
 
 function armsIn(
   content: SyntaxNode | null,
   ctx: LowerContext,
-  valued: ValuedArms | false,
-  needsNames: boolean,
+  valued: ValuedArms | false = false,
+  needsNames = false,
 ): AlternatorArm[] {
   const arms: AlternatorArm[] = [];
   if (!content) return arms;
