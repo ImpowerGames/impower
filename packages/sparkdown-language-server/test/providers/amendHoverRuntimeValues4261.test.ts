@@ -52,6 +52,85 @@ const shown = async (body: string, target = "ware.other", assets: ProjectAsset[]
   return properties;
 };
 
+const messages = (text: string, assets: ProjectAsset[] = []) =>
+  Object.values(compileProject(`${HEAD}${text}\n\nscene start\n  Hello.\nend\n`, assets).diagnostics ?? {})
+    .flat()
+    .map(({ message }) => (typeof message === "string" ? message : message.value));
+
+describe("the hover on an `override` header prints keys a script accepts (#4279)", { timeout: 300000 }, () => {
+  it.each([
+    ["ware.other", '["background-color"] = "blue"'],
+    ["ware.other", '["my key"] = 2'],
+    ["ware.other", '["end"] = 2'],
+    ["ware.other", 'price = { ["background-color"] = "blue", ["my key"] = { ["end"] = 2, plain = 3 } }'],
+    ["style.mine", '["background-color"] = "blue"'],
+    ["style.mine", '["@hovered, @pressed"] = { color = "red", [":where(&)"] = { ["my-key"] = "a" } }'],
+  ])("shows in `%s` the key of `%s`", async (target, line) => {
+    expect(await shown(`define ${target} {\n  ${line}\n}`, target)).toContain(line);
+  });
+
+  it.each([
+    ["style.mine", ['["background-color"] = "blue"', '["my key"] = "a"', '[":where(&)"] = { ["font-size"] = "2px" }']],
+    ["ware.other", ['declare ["background-color"] = "blue"', 'declare ["my key"] = 2', 'declare extra = { ["my key"] = { ["a-b"] = 1 } }']],
+  ])("prints a `%s` that compiles again without a message", async (target, body) => {
+    const block = (lines: string[]) => `define ${target} {\n${lines.map((line) => `  ${line}`).join("\n")}\n}`;
+    expect(messages(block(body))).toEqual([]);
+    const lines = await shown(block(body), target);
+    const again = lines.map((line) => (target.startsWith("ware") && !/^(?:price|size) /.test(line) ? `declare ${line}` : line));
+    expect(lines).toEqual(expect.arrayContaining(body.map((line) => line.replace("declare ", ""))));
+    expect(messages(block(again))).toEqual([]);
+  });
+
+  it("prints a built-in style that compiles again without a message", async () => {
+    const lines = await shown("", "style.button");
+    expect(lines.some((line) => line.startsWith('[":where(&)"]') || line.startsWith('["@'))).toBe(true);
+    expect(messages(`define style.mine {\n${lines.map((line) => `  ${line}`).join("\n")}\n}`)).toEqual([]);
+  });
+});
+
+describe("the hover on a transition leaves out a duration known only when the story runs (#4278)", { timeout: 300000 }, () => {
+  const plays = async (body: string) => {
+    const text = `${HEAD}define animation.late {
+  timing {
+    duration = v
+  }
+}
+
+define animation.known {
+  timing {
+    duration = 9
+  }
+}
+
+define transition.tr {
+  ${body}
+}
+
+scene start
+  [[show backdrop sky using tr]]
+end
+`;
+    const documents = new SparkdownDocumentRegistry(["references"]);
+    documents.set({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
+    const document = documents.get(URI)!;
+    const program = compileProject(text, [{ type: "image", name: "sky", ext: "png" }]);
+    const position = document.positionAt(text.indexOf("tr]]") + 1);
+    const hover = await getHover(document, documents.tree(URI), documents.annotations(URI), program, undefined, position);
+    return (hover!.contents as { value: string }).value.split("\n").filter((line) => line.startsWith("- "));
+  };
+
+  it.each([
+    ["on_show = animation.late", "- arrives by `late`"],
+    ["on_hide = animation.late", "- leaves by `late`"],
+    ["screen = animation.late", "- plays `late` on `screen`"],
+    ["on_show = animation.known", "- arrives by `known` (9)"],
+    ["on_hide = animation.known", "- leaves by `known` (9)"],
+    ["screen = animation.known", "- plays `known` (9) on `screen`"],
+  ])("reads `%s`", async (body, line) => {
+    expect(await plays(body)).toContain(line);
+  });
+});
+
 describe("the hover on an `override` header shows what the script wrote for a run-time value (#4261)", { timeout: 300000 }, () => {
   it.each([
     ["price = 7", "price = 7"],
@@ -115,7 +194,7 @@ describe("the hover on an `override` header shows what the script wrote for a ru
   ])("reads `%s` and `%s` of a style as one property", async (first, second) => {
     const style = (keyword: string, body: string) => `${keyword} style.mine {\n  ${body}\n}\n\n`;
     const literal = await shown(style("define", `${first} = tint`) + style("override", `${second} = "blue"`), "style.mine");
-    expect(literal).toEqual([expect.stringMatching(/^background.color = "blue"$/)]);
+    expect(literal).toEqual([`${second} = "blue"`]);
     expect(await shown(style("define", `${first} = "blue"`) + style("override", `${second} = tint`), "style.mine")).toEqual([`${second} = tint`]);
   });
 

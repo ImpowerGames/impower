@@ -6,6 +6,7 @@ import {
   getContextEntry,
   isTreeEntry,
   KIND_DEFAULTS,
+  luauKeyText,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -87,12 +88,12 @@ const valueText = (value: unknown): string => {
   if (typeof $type === "string" && typeof $name === "string" && Object.keys(value).length === 2) return `${$type}.${$name}`;
   const parts = Array.isArray(value)
     ? value.map(valueText)
-    : fieldsOf(value).map(([key, field]) => `${key} = ${valueText(field)}`);
+    : fieldsOf(value).map(([key, field]) => `${luauKeyText(key)} = ${valueText(field)}`);
   return parts.length > 0 ? `{ ${parts.join(", ")} }` : "{}";
 };
 
 const currentValues = (target: string, entry: unknown, runtime: Record<string, string> = {}): string[] => {
-  const known = new Map(fieldsOf(entry).map(([key, value]) => [key, `${key} = ${valueText(value)}`]));
+  const known = new Map(fieldsOf(entry).map(([key, value]) => [key, `${luauKeyText(key)} = ${valueText(value)}`]));
   const fields = [
     ...Object.entries(runtime).flatMap(([key, line]) => (known.has(key) ? [] : [line])),
     ...[...known].map(([key, line]) => (Object.hasOwn(runtime, key) ? runtime[key] : line)),
