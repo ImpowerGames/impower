@@ -269,7 +269,7 @@ export function checkTypes(
       userScripts.flatMap((scriptUri) => {
         const doc = host.documents.get(scriptUri);
         const tree = host.documents.tree(scriptUri);
-        return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length) }] : [];
+        return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) }] : [];
       }),
     ),
   );

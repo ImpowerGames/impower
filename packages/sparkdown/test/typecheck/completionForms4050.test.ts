@@ -215,9 +215,11 @@ describe("the names among the completions (I-4050)", () => {
     const { warnings } = await readFresh(text(`${mark}print(sword.sharpnes)`, "local a = sw¦ord"));
     expect(warnings).toEqual([expect.stringContaining("sharpnes")]);
     const { entries } = await sparkdownCompletions(text(`${mark}print(sword.sharpnes)`, `${mark}f(x, ¦`));
-    expect(entries["sword"]).toMatchObject({ kind: "binding", type: "any" });
+    expect(entries["sword"]).toMatchObject({ kind: "binding", type: "item" });
     expect(entries["n"]).toMatchObject({ type: "number", typeCorrect: "correct" });
-    expect(await sparkdownCompletions(text(`${mark}sword.¦`))).toEqual({ context: "property", entries: {} });
+    const members = await sparkdownCompletions(text(`${mark}sword.¦`));
+    expect(Object.values(members.entries).map(({ name, type }) => [name, type])).toEqual([["sharpness", "number"]]);
+    expect((await sparkdownCompletions(text(`${mark}print(item.¦)`))).entries).toEqual({});
     expect(Object.keys((await sparkdownCompletions(text("local b = new item(x.¦)"))).entries)).toEqual(["n", "y"]);
   }, LIMIT);
 

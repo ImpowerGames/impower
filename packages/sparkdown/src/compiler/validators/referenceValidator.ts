@@ -16,6 +16,7 @@ import { OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
 import { typedImageTypes } from "../syntax/imageResolution";
 import { ASSET_TYPES } from "../syntax/styleConstants";
 import { DiagnosticSeverity, type AssetCollision } from "../types/diagnosticTypes";
+import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type { SparkSelector } from "../types/programTypes";
 import type {
   AnnotationItem,
@@ -336,7 +337,7 @@ function checkPropertyValue(
   report: ReportOutcome,
 ): void {
   const [type, name] = declaration;
-  if (name === "$default" || !(isRecursiveType(read, type) || OWN_KEYWORD_KINDS.has(type))) return;
+  if (name === "$default" || !(isRecursiveType(read, type) || OWN_KEYWORD_KINDS.has(type) || type === SYNTH_TYPE)) return;
   const assigned = read.get(WRITTEN_VALUE_TYPE, [...declaration, written]);
   if (assigned === undefined) return;
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);

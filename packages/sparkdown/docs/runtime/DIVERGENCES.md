@@ -616,7 +616,8 @@ type of its default, and every definition of the kind has the kind's properties
 and its own. The values of a `define`, an `override` and a `replace`, the
 definitions that a script names (`item.sword.sharpness`), what `new` makes and the
 expressions in displayed lines are checked against these types by Luau's checker,
-with Luau's messages, always as warnings. The modes are Luau's: `nocheck` checks
+with Luau's messages, always as warnings; only a wrong value in a `synth` is an
+error, with a message of its own, since no sound can be made from it. The modes are Luau's: `nocheck` checks
 nothing, and `nonstrict`, the default, and `strict` differ in script code and
 displayed lines as they do in Luau, while the values in a definition are checked
 the same in both. A type never changes a value. See

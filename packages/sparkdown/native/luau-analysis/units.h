@@ -27,6 +27,7 @@ struct Unit {
     std::set<std::string> values;
     bool holdsAnnotations = false;
     std::vector<std::shared_ptr<const void>> held;
+    Luau::ScopePtr kinds;
     std::optional<GlobalReads> reads;
     bool declaresTypeFunctions = false;
     Luau::ModulePtr module;

@@ -1,8 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { programListing } from "../programListing";
+import { withTypes } from "../typecheck/compiledTypes";
 import {
   compileScript,
   errorsOf,
@@ -16,7 +17,16 @@ import {
   type RecordingContext,
 } from "./programHarness";
 
+vi.setConfig({ testTimeout: 240_000 });
+
 const script = (lines: readonly string[]) => [...lines, ""].join("\n");
+
+const NAMES_NOTHING = "Expected this to be 'number', but got 'ware'";
+
+const mismatchesOf = async ({ program, compiler }: ReturnType<typeof compileScript>): Promise<[number, string][]> => {
+  expect(errorsOf(program)).toEqual([]);
+  return warningsOf((await withTypes(compiler, program)).program).filter(([, message]) => message.startsWith("Expected this to be"));
+};
 
 const scene = (line: string) => ["scene start", `  Got ${line}.`, "end"];
 
@@ -340,9 +350,8 @@ describe("a field a definition gains as the story plays", () => {
 
 describe("a write to a local or a parameter that has the name of a kind", () => {
   const PRICED = ["define ware { price = 1 }", "define ware.other {", "  price = ware.stand", "}"];
-  const errorsIn = (lines: readonly string[]) =>
-    errorsOf(compileScript(script([...PRICED, ...lines, ...scene("it")])).program);
-  const REPORTED = [[2, "Cannot assign 'object' to 'number' property"]];
+  const mismatchesIn = (lines: readonly string[]) => mismatchesOf(compileScript(script([...PRICED, ...lines, ...scene("it")])));
+  const REPORTED = [[2, NAMES_NOTHING]];
 
   test.each([
     ["a local", ["function set()", "  local ware = {}", "  ware.stand = 3", "end"]],
@@ -350,27 +359,27 @@ describe("a write to a local or a parameter that has the name of a kind", () => 
     ["a loop's variable", ["function set(all)", "  for _, ware in all do", "    ware.stand = 3", "  end", "end"]],
     ["a local a closure captures", ["function set()", "  local ware = {}", "  local change = function()", "    ware.stand = 3", "  end", "  change()", "end"]],
     ["a scene's local", ["scene shop", "  & local ware = {}", "  & ware.stand = 3", "end"]],
-  ])("is not a write of the kind's field: %s", (_name, lines) => {
-    expect(errorsIn(lines)).toEqual(REPORTED);
+  ])("is not a write of the kind's field: %s", async (_name, lines) => {
+    expect(await mismatchesIn(lines)).toEqual(REPORTED);
   });
 
   test.each([
     ["beside a local that has closed", ["function set()", "  do", "    local ware = {}", "  end", "  ware.stand = 3", "end"]],
     ["in a closure", ["function set()", "  local change = function()", "    ware.stand = 3", "  end", "  change()", "end"]],
-  ])("a write of the kind's field still counts: %s", (_name, lines) => {
-    expect(errorsIn(lines)).toEqual([]);
+  ])("a write of the kind's field still counts: %s", async (_name, lines) => {
+    expect(await mismatchesIn(lines)).toEqual([]);
   });
 
   test.each([
     ["a function's local", ["function set()", "  local first = 1", "  ware.stand = 3", "  return first", "end"], "  local first = 1", "  local ware = {}"],
     ["a parameter", ["function set(first)", "  ware.stand = 3", "  return first", "end"], "set(first)", "set(ware)"],
     ["a scene's local", ["scene shop", "  & local first = 1", "  & ware.stand = 3", "end"], "& local first = 1", "& local ware = {}"],
-  ])("follows an edit that makes and removes %s", (_name, lines, without, within) => {
+  ])("follows an edit that makes and removes %s", async (_name, lines, without, within) => {
     const base = script([...PRICED, ...lines, ...scene("it")]);
     const session = programCompiler({ [MAIN_URI]: base });
     let text = base;
     let version = 1;
-    const edit = (before: string, after: string) => {
+    const edit = async (before: string, after: string) => {
       const at = text.indexOf(before);
       const line = text.slice(0, at).split("\n").length - 1;
       const character = at - (text.lastIndexOf("\n", at - 1) + 1);
@@ -382,27 +391,25 @@ describe("a write to a local or a parameter that has the name of a kind", () => 
       text = text.replace(before, after);
       const { program } = session.compile();
       expect(programListing(program.chunks!)).toEqual(programListing(compileScript(text).program.chunks!));
-      return errorsOf(program).filter(([line]) => line === 2);
+      return mismatchesOf({ program, compiler: session.compiler });
     };
-    expect(errorsOf(session.compile().program).filter(([line]) => line === 2)).toEqual([]);
-    expect(edit(without, within)).toEqual(REPORTED);
-    expect(edit(within, without)).toEqual([]);
+    expect(await mismatchesOf({ ...session.compile(), compiler: session.compiler })).toEqual([]);
+    expect(await edit(without, within)).toEqual(REPORTED);
+    expect(await edit(within, without)).toEqual([]);
   });
 });
 
 describe("a typed property set to a name of the script's own kind that nothing has", () => {
   const WARES = ["define ware { price = 1 }", "define ware.lamp { price = 5 }"];
-  const errorsWith = (lines: string[]) =>
-    errorsOf(compileScript(script([...WARES, ...lines, ...scene("it")]), { seedBuiltinsIntoStory: true }).program);
+  const mismatchesWith = (lines: string[]) =>
+    mismatchesOf(compileScript(script([...WARES, ...lines, ...scene("it")]), { seedBuiltinsIntoStory: true }));
 
-  test.each(["define ware.other", "override ware.lamp", "replace ware.lamp"])("is reported in `%s`", (block) => {
-    expect(errorsWith([`${block} {`, "  price = ware.stand", "}"])).toEqual([
-      [3, "Cannot assign 'object' to 'number' property"],
-    ]);
+  test.each(["define ware.other", "override ware.lamp", "replace ware.lamp"])("is reported in `%s`", async (block) => {
+    expect(await mismatchesWith([`${block} {`, "  price = ware.stand", "}"])).toEqual([[3, NAMES_NOTHING]]);
   });
 
-  test("is not reported when the script writes a field of that name", () => {
-    expect(errorsWith(["define ware.other {", "  price = ware.stand", "}", "function set()", "  ware.stand = 3", "end"])).toEqual([]);
+  test("is not reported when the script writes a field of that name", async () => {
+    expect(await mismatchesWith(["define ware.other {", "  price = ware.stand", "}", "function set()", "  ware.stand = 3", "end"])).toEqual([]);
   });
 });
 
@@ -543,23 +550,22 @@ describe("a property with a type before its value", () => {
     "define ware { size = 1 }",
     "define ware.lamp { size = 2 }",
   ];
-  const OBJECT = "Cannot assign 'object' to 'number' property";
-  type Value = [name: string, type: string, line: (type: string) => string, held: unknown, errors: string[]];
+  type Value = [name: string, type: string, line: (type: string) => string, held: unknown, mismatches: string[]];
   const VALUES: Value[] = [
     ["a store's field", "number", (type) => `size${type} = cfg.size`, 7, []],
-    ["a misspelt name of the script's own kind", "number", (type) => `size${type} = ware.stand`, { $type: "ware", $name: "stand" }, [OBJECT]],
+    ["a misspelt name of the script's own kind", "number", (type) => `size${type} = ware.stand`, { $type: "ware", $name: "stand" }, [NAMES_NOTHING]],
     ["a library constant the script hides", "number", (type) => `size${type} = math.pi`, 3, []],
     ["a table with a reference and an operator", "any", (type) => `declare art${type} = { slot = image.sky, count = 1 + 2 }`, { slot: SKY, count: 3 }, []],
     ["a table with a reference and an operator", "{ slot: any, count: number }", (type) => `declare art${type} = { slot = image.sky, count = 1 + 2 }`, { slot: SKY, count: 3 }, []],
   ];
   const keyOf = (line: string) => (line.includes("art") ? "art" : "size");
 
-  const seen = (lines: readonly string[], name: string, key: string) => {
-    const { program } = compileScript(script([...HEAD, ...lines, ...scene("it")]), { seedBuiltinsIntoStory: true });
+  const seen = async (lines: readonly string[], name: string, key: string) => {
+    const { program, compiler } = compileScript(script([...HEAD, ...lines, ...scene("it")]), { seedBuiltinsIntoStory: true });
     const live = buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Record<string, Record<string, any>>;
     return {
       held: live["ware"]![name][key],
-      errors: errorsOf(program),
+      mismatches: await mismatchesOf({ program, compiler }),
       warnings: warningsOf(program),
       context: program.context!["ware"]![name],
       struct: program.chunks!.tables!.structDefinitions["ware"]![name],
@@ -571,12 +577,12 @@ describe("a property with a type before its value", () => {
     ["override ware.lamp", "lamp"],
     ["replace ware.lamp", "lamp"],
   ])("in `%s`", (header, name) => {
-    test.each(VALUES)("%s, typed `%s`, reads as it does without the type", (_name, type, line, held, errors) => {
+    test.each(VALUES)("%s, typed `%s`, reads as it does without the type", async (_name, type, line, held, mismatches) => {
       const block = (written: string) => seen([`${header} {`, `  ${written}`, "}"], name, keyOf(written));
-      const typed = block(line(`: ${type}`));
+      const typed = await block(line(`: ${type}`));
       expect(typed.held).toEqual(held);
-      expect(typed.errors).toEqual(errors.map((message) => [HEAD.length + 1, message]));
-      expect(typed).toEqual(block(line("")));
+      expect(typed.mismatches).toEqual(mismatches.map((message) => [HEAD.length + 1, message]));
+      expect(typed).toEqual(await block(line("")));
     });
   });
 

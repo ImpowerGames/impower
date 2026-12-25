@@ -247,6 +247,7 @@ struct TableBuilder {
             if (!addsNothing) values.emplace(key, lookup(within(key, [&, &inner = inner] { return valuesOf(inner); })));
         }
         table.props[kValueName] = Property::readonly(lookup(values));
+        table.name = "typeof(" + at.type + ")";
         finish(root, std::move(table));
     }
     void finish(const ShapeLevel& root, TableType table) {

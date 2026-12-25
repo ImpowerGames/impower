@@ -218,6 +218,13 @@ describe("an expression in a display line is checked like any other (I-412)", { 
   });
 });
 
+describe("what the checker keeps to itself (I-412)", { timeout: LIMIT }, () => {
+  test("a warning about a kind names the kind", async () => {
+    const text = STRICT + ITEM + lines("define item.a {", "  sharpness = item", "}") + inScene("& print(math.abs(item))");
+    expect(await reports(text)).toEqual([wrong("item", "number", "typeof(item)"), wrong("item", "number", "typeof(item)")]);
+  });
+});
+
 describe("a type the checker cannot finish (I-412)", { timeout: LIMIT }, () => {
   test("costs only the definition that writes it", async () => {
     const deep = "{ a: ".repeat(150) + "number" + " }".repeat(150);
@@ -234,6 +241,10 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
   test.each<[string, string, string[]]>([
     ["a value of the wrong type", lines("define item.a {", '  sharpness = "x"', "}") + SCENE, ['"x"']],
     ["a value whose own type it breaks", lines("override item.sword {", '  sharpness: number = "x"', "}") + SCENE, ['"x"']],
+    ["a type that its property and its value break", lines("override item.sword {", "  sharpness: string = 3", "}") + SCENE, ["3"]],
+    ["a definition that nothing makes", lines("define item.a {", "  sharpness = item.none", "}") + SCENE, ["item.none"]],
+    ["a definition that nothing makes, with a type", lines("define item.a {", "  sharpness: number = item.none", "}") + SCENE, ["item.none"]],
+    ["a value a synth cannot hold", lines("define synth.a {", '  volume = "x"', "}") + SCENE, ['"x"']],
     ["a property nothing declares", lines("define item.a {", '  sharpnes = "x"', "}") + SCENE, ["sharpnes"]],
     ["a missing key in script code", inFunction("print(item.sword.sharpnes)") + SCENE, ["sharpnes"]],
     ["a missing key in a line", inScene("The {item.sword.sharpnes}."), ["sharpnes"]],

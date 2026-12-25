@@ -1960,6 +1960,7 @@
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
     "1@4:12-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
+    "2@4:14-4:15 Unknown global 'a'; consider assigning to it first",
     "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
    ],
    "scopes": "7c58dd89"
@@ -18192,7 +18193,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:16-4:17 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "3a765d5b"
   },
   {
@@ -18228,7 +18231,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:9-4:10 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "d06eb9bf"
   },
   {
@@ -18814,7 +18819,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:43-4:44 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "30968a32"
   },
   {
@@ -19922,7 +19929,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:26-4:27 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "73165527"
   },
   {
@@ -20400,7 +20409,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:9-4:10 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "c1d77d42"
   },
   {
@@ -20413,7 +20424,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:32-4:33 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "617ca1f6"
   },
   {
@@ -21003,7 +21016,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:12-4:13 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "97aecfd5"
   },
   {
@@ -21015,7 +21030,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:11-4:12 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "194ee6ff"
   },
   {
@@ -21335,7 +21352,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:20-4:21 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "295bcb0b"
   },
   {
@@ -21868,7 +21887,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 5: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@4:13-4:14 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "4da52f52"
   },
   {
@@ -22826,7 +22847,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@3:8-3:9 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "8dfa2062"
   },
   {
@@ -23247,7 +23270,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@3:8-3:9 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "d89c1e17"
   },
   {
@@ -23365,7 +23390,9 @@
    "rt": [
     "RUNTIME ERROR: 'main' line 4: Tried to divert using a target from a variable that could not be found (f)"
    ],
-   "diags": [],
+   "diags": [
+    "2@3:22-3:23 Unknown global 'f'; consider assigning to it first"
+   ],
    "scopes": "ab814894"
   },
   {

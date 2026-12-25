@@ -158,6 +158,7 @@ void Unit::forgetCheck() {
     module = nullptr;
     undeclared.clear();
     held.clear();
+    kinds = nullptr;
     environment = nullptr;
     exports = nullptr;
     exported = nullptr;
@@ -326,6 +327,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
         }
     unit.held.clear();
     if (typed) unit.held = std::move(typed->tables);
+    unit.kinds = typed ? typed->scope : nullptr;
     unit.module = std::move(module);
     unit.environment = std::move(environment);
     unit.stale = false;
