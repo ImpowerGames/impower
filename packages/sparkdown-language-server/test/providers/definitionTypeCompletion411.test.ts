@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { parseSource } from "@impower/sparkdown/test/compiler/grammarSnapshot";
+import { compileTyped } from "@impower/sparkdown/test/typecheck/compiledTypes";
 import { describe, expect, it, vi } from "vitest";
 import { typeNamesInScope } from "../../src/utils/providers/typeNamesInScope";
 import { compileProject, complete, labelsAt } from "./completionHarness";
@@ -105,17 +106,19 @@ describe("type names complete after `:` in a definition (I-411)", () => {
       ["Inner"],
     ],
     ["none of a function before it", "function make()\n  type Rank = number\nend\n@\n", []],
-  ])("with the types in scope: %s", (_, source, names) => {
+  ])("with the types in scope: %s", async (_, source, names) => {
     const define = "define foe { rank: @1 }";
     expect(labelsAt(ALIASES + source.replace("@", define)).sort()).toEqual([...TYPES, ...names].sort());
-    const reports = (type: string) => {
+    const reports = async (type: string) => {
       const compiler = new SparkdownCompiler();
       const text = ALIASES + source.replace("@", define.replace("@1", `${type} = nil :: any`));
       compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
-      return JSON.stringify(compiler.compile({ textDocument: { uri: MAIN } }).program.diagnostics?.[MAIN] ?? []);
+      return JSON.stringify((await compileTyped(compiler, MAIN)).program.diagnostics?.[MAIN] ?? []);
     };
     const declared = [...source.matchAll(/type (\w+)|<(\w+)>/g)].map(([, alias, generic]) => alias ?? generic!);
-    expect(declared.filter((name) => !reports(name).includes(`Unknown type '${name}'`)).sort()).toEqual(names);
+    const known: string[] = [];
+    for (const name of declared) if (!(await reports(name)).includes(`Unknown type '${name}'`)) known.push(name);
+    expect(known.sort()).toEqual(names);
   });
 
   it.each(["override hero.ann", "replace hero.ann", "override hero"])("in `%s`", (header) => {
