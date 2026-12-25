@@ -249,6 +249,30 @@ function ReplayBeatButton({
   );
 }
 
+function FullscreenButton({ onToggle }: { onToggle?: () => void }) {
+  return (
+    <button
+      type="button"
+      id="fullscreen-button"
+      class="toolbar-button"
+      aria-label="Fullscreen"
+      title="Fullscreen"
+      onPointerDown={(e) => {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        e.stopPropagation();
+      }}
+      onPointerUp={(e) => {
+        (e.currentTarget as HTMLElement).releasePointerCapture(
+          e.pointerId,
+        );
+      }}
+      onClick={() => onToggle?.()}
+    >
+      <span id="fullscreen-icon" />
+    </button>
+  );
+}
+
 export default function PlayerBar({
   state,
   controls,
@@ -422,25 +446,7 @@ export default function PlayerBar({
           </div>
         ) : null}
         {controls.fullscreen ? (
-          <button
-            type="button"
-            id="fullscreen-button"
-            class="toolbar-button"
-            aria-label="Fullscreen"
-            title="Fullscreen"
-            onPointerDown={(e) => {
-              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-              e.stopPropagation();
-            }}
-            onPointerUp={(e) => {
-              (e.currentTarget as HTMLElement).releasePointerCapture(
-                e.pointerId,
-              );
-            }}
-            onClick={() => onToggleFullscreen?.()}
-          >
-            <span id="fullscreen-icon" />
-          </button>
+          <FullscreenButton onToggle={onToggleFullscreen} />
         ) : null}
       </div>
     </div>

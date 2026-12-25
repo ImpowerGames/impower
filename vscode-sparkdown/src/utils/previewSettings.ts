@@ -16,7 +16,7 @@ import {
 
 export const PLAY_INSPECTOR_AUDIO_SETTING = "previewPlayInspectorAudio";
 
-export const PREVIEW_SETTINGS_QUERY = "@ext:impowergames.sparkdown preview";
+const PREVIEW_SETTINGS_QUERY = "@ext:impowergames.sparkdown preview";
 
 const SETTING_KEYS: Record<PreviewSettingChange["setting"], string> = {
   followsCursor: FOLLOWS_CURSOR_SETTING,

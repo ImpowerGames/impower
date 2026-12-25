@@ -327,6 +327,27 @@ describe("the Preview settings menu dismisses like a popover", () => {
     }
   });
 
+  it.each([" ", "Enter", "ArrowDown", "ArrowUp", "Home", "End"])(
+    "keeps %j from the game behind the open menu",
+    (key) => {
+      const reached = vi.fn();
+      const types = ["keydown", "keypress", "keyup"];
+      types.forEach((type) => window.addEventListener(type, reached));
+      try {
+        open();
+        for (const type of types) {
+          row("Auto-play beats").dispatchEvent(
+            new KeyboardEvent(type, { key, bubbles: true, cancelable: true }),
+          );
+        }
+        expect(menu()).not.toBeNull();
+        expect(reached).not.toHaveBeenCalled();
+      } finally {
+        types.forEach((type) => window.removeEventListener(type, reached));
+      }
+    },
+  );
+
   it("closes on a pointer press outside the menu", () => {
     open();
     act(() => {

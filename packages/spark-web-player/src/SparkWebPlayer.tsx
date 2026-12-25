@@ -1,3 +1,4 @@
+import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   GamePlayerController as GamePlayerControllerType,
@@ -5,7 +6,10 @@ import type {
   PlayerBarView,
 } from "./GamePlayerController";
 import ConsoleDrawer from "./components/PlayerConsole/ConsoleDrawer";
-import PlayerBar from "./components/PlayerBar/PlayerBar";
+import PlayerBar, {
+  type PlayerBarProps,
+} from "./components/PlayerBar/PlayerBar";
+import type { PreviewSettingsControl } from "./components/PlayerBar/PreviewSettingsMenu";
 import { requestReplayBeat } from "./components/PlayerBar/replayBeat";
 import {
   initialPlayerBarState,
@@ -29,6 +33,33 @@ export type SparkWebPlayerProps = Partial<typeof propDefaults>;
 
 const flag = (v: unknown): boolean =>
   v !== false && v !== "false" && v != null;
+
+type ControllerRef = RefObject<GamePlayerControllerType>;
+
+const barCommands = (controller: ControllerRef): Partial<PlayerBarProps> => ({
+  onRun: () => void controller.current?.run(),
+  onStop: () => void controller.current?.stop(),
+  onRestart: () => void controller.current?.restart(),
+  onReplayBeat: requestReplayBeat,
+  onSkip: (direction) => void controller.current?.skipBeat(direction),
+  onPause: () => void controller.current?.pauseGame(),
+  onResume: () => void controller.current?.resumeGame(),
+  onStep: (traversal) => void controller.current?.stepGame(traversal),
+  onToggleFullscreen: () => controller.current?.toggleFullscreen(),
+});
+
+const previewSettingsControl = (
+  values: PlayerBarView["previewSettings"],
+  menuHost: RefObject<HTMLElement>,
+  controller: ControllerRef,
+): PreviewSettingsControl | undefined =>
+  values && {
+    values,
+    menuHost,
+    onOpenMenu: () => controller.current?.closeSaves(),
+    onChange: (change) => controller.current?.changePreviewSetting(change),
+    onOpenSettings: () => controller.current?.openPreviewSettings(),
+  };
 
 export default function SparkWebPlayer({
   toolbar,
@@ -169,26 +200,13 @@ export default function SparkWebPlayer({
           routeButtonRef={routeButtonRef}
           savesButtonRef={savesButtonRef}
           runRefusal={bar.view.runRefusal}
-          previewSettings={
-            bar.view.previewSettings && {
-              values: bar.view.previewSettings,
-              menuHost: previewSettingsMenuRef,
-              onOpenMenu: () => controllerRef.current?.closeSaves(),
-              onChange: (change) =>
-                controllerRef.current?.changePreviewSetting(change),
-              onOpenSettings: () => controllerRef.current?.openPreviewSettings(),
-            }
-          }
+          previewSettings={previewSettingsControl(
+            bar.view.previewSettings,
+            previewSettingsMenuRef,
+            controllerRef,
+          )}
           replayShortcut={replayShortcut || undefined}
-          onRun={() => void controllerRef.current?.run()}
-          onStop={() => void controllerRef.current?.stop()}
-          onRestart={() => void controllerRef.current?.restart()}
-          onReplayBeat={requestReplayBeat}
-          onSkip={(direction) => void controllerRef.current?.skipBeat(direction)}
-          onPause={() => void controllerRef.current?.pauseGame()}
-          onResume={() => void controllerRef.current?.resumeGame()}
-          onStep={(traversal) => void controllerRef.current?.stepGame(traversal)}
-          onToggleFullscreen={() => controllerRef.current?.toggleFullscreen()}
+          {...barCommands(controllerRef)}
         />
       ) : null}
       {strip ? <div id="route-list" ref={routeListRef} hidden /> : null}

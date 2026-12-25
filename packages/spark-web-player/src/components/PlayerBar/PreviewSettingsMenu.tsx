@@ -8,9 +8,9 @@ import { Fragment, type ComponentChildren, type RefObject } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-export const PREVIEW_SETTINGS = "Preview settings";
+const PREVIEW_SETTINGS = "Preview settings";
 
-export const OPEN_IN_SETTINGS = "Open in Settings";
+const OPEN_IN_SETTINGS = "Open in Settings";
 
 type PreviewSwitch = Exclude<PreviewSettingChange["setting"], "startingMode">;
 
@@ -104,25 +104,12 @@ function MenuRow({
   );
 }
 
-export default function PreviewSettingsMenu({
-  control: { values, menuHost, onOpenMenu, onChange, onOpenSettings },
-  running,
-}: {
-  control: PreviewSettingsControl;
-  running: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const gearRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const playAsId = useId();
-
-  useLayoutEffect(() => {
-    if (open) {
-      menuRef.current?.querySelector<HTMLElement>(ROWS)?.focus();
-    }
-  }, [open]);
-
+function useMenuDismissal(
+  open: boolean,
+  close: () => void,
+  gearRef: RefObject<HTMLElement>,
+  menuRef: RefObject<HTMLElement>,
+) {
   useEffect(() => {
     if (!open) {
       return;
@@ -133,14 +120,14 @@ export default function PreviewSettingsMenu({
         !menuRef.current?.contains(target) &&
         !gearRef.current?.contains(target)
       ) {
-        setOpen(false);
+        close();
       }
     };
     const closeOnEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        setOpen(false);
+        close();
         gearRef.current?.focus();
       }
     };
@@ -153,22 +140,25 @@ export default function PreviewSettingsMenu({
       document.removeEventListener("keydown", closeOnEscape, true);
     };
   }, [open]);
+}
 
+function MenuRows({
+  values,
+  running,
+  onChange,
+  onOpenSettings,
+}: {
+  values: PreviewSettings;
+  running: boolean;
+  onChange?: (change: PreviewSettingChange) => void;
+  onOpenSettings: () => void;
+}) {
+  const playAsId = useId();
   const shown = (setting: PreviewSwitch) =>
     values[setting] && !(setting === "autoPlayBeats" && values.autoPlayHeldOff);
 
-  const menu = (
-    <div
-      ref={menuRef}
-      id={menuId}
-      role="menu"
-      aria-label={PREVIEW_SETTINGS}
-      class="preview-settings-menu"
-      onPointerDown={stopPointer}
-      onKeyDown={moveThroughRows}
-      onKeyUp={keepMenuKeys}
-      onKeyPress={keepMenuKeys}
-    >
+  return (
+    <>
       {SWITCH_SECTIONS.map((section) => (
         <Fragment key={section[0]![0]}>
           {section.map(([setting, name]) => (
@@ -206,15 +196,54 @@ export default function PreviewSettingsMenu({
         ))}
       </div>
       <div role="separator" class="preview-settings-divider" />
-      <MenuRow
-        role="menuitem"
-        onPress={() => {
+      <MenuRow role="menuitem" onPress={onOpenSettings}>
+        {OPEN_IN_SETTINGS}
+      </MenuRow>
+    </>
+  );
+}
+
+export default function PreviewSettingsMenu({
+  control: { values, menuHost, onOpenMenu, onChange, onOpenSettings },
+  running,
+}: {
+  control: PreviewSettingsControl;
+  running: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const gearRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  useLayoutEffect(() => {
+    if (open) {
+      menuRef.current?.querySelector<HTMLElement>(ROWS)?.focus();
+    }
+  }, [open]);
+
+  useMenuDismissal(open, () => setOpen(false), gearRef, menuRef);
+
+  const menu = (
+    <div
+      ref={menuRef}
+      id={menuId}
+      role="menu"
+      aria-label={PREVIEW_SETTINGS}
+      class="preview-settings-menu"
+      onPointerDown={stopPointer}
+      onKeyDown={moveThroughRows}
+      onKeyUp={keepMenuKeys}
+      onKeyPress={keepMenuKeys}
+    >
+      <MenuRows
+        values={values}
+        running={running}
+        onChange={onChange}
+        onOpenSettings={() => {
           setOpen(false);
           onOpenSettings?.();
         }}
-      >
-        {OPEN_IN_SETTINGS}
-      </MenuRow>
+      />
     </div>
   );
 
