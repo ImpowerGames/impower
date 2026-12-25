@@ -886,15 +886,18 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     }
   };
 
-  /** Registers an authored ROOT define that overrides `incumbent`, the
-   *  prelude's root define of the same name (`define game { … }`, #454), and
-   *  reports whether it did; a second authored override of the same root is
-   *  reported as a duplicate. The prelude's root keeps its key and its place
-   *  in the init order, so the prelude's members register into its table as
-   *  they run; the authored root runs at its own place, after the globals its
-   *  initializer reads, under its `rootOverrideKey`, and its `__def` merges
-   *  it into the table that holds the type (`StdLib`'s
-   *  `mergeIntoRootTable`). */
+  /** Registers an authored define that overrides `incumbent`, the prelude's
+   *  define of the same key, and reports whether it did. It does so for a
+   *  root define (`define game { … }`, #454) and for one of a config kind
+   *  (`define framing.left { … }`), neither of which carries a
+   *  `structDefinition`, and leaves every other define to the caller. A
+   *  second authored override of the same key is reported as a duplicate.
+   *
+   *  The prelude's root keeps its key and its place in the init order, so the
+   *  prelude's members register into its table as they run; the authored root
+   *  runs at its own place, after the globals its initializer reads, under
+   *  its `rootOverrideKey`, and its `__def` merges it into the table that
+   *  holds the type (`StdLib`'s `mergeIntoRootTable`). */
   protected AddRootOverride = (
     incumbent: VariableAssignment,
     varDecl: VariableAssignment,

@@ -41,7 +41,7 @@ import {
   memoMultiOf,
 } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MemoizedAssignment";
 import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
-import { overriddenBuiltinKey } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/OverrideKeys";
+import { overriddenBuiltinKey, rootOverrideKey } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/OverrideKeys";
 import { memoGatherOf } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/MemoizedGather";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../inkjs/compiler/Parser/ParsedHierarchy/Weave";
@@ -1271,6 +1271,7 @@ export class ProgramResolver {
           kinded("vars", name, how);
           if (obj.isDefineDeclaration) {
             kinded("vars", overriddenBuiltinKey(name), how);
+            kinded("vars", rootOverrideKey(name), how);
             kinded("vars", `$${type || name}_${name}`, how);
           }
         } else if (obj.isNewTemporaryDeclaration) {
