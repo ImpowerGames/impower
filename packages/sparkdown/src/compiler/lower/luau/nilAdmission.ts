@@ -1,0 +1,159 @@
+import {
+  AstExprCall,
+  AstExprConstantBool,
+  AstExprConstantNil,
+  AstExprConstantNumber,
+  AstExprConstantString,
+  AstExprFunction,
+  AstExprGlobal,
+  AstExprGroup,
+  AstExprInterpString,
+  AstExprTable,
+  AstExprTypeAssertion,
+  AstExprVarargs,
+  AstStatLocal,
+  AstStatSparkdownStore,
+  AstStatTypeAlias,
+  AstStatTypeFunction,
+  AstTypeGroup,
+  AstTypeOptional,
+  AstTypeReference,
+  AstTypeTypeof,
+  AstTypeUnion,
+  type AstExpr,
+  type AstGenericType,
+  type AstType,
+} from "../../typecheck/luau/Ast";
+import type { LowerContext } from "../context";
+import { rawContext } from "../memo/recordingContext";
+import type { DeclarationKind, FileDeclaration } from "./fileDeclarations";
+
+const NIL_ADMITTING_TYPES: ReadonlySet<string> = new Set(["nil", "any", "unknown"]);
+
+const VALUES_OTHER_THAN_NIL = [
+  AstExprConstantBool,
+  AstExprConstantNumber,
+  AstExprConstantString,
+  AstExprFunction,
+  AstExprInterpString,
+  AstExprTable,
+];
+
+type Admission = "admits" | "refuses" | "undecided";
+type TypeArguments = ReadonlyMap<string, Admission>;
+
+const NO_ARGUMENTS: TypeArguments = new Map();
+
+export class NilAdmission {
+  protected readonly _found = new Map<string, FileDeclaration | undefined>();
+  protected readonly _decided = new Map<string, Admission>();
+  protected readonly _own: TypeArguments;
+
+  constructor(
+    protected readonly ctx: LowerContext,
+    protected readonly at: number,
+    generics: readonly AstGenericType[] = [],
+  ) {
+    this._own = new Map(generics.map(({ name }) => [name, "refuses"]));
+  }
+
+  admitsNil(annotation: AstType | undefined): boolean {
+    return annotation !== undefined && this.ofType(annotation, this._own) !== "refuses";
+  }
+
+  protected ofType(type: AstType, given: TypeArguments): Admission {
+    if (type instanceof AstTypeOptional) return "admits";
+    if (type instanceof AstTypeGroup) return this.ofType(type.type, given);
+    if (type instanceof AstTypeUnion) return this.ofUnion(type, given);
+    if (type instanceof AstTypeTypeof) return this.ofExpression(type.expr, given);
+    if (type instanceof AstTypeReference) return this.ofReference(type, given);
+    return "refuses";
+  }
+
+  protected ofUnion(union: AstTypeUnion, given: TypeArguments): Admission {
+    let admission: Admission = "refuses";
+    for (const type of union.types) {
+      const part = this.ofType(type, given);
+      if (part === "admits") return part;
+      if (part === "undecided") admission = part;
+    }
+    return admission;
+  }
+
+  protected ofReference(reference: AstTypeReference, given: TypeArguments): Admission {
+    if (reference.prefix !== undefined) return "refuses";
+    const own = given.get(reference.name);
+    if (own) return own;
+    if (NIL_ADMITTING_TYPES.has(reference.name)) return "admits";
+    const declaration = this.find("typeDeclaration", reference.name);
+    if (!declaration) return reference.hasParameterList ? "undecided" : "refuses";
+    const alias = declaration.statement();
+    if (alias instanceof AstStatTypeFunction) return "undecided";
+    if (!(alias instanceof AstStatTypeAlias)) return "refuses";
+    const passed = this.argumentsOf(alias, reference, given);
+    return this.once(`type ${alias.name}<${[...passed.values()]}>`, () => this.ofType(alias.type, passed));
+  }
+
+  protected argumentsOf(alias: AstStatTypeAlias, reference: AstTypeReference, given: TypeArguments): TypeArguments {
+    if (alias.generics.length === 0) return NO_ARGUMENTS;
+    const passed = new Map<string, Admission>();
+    alias.generics.forEach(({ name, defaultValue }, i) => {
+      const argument = reference.parameters[i]?.type;
+      if (argument) passed.set(name, this.ofType(argument, given));
+      else passed.set(name, defaultValue ? this.ofType(defaultValue, passed) : "refuses");
+    });
+    return passed;
+  }
+
+  protected ofExpression(expr: AstExpr, given: TypeArguments): Admission {
+    if (expr instanceof AstExprGroup) return this.ofExpression(expr.expr, given);
+    if (expr instanceof AstExprTypeAssertion) return this.ofType(expr.annotation, given);
+    if (expr instanceof AstExprConstantNil) return "admits";
+    if (expr instanceof AstExprGlobal) return this.ofValue(expr.name);
+    return VALUES_OTHER_THAN_NIL.some((value) => expr instanceof value) ? "refuses" : "undecided";
+  }
+
+  protected ofValue(name: string): Admission {
+    const declaration = this.find("valueDeclaration", name);
+    if (!declaration) return "undecided";
+    if (declaration.isFunction) return "refuses";
+    const statement = declaration.statement();
+    if (statement instanceof AstStatSparkdownStore) {
+      const i = statement.vars.findIndex((variable) => variable.name === name);
+      return this.ofVariable(name, statement.annotations[i], statement.values, i);
+    }
+    if (statement instanceof AstStatLocal) {
+      const i = statement.vars.findIndex((variable) => variable.name === name);
+      return this.ofVariable(name, statement.vars[i]?.annotation, statement.values, i);
+    }
+    return "undecided";
+  }
+
+  protected ofVariable(name: string, annotation: AstType | undefined, values: readonly AstExpr[], i: number): Admission {
+    return this.once(`value ${name}`, () => {
+      if (annotation) return this.ofType(annotation, NO_ARGUMENTS);
+      const value = values[i];
+      if (value) return this.ofExpression(value, NO_ARGUMENTS);
+      const last = values[values.length - 1];
+      return last instanceof AstExprCall || last instanceof AstExprVarargs ? "undecided" : "admits";
+    });
+  }
+
+  protected once(key: string, decide: () => Admission): Admission {
+    const decided = this._decided.get(key);
+    if (decided) return decided;
+    this._decided.set(key, "refuses");
+    const admission = decide();
+    this._decided.set(key, admission);
+    return admission;
+  }
+
+  protected find(kind: DeclarationKind, name: string): FileDeclaration | undefined {
+    const key = `${kind} ${name}`;
+    if (this._found.has(key)) return this._found.get(key);
+    const declaration = rawContext(this.ctx).fileDeclarations?.find(kind, name);
+    this._found.set(key, declaration);
+    this.ctx.recordRead?.({ kind, value: `${name}=${declaration?.text ?? ""}`, node: name, from: this.at });
+    return declaration;
+  }
+}

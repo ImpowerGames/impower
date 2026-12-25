@@ -41,6 +41,12 @@ The rule is Luau's own. Its `strict` mode reports an unknown property of a table
 
 `checkingUnits` in `bridge/LuauDocumentChecker.ts` turns a document into units, `bridge/SparkdownAnalysis.ts` sends them to the checker and keeps what it answered, and `validators/opaque/typeCheck.ts` collects the documents to check once the program's context is built and places the warnings among the program's.
 
+## Arguments a call leaves out
+
+The compiler counts a call's arguments itself, and reports a missing one as an error in every mode, since `nonstrict` does not. It accepts a call that leaves out trailing arguments whose parameter types admit `nil`, as Luau does (`nilAdmission.ts`). A type's name is looked up among the declarations of its own file, as the checker looks it up, and `typeof` of a global follows the declaration's annotation, or its first value where it has none. Where the file's declarations do not decide (`typeof(f())`, a type function's result, `typeof` of a name another file declares), the compiler reports nothing and the count is left to the checker.
+
+A lowered function records the text of each declaration its count depends on (`typeDeclaration` and `valueDeclaration` in `LoweringRead`), so an edit of an alias alone lowers the function again and checks its calls.
+
 ## Modes
 
 As in Luau, a module is checked in one of three modes: `nonstrict` (the default), which reports what is certainly wrong; `strict`, which also infers the types of unannotated code and reports every mismatch; and `nocheck`, which reports nothing.
