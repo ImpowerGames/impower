@@ -63,6 +63,18 @@ describe("a closing bracket a story condition did not open stays in the conditio
     expect(played(source, context)).toBe(output);
   });
 
+  test.for<[form: string, option: string, errors: string[], output: string]>([
+    ["an `if`", "if (a ] then\n    In the if.\n  end", ["3:10-3:11 Expected ')' (to close '(' at column 8), got ']'"], IF_BODY],
+    ["an `if` with one bracket too many", "if (a)) then\n    In the if.\n  end", ["3:10-3:11 Expected 'then' when parsing if statement, got ')'"], IF_BODY],
+    ["a `while`", "while a ] do\n    In the loop.\n  end", ["3:12-3:13 Expected 'do' when parsing while loop, got ']'"], LOOP_LEFT_OUT],
+    ["an `until`", "repeat\n    In the repeat.\n  until (a ]", ["5:13-5:14 Expected ')' (to close '(' at column 11), got ']'"], LOOP_LEFT_OUT],
+    ["an `if` around a marked statement", "if (a ] then\n    & a = (2 ]\n    In the if.\n  end", ["3:10-3:11 Expected ')' (to close '(' at column 8), got ']'", "4:15-4:16 Expected ')' (to close '(' at column 13), got ']'"], IF_BODY],
+  ])("%s in an option of a `queue` reports each error once, at the bracket", ([_form, option, errors, output], context) => {
+    const source = scene(`queue\n| ${option}\nend`);
+    expect(errorsOf(source)).toEqual(errors);
+    expect(played(source, context)).toBe(output);
+  });
+
   test.for<[string, string]>([
     ["if (a) then\n  In the if.\nend", IF_BODY],
     ["if a == 2 then\n  No.\nelseif ({a})[1] == a then\n  In the elseif.\nend", "In the elseif.\nAfter.\n"],
