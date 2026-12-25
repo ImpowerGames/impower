@@ -36,12 +36,12 @@ import { LOCAL_BY_NAME, LOCAL_OUT_OF_SCOPE, type LuauAstUnit, type LuauSyntaxErr
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
-  admitsNil,
   bindingName,
   functionBindings,
   syntheticId,
   type FunctionBinding,
 } from "../luau/functionBindings";
+import { NilAdmission } from "../luau/nilAdmission";
 import {
   bodyDeclarationAnswer,
   bodyLocalAnswer,
@@ -207,10 +207,11 @@ export function reportReadingErrors(
   if (owned.length > 0) reportSyntaxErrors(owned, ctx);
 }
 
-export function functionArguments(func: AstExprFunction): Argument[] {
+export function functionArguments(func: AstExprFunction, ctx: LowerContext): Argument[] {
+  const nil = new NilAdmission(ctx, offsetAt(func.location.begin, ctx), func.generics);
   const args = func.args.map(({ name, annotation }) => {
     const arg = new Argument(new Identifier(bindingName(name)), false, false);
-    arg.admitsNil = admitsNil(annotation);
+    arg.admitsNil = nil.admitsNil(annotation);
     return arg;
   });
   if (func.vararg) {
@@ -666,7 +667,7 @@ export function buildFunction(
     (upvalName) =>
       new Argument(new Identifier(upvalName), false, false, false, true),
   );
-  const args = [...upvalArgs, ...leading, ...functionArguments(func)];
+  const args = [...upvalArgs, ...leading, ...functionArguments(func, ctx)];
   const { hoisted, body, nested, close } = lowerFunctionBody(func, node, ctx, FUNCTION_BODY_SKIP, capturedNames);
   const fn = new Function(
     new Identifier(name),

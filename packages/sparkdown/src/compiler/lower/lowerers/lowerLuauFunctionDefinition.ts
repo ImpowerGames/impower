@@ -91,7 +91,7 @@ export function lowerLuauFunctionDefinition(
 
   if (stat instanceof AstStatLocalFunction && stat.name.name === ERROR_NAME) return {};
 
-  const args = functionArguments(func);
+  const args = functionArguments(func, ctx);
   const { hoisted, body, nested, close } = lowerFunctionBody(func, node, ctx);
   const knot = new Knot(identifier, [], args, true);
   close(knot);

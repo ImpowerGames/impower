@@ -1,15 +1,74 @@
 #pragma once
+#include "Luau/Ast.h"
 #include "Luau/Module.h"
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <vector>
 
 namespace SparkdownAnalysis {
 
 extern const char* const kAnyValueName;
 extern const char* const kStringValueName;
 extern const char* const kStoryTextValueName;
+extern const char* const kMakeName;
 
-std::shared_ptr<Luau::SourceModule> decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName);
+struct NewValue {
+    Luau::AstExprGroup* value;
+    Luau::AstExpr* any;
+    Luau::AstExpr* made;
+};
+
+struct StoryBlock {
+    Luau::AstStatBlock* block;
+    Luau::AstArray<Luau::AstStat*> own;
+    Luau::AstArray<Luau::AstStat*> withStory;
+};
+
+struct ReturnsAny {
+    Luau::AstExprFunction* function;
+    Luau::AstTypePack* any;
+};
+
+struct DefinitionReading {
+    std::vector<NewValue> newValues;
+    std::vector<StoryBlock> storyBlocks;
+    std::vector<ReturnsAny> unfollowed;
+};
+
+struct KnownValues : Luau::AstVisitor {
+    std::map<Luau::AstLocal*, std::vector<Luau::AstExpr*>> stored;
+
+    bool visit(Luau::AstStatLocal* node) override;
+    bool visit(Luau::AstStatAssign* node) override;
+    bool isKnown(Luau::AstExpr* expr) const;
+
+protected:
+    virtual bool isDefinition(Luau::AstExprIndexName* path) const;
+
+private:
+    void store(Luau::AstLocal* local, const Luau::AstArray<Luau::AstExpr*>& values, std::size_t at);
+    bool isKnown(Luau::AstExpr* expr, std::set<Luau::AstLocal*>& seen) const;
+};
+
+struct UnitAst {
+    std::shared_ptr<Luau::SourceModule> source;
+    DefinitionReading reading;
+};
+
+class ReadForDefinitions {
+public:
+    explicit ReadForDefinitions(const DefinitionReading& reading);
+    ~ReadForDefinitions();
+    ReadForDefinitions(const ReadForDefinitions&) = delete;
+    ReadForDefinitions& operator=(const ReadForDefinitions&) = delete;
+
+private:
+    const DefinitionReading& reading;
+};
+
+UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName);
 
 }

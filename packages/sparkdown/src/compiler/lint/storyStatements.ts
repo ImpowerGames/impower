@@ -1,0 +1,154 @@
+import type { ForgottenLocals, StoryRead } from "../../analysis-backend/contract";
+import { globalsIn } from "../typecheck/bridge/definitionShapes";
+import { STORY_LINES, type UnitStory } from "../typecheck/bridge/LuauDocumentChecker";
+import type { LuauAstUnit, LuauAstUnits } from "../typecheck/bridge/readLuauAst";
+import {
+  AstExprIndexExpr,
+  AstExprIndexName,
+  AstExprLocal,
+  AstStatAssign,
+  AstStatBlock,
+  AstStatCompoundAssign,
+  AstStatFor,
+  AstStatForIn,
+  AstStatIf,
+  AstStatLocal,
+  AstStatLocalFunction,
+  AstStatRepeat,
+  AstStatWhile,
+  visitAst,
+  type AstExpr,
+  type AstLocal,
+  type AstStat,
+} from "../typecheck/luau/Ast";
+import type { DocumentLintFacts } from "./luauLintFacts";
+import type { NameRange } from "./luauNames";
+import { Offsets } from "./luauLintSupport";
+
+interface Place {
+  block: AstStatBlock;
+  at: number;
+  locals: ReadonlyMap<string, AstLocal>;
+}
+
+export type PlacedStatement = Place & ({ expr: AstExpr } | { forgotten: AstLocal[] });
+
+interface AssignedLocal {
+  local: AstLocal;
+  offset: number;
+}
+
+function readsMember(expr: AstExpr): boolean {
+  let found = false;
+  visitAst(expr, {
+    visit(node) {
+      found ||= node instanceof AstExprIndexName || node instanceof AstExprIndexExpr;
+      return !found;
+    },
+  });
+  return found;
+}
+
+function blockAt(stat: AstStat, offset: number, offsets: Offsets): AstStatBlock | undefined {
+  if (stat instanceof AstStatBlock) return stat;
+  if (stat instanceof AstStatWhile || stat instanceof AstStatRepeat || stat instanceof AstStatFor || stat instanceof AstStatForIn) return stat.body;
+  if (!(stat instanceof AstStatIf)) return undefined;
+  if (!stat.elsebody || !stat.elseLocation || offset < offsets.of(stat.elseLocation.begin)) return stat.thenbody;
+  return blockAt(stat.elsebody, offset, offsets);
+}
+
+function placeIn(unit: LuauAstUnit, offset: number, offsets: Offsets): Place | undefined {
+  const [flow] = unit.root.body;
+  if (!(flow instanceof AstStatLocalFunction)) return undefined;
+  const locals = new Map<string, AstLocal>();
+  const declare = (names: readonly AstLocal[]) => names.forEach((local) => locals.set(local.name, local));
+  declare(flow.func.args);
+  let block = flow.func.body;
+  for (let at = 0; ; at++) {
+    const stat = block.body[at];
+    const range = stat && offsets.range(stat.location);
+    if (!range || range.from >= offset) return { block, at, locals };
+    if (offset < range.to) {
+      const inner = blockAt(stat, offset, offsets);
+      if (!inner) return undefined;
+      if (stat instanceof AstStatFor) declare([stat.variable]);
+      else if (stat instanceof AstStatForIn) declare(stat.vars);
+      block = inner;
+      at = -1;
+    } else if (stat instanceof AstStatLocal) declare(stat.vars);
+    else if (stat instanceof AstStatLocalFunction) declare([stat.name]);
+  }
+}
+
+function assignedLocals(unit: LuauAstUnit, offsets: Offsets): AssignedLocal[] {
+  const found: AssignedLocal[] = [];
+  visitAst(unit.root, {
+    visit(node) {
+      const targets = node instanceof AstStatAssign ? node.vars : node instanceof AstStatCompoundAssign ? [node.variable] : [];
+      if (node instanceof AstStatLocal) for (const local of node.vars) found.push({ local, offset: offsets.of(local.location.begin) });
+      for (const target of targets) if (target instanceof AstExprLocal) found.push({ local: target.local, offset: offsets.of(target.location.begin) });
+      return true;
+    },
+  });
+  return found;
+}
+
+export function placeStory({ flows, flowRanges }: LuauAstUnits, { outside, choices }: DocumentLintFacts, starts: number[]): Map<LuauAstUnit, PlacedStatement[]> {
+  const placed = new Map<LuauAstUnit, PlacedStatement[]>();
+  const document = new Offsets(starts, undefined);
+  const flowsByStart = new Map(flows.map((flow) => [flow.header?.from, flow]));
+  const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
+  const points: { offset: number; expr?: AstExpr; choice?: NameRange }[] = [
+    ...choices.map((choice) => ({ offset: choice.to, choice })),
+    ...outside.flatMap(({ expr, statements, method }) => (statements || method || !readsMember(expr) ? [] : [{ offset: document.of(expr.location.begin), expr }])),
+  ].sort((a, b) => a.offset - b.offset);
+  let begun = 0;
+  for (const { offset, expr, choice } of points) {
+    while (begun < flowRanges.length && flowRanges[begun]!.from <= offset) begun++;
+    let around = begun - 1;
+    while (around >= 0 && flowRanges[around]!.to <= offset) around--;
+    const flow = flowsByStart.get(flowRanges[around]?.from);
+    if (!flow) continue;
+    const offsets = new Offsets(starts, flow.lines);
+    const add = (statement: PlacedStatement) => {
+      const others = placed.get(flow);
+      if (others) others.push(statement);
+      else placed.set(flow, [statement]);
+    };
+    if (expr) {
+      const place = placeIn(flow, offset, offsets);
+      if (place && globalsIn(expr).some(({ name }) => place.locals.has(name))) add({ ...place, expr });
+      continue;
+    }
+    let writes = assigned.get(flow);
+    if (!writes) assigned.set(flow, (writes = assignedLocals(flow, offsets)));
+    const inChoice = new Set(writes.filter((write) => choice!.from <= write.offset && write.offset < choice!.to).map(({ local }) => local));
+    const place = inChoice.size ? placeIn(flow, offset, offsets) : undefined;
+    const forgotten = [...inChoice].filter((local) => place?.locals.get(local.name) === local);
+    if (place && forgotten.length) add({ ...place, forgotten });
+  }
+  return placed;
+}
+
+export function unitStory(placed: readonly PlacedStatement[], text: string, offsets: Offsets): UnitStory {
+  const statements = new Map<AstStatBlock, (StoryRead | ForgottenLocals)[]>();
+  const lines: number[] = [];
+  const key: string[] = [];
+  for (const { block, at, locals, ...statement } of placed) {
+    let others = statements.get(block);
+    if (!others) statements.set(block, (others = []));
+    const where = `${block.location.begin} ${at}`;
+    if ("forgotten" in statement) {
+      others.push({ at, forgotten: statement.forgotten });
+      key.push(`forget ${where} ${statement.forgotten.map(({ name, location }) => `${name}@${location.begin}`).join(" ")}`);
+      continue;
+    }
+    const { expr } = statement;
+    const { begin, end } = expr.location;
+    const { from, to } = offsets.range(expr.location);
+    others.push({ at, expr, locals, firstLine: begin.line - STORY_LINES - lines.length });
+    for (let line = begin.line; line <= end.line; line++) lines.push(line);
+    key.push(`read ${where} ${begin.column} ${text.slice(from, to)}`);
+  }
+  return { statements, lines, key: key.join("\n") };
+}
