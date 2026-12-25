@@ -181,7 +181,7 @@ describe("a property no definition declares", { timeout: LIMIT }, () => {
   });
 
   test("is reported in a definition a function holds", async () => {
-    expect(await found("define character.guest {", "  name = character.hero.mood", "end".replace("end", "}"))).toEqual([missing("mood", "hero")]);
+    expect(await found("define character.guest {", "  name = character.hero.mood", "}")).toEqual([missing("mood", "hero")]);
   });
 
   test("carries its close names, as they are to be written there", async () => {
@@ -244,7 +244,7 @@ describe("a property a definition has", { timeout: LIMIT }, () => {
   test("is not reported when it is a style property of a keyframe or a key an asset's file gives", async () => {
     const pop = lines("define animation.pop {", "  keyframes {", "    from {", "      opacity = 0", "    }", "  }", "}");
     expect(
-      await check(pop + inFunction("print(animation.pop.keyframes.from.background_color, animation.pop.keyframes.from.letter_spacing)", "print(image.portrait.src, image.portrait.ext)")),
+      await check(pop + inFunction("print(animation.pop.keyframes.from.background_color, animation.pop.keyframes.from.letter_spacing)", "print(image.portrait.src, image.portrait.ext, image.portrait.languageId, image.portrait.attribute_vocabulary)")),
     ).toEqual([]);
     expect(await found("print(image.portrait.zzqx)")).toEqual([missing("zzqx", "portrait")]);
   });

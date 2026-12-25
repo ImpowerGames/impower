@@ -51,7 +51,6 @@ struct ShapeReader {
         if (item && open) table.indexer = TableIndexer{any, any};
         else if (item) table.indexer = TableIndexer{keyed ? any : builtins.numberType, *item};
         else if (open) table.indexer = TableIndexer{builtins.stringType, any};
-        if (!at.path.empty()) table.name = at.path.front();
         TypeId type = arena.addType(std::move(table));
         persist(type);
         if (!at.path.empty()) levels.emplace(type, at);

@@ -5,6 +5,7 @@ import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTypes";
+import type { File } from "../../types/programTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson } from "../inputTables";
 
@@ -201,12 +202,14 @@ export const PROPERTY_PATHS: DerivedTable<
   equal: sameJson,
 };
 
+const UNWRITABLE = /[\n\0]/;
+
 const writeShape = (lines: string[], layers: readonly Layer[], type: string, path: readonly string[]): void => {
   const { open, properties } = knownAt(layers, type, path);
   if (open) lines.push("O");
   for (const { key } of properties) {
     const inner = stepInto(layers, key);
-    if (/[\n\0]/.test(key)) {
+    if (UNWRITABLE.test(key)) {
       lines.push("O");
     } else if (knownAt(inner, type, [...path, key]).described) {
       lines.push(`N${key}`);
@@ -223,11 +226,23 @@ const writeShape = (lines: string[], layers: readonly Layer[], type: string, pat
   lines.push("E");
 };
 
-const FILE_SHAPE: DefinitionShape = {
-  keys: Object.fromEntries(
-    ["uri", "type", "name", "ext", "src", "data", "width", "height", "version"].map((key) => [key, { declares: "own" }]),
-  ),
+const OWN: DefinitionShape = { declares: "own" };
+
+const FILE_KEYS: Required<Record<Exclude<keyof File, "text">, DefinitionShape>> = {
+  uri: OWN,
+  type: OWN,
+  name: OWN,
+  ext: OWN,
+  src: OWN,
+  data: OWN,
+  width: OWN,
+  height: OWN,
+  attribute_vocabulary: OWN,
+  version: OWN,
+  languageId: OWN,
 };
+
+const FILE_SHAPE: DefinitionShape = { keys: FILE_KEYS };
 
 const readableLayers = (read: ProjectReadView, type: string, name: string): Layer[] => {
   const layers = chainOf(read, true, type, name);
@@ -241,7 +256,7 @@ export const TYPE_SHAPES: DerivedTable<string, string | undefined> = {
   compute: (type, read) => {
     const lines = ["O"];
     for (const name of read.names(type)) {
-      if (name.startsWith("$") || name.includes("\n")) continue;
+      if (name.startsWith("$") || UNWRITABLE.test(name)) continue;
       const layers = readableLayers(read, type, name);
       if (!knownAt(layers, type, []).described) continue;
       lines.push(`N${name}`);
