@@ -79,6 +79,7 @@ interface ForkSpec {
   leftAt?: number;
   met?: readonly string[];
   gated?: readonly string[];
+  passed?: readonly string[];
 }
 
 interface NodeRunContext {
@@ -159,7 +160,7 @@ const buildForkNode = (ctx: NodeRunContext, spec: ForkSpec): SearchNode => {
     left: spec.leftAt ?? ctx.left,
     metPins: spec.met ?? ctx.metPins,
     gatedPins: spec.gated ?? ctx.gatedPins,
-    passedPins: ctx.passedPins,
+    passedPins: spec.passed ?? ctx.passedPins,
     route: spec.add ? nextRouteId() : node.route,
     work: spec.add?.kind === "condition" && spec.add.departs ? 0 : spec.at.work,
   };
@@ -332,6 +333,7 @@ const handleDecisionStop = (
     const otherGated = dodges
       ? ctx.gatedPins.filter((key) => key !== gateKey)
       : gated;
+    const passed = ctx.passedPins;
     states.hold(fork.state);
     ctx.defer(ctx.node.forced + 1, {
       site,
@@ -345,6 +347,7 @@ const handleDecisionStop = (
           add: other,
           leftAt: otherLeft,
           gated: otherGated,
+          passed,
         });
         states.drop(fork.state);
         return deferred;

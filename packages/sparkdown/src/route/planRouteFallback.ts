@@ -9,6 +9,7 @@ import {
   pinnedAtMenu,
   pinnedOfferCounts,
   pinnedOfferKey,
+  pinsTakenOn,
   type PinnedOptions,
 } from "./routePins";
 import { extendSeq } from "./routeTrail";
@@ -83,7 +84,7 @@ interface FallbackSearch {
   readonly tunnelAtBase: "error" | "end";
   readonly callDepthLimit: number;
   readonly pinned: PinnedOptions;
-  readonly forcesGates: boolean;
+  readonly forcesGateOf: (key: string) => boolean;
   readonly gatesPassed: Set<string>;
   readonly raisedErrors: Set<string>;
 }
@@ -331,10 +332,11 @@ const handleFallbackDecision = (
       programVerdict,
     );
   const gate = dueGateAt(pinned, site, stop.raised, () => ctx.node.choices);
-  if (gate) {
-    ctx.search.gatesPassed.add(pinnedOfferKey(gate.source, gate.offer));
+  const gateKey = gate && pinnedOfferKey(gate.source, gate.offer);
+  if (gateKey) {
+    ctx.search.gatesPassed.add(gateKey);
   }
-  const verdicts = gate && ctx.search.forcesGates
+  const verdicts = gate && gateKey && ctx.search.forcesGateOf(gateKey)
     ? [gate.verdict, !gate.verdict]
     : (stop.on === "jump" ? stop.value : null) === false
       ? [false, true]
@@ -512,6 +514,39 @@ const runFallbackQueue = (
   return { routePlan: null, nodeErrored };
 };
 
+const followPassedGates = (
+  search: FallbackSearch,
+  natural: RoutePlan,
+  replan: (search: FallbackSearch) => RoutePlan | null,
+): RoutePlan => {
+  const leaves = offersOf(natural.choices);
+  let best = natural;
+  let mostTaken = pinsTakenOn(natural.choices, search.pinned).size;
+  let gatesPassed = search.gatesPassed;
+  while ([...gatesPassed].some((key) => !leaves.has(key))) {
+    gatesPassed = new Set();
+    const plan = replan({
+      ...search,
+      gatesPassed,
+      forcesGateOf: (key) => !leaves.has(key),
+    });
+    if (!plan) {
+      break;
+    }
+    const taken = pinsTakenOn(plan.choices, search.pinned);
+    if (taken.size > mostTaken || (taken.size === mostTaken && best !== natural)) {
+      best = plan;
+      mostTaken = taken.size;
+    }
+    const missed = [...gatesPassed].filter((key) => !leaves.has(key) && !taken.has(key));
+    if (missed.length === 0) {
+      break;
+    }
+    missed.forEach((key) => leaves.add(key));
+  }
+  return best;
+};
+
 export const planRouteFallback = (
   vm: Vm,
   root: ProgramRoot,
@@ -544,7 +579,7 @@ export const planRouteFallback = (
     tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
     callDepthLimit: options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
     pinned: options?.pins ?? NO_PINS,
-    forcesGates: false,
+    forcesGateOf: () => false,
     gatesPassed: new Set<string>(),
     raisedErrors: new Set<string>(),
   };
@@ -557,18 +592,10 @@ export const planRouteFallback = (
     const outcome = runFallbackQueue(search, from, to, isBfs, startNode());
     routePlan = outcome.routePlan;
     if (routePlan) {
-      const offered = offersOf(routePlan.choices);
-      if ([...search.gatesPassed].some((key) => !offered.has(key))) {
+      routePlan = followPassedGates(search, routePlan, (forcing) => {
         budget.visited = new Set();
-        routePlan =
-          runFallbackQueue(
-            { ...search, forcesGates: true },
-            from,
-            to,
-            isBfs,
-            startNode(),
-          ).routePlan ?? routePlan;
-      }
+        return runFallbackQueue(forcing, from, to, isBfs, startNode()).routePlan;
+      });
     }
     lastSearchStats.stepsUsed = startingSteps - budget.stepsRemaining;
     lastSearchStats.exhaustedBudget = budget.cut !== null;

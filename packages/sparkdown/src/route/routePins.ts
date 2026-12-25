@@ -176,6 +176,27 @@ export const offersOf = (menus: readonly RouteChoice[]): Set<string> => {
   return offered;
 };
 
+export const pinsTakenOn = (
+  menus: readonly RouteChoice[],
+  pinned: PinnedOptions,
+): Set<string> => {
+  const counts = new Map<string, number>();
+  const taken = new Set<string>();
+  for (const { sources = [], selected } of menus) {
+    const source = sources[selected];
+    if (source !== undefined) {
+      const count = counts.get(source) ?? 0;
+      if (pinsNextOffer(pinned, source, count)) {
+        taken.add(pinnedOfferKey(source, count + 1));
+      }
+    }
+    for (const offered of sources) {
+      counts.set(offered, (counts.get(offered) ?? 0) + 1);
+    }
+  }
+  return taken;
+};
+
 export const pinnedNotOffered = (
   pinned: PinnedOptions,
   sources: readonly string[],

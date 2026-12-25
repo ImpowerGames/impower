@@ -721,6 +721,42 @@ describe("a pin on an option in a block of its menu", () => {
     expect(choice!.unofferedPins).toEqual([pin(7)]);
   }, 120_000);
 
+  test("is not counted against a way to the line that never meets its menu", () => {
+    const lines = [
+      "store a = false",
+      "store no = false",
+      "store b = false",
+      "scene start",
+      "  if a then",
+      "    choose",
+      "      * [Shortcut.]",
+      "        -> goal",
+      "    end",
+      "  end",
+      "  choose",
+      "    if no then",
+      "      * [Horse.]",
+      "        Dead end.",
+      "        done",
+      "    end",
+      "    * [Leave.]",
+      "      if b then",
+      "        -> goal",
+      "      end",
+      "      done",
+      "  end",
+      "  label goal",
+      "  Target.",
+      "end",
+      "",
+    ];
+    const { route } = preview(lines, 24, [pin(13)]);
+    expect(route.decisions.map((d) => [d.kind, d.text.trim(), Boolean(d.notFollowed)])).toEqual([
+      ["forced", "a", false],
+      ["auto", "Shortcut.", false],
+    ]);
+  }, 120_000);
+
   test("does not force an `if` around the whole menu", () => {
     const lines = [
       "store no = false",
@@ -782,6 +818,75 @@ describe("the fallback planner, given a pin on an option in a block of its menu"
   test("forces the `if` where no visit offers the option by itself", () => {
     expect(fallbackRoute(1)).toEqual([
       ["forced", "visit == 2", false],
+      ["pinned", "Horse.", false],
+    ]);
+  }, 120_000);
+
+  const fallbackPreview = (lines: string[], target: string, pinned: string[]) => {
+    faithfulBudget.nodes = 0;
+    const lineOf = (text: string) => lines.findIndex((line) => line.includes(text)) + 1;
+    const { route } = preview(lines, lineOf(target), pinned.map((option) => pin(lineOf(option))));
+    return route.decisions.map((d) => [d.kind, d.text.trim(), Boolean(d.notFollowed)]);
+  };
+
+  const stable = [
+    "store no = false",
+    "scene start",
+    "  choose",
+    "    * [Stay.]",
+    "      Stayed.",
+    "    if no then",
+    "      * [Horse.]",
+    "    end",
+    "    The bell rings.",
+    "    * [Leave.]",
+    "  end",
+    "end",
+    "",
+  ];
+
+  test("forces nothing where the previewed line is under another option", () => {
+    expect(fallbackPreview(stable, "Stayed.", ["[Horse.]"])).toEqual([["auto", "Stay.", true]]);
+  }, 120_000);
+
+  test("forces nothing for a line of the menu that plays before the menu shows", () => {
+    expect(fallbackPreview(stable, "The bell rings.", ["[Horse.]"])).toEqual([]);
+  }, 120_000);
+
+  test("forces only the `if` of the pin it follows", () => {
+    const lines = [
+      "store no = false",
+      "store none = false",
+      "scene start",
+      "  choose",
+      "    * [Stay.]",
+      "    if no then",
+      "      * [Horse.]",
+      "    end",
+      "  end",
+      "  choose",
+      "    * [Go.]",
+      "      Went.",
+      "    if none then",
+      "      * [Goat.]",
+      "    end",
+      "  end",
+      "end",
+      "",
+    ];
+    expect(fallbackPreview(lines, "Went.", ["[Horse.]", "[Goat.]"])).toEqual([
+      ["forced", "no", false],
+      ["pinned", "Horse.", false],
+      ["auto", "Go.", true],
+    ]);
+  }, 120_000);
+
+  test("leaves the `if` of a pin that a later visit offers by itself", () => {
+    const lines = visiting(2);
+    lines.splice(lines.indexOf("  & visit += 1") - 1, 0, "    if visit == 9 then", "      + [Goat.]", "    end");
+    expect(fallbackPreview(lines, "After.", ["[Goat.]", "[Horse.]"])).toEqual([
+      ["forced", "visit == 9", false],
+      ["pinned", "Goat.", false],
       ["pinned", "Horse.", false],
     ]);
   }, 120_000);
