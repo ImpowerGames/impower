@@ -8,6 +8,7 @@ import { Location } from "../luau/Location";
 import { checkingUnits, type LuauUnit } from "./LuauDocumentChecker";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
+import { assignedGlobals } from "./storeDeclarations";
 import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
 import { Mode, parseMode, type Module, type SourceModule } from "../luau/Module";
 import { Scope } from "../luau/Scope";
@@ -32,7 +33,13 @@ export function checkLuauUnit(frontend: Frontend, name: string, unit: LuauUnit, 
     hotcomments,
     parseErrors: unit.errors.map((e) => new LuauTypeError(e.location, { kind: "SyntaxError", message: e.message }, name)),
   };
-  const result = frontend.checkSourceModule(sourceModule, defaultMode, environmentScope);
+  const assigned = unit.kind === "flow" || unit.kind === "definition" ? assignedGlobals(unit.root) : [];
+  const result = frontend.checkSourceModule(sourceModule, defaultMode, environmentScope, {}, (_name, scope) => {
+    for (const name of assigned) {
+      const known = environmentScope?.bindings.get(name);
+      if (known) scope.bindings.set(name, known);
+    }
+  });
   const mode = sourceModule.mode ?? defaultMode;
   const errors = accumulateErrors([...sourceModule.parseErrors, ...result.module.errors]);
   return { unit, sourceModule, module: result.module, errors, mode };
