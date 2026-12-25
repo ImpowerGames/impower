@@ -20,6 +20,7 @@ import {
   AstExprSparkdownConditionalAlternator,
   AstExprSparkdownSequentialAlternator,
   AstExprLocal,
+  AstExprSparkdownNew,
   AstStatBlock,
   AstStatFor,
   AstStatForIn,
@@ -465,11 +466,21 @@ export function freeVariables(
     unscoped,
     outsideFunction,
   };
+  const readGlobal = ({ name, location }: AstExprGlobal): void => {
+    const local = localInAlternatorScope(state.alternatorScopes, name);
+    if (local) recordFreeLocalRead(state, local, location);
+    else recordFreeReadAt(state, name, offsetAt(location.begin, ctx));
+  };
+  const readsLocal = ({ name, location }: AstExprGlobal): boolean =>
+    unscoped ||
+    !!localInAlternatorScope(state.alternatorScopes, name) ||
+    readsLocalAt(name, ctx, offsetAt(location.begin, ctx));
   const readNames = (inner: AstNode): boolean => {
     if (inner instanceof AstExprGlobal) {
-      const local = localInAlternatorScope(state.alternatorScopes, inner.name);
-      if (local) recordFreeLocalRead(state, local, inner.location);
-      else recordFreeReadAt(state, inner.name, offsetAt(inner.location.begin, ctx));
+      readGlobal(inner);
+    } else if (inner instanceof AstExprSparkdownNew) {
+      const name = inner.definitionName;
+      if (name instanceof AstExprGlobal && readsLocal(name)) readGlobal(name);
     } else if (
       inner instanceof AstExprSparkdownSequentialAlternator ||
       inner instanceof AstExprSparkdownConditionalAlternator

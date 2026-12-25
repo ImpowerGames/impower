@@ -11,6 +11,7 @@ import {
   AstExprGlobal,
   AstExprIndexName,
   AstExprLocal,
+  AstExprSparkdownNew,
   AstExprTable,
   AstExprVarargs,
   AstStat,
@@ -159,6 +160,9 @@ function scanLocalsInRoot(scan: UnusedLocalScan, root: AstNode, offsets: Offsets
   const bindBody = (locals: AstLocal[], body: AstStatBlock) => {
     for (const local of locals) scan.bindings.push({ local, from: offsets.of(body.location.begin), to: offsets.of(body.location.end) });
   };
+  const readByName = (node: AstExprGlobal) => {
+    if (!own && node.name !== "self") scan.methodReads.push({ name: node.name, at: offsets.of(node.location.begin) }); // not a node name
+  };
   visitAst(root, {
     visit(node) {
       if (node instanceof AstStatBlock) scan.blocks.push({ block: node, from: offsets.of(node.location.begin), to: offsets.of(node.location.end) });
@@ -180,7 +184,9 @@ function scanLocalsInRoot(scan: UnusedLocalScan, root: AstNode, offsets: Offsets
       } else if (node instanceof AstExprLocal) {
         scan.used.add(node.local);
       } else if (node instanceof AstExprGlobal) {
-        if (!own && node.name !== "self") scan.methodReads.push({ name: node.name, at: offsets.of(node.location.begin) }); // not a node name
+        readByName(node);
+      } else if (node instanceof AstExprSparkdownNew) {
+        if (node.definitionName instanceof AstExprGlobal) readByName(node.definitionName);
       } else if (node instanceof AstTypeReference) {
         if (own) scan.typeNames.push({ name: node.prefix ?? node.name, at: offsets.of(node.location.begin) });
       }
