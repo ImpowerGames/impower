@@ -125,7 +125,7 @@ import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engin
 import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
-import { carriesStyleBends, StyleBends } from "./StyleBends";
+import { bendsOnly, carriesStyleBends, StyleBends } from "./StyleBends";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
@@ -1447,6 +1447,7 @@ export default class UIManager extends Manager {
     this._leaveCut = false;
     this._unfired?.drop();
     this._hold.release();
+    this.morphs?.open(false);
     for (const id of Object.keys(this._listeners)) {
       this.removeListeners(id);
     }
@@ -3430,6 +3431,17 @@ export default class UIManager extends Manager {
     return Math.max(now, view.performance.now());
   }
 
+  protected _inFrame = false;
+
+  protected inFrame(run: () => void) {
+    this._inFrame = true;
+    try {
+      run();
+    } finally {
+      this._inFrame = false;
+    }
+  }
+
   protected commitWhenDue(pending: PendingBatch) {
     const overlay = this.app.overlay as OverlayWithBatch | undefined;
     if (overlay?.__sdBatch !== pending || this._heldAt != null || pending.drawing || pending.leaving) {
@@ -3438,7 +3450,7 @@ export default class UIManager extends Manager {
     const view = overlay.ownerDocument.defaultView;
     const now = this.documentNow();
     if (view?.requestAnimationFrame && now < this.dueAt(pending, now)) {
-      view.requestAnimationFrame(() => pending.owner.commitWhenDue(pending));
+      view.requestAnimationFrame(() => pending.owner.inFrame(() => pending.owner.commitWhenDue(pending)));
       return;
     }
     this.flushPendingBatch();
@@ -3575,7 +3587,9 @@ export default class UIManager extends Manager {
   protected measureLayouts(params: BatchElementsParams, ops: IMessage[]) {
     const overlay = this.app.overlay;
     if (!overlay || params.time == null || params.settled) {
-      this._layoutMotion.settle();
+      if (params.settled || !bendsOnly(ops)) {
+        this._layoutMotion.settle();
+      }
       return undefined;
     }
     let written: string[] | undefined;
@@ -3736,6 +3750,7 @@ export default class UIManager extends Manager {
     const gated = !before;
     if (gated) {
       this._hold.gate();
+      this.morphs?.gate();
     }
     let moves = false;
     this._applying += 1;
@@ -3781,6 +3796,7 @@ export default class UIManager extends Manager {
       if (settled()) {
         this._batchMarks.fired(params);
         this._hold.open();
+        this.morphs?.open(this._inFrame);
       }
     };
     const unfired = { fire, drop };
@@ -3805,7 +3821,7 @@ export default class UIManager extends Manager {
         view.requestAnimationFrame(frame);
         return;
       }
-      fireThenDrain();
+      this.inFrame(fireThenDrain);
     };
     timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
     view.requestAnimationFrame(frame);

@@ -42,7 +42,6 @@ export interface StyleBendsHost {
 interface Bend {
   id: number;
   choices: StylePictureChoice[];
-  hides?: true;
 }
 
 interface Parked extends Bend {
@@ -64,9 +63,6 @@ const startNamed = (choice: StylePictureChoice, picture: string | undefined): St
 const writeOf = (choice: StylePictureChoice, picture: string, from: string | undefined): StylePictureWrite | undefined =>
   choice.writes.find((write) => write.picture === picture && write.from === from);
 
-const imagesIn = (holder: Element): string[] =>
-  Array.from(holder.querySelectorAll(":scope > .image > .instance"), (el) => el.getAttribute("image") ?? "");
-
 const hiddenWithin = (el: Element | null, root: Element, view: Window): boolean => {
   for (let at: Element | null = el; at; at = at.parentElement) {
     if (view.getComputedStyle(at).display === "none") {
@@ -85,6 +81,17 @@ export const carriesStyleBends = (ops: readonly IMessage[]): boolean =>
     return StyleBendsMessage.type.isRequest(request) || (PresenceElementsMessage.type.isRequest(request) && request.params.bend !== undefined);
   });
 
+export const bendsOnly = (ops: readonly IMessage[]): boolean =>
+  ops.length > 0 &&
+  ops.every((op) => {
+    const request = requestOf(op);
+    return (
+      StyleBendsMessage.type.isRequest(request) ||
+      PresenceElementsMessage.type.isRequest(request) ||
+      (WriteImageMessage.type.isRequest(request) && request.params.bends === true)
+    );
+  });
+
 export class StyleBends implements PresenceTurns {
   protected _due: Due[] = [];
 
@@ -93,8 +100,6 @@ export class StyleBends implements PresenceTurns {
   protected _initial = new Map<Element, string>();
 
   protected _shown = new Map<Element, string>();
-
-  protected _departed = new WeakMap<Element, string>();
 
   constructor(protected readonly _host: StyleBendsHost) {}
 
@@ -125,7 +130,7 @@ export class StyleBends implements PresenceTurns {
         this.park(element, { id: bend.bend, choices: [choice], arrival: effect.arrival });
       }
     }
-    const bent = this.expect({ id: bend.bend, choices: now, ...(effects.some(({ presence }) => presence === "hide") ? { hides: true } : {}) });
+    const bent = this.expect({ id: bend.bend, choices: now });
     const played = play();
     this.runNow();
     const [begun] = await Promise.all([played, bent]);
@@ -184,7 +189,7 @@ export class StyleBends implements PresenceTurns {
             continue;
           }
           const start = startNamed(choice, starts.get(choice.element));
-          const write = writeOf(choice, pictureNamed(view, twin), start?.picture ?? this.departedFrom(this._host.holder(choice.element)));
+          const write = writeOf(choice, pictureNamed(view, twin), start?.picture);
           for (const each of [start, write]) {
             if (each) {
               found.push({ write: { target: choice.target, elements: [choice.element], instructions: each.instructions }, later: later(choice) });
@@ -286,7 +291,8 @@ export class StyleBends implements PresenceTurns {
       if (around?.effect.arrival != null) {
         later.add(choice.element);
       }
-      if (holder && around?.twin.getAttribute(PRESENCE_ATTRIBUTE) === "initial") {
+      const mark = around?.twin.getAttribute(PRESENCE_ATTRIBUTE);
+      if (holder && around?.effect.presence === "show" && (mark === "initial" || (mark === "hide" && around.effect.returns))) {
         starts.set(choice.element, pictureNamed(view, holder));
       }
     }
@@ -344,7 +350,7 @@ export class StyleBends implements PresenceTurns {
     if (start) {
       ends.push(this.draw(choice, start, holder));
     }
-    const from = start?.picture ?? this.departedFrom(holder);
+    const from = start?.picture;
     const sampled = this._host.sample(holder);
     const picture = holder.closest(`[${PRESENCE_ATTRIBUTE}="show"]`) ? sampled : (this._shown.get(holder) ?? sampled);
     this._shown.delete(holder);
@@ -355,11 +361,6 @@ export class StyleBends implements PresenceTurns {
       if (!write.instant) {
         moved.push(choice.element);
       }
-    }
-    if (!bend.hides) {
-      this._departed.delete(holder);
-    } else if (plays) {
-      this._departed.set(holder, picture);
     }
     this._host.report({
       element: choice.element,
@@ -373,11 +374,6 @@ export class StyleBends implements PresenceTurns {
   protected draw(choice: StylePictureChoice, write: StylePictureWrite, holder: HTMLElement): Promise<void> {
     this._host.show(holder);
     return this._host.write(choice.target, write.instructions, [choice.element]);
-  }
-
-  protected departedFrom(holder: Element | undefined): string | undefined {
-    const picture = holder && this._departed.get(holder);
-    return picture !== undefined && imagesIn(holder!).at(-1) === picture ? picture : undefined;
   }
 
   protected parkedAt(element: Element, arrival: number): Parked[] {

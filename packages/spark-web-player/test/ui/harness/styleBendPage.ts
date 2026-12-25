@@ -25,7 +25,12 @@ let booted: BootedPlayer;
 
 const files = new Map<string, string>();
 
-const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+const frame = () =>
+  new Promise<void>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => resolve();
+    requestAnimationFrame(() => port2.postMessage(null));
+  });
 
 const coordinator = () => booted.game?._coordinator;
 
@@ -43,7 +48,12 @@ const naturalOf = (text: string) => {
   return { width: Number(root.getAttribute("width")), height: Number(root.getAttribute("height")) };
 };
 
-const requests: string[] = [];
+interface Sent {
+  method?: string;
+  params?: { target?: string; messages?: Sent[] };
+}
+
+const requests: Sent[] = [];
 
 async function boot(source: string, css: string, pictures: PictureFile[], load?: string) {
   const replaces = load !== undefined ? booted : undefined;
@@ -63,10 +73,8 @@ async function boot(source: string, css: string, pictures: PictureFile[], load?:
     (game) => {
       const connect = game.connect.bind(game);
       game.connect = (to: (message: unknown) => void, ...rest: unknown[]) =>
-        connect((message: { method?: string; params?: { messages?: { method: string }[] } }) => {
-          for (const each of message.params?.messages ?? [message]) {
-            requests.push(each.method ?? "");
-          }
+        connect((message: Sent) => {
+          requests.push(...(message.params?.messages ?? [message]));
           to(message);
         }, ...rest);
       const overlay = document.getElementById("game-ui") as HTMLElement;
@@ -90,6 +98,22 @@ async function boot(source: string, css: string, pictures: PictureFile[], load?:
     },
     replaces,
   );
+  tick(booted.ui);
+}
+
+let ticking: { ui: BootedPlayer["ui"] } | undefined;
+
+function tick(ui: BootedPlayer["ui"]) {
+  const own = { ui };
+  ticking = own;
+  ui.onStart();
+  const update = () => {
+    if (ticking === own) {
+      ui.onUpdate({ elapsedTime: performance.now() / 1000 });
+      requestAnimationFrame(update);
+    }
+  };
+  requestAnimationFrame(update);
 }
 
 const canvas = document.createElement("canvas");
@@ -133,7 +157,7 @@ const sampleOf = (box: HTMLElement, sized: HTMLElement, at: number): BendSample 
   shown: box.style.display === "none" ? "" : (spanOf(box)?.getAttribute("image") ?? ""),
   wide: wideness(box),
   presence: box.closest("[data-presence]")?.getAttribute("data-presence") ?? null,
-  opacity: Number(getComputedStyle(box).opacity),
+  opacity: Number(getComputedStyle(sized).opacity),
   letters: visibleLetters(),
   leaving: box.closest("[data-leaving]") != null,
 });
@@ -201,6 +225,7 @@ async function preview(line: number) {
 }
 
 (window as unknown as { styleBendProbe: unknown }).styleBendProbe = {
+  booted: () => booted,
   boot,
   rest,
   click,
@@ -211,6 +236,7 @@ async function preview(line: number) {
   save,
   stepBack,
   preview,
-  sent: () => [...requests],
+  sent: () => requests.map(({ method }) => method ?? ""),
+  written: (target: string) => requests.filter(({ method, params }) => method === "ui/write-image" && params?.target === target),
   letGo: () => letPageGo(booted),
 };

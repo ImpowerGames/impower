@@ -9,14 +9,27 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { BendSample, PictureFile } from "./harness/styleBendPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
-const shape = (name: string, from: number, to: number, first = false) =>
-  `<g data-name="shape.${name}${first ? " default" : ""}"><path data-name="shape" d="M${from},0 L${to},0 L${to},100 L${from},100Z" fill="#204060"/></g>`;
+const SHAPES = { speech: 100, action: 40, small: 10 };
+
+type Shape = keyof typeof SHAPES;
+
+const picture = (shape: Shape) => `ui_box:shape.${shape}`;
+
+const drawing = (inside: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${inside}</svg>`;
 
 const PICTURES: PictureFile[] = [
   {
     name: "ui_box",
-    data: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${shape("speech", 0, 100, true)}${shape("action", 30, 70)}${shape("small", 45, 55)}</svg>`,
+    data: drawing(
+      Object.entries(SHAPES)
+        .map(([name, wide], i) => {
+          const from = (100 - wide) / 2;
+          return `<g data-name="shape.${name}${i === 0 ? " default" : ""}"><path data-name="shape" d="M${from},0 L${100 - from},0 L${100 - from},100 L${from},100Z" fill="#204060"/></g>`;
+        })
+        .join(""),
+    ),
   },
+  { name: "bunny", data: drawing(`<rect width="100" height="100" fill="#fff"/>`) },
 ];
 
 const MORPH = (seconds: number) => `define morph.box_shape {
@@ -29,7 +42,7 @@ const MORPH = (seconds: number) => `define morph.box_shape {
 }
 `;
 
-const FRAME = (box: string, bend = 0.3) => `define config.ui {
+const FRAME = (box: string, bend = 0.3, frame = "") => `define config.ui {
   layouts_initial = { "textbox" }
 }
 
@@ -55,6 +68,7 @@ define style.frame {
   height = "100px"
   width = "40em"
   transition = "layout 0.2s"
+  ${frame}
   (@showing(action)) { width = "30em" }
 }
 
@@ -70,14 +84,111 @@ define style.box {
 ${MORPH(bend)}
 `;
 
-const CHOICE = `image = "ui_box:shape.speech"
-  (@showing(action)) { image = "ui_box:shape.action" }`;
+const CHOICE = `image = "${picture("speech")}"
+  (@showing(action)) { image = "${picture("action")}" }`;
 
 const LINES = `scene start
   SAM: Hello there.
   They leave.
   SAM: Back again.
   They go.
+end
+`;
+
+const FADES = `opacity = 1
+  transition = "opacity 0.3s linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }`;
+
+const FOLDS = `(@initial) { image = "${picture("small")}" }
+  (@hide) { image = "${picture("small")}" }`;
+
+const GUEST = (...lines: string[]) => `define config.ui {
+  layouts_initial = { "main", "stage" }
+}
+
+layout main {
+  dialogue #clear { text }
+}
+
+layout stage {
+  guest {
+    image
+    box { image }
+  }
+}
+
+define style.guest {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "100px"
+  height = "100px"
+  ${FADES}
+}
+
+define style.box {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "100px"
+  height = "100px"
+  image = "${picture("action")}"
+  ${FOLDS}
+}
+
+${MORPH(0.3)}
+
+scene start
+  Hello there.
+  ${lines.join("\n  ")}
+end
+`;
+
+const PAGES = (box: string) => `define config.ui {
+  layouts_initial = { "main" }
+}
+
+layout main {
+  dialogue #clear { text }
+}
+
+screen menu {
+  board {
+    slot
+  }
+}
+
+layout pages in menu {
+  page { box { image } }
+}
+
+layout settings in menu {
+  page { box { image } }
+}
+
+define style.page {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "100px"
+  height = "100px"
+  ${FADES}
+}
+
+define style.box {
+  width = "100px"
+  height = "100px"
+  image = "${picture("speech")}"
+  (@showing(settings)) { image = "${picture("action")}" }
+  ${box}
+}
+
+${MORPH(0.2)}
+
+scene start
+  [[open menu to pages]] Hello there.
+  [[open menu to settings]] Next.
 end
 `;
 
@@ -106,17 +217,20 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
-type Probe = Record<string, (...args: unknown[]) => unknown>;
+type Probe = (name: string, ...args: unknown[]) => Promise<any>;
 
-async function played(source: string, work: (probe: (name: string, ...args: unknown[]) => Promise<any>, page: Page) => Promise<void>) {
+async function played(source: string, work: (probe: Probe, page: Page) => Promise<void>) {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   try {
     const page = await context.newPage();
     page.on("pageerror", (error) => console.error(error.message));
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     await page.waitForFunction(() => "styleBendProbe" in window);
-    const probe = (name: string, ...args: unknown[]) =>
-      page.evaluate(([name, args]) => (window as unknown as { styleBendProbe: Probe }).styleBendProbe[name as string]!(...(args as unknown[])), [name, args] as const);
+    const probe: Probe = (name, ...args) =>
+      page.evaluate(
+        ([name, args]) => (window as unknown as { styleBendProbe: Record<string, (...args: unknown[]) => unknown> }).styleBendProbe[name as string]!(...(args as unknown[])),
+        [name, args] as const,
+      );
     await probe("boot", source, css, PICTURES);
     await work(probe, page);
   } finally {
@@ -126,25 +240,213 @@ async function played(source: string, work: (probe: (name: string, ...args: unkn
 
 const told = (frames: BendSample[][]) =>
   frames
-    .map((boxes, i) => `${i}: ${boxes.map((s) => `${s.at} ms w=${s.width} ${s.shown} wide=${s.wide} ${s.presence} letters=${s.letters}${s.leaving ? " leaving" : ""}`).join(" | ")}`)
+    .map((boxes, i) =>
+      [
+        `${i}:`,
+        boxes
+          .map((s) => `${s.at} ms w=${s.width} ${s.shown} wide=${s.wide} ${s.presence} o=${s.opacity.toFixed(2)} letters=${s.letters}${s.leaving ? " leaving" : ""}`)
+          .join(" | "),
+      ].join(" "),
+    )
     .join("\n");
 
-const firstWhere = (frames: BendSample[][], test: (sample: BendSample) => boolean) => frames.findIndex(([sample]) => sample !== undefined && test(sample));
+const firstWhere = (frames: BendSample[][], test: (sample: BendSample) => boolean) =>
+  frames.findIndex(([sample]) => sample !== undefined && test(sample));
+
+const reads = (sample: BendSample | undefined, shape: Shape) =>
+  sample?.shown === picture(shape) && Math.abs(sample.wide - SHAPES[shape]) < 1;
+
+const widths = (frames: BendSample[][]) => new Set(frames.map(([sample]) => sample!.width)).size;
+
+const copies = (frames: BendSample[][], leaving: boolean) => frames.flatMap((boxes) => boxes.filter((sample) => sample.leaving === leaving));
+
+async function expectEnds(probe: Probe, frames: BendSample[][], shape: Shape) {
+  const boxes = frames.at(-1)!;
+  expect(boxes, told(frames)).toHaveLength(1);
+  expect(reads(boxes[0], shape), told(frames)).toBe(true);
+  expect(await probe("recordOf", ".box")).toEqual([picture(shape)]);
+}
+
+function expectBendsWithSize(frames: BendSample[][]) {
+  const [before] = frames[0]!;
+  const sized = firstWhere(frames, (s) => Math.abs(s.width - before!.width) > 0.05);
+  const bent = firstWhere(frames, (s) => Math.abs(s.wide - before!.wide) > 0.05);
+  expect(sized, told(frames)).toBeGreaterThan(0);
+  expect(bent, told(frames)).toBe(sized);
+  expect(widths(frames), told(frames)).toBeGreaterThan(5);
+}
 
 describe("in Chromium, a box's picture bends with the frame that holds it (I-3800)", () => {
-  test("starts to bend in the first frame the frame's width changes", async () => {
+  test("starts to bend in the first frame the frame's width changes, on the first line that changes it and on the next", async () => {
     await played(`${FRAME(CHOICE)}${LINES}`, async (probe) => {
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 900);
-      const [before] = frames[0]!;
-      expect(before, told(frames)).toMatchObject({ shown: "ui_box:shape.speech", wide: 100 });
-      const sized = firstWhere(frames, (s) => Math.abs(s.width - before!.width) > 0.05);
-      const bent = firstWhere(frames, (s) => Math.abs(s.wide - before!.wide) > 0.05);
-      expect(sized, told(frames)).toBeGreaterThan(0);
-      expect(bent, told(frames)).toBe(sized);
-      expect(frames.at(-1)![0]!.shown, told(frames)).toBe("ui_box:shape.action");
-      expect(Math.round(frames.at(-1)![0]!.wide), told(frames)).toBe(40);
+      expect(reads(frames[0]![0], "speech"), told(frames)).toBe(true);
+      expectBendsWithSize(frames);
+      await expectEnds(probe, frames, "action");
       expect(await probe("sent")).not.toContain("ui/style-images");
-      expect(await probe("recordOf", ".box")).toEqual(["ui_box:shape.action"]);
+      const back: BendSample[][] = await probe("advance", ".box", ".frame", 900);
+      expectBendsWithSize(back);
+      await expectEnds(probe, back, "speech");
+    });
+  }, 60_000);
+
+  test.each([
+    ["an `override` of the box's style", `${FRAME(`image = "${picture("speech")}"`)}override style.box {\n  (@showing(action)) { image = "${picture("action")}" }\n}\n\n`],
+    ["a `replace` of a built-in layout", FRAME(CHOICE).replace("layout action in", "replace layout action in")],
+  ])("%s chooses the same picture ahead of the page as on it", async (_, source) => {
+    await played(`${source}${LINES}`, async (probe) => {
+      const frames: BendSample[][] = await probe("advance", ".box", ".frame", 900);
+      expectBendsWithSize(frames);
+      await expectEnds(probe, frames, "action");
+      expect(await probe("written", "box")).toEqual([]);
+    });
+  }, 60_000);
+});
+
+describe("in Chromium, a picture under `@initial` or `@hide` bends from the first frame of the arrival or departure (I-3800)", () => {
+  test.each([
+    ["at the start of its line", "[[show guest bunny]] Quietly."],
+    ["later in its line", "[[show guest bunny after 0.4s]] Quietly."],
+    ["after the line's words", "Quietly. [[show guest bunny]]"],
+  ])("an element shown %s", async (_, line) => {
+    await played(GUEST(line), async (probe) => {
+      const frames: BendSample[][] = await probe("advance", ".box", ".guest", 1500);
+      const seen = firstWhere(frames, (s) => s.presence === "show" && s.opacity > 0);
+      expect(seen, told(frames)).toBeGreaterThan(0);
+      const [first, second] = [frames[seen]![0]!, frames[seen + 1]![0]!];
+      expect(Math.abs(first.wide - SHAPES.small), told(frames)).toBeLessThan(1);
+      expect(second.wide, told(frames)).toBeGreaterThan(first.wide + 0.5);
+      await expectEnds(probe, frames, "action");
+      expect(await probe("sent")).not.toContain("ui/style-images");
+    });
+  }, 60_000);
+
+  test("an element a line hides, and one shown again while it leaves", async () => {
+    await played(GUEST("[[show guest bunny]] Quietly.", "[[hide guest]] <speed=0>Gone.", "[[show guest bunny]] Again."), async (probe) => {
+      await probe("advance", ".box", ".guest", 900);
+      const hidden: BendSample[][] = await probe("advance", ".box", ".guest", 150);
+      const [before] = hidden[0]!;
+      const faded = firstWhere(hidden, (s) => s.opacity < before!.opacity);
+      expect(faded, told(hidden)).toBeGreaterThan(0);
+      expect(firstWhere(hidden, (s) => s.wide < before!.wide - 0.5), told(hidden)).toBe(faded);
+      await probe("click");
+      const again: BendSample[][] = await probe("watch", ".box", ".guest", 900);
+      const shown = again.map(([sample]) => sample!).filter((s) => s.presence === "show");
+      expect(Math.abs(shown[0]!.wide - SHAPES.small), told(again)).toBeLessThan(1);
+      expect(shown.at(-1)!.wide, told(again)).toBeGreaterThan(SHAPES.small + 5);
+      await expectEnds(probe, again, "action");
+    });
+  }, 60_000);
+});
+
+describe("in Chromium, two copies of a box choose apart (I-3800)", () => {
+  test("the one that leaves keeps its picture", async () => {
+    await played(PAGES(""), async (probe) => {
+      const frames: BendSample[][] = await probe("advance", ".box", ".page", 700);
+      const gone = copies(frames, true);
+      expect(gone.length, told(frames)).toBeGreaterThan(5);
+      expect(gone.every((s) => reads(s, "speech")), told(frames)).toBe(true);
+      const come = copies(frames, false).filter((s) => s.presence === "show");
+      expect(come.length, told(frames)).toBeGreaterThan(5);
+      expect(come.every((s) => reads(s, "action")), told(frames)).toBe(true);
+      await expectEnds(probe, frames, "action");
+    });
+  }, 60_000);
+
+  test("the one that leaves bends to its `@hide` picture while the one that arrives bends from its `@initial` one", async () => {
+    await played(PAGES(FOLDS), async (probe) => {
+      const frames: BendSample[][] = await probe("advance", ".box", ".page", 700);
+      const gone = copies(frames, true);
+      expect(gone[0]!.wide, told(frames)).toBeGreaterThan(80);
+      expect(reads(gone.at(-1), "small"), told(frames)).toBe(true);
+      const come = copies(frames, false).filter((s) => s.presence === "show");
+      expect(Math.abs(come[0]!.wide - SHAPES.small), told(frames)).toBeLessThan(1);
+      await expectEnds(probe, frames, "action");
+      expect(await probe("sent")).not.toContain("ui/style-images");
+    });
+  }, 60_000);
+});
+
+describe("in Chromium, whatever cuts a bend short ends on the picture the styles name (I-3800)", () => {
+  const SLOW = `${FRAME(CHOICE, 1)}${LINES}`;
+
+  async function midway(probe: Probe) {
+    const frames: BendSample[][] = await probe("advance", ".box", ".frame", 300);
+    const { wide } = frames.at(-1)![0]!;
+    expect(wide > 45 && wide < 98, told(frames)).toBe(true);
+  }
+
+  test("a click during it", async () => {
+    await played(SLOW, async (probe) => {
+      await midway(probe);
+      await probe("click");
+      const clicked: BendSample[][] = await probe("watch", ".box", ".frame", 200);
+      expect(clicked.slice(2).every(([s]) => reads(s, "action")), told(clicked)).toBe(true);
+      await expectEnds(probe, clicked, "action");
+    });
+  }, 60_000);
+
+  test("a line that replaces it", async () => {
+    await played(SLOW, async (probe) => {
+      await midway(probe);
+      await probe("click");
+      await probe("watch", ".box", ".frame", 50);
+      await probe("click");
+      const replaced: BendSample[][] = await probe("watch", ".box", ".frame", 1500);
+      await expectEnds(probe, replaced, "speech");
+    });
+  }, 60_000);
+
+  test("a step back", async () => {
+    await played(SLOW, async (probe) => {
+      await midway(probe);
+      await probe("stepBack");
+      const back: BendSample[][] = await probe("watch", ".box", ".frame", 200);
+      expect(back.every(([s]) => reads(s, "speech")), told(back)).toBe(true);
+      await expectEnds(probe, back, "speech");
+    });
+  }, 60_000);
+
+  test("a save loaded into a game that takes the page over", async () => {
+    await played(SLOW, async (probe) => {
+      await midway(probe);
+      const save = await probe("save");
+      await probe("boot", SLOW, css, PICTURES, save);
+      const loaded: BendSample[][] = await probe("watch", ".box", ".frame", 400);
+      expect(loaded.slice(3).every(([s]) => reads(s, "action")), told(loaded)).toBe(true);
+      await expectEnds(probe, loaded, "action");
+    });
+  }, 60_000);
+});
+
+describe("in Chromium, a style that depends on what only the page knows ends on the picture it names (I-3800)", () => {
+  test("a line that reaches a hovered box", async () => {
+    const source = FRAME(`image = "${picture("speech")}"
+  pointer_events = "auto"
+  (@showing(action)) { image = "${picture("action")}" }
+  (@showing(action) @hovered) { image = "${picture("small")}" }`);
+    await played(`${source}${LINES}`, async (probe, page) => {
+      await page.mouse.move(20, 20);
+      const frames: BendSample[][] = await probe("advance", ".box", ".frame", 900);
+      expect(frames.every(([s]) => s!.shown !== picture("action")), told(frames)).toBe(true);
+      expect(widths(frames), told(frames)).toBeGreaterThan(5);
+      await expectEnds(probe, frames, "small");
+      await page.mouse.move(600, 400);
+      await expectEnds(probe, await probe("watch", ".box", ".frame", 900), "action");
+    });
+  }, 60_000);
+
+  test("a line that resizes the container a style asks about", async () => {
+    const source = FRAME(
+      `image = "${picture("speech")}"
+  (@container (max-width: 800px)) { image = "${picture("action")}" }`,
+      0.3,
+      `container_type = "inline-size"`,
+    );
+    await played(`${source}${LINES}`, async (probe) => {
+      const frames: BendSample[][] = await probe("advance", ".box", ".frame", 900);
+      expect(widths(frames), told(frames)).toBeGreaterThan(5);
+      await expectEnds(probe, frames, "action");
     });
   }, 60_000);
 });

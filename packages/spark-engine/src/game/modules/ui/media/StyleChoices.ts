@@ -32,13 +32,11 @@ export class StyleChoices {
   arrival(element: Element, returns: boolean): StylePictureChoice {
     const presence = this._images.presenceImages(element);
     const writes = this.next(element, presence.has("show") && !presence.has("initial"));
-    if (returns) {
-      return this.choice(element, [...writes, ...this.bent(element, this._images.stylePicturesOf(element, "hide"))]);
-    }
-    if (!presence.has("initial")) {
+    const block = returns ? "hide" : "initial";
+    if (!presence.has(block)) {
       return this.choice(element, writes);
     }
-    const starts = this._images.stylePicturesOf(element, presence.has("show") ? undefined : "initial");
+    const starts = this._images.stylePicturesOf(element, presence.has("show") ? undefined : block);
     const before = this._images.shownOn(element);
     return {
       ...this.choice(element, [...writes, ...this.bent(element, starts)]),

@@ -1452,11 +1452,27 @@ export class MorphPlayback {
     const unpainted = this.holdUnpainted();
     if (!unpainted && seconds === 0) return;
     this.render();
-    if (unpainted) {
-      this.holdWaiters();
-      for (const layer of this.layers) layer.paintedChanges();
-    }
+    if (unpainted) this.startUnpainted();
     this.wakeWaiters();
+  }
+
+  protected gated = false;
+
+  gate() {
+    this.gated = true;
+  }
+
+  open(advanced: boolean) {
+    this.gated = false;
+    if (!advanced || this.paused || !this.holdUnpainted()) return;
+    this.render();
+    this.startUnpainted();
+  }
+
+  protected startUnpainted() {
+    this.holdWaiters();
+    if (this.gated) return;
+    for (const layer of this.layers) layer.paintedChanges();
   }
 
   protected holdUnpainted(): boolean {

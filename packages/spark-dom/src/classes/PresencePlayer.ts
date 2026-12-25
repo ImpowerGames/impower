@@ -128,7 +128,7 @@ export default class PresencePlayer {
         .filter((animation) => !before.has(animation) && "animationName" in animation)
         .map((animation) => [animation, animation.currentTime] as const),
     );
-    if (mark === "initial") {
+    if (presence === "show") {
       this.turns?.before(element, arrival);
     }
     element.setAttribute(PRESENCE_ATTRIBUTE, presence);
