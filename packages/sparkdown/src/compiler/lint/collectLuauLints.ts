@@ -4,6 +4,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { readDocumentUnits } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { NameRange } from "./luauNames";
+import type { FieldKeysReader } from "./fieldKeyReads";
 import { getDocumentLintFacts, type DocumentLintFacts } from "./luauLintFacts";
 import {
   AlternatorArms,
@@ -106,13 +107,13 @@ function lintStatementExpressions(
 export function collectLuauLints(
   tree: Tree,
   read: (from: number, to: number) => string,
-  { luauFile = false, cache }: { luauFile?: boolean; cache?: LuauDocumentCache } = {},
+  { luauFile = false, cache, fieldKeys }: { luauFile?: boolean; cache?: LuauDocumentCache; fieldKeys?: FieldKeysReader } = {},
 ): LuauScriptLints {
   const docCache = cache ?? new LuauDocumentCache();
   const text = read(0, tree.length);
   const starts = docCache.lineIndex(text).starts;
   const units = readDocumentUnits(tree, text, luauFile, docCache);
-  const facts = getDocumentLintFacts(tree, text, starts, units, docCache);
+  const facts = getDocumentLintFacts(tree, text, starts, units, docCache, fieldKeys);
   const declaredLocals = new Set(facts.names.declarations.map((d) => d.local));
   const documentOffsets = new Offsets(starts, undefined);
   const run: ScriptLintRun = {

@@ -151,6 +151,7 @@ export interface MemoResolution {
   readonly autoGlobals: readonly string[];
   readonly declares: readonly string[];
   readonly localScopes: ReadonlyMap<string, boolean>;
+  readonly fieldWrites: readonly string[];
 }
 
 export class StatementMemoRetry extends Error {
