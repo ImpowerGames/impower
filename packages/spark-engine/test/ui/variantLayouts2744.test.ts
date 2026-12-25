@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
@@ -541,7 +542,7 @@ end
     h.messages.length = 0;
     ui.streams.show(true);
     await flushMicrotasks(40);
-    const roots = ui.collectNodes(mount.entries[0].group).map((el: any) => el.id);
+    const roots = collectNodes(mount.entries[0].group).map((el: any) => el.id);
     const visibility = wire(h.messages)
       .filter(
         (m: any) =>

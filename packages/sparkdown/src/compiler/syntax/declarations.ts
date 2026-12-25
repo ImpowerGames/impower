@@ -35,11 +35,8 @@ export const FLOWS = nodeNameSet(["Scene", "Branch"]);
 
 const STRUCTURE = nodeNameSet(["LuauEndKeyword", "Include", "FrontMatter"]);
 
-export function topLevelStatements(
-  nodes: readonly SyntaxNode[],
-  read: (from: number, to: number) => string,
-): Map<number, boolean> {
-  const found = new Map<number, boolean>();
+export function statementsOutsideFlows(nodes: readonly SyntaxNode[]): SyntaxNode[] {
+  const found: SyntaxNode[] = [];
   let depth = 0;
   for (const node of nodes) {
     if (FLOWS.has(node.name)) {
@@ -51,10 +48,17 @@ export function topLevelStatements(
       !STRUCTURE.has(node.name) &&
       !node.name.endsWith("Comment")
     ) {
-      found.set(node.from, declares(node, read));
+      found.push(node);
     }
   }
   return found;
+}
+
+export function topLevelStatements(
+  nodes: readonly SyntaxNode[],
+  read: (from: number, to: number) => string,
+): Map<number, boolean> {
+  return new Map(statementsOutsideFlows(nodes).map((node) => [node.from, declares(node, read)]));
 }
 
 export function insideFlow(topLevelNode: SyntaxNode): boolean {
@@ -184,6 +188,18 @@ export const statementsOf = (content: SyntaxNode): SyntaxNode[] => {
     }
   }
   return statements;
+};
+
+export const unmarkedStatements = (node: SyntaxNode): SyntaxNode[] => {
+  if (EXPLICIT.has(node.name)) {
+    const content = childEndingWith(node, "_content");
+    return content ? statementsOf(content).flatMap(unmarkedStatements) : [];
+  }
+  if (node.name === "LuauFunctionAttributes") {
+    const definition = findWithin(node, "LuauFunctionDefinition");
+    return definition ? [definition] : [];
+  }
+  return [node];
 };
 
 const isTrivia = (node: SyntaxNode): boolean =>

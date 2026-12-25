@@ -50,12 +50,10 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   BodyNode,
-  ComponentNode,
   ElementNode,
   ForNode,
   IfNode,
   MatchNode,
-  SlotNode,
   LayoutNode,
   StreamNode,
   TextEffect,
@@ -66,8 +64,6 @@ import {
   clearMarkOf,
   findTemplate,
   fromWord,
-  isCast,
-  isStream,
   type StreamSettings,
   layoutCasts,
   layoutStreamCallers,
@@ -83,7 +79,7 @@ import {
   limitsLine,
   showsLine,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { bindCallerParams, componentBody, foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
+import { componentBody, foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Ending as StoryEnding,
 } from "@impower/sparkdown/src/vm";
@@ -163,31 +159,33 @@ import { openedName, opensInside } from "../utils/openPath";
 import { leafOf, samePath } from "../navigation/layoutPaths";
 import { layoutTreeOf } from "../navigation/layoutTree";
 import { autoNames, openLayoutsAfter, openNames, screensClosedAfter } from "../navigation/openLayouts";
-import { LiveClears, refillCast, type CastMarks, type PlaceLink } from "../utils/liveClears";
+import { LiveClears, refillCast, type CastMarks } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { Presented, PresentedText } from "../types/Presented";
 import type { ShownValues, StandingScreen } from "../types/StandingScreen";
 import { placeWritten, type PlayedTimes } from "../utils/heldStart";
 import { nextPictureView, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
+import { sameClasses } from "../utils/parseRichText";
+import { LayoutCatalog, MANAGED_LAYOUTS, type NamesRead } from "../inspect/LayoutCatalog";
+import { ElementTree, isWithin } from "../tree/ElementTree";
+import { ControlFlow } from "../reactive/ControlFlow";
+import { PropResolver } from "../reactive/PropResolver";
 import {
-  isPlainRichText,
-  sameClasses,
-  type RichTextSegment,
-} from "../utils/parseRichText";
-import { callBase, LayoutCatalog, MANAGED_LAYOUTS, type NamesRead } from "../inspect/LayoutCatalog";
-import { ElementTree } from "../tree/ElementTree";
-import { isTruthy, PropResolver } from "../reactive/PropResolver";
-import { RegionLifetimes, type LivedRegion } from "../reactive/RegionLifetimes";
-import { SparkleDomRenderer, type ElementScope, type EntryLabels } from "../reactive/SparkleDomRenderer";
-import {
-  depsOf,
-  isStoryRef,
-  noDeps,
-  refKey,
-  sameResult,
-  type ReactiveDeps,
-  type ReactiveEnv,
-} from "../reactive/storyValues";
+  anchorFor,
+  collectNodes,
+  liveSlotOf,
+  makeScope,
+  type CastEntryView,
+  type MountedCast,
+  type MountedStream,
+  type ReactiveScope,
+  type SlotMap,
+  type SlotRegion,
+  type StreamEntryView,
+} from "../reactive/reactiveRegions";
+import { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
+import { SparkleDomRenderer } from "../reactive/SparkleDomRenderer";
+import type { ReactiveEnv } from "../reactive/storyValues";
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver, type ImagePick } from "../media/PictureResolver";
@@ -284,7 +282,6 @@ import { SpeechMessage, type SpeechMessageMap } from "./messages/SpeechMessage";
 const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
   a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
 
-
 const presenceAttributes = (mark: Record<string, string | null>) =>
   Object.keys(mark).length > 0 ? { attributes: mark } : {};
 
@@ -324,68 +321,6 @@ const PAGE_COLUMN = "textstreamcolumn";
 
 const PAGE_SCROLLER = "textstream";
 
-type ReactiveItem = { el: Element } | { region: ReactiveRegion };
-type ReactiveGroup = ReactiveItem[];
-
-interface CondRegion extends LivedRegion<Element> {
-  kind: "cond";
-  node: IfNode | MatchNode;
-  active: number;
-  scope: ReactiveScope;
-  deps: ReactiveDeps;
-  siblings: ReactiveGroup;
-  content: ReactiveGroup;
-  owner?: ReactiveRegion;
-}
-
-interface ForIteration {
-  key: unknown;
-  scope: ReactiveScope;
-  content: ReactiveGroup;
-}
-
-interface ForRegion extends LivedRegion<Element> {
-  kind: "for";
-  node: ForNode;
-  iterations: ForIteration[];
-  siblings: ReactiveGroup;
-  elseScope?: ReactiveScope;
-  elseContent?: ReactiveGroup;
-  slots?: SlotMap;
-  base?: string;
-  place?: PlaceLink;
-  labels?: EntryLabels;
-  owner?: ReactiveRegion;
-}
-
-interface ComponentRegion extends LivedRegion<Element> {
-  kind: "component";
-  node: ElementNode;
-  comp: ComponentNode;
-  scope: ReactiveScope;
-  content: ReactiveGroup;
-  siblings: ReactiveGroup;
-  owner?: ReactiveRegion;
-}
-
-interface SlotRegion extends LivedRegion<Element> {
-  kind: "slot";
-  content: ReactiveGroup;
-  siblings: ReactiveGroup;
-  owner?: ReactiveRegion;
-}
-
-type ReactiveRegion = CondRegion | ForRegion | ComponentRegion | SlotRegion;
-
-type SlotMap = Map<
-  string,
-  {
-    children: BodyNode[];
-    scope: ReactiveScope;
-    host?: (region: SlotRegion) => void;
-  }
->;
-
 interface ScreenFrame {
   element: Element;
   scope: ReactiveScope;
@@ -393,52 +328,7 @@ interface ScreenFrame {
   fallback?: SlotRegion;
 }
 
-interface ReactiveScope extends ElementScope {
-  regions: ReactiveRegion[];
-  streams: MountedStream[];
-  casts: MountedCast[];
-  swept?: number;
-  slots?: SlotMap;
-  base?: string;
-  place?: PlaceLink;
-}
-
-const isLive = (region: ReactiveRegion): boolean => !region.ended;
-
-const keepOnly = <T>(items: T[], keeps: (item: T) => boolean): void => {
-  const kept = items.filter(keeps);
-  if (kept.length < items.length) {
-    items.splice(0, items.length, ...kept);
-  }
-};
-
-type ScopeContext = Pick<ReactiveScope, "slots" | "base" | "place" | "labels">;
-
 const AVATAR_ELEMENT = "avatar";
-
-interface StreamEntryView {
-  group: ReactiveGroup;
-  scope: ReactiveScope;
-  reserved?: boolean;
-  carried?: boolean;
-  repeated?: boolean;
-  avatar?: string;
-}
-
-interface CastEntryView {
-  group: ReactiveGroup;
-  scope: ReactiveScope;
-  written: Map<string, string>;
-  marks: string;
-}
-
-interface MountedCast {
-  key: string;
-  element: Element;
-  node: StreamNode;
-  scope: ReactiveScope;
-  views: Map<number, CastEntryView>;
-}
 
 interface CastWrite {
   key: string;
@@ -452,21 +342,6 @@ interface CastWrite {
   exits?: boolean;
   shown?: number;
 }
-
-interface MountedStream {
-  at: StreamAt;
-  key: string;
-  element: Element;
-  node: StreamNode;
-  scope: ReactiveScope;
-  entries: StreamEntryView[];
-  rendered: string[];
-  latest?: StreamEntryView;
-  bottom: boolean;
-  awaitingLeave?: boolean;
-  growing?: { index: number; shown: StreamEntry; reused: boolean };
-}
-
 
 const CUTSCENE_MUSIC_FADE = 0.5;
 
@@ -525,15 +400,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _reactive = false;
 
-  protected _refreshAll = false;
-
-  protected _departures = 0;
-
-  protected readonly _departed = new WeakSet<Element>();
-
   protected _displayTargetsChanged = false;
-
-  protected _refreshing = false;
 
   protected _tree?: UITree;
 
@@ -587,11 +454,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected readonly props = new PropResolver(this.bindings);
 
+  protected readonly flow = new ControlFlow(this.bindings, this.props);
+
   protected readonly dom = new SparkleDomRenderer<ReactiveScope>(this.bindings, this.props, {
     createElement: (parent, state, before) => this.createElement(parent, state, before),
     updateElement: (element, state) => this.updateElement(element, state),
     createImage: (parent, images, property) => this.createImage(parent, images, property),
-    mountChildren: (parent, children, scope) => this.mountChildren(parent, children, scope, null),
+    mountChildren: (parent, children, scope) => this.reconciler.mountChildren(parent, children, scope, null),
     listen: (element, event, respond) => this.listen(element, event as keyof EventMap, respond),
     created: (element, node, scope, { labels, style, attributes }) => {
       this.elementTree.limit(element, labels);
@@ -600,8 +469,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     },
     mounted: (element, node, scope) => this.elementTree.notePath(element, node, scope.base),
   });
-
-  protected readonly regions = new RegionLifetimes<Element, ReactiveRegion>((region) => this.releaseRegion(region));
 
   readonly catalog = new LayoutCatalog({
     sparkle: () => this._game.program?.sparkle,
@@ -621,7 +488,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onStart(): void {
-    this._refreshAll = true;
+    this.reconciler.refreshAllNext();
     this.page.started();
     this.casts.forget();
     this.casts.started();
@@ -698,7 +565,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._mountedScreens = new Map();
     return () => {
       for (const { element } of [...this._mountedLayouts.values(), ...this._mountedScreens.values()]) {
-        this.endRegionsWithin(element);
+        this.reconciler.endRegionsWithin(element);
       }
       this._mountedLayouts = layouts;
       this._mountedScreens = screens;
@@ -1280,7 +1147,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const themeVariables = this.pictures.themeVariables();
     this.loadTheme(themeVariables);
     if (this._root) {
-      this.endRegionsWithin(this._root);
+      this.reconciler.endRegionsWithin(this._root);
     }
     this._root = undefined;
     this.page.forget();
@@ -1448,10 +1315,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     sparing: (spares, read) => this.bindings.sparing(spares, read),
     tracked: (read) => this.bindings.tracked(read),
     vm: () => this.bindings,
-    bindParams: (component, call, caller, env) => this.applyComponentParams(component, call, caller, env),
-    selectBranch: (node, env) => this.selectBranch(node, env),
-    forEntries: (node, env) => this.forEntries(node, env),
-    bindLoop: (node, env, key, value) => this.bindLoopVars(node.bindings, env, key, value),
+    bindParams: (component, call, caller, env) => this.flow.applyComponentParams(component, call, caller, env),
+    selectBranch: (node, env) => this.flow.selectBranch(node, env),
+    forEntries: (node, env) => this.flow.forEntries(node, env),
+    bindLoop: (node, env, key, value) => this.flow.bindLoopVars(node.bindings, env, key, value),
     holdEntries: (entries) => this.bindings.refs.hold(entries.flat()),
     releaseEnv: (env) => this.bindings.refs.releaseScope(env),
     updateClears: (line, changed) => this.clears.update(line, changed),
@@ -1462,7 +1329,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   readonly clears: LiveClears = new LiveClears({
     game: () => this._game,
     state: () => this._state,
-    forEntries: (node, env) => this.forEntries(node, env),
+    forEntries: (node, env) => this.flow.forEntries(node, env),
     catalog: () => this.catalog,
     scopes: () => this.scopes,
     resolve: (prop, env) => this.bindings.passingNil(() => this.props.resolveProp(prop, env)),
@@ -1540,7 +1407,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return true;
     }
     const previewing = this.context?.system?.previewing;
-    if (this._refreshAll || (previewing != null && previewing !== false)) {
+    if (this.reconciler.refreshesAll || (previewing != null && previewing !== false)) {
       return true;
     }
     const changes = this.bindings.takeChanges();
@@ -1624,7 +1491,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       delete this._state.lineText;
     }
   }
-
 
   protected readonly stateStore = new UIStateStore();
 
@@ -1731,7 +1597,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     awaitsEntry: (element) => this._awaitingEntry.has(element),
     updateElement: (element, state) => this.updateElement(element, state),
     destroyElement: (element, retired) => this.destroyElement(element, retired),
-    endRegionsWithin: (element) => this.endRegionsWithin(element),
+    endRegionsWithin: (element) => this.reconciler.endRegionsWithin(element),
     releaseRetiredLayout: (pin) => this._game.module.assets?.releaseRetiredLayout(pin),
     rewrite: (kind, element) =>
       void (kind === "text"
@@ -1741,6 +1607,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     emitSettled: (request) => this.emitSettled(request),
     settled: (method, answer) => this.settled(method, answer),
   });
+
+  protected readonly reconciler: ReactiveTreeReconciler = new ReactiveTreeReconciler(
+    this.bindings,
+    this.props,
+    this.flow,
+    this.dom,
+    this.timeline,
+    this.elementTree,
+    {
+      program: () => this._game.program,
+      nodePath: (node) => this.catalog.nodePath(node),
+      loopPasses: (node, env, entries) => this.clears.loopPasses(node, env, entries),
+      slotPlace: (outer, within) => this.clears.slotPlace(outer, within),
+      mountStream: (parent, node, scope, before) => this.mountStream(parent, node, scope, before),
+      mountCast: (parent, node, scope, before) => this.mountCast(parent, node, scope, before),
+      updateElement: (element, state) => this.updateElement(element, state),
+      moveElement: (element, before) => this.moveElement(element, before),
+      destroyElement: (element) => this.destroyElement(element),
+      rewriteCast: (cast, id, view) => this.casts.rewrite(cast, id, view),
+      rewriteRemounted: (roots) => this.rewriteRemounted(roots),
+    },
+  );
 
   stylePictures(): StylePictureChange[] {
     return this.styleImages.stylePictures();
@@ -1778,7 +1666,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!this._state.image && !this._state.styleImage && !this._state.styleImageNames) {
       return [];
     }
-    const within = (element: Element) => this.isWithin(element, root);
+    const within = (element: Element) => isWithin(element, root);
     this.styleImages.recordNamedStyleImages();
     return [
       ...Object.keys(this._state.image ?? {}).map((target) => this.image.restore(target, within)),
@@ -2094,11 +1982,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     collect(element);
-    this._departures += 1;
-    for (const el of destroyed) {
-      this._departed.add(el);
-      this.regions.ownerGone(el);
-    }
+    this.reconciler.elementsGone(destroyed);
     this.timeline.dropExits((el) => destroyed.has(el));
     for (const { event, id } of this.elementTree.dropListeners(subtree)) {
       this.composer.enqueue(
@@ -2188,7 +2072,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ? { ...state.attributes, class: element.name }
         : state?.attributes;
     const breakpoints = this.breakpoints;
-    if (this._refreshing) {
+    if (this.reconciler.refreshing) {
       this._screenEdits += 1;
     }
     this.composer.noteUpdated(element);
@@ -2621,7 +2505,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.getOrCreateRootLayoutElement(),
       layoutRoot(this.catalog.screenRootName(screen), "cover"),
     );
-    const scope = this.makeScope({}, { base: this.catalog.rootOf(`screen:${screen.name}`) });
+    const scope = makeScope({}, { base: this.catalog.rootOf(`screen:${screen.name}`) });
     const frame: ScreenFrame = { element, scope, hosts: new WeakSet() };
     scope.slots = new Map([
       [
@@ -2637,16 +2521,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ]);
     this._mountedScreens.set(name, frame);
     this.timeline.noteRoot(element, { screen: name });
-    const group = this.mountChildren(element, screen.children, scope, null);
-    const fallback: SlotRegion = {
-      kind: "slot",
-      parent: element,
-      content: [],
-      siblings: group,
-    };
-    group.push({ region: fallback });
-    scope.regions.push(fallback);
-    this.regions.place(fallback);
+    const group = this.reconciler.mountChildren(element, screen.children, scope, null);
+    const fallback = this.reconciler.appendSlot(element, scope, group);
     frame.hosts.add(fallback);
     frame.fallback = fallback;
     this.hideUnwrittenTargets(element);
@@ -2683,82 +2559,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected screenSlot(frame: ScreenFrame): SlotRegion | undefined {
-    const find = (scope: ReactiveScope): SlotRegion | undefined => {
-      for (const region of scope.regions.filter(isLive)) {
-        let found: SlotRegion | undefined;
-        if (region.kind === "slot") {
-          found =
-            frame.hosts.has(region) && this.regionLive(region, frame.element)
-              ? region
-              : undefined;
-        } else if (region.kind === "for") {
-          for (const iteration of region.iterations) {
-            found ??= find(iteration.scope);
-          }
-          if (region.elseScope) {
-            found ??= find(region.elseScope);
-          }
-        } else {
-          found = find(region.scope);
-        }
-        if (found) {
-          return found;
-        }
-      }
-      return undefined;
-    };
-    return find(frame.scope);
-  }
-
-  protected regionLive(region: ReactiveRegion, root: Element): boolean {
-    for (
-      let current: ReactiveRegion | undefined = region;
-      current;
-      current = current.owner
-    ) {
-      if (!this.isWithin(current.parent, root)) {
-        return false;
-      }
-      const owner = current.owner;
-      if (owner) {
-        const groups =
-          owner.kind === "for"
-            ? [
-                ...owner.iterations.map((it) => it.content),
-                owner.elseContent ?? [],
-              ]
-            : [owner.content];
-        const held = groups.some((group) =>
-          group.some((it) => "region" in it && it.region === current),
-        );
-        if (!held) {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-
-  protected isWithin(element: Element, ancestor: Element): boolean {
-    for (let node = element; node !== ancestor; ) {
-      const parent = node.parent;
-      if (!parent || !parent.children.includes(node)) {
-        return false;
-      }
-      node = parent;
-    }
-    return true;
-  }
-
   protected rehostScreenLayouts(screen: string, frame: ScreenFrame): void {
     const layouts = this._game.program?.sparkle?.layouts;
-    const slot = this.screenSlot(frame);
+    const slot = liveSlotOf(frame);
     for (const [name, entry] of [...this._mountedLayouts]) {
       if (entry.screen !== screen) {
         continue;
       }
-      const placed = this.isWithin(entry.element, frame.element);
+      const placed = isWithin(entry.element, frame.element);
       if (placed && entry.slot === slot) {
         continue;
       }
@@ -2785,7 +2593,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const frame = layout.screen
       ? this.mountScreenFrame(layout.screen)
       : undefined;
-    const slot = frame ? this.screenSlot(frame) : undefined;
+    const slot = frame ? liveSlotOf(frame) : undefined;
     const parent =
       slot?.parent ?? frame?.element ?? this.getOrCreateRootLayoutElement();
     const uiEl = this.createElement(
@@ -2794,10 +2602,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.catalog.layoutRootName(layout.name),
         frame ? (slot === frame.fallback ? "fill" : "slot") : "cover",
       ),
-      slot ? this.anchorFor(slot) : null,
+      slot ? anchorFor(slot) : null,
     );
     slot?.content.push({ el: uiEl });
-    const scope = this.makeScope({}, { base: this.catalog.rootOf(`layout:${layout.name}`) });
+    const scope = makeScope({}, { base: this.catalog.rootOf(`layout:${layout.name}`) });
     this.timeline.noteRoot(uiEl, { layout: layout.name });
     this._mountedLayouts.set(layout.name, {
       element: uiEl,
@@ -2805,63 +2613,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ...(layout.screen ? { screen: layout.screen } : {}),
       ...(slot ? { slot } : {}),
     });
-    this.mountChildren(uiEl, layout.children, scope, null);
+    this.reconciler.mountChildren(uiEl, layout.children, scope, null);
     if (this.searchForAll(uiEl, PAGE_COLUMN).length > 0) {
       this.page.mounted();
     }
     return uiEl;
   }
 
-  protected makeScope(env: ReactiveEnv, from: ScopeContext = {}): ReactiveScope {
-    return {
-      env,
-      texts: [],
-      regions: [],
-      attrs: [],
-      styles: [],
-      sliderFills: [],
-      streams: [],
-      casts: [],
-      ...(from.slots ? { slots: from.slots } : {}),
-      ...(from.base !== undefined ? { base: from.base } : {}),
-      ...(from.place ? { place: from.place } : {}),
-      ...(from.labels ? { labels: from.labels } : {}),
-    };
-  }
-
-  protected mountNode(
-    parent: Element,
-    node: BodyNode,
-    scope: ReactiveScope,
-    before: Element | null,
-  ): Element | ReactiveRegion | undefined {
-    if (node.kind === "element") {
-      if (isStream(node)) {
-        return this.mountStream(parent, node, scope, before);
-      }
-      if (isCast(node)) {
-        return this.mountCast(parent, node, scope, before);
-      }
-      if (ownEntry(this._game.program?.sparkle?.components, node.tag)) {
-        return this.mountComponent(parent, node, scope, before);
-      }
-      return this.dom.mountElement(parent, node, scope, before);
-    }
-    if (node.kind === "if" || node.kind === "match") {
-      return this.mountCondRegion(parent, node, scope, before);
-    }
-    if (node.kind === "for") {
-      return this.mountForRegion(parent, node, scope, before);
-    }
-    if (node.kind === "slot") {
-      return this.mountSlot(parent, node, scope, before);
-    }
-    return undefined;
-  }
-
   protected _heldRoom = new Map<Element, { target: string; signature: string }>();
-
-
 
   protected mountStream(
     parent: Element,
@@ -2945,27 +2704,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.elementTree.entryTargets(roots, target, names);
   }
 
-  protected mountChildren(
-    parent: Element,
-    children: BodyNode[],
-    scope: ReactiveScope,
-    before: Element | null,
-    owner?: ReactiveRegion,
-  ): ReactiveGroup {
-    const group: ReactiveGroup = [];
-    for (const child of children) {
-      const created = this.mountNode(parent, child, scope, before);
-      if (created instanceof Element) {
-        group.push({ el: created });
-      } else if (created) {
-        created.siblings = group;
-        created.owner = owner;
-        group.push({ region: created });
-      }
-    }
-    return group;
-  }
-
   protected listen(el: Element, event: keyof EventMap, respond: (event: Event) => void): void {
     this.elementTree.listen(event, el.id, (received) => {
       this.scopes.across(() => this._game.inOrder(() => respond(received)));
@@ -2981,435 +2719,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.updateElementUncounted(el, { attributes: { [HANDLER_ATTRIBUTE]: "" } });
   }
 
-  protected renderRichText(el: Element, runs: RichTextSegment[]): void {
-    for (const child of [...el.children]) {
-      this.destroyElement(child);
-    }
-    if (isPlainRichText(runs)) {
-      this.updateElement(el, { content: { text: runs[0]?.text ?? "" } });
-      return;
-    }
-    this.updateElement(el, { content: { text: "" } });
-    this.dom.mountRichTextSegments(el, runs);
-  }
-
-  protected mountCondRegion(
-    parent: Element,
-    node: IfNode | MatchNode,
-    scope: ReactiveScope,
-    before: Element | null,
-  ): CondRegion {
-    const region: CondRegion = {
-      kind: "cond",
-      parent,
-      node,
-      active: -2,
-      scope: this.makeScope(scope.env, scope),
-      deps: noDeps(),
-      siblings: [],
-      content: [],
-    };
-    scope.regions.push(region);
-    this.regions.place(region);
-    this.activateBranch(region, before);
-    return region;
-  }
-
-  protected activateBranch(region: CondRegion, before: Element | null): void {
-    const { value: selected, deps } = this.bindings.tracked(() =>
-      this.selectBranch(region.node, region.scope.env),
-    );
-    region.deps = deps;
-    region.active = selected;
-    const children = this.branchChildren(region.node, selected);
-    region.content = this.mountChildren(
-      region.parent,
-      children,
-      region.scope,
-      before,
-      region,
-    );
-  }
-
-  protected selectBranch(node: IfNode | MatchNode, env: ReactiveEnv): number {
-    if (node.kind === "if") {
-      for (let i = 0; i < node.branches.length; i += 1) {
-        if (isTruthy(this.bindings.evaluate(node.branches[i]!.condition, env))) {
-          return i;
-        }
-      }
-      return -1;
-    }
-    const value = this.bindings.evaluate(node.expr, env);
-    for (let i = 0; i < node.cases.length; i += 1) {
-      if (sameResult(this.bindings.evaluate(node.cases[i]!.value, env), value)) {
-        return i;
-      }
-    }
-    return -1;
-  }
-
-  protected branchChildren(
-    node: IfNode | MatchNode,
-    selected: number,
-  ): BodyNode[] {
-    if (selected < 0) {
-      return node.else ?? [];
-    }
-    return node.kind === "if"
-      ? node.branches[selected]!.children
-      : node.cases[selected]!.children;
-  }
-
-  protected mountForRegion(
-    parent: Element,
-    node: ForNode,
-    scope: ReactiveScope,
-    before: Element | null,
-  ): ForRegion {
-    const region: ForRegion = {
-      kind: "for",
-      parent,
-      node,
-      iterations: [],
-      siblings: [],
-      slots: scope.slots,
-      ...(scope.base !== undefined ? { base: scope.base } : {}),
-      ...(scope.place ? { place: scope.place } : {}),
-      ...(scope.labels ? { labels: scope.labels } : {}),
-    };
-    scope.regions.push(region);
-    this.regions.place(region);
-    this.populateFor(region, scope.env, before);
-    return region;
-  }
-
-  protected populateFor(
-    region: ForRegion,
-    parentEnv: ReactiveEnv,
-    before: Element | null,
-  ): void {
-    const entries = this.forEntries(region.node, parentEnv);
-    if (entries.length === 0) {
-      this.mountForElse(region, parentEnv, before);
-      return;
-    }
-    this.bindings.refs.whileHolding(entries.flat(), () => {
-      const passes = this.clears.loopPasses(region.node, parentEnv, entries);
-      for (const [index, [entryKey, value]] of entries.entries()) {
-        region.iterations.push(this.mountIteration(region, parentEnv, entryKey, value, passes[index]!, before));
-      }
-    });
-  }
-
-  protected mountForElse(
-    region: ForRegion,
-    parentEnv: ReactiveEnv,
-    before: Element | null,
-  ): void {
-    const elseChildren = region.node.else;
-    if (!elseChildren || elseChildren.length === 0) {
-      return;
-    }
-    region.elseScope = this.makeScope(parentEnv, region);
-    region.elseContent = this.mountChildren(
-      region.parent,
-      elseChildren,
-      region.elseScope,
-      before,
-      region,
-    );
-  }
-
-  protected mountIteration(
-    region: ForRegion,
-    parentEnv: ReactiveEnv,
-    entryKey: unknown,
-    value: unknown,
-    pass: string,
-    before: Element | null,
-  ): ForIteration {
-    const env: ReactiveEnv = { ...parentEnv };
-    this.bindLoopVars(region.node.bindings, env, entryKey, value);
-    const scope = this.makeScope(env, { ...region, place: { outer: region.place, pass } });
-    const content = this.mountChildren(
-      region.parent,
-      region.node.children,
-      scope,
-      before,
-      region,
-    );
-    return {
-      key: this.keyForEntry(region.node, entryKey, value),
-      scope,
-      content,
-    };
-  }
-
-  protected mountComponent(
-    parent: Element,
-    node: ElementNode,
-    callerScope: ReactiveScope,
-    before: Element | null,
-  ): ComponentRegion | undefined {
-    const comp = ownEntry(this._game.program?.sparkle?.components, node.tag) as
-      | ComponentNode
-      | undefined;
-    if (!comp) {
-      return undefined;
-    }
-    const env: ReactiveEnv = {};
-    this.applyComponentParams(comp, node, callerScope.env, env);
-    const call = this.catalog.nodePath(node);
-    const scope = this.makeScope(env, {
-      slots: this.buildSlotMap(node, callerScope),
-      base: callerScope.base !== undefined && call !== undefined ? callBase(callerScope.base, call, comp.name) : undefined,
-      place: { outer: callerScope.place, call: node },
-      labels: callerScope.labels,
-    });
-    const region: ComponentRegion = {
-      kind: "component",
-      parent,
-      node,
-      comp,
-      scope,
-      content: [],
-      siblings: [],
-    };
-    callerScope.regions.push(region);
-    this.regions.place(region);
-    region.content = this.mountChildren(
-      parent,
-      componentBody(comp, node),
-      scope,
-      before,
-      region,
-    );
-    return region;
-  }
-
-  protected applyComponentParams(
-    comp: ComponentNode,
-    node: ElementNode,
-    callerEnv: ReactiveEnv,
-    env: ReactiveEnv,
-  ): void {
-    const params = comp.params ?? [];
-    for (let i = 0; i < params.length; i += 1) {
-      const arg = node.params?.[i];
-      this.bindings.bind(env, params[i]!, arg ? this.props.resolveProp(arg, callerEnv) : undefined);
-    }
-    bindCallerParams(node, callerEnv, (name, value) => this.bindings.bind(env, name, value));
-  }
-
-  protected buildSlotMap(node: ElementNode, callerScope: ReactiveScope): SlotMap {
-    const map: SlotMap = new Map();
-    const defaultChildren: BodyNode[] = [];
-    for (const child of node.children) {
-      if (child.kind === "fill") {
-        map.set(child.name ?? "", {
-          children: child.children,
-          scope: callerScope,
-        });
-      } else {
-        defaultChildren.push(child);
-      }
-    }
-    if (defaultChildren.length > 0) {
-      map.set("", { children: defaultChildren, scope: callerScope });
-    }
-    return map;
-  }
-
-  protected slotScope(from: ReactiveScope, within: ReactiveScope): ReactiveScope {
-    const labels = within.labels ?? from.labels;
-    const place = this.clears.slotPlace(from.place, within.place);
-    return labels === from.labels && place === from.place ? from : { ...from, labels, place };
-  }
-
-  protected mountSlot(
-    parent: Element,
-    node: SlotNode,
-    scope: ReactiveScope,
-    before: Element | null,
-  ): SlotRegion {
-    const region: SlotRegion = {
-      kind: "slot",
-      parent,
-      content: [],
-      siblings: [],
-    };
-    scope.regions.push(region);
-    this.regions.place(region);
-    const slot = scope.slots?.get(node.name ?? "");
-    slot?.host?.(region);
-    if (slot) {
-      region.content = this.mountChildren(
-        parent,
-        slot.children,
-        this.slotScope(slot.scope, scope),
-        before,
-        region,
-      );
-    }
-    return region;
-  }
-
-  protected keyForEntry(
-    node: ForNode,
-    entryKey: unknown,
-    value: unknown,
-  ): unknown {
-    if (node.bindings.length >= 2) {
-      return entryKey;
-    }
-    return isStoryRef(value) ? refKey(value) : value;
-  }
-
-  protected bindLoopVars(
-    bindings: string[],
-    env: ReactiveEnv,
-    key: unknown,
-    value: unknown,
-  ): void {
-    if (bindings.length === 1) {
-      this.bindings.bind(env, bindings[0]!, value);
-    } else if (bindings.length >= 2) {
-      this.bindings.bind(env, bindings[0]!, key);
-      this.bindings.bind(env, bindings[1]!, value);
-    }
-  }
-
-  protected forEntries(
-    node: ForNode,
-    env: ReactiveEnv,
-  ): [unknown, unknown][] {
-    if (node.numeric) {
-      return this.numericEntries(node.numeric, env);
-    }
-    if (node.each) {
-      return this.bindings.entries(this.bindings.evaluate(node.each, env));
-    }
-    return [];
-  }
-
-  protected numericEntries(
-    numeric: NonNullable<ForNode["numeric"]>,
-    env: ReactiveEnv,
-  ): [unknown, unknown][] {
-    const from = Number(this.bindings.evaluate(numeric.from, env));
-    const to = Number(this.bindings.evaluate(numeric.to, env));
-    const step = numeric.step ? Number(this.bindings.evaluate(numeric.step, env)) : 1;
-    const entries: [unknown, unknown][] = [];
-    if (
-      !Number.isFinite(from) ||
-      !Number.isFinite(to) ||
-      !Number.isFinite(step) ||
-      step === 0
-    ) {
-      return entries;
-    }
-    const CAP = 100000;
-    if (step > 0) {
-      for (let i = from; i <= to && entries.length < CAP; i += step) {
-        entries.push([i, i]);
-      }
-    } else {
-      for (let i = from; i >= to && entries.length < CAP; i += step) {
-        entries.push([i, i]);
-      }
-    }
-    return entries;
-  }
-
-  protected anchorFor(region: ReactiveRegion): Element | null {
-    const group = region.siblings;
-    const idx = group.findIndex(
-      (it) => "region" in it && it.region === region,
-    );
-    for (let i = idx + 1; i < group.length; i += 1) {
-      const live = this.firstLiveElement(group[i]!);
-      if (live) {
-        return live;
-      }
-    }
-    const owner = region.owner;
-    if (!owner) {
-      return null;
-    }
-    if (owner.kind === "for") {
-      const idx = owner.iterations.findIndex(
-        (it) => it.content === region.siblings,
-      );
-      if (idx >= 0) {
-        for (let i = idx + 1; i < owner.iterations.length; i += 1) {
-          const live = this.firstLiveOfGroup(owner.iterations[i]!.content);
-          if (live) {
-            return live;
-          }
-        }
-        if (owner.elseContent) {
-          const live = this.firstLiveOfGroup(owner.elseContent);
-          if (live) {
-            return live;
-          }
-        }
-      }
-    }
-    return this.anchorFor(owner);
-  }
-
-  protected firstLiveElement(item: ReactiveItem): Element | null {
-    if ("el" in item) {
-      return item.el;
-    }
-    const region = item.region;
-    if (region.kind !== "for") {
-      return this.firstLiveOfGroup(region.content);
-    }
-    for (const it of region.iterations) {
-      const live = this.firstLiveOfGroup(it.content);
-      if (live) {
-        return live;
-      }
-    }
-    return region.elseContent
-      ? this.firstLiveOfGroup(region.elseContent)
-      : null;
-  }
-
-  protected firstLiveOfGroup(group: ReactiveGroup): Element | null {
-    for (const it of group) {
-      const live = this.firstLiveElement(it);
-      if (live) {
-        return live;
-      }
-    }
-    return null;
-  }
-
-  protected collectNodes(group: ReactiveGroup): Element[] {
-    const out: Element[] = [];
-    for (const it of group) {
-      if ("el" in it) {
-        out.push(it.el);
-        continue;
-      }
-      const region = it.region;
-      if (region.kind === "for") {
-        for (const iter of region.iterations) {
-          out.push(...this.collectNodes(iter.content));
-        }
-        if (region.elseContent) {
-          out.push(...this.collectNodes(region.elseContent));
-        }
-      } else {
-        out.push(...this.collectNodes(region.content));
-      }
-    }
-    return out;
-  }
-
   refreshLayouts(): void {
     if (!this._reactive) {
       return;
@@ -3417,366 +2726,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._game.context?.system?.simulating) {
       return;
     }
-    const changes = depsOf(this.bindings.takeChanges());
-    this._refreshing = true;
-    try {
+    this.reconciler.refresh((refreshScope) => {
       for (const [screen, frame] of this._mountedScreens) {
-        this.refreshScope(frame.scope, changes);
+        refreshScope(frame.scope);
         this.rehostScreenLayouts(screen, frame);
       }
       for (const { scope } of this._mountedLayouts.values()) {
-        this.refreshScope(scope, changes);
+        refreshScope(scope);
       }
-    } finally {
-      this._refreshing = false;
-      this._refreshAll = false;
-    }
+    });
     this.streams.hold();
     this.composer.flush();
-  }
-
-  protected sweepScope(scope: ReactiveScope): void {
-    if (scope.swept === this._departures) {
-      return;
-    }
-    scope.swept = this._departures;
-    const { texts, attrs, styles, sliderFills, streams, casts } = scope;
-    for (const entries of [texts, attrs, styles, sliderFills, streams, casts]) {
-      keepOnly(entries as { element: Element }[], ({ element }) => !this._departed.has(element));
-    }
-    keepOnly(scope.regions, isLive);
-  }
-
-  protected refreshScope(scope: ReactiveScope, changes: ReactiveDeps): void {
-    this.sweepScope(scope);
-    const envScope = this.scopeHasEnv(scope);
-    for (const entry of scope.texts) {
-      if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { text, segments, deps } = this.props.resolveContentTracked(
-          entry.content,
-          scope.env,
-        );
-        entry.deps = deps;
-        if (this._refreshAll || text !== entry.last) {
-          entry.last = text;
-          this.renderRichText(entry.element, segments);
-        }
-      }
-    }
-    for (const entry of scope.attrs) {
-      if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { value: resolved, deps } = this.bindings.tracked(() =>
-          this.props.resolveShown(entry.propValue, scope.env),
-        );
-        entry.deps = deps;
-        const next = this.props.propToAttr(resolved, entry.boolean);
-        if (this._refreshAll || next !== entry.last) {
-          entry.last = next;
-          this.elementTree.relimit(entry.element, entry.prop, next);
-          this.updateElement(entry.element, {
-            attributes: { [entry.prop]: next },
-          });
-        }
-      }
-    }
-    for (const entry of scope.styles) {
-      if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { value: resolved, deps } = this.bindings.tracked(() =>
-          this.props.resolveShown(entry.propValue, scope.env),
-        );
-        entry.deps = deps;
-        const next = resolved == null ? null : String(resolved);
-        if (this._refreshAll || next !== entry.last) {
-          entry.last = next;
-          this.updateElement(entry.element, {
-            style: { [entry.prop]: next },
-          });
-        }
-      }
-    }
-    for (const entry of scope.sliderFills) {
-      if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { value: pct, deps } = this.bindings.tracked(() =>
-          this.dom.computeFillPercentage(
-            entry.value,
-            entry.min,
-            entry.max,
-            scope.env,
-          ),
-        );
-        entry.deps = deps;
-        if (this._refreshAll || pct !== entry.last) {
-          entry.last = pct;
-          this.updateElement(entry.element, {
-            style: { "--_fill-percentage": pct },
-          });
-        }
-      }
-    }
-    for (const stream of scope.streams) {
-      for (const entry of stream.entries) {
-        this.refreshScope(entry.scope, changes);
-      }
-    }
-    for (const cast of scope.casts) {
-      for (const [id, view] of cast.views) {
-        const edits = this._screenEdits;
-        this.refreshScope(view.scope, changes);
-        if (this._screenEdits !== edits) {
-          this.casts.rewrite(cast, id, view);
-        }
-      }
-    }
-    for (const region of scope.regions) {
-      if (region.ended) {
-        continue;
-      }
-      if (region.kind === "for") {
-        this.refreshForRegion(region, scope.env, changes);
-      } else if (region.kind === "component") {
-        this.refreshComponentRegion(region, scope.env, changes);
-      } else if (region.kind === "slot") {
-      } else {
-        this.refreshCondRegion(region, changes, envScope);
-      }
-    }
-  }
-
-  protected refreshComponentRegion(
-    region: ComponentRegion,
-    callerEnv: ReactiveEnv,
-    changes: ReactiveDeps,
-  ): void {
-    this.applyComponentParams(region.comp, region.node, callerEnv, region.scope.env);
-    this.refreshScope(region.scope, changes);
-  }
-
-  protected refreshCondRegion(
-    region: CondRegion,
-    changes: ReactiveDeps,
-    envScope: boolean,
-  ): void {
-    if (envScope || this.depsChanged(region.deps, changes)) {
-      const { value: next, deps } = this.bindings.tracked(() =>
-        this.selectBranch(region.node, region.scope.env),
-      );
-      region.deps = deps;
-      if (next !== region.active) {
-        this.removeGroup(region.content);
-        region.scope = this.makeScope(region.scope.env, region.scope);
-        region.active = next;
-        region.content = this.mountChildren(
-          region.parent,
-          this.branchChildren(region.node, next),
-          region.scope,
-          this.anchorFor(region),
-          region,
-        );
-        this.arriveGroup(region.content);
-        return;
-      }
-    }
-    this.refreshScope(region.scope, changes);
-  }
-
-  protected refreshForRegion(
-    region: ForRegion,
-    parentEnv: ReactiveEnv,
-    changes: ReactiveDeps,
-  ): void {
-    const entries = this.forEntries(region.node, parentEnv);
-
-    if (entries.length === 0) {
-      for (const it of region.iterations) {
-        this.destroyIteration(it);
-      }
-      region.iterations = [];
-      if (region.elseScope) {
-        this.refreshScope(region.elseScope, changes);
-      } else {
-        this.mountForElse(region, parentEnv, this.anchorFor(region));
-        this.arriveGroup(region.elseContent ?? []);
-      }
-      return;
-    }
-
-    if (region.elseScope && region.elseContent) {
-      this.removeGroup(region.elseContent);
-      region.elseScope = undefined;
-      region.elseContent = undefined;
-    }
-
-    const oldByKey = new Map<unknown, ForIteration[]>();
-    for (const it of region.iterations) {
-      const q = oldByKey.get(it.key);
-      if (q) {
-        q.push(it);
-      } else {
-        oldByKey.set(it.key, [it]);
-      }
-    }
-
-    const next: ForIteration[] = [];
-    this.bindings.refs.whileHolding(entries.flat(), () => {
-      const passes = this.clears.loopPasses(region.node, parentEnv, entries);
-      for (const [index, [entryKey, value]] of entries.entries()) {
-        const key = this.keyForEntry(region.node, entryKey, value);
-        const q = oldByKey.get(key);
-        const reused = q && q.length > 0 ? q.shift() : undefined;
-        if (reused) {
-          for (const key of Object.keys(parentEnv)) {
-            setOwnEntry(reused.scope.env, key, parentEnv[key]);
-          }
-          this.bindLoopVars(
-            region.node.bindings,
-            reused.scope.env,
-            entryKey,
-            value,
-          );
-          reused.scope.place!.pass = passes[index]!;
-          this.refreshScope(reused.scope, changes);
-          next.push(reused);
-        } else {
-          const iteration = this.mountIteration(
-            region,
-            parentEnv,
-            entryKey,
-            value,
-            passes[index]!,
-            this.anchorFor(region),
-          );
-          this.arriveGroup(iteration.content);
-          next.push(iteration);
-        }
-      }
-    });
-
-    for (const q of oldByKey.values()) {
-      for (const it of q) {
-        this.destroyIteration(it);
-      }
-    }
-
-    let anchor = this.anchorFor(region);
-    for (let i = next.length - 1; i >= 0; i -= 1) {
-      const run = this.collectNodes(next[i]!.content);
-      for (let j = run.length - 1; j >= 0; j -= 1) {
-        this.moveElement(run[j]!, anchor);
-        anchor = run[j]!;
-      }
-    }
-
-    region.iterations = next;
-  }
-
-  protected depsChanged(deps: ReactiveDeps, changes: ReactiveDeps): boolean {
-    if (this._refreshAll) {
-      return true;
-    }
-    for (const g of deps.globals) {
-      if (changes.globals.has(g)) {
-        return true;
-      }
-    }
-    for (const t of deps.tables) {
-      if (changes.tables.has(t)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  protected scopeHasEnv(scope: ReactiveScope): boolean {
-    for (const _ in scope.env) {
-      return true;
-    }
-    return false;
-  }
-
-  protected destroyIteration(it: ForIteration): void {
-    this.removeGroup(it.content, false, () => this.bindings.refs.releaseScope(it.scope.env));
-  }
-
-  protected releaseRegion(region: ReactiveRegion): void {
-    if (region.kind === "component") {
-      this.bindings.refs.releaseScope(region.scope.env);
-    } else if (region.kind === "for") {
-      for (const { scope } of region.iterations) {
-        this.bindings.refs.releaseScope(scope.env);
-      }
-    }
-  }
-
-  protected regionsIn(group: ReactiveGroup): ReactiveRegion[] {
-    return group.flatMap((it) => {
-      if ("el" in it) {
-        return [];
-      }
-      const { region } = it;
-      const groups =
-        region.kind === "for"
-          ? [...region.iterations.map(({ content }) => content), region.elseContent ?? []]
-          : [region.content];
-      return [region, ...groups.flatMap((content) => this.regionsIn(content))];
-    });
-  }
-
-  protected destroyGroup(group: ReactiveGroup): void {
-    for (const root of this.collectNodes(group)) {
-      this.destroyElement(root);
-    }
-    this.regions.end(this.regionsIn(group));
-  }
-
-  protected stopWithin(root: Element): void {
-    this._departed.add(root);
-    this.regions.stopIn(root);
-    for (const child of root.children) {
-      this.stopWithin(child);
-    }
-  }
-
-  protected endRegionsWithin(root: Element): void {
-    this.regions.ownerGone(root);
-    for (const child of root.children) {
-      this.endRegionsWithin(child);
-    }
-  }
-
-  protected removeGroup(group: ReactiveGroup, swaps = false, gone: () => void = () => {}): Element[] {
-    const roots = this.collectNodes(group);
-    if (!this.timeline.moving() || !this.timeline.styled("hide", roots)) {
-      this.destroyGroup(group);
-      gone();
-      return [];
-    }
-    const regions = this.regionsIn(group);
-    regions.forEach((region) => this.regions.stop(region));
-    this._departures += 1;
-    roots.forEach((root) => this.stopWithin(root));
-    this.regions.onceGone(roots, () => {
-      this.regions.end(regions);
-      gone();
-    });
-    for (const el of roots) {
-      this.timeline.retireElement(el, undefined, undefined, [], swaps);
-    }
-    return roots;
-  }
-
-  protected arriveGroup(group: ReactiveGroup): void {
-    const roots = this.collectNodes(group);
-    if (this.timeline.moving() && this.timeline.styled("show", roots)) {
-      this.timeline.arrive(roots);
-    }
-    this.rewriteRemounted(roots);
   }
 
   protected rewriteRemounted(roots: Element[]): void {
     if (roots.length === 0 || this.context?.system?.simulating) {
       return;
     }
-    const rebuilt = (el: Element) => roots.some((root) => this.isWithin(el, root));
+    const rebuilt = (el: Element) => roots.some((root) => isWithin(el, root));
     const replaced = (el: Element) => rebuilt(el) || this.elementTree.slotsReplaced(el);
     for (const [target, planned] of this.textRestorePlan()) {
       const elements = planned.filter(replaced);
@@ -3801,12 +2768,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ),
       ),
     ]);
-    this.streams.remounted(replaced, rebuilt, (el) => roots.some((root) => this.isWithin(root, el)));
+    this.streams.remounted(replaced, rebuilt, (el) => roots.some((root) => isWithin(root, el)));
     this.streams.rewriteHeld(
-      (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
+      (el) => roots.some((root) => isWithin(el, root) || isWithin(root, el)) || replaced(el),
     );
   }
-
 
   loadTheme(variables: Record<string, string>): void {
     const breakpoints = this.context?.config?.ui?.breakpoints;
@@ -5216,7 +4182,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (!ownEntry(written, target)) {
         return [];
       }
-      const within = elements.filter((el) => this.isWithin(el, root));
+      const within = elements.filter((el) => isWithin(el, root));
       return within.length > 0 ? [this.text.restoreOnto(target, within)] : [];
     });
   }
@@ -7003,7 +5969,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       typed(): void {
         for (const [view, reveal] of this._typing) {
           this._typed.add(reveal);
-          if ($.collectNodes(view.group).some((root) => $.attached(root))) {
+          if (collectNodes(view.group).some((root) => $.attached(root))) {
             this.mark(view, "data-typing", null);
           }
         }
@@ -7472,14 +6438,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const host = mounted.screen ? $._mountedScreens.get(mounted.screen)?.element : undefined;
           const others = host
             ? [...$._mountedLayouts]
-                .filter(([name, other]) => name !== layout && $.isWithin(other.element, host))
+                .filter(([name, other]) => name !== layout && isWithin(other.element, host))
                 .map(([, other]) => other.element)
             : [];
           const owns = (el: Element) =>
-            $.isWithin(el, root) ||
+            isWithin(el, root) ||
             (host !== undefined &&
-              $.isWithin(el, host) &&
-              !others.some((other) => $.isWithin(el, other)));
+              isWithin(el, host) &&
+              !others.some((other) => isWithin(el, other)));
           const claimed = new Set<Element>();
           const lines = this._beat ? [this._beat, ...ahead] : ahead;
           const first = lines.length - ahead.length;
@@ -7579,7 +6545,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             const view = this.waiting(mount);
             if (
               view &&
-              $.collectNodes(view.group).some((root) => {
+              collectNodes(view.group).some((root) => {
                 for (let node: Element | null = el; node; node = node.parent) {
                   if (node === root) {
                     return true;
@@ -7673,7 +6639,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!savedMap) {
           return;
         }
-        const roots = $.collectNodes(view.group);
+        const roots = collectNodes(view.group);
         for (const [target, saved] of Object.entries(savedMap)) {
           const patch = Object.fromEntries(
             Object.entries(saved).map(([k, v]) => [k, v || null]),
@@ -7815,7 +6781,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         } else {
           for (let i = mount.entries.length - 1; i >= kept; i -= 1) {
-            $.destroyGroup(mount.entries[i]!.group);
+            $.reconciler.destroyGroup(mount.entries[i]!.group);
           }
         }
         mount.entries.length = kept;
@@ -7967,7 +6933,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const previous = [...keeps].map((index) => mount.rendered[index]!);
         let leaving = false;
         for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-          if (!keeps.has(i) && $.removeGroup(mount.entries[i]!.group, true).length > 0) {
+          if (!keeps.has(i) && $.reconciler.removeGroup(mount.entries[i]!.group, true).length > 0) {
             leaving = true;
           }
         }
@@ -7998,7 +6964,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return { kept: views.length, shown: 0, waits, continues: extended };
         }
         if (grows) {
-          $.destroyGroup(views[extended]!.group);
+          $.reconciler.destroyGroup(views[extended]!.group);
           return { kept: extended, shown: extended + 1, waits };
         }
         return { kept: views.length, shown: 0, waits };
@@ -8114,7 +7080,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected arriveView(view: StreamEntryView, phase: MotionPhase = "arrive"): void {
-        const roots = $.collectNodes(view.group);
+        const roots = collectNodes(view.group);
         for (const root of roots) {
           $.updateElement(root, { attributes: $.timeline.presenceMark(root, true) });
         }
@@ -8135,14 +7101,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             if (joins) {
               this.unhide(view);
             }
-            return $.timeline.present($.collectNodes(view.group), "show", undefined, null, beat);
+            return $.timeline.present(collectNodes(view.group), "show", undefined, null, beat);
           },
           finish: () => {},
           settle: () => {
             if (joins) {
               this.unhide(view);
             }
-            for (const root of $.collectNodes(view.group)) {
+            for (const root of collectNodes(view.group)) {
               $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
             }
           },
@@ -8150,7 +7116,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected travel(mount: MountedStream, view: StreamEntryView, entry: StreamEntry): boolean {
-        const own = new Set($.collectNodes(view.group));
+        const own = new Set(collectNodes(view.group));
         const origin = this.originOf(mount, entry, own);
         if (!origin) {
           return false;
@@ -8250,7 +7216,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return undefined;
         }
         const outside = this.outsideStreams();
-        const within = (el: Element) => $.isWithin(el, root) && outside(el);
+        const within = (el: Element) => isWithin(el, root) && outside(el);
         this.finishLeaves(within);
         for (const target of $.getTransientTargets()) {
           $.text.empty(target, within);
@@ -8285,7 +7251,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
           for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
             if (!kept.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
-              $.destroyGroup(mount.entries[i]!.group);
+              $.reconciler.destroyGroup(mount.entries[i]!.group);
               mount.entries.splice(i, 1);
               mount.rendered.splice(i, 1);
             }
@@ -8296,7 +7262,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected outsideStreams(): (el: Element) => boolean {
         const mounts = [...this._mounted.values()].flat().map((mount) => mount.element);
-        return (el) => !mounts.some((mount) => $.isWithin(el, mount));
+        return (el) => !mounts.some((mount) => isWithin(el, mount));
       }
 
       protected finishLeaves(within: (el: Element) => boolean): void {
@@ -8322,7 +7288,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         visibility: "hidden" | null,
         reserved = false,
       ): void {
-        for (const root of $.collectNodes(view.group)) {
+        for (const root of collectNodes(view.group)) {
           $.updateElement(root, {
             style: { visibility },
             attributes: reserved
@@ -8333,7 +7299,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected unhide(view: StreamEntryView): void {
-        for (const root of $.collectNodes(view.group)) {
+        for (const root of collectNodes(view.group)) {
           $.updateElement(root, { style: { visibility: null } });
         }
       }
@@ -8369,7 +7335,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (attribute === "data-carried") {
           view.carried = value !== null;
         }
-        for (const root of $.collectNodes(view.group)) {
+        for (const root of collectNodes(view.group)) {
           $.updateElement(root, { attributes: { [attribute]: value } });
         }
       }
@@ -8403,7 +7369,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected build(mount: MountedStream, entry: StreamEntry): StreamEntryView {
-        const scope = $.makeScope(mount.scope.env, {
+        const scope = makeScope(mount.scope.env, {
           slots: mount.scope.slots,
           base: mount.scope.base,
           place: { outer: mount.scope.place, entry: true },
@@ -8411,7 +7377,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
         const template = this.resolvedTemplate(mount.node, entry, mount.at);
         const group = template
-          ? $.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
+          ? $.reconciler.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
           : [];
         const view: StreamEntryView = { group, scope };
         return view;
@@ -8427,7 +7393,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ): boolean {
         this._reveals.set(this.revealKey(mount, index), reveal);
         const instant = reveal.complete;
-        const roots = $.collectNodes(mount.entries[index]!.group);
+        const roots = collectNodes(mount.entries[index]!.group);
         let wrote = false;
         for (const [target, events] of Object.entries(entry.text)) {
           const elements = $.entryTargets(roots, target);
@@ -8939,7 +7905,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
 
-
       protected holdsContent(entry: CastEntry, kind: CastWrite["kind"], target: string): boolean {
         return kind === "image"
           ? pictureShown(ownEntry(entry.image, target))
@@ -9074,7 +8039,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const ids = new Set(entries.map((entry) => entry.id));
         for (const [id, view] of [...mount.views]) {
           if (!ids.has(id)) {
-            $.removeGroup(view.group);
+            $.reconciler.removeGroup(view.group);
             mount.views.delete(id);
           }
         }
@@ -9095,16 +8060,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             rewrite,
           );
           if (built && !instant && $.timeline.moving() && $.timeline.styled("show", [mount.element])) {
-            $.timeline.arrive($.collectNodes(view.group));
+            $.timeline.arrive(collectNodes(view.group));
           }
         }
       }
 
       protected build(mount: MountedCast, entry: CastEntry): CastEntryView {
         const { slots, base, place: outer } = mount.scope;
-        const scope = $.makeScope(mount.scope.env, { slots, base, place: { outer, entry: true } });
+        const scope = makeScope(mount.scope.env, { slots, base, place: { outer, entry: true } });
         const template = this.templateOf(mount.node, entry, mount.key);
-        const group = template ? $.mountChildren(mount.element, [template], scope, null) : [];
+        const group = template ? $.reconciler.mountChildren(mount.element, [template], scope, null) : [];
         return { group, scope, written: new Map(), marks: "" };
       }
 
@@ -9114,7 +8079,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           "data-variant": entry.variant ?? null,
           "data-latest": cast?.latest === entry.speaker ? "" : null,
         };
-        const roots = $.collectNodes(view.group);
+        const roots = collectNodes(view.group);
         const marks = `${JSON.stringify(attributes)}|${roots.map((root) => root.id).join(" ")}`;
         if (view.marks === marks) {
           return;
@@ -9184,7 +8149,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         holds?: ImageInstruction[] | null,
       ): void {
-        const elements = $.entryTargets($.collectNodes(view.group), write.target, "all").filter(
+        const elements = $.entryTargets(collectNodes(view.group), write.target, "all").filter(
           (el) => !write.only || $.clears.emptiedCast(entry, `${write.kind}|${write.target}`, el) === (write.only === "marked"),
         );
         const first = elements[0];

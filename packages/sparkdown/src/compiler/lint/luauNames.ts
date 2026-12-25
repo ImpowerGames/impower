@@ -1,5 +1,5 @@
 import {
-  AstExpr, AstExprCall, AstExprError, AstExprFunction, AstExprGlobal, AstExprGroup, AstExprIndexExpr, AstExprIndexName, AstExprLocal, AstExprSparkdownCallShorthand,
+  AstExpr, AstExprCall, AstExprError, AstExprFunction, AstExprGlobal, AstExprGroup, AstExprIndexExpr, AstExprIndexName, AstExprLocal, AstExprSparkdownCallShorthand, AstExprSparkdownNew,
   AstStatBlock, getFunctionNameAsString,
   AstStatAssign, AstStatCompoundAssign, AstStatFor, AstStatForIn,
   AstStatFunction, AstStatIf, AstStatLocal, AstStatLocalFunction, AstStatRepeat, AstStatSparkdownStore, AstStatWhile,
@@ -364,6 +364,7 @@ function walkNameRoot(state: RootWalkState): void {
         visitFunctionExpr(state, visitor, node);
         return false;
       }
+      if (node instanceof AstExprSparkdownNew && node.definition) visitAst(node.definition, visitor);
       if (isNameHolder(node)) recordHolder(state, node);
       return visitStatementOrExpr(state, visitor, node);
     },

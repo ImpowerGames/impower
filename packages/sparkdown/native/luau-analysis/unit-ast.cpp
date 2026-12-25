@@ -3,8 +3,10 @@
 #include "Luau/Ast.h"
 #include <algorithm>
 #include <cstring>
+#include <memory>
 #include <stdexcept>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace SparkdownAnalysis {
@@ -14,10 +16,11 @@ using namespace Luau;
 const char* const kAnyValueName = "\x01" "any";
 const char* const kStringValueName = "\x01" "string";
 const char* const kStoryTextValueName = "\x01" "StoryText";
+const char* const kMakeName = "\x01" "make";
 
 namespace {
 
-constexpr std::uint32_t kFormat = 1;
+constexpr std::uint32_t kFormat = 2;
 
 enum class Tag : std::uint32_t {
     Absent,
@@ -82,6 +85,7 @@ enum class Tag : std::uint32_t {
     AnyValue,
     StringValue,
     StoryTextValue,
+    NewValue,
     Count,
 };
 
@@ -96,7 +100,7 @@ public:
         source->type = SourceCode::Module;
     }
 
-    std::shared_ptr<SourceModule> run() {
+    UnitAst run() {
         if (number() != kFormat) fail("Unsupported unit AST format");
         std::uint32_t count = number();
         strings.reserve(count);
@@ -106,7 +110,8 @@ public:
         }
         source->root = node<AstStatBlock>();
         if (!source->root || at != end) fail("Incomplete unit AST");
-        return source;
+        findUnfollowed();
+        return {source, std::move(reading)};
     }
 
 private:
@@ -115,6 +120,10 @@ private:
     std::shared_ptr<SourceModule> source;
     std::vector<std::string_view> strings;
     std::vector<AstLocal*> locals;
+    DefinitionReading reading;
+    using Values = AstArray<AstExpr*>;
+    std::vector<Values> returned;
+    std::vector<std::pair<AstExprFunction*, std::vector<Values>>> results;
 
     [[noreturn]] static void fail(const char* message) { throw std::runtime_error(message); }
 
@@ -175,7 +184,7 @@ private:
     template<class T> AstArray<T> copy(const std::vector<T>& values) {
         if (values.empty()) return {nullptr, 0};
         auto data = static_cast<T*>(source->allocator->allocate(values.size() * sizeof(T)));
-        std::copy(values.begin(), values.end(), data);
+        std::uninitialized_copy(values.begin(), values.end(), data);
         return {data, values.size()};
     }
     template<class Read> auto list(Read read) {
@@ -264,12 +273,77 @@ private:
         value->accessLocation = optionalLocation();
         return value;
     }
-    AstNode* sparkdownValue(const Location& where, const char* callee) {
+    AstExprGroup* sparkdownValue(const Location& where, const char* callee) {
         Allocator& a = *source->allocator;
         auto operands = nodes<AstExpr>();
         AstExpr* function = a.alloc<AstExprGlobal>(Location{where.begin, where.begin}, source->names->getOrAdd(callee));
         AstExpr* call = a.alloc<AstExprCall>(where, function, operands, false, AstArray<AstTypeOrPack>{}, where);
         return a.alloc<AstExprGroup>(where, call);
+    }
+    AstExprGroup* newValue(const Location& where) {
+        Allocator& a = *source->allocator;
+        AstExprGroup* value = sparkdownValue(where, kAnyValueName);
+        AstExpr* any = value->expr;
+        AstName name = source->names->getOrAdd(kMakeName);
+        AstExpr* made = a.alloc<AstExprIndexName>(where, required<AstExpr>(), name, where, where.begin, '.');
+        const AstArray<AstExpr*> args = any->as<AstExprCall>()->args;
+        if (args.size > 0) {
+            std::vector<AstExprTable::Item> items;
+            for (AstExpr* arg : args) items.push_back({AstExprTable::Item::Kind::List, nullptr, arg});
+            AstExpr* key = a.alloc<AstExprConstantString>(where, AstArray<char>{const_cast<char*>(name.value), std::strlen(name.value)}, AstExprConstantString::QuoteStyle::QuotedSimple);
+            items.push_back({AstExprTable::Item::Kind::Record, key, made});
+            made = a.alloc<AstExprIndexName>(where, a.alloc<AstExprTable>(where, copy(items)), name, where, where.begin, '.');
+        }
+        reading.newValues.push_back({value, any, made});
+        return value;
+    }
+    void findUnfollowed() {
+        if (results.empty()) return;
+        std::vector<ReturnsAny> found;
+        {
+            ReadForDefinitions forDefinitions(reading);
+            KnownValues values;
+            source->root->visit(&values);
+            for (const auto& [function, returns] : results) {
+                const Values& first = returns.front();
+                if (returns.size() == 1 && std::all_of(first.begin(), first.end(), [&](AstExpr* value) { return values.isKnown(value); })) continue;
+                const Position at = function->location.begin;
+                found.push_back({function, anyPack(Location(at, at))});
+            }
+        }
+        reading.unfollowed = std::move(found);
+    }
+    AstTypePack* anyPack(const Location& where) {
+        Allocator& a = *source->allocator;
+        AstType* any = a.alloc<AstTypeReference>(where, std::nullopt, source->names->getOrAdd("any"), std::nullopt, where);
+        return a.alloc<AstTypePackVariadic>(where, any);
+    }
+    AstStat* forgottenLocals() {
+        Allocator& a = *source->allocator;
+        std::vector<AstExpr*> targets, values;
+        Location where;
+        for (AstLocal* local : localList()) {
+            where = local->location;
+            targets.push_back(a.alloc<AstExprLocal>(where, local, false));
+            values.push_back(a.alloc<AstExprGlobal>(where, source->names->getOrAdd(kAnyValueName)));
+        }
+        return a.alloc<AstStatAssign>(where, copy(targets), copy(values));
+    }
+    void storyStatements(AstStatBlock* block) {
+        std::uint32_t count = number();
+        if (count == 0) return;
+        const AstArray<AstStat*> own = block->body;
+        std::vector<AstStat*> all;
+        std::size_t next = 0;
+        for (std::uint32_t i = 0; i < count; ++i) {
+            std::size_t before = number();
+            if (before < next || before > own.size) fail("Invalid unit AST story statement");
+            while (next < before) all.push_back(own.data[next++]);
+            AstExpr* expr = node<AstExpr>();
+            all.push_back(expr ? source->allocator->alloc<AstStatExpr>(expr->location, expr) : forgottenLocals());
+        }
+        while (next < own.size) all.push_back(own.data[next++]);
+        reading.storyBlocks.push_back({block, own, copy(all)});
     }
 
     AstNode* read() {
@@ -337,9 +411,13 @@ private:
             auto functionDepth = number();
             auto debugname = name();
             auto argLocation = optionalLocation();
+            auto outerReturns = std::exchange(returned, {});
             auto body = required<AstStatBlock>();
-            return a.alloc<AstExprFunction>(where, attributes, generics, genericPacks, self, arguments, vararg, varargLocation, body, functionDepth,
+            auto returns = std::exchange(returned, outerReturns);
+            auto function = a.alloc<AstExprFunction>(where, attributes, generics, genericPacks, self, arguments, vararg, varargLocation, body, functionDepth,
                 debugname, returnAnnotation, varargAnnotation, argLocation);
+            if (!returns.empty() && !returnAnnotation) results.emplace_back(function, std::move(returns));
+            return function;
         }
         case Tag::ExprTable:
             return a.alloc<AstExprTable>(where, list([&] {
@@ -384,7 +462,9 @@ private:
         }
         case Tag::StatBlock: {
             auto body = nodes<AstStat>();
-            return a.alloc<AstStatBlock>(where, body, flag());
+            auto block = a.alloc<AstStatBlock>(where, body, flag());
+            storyStatements(block);
+            return block;
         }
         case Tag::StatIf: {
             auto condition = required<AstExpr>();
@@ -407,8 +487,11 @@ private:
             return a.alloc<AstStatBreak>(where);
         case Tag::StatContinue:
             return a.alloc<AstStatContinue>(where);
-        case Tag::StatReturn:
-            return a.alloc<AstStatReturn>(where, nodes<AstExpr>());
+        case Tag::StatReturn: {
+            auto values = nodes<AstExpr>();
+            if (values.size > 0) returned.push_back(values);
+            return a.alloc<AstStatReturn>(where, values);
+        }
         case Tag::StatExpr:
             return a.alloc<AstStatExpr>(where, required<AstExpr>());
         case Tag::StatLocal: {
@@ -469,6 +552,7 @@ private:
             auto function = name();
             auto nameLocation = location();
             auto body = required<AstExprFunction>();
+            if (!results.empty() && results.back().first == body) results.pop_back();
             bool exported = flag();
             return a.alloc<AstStatTypeFunction>(where, function, nameLocation, body, exported, flag());
         }
@@ -582,6 +666,8 @@ private:
             return sparkdownValue(where, kStringValueName);
         case Tag::StoryTextValue:
             return sparkdownValue(where, kStoryTextValueName);
+        case Tag::NewValue:
+            return newValue(where);
         case Tag::Absent:
         case Tag::Count:
             break;
@@ -592,7 +678,65 @@ private:
 
 }
 
-std::shared_ptr<SourceModule> decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName) {
+ReadForDefinitions::ReadForDefinitions(const DefinitionReading& reading)
+    : reading(reading) {
+    for (const NewValue& value : reading.newValues) value.value->expr = value.made;
+    for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.withStory;
+    for (const ReturnsAny& result : reading.unfollowed) result.function->returnAnnotation = result.any;
+}
+
+ReadForDefinitions::~ReadForDefinitions() {
+    for (const NewValue& value : reading.newValues) value.value->expr = value.any;
+    for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.own;
+    for (const ReturnsAny& result : reading.unfollowed) result.function->returnAnnotation = nullptr;
+}
+
+bool KnownValues::visit(AstStatLocal* node) {
+    for (std::size_t i = 0; i < node->vars.size; ++i) store(node->vars.data[i], node->values, i);
+    return true;
+}
+
+bool KnownValues::visit(AstStatAssign* node) {
+    for (std::size_t i = 0; i < node->vars.size; ++i)
+        if (auto target = node->vars.data[i]->as<AstExprLocal>()) store(target->local, node->values, i);
+    return true;
+}
+
+void KnownValues::store(AstLocal* local, const AstArray<AstExpr*>& values, std::size_t at) {
+    std::vector<AstExpr*>& held = stored[local];
+    if (values.size > 0) held.push_back(values.data[std::min(at, values.size - 1)]);
+}
+
+bool KnownValues::isDefinition(AstExprIndexName* path) const {
+    return path->expr->is<AstExprGlobal>();
+}
+
+bool KnownValues::isKnown(AstExpr* expr) const {
+    std::set<AstLocal*> seen;
+    return isKnown(expr, seen);
+}
+
+bool KnownValues::isKnown(AstExpr* expr, std::set<AstLocal*>& seen) const {
+    if (auto group = expr->as<AstExprGroup>()) return isKnown(group->expr, seen);
+    if (expr->is<AstExprGlobal>()) return true;
+    if (auto either = expr->as<AstExprIfElse>()) return isKnown(either->trueExpr, seen) && isKnown(either->falseExpr, seen);
+    if (auto both = expr->as<AstExprBinary>()) {
+        if (both->op == AstExprBinary::And) return isKnown(both->right, seen);
+        return both->op == AstExprBinary::Or && isKnown(both->left, seen) && isKnown(both->right, seen);
+    }
+    if (auto index = expr->as<AstExprIndexName>()) {
+        if (auto arguments = index->expr->as<AstExprTable>(); arguments && index->index == kMakeName)
+            return isKnown(arguments->items.data[arguments->items.size - 1].value, seen);
+        return (index->index == kMakeName || isDefinition(index)) && isKnown(index->expr, seen);
+    }
+    auto name = expr->as<AstExprLocal>();
+    auto held = name ? stored.find(name->local) : stored.end();
+    if (held == stored.end()) return false;
+    if (!seen.insert(name->local).second) return true;
+    return std::all_of(held->second.begin(), held->second.end(), [&](AstExpr* value) { return isKnown(value, seen); });
+}
+
+UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName) {
     return Decoder(data, size, moduleName).run();
 }
 

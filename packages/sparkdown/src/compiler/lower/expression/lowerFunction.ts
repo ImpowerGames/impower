@@ -9,6 +9,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { VariablePointerExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/VariablePointerExpression";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
+import { recordFunctionReads } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ErrorType } from "../../types/Error";
@@ -20,6 +21,7 @@ import {
   AstExprSparkdownConditionalAlternator,
   AstExprSparkdownSequentialAlternator,
   AstExprLocal,
+  AstExprSparkdownNew,
   AstStatBlock,
   AstStatFor,
   AstStatForIn,
@@ -38,12 +40,12 @@ import { LOCAL_OUT_OF_SCOPE, type LuauAstUnit, type LuauSyntaxError } from "../.
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
-  admitsNil,
   bindingName,
   functionBindings,
   syntheticId,
   type FunctionBinding,
 } from "../luau/functionBindings";
+import { NilAdmission } from "../luau/nilAdmission";
 import {
   bodyDeclarationAnswer,
   bodyLocalAnswer,
@@ -79,6 +81,7 @@ import {
   openFunctionBody,
 } from "../memo/statementShape";
 import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
+import { functionBodyReads } from "./functionBodyReads";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
@@ -210,10 +213,11 @@ export function reportReadingErrors(
   if (owned.length > 0) reportSyntaxErrors(owned, ctx);
 }
 
-export function functionArguments(func: AstExprFunction): Argument[] {
+export function functionArguments(func: AstExprFunction, ctx: LowerContext): Argument[] {
+  const nil = new NilAdmission(ctx, offsetAt(func.location.begin, ctx), func.generics);
   const args = func.args.map(({ name, annotation }) => {
     const arg = new Argument(new Identifier(bindingName(name)), false, false);
-    arg.admitsNil = admitsNil(annotation);
+    arg.admitsNil = nil.admitsNil(annotation);
     return arg;
   });
   if (func.vararg) {
@@ -465,11 +469,21 @@ export function freeVariables(
     unscoped,
     outsideFunction,
   };
+  const readGlobal = ({ name, location }: AstExprGlobal): void => {
+    const local = localInAlternatorScope(state.alternatorScopes, name);
+    if (local) recordFreeLocalRead(state, local, location);
+    else recordFreeReadAt(state, name, offsetAt(location.begin, ctx));
+  };
+  const readsLocal = ({ name, location }: AstExprGlobal): boolean =>
+    unscoped ||
+    !!localInAlternatorScope(state.alternatorScopes, name) ||
+    readsLocalAt(name, ctx, offsetAt(location.begin, ctx));
   const readNames = (inner: AstNode): boolean => {
     if (inner instanceof AstExprGlobal) {
-      const local = localInAlternatorScope(state.alternatorScopes, inner.name);
-      if (local) recordFreeLocalRead(state, local, inner.location);
-      else recordFreeReadAt(state, inner.name, offsetAt(inner.location.begin, ctx));
+      readGlobal(inner);
+    } else if (inner instanceof AstExprSparkdownNew) {
+      const name = inner.definitionName;
+      if (name instanceof AstExprGlobal && readsLocal(name)) readGlobal(name);
     } else if (
       inner instanceof AstExprSparkdownSequentialAlternator ||
       inner instanceof AstExprSparkdownConditionalAlternator
@@ -646,12 +660,13 @@ export function lowerFunctionBody(
   close: (flow: ParsedObject) => void;
 } {
   const content = getFunctionBodyContent(node);
+  const parameters = [...(func.self ? [func.self] : []), ...func.args];
   const {
     result: { shape, body },
     hoisted,
     nested,
   } = inFunctionScopes(
-    [...(func.self ? [func.self] : []), ...func.args],
+    parameters,
     parameterNames(func),
     func.body,
     ctx,
@@ -666,7 +681,10 @@ export function lowerFunctionBody(
     hoisted,
     body,
     nested,
-    close: (flow) => closeFunctionBody(ctx, shape, flow, node, hoisted),
+    close: (flow) => {
+      closeFunctionBody(ctx, shape, flow, node, hoisted);
+      recordFunctionReads(flow, functionBodyReads(node, func.body, { parameters }));
+    },
   };
 }
 
@@ -720,7 +738,7 @@ export function buildFunction(
     (upvalName) =>
       new Argument(new Identifier(upvalName), false, false, false, true),
   );
-  const args = [...upvalArgs, ...leading, ...functionArguments(func)];
+  const args = [...upvalArgs, ...leading, ...functionArguments(func, ctx)];
   const { hoisted, body, nested, close } = lowerFunctionBody(func, node, ctx);
   const fn = new Function(
     new Identifier(name),

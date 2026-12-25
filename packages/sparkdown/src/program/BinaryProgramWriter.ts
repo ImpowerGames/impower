@@ -1103,19 +1103,11 @@ export class BinaryProgramWriter implements ProgramEmitter {
     );
     const head = this.here();
     const exit = this.emitTest(loop.test);
-    this.emitObject(begin);
+    this.emitPass(loop, begin, body, exit, head);
     if (inlinedBodies.has(loop.body)) {
-      this.emitInlineLoopBody(loop, body, this._scopes - 1, exit, head);
-      this.emit(Op.EndScope);
       this.jumpBack(Op.Jump, head);
-      this.bind(exit);
-      return;
     }
-    const k = this.enterBlock(loop.body, BLOCK_LOOP | BLOCK_PASS_SCOPE);
-    this.emit(Op.EndScope);
-    this.blockResume(k, head);
     this.bind(exit);
-    this.blockBreak(k, exit);
   }
 
   protected emitFor(loop: LoopShape): void {
@@ -1136,9 +1128,11 @@ export class BinaryProgramWriter implements ProgramEmitter {
         isDivert(stepGather!.content[1]!) &&
         breakGather!.content.length === 0 &&
         !!loop.copy &&
-        this.matches(test, [loop.copy], body, [isDivert]),
+        isBeginScope(test[1]!) &&
+        this.matches(test, [loop.copy, test[1]!], body, [isEndScope, isDivert]),
       "a for loop",
     );
+    const [, beginPass] = test;
     const [index, stop, step] = loop.init as VariableAssignment[];
     this.aliasVariable(index!.variableName, "__forIdx$");
     this.aliasVariable(stop!.variableName, "__forStop$");
@@ -1151,7 +1145,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     const exit = this.emitTest(loop.test);
     this.emitObject(loop.copy!);
     const next: ProgramLabel = { offset: -1 };
-    this.emitLoopBody(loop, body, exit, next);
+    this.emitPass(loop, beginPass!, body, exit, next);
     this.bind(next);
     this.emitObject(loop.step!);
     this.jumpBack(Op.Jump, head);
@@ -1165,6 +1159,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     const { body, test } = this.loopParts(loop);
     const call = loop.call;
     const iterator = call?.expressions[0];
+    const beginPass = loopGather?.content[3];
     this.expect(
       loop.objects.length === 6 &&
         isBeginScope(begin!) &&
@@ -1176,14 +1171,16 @@ export class BinaryProgramWriter implements ProgramEmitter {
         adjust instanceof MultiVariableAssignment &&
         !!call &&
         !!loop.update &&
+        !!beginPass &&
+        isBeginScope(beginPass) &&
         call.expressions.length === 1 &&
         iterator instanceof CallValueExpression &&
         breakGather!.content.length === 0 &&
         this.matches(
           loopGather!.content,
-          [call, loopGather!.content[1]!, loop.update],
+          [call, loopGather!.content[1]!, loop.update, beginPass],
           body,
-          [isDivert],
+          [isEndScope, isDivert],
         ) &&
         isConditionalOf(loopGather!.content[1], loop.test) &&
         test.length === 1 &&
@@ -1209,7 +1206,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     const exit = this.jump(Op.Jump);
     this.bind(next);
     this.emitObject(loop.update!);
-    this.emitLoopBody(loop, body, exit, head);
+    this.emitPass(loop, beginPass!, body, exit, head);
     if (inlinedBodies.has(loop.body)) {
       this.jumpBack(Op.Jump, head);
     }
@@ -1229,34 +1226,48 @@ export class BinaryProgramWriter implements ProgramEmitter {
         continueGather!.content.length === 1 &&
         isConditionalOf(continueGather!.content[0], loop.test) &&
         breakGather!.content.length === 0 &&
-        test.length === 1 &&
-        isDivert(test[0]!),
+        test.length === 3 &&
+        isEndScope(test[0]!) &&
+        isBeginScope(test[1]!) &&
+        isDivert(test[2]!),
       "a repeat loop",
     );
     this.emitObject(begin!);
     const head = this.here();
     const check: ProgramLabel = { offset: -1 };
     const leave: ProgramLabel = { offset: -1 };
-    this.emitLoopBody(loop, body, leave, check);
+    if (inlinedBodies.has(loop.body)) {
+      this.emitInlineLoopBody(loop, body, this._scopes, leave, check);
+    } else {
+      const k = this.enterBlock(loop.body, BLOCK_LOOP);
+      this.blockResume(k, check);
+      this.blockBreak(k, leave);
+    }
     this.bind(check);
     const exit = this.emitTest(loop.test);
+    this.emitObject(test[0]!);
+    this.emitObject(test[1]!);
     this.jumpBack(Op.Jump, head);
     this.bind(exit);
     this.bind(leave);
     this.emitObject(end!);
   }
 
-  protected emitLoopBody(
+  protected emitPass(
     loop: LoopShape,
+    begin: ParsedObject,
     body: readonly ParsedObject[],
     exit: ProgramLabel,
     next: ProgramLabel,
   ): void {
+    this.emitObject(begin);
     if (inlinedBodies.has(loop.body)) {
-      this.emitInlineLoopBody(loop, body, this._scopes, exit, next);
+      this.emitInlineLoopBody(loop, body, this._scopes - 1, exit, next);
+      this.emit(Op.EndScope);
       return;
     }
-    const k = this.enterBlock(loop.body, BLOCK_LOOP);
+    const k = this.enterBlock(loop.body, BLOCK_LOOP | BLOCK_PASS_SCOPE);
+    this.emit(Op.EndScope);
     this.blockResume(k, next);
     this.blockBreak(k, exit);
   }

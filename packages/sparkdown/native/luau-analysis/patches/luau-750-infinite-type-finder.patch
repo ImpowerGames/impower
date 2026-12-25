@@ -1,0 +1,139 @@
+Backport from Luau 0.750, commit d87dca357ec377579c12e68651356f7d08fbedfb
+(https://github.com/luau-lang/luau/commit/d87dca357ec377579c12e68651356f7d08fbedfb),
+to Luau 7d5f73364fdbbaa984fa545071630eba73cfea98: the change to
+InfiniteTypeFinder behind LuauInfiniteTypeFinderSaturatesArguments, with two
+additions. It applies after luau-750-shared-empty-pack.patch.
+An alias that refers to itself is compared by the arguments it has once extra
+types, defaults and missing packs are filled in, so one that gives its pack as
+types is reported instead of expanded without end.
+The additions, in the loop over packArguments, are not in Luau: a pack that is
+the parameter's own default is accepted, as Luau accepts a type that is, and so
+is a pack left unknown because two or more are missing, which has its own error.
+
+Luau is distributed under the MIT License, in LICENSE.txt beside the built
+artifact. When the pinned commit is at Luau 0.750 or later, reduce this patch to
+the two additions.
+
+diff --git a/Analysis/src/ConstraintSolver.cpp b/Analysis/src/ConstraintSolver.cpp
+index 00dff18..dde1069 100644
+--- a/Analysis/src/ConstraintSolver.cpp
++++ b/Analysis/src/ConstraintSolver.cpp
+@@ -55,6 +55,7 @@ LUAU_FASTFLAGVARIABLE(LuauBlockingTypeAliasExpansion)
+ LUAU_FASTFLAG(LuauIterableConstraintMutatesIterator)
+ LUAU_FASTFLAGVARIABLE(LuauTraverseScopeToFunction)
+ LUAU_FASTFLAGVARIABLE(LuauSaturateMissingPackWithSharedEmptyPack)
++LUAU_FASTFLAGVARIABLE(LuauInfiniteTypeFinderSaturatesArguments)
+ 
+ namespace Luau
+ {
+@@ -384,31 +385,97 @@ struct InfiniteTypeFinder : IterativeTypeVisitor
+         if (follow(tf->type) != follow(signature.fn.type))
+             return true;
+ 
+-        // We want to check that the arguments to this pending expansion
+-        // type are exactly the generic arguments provided.
+-        for (size_t i = 0; i < std::min(petv.typeArguments.size(), tf->typeParams.size()); ++i)
++        if (FFlag::LuauInfiniteTypeFinderSaturatesArguments)
+         {
+-            auto pendingTypeArg = follow(petv.typeArguments[i]);
+-            auto tfTypeParam = follow(tf->typeParams[i].ty);
+-            if (is<ErrorType>(pendingTypeArg) || is<ErrorType>(tfTypeParam))
+-                continue;
++            auto [typeArguments, packArguments] = saturateArguments(solver->arena, solver->builtinTypes, *tf, petv.typeArguments, petv.packArguments);
+ 
+-            if (pendingTypeArg != tfTypeParam)
++            for (size_t i = 0; i < std::min(typeArguments.size(), tf->typeParams.size()); ++i)
+             {
++                TypeId arg = follow(typeArguments[i]);
++                TypeId param = follow(tf->typeParams[i].ty);
++                
++                // If either the argument or the parameter are the error type, let it slide.
++                if (is<ErrorType>(arg) || is<ErrorType>(param))
++                    continue;
++
++                // If the argument is *pointer identical* to the parameter, we're not infinite.
++                if (arg == param)
++                    continue;
++
++                auto defaultParam = tf->typeParams[i].defaultValue;
++
++                // Also alow for the argument to be pointer identical to the default parameter, so one can
++                // write:
++                //
++                //  type HeterogenousList<A, B = A> = { x: HeterogenousList<A>?, b: B }
++                //
++                // ... here `HeterogenousList<A>` is equivalent to
++                // `HeterogenousList<A, B>`, so we let it slide.
++                if (defaultParam && follow(*defaultParam) == arg)
++                    continue;
++
+                 foundInfiniteType = true;
+                 return false;
+             }
+-        }
+ 
+-        // Ditto with packs.
+-        for (size_t i = 0; i < std::min(petv.packArguments.size(), tf->typePackParams.size()); ++i)
+-        {
+-            if (petv.packArguments[i] != tf->typePackParams[i].tp)
++            for (size_t i = 0; i < std::min(packArguments.size(), tf->typePackParams.size()); ++i)
+             {
++                auto packArgument = follow(packArguments[i]);
++                auto packParam = follow(tf->typePackParams[i].tp);
++
++                if (packArgument == packParam)
++                    continue;
++
++                if (get<ErrorTypePack>(packArgument))
++                    continue;
++
++                auto defaultPack = tf->typePackParams[i].defaultValue;
++                if (defaultPack && follow(*defaultPack) == packArgument)
++                    continue;
++
++                if (packArgument == solver->builtinTypes->emptyTypePack)
++                    continue;
++
++                auto [head, tail] = flatten(packArgument);
++
++                // If we have been given, functionally, the empty pack, also
++                // accept that.
++                if (head.empty() && !tail)
++                    continue;
++
+                 foundInfiniteType = true;
+                 return false;
+             }
+         }
++        else
++        {
++
++            // We want to check that the arguments to this pending expansion
++            // type are exactly the generic arguments provided.
++            for (size_t i = 0; i < std::min(petv.typeArguments.size(), tf->typeParams.size()); ++i)
++            {
++                auto pendingTypeArg = follow(petv.typeArguments[i]);
++                auto tfTypeParam = follow(tf->typeParams[i].ty);
++                if (is<ErrorType>(pendingTypeArg) || is<ErrorType>(tfTypeParam))
++                    continue;
++
++                if (pendingTypeArg != tfTypeParam)
++                {
++                    foundInfiniteType = true;
++                    return false;
++                }
++            }
++
++            // Ditto with packs.
++            for (size_t i = 0; i < std::min(petv.packArguments.size(), tf->typePackParams.size()); ++i)
++            {
++                if (petv.packArguments[i] != tf->typePackParams[i].tp)
++                {
++                    foundInfiniteType = true;
++                    return false;
++                }
++            }
++        }
+ 
+         return false;
+     }

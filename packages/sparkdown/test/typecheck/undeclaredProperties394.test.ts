@@ -1,24 +1,14 @@
-import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { closeMatchesOf } from "../../src/compiler/diagnostics/messageFormatting";
-import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
-import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import type { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
 import { DEADLINE, disposeAnalyses, newAnalysis } from "../analysis-backend/analysisSession";
 import { asScript, guideChapters, guideExamples } from "../compiler/guideExamples";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
+import { check, compilerOf, edit, extended, inFunction, lines, MAIN, missing, OTHER, place, textOf, undeclaredIn } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 const REPOSITORY = join(__dirname, "../../../..");
-const MAIN = "inmemory:///main.sd";
-const OTHER = "inmemory:///other.sd";
-const CODES = ["UnknownProperty", "CannotExtendTable"];
-
-const lines = (...text: string[]) => text.join("\n") + "\n";
-
 const DEFINITIONS = lines(
   "define character.hero {",
   '  name = "Hero"',
@@ -42,61 +32,9 @@ const DEFINITIONS = lines(
   "}",
 );
 
-const asset = (uri: string, type: string) => ({
-  uri,
-  type,
-  name: uri.replace(/^.*\/|\.\w+$/g, ""),
-  ext: uri.replace(/^.*\./, ""),
-  src: uri,
-  version: 1,
-  languageId: "",
-});
-
-const compilerOf = (files: Readonly<Record<string, string>>): SparkdownCompiler => {
-  const compiler = new SparkdownCompiler();
-  compiler.configure({
-    useBuiltinsPrelude: true,
-    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS },
-    files: [
-      ...Object.entries(files).map(([uri, text]) => ({
-        uri,
-        type: "script",
-        name: uri.replace(/^.*\/|\.\w+$/g, ""),
-        ext: "sd",
-        text,
-        version: 1,
-        languageId: "sparkdown",
-      })),
-      asset("inmemory:///portrait.png", "image"),
-    ],
-  } as never);
-  return compiler;
-};
-
-const undeclaredIn = (program: SparkProgram, uri = MAIN): SparkDiagnostic[] =>
-  (program.diagnostics?.[uri] ?? []).filter(({ code }) => CODES.includes(code as string));
-
-const place = (text: string, { range, code, message }: SparkDiagnostic): string => {
-  const written = text.split("\n")[range.start.line]!.slice(range.start.character, range.end.character);
-  return `${range.start.line === range.end.line ? written : "(several lines)"} ${code}: ${message as string}`;
-};
-
-const check = async (text: string, files: Record<string, string> = {}, checks?: ProgramTypeChecks): Promise<string[]> => {
-  const { program } = await compileTyped(compilerOf({ [MAIN]: text, ...files }), MAIN, checks);
-  return undeclaredIn(program).map((diagnostic) => place(text, diagnostic));
-};
-
 afterAll(disposeAnalyses);
 
-const inFunction = (...body: string[]) => lines("function probe(key)", ...body.map((line) => `  ${line}`), "end");
-
 const found = (...body: string[]) => check(DEFINITIONS + inFunction(...body));
-
-const missing = (key: string, table: string, suggestion = "", written = key) =>
-  `${written} UnknownProperty: Key \`${key}\` not found in table \`${table}\`${suggestion && `. Did you mean ${suggestion}?`}`;
-
-const extended = (key: string, owner: string, suggestion = "", written = key) =>
-  `${written} CannotExtendTable: Cannot add property \`${key}\` to ${owner}${suggestion && `. Did you mean ${suggestion}?`}`;
 
 describe("a property no definition declares", { timeout: LIMIT }, () => {
   test("is reported where a script reads it, on that segment only", async () => {
@@ -310,22 +248,6 @@ describe("a value whose definition is not known", { timeout: LIMIT }, () => {
 });
 
 describe("an edit to a definition", { timeout: LIMIT }, () => {
-  const edit = (compiler: SparkdownCompiler, uri: string, find: string, replacement: string) => {
-    const document = compiler.documents.get(uri)!;
-    const text = document.read(0, document.length);
-    const at = text.indexOf(find);
-    expect(at).toBeGreaterThanOrEqual(0);
-    compiler.updateDocument({
-      textDocument: { uri, version: document.version + 1 },
-      contentChanges: [{ range: document.range(at, at + find.length), text: replacement }],
-    });
-  };
-
-  const textOf = (compiler: SparkdownCompiler, uri: string) => {
-    const document = compiler.documents.get(uri)!;
-    return document.read(0, document.length);
-  };
-
   test.each([
     ["in the same file", MAIN],
     ["in another file", OTHER],

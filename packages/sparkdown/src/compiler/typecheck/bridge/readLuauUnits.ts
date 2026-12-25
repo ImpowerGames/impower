@@ -33,7 +33,7 @@ import type {
 } from "./luauReadTypes";
 import { parseChunk, readsAsParameterList } from "./readLuauStatements";
 
-const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
+export const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
 const WRAPPER = /_(begin|content|end)(_c\d+)*$/;
 
 interface Vararg {
@@ -178,6 +178,7 @@ function readUnit(
   if (lines) {
     unit.lines = lines;
     unit.key = unitKey(tokenizer, start, eof, parser.sourceDependencies, parser.errors);
+    unit.markRanges = tokens.filter(({ kind }) => kind === "mark").map(({ location }) => location);
     unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument").map(({ location }) => location);
   }
   return unit;
@@ -348,7 +349,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     const unit = readFlow(flow, tree, documentText, index, options);
     if (unit) units.push(unit);
   }
-  return { prelude, flows: units };
+  return { prelude, flows: units, flowRanges: flows.map(({ header, end }) => ({ from: header.from, to: end?.to ?? documentText.length })) };
 }
 
 function writeAnyParameters(tokenizer: LuauTokenizer, names: SyntaxNodeLike[]): void {

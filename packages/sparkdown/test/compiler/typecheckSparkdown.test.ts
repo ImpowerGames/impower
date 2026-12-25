@@ -151,6 +151,10 @@ scene start(n: number)
   local wrong: string = n
   & print(target, pattern, line)
 end
+
+function shout()
+  return "!"
+end
 `);
     expect(typeWarnings(program)).toEqual(["15:24-15:25 Expected this to be 'string', but got 'number'"]);
   });

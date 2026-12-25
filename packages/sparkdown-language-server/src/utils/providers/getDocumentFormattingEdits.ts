@@ -3,6 +3,7 @@ import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { ALTERNATOR_CANDIDATES, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/syntax";
+import { isDefineMethodCall } from "@impower/sparkdown/src/compiler/syntax";
 import { isNameChar, JOINING_PAIRS } from "@impower/sparkdown/src/compiler/syntax";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
 import { oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
@@ -1303,6 +1304,7 @@ export const getFormatting = (
       enter: (nodeRef) => {
         if (!EMPTY_COMPACTABLE_BLOCKS.has(nodeRef.name)) return;
         const node = nodeRef.node;
+        if (isDefineMethodCall(node, (pos) => document.positionAt(pos).line)) return;
         let beginNode, contentNode, endNode;
         let child = node.firstChild;
         while (child) {

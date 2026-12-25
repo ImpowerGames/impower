@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ErrorType } from "../../src/game/core/enums/ErrorType";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { coordinator, finishThenPress, tick, typed } from "./harness/reactiveDrivers";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
@@ -78,8 +79,7 @@ const stack = (h: Harness, name = "phone"): string => {
 
 const reserved = (h: Harness, name = "phone"): boolean[] =>
   mountOf(h, name).entries.map((view: any) =>
-    (h.game.module.ui as any)
-      .collectNodes(view.group)
+    collectNodes(view.group)
       .some((root: any) => root.attributes?.["data-stream-reserved"] != null ||
         (flattenMessages(h.messages) as any[])
           .filter((m) => m?.params?.element === root.id && "data-stream-reserved" in (m.params.attributes ?? {}))

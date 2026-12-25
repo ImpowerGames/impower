@@ -501,3 +501,14 @@ export class ElementTree {
     return found;
   }
 }
+
+export function isWithin(element: Element, ancestor: Element): boolean {
+  for (let node = element; node !== ancestor; ) {
+    const parent = node.parent;
+    if (!parent || !parent.children.includes(node)) {
+      return false;
+    }
+    node = parent;
+  }
+  return true;
+}

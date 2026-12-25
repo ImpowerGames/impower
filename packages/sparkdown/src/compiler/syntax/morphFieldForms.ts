@@ -85,6 +85,7 @@ const CLIP: FieldForms = { value: MORPH_CLIP_FIELDS, block: MORPH_CLIP_LIST_FIEL
 const PAINT: FieldForms = { value: MORPH_PAINT_FIELDS, block: ["targets"] };
 const CONTAINER: FieldForms = { value: MORPH_CONTAINER_FIELDS };
 const REST_CONTAINER: FieldForms = { value: ["state"] };
+const KEYFRAME_ENTRY: FieldForms = { value: ["offset"] };
 
 function formIn({ value, block, either }: FieldForms, key: string): FieldForm {
   if (block?.includes(key)) return "block";
@@ -94,37 +95,49 @@ function formIn({ value, block, either }: FieldForms, key: string): FieldForm {
 
 const groupForm = (key: string): FieldForm => (PLACED_FIELDS.has(key) ? "unknown" : "block");
 
-function keyframesForm(inside: readonly string[], key: string): FieldForm {
-  if (inside.length === 0) return isKeyframePosition(key) ? "block" : "unknown";
-  if (inside.length === 1) return key === "offset" && inside[0] === LIST_ITEM ? "value" : groupForm(key);
-  return inside.length === 2 ? formIn(CONTAINER, key) : "unknown";
-}
+const isListEntry = (inside: readonly string[]): boolean => inside.length === 1 && inside[0] === LIST_ITEM;
 
-function listEntryForm(entry: FieldForms, inside: readonly string[], key: string): FieldForm {
-  return inside.length === 1 && inside[0] === LIST_ITEM ? formIn(entry, key) : "unknown";
-}
-
-export function morphFieldForm(path: readonly string[], key: string): FieldForm {
-  const [field, ...inside] = path;
+function fieldsAt([field, ...inside]: readonly string[]): FieldForms | null {
   const direct = inside.length === 0;
   switch (field) {
     case undefined:
-      return formIn(ROOT, key);
+      return ROOT;
     case "keyframes":
-      return keyframesForm(inside, key);
+      return isListEntry(inside) ? KEYFRAME_ENTRY : inside.length === 2 ? CONTAINER : null;
     case "timing":
-      return direct ? formIn(TIMING, key) : "unknown";
+      return direct ? TIMING : null;
     case "replay":
-      return direct ? formIn(REPLAY, key) : listEntryForm(REPLAY, inside, key);
+      return direct || isListEntry(inside) ? REPLAY : null;
     case "layers":
-      return direct ? "block" : inside.length === 1 ? formIn(LAYER, key) : "unknown";
+      return inside.length === 1 ? LAYER : null;
     case "rest":
-      return direct ? groupForm(key) : inside.length === 1 ? formIn(REST_CONTAINER, key) : "unknown";
+      return inside.length === 1 ? REST_CONTAINER : null;
     case "clips":
-      return listEntryForm(CLIP, inside, key);
+      return isListEntry(inside) ? CLIP : null;
     case "paints":
-      return listEntryForm(PAINT, inside, key);
+      return isListEntry(inside) ? PAINT : null;
     default:
-      return "unknown";
+      return null;
   }
+}
+
+function namedBlockForm([field, ...inside]: readonly string[], key: string): FieldForm {
+  const direct = inside.length === 0;
+  if (field === "layers" && direct) return "block";
+  if (field === "rest" && direct) return groupForm(key);
+  if (field !== "keyframes" || inside.length > 1) return "unknown";
+  if (direct) return isKeyframePosition(key) ? "block" : "unknown";
+  return groupForm(key);
+}
+
+function knownFieldForm(path: readonly string[], key: string): FieldForm {
+  const fields = fieldsAt(path);
+  return fields ? formIn(fields, key) : "unknown";
+}
+
+export const isMorphField = (path: readonly string[], key: string): boolean => knownFieldForm(path, key) !== "unknown";
+
+export function morphFieldForm(path: readonly string[], key: string): FieldForm {
+  const form = knownFieldForm(path, key);
+  return form === "unknown" ? namedBlockForm(path, key) : form;
 }

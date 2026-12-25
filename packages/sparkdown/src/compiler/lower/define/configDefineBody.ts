@@ -1,4 +1,4 @@
-import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
@@ -8,8 +8,11 @@ import {
   type ConfigDefineKind,
   LIST_ITEM,
   blockItemCandidates,
+  blockMethodEnd,
+  blockMethodName,
   blockStatementLimit,
   callsWithBlock,
+  compoundOperator,
   defineBody,
   defineMemberContent,
   defineStatementLast,
@@ -27,8 +30,9 @@ import {
   isSyntaxTrivia as isTrivia,
   lineTextSpan,
 } from "../../syntax/luauTreeHelpers";
-import { morphFieldForm } from "../../syntax/morphFieldForms";
+import { isMorphField, morphFieldForm } from "../../syntax/morphFieldForms";
 import { nodeNameSet, UNREAD_TOKENS } from "../../syntax/ruleNames";
+import { TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "../../syntax/textEffectFields";
 import {
   blockFieldWithoutAssignment,
   bodyFieldWithoutAssignment,
@@ -65,8 +69,10 @@ import {
 import {
   type PropertyKeyAndValue,
   fieldTextOf,
+  propertyEnd,
   readPropertyDefinition,
   readPropertyKeyAndValue,
+  reportCompoundAssignment,
   reportDefineProperty,
   reportDefineStatement,
   reportUnassignedBlockField,
@@ -85,6 +91,7 @@ import {
   reportUnseparated,
   skipSiblingThrough,
 } from "./defineScalars";
+import { assignedText } from "./writtenValues";
 import type { SourceSpan } from "./structSource";
 
 export interface ConfigDefineReport {
@@ -127,11 +134,13 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
   reading(errors: readonly LuauSyntaxError[], node: N): void;
   statement(node: N): N;
   unassigned(start: N, field: UnassignedField<N>, path: readonly string[]): void;
+  compound(node: N, operator: NodeOf<N>): void;
   property(node: N): ReportedProperty;
   lower(run: (ctx: LowerContext, dropped: Set<ConfigField>) => void): void;
 }
 
 interface ConfigBodyReaderState<N extends SyntaxNodeLike> {
+  readonly kind: ConfigDefineKind | null;
   readonly storesValues: boolean;
   readonly ctx: LowerContext;
   readonly reports: ConfigBodyReports<N> | null;
@@ -153,6 +162,19 @@ function configFieldForm(kind: ConfigDefineKind, path: readonly string[], key: s
   return holdsBlock ? "block" : "either";
 }
 
+function neverHoldsList(kind: ConfigDefineKind | null, path: readonly string[]): boolean {
+  if (kind === "animation") return path.length === 2 && path[0] === "keyframes";
+  return kind === "morph" && path.length === 1 && path[0] === "layers";
+}
+
+function isBareNameField(kind: ConfigDefineKind | null, path: readonly string[], key: string): boolean {
+  if (neverHoldsList(kind, path)) return true;
+  if (kind === "morph") return isMorphField(path, key);
+  if (!kind || !TIMELINE_KINDS.has(kind)) return false;
+  if (path.length === 1 && path[0] === "timing") return TIMELINE_TIMING_FIELDS.has(key);
+  return kind === "texteffect" && path.length === 2 && path[0] === "keyframes" && TEXT_EFFECT_KEYFRAME_FIELDS.has(key);
+}
+
 const recordingReports = (
   kind: ConfigDefineKind,
   ctx: LowerContext,
@@ -171,8 +193,9 @@ const recordingReports = (
   unassigned: (start, field, path) => {
     const form = configFieldForm(kind, path, ctx.read(field.name.from, field.name.to).trim());
     if (path.length === 0) reportUnassignedBodyField(start, field, ctx, structureErrors, true, form);
-    else reportUnassignedBlockField(field, ctx, form);
+    else reportUnassignedBlockField(field, ctx, form, !neverHoldsList(kind, path));
   },
+  compound: (node, operator) => reportCompoundAssignment(node, operator, ctx),
   property: (node) => {
     const valuesOf = propertyValuesOf(node, ctx);
     const readEnd = reportDefineProperty(node, ctx, structureErrors, valuesOf);
@@ -239,6 +262,7 @@ export function readConfigDefineBody(
   diagnostics.push(...structureErrors);
   const report: ConfigDefineReport = { diagnostics, lowerings: [] };
   const reader: ConfigBodyReaderState<SyntaxNode> = {
+    kind,
     storesValues: false,
     ctx: recording,
     reports: recordingReports(kind, recording, structureErrors, report),
@@ -251,7 +275,7 @@ export function readConfigDefineFields<N extends SyntaxNodeLike>(
   kind: ConfigDefineKind,
   ctx: LowerContext,
 ): ConfigDefineBody {
-  const reader: ConfigBodyReaderState<N> = { storesValues: false, ctx, reports: null };
+  const reader: ConfigBodyReaderState<N> = { kind, storesValues: false, ctx, reports: null };
   return { ...readBody(define, kind, ctx, reader), report: null };
 }
 
@@ -261,7 +285,7 @@ export function readDefineFields(
 ): DefineFields {
   const content = defineMemberContent(define);
   return {
-    fields: readConfigMembers({ storesValues: true, ctx, reports: null }, content, []),
+    fields: readConfigMembers({ kind: null, storesValues: true, ctx, reports: null }, content, []),
     openKeys: holdsOpenMark(content),
     content: memberSpan(define, content),
   };
@@ -336,10 +360,13 @@ function readUnassignedField<N extends SyntaxNodeLike>(
   path: readonly string[],
 ): SyntaxNodeLike | null {
   const top = path.length === 0;
-  if (reader.storesValues || (!top && fields.some((field) => field.kind === "item" && !field.misread))) return null;
+  const inList = !top && !neverHoldsList(reader.kind, path) && fields.some((field) => field.kind === "item" && !field.misread);
+  if (reader.storesValues || inList) return null;
   const { ctx, reports } = reader;
-  const read = top ? bodyFieldWithoutAssignment : blockFieldWithoutAssignment;
-  const field: UnassignedField<N> | null = read(child as N, fieldTextOf(ctx), true);
+  const text = fieldTextOf(ctx);
+  const field: UnassignedField<N> | null = top
+    ? bodyFieldWithoutAssignment(child as N, text, true)
+    : blockFieldWithoutAssignment(child as N, text, true, (key) => isBareNameField(reader.kind, path, key));
   if (!field) return null;
   reports?.unassigned(child as N, field, path);
   const { key, keyFrom, last, name } = field;
@@ -363,6 +390,10 @@ function readIgnoredMember<N extends SyntaxNodeLike>(
     !isDefineMethodCall(child, (pos) => ctx.lineNumber(pos))
   ) {
     reportDisallowedMethod(reader, getDescendent("LuauFunctionName", child) ?? null, child);
+    return child;
+  }
+  if (blockMethodEnd(child)) {
+    reportDisallowedMethod(reader, blockMethodName(child), child);
     return child;
   }
   const fnName = child.name === "LuauFunctionDefinition" ? namedFunctionOf(child) : null;
@@ -476,7 +507,7 @@ function readConfigMembers<N extends SyntaxNodeLike>(
     } else if (top && !isTrivia(child)) {
       child =
         readUnassignedField(reader, child, fields, path) ??
-        readIgnoredMember(reader, child, content?.to ?? child.to);
+        readIgnoredMember(reader, child, defineStatementLast(child).to);
       openLine = null;
     } else if (!top && !isTrivia(child)) {
       const unassigned = readUnassignedField(reader, child, fields, path);
@@ -578,6 +609,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
     keySpan,
     ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: readTo },
+    written: assignedText(propNode, reader.ctx),
     ...lineBelowStray(propNode, rangeOf(reading.expr.location, reader.ctx).from),
     value: readConfigExpression(reader, propNode, reading.expr, reported || reading.source.errors.length > 0),
   };
@@ -586,6 +618,25 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
     if (!lowerExpression(reading.expr, reading.source, lowering)) dropped.add(field);
   });
   return readTo;
+}
+
+function readCompoundProperty<N extends SyntaxNodeLike>(
+  reader: ConfigBodyReaderState<N>,
+  propNode: SyntaxNodeLike,
+  keyNode: SyntaxNodeLike,
+  fields: ConfigField[],
+): number | null {
+  const { ctx, reports } = reader;
+  const operator = compoundOperator(propNode as N, (from, to) => ctx.read(from, to));
+  if (!operator) return null;
+  reports?.compound(propNode as N, operator);
+  const end = propertyEnd(propNode, propertyValueNodes(propNode, ctx));
+  const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
+  if (key !== null) {
+    const keySpan = { from: keyNode.from, to: keyNode.to };
+    fields.push({ kind: "pending", key, keySpan, ...wordsBeforeKey(propNode), line: { from: keySpan.from, to: end } });
+  }
+  return end;
 }
 
 function readConfigProperty<N extends SyntaxNodeLike>(
@@ -604,9 +655,7 @@ function readConfigProperty<N extends SyntaxNodeLike>(
       : null;
     const at = word ?? propNode;
     reports?.at(storedFieldError(reports.kind, modifier), at.from, at.to);
-    const { consumed } = propertyValueNodes(propNode, ctx);
-    const last = consumed[consumed.length - 1];
-    return last ? Math.max(last.to, propNode.to) : propNode.to;
+    return propertyEnd(propNode, propertyValueNodes(propNode, ctx));
   }
   const content = findChildByName(propNode, "LuauPropertyDefinition_content");
   const blockAssignment = content ? findChildByName(content, "LuauDefineBlockAssignment") : null;
@@ -615,6 +664,8 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   }
   const keyNode = writtenKeyNode(propNode) ?? propNode;
   const keySpan = { from: keyNode.from, to: keyNode.to };
+  const compoundEnd = readCompoundProperty(reader, propNode, keyNode, fields);
+  if (compoundEnd !== null) return compoundEnd;
   if (reports) {
     return readReportedScalarProperty(reader, propNode, keySpan, fields);
   }
