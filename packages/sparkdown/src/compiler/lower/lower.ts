@@ -1,11 +1,11 @@
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { type SyntaxNode } from "@lezer/common";
-import { Choice } from "../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Divert } from "../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
+import { holdsMenuOption } from "../syntax/alternators";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { AstStat, AstStatIf } from "../typecheck/luau/Ast";
 import {
@@ -478,8 +478,7 @@ function lowerBlockStatements(
 ): ParsedObject[] {
   const result: ParsedObject[] = [];
   const recording = body && ctx.statementStack ? body : undefined;
-  const preamble = ctx as { inChoosePreamble?: boolean };
-  const inPreamble = preamble.inChoosePreamble === true;
+  const inPreamble = ctx.inChoosePreamble === true;
   const state = createBlockReadState(parent, ctx, skipNames);
 
   for (let i = 0; i < state.nodes.length; i++) {
@@ -488,6 +487,7 @@ function lowerBlockStatements(
       state.rereadAt = undefined;
       state.reading = state.readFrom(i);
     }
+    if (inPreamble && holdsMenuOption(child)) ctx.inChoosePreamble = true;
     const { statements, readTo } = readStatementsAt(child, i, state, ctx);
     if (shouldSkipContinuation(child, i, statements, state, ctx)) continue;
     if (recording && ctx.statementMemo && statements.length === 0) {
@@ -529,11 +529,11 @@ function lowerBlockStatements(
     } finally {
       if (shape) closeStatement(ctx, shape, recording!, last, result, start);
     }
-    if (inPreamble && result.slice(start).some((obj) => obj instanceof Choice)) {
-      preamble.inChoosePreamble = false;
+    if (inPreamble && child.name === "Choice") {
+      ctx.inChoosePreamble = false;
     }
   }
-  if (inPreamble) preamble.inChoosePreamble = true;
+  if (inPreamble) ctx.inChoosePreamble = true;
   return result;
 }
 

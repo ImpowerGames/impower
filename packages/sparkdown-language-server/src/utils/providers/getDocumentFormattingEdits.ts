@@ -1,3 +1,4 @@
+import { endsOptionBody } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { ALTERNATOR_CANDIDATES, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
@@ -156,15 +157,14 @@ function countChoiceBodies(
   let count = 0;
   for (const node of stack) {
     if (!node || !node.node) continue;
-    if (node.name === "Choice") continue;
-    if (node.name === "LuauSparkdownChooseThenClause") continue;
     if (CHOICE_SCOPE_TERMINATORS.has(node.name)) break;
+    if (endsOptionBody(node.node)) continue;
 
     let sibling = node.node.prevSibling;
     while (sibling) {
       if (CHOICE_SCOPE_TERMINATORS.has(sibling.name)) break;
-      if (sibling.name === "Choice") {
-        count += 1;
+      if (endsOptionBody(sibling)) {
+        if (sibling.name === "Choice") count += 1;
         break;
       }
       sibling = sibling.prevSibling;

@@ -3,11 +3,12 @@ import type { ProgramRoot } from "../program/ProgramRoot";
 import type { DecisionCursors, Stop, Vm } from "../vm";
 import type { ProgramAddress } from "../compiler/types/programAddress";
 import {
-  gateWinsMenu,
+  dueGateAt,
   NO_PINS,
+  offersOf,
   pinnedAtMenu,
   pinnedOfferCounts,
-  pinsNextOffer,
+  pinnedOfferKey,
   type PinnedOptions,
 } from "./routePins";
 import { extendSeq } from "./routeTrail";
@@ -82,6 +83,8 @@ interface FallbackSearch {
   readonly tunnelAtBase: "error" | "end";
   readonly callDepthLimit: number;
   readonly pinned: PinnedOptions;
+  readonly forcesGates: boolean;
+  readonly gatesPassed: Set<string>;
   readonly raisedErrors: Set<string>;
 }
 
@@ -327,15 +330,12 @@ const handleFallbackDecision = (
       { kind: "condition", site, value },
       programVerdict,
     );
-  const counts = pinned.sites.has(site)
-    ? pinnedOfferCounts(ctx.node.choices, pinned)
-    : null;
-  const gate =
-    counts !== null &&
-    pinsNextOffer(pinned, String(site), counts.get(String(site)) ?? 0) &&
-    gateWinsMenu(pinned, stop.raised.map(String), counts);
-  const verdicts = gate
-    ? [true, false]
+  const gate = dueGateAt(pinned, site, stop.raised, () => ctx.node.choices);
+  if (gate) {
+    ctx.search.gatesPassed.add(pinnedOfferKey(gate.source, gate.offer));
+  }
+  const verdicts = gate && ctx.search.forcesGates
+    ? [gate.verdict, !gate.verdict]
     : (stop.on === "jump" ? stop.value : null) === false
       ? [false, true]
       : [true, false];
@@ -544,15 +544,32 @@ export const planRouteFallback = (
     tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
     callDepthLimit: options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
     pinned: options?.pins ?? NO_PINS,
+    forcesGates: false,
+    gatesPassed: new Set<string>(),
     raisedErrors: new Set<string>(),
   };
-
-  try {
-    const startNode = options?.resumeFrom
+  const startNode = () =>
+    options?.resumeFrom
       ? makeResumeNode(options.resumeFrom)
       : makeStartNode(vm, states, from, options?.start);
-    const outcome = runFallbackQueue(search, from, to, isBfs, startNode);
+
+  try {
+    const outcome = runFallbackQueue(search, from, to, isBfs, startNode());
     routePlan = outcome.routePlan;
+    if (routePlan) {
+      const offered = offersOf(routePlan.choices);
+      if ([...search.gatesPassed].some((key) => !offered.has(key))) {
+        budget.visited = new Set();
+        routePlan =
+          runFallbackQueue(
+            { ...search, forcesGates: true },
+            from,
+            to,
+            isBfs,
+            startNode(),
+          ).routePlan ?? routePlan;
+      }
+    }
     lastSearchStats.stepsUsed = startingSteps - budget.stepsRemaining;
     lastSearchStats.exhaustedBudget = budget.cut !== null;
     lastSearchStats.endReason = routePlan

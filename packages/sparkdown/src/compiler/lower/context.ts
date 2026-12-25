@@ -54,6 +54,8 @@ export interface LowerContext {
   siblingSubFlowNamesStack?: Map<string, SiblingSubFlowInfo>[];
   statementStack?: StatementShape[];
   statementMemo?: StatementMemoSession;
+  chooseDepth?: number;
+  inChoosePreamble?: boolean;
 }
 
 export interface SiblingSubFlowInfo {

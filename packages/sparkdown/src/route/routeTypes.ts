@@ -58,6 +58,8 @@ export interface SearchNode {
   forced: number;
   left: number;
   metPins: readonly string[];
+  gatedPins: readonly string[];
+  passedPins: readonly string[];
   route: number;
   work: number;
   continued?: true;

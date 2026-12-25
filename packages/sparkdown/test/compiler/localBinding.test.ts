@@ -269,6 +269,35 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
   });
 
   test.each([
+    ["an if", "if true then", "      * Horse", "    end"],
+    ["a cycle", "cycle", "      | * Horse", "    end"],
+  ])("a choice body's local does not reach %s that holds options, nor the text after it", (_, opener, option, end) => {
+    const { bindingOf, offset } = bindingsOf(
+      `scene s\n  choose\n    * First\n      local settings = {score = 1}\n      {settings.score}\n    ${opener}\n${option}\n        {settings.score}\n${end}\n    {settings.score}\n    * Second\n      {settings.score}\n  end\nend\n`,
+    );
+    expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
+    expect(bindingOf("settings", 3)).toBeNull();
+    expect(bindingOf("settings", 4)).toBeNull();
+    expect(bindingOf("settings", 5)).toBeNull();
+  });
+
+  test("a choice body's local reaches an if without options after it", () => {
+    const { bindingOf, offset } = bindingsOf(
+      "scene s\n  choose\n    * First\n      local settings = {score = 1}\n      if true then\n        {settings.score}\n      end\n    * Second\n  end\nend\n",
+    );
+    expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
+  });
+
+  test("a local between an if that holds options and the next choice reaches that choice", () => {
+    const { bindingOf, offset } = bindingsOf(
+      "scene s\n  choose\n    * First\n      {settings.score}\n    if true then\n      * Horse\n        {settings.score}\n    end\n    local settings = {score = 1}\n    * Second\n      {settings.score}\n  end\nend\n",
+    );
+    expect(bindingOf("settings", 1)).toBeNull();
+    expect(bindingOf("settings", 2)).toBeNull();
+    expect(bindingOf("settings", 4)).toBe(offset("settings", 3));
+  });
+
+  test.each([
     ["the choose preamble", "scene s\n  choose\n    local settings = {score = 1}\n    * Go\n  end\n  {settings.score}\nend\n"],
     ["a choice body", "scene s\n  choose\n    * Go\n      local settings = {score = 1}\n  end\n  {settings.score}\nend\n"],
     ["a then clause", "scene s\n  choose\n    * Go\n  then\n    local settings = {score = 1}\n  end\n  {settings.score}\nend\n"],

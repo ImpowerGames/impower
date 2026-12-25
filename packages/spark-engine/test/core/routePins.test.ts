@@ -1,6 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { faithfulBudget } from "@impower/sparkdown/src/route";
 import type {
   PreviewRoute,
   ScriptSource,
@@ -200,7 +201,7 @@ describe("the preview's route keeps the author's pins", () => {
     expect(
       route.decisions.map((d) => [d.kind, d.text.trim(), Boolean(d.notFollowed)]),
     ).toEqual([
-      ["pinned", "First.", true],
+      ["pinned", "First.", false],
       ["forced", "+ if key [Second.]", false],
       ["pinned", "Second.", true],
     ]);
@@ -512,3 +513,276 @@ describe("the preview's route keeps the author's pins", () => {
   }, 120_000);
 });
 
+
+type Entry = [kind: string, line: string, forced?: boolean | number];
+
+const HOLDERS: [form: string, block: string[], forced: Entry[]][] = [
+  ["then part", ["if no then", "  * [Horse.]", "    Neigh.", "end"], [["forced", "if no then", true]]],
+  [
+    "elseif",
+    ["if yes then", "  * [Cart.]", "elseif no then", "  * [Horse.]", "end"],
+    [
+      ["forced", "if yes then", false],
+      ["forced", "if yes then", true],
+    ],
+  ],
+  [
+    "else",
+    ["if yes then", "  * [Cart.]", "else", "  * [Horse.]", "end"],
+    [["forced", "if yes then", false]],
+  ],
+  [
+    "nested if",
+    ["if no then", "  if none then", "    * [Horse.]", "  end", "end"],
+    [
+      ["forced", "if no then", true],
+      ["forced", "if none then", true],
+    ],
+  ],
+  ...["queue", "cycle", "chain"].flatMap((keyword) =>
+    [2, 3].map((arm): [string, string[], Entry[]] => [
+      `arm ${arm} of a ${keyword}`,
+      [
+        keyword,
+        ...[1, 2, 3].map((n) => (n === arm ? "  | * [Horse.]" : `  | * [Cart ${n}.]`)),
+        "end",
+      ],
+      [["forced", "| * [Horse.]", arm]],
+    ]),
+  ),
+  [
+    "match arm",
+    ["match who", '  | "a" => * [Cart.]', '  | "b" => * [Horse.]', "end"],
+    [["forced", '| "b" => * [Horse.]', 2]],
+  ],
+  [
+    "plural arm",
+    ["plural(count)", "  | one => * [Cart.]", "  | other => * [Horse.]", "end"],
+    [["forced", "| other => * [Horse.]", 2]],
+  ],
+];
+
+const GOATS = [1, 2, 3].map((n) => `| * [Goat ${n}.]`);
+
+const indent = (block: readonly string[], by: string) => block.map((line) => by + line);
+
+const menuScene = (name: string, before: readonly string[], after: readonly string[]) => [
+  `scene ${name}`,
+  "  choose",
+  ...indent(before, "    "),
+  "    * [Stay.]",
+  "      Stayed.",
+  ...indent(after, "    "),
+  "    * [Leave.]",
+  "  end",
+  `  Left ${name}.`,
+  "end",
+  "",
+];
+
+const MENUS = [
+  "store no = false",
+  "store none = false",
+  "store yes = true",
+  'store who = "a"',
+  "store count = 1",
+  "",
+  ...HOLDERS.flatMap(([, block], i) => [
+    ...menuScene(`before_${i}`, block, []),
+    ...menuScene(`after_${i}`, [], block),
+  ]),
+  ...menuScene("shuffled", [], ["shuffle", ...indent(GOATS, "  "), "end"]),
+];
+
+let compiledMenus: ReturnType<typeof compileSrc> | undefined;
+
+const pinnedInMenus = (scene: string, option: string): PreviewRoute => {
+  const { compiler, program } = (compiledMenus ??= compileSrc(MENUS.join("\n")));
+  const from = MENUS.indexOf(`scene ${scene}`);
+  const lineOf = (text: string) =>
+    MENUS.findIndex((line, i) => i >= from && line.includes(text));
+  const game: any = newGame(program);
+  game.setRoutePins([{ uri: URI, line: lineOf(option), offer: 1 }]);
+  game.setStartFrom({ file: URI, line: lineOf(`Left ${scene}.`) });
+  game.simulate();
+  expect(game.simulation).toBe("success");
+  return game.previewRouteOf(game.plannedRoute, {
+    lineText: (uri: string, at: number) => compiler.documents.get(uri)?.getLineText(at),
+    structure: (uri: string) => compiler.structureOf(uri),
+    alternator: (uri: string, line: number, column: number) =>
+      alternatorAt(compiler.documents, uri, line, column),
+  });
+};
+
+const entriesOf = (route: PreviewRoute): Entry[] =>
+  route.decisions.map((d) => {
+    const line = MENUS[d.location.range.start.line]!.trim();
+    const forced = d.arm ?? d.verdict;
+    return forced === undefined ? [d.kind, line] : [d.kind, line, forced as boolean | number];
+  });
+
+describe("a pin on an option in a block of its menu", () => {
+  test.each(
+    HOLDERS.flatMap(([form, block, forced], i) =>
+      ["before", "after"].map(
+        (place) => [form, place, `${place}_${i}`, block, forced] as const,
+      ),
+    ),
+  )("in the %s, %s a plain option, is followed by forcing the way there", (_, _place, scene, block, forced) => {
+    const pinned = block.find((line) => line.includes("Horse"))!.trim();
+    const route = pinnedInMenus(scene, "Horse");
+    expect(entriesOf(route)).toEqual([...forced, ["pinned", pinned]]);
+    expect(route.decisions.some((d) => d.notFollowed)).toBe(false);
+  }, 120_000);
+
+  test("in an arm of a shuffle is followed, and forces every arm but the one the shuffle draws", () => {
+    const routes = GOATS.map((_, i) => entriesOf(pinnedInMenus("shuffled", `Goat ${i + 1}.`)));
+    const drawn = routes.findIndex((route) => route.length === 1);
+    expect(drawn).toBeGreaterThanOrEqual(0);
+    expect(routes).toEqual(
+      GOATS.map((arm, i) =>
+        i === drawn ? [["pinned", arm]] : [["forced", arm, i + 1], ["pinned", arm]],
+      ),
+    );
+  }, 120_000);
+
+  test.each([
+    ["an `if` in front of the option", ["+ if (i == 2) [Horse.]", "  & horses += 1"]],
+    ["an `if` around the option", ["if i == 2 then", "  + [Horse.]", "    & horses += 1", "end"]],
+    ["a `cycle`", ["cycle", "  | + [Mule.]", "  | + [Horse.]", "    & horses += 1", "end"]],
+  ])("with %s, offered by itself on a loop's later pass, changes only that entry", (_, block) => {
+    const lines = [
+      "store horses = 0",
+      "scene start",
+      "  for i = 1, 2 do",
+      "    choose",
+      "      + [Leave.]",
+      ...indent(block, "      "),
+      "    end",
+      "  end",
+      "  if horses == 1 then",
+      "    After.",
+      "  end",
+      "end",
+      "",
+    ];
+    const target = lines.indexOf("    After.") + 1;
+    const horse = lines.findIndex((line) => line.includes("[Horse.]")) + 1;
+    const shown = (route: PreviewRoute) =>
+      route.decisions.map((d) => [d.kind, d.text.trim(), Boolean(d.notFollowed)]);
+    const auto = preview(lines, target, [], "horses");
+    expect(shown(auto.route)).toEqual([
+      ["auto", "Leave.", false],
+      ["auto", "Horse.", false],
+    ]);
+    const pinned = preview(lines, target, [pin(horse)], "horses");
+    expect(shown(pinned.route)).toEqual([
+      ["auto", "Leave.", false],
+      ["pinned", "Horse.", false],
+    ]);
+    expect(pinned.count).toBe(1);
+  }, 120_000);
+
+  test("is not forced for a line of the menu that plays before the menu shows", () => {
+    const lines = [
+      "store no = false",
+      "scene start",
+      "  choose",
+      "    * [Stay.]",
+      "    if no then",
+      "      * [Horse.]",
+      "    end",
+      "    The bell rings.",
+      "    * [Leave.]",
+      "  end",
+      "end",
+      "",
+    ];
+    expect(preview(lines, 8, [pin(6)]).route.decisions).toEqual([]);
+  }, 120_000);
+
+  test("is left, and nothing is forced, where the previewed line is under another option", () => {
+    const lines = [
+      "store no = false",
+      "scene start",
+      "  choose",
+      "    * [Stay.]",
+      "      Stayed.",
+      "    if no then",
+      "      * [Horse.]",
+      "    end",
+      "  end",
+      "end",
+      "",
+    ];
+    const [choice, ...rest] = preview(lines, 5, [pin(7)]).route.decisions;
+    expect(rest).toEqual([]);
+    expect([choice!.kind, choice!.text, choice!.notFollowed]).toEqual(["auto", "Stay.", true]);
+    expect(choice!.unofferedPins).toEqual([pin(7)]);
+  }, 120_000);
+
+  test("does not force an `if` around the whole menu", () => {
+    const lines = [
+      "store no = false",
+      "scene start",
+      "  if no then",
+      "    choose",
+      "      * [Horse.]",
+      "    end",
+      "  end",
+      "  After.",
+      "end",
+      "",
+    ];
+    expect(preview(lines, 8, [pin(5)]).route.decisions).toEqual([]);
+  }, 120_000);
+});
+
+describe("the fallback planner, given a pin on an option in a block of its menu", () => {
+  const nodes = faithfulBudget.nodes;
+
+  afterEach(() => {
+    faithfulBudget.nodes = nodes;
+  });
+
+  const visiting = (visits: number) => [
+    "store visit = 1",
+    "scene start",
+    ...Array.from({ length: visits }, () => "  -> stall ->"),
+    "  After.",
+    "end",
+    "branch stall",
+    "  choose",
+    "    + [Leave.]",
+    "    if visit == 2 then",
+    "      + [Horse.]",
+    "    end",
+    "  end",
+    "  & visit += 1",
+    "  ->->",
+    "end",
+    "",
+  ];
+
+  const fallbackRoute = (visits: number) => {
+    faithfulBudget.nodes = 0;
+    const lines = visiting(visits);
+    const horse = lines.indexOf("      + [Horse.]") + 1;
+    const { route } = preview(lines, lines.indexOf("  After.") + 1, [pin(horse)]);
+    return route.decisions.map((d) => [d.kind, d.text.trim(), Boolean(d.notFollowed)]);
+  };
+
+  test("forces nothing where a later visit offers the option by itself", () => {
+    expect(fallbackRoute(2)).toEqual([
+      ["auto", "Leave.", false],
+      ["pinned", "Horse.", false],
+    ]);
+  }, 120_000);
+
+  test("forces the `if` where no visit offers the option by itself", () => {
+    expect(fallbackRoute(1)).toEqual([
+      ["forced", "visit == 2", false],
+      ["pinned", "Horse.", false],
+    ]);
+  }, 120_000);
+});

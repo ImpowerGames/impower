@@ -2,7 +2,12 @@ import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { chooseOptions } from "../../src/compiler/syntax/alternators";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
+import { compileScript, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { run } from "../program/programScopes";
+import { compileTyped } from "../typecheck/compiledTypes";
+import { divergedFields, fieldSig } from "./programSignature";
 
 const URI = "file:///options.sd";
 
@@ -252,3 +257,431 @@ describe("the options a choose block offers, read from its syntax", () => {
     expect(gathered(text)).toEqual(["A", "Z", "Outer"]);
     expect(offered(text)).toEqual(["A", "Outer"]);
   });});
+
+interface HeldOption {
+  text: string;
+  written?: string;
+  took?: string;
+}
+
+interface Holder {
+  name: string;
+  lines: string[];
+  written: string[];
+  offered: HeldOption[];
+}
+
+const option = (text: string): HeldOption => ({ text });
+
+const HOLDERS: Holder[] = [
+  {
+    name: "an if",
+    lines: ["if yes then", "  * A", "    Took A.", "end"],
+    written: ["A"],
+    offered: [option("A")],
+  },
+  {
+    name: "an if whose condition is false",
+    lines: ["if no then", "  * A", "    Took A.", "end"],
+    written: ["A"],
+    offered: [],
+  },
+  {
+    name: "an if with several options, a local and text",
+    lines: [
+      "if yes then",
+      "  & local cost = 3",
+      "  * A",
+      "    Took A.",
+      "  * B{cost}",
+      "    Took B{cost}.",
+      "end",
+    ],
+    written: ["A", "B{cost}"],
+    offered: [option("A"), option("B3")],
+  },
+  ...(
+    [
+      ["the then part", "yes", "yes", "A"],
+      ["the elseif", "no", "yes", "E"],
+      ["the else", "no", "no", "C"],
+    ] as const
+  ).map(
+    ([part, first, second, taken]): Holder => ({
+      name: `an if, elseif and else that takes ${part}`,
+      lines: [
+        `if ${first} then`,
+        "  * A",
+        "    Took A.",
+        `elseif ${second} then`,
+        "  * E",
+        "    Took E.",
+        "else",
+        "  * C",
+        "    Took C.",
+        "end",
+      ],
+      written: ["A", "E", "C"],
+      offered: [option(taken)],
+    }),
+  ),
+  {
+    name: "an if that only its else gives options",
+    lines: ["if no then", "  Skipped.", "else", "  * C", "    Took C.", "end"],
+    written: ["C"],
+    offered: [option("C")],
+  },
+  {
+    name: "a nested if",
+    lines: [
+      "if yes then",
+      "  * A",
+      "    Took A.",
+      "  if yes then",
+      "    * N",
+      "      Took N.",
+      "  end",
+      "  * B",
+      "    Took B.",
+      "end",
+    ],
+    written: ["A", "N", "B"],
+    offered: [option("A"), option("N"), option("B")],
+  },
+  {
+    name: "a do block",
+    lines: ["do", "  * A", "    Took A.", "  * B", "    Took B.", "end"],
+    written: ["A", "B"],
+    offered: [option("A"), option("B")],
+  },
+  {
+    name: "a for loop",
+    lines: ["for i = 1, 2 do", "  * A{i}", "    Took A{i}.", "end"],
+    written: ["A{i}"],
+    offered: [option("A1"), option("A2")],
+  },
+  {
+    name: "a for loop over a table",
+    lines: ["for _, item in {\"x\", \"y\"} do", "  * A{item}", "    Took A{item}.", "end"],
+    written: ["A{item}"],
+    offered: [option("Ax"), option("Ay")],
+  },
+  {
+    name: "a while loop",
+    lines: ["while n < 2 do", "  & n += 1", "  * A", "    Took A.", "end"],
+    written: ["A"],
+    offered: [option("A"), option("A")],
+  },
+  {
+    name: "a repeat loop",
+    lines: ["repeat", "  & n += 1", "  * A", "    Took A.", "until n > 1"],
+    written: ["A"],
+    offered: [option("A"), option("A")],
+  },
+  {
+    name: "a loop holding an if",
+    lines: [
+      "for i = 1, 3 do",
+      "  if i ~= 2 then",
+      "    * A{i}",
+      "      Took A{i}.",
+      "  end",
+      "end",
+    ],
+    written: ["A{i}"],
+    offered: [option("A1"), option("A3")],
+  },
+  ...["queue", "cycle", "chain"].map(
+    (keyword): Holder => ({
+      name: `a ${keyword}`,
+      lines: [keyword, "  | * A", "    Took A.", "  | * B", "    Took B.", "end"],
+      written: ["A", "B"],
+      offered: [option("A")],
+    }),
+  ),
+  {
+    name: "a shuffle",
+    lines: ["shuffle", "  | * A", "    Took A.", "end"],
+    written: ["A"],
+    offered: [option("A")],
+  },
+  {
+    name: "a match",
+    lines: ["match mood", "  | happy => * A", "    Took A.", "  | sad => * B", "    Took B.", "end"],
+    written: ["A", "B"],
+    offered: [option("B")],
+  },
+  {
+    name: "a plural",
+    lines: ["plural coins", "  | one => * A", "    Took A.", "  | other => * B", "    Took B.", "end"],
+    written: ["A", "B"],
+    offered: [option("B")],
+  },
+  {
+    name: "a cycle whose arm holds several options, text and an if",
+    lines: [
+      "cycle",
+      "  |",
+      "    Lead.",
+      "    * A",
+      "      Took A.",
+      "    if yes then",
+      "      * N",
+      "        Took N.",
+      "    end",
+      "    * B",
+      "      Took B.",
+      "  | * Later",
+      "end",
+    ],
+    written: ["A", "N", "B", "Later"],
+    offered: [option("A"), option("N"), option("B")],
+  },
+  {
+    name: "a cycle in an if",
+    lines: ["if yes then", "  cycle", "    | * A", "      Took A.", "    | * B", "  end", "end"],
+    written: ["A", "B"],
+    offered: [option("A")],
+  },
+];
+
+const FIRST = ["* First", "  Took First."];
+const LAST = ["* Last", "  Took Last."];
+
+const PLACES: { name: string; around: (held: string[]) => string[]; before: string[]; after: string[] }[] = [
+  {
+    name: "before the plain options",
+    around: (held) => [...held, ...FIRST, ...LAST],
+    before: [],
+    after: ["First", "Last"],
+  },
+  {
+    name: "between plain options",
+    around: (held) => [...FIRST, ...held, ...LAST],
+    before: ["First"],
+    after: ["Last"],
+  },
+  {
+    name: "after the plain options",
+    around: (held) => [...FIRST, ...LAST, ...held],
+    before: ["First", "Last"],
+    after: [],
+  },
+  {
+    name: "after an option in another if",
+    around: (held) => ["if yes then", ...FIRST.map(indented), ...held.map(indented), "end", ...LAST],
+    before: ["First"],
+    after: ["Last"],
+  },
+];
+
+function indented(line: string): string {
+  return `  ${line}`;
+}
+
+const menuScript = (menu: string[]): string =>
+  [
+    "store yes = true",
+    "store no = false",
+    "store n = 0",
+    'store mood = "sad"',
+    "store coins = 3",
+    "",
+    "scene start",
+    "  choose",
+    ...menu.map((line) => `    ${line}`),
+    "  end",
+    "  After.",
+    "end",
+    "",
+  ].join("\n");
+
+const messagesIn = (program: SparkProgram): string[] =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((d) => `${d.range.start.line}: ${typeof d.message === "string" ? d.message : d.message.value}`);
+
+const messagesOf = (text: string): string[] => messagesIn(compileScript(text).program);
+
+const typedMessagesOf = async (text: string): Promise<string[]> =>
+  messagesIn((await compileTyped(programCompiler({ [MAIN_URI]: text }).compiler, MAIN_URI)).program);
+
+const HELD_IN_PLACE = HOLDERS.flatMap((holder) =>
+  PLACES.map((place): [string, Holder, typeof place] => [`${holder.name} ${place.name}`, holder, place]),
+);
+
+describe("a block that holds options joins them to the menu wherever it stands", () => {
+  it.each(HELD_IN_PLACE)("%s", (_title, holder, place) => {
+    const text = menuScript(place.around(holder.lines));
+    expect(messagesOf(text)).toEqual([]);
+    expect(gathered(text)).toEqual([...place.before, ...holder.written, ...place.after]);
+    const menu = [...place.before, ...holder.offered.map((held) => held.text), ...place.after];
+    const lead = holder.lines.some((line) => line.trim() === "Lead.") ? ["Lead."] : [];
+    menu.forEach((taken, pick) => {
+      const { beats, menus } = run(text, [pick]);
+      expect(menus).toEqual([menu]);
+      expect(beats).toEqual([...lead, taken, `Took ${taken}.`, "After."]);
+    });
+  });
+});
+
+const played = (text: string, picks: number[] = []) => {
+  expect(messagesOf(text)).toEqual([]);
+  return run(text, picks);
+};
+
+describe("what stands after an option", () => {
+  it.each([
+    ["an if", ["if yes then", "  Rich.", "end"], ["Rich."]],
+    ["an if, elseif and else", ["if no then", "  Rich.", "elseif no then", "  Poor.", "else", "  Broke.", "end"], ["Broke."]],
+    ["a do block", ["do", "  Rich.", "end"], ["Rich."]],
+    ["a for loop", ["for i = 1, 2 do", "  Coin {i}.", "end"], ["Coin 1.", "Coin 2."]],
+    ["a while loop", ["while n < 1 do", "  & n += 1", "  Coin.", "end"], ["Coin."]],
+    ["a repeat loop", ["repeat", "  & n += 1", "  Coin.", "until n > 0"], ["Coin."]],
+    ["a cycle", ["cycle", "  | Rich.", "  | Poor.", "end"], ["Rich."]],
+    ["a match", ["match mood", "  | happy => Rich.", "  | sad => Poor.", "end"], ["Poor."]],
+  ])("%s without options is part of its body", (_, block, plays) => {
+    const text = menuScript([...FIRST, ...block.map(indented), ...LAST]);
+    expect(played(text, [0])).toEqual({
+      beats: ["First", "Took First.", ...plays, "After."],
+      menus: [["First", "Last"]],
+    });
+    expect(played(text, [1]).beats).toEqual(["Last", "Took Last.", "After."]);
+  });
+
+  it.each([
+    ["a plain option", (body: string[]) => [...FIRST, ...body]],
+    ["an option in an if", (body: string[]) => ["if yes then", ...FIRST.map(indented), ...body.map(indented), "end"]],
+    ["an option in an arm", (body: string[]) => ["cycle", "  | * First", ...[FIRST[1]!, ...body].map((line) => `  ${line}`), "end"]],
+  ])("a choose in the body of %s keeps its own menu", (_, holding) => {
+    const inner = ["choose", "  * Inner", "    Took Inner.", "  if yes then", "    * Gated", "  end", "end"];
+    const text = menuScript([...holding(inner.map(indented)), ...LAST]);
+    expect(played(text, [0, 1])).toEqual({
+      beats: ["First", "Took First.", "Gated", "After."],
+      menus: [["First", "Last"], ["Inner", "Gated"]],
+    });
+  });
+
+  it("text between a block that holds options and the next option plays before the menu shows", () => {
+    const text = menuScript([...FIRST, "if yes then", "  * Held", "end", "The bell rings.", ...LAST]);
+    expect(played(text, [0])).toEqual({
+      beats: ["The bell rings.", "First", "Took First.", "After."],
+      menus: [["First", "Held", "Last"]],
+    });
+  });
+});
+
+describe("a menu shown again", () => {
+  const TWICE = [
+    "scene start",
+    "  for pass = 1, 3 do",
+    "    choose",
+    "      + Stay",
+    "        Stayed.",
+    "      cycle",
+    "        | + Horse",
+    "          It neighs.",
+    "        | Rain.",
+    "          + Mule",
+    "            It brays.",
+    "          + Cart",
+    "      end",
+    "      + Leave",
+    "    end",
+    "  end",
+    "  After.",
+    "end",
+    "",
+  ].join("\n");
+
+  it("offers the next arm of a cycle each time", () => {
+    expect(played(TWICE, [1, 1, 0])).toEqual({
+      beats: ["Horse", "It neighs.", "Rain.", "Mule", "It brays.", "Stay", "Stayed.", "After."],
+      menus: [["Stay", "Horse", "Leave"], ["Stay", "Mule", "Cart", "Leave"], ["Stay", "Horse", "Leave"]],
+    });
+  });
+
+  it.each([
+    ["the first menu", 0, ["Stay", "Horse", "Leave"], ["Horse", "It neighs."]],
+    ["the second menu", 1, ["Stay", "Mule", "Cart", "Leave"], ["Mule", "It brays."]],
+  ])("is the same after a save made at %s is loaded", (_, earlier, menu, plays) => {
+    const root = compileScript(TWICE).program.chunks!;
+    const toMenu = (story: ProgramStory) => {
+      const beats: string[] = [];
+      while (story.canContinue) beats.push((story.Continue() ?? "").trim());
+      return beats.filter(Boolean);
+    };
+    const saving = new ProgramStory(root);
+    toMenu(saving);
+    for (let taken = 0; taken < earlier; taken += 1) {
+      saving.ChooseChoiceIndex(0);
+      toMenu(saving);
+    }
+    const loaded = new ProgramStory(root);
+    loaded.state.LoadJson(saving.state.toJson());
+    for (const story of [saving, loaded]) {
+      expect(story.currentChoices.map((choice) => choice.text)).toEqual(menu);
+      story.ChooseChoiceIndex(1);
+      expect(toMenu(story).slice(0, 2)).toEqual(plays);
+    }
+  });
+});
+
+describe("the messages on a menu whose blocks hold options", () => {
+  const withShop = (menu: string[]) => `${menuScript(menu)}scene shop\n  Shop.\nend\n`;
+  const lineOf = (text: string, line: string) => text.split("\n").findIndex((l) => l.trim() === line);
+
+  it.each(["-> shop", "done"])("holds no unreachable warning on such a block after `%s`", (leaves) => {
+    for (const block of [["if yes then", "  * Held", "end"], ["cycle", "  | * Held", "end"]]) {
+      expect(messagesOf(withShop(["* First", `  ${leaves}`, ...block, ...LAST]))).toEqual([]);
+    }
+  });
+
+  it.each([
+    ["before such a block", ["* First", "  -> shop", "  Lost.", "if yes then", "  * Held", "end"]],
+    ["after such a block", ["* First", "if yes then", "  * Held", "    -> shop", "    Lost.", "end"]],
+    ["in the body of an option after such a block", ["* First", "if yes then", "  * Held", "end", "* Next", "  -> shop", "  Lost."]],
+    ["in a block without options after an option that leaves", ["* First", "  -> shop", "  if yes then", "    Lost.", "  end"]],
+  ])("warns of a line that can't be reached %s", (_, menu) => {
+    const text = withShop(menu);
+    const messages = messagesOf(text);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatch(/Unreachable statement detected/);
+    const reported = Number(messages[0]!.split(":")[0]);
+    expect([lineOf(text, "Lost."), lineOf(text, "Lost.") - 1]).toContain(reported);
+  });
+
+  it("holds no warning on an option's label in a condition, and one on an unknown name", async () => {
+    const menu = (name: string) => withShop(["* (first) First", `if ${name} > 0 then`, "  * Held", "end", ...LAST]);
+    expect(await typedMessagesOf(menu("first"))).toEqual([]);
+    expect(await typedMessagesOf(menu("shop"))).toEqual([]);
+    const unknown = menu("frist");
+    expect(await typedMessagesOf(unknown)).toEqual([
+      `${lineOf(unknown, "if frist > 0 then")}: Cannot find variable named \`frist\``,
+    ]);
+  }, 120_000);
+});
+
+describe("typing a block that holds options into a menu", () => {
+  it.each([
+    ["an if", ["if yes then", "  * Held", "    Took Held.", "  if yes then", "    * Inner", "  end", "end", "Between."]],
+    ["a cycle", ["cycle", "  | * Held", "    Took Held.", "    * Second", "  |", "    Lead.", "    * Third", "end", "Between."]],
+  ])("gives the program and messages of a new compile after each edit, for %s", (_, block) => {
+    const LAST_LINE = "    * Last";
+    const session = programSession(menuScript([...FIRST, ...LAST]));
+    const follow = (before: string, after: string) => {
+      session.edit(before, after);
+      const fresh = compileScript(session.text).program;
+      expect(divergedFields(fieldSig(fresh), fieldSig(session.program)), session.text).toEqual([]);
+    };
+    const typed = block.map((line) => `    ${line}`);
+    for (const line of typed) {
+      follow(LAST_LINE, `${line}\n${LAST_LINE}`);
+    }
+    expect(session.text).toBe(menuScript([...FIRST, ...block, ...LAST]));
+    for (const line of typed.reverse()) {
+      follow(`${line}\n${LAST_LINE}`, LAST_LINE);
+    }
+    expect(session.text).toBe(menuScript([...FIRST, ...LAST]));
+  });
+});

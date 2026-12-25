@@ -395,16 +395,12 @@ function collectInBlock(children: readonly PlacedPart[], origin: number, to: num
 function collectBodies(part: Part & { kind: "bodies" }, at: number, reach: Reach, facts: PartFacts): void {
   if (part.isLabeled) facts.labels.push(at);
   const contentEnd = at + part.contentEnd;
-  const choices: number[] = [];
+  const bounds: number[] = [];
   let choicesEnd = contentEnd;
   for (const child of part.children) {
-    if (child.part.kind === "choice") choices.push(at + child.at);
+    if (child.part.kind === "choice" || child.part.holdsOptions) bounds.push(at + child.at);
     else if (child.part.kind === "bodies" && child.part.isThen) choicesEnd = at + child.at;
   }
-  const preamble: Reach =
-    choices.length > 0
-      ? { ...reach, pending: [...reach.pending, { from: choices[0]!, to: choicesEnd }] }
-      : reach;
   const deferred: Reach = {
     hidden: [...reach.hidden, ...reach.pending],
     certainTo: reach.pending.length > 0 ? Math.min(reach.certainTo, contentEnd) : reach.certainTo,
@@ -412,21 +408,29 @@ function collectBodies(part: Part & { kind: "bodies" }, at: number, reach: Reach
     pending: [],
   };
   let passed = 0;
+  let inOption = false;
   for (const child of part.children) {
-    if (child.part.kind === "choice") {
+    if (child.part.kind === "choice" || child.part.holdsOptions) {
       passed++;
+      inOption = child.part.kind === "choice";
+    }
+    if (child.part.kind === "choice") {
       if (child.part.isLabeled) facts.labels.push(at + child.at);
       continue;
     }
-    const next = choices[passed];
+    const next = bounds[passed];
     const isThen = child.part.kind === "bodies" && child.part.isThen;
+    const preamble: Reach =
+      next !== undefined
+        ? { ...reach, pending: [...reach.pending, { from: next, to: choicesEnd }] }
+        : reach;
     collect(
       child.part,
       at + child.at,
-      passed === 0
-        ? preamble
-        : isThen
-          ? deferred
+      isThen && bounds.length > 0
+        ? deferred
+        : !inOption
+          ? preamble
           : {
               hidden: next !== undefined ? [...deferred.hidden, { from: next, to: choicesEnd }] : deferred.hidden,
               certainTo: Math.min(deferred.certainTo, next ?? contentEnd),

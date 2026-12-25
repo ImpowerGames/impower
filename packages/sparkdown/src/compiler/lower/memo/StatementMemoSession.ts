@@ -109,7 +109,7 @@ export class StatementMemoSession {
       return 0;
     }
     const ctx = rawContext(owned);
-    if ((ctx as { inChoosePreamble?: boolean }).inChoosePreamble === true) {
+    if (ctx.inChoosePreamble === true) {
       return 0;
     }
     let ancestors: string | undefined;
@@ -312,7 +312,7 @@ export class StatementMemoSession {
   }
 
   protected servable(node: SparkdownNode, to: number, ctx: LowerContext): boolean {
-    if ((ctx as { inChoosePreamble?: boolean }).inChoosePreamble === true) {
+    if (ctx.inChoosePreamble === true) {
       return false;
     }
     const rebuilt = this.rebuilt;

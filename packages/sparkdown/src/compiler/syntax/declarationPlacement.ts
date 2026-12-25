@@ -5,6 +5,7 @@ import { findOwnDeclarationName } from "./luauTreeHelpers";
 import { EXPLICIT, FLOWS, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
 import { isExplicitRuleName } from "./ruleNames";
 import { nodeNameSet } from "./ruleNames";
+import { endsOptionBody } from "./alternators";
 import { asBlock, REPEAT_LOOPS } from "./storyBlocks";
 
 export const LOCAL_OUTSIDE_FLOW_MESSAGE =
@@ -120,7 +121,6 @@ export function nestedDeclarationPosition(
 }
 
 const CHOICES = nodeNameSet(["Choice"]);
-const THEN_CLAUSES = nodeNameSet(["LuauSparkdownChooseThenClause"]);
 
 const holdsStatements = (name: string): boolean =>
   name.startsWith("Luau") &&
@@ -169,10 +169,12 @@ function scanTopLevelMisplaced(
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (CHOICES.has(child.name)) {
       inChoice = true;
-    } else if (THEN_CLAUSES.has(child.name)) {
+      continue;
+    }
+    if (inChoice && endsOptionBody(child)) {
       inChoice = false;
-      scanTopLevelMisplaced(child, undefined, read, report);
-    } else if (!inChoice && holdsStatements(child.name)) {
+    }
+    if (!inChoice && holdsStatements(child.name)) {
       scanTopLevelMisplaced(child, undefined, read, report);
     }
   }

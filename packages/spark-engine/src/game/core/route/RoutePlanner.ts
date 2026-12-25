@@ -3,6 +3,7 @@ import {
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
+import { optionGatesOf } from "@impower/sparkdown/src/program/optionGatesOf";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import type { StartSetting } from "@impower/sparkdown/src/program/startingValueLiterals";
 import {
@@ -322,8 +323,10 @@ export class RoutePlanner {
     if (held && held.root === root && held.pins === this._routePins) {
       return held.value;
     }
-    const value = pinnedOptionsOf(this._routePins, (uri, line) =>
-      root.optionAt(uri, line),
+    const value = pinnedOptionsOf(
+      this._routePins,
+      (uri, line) => root.optionAt(uri, line),
+      (option) => optionGatesOf(root, option),
     );
     this._pinnedOptions = { root, pins: this._routePins, value };
     return value;

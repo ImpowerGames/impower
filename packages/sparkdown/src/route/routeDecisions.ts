@@ -7,7 +7,9 @@ import type {
 } from "../compiler/types/programAddress";
 import {
   NO_PINS,
+  offersOf,
   pinnedAtMenu,
+  pinnedOfferKey,
   pinnedNotOffered,
   type PinnedOptions,
 } from "./routePins";
@@ -71,6 +73,7 @@ interface ChoiceTracking {
   readonly offers: Map<string, number>;
   readonly missed: Set<string>;
   readonly offeredAt: Map<ProgramAddress, Set<string>>;
+  readonly offeredOnRoute: ReadonlySet<string>;
   menus: number;
 }
 
@@ -100,8 +103,8 @@ const formatChoiceDecision = (
     tracking.offers,
     offeredBefore,
   )) {
-    const key = `${source}:${offer}`;
-    if (!tracking.missed.has(key)) {
+    const key = pinnedOfferKey(source, offer);
+    if (!tracking.missed.has(key) && !tracking.offeredOnRoute.has(key)) {
       tracking.missed.add(key);
       notFollowed = true;
       unoffered.push({ site: Number(source), offer });
@@ -202,6 +205,7 @@ export const routeDecisions = (
     offers: new Map<string, number>(),
     missed: new Set<string>(),
     offeredAt: new Map<ProgramAddress, Set<string>>(),
+    offeredOnRoute: offersOf(route.choices),
     menus: 0,
   };
   let reported = -1;

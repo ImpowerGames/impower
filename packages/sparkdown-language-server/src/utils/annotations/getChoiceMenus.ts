@@ -131,7 +131,7 @@ export const getChoiceMenus = (
       prompt = caption == null ? prompt : oneLine(caption);
     }
     const options = choices.flatMap((choice) => {
-      const option = readOption(choice, optionBodyEnd(choices, choice));
+      const option = readOption(choice, optionBodyEnd(choice));
       return option ? [option] : [];
     });
     return {

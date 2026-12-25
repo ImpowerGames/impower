@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import { holdsMenuOption } from "./alternators";
 import { soleVariableName } from "./luauTreeHelpers";
 import { EXPLICIT, FLOWS, childEndingWith, findWithin, scopeOf, VARIABLE_DEFINITION_CONTENT_NAMES, VARIABLE_DEFINITION_NAMES, assignmentListName, isBareDeclarationTarget, valueListAssignmentName } from "./declarations";
 import { isExplicitRuleName } from "./ruleNames";
@@ -54,6 +55,7 @@ export interface PartName {
 interface PartSpan {
   node: string;
   length: number;
+  holdsOptions?: true;
 }
 
 export type Part = PartSpan &
@@ -142,7 +144,7 @@ class PartReader {
   }
 
   part(node: SyntaxNode, place: Place, before?: Before): Part | null {
-    const span: PartSpan = { node: node.name, length: node.to - node.from };
+    const span = spanOf(node, place);
     if (place === "top") {
       if (FLOWS.has(node.name)) return { ...span, kind: "flow", parameters: this.parameters(node) };
       if (node.name === "LuauEndKeyword") return { ...span, kind: "end" };
@@ -166,7 +168,7 @@ class PartReader {
       }
       if (EXPLICIT.has(node.name)) {
         const children = this.contentChildren(node, childEndingWith(node, "_content"), before);
-        return children.length > 0 ? { ...span, kind: "group", children } : null;
+        return partOver(span, "group", children);
       }
     }
     if (BLOCKS.has(node.name)) {
@@ -199,7 +201,7 @@ class PartReader {
     before: Before | undefined,
   ): Part | null {
     const children = this.children(node, "block", node.from, before);
-    return children.length > 0 ? { ...span, kind, children } : null;
+    return partOver(span, kind, children);
   }
 
   protected contentChildren(
@@ -238,6 +240,20 @@ class PartReader {
       to: name.to - owner.from,
     };
   }
+}
+
+function spanOf(node: SyntaxNode, place: Place): PartSpan {
+  const span: PartSpan = { node: node.name, length: node.to - node.from };
+  if (place === "statements" && holdsMenuOption(node)) span.holdsOptions = true;
+  return span;
+}
+
+function partOver(
+  span: PartSpan,
+  kind: "group" | "alternator",
+  children: readonly PlacedPart[],
+): Part | null {
+  return children.length > 0 || span.holdsOptions ? { ...span, kind, children } : null;
 }
 
 function isLabeled(node: SyntaxNode | undefined): boolean {

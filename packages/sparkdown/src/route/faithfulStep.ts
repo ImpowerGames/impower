@@ -14,11 +14,10 @@ import {
   type SearchLevel,
 } from "./routeCandidates";
 import {
-  gateWinsMenu,
+  dueGateAt,
   pinnedAtMenu,
   pinnedOfferCounts,
   pinnedOfferKey,
-  pinsNextOffer,
   type PinnedOptions,
 } from "./routePins";
 import {
@@ -79,6 +78,7 @@ interface ForkSpec {
   choice?: RouteChoice;
   leftAt?: number;
   met?: readonly string[];
+  gated?: readonly string[];
 }
 
 interface NodeRunContext {
@@ -98,6 +98,8 @@ interface NodeRunContext {
   work: number;
   turnEnd: number;
   metPins: readonly string[];
+  gatedPins: readonly string[];
+  passedPins: readonly string[];
   left: number;
   putBack: RouteStep | undefined;
   standingPassed: boolean;
@@ -156,6 +158,8 @@ const buildForkNode = (ctx: NodeRunContext, spec: ForkSpec): SearchNode => {
       node.forced + (spec.add?.kind === "condition" && spec.add.departs ? 1 : 0),
     left: spec.leftAt ?? ctx.left,
     metPins: spec.met ?? ctx.metPins,
+    gatedPins: spec.gated ?? ctx.gatedPins,
+    passedPins: ctx.passedPins,
     route: spec.add ? nextRouteId() : node.route,
     work: spec.add?.kind === "condition" && spec.add.departs ? 0 : spec.at.work,
   };
@@ -194,6 +198,20 @@ const recordPassedAddress = (
     ctx.putBack = undefined;
   }
   return previous !== undefined && previous === target;
+};
+
+const passMenu = (ctx: NodeRunContext, offered: readonly string[]): void => {
+  const missed = ctx.gatedPins.filter((key) => !offered.includes(key));
+  for (const key of missed) {
+    ctx.meetPin(key, ctx.left);
+  }
+  ctx.gatedPins = [];
+  ctx.passedPins = [
+    ...ctx.passedPins.filter(
+      (key) => !offered.includes(key) && !missed.includes(key),
+    ),
+    ...missed,
+  ];
 };
 
 const handleChoicesStop = (
@@ -237,6 +255,12 @@ const handleChoicesStop = (
       ? pinnedOfferCounts(flattenTrail(ctx.node.choices), ctx.pinned)
       : null;
   const pinnedHere = counts ? pinnedAtMenu(ctx.pinned, sources, counts) : [];
+  passMenu(
+    ctx,
+    pinnedHere.map((i) =>
+      pinnedOfferKey(sources[i]!, (counts!.get(sources[i]!) ?? 0) + 1),
+    ),
+  );
   if (pinnedHere.length > 0) {
     const taken = pinnedHere[0]!;
     const source = sources[taken]!;
@@ -254,26 +278,6 @@ const handleChoicesStop = (
   }
   states.settle(forkState);
   return false;
-};
-
-const gatePinAtDecision = (
-  ctx: NodeRunContext,
-  stop: Extract<Stop, { kind: "decision" }>,
-): string | null => {
-  if (!ctx.pinned.sites.has(stop.site)) {
-    return null;
-  }
-  const counts = pinnedOfferCounts(flattenTrail(ctx.node.choices), ctx.pinned);
-  const count = counts.get(String(stop.site)) ?? 0;
-  if (
-    pinsNextOffer(ctx.pinned, String(stop.site), count) &&
-    gateWinsMenu(ctx.pinned, stop.raised.map(String), counts)
-  ) {
-    const gate = pinnedOfferKey(String(stop.site), count + 1);
-    ctx.meetPin(gate, ctx.left);
-    return gate;
-  }
-  return null;
 };
 
 const followCondition = (ctx: NodeRunContext, ov: ConditionOverride): void => {
@@ -306,8 +310,14 @@ const handleDecisionStop = (
     return "terminal";
   }
 
-  const gate = gatePinAtDecision(ctx, stop);
-  const gateMet = gate ? [...ctx.metPins, gate] : ctx.metPins;
+  const gate = dueGateAt(ctx.pinned, site, stop.raised, () =>
+    flattenTrail(ctx.node.choices),
+  );
+  const gateKey = gate && pinnedOfferKey(gate.source, gate.offer);
+  const gated =
+    gateKey && !ctx.gatedPins.includes(gateKey)
+      ? [...ctx.gatedPins, gateKey]
+      : ctx.gatedPins;
   const at = markOf(ctx);
 
   if (natural !== null) {
@@ -317,7 +327,11 @@ const handleDecisionStop = (
       value: !natural,
       departs: true,
     };
-    const otherLeft = gate && natural ? ctx.left + 1 : ctx.left;
+    const dodges = gate !== null && gate.verdict === natural;
+    const otherLeft = dodges ? ctx.left + 1 : ctx.left;
+    const otherGated = dodges
+      ? ctx.gatedPins.filter((key) => key !== gateKey)
+      : gated;
     states.hold(fork.state);
     ctx.defer(ctx.node.forced + 1, {
       site,
@@ -330,17 +344,14 @@ const handleDecisionStop = (
           overrides: [other],
           add: other,
           leftAt: otherLeft,
-          met: gateMet,
+          gated: otherGated,
         });
         states.drop(fork.state);
         return deferred;
       },
     });
     followCondition(ctx, { kind: "condition", site, value: natural });
-    ctx.metPins = gateMet;
-    if (gate && !natural) {
-      ctx.left += 1;
-    }
+    ctx.gatedPins = gated;
     return "continue";
   }
 
@@ -352,8 +363,7 @@ const handleDecisionStop = (
         at,
         overrides: [ov],
         add: ov,
-        leftAt: gate && !value ? ctx.left + 1 : ctx.left,
-        met: gateMet,
+        gated,
       }),
     );
   }
@@ -436,7 +446,7 @@ const buildRunResult = (
     choices: flattenTrail(ctx.node.choices),
     terminal,
     metPins: ctx.metPins,
-    left: ctx.left,
+    left: ctx.left + ctx.passedPins.length,
   };
 };
 
@@ -467,6 +477,8 @@ const createNodeRunContext = (
       ? Infinity
       : (Math.floor(node.work / RUN_TURN_STEPS) + 1) * RUN_TURN_STEPS,
   metPins: node.metPins,
+  gatedPins: node.gatedPins,
+  passedPins: node.passedPins,
   left: node.left,
   putBack: undefined,
   standingPassed: !node.continued,

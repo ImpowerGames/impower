@@ -2,6 +2,7 @@ import {
   chunkOfAddress,
   type ProgramAddress,
 } from "../compiler/types/programAddress";
+import type { RouteChoice } from "./routeTypes";
 
 export interface RoutePin {
   uri: string;
@@ -9,16 +10,28 @@ export interface RoutePin {
   offer: number;
 }
 
+export interface OptionGate {
+  readonly source: string;
+  readonly verdict: boolean;
+}
+
+export interface GatesOf {
+  readonly once: boolean;
+  readonly verdicts: ReadonlyMap<ProgramAddress, boolean>;
+}
+
 export interface PinnedOptions {
   readonly offers: ReadonlyMap<string, ReadonlySet<number>>;
-  readonly sites: ReadonlySet<ProgramAddress>;
+  readonly gates: ReadonlyMap<ProgramAddress, readonly OptionGate[]>;
+  readonly once: ReadonlySet<string>;
   readonly unresolved: readonly RoutePin[];
   readonly key: string;
 }
 
 export const NO_PINS: PinnedOptions = {
   offers: new Map(),
-  sites: new Set(),
+  gates: new Map(),
+  once: new Set(),
   unresolved: [],
   key: "",
 };
@@ -26,12 +39,13 @@ export const NO_PINS: PinnedOptions = {
 export const pinnedOptionsOf = (
   pins: readonly RoutePin[],
   optionAt: (uri: string, line: number) => ProgramAddress | undefined,
+  gatesOf?: (option: ProgramAddress) => GatesOf,
 ): PinnedOptions => {
   if (pins.length === 0) {
     return NO_PINS;
   }
   const offers = new Map<string, Set<number>>();
-  const sites = new Set<ProgramAddress>();
+  const options = new Set<ProgramAddress>();
   const unresolved: RoutePin[] = [];
   for (const pin of pins) {
     const option = optionAt(pin.uri, pin.line);
@@ -39,7 +53,7 @@ export const pinnedOptionsOf = (
       unresolved.push(pin);
       continue;
     }
-    sites.add(option);
+    options.add(option);
     const source = String(option);
     let pinned = offers.get(source);
     if (!pinned) {
@@ -48,13 +62,30 @@ export const pinnedOptionsOf = (
     }
     pinned.add(pin.offer);
   }
+  const gates = new Map<ProgramAddress, OptionGate[]>();
+  const once = new Set<string>();
+  for (const option of [...options].sort((a, b) => a - b)) {
+    const source = String(option);
+    const found = gatesOf?.(option);
+    if (found?.once) {
+      once.add(source);
+    }
+    for (const [site, verdict] of found?.verdicts ?? [[option, true]]) {
+      const gated = gates.get(site);
+      if (gated) {
+        gated.push({ source, verdict });
+      } else {
+        gates.set(site, [{ source, verdict }]);
+      }
+    }
+  }
   const key = [...offers]
     .flatMap(([source, pinned]) =>
       [...pinned].map((offer) => `${source}:${offer}`),
     )
     .sort()
     .join(",");
-  return { offers, sites, unresolved, key };
+  return { offers, gates, once, unresolved, key };
 };
 
 export const pinnedOfferCounts = (
@@ -84,14 +115,38 @@ export const pinsNextOffer = (
 export const pinnedOfferKey = (source: string, offer: number): string =>
   `${source}:${offer}`;
 
-export const gateWinsMenu = (
+const pickedBefore = (menus: readonly RouteChoice[], source: string): boolean =>
+  menus.some((menu) => menu.sources?.[menu.selected] === source);
+
+export const dueGateAt = (
   pinned: PinnedOptions,
-  offered: readonly string[],
-  counts: ReadonlyMap<string, number>,
-): boolean =>
-  !offered.some((source) =>
-    pinsNextOffer(pinned, source, counts.get(source) ?? 0),
+  site: ProgramAddress,
+  raised: readonly ProgramAddress[],
+  menusBefore: () => readonly RouteChoice[],
+): { source: string; offer: number; verdict: boolean } | null => {
+  const gates = pinned.gates.get(site);
+  if (!gates) {
+    return null;
+  }
+  const menus = menusBefore();
+  const counts = pinnedOfferCounts(menus, pinned);
+  const isDue = (source: string) =>
+    pinsNextOffer(pinned, source, counts.get(source) ?? 0);
+  if (raised.some((option) => isDue(String(option)))) {
+    return null;
+  }
+  const due = gates.find(
+    ({ source }) =>
+      isDue(source) && !(pinned.once.has(source) && pickedBefore(menus, source)),
   );
+  return due
+    ? {
+        source: due.source,
+        offer: (counts.get(due.source) ?? 0) + 1,
+        verdict: due.verdict,
+      }
+    : null;
+};
 
 export const pinnedAtMenu = (
   pinned: PinnedOptions,
@@ -108,6 +163,17 @@ export const pinnedAtMenu = (
     }
   });
   return indices;
+};
+
+export const offersOf = (menus: readonly RouteChoice[]): Set<string> => {
+  const counts = new Map<string, number>();
+  const offered = new Set<string>();
+  for (const source of menus.flatMap((menu) => menu.sources ?? [])) {
+    const offer = (counts.get(source) ?? 0) + 1;
+    counts.set(source, offer);
+    offered.add(pinnedOfferKey(source, offer));
+  }
+  return offered;
 };
 
 export const pinnedNotOffered = (

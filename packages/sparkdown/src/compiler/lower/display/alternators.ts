@@ -79,6 +79,7 @@ import { documentText, offsetAt, readBlockAst, readExpressionAst } from "../luau
 import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../weave/blockWrappers";
 import { makeSource, statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";
+import { ArmOptions } from "./armOptions";
 import { buildDisplayCall, separateTags } from "./displayCall";
 import { appendPiece, readStoryParts, type PartPiece } from "./displaySpans";
 import { PartObject, pieceObjects } from "./partObjects";
@@ -345,16 +346,19 @@ export function lowerArms(
   };
   const lead = candidate ? headSeparator(candidate) : null;
   if (lead) current = startArm(lead);
+  const options = new ArmOptions(valued ? null : armsContent, ctx);
 
   for (const part of armElements(armsContent)) {
     if (part[0]!.name === "LuauAlternatorSeparator") {
       reportArm();
+      options.startArm();
       current = startArm(part[0]!);
     } else if (current) {
       if (!isTrivia(part[0]!)) current.to = part[part.length - 1]!.to;
-      lowerArmElement(part, current, armNodes, valued, ctx);
+      options.lower(part, current, (arm) => lowerArmElement(part, arm, armNodes, valued, ctx));
     }
   }
+  options.finish();
   reportArm();
   return arms;
 }

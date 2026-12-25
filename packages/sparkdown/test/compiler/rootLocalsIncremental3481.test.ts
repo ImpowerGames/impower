@@ -222,6 +222,44 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
+  it("is carried over edits that give a block in a menu options and take them away again", () => {
+    const editor = new Editor(
+      `scene street
+  choose
+    & local before = 1
+    * Stay.
+      & local stayed = 2
+    if before > 0 then
+      You look at the horses.
+    end
+    cycle
+      | It rains.
+      | It pours.
+    end
+    & local between = 3
+    choose
+      * Wait.
+        & local waited = 4
+    end
+    * Leave.
+      & local left = 5
+  end
+end
+`,
+    );
+    for (const [find, insert] of [
+      ["You look at the horses.", "* Buy a horse."],
+      ["| It pours.", "| * Buy a mule."],
+    ] as const) {
+      const undo = editor.edit(find, insert);
+      expect(editor.difference(unread), insert).toBe("");
+      undo();
+      expect(editor.difference(unread), find).toBe("");
+      editor.edit(find, insert);
+      expect(editor.difference(unread), insert).toBe("");
+    }
+  }, 120_000);
+
   it("is carried over an edit that joins two choose blocks and one that splits them again", () => {
     const option = (n: number) => `    + Pick ${n}.\n      & local picked_${n} = ${n}\n      A line of story goes here.\n`;
     const options = (from: number) => [0, 1, 2, 3].map((n) => option(from + n)).join("");

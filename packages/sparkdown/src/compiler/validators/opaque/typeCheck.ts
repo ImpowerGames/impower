@@ -69,6 +69,9 @@ export function typecheckGlobalNames(
     ...Object.keys(program.functionLocations ?? {}),
     ...Object.keys(program.sceneLocations ?? {}),
     ...Object.keys(program.knotLocations ?? {}),
+    ...Object.keys(program.labelLocations ?? {}).map((path) =>
+      path.slice(path.lastIndexOf(".") + 1),
+    ),
   );
   for (const key of STDLIB_SIGNATURES.keys()) names.push(key.split(".")[0]!);
   return names.filter(isLuauName);
