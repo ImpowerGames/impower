@@ -99,24 +99,47 @@ describe.each([
     expect(written(reports)).toEqual(expected);
   });
 
-  test("an inference that stops with every type it shows finished warns beside the first other type warning", async () => {
-    const body = ["  local t = setmetatable({}, { __iter = function(o) end })", "  for k: number, v: string in t do", "  end"];
-    const script = lines("---", "typecheck: strict", "---", "scene start", ...body, "end");
-    const reports = await new ScriptSweeper(seeded).reports(script);
-    expect(faultsIn(script, reports)).toEqual([]);
-    expect(written(reports)).toEqual([
-      "5:30-5:31 __iter must return at least one value",
-      "5:30-5:31 Type inference failed to complete, you may see some confusing types and type errors.",
-    ]);
-  });
+  const HANG_GUARD_MS = 600_000;
+  const STRICT = ["---", "typecheck: strict", "---"];
+  const inScene = (body: string[]) => lines(...STRICT, "scene start", ...body, "end");
+  const inFunction = (body: string[]) => lines(...STRICT, "function _f()", ...body, "end", "scene start", "end");
+  const ITER = ["  local t = setmetatable({}, { __iter = function(o) end })", "  for k: number, v: string in t do", "  end"];
+  const ITER_UNDER_ANOTHER = ["  local _n: number = 'x'", ...ITER];
+  const ITER_WARNING = "__iter must return at least one value";
+  const OTHER_WARNING = "4:21-4:24 Expected this to be 'number', but got 'string'";
 
-  test("an inference that stops at its size limit warns where it stopped", async () => {
-    const loops = Array.from({ length: 500 }, () => "  for k, v in pairs(t) do end");
-    const reports = await new ScriptSweeper(seeded).reports(lines("scene start", "  local t = { 1 }", ...loops, "end"));
-    expect(written(reports)).toContain(
-      "2:9-2:10 Type inference failed to complete, you may see some confusing types and type errors.",
-    );
-  });
+  test.each([
+    ["in a scene", inScene(ITER), [`5:30-5:31 ${ITER_WARNING}`]],
+    ["in a function", inFunction(ITER), [`5:30-5:31 ${ITER_WARNING}`]],
+    ["in a scene, under an unrelated warning", inScene(ITER_UNDER_ANOTHER), [OTHER_WARNING, `6:30-6:31 ${ITER_WARNING}`]],
+    ["in a function, under an unrelated warning", inFunction(ITER_UNDER_ANOTHER), [OTHER_WARNING, `6:30-6:31 ${ITER_WARNING}`]],
+  ])(
+    "an inference that stops with every type it shows finished adds no warning to the one that names its cause, %s (I-4177)",
+    async (_name, script, expected) => {
+      const reports = await new ScriptSweeper(seeded).reports(script);
+      expect(faultsIn(script, reports)).toEqual([]);
+      expect(written(reports)).toEqual(expected);
+    },
+    HANG_GUARD_MS,
+  );
+
+  const LOOPS = ["  local t = { 1 }", ...Array.from({ length: 500 }, () => "  for k, v in pairs(t) do end")];
+
+  test.each([
+    ["in a scene", inScene(LOOPS), "5:9-5:10"],
+    ["in a function", inFunction(LOOPS), "5:14-5:22"],
+  ])(
+    "an inference that stops at its size limit warns where it stopped and shows no unfinished type, %s (I-4177)",
+    async (_name, script, at) => {
+      const reports = await new ScriptSweeper(seeded).reports(script);
+      expect(faultsIn(script, reports)).toEqual([]);
+      expect(written(reports)).toEqual([
+        `${at} Type inference failed to complete, you may see some confusing types and type errors.`,
+        "504:14-504:22 Code is too complex to typecheck! Consider simplifying the code around this area",
+      ]);
+    },
+    HANG_GUARD_MS,
+  );
 });
 
 describe("the sweep's shards", () => {
