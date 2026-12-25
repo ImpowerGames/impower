@@ -1,0 +1,188 @@
+import { describe, expect, test } from "vitest";
+import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+
+const lineOf = (declarations: string, line: string, context: RecordingContext) => {
+  const { story, errorMessages } = makeRuntimeStoryFromSource(
+    `${declarations}
+scene start
+  ${line}
+end
+`,
+    context,
+  );
+  const errors = [...errorMessages];
+  story.onError = (message: string) => errors.push(message);
+  const texts = continueBeats(story).map(({ text }) => text.trim());
+  expect(errors).toEqual([]);
+  return texts.join("\n");
+};
+
+const block = (header: string, ...fields: string[]) => `${header} {
+${fields.map((field) => `  ${field}\n`).join("")}}
+`;
+
+const kind = (size: string, price: string) => block("define ware", `${size} = { w = 1, h = 1 }`, `${price} = 1`);
+const WARE = kind("store size", "store price");
+const HELD = "store held = new ware()\n";
+const TOOL = block("define tool", "inst = held");
+const OVERRIDE = block("override ware", "size = { h = 7 }", "price = 7");
+const SHOWN =
+  "inst {tool.inst.size.h},{tool.inst.price} held {held.size.h},{held.price} ware {ware.size.h},{ware.price}";
+const CHANGED = "inst 7,7 held 7,7 ware 7,7";
+
+describe("an instance a definition reads follows an override of its whole kind", () => {
+  test.for([
+    ["both fields stored", WARE],
+    ["only the table stored", kind("store size", "price")],
+    ["only the plain value stored", kind("size", "store price")],
+    ["neither field stored", kind("size", "price")],
+  ])("%s", ([_name, ware], context) => {
+    expect(lineOf(`${ware}${HELD}${TOOL}${OVERRIDE}`, SHOWN, context)).toBe(CHANGED);
+  });
+
+  test("and holds the same values when no definition reads it", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${HELD}${OVERRIDE}`,
+        "held {held.size.h},{held.price} ware {ware.size.h},{ware.price}",
+        context,
+      ),
+    ).toBe("held 7,7 ware 7,7");
+  });
+
+  test("when it is made above the kind", (context) => {
+    expect(lineOf(`${HELD}${WARE}${TOOL}${OVERRIDE}`, SHOWN, context)).toBe(CHANGED);
+  });
+
+  test("when it is read through another variable", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${HELD}function same(value)
+  return value
+end
+store other = same(held)
+${block("define tool", "inst = other")}${OVERRIDE}`,
+        "{tool.inst.price} {other.price} {held.price}",
+        context,
+      ),
+    ).toBe("7 7 7");
+  });
+
+  test("when a member of its own kind holds it", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${HELD}${block("define ware.lamp", "declare inst = held")}${OVERRIDE}${block("override ware.lamp", "price = 9")}`,
+        "{ware.lamp.inst.price},{ware.lamp.inst.size.h} lamp {ware.lamp.price},{ware.lamp.size.h} held {held.price}",
+        context,
+      ),
+    ).toBe("7,7 lamp 9,7 held 7");
+  });
+
+  test("when a block below it reads it", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${HELD}${block("define tool", "inst = 0")}${block("override tool", "inst = held")}${OVERRIDE}`,
+        SHOWN,
+        context,
+      ),
+    ).toBe(CHANGED);
+  });
+
+  test("and the last of several overrides wins", (context) => {
+    expect(lineOf(`${WARE}${HELD}${TOOL}${OVERRIDE}${block("override ware", "price = 8")}`, SHOWN, context)).toBe(
+      "inst 7,8 held 7,8 ware 7,8",
+    );
+  });
+});
+
+describe("an instance of one definition follows the blocks that change it", () => {
+  const LAMP = `${WARE}${block("define ware.lamp", "price = 2")}${block("define ware.desk as lamp", "size = { h = 3 }")}`;
+
+  test.for([
+    ["override", "lamp", block("override ware.lamp", "price = 9"), "9,1"],
+    ["replace", "lamp", block("replace ware.lamp", "size = { h = 5 }"), "1,5"],
+    [
+      "replace, then override",
+      "lamp",
+      block("override ware.lamp", "price = 3") +
+        block("replace ware.lamp", "size = { h = 5 }") +
+        block("override ware.lamp", "price = 9"),
+      "9,5",
+    ],
+    ["override of the definition it is built on", "desk", block("override ware.lamp", "price = 9"), "9,3"],
+  ])("%s", ([_name, made, blocks, expected], context) => {
+    expect(
+      lineOf(`${LAMP}store held = new ware.${made}()\n${TOOL}${blocks}`, "{tool.inst.price},{tool.inst.size.h}", context),
+    ).toBe(expected);
+  });
+});
+
+describe("a value taken from a kind follows its override when a definition reads it", () => {
+  const COST = block("define tool", "cost = cost");
+
+  test.for([
+    ["a sum", "store cost = ware.price + 1\n", "8 8"],
+    ["a function's result", "function priced()\n  return ware.price\nend\nstore cost = priced()\n", "7 7"],
+    ["a library call", "store cost = math.max(ware.price, 3)\n", "7 7"],
+    ["one of several names", "store other, cost = new ware(), ware.price + 1\n", "8 8"],
+  ])("%s", ([_name, store, expected], context) => {
+    expect(lineOf(`${WARE}${store}${COST}${OVERRIDE}`, "{tool.cost} {cost}", context)).toBe(expected);
+  });
+});
+
+describe("an instance whose kind has an `init`", () => {
+  const kit = (body: string) =>
+    `define kit {
+  store price = 1
+  store size = 1
+  init = function(self, value)
+    self.price = ${body}
+  end
+}
+`;
+
+  test("keeps the value it was given and takes the overridden ones", (context) => {
+    expect(
+      lineOf(
+        `${kit("value")}store held = new kit(3)\n${TOOL}${block("override kit", "price = 9", "size = 9")}`,
+        "{tool.inst.price},{tool.inst.size}",
+        context,
+      ),
+    ).toBe("3,9");
+  });
+
+  test("reads the variables and overridden definitions its `init` names", (context) => {
+    expect(
+      lineOf(
+        `store rate = 4\n${WARE}${kit("ware.price + rate")}store held = new kit()\n${TOOL}${OVERRIDE}`,
+        "{tool.inst.price}",
+        context,
+      ),
+    ).toBe("11");
+  });
+});
+
+describe("an override that reads the instance it would change", () => {
+  test("leaves the instance as the kind was defined", (context) => {
+    expect(
+      lineOf(`${WARE}${HELD}${TOOL}${block("override ware", "size = held.size", "price = 7")}`, SHOWN, context),
+    ).toBe("inst 1,1 held 1,1 ware 1,7");
+  });
+
+  test("still lets the blocks above it reach the instance", (context) => {
+    expect(
+      lineOf(`${WARE}${HELD}${TOOL}${OVERRIDE}${block("override ware", "declare best = held", "price = 8")}`, SHOWN, context),
+    ).toBe("inst 7,7 held 7,7 ware 7,8");
+  });
+
+  test("ends when two kinds each read an instance of the other", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${block("define pan", "store depth = 1")}store pan_held = new pan()
+${HELD}${block("define tool", "inst = held", "pan = pan_held")}${block("override ware", "declare other = pan_held", "price = 7")}${block("override pan", "declare other = held", "depth = 7")}`,
+        "{ware.price},{pan.depth} {tool.pan.depth}",
+        context,
+      ),
+    ).toBe("7,7 7");
+  });
+});
