@@ -1,6 +1,5 @@
 import { performance } from "node:perf_hooks";
 import { createNodeAnalysisBackend } from "../../packages/sparkdown/src/analysis-backend/node-loader";
-import type { TypeCheckRequest } from "../../packages/sparkdown/src/compiler/validators/opaque/typeCheck";
 import { ProgramTypeChecks } from "../../packages/sparkdown/src/typecheck/ProgramTypeChecks";
 
 export const REST = "everything else";
@@ -23,7 +22,7 @@ export const newTypeChecks = (worker: string): ProgramTypeChecks => new ProgramT
 
 export async function timeTypeCheck(
   checks: ProgramTypeChecks,
-  request: TypeCheckRequest | undefined,
+  request: Parameters<ProgramTypeChecks["check"]>[0] | undefined,
   compile: { ms: number; end: number },
   meanwhile?: TimedSpan,
 ): Promise<TypeCheckTimes> {
