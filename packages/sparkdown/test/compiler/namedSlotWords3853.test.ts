@@ -10,6 +10,11 @@ function treeOf(body: string): any[] {
   return (entry?.block?.sparkle?.components as any).tile.children;
 }
 
+function structKeysOf(body: string): string[] {
+  const entry = compileSource(`component tile {\n${body}\n}\n`).find((e) => e.block?.context?.["component"]);
+  return Object.keys((entry?.block?.context?.["component"] as any).tile);
+}
+
 function reports(body: string): [text: string, message: string][] {
   const text = `component tile {\n${body}\n}\nscene start\nend\n`;
   const compiler = new SparkdownCompiler();
@@ -94,6 +99,18 @@ describe("the word after `slot` or `fill` is its name (I-3853)", () => {
     expect(treeOf("  slot -- footer\n  slot side -- the side")).toEqual([{ kind: "slot" }, { kind: "slot", name: "side" }]);
     expect(treeOf("  slot --[[ the ]] footer")).toEqual([{ kind: "slot", name: "footer" }]);
     expect(reports("  slot --[[ the ]] footer --[[ x ]]\n  slot -- the default slot")).toEqual([]);
+  });
+
+  test("a comment between the word and its name leaves them two words, with or without spaces", () => {
+    for (const gap of [" --[[ the ]] ", "--[[ the ]]", " --[[ the ]]", "--[[ the ]] ", "--[[ a ]]--[[ b ]]"]) {
+      const body = `  slot${gap}footer\n  fill${gap}side { text }`;
+      expect(treeOf(body)).toEqual([
+        { kind: "slot", name: "footer" },
+        { kind: "fill", name: "side", children: [element("text")] },
+      ]);
+      expect(structKeysOf(body)).toEqual(expect.arrayContaining(["slot footer", "fill side"]));
+      expect(reports(body)).toEqual([]);
+    }
   });
 
   test("a longer element name that begins with either word stays an element", () => {

@@ -118,8 +118,8 @@ function nodesOutsideAttributes(
   return ranges;
 }
 
-function classDots(node: SyntaxNode): TextEdit[] {
-  return nodesOutsideAttributes(node, CLASS_DOT_NAMES).map((r) => ({
+function wordBreaks(node: SyntaxNode, names: ReadonlySet<string>): TextEdit[] {
+  return nodesOutsideAttributes(node, names).map((r) => ({
     ...r,
     separator: true,
   }));
@@ -216,7 +216,7 @@ function elementSegments(entry: StructEntry): ElementSegment[] {
           edits: [
             ...attributeRanges(node),
             ...nodesOutsideAttributes(node, TEXT_OUTSIDE_KEY_NAMES),
-            ...classDots(node),
+            ...wordBreaks(node, CLASS_DOT_NAMES),
           ],
           value: node,
         };
@@ -225,7 +225,7 @@ function elementSegments(entry: StructEntry): ElementSegment[] {
     const element = entry.shape;
     const { beginTo } = sparkleElementParts(element);
     const begin = findChildByName(element, "LuauSparkleElement_begin");
-    const comments = begin ? nodesOutsideAttributes(begin, TEXT_OUTSIDE_KEY_NAMES) : [];
+    const comments = begin ? wordBreaks(begin, TEXT_OUTSIDE_KEY_NAMES) : [];
     segments.push({ node: element, to: beginTo, edits: comments, value: null });
     for (const node of sparklePartNodes(element)) segments.push(part(node));
   for (const node of entry.continuations ?? []) segments.push(part(node));
