@@ -2,6 +2,7 @@ scene start
   Go <wait=0.5> <wait=-1> <wait=.5> now.
   Go <wait=gold> <wait=gold and 2> <wait=1s> now.
   Go <wait=1e3> <wait=1 2> <wait= 5> <wait=5 > now.
+  Go <wait=1 2 > <wait=0x10> <wait=0b11> <wait=0o7> <wait=0x> <wait=-0x10> now.
   Go <color=red> <mark=#ff0000> <size=2rem> <align=center> now.
   Go <color=rgb(1, 2, 3)> <shout=a "b" c> now.
 end

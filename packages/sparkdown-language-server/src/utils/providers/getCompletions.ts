@@ -652,7 +652,6 @@ const storyBlockKeywords = (stack: GrammarSyntaxNode<SparkdownNodeName>[], offse
   return keywords;
 };
 
-
 const isWhitespaceNode = (name?: SparkdownNodeName) =>
   name === "RequiredWhitespace" ||
   name === "OptionalWhitespace" ||
@@ -2176,13 +2175,24 @@ const enclosingRule = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
   return parent as GrammarSyntaxNode<SparkdownNodeName> | null;
 };
 
+const isInChoiceText = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
+  for (let rule = enclosingRule(node); rule; rule = enclosingRule(rule)) {
+    if (rule.name.startsWith("Choice")) return true;
+  }
+  return false;
+};
+
 const isStoryArms = (arms: GrammarSyntaxNode<SparkdownNodeName> | null): boolean => {
   if (!arms || !isExplicitRuleName(arms.name, "LuauAlternatorArms")) return false;
   const block = enclosingRule(arms);
   const holder = block && enclosingRule(block);
   if (!holder) return false;
   if (isExplicitRuleName(holder.name, "LuauAlternatorArms")) return isStoryArms(holder);
-  return holder.name === "LuauInterpolatedStringExpression" && !enclosingRule(holder)?.name.startsWith("Luau");
+  return (
+    holder.name === "LuauInterpolatedStringExpression" &&
+    !enclosingRule(holder)?.name.startsWith("Luau") &&
+    !isInChoiceText(holder)
+  );
 };
 
 const acceptsTerminator = (stack: GrammarSyntaxNode<SparkdownNodeName>[]) => {

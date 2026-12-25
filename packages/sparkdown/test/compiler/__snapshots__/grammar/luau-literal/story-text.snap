@@ -51,8 +51,9 @@ sparkdown [0..360]
  │   │       │       │       │   │   │       │   └─ TextCommandArguments [23..31]
  │   │       │       │       │   │   │       │       └─ TextCommandArguments_c1 [23..31]
  │   │       │       │       │   │   │       │           └─ TextCommandArgument [23..31]
- │   │       │       │       │   │   │       │               └─ TextCommandArgument_c1 [23..31]
- │   │       │       │       │   │   │       │                   └─ TextCommandArgumentText [23..31]: "amber_60"
+ │   │       │       │       │   │   │       │               ├─ TextCommandArgument_c1 [23..31]
+ │   │       │       │       │   │   │       │               │   └─ TextCommandArgumentText [23..31]: "amber_60"
+ │   │       │       │       │   │   │       │               └─ TextCommandArgument_c2 31
  │   │       │       │       │   │   │       └─ TextCommandContent_c7 31
  │   │       │       │       │   │   └─ TextCommand_c3 [31..32]: ">"
  │   │       │       │       │   ├─ StoryTextBold [32..40]

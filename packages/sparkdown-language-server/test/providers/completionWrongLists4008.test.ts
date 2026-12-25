@@ -48,6 +48,9 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     'HERO: Hi {cycle | -> @1 | "b" end}',
     'cycle | -> @1 | "b" end',
     'cycle\n    | -> @1\n    | "b"\n  end',
+    'You {cycle | cycle | -> @1 | "b" end | "c" end}.',
+    'choose\n    * Pick\n      You {cycle | -> @1 | "b" end}.\n  end',
+    'choose\n    * Pick\n      cycle | -> @1 | "b" end\n  end',
   ])("a story alternator's arm offers the terminators too: %s", (line) => {
     expect(sorted(storyTargets(line)), "empty").toEqual(sorted(STORY_LINE));
     expect(sorted(storyTargets(withLetter(line))), "a letter typed").toEqual(sorted(STORY_LINE));
@@ -79,6 +82,15 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["in the arm of an alternator that is an argument in a line", "You {save(cycle | -> @1 | 2 end)}."],
     ["in the arm of an alternator that is an argument in an arm", 'You {cycle | save(cycle | -> @1 | 2 end) | "b" end}.'],
     ["in a call in an alternator's arm", 'You {cycle | count.visited(-> @1) | "b" end}.'],
+    ["in an arm in a choice's text", 'choose\n    * Pick {cycle | -> @1 | "b" end}\n  end'],
+    ["in an arm that is a choice's whole text", 'choose\n    + {cycle | -> @1 | "b" end}\n  end'],
+    ["in a later arm in a choice's text", 'choose\n    * Pick {cycle | "b" | -> @1 end}\n  end'],
+    ["after an arm's text in a choice's text", 'choose\n    * Pick {cycle | "a" -> @1 | "b" end}\n  end'],
+    ["in an arm in a choice's bracketed text", 'choose\n    * [Pick {cycle | -> @1 | "b" end}]\n  end'],
+    ["in an arm in a choice's text after the brackets", 'choose\n    * [Pick] more {cycle | -> @1 | "b" end}\n  end'],
+    ["in an arm in a choice's bold text", 'choose\n    * Pick *b {cycle | -> @1 | "b" end}*\n  end'],
+    ["in a match arm in a choice's text", 'choose\n    * Pick {match 1 | 1 => -> @1 | "b" end}\n  end'],
+    ["in an arm of an arm in a choice's text", 'choose\n    * Pick {cycle | cycle | -> @1 | "b" end | "c" end}\n  end'],
     ["in the arm of an alternator that is a value", "& local a = cycle | -> @1 | 2 end"],
     ["in the arm of an alternator in a string", '& local a = "x {cycle | -> @1 | 2 end}"'],
   ])("%s", (_, line) => {
@@ -232,7 +244,7 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
     }
   });
 
-  test("a terminator is refused as a value and accepted in a story alternator's arm", { timeout: 240_000 }, () => {
+  test("a terminator is refused as a value and in a choice's text, and accepted in a story alternator's arm", { timeout: 240_000 }, () => {
     const refusals = (body: string) =>
       messagesOf(`${STORY}\n${body}\n`).filter((message) => message.includes("as variable divert targets"));
     const story = (line: string) => `scene last\n  ${line}\nend`;
@@ -241,6 +253,9 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
       story("You {-> END}."),
       story("& local a = cycle | -> END | 2 end"),
       story('& local a = "x {cycle | -> END | 2 end}"'),
+      story('choose\n    * Pick {cycle | -> END | "b" end}\n  end'),
+      story('choose\n    * [Pick {cycle | -> END | "b" end}]\n  end'),
+      story('choose\n    * [Pick] more {cycle | -> END | "b" end}\n  end'),
       code("return -> END"),
       code("cycle | -> END | 2 end"),
     ]) {
@@ -250,6 +265,7 @@ describe("the compiler reads the four places as completion does (I-4008)", () =>
       story('You {cycle | -> END | "b" end}.'),
       story('You {match 1 | 1 => -> END | "b" end}.'),
       story('cycle | -> END | "b" end'),
+      story('choose\n    * Pick\n      You {cycle | -> END | "b" end}.\n  end'),
     ]) {
       expect(refusals(body), body).toEqual([]);
     }

@@ -5144,18 +5144,20 @@ repository:
   TextCommandArgument:
     tag: meta
     name: meta.argument.sd
-    match: (.+)
+    match: (.+?)({{WS}}*)$
     captures:
       1:
         patterns:
-          - { include: "#ExtraWhitespace" }
           - { include: "#TextCommandArgumentNumber" }
           - { include: "#TextCommandArgumentText" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
 
   TextCommandArgumentNumber:
     tag: number
     name: constant.numeric.decimal.sd
-    match: ([-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?)$
+    match: ([-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?|0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+)$
 
   TextCommandArgumentText:
     tag: string
