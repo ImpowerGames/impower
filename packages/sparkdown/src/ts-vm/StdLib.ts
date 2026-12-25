@@ -2242,6 +2242,10 @@ function isRecordTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return false;
 }
 
+function isMergeable(v: AbstractValue | null | undefined): v is ObjectValue {
+  return isRecordTable(v) || (isPlainTable(v) && isDefineTable(v));
+}
+
 function copyRecords(
   value: AbstractValue,
   copies = new Map<ObjectValue, ObjectValue>(),
@@ -2265,7 +2269,7 @@ function restateMemberField(
 ): void {
   const held = shadowedField(type, key);
   const merged =
-    isRecordTable(held) && isRecordTable(value)
+    isMergeable(held) && isRecordTable(value)
       ? mergedRecord(held, copyRecords(value) as ObjectValue, written, active)
       : null;
   if (displacedField(type, key) !== undefined || isUndeclared(type)) {
@@ -2275,10 +2279,20 @@ function restateMemberField(
   }
 }
 
-function copyTable(table: ObjectValue): ObjectValue {
-  const copy = new ObjectValue(new Map(table.value!));
-  copy.metatable = table.metatable;
-  return copy;
+function inheritanceOf(table: ObjectValue): ObjectValue | null {
+  const meta = metatableMap(table);
+  if (!meta?.has(DEFINE_MARKER)) return table.metatable;
+  const parent = meta.get("__index");
+  return parent ? new ObjectValue(new Map([["__index", parent]])) : null;
+}
+
+function newRecord(fields: ObjectValue, stated: ObjectValue, inherited: ObjectValue): ObjectValue {
+  const isDefinition = isDefineTable(fields);
+  const record = new ObjectValue(
+    new Map([...fields.value!].filter(([key]) => !isDefinition || !key.startsWith("__"))),
+  );
+  record.metatable = stated.metatable ?? inheritanceOf(inherited);
+  return record;
 }
 
 function mergedRecord(
@@ -2287,7 +2301,7 @@ function mergedRecord(
   written: Written,
   active: Set<ObjectValue>,
 ): ObjectValue {
-  const merged = copyTable(held);
+  const merged = newRecord(held, value, held);
   active.add(held);
   mergeEntries(merged, value, written, active);
   active.delete(held);
@@ -2316,7 +2330,7 @@ function mergeEntries(
       mergeEntries(held, value, written, active);
       active.delete(held);
     } else {
-      map.set(key, isRecordTable(held) ? mergedRecord(held, value, written, active) : value);
+      map.set(key, isMergeable(held) ? mergedRecord(held, value, written, active) : value);
     }
   }
 }
@@ -2338,9 +2352,9 @@ function fillMissingEntries(
       own !== value &&
       !active.has(own as ObjectValue) &&
       isRecordTable(own) &&
-      isRecordTable(value)
+      isMergeable(value)
     ) {
-      const filled = copyTable(own);
+      const filled = newRecord(own, own, value);
       active.add(own);
       fillMissingEntries(filled, value, written, active);
       active.delete(own);

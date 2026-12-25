@@ -150,16 +150,82 @@ ${block("define ware", "size = extra")}${block("define ware.size", "price = 5")}
     ).toBe("lamp 2,7 extra 2,nil");
   });
 
-  test("leaves a definition of another kind alone that the field refers to", (context) => {
+  test("leaves the variable alone when a definition has the name of a field only an override gives", (context) => {
     expect(
       lineOf(
-        `${block("define paint", "shade = 1")}${block("define paint.red", "shade = 5")}function picked()
-  return paint.red
-end
-${block("define ware", "size = picked()")}${block("override ware", "size = { shade = 7 }")}`,
-        "{ware.size.shade} red {paint.red.shade}",
+        `store extra = { w = 2 }
+${block("define ware", "price = 1")}${block("define ware.size", "price = 5")}${block("define ware.lamp", "price = 6")}${block("override ware", "declare size = extra")}${block("override ware", "size = { h = 7 }")}`,
+        "lamp {ware.lamp.size.w},{ware.lamp.size.h} extra {extra.w},{extra.h}",
         context,
       ),
-    ).toBe("7 red 5");
+    ).toBe("lamp 2,7 extra 2,nil");
+  });
+});
+
+describe("overriding a field that holds a definition", () => {
+  const PAINTS = `define paint {
+  shade = 1
+  gloss = 2
+}
+define paint.red {
+  shade = 5
+  glow = 3
+}
+function picked()
+  return paint.red
+end
+store favourite = picked()
+`;
+  const fieldsOf = (name: string) => `{${name}.shade},{${name}.glow},{${name}.gloss}`;
+
+  test.for(["ware", "ware.lamp"])(
+    "changes only what is listed and leaves the definition it holds alone: %s",
+    (name, context) => {
+      const base = name === "ware" ? "" : block("define ware", "price = 1");
+      expect(
+        lineOf(
+          `${PAINTS}${base}${block(`define ${name}`, "size = favourite")}${block(`override ${name}`, "size = { shade = 7 }")}${block(`override ${name}`, "size = { shade = 8 }")}`,
+          `${fieldsOf(`${name}.size`)} red ${fieldsOf("paint.red")}`,
+          context,
+        ),
+      ).toBe("8,3,2 red 5,3,2");
+    },
+  );
+
+  test("leaves another definition of the same kind alone", (context) => {
+    expect(
+      lineOf(
+        `define ware {
+  price = 1
+}
+define ware.lamp {
+  price = 5
+}
+function lamp()
+  return ware.lamp
+end
+store favourite = lamp()
+override ware {
+  declare best = favourite
+}
+override ware {
+  best = { price = 7 }
+}
+`,
+        "best {ware.best.price} lamp {ware.lamp.price}",
+        context,
+      ),
+    ).toBe("best 7 lamp 5");
+  });
+
+  test("keeps the class of an instance the field holds", (context) => {
+    expect(
+      lineOf(
+        `${PAINTS}store mine = new paint()
+${block("define ware", "size = mine")}${block("define ware.lamp", "size = mine")}${block("override ware", "size = { shade = 7 }")}${block("override ware.lamp", "size = { shade = 8 }")}`,
+        "{ware.size.shade},{ware.size.gloss} lamp {ware.lamp.size.shade},{ware.lamp.size.gloss} mine {mine.shade},{mine.gloss}",
+        context,
+      ),
+    ).toBe("7,2 lamp 8,2 mine 1,2");
   });
 });

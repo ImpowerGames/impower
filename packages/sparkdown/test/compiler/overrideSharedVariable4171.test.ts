@@ -63,6 +63,32 @@ ${block("define ware", "{ w = 1, h = 1 }")}${block("define ware.lamp", "{ w = 5,
   }
 });
 
+test("editing overrides of a whole kind that was given a variable matches a cold compile", () => {
+  const block = (header: string, field: string) => `${header} {
+  ${field}
+}
+`;
+  const session = programSession(`store extra = { w = 2 }
+${block("define ware", "size = extra")}${block("define ware.lamp", "price = 5")}${SCENE}`);
+  const steps: [string, string, object][] = [
+    ["\nscene start", `${block("override ware", "size = { h = 7 }")}\nscene start`, { w: 2, h: 7 }],
+    ["h = 7", "h = 8", { w: 2, h: 8 }],
+    ["{ w = 2 }", "{ w = 3 }", { w: 3, h: 8 }],
+    ["Hello.", "Hello again.", { w: 3, h: 8 }],
+    ["\nscene start", `${block("define ware.size", "price = 6")}\nscene start`, { w: 3, h: 8 }],
+    [block("override ware", "size = { h = 8 }"), "", { w: 3 }],
+  ];
+  for (const [before, after, size] of steps) {
+    session.edit(before, after);
+    const fresh = programCompiler({ [MAIN_URI]: session.text }).compile().program;
+    const tables = live(session.program);
+    expect(tables["ware"]!["lamp"].size).toEqual(size);
+    expect(tables).toEqual(live(fresh));
+    expect(session.program.context).toEqual(fresh.context);
+    expect([errorsOf(session.program), warningsOf(session.program)]).toEqual([errorsOf(fresh), warningsOf(fresh)]);
+  }
+});
+
 const synthProblems = (program: SparkProgram) =>
   [...errorsOf(program), ...warningsOf(program)].filter(([, message]) => /expects an? /.test(message));
 
