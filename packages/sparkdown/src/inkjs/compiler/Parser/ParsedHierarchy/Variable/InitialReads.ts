@@ -5,7 +5,7 @@ import { ClosureExpression } from "../Expression/ClosureExpression";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression } from "../Expression/ObjectExpression";
 import { StringExpression } from "../Expression/StringExpression";
-import type { Changes, Reference } from "../Flow/FunctionReads";
+import type { Changes, GivenCall, Reference } from "../Flow/FunctionReads";
 import { FunctionCall } from "../FunctionCall";
 import type { ParsedObject } from "../Object";
 import type { VariableAssignment } from "./VariableAssignment";
@@ -15,11 +15,6 @@ export interface Target {
   readonly kind: string;
   readonly member: string | null;
   readonly parent?: string | null;
-}
-
-export interface GivenCall {
-  readonly name: string;
-  readonly given: readonly (Reference | null)[];
 }
 
 export interface InitialReads {

@@ -1,5 +1,5 @@
 import { type SyntaxNode } from "@lezer/common";
-import type { FunctionReads, Reference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
+import type { FunctionReads, GivenCall, Reference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { isStoryNodeName } from "../../typecheck/bridge/LuauUnitNodes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { CHANGED_ARGUMENT, FIRST_ARGUMENT } from "../../../program/stdlib/changedArguments";
@@ -123,6 +123,7 @@ class BodyReader {
   private readonly _reassigned = new Set<AstLocal>();
   private _function: AstExprFunction | null = null;
   private _callee: AstExpr | null = null;
+  private readonly _calls: GivenCall[] = [];
   private readonly _changedNames: string[] = [];
   private readonly _changedTables: Reference[] = [];
   private readonly _changedParameters: number[] = [];
@@ -148,6 +149,7 @@ class BodyReader {
         parameters: this._changedParameters,
         anyTableReached: this._changesAnyTable,
       },
+      calls: this._calls,
       isUnread: this._isUnread,
       namesAll: this._namesAll,
     };
@@ -228,6 +230,11 @@ class BodyReader {
     this._namesAll = false;
   }
 
+  private givenBy(argument: AstExpr): GivenCall["given"][number] {
+    const parameter = this.parameterHolding(argument);
+    return parameter >= 0 ? { parameter } : this.globalHolding(argument);
+  }
+
   private parameterHolding(written: AstExpr): number {
     const expr = ungrouped(written);
     if (expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr) return this.parameterHolding(expr.expr);
@@ -291,6 +298,9 @@ class BodyReader {
     this.requireRead(!malformed);
     if (isRandom) this._namesAll = false;
     if (changed) this.changeTable(changed);
+    if (callee instanceof AstExprGlobal && position === undefined) {
+      this._calls.push({ name: callee.name, given: args.map((argument) => this.givenBy(argument)) });
+    }
   }
 
   private enterFunction(node: AstExprFunction): boolean {
@@ -343,6 +353,7 @@ class BodyReader {
 const UNREAD: FunctionReads = {
   references: [],
   changes: { names: [], tables: [], parameters: [], anyTableReached: false },
+  calls: [],
   isUnread: true,
   namesAll: false,
 };

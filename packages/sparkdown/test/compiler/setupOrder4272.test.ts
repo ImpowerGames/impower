@@ -109,6 +109,9 @@ describe("a block that sets what a value above it changes", () => {
     ["with `rawset`", `${WARE}store done = rawset(ware, "price", 2)\n${FIVE}`, "ware.price", 5],
     ["in a function it gives the definition to", `${DISCOUNT}${WARE}store done = discount(ware, 1)\n${FIVE}`, "ware.price", 5],
     ["in a function that names the definition", `function cut()\n  ware.price = 0\n  return 1\nend\n${WARE}store done = cut()\n${FIVE}`, "ware.price", 5],
+    ["in a function that hands the definition on to another", `${DISCOUNT}function sell(name, t)\n  return discount(t, 1)\nend\n${WARE}store done = sell("a", ware)\n${FIVE}`, "ware.price", 5],
+    ["in a function that names the definition to another", `${DISCOUNT}function sell()\n  return discount(ware, 1)\nend\n${WARE}store done = sell()\n${FIVE}`, "ware.price", 5],
+    ["in a function that calls itself", `function lower(t, n)\n  if n == 0 then\n    return 0\n  end\n  ware.price = n\n  t.price = n\n  return lower(t, n - 1) + lower(t, 0) + lower(ware, 0)\nend\n${WARE}store done = lower(ware, 2)\n${FIVE}`, "ware.price", 5],
     ["in a built-in definition", 'store done = rawset(game, "loading", math.abs)\noverride game {\n  loading = { percent = 5 }\n}\n', "game.loading.percent", 5],
     ["and one above it, which the value changes", `${DISCOUNT}${WARE}${FIVE}store done = discount(ware, 1)\n`, "ware.price", 4],
   ])("%s", (_name, text, path, expected) => {

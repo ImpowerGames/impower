@@ -1,7 +1,7 @@
 import { CHANGED_ARGUMENT } from "../../../../../program/stdlib/changedArguments";
 import { isStdLibConstantName, isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import type { FlowBase } from "../Flow/FlowBase";
-import { functionReadsOf, type Changes, type Reference } from "../Flow/FunctionReads";
+import { functionReadsOf, type Changes, type GivenCall, type Reference } from "../Flow/FunctionReads";
 import type { DeclaredBlocks } from "./DeclaredBlocks";
 import { initialReads } from "./InitialReads";
 import type { VariableAssignment } from "./VariableAssignment";
@@ -25,6 +25,11 @@ export interface Changed {
   readonly isAny: boolean;
   readonly declarations: ReadonlySet<VariableAssignment>;
   readonly named: ReadonlySet<VariableAssignment>;
+}
+
+interface ChangedIn {
+  readonly parameters: Set<number>;
+  readonly tables: Set<Reference>;
 }
 
 const ANY_TABLE_REACHED: Changes = { names: [], tables: [], parameters: [], anyTableReached: true };
@@ -149,6 +154,7 @@ export class InitialRuns {
   private readonly _followed = new Map<VariableAssignment, InitialRun>();
   private readonly _runs = new Map<VariableAssignment, InitialRun | null>();
   private readonly _changed = new Map<VariableAssignment, Changed>();
+  private readonly _changedIn = new Map<string, ChangedIn>();
 
   constructor(
     private readonly _blocks: DeclaredBlocks,
@@ -209,18 +215,39 @@ export class InitialRuns {
       isAny ||= readsAny;
       reached.forEach((held) => declarations.add(held));
     }
-    for (const table of this.givenToChange(declaration)) {
+    for (const table of this.changedByCalls(initialReads(declaration).calls).tables) {
       this._blocks.declarationsNamed(table).forEach((changed) => named.add(changed));
     }
     return { isAny, declarations, named };
   }
 
-  private givenToChange(declaration: VariableAssignment): Reference[] {
-    return initialReads(declaration).calls.flatMap(({ name, given }) => {
-      const flow = this._names.flowNamed(name);
-      const reads = flow?.isFunction && functionReadsOf(flow._loweredFrom ?? flow);
-      return reads ? reads.changes.parameters.flatMap((parameter) => given[parameter] ?? []) : [];
-    });
+  private changedByCalls(
+    calls: readonly GivenCall[],
+    changed: ChangedIn = { parameters: new Set(), tables: new Set() },
+  ): ChangedIn {
+    for (const { name, given } of calls) {
+      const inner = this.changedIn(name);
+      inner.tables.forEach((table) => changed.tables.add(table));
+      for (const position of inner.parameters) {
+        const held = given[position];
+        if (held && "parameter" in held) changed.parameters.add(held.parameter);
+        else if (held) changed.tables.add(held);
+      }
+    }
+    return changed;
+  }
+
+  private changedIn(name: string): ChangedIn {
+    const known = this._changedIn.get(name);
+    if (known) return known;
+    const flow = this._names.flowNamed(name);
+    const reads = flow?.isFunction ? functionReadsOf(flow._loweredFrom ?? flow) : undefined;
+    const changed: ChangedIn = {
+      parameters: new Set(reads?.changes.parameters),
+      tables: new Set(reads?.changes.tables),
+    };
+    this._changedIn.set(name, changed);
+    return reads ? this.changedByCalls(reads.calls, changed) : changed;
   }
 
   private follow(declaration: VariableAssignment): InitialRun {

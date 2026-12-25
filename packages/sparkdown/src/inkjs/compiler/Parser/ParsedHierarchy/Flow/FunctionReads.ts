@@ -12,9 +12,15 @@ export interface Changes {
   readonly anyTableReached: boolean;
 }
 
+export interface GivenCall {
+  readonly name: string;
+  readonly given: readonly (Reference | { readonly parameter: number } | null)[];
+}
+
 export interface FunctionReads {
   readonly references: readonly Reference[];
   readonly changes: Changes;
+  readonly calls: readonly GivenCall[];
   readonly isUnread: boolean;
   readonly namesAll: boolean;
 }
