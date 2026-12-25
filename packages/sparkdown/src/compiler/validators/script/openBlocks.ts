@@ -19,8 +19,7 @@ function textAfterEnd(statement: NodeView, endKeyword: { from: number; to: numbe
   let next = statement.nextSibling;
   while (next && skippable(next) && next.name !== "Newline") next = next.nextSibling;
   if (!next || next.name === "Newline" || /[\r\n]/.test(read(endKeyword.from, next.from))) return null;
-  const text = getDescendent("TextChunk", next);
-  if (!text || text.from >= next.to) return null;
+  if (!getDescendent("TextChunk", next)) return null;
   const rest = lineTextSpan(endKeyword.to, next.to, { read })?.text ?? "";
   return !rest || rest.startsWith("//") || rest.startsWith("--") ? null : rest;
 }
