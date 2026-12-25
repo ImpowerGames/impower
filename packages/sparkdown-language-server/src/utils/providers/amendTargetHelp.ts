@@ -83,6 +83,8 @@ const valueText = (value: unknown): string => {
   if (value === null || typeof value !== "object") {
     return typeof value === "string" ? JSON.stringify(value) : String(value);
   }
+  const { $type, $name } = value as { $type?: unknown; $name?: unknown };
+  if (typeof $type === "string" && typeof $name === "string" && Object.keys(value).length === 2) return `${$type}.${$name}`;
   const parts = Array.isArray(value)
     ? value.map(valueText)
     : fieldsOf(value).map(([key, field]) => `${key} = ${valueText(field)}`);

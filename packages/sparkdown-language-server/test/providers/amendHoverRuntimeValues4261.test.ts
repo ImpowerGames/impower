@@ -58,6 +58,9 @@ describe("the hover on an `override` header shows what the script wrote for a ru
     ["price = seven", "price = 7"],
     ["price = { a = seven, b = 2 }", "price = { a = 7, b = 2 }"],
     ["price = nil", "price = 1"],
+    ["price = item.plain", "price = item.plain"],
+    ["price = { at = item.plain }", "price = { at = item.plain }"],
+    ["price = { item.plain, 2 }", "price = { item.plain, 2 }"],
   ])("shows the known value of `%s` as `%s`", async (written, line) => {
     expect(await shown(define(written))).toEqual([line, "size = 2"]);
   });
