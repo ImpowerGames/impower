@@ -34,6 +34,7 @@ export interface ProgramEmitter {
   targetSymbol(target: object | null, written: string): number;
   labelSymbol(gather: object): number;
   alternatorSymbol(sequence: object): number;
+  alternatorPlace(alternator: object): number;
   exportHere(symbol: number): void;
   unsupported(construct: string): never;
 }

@@ -84,6 +84,21 @@ export function storyArmsContent(node: SyntaxNode): SyntaxNode | null {
   return arms ? arms.getChild(`${arms.name}_content`) : null;
 }
 
+function armsContentOf(node: SyntaxNode): SyntaxNode | null {
+  if (STORY_SETS.has(node.name)) return storyArmsContent(node);
+  if (!ALTERNATOR_CANDIDATES.has(node.name)) return node.getChild(`${node.name}_content`);
+  const arms = alternatorArms(node);
+  return arms?.getChild(`${arms.name}_content`) ?? null;
+}
+
+export function armSeparators(node: SyntaxNode): SyntaxNode[] {
+  const lead = ALTERNATOR_CANDIDATES.has(node.name) ? headSeparator(node) : null;
+  return [
+    ...(lead ? [lead] : []),
+    ...(armsContentOf(node)?.getChildren("LuauAlternatorSeparator") ?? []),
+  ];
+}
+
 export function isOneLineStorySet(node: SyntaxNode): boolean {
   if (node.name === "LuauSparkdownSingleLineSequentialAlternatorBlock") return true;
   return storyAlternatorArms(node)?.name === "LuauSparkdownSingleLineAlternatorArms";

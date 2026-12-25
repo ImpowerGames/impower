@@ -68,6 +68,12 @@ export interface ScriptBody {
   end: number;
 }
 
+export interface ScriptAlternator {
+  head: string;
+  line: number;
+  arms: readonly number[];
+}
+
 export interface ScriptStructure {
   loops: readonly ScriptLoop[];
   bodies: readonly ScriptBody[];

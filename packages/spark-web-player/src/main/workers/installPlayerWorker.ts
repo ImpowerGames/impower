@@ -1,6 +1,8 @@
 import { ownEntry } from "@impower/spark-engine/src/game/core/utils/ownEntry";
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
+import type { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
 import { isRunnableProgram } from "@impower/sparkdown/src/compiler/workspace";
 import { programLocator } from "@impower/sparkdown/src/compiler/workspace";
 import { isNotification } from "@impower/jsonrpc/src/common/utils/isNotification";
@@ -114,6 +116,12 @@ type StartPoint = { file: string; line: number; address?: ProgramAddress };
 
 const PLAY_SAVES = { saveHistory: 1, savesSceneEntries: true };
 
+const scriptSourceOf = (compiler: SparkdownCompiler): ScriptSource => ({
+  lineText: (uri, line) => compiler.documents.get(uri)?.getLineText(line),
+  structure: (uri) => compiler.structureOf(uri),
+  alternator: (uri, line, column) => alternatorAt(compiler.documents, uri, line, column),
+});
+
 export function installPlayerWorker(connection: MessageConnection, vmBackend?: ProgramVmBackend) {
   const player = {
     putAtStartPoint,
@@ -210,10 +218,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     seedBuiltinsIntoStory: true,
   });
 
-  const source: ScriptSource = {
-    lineText: (uri, line) => compiler.documents.get(uri)?.getLineText(line),
-    structure: (uri) => compiler.structureOf(uri),
-  };
+  const source = scriptSourceOf(compiler);
   gameState.scriptLineText = source.lineText;
 
   let routeSearches = new RouteSearchLog();

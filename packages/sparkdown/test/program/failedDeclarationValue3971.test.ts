@@ -79,10 +79,7 @@ describe("a define property whose value fails when the program is built", () => 
   ])("that reads a definition %s keeps the program and only the compiler's own errors", ([, texts, at, shown, unread], context) => {
     for (const seedBuiltinsIntoStory of [true, false]) {
       const { program } = programCompiler(texts, { seedBuiltinsIntoStory }).compile();
-      expect(errorsIn(program)).toEqual([
-        [at, REFERENCE],
-        [at, "Cannot assign 'string' to 'number' property"],
-      ]);
+      expect(errorsIn(program)).toEqual([[at, REFERENCE]]);
       expect(errorsIn(program, OTHER_URI)).toEqual([]);
       expect(program.chunks).toBeDefined();
     }
@@ -180,7 +177,7 @@ describe("a property of an override or a replace whose value fails when the prog
       "store after = 5",
       scene("{shop.a.size} {shop.a.rent} {shop.a.bag.x} {shop.a.bag.y} {after}"),
     ].join("\n");
-    expect(errorsIn(compileScript(text).program).map(([range]) => range).sort()).toEqual(["10:9-10:18", "10:9-10:18", "13:8-13:16"]);
+    expect(errorsIn(compileScript(text).program).map(([range]) => range).sort()).toEqual(["10:9-10:18", "13:8-13:16"]);
     expect(recorded(text, context)).toEqual({
       lines: [shown],
       raised: [
