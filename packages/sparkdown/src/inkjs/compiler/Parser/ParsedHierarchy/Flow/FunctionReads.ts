@@ -5,8 +5,16 @@ export interface Reference {
   readonly member?: string | null | undefined;
 }
 
+export interface Changes {
+  readonly names: readonly string[];
+  readonly tables: readonly Reference[];
+  readonly anyTableReached: boolean;
+}
+
 export interface FunctionReads {
   readonly references: readonly Reference[];
+  readonly changes: Changes;
+  readonly isUnread: boolean;
   readonly namesAll: boolean;
 }
 

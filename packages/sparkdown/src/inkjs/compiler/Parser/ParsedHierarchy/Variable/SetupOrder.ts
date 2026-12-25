@@ -18,26 +18,6 @@ const isStore = (declaration: VariableAssignment): boolean =>
   !declaration.isPreludeDeclaration &&
   !declaration.structDefinition;
 
-function storesReadBy(
-  blocks: DeclaredBlocks,
-  runs: InitialRuns,
-  stores: ReadonlyMap<string, VariableAssignment>,
-): ReadonlySet<VariableAssignment> {
-  const read = new Set<VariableAssignment>();
-  const readers = [...blocks.all];
-  for (let reader = readers.pop(); reader; reader = readers.pop()) {
-    if (runs.runOf(reader)) return new Set(stores.values());
-    for (const { name } of initialReads(reader).references) {
-      const store = stores.get(name);
-      if (!store || read.has(store)) continue;
-      read.add(store);
-      for (const global of store.statementGlobals) read.add(global);
-      readers.push(store);
-    }
-  }
-  return read;
-}
-
 function stepsOf(entries: readonly Declared[]): Step[] {
   const steps: Step[] = [];
   for (const entry of entries) {
@@ -59,20 +39,34 @@ class InitialOrder {
   private readonly _placed = new Set<Step>();
   private readonly _placing = new Set<Step>();
   private readonly _unplacedBlocks: Set<Step>;
-  private readonly _changers: readonly Step[];
+  private _changers: readonly Step[] | null = null;
+  private readonly _amendments: readonly Step[];
 
   constructor(
     private readonly _steps: readonly Step[],
     private readonly _blocks: DeclaredBlocks,
     private readonly _runs: InitialRuns,
-    private readonly _ordersAmendments: boolean,
+    private readonly _names: StoryNames,
   ) {
     for (const step of _steps) {
       for (const [, declaration] of step.entries) this._stepOf.set(declaration, step);
     }
     this._unplacedBlocks = new Set(this.stepsDeclaring(_blocks.all));
-    this._changers = _steps.filter(
-      ({ declaration }) => _runs.runsUnnamed(declaration) || initialReads(declaration).changesTable,
+    this._amendments = _steps.filter(({ declaration }) => declaration.amends);
+  }
+
+  private get changers(): readonly Step[] {
+    this._changers ??= this._steps.filter((step) => this.isChanger(step));
+    return this._changers;
+  }
+
+  private isChanger({ declaration }: Step): boolean {
+    return this._runs.runsUnnamed(declaration) || initialReads(declaration).changes !== null;
+  }
+
+  movesBlocks(): boolean {
+    return this._steps.some(
+      (step) => isStore(step.declaration) && this.reachedBy(step).some(({ index }) => index > step.index),
     );
   }
 
@@ -85,6 +79,9 @@ class InitialOrder {
     if (this._placed.has(step)) return;
     this._placing.add(step);
     if (!followsAllAbove) for (const needed of this.neededBy(step)) this.place(needed);
+    for (const block of this.amendmentsSettledBefore(step)) {
+      if (!this._placed.has(block) && !this.waitsForPlacing(block, new Map())) this.place(block);
+    }
     const waiting = new Map<Step, boolean>();
     const waits = this._runs.runsUnnamed(step.declaration)
       ? (block: Step) => this.wouldMissPlacing(block, waiting)
@@ -138,7 +135,7 @@ class InitialOrder {
       ? this._steps.slice(0, index)
       : inOrder([
           ...this.stepsDeclaring(this.declarationsNeededBy(declaration)),
-          ...(this._runs.runOf(declaration) ? this._changers : []),
+          ...(this._runs.runOf(declaration) ? this.changers : []),
         ]).filter((other) => other.index < index);
     this._needed.set(step, needed);
     return needed;
@@ -160,12 +157,18 @@ class InitialOrder {
     if (!isStore(step.declaration)) {
       return this.stepsDeclaring(this._blocks.builtOnBy(step.declaration)).filter(({ index }) => index < step.index);
     }
-    if (this._ordersAmendments && this._runs.runsUnnamed(step.declaration)) return [...this._unplacedBlocks];
     const known = this._reached.get(step);
     if (known) return known;
-    const blocks = [...this._runs.reachedBy(step.declaration)].filter((declaration) => !isStore(declaration));
+    const named = this._runs.reachedBy(step.declaration);
+    const candidates = this._runs.readsAny(step.declaration)
+      ? this._blocks.all
+      : [...named].filter((declaration) => !isStore(declaration));
     const reached = this.stepsDeclaring(
-      this._ordersAmendments ? blocks : blocks.filter((block) => !this.isDefinedAbove(step, block)),
+      candidates.filter((block) => {
+        const isNamed = named.has(block);
+        if (block.amends) return isNamed || !this.changes(step, block);
+        return (isNamed && !this.isDefinedAbove(step, block)) || !this.isChangedOnTheWay(step, block);
+      }),
     );
     this._reached.set(step, reached);
     return reached;
@@ -173,6 +176,29 @@ class InitialOrder {
 
   private isDefinedAbove({ index }: Step, block: VariableAssignment): boolean {
     return this._stepOf.get(this._blocks.firstDefinitionOfSame(block))!.index < index;
+  }
+
+  private isChangedOnTheWay({ index }: Step, block: VariableAssignment): boolean {
+    const end = this._stepOf.get(block)!.index;
+    return this.changers.some((changer) => changer.index >= index && changer.index < end && this.changes(changer, block));
+  }
+
+  private changes({ declaration }: Step, block: VariableAssignment): boolean {
+    const { isAny, declarations } = this._runs.changedBy(declaration);
+    if (isAny && !block.amends) return true;
+    if (declarations.size === 0) return false;
+    if (declarations.has(block)) return true;
+    for (const reached of this._runs.reachedBy(block)) if (declarations.has(reached)) return true;
+    return false;
+  }
+
+  private amendmentsSettledBefore(step: Step): readonly Step[] {
+    if (this._amendments.length === 0 || step.declaration.amends || !this.isChanger(step)) return [];
+    const place = this._names.placeOf(step.declaration);
+    if (place === undefined) return [];
+    return this._amendments.filter(
+      ({ declaration }) => this._names.placeOf(declaration)! < place && this.changes(step, declaration),
+    );
   }
 
   private missableBy(step: Step): readonly Step[] {
@@ -190,17 +216,6 @@ function hasStoreAboveBlock(declared: readonly Declared[]): boolean {
   return firstStore >= 0 && declared.findLastIndex(([, declaration]) => !isStore(declaration)) > firstStore;
 }
 
-function readsBlockBelow(steps: readonly Step[], blocks: DeclaredBlocks, runs: InitialRuns): boolean {
-  const indexOf = new Map(steps.map(({ declaration, index }) => [declaration, index]));
-  return steps.some(
-    ({ declaration, index }) =>
-      isStore(declaration) &&
-      [...runs.reachedBy(declaration)].some(
-        (reached) => !isStore(reached) && indexOf.get(blocks.firstDefinitionOfSame(reached))! > index,
-      ),
-  );
-}
-
 export function inSetupOrder(
   declarations: ReadonlyMap<string, VariableAssignment>,
   amendments: readonly VariableAssignment[],
@@ -211,16 +226,10 @@ export function inSetupOrder(
   const stores = new Map(declared.filter(([, declaration]) => isStore(declaration)));
   const definitions = declared.flatMap(([, declaration]) => (isStore(declaration) ? [] : [declaration]));
   const blocks = new DeclaredBlocks([...definitions, ...amendments], stores);
-  const runs = new InitialRuns(blocks, names);
-  if (amendments.length === 0) {
-    const steps = stepsOf(declared);
-    return readsBlockBelow(steps, blocks, runs) ? new InitialOrder(steps, blocks, runs, false).entries() : declared;
-  }
-  const early = storesReadBy(blocks, runs, stores);
-  const isLate = ([, declaration]: Declared): boolean => isStore(declaration) && !early.has(declaration);
   const steps = stepsOf([
-    ...declared.filter((entry) => !isLate(entry)),
+    ...declared,
     ...amendments.map((amendment): Declared => [amendment.variableName, amendment]),
   ]);
-  return [...new InitialOrder(steps, blocks, runs, true).entries(), ...declared.filter(isLate)];
+  const order = new InitialOrder(steps, blocks, new InitialRuns(blocks, names), names);
+  return amendments.length > 0 || order.movesBlocks() ? order.entries() : declared;
 }

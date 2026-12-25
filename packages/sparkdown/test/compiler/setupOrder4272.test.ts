@@ -1,0 +1,122 @@
+import { describe, expect, test } from "vitest";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { errorsOf, MAIN_URI, programCompiler } from "../program/programHarness";
+
+const OTHER_URI = "inmemory:///other.sd";
+
+const SCENE = `
+scene start
+  Hello.
+  fin
+end
+`;
+
+const UNRELATED = `define pan {
+  depth = 1
+}
+override pan {
+  depth = 2
+}
+`;
+
+const COUNT = "function bump()\n  total = total + 1\n  return total\nend\nstore total = 0\n";
+
+const FILL = "function fill(t)\n  t.n = 5\n  return t.n\nend\n";
+
+const RESTATED = "define game {\n  loading = { percent = 5 }\n}\n";
+
+const valueOf = ({ chunkStore }: SparkdownCompiler, name: string) =>
+  (chunkStore!.declarationVm!.global(name) as { value?: any } | undefined)?.value;
+
+const read = (compiler: SparkdownCompiler, path: string) => {
+  const [name, ...fields] = path.split(".");
+  return fields.reduce((value, field) => value?.[field], valueOf(compiler, name!));
+};
+
+const setUp = (texts: Record<string, string>, paths: readonly string[]) => {
+  const { compiler, compile } = programCompiler(texts, { seedBuiltinsIntoStory: true });
+  expect(errorsOf(compile().program)).toEqual([]);
+  return paths.map((path) => read(compiler, path));
+};
+
+const BESIDE = [
+  ["no block", (text: string) => text + SCENE],
+  ["an unrelated block below", (text: string) => text + UNRELATED + SCENE],
+  ["an unrelated block above", (text: string) => UNRELATED + text + SCENE],
+] as const;
+
+describe.each(BESIDE)("beside %s", (_beside, script) => {
+  test.each([
+    ["a definition below a call that sets a variable reads the new value", `${COUNT}store rate = bump()\ndefine ware {\n  price = total\n}\n`, { "ware.price": 1, rate: 1 }],
+    ["a definition above the call reads the old value", `${COUNT}define ware {\n  price = total\n}\nstore rate = bump()\n`, { "ware.price": 0, rate: 1 }],
+    ["a definition between two calls reads the value between them", `${COUNT}store first = bump()\ndefine ware {\n  price = total\n}\nstore second = bump()\n`, { "ware.price": 1, second: 2 }],
+    ["a definition below a call that fills a table", `${FILL}store box = { n = 0 }\nstore rate = fill(box)\nfunction held()\n  return box.n\nend\nstore seen = held()\ndefine ware {\n  price = seen\n}\n`, { "ware.price": 5 }],
+    ["a definition below a value of `rawset`", `store box = { n = 0 }\nstore changed = rawset(box, "n", 5)\nstore seen = box.n + 0\ndefine ware {\n  price = seen\n}\n`, { "ware.price": 5 }],
+    ["a variable below the call", `${COUNT}store rate = bump()\nstore seen = total + 0\ndefine ware {\n  price = seen\n}\n`, { "ware.price": 1, seen: 1 }],
+    ["a variable above a definition that restates a built-in one", `store p = game.loading.percent + 0\n${RESTATED}`, { p: 5, "game.loading.percent": 5 }],
+    ["a function's value above a definition that restates a built-in one", `function percent()\n  return game.loading.percent\nend\nstore p = percent()\n${RESTATED}`, { p: 5 }],
+    ["a value that changes a built-in definition above one that restates it", `store changed = rawset(game, "loading", math.abs)\n${RESTATED}`, { "game.loading.percent": 5 }],
+    ["a value that changes another table above a definition that restates a built-in one", `store box = { n = 0 }\nstore changed = rawset(box, "n", game.loading.percent)\n${RESTATED}`, { "box.n": 5 }],
+    ["a function that reads the table of globals", `function find(name)\n  return _G[name].price\nend\nstore p = find("ware")\ndefine ware {\n  price = 5\n}\n`, { p: 5 }],
+    ["a function that sets a variable through the table of globals", `function set()\n  _G["total"] = 5\n  return 1\nend\nstore total = 0\nstore done = set()\ndefine ware {\n  price = total\n}\n`, { "ware.price": 5 }],
+  ])("%s", (_name, text, expected) => {
+    expect(setUp({ [MAIN_URI]: script(text) }, Object.keys(expected))).toEqual(Object.values(expected));
+  });
+
+  test("a definition in another file below the call", () => {
+    const ware = "define ware {\n  price = total\n}\n";
+    expect(setUp({ [MAIN_URI]: script(`${COUNT}store rate = bump()\n`), [OTHER_URI]: ware }, ["ware.price"])).toEqual([1]);
+  });
+});
+
+describe("a block that reads a variable a call changes", () => {
+  const WARE = "define ware {\n  price = 1\n}\n";
+  const BLOCK = "override ware {\n  price = total\n}\n";
+
+  test.each([
+    ["above the call reads the old value", `${COUNT}${WARE}${BLOCK}store rate = bump()\n`, 0],
+    ["below the call reads the new value", `${COUNT}${WARE}store rate = bump()\n${BLOCK}`, 1],
+    ["between two calls reads the value between them", `${COUNT}${WARE}store rate = bump()\n${BLOCK}store again = bump()\n`, 1],
+  ])("%s", (_name, text, expected) => {
+    expect(setUp({ [MAIN_URI]: text + SCENE }, ["ware.price"])).toEqual([expected]);
+  });
+});
+
+test("each edit that adds, removes or moves the only block matches a cold compile", () => {
+  const paths = ["ware.price", "rate", "p", "game.loading.percent", "crate.cost"];
+  const crate = "define crate {\n  cost = 1\n}\n";
+  const block = "override crate {\n  cost = total\n}\n";
+  let text = `store p = game.loading.percent + 0\n${COUNT}${crate}store rate = bump()\ndefine ware {\n  price = total\n}\n${RESTATED}${SCENE}`;
+  const { compiler, compile } = programCompiler({ [MAIN_URI]: text });
+  compile();
+  let version = 1;
+  const edits: [before: string, after: string, cost: number][] = [
+    ["\nscene start", `${UNRELATED}\nscene start`, 1],
+    [UNRELATED, "", 1],
+    ["store rate", `${block}store rate`, 0],
+    [block, "", 1],
+    ["define ware", `${block}define ware`, 1],
+    ["Hello.", "Hello again.", 1],
+    ["total + 1", "total + 2", 2],
+    [block, "", 1],
+  ];
+  for (const [before, after, cost] of edits) {
+    const from = text.indexOf(before);
+    const at = (offset: number) => {
+      const lines = text.slice(0, offset).split("\n");
+      return { line: lines.length - 1, character: lines.at(-1)!.length };
+    };
+    const range = { start: at(from), end: at(from + before.length) };
+    text = text.slice(0, from) + after + text.slice(from + before.length);
+    version += 1;
+    compiler.updateDocument({ textDocument: { uri: MAIN_URI, version }, contentChanges: [{ range, text: after }] } as never);
+    const { program } = compile();
+    const fresh = programCompiler({ [MAIN_URI]: text });
+    const whole = fresh.compile().program;
+    const values = paths.map((path) => read(compiler, path));
+    expect(values.at(-1), `${before} -> ${after}`).toBe(cost);
+    expect(values).toEqual(paths.map((path) => read(fresh.compiler, path)));
+    expect(errorsOf(program)).toEqual(errorsOf(whole));
+    expect(program.context).toEqual(whole.context);
+  }
+});

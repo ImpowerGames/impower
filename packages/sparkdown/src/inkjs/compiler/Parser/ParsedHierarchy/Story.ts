@@ -699,9 +699,14 @@ export class Story extends FlowBase {
 
   public amendments: readonly VariableAssignment[] = [];
   private _declaredAmendments = new Set<VariableAssignment>();
+  private _declarationPlaces = new Map<VariableAssignment, number>();
 
   public DeclareAmendment(amendment: VariableAssignment): void {
     this._declaredAmendments.add(amendment);
+  }
+
+  public PlaceDeclaration(declaration: VariableAssignment): void {
+    this._declarationPlaces.set(declaration, this._declarationPlaces.size);
   }
 
   public DeclaredGlobals(): Iterable<readonly [string, VariableAssignment]> {
@@ -711,6 +716,7 @@ export class Story extends FlowBase {
       {
         declaresVariable: (name) => this.variableDeclarations.has(name),
         flowNamed: (name) => this._subFlowsByName.get(name),
+        placeOf: (declaration) => this._declarationPlaces.get(declaration),
       },
     );
   }
