@@ -1,4 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
@@ -9,25 +10,28 @@ import {
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { defineKeywordAround } from "../../syntax/amendSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { propertyNameNode } from "../../syntax/declarations";
+import { propertyNameNode, writtenKeyNode } from "../../syntax/declarations";
 import {
   blockItemCandidates,
+  blockMethodEnd,
   blockStatementLimit,
+  compoundOperator,
   danglingDots,
   defineStatementLast,
   defineStatementThrough,
   dottedKeyNodes,
-  endsBodyWithoutValue,
   isBlockStatement,
   isDefineMember,
   isDefineMemberContent,
   isDefineStatementStart,
   nestedBlocks,
+  nextOnLine,
   parenKeyText,
   propertyKeyNode,
   readsDefineProperty,
   readsDefineStatement,
   readsLineVarargs,
+  returnsNothing,
   startsLuauStatement,
   VALUE_ENDS,
 } from "../../syntax/defineSyntax";
@@ -118,6 +122,10 @@ export function reportDefineStatement(
   let last = defineStatementLast(start, whole);
   const read = (from: number, to: number) => ctx.read(from, to);
   if (!readsDefineStatement(start, read)) return last;
+  if (blockMethodEnd(start)) {
+    if (structureErrors.length === 0) reportIgnoredStatement(start, last, ctx);
+    return last;
+  }
   const lineOf = (pos: number) => ctx.lineNumber(pos);
   let errors: LuauStatementError[];
   for (;;) {
@@ -129,7 +137,8 @@ export function reportDefineStatement(
     }
     last = through;
   }
-  reportStatementErrors(start, last, errors, ctx, structureErrors);
+  const reported = start.name === "LuauStrayCloser" ? errors.slice(0, 1) : errors;
+  reportStatementErrors(start, last, reported, ctx, structureErrors);
   if (errors.length === 0 && structureErrors.length === 0) reportIgnoredStatement(start, last, ctx);
   return last;
 }
@@ -154,19 +163,27 @@ function ignoredStatementMessage(start: SyntaxNode, ctx: LowerContext): string {
     : `Nothing is set here, because a property's name cannot hold a \`.\`. Write \`${written(keys)}\`.`;
 }
 
+function beforeSeparator(first: SyntaxNode, last: SyntaxNode): SyntaxNode {
+  let node = last;
+  if (!nextOnLine(last)) return last;
+  while (node !== first && node.prevSibling && (BLOCK_SEPARATORS.has(node.name) || isTrivia(node))) node = node.prevSibling;
+  return node;
+}
+
 export function reportUnreadLine(
   child: SyntaxNode,
   contentTo: number,
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
 ): SyntaxNode {
-  const limit = blockStatementLimit(defineStatementLast(child));
+  const statement = defineStatementLast(child);
+  const limit = returnsNothing(child) ? statement.to : blockStatementLimit(statement);
   const line = lineTextSpan(child.from, limit ?? contentTo, ctx);
   if (!line) return child;
   const { errors, to, holdsStatement } = definitionStatementErrors(child, child, ctx, limit);
-  if (errors.length === 0 || endsBodyWithoutValue(child)) {
+  if (errors.length === 0) {
     const last = skipSiblingThrough(child, to);
-    if (holdsStatement && structureErrors.length === 0) reportIgnoredStatement(child, last, ctx);
+    if (holdsStatement && structureErrors.length === 0) reportIgnoredStatement(child, beforeSeparator(child, last), ctx);
     return last;
   }
   ctx.diagnostics?.push({
@@ -269,6 +286,19 @@ function errorsWithin(errors: LuauStatementError[], nextField: number): LuauStat
   return [errors.reduce((first, error) => (error.from < first.from ? error : first))];
 }
 
+export function reportCompoundAssignment(propNode: SyntaxNode, operator: SyntaxNode, ctx: LowerContext): void {
+  const key = writtenKeyNode(propNode);
+  const written = key ? ctx.read(key.from, key.to).trim() : "key";
+  ctx.diagnostics?.push({
+    message: `Nothing is set here, because only \`=\` sets a property. Write \`${written} = …\`.`,
+    severity: ErrorType.Error,
+    source: makeSource(operator.from, operator.to, ctx),
+  });
+}
+
+export const propertyEnd = (propNode: SyntaxNodeLike, { consumed }: { consumed: readonly SyntaxNodeLike[] }): number =>
+  Math.max(propNode.to, consumed[consumed.length - 1]?.to ?? propNode.to);
+
 export function reportDefineProperty(
   propNode: SyntaxNode,
   ctx: LowerContext,
@@ -282,7 +312,7 @@ export function reportDefineProperty(
   if (!last || (!findAssignmentValueNode(opNode ?? null) && last.to <= propNode.to)) return null;
   const value = whole ?? readExpressionAst(consumed, ctx);
   if (value && value.source.errors.length === 0) return null;
-  const end = Math.max(propNode.to, last.to);
+  const end = propertyEnd(propNode, { consumed });
   const colon = getDescendent("LuauStructInvalidColon", propNode);
   const withEquals = (text: string, from: number) =>
     colon && colon.from >= from && colon.from < from + text.length
@@ -478,6 +508,14 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors:
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
       const valuesOf = propertyValuesOf(child, ctx);
+      const compound = compoundOperator(child, (from, to) => ctx.read(from, to));
+      if (compound) {
+        reportCompoundAssignment(child, compound, ctx);
+        child = skipThrough(child, propertyEnd(child, valuesOf()));
+        openLine = fieldEndLine(child.from, child.to, ctx);
+        child = child.nextSibling;
+        continue;
+      }
       const errors: SourceMetadata[] = [];
       const readEnd = reportDefineProperty(child, ctx, [], valuesOf, errors);
       const prop = readPropertyDefinition(child, ctx, readEnd !== null, valuesOf, structureErrors, errors);

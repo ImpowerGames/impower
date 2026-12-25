@@ -13,11 +13,17 @@ import {
   ProtocolObserver,
   sendProtocolMessage,
 } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import {
+  ChangePreviewSetting,
+  ConfigurePreviewSettings,
+  OpenPreviewSettings,
+  type PreviewSettingChange,
+  type PreviewSettings,
+} from "@impower/spark-editor-protocol/src/protocols/preview/PreviewSettingsMessages";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import {
-  ChangePreviewAudioPreference,
   ApplyDefinitionEdit,
   AuditionDefinition,
   ConfigureDefinitionPreview,
@@ -326,7 +332,7 @@ export interface PlayerBarView {
   snapping: boolean;
   runRefusal?: string;
   workspace?: string;
-  previewAudio?: { beat: boolean; inspector: boolean };
+  previewSettings?: PreviewSettings;
 }
 
 export interface GamePlayerRefs {
@@ -569,7 +575,6 @@ export class GamePlayerController {
   private _previewOutputIntent: PreviewOutputIntent = { kind: "beat" };
   private _inspectorShowing?: string;
   private _inspectorPreview?: InspectorPreview;
-  private _playInspectorAudio = true;
   private _inspectorConfigured = false;
   private readonly _inspectors: DefinitionInspectorSet;
 
@@ -703,13 +708,18 @@ export class GamePlayerController {
     }));
   }
 
-  changePreviewAudio = (source: "beat" | "inspector", enabled: boolean) => {
-    sendProtocolMessage(ChangePreviewAudioPreference.notification({ source, enabled }), this.host);
-  };
+  changePreviewSetting(change: PreviewSettingChange) {
+    sendProtocolMessage(ChangePreviewSetting.notification(change), this.host);
+  }
 
-  private refreshPreviewAudioMenu() {
-    if (!this._inspectorConfigured) return;
-    this.updateBarView({ previewAudio: { beat: this._playAudio, inspector: this._playInspectorAudio } });
+  openPreviewSettings() {
+    sendProtocolMessage(OpenPreviewSettings.notification({}), this.host);
+  }
+
+  closeSaves() {
+    if (this._saves.open) {
+      this._saves.events.onOpen(false);
+    }
   }
 
   setup(): void {
@@ -884,7 +894,7 @@ export class GamePlayerController {
     return relativeScriptPath(path, this._options?.workspace);
   }
 
-  protected updateLaunchStateIcon() {
+  protected updateLaunchState() {
     if (this._disposed) {
       return;
     }
@@ -1843,15 +1853,16 @@ export class GamePlayerController {
       this.host,
     );
     p.onRequest(GameStateMessage.type, (m) => GameStateMessage.type.response(m.id, this.getGameState()), this.host);
+    p.onNotification(ConfigurePreviewSettings, ({ params }) =>
+      this.updateBarView({ previewSettings: params }),
+    );
     p.onNotification(ConfigureDefinitionPreview, ({ params }) => {
       const previousVisible = this._inspectorVisible;
       const previousFollow = this._inspectorFollowsCursor;
       this._inspectorVisible = params.visible;
       this._inspectorFollowsCursor = params.followsCursor;
       this._inspectorConfigured = true;
-      this._playInspectorAudio = params.playInspectorAudio;
       this._inspectors.setAudio(params.playInspectorAudio);
-      this.refreshPreviewAudioMenu();
       if (!this.previewOutputVisible()) {
         this.setPreviewOutputIntent({ kind: "hidden" });
         this._inspectors.clear();
@@ -2448,7 +2459,7 @@ export class GamePlayerController {
     message: EnableGameDebugMessage.Request,
   ) => {
     const debugging = await this.setDebugging(true);
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return debugging
       ? EnableGameDebugMessage.type.response(message.id, {})
       : EnableGameDebugMessage.type.error(message.id, {
@@ -2461,7 +2472,7 @@ export class GamePlayerController {
     message: DisableGameDebugMessage.Request,
   ) => {
     const stopped = await this.setDebugging(false);
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return stopped
       ? DisableGameDebugMessage.type.response(message.id, {})
       : DisableGameDebugMessage.type.error(message.id, {
@@ -2476,7 +2487,7 @@ export class GamePlayerController {
     }
     markPlayStarted();
     const { started: success, refusal } = await this.startPlay();
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return success
       ? StartGameMessage.type.response(message.id, { success })
       : StartGameMessage.type.error(message.id, {
@@ -2576,7 +2587,6 @@ export class GamePlayerController {
     message: SetPlayAudioMessage.Request,
   ) => {
     this._playAudio = message.params.enabled;
-    this.refreshPreviewAudioMenu();
     const switching = this._playAudio ? {} : undefined;
     this._switchingOn = switching;
     this.updateStoppedPreviewOutput();
@@ -3004,7 +3014,7 @@ export class GamePlayerController {
     if (!told && !wasPaused) {
       app?.unpause();
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return told
       ? PauseGameMessage.type.response(message.id, { run })
       : PauseGameMessage.type.error(message.id, {
@@ -3022,7 +3032,7 @@ export class GamePlayerController {
     if (!told && wasPaused) {
       app?.pause();
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return told
       ? UnpauseGameMessage.type.response(message.id, {})
       : UnpauseGameMessage.type.error(message.id, {
@@ -3072,7 +3082,7 @@ export class GamePlayerController {
     }
     if (answer?.held && this._workerPlay === play) {
       this.controlledApp?.pause();
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
     if (answer) {
       return type.response(message.id, { ...answer, run });
@@ -3119,7 +3129,7 @@ export class GamePlayerController {
     const wasPaused = app?.paused;
     app?.unpause();
     if (this.startPending(this._workerPlay)) {
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
       return ContinueGameMessage.type.response(message.id, { done: false, run });
     }
     let answer: { done: boolean } | undefined;
@@ -3134,7 +3144,7 @@ export class GamePlayerController {
       if (!answer && wasPaused) {
         app?.pause();
       }
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
     if (answer) {
       return ContinueGameMessage.type.response(message.id, { ...answer, run });
@@ -3340,7 +3350,7 @@ export class GamePlayerController {
         }
       }
       void this._saves.programChanged();
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     },
     true,
   );
@@ -3604,7 +3614,7 @@ export class GamePlayerController {
       if (built.compiled) {
         app.start();
       }
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
       this.renderSaves();
       return built.compiled === true;
     } catch (e) {
@@ -3661,7 +3671,7 @@ export class GamePlayerController {
   async destroyGameAndApp() {
     await this.releaseGames();
     if (this._mounted) {
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
   }
 
@@ -3750,7 +3760,7 @@ export class GamePlayerController {
       app.unpause();
       void this.tellWorkerPlay(UnpauseGameMessage.type, {});
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     this.setEndingStatus(ending);
     sendProtocolMessage(
       GameEndedMessage.type.notification({ ...ending, run: play.run }),
@@ -3764,7 +3774,7 @@ export class GamePlayerController {
       return;
     }
     play.ended = undefined;
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     this.setEndingStatus(null);
   }
 

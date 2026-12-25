@@ -23,7 +23,7 @@ it("reports mounted, loaded, paused and disposed states from the player lifecycl
     await controller.loadProgram(program);
     expect(controller.getGameState()).toMatchObject({ mounted: true, programLoaded: true, programVersion: 4, launchState: "preview" });
     controller._app = { paused: true };
-    controller.updateLaunchStateIcon();
+    controller.updateLaunchState();
     const request = GameStateMessage.type.request({});
     const response = new Promise<any>((resolve) => {
       const receive = (event: Event) => {
