@@ -59,7 +59,7 @@ class InitialOrder {
   private readonly _placed = new Set<Step>();
   private readonly _placing = new Set<Step>();
   private readonly _unplacedBlocks: Set<Step>;
-  private readonly _unnamed: readonly Step[];
+  private readonly _changers: readonly Step[];
 
   constructor(
     private readonly _steps: readonly Step[],
@@ -71,7 +71,9 @@ class InitialOrder {
       for (const [, declaration] of step.entries) this._stepOf.set(declaration, step);
     }
     this._unplacedBlocks = new Set(this.stepsDeclaring(_blocks.all));
-    this._unnamed = _steps.filter(({ declaration }) => _runs.runsUnnamed(declaration));
+    this._changers = _steps.filter(
+      ({ declaration }) => _runs.runsUnnamed(declaration) || initialReads(declaration).changesTable,
+    );
   }
 
   entries(): Declared[] {
@@ -136,7 +138,7 @@ class InitialOrder {
       ? this._steps.slice(0, index)
       : inOrder([
           ...this.stepsDeclaring(this.declarationsNeededBy(declaration)),
-          ...(this._runs.runOf(declaration) ? this._unnamed : []),
+          ...(this._runs.runOf(declaration) ? this._changers : []),
         ]).filter((other) => other.index < index);
     this._needed.set(step, needed);
     return needed;

@@ -213,6 +213,17 @@ ${PRICED}`;
     expect(valuesOf(text, ["rate", "ware", "held"]).map((value) => value.price ?? value)).toEqual([5, 5, 5]);
   });
 
+  test.each(['rawset(list, "n", 5)', "table.insert(list, 5)", "table.move({ 5 }, 1, 1, 1, list)"])("a value of `%s`", (call) => {
+    const text = `function read()
+  return list.n + (list[1] or 0)
+end
+${WARE}store list = { n = 0 }
+${HELD}store changed = ${call}
+store rate = read()
+${PRICED}`;
+    expect(valuesOf(text, ["rate", "ware"]).map((value) => value.price ?? value)).toEqual([5, 5]);
+  });
+
   test("calls that seed and draw random numbers", () => {
     const text = `function seed()
   math.randomseed(42)

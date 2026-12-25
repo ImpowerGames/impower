@@ -2,6 +2,7 @@ import { type SyntaxNode } from "@lezer/common";
 import type { FunctionReads, Reference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { isStoryNodeName } from "../../typecheck/bridge/LuauUnitNodes";
 import { nodeNameSet } from "../../syntax/ruleNames";
+import { CHANGED_ARGUMENT, FIRST_ARGUMENT } from "../../../program/stdlib/changedArguments";
 import {
   AstExpr,
   AstExprBinary,
@@ -89,20 +90,6 @@ const STRINGS: ReadonlySet<string> = nodeNameSet([
   "LuauMultilineString",
   "LuauInterpolatedString",
   "LuauInterpolatedStringExpression",
-]);
-
-const FIRST_ARGUMENT = 0;
-const LAST_ARGUMENT_OF_MOVE = 4;
-
-const CHANGED_ARGUMENT: ReadonlyMap<string, number> = new Map([
-  ["setmetatable", FIRST_ARGUMENT],
-  ["rawset", FIRST_ARGUMENT],
-  ["table.insert", FIRST_ARGUMENT],
-  ["table.remove", FIRST_ARGUMENT],
-  ["table.sort", FIRST_ARGUMENT],
-  ["table.clear", FIRST_ARGUMENT],
-  ["table.freeze", FIRST_ARGUMENT],
-  ["table.move", LAST_ARGUMENT_OF_MOVE],
 ]);
 
 const CHANGES_RECEIVER: ReadonlySet<string> = new Set(["insert", "remove", "sort", "clear", "freeze", "move"]);
