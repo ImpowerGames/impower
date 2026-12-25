@@ -1431,7 +1431,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.updateElement(element, { attributes: { [STYLE_IMAGE_ATTRIBUTE]: marks ? "" : null } }),
     notePictured: (element) => {
       this.motions.supersedeBeatPictures([element]);
-      this._overwritten.image.add(element);
+      this.image.overwritten.add(element);
       this.noteHidden(element, false);
       this.timeline.contentsOf(element).add("image");
       this.composer.noteContent("image", [element], false);
