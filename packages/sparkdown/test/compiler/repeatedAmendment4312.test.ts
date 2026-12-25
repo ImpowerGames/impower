@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { errorsOf, MAIN_URI, programCompiler, recordedScript } from "../program/programHarness";
+import type { ProgramResolver } from "../../src/program/ProgramResolver";
+import { describeRoot, errorsOf, MAIN_URI, programCompiler, programSession, recordedScript } from "../program/programHarness";
 
 const SCENE = `
 scene start
@@ -100,6 +101,7 @@ describe("a table of the definition a call returned", () => {
     ["override", "size = { w = 2 }"],
     ["replace", "size = { w = 2, h = 3 }"],
     ["override", "size = held"],
+    ["override", "size = { w = 2 }\n  twice()\n    return 2\n  end"],
   ])("is still the definition's after an `%s` that sets `%s` is applied again", (keyword, size) => {
     const text = `store held = { w = 2 }\n${TAKE}${GROW}${SIZE}store size = take(ware.lamp)\n${keyword} ware.lamp {\n  price = 5\n  ${size}\n}\nstore grown = grow()\n`;
     expect(setUp(text, ["ware.lamp.price", "size", "grown"])).toEqual([5, { w: 8, h: 3 }, 8]);
@@ -118,6 +120,20 @@ describe("a table a block sets", () => {
   });
 });
 
+test.each(["1", "touch(ware)"])("an `override` that sets a record to a variable's record copies it, below `%s`", (value) => {
+  const text = `function touch(t)\n  local u = t\n  u.stock = table.clone(u.stock)\n  return 1\nend\nfunction fill()\n  shelf.n = 8\n  return 1\nend\nstore shelf = { n = 1 }\ndefine ware {\n  stock = { n = 0 }\n}\nstore done = ${value}\noverride ware {\n  stock = shelf\n}\nstore filled = fill()\n`;
+  expect(setUp(text, ["ware.stock", "shelf"])).toEqual([{ n: 1 }, { n: 8 }]);
+});
+
+test("a block that is applied again is prepared once", () => {
+  const preparedOf = (value: string) => {
+    const { compiler, compile } = programCompiler({ [MAIN_URI]: `${CUT}${WARE}store done = ${value}\n${FIVE}${SCENE}` });
+    compile();
+    return (compiler as unknown as { programResolver: ProgramResolver }).programResolver.passesLastResolve.initialized;
+  };
+  expect(preparedOf("cut(ware, 2)")).toBe(preparedOf("2"));
+});
+
 test("a block whose value raises an error reports it once", () => {
   const { compile } = programCompiler(
     { [MAIN_URI]: `${CUT}${WARE}store none = {}\nstore done = cut(ware, 2)\noverride ware {\n  price = none.a.b\n}\n${SCENE}` },
@@ -131,6 +147,22 @@ test("a block whose value raises an error reports it once", () => {
     console.warn = warn;
     console.error = error;
   }
+});
+
+test("each edit of a method of a block that is applied again matches a cold compile", () => {
+  const block = "override ware {\n  price = 5\n  twice()\n    local n = self.price\n    return n * 2\n  end\n}\n";
+  const s = programSession(`${CUT}${WARE}store done = cut(ware, 2)\n${block}store after = ware:twice()\n${SCENE}`);
+  const afterEdit = (before: string, after: string) => {
+    const root = s.edit(before, after);
+    expect(describeRoot(root)).toEqual(describeRoot(programSession(s.text).root));
+    return read(s.compiler, "after");
+  };
+  expect(read(s.compiler, "after")).toBe(10);
+  expect(afterEdit("n * 2", "n * 3")).toBe(15);
+  expect(afterEdit("Hello.", "Hello again.")).toBe(15);
+  expect(afterEdit("function cut", "\nfunction cut")).toBe(15);
+  expect(afterEdit("store done = cut(ware, 2)\n", "")).toBe(15);
+  expect(afterEdit("override ware", "store done = cut(ware, 2)\noverride ware")).toBe(15);
 });
 
 test("each edit of a call and the block below it matches a cold compile", () => {

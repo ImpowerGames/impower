@@ -326,6 +326,7 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
 
   let current: { block: object; source: DeclarationSource } | undefined;
   const runs = new Map<object, number>();
+  const declared = new Set<object>();
   for (const [name, declaration] of input.story.DeclaredGlobals()) {
     if (!declaration.isGlobalDeclaration || !declaration.expression) {
       continue;
@@ -371,7 +372,8 @@ export const programFlows = (input: ProgramFlowsInput): ProgramFlows => {
     });
     const values = [declaration.expression, ...declaration.discarded];
     (current.source.objects as ParsedObject[]).push(...values);
-    const bodies = bodiesOfValues(values, record, current.source.bodies?.at(-1));
+    const bodies = declared.has(declaration) ? [] : bodiesOfValues(values, record, current.source.bodies?.at(-1));
+    declared.add(declaration);
     if (bodies.length > 0) {
       (current.source as { bodies?: BodySource[] }).bodies = [
         ...(current.source.bodies ?? []),
