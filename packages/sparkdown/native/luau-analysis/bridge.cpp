@@ -396,10 +396,16 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
         bool outOfMemory = false;
         std::string lists;
         double start = emscripten_get_now();
-        size_t count = p.units.check(*p.frontend, *p.sparkdownTypes, seconds, [&](const std::string& name, const SparkdownAnalysis::Unit& unit) {
-            const Luau::Module& module = *unit.module;
+        auto counts = p.units.check(*p.frontend, *p.sparkdownTypes, seconds, [&](const std::string& name, const SparkdownAnalysis::Unit& unit) {
             double encodingStart = emscripten_get_now();
             if (!lists.empty()) lists += ',';
+            if (!unit.module) {
+                lists += "{\"unit\":" + quote(name) + ",\"diagnostics\":[],\"undeclared\":[],\"unchecked\":{"
+                    + (unit.failure ? "\"failure\":" + quote(*unit.failure) : std::string()) + "}}";
+                encodingMs += emscripten_get_now() - encodingStart;
+                return;
+            }
+            const Luau::Module& module = *unit.module;
             lists += "{\"unit\":" + quote(name) + ",\"diagnostics\":[";
             bool first = true;
             for (const auto& e : module.errors) { if (!first) lists += ','; first = false; lists += diagnostic(e); }
@@ -411,8 +417,8 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
             encodingMs += emscripten_get_now() - encodingStart;
         });
         double totalMs = emscripten_get_now() - start;
-        std::string json = std::string("{\"status\":\"") + (outOfMemory ? "error" : "ok") + "\",\"units\":[" + lists + "],\"checkedUnits\":" + std::to_string(count)
-            + ",\"reusedUnits\":" + std::to_string(p.units.size() - count) + ",\"parsedModules\":" + std::to_string(p.frontend->stats.files - parsed)
+        std::string json = std::string("{\"status\":\"") + (outOfMemory ? "error" : "ok") + "\",\"units\":[" + lists + "],\"checkedUnits\":" + std::to_string(counts.checked)
+            + ",\"reusedUnits\":" + std::to_string(p.units.size() - counts.checked - counts.skipped) + ",\"parsedModules\":" + std::to_string(p.frontend->stats.files - parsed)
             + ",\"nativeCheckingMs\":" + std::to_string(totalMs - encodingMs) + ",\"nativeEncodingMs\":" + std::to_string(encodingMs) + "}";
         if (outOfMemory) project.reset();
         return json;
