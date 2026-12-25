@@ -3,8 +3,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../../language/sparkdown.language-grammar.json";
 import { isLuauDocument, isLuauFile, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../../syntax/parser";
 import { LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
-import { enclosingStoryStatement } from "../../../syntax/storyBlocks";
-import { checkerReadsOnTo, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
+import { checkerReadsOnTo, isReadLuau, LUAU_STATEMENTS, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
 import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
 
@@ -87,9 +86,12 @@ export function inLuauDocument(host: LuauValidationHost): boolean {
 const STORY_ALTERNATORS = nodeNameSet(["LuauSparkdownSequentialAlternatorBlock", "LuauSparkdownConditionalAlternatorBlock"]);
 
 export function inArmStatement(node: SyntaxNode): boolean {
-  let holder = enclosingStoryStatement(node)?.parent ?? null;
-  while (holder && !STORY_ALTERNATORS.has(holder.name)) holder = holder.parent;
-  return holder !== null;
+  let inStatement = false;
+  for (let n: SyntaxNode | null = node; n?.name.startsWith("Luau"); n = n.parent) {
+    if (STORY_ALTERNATORS.has(n.name)) return inStatement;
+    if (n.name !== "LuauFunctionDefinition" && LUAU_STATEMENTS.has(n.name)) inStatement = true;
+  }
+  return false;
 }
 
 export function inPureLuau(host: LuauValidationHost, node: SyntaxNode): boolean {

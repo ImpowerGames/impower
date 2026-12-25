@@ -43,12 +43,6 @@ export const isMarkedStatement = (node: SyntaxNodeLike): boolean => {
   return !!begin && !!getDescendent("LuauExplicitStatementMark", begin);
 };
 
-export function enclosingStoryStatement(node: SyntaxNode): SyntaxNode | null {
-  let statement: SyntaxNode | null = node;
-  while (statement && !STORY_STATEMENTS.has(statement.name)) statement = statement.parent;
-  return statement;
-}
-
 const isUnmarkedStatement = (node: SyntaxNodeLike): boolean =>
   STORY_STATEMENTS.has(node.name) && !isMarkedStatement(node);
 

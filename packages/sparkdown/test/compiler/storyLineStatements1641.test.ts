@@ -121,6 +121,9 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     "do x = 1; y = (2 end",
     "x = 1; local function f() return 1 ? 2 end",
     "x = if a then 1; y = 2",
+    "repeat x = 1 until if a then b",
+    "while if a then b do y = 2 end",
+    "do y = a. end",
     "x = 1; do y = 3 end He left.",
     "x = 1; y = 2 Hello there.",
     "x = 1; y(1) hello.",
@@ -130,6 +133,25 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     expect(official.length).toBeGreaterThan(0);
     const starts = (errors: string[]) => errors.map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "));
     expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 4)));
+  });
+
+  const HEADERS: [string, (value: string) => string][] = [
+    ["an `if`", (value) => `if ${value} then y = 2 end`],
+    ["an `elseif`", (value) => `if c then y = 1 elseif ${value} then y = 2 end`],
+    ["a `while`", (value) => `while ${value} do y = 2 end`],
+    ["a numeric `for`", (value) => `for i = 1, ${value} do y = 2 end`],
+    ["a `for … in`", (value) => `for k in ${value} do y = 2 end`],
+    ["an `until`", (value) => `repeat y = 2 until ${value}`],
+  ];
+
+  test.each(HEADERS.flatMap(([name, block]) => ["a.", "(if a then b)", "a ? b"].map((value) => [name, value, block(value)] as const)))("%s with `%s` has Luau's errors alone", (_name, _value, block) => {
+    const starts = (errors: string[]) => errors.map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "));
+    for (const line of [block, `x = 1; ${block}`]) {
+      const official = officialErrorList(`${line}\n`);
+      expect(official.length).toBeGreaterThan(0);
+      expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 4)));
+      expect(starts(syntaxErrors(`scene start\n  match n\n  | 0 => ${line}\n  | 1 => Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 9)));
+    }
   });
 
   test("a block that holds story text is read around the text", () => {
