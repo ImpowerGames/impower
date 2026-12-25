@@ -228,11 +228,40 @@ describe("in Chromium, the animations that lines leave on an element (I-4185)", 
       "[[hide portrait]] Raffles leaves.",
       "[[show portrait bunny after 0.2s]] [[animate portrait with dim]] [[animate portrait with squash]] Bunny is here.",
     ]);
-    await open(source, true, async (page) => {
-      await call(page, "advance", ".portrait", 700);
-      const frames = await call<Frame[]>(page, "advance", ".portrait", 1000);
-      expect(drawn(frames.at(-1)!.looks)).toBe(0.5);
-    });
+    await open(
+      source,
+      true,
+      async (page) => {
+        await call(page, "advance", ".portrait", 700);
+        const frames = await call<Frame[]>(page, "advance", ".portrait", 1000);
+        expect(drawn(frames.at(-1)!.looks)).toBe(0.5);
+        const { replaced, replacedAndNotEnded } = await left(page);
+        expect(replaced).toBeGreaterThan(0);
+        expect(replacedAndNotEnded).toBe(0);
+      },
+      record,
+    );
+  }, 120_000);
+
+  test("one whose opacity waits for an arrival that a second show cuts short has ended", async () => {
+    const source = story("portrait", slides("portrait"), [
+      "[[show portrait raffles]] Raffles is here.",
+      "[[hide portrait]] Raffles leaves.",
+      "[[show portrait bunny after 0.2s]] [[animate portrait with dim]] [[animate portrait with squash]] [[show portrait raffles after 0.4s]] Raffles is back.",
+    ]);
+    await open(
+      source,
+      true,
+      async (page) => {
+        await call(page, "advance", ".portrait", 700);
+        const frames = await call<Frame[]>(page, "advance", ".portrait", 1000);
+        expect(drawn(frames.at(-1)!.looks)).toBe(1);
+        const { replaced, replacedAndNotEnded } = await left(page);
+        expect(replaced).toBeGreaterThan(0);
+        expect(replacedAndNotEnded).toBe(0);
+      },
+      record,
+    );
   }, 120_000);
 
   test("one that moves to a redrawn picture is still there once the browser has collected garbage", async () => {

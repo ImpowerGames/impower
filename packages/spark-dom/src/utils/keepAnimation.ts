@@ -9,6 +9,9 @@ const setsNothing = (animation: Animation): boolean =>
   animation.playState === "idle" ||
   (animation.playState === "finished" && animation.effect?.getComputedTiming?.().progress == null);
 
+const settingOn = (element: Element): Animation[] =>
+  [...(kept.get(element) ?? [])].filter((animation) => !setsNothing(animation));
+
 const endReplaced = (animation: Animation): void => {
   if (animation.replaceState !== "removed" || spared.has(animation)) {
     return;
@@ -25,21 +28,15 @@ export const keepAnimation = (animation: Animation): void => {
   if (!target) {
     return;
   }
-  const animations = kept.get(target) ?? new Set<Animation>();
-  for (const each of animations) {
-    if (setsNothing(each)) {
-      animations.delete(each);
-    }
-  }
-  kept.set(target, animations.add(animation));
+  kept.set(target, new Set([...settingOn(target), animation]));
   animation.onremove = () => endReplaced(animation);
 };
 
 export const moveKeptAnimations = (from: Element, to: Element): void => {
-  const animations = kept.get(from);
-  if (animations) {
-    kept.delete(from);
-    kept.set(to, new Set([...(kept.get(to) ?? []), ...animations]));
+  const animations = settingOn(from);
+  kept.delete(from);
+  if (animations.length > 0) {
+    kept.set(to, new Set([...settingOn(to), ...animations]));
   }
 };
 
