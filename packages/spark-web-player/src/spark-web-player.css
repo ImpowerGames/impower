@@ -1304,7 +1304,6 @@ spark-web-player {
   --swp-focus-color: var(--swp-accent-color);
   --swp-pause-color: #ffcc00;
   --swp-run-color: #89d185;
-  --swp-resize-handle-color: #888;
   --swp-toolbar-border-color: rgba(255, 255, 255, 0.15);
   --swp-toolbar-button-hover-color: rgba(255, 255, 255, 0.12);
   --swp-toolbar-button-active-color: rgba(255, 255, 255, 0.18);
@@ -1316,10 +1315,6 @@ spark-web-player {
   --swp-toolbar-button-gap: 6px;
   --swp-toolbar-items-gap: 10px;
   --swp-toolbar-label-padding: 0 3px;
-
-  --swp-resize-handle-height: 4px;
-  --swp-resize-handle-width: 32px;
-  --swp-resize-handle-radius: 2px;
 
   --swp-toolbar-fullscreen-gradient: linear-gradient(
     to bottom,
@@ -1430,22 +1425,6 @@ spark-web-player .fullscreen #toolbar {
 
 spark-web-player #toolbar.snapping {
   border-color: var(--swp-accent-color);
-}
-
-spark-web-player #resize-handle {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  z-index: 2;
-  transform: translateX(-50%);
-  width: var(--swp-resize-handle-width);
-  height: var(--swp-resize-handle-height);
-  border-radius: var(--swp-resize-handle-radius);
-  background: var(--swp-resize-handle-color);
-}
-
-spark-web-player .fullscreen #resize-handle {
-  display: none;
 }
 
 spark-web-player #route-button {
