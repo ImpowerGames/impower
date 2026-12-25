@@ -85,6 +85,7 @@ function assignedLocals(unit: LuauAstUnit, offsets: Offsets): AssignedLocal[] {
   visitAst(unit.root, {
     visit(node) {
       const targets = node instanceof AstStatAssign ? node.vars : node instanceof AstStatCompoundAssign ? [node.variable] : [];
+      if (node instanceof AstStatLocal) for (const local of node.vars) found.push({ local, offset: offsets.of(local.location.begin) });
       for (const target of targets) if (target instanceof AstExprLocal) found.push({ local: target.local, offset: offsets.of(target.location.begin) });
       return true;
     },

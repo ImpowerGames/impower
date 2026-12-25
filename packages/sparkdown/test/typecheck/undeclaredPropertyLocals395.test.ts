@@ -213,6 +213,33 @@ describe("a value that can be one of several kinds", { timeout: LIMIT }, () => {
     const make = ["local function make()", "  if key then return new item() end", "  return new tool()", "end"];
     expect(await kinds(...make, "print(make().weight)")).toEqual([]);
     expect(await kinds(...make, "print(make().zzqx)")).toEqual([missing("zzqx", "item")]);
+    const pick = ["local function pick()", "  if key then return new item.sword() end", "  local function other() return new tool() end", "  return new item.axe()", "end"];
+    expect(await kinds(...pick, "print(pick().edge, pick().rune, pick().weight)")).toEqual([missing("weight", "sword")]);
+    expect(await kinds("local function pick() return if key then item.sword else item.axe end", "print(pick().edge, pick().rune)")).toEqual([]);
+  });
+
+  test("hides nothing in another function than the one that gives a list the other kind", async () => {
+    const fill = lines("store extra = 1", "function fill()", "  local list = { new item() }", "  list[2] = extra", "  print(list[1].weight)", "end");
+    expect(await check(DEFINITIONS + TOOL + fill + inFunction("local list = { new item() }", "print(list[1].weight)"))).toEqual([missing("weight", "item")]);
+  });
+
+  test("changes nothing for a local that only holds definitions and what `new` makes", async () => {
+    const weight = missing("weight", "item");
+    const list = ["local list = { new item() }", "list[2] = new tool()", "list[3] = key"];
+    expect(await kinds(...list, "local sword = new item(1)", "print(sword.weight, (new item()).weight, list[1].weight)")).toEqual([weight, weight]);
+    expect(await kinds(...list, "local a, b = item, key and new item() or new item()", "local c = new a()", "c = b", "c.weight = 1", "print(b.weight)")).toEqual([extended("weight", "item"), weight]);
+    const rune = missing("runne", "sword", "`rune`");
+    expect(await kinds("local list = { item.sword }", "list[2] = tonumber(key) :: any", "local kind = item", "local sword = kind.sword", "print(sword.runne, item.sword.runne)")).toEqual([rune, rune]);
+    const others = lines("store extra = 1", "function fill()", "  local list = { new item() }", "  list[2] = extra", "end", "function make(flag)", "  if flag then return new item() end", "  return new tool()", "end");
+    expect(await check(DEFINITIONS + TOOL + others + inFunction("local sword = new item()", "print(sword.weight)", "local other = make(key)", "print(other.weight)"))).toEqual([weight]);
+  });
+
+  test("is any of them in a local that is also given what a list or a function holds", async () => {
+    const list = ["local list = { new item() }", "list[2] = new tool()"];
+    expect(await kinds(...list, "local made = new item()", "made = list[2]", "print(made.weight)")).toEqual([]);
+    expect(await kinds(...list, "local made", "made = list[2]", "local other = made", "print(other.weight)")).toEqual([]);
+    expect(await kinds(...list, "for _, made in list do", "  local own = made", "  print(own.weight)", "end")).toEqual([]);
+    expect(await kinds("local function make()", "  if key then return 1, new item() end", "  return 1, new tool()", "end", "local n, made = make()", "print(made.weight)")).toEqual([]);
   });
 });
 
@@ -308,12 +335,13 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
     expect(await scene(...start, ...change, ...after, "end", "& sword = new item()", "So {sword.sharpnes}.")).toEqual([...inChoice, sharpnes]);
   });
 
-  test("is any value after a choice that assigns it in a block or a choice of its own", async () => {
+  test("is any value after a choice that declares it, or assigns it in a block or a choice of its own", async () => {
     const start = ["& local sword = new item()", "& local n = 1"];
     expect(await scene(...start, "choose", "  * One", "    if n == 1 then", "      & sword = {}", "    end", "  * Two", "    {sword.sharpnes}", "end", "{sword.sharpnes}")).toEqual([]);
     const inner = ["  choose", "    * One", "      choose", "        * Inner", "          & sword = {}", "        * Other {sword.sharpnes}", "      end", "    * Two {sword.sharpnes}", "  end"];
     expect(await scene(...start, "if n == 1 then", ...inner, "  {sword.sharpnes}", "else", "  {sword.sharpnes}", "end")).toEqual([sharpnes]);
     expect(await scene("& local sword = new item()", "choose", "  * One", "    & local sword = {}", "    & sword = {}", "    {sword.sharpnes}", "  * Two", "end")).toEqual([]);
+    expect(await scene("& local sword = {}", "choose", "  * One", "    & local sword = new item()", "    {sword.sharpnes}", "  * Two", "    {sword.weight}", "end", "{sword.weight}")).toEqual([sharpnes]);
   });
 
   test("is any value when a function outside the scene returns it", async () => {
