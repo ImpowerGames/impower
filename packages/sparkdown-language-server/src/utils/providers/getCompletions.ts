@@ -110,7 +110,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getPropValueCompletions, innermostElement } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
-import { getSparkleEventCompletions, sparkleAttributeTypingAt } from "./sparkleAttributeHelp";
+import { getSparkleEventCompletions, sparkleAttributeTypingAt, sparkleHandlerTypingAt } from "./sparkleAttributeHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
@@ -2001,6 +2001,28 @@ const addAssetMembers = (
   addFieldMembers(completions, members);
 };
 
+const VALUE_RULES: SparkdownNodeName[] = ["LuauAccessPath", "LuauDivertTargetLiteral"];
+
+const HANDLER_TYPES: DeclarationType[] = ["function", "scene"];
+
+const addHandlerCompletions = (
+  completions: Map<string, CompletionItem>,
+  scopes: DeclarationScopes,
+  range: Range,
+) => {
+  for (const type of HANDLER_TYPES) {
+    for (const name of scopes[""]?.[type] ?? []) {
+      if (!name || completions.has(name)) continue;
+      completions.set(name, {
+        label: name,
+        textEdit: { newText: name, range },
+        labelDetails: { description: type },
+        kind: type === "function" ? CompletionItemKind.Function : CompletionItemKind.Class,
+      });
+    }
+  }
+};
+
 const isWithinSection = (scopePath: string, path: string) =>
   !path || scopePath === path || scopePath.startsWith(path + ".");
 
@@ -2140,12 +2162,56 @@ const addStructAccessPathCompletions = (
   }
 };
 
+const LUAU_DIVERT_PLACES: SparkdownNodeName[] = [
+  "LuauDivertTargetLiteral",
+  "LuauDivertMissingTarget",
+  "LuauEmptyDivert",
+  "LuauAlternatorSeparator",
+  "LuauAlternatorArms",
+];
+
+const enclosingRule = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
+  let parent = node.parent;
+  while (parent?.name.endsWith("_content")) parent = parent.parent;
+  return parent as GrammarSyntaxNode<SparkdownNodeName> | null;
+};
+
+const isInChoiceText = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
+  for (let rule = enclosingRule(node); rule; rule = enclosingRule(rule)) {
+    if (rule.name.startsWith("Choice")) return true;
+  }
+  return false;
+};
+
+const isStoryArms = (arms: GrammarSyntaxNode<SparkdownNodeName> | null): boolean => {
+  if (!arms || !isExplicitRuleName(arms.name, "LuauAlternatorArms")) return false;
+  const block = enclosingRule(arms);
+  const holder = block && enclosingRule(block);
+  if (!holder) return false;
+  if (isExplicitRuleName(holder.name, "LuauAlternatorArms")) return isStoryArms(holder);
+  return (
+    holder.name === "LuauInterpolatedStringExpression" &&
+    !enclosingRule(holder)?.name.startsWith("Luau") &&
+    !isInChoiceText(holder)
+  );
+};
+
+const acceptsTerminator = (stack: GrammarSyntaxNode<SparkdownNodeName>[]) => {
+  const place = stack.find(
+    (n) => n.name === "Divert" || n.name === "ArmDivert" || LUAU_DIVERT_PLACES.some((rule) => isExplicitRuleName(n.name, rule)),
+  );
+  if (!place || place.name === "Divert" || place.name === "ArmDivert") return true;
+  return isStoryArms(isExplicitRuleName(place.name, "LuauAlternatorArms") ? place : enclosingRule(place));
+};
+
 const addDivertPathKeywords = (
   completions: Map<string, CompletionItem>,
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
   valueText: string,
   valueCursorOffset: number,
   insertTextPrefix: string = "",
 ) => {
+  if (!acceptsTerminator(stack)) return;
   const valueTextAfterCursor = valueText.slice(valueCursorOffset);
   if (!valueTextAfterCursor) {
     const parts = valueText?.split(".") || [];
@@ -2674,7 +2740,7 @@ const completionsAt = (
     }
   }
 
-  const propPlace = addPropPlace(leftStack, read);
+  const propPlace = addPropPlace(leftStack, read, program);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);
   const attributeTyping = sparkleAttributeTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);
@@ -2721,6 +2787,16 @@ const completionsAt = (
     for (const attribute of attributes) {
       completions.set(attribute.label, attribute);
     }
+    return buildCompletions();
+  }
+
+  const handlerTyping = sparkleHandlerTypingAt(tree, propLineBefore, propLineAfter, documentCursorOffset);
+  if (handlerTyping) {
+    addHandlerCompletions(
+      completions,
+      getDeclarationScopes(scripts, cursor),
+      document.range(handlerTyping.from, handlerTyping.to),
+    );
     return buildCompletions();
   }
 
@@ -3801,7 +3877,12 @@ const completionsAt = (
     return buildCompletions();
   }
 
-  const accessPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "LuauAccessPath"));
+  const divertMark = isWhitespaceNode(leftStack[0]?.name) ? prevNode.name : leftStack[0]?.name;
+  const inLuauDivert = divertMark === "LuauEmptyDivertMark";
+  const valueNode = inLuauDivert
+    ? undefined
+    : leftStack.find((n) => VALUE_RULES.some((rule) => isExplicitRuleName(n.type.name, rule)));
+  const accessPathNode = isExplicitRuleName(valueNode?.type.name, "LuauAccessPath") ? valueNode : undefined;
   const inDefineAssetReference =
     DEFINE_VALUE_ASSET_TYPES.has(getNodeText(accessPathNode).split(".")[0] ?? "") && !!getDefineContext(leftStack, read);
   if (members) {
@@ -3835,14 +3916,16 @@ const completionsAt = (
   }
 
   if (
-    leftStack[0]?.name === "DivertMark" &&
-    !getNodeText(
-      getDescendentInsideParent("Divert_content", "Divert", leftStack),
-    )
+    !isWhitespaceNode(leftStack[0]?.name) &&
+    (inLuauDivert ||
+      (divertMark === "DivertMark" &&
+        !getNodeText(
+          getDescendentInsideParent("Divert_content", "Divert", leftStack),
+        )))
   ) {
     if (isCursorAfterNodeText(leftStack[0])) {
       const scopes = getDeclarationScopes(scripts, cursor);
-      addDivertPathKeywords(completions, "", 0, " ");
+      addDivertPathKeywords(completions, leftStack, "", 0, " ");
       addDivertPathCompletions(
         completions,
         scopes,
@@ -3856,14 +3939,15 @@ const completionsAt = (
   }
   if (
     isWhitespaceNode(leftStack[0]?.name) &&
-    prevNode.name === "DivertMark" &&
-    !getNodeText(
-      getDescendentInsideParent("Divert_content", "Divert", leftStack),
-    ).trim()
+    (inLuauDivert ||
+      (divertMark === "DivertMark" &&
+        !getNodeText(
+          getDescendentInsideParent("Divert_content", "Divert", leftStack),
+        ).trim()))
   ) {
     if (isCursorAfterNodeText(leftStack[0])) {
       const scopes = getDeclarationScopes(scripts, cursor);
-      addDivertPathKeywords(completions, "", 0);
+      addDivertPathKeywords(completions, leftStack, "", 0);
       addDivertPathCompletions(
         completions,
         scopes,
@@ -3879,7 +3963,7 @@ const completionsAt = (
       const valueText = getNodeText(leftStack[0]);
       const valueCursorOffset = getCursorOffset(leftStack[0]);
       const scopes = getDeclarationScopes(scripts, cursor);
-      addDivertPathKeywords(completions, "", 0);
+      addDivertPathKeywords(completions, leftStack, "", 0);
       addDivertPathCompletions(
         completions,
         scopes,
@@ -3900,7 +3984,7 @@ const completionsAt = (
       const valueText = getNodeText(divertPathNode);
       const valueCursorOffset = getCursorOffset(divertPathNode);
       const scopes = getDeclarationScopes(scripts, cursor);
-      addDivertPathKeywords(completions, "", 0);
+      addDivertPathKeywords(completions, leftStack, "", 0);
       addDivertPathCompletions(
         completions,
         scopes,

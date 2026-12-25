@@ -1,6 +1,7 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
 import {
   canHide,
+  componentBody,
   controlFlowBodies,
   fillsOf,
   isStream,
@@ -13,6 +14,7 @@ import {
   type StreamPropName,
   type LayoutTreePath,
   type TemplateLabel,
+  writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Binding,
@@ -705,6 +707,7 @@ export class TemplatedScopes {
       return [
         {
           name: [node.tag, ...node.classes].join(" "),
+          written: writtenName(node),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,
           certain: true,
@@ -714,7 +717,7 @@ export class TemplatedScopes {
     }
     const env = this.bound({});
     this._reads.bindParams(component, node, from.env, env);
-    return this.drawnFrom(component.children, {
+    return this.drawnFrom(componentBody(component, node), {
       env,
       pass: from.pass,
       base: from.base === undefined || own === undefined ? undefined : callBase(from.base, own, component.name),

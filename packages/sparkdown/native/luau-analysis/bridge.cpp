@@ -37,6 +37,12 @@ std::string diagnostic(const Luau::TypeError& e) {
     return "{\"module\":" + quote(e.moduleName) + ",\"code\":" + std::to_string(e.code()) + ",\"kind\":" + quote(SparkdownAnalysis::errorKind(e)) +
         unknownName + ",\"message\":" + quote(SparkdownAnalysis::withoutSeparateNames(Luau::toString(e))) + ",\"range\":" + location(e.location) + "}";
 }
+std::string undeclaredProperty(const std::string& module, const SparkdownAnalysis::UndeclaredProperty& e) {
+    std::string path;
+    for (const auto& segment : e.level.path) path += (path.empty() ? "" : ",") + quote(segment);
+    return "{\"module\":" + quote(module) + ",\"kind\":" + quote(e.written ? "CannotExtendTable" : "UnknownProperty") + ",\"type\":" + quote(e.level.type) +
+        ",\"path\":[" + path + "],\"key\":" + quote(e.key) + ",\"range\":" + location(e.location) + "}";
+}
 bool mayBeOutOfMemory(const Luau::ErrorVec& errors) {
     return std::any_of(errors.begin(), errors.end(), [](const Luau::TypeError& e) {
         auto runtime = Luau::get<Luau::UserDefinedTypeFunctionError>(e);
@@ -266,9 +272,9 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_unit_source(const char* name, const ch
         return std::string("{\"status\":\"ok\"}");
     });
 }
-EMSCRIPTEN_KEEPALIVE const char* analysis_unit_context(const char* name, int mode, const char* prelude) {
+EMSCRIPTEN_KEEPALIVE const char* analysis_unit_context(const char* name, int mode, const char* prelude, int onlyDefinitions) {
     return guard([&] {
-        get().units.setContext(name, Luau::Mode(mode), prelude);
+        get().units.setContext(name, Luau::Mode(mode), prelude, onlyDefinitions != 0);
         return std::string("{\"status\":\"ok\"}");
     });
 }
@@ -287,6 +293,12 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* lines) {
         return std::string("{\"status\":\"ok\"}");
     });
 }
+EMSCRIPTEN_KEEPALIVE const char* analysis_definition_shape(const char* type, const char* shape) {
+    return guard([&] {
+        get().units.setDefinitionShape(type, shape);
+        return std::string("{\"status\":\"ok\"}");
+    });
+}
 EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
     return guard([&] {
         auto& p = get();
@@ -295,12 +307,16 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
         bool outOfMemory = false;
         std::string lists;
         double start = emscripten_get_now();
-        size_t count = p.units.check(*p.frontend, *p.sparkdownTypes, seconds, [&](const std::string& name, const Luau::Module& module) {
+        size_t count = p.units.check(*p.frontend, *p.sparkdownTypes, seconds, [&](const std::string& name, const SparkdownAnalysis::Unit& unit) {
+            const Luau::Module& module = *unit.module;
             double encodingStart = emscripten_get_now();
             if (!lists.empty()) lists += ',';
             lists += "{\"unit\":" + quote(name) + ",\"diagnostics\":[";
             bool first = true;
             for (const auto& e : module.errors) { if (!first) lists += ','; first = false; lists += diagnostic(e); }
+            lists += "],\"undeclared\":[";
+            first = true;
+            for (const auto& e : unit.undeclared) { if (!first) lists += ','; first = false; lists += undeclaredProperty(unit.source->name, e); }
             lists += "]}";
             outOfMemory = outOfMemory || mayBeOutOfMemory(module.errors);
             encodingMs += emscripten_get_now() - encodingStart;

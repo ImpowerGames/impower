@@ -1,6 +1,7 @@
 import type { AnalysisBackend, AnalysisRequest, AnalysisStatus } from "../analysis-backend/contract";
 import { isLuauFile } from "../compiler/syntax/parser";
 import { checkingUnits } from "../compiler/typecheck/bridge/LuauDocumentChecker";
+import { readDefinitionShapes } from "../compiler/typecheck/bridge/definitionShapes";
 import {
   SparkdownAnalysis,
   unitsOf,
@@ -53,13 +54,17 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 const asksForTypes = ({ documents }: TypeCheckRequest): boolean =>
   documents.some(({ mode, uri }) => mode !== "nocheck" || isLuauFile(uri));
 
-function inputsOf({ documents, globalNames }: TypeCheckRequest): string {
-  const read = documents.map(({ uri, text, tree, mode, cache }) => [
-    uri,
-    mode,
-    ...unitsOf(checkingUnits(uri, text, tree, cache)).map(({ key }) => key),
+function inputsOf({ documents, globalNames, definitions }: TypeCheckRequest): string {
+  const read = documents.map(({ uri, text, tree, mode, cache, definitionReads = [] }) => {
+    const units = unitsOf(checkingUnits(uri, text, tree, cache));
+    return { uri, mode, units: [...units, ...definitionReads] };
+  });
+  const shapes = readDefinitionShapes(read.flatMap(({ units }) => units), definitions);
+  return JSON.stringify([
+    read.map(({ uri, mode, units }) => [uri, mode, ...units.map(({ key }) => key)]),
+    [...new Set(globalNames)].sort(),
+    [...shapes],
   ]);
-  return JSON.stringify([read, [...new Set(globalNames)].sort()]);
 }
 
 function unavailable(program: string, reason: string, stats?: AnalysisStats): TypeCheckOutcome {
@@ -160,12 +165,12 @@ export class ProgramTypeChecks {
     if (!analysis || overtaken()) return SUPERSEDED;
     try {
       const limits = { deadlineMs: this.checkDeadlineMs, signal: session.closed.signal };
-      let result = await analysis.check(request.documents, request.globalNames, limits);
+      let result = await analysis.check(request.documents, request.globalNames, limits, request.definitions);
       if (result.status === "requires-reset" && !overtaken()) {
         const reset = await analysis.reset({ signal: session.closed.signal });
         if (overtaken()) return SUPERSEDED;
         if (reset.status !== "ok") return unavailable(session.program, this.reasonFor(reset.status, reset.message));
-        result = await analysis.check(request.documents, request.globalNames, limits);
+        result = await analysis.check(request.documents, request.globalNames, limits, request.definitions);
       }
       return overtaken() ? SUPERSEDED : this.outcomeOf(session, request, result);
     } catch (error) {

@@ -9,7 +9,6 @@ import {
 import { SparkdownTypechecker } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
 import { frontMatterTypecheckSetting } from "../../src/compiler/typecheck/bridge/typecheckSettings";
 import type { TypecheckDiagnostic } from "../../src/compiler/typecheck/bridge/unitDiagnostics";
-import { typecheckGlobalNames } from "../../src/compiler/validators/opaque/typeCheck";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { TypecheckModeName } from "../../src/compiler/types/typecheckModes";
 
@@ -59,7 +58,7 @@ export function analyzedState(compiler: SparkdownCompiler, uris: readonly string
     const mode = setting && modeFromName(setting.value) !== undefined ? (setting.value as TypecheckModeName) : "nonstrict";
     return { uri, version: document.version, text: document.read(0, document.length), tree, mode, cache: compiler.documents.luauCacheFor(uri) };
   });
-  return { documents, names: typecheckGlobalNames({ censusEntries: [] }, program), program };
+  return { documents, names: compiler.validation.typeCheckRequest(program)!.globalNames, program };
 }
 
 export const line = ({ start, end, code, message }: TypecheckDiagnostic): string =>

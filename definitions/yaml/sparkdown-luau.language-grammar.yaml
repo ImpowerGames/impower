@@ -1200,6 +1200,19 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
 
+  LuauDivertMissingTarget:
+    match: ({{WS}}*)([-][>])({{WS}}*)
+    captures:
+      1:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+      2:
+        patterns:
+          - { include: "#LuauEmptyDivertMark" }
+      3:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+
   LuauExpression:
     patterns:
       - { include: "#LuauComment" }
@@ -1207,6 +1220,7 @@ repository:
       - { include: "#LuauTernaryExpression" }
       - { include: "#LuauAlternatorBlocks" }
       - { include: "#LuauDivertTargetLiteral" }
+      - { include: "#LuauDivertMissingTarget" }
       - { include: "#LuauDeclarationWordAsName" }
       - { include: "#LuauExpressionDeclarations" }
       - { include: "#LuauAssignmentOperation" }
@@ -2635,7 +2649,8 @@ repository:
           - { include: "#Whitespace" }
 
   LuauSparkleBlockAssign:
-    begin: ({{WS}}*)({{SPARKLE_ELEMENT_NAME}}|{{STRUCT_BLOCK_QUOTED}}|\[[^\]\n]*\])({{WS}}*)([=]|[:]{{WS}}+)
+    # lookaround: `LuauSparkleBlockIf`, `LuauSparkleBlockElseif` and `LuauSparkleBlockMatch` own a condition whose left operand is missing (`if == 5`). Listing them first would also hand them the entry `if = 5` and open a block at it.
+    begin: ({{WS}}*)(?!{{SPARKLE_CONDITION_KEYWORDS}}{{SPARKLE_KEYWORD_END}}{{WS}}*[=][=])({{SPARKLE_ELEMENT_NAME}}|{{STRUCT_BLOCK_QUOTED}}|\[[^\]\n]*\])({{WS}}*)([=]|[:]{{WS}}+)
     beginCaptures:
       1:
         emit: true
@@ -3342,6 +3357,7 @@ repository:
       - { include: "#LuauTernaryExpression" }
       - { include: "#LuauAlternatorBlocks" }
       - { include: "#LuauDivertTargetLiteral" }
+      - { include: "#LuauDivertMissingTarget" }
       - { include: "#LuauDeclarationWordAsName" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauAssignmentOperation" }
@@ -4450,6 +4466,7 @@ repository:
       - { include: "#LuauSparkdownExplicitTernaryExpression" }
       - { include: "#LuauSparkdownExplicitAlternatorBlocks" }
       - { include: "#LuauSparkdownExplicitDivertTargetLiteral" }
+      - { include: "#LuauDivertMissingTarget" }
       - { include: "#LuauSparkdownExplicitExpressionDeclarations" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
@@ -5061,6 +5078,7 @@ repository:
       - { include: "#LuauSparkdownExplicitTernaryExpression" }
       - { include: "#LuauSparkdownExplicitAlternatorBlocks" }
       - { include: "#LuauSparkdownExplicitDivertTargetLiteral" }
+      - { include: "#LuauDivertMissingTarget" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
@@ -5864,8 +5882,9 @@ repository:
       LuauAlternatorSeparator: LuauKeylessAlternatorSeparator
     end: (?={{BEAT}})|{{_LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}})|$|^
 
-  # lookaround: comes before the arm's body, whose `LuauArithmeticOperation`
-  # reads the `-` of a mark that has no target.
+  # lookaround: the arm's body, whose `LuauDivertMissingTarget` reads a mark
+  # as a value with no name, owns `-> 5`; this rule reads an arm's divert that
+  # is the mark alone, which the lowerer reports as an empty divert.
   LuauEmptyDivert:
     match: "{{LUAU_EMPTY_DIVERT_AHEAD}}({{WS}}*)([-][>])"
     captures:

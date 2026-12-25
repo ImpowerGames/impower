@@ -98,6 +98,8 @@ export type TokenKind =
   | "choose"
   | "chooseThen"
   | "chooseEnd"
+  | "choice"
+  | "statement"
   | "flowArgument"
   | "unknown"
   | "break";
@@ -142,6 +144,15 @@ export interface Binding {
   name: Name;
   annotation: AstType | undefined;
   isConst: boolean;
+}
+
+export interface ScopeListener {
+  opened(): void;
+  closed(at: Token): void;
+  declared(name: Name, visibleFrom: Position): void;
+  chooseOpened(): void;
+  chooseThen(at: Token): void;
+  held(token: Token): void;
 }
 
 export interface FunctionState {

@@ -31,7 +31,7 @@ import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
-import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
+import { COMPONENT_USES, ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
 import { OPEN_PATHS } from "./statement/openPaths";
 import { DEFINITION_HEADERS, REDEFINITIONS } from "./statement/redefinitions";
 import { SHOWING_NAMES } from "./statement/showingNames";
@@ -126,7 +126,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   WRITE_TARGETS,
 ];
 
-export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, UNREFERENCED_COLLISIONS];
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, COMPONENT_USES, UNREFERENCED_COLLISIONS];
 
 export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS];
 

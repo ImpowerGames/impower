@@ -20,11 +20,12 @@ export function modeFromName(name: string): Mode | undefined {
 }
 
 export interface LuauUnit {
-  kind: "file" | "prelude" | "flow" | "definition";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionRead";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
   lines: number[];
+  firstLine?: number;
   key: string;
   tokenRanges: Location[];
   reportedIn?: readonly Location[];

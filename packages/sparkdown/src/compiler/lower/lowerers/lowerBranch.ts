@@ -4,7 +4,7 @@ import { Stitch } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Stitch";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { lowerArguments, markRootParameters } from "../luau/functionBindings";
+import { lowerArguments } from "../luau/functionBindings";
 
 export function lowerBranch(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -16,7 +16,6 @@ export function lowerBranch(
   }
   const identifier = identifierAt(nameNode, ctx);
   const args = lowerArguments(nodeRef.node, ctx);
-  markRootParameters(nodeRef.node, args, ctx);
   const stitch = new Stitch(identifier, [], args, false);
   return { content: [stitch] };
 }

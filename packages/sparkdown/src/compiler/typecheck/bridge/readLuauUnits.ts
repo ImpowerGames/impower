@@ -3,10 +3,10 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
 import { scopeOf } from "../../syntax/declarations";
 import { RUN_WRAPPER_SUFFIX } from "../../syntax/parser";
-import { rootLocalsOf } from "../../syntax/rootLocals";
 import { isExplicitRuleName, luauNameAtStart } from "../../syntax/ruleNames";
 import { AstStatBlock } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
+import { bodyLocalsOf } from "./bodyLocals";
 import { FLOW_HEADERS, LUAU_STATEMENTS, NEUTRAL } from "./LuauUnitNodes";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
@@ -296,8 +296,7 @@ function openFlowHeader(
   if (enclosing && node.name === "Branch") {
     const own = enclosing.variadic ? enclosing.varargs[0] : undefined;
     const branchVararg = parameters?.vararg;
-    const roots = rootLocalsOf(tree, (from, to) => documentText.slice(from, to));
-    const sceneLocals = enclosing.sceneHeader ? [] : roots.flowLocals(enclosing.header.from);
+    const sceneLocals = enclosing.sceneHeader ? [] : bodyLocalsOf(tree, () => documentText).flowLocals(enclosing.header.from);
     const flow: Flow = {
       header: node,
       sceneHeader: enclosing.sceneHeader ?? enclosing.header,
