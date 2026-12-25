@@ -457,7 +457,7 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     expect(looks(h.messages).map(([element]) => element)).not.toContain(note);
   });
 
-  test("a line that changes a speaker and a layout plays the speaker's part at the start and the layout's in its stages", async () => {
+  test("a line that changes a speaker and a layout starts both changes together", async () => {
     const h = await open(CAST_AND_PANELS);
     await play(h, speech("mia", "mia@happy", "One."));
     await settle(h);
@@ -471,12 +471,12 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
     });
     const sam = ids(h, "actor").find((id) => id !== mia);
     const notes = layout("notes");
-    const started = [[mia, "hide"], [sam, "show"], [ids(h, "portrait").at(-1), "show"], [menu, "hide"]];
+    const started = [[mia, "hide"], [sam, "show"], [ids(h, "portrait").at(-1), "show"], [menu, "hide"], [notes, "show"]];
     expect(looks([lineBatches(h)[0]]).sort()).toEqual([...started].sort());
     expect(looks(h.messages)).toHaveLength(started.length);
     await finish(h, "hide");
     expect(destroyed(h)).toEqual(expect.arrayContaining([mia, menu]));
-    expect(looks(h.messages).slice(started.length)).toEqual([[notes, "show"]]);
+    expect(looks(h.messages)).toHaveLength(started.length);
     expect(typed(h)).toEqual([]);
     await finish(h, "show");
     await tick(coordinator, 1);

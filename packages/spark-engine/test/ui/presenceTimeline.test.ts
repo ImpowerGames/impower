@@ -28,7 +28,6 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
     time: 1000,
     names: new Map<Element, string[]>(),
     keptHidden: new Set<Element>(),
-    awaiting: new Set<Element>(),
     watched: new Set<string>(),
   };
   const log: string[] = [];
@@ -138,7 +137,6 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       namesIn: (element) => new Set(now.names.get(element)),
       keepsRoom: () => false,
       keptHidden: (element) => now.keptHidden.has(element),
-      awaitsEntry: (element) => now.awaiting.has(element),
       updateElement: (element, { attributes, style }) =>
         composer.enqueue(UpdateElementMessage.type.request({ element: element.id, attributes, style, breakpoints: {} })),
       destroyElement: (element, retired) => {
@@ -169,7 +167,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
   };
   const said = () => log.splice(0);
   const line = async (work: () => void) => {
-    const words = motions.beginBeat(now.time);
+    const words = motions.beginBeat(now.time, undefined, 0, true);
     composer.begin("beat");
     work();
     void composer.end();
@@ -288,22 +286,20 @@ describe("what a line removes, moves and adds", () => {
     expect([t.root, box, phone].map((element) => t.timeline.isRoot(element))).toEqual([true, false, true]);
   });
 
-  test("the stage a line settles to leaves out what it removes and shows what waits to enter", async () => {
+  test("the stage a line settles to leaves out what it removes", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
-    const [gone, closing, within, entering, stays] = ["gone", "closing", "within", "entering", "stays"].map((id) => t.add(id));
+    const [gone, closing, within, stays] = ["gone", "closing", "within", "stays"].map((id) => t.add(id));
     const inner = t.add("inner", closing);
     t.timeline.noteLeavingRoot(closing!);
-    t.now.awaiting.add(entering!);
     t.now.keptHidden.add(within!);
     void t.motions.beginBeat(1000);
     const beat = t.motions.beat!;
     t.composer.begin("beat");
     t.timeline.retireElement(gone!);
-    beat.entering = [entering!];
-    expect(t.timeline.settlingElements(beat)).toEqual({ gone: [gone, closing], hidden: [], entering: [entering] });
+    expect(t.timeline.settlingElements(beat)).toEqual({ gone: [gone, closing], hidden: [] });
     const hidden = t.timeline.hiddenOnceSettled(beat);
-    expect([closing!, inner, t.add("deep", within!), entering!, stays!].map(hidden)).toEqual([true, true, true, false, false]);
+    expect([closing!, inner, t.add("deep", within!), stays!].map(hidden)).toEqual([true, true, true, false]);
   });
 });
 
@@ -466,12 +462,12 @@ describe("an element that is removed", () => {
     t.timeline.setMotion(true);
     const menu = t.add("menu");
     t.now.names.set(menu, ["choice"]);
-    t.timeline.retireElement(menu, "menu", "pin");
+    t.timeline.retireLayout(menu, { pin: "pin", styled: true, effects: [] });
     await answered();
-    expect(t.said()).toEqual(["[presence hide:menu]"]);
+    expect(t.said()).toEqual(["[presence hide:menu:lifts:removed]"]);
     expect(t.tree.attached(menu)).toBe(false);
     expect([...t.timeline.retiring].map((r) => r.element)).toEqual([menu]);
-    expect(t.timeline.retiringNames()).toEqual([["menu", "choice"]]);
+    expect(t.timeline.retiringNames()).toEqual([]);
     await t.answer("ui/presence");
     expect(t.said()).toEqual(["[destroy menu retired]", "release pin"]);
     expect(t.timeline.retiring.size).toBe(0);
@@ -481,7 +477,7 @@ describe("an element that is removed", () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
     const menu = t.add("menu");
-    t.timeline.retireElement(menu, "menu", undefined, [{ element: menu, animations: [] }]);
+    t.timeline.retireLayout(menu, { styled: true, effects: [{ element: menu, animations: [] }] });
     await answered();
     t.said();
     await t.answer("ui/presence");
@@ -495,7 +491,7 @@ describe("an element that is removed", () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
     const menu = t.add("menu");
-    await t.line(() => t.timeline.retireElement(menu, "menu", undefined, [{ element: menu, animations: [] }]));
+    await t.line(() => t.timeline.retireLayout(menu, { styled: true, effects: [{ element: menu, animations: [] }] }));
     t.said();
     await t.answer("ui/animate");
     expect(t.timeline.retiring.size).toBe(1);
@@ -533,11 +529,21 @@ describe("an element that is removed", () => {
     expect(t.said()).toEqual([]);
   });
 
+  test("a layout with nothing to play goes at once, also when it closes after something outside a line", async () => {
+    const t = timelineOf();
+    t.timeline.setMotion(true);
+    for (const after of [undefined, new Promise(() => {})]) {
+      t.timeline.retireLayout(t.add("menu"), { pin: "pin", styled: false, effects: [], after });
+      expect(t.said()).toEqual(["[destroy menu retired]", "release pin"]);
+      expect(t.timeline.retiring.size).toBe(0);
+    }
+  });
+
   test("what was waiting to be sent goes first, and the removal goes in a batch of its own", async () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
     const [menu, box] = [t.add("menu"), t.add("box")];
-    t.timeline.retireElement(menu, "menu", "pin");
+    t.timeline.retireLayout(menu, { pin: "pin", styled: true, effects: [] });
     await answered();
     t.said();
     t.composer.enqueue(updateOf(box));
@@ -670,10 +676,10 @@ describe("a checkpoint taken and restored while something leaves", () => {
       t.timeline.contentsOf(element).add("text");
     }
     await t.line(() => {
-      t.timeline.retireElement(old, "menu", "pin");
+      t.timeline.retireLayout(old, { pin: "pin", styled: true, effects: [] });
       t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide box ${keepShown}`));
     });
-    t.timeline.retireElement(panel, "panel", "panel pin");
+    t.timeline.retireLayout(panel, { pin: "panel pin", styled: true, effects: [] });
     t.timeline.leaves(aside, "text", (keepShown) => t.log.push(`hide aside ${keepShown}`));
     await answered();
     t.timeline.beginExit([box]);
