@@ -6,7 +6,7 @@ import { compileProject, type ProjectAsset } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const OVER = "  -- over the values it already had";
+const OVER = "  -- keeps the rest";
 
 const HEAD = `store base = 3
 store v = base + 4

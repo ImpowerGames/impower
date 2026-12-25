@@ -5,7 +5,7 @@ import type { WrittenValue, WrittenValues } from "../types/definitionTypes";
 
 type Tables = { [type: string]: { [name: string]: any } };
 
-const MERGED = "  -- over the values it already had";
+const MERGED = "  -- keeps the rest";
 
 interface Write extends WrittenValue {
   unknown: boolean;
