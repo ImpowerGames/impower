@@ -1,6 +1,6 @@
 import type { Tree } from "@lezer/common";
 import type { StoryStatements } from "../../../analysis-backend/contract";
-import type { AstStatBlock } from "../luau/Ast";
+import type { AstStat, AstStatBlock } from "../luau/Ast";
 import type { Location, Position } from "../luau/Location";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
@@ -8,6 +8,7 @@ import { Mode, type HotComment } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
 import { readSparkdownStatements } from "./SparkdownReading";
+import { declareAssignedStores, declareStores } from "./storeDeclarations";
 
 const MODES: Record<TypecheckModeName, Mode> = {
   nonstrict: Mode.Nonstrict,
@@ -40,7 +41,7 @@ export interface UnitStory {
 
 export interface DefinitionReads {
   units: readonly LuauUnit[];
-  story: ReadonlyMap<AstStatBlock, UnitStory>;
+  story: ReadonlyMap<AstStat, UnitStory>;
 }
 
 export const STORY_LINES = 1 << 24;
@@ -97,9 +98,24 @@ export function readDocumentUnits(
   return read;
 }
 
+const storeUnits = new WeakMap<LuauAstUnits, SparkdownUnits>();
+
 export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDocumentCache): SparkdownUnits {
   const read = readDocumentUnits(tree, documentText, false, cache);
-  return { prelude: checkedUnit(read.prelude), flows: read.flows.map(checkedUnit) };
+  let units = storeUnits.get(read);
+  if (!units) {
+    const prelude = declareStores(read.prelude.root);
+    units = {
+      prelude: { ...checkedUnit(read.prelude), root: prelude.root },
+      flows: read.flows.map((flow) => {
+        const unit = checkedUnit(flow);
+        const { root, names } = declareAssignedStores(unit.root, prelude.names);
+        return names.size ? { ...unit, root, key: `${unit.key}\u0000${[...names].join(",")}` } : unit;
+      }),
+    };
+    storeUnits.set(read, units);
+  }
+  return units;
 }
 
 export function runFileUnit(

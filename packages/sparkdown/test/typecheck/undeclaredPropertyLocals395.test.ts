@@ -358,6 +358,12 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
     expect(await scene("& local item = {}", "{item.sword.runne}")).toEqual([]);
   });
 
+  test("is checked in a scene that assigns a store with an annotation", async () => {
+    const store = lines("store gold: number = 1", "store held: any = new item()", "function pay()", "  gold = 2", "  local sword = new item()", "  print(sword.sharpnes, held.sharpnes)", "end");
+    const start = lines("scene start", "  & local sword = new item()", "  & gold = 3", "  & held = sword", "  {sword.sharpnes} {held.sharpnes}", "  & print(sword.sharpnes)", "end");
+    expect(await check(DEFINITIONS + store + start)).toEqual([sharpnes, sharpnes, sharpnes]);
+  });
+
   test("adds no other type warning, in either mode", async () => {
     for (const mode of ["nonstrict", "strict"]) {
       const text = lines("---", `typecheck: ${mode}`, "---") + DEFINITIONS + lines("scene start", "  & local sword = new item()", "  & local n = 1", "  {n.x} {sword.sharpnes + {}} {(nil).x}", "end");

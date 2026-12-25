@@ -3,7 +3,7 @@ import { globalsIn } from "../typecheck/bridge/definitionShapes";
 import { readDocumentUnits, type DefinitionReads, type LuauUnit, type UnitStory } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { LuauAstUnit } from "../typecheck/bridge/readLuauAst";
-import { AstStatBlock, AstStatExpr, type AstExpr } from "../typecheck/luau/Ast";
+import { AstStatBlock, AstStatExpr, type AstExpr, type AstStat } from "../typecheck/luau/Ast";
 import { getDocumentLintFacts } from "./luauLintFacts";
 import { Offsets } from "./luauLintSupport";
 import { placeStory, unitStory, type PlacedStatement } from "./storyStatements";
@@ -23,11 +23,11 @@ export function readDefinitionReads(
   const offsets = new Offsets(starts, undefined);
   let placed = placedStory.get(tree);
   if (!placed) placedStory.set(tree, (placed = placeStory(read, facts, starts)));
-  const story = new Map<AstStatBlock, UnitStory>();
+  const story = new Map<AstStat, UnitStory>();
   const inFlows = new Set<AstExpr>();
   for (const [{ root }, statements] of placed) {
     if (!globalsIn(root).some(({ name }) => isType(name))) continue;
-    story.set(root, unitStory(statements, text, offsets));
+    story.set(root.body.at(-1)!, unitStory(statements, text, offsets));
     for (const statement of statements) if ("expr" in statement) inFlows.add(statement.expr);
   }
   const units = facts.outside.flatMap(({ expr }): LuauUnit[] => {

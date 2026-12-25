@@ -91,7 +91,7 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads }: Analys
   const read = checkingUnits(uri, text, tree, cache);
   if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
   const flows = read.flows.map((unit): LuauUnit => {
-    const story = definitionReads?.story.get(unit.root);
+    const story = definitionReads?.story.get(unit.root.body.at(-1)!);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   });
   return { units: [read.prelude, ...flows, ...(definitionReads?.units ?? [])], isFile: false };

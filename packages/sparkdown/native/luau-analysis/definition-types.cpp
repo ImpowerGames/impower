@@ -155,13 +155,12 @@ struct OtherValues : AstVisitor {
             }
         }
     }
+    static bool isFunction(AstStat* statement) { return statement->is<AstStatFunction>() || statement->is<AstStatLocalFunction>(); }
     const AstStat* functionAt(const Location& where) const {
-        auto after = std::upper_bound(statements.begin(), statements.end(), where.begin, [](const Position& at, const AstStat* statement) {
-            return at < statement->location.begin;
-        });
-        if (after == statements.begin()) return nullptr;
-        AstStat* statement = *(after - 1);
-        return statement->is<AstStatFunction>() || statement->is<AstStatLocalFunction>() ? statement : nullptr;
+        for (AstStat* statement : statements)
+            if (isFunction(statement) && statement->location.contains(where.begin)) return statement;
+        AstStat* last = statements.size ? statements.data[statements.size - 1] : nullptr;
+        return last && isFunction(last) && last->location.end <= where.begin ? last : nullptr;
     }
     void add(TypeId wanted, TypeId given, const Location& where) {
         for (TypeId holder : optionsOf(wanted))
