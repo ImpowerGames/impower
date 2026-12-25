@@ -5,6 +5,7 @@ import { recordedScript } from "../program/programHarness";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { officialErrorList, officialSyntaxErrors } from "./officialSyntax";
 import { checkLuau } from "../luau-conformance/typecheckTestHarness";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const URI = "inmemory:///main.sd";
 
@@ -13,7 +14,7 @@ const withStart = (text: string) =>
     ? text
     : `${text}${text.endsWith("\n") ? "" : "\n"}scene start\nend\n`;
 
-function compile(text: string) {
+function configured(text: string) {
   const c = testCompiler();
   c.configure({
     files: [
@@ -28,7 +29,11 @@ function compile(text: string) {
       },
     ],
   } as never);
-  return (c.compile({ textDocument: { uri: URI } } as never) as any).program;
+  return c;
+}
+
+function compile(text: string) {
+  return (configured(text).compile({ textDocument: { uri: URI } } as never) as any).program;
 }
 
 interface Found {
@@ -61,8 +66,8 @@ const errorsOf = (source: string) =>
     .filter((d) => d.severity === 1)
     .sort(byPosition);
 
-const warningsOf = (source: string) =>
-  diagnostics(compile(source))
+const warningsOf = async (source: string) =>
+  diagnostics((await compileTyped(configured(source), URI)).program)
     .filter((d) => d.severity === 2)
     .sort(byPosition);
 
@@ -143,7 +148,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     "#t",
     "(t)",
     "a and b",
-  ])("reports %j with Luau's errors, Luau's first among them", (line) => {
+  ])("reports %j with Luau's errors, Luau's first among them", async (line) => {
     const source = inBody(line);
     const errors = errorsOf(source);
     expect(errors).toContainEqual(luauFirstError(source));
@@ -152,14 +157,14 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
 
   it.each(["Hello there.", "Hi, Bob", "Hello"])(
     "gives the names of %j the warnings Luau gives them",
-    (line) => {
+    async (line) => {
       const source = inBody(line);
-      expect(warningsOf(source)).toEqual(luauWarningsOf(source));
+      expect(await warningsOf(source)).toEqual(luauWarningsOf(source));
     },
   );
 
-  it("gives a name read as a value the warning any name of a function body gets", () => {
-    expect(warningsOf(inBody("Hello, I am here.")).map((d) => d.message)).toEqual([
+  it("gives a name read as a value the warning any name of a function body gets", async () => {
+    expect((await warningsOf(inBody("Hello, I am here."))).map((d) => d.message)).toEqual([
       "Cannot find variable named `am`",
       "Unknown global 'here'; consider assigning to it first",
     ]);

@@ -530,10 +530,22 @@ export default class WorkspaceFileSystem {
       const result = await this.getFileLanguageId(uri);
       return result;
     }
+    if (params.command === "sparkdown.readAnalysisArtifact") {
+      const [name] = params.arguments || [];
+      return this.readAnalysisArtifact(name);
+    }
     if (params.command === "sparkdown.inspect") {
       return null;
     }
     return undefined;
+  }
+
+  protected async readAnalysisArtifact(name: string) {
+    const response = await fetch(`/${name}`);
+    if (!response.ok) {
+      throw new Error(`${name} answered ${response.status}`);
+    }
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   async getFileText(uri: string) {

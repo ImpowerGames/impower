@@ -123,7 +123,7 @@ export function queryType(
       },
     });
     selected = call ? module.astOverloadResolvedTypes.get(call) : undefined;
-  } else
+  } else if ("typeAt" in selector)
     selected = findTypeAtPosition(
       module,
       source,

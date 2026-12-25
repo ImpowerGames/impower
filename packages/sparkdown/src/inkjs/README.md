@@ -158,12 +158,12 @@ An object's type is the word before the dot in its header: `define character.ali
 The object inherits every property of that type and overrides the ones it sets itself.
 
 ```
-define character {
-  first_name = "???"
-  last_name = "???"
-  nickname = "???"
-  voice = "mid"
-  color = "#FFFFFF"
+override character {
+  declare first_name = "???"
+  declare last_name = "???"
+  declare nickname = "???"
+  declare voice = "mid"
+  declare color = "#FFFFFF"
 }
 
 define character.alison {

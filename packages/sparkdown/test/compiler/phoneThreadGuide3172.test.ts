@@ -120,7 +120,7 @@ describe("the phone thread sample and its guide section (#3172)", () => {
     expect(diagnosticsOf(section)).toEqual([]);
     const sample = compile(SAMPLE);
     const header = new Set(["contact", "contact_name", "spade", "header_rule"]);
-    const sampleStyles = Object.keys(sample.context?.["style"] ?? {}).filter((name) => !header.has(name) && SAMPLE.includes(`define style.${name} {`));
+    const sampleStyles = Object.keys(sample.context?.["style"] ?? {}).filter((name) => !header.has(name) && new RegExp(`\\b(?:define|override) style\\.${name} \\{`).test(SAMPLE));
     expect(sampleStyles).toEqual(expect.arrayContaining(["phone", "handset", "thread", "bubble", "incoming", "dots", "outgoing", "compose", "draft", "rule", "continuemark"]));
     for (const name of sampleStyles) {
       expect(section.context?.["style"]?.[name], name).toEqual(sample.context?.["style"]?.[name]);

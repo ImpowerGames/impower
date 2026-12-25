@@ -382,7 +382,7 @@ f({[Foo.bar] = 0})
     expect: [
       { errors: 0 },
       { type: "h", kind: "FunctionType" },
-      { type: "h", path: [{ result: 0 }], equals: "string" },
+      { type: "h", path: [{ result: 0 }], equals: "string", kind: "PrimitiveType" },
     ],
   },
   {

@@ -260,8 +260,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (!locals) return undefined;
     return {
       answer: takesOffset((name: string, at: number) => locals.answer(name, at)),
-      answerIgnoringBlocks: takesOffset((name: string, at: number) => locals.answerIgnoringBlocks(name, at)),
-      blockLocal: takesOffset((name: string, at: number) => locals.blockLocal(name, at)),
+      bindingPaths: takesOffset((name: string, at: number) => locals.bindingPaths(name, at)),
       declared: takesOffset((name: string, at: number) => locals.declared(name, at)),
     };
   }
@@ -561,13 +560,13 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (!text || !tree) {
       return undefined;
     }
-    if (kind === "rootLocal" || kind === "rootDeclaration" || kind === "rootLocalIgnoringBlocks") {
+    if (kind === "rootLocal" || kind === "rootDeclaration" || kind === "bindingPaths") {
       const locals = this.rootLocals();
       const answer =
         kind === "rootLocal"
           ? (locals?.answer(name, from) ?? "")
-          : kind === "rootLocalIgnoringBlocks"
-            ? (locals?.answerIgnoringBlocks(name, from) ?? "")
+          : kind === "bindingPaths"
+            ? (locals?.bindingPaths(name, from) ?? "none")
             : (locals?.declared(name, from) ?? "");
       return `${name}=${answer}`;
     }

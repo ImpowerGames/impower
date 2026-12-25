@@ -6,7 +6,7 @@ function stylesheet(h: DOMHarness): string {
 }
 
 function ruleBody(css: string, selector: string): string | undefined {
-  const start = css.indexOf(`spark-web-player #game ${selector} {\n`);
+  const start = css.indexOf(`spark-web-player #game#game ${selector} {\n`);
   if (start < 0) return undefined;
   return css.slice(css.indexOf("{", start) + 1, css.indexOf("\n}", start));
 }

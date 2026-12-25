@@ -1,9 +1,10 @@
 import { ownEntry, setOwnEntry } from "../utils/ownEntry";
-import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/context";
+import { buildDefinesContext, builtinBeneath, overlayStructs } from "@impower/sparkdown/src/compiler/context";
 import type {
   ProgramAddress,
   ProgramLocator,
   SparkProgram,
+  StyleOrigins,
 } from "@impower/sparkdown/src/compiler/types";
 import { rangesMeet } from "@impower/sparkdown/src/compiler/diagnostics";
 import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
@@ -270,6 +271,23 @@ export class ProgramView {
     const styles = overlayStructs(compiled, declared);
     this._overlaidStyles = { compiled, declared, styles };
     return styles;
+  }
+
+  styleOrigins(): StyleOrigins {
+    const compiled = this._program.styleOrigins ?? { builtin: {}, authored: this._program.styles ?? {} };
+    const declared = this._declaredStyles;
+    if (!declared) {
+      return compiled;
+    }
+    const authored = overlayStructs(compiled.authored, declared);
+    return {
+      builtin: builtinBeneath(compiled.builtin, authored),
+      authored: Object.fromEntries(
+        Object.keys(this.styles() ?? {})
+          .filter((name) => Object.hasOwn(authored, name))
+          .map((name) => [name, authored[name]]),
+      ),
+    };
   }
 
   protected assignRuntimeDefines(

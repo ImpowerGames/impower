@@ -29,8 +29,9 @@ import {
   type PicturePlace,
   type PictureRun,
   type PredictedBeat,
+  type Scope,
 } from "../utils/pictureRuns";
-import { beatIndexIn, beatOf, pastFirstLine, predictedBeats } from "../utils/predictedBeats";
+import { beatIndexIn, beatOf, lineScope, pastFirstLine, predictedBeats, scenesAhead } from "../utils/predictedBeats";
 
 const MAX_PREDICTED_FLOWS = 16;
 
@@ -110,6 +111,18 @@ export class SceneAssetPredictor {
     return beatIndexIn(beats, this._port.locator, address);
   }
 
+  showsLine(instructions: Instructions): boolean {
+    return showsText(beatOf(instructions));
+  }
+
+  showsNext(flow: string, address: ProgramAddress | null | undefined): boolean {
+    const beats = ownEntry(this._port.program.sceneAssets, flow)?.beats ?? [];
+    return (
+      beats[this.beatIndexFor(flow, address)] !== undefined ||
+      this._port.queuedBeats().map(beatOf).some(showsText)
+    );
+  }
+
   predictFrom(
     flow: string,
     address: ProgramAddress | null | undefined,
@@ -118,12 +131,21 @@ export class SceneAssetPredictor {
     entering = false,
   ): PrefetchBatch[] {
     const queued = this._port.queuedBeats().map(beatOf);
+    const at = this.beatIndexFor(flow, address);
+    const beats = ownEntry(this._port.program.sceneAssets, flow)?.beats ?? [];
+    const read = entering ? pastFirstLine(queued) : queued;
+    const here = beats[at];
+    const isRead = here !== undefined && here.address !== address && showsText(here) && queued.some(showsText);
+    const from = inclusive && !isRead ? at : at + 1;
+    const showing = entering && here !== undefined && !queued.some(showsText) && !(from > at && showsText(here));
     const { next, scene, successors } = predictedBeats(
       this._port.program.sceneAssets,
       flow,
-      this.beatIndexFor(flow, address) + (inclusive ? 0 : 1),
+      from,
       this._resolver.config.predict_distance,
-      entering ? pastFirstLine(queued) : queued,
+      read,
+      lineScope(beats, at, this._port.locator, address),
+      showing,
     );
     const priorities = [1, 2, 3] as const;
     return itemsByLine([next, scene, successors], (beats) =>
@@ -179,26 +201,6 @@ export class SceneAssetPredictor {
     return pictures.sort((a, b) => a.distance - b.distance);
   }
 
-  protected executingBeatScope(
-    here: SceneBeat | undefined,
-    address: ProgramAddress | null | undefined,
-  ): readonly (readonly [number, number])[] | undefined {
-    if (!here || address == null) {
-      return undefined;
-    }
-    const line = this._port.locator.locationOf(address);
-    const beatLine = this._port.locator.locationOf(here.address);
-    if (
-      line &&
-      beatLine &&
-      line.uri === beatLine.uri &&
-      line.startLine === beatLine.startLine
-    ) {
-      return here.scope ?? [];
-    }
-    return undefined;
-  }
-
   predictRuns(
     flow: string,
     beats: readonly SceneBeat[],
@@ -208,7 +210,7 @@ export class SceneAssetPredictor {
     fallback: string | undefined,
   ): PictureRun[] {
     const at = beatIndexIn(beats, this._port.locator, address);
-    const scope = this.executingBeatScope(beats[at], address);
+    const scope = lineScope(beats, at, this._port.locator, address);
     const path = beats[at]?.scope ?? [];
     const ahead: PredictedBeat[] = [];
     let counted = 0;
@@ -235,7 +237,7 @@ export class SceneAssetPredictor {
     }
     const routes =
       distance !== 0 && counted < reach
-        ? this.loadedSuccessorRoutes(flow, reach - counted, counted + 1, counted === 0)
+        ? this.loadedSuccessorRoutes(flow, reach - counted, counted + 1, counted === 0, scope)
         : [];
     if (routes.length === 0) {
       return pictureRuns(ahead, this._port, fallback);
@@ -323,6 +325,7 @@ export class SceneAssetPredictor {
     remaining: number,
     offset: number,
     follows = false,
+    scope?: Scope,
   ): PredictedBeat[][] {
     const sceneAssets = this._port.program.sceneAssets;
     const entry = ownEntry(sceneAssets, flow);
@@ -339,9 +342,12 @@ export class SceneAssetPredictor {
       left: number,
       start: number,
       follows: boolean,
+      from?: Scope,
     ) => {
       let continued = false;
-      for (const next of new Set([...scene.loads, ...scene.successors])) {
+      const ways = new Set(scenesAhead(scene, from));
+      const followers = [...ways].filter((name) => scene.successors.includes(name));
+      for (const next of ways) {
         const nextEntry = ownEntry(sceneAssets, next);
         if (
           passed.has(next) ||
@@ -355,7 +361,7 @@ export class SceneAssetPredictor {
         }
         flowsVisited++;
         continued = true;
-        const only = follows && new Set(scene.successors).size === 1 && scene.successors[0] === next;
+        const only = follows && followers.length === 1 && followers[0] === next;
         const slice = this.collectSceneSuccessorSlice(
           nextEntry,
           left,
@@ -381,7 +387,7 @@ export class SceneAssetPredictor {
         routes.push(route);
       }
     };
-    walk(entry, [], new Set([flow]), remaining, offset, follows);
+    walk(entry, [], new Set([flow]), remaining, offset, follows, scope);
     return routes;
   }
 
