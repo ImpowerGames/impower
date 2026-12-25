@@ -26,6 +26,7 @@ struct SettledTypes {
 
 std::string withoutSeparateNames(std::string text);
 GlobalReads findGlobalReads(const Luau::SourceModule& source, Luau::NotNull<Luau::InternalErrorReporter> reporter);
+std::vector<GlobalRead> findStoredReads(const Luau::SourceModule& source);
 bool holdsUnreducedOperator(const Luau::Module& module, const std::vector<GlobalRead>& reads);
 SettledTypes settledTypes(const Luau::Module& module, const std::vector<GlobalRead>& reads, Luau::NotNull<Luau::BuiltinTypes> builtins);
 Luau::ModulePtr keepAlive(Luau::ModulePtr module, std::shared_ptr<Luau::TypeArena> arena);

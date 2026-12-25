@@ -1,4 +1,5 @@
 import { closeMatch, closeMatches } from "../../diagnostics/messageFormatting";
+import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
@@ -255,6 +256,11 @@ export const TYPE_SHAPES: DerivedTable<string, string | undefined> = {
   name: "definitionTypeShapes",
   compute: (type, read) => {
     const lines = ["O"];
+    const made = chainOf(read, true, type, KIND_DEFAULTS);
+    if (knownAt(made, type, []).described) {
+      lines.push("D");
+      writeShape(lines, made, type, []);
+    }
     for (const name of read.names(type)) {
       if (name.startsWith("$") || UNWRITABLE.test(name)) continue;
       const layers = readableLayers(read, type, name);

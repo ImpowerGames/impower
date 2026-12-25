@@ -468,6 +468,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     prelude,
     flows: units,
     definitions: [...readDefinitionUnits(holders, tree, documentText, index, options, cache), ...typedFlows],
+    flowRanges: flows.map(({ header, end }) => ({ from: header.from, to: end?.to ?? documentText.length })),
   };
 }
 

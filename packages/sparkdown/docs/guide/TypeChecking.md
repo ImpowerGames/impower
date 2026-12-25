@@ -120,6 +120,23 @@ end
 
 Misspell the name you write, `character.hero.moood = "happy"`, and the editor says "Cannot add property `moood` to character `hero`. Did you mean `mood`?". Misspell the one you read, `{character.hero.nmae}`, and it says "Key `nmae` not found in table `hero`. Did you mean `name`?". Both have a quick fix that corrects the name. A property is known when the definition, its parent or its type has it, so add a new one with `declare`. A level that holds `...` takes any name.
 
+A local that holds a definition is checked in the same way, and so is one that holds what `new` makes:
+
+```sparkdown
+define item {
+  sharpness = 1
+  uses = 3
+}
+
+scene start
+  & local sword = new item()
+  & sword.uses -= 1
+  Your sword has {sword.uses} uses left.
+end
+```
+
+Write `sword.weight = 2` there, and the editor says "Cannot add property `weight` to item". What `new` makes has the properties its `define` lists, so list a property there even when only `init` gives it a value. After `sword = somethingElse`, the local is checked by what it holds now. A `store` is not checked, since any scene can put another value in it.
+
 ## What is not checked
 
 - A scene or a `define` is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. Of a `define`, only the names of its properties are checked, not their values.

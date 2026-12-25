@@ -59,6 +59,7 @@ export interface LuauAstUnits {
   prelude: LuauAstUnit;
   flows: LuauAstUnit[];
   definitions: LuauAstUnit[];
+  flowRanges: readonly { from: number; to: number }[];
 }
 
 export interface LuauTrivia {
