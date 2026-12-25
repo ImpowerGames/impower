@@ -17,7 +17,6 @@ import {
   ApplyDefinitionEdit,
   AuditionDefinition,
   type AuditionDefinitionParams,
-  ChangePreviewAudioPreference,
   ConfigureDefinitionPreview,
   EditDefinitionInPreview,
   ShowingDefinitionInspector,
@@ -26,6 +25,10 @@ import {
   type DefinitionPreviewPoint,
   type TypedDefinitionPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import {
+  ChangePreviewSetting,
+  OpenPreviewSettings,
+} from "@impower/spark-editor-protocol/src/protocols/preview/PreviewSettingsMessages";
 import { DeleteSavesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/DeleteSavesMessage";
 import {
   DidChangeRouteTogglesMessage,
@@ -65,10 +68,16 @@ import { startingDisplayModeRequest } from "../utils/previewStartingMode";
 import { simulatedColorSchemeRequest } from "../utils/previewColorScheme";
 import {
   autoPlayBeatsRequest,
-  PLAY_AUDIO_SETTING,
+  FOLLOWS_CURSOR_SETTING,
   playAudioRequest,
   playBeatRequest,
 } from "../utils/previewBeatPlayback";
+import {
+  changePreviewSetting,
+  openPreviewSettings,
+  PLAY_INSPECTOR_AUDIO_SETTING,
+  previewSettingsNotification,
+} from "../utils/previewSettings";
 import { isSystemMotionReport } from "../utils/gamePreviewWebview";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import { isConsoleMessage } from "@impower/spark-debug-adapter/src/utils/isConsoleMessage";
@@ -236,8 +245,8 @@ export class SparkdownPreviewGamePanelManager {
     const visible = panel.visible;
     panel.webview.postMessage(ConfigureDefinitionPreview.notification({
       visible,
-      followsCursor: game.get<boolean>("previewSynchronizedWithCursor") !== false,
-      playInspectorAudio: game.get<boolean>("previewPlayInspectorAudio") !== false,
+      followsCursor: game.get<boolean>(FOLLOWS_CURSOR_SETTING) !== false,
+      playInspectorAudio: game.get<boolean>(PLAY_INSPECTOR_AUDIO_SETTING) !== false,
       ...(caret ? { caret } : {}),
     }));
     if (visible && this._connected && !this._gameRunning) {
@@ -326,6 +335,9 @@ export class SparkdownPreviewGamePanelManager {
       this._beatPlaybackSent.autoPlayBeats = request.params.enabled;
       this._panel?.webview.postMessage(request);
     }
+    this._panel?.webview.postMessage(
+      previewSettingsNotification(this._systemReducesMotion),
+    );
   }
 
   protected sendBeatPlayback() {
@@ -432,15 +444,12 @@ export class SparkdownPreviewGamePanelManager {
         await this.answerRequest(ApplyDefinitionEdit, message.id, () => this.applyDefinitionEdit(message.params));
         return;
       }
-      if (ChangePreviewAudioPreference.isNotification(message)) {
-        const { source, enabled } = message.params;
-        const key = source === "beat" ? PLAY_AUDIO_SETTING : "previewPlayInspectorAudio";
-        const config = vscode.workspace.getConfiguration("sparkdown.game");
-        const setting = config.inspect<boolean>(key);
-        const scope = setting?.workspaceValue === undefined
-          ? vscode.ConfigurationTarget.Global
-          : vscode.ConfigurationTarget.Workspace;
-        await config.update(key, enabled, scope);
+      if (ChangePreviewSetting.isNotification(message)) {
+        await changePreviewSetting(message.params);
+        return;
+      }
+      if (OpenPreviewSettings.isNotification(message)) {
+        await openPreviewSettings();
         return;
       }
       if (ShowingDefinitionInspector.isNotification(message)) {
@@ -835,7 +844,7 @@ export class SparkdownPreviewGamePanelManager {
     this._lastSourceCaret = sourceCaret(document, editor.selection);
     if (this._connected && this._panel?.visible && !this._gameRunning &&
         vscode.workspace.getConfiguration("sparkdown.game", document.uri)
-          .get<boolean>("previewSynchronizedWithCursor") !== false) {
+          .get<boolean>(FOLLOWS_CURSOR_SETTING) !== false) {
       await this.notifySelectedEditor(document, editor.selection, true, editor);
     }
   }

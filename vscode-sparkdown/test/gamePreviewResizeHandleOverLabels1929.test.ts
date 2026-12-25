@@ -28,7 +28,7 @@ const bar = (left: string, right: string) => `
       <div id="resize-handle"></div>
       <div id="left-items">
         <div id="location-items">
-          <div id="launch-info"><span id="launch-state-icon" data-state="play"></span><span id="launch-label">${left}</span></div>
+          <div id="launch-info"><span id="launch-label">${left}</span></div>
           <div id="execution-info"><span id="connection-label">→</span><span id="executed-label">${left}</span></div>
         </div>
       </div>

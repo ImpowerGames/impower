@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
-  updates: [] as [string, unknown, unknown][],
+  workspaceSettings: {} as Record<string, unknown>,
   commands: new Map<string, () => unknown>(),
 }));
 
@@ -11,14 +11,20 @@ vi.mock("vscode", async () => {
   const { fakeVscode } = await import("./fakeVscode");
   const vscode = fakeVscode();
   const section = (name: string) => {
-    const read = (key: string) => state.settings[`${name}.${key}`];
+    const read = (key: string) =>
+      state.workspaceSettings[`${name}.${key}`] ??
+      state.settings[`${name}.${key}`];
     return new Proxy(
       {
         get: read,
         update: async (key: string, value: unknown, target: unknown) => {
-          state.updates.push([`${name}.${key}`, value, target]);
-          state.settings[`${name}.${key}`] = value;
+          (target === 2 ? state.workspaceSettings : state.settings)[
+            `${name}.${key}`
+          ] = value;
         },
+        inspect: (key: string) => ({
+          workspaceValue: state.workspaceSettings[`${name}.${key}`],
+        }),
         toJSON: () => ({}),
       },
       {
@@ -70,6 +76,10 @@ vi.mock("../src/utils/getWorkspaceFiles", () => ({
 vi.mock("../src/utils/getWorkspaceFileWatchers", () => ({
   getWorkspaceFileWatchers: () => [],
 }));
+
+beforeAll(async () => {
+  await import("../src/utils/activatePreviewGamePanel");
+}, 300_000);
 
 const memento = () => {
   const values = new Map<string, unknown>();
@@ -135,7 +145,7 @@ const SETTING = "sparkdown.game.previewStartingMode";
 describe("the Game Preview's starting display mode", () => {
   beforeEach(() => {
     state.settings = {};
-    state.updates = [];
+    state.workspaceSettings = {};
   });
 
   it("sends the chosen mode when the preview opens", async () => {
@@ -175,16 +185,21 @@ describe("the Game Preview's starting display mode", () => {
     expect(preview.modes()).toEqual(["textstream", "textbox"]);
   });
 
-  it("saves each title-bar choice as a user setting", async () => {
+  it("saves each command's mode where the setting in effect is", async () => {
     const { activatePreviewGamePanel } =
       await import("../src/utils/activatePreviewGamePanel");
     await activatePreviewGamePanel({ subscriptions: [] } as any);
     await state.commands.get("sparkdown.game.playAsInteractiveFiction")!();
+    expect(state.settings[SETTING]).toBe("interactiveFiction");
     await state.commands.get("sparkdown.game.playAsVisualNovel")!();
-    expect(state.updates).toEqual([
-      [SETTING, "interactiveFiction", 1],
-      [SETTING, "visualNovel", 1],
-    ]);
+    expect(state.settings[SETTING]).toBe("visualNovel");
+    expect(state.workspaceSettings).toEqual({});
+    state.workspaceSettings[SETTING] = "visualNovel";
+    await state.commands.get("sparkdown.game.playAsInteractiveFiction")!();
+    expect(state.workspaceSettings[SETTING]).toBe("interactiveFiction");
+    await state.commands.get("sparkdown.game.playAsVisualNovel")!();
+    expect(state.workspaceSettings[SETTING]).toBe("visualNovel");
+    expect(state.settings[SETTING]).toBe("visualNovel");
   });
 });
 
@@ -203,17 +218,13 @@ describe("the Game Preview's starting mode contributions", () => {
     });
   });
 
-  it("offers the other mode in the panel's title-bar menu", () => {
-    const panel = "activeWebviewPanelId == 'sparkdown-preview-game'";
-    const menu = Object.fromEntries(
-      manifest.contributes.menus["editor/title"]
-        .filter((item: { when?: string }) => item.when?.startsWith(panel))
-        .map((m: { command: string; when: string }) => [m.command, m.when]),
-    );
-    expect(menu).toEqual({
-      "sparkdown.game.playAsVisualNovel": `${panel} && config.${SETTING} == interactiveFiction`,
-      "sparkdown.game.playAsInteractiveFiction": `${panel} && config.${SETTING} != interactiveFiction`,
-    });
+  it("offers both modes in the Command Palette and neither in a title bar", () => {
+    const placed = Object.values(
+      manifest.contributes.menus as Record<string, { command?: string }[]>,
+    )
+      .flat()
+      .filter((item) => item.command?.startsWith("sparkdown.game.playAs"));
+    expect(placed).toEqual([]);
     const titles = Object.fromEntries(
       manifest.contributes.commands.map(
         (c: { command: string; title: string }) => [c.command, c.title],
