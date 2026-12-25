@@ -9,6 +9,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { VariablePointerExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/VariablePointerExpression";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
+import { recordFunctionReads } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ErrorType } from "../../types/Error";
@@ -79,6 +80,7 @@ import {
   openFunctionBody,
 } from "../memo/statementShape";
 import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
+import { functionBodyReads } from "./functionBodyReads";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
@@ -646,12 +648,13 @@ export function lowerFunctionBody(
   close: (flow: ParsedObject) => void;
 } {
   const content = getFunctionBodyContent(node);
+  const parameters = [...(func.self ? [func.self] : []), ...func.args];
   const {
     result: { shape, body },
     hoisted,
     nested,
   } = inFunctionScopes(
-    [...(func.self ? [func.self] : []), ...func.args],
+    parameters,
     parameterNames(func),
     func.body,
     ctx,
@@ -666,7 +669,10 @@ export function lowerFunctionBody(
     hoisted,
     body,
     nested,
-    close: (flow) => closeFunctionBody(ctx, shape, flow, node, hoisted),
+    close: (flow) => {
+      closeFunctionBody(ctx, shape, flow, node, hoisted);
+      recordFunctionReads(flow, functionBodyReads(node, func.body, { parameters }));
+    },
   };
 }
 
