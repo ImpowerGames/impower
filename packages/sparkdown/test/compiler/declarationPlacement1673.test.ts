@@ -109,8 +109,8 @@ describe("a local outside a flow", () => {
 
   it.each([
     ["before a local", "x = 1 local a = 1", ["x = 1 local a = 1"], "local a = 1"],
-    ["after a local", "local a = 1; x = 2", ["; x = 2"], "local a = 1"],
-    ["after a local function", "local function f() return 1 end; x = 2", ["; x = 2"], "local function f() return 1 end"],
+    ["after a local", "local a = 1; x = 2", ["x = 2"], "local a = 1"],
+    ["after a local function", "local function f() return 1 end; x = 2", ["x = 2"], "local function f() return 1 end"],
     ["on a line of its own", "local a = 1", [], "local a = 1"],
   ])("a top-level statement %s on its line keeps its own report (I-3392)", (_, line, outside, local) => {
     const found = diagnose(lines(line, "", "scene start", "  Hi.", "end"));

@@ -1,9 +1,10 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { containsUnreadToken, isExplicitRuleName, luauNameAtStart, UNREAD_TOKENS } from "../../syntax/ruleNames";
+import { containsUnreadToken, isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR, UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   continuesPastLine,
   enclosingUnclosedIslandEnd,
+  isMarkedStatement,
   isStoryHeaderOnlyLoop,
   isStoryStatementIsland,
   lastLineEnd,
@@ -20,6 +21,7 @@ import {
   LUAU_SCOPE_MODIFIERS,
   NEUTRAL,
   SPARKDOWN_ONLY,
+  STORY_ALTERNATORS,
 } from "./LuauUnitNodes";
 import {
   byteString,
@@ -54,6 +56,12 @@ import {
   type Token,
   type TokenKind,
 } from "./luauReadTypes";
+
+function followsAlternator(separator: SyntaxNodeLike): boolean {
+  let before = separator.prevSibling;
+  while (before && NEUTRAL.test(before.name)) before = before.prevSibling;
+  return before !== null && STORY_ALTERNATORS.has(before.name);
+}
 
 export class LuauTokenizer {
   readonly tokens: Token[] = [];
@@ -329,7 +337,8 @@ export class LuauTokenizer {
       this.push("mark", from, to);
       return true;
     }
-    if (name === "LuauSparkdownExplicitStatement") {
+    if (name === STATEMENT_SEPARATOR && followsAlternator(node)) return true;
+    if (isMarkedStatement(node)) {
       this.readExplicitStatement(node);
       return true;
     }

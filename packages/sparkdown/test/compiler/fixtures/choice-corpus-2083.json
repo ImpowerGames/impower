@@ -8468,13 +8468,12 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
-    "1@4:12-4:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '>'\"}",
-    "1@4:13-4:15 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '->'\"}",
+    "1@4:11-4:13 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '->'\"}",
     "1@4:5-7:0 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:7-4:8 {\"kind\":\"markdown\",\"value\":\"Expected identifier when parsing expression, got '*'\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}"
    ],
-   "scopes": "b3595368"
+   "scopes": "c1c496e7"
   },
   {
    "id": "plain-choice-511",

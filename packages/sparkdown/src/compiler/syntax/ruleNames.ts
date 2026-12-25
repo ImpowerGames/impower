@@ -228,6 +228,8 @@ export function isUnreadTokenAt(anyNode: SyntaxNode, offset: number): boolean {
   return UNREAD_TOKENS.has(root.resolveInner(offset, 1).name);
 }
 
+export const STATEMENT_SEPARATOR = "LuauSparkdownStatementSeparator";
+
 export const containsUnreadToken = (node: SyntaxNodeLike): boolean =>
   findFrom(node, (inner) => UNREAD_TOKENS.has(inner.name)) !== null;
 
