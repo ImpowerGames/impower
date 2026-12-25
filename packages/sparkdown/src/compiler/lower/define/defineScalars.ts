@@ -34,6 +34,7 @@ import {
   QuoteStyle,
   UnaryOp,
 } from "../../typecheck/luau/Ast";
+import { UNSEPARATED_ELEMENTS } from "../../typecheck/bridge/readLuauExpressions";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { isSyntaxTrivia as isTrivia, lastSignificantLeaf } from "../../syntax/luauTreeHelpers";
 import type { SparkdownNodeName } from "../../types/documentTypes";
@@ -470,6 +471,18 @@ export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
     severity: ErrorType.Error,
     source: makeSource(at.from, at.to, ctx),
   });
+}
+
+export function isReportedUnseparated(from: number, ctx: LowerContext): boolean {
+  const line = ctx.lineNumber(from) + 1;
+  const character = ctx.characterNumber(from) + 1;
+  return !!ctx.diagnostics?.some(
+    ({ message, source }) =>
+      (message === UNSEPARATED_FIELDS || message === UNSEPARATED_ELEMENTS) &&
+      source?.startLineNumber === line &&
+      source.startCharacterNumber <= character &&
+      (source.endLineNumber > line || source.endCharacterNumber > character),
+  );
 }
 
 const endsAtType = (field: SyntaxNodeLike): boolean =>

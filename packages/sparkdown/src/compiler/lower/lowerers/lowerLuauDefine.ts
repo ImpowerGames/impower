@@ -426,19 +426,24 @@ function structDefinition(
   return definition;
 }
 
+export function lowerDefineMembers(define: SyntaxNode, ctx: LowerContext) {
+  const structureErrors = validateDefineStructure(define, ctx);
+  ctx.diagnostics?.push(...structureErrors);
+  reportStoryTextDirectives(define, ctx);
+  const header = defineHeader(define);
+  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  const body = defineBody(define);
+  const members = placingValues(ctx, true, () =>
+    collectDefineMembers(define, body, nameNode !== null, ctx, structureErrors),
+  );
+  return { ...members, nameNode, body };
+}
+
 export function lowerLuauDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const structureErrors = validateDefineStructure(nodeRef.node, ctx);
-  ctx.diagnostics?.push(...structureErrors);
-  reportStoryTextDirectives(nodeRef.node, ctx);
-  const header = defineHeader(nodeRef.node);
-  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
-  const body = defineBody(nodeRef.node);
-  const { properties, methodNodes } = placingValues(ctx, true, () =>
-    collectDefineMembers(nodeRef.node, body, nameNode !== null, ctx, structureErrors),
-  );
+  const { properties, methodNodes, nameNode, body } = lowerDefineMembers(nodeRef.node, ctx);
   if (!nameNode) return {};
   reportRepeatedKeys(properties, ctx);
   validateWholeKindDefine(nodeRef.node, nameNode, [...properties, ...methodNodes], ctx);

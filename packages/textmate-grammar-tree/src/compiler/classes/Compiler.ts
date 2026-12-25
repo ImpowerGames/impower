@@ -336,6 +336,10 @@ export class Compiler {
     return true;
   }
 
+  get holdsSnapshot(): boolean {
+    return this._journal?.kind === "snapshot";
+  }
+
   beginParseJournal(): CompilerJournal | undefined {
     if (this._journal?.kind === "snapshot") {
       return undefined;

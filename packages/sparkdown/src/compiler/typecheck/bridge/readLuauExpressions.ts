@@ -71,6 +71,8 @@ import {
   parseVariadicArgumentTypePack,
 } from "./readLuauTypes";
 
+export const UNSEPARATED_ELEMENTS = "Expected ',' after table constructor element";
+
 export function parseLoneExpression(p: LuauParserState): AstExpr {
   const expr = parseExpr(p);
   if (p.current().kind !== "eof") p.report(p.rejected().location, `Expected the end of the expression, got ${describe(p.current())}`);
@@ -594,7 +596,7 @@ function parseTableConstructor(p: LuauParserState): AstExpr {
     passStrayClosers(p, () => p.expectMatchAndConsumeFail("}", matchBrace));
     if (p.is(",") || p.is(";")) p.next();
     else if ((p.is("[") || p.isName()) && p.current().location.begin.line > p.previousLocation().end.line && p.current().location.begin.column === itemStart.column) {
-      p.report(p.current().location, "Expected ',' after table constructor element");
+      p.report(p.current().location, UNSEPARATED_ELEMENTS);
     } else if (!p.is("}")) break;
   }
   let end = p.current().location;
