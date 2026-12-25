@@ -73,7 +73,13 @@ export interface AnalysisCheckResult extends AnalysisOutcome {
   documents: AnalysisHandle[];
   checkedModules: number;
 }
-export interface AnalysisUnitDiagnostics { name: string; version: number; diagnostics: AnalysisDiagnostic[]; undeclared: AnalysisUndeclaredProperty[] }
+export interface AnalysisUnitDiagnostics {
+  name: string;
+  version: number;
+  diagnostics: AnalysisDiagnostic[];
+  undeclared: AnalysisUndeclaredProperty[];
+  unchecked?: { failure?: string };
+}
 export interface AnalysisUnitsResult extends AnalysisOutcome {
   units: AnalysisUnitDiagnostics[];
   checkedUnits: number;

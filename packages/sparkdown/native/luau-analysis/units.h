@@ -12,6 +12,11 @@ namespace SparkdownAnalysis {
 
 bool namesUnfinishedType(const std::string& text);
 
+struct UnitCounts {
+    std::size_t checked = 0;
+    std::size_t skipped = 0;
+};
+
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
     DefinitionReading reading;
@@ -30,6 +35,9 @@ struct Unit {
     std::shared_ptr<UnitExports> exports;
     Luau::ModulePtr exported;
     bool stale = true;
+    std::optional<std::string> failure;
+
+    void forgetCheck();
 };
 
 class Units {
@@ -43,7 +51,7 @@ public:
     void setDefinitionShape(const std::string& type, const std::string& shape);
     void forgetChecks();
 
-    std::size_t check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
+    UnitCounts check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
     const Unit& checked(const std::string& name) const;
     std::size_t size() const { return units.size(); }
 

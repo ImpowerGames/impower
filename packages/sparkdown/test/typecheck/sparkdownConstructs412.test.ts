@@ -211,6 +211,17 @@ describe("an expression in a display line is checked like any other (I-412)", { 
   });
 });
 
+describe("a value the checker cannot finish (I-412)", { timeout: LIMIT }, () => {
+  test("costs only its definition's values, which say so", async () => {
+    const deep = "{ a = ".repeat(150) + "1" + " }".repeat(150);
+    const text = lines("define bag {", "  held = nil :: any", "  size = 1", "}", "define bag.deep {", `  size = ${deep}`, "}", "define bag.wrong {", '  size = "x"', "}") + SCENE;
+    const found = await reports(text);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toContain("The values in this definition could not be checked, because the type checker failed");
+    expect(found[1]).toEqual(wrong('"x"', "number", "string"));
+  });
+});
+
 describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
   test.each<[string, string, string[]]>([
     ["a value of the wrong type", lines("define item.a {", '  sharpness = "x"', "}") + SCENE, ['"x"']],

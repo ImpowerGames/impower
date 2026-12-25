@@ -7,6 +7,7 @@ import { definitionAnnotationsIn } from "../../lint/definitionAnnotationTypes";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import { readDefinitionValues } from "../../lint/definitionValues";
 import { scriptLints } from "../../lint/scriptLints";
+import { unassignedFieldKeys } from "../../lower/define/unassignedFieldKeys";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
 import type { AnalysisDocumentInput, AnalyzedDocument } from "../../typecheck/bridge/SparkdownAnalysis";
@@ -69,7 +70,7 @@ function assignedGlobals(host: TypeCheckHost, scripts: readonly string[]): strin
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
     if (!doc || !tree) return [];
-    return scriptLints(uri, doc, tree, undefined, host.documents.luauCacheFor(uri)).names.globals.map(({ name }) => name);
+    return scriptLints(uri, doc, tree, unassignedFieldKeys, undefined, host.documents.luauCacheFor(uri)).names.globals.map(({ name }) => name);
   });
 }
 
@@ -168,7 +169,7 @@ function documentInput(
   const text = doc.read(0, doc.length);
   const mode = knownMode(setting?.value) ?? projectMode;
   const cache = host.documents.luauCacheFor(scriptUri);
-  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, cache);
+  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, unassignedFieldKeys, cache);
   return {
     uri: scriptUri,
     version: doc.version,

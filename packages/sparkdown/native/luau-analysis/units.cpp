@@ -116,6 +116,22 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
     if (where || replaces) errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
 }
 
+template<class Work>
+void confineFailure(Unit& unit, Work work) {
+    try {
+        unit.failure.reset();
+        work();
+    } catch (const TimeLimitError&) {
+        throw;
+    } catch (const UserCancelError&) {
+        throw;
+    } catch (const InternalCompilerError& error) {
+        unit.forgetCheck();
+        unit.failure = error.message;
+        unit.stale = false;
+    }
+}
+
 bool intersects(const std::set<std::string>& left, const std::set<std::string>& right) {
     const auto& fewer = left.size() < right.size() ? left : right;
     const auto& more = left.size() < right.size() ? right : left;
@@ -131,6 +147,17 @@ bool namesUnfinishedType(const std::string& text) {
             if (end != std::string::npos && end > at + marker.size() && text[end] == '*') return true;
         }
     return false;
+}
+
+void Unit::forgetCheck() {
+    module = nullptr;
+    undeclared.clear();
+    held.clear();
+    environment = nullptr;
+    exports = nullptr;
+    exported = nullptr;
+    failure.reset();
+    stale = true;
 }
 
 void Units::setSource(const std::string& name, UnitAst ast) {
@@ -188,14 +215,7 @@ void Units::markStale(const std::set<std::string>& names) {
 void Units::forgetChecks() {
     definitions.forgetTypes();
     annotations.clear();
-    for (auto& [name, unit] : units) {
-        unit.module = nullptr;
-        unit.environment = nullptr;
-        unit.exports = nullptr;
-        unit.exported = nullptr;
-        unit.held.clear();
-        unit.stale = true;
-    }
+    for (auto& [name, unit] : units) unit.forgetCheck();
     programScope = nullptr;
 }
 
@@ -346,38 +366,51 @@ void Units::refreshAnnotations(Frontend& frontend, const std::string& document, 
     markStale(definitions.setAnnotations(document, std::move(next)));
 }
 
-std::size_t Units::check(Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report) {
+UnitCounts Units::check(Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report) {
     prepareProgramScope(frontend, types);
-    std::size_t count = 0;
+    std::set<std::string> fresh;
     for (auto& [name, unit] : units) {
         if (!unit.stale || !unit.holdsAnnotations || !unit.prelude.empty()) continue;
-        checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Unannotated);
-        refreshAnnotations(frontend, unit.source->name, unit);
-        if (definitions.holdAnnotations(unit.mentions)) {
-            unit.stale = true;
-            continue;
-        }
-        report(name, unit);
-        ++count;
+        confineFailure(unit, [&] {
+            checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Unannotated);
+            refreshAnnotations(frontend, unit.source->name, unit);
+        });
+        if (unit.failure) forgetAnnotations(unit.source->name);
+        unit.stale = !unit.failure && definitions.holdAnnotations(unit.mentions);
+        if (!unit.stale) fresh.insert(name);
     }
-    auto run = [&](const std::string& name, Unit& unit) {
-        checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Written);
-        report(name, unit);
-        ++count;
-    };
     std::set<std::string> preludes;
-    for (auto& [name, unit] : units) {
+    for (const auto& [name, unit] : units)
         if (!unit.prelude.empty()) preludes.insert(unit.prelude);
-        else if (unit.stale) run(name, unit);
-    }
     for (const auto& name : preludes) {
         auto found = units.find(name);
         if (found == units.end() || !found->second.prelude.empty()) throw std::runtime_error("Missing prelude unit: " + name);
-        refreshExports(frontend, name, found->second);
     }
+    UnitCounts counts;
+    auto settle = [&](const std::string& name, Unit& unit) {
+        bool changed = unit.stale || fresh.count(name);
+        if (unit.stale) confineFailure(unit, [&] { checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Written); });
+        if (!unit.failure && preludes.count(name)) {
+            confineFailure(unit, [&] { refreshExports(frontend, name, unit); });
+            changed = changed || unit.failure;
+        }
+        if (!changed) return;
+        report(name, unit);
+        ++counts.checked;
+    };
     for (auto& [name, unit] : units)
-        if (!unit.prelude.empty() && unit.stale) run(name, unit);
-    return count;
+        if (unit.prelude.empty()) settle(name, unit);
+    for (auto& [name, unit] : units) {
+        if (unit.prelude.empty()) continue;
+        if (units.at(unit.prelude).failure) {
+            unit.forgetCheck();
+            report(name, unit);
+            ++counts.skipped;
+        } else {
+            settle(name, unit);
+        }
+    }
+    return counts;
 }
 
 }
