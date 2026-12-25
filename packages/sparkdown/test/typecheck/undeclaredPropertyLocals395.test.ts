@@ -219,7 +219,7 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
   const scene = (...body: string[]) => check(DEFINITIONS + lines("scene start", ...body.map((line) => `  ${line}`), "end"));
 
   test("is checked on the name alone, on its own line", async () => {
-    const text = DEFINITIONS + lines("scene start", "  & local sword = new item()", "  The story goes on.", "", "  Your sword: {sword.sharpnes}, {sword.uses}.", "end");
+    const text = DEFINITIONS + lines("scene start", "  & local sword = new item()", "  The story goes on.", "", "  Your sword, {sword.sharpnes}, {sword.uses}.", "end");
     const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
     const line = text.split("\n").findIndex((written) => written.includes("Your sword"));
     expect(undeclaredIn(program).map(({ range }) => range)).toEqual([{ start: { line, character: 21 }, end: { line, character: 29 } }]);
@@ -233,8 +233,12 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
         "It is {h.moood}, {h.mood}.",
         "HERO: It is {sword.runne}.",
         "{tostring(sword.sharpnes)} {sword:swng()} {sword.grip.lenght}",
-        "* Buy for {sword.prise}",
-        "  Bought.",
+        "choose",
+        "  * Buy for {sword.prise}",
+        "    You have {sword.usess} uses.",
+        "then",
+        "  It is {sword.grips}.",
+        "end",
       ),
     ).toEqual([
       missing("moood", "hero", "`mood`"),
@@ -243,6 +247,8 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
       missing("swng", "sword", "`swing`"),
       missing("lenght", "sword", "`length`"),
       missing("prise", "sword"),
+      missing("usess", "sword", "`uses`"),
+      missing("grips", "sword", "`grip`"),
     ]);
   });
 
