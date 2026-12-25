@@ -433,7 +433,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.closeLayout("notice", [{ with: "fadeout", over: 0.5 }]);
       await ui.endCompose();
       await flushMicrotasks(30);
-      const [retiring] = [...ui._retiring];
+      const [retiring] = [...ui.timeline._retiring];
       expect(retiring).toBeDefined();
       timeline.currentTime = 1000;
       expect(ui.beginCompose()).toBe(true);
@@ -443,7 +443,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue notice");
-      ui.retire(retiring);
+      ui.timeline.retire(retiring);
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.querySelector(".notice")).toBeNull();
@@ -460,7 +460,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.closeLayout("notice", [{ with: "fadeout", over: 0.5 }]);
       await ui.endCompose();
       await flushMicrotasks(30);
-      const [retiring] = [...ui._retiring];
+      const [retiring] = [...ui.timeline._retiring];
       expect(retiring).toBeDefined();
       timeline.currentTime = 1000;
       expect(ui.beginCompose()).toBe(true);
@@ -470,7 +470,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
-      ui.retire(retiring);
+      ui.timeline.retire(retiring);
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.querySelector(".notice")).toBeNull();
@@ -491,9 +491,9 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
-      const [retiring] = [...ui._retiring];
+      const [retiring] = [...ui.timeline._retiring];
       expect(retiring?.name).toBe("banner");
-      ui.retire(retiring);
+      ui.timeline.retire(retiring);
       await flushMicrotasks(30);
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue notice");
       await commitHeldBeat(h, timeline);

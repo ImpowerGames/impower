@@ -1,0 +1,47 @@
+import type { Element } from "../classes/helpers/Element";
+import type { PresenceMotion } from "../classes/messages/PresenceElementsMessage";
+import type { StyleBend } from "../media/StyleImagePort";
+import type { Animation } from "../types/Animation";
+import type { HeldPresence } from "../utils/presenceRecords";
+import type { BeatWait } from "./Composition";
+
+export type ContentKind = "text" | "image";
+
+export type LeaveHide = (keepShown: boolean) => void;
+
+export interface Leave {
+  kind: ContentKind;
+  hide: LeaveHide;
+  moves: boolean;
+}
+
+export type RetirementHolder = "presence" | "beside";
+
+export interface Retirement {
+  name?: string;
+  held: Set<string>;
+  element: Element;
+  epoch: number;
+  root: Element | undefined;
+  pin?: string;
+  holders?: Set<RetirementHolder>;
+  swaps?: boolean;
+}
+
+export interface PictureExit {
+  elements: Element[];
+  epoch: number;
+}
+
+export interface PresenceRecord extends HeldPresence {
+  presence: PresenceMotion;
+  leave?: Leave;
+  retiring?: Retirement;
+  bend?: StyleBend<BeatWait>;
+  returns?: boolean;
+}
+
+export interface ElementEffect {
+  element: Element;
+  animations: Animation[];
+}
