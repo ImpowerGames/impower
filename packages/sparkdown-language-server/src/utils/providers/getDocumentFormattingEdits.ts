@@ -89,14 +89,14 @@ function shouldInsertSpaceBetween(
   return true;
 }
 
-const DISPLAY_BLOCK_NAMES = [
+const DISPLAY_BLOCK_NAMES: SparkdownNodeName[] = [
   "BlockTitle",
   "BlockHeading",
   "BlockTransitional",
   "BlockWrite",
   "BlockDialogue",
   "BlockAction",
-] as const;
+];
 
 const DISPLAY_BLOCKS = nodeNameSet(DISPLAY_BLOCK_NAMES);
 
