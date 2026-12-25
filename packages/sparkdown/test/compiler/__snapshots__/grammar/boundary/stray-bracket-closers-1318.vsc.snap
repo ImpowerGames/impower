@@ -54,10 +54,9 @@ text.source.sparkdown [0..299]
  │   ├─ punctuation.definition.template-expression.begin.sd [91..92]: "("
  │   ├─ variable.other.readwrite.luau [92..93]: "a"
  │   └─ punctuation.whitespace.extra.sd [93..94]: " "
- ├─ string.display.text.chunk.sd [94..100]
- │   ├─ markup.raw.punctuation.sd [94..95]: "]"
- │   ├─ markup.raw.space.sd [95..96]: " "
- │   └─ markup.raw.text.sd [96..100]: "then"
+ ├─ meta.embedded.line.luau [94..95]: "]"
+ ├─ punctuation.whitespace.optional.sd [95..96]: " "
+ ├─ keyword.control.then.luau [96..100]: "then"
  ├─ Newline [100..101]: "\n"
  ├─ punctuation.whitespace.optional.sd [101..105]: "    "
  ├─ string.display.text.chunk.sd [105..115]
@@ -75,10 +74,9 @@ text.source.sparkdown [0..299]
  │   ├─ punctuation.definition.template-expression.begin.sd [125..126]: "("
  │   ├─ variable.other.readwrite.luau [126..127]: "b"
  │   └─ punctuation.whitespace.extra.sd [127..128]: " "
- ├─ string.display.text.chunk.sd [128..134]
- │   ├─ markup.raw.punctuation.sd [128..129]: "]"
- │   ├─ markup.raw.space.sd [129..130]: " "
- │   └─ markup.raw.text.sd [130..134]: "then"
+ ├─ meta.embedded.line.luau [128..129]: "]"
+ ├─ punctuation.whitespace.optional.sd [129..130]: " "
+ ├─ keyword.control.then.luau [130..134]: "then"
  ├─ Newline [134..135]: "\n"
  ├─ punctuation.whitespace.optional.sd [135..139]: "    "
  ├─ string.display.text.chunk.sd [139..153]
@@ -99,10 +97,9 @@ text.source.sparkdown [0..299]
  │   ├─ punctuation.definition.template-expression.begin.sd [168..169]: "("
  │   ├─ variable.other.readwrite.luau [169..170]: "a"
  │   └─ punctuation.whitespace.required.sd [170..171]: " "
- ├─ string.display.text.chunk.sd [171..175]
- │   ├─ markup.raw.punctuation.sd [171..172]: "}"
- │   ├─ markup.raw.space.sd [172..173]: " "
- │   └─ markup.raw.text.sd [173..175]: "do"
+ ├─ meta.embedded.line.luau [171..172]: "}"
+ ├─ punctuation.whitespace.optional.sd [172..173]: " "
+ ├─ keyword.control.do.luau [173..175]: "do"
  ├─ Newline [175..176]: "\n"
  ├─ punctuation.whitespace.optional.sd [176..180]: "    "
  ├─ string.display.text.chunk.sd [180..192]
@@ -113,7 +110,7 @@ text.source.sparkdown [0..299]
  │   ├─ markup.raw.text.sd [187..191]: "loop"
  │   └─ markup.raw.punctuation.sd [191..192]: "."
  ├─ Newline [192..193]: "\n"
- ├─ punctuation.whitespace.sd [193..195]: "  "
+ ├─ punctuation.whitespace.optional.sd [193..195]: "  "
  ├─ keyword.control.end.luau [195..198]: "end"
  ├─ Newline [198..199]: "\n"
  ├─ punctuation.whitespace.optional.sd [199..201]: "  "
@@ -131,12 +128,11 @@ text.source.sparkdown [0..299]
  ├─ punctuation.whitespace.optional.sd [227..229]: "  "
  ├─ keyword.control.until.luau [229..234]: "until"
  ├─ punctuation.whitespace.optional.sd [234..235]: " "
- ├─ meta.embedded.line.luau [235..237]
+ ├─ meta.embedded.line.luau [235..238]
  │   ├─ punctuation.definition.template-expression.begin.sd [235..236]: "("
- │   └─ variable.other.readwrite.luau [236..237]: "x"
- ├─ punctuation.whitespace.optional.sd [237..238]: " "
- ├─ string.display.text.chunk.sd [238..239]
- │   └─ markup.raw.punctuation.sd [238..239]: "]"
+ │   ├─ variable.other.readwrite.luau [236..237]: "x"
+ │   └─ punctuation.whitespace.extra.sd [237..238]: " "
+ ├─ meta.embedded.line.luau [238..239]: "]"
  ├─ Newline [239..240]: "\n"
  ├─ punctuation.whitespace.optional.sd [240..242]: "  "
  ├─ string.display.text.chunk.sd [242..255]

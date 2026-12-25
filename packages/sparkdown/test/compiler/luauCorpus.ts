@@ -41,9 +41,6 @@ const INTEGER_REASON = "Luau accepts the literals; Sparkdown deliberately reject
 const CLASS_DIVERGENCE = "docs/runtime/DIVERGENCES.md#no-class-declarations";
 const CLASS_REASON = "`class` opens no declaration, so the `:` before the table type of a `public` field is left unread";
 const LOOP_HEADER_REASON = "a function value in a `for … in` header closes the loop at the function's `end`, since the loop's rule ends after any `end`";
-const STRAY_BRACKET_REASON = "a story block's condition with a stray bracket in an open parenthesis compiles with no error";
-const LOST_LOOP_REASON =
-  "a story `while` condition with a stray bracket in an open parenthesis reports no syntax error and ends the loop there, so the loop's `end` closes the scene";
 const UNREAD_CHARACTER_REASON = "a character Luau has no token for, after a returned name in a scene, gets no syntax error";
 
 export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
@@ -80,9 +77,6 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
     issue: 1647,
     reason: "a statement written directly after the closing brace of a type on its line is read into the type",
   },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:6", check: "syntax", issue: 4123, reason: STRAY_BRACKET_REASON },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:11", check: "syntax", issue: 4123, reason: LOST_LOOP_REASON },
-  { input: "sd/compiler/__snapshots__/grammar/boundary/stray-bracket-closers-1318.sd:14", check: "syntax", issue: 4123, reason: STRAY_BRACKET_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:2", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
   { input: "sd/compiler/__snapshots__/grammar/flow/explicit-return-name-then-non-ascii-1528.sd:5", check: "syntax", issue: 1648, reason: UNREAD_CHARACTER_REASON },
 ];
