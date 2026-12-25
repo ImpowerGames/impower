@@ -106,6 +106,15 @@ test.each(Object.entries(PLACES))("a store of another file is any value in %s (I
   }
 });
 
+test.each(Object.entries(PLACES))("a name that only a definition of a kind has is a new global in %s (I-4264)", async (_place, wrap) => {
+  const body = wrap(["thing = 5", 'thing = "x"']);
+  expect(await typeWarnings(`define character.thing {\n  name = "T"\n}\n${body}`)).toEqual([
+    "thing = 5 | Unknown global 'thing'; consider assigning to it first",
+    mismatch('thing = "x"', "number", "string"),
+  ]);
+  expect(await typeWarnings(`define thing {\n  name = "T"\n}\n${body}`)).toEqual([]);
+});
+
 describe("a function above the store that it assigns (I-4264)", () => {
   const above = (store: string, ...statements: string[]) => typeWarnings(`function f()\n${indented(statements, "  ")}end\n${store}\n${START}`);
 
