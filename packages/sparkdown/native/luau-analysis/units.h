@@ -14,7 +14,7 @@ bool namesUnfinishedType(const std::string& text);
 
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
-    std::vector<NewValue> newValues;
+    DefinitionReading reading;
     Luau::Mode mode = Luau::Mode::Nonstrict;
     std::string prelude;
     bool onlyDefinitions = false;

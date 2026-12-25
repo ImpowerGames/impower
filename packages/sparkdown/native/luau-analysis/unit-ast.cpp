@@ -18,7 +18,7 @@ const char* const kMakeName = "\x01" "make";
 
 namespace {
 
-constexpr std::uint32_t kFormat = 1;
+constexpr std::uint32_t kFormat = 2;
 
 enum class Tag : std::uint32_t {
     Absent,
@@ -108,7 +108,7 @@ public:
         }
         source->root = node<AstStatBlock>();
         if (!source->root || at != end) fail("Incomplete unit AST");
-        return {source, std::move(newValues)};
+        return {source, std::move(reading)};
     }
 
 private:
@@ -117,7 +117,7 @@ private:
     std::shared_ptr<SourceModule> source;
     std::vector<std::string_view> strings;
     std::vector<AstLocal*> locals;
-    std::vector<NewValue> newValues;
+    DefinitionReading reading;
 
     [[noreturn]] static void fail(const char* message) { throw std::runtime_error(message); }
 
@@ -280,8 +280,24 @@ private:
         AstExpr* any = value->expr;
         AstExpr* make = a.alloc<AstExprIndexName>(where, required<AstExpr>(), source->names->getOrAdd(kMakeName), where, where.begin, '.');
         AstExpr* made = a.alloc<AstExprCall>(where, make, any->as<AstExprCall>()->args, false, AstArray<AstTypeOrPack>{}, where);
-        newValues.push_back({value, any, made});
+        reading.newValues.push_back({value, any, made});
         return value;
+    }
+    void storyReads(AstStatBlock* block) {
+        std::uint32_t count = number();
+        if (count == 0) return;
+        const AstArray<AstStat*> own = block->body;
+        std::vector<AstStat*> all;
+        std::size_t next = 0;
+        for (std::uint32_t i = 0; i < count; ++i) {
+            std::size_t before = number();
+            if (before < next || before > own.size) fail("Invalid unit AST story read");
+            while (next < before) all.push_back(own.data[next++]);
+            AstExpr* expr = required<AstExpr>();
+            all.push_back(source->allocator->alloc<AstStatExpr>(expr->location, expr));
+        }
+        while (next < own.size) all.push_back(own.data[next++]);
+        reading.storyBlocks.push_back({block, own, copy(all)});
     }
 
     AstNode* read() {
@@ -396,7 +412,9 @@ private:
         }
         case Tag::StatBlock: {
             auto body = nodes<AstStat>();
-            return a.alloc<AstStatBlock>(where, body, flag());
+            auto block = a.alloc<AstStatBlock>(where, body, flag());
+            storyReads(block);
+            return block;
         }
         case Tag::StatIf: {
             auto condition = required<AstExpr>();
@@ -606,13 +624,15 @@ private:
 
 }
 
-ReadAsMade::ReadAsMade(const std::vector<NewValue>& values)
-    : values(values) {
-    for (const NewValue& value : values) value.value->expr = value.made;
+ReadForDefinitions::ReadForDefinitions(const DefinitionReading& reading)
+    : reading(reading) {
+    for (const NewValue& value : reading.newValues) value.value->expr = value.made;
+    for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.withReads;
 }
 
-ReadAsMade::~ReadAsMade() {
-    for (const NewValue& value : values) value.value->expr = value.any;
+ReadForDefinitions::~ReadForDefinitions() {
+    for (const NewValue& value : reading.newValues) value.value->expr = value.any;
+    for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.own;
 }
 
 UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName) {

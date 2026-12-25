@@ -11,14 +11,14 @@ import {
   type AstExprConstantString,
   type AstExprError,
   type AstExprFunction,
-  type AstExprGlobal,
+  AstExprGlobal,
   type AstExprGroup,
   type AstExprIfElse,
   type AstExprIndexExpr,
   type AstExprIndexName,
   type AstExprInstantiate,
   type AstExprInterpString,
-  type AstExprLocal,
+  AstExprLocal,
   type AstExprTable,
   type AstExprTypeAssertion,
   type AstExprUnary,
@@ -62,10 +62,11 @@ import {
   type AstTypeTypeof,
   type AstTypeUnion,
 } from "../compiler/typecheck/luau/Ast";
+import type { StoryRead, StoryReads } from "./contract";
 import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
 import type { Location, Position } from "../compiler/typecheck/luau/Location";
 
-export const UNIT_AST_FORMAT = 1;
+export const UNIT_AST_FORMAT = 2;
 
 export const UNIT_AST_TAGS = [
   "Absent",
@@ -186,7 +187,12 @@ class UnitAstEncoder {
   private readonly strings: Uint8Array[] = [];
   private readonly localIds = new Map<AstLocal, number>();
 
-  constructor(private readonly firstLine: number) {}
+  private storyRead: StoryRead | undefined;
+
+  constructor(
+    private readonly firstLine: number,
+    private readonly storyReads: StoryReads,
+  ) {}
 
   encode(root: AstStatBlock): Uint8Array {
     this.node(root);
@@ -220,7 +226,7 @@ class UnitAstEncoder {
     this.body.number(value ? 1 : 0);
   }
   private position(value: Position): void {
-    this.body.number(Math.max(0, value.line - this.firstLine));
+    this.body.number(Math.max(0, value.line - (this.storyRead?.firstLine ?? this.firstLine)));
     this.body.number(value.column);
   }
   private location(value: Location): void {
@@ -235,6 +241,13 @@ class UnitAstEncoder {
   private readonly writeName = (value: string): void => this.name(value);
   private readonly writeNode = (value: AstNode): void => this.node(value);
   private readonly writeLocal = (value: AstLocal): void => this.local(value);
+
+  private readonly writeStoryRead = (read: StoryRead): void => {
+    this.body.number(read.at);
+    this.storyRead = read;
+    this.node(read.expr);
+    this.storyRead = undefined;
+  };
 
   private list<T>(values: readonly T[], write: (value: T) => void): void {
     this.body.number(values.length);
@@ -308,6 +321,11 @@ class UnitAstEncoder {
       this.body.number(TAG_NUMBERS.get(VALUE_TAGS[value.type])!);
       this.location(node.location);
       this.nodes(value.operands);
+      return;
+    }
+    const local = node instanceof AstExprGlobal ? this.storyRead?.locals.get(node.name) : undefined;
+    if (local) {
+      this.node(new AstExprLocal(node.location, local, false));
       return;
     }
     const tag = TAG_NUMBERS.get(node.kind);
@@ -411,6 +429,7 @@ class UnitAstEncoder {
     StatBlock: (n: AstStatBlock) => {
       this.nodes(n.body);
       this.flag(n.hasEnd);
+      this.list(this.storyReads.get(n) ?? [], this.writeStoryRead);
     },
     StatIf: (n: AstStatIf) => {
       this.node(n.condition);
@@ -584,6 +603,6 @@ class UnitAstEncoder {
   };
 }
 
-export function encodeUnitAst(root: AstStatBlock, firstLine = 0): Uint8Array {
-  return new UnitAstEncoder(firstLine).encode(root);
+export function encodeUnitAst(root: AstStatBlock, firstLine = 0, storyReads: StoryReads = new Map()): Uint8Array {
+  return new UnitAstEncoder(firstLine, storyReads).encode(root);
 }

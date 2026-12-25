@@ -3,7 +3,7 @@ import { rangeContains } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
-import { definitionReadUnits } from "../../lint/definitionReads";
+import { readDefinitionReads } from "../../lint/definitionReads";
 import { scriptLints } from "../../lint/scriptLints";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
@@ -172,7 +172,7 @@ function documentInput(
     cache,
     ...(mode === "nocheck"
       ? {}
-      : { definitionReads: definitionReadUnits(tree, text, isLuauFile(scriptUri), definitions.isType, cache) }),
+      : { definitionReads: readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, cache) }),
   };
 }
 

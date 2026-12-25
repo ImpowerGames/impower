@@ -1,4 +1,4 @@
-import type { AstStatBlock } from "../compiler/typecheck/luau/Ast";
+import type { AstExpr, AstLocal, AstStatBlock } from "../compiler/typecheck/luau/Ast";
 
 export type AnalysisMode = "strict" | "nonstrict" | "nocheck";
 export type AnalysisStatus = "ok" | "cancelled" | "deadline" | "memory-limit" | "error" | "requires-reset";
@@ -28,7 +28,9 @@ export interface AnalysisUndeclaredProperty {
 export interface AnalysisDocument { module: string; version: number; source: string }
 export interface AnalysisDefinition { name: string; version: number; source: string }
 export interface AnalysisUnitContext { name: string; mode: AnalysisMode; prelude?: string; onlyDefinitions?: boolean }
-export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number }
+export interface StoryRead { expr: AstExpr; at: number; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
+export type StoryReads = ReadonlyMap<AstStatBlock, readonly StoryRead[]>;
+export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; storyReads?: StoryReads }
 export interface AnalysisUpdate {
   projectVersion: number;
   documents?: AnalysisDocument[];

@@ -18,20 +18,31 @@ struct NewValue {
     Luau::AstExpr* made;
 };
 
-struct UnitAst {
-    std::shared_ptr<Luau::SourceModule> source;
-    std::vector<NewValue> newValues;
+struct StoryBlock {
+    Luau::AstStatBlock* block;
+    Luau::AstArray<Luau::AstStat*> own;
+    Luau::AstArray<Luau::AstStat*> withReads;
 };
 
-class ReadAsMade {
+struct DefinitionReading {
+    std::vector<NewValue> newValues;
+    std::vector<StoryBlock> storyBlocks;
+};
+
+struct UnitAst {
+    std::shared_ptr<Luau::SourceModule> source;
+    DefinitionReading reading;
+};
+
+class ReadForDefinitions {
 public:
-    explicit ReadAsMade(const std::vector<NewValue>& values);
-    ~ReadAsMade();
-    ReadAsMade(const ReadAsMade&) = delete;
-    ReadAsMade& operator=(const ReadAsMade&) = delete;
+    explicit ReadForDefinitions(const DefinitionReading& reading);
+    ~ReadForDefinitions();
+    ReadForDefinitions(const ReadForDefinitions&) = delete;
+    ReadForDefinitions& operator=(const ReadForDefinitions&) = delete;
 
 private:
-    const std::vector<NewValue>& values;
+    const DefinitionReading& reading;
 };
 
 UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName);

@@ -349,7 +349,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     const unit = readFlow(flow, tree, documentText, index, options);
     if (unit) units.push(unit);
   }
-  return { prelude, flows: units };
+  return { prelude, flows: units, flowRanges: flows.map(({ header, end }) => ({ from: header.from, to: end?.to ?? documentText.length })) };
 }
 
 function writeAnyParameters(tokenizer: LuauTokenizer, names: SyntaxNodeLike[]): void {

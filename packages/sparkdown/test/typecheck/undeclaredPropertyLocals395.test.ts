@@ -214,6 +214,94 @@ describe("a value a script moves, as Luau follows it", { timeout: LIMIT }, () =>
   });
 });
 
+describe("a local read in a scene's text", { timeout: LIMIT }, () => {
+  const sharpnes = missing("sharpnes", "item", "`sharpness`");
+  const scene = (...body: string[]) => check(DEFINITIONS + lines("scene start", ...body.map((line) => `  ${line}`), "end"));
+
+  test("is checked on the name alone, on its own line", async () => {
+    const text = DEFINITIONS + lines("scene start", "  & local sword = new item()", "  The story goes on.", "", "  Your sword: {sword.sharpnes}, {sword.uses}.", "end");
+    const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
+    const line = text.split("\n").findIndex((written) => written.includes("Your sword"));
+    expect(undeclaredIn(program).map(({ range }) => range)).toEqual([{ start: { line, character: 21 }, end: { line, character: 29 } }]);
+  });
+
+  test("is checked in an action, a dialogue, a choice and a call", async () => {
+    expect(
+      await scene(
+        "& local h = character.hero",
+        "& local sword = new item.sword()",
+        "It is {h.moood}, {h.mood}.",
+        "HERO: It is {sword.runne}.",
+        "{tostring(sword.sharpnes)} {sword:swng()} {sword.grip.lenght}",
+        "* Buy for {sword.prise}",
+        "  Bought.",
+      ),
+    ).toEqual([
+      missing("moood", "hero", "`mood`"),
+      missing("runne", "sword", "`rune`"),
+      missing("sharpnes", "sword", "`sharpness`"),
+      missing("swng", "sword", "`swing`"),
+      missing("lenght", "sword", "`length`"),
+      missing("prise", "sword"),
+    ]);
+  });
+
+  test("is checked by what the local holds there", async () => {
+    expect(await scene("& local sword = new item()", "{sword.sharpnes}", "& sword = {}", "{sword.sharpnes}", "& sword = character.hero", "{sword.sharpness}")).toEqual([sharpnes, missing("sharpness", "hero")]);
+    expect(await scene("{sword.sharpnes}", "& local sword = new item()", "Hello.")).toEqual([]);
+    expect(await scene("& local n = 1", "& local sword = new item()", "if n == 1 then", "  & local sword = {}", "  {sword.sharpnes}", "else", "  {sword.sharpnes}", "end", "{sword.sharpnes}")).toEqual([sharpnes, sharpnes]);
+    expect(await scene("& local n = 1", "if n == 1 then", "  & local sword = new item()", "  {sword.sharpnes}", "elseif n == 2 then", "  {sword.sharpnes}", "end", "{sword.sharpnes}")).toEqual([sharpnes]);
+    expect(await scene("for _, sword in { new item() } do", "  {sword.sharpnes}", "end", "{sword.sharpnes}")).toEqual([sharpnes]);
+  });
+
+  test("is not checked in a branch, in another scene, or by a parameter", async () => {
+    expect(await scene("& local sword = new item()", "Hello.", "branch inner", "  {sword.sharpnes}", "end")).toEqual([]);
+    expect(await check(DEFINITIONS + lines("scene start(sword)", "  & local other = new item()", "  {sword.sharpnes} {other.sharpnes}", "end"))).toEqual([sharpnes]);
+    expect(await check(DEFINITIONS + lines("scene start", "  & local sword = new item()", "  Hello.", "end", "scene other", "  & local n = item.sword", "  {sword.sharpnes}", "end"))).toEqual([]);
+  });
+
+  test("is checked once, with a definition's own path beside it", async () => {
+    expect(await scene("& local sword = new item()", "{sword.sharpnes .. item.sword.runne} {item.sword.runne}")).toEqual([
+      sharpnes,
+      missing("runne", "sword", "`rune`"),
+      missing("runne", "sword", "`rune`"),
+    ]);
+    expect(await scene("& local item = {}", "{item.sword.runne}")).toEqual([]);
+  });
+
+  test("adds no other type warning, in either mode", async () => {
+    for (const mode of ["nonstrict", "strict"]) {
+      const text = lines("---", `typecheck: ${mode}`, "---") + DEFINITIONS + lines("scene start", "  & local sword = new item()", "  & local n = 1", "  {n.x} {sword.sharpnes + {}} {(nil).x}", "end");
+      const { program } = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
+      expect((program.diagnostics?.[MAIN] ?? []).filter(({ origin }) => origin === "types").map(({ code }) => code)).toEqual(["UnknownProperty"]);
+    }
+  });
+
+  test("follows edits as a cold compile does", async () => {
+    const compiler = compilerOf({ [MAIN]: DEFINITIONS + lines("scene start", "  & local sword = new item()", "  One.", "  {sword.sharpnes}", "  Two.", "end") });
+    const checks = newTypeChecks();
+    const steps: [find: string, replacement: string, expected: string[]][] = [
+      ["One.", "One, and", [sharpnes]],
+      ["  One, and\n", "  One, and\n  more.\n\n", [sharpnes]],
+      ["{sword.sharpnes}", "{sword.sharpness}", []],
+      ["{sword.sharpness}", "{sword.sharpnes}", [sharpnes]],
+      ["  more.\n", "  & sword = {}\n", []],
+      ["  & sword = {}\n", "", [sharpnes]],
+      ["Two.", "Two. {sword.sharpnes}", [sharpnes, sharpnes]],
+      ["  sharpness = 1\n", "  sharpness = 1\n  sharpnes = 1\n", []],
+    ];
+    for (const [find, replacement, expected] of steps) {
+      edit(compiler, MAIN, find, replacement);
+      const { program } = await compileTyped(compiler, MAIN, checks);
+      const text = textOf(compiler, MAIN);
+      const found = undeclaredIn(program);
+      expect(found.map((diagnostic) => place(text, diagnostic))).toEqual(expected);
+      const cold = await compileTyped(compilerOf({ [MAIN]: text }), MAIN);
+      expect(found).toEqual(undeclaredIn(cold.program));
+    }
+  });
+});
+
 describe("an edit", { timeout: LIMIT }, () => {
   test("gives the warnings a cold compile gives", async () => {
     const files: Record<string, string> = {

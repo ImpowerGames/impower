@@ -128,11 +128,11 @@ bool namesUnfinishedType(const std::string& text) {
 void Units::setSource(const std::string& name, UnitAst ast) {
     Unit& unit = units[name];
     unit.source = std::move(ast.source);
-    unit.newValues = std::move(ast.newValues);
+    unit.reading = std::move(ast.reading);
     unit.mentions.clear();
     unit.declaresTypeFunctions = false;
     Mentions mentions(unit);
-    ReadAsMade readAsMade(unit.newValues);
+    ReadForDefinitions forDefinitions(unit.reading);
     unit.source->root->visit(&mentions);
     unit.reads.reset();
     unit.stale = true;
@@ -254,7 +254,7 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     unit.undeclared.clear();
     if (unit.mode != Mode::NoCheck)
         if (ScopePtr scope = definitions.scopeFor(unit.mentions, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes)) {
-            ReadAsMade readAsMade(unit.newValues);
+            ReadForDefinitions forDefinitions(unit.reading);
             unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, scope), *unit.source);
         }
     unit.module = std::move(module);

@@ -1,6 +1,8 @@
 import { AstExprGlobal, AstExprSparkdownNew, visitAst, type AstNode } from "../luau/Ast";
 import type { LuauUnit } from "./LuauDocumentChecker";
 
+const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.reads.values() ?? [])].flatMap((reads) => reads.map(({ expr }) => expr));
+
 export interface DefinitionShapes {
   isType(name: string): boolean;
   shapeOf(type: string): string | undefined;
@@ -27,8 +29,8 @@ export function globalsIn(root: AstNode): readonly AstExprGlobal[] {
 
 export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: DefinitionShapes): Map<string, string> {
   const read = new Map<string, string>();
-  for (const { root } of units) {
-    for (const { name } of globalsIn(root)) {
+  for (const unit of units) {
+    for (const { name } of [unit.root, ...storyExpressions(unit)].flatMap(globalsIn)) {
       if (read.has(name) || !shapes.isType(name)) continue;
       const shape = shapes.shapeOf(name);
       if (shape !== undefined) read.set(name, shape);

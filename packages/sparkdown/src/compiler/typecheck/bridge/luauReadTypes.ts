@@ -55,6 +55,7 @@ export interface ReadOptions {
 export interface LuauAstUnits {
   prelude: LuauAstUnit;
   flows: LuauAstUnit[];
+  flowRanges: readonly { from: number; to: number }[];
 }
 
 export interface LuauTrivia {
