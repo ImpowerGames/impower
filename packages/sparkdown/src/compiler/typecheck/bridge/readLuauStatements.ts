@@ -539,8 +539,9 @@ function parseDo(p: LuauParserState): AstStat {
   const body = parseBlock(p, matchDo);
   body.location = new Location(start.begin, body.location.end);
   const endLocation = p.current().location;
-  body.hasEnd = p.expectMatchEndAndConsume("end", matchDo);
-  if (body.hasEnd) body.location = new Location(body.location.begin, endLocation.end);
+  const isEnded = p.expectMatchEndAndConsume("end", matchDo);
+  if (isEnded) body.location = new Location(body.location.begin, endLocation.end);
+  body.hasEnd = isEnded && !p.previousLocation().begin.equals(p.previousLocation().end);
   return body;
 }
 

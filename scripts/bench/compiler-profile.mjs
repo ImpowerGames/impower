@@ -5,7 +5,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { bundleBench, count, value } from "./benchLauncher.mjs";
+import { ANALYSIS_WORKER, bundleBench, count, TYPE_CHECK_FIGURES, value } from "./benchLauncher.mjs";
+
+export const USAGE = [
+  "node scripts/bench/compiler-profile.mjs [--scenes <N>] [--edits <N>] [--warmup <N>]",
+  "  --scenes <N>   scenes of the generated screenplay (default 280)",
+  "  --edits <N>    measured edits, one letter in a story line each (default 10)",
+  "  --warmup <N>   discarded edits first (default 3)",
+  "",
+  "Prints configure, the first compile() and each edit with their profiler phases, and after each its type check.",
+  ...TYPE_CHECK_FIGURES,
+].join("\n");
 
 export function parseArgs(args) {
   const out = { scenes: 280, edits: 10, warmup: 3 };
@@ -29,11 +39,12 @@ export function parseArgs(args) {
 }
 
 async function main(args) {
+  if (args.includes("--help")) return console.log(USAGE);
   const config = parseArgs(args);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-compiler-profile-"));
   try {
     const script = await bundleBench("compilerProfile.ts", scratch, null);
-    const run = spawnSync(process.execPath, ["--max-old-space-size=4096", script, JSON.stringify(config)], {
+    const run = spawnSync(process.execPath, ["--max-old-space-size=4096", script, JSON.stringify({ ...config, analysisWorker: ANALYSIS_WORKER })], {
       stdio: "inherit",
       windowsHide: true,
     });
