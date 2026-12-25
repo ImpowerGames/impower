@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
 import { messageOf } from "./luauSyntaxReadings";
+import { withoutValueRefusals } from "./valueRefusals";
 
 const URI = "inmemory:///main.sd";
 
@@ -22,7 +23,7 @@ function errorsOf(compiler: SparkdownCompiler): string[] {
   );
 }
 
-const errors = (text: string) => errorsOf(newCompiler(text));
+const errors = (text: string) => withoutValueRefusals(errorsOf(newCompiler(text)));
 
 const official = (body: string) => {
   const closer = body.split("\n").length;
