@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzedState, newCompiler, URI } from "../analysis-backend/analysisSession";
-import { askSparkdown, luauCompletions, readAfterCompletions, readFresh, sparkdownCompletions, without } from "./luauCompletions";
+import { askSparkdown, type Completions, luauCompletions, readAfterCompletions, readFresh, sparkdownCompletions, without } from "./luauCompletions";
 
 const LIMIT = 240_000;
 const FUNCTION = "function f(a: number, b: number) return a end\n";
@@ -89,6 +89,43 @@ describe("the completions of a half-typed form in a scene (I-4050)", () => {
     const found = await sparkdownCompletions(`${FUNCTION}scene start\n${[...VALUES, form].map((line) => `  ${line}`).join("\n")}`);
     expect(found.context).toBe(context);
     expect(Object.keys(found.entries)).toEqual(expect.arrayContaining(names));
+  }, LIMIT);
+});
+
+describe("the place after a closed block at the end of a document (I-4050)", () => {
+  const CLOSED: Record<string, string> = {
+    "do": "do local secret = 1 end",
+    "do;": "do local secret = 1 end;",
+    "do in do": "do local open = 1 do local secret = 2 end end",
+    "if": "if outer then local secret = 1 end",
+    "if else": "if outer then local other = 1 else local secret = 2 end",
+    "if elseif": "if outer then local other = 1 elseif outer then local secret = 2 end",
+    "while": "while outer do local secret = 1 end",
+    "for": "for secret = 1, 2 do local other = secret end",
+    "for in": "for secret in pairs({}) do local other = secret end",
+    "repeat": "repeat local secret = 1 until outer",
+    "function": "local function named(secret: number) local other = secret end",
+    "empty do": "do end",
+  };
+  const PLACES = ["¦", " ¦", "\n¦", "\n  ¦", "\n-- note\n¦"];
+  const bindings = ({ entries }: Completions) => Object.values(entries).filter(({ kind }) => kind === "binding").map(({ name }) => name);
+
+  it.each(Object.entries(CLOSED))("%s in a Luau file has Luau's entries", async (_name, block) => {
+    for (const place of PLACES) {
+      const text = `local outer = 1\n${block}${place}`;
+      expect([place, await sparkdownCompletions(text, "inmemory:///main.luau")]).toEqual([place, await luauCompletions(text)]);
+    }
+  }, LIMIT);
+
+  it.each(Object.entries(CLOSED))("%s in a function or a scene that is not closed has the names Luau gives before its end", async (_name, block) => {
+    for (const place of PLACES) {
+      const text = (header: string) => `${header}\n  local outer = 1\n  ${block}${place}`;
+      const luau = bindings(await luauCompletions(`${text("function run()")}\nend\n`));
+      if (place !== "¦") expect(luau).toContain("outer");
+      expect(["function", place, bindings(await sparkdownCompletions(text("function run()")))]).toEqual(["function", place, luau]);
+      if (!block.endsWith(";") && !place.endsWith("\n¦") && !place.endsWith("\n  ¦"))
+        expect(["scene", place, bindings(await sparkdownCompletions(text("scene start")))]).toEqual(["scene", place, luau.filter((name) => name !== "run")]);
+    }
   }, LIMIT);
 });
 

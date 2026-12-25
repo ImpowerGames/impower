@@ -2,7 +2,7 @@
 #include "AutocompleteCore.h"
 #include "Luau/AstQuery.h"
 #include "Luau/Scope.h"
-#include <algorithm>
+#include <utility>
 
 namespace SparkdownAnalysis {
 
@@ -87,6 +87,11 @@ struct MissingBetween : AstVisitor {
     }
 };
 
+bool isClosedDo(AstNode* node, AstNode* parent) {
+    auto block = node->as<AstStatBlock>();
+    return block && block->hasEnd && parent && parent->is<AstStatBlock>();
+}
+
 struct OpenBlocks : AstVisitor {
     const Position end;
     std::vector<AstNode*> path;
@@ -94,7 +99,7 @@ struct OpenBlocks : AstVisitor {
     explicit OpenBlocks(Position end)
         : end(end) {}
     bool visit(AstNode* node) override {
-        if (!path.empty() && node->location.end < end) return false;
+        if (!path.empty() && (node->location.end < end || isClosedDo(node, path.back()))) return false;
         path.push_back(node);
         if (node->is<AstStatBlock>()) open = path.size();
         return true;
@@ -128,9 +133,11 @@ std::vector<AstNode*> ancestryAt(const SourceModule& source, const Cursor& curso
 }
 
 ScopePtr scopeAt(const Module& module, const std::vector<AstNode*>& ancestry, const Cursor& cursor) {
-    auto block = std::find_if(ancestry.rbegin(), ancestry.rend(), [](AstNode* node) { return node->is<AstStatBlock>(); });
-    if (!cursor.tokenAfter && block != ancestry.rend() && (*block)->location.end <= cursor.position)
-        if (auto open = module.astScopes.find(*block))
+    AstNode* block = nullptr;
+    for (size_t at = ancestry.size(); at-- > 0 && !block;)
+        if (ancestry[at]->is<AstStatBlock>() && !isClosedDo(ancestry[at], at ? ancestry[at - 1] : nullptr)) block = ancestry[at];
+    if (!cursor.tokenAfter && block && block->location.end <= cursor.position)
+        if (auto open = module.astScopes.find(block))
             for (const auto& [location, scope] : module.scopes)
                 if (scope.get() == *open) return scope;
     return findScopeAtPosition(module, cursor.position);

@@ -1,3 +1,4 @@
+import { withinLimit } from "@impower/sparkdown/src/typecheck/withinLimit";
 import { HeldAnalysis } from "@impower/sparkdown/test/typecheck/heldAnalysis";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
@@ -218,10 +219,12 @@ describe("the checker's completions through the workspace (I-4050)", () => {
     workspace.page.hold();
     const edited = type(workspace, 2, 4, "name", MAIN, [18, 22]);
     const answer = offered(workspace);
-    const late = new Promise((resolve) => setTimeout(resolve, 20_000, "no answer while the compile was held"));
-    expect(await Promise.race([answer, late])).toBe("outdated");
-    expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(1);
-    workspace.page.release();
+    try {
+      expect((await withinLimit(answer, 20_000)) ?? "no answer while the compile was held").toBe("outdated");
+      expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(1);
+    } finally {
+      workspace.page.release();
+    }
     await edited;
     await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
   }, LIMIT);
