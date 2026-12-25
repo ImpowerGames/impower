@@ -54,6 +54,7 @@ const ACCEPTED = [
   ["typeof of a store marked with &", script("& store v: number? = 1", "typeof(v)")],
   ["typeof of a const marked with &", script("& const v: number? = 1", "typeof(v)")],
   ["typeof of the second store of a line marked with &", script("& store a = 1; store v: number? = 1", "typeof(v)")],
+  ["typeof of a store that starts as nil or a number", script("store v = if true then nil else 2", "typeof(v)")],
 ] as const;
 
 const REFUSED = [
@@ -84,6 +85,13 @@ const REFUSED = [
   ["typeof of a function under two attributes", script("@native\n@checked\nfunction f()\n  return 1\nend", "typeof(f)")],
   ["typeof of a function under a list of attributes", script("@[native, checked]\nfunction f()\n  return 1\nend", "typeof(f)")],
   ["typeof of a function with an attribute marked with &", script("& @native function f()\n  return 1\nend", "typeof(f)")],
+  ["typeof of a store that starts as a negative number", script("store v = -1", "typeof(v)")],
+  ["typeof of a const that is a negative number", script("const v = -1", "typeof(v)")],
+  ["typeof of a store that starts as a negated constant", script("store v = not true", "typeof(v)")],
+  ["typeof of a store that starts as a sum", script("store v = -(1 + 2) * 3", "typeof(v)")],
+  ["typeof of a store that starts as joined strings", script("store v = 'a' .. 'b'", "typeof(v)")],
+  ["typeof of a store that starts as a comparison", script("store v = 1 < 2", "typeof(v)")],
+  ["typeof of a store that starts as either of two numbers", script("store v = if true then 1 else 2", "typeof(v)")],
 ] as const;
 
 describe("a call may leave out an argument whose type is reached through an alias or typeof and admits nil (I-3974)", () => {
@@ -165,6 +173,18 @@ describe("aliases that refer to each other are read alike in every order (I-3974
         expect(errors(text), text).toEqual(expected);
       }
     }
+  });
+});
+
+describe("a declaration misplaced in a scene does not hide the file's own (I-3974)", () => {
+  const TYPE = "type declaration must be at the top level";
+
+  test.for([
+    ["a type that admits nil in a scene", "scene other|  type Num = number?|  fin|end|type Num = number", [TYPE, MISSING]],
+    ["a type that admits nil in a branch", "scene other|  branch b|    type Num = number?|    fin|  end|end|type Num = number", [TYPE, MISSING]],
+    ["a plain type in a scene", "scene other|  type Num = number|  fin|end|type Num = number?", [TYPE]],
+  ] as const)("%s", ([, declarations, expected]) => {
+    expect(errors(script(declarations.replaceAll("|", "\n"), "Num")).sort()).toEqual([...expected].sort());
   });
 });
 

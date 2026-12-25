@@ -4,6 +4,7 @@ import { topLevelNodes } from "../../syntax/cstTraversal";
 import {
   assignmentListName,
   scopeOf,
+  topLevelStatements,
   unmarkedStatements,
   valueListAssignmentName,
   VARIABLE_DEFINITION_CONTENT_NAMES,
@@ -45,6 +46,8 @@ export class FileDeclarations {
   protected _values?: Declared;
   protected _statements?: readonly SyntaxNode[];
 
+  protected readonly readText = (from: number, to: number): string => this.documentText.slice(from, to);
+
   constructor(
     protected readonly tree: Tree,
     protected readonly documentText: string,
@@ -58,7 +61,12 @@ export class FileDeclarations {
   }
 
   protected get statements(): readonly SyntaxNode[] {
-    return (this._statements ??= topLevelNodes(this.tree).flatMap(unmarkedStatements));
+    if (!this._statements) {
+      const nodes = topLevelNodes(this.tree);
+      const outsideFlows = topLevelStatements(nodes, this.readText);
+      this._statements = nodes.filter((node) => outsideFlows.has(node.from)).flatMap(unmarkedStatements);
+    }
+    return this._statements;
   }
 
   protected types(): Declared {
@@ -72,12 +80,11 @@ export class FileDeclarations {
 
   protected values(): Declared {
     const declared: Declared = new Map();
-    const read = (from: number, to: number) => this.documentText.slice(from, to);
     for (const node of this.statements) {
       if (node.name === "LuauFunctionDefinition") {
         const name = getDescendent("LuauFunctionDeclarationName", node);
-        if (name && scopeOf(node, read) !== "local") this.declare(declared, name, node);
-      } else if (VARIABLE_DEFINITION_NAMES.has(node.name) && scopeOf(node, read) !== "local") {
+        if (name && scopeOf(node, this.readText) !== "local") this.declare(declared, name, node);
+      } else if (VARIABLE_DEFINITION_NAMES.has(node.name) && scopeOf(node, this.readText) !== "local") {
         for (const name of this.variableNames(node)) this.declare(declared, name, node);
       }
     }

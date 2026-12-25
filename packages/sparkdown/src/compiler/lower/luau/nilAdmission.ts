@@ -1,4 +1,5 @@
 import {
+  AstExprBinary,
   AstExprCall,
   AstExprConstantBool,
   AstExprConstantNil,
@@ -7,9 +8,11 @@ import {
   AstExprFunction,
   AstExprGlobal,
   AstExprGroup,
+  AstExprIfElse,
   AstExprInterpString,
   AstExprTable,
   AstExprTypeAssertion,
+  AstExprUnary,
   AstExprVarargs,
   AstStatLocal,
   AstStatSparkdownStore,
@@ -39,8 +42,20 @@ const VALUES_OTHER_THAN_NIL = [
   AstExprTable,
 ];
 
+function isMadeOfConstants(expr: AstExpr): boolean {
+  if (expr instanceof AstExprGroup) return isMadeOfConstants(expr.expr);
+  if (expr instanceof AstExprUnary) return isMadeOfConstants(expr.expr);
+  if (expr instanceof AstExprBinary) return isMadeOfConstants(expr.left) && isMadeOfConstants(expr.right);
+  return expr instanceof AstExprConstantBool || expr instanceof AstExprConstantNumber || expr instanceof AstExprConstantString;
+}
+
 type Admission = "admits" | "refuses" | "undecided";
 type TypeArguments = ReadonlyMap<string, Admission>;
+
+const either = (first: Admission, second: Admission): Admission => {
+  if (first === "admits" || second === "admits") return "admits";
+  return first === "undecided" || second === "undecided" ? "undecided" : "refuses";
+};
 
 const NO_ARGUMENTS: TypeArguments = new Map();
 
@@ -74,11 +89,7 @@ export class NilAdmission {
 
   protected ofUnion(union: AstTypeUnion, given: TypeArguments): Admission {
     let admission: Admission = "refuses";
-    for (const type of union.types) {
-      const part = this.ofType(type, given);
-      if (part === "admits") return part;
-      if (part === "undecided") admission = part;
-    }
+    for (const type of union.types) admission = either(admission, this.ofType(type, given));
     return admission;
   }
 
@@ -112,7 +123,11 @@ export class NilAdmission {
     if (expr instanceof AstExprTypeAssertion) return this.ofType(expr.annotation, given);
     if (expr instanceof AstExprConstantNil) return "admits";
     if (expr instanceof AstExprGlobal) return this.ofValue(expr.name);
-    return VALUES_OTHER_THAN_NIL.some((value) => expr instanceof value) ? "refuses" : "undecided";
+    if (expr instanceof AstExprIfElse) {
+      return either(this.ofExpression(expr.trueExpr, given), this.ofExpression(expr.falseExpr, given));
+    }
+    const refuses = isMadeOfConstants(expr) || VALUES_OTHER_THAN_NIL.some((value) => expr instanceof value);
+    return refuses ? "refuses" : "undecided";
   }
 
   protected ofValue(name: string): Admission {
