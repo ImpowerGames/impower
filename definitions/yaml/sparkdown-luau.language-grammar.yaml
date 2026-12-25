@@ -2182,6 +2182,7 @@ repository:
       - { include: "#LuauSparkleBlockMatch" }
       - { include: "#LuauStructBlockItemMark" }
       - { include: "#LuauStructInvalidHeader" }
+      - { include: "#LuauSparkleSlotElement" }
       - { include: "#LuauSparkleElement" }
       - { include: "#LuauSparkleElementBlock" }
       - { include: "#LuauSparkleBlockUnknown" }
@@ -2206,6 +2207,22 @@ repository:
       - { include: "#LuauSparkleElementAssign" }
       - { include: "#LuauSparkleElementBlock" }
     end: (?<=[}])(?!{{WS}}*[={])|(?={{WS}}*{{SPARKLE_ELEMENT_BOUNDARY}})|(?={{SPARKLE_BLOCK_BAIL}})
+
+  LuauSparkleSlotElement:
+    variantOf: LuauSparkleElement
+    begin: ({{SPARKLE_SLOT_KEYWORD}})(?:({{LUAU_DEFINE_KEY_GAP}})({{SPARKLE_SLOT_NAME}}))?
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#LuauSparkleEntryElementName" }
+      2:
+        patterns:
+          - { include: "#LuauBlockComment" }
+          - { include: "#ExtraWhitespace" }
+      3:
+        patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
+          - { include: "#LuauSparkleSlotName" }
 
   LuauSparkleElementContinuation:
     begin: ^(?={{SPARKLE_CONTINUATION_START}})({{WS}}*)
@@ -2534,7 +2551,12 @@ repository:
     tag: definitionKeyword
     name: keyword.other.component.builtin.name.sd
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
-    match: "{{LUAU_NAME_START}}(template|stream|cast)(?!{{IDENTIFIER_GOES_ON}})"
+    match: "{{LUAU_NAME_START}}(template|stream|cast|slot|fill)(?!{{IDENTIFIER_GOES_ON}})"
+
+  LuauSparkleSlotName:
+    tag: propertyName
+    name: variable.other.property.slot.sd
+    match: (.+)
 
   LuauSparkleElementPart:
     patterns:

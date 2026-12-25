@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import { setStructField } from "../../../program/StructDefinition";
-import { firstDescendant } from "../../syntax/cstTraversal";
+import { findChildByName, firstDescendant } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import type { SourceSpan } from "../define/structSource";
@@ -224,7 +224,9 @@ function elementSegments(entry: StructEntry): ElementSegment[] {
 
     const element = entry.shape;
     const { beginTo } = sparkleElementParts(element);
-    segments.push({ node: element, to: beginTo, edits: [], value: null });
+    const begin = findChildByName(element, "LuauSparkleElement_begin");
+    const comments = begin ? nodesOutsideAttributes(begin, TEXT_OUTSIDE_KEY_NAMES) : [];
+    segments.push({ node: element, to: beginTo, edits: comments, value: null });
     for (const node of sparklePartNodes(element)) segments.push(part(node));
   for (const node of entry.continuations ?? []) segments.push(part(node));
   return segments;
