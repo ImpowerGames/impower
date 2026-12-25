@@ -1,4 +1,5 @@
 import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
+import { argumentCount } from "../../../../../compiler/types/diagnosticTypes";
 import type { DiagnosticDetail } from "../../../../../compiler/types/Error";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { Argument } from "../Argument";
@@ -866,7 +867,7 @@ export class Divert extends ParsedObject {
       targetFlow !== null &&
       (targetFlow.args === null || (!targetFlow.args && numArgs > 0))
     ) {
-      this.Error(`target (${targetFlow.name}) doesn't take parameters`);
+      this.Error(`target (${targetFlow.name}) doesn't take parameters`, null, false, this, argumentCount(String(targetFlow.name)));
       return;
     } else if (this.parent instanceof DivertTarget) {
       if (numArgs > 0) {
@@ -911,6 +912,10 @@ export class Divert extends ParsedObject {
         `to \`${
           targetFlow!.identifier
         }\` requires ${requiresClause}, ${butClause}`,
+        null,
+        false,
+        this,
+        argumentCount(String(targetFlow!.identifier)),
       );
 
       return;

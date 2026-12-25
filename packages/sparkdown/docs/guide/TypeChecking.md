@@ -77,6 +77,7 @@ The editor underlines `"very"` and `"slow"`, each with the warning "Expected thi
 - A property whose first value is `nil` takes any value, until you [write its type](#types-in-a-definition).
 - A property of a built-in kind also takes the text that the built-in definitions write there: an animation's `duration` can be `1.5`, `"750ms"` or `"2s"`, but not `"fast"`.
 - A property that you add with `declare` has the type of the value you add it with.
+- A block or a table such as `timing { duration = 2 }` changes only what it names, so you can leave out the rest. A list takes the place of the kind's list, so where the kind writes a type for it, such as `points: { Point }`, each table in your list needs every field that `Point` requires.
 
 A script that uses the definition knows these types too. In a `strict` script, `item.sword.sharpness = "blunt"` and `local label: string = item.sword.sharpness` are both warned about, and so are the same lines about what `new item()` makes.
 

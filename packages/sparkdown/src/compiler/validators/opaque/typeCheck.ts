@@ -1,4 +1,4 @@
-import { STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
+import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
 import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
@@ -18,6 +18,8 @@ import {
   unknownModeMessage,
 } from "../../typecheck/bridge/typecheckSettings";
 import {
+  ARGUMENT_COUNT_CODE,
+  type ArgumentCountData,
   DiagnosticSeverity,
   UNRESOLVED_NAME_CODES,
   unresolvedNameOf,
@@ -46,12 +48,18 @@ export interface UnresolvedRead {
   range: Range;
 }
 
+export interface CountedCall {
+  called: string;
+  range: Range;
+}
+
 export interface TypeCheckRequest {
   program: string;
   documents: AnalysisDocumentInput[];
   globalNames: string[];
   definitions: ProgramDefinitions;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
+  counted: ReadonlyMap<string, readonly CountedCall[]>;
 }
 
 type TypeCheckReporter = (
@@ -61,6 +69,10 @@ type TypeCheckReporter = (
   message: string,
   severity?: DiagnosticSeverity,
 ) => void;
+
+const COUNT_CODES: ReadonlySet<string> = new Set(["CountMismatch", "CheckedFunctionIncorrectArgs"]);
+
+const LIBRARY_NAMES: ReadonlySet<string> = new Set([...[...STDLIB_SIGNATURES.keys()].map((key) => key.split(".")[0]!), ...INK_BUILTIN_NAMES]);
 
 const knownMode = (name: unknown): TypecheckModeName | undefined =>
   TYPECHECK_MODE_NAMES.find((mode) => mode === name);
@@ -90,8 +102,9 @@ export function typecheckGlobalNames(
     ...new Set(Object.keys(program.scripts).flatMap((uri) => host.globalFunctionsOf(uri))),
     ...Object.keys(program.sceneLocations ?? {}),
     ...Object.keys(program.knotLocations ?? {}),
+    ...[program.branchLocations, program.labelLocations].flatMap((locations) => Object.keys(locations ?? {}).map((path) => path.slice(path.lastIndexOf(".") + 1))),
+    ...LIBRARY_NAMES,
   );
-  for (const key of STDLIB_SIGNATURES.keys()) names.push(key.split(".")[0]!);
   return names.filter(isLuauName);
 }
 
@@ -152,6 +165,13 @@ function unresolvedReads(
   return unresolved;
 }
 
+const countedCalls = (program: SparkProgram, scriptUri: string): CountedCall[] =>
+  (program.diagnostics?.[scriptUri] ?? []).flatMap(({ code, data, range }) =>
+    code === ARGUMENT_COUNT_CODE ? [{ called: (data as ArgumentCountData).called, range }] : [],
+  );
+
+const isCallOf = (written: string, called: string): boolean => written === called || written.startsWith(`${called}(`);
+
 function documentInput(
   host: TypeCheckHost,
   scriptUri: string,
@@ -187,6 +207,7 @@ function typeDiagnosticsOf(
   diagnostics: readonly TypecheckDiagnostic[],
 ): SparkDiagnostic[] {
   const unresolved = request.unresolved.get(uri) ?? [];
+  const counted = request.counted.get(uri) ?? [];
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
     .filter(
@@ -198,7 +219,8 @@ function typeDiagnosticsOf(
         ),
     )
     .flatMap(({ start, end, code, message, undeclared }): SparkDiagnostic[] => {
-      const written = lines[start.line]?.slice(start.character, end.character) ?? "";
+      const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";
+      if (COUNT_CODES.has(code) && counted.some(({ called, range }) => rangeContains(range, start) && isCallOf(written, called))) return [];
       const reported = undeclared ? undeclaredProperty(request.definitions, undeclared, code, written) : { message };
       if (!reported) return [];
       return [
@@ -288,6 +310,7 @@ export function checkTypes(
         unresolvedReads(program, scriptUri),
       ]),
     ),
+    counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
   };
   profile("end", host.profilerId, "validateTypes", uri);
   return request;

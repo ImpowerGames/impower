@@ -243,8 +243,20 @@ const typeOfValue = (value: unknown): string => {
   return items.length > 0 && items.every((item) => SCALAR_TYPE.test(item)) ? `l${items.join("")}` : ANY_TYPE;
 };
 
-const builtinValuesAt = (read: ProjectReadView, type: string, path: readonly string[]): unknown[] =>
-  Object.entries(read.get(BUILTIN_DEFINITIONS, type) ?? {}).flatMap(([name, value]) => (name.startsWith("$") ? [] : valuesAt(value, path)));
+const timesWritten = (...fields: string[]) => ["0s", "0ms"].map((time) => ({ timing: Object.fromEntries(fields.map((field) => [field, time])) }));
+
+const TEXT_ALSO_READ: Readonly<Record<string, readonly unknown[]>> = {
+  animation: timesWritten("delay", "duration", "end_delay"),
+  gradient: [{ stops: [{ position: "0%" }] }],
+  morph: [{ timing: { iterations: "infinite" } }],
+  texteffect: [...timesWritten("delay", "duration", "stagger_delay"), { timing: { iterations: "infinite" } }],
+};
+
+const builtinValuesAt = (read: ProjectReadView, type: string, path: readonly string[]): unknown[] => {
+  const builtins = Object.entries(read.get(BUILTIN_DEFINITIONS, type) ?? {}).flatMap(([name, value]) => (name.startsWith("$") ? [] : [value]));
+  const alsoRead = Object.hasOwn(TEXT_ALSO_READ, type) ? TEXT_ALSO_READ[type]! : [];
+  return [...builtins, ...alsoRead].flatMap((value) => valuesAt(value, path));
+};
 
 const BUILTIN_PROPERTY_TYPES: DerivedTable<readonly [type: string, ...path: string[]], readonly string[]> = {
   name: "builtinPropertyTypes",

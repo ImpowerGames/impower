@@ -136,6 +136,14 @@ function tableShape(fields: readonly ConfigField[], location: Location): AstExpr
   return new AstExprTable(location, items);
 }
 
+function keysOf(fields: readonly ConfigField[], location: Location): AstExprTable {
+  const any = valueOfType(HIDDEN, typeNamed("any"));
+  const items = fields.flatMap((field): AstExprTableItem[] =>
+    field.kind === "field" ? [{ kind: TableItemKind.Record, key: new AstExprConstantString(HIDDEN, field.key, QuoteStyle.QuotedSimple), value: any }] : [],
+  );
+  return new AstExprTable(location, items);
+}
+
 function typesAlsoHeld({ written, inner }: ExpectedType, own: string | undefined): AstType[] {
   const held = written.split(NEXT_TYPE).flatMap((type) => (type.startsWith(ALSO_HELD) ? [type.slice(ALSO_HELD.length)] : []));
   const codes = inner.length === 0 ? held : held.flatMap((type) => (type.startsWith("l") ? [...type.slice(1)] : []));
@@ -213,7 +221,7 @@ class DefinitionValues {
         this.value(value.expr, expected, at);
       }
       if (value.kind === "table") {
-        if (!isAnnotated) this.table(value, this.expected(at));
+        if (!isAnnotated) this.table(value, this.expected(at), at.includes(ITEM));
         this.fields(value.fields, at);
       }
     }
@@ -253,8 +261,11 @@ class DefinitionValues {
     else this.check(withoutBody(expr), expected, written);
   }
 
-  private table({ span, fields }: ConfigValue & { kind: "table" }, expected: ExpectedType | undefined): void {
-    if (!expected || expected.inner.length > 0 || !takesNoTable(expected.written)) return;
+  private table({ span, fields }: ConfigValue & { kind: "table" }, expected: ExpectedType | undefined, isInList: boolean): void {
+    if (!expected) return;
+    const isWrong = expected.inner.length === 0 && takesNoTable(expected.written);
+    const replacesDefault = isInList && expected.written.startsWith("a") && fields.length > 0 && fields.every(({ kind }) => kind === "field");
+    if (!isWrong && !replacesDefault) return;
     const { offset, lines } = this.reading.movedBy;
     const index = this.cache.lineIndex(this.text);
     const positionOf = (at: number) => {
@@ -262,7 +273,7 @@ class DefinitionValues {
       return new Position(line - lines, column);
     };
     const location = new Location(positionOf(span.from), positionOf(span.to));
-    this.check(tableShape(fields, location), expected, this.textAt(location));
+    this.check(isWrong ? tableShape(fields, location) : keysOf(fields, location), expected, this.textAt(location));
   }
 
   private typeOfValue(expr: AstExpr, path: readonly string[], written: string): string | undefined {

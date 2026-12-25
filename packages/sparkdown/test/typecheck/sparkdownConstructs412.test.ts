@@ -72,6 +72,52 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     ]);
   });
 
+  const GADGET = lines(
+    "type Modulator = { on: boolean, rate: number }",
+    "type Point = { time: number, level: number }",
+    "define gadget {",
+    "  ring: Modulator = { on = false, rate = 1 }",
+    "  plain = { on = false, inner = { rate = 1, depth = 2 } }",
+    "  points: { Point } = { { time = 0, level = 1 } }",
+    "  steps = { { time = 0, level = 1 } }",
+    "}",
+  );
+
+  test("a table laid over a default may leave out any field, and a value it does write is checked", async () => {
+    const text = (rate: string) =>
+      GADGET +
+      lines("define gadget.a {", `  ring = { rate = ${rate} }`, `  plain = { inner = { rate = ${rate} } }`, "}", "override gadget.a {", `  ring { rate = ${rate} }`, "}") +
+      lines("define synth.hum {", `  ring = { rate = ${rate} }`, "  bandpass = { q = 2 }", "}") +
+      SCENE;
+    expect(await reports(text("5"))).toEqual([]);
+    expect(await reports(text('"fast"'))).toEqual(["severity 1 define synth.hum : ring.rate expects a finite number.", ...Array(3).fill(wrong('"fast"', "number", "string"))]);
+  });
+
+  test("a list replaces its default, so a table in it needs each field its written type requires", async () => {
+    const text = GADGET + lines("define gadget.a {", "  points = { { time = 1, level = 2 }, { time = 3 } }", "  steps = { { time = 1 } }", "}", "override gadget.a {", "  points = { { level = 1 } }", "}") + SCENE;
+    const missing = (value: string, has: string, field: string) => `${value}: Table type '{ ${has}: any }' not compatible with type 'Point' because the former is missing field '${field}'`;
+    expect(await reports(text)).toEqual([missing("{ time = 3 }", "time", "level"), missing("{ level = 1 }", "level", "time")]);
+  });
+
+  test("a field that nothing declares in a nested table is reported once, as before", async () => {
+    const text = GADGET + lines("define gadget.a {", '  ring = { speed = "x" }', "  plain = { inner = { speed = 3 } }", "  points = { { time = 1, level = 2, speed = 3 } }", "}", "define synth.hum {", "  ring = { speed = 1 }", "}") + SCENE;
+    expect((await reports(text)).map((report) => report.split(". ")[0])).toEqual([...Array(3).fill("speed: Cannot add property `speed` to gadget `a`"), "speed: Cannot add property `speed` to synth `hum`"]);
+  });
+
+  test("a time or a count that the game also reads from text may be text", async () => {
+    const text = (time: string, loops: string) =>
+      lines('store pause = "0.5s"') +
+      lines("define animation.a {", `  timing { delay = ${time}, duration = ${time}, end_delay = ${time} }`, "}", "define animation.b {", "  timing { delay = pause }", "}") +
+      lines("define texteffect.c {", `  timing { delay = ${time}, stagger_delay = ${time}, iterations = ${loops} }`, "}") +
+      lines("define gradient.d {", '  stops = { { color = "red", position = "50%" } }', "}") +
+      SCENE;
+    const types = async (source: string) => (await reports(source)).filter((report) => report.includes("Expected this to be"));
+    expect(await types(text('"200ms"', '"infinite"'))).toEqual([]);
+    expect(await types(text('"0.2s"', "3"))).toEqual([]);
+    expect(await types(lines("define morph.a {", '  timing { iterations = "infinite" }', "}") + SCENE)).toEqual([]);
+    expect(await types(lines("define animation.a {", '  timing { delay = "slow" }', "}") + SCENE)).toEqual([wrong('"slow"', "number", "string")]);
+  });
+
   test("a store given as a value has the store's type, in a built-in kind and from another file", async () => {
     const stores = lines('store title = "wide"', "store hp = 3");
     const framing = lines("define framing.mine {", "  zoom = title", "}", "define framing.other {", "  zoom = hp", "}");
@@ -207,6 +253,13 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     expect(await reports(text)).toEqual([wrong("`x`", "number", "string"), "coins:upper: Type 'number' does not have key 'upper'"]);
   });
 
+  test("a label, a branch and a count of visits are numbers a line can name", async () => {
+    const text = inScene("label gather", "Seen {gather} times, or {READ_COUNT(-> start)}, {TURNS_SINCE(-> start)} turns ago.", "& print(gather)", "branch stitch", "  Seen {stitch} times.", "end");
+    expect((await reports(text)).filter((report) => report.includes("Unknown global"))).toEqual([]);
+    const elsewhere = inScene("label gather", "A coin.") + lines("scene other", "  Seen {gather} times.", "end");
+    expect(await reports(elsewhere)).toEqual(["gather: Cannot find variable named `gather`"]);
+  });
+
   test("a local has the type it has at the line", async () => {
     const text = STRICT + inScene("& local n = 1", "& local n = `one`", "First {math.abs(n)}.", "& local n = 2", "Then {math.abs(n)}.");
     expect(await reports(text)).toEqual([wrong("n", "number", "string")]);
@@ -245,6 +298,7 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
     ["a definition that nothing makes", lines("define item.a {", "  sharpness = item.none", "}") + SCENE, ["item.none"]],
     ["a definition that nothing makes, with a type", lines("define item.a {", "  sharpness: number = item.none", "}") + SCENE, ["item.none"]],
     ["a value a synth cannot hold", lines("define synth.a {", '  volume = "x"', "}") + SCENE, ['"x"']],
+    ["a nested value a synth cannot hold", lines("define synth.a {", '  bandpass = { q = "x" }', "}") + SCENE, ["define synth.a "]],
     ["a property nothing declares", lines("define item.a {", '  sharpnes = "x"', "}") + SCENE, ["sharpnes"]],
     ["a missing key in script code", inFunction("print(item.sword.sharpnes)") + SCENE, ["sharpnes"]],
     ["a missing key in a line", inScene("The {item.sword.sharpnes}."), ["sharpnes"]],
@@ -253,6 +307,9 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
     ["a name nothing declares, in a line", inScene("The {missing}."), ["missing"]],
     ["a name nothing declares, as a value", lines("define item.a {", "  sharpness = missing", "}") + SCENE, ["missing"]],
     ["a missing library function, in a line", inScene('The {string.uper("x")}.'), ["string.uper"]],
+    ["a call without an argument it needs, in a line", lines("function half(n: number)", "  return n / 2", "end") + inScene("The {half()}."), ["  The {half()}."]],
+    ["a call with an argument it does not take", lines("function one()", "  return 1", "end") + inScene("& print(one(2))"), ["  & print(one(2))"]],
+    ["a library call without an argument it needs, in a line", inScene("The {math.abs()}."), ["  The {math.abs()}."]],
     ["a value a framing cannot hold", lines("define framing.low {", "  y = -2", "}") + SCENE, ["-2"]],
   ])("%s", async (_, text, places) => {
     for (const mode of [STRICT, ""]) {

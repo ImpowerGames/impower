@@ -13,6 +13,7 @@ import { Story } from "./Story";
 import { VariableReference } from "./Variable/VariableReference";
 import { Identifier } from "./Identifier";
 import { asOrNull } from "../../../../compiler/types/TypeAssertion";
+import { argumentCount } from "../../../../compiler/types/diagnosticTypes";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import {
   CALL_DISCARD,
@@ -301,7 +302,7 @@ export class FunctionCall extends Expression {
       // catches as a regular Luau error. Calls outside pcall fail
       // at runtime with the same error message, matching what Luau
       // does.
-      this.Error(msg, this, true);
+      this.Error(msg, this, true, this, argumentCount(this.name));
     }
   }
 
