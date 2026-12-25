@@ -100,9 +100,15 @@ describe("`new` on a definition's name", () => {
     ["in a function", inFunction("return new item()")],
     ["in a function nested in another", inFunction("local function g() return new item() end\nreturn g()")],
     ["after a local of the name is out of scope", scene("do\n  local item = tool\n  tool.sharpness = item.sharpness\nend\n& local g = function() return new item() end\nGot {g().sharpness}.")],
-    ["before a local of the name is declared", inFunction("local function g() return new item() end\nlocal item = tool\nreturn g(), item")],
   ] as const)("%s", ([, script], context) => {
     expect(outcome(script, context)).toEqual(makes(1));
+  });
+
+  test("before a local of the name is declared", (context) => {
+    const script = inFunction("local function g() return new item() end\nlocal item = tool\nreturn g(), item");
+    expect(outcome(script, context)).toEqual(
+      makes(1, `2:8-12 LocalShadow: Variable 'item' shadows a global variable used at line ${FIRST_LINE + 2}`),
+    );
   });
 
   test("beside a local that nothing reads", (context) => {
