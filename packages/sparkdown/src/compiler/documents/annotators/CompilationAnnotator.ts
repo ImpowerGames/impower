@@ -5,6 +5,7 @@ import { DefineTypeNameIndex } from "../DefineTypeNameIndex";
 import type { LowerContext, LoweringRead } from "../../lower/context";
 import { continuationRoutingRead } from "../../lower/display/displayCalls";
 import { lower } from "../../lower/lower";
+import { fileDeclarationsOf, type FileDeclarations } from "../../lower/luau/fileDeclarations";
 import { unreachableRead } from "../../lower/lowerers/lowerDoneOrFin";
 import {
   collectMemos,
@@ -255,6 +256,11 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     return tree && bodyLocalsOf(tree, () => this.documentText(), this._luauCache);
   }
 
+  private fileDeclarations(): FileDeclarations | undefined {
+    const tree = this.tree;
+    return tree && fileDeclarationsOf(tree, () => this.documentText(), this._luauCache);
+  }
+
   private bodyLocalsForLowering(): LowerContext["bodyLocals"] {
     const locals = this.bodyLocals();
     if (!locals) return undefined;
@@ -450,6 +456,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       loopStack: [],
       diagnostics: chunkDiagnostics,
       bodyLocals: this.bodyLocalsForLowering(),
+      fileDeclarations: this.fileDeclarations(),
       globalCallableNames: {
         has: (name) => {
           const found = callableNames.has(name);
@@ -569,6 +576,9 @@ export class CompilationAnnotator extends SparkdownAnnotator<
             ? (locals?.bindingPaths(name, from) ?? "none")
             : (locals?.declared(name, from) ?? "");
       return `${name}=${answer}`;
+    }
+    if (kind === "typeDeclaration" || kind === "valueDeclaration") {
+      return `${name}=${this.fileDeclarations()?.find(kind, name)?.text ?? ""}`;
     }
     const node = nodeStartingAt(tree, from, name);
     if (!node) {

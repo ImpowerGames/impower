@@ -1,5 +1,6 @@
 import { closeMatchDataOf } from "../../diagnostics/messageFormatting";
 import { isAuthoredLuauName } from "../../lint/luauNames";
+import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { isLuauName, quoteLuauString } from "../../syntax/ruleNames";
 import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
@@ -72,7 +73,7 @@ export function undeclaredProperty(
   const problem =
     code === WRITE
       ? `Cannot add property \`${key}\` to ${ownerText({ type, name })}`
-      : `Key \`${key}\` not found in table \`${name}\``;
+      : `Key \`${key}\` not found in table \`${name === KIND_DEFAULTS ? type : name}\``;
   const inBrackets = written !== key;
   const keys = suggestedKeys(view, undeclared, inBrackets);
   if (keys.length === 0) return { message: problem };
