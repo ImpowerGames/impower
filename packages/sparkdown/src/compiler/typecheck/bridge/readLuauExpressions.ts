@@ -679,7 +679,7 @@ function parseNumber(p: LuauParserState): AstExpr {
   p.next();
   let text = token.text;
   let last = token;
-  while ((p.current().kind === "name" || p.current().kind === "keyword" || p.current().kind === "number") && p.current().from === last.to) {
+  while ((p.current().kind === "name" || p.current().kind === "keyword" || p.current().kind === "number") && p.current().from === last.to && p.current().from < p.current().to) {
     last = p.current();
     text += last.text;
     p.next();

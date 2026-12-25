@@ -20,6 +20,7 @@ import { makeSource } from "../weave/debugMetadata";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
+  sparkleClosureAttributeEnd,
   sparkleElementParts,
   sparklePartNodes,
 } from "./sparkleBlockEntries";
@@ -85,7 +86,7 @@ function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[
 }
 
 function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
-  const { name, args, block } = sparkleElementParts(node);
+  const { name, slotName, args, block } = sparkleElementParts(node);
   const tag = name ? ctx.read(name.from, name.to).trim() : "";
   const parts = [...sparklePartNodes(node), ...continuationPartNodes(node.from, ctx)];
   const blockContent = block
@@ -104,14 +105,11 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     }
   };
   if (tag === "slot" || tag === "fill") {
-    const slotName = partClasses(parts, ctx)[0];
+    reportSlotHeadParts(SLOT_HEAD_TAKES[tag], args, parts, ctx);
+    const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
     return tag === "slot"
-      ? { kind: "slot", ...(slotName ? { name: slotName } : {}) }
-      : {
-          kind: "fill",
-          ...(slotName ? { name: slotName } : {}),
-          children: buildBlockEntries(),
-        };
+      ? { kind: "slot", ...named }
+      : { kind: "fill", ...named, children: buildBlockEntries() };
   }
   const read = readParts(parts, ctx);
   if (TEMPLATED_TAGS.has(tag)) {
@@ -159,6 +157,48 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
   };
   element.children = buildBlockEntries();
   return element;
+}
+
+const SLOT_HEAD_TAKES = {
+  slot: "A `slot` takes a name and nothing else, as in `slot footer`",
+  fill: "A `fill` takes a name and its `{ … }` block and nothing else, as in `fill footer { … }`",
+};
+
+const HEAD_PART_LABELS: Readonly<Record<string, string>> = {
+  LuauSparkleElementClass: "class",
+  LuauSparklePropAttribute: "prop",
+  LuauSparklePropClosureAttribute: "prop",
+  LuauSparklePropParenAttribute: "prop",
+  LuauSparkleEventAttribute: "event",
+  LuauSparkleEventClosureAttribute: "event",
+  LuauSparkleEventParenAttribute: "event",
+  LuauElementContentStringInterpolated: "text",
+  LuauElementContentStringPlain: "text",
+  LuauElementContentStringSingleQuoted: "text",
+};
+
+function reportSlotHeadParts(
+  takes: string,
+  args: SyntaxNode | null,
+  parts: SyntaxNode[],
+  ctx: LowerContext,
+): void {
+  const report = (part: SyntaxNode, label: string) => {
+    const to = sparkleClosureAttributeEnd(part);
+    const written = ctx.read(part.from, to);
+    const from = part.from + written.length - written.trimStart().length;
+    warnAt(from, from + written.trim().length, `${takes}, so this ${label} is ignored.`, ctx);
+  };
+  const walk = (part: SyntaxNode) => {
+    const label = HEAD_PART_LABELS[part.name];
+    if (label) {
+      report(part, label);
+      return;
+    }
+    for (let child = part.firstChild; child; child = child.nextSibling) walk(child);
+  };
+  if (args) report(args, "list of values");
+  parts.forEach(walk);
 }
 
 const TEXT_IGNORED: Readonly<Record<string, string>> = {

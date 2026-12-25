@@ -8,6 +8,7 @@ import {
   AstStatError,
   AstType,
   AstTypeError,
+  type VisibleLocals,
 } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
 import {
@@ -555,10 +556,15 @@ export class LuauParserState {
     return local;
   }
 
-  visibleLocals(): ReadonlyMap<string, AstLocal> {
-    const visible = new Map<string, AstLocal>();
-    for (const [name, local] of this.localMap) if (local) visible.set(name, local);
-    return visible;
+  visibleLocals(): VisibleLocals {
+    const locals = new Map<string, AstLocal>();
+    for (const [name, local] of this.localMap) if (local) locals.set(name, local);
+    return { locals, functionDepth: this.functionStack.length - 1 };
+  }
+
+  beginWithin({ locals, functionDepth }: VisibleLocals): void {
+    for (const [name, local] of locals) this.localMap.set(name, local);
+    while (this.functionStack.length <= functionDepth) this.functionStack.push({ vararg: true, loopDepth: 0 });
   }
 
   bodyScopes(): ScopeListener | undefined {
