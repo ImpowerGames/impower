@@ -35,6 +35,7 @@ import {
 } from "../../syntax/luauTreeHelpers";
 import { isMorphField, morphFieldForm } from "../../syntax/morphFieldForms";
 import { nodeNameSet, UNREAD_TOKENS } from "../../syntax/ruleNames";
+import type { UnreadLines } from "../../syntax/unreadLines";
 import { TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "../../syntax/textEffectFields";
 import {
   blockFieldWithoutAssignment,
@@ -102,6 +103,7 @@ import type { SourceSpan } from "./structSource";
 
 export interface ConfigDefineReport {
   diagnostics: InkDiagnostic[];
+  unread: UnreadLines;
   lowerings: { at: number; run: (ctx: LowerContext, dropped: Set<ConfigField>) => void }[];
 }
 
@@ -267,10 +269,11 @@ export function readConfigDefineBody(
   ctx: LowerContext,
 ): ConfigDefineBody & { report: ConfigDefineReport } {
   const diagnostics: InkDiagnostic[] = [];
-  const recording: LowerContext = { ...ctx, diagnostics };
+  const unread: UnreadLines = { keys: [], ignored: [] };
+  const recording: LowerContext = { ...ctx, diagnostics, unreadLines: unread };
   const structureErrors = validateDefineStructure(define, recording);
   diagnostics.push(...structureErrors);
-  const report: ConfigDefineReport = { diagnostics, lowerings: [] };
+  const report: ConfigDefineReport = { diagnostics, unread, lowerings: [] };
   const reader: ConfigBodyReaderState<SyntaxNode> = {
     kind,
     storesValues: false,
@@ -422,6 +425,7 @@ function readIgnoredMember<N extends SyntaxNodeLike>(
   if (!reader.storesValues && !UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
     const line = lineTextSpan(child.from, contentTo, ctx);
     if (line) {
+      ctx.unreadLines?.ignored.push(line);
       reports?.at(NOT_A_FIELD, line.from, line.to);
       return untilConditionAfter(skipSiblingThrough(child, line.to));
     }
@@ -449,6 +453,7 @@ function readNestedListItem<N extends SyntaxNodeLike>(
   let ruleBlock = child.name === "LuauAttribute" ? child.nextSibling : null;
   while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
   if (ruleBlock?.name === "LuauDefineBlock") {
+    ctx.unreadLines?.ignored.push({ from: child.from, to: ruleBlock.to });
     reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
     return { next: ruleBlock.nextSibling, openLine: null };
   }

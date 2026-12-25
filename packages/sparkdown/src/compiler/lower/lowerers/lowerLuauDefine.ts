@@ -34,6 +34,7 @@ import {
 } from "../../syntax/defineSyntax";
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
+import type { UnreadLines } from "../../syntax/unreadLines";
 import { AstExprConstantNil } from "../../typecheck/luau/Ast";
 import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { WrittenValue } from "../../types/definitionTypes";
@@ -81,6 +82,11 @@ import type { CompiledBlock } from "../types";
 import { validateDefineStructure, validateWholeKindDefine } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { identifierAt, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
+
+function defineNameNode(define: SyntaxNode): SyntaxNode | null {
+  const header = defineHeader(define);
+  return (header && getDescendent("LuauDefineName", header)) ?? null;
+}
 
 interface CollectedDefineMembers {
   properties: DefineProperty[];
@@ -132,6 +138,12 @@ function collectDefineMembers(
     child = child.nextSibling;
   }
   return { properties, methodNodes };
+}
+
+export function unreadLinesOf(define: SyntaxNode, ctx: LowerContext): UnreadLines {
+  const unreadLines: UnreadLines = { keys: [], ignored: [] };
+  collectDefineMembers(define, defineBody(define), defineNameNode(define) !== null, { ...ctx, diagnostics: undefined, unreadLines }, []);
+  return unreadLines;
 }
 
 function readDefineProperty(
@@ -433,8 +445,7 @@ export function lowerLuauDefine(
   const structureErrors = validateDefineStructure(nodeRef.node, ctx);
   ctx.diagnostics?.push(...structureErrors);
   reportStoryTextDirectives(nodeRef.node, ctx);
-  const header = defineHeader(nodeRef.node);
-  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  const nameNode = defineNameNode(nodeRef.node);
   const body = defineBody(nodeRef.node);
   const { properties, methodNodes } = placingValues(ctx, true, () =>
     collectDefineMembers(nodeRef.node, body, nameNode !== null, ctx, structureErrors),

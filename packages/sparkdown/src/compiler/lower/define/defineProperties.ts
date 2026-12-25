@@ -250,6 +250,7 @@ export function reportDefineStatement(
   const read = (from: number, to: number) => ctx.read(from, to);
   if (!readsDefineStatement(start, read)) return last;
   if (blockMethodEnd(start)) {
+    ctx.unreadLines?.ignored.push({ from: start.from, to: last.to });
     if (structureErrors.length === 0) reportIgnoredStatement(start, last, ctx);
     return last;
   }
@@ -264,6 +265,7 @@ export function reportDefineStatement(
     }
     last = through;
   }
+  ctx.unreadLines?.ignored.push({ from: start.from, to: last.to });
   const reported =
     start.name === "LuauStrayCloser" ? errors.slice(0, 1).filter((error) => !isReportedAt(error, ctx)) : errors;
   reportStatementErrors(start, last, reported, ctx, structureErrors);
@@ -316,9 +318,11 @@ export function reportUnreadLine(
   const { errors, to, holdsStatement } = definitionStatementErrors(child, child, ctx, limit);
   if (errors.length === 0) {
     const last = skipSiblingThrough(child, to);
+    ctx.unreadLines?.ignored.push({ from: child.from, to: last.to });
     if (holdsStatement && structureErrors.length === 0) reportIgnoredStatement(child, beforeSeparator(child, last), ctx);
     return last;
   }
+  ctx.unreadLines?.ignored.push(line);
   ctx.diagnostics?.push({
     message: NOT_A_FIELD,
     severity: ErrorType.Error,
@@ -379,6 +383,7 @@ export function reportUnassignedBodyField(
   config: boolean,
   form: FieldForm = "either",
 ): void {
+  ctx.unreadLines?.keys.push(field.key.from);
   const { mistake } = field;
   if (config || (mistake.kind === "split" && mistake.opener === "=")) {
     reportUnassignedField(field, false, false, form, ctx);
@@ -396,6 +401,7 @@ export function reportUnassignedBlockField(
   form: FieldForm = "either",
   mayHoldList = true,
 ): void {
+  ctx.unreadLines?.keys.push(field.key.from);
   reportUnassignedField(field, mayHoldList, false, form, ctx);
 }
 

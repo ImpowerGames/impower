@@ -85,6 +85,8 @@ export function readConfigDefine(
   return reading;
 }
 
+export const defineReadingContext = (define: SyntaxNodeLike, read: Read): LowerContext => readingsOf(define, read).context;
+
 export function readDefine(define: SyntaxNodeLike, read: Read): DefineFields {
   const reading = readConfigDefine(define, read);
   if (reading) return reading;
