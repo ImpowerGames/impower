@@ -63,6 +63,9 @@ const startNamed = (choice: StylePictureChoice, picture: string | undefined): St
 const writeOf = (choice: StylePictureChoice, picture: string, from: string | undefined): StylePictureWrite | undefined =>
   choice.writes.find((write) => write.picture === picture && write.from === from);
 
+const lineWriteOf = (choice: StylePictureChoice, picture: string, standing: string | undefined): StylePictureWrite | undefined =>
+  (standing === undefined ? undefined : writeOf(choice, picture, standing)) ?? writeOf(choice, picture, undefined);
+
 const hiddenWithin = (el: Element | null, root: Element, view: Window): boolean => {
   for (let at: Element | null = el; at; at = at.parentElement) {
     if (view.getComputedStyle(at).display === "none") {
@@ -189,7 +192,8 @@ export class StyleBends implements PresenceTurns {
             continue;
           }
           const start = startNamed(choice, starts.get(choice.element));
-          const write = writeOf(choice, pictureNamed(view, twin), start?.picture);
+          const picture = pictureNamed(view, twin);
+          const write = choice.initial ? writeOf(choice, picture, start?.picture) : lineWriteOf(choice, picture, this.standing(choice));
           for (const each of [start, write]) {
             if (each) {
               found.push({ write: { target: choice.target, elements: [choice.element], instructions: each.instructions }, later: later(choice) });
@@ -354,7 +358,7 @@ export class StyleBends implements PresenceTurns {
     const sampled = this._host.sample(holder);
     const picture = holder.closest(`[${PRESENCE_ATTRIBUTE}="show"]`) ? sampled : (this._shown.get(holder) ?? sampled);
     this._shown.delete(holder);
-    const write = from === picture ? undefined : writeOf(choice, picture, from);
+    const write = choice.initial ? (from === picture ? undefined : writeOf(choice, picture, from)) : lineWriteOf(choice, picture, this.standing(choice));
     const plays = write !== undefined && (write.instant || this._host.drawn(write.instructions));
     if (plays) {
       ends.push(this.draw(choice, write, holder));
@@ -374,6 +378,11 @@ export class StyleBends implements PresenceTurns {
   protected draw(choice: StylePictureChoice, write: StylePictureWrite, holder: HTMLElement): Promise<void> {
     this._host.show(holder);
     return this._host.write(choice.target, write.instructions, [choice.element]);
+  }
+
+  protected standing({ element }: StylePictureChoice): string | undefined {
+    const drawn = this._host.holder(element)?.querySelectorAll(":scope > .image > [image]");
+    return Array.from(drawn ?? []).at(-1)?.getAttribute("image") ?? undefined;
   }
 
   protected parkedAt(element: Element, arrival: number): Parked[] {

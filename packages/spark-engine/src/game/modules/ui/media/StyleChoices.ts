@@ -26,7 +26,8 @@ export class StyleChoices {
   ) {}
 
   line(element: Element): StylePictureChoice {
-    return this.choice(element, this.next(element));
+    const unknown = !this._images.styleImageSeen(element) && this._port.moving();
+    return this.choice(element, [...this.next(element), ...(unknown ? this.bent(element, this._images.stylePicturesOf(element)) : [])]);
   }
 
   arrival(element: Element, returns: boolean): StylePictureChoice {

@@ -55,7 +55,7 @@ interface Sent {
 
 const requests: Sent[] = [];
 
-async function boot(source: string, css: string, pictures: PictureFile[], load?: string) {
+async function boot(source: string, css: string, pictures: PictureFile[], load?: string, play = true) {
   const replaces = load !== undefined ? booted : undefined;
   files.clear();
   assetFiles.splice(0);
@@ -69,7 +69,7 @@ async function boot(source: string, css: string, pictures: PictureFile[], load?:
     "position: relative; width: 640px; height: 480px;",
     undefined,
     () => performance.now(),
-    true,
+    play,
     (game) => {
       const connect = game.connect.bind(game);
       game.connect = (to: (message: unknown) => void, ...rest: unknown[]) =>
@@ -224,6 +224,18 @@ async function preview(line: number) {
   await rest();
 }
 
+async function replay(before: number, line: number, box: string, sized: string, ms: number): Promise<BendSample[][]> {
+  await preview(before);
+  const { game, router } = booted;
+  const checkpoint = game.save();
+  await preview(line);
+  requests.splice(0);
+  game.load(checkpoint);
+  await game.connect((message: unknown) => router.receive(structuredClone(message) as never));
+  await game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 });
+  return watch(box, sized, ms);
+}
+
 (window as unknown as { styleBendProbe: unknown }).styleBendProbe = {
   boot,
   rest,
@@ -235,6 +247,7 @@ async function preview(line: number) {
   save,
   stepBack,
   preview,
+  replay,
   sent: () => requests.map(({ method }) => method ?? ""),
   written: (target: string) => requests.filter(({ method, params }) => method === "ui/write-image" && params?.target === target),
   letGo: () => letPageGo(booted),

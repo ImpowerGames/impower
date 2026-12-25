@@ -219,7 +219,7 @@ afterAll(async () => {
 
 type Probe = (name: string, ...args: unknown[]) => Promise<any>;
 
-async function played(source: string, work: (probe: Probe, page: Page) => Promise<void>) {
+async function played(source: string, work: (probe: Probe, page: Page) => Promise<void>, play = true) {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   try {
     const page = await context.newPage();
@@ -231,7 +231,7 @@ async function played(source: string, work: (probe: Probe, page: Page) => Promis
         ([name, args]) => (window as unknown as { styleBendProbe: Record<string, (...args: unknown[]) => unknown> }).styleBendProbe[name as string]!(...(args as unknown[])),
         [name, args] as const,
       );
-    await probe("boot", source, css, PICTURES);
+    await probe("boot", source, css, PICTURES, undefined, play);
     await work(probe, page);
   } finally {
     await context.close();
@@ -288,6 +288,21 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
       expectBendsWithSize(back);
       await expectEnds(probe, back, "speech");
     });
+  }, 60_000);
+
+  test("bends with the frame when the editor replays the beat, before the page has reported the picture it bends from", async () => {
+    const source = `${FRAME(CHOICE)}${LINES}`;
+    const lineOf = (text: string) => source.split("\n").findIndex((line) => line.includes(text));
+    await played(
+      source,
+      async (probe) => {
+        const frames: BendSample[][] = await probe("replay", lineOf("Hello there."), lineOf("They leave."), ".box", ".frame", 900);
+        expect(reads(frames[0]![0], "speech"), told(frames)).toBe(true);
+        expectBendsWithSize(frames);
+        await expectEnds(probe, frames, "action");
+      },
+      false,
+    );
   }, 60_000);
 
   test.each([
