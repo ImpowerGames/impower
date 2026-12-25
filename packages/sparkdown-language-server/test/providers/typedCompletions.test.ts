@@ -240,6 +240,8 @@ describe("completion with the type checker's answer (I-596)", () => {
     for (const { label, kind, labelDetails } of inDefine.items) {
       expect(inFunctionSlot.item(label)).toMatchObject({ kind, labelDetails });
     }
+    expect(inFunctionSlot.item("number")?.detail).toBeUndefined();
+    expect(inFunctionSlot.item("Mood")?.detail).toBe("string");
     expect(inFunctionSlot.answer).toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({ name: "integer" })]) });
     expect([...inFunctionSlot.labels, ...inDefine.labels]).not.toContain("integer");
   });

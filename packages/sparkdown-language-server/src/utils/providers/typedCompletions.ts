@@ -109,7 +109,7 @@ const withEntry = (item: CompletionItem, entry: TypedCompletion, site: TypedComp
   return withCall(
     {
       ...item,
-      ...(detail ? { detail } : {}),
+      ...(detail && !(entry.kind === "type" && detail === item.label) ? { detail } : {}),
       ...(tags ? { tags } : {}),
       ...(colon ? { additionalTextEdits: colon } : {}),
     },
