@@ -288,6 +288,17 @@ export class ElementTree {
     return false;
   }
 
+  attached(el: Element): boolean {
+    let node = el;
+    while (node.parent) {
+      if (!node.parent.children.includes(node)) {
+        return false;
+      }
+      node = node.parent;
+    }
+    return node === this._root;
+  }
+
   insideStream(el: Element): boolean {
     return this.inside(el, this._streamElements);
   }
