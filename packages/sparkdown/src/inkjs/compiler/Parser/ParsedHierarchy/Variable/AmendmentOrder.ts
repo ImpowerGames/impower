@@ -106,7 +106,7 @@ class InitialOrder {
       if (answer !== undefined) return answer;
       visited.add(step);
       const missed =
-        this.isHeldBehindPlacing(step) || this.neededBy(step).some(misses) || this.amendmentsReachedBy(step).some(misses);
+        this.isHeldBehindPlacing(step) || this.neededBy(step).some(misses) || this.missableBy(step).some(misses);
       if (missed) known.set(step, true);
       return missed;
     };
@@ -139,17 +139,23 @@ class InitialOrder {
   }
 
   private reachedBy(step: Step): readonly Step[] {
-    if (!isStore(step.declaration) || this._unplacedBlocks.size === 0) return [];
+    if (this._unplacedBlocks.size === 0) return [];
+    if (!isStore(step.declaration)) {
+      return this.stepsDeclaring(this._blocks.builtOnBy(step.declaration)).filter(({ index }) => index < step.index);
+    }
     if (this._blocks.runsScript(step.declaration)) return [...this._unplacedBlocks];
     const known = this._reached.get(step);
     if (known) return known;
-    const reached = this.stepsDeclaring([...this._blocks.reachedFrom(initialReads(step.declaration))]);
+    const reached = this.stepsDeclaring(
+      [...this._blocks.reachedFrom(initialReads(step.declaration))].filter((declaration) => !isStore(declaration)),
+    );
     this._reached.set(step, reached);
     return reached;
   }
 
-  private amendmentsReachedBy(step: Step): readonly Step[] {
-    return this.reachedBy(step).filter(({ declaration }) => declaration.amends);
+  private missableBy(step: Step): readonly Step[] {
+    const reached = this.reachedBy(step);
+    return isStore(step.declaration) ? reached.filter(({ declaration }) => declaration.amends) : reached;
   }
 
   private stepsDeclaring(declarations: readonly VariableAssignment[]): Step[] {
@@ -166,7 +172,7 @@ export function withAmendments(
   const declared = [...declarations];
   const stores = new Map(declared.filter(([, declaration]) => isStore(declaration)));
   const definitions = declared.flatMap(([, declaration]) => (isStore(declaration) ? [] : [declaration]));
-  const blocks = new DeclaredBlocks([...definitions, ...amendments], isScriptName);
+  const blocks = new DeclaredBlocks([...definitions, ...amendments], stores, isScriptName);
   const early = storesReadBy(blocks, stores);
   const isLate = ([, declaration]: Declared): boolean => isStore(declaration) && !early.has(declaration);
   const steps = stepsOf([

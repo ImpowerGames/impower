@@ -306,6 +306,18 @@ ${TOOL}${block("override ware.desk", "declare best = held")}${block("override wa
   });
 });
 
+test("an instance of a kind does not run its members' definitions before their time", (context) => {
+  expect(
+    lineOf(
+      `${WARE}store held = new ware()
+store cost = ware.pot.price + 10
+${block("define ware.lamp", "price = cost")}${block("define ware.pot", "price = 5")}${block("override ware.pot", "declare best = held", "price = 20")}`,
+      "{cost} {ware.lamp.price} {ware.pot.price}",
+      context,
+    ),
+  ).toBe("30 30 20");
+});
+
 test("an instance of one definition does not run the blocks of another before their time", (context) => {
   expect(
     lineOf(
@@ -316,6 +328,52 @@ ${block("override ware.desk", "declare best = cost")}${block("override ware", "d
       context,
     ),
   ).toBe("30 30 20");
+});
+
+describe("an instance follows its override through what holds its kind or its parent", () => {
+  const HOLDER = "store holder = { kind = ware }\n";
+  const FROM_HOLDER = "store held = new holder.kind()\n";
+  const PRICES = "inst {tool.inst.price} held {held.price} ware {ware.price}";
+  const READS_HOLDER = block("override ware", "declare best = holder", "price = 7");
+
+  test.for([
+    ["a variable", HOLDER],
+    ["a variable read through another", "store first = { kind = ware }\nstore holder = { kind = first.kind }\n"],
+  ])("%s, which the override reads", ([_name, holder], context) => {
+    expect(lineOf(`${WARE}${holder}${FROM_HOLDER}${TOOL}${READS_HOLDER}`, PRICES, context)).toBe("inst 7 held 7 ware 7");
+  });
+
+  test("a variable that holds a kind whose `init` reads another", (context) => {
+    expect(
+      lineOf(
+        `${WARE}define kit {
+  store price = 1
+  init = function(self)
+    self.price = ware.price
+  end
+}
+store holder = { kind = kit }
+${FROM_HOLDER}${TOOL}${OVERRIDE}`,
+        PRICES,
+        context,
+      ),
+    ).toBe("inst 7 held 7 ware 7");
+  });
+
+  test("a parent that reads a variable a function sets", (context) => {
+    expect(
+      lineOf(
+        `function five()
+  return 5
+end
+${WARE}store rate = five()
+${block("define ware.lamp", "price = rate")}${block("define ware.desk as lamp", "size = { h = 3 }")}store held = new ware.desk()
+${TOOL}${block("override ware.desk", "size = { h = 4 }")}`,
+        "inst {tool.inst.price},{tool.inst.size.h} held {held.price},{held.size.h} desk {ware.desk.price},{ware.desk.size.h}",
+        context,
+      ),
+    ).toBe("inst 5,4 held 5,4 desk 5,4");
+  });
 });
 
 describe("an override that reads the instance it would change", () => {

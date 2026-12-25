@@ -17,7 +17,7 @@ export interface Target {
 
 interface Reference {
   readonly name: string;
-  readonly member?: string | undefined;
+  readonly member?: string | null | undefined;
 }
 
 export interface InitialReads {
@@ -66,6 +66,13 @@ function readInitially(declaration: VariableAssignment): InitialReads {
       runsStoryCode ||= !defines && !FunctionCall.IsBuiltIn(object.name);
       const library = object.builtinPath?.[0];
       if (library !== undefined) calledLibraries.add(library);
+      const [made, ...given] = object.args;
+      if (object.name === "__new" && made instanceof VariableReference) {
+        references.push({ name: made.path[0] ?? made.name, member: made.path[1] ?? null });
+        for (const child of made.content) visit(child, false);
+        for (const argument of given) visit(argument, false);
+        return;
+      }
       for (const argument of object.args) visit(argument, defines);
       return;
     }

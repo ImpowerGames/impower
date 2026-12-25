@@ -28,6 +28,7 @@ export class DeclaredBlocks {
 
   constructor(
     readonly all: readonly VariableAssignment[],
+    private readonly _stores: ReadonlyMap<string, VariableAssignment>,
     private readonly _isScriptName: (name: string) => boolean,
   ) {
     for (const block of all) {
@@ -38,9 +39,15 @@ export class DeclaredBlocks {
     }
   }
 
-  definitionsOf(kind: string, member?: string | null): readonly VariableAssignment[] {
+  definitionsOf(kind: string, member: string | null = null): readonly VariableAssignment[] {
     const definitionsOf = this._kinds.get(kind)?.definitionsOf;
     return [...(definitionsOf?.get(null) ?? []), ...((member && definitionsOf?.get(member)) || [])];
+  }
+
+  builtOnBy(block: VariableAssignment): readonly VariableAssignment[] {
+    const { kind, member } = targetOf(block);
+    const { definitionsOf } = this.blocksOf(kind);
+    return this.lineageOf(kind, member).flatMap((name) => (name === member ? [] : (definitionsOf.get(name) ?? [])));
   }
 
   extendedBy(block: VariableAssignment): readonly VariableAssignment[] {
@@ -56,17 +63,18 @@ export class DeclaredBlocks {
     const readers = [reads];
     for (let reader = readers.pop(); reader; reader = readers.pop()) {
       for (const { name, member } of reader.references) {
-        for (const block of this.blocksRead(name, member)) {
-          if (reached.has(block)) continue;
-          reached.add(block);
-          readers.push(initialReads(block));
+        const store = this._stores.get(name);
+        for (const declaration of [...(store ? [store] : []), ...this.blocksRead(name, member)]) {
+          if (reached.has(declaration)) continue;
+          reached.add(declaration);
+          readers.push(initialReads(declaration));
         }
       }
     }
     return reached;
   }
 
-  private blocksRead(kind: string, member: string | undefined): readonly VariableAssignment[] {
+  private blocksRead(kind: string, member: string | null | undefined): readonly VariableAssignment[] {
     const blocks = this._kinds.get(kind);
     if (!blocks) return [];
     if (member === undefined) return blocks.all;
@@ -83,7 +91,7 @@ export class DeclaredBlocks {
     const runs =
       reads.runsStoryCode ||
       [...reads.calledLibraries].some(this._isScriptName) ||
-      (reads.makesInstances && [...this.reachedFrom(reads)].some((block) => initialReads(block).statesInit));
+      (reads.makesInstances && [...this.reachedFrom(reads)].some((reached) => initialReads(reached).statesInit));
     this._runsScript.set(declaration, runs);
     return runs;
   }
