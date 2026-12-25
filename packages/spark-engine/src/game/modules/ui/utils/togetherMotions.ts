@@ -4,11 +4,11 @@ import type { OwnedMotion } from "../types/OwnedMotion";
 
 export interface Departing {
   leave?: unknown;
-  retiring?: { name?: string; swaps?: boolean };
+  retiring?: { swaps?: boolean };
 }
 
 export const departsTogether = ({ leave, retiring }: Departing): boolean =>
-  Boolean(leave) || (retiring !== undefined && !retiring.name && !retiring.swaps);
+  Boolean(leave) || (retiring !== undefined && !retiring.swaps);
 
 export interface MotionFlags {
   lifts?: true;
@@ -77,7 +77,7 @@ interface Node {
 
 const idsWithin = ({ id, children }: Node): string[] => [id, ...children.flatMap(idsWithin)];
 
-export const sparing = (messages: readonly IMessage[], retiring: Iterable<{ element: Node; name?: string; swaps?: boolean }>): IMessage[] => {
+export const sparing = (messages: readonly IMessage[], retiring: Iterable<{ element: Node; swaps?: boolean }>): IMessage[] => {
   const removed = new Set([...retiring].filter((r) => departsTogether({ retiring: r })).flatMap(({ element }) => idsWithin(element)));
   return messages.map((message) => {
     const { params } = message as { params?: { elements?: readonly string[] } };

@@ -4902,7 +4902,7 @@ export default class UIManager extends Manager {
           }
         }
       }
-      await player.play();
+      await this.lifting([msg], () => player.play());
       for (const animation of played) {
         this.dropSettledAnimation(animation);
       }

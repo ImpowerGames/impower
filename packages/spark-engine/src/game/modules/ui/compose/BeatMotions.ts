@@ -1,3 +1,4 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { SUPERSEDED } from "../../../core/classes/Connection";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
@@ -6,6 +7,7 @@ import type { Element } from "../classes/helpers/Element";
 import { EndLeaveMessage } from "../classes/messages/EndLeaveMessage";
 import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
 import type { WriteImageParams } from "../classes/messages/WriteImageMessage";
+import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ElementTree } from "../tree/ElementTree";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import { startHeld } from "../utils/heldStart";
@@ -24,6 +26,10 @@ const moved = (result: unknown): boolean =>
     : Array.isArray(result)
       ? result.length > 0
       : false;
+
+const writesWords = (message: IMessage): boolean =>
+  WriteTextMessage.type.isRequest(message as RequestMessage) &&
+  (message as RequestMessage<string, WriteTextParams>).params.instructions.length > 0;
 
 export class BeatMotions {
   protected _beat?: BeatWait;
@@ -73,7 +79,6 @@ export class BeatMotions {
         hold,
         lag: this._port.settledStoryLag(),
         number,
-        presenting: true,
         held: [],
         motions: [],
         settling,
@@ -86,9 +91,6 @@ export class BeatMotions {
   closeBeat(): void {
     this._collectingBeatPictures = false;
     const beat = this._beat;
-    if (beat) {
-      beat.presenting = false;
-    }
     if (beat && !beat.composition) {
       this.startWords(beat, beat.time + beat.hold);
     }
@@ -302,6 +304,12 @@ export class BeatMotions {
     return due;
   }
 
+  protected closingWithoutWords(beat: BeatWait): Promise<unknown>[] {
+    return beat.held.some(writesWords)
+      ? []
+      : beat.motions.flatMap(({ closes, started }) => (closes && started ? [started] : []));
+  }
+
   protected runAfterLeave(beat: BeatWait): void {
     for (const work of beat.afterLeave?.splice(0) ?? []) {
       work();
@@ -395,6 +403,15 @@ export class BeatMotions {
     if (!(await play("arrive"))) {
       return;
     }
+    const closing = this.closingWithoutWords(beat);
+    if (closing.length > 0) {
+      const results = await Promise.race([Promise.all(closing), beat.settling]);
+      if (this._beat !== beat) {
+        this.dropHeld(beat);
+        return;
+      }
+      anyMoved = anyMoved || (results ?? []).some(moved);
+    }
     this.releaseHeld(beat, anyMoved ? this.leadTime() : beat.time);
   }
 
@@ -425,7 +442,7 @@ export class BeatMotions {
     if (this._port.transitionsLayout()) {
       this.ownLayoutMotion(beat, "move");
     }
-    if (swap || this._port.transitionsLayout() || Boolean(beat.entering?.length)) {
+    if (swap || this._port.transitionsLayout()) {
       this.startPhase(beat, "move");
     }
     if (this._composer.registerBends(beat, "move", composed)) {

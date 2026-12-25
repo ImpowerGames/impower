@@ -732,7 +732,7 @@ layout menu {
     h.reset();
     await ui.closeLayout("menu");
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: root, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: root, presence: "hide", lifts: true, removed: true }]);
     expect(destroyed(h, root)).toEqual([]);
     expect((ui as any)._mountedLayouts.has("menu")).toBe(false);
     await settle(h);
@@ -755,7 +755,7 @@ layout menu {
     await ui.closeLayout("menu", [{ with: "shake" }]);
     await flushMicrotasks(10);
     expect(animations(h)).toHaveLength(1);
-    expect(motions(h)).toEqual([{ element: root, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: root, presence: "hide", lifts: true, removed: true }]);
     await settle(h);
     expect(destroyed(h, root)).toHaveLength(1);
   });
@@ -816,7 +816,7 @@ layout options in menu {
       h.reset();
       await ui.closeLayout("home");
       await flushMicrotasks(10);
-      expect(motions(h)).toEqual([{ element: frame, presence: "hide" }]);
+      expect(motions(h)).toEqual([{ element: frame, presence: "hide", lifts: true, removed: true }]);
       expect(destroyed(h, frame)).toEqual([]);
       expect((ui as any)._mountedScreens.size).toBe(0);
       await settle(h);
@@ -839,7 +839,7 @@ layout options in menu {
       const options = (ui as any)._mountedLayouts.get("options").element.id;
       expect(motions(h)).toEqual(
         expect.arrayContaining([
-          { element: home, presence: "hide" },
+          { element: home, presence: "hide", lifts: true, removed: true },
           { element: options, presence: "show" },
         ]),
       );

@@ -1,0 +1,581 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { Moment, Seen } from "./harness/leavingPage";
+import { VM_IN_PAGE } from "./harness/vmInPage";
+
+const PEOPLE = `define character.mia {
+  name = "MIA"
+}
+
+define character.sam {
+  name = "SAM"
+}
+`;
+
+const words = (name: string, leave: string, arrive: string, colour: string) => `override style.${name} {
+  opacity = 1
+  color = "transparent"
+  background = "${colour}"
+  (>> stroke) { opacity = 0 }
+  transition = "opacity ${arrive} linear"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 transition_duration = "${leave}" }
+}
+`;
+
+const RED = "rgb(255, 0, 0)";
+const GREEN = "rgb(0, 128, 0)";
+
+const LONG = "This one goes on and on, so that its box has to grow well past the height it has for a few words. ".repeat(6).trim();
+
+const BUILTIN = ({ extra = "", lines = "", leave = "0.6s", arrive = "0.2s" } = {}) => `${PEOPLE}
+${words("dialogue", leave, arrive, GREEN)}
+${words("action", leave, arrive, RED)}
+${extra}
+
+scene start
+${lines
+  .trim()
+  .split("\n")
+  .map((line) => `  ${line.trim()}`)
+  .join("\n")}
+end
+`;
+
+const LONG_SPEECH = `MIA: <speed=0>${LONG}`;
+
+const NARRATION = "<speed=0>They leave the room, and nobody says a word for a while.";
+
+const TO_NARRATION = `${LONG_SPEECH}
+${NARRATION}`;
+
+const TO_SPEECH = `${NARRATION}
+${LONG_SPEECH}`;
+
+const MENU = (line: string, extra = "") => `${PEOPLE}
+define config.ui {
+  layouts_initial = { "main", "menu/pause" }
+}
+
+screen menu {
+  panel { slot }
+}
+
+layout pause in menu {
+  paused { text "Paused" }
+}
+
+layout settings in menu {
+  chosen { text "Settings" }
+}
+
+layout save {
+  saved { text "Save" }
+}
+
+layout bag {
+  carried { text "Bag" }
+}
+
+override style.menu {
+  position = "absolute"
+  inset = "0"
+}
+
+define style.panel {
+  position = "absolute"
+  inset = "0"
+}
+
+define style.paused {
+  background = "${RED}"
+  width = "300px"
+  height = "200px"
+}
+
+define style.chosen {
+  background = "${GREEN}"
+  width = "300px"
+  height = "200px"
+}
+${extra}
+
+scene start
+  [[open pause]]
+  <speed=0>One.
+  ${line}
+  <speed=0>Two.
+end
+`;
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "layouts-beside-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/leavingPage.ts")],
+    bundle: true,
+    define: VM_IN_PAGE,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(
+    join(outDir, "page.html"),
+    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
+  );
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+}, 60_000);
+
+const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
+  page.evaluate(({ name, args }) => (window as any).leavingProbe[name](...args), { name, args }) as Promise<T>;
+
+const inPage = async (source: string, run: (page: Page) => Promise<void>, play = true) => {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  try {
+    const page = await context.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+    await page.waitForFunction(() => "leavingProbe" in window);
+    await call(page, "boot", source, css, play);
+    if (play) {
+      await call(page, "settled");
+    }
+    await run(page);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+};
+
+const seenOf = (moments: Moment[], selector: string) => moments.map(({ seen }) => seen[selector]!);
+
+const pixelAt = async (page: Page, x: number, y: number): Promise<number[]> => {
+  const shot = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } });
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = document.createElement("canvas").getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  }, shot.toString("base64"));
+};
+
+const pixelWhereBothStand = async (page: Page, leaving: string, arriving: string) => {
+  const spot = await call<{ x: number; y: number } | undefined>(page, "freezeBoth", leaving, arriving);
+  return spot ? pixelAt(page, spot.x, spot.y) : "never on the page together";
+};
+
+const SIDES = ["x", "y", "width", "height"] as const;
+
+const short = (seen: Seen | undefined) => (seen ? SIDES.map((side) => seen[side].toFixed(1)).join(" ") : "nothing");
+
+const stands = (seen: readonly Seen[], where: Seen, what: string) => {
+  expect(seen.length, what).toBeGreaterThan(0);
+  for (const each of seen) {
+    expect(
+      SIDES.every((side) => Math.abs(each[side] - where[side]) <= 0.6),
+      `${what}: ${short(each)}, not ${short(where)}`,
+    ).toBe(true);
+  }
+};
+
+const leaving = (moments: Moment[], selector: string) => seenOf(moments, selector).flatMap((all) => all.filter((seen) => seen.leaving));
+
+const staying = (moments: Moment[], selector: string) =>
+  seenOf(moments, selector).flatMap((all) => all.filter((seen) => !seen.leaving && seen.width > 0));
+
+const after = (moments: Moment[], selector: string) => {
+  const first = moments.findIndex(({ seen }) => seen[selector]!.some((each) => each.leaving));
+  expect(first, `${selector} never left`).toBeGreaterThan(0);
+  return moments.slice(first);
+};
+
+const heights = (moments: Moment[], selector: string) =>
+  seenOf(moments, selector)
+    .map(([seen]) => Math.round(seen!.height))
+    .filter((height, i, all) => height !== all[i - 1]);
+
+const both = (moments: Moment[], old: string, next: string) =>
+  moments.filter(({ seen }) => {
+    const [a, b] = [seen[old]!.find((each) => each.leaving), seen[next]!.find((each) => !each.leaving)];
+    return a && b && a.shown > 0.05 && a.shown < 0.95 && b.shown > 0.05 && b.shown < 0.95;
+  });
+
+const OVER = (lines: string, extra = "") => `${PEOPLE}
+layout main {
+  action #clear { text }
+}
+
+layout save {
+  saved { text "Save" }
+}
+
+layout bag {
+  carried { text "Bag" }
+}
+
+define style.saved {
+  background = "${RED}"
+  width = "300px"
+  height = "200px"
+}
+
+define style.carried {
+  background = "${GREEN}"
+  width = "300px"
+  height = "200px"
+}
+${extra}
+
+scene start
+${lines
+  .trim()
+  .split("\n")
+  .map((line) => `  ${line.trim()}`)
+  .join("\n")}
+end
+`;
+
+const HANDSET = `${PEOPLE}
+layout main {
+  action #clear { text }
+}
+
+screen talk {
+  talkframe { slot }
+}
+
+layout phone in talk {
+  handset {
+    stream.thread #advance=auto #pause=0.3s #replace=run #stack=bottom {
+      template.dialogue.bubble.incoming #variant=receive { text }
+      template.dialogue.bubble.outgoing #variant=send #add=after #from=draft { text }
+    }
+    compose {
+      dialogue.draft #variant=send #clear { text }
+    }
+  }
+}
+
+layout after in talk {
+  note { text "After" }
+}
+
+define style.talkframe {
+  position = "absolute"
+  inset = "0"
+  display = "flex"
+  flex_direction = "column"
+}
+
+define style.handset {
+  display = "flex"
+  flex_direction = "column"
+  height = "400px"
+  width = "300px"
+}
+
+define style.compose {
+  margin_top = "120px"
+}
+
+define style.note {
+  height = "40px"
+  width = "200px"
+}
+
+define style.bubble {
+  transition = "layout 0.5s linear"
+}
+
+scene start
+  [[open phone]]
+  MIA [receive]: One.
+  SAM [send]: Got it. >
+  [[close phone]] [[open after]]
+  <speed=0>Two.
+end
+`;
+
+describe("in Chromium, a layout that opens stands beside the one it replaces (I-3799)", () => {
+  test("the words of narration are at their place from their first frame while the box around them gets shorter, and the old name and words keep theirs", async () => {
+    await inPage(BUILTIN({ lines: TO_NARRATION }), async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".textbox", ".speakername", ".dialogue", ".action"], 1100);
+      const before = moments[0]!.seen;
+      const last = moments.at(-1)!.seen;
+      expect(before[".textbox"]![0]!.height - last[".textbox"]![0]!.height).toBeGreaterThan(50);
+      expect(heights(moments, ".textbox")).toHaveLength(2);
+      stands(leaving(moments, ".speakername"), before[".speakername"]![0]!, "the old name");
+      stands(leaving(moments, ".dialogue"), before[".dialogue"]![0]!, "the old words");
+      stands(staying(after(moments, ".dialogue"), ".action"), last[".action"]![0]!, "the new words");
+      expect(both(moments, ".dialogue", ".action").length).toBeGreaterThan(3);
+      expect(last[".dialogue"]).toEqual([]);
+      expect(last[".speakername"]).toEqual([]);
+    });
+  }, 120_000);
+
+  test("the name and words of speech are at their place from their first frame while the box grows, and nothing in the old narration moves", async () => {
+    await inPage(BUILTIN({ lines: TO_SPEECH }), async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".textbox", ".speakername", ".dialogue", ".action", ".action .text"], 1100);
+      const before = moments[0]!.seen;
+      const last = moments.at(-1)!.seen;
+      expect(last[".textbox"]![0]!.height - before[".textbox"]![0]!.height).toBeGreaterThan(50);
+      expect(heights(moments, ".textbox")).toHaveLength(2);
+      stands(leaving(moments, ".action"), before[".action"]![0]!, "the old narration");
+      stands(leaving(moments, ".action .text"), before[".action .text"]![0]!, "its text");
+      const line = after(moments, ".action");
+      stands(staying(line, ".speakername"), last[".speakername"]![0]!, "the new name");
+      stands(staying(line, ".dialogue"), last[".dialogue"]![0]!, "the new words");
+      expect(both(moments, ".action", ".dialogue").length).toBeGreaterThan(3);
+      expect(last[".action"]).toEqual([]);
+    });
+  }, 120_000);
+
+  test("in a box that glides to its new height, the old words go with it and never jump", async () => {
+    const extra = 'override style.textbox { transition = "layout 0.4s linear" }';
+    await inPage(BUILTIN({ lines: TO_NARRATION, extra }), async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".textbox", ".dialogue"], 1000);
+      const down = moments.map(({ seen }) => ({ box: seen[".textbox"]![0]!.y, old: seen[".dialogue"]![0]?.y }));
+      const kept = down.filter(({ old }) => old !== undefined).map(({ box, old }) => old! - box);
+      expect(down.at(-1)!.box - down[0]!.box).toBeGreaterThan(50);
+      for (const [i, away] of kept.entries()) {
+        expect(Math.abs(away - kept[0]!), `frame ${i}: ${away}, not ${kept[0]}`).toBeLessThan(1);
+      }
+    });
+  }, 120_000);
+
+  test.each([
+    ["narration over speech", TO_NARRATION, ".dialogue", ".action", [255, 0, 0]],
+    ["speech over narration", TO_SPEECH, ".action", ".dialogue", [0, 128, 0]],
+  ])("the arriving words are drawn above the leaving ones from their first frame: %s", async (_, lines, old, next, colour) => {
+    await inPage(BUILTIN({ lines, arrive: "0s" }), async (page) => {
+      await call(page, "press", [], 1);
+      expect(await pixelWhereBothStand(page, old, next)).toEqual(colour);
+    });
+  }, 120_000);
+
+  test.each([
+    ["the old layout stands in a frame of its own", 'override style.layoutdialogue { position = "absolute" bottom = "0" left = "0" right = "0" }', TO_NARRATION, ".dialogue"],
+    ["the old layout covers its frame", 'override style.layoutaction { position = "absolute" inset = "0" }', TO_SPEECH, ".action"],
+    ["the old layout stands against the frame", 'override style.layoutdialogue { position = "relative" top = "10px" }', TO_NARRATION, ".dialogue"],
+  ])("a root whose position an author changed keeps its place: %s", async (_, extra, lines, old) => {
+    await inPage(BUILTIN({ lines, extra }), async (page) => {
+      const next = old === ".action" ? ".dialogue" : ".action";
+      const moments = await call<Moment[]>(page, "press", [old, next], 1100);
+      stands(leaving(moments, old), moments[0]!.seen[old]![0]!, "the old words");
+      stands(staying(after(moments, old), next), moments.at(-1)!.seen[next]![0]!, "the new words");
+      expect(moments.at(-1)!.seen[old]).toEqual([]);
+    });
+  }, 120_000);
+
+  test("a layout written with `replace` over a built-in one leaves and arrives as the built-in one does", async () => {
+    const extra = `replace layout action in textbox {
+  action #clear { text }
+  badge { text "!" }
+}
+
+define style.badge {
+  position = "absolute"
+  top = "4px"
+  right = "4px"
+}
+`;
+    await inPage(BUILTIN({ lines: `${TO_SPEECH}\n${NARRATION}`, extra }), async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".action", ".badge", ".dialogue"], 1100);
+      for (const selector of [".action", ".badge"]) {
+        stands(leaving(moments, selector), moments[0]!.seen[selector]![0]!, selector);
+      }
+      const back = await call<Moment[]>(page, "press", [".action", ".badge", ".dialogue"], 1100);
+      stands(leaving(back, ".dialogue"), back[0]!.seen[".dialogue"]![0]!, "the old words");
+      for (const selector of [".action", ".badge"]) {
+        stands(staying(after(back, ".dialogue"), selector), back.at(-1)!.seen[selector]![0]!, selector);
+      }
+    });
+  }, 120_000);
+
+  test("in a slot of a box that is no row or column, narration written before it does not draw over the speech that replaces it", async () => {
+    const source = `${PEOPLE}
+screen talk {
+  plain { slot }
+}
+
+layout dialogue in talk {
+  dialogue #clear { text }
+}
+
+layout action in talk {
+  action #clear { text }
+}
+
+define style.plain {
+  display = "block"
+  position = "relative"
+  height = "300px"
+}
+
+${words("dialogue", "0.6s", "0s", GREEN)}
+${words("action", "0.6s", "0s", RED)}
+
+scene start
+  ${NARRATION}
+  ${LONG_SPEECH}
+  ${NARRATION}
+end
+`;
+    await inPage(source, async (page) => {
+      await call(page, "press", [], 1);
+      expect(await pixelWhereBothStand(page, ".action", ".dialogue")).toEqual([0, 128, 0]);
+    });
+    await inPage(source, async (page) => {
+      await call(page, "press", [], 900);
+      await call(page, "press", [], 1);
+      expect(await pixelWhereBothStand(page, ".dialogue", ".action")).toEqual([255, 0, 0]);
+    });
+  }, 120_000);
+
+  test("a page of a menu and the page it was left for cross-fade in the same place", async () => {
+    await inPage(MENU("[[open menu to settings using fade over 0.6s wait]]"), async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".paused", ".chosen"], 1100);
+      const crossing = both(moments, ".paused", ".chosen");
+      expect(crossing.length).toBeGreaterThan(10);
+      for (const { seen } of crossing) {
+        expect(Math.abs(seen[".paused"]![0]!.shown + seen[".chosen"]![0]!.shown - 1)).toBeLessThan(0.05);
+        expect(short(seen[".chosen"]![0])).toBe(short(seen[".paused"]![0]));
+      }
+      expect(moments.at(-1)!.seen[".paused"]).toEqual([]);
+      expect(moments.at(-1)!.seen[".chosen"]![0]!.shown).toBe(1);
+    });
+  }, 120_000);
+
+  test("a layout closed `using fade` over the game and one opened `using fade` beside it cross-fade, the new one on top", async () => {
+    await inPage(
+      OVER(`[[open save]]
+<speed=0>One.
+[[close save using fade over 0.6s]] [[open bag using fade over 0.6s]] <speed=0>Two.`),
+      async (page) => {
+        const moments = await call<Moment[]>(page, "press", [".saved", ".carried"], 1100);
+        const crossing = both(moments, ".saved", ".carried");
+        expect(crossing.length).toBeGreaterThan(10);
+        for (const { seen } of crossing) {
+          expect(Math.abs(seen[".saved"]![0]!.shown + seen[".carried"]![0]!.shown - 1)).toBeLessThan(0.05);
+        }
+        expect(moments.at(-1)!.seen[".saved"]).toEqual([]);
+      },
+    );
+  }, 120_000);
+
+  test("a layout opened again while it still leaves is on screen when both fades have ended, also after the browser has collected them", async () => {
+    await inPage(
+      OVER(`[[open save]]
+<speed=0>One.
+[[close save using fade over 0.8s]] <speed=0>Two. >>
+[[open save using fade over 0.3s]] <speed=0>Three.
+[[close save using fade over 0.2s]] <speed=0>Four.
+[[open save using fade over 0.2s]] <speed=0>Five.`),
+      async (page) => {
+        const collect = async () => {
+          const session = await page.context().newCDPSession(page);
+          await session.send("HeapProfiler.collectGarbage");
+          await session.send("HeapProfiler.collectGarbage");
+          return (await call<Moment[]>(page, "watch", [".saved"], 40)).at(-1)!.seen[".saved"]!;
+        };
+        const again = await call<Moment[]>(page, "press", [".saved"], 1300);
+        expect(seenOf(again, ".saved").some((all) => all.length === 2)).toBe(true);
+        expect(await collect()).toMatchObject([{ shown: 1, leaving: false }]);
+        await call(page, "press", [], 500);
+        expect(await collect()).toEqual([]);
+        await call(page, "press", [], 500);
+        expect(await collect()).toMatchObject([{ shown: 1, leaving: false }]);
+      },
+    );
+  }, 120_000);
+
+  test("what opens beside a thread that finishes its reply before it closes is at its place from its first frame, and the reply still travels", async () => {
+    await inPage(HANDSET, async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".note", ".outgoing", ".draft", ".handset"], 1500);
+      const last = moments.at(-1)!.seen;
+      stands(staying(moments, ".note"), last[".note"]![0]!, "the new layout");
+      const travel = leaving(moments, ".outgoing").map(({ y }) => Math.round(y));
+      expect(travel.length).toBeGreaterThan(5);
+      expect(new Set(travel).size, travel.join(", ")).toBeGreaterThan(5);
+      stands(leaving(moments, ".handset"), moments[0]!.seen[".handset"]![0]!, "the thread");
+      expect(last[".handset"]).toEqual([]);
+    });
+  }, 120_000);
+
+  test("a click while both layouts move leaves the new one alone at its place", async () => {
+    await inPage(MENU("[[open menu to settings using fade over 2s]] <speed=0>Now."), async (page) => {
+      const moving = await call<Moment[]>(page, "press", [".paused", ".chosen"], 300);
+      expect(moving.at(-1)!.seen[".paused"]).toHaveLength(1);
+      const cut = await call<Moment[]>(page, "press", [".paused", ".chosen"], 100);
+      expect(cut.at(-1)!.seen[".paused"]).toEqual([]);
+      expect(cut.at(-1)!.seen[".chosen"]).toMatchObject([{ shown: 1, leaving: false }]);
+      expect(await call(page, "marked")).toBe(0);
+    });
+    await inPage(BUILTIN({ lines: TO_NARRATION, leave: "3s", arrive: "3s" }), async (page) => {
+      await call(page, "press", [], 300);
+      const cut = await call<Moment[]>(page, "press", [".dialogue", ".action"], 100);
+      expect(cut.at(-1)!.seen[".dialogue"]).toEqual([]);
+      expect(cut.at(-1)!.seen[".action"]).toMatchObject([{ shown: 1, leaving: false }]);
+    });
+  }, 120_000);
+
+  test("a step back, a loaded save and the preview show the settled page, with no layout that leaves", async () => {
+    const source = MENU("[[open menu to settings using fade over 3s]] <speed=0>Now.");
+    const only = async (page: Page, selector: string) => {
+      expect(await call(page, "marked")).toBe(0);
+      const { seen } = (await call<Moment[]>(page, "watch", [".paused", ".chosen"], 1)).at(-1)!;
+      const other = selector === ".paused" ? ".chosen" : ".paused";
+      expect(seen[selector]).toMatchObject([{ shown: 1 }]);
+      expect(seen[other]).toEqual([]);
+    };
+    await inPage(source, async (page) => {
+      await call(page, "press", [], 500);
+      expect(await call(page, "marked")).toBeGreaterThan(0);
+      await call(page, "stepBack", ".paused");
+      await only(page, ".paused");
+    });
+    await inPage(source, async (page) => {
+      await call(page, "press", [], 500);
+      expect(await call(page, "marked")).toBeGreaterThan(0);
+      await call(page, "loadSave", source, css, ".chosen");
+      await only(page, ".chosen");
+    });
+    await inPage(
+      source,
+      async (page) => {
+        const line = source.split("\n").findIndex((text) => text.includes("Now."));
+        await call(page, "preview", line, ".chosen");
+        await only(page, ".chosen");
+      },
+      false,
+    );
+  }, 180_000);
+
+  test("two pages traded `using screenfade` change places only while the screen is black", async () => {
+    await inPage(MENU("[[open menu to settings using screenfade over 1s]]"), async (page) => {
+      const moments = await call<Moment[]>(page, "press", [".paused", ".chosen"], 1300);
+      const page_ = (seen: Record<string, Seen[]>) => [".paused", ".chosen"].filter((name) => seen[name]!.some((each) => each.shown > 0));
+      const pages = moments.map(({ seen }) => page_(seen).join("+"));
+      expect(pages.filter((name, i) => name !== pages[i - 1])).toEqual([".paused", ".chosen"]);
+    });
+  }, 120_000);
+});
