@@ -4,6 +4,7 @@ export {
   AstExprUnary,
   type AstExpr,
 } from "./luau/Ast";
+export { bodyDeclarationsOf, bodyLocalsOf } from "./bridge/bodyLocals";
 export { luauReportsOpenBlockAt } from "./bridge/LuauUnitNodes";
 export { luauStatementErrors, type LuauStatementError } from "./bridge/luauStatementError";
 export { luauSyntaxDiagnostics, type LuauSyntaxDiagnostic } from "./bridge/luauSyntaxDiagnostics";

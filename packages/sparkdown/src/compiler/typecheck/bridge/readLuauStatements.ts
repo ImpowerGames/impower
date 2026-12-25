@@ -315,6 +315,11 @@ function parseSpecialStat(p: LuauParserState, token: Token): AstStat | undefined
     return undefined;
   }
   if (token.kind === "choose") return parseChoose(p);
+  if (token.kind === "statement" || token.kind === "choice") {
+    p.bodyScopes()?.held(token);
+    p.next();
+    return new AstStatBlock(token.location, []);
+  }
   if (token.kind === "sparkdown" && token.node) {
     const alternator = sparkdownExpression(token, p.visibleLocals());
     if (alternator instanceof AstExprSparkdownSequentialAlternator || alternator instanceof AstExprSparkdownConditionalAlternator) {
@@ -404,14 +409,17 @@ function parseStore(p: LuauParserState): AstStat {
 function parseChoose(p: LuauParserState): AstStat {
   const begin = p.current();
   p.next();
+  p.bodyScopes()?.chooseOpened();
   const body = parseBlockNoScope(p);
   let gather: AstStatBlock | undefined;
   let match = begin;
   if (p.current().kind === "chooseThen") {
     match = p.current();
+    p.bodyScopes()?.chooseThen(match);
     p.next();
     gather = parseBlockNoScope(p);
   }
+  p.bodyScopes()?.closed(p.current());
   const end = p.current().location;
   if (p.current().kind === "chooseEnd") p.next();
   else p.expectMatchAndConsumeFail("end", match);

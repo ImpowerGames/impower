@@ -28,13 +28,12 @@ import {
   CHARACTER_NAME_OWNERS,
 } from "./tables/characterNames";
 import {
-  AMENDED_VALUE_TYPE,
-  DEFINED_VALUE_TYPE,
   declarationKeyOf,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
   satisfiesExpectedType,
   SCHEMA_SCALAR_TYPES,
+  WRITTEN_VALUE_TYPE,
 } from "./tables/declarationExpectations";
 import { LAYER_NAME } from "./tables/layerNames";
 import {
@@ -330,15 +329,12 @@ function checkSelectors(
 
 function checkPropertyValue(
   declaration: ReturnType<typeof declarationKeyOf>,
-  amendedWith: string | undefined,
+  written: string,
   read: ProjectReadView,
   report: ReportOutcome,
 ): void {
-  const amends = amendedWith !== undefined;
-  if (amends && declaration[1] === "$default") return;
-  const assigned = amends
-    ? read.get(AMENDED_VALUE_TYPE, [...declaration, amendedWith])
-    : read.get(DEFINED_VALUE_TYPE, declaration);
+  if (declaration[1] === "$default") return;
+  const assigned = read.get(WRITTEN_VALUE_TYPE, [...declaration, written]);
   if (assigned === undefined) return;
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
   if (!expected || satisfiesExpectedType(assigned, expected)) return;
@@ -465,7 +461,7 @@ const checkReference = (
   if (reference.selectors) {
     checkSelectors(reference, expectedSelectorTypes, read, report);
   } else if (reference.prop) {
-    checkPropertyValue(declaration, reference.amends ? item.written : undefined, read, report);
+    checkPropertyValue(declaration, item.written, read, report);
   }
   return outcomes;
 };

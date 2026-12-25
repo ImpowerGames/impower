@@ -20,12 +20,6 @@ export class Argument {
     public isUpvalue: boolean = false,
   ) {}
 
-  /** For a scene's or a branch's parameter whose name the document declares
-   *  more than once in the root frame's own scope, the slot that keeps the
-   *  cell of the binding its flow's entry makes (`rootSlotName`), which a
-   *  later `local` of its name leaves to the code written between them. */
-  public rootSlot: string | null = null;
-
   public admitsNil = false;
 
   get typeName(): string {
