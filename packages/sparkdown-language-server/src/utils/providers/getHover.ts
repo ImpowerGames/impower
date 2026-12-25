@@ -464,12 +464,12 @@ const getStoryTagHover = (
   };
 };
 
-const transitionHover = (transition: Record<string, unknown>, context: SparkProgram["context"]): string => {
+const transitionHover = (transition: Record<string, unknown>, { context, runtimeLines }: SparkProgram): string => {
   const animationName = (value: unknown): string | undefined =>
     typeof value === "string" ? value : typeof (value as { $name?: unknown })?.$name === "string" ? (value as { $name: string }).$name : undefined;
   const played = (name: string) => {
     const duration = (getContextEntry(context, "animation", name) as { timing?: { duration?: unknown } } | undefined)?.timing?.duration;
-    return duration === undefined ? `\`${name}\`` : `\`${name}\` (${String(duration)})`;
+    return duration === undefined || getContextEntry(runtimeLines, "animation", name)?.["timing"] ? `\`${name}\`` : `\`${name}\` (${String(duration)})`;
   };
   const arms = Object.entries(transition).flatMap(([arm, value]) => {
     const name = arm.startsWith("$") ? undefined : animationName(value);
@@ -714,7 +714,7 @@ export const getHover = async (
   }
   if (struct.$type === "transition") {
     return {
-      contents: { kind: MarkupKind.Markdown, value: transitionHover(struct, program.context) },
+      contents: { kind: MarkupKind.Markdown, value: transitionHover(struct, program) },
       range,
     };
   }

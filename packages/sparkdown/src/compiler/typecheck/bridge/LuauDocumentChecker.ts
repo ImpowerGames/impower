@@ -30,6 +30,7 @@ export interface LuauUnit {
   firstLine?: number;
   key: string;
   tokenRanges: Location[];
+  markRanges: Location[];
   story?: UnitStory;
 }
 
@@ -71,7 +72,7 @@ export { isLuauFile };
 
 function checkedUnit(read: LuauAstUnit): LuauUnit {
   if (read.kind === "block") throw new Error("A lowering block is not a document checking unit");
-  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [] };
+  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [] };
 }
 
 export interface SparkdownUnits {

@@ -631,6 +631,24 @@ describe("AssetItemResolver", () => {
     ]);
   });
 
+  it("hands on a font weight written as a number as the string the font face takes", () => {
+    const resolver = new AssetItemResolver(
+      makeCatalogPort({
+        getFontNamesForLayout: () => ["Numbered", "Quoted", "Unset"],
+        fonts: {
+          Numbered: { src: "/fonts/numbered.woff2", font_weight: 700 },
+          Quoted: { src: "/fonts/quoted.woff2", font_weight: "100 900" },
+          Unset: { src: "/fonts/unset.woff2" },
+        },
+      }),
+    );
+
+    const weights = resolver
+      .resolveFontItems(["hud"])
+      .flatMap((item) => (item.kind === "font" ? [item.weight] : []));
+    expect(weights).toEqual(["700", "100 900", undefined]);
+  });
+
   it("caches layout font lookups until clearFontCache and filters synth or timed items appropriately", () => {
     let layoutCalls = 0;
     const resolver = new AssetItemResolver(

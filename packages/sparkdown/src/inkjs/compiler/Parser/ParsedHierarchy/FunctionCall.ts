@@ -128,6 +128,10 @@ export class FunctionCall extends Expression {
 
   public countsAnyVisit: boolean = false;
 
+  override get fillsRemainingPlaces(): boolean {
+    return true;
+  }
+
   override get yieldsOneValue(): boolean {
     return this.countsAnyVisit && !this._readsScriptValue;
   }

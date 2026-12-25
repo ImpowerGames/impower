@@ -1,7 +1,7 @@
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { SparkDiagnostic } from "../compiler/types/diagnosticTypes";
-import type { TypeAtParams, TypeAtResult } from "./typeQueries";
+import type { CompletionsAtParams, CompletionsAtResult, TypeAtParams, TypeAtResult } from "./typeQueries";
 
 export interface ReadAnalysisArtifactParams {
   name: string;
@@ -35,3 +35,9 @@ export const TypeAtMessage = new MessageProtocolRequestType<
   TypeAtParams,
   TypeAtResult
 >("compiler/typeAt");
+
+export const CompletionsAtMessage = new MessageProtocolRequestType<
+  "compiler/completionsAt",
+  CompletionsAtParams,
+  CompletionsAtResult
+>("compiler/completionsAt");
