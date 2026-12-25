@@ -78,10 +78,15 @@ function placeIn(unit: LuauAstUnit, expr: AstExpr, offset: number, offsets: Offs
 function placeReads({ flows, flowRanges }: LuauAstUnits, outside: readonly OutsideReading[], starts: number[]): Map<LuauAstUnit, PlacedRead[]> {
   const placed = new Map<LuauAstUnit, PlacedRead[]>();
   const offsets = new Offsets(starts, undefined);
+  const flowsByStart = new Map(flows.map((flow) => [flow.header?.from, flow]));
+  let begun = 0;
   for (const { expr, statements, method } of outside) {
     if (statements || method || !readsMember(expr)) continue;
     const from = offsets.of(expr.location.begin);
-    const flow = flows.find(({ header }) => header?.from === flowRanges.findLast((range) => range.from <= from && from < range.to)?.from);
+    while (begun < flowRanges.length && flowRanges[begun]!.from <= from) begun++;
+    let around = begun - 1;
+    while (around >= 0 && flowRanges[around]!.to <= from) around--;
+    const flow = flowsByStart.get(flowRanges[around]?.from);
     const read = flow && placeIn(flow, expr, from, new Offsets(starts, flow.lines));
     if (!read || !globalsIn(expr).some(({ name }) => read.locals.has(name))) continue;
     const reads = placed.get(flow);
