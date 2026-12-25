@@ -540,8 +540,9 @@ export class ProgramResolver {
 
     const shapes = new Map<Unit, UnitShape>();
     const declared = new Map<string, string[]>();
-    const declare = (unit: Unit, defs: Map<string, string[]>, sign: "+" | "-") => {
-      for (const [name, how] of defs) {
+    const declare = (unit: Unit, { defs, fieldWrites }: UnitShape, sign: "+" | "-") => {
+      const written = [...fieldWrites].map((name) => [name, ["field"]] as const);
+      for (const [name, how] of [...defs, ...written]) {
         let list = declared.get(name);
         if (!list) {
           list = [];
@@ -557,15 +558,14 @@ export class ProgramResolver {
     }
     this.decideWrites(fresh, shapes);
     for (const unit of fresh) {
-      const shape = shapes.get(unit)!;
-      declare(unit, shape.defs, "+");
+      declare(unit, shapes.get(unit)!, "+");
       if (unit.record && !cold) {
-        declare(unit, unit.record.shape.defs, "-");
+        declare(unit, unit.record.shape, "-");
       }
     }
     for (const unit of dropped) {
       if (unit.record) {
-        declare(unit, unit.record.shape.defs, "-");
+        declare(unit, unit.record.shape, "-");
       }
     }
     const changed: string[] = [];
@@ -914,7 +914,6 @@ export class ProgramResolver {
     for (const unit of units) {
       const shape = shapes?.get(unit) ?? unit.record!.shape;
       shape.fieldWrites = new Set(fieldWritesUnder(unit.members));
-      if (shapes) for (const written of shape.fieldWrites) shape.defs.set(written, ["field"]);
       for (const member of unit.members) {
         for (const obj of this.alongContent(member)) {
           for (const held of detachedGlobalsTableWrites(obj)) {
