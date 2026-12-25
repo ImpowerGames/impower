@@ -297,14 +297,13 @@ export function luauExpressionStopsShort(text: string): boolean {
   const cache = new LuauDocumentCache();
   const { tokens } = readLuauTrivia(text, 0, text.length, cache);
   const last = tokens.at(-1);
-  let next = tokens.at(0);
-  while (last && next) {
-    const { from, to } = next;
+  let at = 0;
+  while (last && at < tokens.length) {
+    const { from, to } = tokens[at]!;
     const { expr, errors } = readLuauExpressionAfter(from, text, undefined, cache);
     if (errors.some(({ location }) => luauPositionOffset(location.begin, text, cache) >= last.to)) return true;
     const end = Math.max(luauPositionOffset(expr.location.end, text, cache), to);
-    next = tokens.find((token) => token.from >= end);
-    if (next && text.slice(end, next.from).includes("\n")) return false;
+    while (at < tokens.length && tokens[at]!.from < end) at++;
   }
   return false;
 }

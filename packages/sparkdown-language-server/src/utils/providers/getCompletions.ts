@@ -373,13 +373,17 @@ const defineEntryPlace = (
 ): DefineEntryPlace => {
   const field = container.fields.findLast(({ line }) => line.from < Math.min(line.to, entryFrom));
   const valueFrom = !field ? container.open : field.kind === "item" ? field.line.from : (field.typeTo ?? field.keySpan.to);
-  const valueTo = field ? Math.min(field.line.to, entryFrom) : valueFrom;
+  const valueTo = field ? valueFrom + read(valueFrom, Math.min(field.line.to, entryFrom)).trimEnd().length : valueFrom;
+  const table = field && field.kind !== "pending" && field.value.kind === "table" ? field.value : undefined;
   const kind = field && field.kind !== "pending" ? field.value.kind : undefined;
   const written = kind === "scalar" ? read(valueFrom, valueTo).replace(/^\s*=/, "").trim() : "";
   const after = read(written || kind === "table" ? valueTo : valueFrom, entryFrom);
   const { tokens, comments } = readLuauTrivia(after, 0, after.length);
   const last = tokens.at(-1);
-  if (field && kind !== "table" && luauExpressionStopsShort(read(valueFrom, entryFrom).replace(/^\s*=/, ""))) return "unfinished value";
+  const value = table
+    ? `${read(valueFrom, table.span.from)}{}${read(Math.min(table.close + 1, entryFrom), entryFrom)}`
+    : read(valueFrom, entryFrom);
+  if (field && luauExpressionStopsShort(value.replace(/^\s*=/, ""))) return "unfinished value";
   if ((!last && !field) || ENDS_WITH_SEPARATOR.test(last?.text ?? written)) return "field start";
   const inComment = (at: number) => comments.some(({ from, to }) => from <= at && at < to);
   const onNewLine = [...after.matchAll(/\n/g)].some(({ index }) => index >= (last?.to ?? 0) && (field?.kind === "item" || !inComment(index)));

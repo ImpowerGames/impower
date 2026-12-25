@@ -125,6 +125,7 @@ const createGame = (previewing?: boolean) => {
         isReady: () => true,
         trigger: () => {},
         onBeatDisplayed: () => {},
+        countShownLine: () => {},
         onBeatSettled: () => {},
       },
     },

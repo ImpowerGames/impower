@@ -1,7 +1,7 @@
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { morphPlaysKey } from "../../../../spark-engine/src/game/modules/assets/utils/morphPlaysKey";
 import type { MorphArtifact } from "../../../../sparkdown/src/morph/types";
-import type { MorphLayer, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
+import type { AskedDrawing, MorphLayer, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
 
 export interface DrawAheadHost {
   overlay(): HTMLElement | undefined;
@@ -22,7 +22,7 @@ export interface DrawAheadReach {
 interface DrawAheadWork {
   key: string;
   box: string;
-  drawings: Map<string, number>;
+  drawings: Map<string, AskedDrawing>;
   texts: PoseTexts;
 }
 
@@ -47,7 +47,7 @@ const moving = (animation: Animation): boolean => {
 export class DrawAhead {
   protected queue: DrawAheadPicture[] = [];
   protected reaches = new Map<string, DrawAheadReach>();
-  protected drawn = new Map<string, { drawings: Map<string, number>; box: string; kinds: string; finished: boolean; texts: PoseTexts }>();
+  protected drawn = new Map<string, { drawings: Map<string, AskedDrawing>; box: string; kinds: string; finished: boolean; texts: PoseTexts }>();
   protected listed = new Map<string, DrawAheadPicture>();
   protected unfinished?: DrawAheadWork;
   protected changed = false;
@@ -57,12 +57,14 @@ export class DrawAhead {
   protected unlisten?: () => void;
   protected holds = 0;
   protected held?: DrawAheadPicture[];
+  protected listedAfter = 0;
   previewing = false;
 
   constructor(protected host: DrawAheadHost) {}
 
-  receive(received: DrawAheadPicture[], previewing = false) {
+  receive(received: DrawAheadPicture[], previewing = false, linesShown = 0) {
     this.halt();
+    this.listedAfter = linesShown;
     this.previewing = previewing;
     this.reaches = new Map();
     for (const { target, content, zoom, scale } of received) {
@@ -108,7 +110,7 @@ export class DrawAhead {
   }
 
   protected claimDrawings() {
-    const claims: { drawings: Map<string, number>; distance: number }[] = [];
+    const claims: { drawings: Map<string, AskedDrawing>; distance: number }[] = [];
     for (const [key, picture] of this.listed) {
       const box = this.host.box(picture);
       for (const work of [this.drawn.get(key), this.unfinished?.key === key ? this.unfinished : undefined]) {
@@ -116,8 +118,11 @@ export class DrawAhead {
       }
     }
     const morphs = this.host.morphs();
-    if (morphs) morphs.keptPoseText = this.keptText;
-    morphs?.beginForecast(claims, this.changed);
+    if (morphs) {
+      morphs.keptPoseText = this.keptText;
+      morphs.listedAfter = this.listedAfter;
+    }
+    morphs?.beginForecast(claims, this.changed, [...this.listed.values()].map(({ distance }) => distance));
     this.changed = false;
   }
 
@@ -253,7 +258,7 @@ export class DrawAhead {
       if (stopped) this.unfinished = undefined;
       if (known?.finished && known.box === box && known.kinds === kinds && morphs?.retain(known.drawings, picture.distance)) continue;
       const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new WeakMap() };
-      const recording = new Map<string, number>();
+      const recording = new Map<string, AskedDrawing>();
       if (morphs) {
         morphs.recording = recording;
         morphs.poseTexts = work.texts;
