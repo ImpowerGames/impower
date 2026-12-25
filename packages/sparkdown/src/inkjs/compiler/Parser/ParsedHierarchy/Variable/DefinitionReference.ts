@@ -1,5 +1,6 @@
 import { hasTypedValueCheck } from "../../../../../compiler/syntax/defineSyntax";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
+import { isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import { ConstValue, Op } from "../../../../../program/ProgramInstructions";
 import { ObjectExpression, ObjectExpressionEntry } from "../Expression/ObjectExpression";
 import { StringExpression } from "../Expression/StringExpression";
@@ -62,7 +63,8 @@ export class DefinitionReference extends VariableReference {
     const { $type, $name } = this.definitionName;
     this._namesDefinition = !context.ReadsGlobalField($type, $name);
     if (this.libraryRefusal !== null && !this._namesDefinition && !context.HidesLibrary($type)) {
-      this.Error(this.libraryRefusal, this.diagnosticSource);
+      if (isStdLibFunctionName(this.name)) this.Error(this.libraryRefusal, this.diagnosticSource);
+      else this.ReportMissingPath(this.name, this.diagnosticSource, false);
       return;
     }
     super.ResolveWith(context);

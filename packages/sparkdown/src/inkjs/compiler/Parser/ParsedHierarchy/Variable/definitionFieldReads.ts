@@ -39,14 +39,12 @@ function writesAlong({ writes }: DefinitionFacts, table: string, path: readonly 
   return writes(holder) || holdsUnknownFields;
 }
 
-function parentsOf(facts: DefinitionFacts, kind: string, name: string): [kind: string, name: string][] {
-  const table = kind ? fieldKey(kind, name) : name;
-  const declaration = facts.declarationOf(kind, name);
-  const parent = facts.writes(parentKey(table)) && declaration ? definitionIn(declaration)?.parent : "";
-  const own: [string, string][] = kind ? [["", kind]] : [];
-  if (!parent) return own;
-  facts.writes(parentKey(table, parent));
-  return [...(kind ? ([[kind, parent]] as [string, string][]) : []), ["", parent], ...own];
+function parentOf(facts: DefinitionFacts, kind: string, name: string): string {
+  const table = fieldKey(kind, name);
+  const declaration = facts.writes(parentKey(table)) ? facts.declarationOf(kind, name) : null;
+  const parent = (declaration && definitionIn(declaration)?.parent) ?? "";
+  if (parent) facts.writes(parentKey(table, parent));
+  return parent;
 }
 
 export function definitionHoldsField(
@@ -62,7 +60,7 @@ export function definitionHoldsField(
   const builtin = kind ? builtinDefinition(facts, kind, name) : builtinDefinition(facts, name, KIND_DEFAULTS);
   if (writesAlong(facts, table, path.slice(0, 1))) return writesAlong(facts, table, path);
   if (holdsAlong(builtin, path.slice(0, 1))) return holdsAlong(builtin, path);
-  return parentsOf(facts, kind, name).some(([parentKind, parent]) =>
-    definitionHoldsField(facts, parentKind, parent, path, seen),
-  );
+  if (!kind) return false;
+  const parent = parentOf(facts, kind, name);
+  return (parent !== "" && definitionHoldsField(facts, kind, parent, path, seen)) || definitionHoldsField(facts, "", kind, path, seen);
 }

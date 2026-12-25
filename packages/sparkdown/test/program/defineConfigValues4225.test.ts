@@ -101,9 +101,13 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
   });
 
   test("reports a name the library does not have, where nothing hides the library", () => {
-    const refused = "Initial value must be a number, string, boolean, or reference";
-    for (const value of ["math.pie", "math.floor"]) {
-      expect(read([], value).valueErrors.map(([, message]) => message)).toEqual([refused]);
+    for (const [value, message] of [
+      ["math.pie", "Cannot find item or path named `math.pie`"],
+      ["math.floor", "Initial value must be a number, string, boolean, or reference"],
+    ] as const) {
+      const { program, valueErrors } = read([], value);
+      expect(valueErrors.map(([, reported]) => reported)).toEqual([message]);
+      expect(warningsOf(program).filter(([, warning]) => warning.includes(value))).toEqual([]);
       expect(read(["store math = { pie = 4, floor = 4 }"], value)).toMatchObject({ running: 4, valueErrors: [] });
     }
   });
@@ -133,8 +137,11 @@ describe.each(KINDS)("a dotted value in `$name` at $path", ({ name, path, define
 });
 
 describe("a value the kind cannot take", () => {
-  test("a framing reports a reference to a definition", () => {
-    const messages = errorsOf(compile([...WARE_MEMBER, "define framing.sofa { zoom = ware.size }"]));
+  test.each([
+    ["a definition", WARE_MEMBER],
+    ["a misspelt name of the script's own kind", ["define ware { price = 1 }", "define ware.lamp { }"]],
+  ])("a framing reports a reference to %s", (_name, before) => {
+    const messages = errorsOf(compile([...before, "define framing.sofa { zoom = ware.size }"]));
     expect(messages).toContainEqual([2, expect.stringContaining("`zoom` should be a number above zero")]);
   });
 
@@ -249,13 +256,14 @@ describe("a field of a definition or of its kind, in a definition of any other k
       ["ware.low.weight", 5],
       ["ware.box.deep", 3],
       ["ware.lamp.box.deep", 3],
+      ["animation.timing.easing", "ease"],
       ["character.bob.name", ""],
       ["animation.spin.timing.easing", "linear"],
     ])("`%s` is the field's value", (value, expected) => {
       expect(read(value)).toEqual({ value: expected, errors: [] });
     });
 
-    test.each(["ware.lmap.price", "ware.lamp.prcie", "ware.low.prcie", "ware.lamp.box.depe", "ware.lamp.price.x", "nope.a.b", "animation.spin.timnig"])(
+    test.each(["ware.lmap.price", "ware.lamp.prcie", "ware.low.prcie", "ware.lamp.box.depe", "ware.lamp.price.x", "nope.a.b", "animation.spin.timnig", "animation.timing.easnig"])(
       "`%s` is an error, once",
       (value) => {
         const line = WARES.length + head.length;

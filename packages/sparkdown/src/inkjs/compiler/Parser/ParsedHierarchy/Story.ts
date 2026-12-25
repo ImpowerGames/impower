@@ -380,16 +380,16 @@ export class Story extends FlowBase {
   public ReadsFieldAlong([kind, name, ...fields]: readonly string[]): boolean {
     const facts: DefinitionFacts = {
       writes: (key) => this.WritesField(key),
-      declarationOf: (of, named) => (of ? this.DefinitionNamed(of, named) : (this.variableDeclarations.get(named) ?? null)),
+      declarationOf: (of, named) => this.DefinitionNamed(of, named),
       builtins: this.builtinDefinitions,
     };
     if (this.DeclaresDefinition(kind!, name!) || isBuiltinDefinition(facts, kind!, name!)) {
       return definitionHoldsField(facts, kind!, name!, fields);
     }
-    if (!this.ReadsGlobalField(kind!, name!)) return false;
-    return (
-      !this.variableDeclarations.get(kind!)?.isDefineDeclaration || definitionHoldsField(facts, "", kind!, [name!, ...fields])
-    );
+    if (this.variableDeclarations.get(kind!)?.isDefineDeclaration || this.builtinGlobalNames.has(kind!)) {
+      return !hasUndeclaredMembers(kind!) && definitionHoldsField(facts, "", kind!, [name!, ...fields]);
+    }
+    return this.ReadsGlobalField(kind!, name!);
   }
 
   public builtinDefinitions: BuiltinDefinitions | undefined;

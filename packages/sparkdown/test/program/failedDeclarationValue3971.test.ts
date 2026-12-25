@@ -75,7 +75,7 @@ describe("a define property whose value fails when the program is built", () => 
     ["above it", { [MAIN_URI]: WARE + OTHER + LAMP + SHOWN }, "7:10-7:26", "9 9\n"],
     ["in a second script", { [MAIN_URI]: WARE + LAMP + SHOWN, [OTHER_URI]: OTHER }, "4:10-4:26", "4 9\n", "price"],
     ["in a second script with its type", { [MAIN_URI]: LAMP + SHOWN, [OTHER_URI]: WARE + OTHER }, "1:10-1:26", "4 9\n", "other"],
-  ])("that reads a definition %s keeps the program and reports only a read that failed", ([, texts, at, shown, unread], context) => {
+  ])("that reads a definition %s keeps the program and only the compiler's own errors", ([, texts, at, shown, unread], context) => {
     for (const seedBuiltinsIntoStory of [true, false]) {
       const { program } = programCompiler(texts, { seedBuiltinsIntoStory }).compile();
       expect(errorsIn(program)).toEqual(unread ? [[at, `${RAN}attempt to index nil with '${unread}'`]] : []);
