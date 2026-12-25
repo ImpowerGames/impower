@@ -25,10 +25,10 @@ export class ArmOptions {
   protected option: ArmOption | null = null;
 
   constructor(
-    arms: SyntaxNode | null,
+    arms: SyntaxNode,
     protected readonly ctx: LowerContext,
   ) {
-    this.raises = !!arms && holdsMenuOption(arms) && ctx.inChoosePreamble === true;
+    this.raises = holdsMenuOption(arms) && ctx.inChoosePreamble === true;
   }
 
   startArm(): void {

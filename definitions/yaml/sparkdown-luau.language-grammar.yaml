@@ -709,7 +709,7 @@ variables:
   # lookaround: as for `_LUAU_ALTERNATOR_HEAD_BEFORE_ARMS_`.
   _LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_: (?:(?<!{{LUAU_NAME_START_BEHIND}}end)(?=[|])|({{WS}}+(?=[|])|(?<={{LUAU_NAME_START_BEHIND}}end)[|]{{WS}}*))
   # lookaround: `LuauAlternatorSeparator` reads the `|` after an arm's
-  # assignment or declaration.
+  # assignment, declaration or `until` condition.
   LUAU_SEPARATOR_AHEAD: (?={{WS}}*[|])
   LUAU_HEAD_SEPARATOR: (?:[|]{{WS}}*(?:{{LUAU_ALTERNATOR_KEY}}{{WS}}*{{LUAU_ALTERNATOR_ARROW}}{{WS}}*)?)
   LUAU_ALTERNATOR_ARROW: (?:=>)
@@ -4121,7 +4121,7 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauCommaSeparator" }
       - { include: "#LuauUnreadableCharacter" }
-    end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;])|(?={{WS}}*[)\\]}])"
+    end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;])|(?={{WS}}*[)\\]}])|{{LUAU_SEPARATOR_AHEAD}}"
 
   LuauSparkdownDoBlock:
     begin: ({{WS}}*)(do){{LUAU_NAME_END}}({{WS}}*)
@@ -5559,7 +5559,7 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauCommaSeparator" }
       - { include: "#LuauUnreadableCharacter" }
-    end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;&])|(?={{WS}}*[)\\]}])"
+    end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;&])|(?={{WS}}*[)\\]}])|{{LUAU_SEPARATOR_AHEAD}}"
 
   # lookaround: as for `LuauSparkdownExplicitUntilCondition`. The begin also
   # looks ahead for a closing bracket, so that `until ]` opens the condition and

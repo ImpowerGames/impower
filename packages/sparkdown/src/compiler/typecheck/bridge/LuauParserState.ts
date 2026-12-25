@@ -8,7 +8,6 @@ import {
   AstStatError,
   AstType,
   AstTypeError,
-  type VisibleLocals,
 } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
 import {
@@ -28,8 +27,10 @@ import {
   FatalReadError,
   RECURSION_LIMIT,
   SPARKDOWN_TOKENS,
+  type ArmReading,
   type Binding,
   type FunctionState,
+  type LuauStatementSource,
   type LuauSyntaxError,
   type MalformedConstruct,
   type OpenBlock,
@@ -37,16 +38,18 @@ import {
   type ReadContext,
   type StatementSpan,
   type Token,
+  type TreeNodeRef,
 } from "./luauReadTypes";
+import type { LuauTokenizer } from "./LuauTokenizer";
 import { interpLexemes } from "./readLuauStrings";
 
 export class LuauParserState {
   pos = 0;
   readonly errors: LuauSyntaxError[] = [];
   readonly sourceDependencies = new Set<string>();
-  readonly functionStack: FunctionState[] = [{ vararg: true, loopDepth: 0 }];
-  readonly localMap = new Map<string, AstLocal | undefined>();
-  readonly localStack: AstLocal[] = [];
+  readonly functionStack: FunctionState[];
+  readonly localMap: Map<string, AstLocal | undefined>;
+  readonly localStack: AstLocal[];
   eof: Token;
   blockDepth = 0;
   recursionCounter = 0;
@@ -77,6 +80,9 @@ export class LuauParserState {
   readonly unreadStatements: { from: number; to: number }[] = [];
 
   scopes?: ScopeListener;
+  armTokenizer?: () => LuauTokenizer;
+  armReading: ArmReading = "children";
+  private readonly scopesBefore: number | undefined;
 
   recordDepth = -1;
   storyFunctions = 1;
@@ -89,11 +95,45 @@ export class LuauParserState {
     public readonly ctx: ReadContext,
     public previous: Location,
     eofAt?: Position,
+    outer?: LuauParserState,
   ) {
+    this.functionStack = [...(outer?.functionStack.slice(0, -1) ?? []), { vararg: true, loopDepth: 0, isArm: outer !== undefined }];
+    this.localMap = outer?.localMap ?? new Map();
+    this.localStack = outer?.localStack ?? [];
+    this.scopes = outer?.scopes;
+    this.scopesBefore = this.scopes?.depth;
+    this.armTokenizer = outer?.armTokenizer;
+    if (outer) this.armReading = outer.armReading === "children" ? "children" : "beside";
+    if (outer) this.storyFunctions = outer.functionStack.length;
     const last = tokens[tokens.length - 1];
     const end = eofAt ?? (last ? last.location.end : previous.end);
     this.eof = { kind: "eof", text: "", from: last?.to ?? 0, to: last?.to ?? 0, location: new Location(end, end), source: -1 };
     this.unitTokens = tokens;
+  }
+
+  readsArms(): boolean {
+    return this.armReading !== "besideInFunctions" || this.functionStack.length > this.storyFunctions;
+  }
+
+  isOutsideLoop(): boolean {
+    const { loopDepth, isArm } = this.currentFunction();
+    return loopDepth === 0 && !isArm;
+  }
+
+  within(tokens: Token[], eofAt?: Position): LuauParserState {
+    const begin = tokens[0]?.location.begin ?? this.current().location.begin;
+    return new LuauParserState(tokens, this.ctx, new Location(begin, begin), eofAt, this);
+  }
+
+  statementSources(nodes: readonly TreeNodeRef[]): LuauStatementSource[] {
+    return this.statements.map(({ statement, from, first, end, errorsFrom }) => {
+      const seen = new Set<number>();
+      for (let i = first; i < end; i++) {
+        const source = this.unitTokens[i]?.source ?? -1;
+        if (source >= 0) seen.add(source);
+      }
+      return { statement, from, nodes: [...seen].sort((a, b) => a - b).map((i) => nodes[i]!), errorsFrom };
+    });
   }
 
   current(): Token {
@@ -274,6 +314,7 @@ export class LuauParserState {
   }
 
   fatalError(caught: unknown): LuauSyntaxError {
+    if (this.scopesBefore !== undefined) this.scopes?.unwind(this.scopesBefore, this.current());
     if (caught instanceof FatalReadError) return { location: caught.location, message: caught.message };
     const stackExhausted = caught instanceof RangeError || (caught instanceof Error && caught.name === "InternalError");
     if (!stackExhausted) throw caught;
@@ -542,17 +583,6 @@ export class LuauParserState {
     return local;
   }
 
-  visibleLocals(): VisibleLocals {
-    const locals = new Map<string, AstLocal>();
-    for (const [name, local] of this.localMap) if (local) locals.set(name, local);
-    return { locals, functionDepth: this.functionStack.length - 1 };
-  }
-
-  beginWithin({ locals, functionDepth }: VisibleLocals): void {
-    for (const [name, local] of locals) this.localMap.set(name, local);
-    while (this.functionStack.length <= functionDepth) this.functionStack.push({ vararg: true, loopDepth: 0 });
-  }
-
   bodyScopes(): ScopeListener | undefined {
     return this.functionStack.length === 1 ? this.scopes : undefined;
   }
@@ -562,13 +592,17 @@ export class LuauParserState {
     return this.localStack.length;
   }
 
-  restoreLocals(offset: number): void {
+  restoreLocals(offset: number, at?: number): void {
     for (let i = this.localStack.length; i > offset; --i) {
       const l = this.localStack[i - 1]!;
       this.localMap.set(l.name, l.shadow);
     }
     this.localStack.length = offset;
-    this.bodyScopes()?.closed(this.current());
+    this.bodyScopes()?.closed(at === undefined ? this.current() : this.markAt(at));
+  }
+
+  private markAt(at: number): Token {
+    return { kind: "break", text: "", from: at, to: at, location: this.locationOf(at, at), source: -1 };
   }
 
   endsIslandBlock(begin: Token | undefined): boolean {

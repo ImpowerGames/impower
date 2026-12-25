@@ -82,6 +82,7 @@ import {
   type AstTableAccess,
   type AstTypeList,
   type AstTypeOrPack,
+  type SparkdownAlternatorArm,
 } from "../luau/Ast";
 
 export type AstSubstitution = (node: AstNode) => AstNode | AstNode[] | undefined;
@@ -314,8 +315,11 @@ class Printer {
       for (const e of node.expressions) this.node(e, d);
     } else if (node instanceof AstExprSparkdownConditionalAlternator) {
       this.line(depth, `SparkdownConditionalAlternator ${node.source.name}`);
+      if (node.condition) this.node(node.condition.expr, d);
+      this.arms(node.arms, d);
     } else if (node instanceof AstExprSparkdownSequentialAlternator) {
       this.line(depth, `SparkdownSequentialAlternator ${node.source.name}`);
+      this.arms(node.arms, d);
     } else if (node instanceof AstExprSparkdownNew) {
       this.line(depth, `SparkdownNew ${node.kindName ? `${node.kindName}.` : ""}${node.className}${node.hasArgs ? " call" : ""}`);
       for (const a of node.args) this.node(a, d);
@@ -331,6 +335,14 @@ class Printer {
       return false;
     }
     return true;
+  }
+
+  private arms(arms: readonly SparkdownAlternatorArm[], depth: number): void {
+    for (const { body, value } of arms) {
+      this.line(depth, "arm");
+      this.node(body, depth + 1);
+      if (value) this.node(value, depth + 1);
+    }
   }
 
   private stat(node: AstStat, depth: number): void {
