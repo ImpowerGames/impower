@@ -1,5 +1,6 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { isLuauFile, isTopLevelNode, RESERVED } from "@impower/sparkdown/src/compiler/syntax";
+import { SPARKDOWN_ONLY } from "@impower/sparkdown/src/compiler/typecheck/bridge/LuauUnitNodes";
 import type { CompletionsAt, CompletionsAtResult, TypedCompletion } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
@@ -30,7 +31,7 @@ const enum Rank {
 
 const LINE_READ = 1024;
 const OPERATOR_BEFORE = /([.:])\s*$/;
-const NOT_A_MEMBER_OPERATOR = /(?:\.\.|::|\d\.)\s*$/;
+const NOT_A_MEMBER_OPERATOR = /(?:\.\.|::|(?<![\p{L}\p{N}_])\d[\p{L}\p{N}_]*\.)\s*$/u;
 const CALLED_AFTER = /^[ \t]*\(|^["'{`]/;
 const PLAIN_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
 const CHECKED = /^@checked /;
@@ -39,7 +40,6 @@ const UNKNOWN_TYPE = /^(?:any|unknown|\*error-type\*)$/;
 const GENERATED_BODY = /  end$/;
 const SNIPPET_SPECIAL = /[\\$}]/g;
 const STORY_BLOCK_CONTENT = /^LuauSparkdown(?:(?:If|Elseif|Else|Do|Choose)Block|(?:For|While|Repeat)Loop|ChooseThenClause)_content$/;
-const UNCHECKED_DECLARATIONS: ReadonlySet<string> = new Set(["LuauDefine", "LuauLayout"]);
 const TYPE_FUNCTION_NODE = "LuauFunctionTypeDeclaration";
 const DECLARED_NAMES: ReadonlySet<string | undefined> = new Set(["var", "param", "const", "function"]);
 const LIBRARY_MEMBERS: ReadonlySet<string | undefined> = new Set(["function", "constant", "library"]);
@@ -47,7 +47,7 @@ const LIBRARY_MEMBERS: ReadonlySet<string | undefined> = new Set(["function", "c
 const isCheckedLuau = (node: SyntaxNode): boolean => {
   let at = node;
   while (!isTopLevelNode(at) && at.parent && !STORY_BLOCK_CONTENT.test(at.parent.name)) at = at.parent;
-  return at.name.startsWith("Luau") && !UNCHECKED_DECLARATIONS.has(at.name);
+  return at.name.startsWith("Luau") && !SPARKDOWN_ONLY.has(at.name);
 };
 
 const isInTypeFunction = (node: SyntaxNode): boolean => {
@@ -107,7 +107,7 @@ const withCall = (item: CompletionItem, { parens }: TypedCompletion, site: Typed
 };
 
 const withEntry = (item: CompletionItem, entry: TypedCompletion, site: TypedCompletionSite): CompletionItem => {
-  const detail = entry.kind === "keyword" ? undefined : typeText(entry);
+  const detail = entry.kind === "keyword" ? undefined : entry.kind === "generatedFunction" ? item.label : typeText(entry);
   const tags = item.tags ?? (entry.deprecated ? [CompletionItemTag.Deprecated] : undefined);
   const colon = entry.replaceDotWithColon && site.operator ? [{ range: site.operator.range, newText: ":" }] : undefined;
   return withCall(
@@ -196,10 +196,11 @@ export const withTypedCompletions = (
   const listed = new Set<string>();
   const joined: CompletionItem[] = [];
   const add = (item: CompletionItem, rank: Rank, order: string) => joined.push({ ...item, sortText: rank + order });
+  const keyword = answer.entries.some(({ kind }) => kind === "generatedFunction") ? items?.find(({ label }) => label === "function") : undefined;
   for (const item of items ?? []) {
     const entry = entries.get(item.label);
     listed.add(item.label);
-    const order = item.sortText ?? "";
+    const order = `${item.sortText ?? ""}${item === keyword ? "1" : ""}`;
     if (entry) {
       if (site.operator?.text === ":" && isUncallable(entry)) continue;
       add(withEntry(item, entry, site), rankOf(entry), order);
@@ -211,7 +212,8 @@ export const withTypedCompletions = (
   added.forEach((entry, index) => {
     if (listed.has(entry.name)) return;
     const item = itemFor(entry, site);
-    if (item) add(withEntry(item, entry, site), rankOf(entry), String((items?.length ?? 0) + index).padStart(10, "0"));
+    const order = entry.kind === "generatedFunction" ? keyword?.sortText : undefined;
+    if (item) add(withEntry(item, entry, site), rankOf(entry), order ?? String((items?.length ?? 0) + index).padStart(10, "0"));
   });
   return joined.length > 0 ? joined : items;
 };

@@ -36,6 +36,36 @@ describe("completion with the type checker's answer (I-596)", () => {
     expect(list.ranks("person", "count")).toEqual({ person: "matches", count: "ordinary" });
   });
 
+  test("a method after a dot is written with a colon when the name ends in a digit", async () => {
+    const list = await listInFunction('local word1 = "hello"\nlocal s = word1.su@1');
+    expect(list.accept("sub")).toBe("local s = word1:sub(¦)");
+  });
+
+  test.each([
+    ["the declared type", 'local cfg: { mode: string } = { mode = "fast" }'],
+    ["the value", 'local cfg = { mode = "fast" }'],
+  ])("a colon offers no field that cannot be called, known from %s", async (_from, declared) => {
+    expect((await listInFunction(`${declared}\nlocal r = cfg.@1`)).labels).toEqual(["mode"]);
+    expect((await listInFunction(`${declared}\nlocal r = cfg:@1`)).labels).toEqual([]);
+  });
+
+  test("a store's annotation offers types and its value the allowed strings", async () => {
+    expect((await listAt("store hp: n@1\n")).labels).toEqual(expect.arrayContaining(["nil", "number"]));
+    expect((await listAt('type Mood = "calm" | "happy"\nstore mood: Mood = "h@1"\n')).labels).toEqual(["calm", "happy"]);
+  });
+
+  test("a new function for a callback comes before the keyword and after the names that fit", async () => {
+    const list = await listInFunction(`
+      local function onClick(handler: (x: number, y: number) -> ()) end
+      local function click(x: number, y: number) end
+      onClick(@1)
+    `);
+    const generated = "function(x: number, y: number)";
+    const shown = ["click", "function", generated];
+    expect(list.labels.filter((label) => shown.includes(label))).toEqual(["click", generated, "function"]);
+    expect(list.item(generated)!.detail).toBe(generated);
+  });
+
   test("a define's fields stay where the checker lists none", async () => {
     const list = await listAt("define Point2d {\n  x = 3\n  y = 4\n}\n\nfunction main()\n  local q = Point2d.@1\nend\n");
     expect(list.untyped).toEqual(expect.arrayContaining(["x", "y"]));
@@ -57,6 +87,9 @@ describe("completion with the type checker's answer (I-596)", () => {
     ["a story line", "scene start\n  Hello @1\nend\n"],
     ["a define's body", "define Point2d {\n  x = @1\n}\n"],
     ["a layout", "layout main {\n  text @1\n}\n"],
+    ["a component", "component card {\n  text @1\n}\n"],
+    ["a condition in a component", "component card {\n  if @1 then\n  end\n}\n"],
+    ["a screen", "screen title {\n  text @1\n}\n"],
   ])("%s is not asked about", async (_place, marked) => {
     const list = await listAt(marked);
     expect(list.asked).toBe(false);

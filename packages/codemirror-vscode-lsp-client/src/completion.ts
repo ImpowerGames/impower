@@ -392,7 +392,7 @@ export function serverCompletionOption(
   };
   if (plugin && item.documentation) {
     const html = plugin.docToHTML(item.documentation);
-    option.info = () => renderDocInfo(html);
+    option.info = () => renderDocInfo(html, item.detail);
     registerCompletionDocs(option, () => Promise.resolve(html));
   } else if (plugin && item.data && canResolveCompletions(plugin)) {
     let resolving: Promise<string | null> | undefined;
@@ -406,15 +406,17 @@ export function serverCompletionOption(
       }));
     registerCompletionDocs(option, docs);
     option.info = () => {
-      const elt = renderDocInfo("");
+      const elt = renderDocInfo("", item.detail);
       docs().then((html) => {
         if (html) {
-          elt.innerHTML = html;
+          elt.insertAdjacentHTML("beforeend", html);
           plugin.view.requestMeasure();
         }
       });
       return elt;
     };
+  } else if (item.detail) {
+    option.info = () => renderDocInfo("", item.detail);
   }
   const edit: CompletionEdit = (view, completion, listFrom, listTo) => {
     const from =
@@ -442,13 +444,12 @@ export function serverCompletionOption(
     from: number,
     to: number,
   ) => {
-    if (request?.before) {
-      const changes = view.state.changes(request.before);
-      view.dispatch({ changes, userEvent: "input.complete" });
-      from = changes.mapPos(from, 1);
-      to = changes.mapPos(to, 1);
-    }
-    edit(view, completion, from, to);
+    edit(
+      request?.before ? editingAlso(view, completion, request.before) : view,
+      completion,
+      from,
+      to,
+    );
     if (item.command?.command === "editor.action.triggerSuggest") {
       startCompletion(view);
     }
@@ -457,12 +458,36 @@ export function serverCompletionOption(
   return option;
 }
 
+type EditedView = Pick<EditorView, "state" | "dispatch">;
+
 type CompletionEdit = (
-  view: Pick<EditorView, "state" | "dispatch">,
+  view: EditedView,
   completion: Completion,
   from: number,
   to: number,
 ) => void;
+
+const editingAlso = (
+  view: EditorView,
+  completion: Completion,
+  changes: ChangeSpec[],
+): EditedView => ({
+  state: view.state,
+  dispatch: ((spec: Transaction | TransactionSpec) => {
+    const main = spec instanceof Transaction ? spec : view.state.update(spec);
+    view.dispatch(
+      {
+        changes: main.changes,
+        selection: main.selection,
+        effects: main.effects,
+        scrollIntoView: true,
+        userEvent: "input.complete",
+        annotations: pickedCompletion.of(completion),
+      },
+      { changes },
+    );
+  }) as EditorView["dispatch"],
+});
 
 const previewableCompletions = new WeakMap<
   Completion,
@@ -610,10 +635,16 @@ function resolveCompletionItem(
     .catch((): null => null);
 }
 
-function renderDocInfo(html: string) {
+function renderDocInfo(html: string, detail?: string) {
   const elt = document.createElement("div");
   elt.className = "cm-lsp-documentation cm-lsp-completion-documentation";
   elt.innerHTML = html;
+  if (detail) {
+    const line = document.createElement("div");
+    line.className = "cm-lsp-completion-type";
+    line.textContent = detail;
+    elt.prepend(line);
+  }
   return elt;
 }
 
