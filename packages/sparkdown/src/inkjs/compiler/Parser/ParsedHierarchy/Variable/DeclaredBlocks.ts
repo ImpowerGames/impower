@@ -1,5 +1,6 @@
 import { KIND_DEFAULTS } from "../../../../../compiler/syntax/amendSyntax";
 import { initialReads, type Target } from "./InitialReads";
+import type { Reference } from "../Flow/FunctionReads";
 import type { VariableAssignment } from "./VariableAssignment";
 
 type BlocksByMember = Map<string | null, VariableAssignment[]>;
@@ -61,7 +62,12 @@ export class DeclaredBlocks {
     return [...definitions, ...this.lineageOf(kind, member).flatMap((name) => amendmentsOf.get(name) ?? [])];
   }
 
-  blocksRead(kind: string, member: string | null | undefined): readonly VariableAssignment[] {
+  declarationsNamed({ name, member }: Reference): readonly VariableAssignment[] {
+    const store = this.stores.get(name);
+    return [...(store ? [store] : []), ...this.blocksRead(name, member)];
+  }
+
+  private blocksRead(kind: string, member: string | null | undefined): readonly VariableAssignment[] {
     const blocks = this._kinds.get(kind);
     if (!blocks) return [];
     if (member === undefined) return blocks.all;

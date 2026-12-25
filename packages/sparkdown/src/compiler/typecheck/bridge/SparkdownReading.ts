@@ -31,7 +31,7 @@ export class AstStatStoreAssign extends AstStatAssign {
 function luauStatements(stat: AstStat): AstStat[] {
   if (stat instanceof AstStatSparkdownExplicit) {
     const statements = luauStatements(stat.statement);
-    if (statements[0]) statements[0].hasExplicitMark = true;
+    if (statements[0]) statements[0].explicitMark = stat.explicitMark;
     return statements;
   }
   if (stat instanceof AstStatSparkdownStore) {

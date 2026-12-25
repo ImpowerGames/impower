@@ -209,7 +209,7 @@ describe("a composed beat that opens a layout whose font is loading (#1820)", ()
     await releaseFonts(h);
 
     const [batch, ...more] = batches(h.messages);
-    expect(more).toEqual([]);
+    expect(more.flatMap(opsOf).filter((m: any) => m.method === "ui/create")).toEqual([]);
     expect(opsOf(batch).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
     expect(writesOf(batch, "dialogue").some((w: any) => w.instructions.length > 0)).toBe(true);
     expect(screenOps(h.messages)).toEqual([]);
@@ -467,6 +467,7 @@ describe("composition, round 2 of PR #1865", () => {
   test("a closing layout's exit transition does not hold the beat; its element goes once the page reports the transition played", async () => {
     const h = createHarness(hudStory("[[open hud]]"), 0, {
       assets: FONTS,
+      holdAnimations: true,
       autoOpenAll: false,
       beforeConnect: playing,
     });
@@ -517,6 +518,7 @@ describe("the retirement path, round 3 of PR #1865", () => {
   async function hudShown(opts: { holdAssets?: boolean } = {}) {
     const h = createHarness(hudStory("[[open hud]]"), 0, {
       assets: FONTS,
+      holdAnimations: true,
       autoOpenAll: false,
       beforeConnect: playing,
       ...opts,

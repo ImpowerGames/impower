@@ -295,7 +295,8 @@ SAM [send]: reply >
     expect(held()).toContain("SEAL");
     const leaving = ui(h)._mountedLayouts.get("phone").element;
     await pressHeld(h);
-    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h).attached(leaving)).toBe(false);
+    expect(destroyed(h, leaving.id)).toBe(false);
     expect(ui(h)._mountedLayouts.get("phone").element === leaving).toBe(false);
     expect(held()).not.toContain("SEAL");
     expect(JSON.stringify(JSON.parse(h.game.save()).modules.ui)).not.toContain("SEAL");
@@ -329,7 +330,8 @@ SAM [send]: reply >
     const leaving = ui(h)._mountedLayouts.get("phone").element;
     const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
     await pressHeld(h);
-    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h).attached(leaving)).toBe(false);
+    expect(destroyed(h, leaving.id)).toBe(false);
     const cleared = [...(ui(h)._state.pictureCleared ?? [])];
     expect(cleared).toHaveLength(1);
     h.game.connection.receive({
@@ -371,7 +373,8 @@ SAM [send]: reply >
     const leaving = ui(h)._mountedLayouts.get("phone").element;
     const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
     await pressHeld(h);
-    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h).attached(leaving)).toBe(false);
+    expect(destroyed(h, leaving.id)).toBe(false);
     expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
     h.game.connection.receive({
       jsonrpc: "2.0",

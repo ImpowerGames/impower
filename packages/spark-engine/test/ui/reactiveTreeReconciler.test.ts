@@ -203,7 +203,7 @@ function screenOf(initial: Record<string, Stored>, components: ComponentNode[] =
       arrive: (elements: Element[]) => void arrived.push(elements.map(said)),
       retireElement: (el: Element, ...rest: unknown[]) => {
         el.remove();
-        leaving.push({ el, swaps: rest[3] === true });
+        leaving.push({ el, swaps: rest[0] === true });
         return Promise.resolve();
       },
     } as never,

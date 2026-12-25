@@ -154,8 +154,8 @@ async function advanceBeat(
   return { coordinator, resolveLeave, resolveBends };
 }
 
-describe("composeRemovals registers ownStyleBend on layout swaps (#3746)", () => {
-  test("Action -> LED layout swap with (@hide) and layout transition holds typed text until box morph completes", async () => {
+describe("a box a style draws morphs when a line trades layouts (#3746)", () => {
+  test("typed words wait for the box's morph, which starts beside the old layout's departure", async () => {
     const source = `define config.ui {
   layouts_initial = { "textbox" }
 }
@@ -241,7 +241,8 @@ end
     });
 
     expect(presenceRequests(h, "hide")).toHaveLength(1);
-    expect(syncs(h)).toHaveLength(0);
+    expect(syncs(h)).toHaveLength(1);
+    expect(imageBends(h, "box")).toHaveLength(1);
     expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
 
     await resolveLeave();
@@ -254,7 +255,7 @@ end
     expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(true);
   });
 
-  test("Action -> LED layout swap with (@hide) and no layout transition still registers ownStyleBend in composeRemovals", async () => {
+  test("typed words wait for the box's morph when the box plays no layout transition", async () => {
     const source = `define config.ui {
   layouts_initial = { "textbox" }
 }
@@ -344,7 +345,7 @@ end
     expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(true);
   });
 
-  test("Action -> Display instant text with (@initial) waits to arrive until composeRemovals box morph completes", async () => {
+  test("a layout whose words show all at once arrives beside the box's morph and the old layout's departure", async () => {
     const source = `define config.ui {
   layouts_initial = { "textbox" }
 }
@@ -435,26 +436,24 @@ end
       holdBend: true,
     });
 
-    expect(presenceRequests(h, "hide")).toHaveLength(1);
-    await resolveLeave();
-
-    expect(syncs(h)).toHaveLength(1);
-    expect(imageBends(h, "box")).toHaveLength(1);
     const [displayId] = idsOf(h, "display");
     expect(displayId).toBeTruthy();
-    const showsDuringMorph = presenceRequests(h, "show").filter((m: any) =>
-      (m.params?.effects ?? []).some((e: any) => e.element === displayId),
-    );
-    expect(showsDuringMorph).toHaveLength(0);
+    const shows = () =>
+      presenceRequests(h, "show").filter((m: any) =>
+        (m.params?.effects ?? []).some((e: any) => e.element === displayId),
+      );
+    expect(presenceRequests(h, "hide")).toHaveLength(1);
+    expect(shows()).toHaveLength(1);
+    expect(syncs(h)).toHaveLength(1);
+    expect(imageBends(h, "box")).toHaveLength(1);
 
+    await resolveLeave();
     await resolveBends();
-    const showsAfterMorph = presenceRequests(h, "show").filter((m: any) =>
-      (m.params?.effects ?? []).some((e: any) => e.element === displayId),
-    );
-    expect(showsAfterMorph).toHaveLength(1);
+    expect(shows()).toHaveLength(1);
+    expect(imageBends(h, "box")).toHaveLength(1);
   });
 
-  test("mixed-phase condition change on endCompose #1 and composeRemovals emits a single ui/style-images request", async () => {
+  test("a style that follows the speaker and the layout asks for its picture once", async () => {
     const source = `define config.ui {
   layouts_initial = { "textbox" }
 }

@@ -1,5 +1,11 @@
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
-import { ContextVariable, getContextEntry, setContextEntry, type VariableLiterals } from "../syntax/contextEntries";
+import {
+  ContextVariable,
+  getContextEntry,
+  ResolvedContextValue,
+  setContextEntry,
+  type VariableLiterals,
+} from "../syntax/contextEntries";
 import { isStructMap, styleSpelling } from "../syntax/inheritDefaults";
 import type { WrittenValue, WrittenValues } from "../types/definitionTypes";
 
@@ -11,10 +17,11 @@ interface Write extends WrittenValue {
   unknown: boolean;
 }
 
-const isUnknown = (value: unknown, literals: VariableLiterals): boolean =>
-  value instanceof ContextVariable
-    ? literals.get(value.name) == null
-    : value !== null && typeof value === "object" && Object.values(value).some((field) => isUnknown(field, literals));
+const isUnknown = (value: unknown, literals: VariableLiterals): boolean => {
+  if (value instanceof ContextVariable) return literals.get(value.name) == null;
+  if (value instanceof ResolvedContextValue) return !value.isRead();
+  return value !== null && typeof value === "object" && Object.values(value).some((field) => isUnknown(field, literals));
+};
 
 function writesByTarget(written: readonly WrittenValues[], literals: VariableLiterals): Map<string, Write[]> {
   const byTarget = new Map<string, Write[]>();

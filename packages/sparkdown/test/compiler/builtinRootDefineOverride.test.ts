@@ -578,13 +578,13 @@ define game {
 
   test("a function replaces the record it meets and leaves that record a table", () => {
     shows(
-      `store original = rawget(game, "loading")
+      `store setup = rawset(game, "kept", game.loading)
 
 define game {
   loading = rawget({ f = math.abs }, "f")
 }
 `,
-      "{type(original)} {type(game.loading)}",
+      "{type(game.kept)} {type(game.loading)}",
       "table function",
       true,
       [REFUSED_VALUE],
