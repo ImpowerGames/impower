@@ -13,11 +13,17 @@ import {
   ProtocolObserver,
   sendProtocolMessage,
 } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import {
+  ChangePreviewSetting,
+  ConfigurePreviewSettings,
+  OpenPreviewSettings,
+  type PreviewSettingChange,
+  type PreviewSettings,
+} from "@impower/spark-editor-protocol/src/protocols/preview/PreviewSettingsMessages";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import {
-  ChangePreviewAudioPreference,
   ApplyDefinitionEdit,
   AuditionDefinition,
   ConfigureDefinitionPreview,
@@ -326,7 +332,7 @@ export interface PlayerBarView {
   snapping: boolean;
   runRefusal?: string;
   workspace?: string;
-  previewAudio?: { beat: boolean; inspector: boolean };
+  previewSettings?: PreviewSettings;
 }
 
 export interface GamePlayerRefs {
@@ -569,7 +575,6 @@ export class GamePlayerController {
   private _previewOutputIntent: PreviewOutputIntent = { kind: "beat" };
   private _inspectorShowing?: string;
   private _inspectorPreview?: InspectorPreview;
-  private _playInspectorAudio = true;
   private _inspectorConfigured = false;
   private readonly _inspectors: DefinitionInspectorSet;
 
@@ -703,13 +708,18 @@ export class GamePlayerController {
     }));
   }
 
-  changePreviewAudio = (source: "beat" | "inspector", enabled: boolean) => {
-    sendProtocolMessage(ChangePreviewAudioPreference.notification({ source, enabled }), this.host);
-  };
+  changePreviewSetting(change: PreviewSettingChange) {
+    sendProtocolMessage(ChangePreviewSetting.notification(change), this.host);
+  }
 
-  private refreshPreviewAudioMenu() {
-    if (!this._inspectorConfigured) return;
-    this.updateBarView({ previewAudio: { beat: this._playAudio, inspector: this._playInspectorAudio } });
+  openPreviewSettings() {
+    sendProtocolMessage(OpenPreviewSettings.notification({}), this.host);
+  }
+
+  closeSaves() {
+    if (this._saves.open) {
+      this._saves.events.onOpen(false);
+    }
   }
 
   setup(): void {
@@ -1843,15 +1853,16 @@ export class GamePlayerController {
       this.host,
     );
     p.onRequest(GameStateMessage.type, (m) => GameStateMessage.type.response(m.id, this.getGameState()), this.host);
+    p.onNotification(ConfigurePreviewSettings, ({ params }) =>
+      this.updateBarView({ previewSettings: params }),
+    );
     p.onNotification(ConfigureDefinitionPreview, ({ params }) => {
       const previousVisible = this._inspectorVisible;
       const previousFollow = this._inspectorFollowsCursor;
       this._inspectorVisible = params.visible;
       this._inspectorFollowsCursor = params.followsCursor;
       this._inspectorConfigured = true;
-      this._playInspectorAudio = params.playInspectorAudio;
       this._inspectors.setAudio(params.playInspectorAudio);
-      this.refreshPreviewAudioMenu();
       if (!this.previewOutputVisible()) {
         this.setPreviewOutputIntent({ kind: "hidden" });
         this._inspectors.clear();
@@ -2576,7 +2587,6 @@ export class GamePlayerController {
     message: SetPlayAudioMessage.Request,
   ) => {
     this._playAudio = message.params.enabled;
-    this.refreshPreviewAudioMenu();
     const switching = this._playAudio ? {} : undefined;
     this._switchingOn = switching;
     this.updateStoppedPreviewOutput();
