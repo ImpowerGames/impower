@@ -3,6 +3,7 @@ import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
+import { recordFunctionReads } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { defineMemberContent, isDefineMethodCall } from "../../syntax/defineSyntax";
@@ -10,6 +11,7 @@ import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import { recordCaptureRead } from "../expression/bindings";
+import { functionBodyReads } from "../expression/functionBodyReads";
 import {
   buildClosureExpression,
   declaredLocalsFrame,
@@ -142,6 +144,7 @@ export function lowerDefineMethod(
 
   const fn = new Function(new Identifier(synthName), [...hoistedDecls, ...body, ...nested], finalArgs);
   closeFunctionBody(ctx, shape, fn, node, hoistedDecls);
+  recordFunctionReads(fn, functionBodyReads(node, bodyAst, { parameterNames: ["self", ...params] }));
   stampDebugMetadata([fn], node.from, node.to, ctx);
   if (!registerHoistedMethod(fn, ctx)) return null;
 
