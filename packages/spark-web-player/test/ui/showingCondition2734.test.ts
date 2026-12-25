@@ -426,7 +426,7 @@ async function commitHeldBeat(h: DOMHarness, timeline: Timeline) {
 }
 
 describe("a layout removed while a later beat waits to show (#2734)", () => {
-  test("the root keeps the shown beat's names, less the removed layout, until the waiting beat shows", async () => {
+  test("a closing layout's name goes at once and the shown beat's other names stay until the waiting beat shows", async () => {
     await heldBeat(async (h, ui, timeline) => {
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue notice");
       expect(ui.beginCompose()).toBe(true);
@@ -435,6 +435,8 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await flushMicrotasks(30);
       const [retiring] = [...ui.timeline._retiring];
       expect(retiring).toBeDefined();
+      expect(h.overlay.querySelector(".notice")).not.toBeNull();
+      expect(h.overlay.getAttribute("data-showing")).toBe("dialogue");
       timeline.currentTime = 1000;
       expect(ui.beginCompose()).toBe(true);
       await ui.text.change("line replace", ["dialogue"]);
@@ -442,7 +444,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
-      expect(h.overlay.getAttribute("data-showing")).toBe("dialogue notice");
+      expect(h.overlay.getAttribute("data-showing")).toBe("dialogue");
       ui.timeline.retire(retiring);
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
@@ -492,7 +494,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await flushMicrotasks(30);
       expect((h.overlay as any).__sdBatch).toBeDefined();
       const [retiring] = [...ui.timeline._retiring];
-      expect(retiring?.name).toBe("banner");
+      expect(retiring?.element.name.split(" ")).toContain("banner");
       ui.timeline.retire(retiring);
       await flushMicrotasks(30);
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue notice");

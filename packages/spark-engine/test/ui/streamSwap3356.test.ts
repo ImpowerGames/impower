@@ -274,7 +274,7 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
     expect(sent(h).filter((m) => m?.method === "ui/end-leave")).toHaveLength(1);
   });
 
-  test("a stream that clears on the line a styled layout closes keeps the order where removals follow the exit, so the layout keeps its assets through its @hide", async () => {
+  test("a stream that clears on the line a styled layout closes still swaps its page at the click, and the layout is removed when its own @hide ends", async () => {
     const script = source(
       "#replace=run",
       "#add=after",
@@ -284,10 +284,14 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
       "layout note {\n  memo {\n    text \"memo\"\n  }\n}\n\ndefine style.note {\n  (@hide) { opacity = 0 }\n}\n\ndefine style.draft {",
     );
     const h = await startHeld(script, "reply");
+    const note = ui(h)._mountedLayouts.get("note").element.id;
+    const removed = () => sent(h).filter((m) => m?.method === "ui/destroy" && m.params.element === note);
     await pressHeld(h);
     expect(shown(h)).toBe("three");
+    expect(swaps(h)).toHaveLength(1);
+    expect(removed()).toEqual([]);
     await settleHeld(h);
-    expect(swaps(h)).toEqual([]);
+    expect(removed()).toHaveLength(1);
     expect(entries(h)).toEqual(["reply", "three"]);
   });
 

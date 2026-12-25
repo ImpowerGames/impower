@@ -12,6 +12,7 @@ export interface OwnedMotion {
   together?: boolean;
   late?: boolean;
   resumes?: boolean;
+  closes?: boolean;
   started?: Promise<unknown>;
   start: () => Promise<unknown>;
   finish: () => void;

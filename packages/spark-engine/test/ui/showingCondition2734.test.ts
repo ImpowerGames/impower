@@ -82,7 +82,7 @@ async function displayLive(h: UIHarness, beat: any) {
 }
 
 async function play(source: string, opts?: { holdExits?: boolean }) {
-  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, beforeConnect: live, ...opts });
+  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, beforeConnect: live, holdAnimations: true, ...opts });
   await h.ready;
   await flushMicrotasks(10);
   h.jumpToFlow("start");
@@ -95,12 +95,12 @@ async function play(source: string, opts?: { holdExits?: boolean }) {
 }
 
 describe("the engine marks what is on screen for @showing (#2734)", () => {
-  test("a text element is marked while it holds its line, and a layout while it is open or leaving", async () => {
+  test("a text element is marked while it holds its line, and a layout while it is open", async () => {
     const { h, marks } = await play(SOURCE);
     const ui: any = h.game.module.ui;
     expect(ui._mountedLayouts.has("hud")).toBe(false);
     expect(ui.timeline._retiring.size).toBe(1);
-    expect(marks).toEqual([["dialogue"], ["action"], ["action", "hud"], ["dialogue", "hud"]]);
+    expect(marks).toEqual([["dialogue"], ["action"], ["action", "hud"], ["dialogue"]]);
   });
 
   test("a name written with tabs around it inside the parentheses is watched", async () => {
@@ -182,7 +182,7 @@ end
     expect(marked(h)).toEqual(["badge", "text"]);
   });
 
-  test("a layout leaving with an exit animation counts as showing until it is removed", async () => {
+  test("a layout leaving with an exit animation stops counting as showing as it starts to leave", async () => {
     const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, beforeConnect: live });
     await h.ready;
     await flushMicrotasks(10);
@@ -195,13 +195,14 @@ end
     await flushMicrotasks(10);
     expect(ui._mountedLayouts.has("hud")).toBe(false);
     expect(ui.timeline._retiring.size).toBe(1);
-    expect(ui.showingNames()).toEqual(["hud"]);
+    expect(ui.showingNames()).toEqual([]);
     const [retiring] = [...ui.timeline._retiring];
+    void ui.endCompose({ time: 100 });
+    await flushMicrotasks(20);
+    expect(showings(h).at(-1)?.params).toEqual({ changes: { hud: -1 } });
     h.reset();
     ui.timeline.retire(retiring);
-    expect(ui.showingNames()).toEqual([]);
-    const cleared = showings(h).at(-1);
-    expect(cleared?.params).toEqual({ changes: { hud: -1 }, retired: true });
+    expect(showings(h)).toEqual([]);
   });
 
   const portraitScene = (lines: string) => `define image.SPRITE {
@@ -352,7 +353,7 @@ define style.frame {
     expect(ui.showingNames()).not.toContain("badge");
   });
 
-  test("an element written in a leaving layout counts as showing until the layout is removed", async () => {
+  test("an element written in a leaving layout stops counting as showing with the layout", async () => {
     const source = `layout overlay {
   badge #clear {
     text
@@ -389,17 +390,13 @@ end
     void ui.closeLayout("overlay", [{ with: "fadeout", over: 0.5 }]);
     await flushMicrotasks(10);
     expect(ui.timeline._retiring.size).toBe(1);
-    expect(ui.showingNames()).toEqual(["badge", "overlay", "text"]);
-    await ui.text.change("line replace", ["badge"]);
-    await flushMicrotasks(10);
-    expect(ui.showingNames()).toEqual(["badge", "overlay", "text"]);
+    expect(ui.showingNames()).toEqual([]);
     const [retiring] = [...ui.timeline._retiring];
+    void ui.endCompose({ time: 100 });
+    await flushMicrotasks(20);
+    expect(showings(h).at(-1)?.params).toEqual({ changes: { badge: -1, overlay: -1, text: -1 } });
     h.reset();
     ui.timeline.retire(retiring);
-    expect(ui.showingNames()).toEqual([]);
-    expect(showings(h).at(-1)?.params).toEqual({
-      changes: { badge: -1, overlay: -1, text: -1 },
-      retired: true,
-    });
+    expect(showings(h)).toEqual([]);
   });
 });
