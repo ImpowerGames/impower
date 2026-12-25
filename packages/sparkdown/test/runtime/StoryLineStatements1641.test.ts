@@ -13,6 +13,8 @@ store o = { get = function(self) return t end }
 
 const SAME_LINE = "A new statement is on the same line; add semi-colon on previous statement to silence";
 const UNSEPARATED = new Set([
+  "a call after a string that holds the word `until`",
+  "a call after a one-line `repeat` and an assignment",
   "a call after a value",
   "a call after a declaration",
   "a call after a function value",
@@ -68,6 +70,14 @@ const STATEMENTS: [string, string, string][] = [
   ]),
   ["a divert after a block's statement", `${inScene("if n == 0 then", "  m = 1 -> other", "end", "After.")}scene other\n  Other {m}.\nend\n`, "Other 1.\n"],
   ["a divert after a `;`", `${inScene("n = 1; -> other")}scene other\n  Other {n}.\nend\n`, "Other 1.\n"],
+  ...["match", "cycle", "queue", "shuffle", "chain", "plural"].map((name): [string, string, string] => [
+    `a statement after a string with a \`|\` in a table named \`${name}\``,
+    inScene(`local ${name} = {}; ${name}.x = "a|b"; m = 2`, "{m}"),
+    "2\n",
+  ]),
+  ["a call after a string that holds the word `until`", inScene('if n == 0 then local a = "until dawn" _bump() end', "{n}"), "10\n"],
+  ["a call after a one-line `repeat` and an assignment", inScene("repeat m += 1 until m > 2; n = 1 _bump()", "{n} {m}"), "11 3\n"],
+  ["a statement after an alternator's `end` in an `if`", inScene("if n == 0 then", "  cycle", "  | One.", "  | Two.", "  end; m = 3", "end", "{m}"), "One.\n3\n"],
   ["two stores", `store a = 5; store b = 1\n${inScene("{a} {b}")}`, "5 1\n"],
   ["a constant, a type and a store", `const a = 5; type T = number; store b: T = 1;\n${inScene("{a} {b}")}`, "5 1\n"],
   ["a store after a function and after a scene", `function five() return 5 end; store a = 1\n${inScene("{five()} {a} {b}").trimEnd()}; store b = 2\n`, "5 1 2\n"],
@@ -87,6 +97,9 @@ const AFTER_ENDS: [string, string, string][] = [
   ["a call-like word after the `end` on the last option's line", inScene("cycle", "| Shown.", "| m = 1 end He (quietly) left."), "Shown.\nHe (quietly) left.\n"],
   ["text after an alternator's `end` on its own line", inScene("cycle", "| m = 1; n = 2", "| Shown.", "end He (quietly) left {m} {n}."), "He (quietly) left 1 2.\n"],
   ["text after an option in an option", inScene("cycle", "| cycle | m = 1 | b end He (quietly) left.", "| Shown.", "end"), "m = 1\nHe (quietly) left.\n"],
+  ["text after a nested alternator's `end` on its last option's line", inScene("cycle", "| m = 2", "  cycle", "  | Shown.", "  | m = 1 end He (quietly) left.", "| Other.", "end"), "Shown.\nHe (quietly) left.\n"],
+  ["text after an option's block", inScene("cycle", "| m = 1; do n = 2 end He (quietly) left {m} {n}.", "| Other.", "end"), "He (quietly) left 1 2.\n"],
+  ["a `;` after a one-line alternator in an option", inScene("cycle", "| cycle | m = 1 | b end ; he left.", "| Other.", "end"), "m = 1\n; he left.\n"],
   ["an option that holds the word `end`", inScene("cycle | x = the end | Shown. end"), "x = the\n| Shown. end\n"],
   ["a call-like word after a one-line `repeat`", inScene("repeat m += 1 until m > 2 He (quietly) left."), "He (quietly) left.\n"],
 ];

@@ -103,7 +103,7 @@ describe("text after a block's `end` is Luau on a line that begins with a declar
 });
 
 describe("an option's line reports Luau's errors and shows nothing of what Luau rejects", () => {
-  test.each(["x = 1; hello", "x = 1 ? 2", "local x = 1 hello", "x = 1; y(1) hello", "x = 1; do y = 3 end He left", "x = 1; 5; y = 2", "do x = 1; hello end", "x = 1; y = 2 ]", "x = (a ]; y = 1", "do x = 1; y = 2 ] end", "x = 1;; y = 2", "do x = 1 end;; y = 2"])("%s", (line) => {
+  test.each(["x = 1; hello", "x = 1 ? 2", "local x = 1 hello", "x = 1; y(1) hello", "x = 1; 5; y = 2", "do x = 1; hello end", "x = 1; y = 2 ]", "x = (a ]; y = 1", "do x = 1; y = 2 ] end", "x = 1;; y = 2", "do x = 1 end;; y = 2"])("%s", (line) => {
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
     const source = `scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`;
@@ -124,7 +124,6 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     "repeat x = 1 until if a then b",
     "while if a then b do y = 2 end",
     "do y = a. end",
-    "x = 1; do y = 3 end He left.",
     "x = 1; y = 2 Hello there.",
     "x = 1; y(1) hello.",
     "x = 1; y = z.w.",
@@ -218,6 +217,24 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
     expect(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`)).toEqual(shifted(official, 2, 4));
+  });
+});
+
+describe("a `;` after an alternator's `end` begins the next statement", () => {
+  test.each([
+    ["in a scene", "scene start\n  cycle\n  | a\n  | b\n  end; x = 3\nend\n"],
+    ["in an `if`", "scene start\n  if y then\n    cycle\n    | a\n    | b\n    end; x = 3\n  end\nend\n"],
+    ["in an option", "scene start\n  cycle\n  | cycle\n    | a\n    | b\n    end; x = 3\n  | c\n  end\nend\n"],
+    ["on the last option's line", "scene start\n  if y then\n    x = 5\n    cycle\n    | a\n    | x = 1 end ; x = 3\n  end\nend\n"],
+  ])("%s", (_name, source) => {
+    expect(syntaxErrors(source)).toEqual([]);
+  });
+});
+
+describe("a misplaced `store` in an option has its errors once", () => {
+  test("a missing `else`", () => {
+    const errors = syntaxErrors("scene start\n  cycle\n  | store x = (if a then b)\n  | Shown.\n  end\nend\n");
+    expect(errors.filter((error) => error.includes("'else'"))).toHaveLength(1);
   });
 });
 

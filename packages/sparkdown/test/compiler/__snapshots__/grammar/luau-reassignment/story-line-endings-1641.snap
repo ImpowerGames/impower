@@ -836,35 +836,26 @@ sparkdown [0..336]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [270..273]
  │   │   │       │   └─ LuauEndKeyword [270..273]: "end"
  │   │   │       └─ LuauSparkdownIfBlock_end_c3 273
- │   │   ├─ LuauSparkdownExplicitStatement [273..282]
- │   │   │   ├─ LuauSparkdownExplicitStatement_begin [273..274]
- │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c1 [273..274]
+ │   │   ├─ ImplicitAction [273..282]
+ │   │   │   ├─ ImplicitAction_begin [273..274]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [273..274]
  │   │   │   │       └─ OptionalWhitespace [273..274]: " "
- │   │   │   ├─ LuauSparkdownExplicitStatement_content [274..282]
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [274..276]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 274
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [274..276]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [274..276]
- │   │   │   │   │   │       └─ LuauVariable [274..276]
- │   │   │   │   │   │           └─ LuauVariable_c1 [274..276]
- │   │   │   │   │   │               └─ LuauVariableName [274..276]: "He"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end 276
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 276
- │   │   │   │   ├─ ExtraWhitespace [276..277]: " "
- │   │   │   │   └─ LuauSparkdownExplicitAccessPath [277..282]
- │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 277
- │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [277..282]
- │   │   │   │       │   ├─ LuauSparkdownExplicitAccessPart [277..281]
- │   │   │   │       │   │   └─ LuauVariable [277..281]
- │   │   │   │       │   │       └─ LuauVariable_c1 [277..281]
- │   │   │   │       │   │           └─ LuauVariableName [277..281]: "left"
- │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [281..282]
- │   │   │   │       │       └─ LuauDanglingAccessor [281..282]
- │   │   │   │       │           ├─ LuauDanglingAccessor_c1 281
- │   │   │   │       │           └─ LuauDanglingAccessor_c2 [281..282]: "."
- │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 282
- │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 282
- │   │   │   └─ LuauSparkdownExplicitStatement_end 282
+ │   │   │   ├─ ImplicitAction_content [274..282]
+ │   │   │   │   └─ ActionLineEnd [274..282]
+ │   │   │   │       ├─ ActionLineEnd_begin 274
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 274
+ │   │   │   │       │       └─ OptionalWhitespace 274
+ │   │   │   │       ├─ ActionLineEnd_content [274..282]
+ │   │   │   │       │   └─ TextChunk [274..282]
+ │   │   │   │       │       ├─ TextChunk_begin 274
+ │   │   │   │       │       ├─ TextChunk_content [274..282]
+ │   │   │   │       │       │   ├─ Word [274..276]: "He"
+ │   │   │   │       │       │   ├─ Space [276..277]: " "
+ │   │   │   │       │       │   ├─ Word [277..281]: "left"
+ │   │   │   │       │       │   └─ Punctuation [281..282]: "."
+ │   │   │   │       │       └─ TextChunk_end 282
+ │   │   │   │       └─ ActionLineEnd_end 282
+ │   │   │   └─ ImplicitAction_end 282
  │   │   ├─ Newline [282..283]: "\n"
  │   │   ├─ LuauAlternatorSeparator [283..287]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [283..285]

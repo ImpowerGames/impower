@@ -196,11 +196,11 @@ text.source.sparkdown [0..336]
  ├─ punctuation.whitespace.optional.sd [269..270]: " "
  ├─ keyword.control.end.luau [270..273]: "end"
  ├─ punctuation.whitespace.optional.sd [273..274]: " "
- ├─ meta.embedded.line.luau [274..282]
- │   ├─ variable.other.readwrite.luau [274..276]: "He"
- │   ├─ punctuation.whitespace.extra.sd [276..277]: " "
- │   ├─ variable.other.readwrite.luau [277..281]: "left"
- │   └─ invalid.illegal.luau [281..282]: "."
+ ├─ string.display.text.chunk.sd [274..282]
+ │   ├─ markup.raw.text.sd [274..276]: "He"
+ │   ├─ markup.raw.space.sd [276..277]: " "
+ │   ├─ markup.raw.text.sd [277..281]: "left"
+ │   └─ markup.raw.punctuation.sd [281..282]: "."
  ├─ Newline [282..283]: "\n"
  ├─ punctuation.whitespace.extra.sd [283..285]: "  "
  ├─ keyword.operator.alternator.luau [285..286]: "|"

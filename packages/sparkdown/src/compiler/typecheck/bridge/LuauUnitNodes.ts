@@ -125,7 +125,7 @@ export function isCheckedLuau(node: SyntaxNodeLike, read: (from: number, to: num
   return false;
 }
 
-function declaresOutsideLuau(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+export function declaresOutsideLuau(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   if (!VARIABLE_DEFINITION_NAMES.has(node.name)) return false;
   const modifier = findChild(findChildByName(node, `${node.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");
   return modifier !== null && !LUAU_SCOPE_MODIFIERS.has(read(modifier.from, modifier.to).trim());

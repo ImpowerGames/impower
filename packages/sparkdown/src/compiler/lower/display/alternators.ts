@@ -53,6 +53,7 @@ import {
 } from "../../typecheck/luau/Ast";
 import {
   LUAU_STATEMENTS,
+  declaresOutsideLuau,
   enclosingAlternator,
   isLuauNodeName,
 } from "../../typecheck/bridge/LuauUnitNodes";
@@ -316,9 +317,9 @@ function lowerArmElement(
   lowerStoryArmPart(part, current, armNodes, ctx);
 }
 
-function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined): boolean {
+function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined, ctx: LowerContext): boolean {
   if (node.name === STATEMENT_SEPARATOR) return last !== undefined && last.from === node.prevSibling?.from;
-  return isArmStatement(node);
+  return isArmStatement(node) && !declaresOutsideLuau(node, (from, to) => ctx.read(from, to));
 }
 
 export function lowerArms(
@@ -363,7 +364,7 @@ export function lowerArms(
     } else if (current) {
       if (!isTrivia(part[0]!)) current.to = part[part.length - 1]!.to;
       lowerArmElement(part, current, armNodes, valued, ctx);
-      if (!valued) statements.push(...part.filter((node) => readsAsArmStatement(node, statements[statements.length - 1])));
+      if (!valued) statements.push(...part.filter((node) => readsAsArmStatement(node, statements[statements.length - 1], ctx)));
     }
   }
   reportArm();
