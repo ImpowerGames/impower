@@ -25,17 +25,12 @@ import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { pageKey } from "../../../core/utils/pageKey";
 import type { StreamRun } from "../../../core/classes/presenters/streamRuns";
 import { endsLinesIn, layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
-import {
-  finalBeatWritePhase,
-  splitBeatWritePhases,
-} from "../../../core/classes/presenters/beatWrites";
 import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled, numberEntries, streamAt, streamEntry, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
-import { LaterArrivals } from "../utils/laterArrivals";
 import { WaitingIndicator, type IndicatorMode } from "../utils/WaitingIndicator";
 import type { MotionPhase } from "../types/OwnedMotion";
-import { ownEntry, ownList, setOwnEntry } from "../../../core/utils/ownEntry";
+import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import {
   DISPLAY_TARGET_ATTRIBUTE,
   DISPLAY_TARGETS,
@@ -80,22 +75,13 @@ import {
   showsLine,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { componentBody, foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
-import type {
-  Ending as StoryEnding,
-} from "@impower/sparkdown/src/vm";
 import type { Game } from "../../../core/classes/Game";
 import type { BeatSpeech, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { EventMessage } from "../../../core/classes/messages/EventMessage";
 import { Module } from "../../../core/classes/Module";
 import type { Event } from "../../../core/types/Event";
-import {
-  TEXT_REASONS,
-  type TextClearReason,
-  type TextReason,
-  type TextReasonRule,
-  type TextWriteReason,
-} from "../types/TextReason";
+import type { TextClearReason, TextReasonRule } from "../types/TextReason";
 import type { EventMap } from "../../../core/types/EventMap";
 import type {
 CutsceneInstruction,
@@ -104,10 +90,8 @@ LayoutInstruction,
 TextInstruction,
 WithInstruction,
 } from "../../../core/types/Instruction";
-import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { picturesInOrder } from "../../../core/utils/picturesInOrder";
 import type { Animation } from "../types/Animation";
-import { keyframeScale } from "../utils/keyframeScale";
 import {
   animationDefinition,
   beatOffset,
@@ -116,7 +100,6 @@ import {
   heldPose,
   layoutArrivesByStyle,
   layoutTransitionParts,
-  pictureLineAnimations,
   pictureLineEnd,
   withEntries,
   withTiming,
@@ -126,13 +109,7 @@ import {
 } from "../utils/lineAnimations";
 import type { ElementContent } from "../types/ElementContent";
 import type { ElementState } from "../types/ElementState";
-import type { ImageState } from "../types/ImageState";
-import {
-  PAGE_ENTRY_KINDS,
-  type PageEntry,
-  type PageRecord,
-  type PageState,
-} from "../types/PageState";
+import type { PageEntry } from "../types/PageState";
 import type {
   StreamAheadLine,
   StreamEntry,
@@ -149,7 +126,6 @@ import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
 import { bodyChildLists } from "../utils/bodyChildren";
-import { EmptiedPictures } from "../utils/EmptiedPictures";
 import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
@@ -161,11 +137,9 @@ import { layoutTreeOf } from "../navigation/layoutTree";
 import { autoNames, openLayoutsAfter, openNames, screensClosedAfter } from "../navigation/openLayouts";
 import { LiveClears, refillCast, type CastMarks } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
-import type { Presented, PresentedText } from "../types/Presented";
+import type { Presented } from "../types/Presented";
 import type { ShownValues, StandingScreen } from "../types/StandingScreen";
-import { placeWritten, type PlayedTimes } from "../utils/heldStart";
-import { nextPictureView, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
-import { sameClasses } from "../utils/parseRichText";
+import { pictureShown, type PictureView } from "../utils/pictureSequence";
 import { LayoutCatalog, MANAGED_LAYOUTS, type NamesRead } from "../inspect/LayoutCatalog";
 import { ElementTree, isWithin } from "../tree/ElementTree";
 import { ControlFlow } from "../reactive/ControlFlow";
@@ -188,7 +162,7 @@ import { SparkleDomRenderer } from "../reactive/SparkleDomRenderer";
 import type { ReactiveEnv } from "../reactive/storyValues";
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
-import { PictureResolver, type ImagePick } from "../media/PictureResolver";
+import { PictureResolver } from "../media/PictureResolver";
 import { StyleImageController } from "../media/StyleImageController";
 import { BeatComposer, type EndComposeOptions } from "../compose/BeatComposer";
 import { BeatMotions } from "../compose/BeatMotions";
@@ -199,6 +173,10 @@ import { PresenceTimeline } from "../compose/PresenceTimeline";
 import { SettledPictures } from "../compose/SettledPictures";
 import type { PicturePlace, StylePictureChange } from "../media/pictureChanges";
 import { ThemeSettings } from "../media/ThemeSettings";
+import { ImageChannel } from "../channels/ImageChannel";
+import { PAGE_COLUMN, PAGE_SCROLLER, PageChannel } from "../channels/PageChannel";
+import { AttributesChannel, StyleChannel } from "../channels/TargetPatchChannels";
+import { TextChannel } from "../channels/TextChannel";
 import { Element } from "./helpers/Element";
 import type { AnimateElementsMessageMap } from "./messages/AnimateElementsMessage";
 import {
@@ -266,11 +244,8 @@ import {
   type UpdateElementMessageMap,
 } from "./messages/UpdateElementMessage";
 import {
-  type LineAnimation,
   type PictureFraming,
-  type WriteImageInstruction,
   pictureStyleValue,
-  WriteImageMessage,
   type WriteImageMessageMap,
 } from "./messages/WriteImageMessage";
 import {
@@ -281,9 +256,6 @@ import { SpeechMessage, type SpeechMessageMap } from "./messages/SpeechMessage";
 
 const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
   a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
-
-const presenceAttributes = (mark: Record<string, string | null>) =>
-  Object.keys(mark).length > 0 ? { attributes: mark } : {};
 
 interface UITree {
   build: number;
@@ -316,10 +288,6 @@ export type { StandingScreen } from "../types/StandingScreen";
 
 const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
   a?.variant === b?.variant && a?.speaker === b?.speaker;
-
-const PAGE_COLUMN = "textstreamcolumn";
-
-const PAGE_SCROLLER = "textstream";
 
 interface ScreenFrame {
   element: Element;
@@ -390,10 +358,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _showingContent = new WeakSet<Element>();
 
-  protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
-
-  protected _emptiedPictures = new EmptiedPictures();
-
   protected _reactive = false;
 
   protected _displayTargetsChanged = false;
@@ -409,10 +373,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _reconcileLayouts = false;
 
   protected _standing?: StandingScreen;
-
-  protected _clearedPictures?: Record<string, ImageState[]>;
-
-  protected _clearedStyleShows?: Record<string, Record<string, ImageState[]>>;
 
   protected _imageRecordsBeforeWrite?: ImageRecords;
 
@@ -512,16 +472,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._premounts = new Map();
     this.scopes.reset();
     this.morphs.advance();
-    this._clearedPictures = undefined;
-    this._clearedStyleShows = undefined;
+    this.image.forgetCleared();
   }
 
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
     const dropped = this.stateStore.loaded();
     this.morphs.advance();
-    this._clearedPictures = undefined;
-    this._clearedStyleShows = undefined;
+    this.image.forgetCleared();
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
@@ -571,63 +529,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onPreview() {
-    this._clearedPictures = undefined;
-    this._clearedStyleShows = undefined;
-  }
-
-  protected keptTargets(
-    beat: Pick<Instructions, "image" | "extended">,
-  ): string[] {
-    const cleared = this._clearedPictures;
-    if (!cleared) {
-      return [];
-    }
-    const image = beat.image ?? {};
-    const targets = new Set([...Object.keys(cleared), ...Object.keys(this._clearedStyleShows ?? {})]);
-    return [...targets].filter(
-      (target) =>
-        (beat.extended || ownEntry(image, target)) &&
-        !ownEntry(image, target)?.some(
-          (event) => event.control === "show" && event.assets?.length,
-        ),
-    );
+    this.image.forgetCleared();
   }
 
   clearedPictureNames(
     beat: Pick<Instructions, "image" | "extended">,
   ): string[] {
-    const names: string[] = [];
-    const cleared = this._clearedPictures;
-    if (cleared) {
-      for (const target of this.keptTargets(beat)) {
-        for (const event of ownEntry(cleared, target) ?? []) {
-          if (event.control !== "hide" && event.assets?.length) {
-            names.push(...event.assets);
-          }
-        }
-      }
-    }
-    return names;
-  }
-
-  protected clearTransientPictures(targets: string[]): Promise<void> {
-    const cleared: Record<string, ImageState[]> = {};
-    const shows: Record<string, Record<string, ImageState[]>> = {};
-    for (const target of targets) {
-      const state = ownEntry(this._state.image, target);
-      if (state?.length) {
-        setOwnEntry(cleared, target, state);
-      }
-      for (const element of this.styleImages.styleImageReach(target)) {
-        const held = this._state.styleImage?.[element.id]?.shows;
-        if (held) {
-          (ownEntry(shows, target) ?? setOwnEntry(shows, target, {}))[element.id] = structuredClone(held);
-        }
-      }
-    }
-    this._clearedPictures = cleared;
-    this._clearedStyleShows = shows;
-    return this.image.clearMarked(targets);
+    return this.image.clearedNames(beat);
   }
 
   override onRestart() {
@@ -847,7 +755,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   losesOwnContent(held?: Record<ContentKind, Set<Element>>): boolean {
     return losesOwnContent(
       this.getOrCreateRootLayoutElement(),
-      this._overwritten,
+      { text: this.text.overwritten, image: this.image.overwritten },
       held ?? { text: this.heldTextElements(), image: replacedPictures(this._state.image, (name) => this.pictureElements(name)) },
       (kind: ContentKind, el) =>
         this.catalog.ownPaths[kind].has(this.elementPath(el) ?? "") ||
@@ -867,7 +775,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return false;
     }
     const changed = this.changedContent(shown);
-    const ownEmptied = this._emptiedPictures.notRedrawn(
+    const ownEmptied = this.image.emptied.notRedrawn(
       this.getOrCreateRootLayoutElement(),
       this.catalog.ownPaths.image,
       this._state,
@@ -1072,7 +980,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await Promise.all([
       this.text.change("connect reset", transient),
       this.text.change("unwritten slot", emptySlots),
-      this.clearTransientPictures(transient),
+      this.image.clearTransient(transient),
       this.image.clearAll(
         emptySlots.filter((target) => !this.catalog.transientTargets.has(target) && this.textElements(target).length > 0),
       ),
@@ -1227,7 +1135,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.restore();
     tasks.push(
       ...this.styleImages.restoreStyleImages(),
-      ...this.styleImages.replayCarriedStylePictures(this._clearedStyleShows, (element) => this.composer.noteSettledStyle(element)),
+      ...this.styleImages.replayCarriedStylePictures(this.image.clearedStyleShows, (element) => this.composer.noteSettledStyle(element)),
     );
     this.styleImages.noteRestoredStyleImages();
     await Promise.all(tasks);
@@ -4128,1661 +4036,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.setEventListener(event, target, null);
   }
 
-  Text = (($) => {
-    class Text {
-      change(
-        reason: TextWriteReason,
-        target: string,
-        sequence: TextInstruction[],
-        instant?: boolean,
-        time?: number,
-        shown?: number,
-      ): Promise<void>;
-      change(reason: TextClearReason, targets: readonly string[]): Promise<void>;
-      async change(
-        reason: TextReason,
-        targets: string | readonly string[],
-        sequence?: TextInstruction[],
-        instant = false,
-        time?: number,
-        shown = 0,
-      ): Promise<void> {
-        const rule = TEXT_REASONS[reason];
-        if (rule.opensLine) {
-          this.#openLine();
-        }
-        const rendering = !$.context?.system?.simulating && rule.reach !== "saved" && rule.reach !== "path";
-        if (typeof targets === "string") {
-          const finalPhase =
-            reason === "text write" ? finalBeatWritePhase(sequence!) : undefined;
-          const clearsPrior =
-            rule.deletesSavedText ||
-            (reason === "text write" &&
-              sequence!.some((e) => e.control === "erase" || e.replace));
-          if (clearsPrior) {
-            delete $._state.text?.[targets];
-            delete $._state.writtenTexts?.[targets];
-            delete $._state.lineText?.[targets];
-            delete $._state.textWritten?.[targets];
-            this.#presented.delete(targets);
-          }
-          if (finalPhase?.kind === "erase") {
-            if (rendering) {
-              await this.applyChanges(targets, sequence!, instant, time, shown);
-            }
-            return;
-          }
-          const savedSequence =
-            finalPhase?.kind === "write" ? finalPhase.events : sequence!;
-          const presentedShown =
-            reason === "text write" && clearsPrior ? 0 : shown;
-          time = reason === "text write" ? time : $.wordsTime(time, targets);
-          this.#present(targets, savedSequence, instant, time, presentedShown);
-          this.#save(targets, savedSequence);
-          if (reason === "text write") {
-            $._state.writtenTexts ??= {};
-            setOwnEntry($._state.writtenTexts, targets, true);
-          }
-          if (rule.recordsStamp) {
-            this.#mark("textWritten", [targets]);
-            if (!holdsWords(ownEntry($._state.text, targets))) {
-              this.#mark("textCleared", $.clears.livePaths("text", targets), 0.5);
-              $.clears.empty(ownEntry($._state.lineText, targets)?.slice(-1), targets);
-            }
-          }
-          if (rendering) {
-            await this.applyChanges(targets, sequence!, instant, time, shown);
-          }
-          return;
-        }
-        await Promise.all(
-          targets.map(async (target) => {
-            const elements = rendering ? $.clearReach(target, rule.reach) : [];
-            if (
-              rule.deletesSavedText &&
-              (rule.reach === "name" || rule.reach === "line" || rule.reach === "saved" || $.clears.fully(target))
-            ) {
-              delete $._state.text?.[target];
-              delete $._state.writtenTexts?.[target];
-              if (rule.reach === "line") {
-                $.replaceLineText(target);
-              } else if (rule.reach === "marked") {
-                $.keepLineText(target, (line) => $.lineHeld(target, line, true));
-              } else {
-                delete $._state.lineText?.[target];
-              }
-              delete $._state.textWritten?.[target];
-              this.#presented.delete(target);
-            }
-            if (rule.reach === "line" || rule.reach === "marked") {
-              $.clears.empty(ownEntry($._state.lineText, target), target);
-            }
-            if (rule.recordsStamp) {
-              this.#mark("textCleared", rule.reach === "path" ? [target] : $.clears.paths("text", target));
-            }
-            if (rendering) {
-              await this.writeElements(target, elements, null, true);
-            }
-          }),
-        );
-      }
-
-      #append(state: TextState[], sequence: TextInstruction[]) {
-        for (const e of sequence) {
-          const prev = state.at(-1);
-          if (
-            prev &&
-            !prev.effects?.length &&
-            !e.effects?.length &&
-            sameClasses(prev.classes, e.classes) &&
-            JSON.stringify(prev.style || {}) === JSON.stringify(e.style || {})
-          ) {
-            prev.text = (prev.text ?? "") + e.text;
-          } else {
-            const s: TextState = { text: e.text };
-            if (e.classes?.length) {
-              s.classes = [...e.classes];
-            }
-            if (e.style) {
-              s.style = e.style;
-            }
-            if (e.effects?.length) {
-              s.effects = e.effects.map((entry) => ({ ...entry }));
-            }
-            state.push(s);
-          }
-        }
-      }
-
-      #presented = new Map<string, PresentedText>();
-
-      settle(): void {
-        this.#presented.clear();
-      }
-
-      #present(
-        target: string,
-        sequence: TextInstruction[],
-        instant: boolean,
-        time: number | undefined,
-        shown: number,
-      ) {
-        const saved = ownEntry($._state.text, target);
-        const prior = saved
-          ? (this.#presented.get(target)?.sequence ?? saved.map((s) => ({ ...s })))
-          : [];
-        this.#presented.set(target, {
-          sequence: [...prior, ...sequence],
-          time,
-          lag: $._game.settledStoryLag(),
-          shown: prior.length + shown,
-          complete: instant,
-          current: sequence,
-          currentShown: shown,
-          line: $._state.line,
-        });
-      }
-
-      retime(from: number, to: number, played?: PlayedTimes) {
-        for (const presented of this.#presented.values()) {
-          if (presented.time === from) {
-            presented.time = to;
-            if (played) placeWritten(presented, played);
-            presented.lag = $._game.settledStoryLag();
-          }
-        }
-      }
-
-      #typedFor(target: string, el: Element, presented: PresentedText): TextInstruction[] | undefined {
-        if (!$.admits(el, presented.line)) {
-          return undefined;
-        }
-        const states = ($.textFor(target, el) ?? []).map((s) => ({ ...s }));
-        let strip = presented.current.reduce((n, e) => n + (e.text?.length ?? 0), 0);
-        while (strip > 0 && states.length > 0) {
-          const last = states.at(-1)!;
-          const length = last.text?.length ?? 0;
-          if (length <= strip) {
-            states.pop();
-            strip -= length;
-          } else {
-            last.text = last.text!.slice(0, length - strip);
-            strip = 0;
-          }
-        }
-        return [...states, ...presented.current];
-      }
-
-      #save(target: string, sequence: TextInstruction[]) {
-        $._state.text ??= {};
-        this.#append(ownList($._state.text, target), sequence);
-        const line = $._state.line;
-        if (line) {
-          $._state.lineText ??= {};
-          const written = ownList($._state.lineText, target);
-          const last = written.at(-1);
-          if (last && last.variant === line.variant && last.speaker === line.speaker) {
-            this.#append(last.text, sequence);
-            if (holdsWords(sequence)) {
-              delete last.emptied;
-            }
-          } else {
-            const entry: LineText = { ...line, text: [] };
-            this.#append(entry.text, sequence);
-            written.push(entry);
-          }
-        }
-      }
-
-      #stamps(): number[] {
-        return [
-          ...Object.values($._state.textWritten ?? {}),
-          ...Object.values($._state.textCleared ?? {}),
-        ];
-      }
-
-      #openLine() {
-        $._state.textLine = Math.max(0, ...this.#stamps()) + 1;
-      }
-
-      #mark(kind: "textWritten" | "textCleared", targets: readonly string[], later = 0) {
-        if (targets.length === 0) {
-          return;
-        }
-        const line = ($._state.textLine ?? 0) + later;
-        const stamped = ($._state[kind] ??= {});
-        for (const target of targets) {
-          Object.defineProperty(stamped, target, {
-            value: line,
-            writable: true,
-            enumerable: true,
-            configurable: true,
-          });
-        }
-        const rank = new Map(
-          [...new Set(this.#stamps())]
-            .filter((v) => v > 0)
-            .sort((a, b) => a - b)
-            .map((v, i) => [v, i + 1]),
-        );
-        for (const stamps of [$._state.textWritten, $._state.textCleared]) {
-          for (const key of Object.keys(stamps ?? {})) {
-            stamps![key] = rank.get(stamps![key]!) ?? stamps![key]!;
-          }
-        }
-        $._state.textLine = rank.get(line - later) ?? line - later;
-      }
-
-      async restore(target: string) {
-        const state = ownEntry($._state.text, target);
-        if (!state) {
-          return;
-        }
-        await this.restoreOnto(target, $.textElements(target));
-      }
-
-      async restoreOnto(target: string, written: Element[]) {
-        const silent = written.filter((el) => $.emptyClear(target, el));
-        if (silent.length > 0) {
-          await this.writeElements(target, silent, null, true);
-        }
-        const elements = written.filter((el) => !silent.includes(el));
-        if (silent.length > 0 && elements.length === 0) {
-          return;
-        }
-        const state = ownEntry($._state.text, target);
-        const open = state ? elements.filter((el) => !$.limited(el)) : [];
-        const limited = elements.filter((el) => $.limited(el));
-        if (!state && limited.length === 0) {
-          return;
-        }
-        const presented = this.#presented.get(target);
-        const writeOpen = (subset: boolean) =>
-          presented && !presented.complete
-            ? this.writeElements(
-                target,
-                open,
-                presented.sequence,
-                false,
-                $.motions.replayTime(presented),
-                presented.shown,
-                subset,
-              )
-            : this.writeElements(target, open, presented?.sequence ?? state ?? null, true, undefined, 0, subset);
-        if (limited.length === 0) {
-          await writeOpen(false);
-          return;
-        }
-        await Promise.all([
-          ...(open.length > 0 ? [writeOpen(true)] : []),
-          ...limited.map((el) => {
-            const typed =
-              presented && !presented.complete
-                ? this.#typedFor(target, el, presented)
-                : undefined;
-            return typed
-              ? this.writeElements(
-                  target,
-                  [el],
-                  typed,
-                  false,
-                  $.motions.replayTime(presented!),
-                  typed.length - presented!.current.length + presented!.currentShown,
-                  true,
-                )
-              : this.writeElements(target, [el], $.textFor(target, el) ?? null, true, undefined, 0, true);
-          }),
-        ]);
-      }
-
-      protected async applyChanges(
-        target: string,
-        sequence: TextInstruction[] | null,
-        instant: boolean,
-        time?: number,
-        shown = 0,
-      ) {
-        const staying = (el: Element) => !sequence || !$.timeline.insideLeavingRoot(el);
-        const elements = $.textElements(target).filter(staying);
-        const admitted = sequence
-          ? $.lineTargets(target, $._state.line).filter(
-              (el) =>
-                staying(el) &&
-                (holdsWords(sequence) ||
-                  sequence.some((e) => e.control === "erase") ||
-                  !$.clears.marks(el)),
-            )
-          : elements;
-        if (admitted.length === 0 && elements.length > 0) {
-          return;
-        }
-        await this.writeElements(
-          target,
-          admitted,
-          sequence,
-          instant,
-          time,
-          shown,
-          elements.some((el) => !admitted.includes(el)),
-        );
-      }
-
-      async writeElements(
-        target: string,
-        targetEls: Element[],
-        sequence: TextInstruction[] | null,
-        instant: boolean,
-        time?: number,
-        shown = 0,
-        subset = false,
-        held = false,
-      ) {
-        const finalPhase = sequence ? finalBeatWritePhase(sequence) : undefined;
-        const finalEvents =
-          finalPhase?.kind === "erase"
-            ? null
-            : finalPhase?.kind === "write"
-              ? finalPhase.events
-              : sequence;
-        const timedClear = Boolean(sequence && !instant && !finalEvents);
-        const writePhases =
-          timedClear && sequence ? splitBeatWritePhases(sequence) : undefined;
-        const hasWritePhase = Boolean(
-          writePhases?.some(
-            (phase, i) =>
-              phase.kind === "write" &&
-              !(writePhases[i + 1] && writePhases[i + 1]!.after <= phase.after),
-          ),
-        );
-        const showsDuringBeat = Boolean(finalEvents || hasWritePhase);
-        const emittedSequence = instant ? (finalEvents ?? []) : (sequence ?? []);
-        if (!sequence) {
-          targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
-        }
-        if (!sequence && $.composer.knownEmpty("text", targetEls)) {
-          return;
-        }
-        if (showsDuringBeat) {
-          for (const el of targetEls) {
-            $._overwritten.text.add(el);
-          }
-        }
-        const moving = !instant && $.timeline.moving();
-        const arriving: Element[] = [];
-        const immediateErase = !showsDuringBeat && !timedClear;
-        const leaving = targetEls.filter(
-          (targetEl) =>
-            immediateErase &&
-            $.timeline.leaves(targetEl, "text", (keepShown) =>
-              this.hide(target, targetEl, keepShown),
-            ),
-        );
-        for (const targetEl of leaving) {
-          $.noteHidden(targetEl, true);
-        }
-        const writing = targetEls.filter((el) => !leaving.includes(el));
-        const released = showsDuringBeat
-          ? writing.filter((el) => $._heldRoom.delete(el))
-          : [];
-        for (const targetEl of writing) {
-          if (showsDuringBeat) {
-            $.noteHidden(targetEl, false);
-            const arrives = $.timeline.arrives(targetEl, "text", moving);
-            if (arrives) {
-              arriving.push(targetEl);
-            }
-            $.updateElementUncounted(targetEl, {
-              style: { display: null },
-              attributes: {
-                text: finalEvents ? finalEvents.map((t) => t.text).join("") : null,
-                ...(released.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
-                ...$.timeline.presenceMark(targetEl, arrives),
-              },
-            });
-          } else if (timedClear || $.timeline.contentsOf(targetEl).size > 0) {
-            $.updateElementUncounted(targetEl, { attributes: { text: null } });
-          } else {
-            $.noteHidden(targetEl, true);
-            $.updateElementUncounted(targetEl, {
-              style: { display: "none" },
-              attributes: {
-                text: null,
-                ...$.timeline.settleMark(targetEl),
-              },
-            });
-          }
-        }
-        $.composer.noteContent("text", writing, !finalEvents);
-        for (const el of writing) {
-          if (finalEvents) {
-            $.elementTree.noteSlots(el);
-          } else {
-            $.timeline.contentsOf(el).delete("text");
-            $.elementTree.forgetSlots(el);
-          }
-        }
-        if (targetEls.length === 0) {
-          if (showsDuringBeat) {
-            $.warnUndeclaredWriteTarget(target);
-          }
-          return;
-        }
-        if (writing.length === 0) {
-          return;
-        }
-        $.composer.flush();
-        if (arriving.length > 0) {
-          void $.timeline.present(arriving, "show");
-        }
-        const textEffects = $.textEffectsFor(emittedSequence);
-        await $.emitSettled(
-          $.composer.onBeat(
-            WriteTextMessage.type.request({
-              target,
-              instructions: emittedSequence,
-              ...(textEffects ? { textEffects } : {}),
-              instant,
-              ...(time != null ? { time } : {}),
-              ...(shown > 0 ? { shown } : {}),
-              ...(held ? { held } : {}),
-              ...(subset || leaving.length > 0 || $.namesWriteElements(target, writing)
-                ? { elements: writing.map((el) => el.id) }
-                : {}),
-            }),
-            !instant &&
-              Boolean(
-                emittedSequence.slice(shown).some(
-                  (e) =>
-                    (e.after ?? 0) > 0 ||
-                    (time ?? 0) > ($.motions.beat?.time ?? Infinity) ||
-                    e.effects?.some((entry) => {
-                      const fx = ownEntry(textEffects, entry.name);
-                      return (
-                        fx != null &&
-                        fx.timing?.iterations !== "infinite" &&
-                        (fx.timing?.iterations == null ||
-                          Number.isFinite(fx.timing.iterations))
-                      );
-                    }),
-                ) ||
-                  (writing.some((el) => !arriving.includes(el)) &&
-                    emittedSequence.slice(shown).some((e) => Boolean(e.text))),
-              ),
-          ),
-        );
-      }
-
-      empty(target: string, within: (el: Element) => boolean): void {
-        const elements = $.clearReach(target, "marked").filter(
-          (el) => within(el) && $.timeline.contentsOf(el).has("text"),
-        );
-        for (const el of elements) {
-          const contents = $.timeline.contentsOf(el);
-          contents.delete("text");
-          const keepShown = contents.size > 0;
-          const presence = $.timeline.settleMark(el);
-          if (keepShown) {
-            $.updateElementUncounted(el, { attributes: presence });
-          } else {
-            $.noteHidden(el, true);
-          }
-          $.elementTree.forgetSlots(el);
-          this.hide(target, el, keepShown);
-        }
-      }
-
-      protected hide(target: string, targetEl: Element, keepShown: boolean) {
-        if (!keepShown) {
-          $.composer.noteContent("text", [targetEl], true);
-          $.streams.hold(targetEl);
-          if ($._heldRoom.has(targetEl)) {
-            return;
-          }
-        }
-        $.updateElementUncounted(
-          targetEl,
-          keepShown
-            ? { attributes: { text: null } }
-            : {
-                style: { display: "none" },
-                attributes: { text: null, [PRESENCE_ATTRIBUTE]: null },
-              },
-        );
-        $.composer.noteContent("text", [targetEl], true);
-        $.composer.flush();
-        void $.emitSettled(
-          WriteTextMessage.type.request({
-            target,
-            instructions: [],
-            instant: true,
-            elements: [targetEl.id],
-          }),
-        );
-      }
-
-    }
-    return Text;
-  })(this);
-
-  Image = (($) => {
-    class Image {
-      protected saveState(target: string, sequence: ImageInstruction[] | null) {
-        if (sequence) {
-          const existed = Boolean(ownEntry($._state.image, target));
-          const state = this.recorded(ownEntry($._state.image, target) ?? [], sequence);
-          if (existed || state.length > 0) {
-            setOwnEntry(($._state.image ??= {}), target, state);
-          }
-        } else {
-          delete $._state.image?.[target];
-        }
-      }
-
-      recorded(previous: ImageState[], sequence: ImageInstruction[]): ImageState[] {
-        let state = previous;
-        let travelStart = -Infinity;
-        for (const event of sequence) {
-          const targetingContent = Boolean(event.assets?.length);
-          if (!targetingContent && event.control === "animate" && event.to) {
-            const shown = state.findLast((e) => e.control === "show" && e.assets?.length);
-            const start = event.after ?? 0;
-            if (shown && start >= travelStart) {
-              shown.at = event.to;
-              travelStart = start;
-            }
-            if (!event.with) {
-              continue;
-            }
-          }
-          if (targetingContent) {
-            if (event.control === "show") {
-              travelStart = -Infinity;
-              state = state.filter(
-                (e) => !(e.control === "hide" && !e.assets?.length),
-              );
-              state = state.filter((e) => !e.assets?.length);
-            }
-            state.push({
-              control: event.control,
-              with: event.with,
-              assets: event.assets,
-              over: 0,
-              ...(event.control === "show" && event.at ? { at: event.at } : {}),
-              ...(event.morph ? { morph: event.morph } : {}),
-              ...(event.speaker !== undefined ? { speaker: event.speaker } : {}),
-              ...(event.loop ? { loop: true } : {}),
-              ...(event.once ? { once: true } : {}),
-              ...(event.mute ? { mute: true } : {}),
-            });
-          } else {
-            if (event.control === "hide") {
-              travelStart = -Infinity;
-              for (const e of state) {
-                delete e.at;
-              }
-            }
-            if (event.control !== "animate") {
-              state = state.filter((e) => e.assets?.length || e.control === "animate");
-            }
-            state.push({
-              control: event.control,
-              with: event.with,
-              over: 0,
-            });
-          }
-        }
-        return state;
-      }
-
-      forget(targets: readonly string[], emptied: readonly string[]): void {
-        for (const target of targets) {
-          delete $._state.image?.[target];
-          delete $._clearedPictures?.[target];
-          delete $._clearedStyleShows?.[target];
-        }
-        for (const target of targets) {
-          const [name, index = "*"] = target.split("#") as [string, string?];
-          const named = ownEntry($._state.styleImageNames, name);
-          if (named) {
-            delete named.holds[index];
-            if (Object.keys(named.holds).length === 0) {
-              delete $._state.styleImageNames![name];
-            }
-          }
-        }
-        if (emptied.length > 0) {
-          $._state.pictureCleared = [...new Set([...($._state.pictureCleared ?? []), ...emptied])];
-        }
-      }
-
-      async restore(target: string, within?: (element: Element) => boolean) {
-        const state = ownEntry($._state.image, target);
-        if (state) {
-          await this.applyChanges(
-            target,
-            state,
-            true,
-            undefined,
-            undefined,
-            false,
-            $.placedElements(target, within).filter(
-              (el) => (!within || within(el)) && !$.pictureEmptied(el) && !$.styleImages.stylePinned(el),
-            ),
-          );
-        }
-      }
-
-      async restoreOn(target: string, element: Element, state: ImageState[] | null) {
-        await this.applyChanges(target, state, true, undefined, undefined, false, [element], false, false, undefined, false);
-      }
-
-      predict(assets: string[], speaker?: string, morph?: string): WriteImageInstruction["content"] | undefined {
-        return this.resolve([{ control: "show", assets, speaker, morph }], true)[0]?.content;
-      }
-
-      effectScale(event: ImageInstruction): number {
-        const out = this.resolve([event], true)[0];
-        const lineAnimations = out?.targetAnimations ?? [];
-        const arms = [...new Set(lineAnimations.flatMap(({ arm }) => (arm == null ? [] : [arm])))];
-        return arms.reduce(
-          (product, arm) => product * keyframeScale(lineAnimations.filter((a) => a.arm === arm)),
-          keyframeScale(out?.content?.enterAnimations ?? []) *
-            keyframeScale(lineAnimations.filter(({ arm }) => arm == null)),
-        );
-      }
-
-      shown(target: string): { assets: string[]; at?: string; morph?: string } | undefined {
-        return this.shownIn(ownEntry($._state.image, target) ?? []);
-      }
-
-      showing(): { target: string; content: NonNullable<WriteImageInstruction["content"]>; at?: string }[] {
-        return Object.entries($._state.image ?? {}).flatMap(([target, events]) => {
-          const shown = this.shownEvent(events);
-          const content = shown ? this.resolve([shown], true)[0]?.content : undefined;
-          return content ? [{ target, content, ...(shown?.at ? { at: shown.at } : {}) }] : [];
-        });
-      }
-
-      shownEvent(events: readonly ImageInstruction[]): ImageInstruction | undefined {
-        let shown: ImageInstruction | undefined;
-        for (const event of events) {
-          if (event.assets?.length) {
-            if (event.control === "show") {
-              shown = event;
-            }
-          } else if (event.control === "hide") {
-            shown = undefined;
-          }
-        }
-        return shown?.assets?.length ? shown : undefined;
-      }
-
-      shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string; morph?: string } | undefined {
-        const shown = this.shownEvent(events);
-        return shown?.assets?.length
-          ? { assets: shown.assets, ...(shown.at ? { at: shown.at } : {}), ...(shown.morph ? { morph: shown.morph } : {}) }
-          : undefined;
-      }
-
-      async clearMarked(targets: readonly string[], keepStylePictures = false) {
-        await Promise.all(
-          targets.map(async (target) => {
-            const rendering = !$.context?.system?.simulating;
-            const keeping = keepStylePictures && !!$._state.styleImage;
-            const reached = rendering || keeping ? $.clearReach(target, "marked") : [];
-            const kept = new Set(keeping ? reached.filter((element) => $.styleImages.showsOwnStylePicture(element)) : []);
-            const elements = rendering ? reached.filter((element) => !kept.has(element)) : [];
-            const keptPaths = new Set([...kept].flatMap((element) => $.clears.keysOf(element)));
-            const fully = $.clears.fully(target);
-            if (fully) {
-              delete $._state.image?.[target];
-              $.styleImages.forgetStyleImageShows(target, kept);
-            }
-            const marked = fully ? $.clears.livePaths("image", target) : $.clears.paths("image", target);
-            const paths = marked.filter((path) => !keptPaths.has(path));
-            if (paths.length > 0) {
-              $._state.pictureCleared = [...new Set([...($._state.pictureCleared ?? []), ...paths])];
-              if (!fully) {
-                $.styleImages.emptyStyleImageShows(target, paths);
-              }
-            }
-            if (keeping) {
-              for (const element of reached) {
-                const record = $._state.styleImage?.[element.id];
-                if (record?.held && !kept.has(element)) {
-                  delete record.held;
-                  record.due = true;
-                }
-              }
-            }
-            if (rendering && (kept.size === 0 || elements.length > 0)) {
-              await this.applyChanges(target, null, true, undefined, undefined, false, elements);
-            }
-          }),
-        );
-      }
-
-      async restoreCleared(beat: Pick<Instructions, "image" | "extended">) {
-        const cleared = $._clearedPictures;
-        if (!cleared || $.context?.system?.simulating) {
-          return;
-        }
-        const targets = $.keptTargets(beat);
-        const holders = $._clearedStyleShows ?? {};
-        $._clearedPictures = undefined;
-        $._clearedStyleShows = undefined;
-        await Promise.all(
-          targets.map(async (target) => {
-            const state = ownEntry(cleared, target);
-            $.styleImages.restoreStyleImageShows(target, ownEntry(holders, target) ?? {});
-            let drawn: Promise<void> | undefined;
-            if (state) {
-              $._state.image ??= {};
-              setOwnEntry($._state.image, target, state);
-              drawn = this.applyChanges(target, state, true, undefined, undefined, false, $.withoutEmptiedLive(target));
-            }
-            $.styleImages.redrawStyleImageHolders(target, ownEntry(holders, target) ?? {});
-            await drawn;
-          }),
-        );
-      }
-
-      protected nextView(e: ImageInstruction, view: PictureView): PictureView {
-        return nextPictureView(e, view, (name) => $.pictures.getFraming(name));
-      }
-
-      viewAfter(events: ImageInstruction[], before: PictureView = { picture: false }): PictureView {
-        return events.reduce((view, e) => this.nextView(e, view), before);
-      }
-
-      protected resolve(
-        sequence: ImageInstruction[],
-        instant: boolean,
-        view: PictureView = { picture: false },
-        elementName?: string,
-        revealLayer = true,
-      ): WriteImageInstruction[] {
-        const instructions: WriteImageInstruction[] = [];
-        for (const e of sequence) {
-          const before = instant || e.control !== "show" ? undefined : view.show;
-          const shown = before?.assets?.map((asset) => ({ asset, pick: $.pictures.imagePick(before, asset) }));
-          view = this.nextView(e, view);
-          const framing = view.framing;
-          const out: WriteImageInstruction = { control: e.control };
-          if (e.control === "animate" && e.to && view.picture && !e.assets?.length) {
-            const destination = instant ? framing : $.pictures.getFraming(e.to);
-            out.travel = {
-              ...(destination ? { framing: destination } : {}),
-              timing: $.pictures.getTravelTiming(e, instant),
-            };
-          }
-          const plays = pictureLineAnimations($.context as AnimationContext, e, instant, { layerElementName: elementName, revealLayer });
-          const targetAnimations: LineAnimation[] = plays.targetAnimations;
-          const assets = e.assets;
-          if (assets && assets.length > 0) {
-            const content = $.pictures.withPictureLooks(() => {
-              const imageNames = assets.join(" ");
-              const videoSrcs = assets
-                .map((a) => $.pictures.getVideoSrcByName(a))
-                .filter((s): s is string => Boolean(s));
-              const imageAssets = assets.filter(
-                (a) => !$.pictures.getVideoSrcByName(a),
-              );
-              const picks = new Map<string, ImagePick | undefined>();
-              const pickOf = (a: string) => {
-                if (!picks.has(a)) {
-                  picks.set(a, $.pictures.imagePick(e, a));
-                }
-                return picks.get(a);
-              };
-              const background =
-                imageAssets.length > 0
-                  ? imageAssets
-                      .map((a) => $.pictures.getBackgroundImageFromString(a, undefined, pickOf(a)))
-                      .reverse()
-                      .join(", ")
-                  : "none";
-              const srcsOf = (a: string) =>
-                pickOf(a) === undefined
-                  ? $.pictures.getImageSrcsFromValue(a)
-                  : $.pictures.getImageAssets("", a, undefined, pickOf(a)).map((asset) => asset.src);
-              const src = imageAssets.flatMap((a) => srcsOf(a))[0];
-              const srcs = [
-                ...new Set([
-                  ...imageAssets
-                    .flatMap((a) => srcsOf(a) ?? [])
-                    .filter((s) => !s.startsWith("data:")),
-                  ...videoSrcs.slice(0, 1),
-                ]),
-              ];
-              const content: WriteImageInstruction["content"] = {
-                background,
-                imageNames,
-                srcs,
-              };
-              if (src != null) {
-                content.src = src;
-              }
-              const sources = [
-                ...new Set(
-                  imageAssets.flatMap((a) => {
-                    const named = srcsOf(a);
-                    return named?.length
-                      ? named
-                      : $.pictures.getImageUrlsFromBackground($.pictures.getBackgroundImageFromString(a, undefined, pickOf(a)));
-                  }),
-                ),
-              ];
-              if (sources.length > 0) {
-                content.sources = sources;
-              }
-              const videoSrc = videoSrcs[0];
-              if (videoSrc) {
-                content.video = {
-                  src: videoSrc,
-                  loop: !e.once,
-                  muted: Boolean(e.mute),
-                  ...$.pictures.getMovieMixer(),
-                  ...($.showsMovieStill() ? { preview: true } : {}),
-                };
-              }
-              const morph = $.morphs.content(imageAssets, pickOf, shown);
-              if (morph) {
-                content.morph = morph;
-              }
-              const pictures = $.pictures.getLayeredPictures(imageAssets, pickOf, shown);
-              if (pictures.length > 0) {
-                content.pictures = pictures;
-              }
-              return content;
-            });
-            if (plays.enterAnimations.length > 0) {
-              content.enterAnimations = plays.enterAnimations;
-            }
-            if (plays.previousHideAnimations.length > 0) {
-              content.previousHideAnimations = plays.previousHideAnimations;
-            }
-            if (plays.exitAnimations.length > 0) {
-              content.exitAnimations = plays.exitAnimations;
-            }
-            out.content = content;
-            if (framing) {
-              out.framing = framing;
-            }
-          } else if (e.control === "show" && framing) {
-            out.framing = framing;
-          }
-          if (targetAnimations.length > 0) {
-            out.targetAnimations = targetAnimations;
-          }
-          instructions.push(out);
-        }
-        return instructions;
-      }
-
-      protected async applyChanges(
-        target: string,
-        sequence: ImageInstruction[] | null,
-        instant: boolean,
-        time?: number,
-        view?: PictureView,
-        exits = false,
-        elements?: Element[],
-        bends = false,
-        departing = false,
-        beat?: number,
-        revealLayer = true,
-      ) {
-        const targetEls = elements ?? $.pictureElements(target);
-        if (!$.motions.collectingPictures) {
-          $.motions.supersedeBeatPictures(targetEls);
-        }
-        if (instant) {
-          $.timeline.dropExits((el) => targetEls.includes(el));
-        }
-        const animateOnly = Boolean(
-          sequence &&
-            sequence.length > 0 &&
-            sequence.every((e) => e.control === "animate" && !e.assets?.length),
-        );
-        if (sequence?.length && !animateOnly) {
-          for (const el of targetEls) {
-            $._overwritten.image.add(el);
-          }
-        }
-        if (!sequence && $.composer.knownEmpty("image", targetEls)) {
-          return;
-        }
-        if (!sequence) {
-          $._emptiedPictures.add(targetEls);
-        }
-        const moving = !instant && $.timeline.moving();
-        const arriving: Element[] = [];
-        const timed = (e: ImageInstruction) => $.timedPicture(e);
-        const hides = sequence ? pictureHide(sequence, timed) : undefined;
-        const leaving = targetEls.filter(
-          (targetEl) =>
-            !departing &&
-            (!sequence || hides === "plain") &&
-            $.timeline.leaves(targetEl, "image", (keepShown) =>
-              this.hide(target, targetEl, keepShown, sequence, view),
-            ),
-        );
-        for (const targetEl of leaving) {
-          $.noteHidden(targetEl, !sequence);
-        }
-        if ($.motions.collectingPictures) {
-          $.motions.supersedeBeatPictures(leaving);
-        }
-        const writing = targetEls.filter((el) => !leaving.includes(el));
-        const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, $.context as AnimationContext);
-        for (const targetEl of departing ? [] : writing) {
-          const unseen = revealLayer && $.timeline.waitsToArrive(targetEl);
-          const contents = $.timeline.contentsOf(targetEl);
-          const waits = later.waits(targetEl, $.timeline.aboutToLeave(targetEl) || (contents.size > 0 && !unseen));
-          if (sequence && !animateOnly) {
-            $.noteHidden(targetEl, false);
-            const arrives = (!hides || later.opens) && (revealLayer || !$.timeline.waitsToArrive(targetEl)) && $.timeline.arrives(targetEl, "image", moving) && !waits;
-            if (arrives) {
-              arriving.push(targetEl);
-            }
-            if (hides) {
-              contents.delete("image");
-            }
-            const settles = hides && !arrives && !waits;
-            $.updateElementUncounted(targetEl, {
-              style: { display: settles && unseen ? "none" : null },
-              ...presenceAttributes(
-                !settles
-                  ? $.timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
-                  : contents.size === 0
-                    ? $.timeline.settleMark(targetEl, moving && hides === "timed")
-                    : {},
-              ),
-            });
-          } else if (!sequence && $.timeline.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
-            $.noteHidden(targetEl, true);
-            $.updateElementUncounted(targetEl, {
-              style: { display: "none" },
-              ...presenceAttributes($.timeline.settleMark(targetEl)),
-            });
-          }
-        }
-        if (!departing && !animateOnly) {
-          $.composer.noteContent("image", writing, !sequence);
-        }
-        if (writing.length === 0) {
-          return;
-        }
-        const exit = exits && !instant && sequence?.some(timed) ? $.timeline.beginExit(writing) : undefined;
-        $.composer.flush();
-        if (arriving.length > 0) {
-          void $.timeline.present(arriving, "show");
-        }
-        for (const ids of later.motions) {
-          void $.timeline.present([...ids.keys()], "show", (el) => ({ arrival: ids.get(el) }), null, $.composer.composingBeat());
-        }
-        const plays =
-          !instant &&
-          (writing.some((el) => !arriving.includes(el)) ||
-            Boolean(sequence?.some((e) => e.control === "animate" || timed(e))));
-        const parts = pictureParts(sequence ?? [], instant);
-        const exitPart = parts.findLast((part) => pictureHide(part.sequence, timed)) ?? parts.at(-1);
-        let partView = view;
-        const requests = parts.map((part) => {
-          const at = part.startsWithLine ? time : $.wordsTime(time);
-          const request = WriteImageMessage.type.request({
-            target,
-            instructions: later.into(part.sequence, this.resolve(part.sequence, instant, partView, targetEls[0]?.name, revealLayer)),
-            instant,
-            ...(at != null ? { time: at } : {}),
-            ...(part.startsWithLine ? { startsWithLine: true as const } : {}),
-            ...(leaving.length > 0 || departing || $.namesWriteElements(target, writing)
-              ? { elements: writing.map((el) => el.id) }
-              : {}),
-            ...(exit && part === exitPart ? { reportsExit: true } : {}),
-            ...(bends && !instant ? { bends: true } : {}),
-          });
-          partView = this.viewAfter(part.sequence, partView);
-          return $.composer.onBeat(request, plays && !part.startsWithLine);
-        });
-        if ($.motions.collectingPictures && !plays) {
-          $.motions.supersedeBeatPictures(targetEls);
-        } else if ($.motions.collectingPictures) {
-          $.motions.notePicture(writing, () =>
-            WriteImageMessage.type.request({
-              target,
-              instructions: sequence ? this.resolve(sequence, true, view, targetEls[0]?.name, revealLayer) : [],
-              instant: true,
-            }),
-          );
-        }
-        await Promise.all(
-          requests.map((request) => {
-            const written = request.params.bends && !$.composer.composing
-              ? $.settled(request.method, $.composer.sendBend(request, beat))
-              : $.emitSettled(request);
-            if (exit && request.params.reportsExit) {
-              const report = $.composer.exitReport(request);
-              void (report ? $.settled(request.method, report) : written).then(() => $.timeline.endExit(exit));
-            }
-            return written;
-          }),
-        );
-      }
-
-      writeTo(
-        target: string,
-        elements: Element[],
-        sequence: ImageInstruction[] | null,
-        instant: boolean,
-        time?: number,
-        view?: PictureView,
-        exits = false,
-      ) {
-        return this.applyChanges(target, sequence, instant, time, view, exits, elements);
-      }
-
-      protected hide(
-        target: string,
-        targetEl: Element,
-        keepShown: boolean,
-        sequence: ImageInstruction[] | null,
-        view?: PictureView,
-      ) {
-        if (!keepShown) {
-          $.updateElementUncounted(targetEl, {
-            style: { display: "none" },
-            attributes: { [PRESENCE_ATTRIBUTE]: null },
-          });
-        }
-        $.composer.noteContent("image", [targetEl], true);
-        $.composer.flush();
-        void $.emitSettled(
-          WriteImageMessage.type.request({
-            target,
-            instructions: sequence ? this.resolve(sequence, true, view, targetEl.name) : [],
-            instant: true,
-            elements: [targetEl.id],
-          }),
-        );
-      }
-
-      async clear(target: string) {
-        this.saveState(target, null);
-        $.styleImages.forgetStyleImageShows(target);
-        if (!$.context?.system?.simulating) {
-          await this.applyChanges(target, null, true);
-        }
-      }
-
-      async clearFilled(target: string, empty: readonly string[]) {
-        const emptied = $._state.pictureCleared?.filter((path) => !empty.includes(path)) ?? [];
-        const elements = $.pictureElements(target).filter((el) => $.pictureEmptied(el, emptied));
-        if (elements.length > 0) {
-          await this.applyChanges(target, null, true, undefined, undefined, false, elements);
-        }
-      }
-
-      async clearAll(targets: string[]) {
-        await Promise.all(targets.map((target) => this.clear(target)));
-      }
-
-      async write(
-        target: string,
-        events: ImageInstruction[],
-        instant = false,
-        time?: number,
-        speaker?: string,
-      ) {
-        const view = this.viewAfter(ownEntry($._state.image, target) ?? []);
-        const pinnedViews = new Map<Element, PictureView>();
-        for (const el of $.styleImages.styleImageReach(target)) {
-          const shows = $._state.styleImage?.[el.id]?.shows;
-          if (pictureShown(shows)) {
-            pinnedViews.set(el, this.viewAfter(shows!));
-          }
-        }
-        const styled = pinnedViews.size > 0;
-        let reached = view;
-        const sequence = events
-          .filter((event) => {
-            const onlyTravels = event.control === "animate" && event.to && !event.with && !event.assets?.length;
-            const kept = !onlyTravels || reached.picture || styled;
-            reached = this.nextView(event, reached);
-            return kept;
-          })
-          .map((event) =>
-            event.assets?.length ? { ...event, speaker: speaker ?? "" } : event,
-          );
-        if (sequence.length === 0 && events.length > 0) {
-          return;
-        }
-        const onScreen =
-          pictureShown(ownEntry($._state.image, target)) ||
-          $.timeline.exiting(target) ||
-          sequence.some((e) => e.control === "show" && e.assets?.length);
-        this.saveState(target, sequence);
-        const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
-        if (replaces) {
-          $.styleImages.holdStyleImages(target);
-        } else {
-          $.styleImages.followStyleImageShows(target, sequence);
-        }
-        if ($._state.pictureCleared) {
-          const indexed = target.includes("#");
-          const numbered = indexed ? $.picturePlace(target) : undefined;
-          const places = new Set(
-            !replaces
-              ? $.catalog.markedPaths(target)
-              : indexed
-                ? [numbered]
-                : [...$.catalog.contentPlaces(target, "all").values()].flat(),
-          );
-          const cleared = $._state.pictureCleared.filter((path) => !places.has(path.split("|")[0]));
-          $._state.pictureCleared =
-            replaces && indexed && numbered === undefined ? $.clears.refilled(cleared, target) : cleared;
-          if ($._state.pictureCleared.length === 0) {
-            delete $._state.pictureCleared;
-          }
-        }
-        if (!$.context?.system?.simulating) {
-          const exits = onScreen && !pictureShown(ownEntry($._state.image, target));
-          if (replaces || !styled) {
-            await this.applyChanges(target, sequence, instant, time, view, exits);
-            return;
-          }
-          const rest = $.pictureElements(target).filter((el) => !pinnedViews.has(el));
-          await Promise.all([
-            ...[...pinnedViews].map(([el, own]) => this.applyChanges(target, sequence, instant, time, own, false, [el])),
-            ...(rest.length > 0 ? [this.applyChanges(target, sequence, instant, time, view, exits, rest)] : []),
-          ]);
-        }
-      }
-
-      styleInstructions(element: Element, picture: string, before: ImageState[], instant: boolean): WriteImageInstruction[] {
-        return this.resolve([{ control: "show", assets: [picture], speaker: "" }], instant, this.viewAfter(before), element.name, false);
-      }
-
-      async writeStyle(
-        target: string,
-        element: Element,
-        picture: string | undefined,
-        before: ImageState[],
-        instant: boolean,
-        bends: boolean,
-        departing = false,
-        beat?: number,
-      ) {
-        if (!picture) {
-          if (!pictureShown(before)) {
-            return;
-          }
-          if (!$.context?.system?.simulating) {
-            await this.applyChanges(target, null, true, undefined, undefined, false, [element]);
-          }
-          return;
-        }
-        const view = this.viewAfter(before);
-        const sequence: ImageInstruction[] = [{ control: "show", assets: [picture], speaker: "" }];
-        if (!$.context?.system?.simulating) {
-          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing, beat, false);
-        }
-      }
-    }
-    return Image;
-  })(this);
-
-  Style = (($) => {
-    class Style {
-      protected saveState(
-        target: string,
-        style: Record<string, string | null> | null,
-      ) {
-        $.saveTargetState("style", target, style);
-      }
-
-      async restore(target: string, within?: (element: Element) => boolean) {
-        const state = ownEntry($._state.style, target);
-        if (state) {
-          await this.applyChanges(target, state, false, within);
-        }
-      }
-
-      async applyChanges(
-        target: string,
-        style: Record<string, string | null> | null,
-        waiting = false,
-        within?: (element: Element) => boolean,
-      ) {
-        for (const targetEl of $.findElements(target)) {
-          if (targetEl && (!within || within(targetEl)) && (!waiting || $.streams.waits(targetEl))) {
-            $.updateElementUncounted(targetEl, { style });
-          }
-        }
-      }
-
-      async update(
-        target: string,
-        style: Record<string, string | null> | null,
-      ) {
-        this.saveState(target, style);
-        $.streams.saveEntryStyle(target, style, false);
-        if (!$.context?.system?.simulating) {
-          await this.applyChanges(target, style);
-        }
-      }
-
-      async updateWaiting(
-        target: string,
-        style: Record<string, string | null> | null,
-      ) {
-        this.saveState(target, style);
-        $.streams.saveEntryStyle(target, style, true);
-        if (!$.context?.system?.simulating) {
-          await this.applyChanges(target, style, true);
-        }
-      }
-    }
-    return Style;
-  })(this);
-
-  Attributes = (($) => {
-    class Attributes {
-      protected saveState(
-        target: string,
-        attributes: Record<string, string | null> | null,
-      ) {
-        $.saveTargetState("attributes", target, attributes);
-      }
-
-      async restore(
-        target: string,
-        within?: (element: Element) => boolean,
-        omit?: ReadonlySet<string>,
-      ) {
-        const saved = ownEntry($._state.attributes, target);
-        const state =
-          saved && omit?.size
-            ? Object.fromEntries(Object.entries(saved).filter(([name]) => !omit.has(name)))
-            : saved;
-        if (state && Object.keys(state).length > 0) {
-          await this.applyChanges(target, state, within);
-        }
-      }
-
-      async applyChanges(
-        target: string,
-        attributes: Record<string, string | null> | null,
-        within?: (element: Element) => boolean,
-      ) {
-        for (const targetEl of $.findElements(target)) {
-          if (targetEl && (!within || within(targetEl))) {
-            $.updateElement(targetEl, { attributes });
-          }
-        }
-      }
-
-      async update(
-        target: string,
-        attributes: Record<string, string | null> | null,
-      ) {
-        this.saveState(target, attributes);
-        if (!$.context?.system?.simulating) {
-          await this.applyChanges(target, attributes);
-        }
-      }
-    }
-    return Attributes;
-  })(this);
-
-  Page = (($) => {
-    class Page {
-      protected _column?: Element;
-
-      protected _elements: Element[] = [];
-
-      protected _rendered: string[] = [];
-
-      protected _options: Element[] = [];
-
-      protected _choose?: (index: number) => void;
-
-      protected _loaded = false;
-
-      protected _resumed = false;
-
-      protected _presented?: { instant: boolean; time?: number; lag?: number };
-
-      get state(): PageState {
-        return ($._state.page ??= { entries: [], current: 0 });
-      }
-
-      get entries(): readonly PageEntry[] {
-        const page = $._state.page;
-        return this.withEnding(page?.entries ?? []);
-      }
-
-      protected withEnding(entries: readonly PageEntry[]): PageEntry[] {
-        const ending = $._state.page?.ending;
-        return ending ? [...entries, { kind: "ending", ending }] : [...entries];
-      }
-
-      loaded(): void {
-        this._loaded = true;
-        const page = $._state.page;
-        if (!page) {
-          return;
-        }
-        const known = (entry: PageEntry) =>
-          (PAGE_ENTRY_KINDS as readonly string[]).includes(entry.kind);
-        page.current = page.entries.slice(0, page.current).filter(known).length;
-        page.entries = page.entries.filter(known);
-        if (page.absorbed) {
-          page.absorbed = page.absorbed.filter(known);
-        }
-      }
-
-      shown(key: string): void {
-        const page = this.state;
-        const resumed =
-          this._resumed &&
-          page.key === key &&
-          page.beat === page.shown;
-        this._resumed = false;
-        page.shown = (page.shown ?? 0) + 1;
-        if (resumed) {
-          page.beat = page.shown;
-        }
-      }
-
-      holds(): boolean {
-        const page = this.state;
-        return page.beat !== undefined && page.beat === page.shown;
-      }
-
-      started(): void {
-        this._resumed = this._loaded;
-        this._loaded = false;
-      }
-
-      record(
-        key: string,
-        repeat: boolean,
-        build: (before: readonly PageEntry[]) => PageRecord,
-      ): void {
-        const page = this.state;
-        page.beat = page.shown;
-        this._loaded = false;
-        this._resumed = false;
-        this._presented = undefined;
-        const before = repeat
-          ? [...page.entries.slice(0, page.current), ...(page.absorbed ?? [])]
-          : page.entries;
-        const { keep, entries } = build(before);
-        const absorbed = before.slice(keep);
-        page.entries = [...before.slice(0, keep), ...entries];
-        page.current = keep;
-        page.key = key;
-        delete page.ending;
-        if (absorbed.length > 0) {
-          page.absorbed = absorbed;
-        } else {
-          delete page.absorbed;
-        }
-      }
-
-      choose(index: number): void {
-        const page = $._state.page;
-        if (!page) {
-          return;
-        }
-        const at = page.entries.findIndex(
-          (entry, i) => i >= page.current && entry.kind === "options",
-        );
-        const option = at >= 0 ? page.entries[at]!.options?.[index] : undefined;
-        if (!option) {
-          return;
-        }
-        page.entries[at] = {
-          ...page.entries[at],
-          kind: "chosen",
-          text: option.map(({ after, over, ...event }) => event),
-        };
-        delete page.entries[at]!.options;
-        this.show(true);
-      }
-
-      end(ending: StoryEnding | null): void {
-        if (ending) {
-          this.state.ending = ending;
-        } else if ($._state.page?.ending) {
-          delete $._state.page.ending;
-        } else {
-          return;
-        }
-        this.sync(this._presented);
-      }
-
-      onChoose(choose: (index: number) => void): void {
-        this._choose = choose;
-      }
-
-      focus(index: number | null): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        this._options.forEach((button, i) => {
-          $.updateElement(button, {
-            attributes: { "data-focused": i === index ? "" : null },
-          });
-        });
-      }
-
-      forget(): void {
-        this._column = undefined;
-        this._elements = [];
-        this._rendered = [];
-        this._options = [];
-      }
-
-      show(instant: boolean, time?: number): void {
-        this._presented = { instant, time, lag: $._game.settledStoryLag() };
-        this.sync(this._presented, undefined, true);
-      }
-
-      mounted(): void {
-        this.sync(this._presented);
-      }
-
-      retime(from: number, to: number): void {
-        if (this._presented?.time === from) {
-          this._presented.time = to;
-          this._presented.lag = $._game.settledStoryLag();
-        }
-      }
-
-      restore(): void {
-        this._presented = { instant: true };
-        this.sync(this._presented, 0);
-      }
-
-      protected scroller(column: Element): Element | null {
-        for (let el = column.parent; el; el = el.parent) {
-          if (el.name.split(" ").includes(PAGE_SCROLLER)) {
-            return el;
-          }
-        }
-        return column.parent;
-      }
-
-      protected sync(
-        presented?: { instant: boolean; time?: number; lag?: number },
-        rewriteFrom?: number,
-        fresh = false,
-      ): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        const instant = presented?.instant ?? true;
-        const time = presented && $.motions.resumeTime(presented, fresh);
-        const column = $.findElements(PAGE_COLUMN)[0];
-        if (!column) {
-          this.forget();
-          return;
-        }
-        if (column !== this._column) {
-          this.forget();
-          this._column = column;
-          const scroller = this.scroller(column);
-          if (scroller) {
-            $.updateElement(scroller, {
-              attributes: { "data-follow": "end" },
-            });
-          }
-        }
-        const page = $._state.page;
-        const current = page?.current ?? 0;
-        const entries = this.withEnding(
-          (page?.entries ?? []).slice(0, presented ? undefined : current),
-        );
-        const signatures = entries.map((entry) => JSON.stringify(entry));
-        let kept = 0;
-        while (
-          kept < entries.length &&
-          kept < this._rendered.length &&
-          this._rendered[kept] === signatures[kept]
-        ) {
-          kept += 1;
-        }
-        for (let i = this._elements.length - 1; i >= kept; i -= 1) {
-          $.destroyElement(this._elements[i]!);
-        }
-        this._elements.length = kept;
-        this._rendered.length = kept;
-        if (instant) {
-          for (let i = rewriteFrom ?? current; i < kept; i += 1) {
-            this.writeEntry(this._elements[i]!, entries[i]!, true);
-          }
-        }
-        for (let i = kept; i < entries.length; i += 1) {
-          const entry = entries[i]!;
-          const typed = !instant && i >= current;
-          this._elements.push(this.build(column, entry, i >= current, typed, time));
-          this._rendered.push(signatures[i]!);
-        }
-      }
-
-      protected build(
-        column: Element,
-        entry: PageEntry,
-        current: boolean,
-        typed: boolean,
-        time?: number,
-      ): Element {
-        if (entry.kind === "rule") {
-          return $.createElement(column, { type: "hr", name: "textstreamrule" });
-        }
-        if (entry.kind === "ending") {
-          const ending = entry.ending ?? "out";
-          return $.createElement(column, {
-            name:
-              ending === "error"
-                ? "textstreamend alert"
-                : "textstreamend muted",
-            attributes: { role: "status" },
-            content: { text: endingStatusText(ending) },
-          });
-        }
-        if (entry.kind === "options") {
-          const group = $.createElement(column, {
-            name: "textstreamoptions",
-            attributes: { role: "group", "aria-label": "Choices" },
-          });
-          const buttons = (entry.options ?? []).map((option, index) => {
-            const button = $.createElement(group, {
-              type: "button",
-              name: "textstreamoption",
-              attributes: { type: "button", ...(current ? {} : { disabled: "" }) },
-            });
-            $.createElement(button, { name: "text accent" });
-            void $.text.writeElements(button.id, [button], option, !typed, time);
-            if (current) {
-              $.markHandler(button);
-              $.composer.enqueue(
-                ObserveElementMessage.type.notification({
-                  element: button.id,
-                  event: "click",
-                  stopPropagation: true,
-                  once: false,
-                }),
-              );
-              $.elementTree.listen("click", button.id, () => {
-                if (!$._game.ending) {
-                  this._choose?.(index);
-                }
-              });
-            }
-            return button;
-          });
-          if (current) {
-            this._options = buttons;
-          }
-          return group;
-        }
-        const names: Record<string, string> = {
-          action: "textstreamaction",
-          dialogue: "textstreamdialogue",
-          heading: "textstreamheading muted",
-          chosen: "textstreamchosen muted",
-        };
-        const el = $.createElement(column, { name: names[entry.kind] });
-        if (entry.name) {
-          $.createElement(el, {
-            type: "span",
-            name: "textstreamname accent",
-            content: { text: entry.name },
-          });
-        }
-        $.createElement(el, { name: "text" });
-        this.writeEntry(el, entry, !typed, time);
-        return el;
-      }
-
-      protected writeEntry(
-        el: Element,
-        entry: PageEntry,
-        instant: boolean,
-        time?: number,
-      ): void {
-        if (entry.kind === "options") {
-          const buttons = el.children.filter((child) =>
-            child.name.split(" ").includes("textstreamoption"),
-          );
-          buttons.forEach((button, index) => {
-            const option = entry.options?.[index];
-            if (option) {
-              void $.text.writeElements(button.id, [button], option, instant, time);
-            }
-          });
-          return;
-        }
-        if (!entry.text) {
-          return;
-        }
-        void $.text.writeElements(
-          el.id,
-          [el],
-          entry.text,
-          instant,
-          time,
-          instant ? 0 : (entry.shown ?? 0),
-        );
-      }
-    }
-    return Page;
-  })(this);
-
   Streams = (($) => {
     class Streams {
       protected _mounted = new Map<string, MountedStream[]>();
@@ -8027,19 +6280,90 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return Casts;
   })(this);
 
-  text = new this.Text();
+  readonly text: TextChannel = new TextChannel(
+    this.stateStore,
+    this.elementTree,
+    this.clears,
+    this.timeline,
+    this.motions,
+    this.composer,
+    {
+      simulating: () => Boolean(this.context?.system?.simulating),
+      storyLag: () => this._game.settledStoryLag(),
+      textFor: (target, element) => this.textFor(target, element),
+      emptyClear: (target, element) => this.emptyClear(target, element),
+      lineHeld: (target, line, unmarked) => this.lineHeld(target, line, unmarked),
+      keepLineText: (target, keep) => this.keepLineText(target, keep),
+      replaceLineText: (target) => this.replaceLineText(target),
+      holdsRoom: (element) => this._heldRoom.has(element),
+      releaseRoom: (element) => this._heldRoom.delete(element),
+      holdRooms: (settled) => this.streams.hold(settled),
+      noteHidden: (element, hidden) => this.noteHidden(element, hidden),
+      updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
+      textEffectsFor: (instructions) => this.textEffectsFor(instructions),
+      namesWriteElements: (target, elements) => this.namesWriteElements(target, elements),
+      warnUndeclaredWriteTarget: (target) => this.warnUndeclaredWriteTarget(target),
+      emitSettled: (request) => this.emitSettled(request),
+    },
+  );
 
-  page = new this.Page();
+  readonly page: PageChannel = new PageChannel(this.stateStore, this.elementTree, this.motions, this.composer, this.text, {
+    simulating: () => Boolean(this.context?.system?.simulating),
+    storyEnded: () => Boolean(this._game.ending),
+    storyLag: () => this._game.settledStoryLag(),
+    createElement: (parent, state) => this.createElement(parent, state),
+    updateElement: (element, state) => this.updateElement(element, state),
+    destroyElement: (element) => this.destroyElement(element),
+    markHandler: (element) => this.markHandler(element),
+  });
 
   streams = new this.Streams();
 
   casts = new this.Casts();
 
-  image = new this.Image();
+  readonly image: ImageChannel = new ImageChannel(
+    {
+      store: this.stateStore,
+      tree: this.elementTree,
+      catalog: this.catalog,
+      clears: this.clears,
+      pictures: this.pictures,
+      morphs: this.morphs,
+      styleImages: this.styleImages,
+      timeline: this.timeline,
+      motions: this.motions,
+      composer: this.composer,
+    },
+    {
+      context: () => this.context,
+      timedPicture: (event) => this.timedPicture(event),
+      showsMovieStill: () => this.showsMovieStill(),
+      placedElements: (target, within) => this.placedElements(target, within),
+      picturePlace: (target) => this.picturePlace(target),
+      pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
+      withoutEmptiedLive: (target) => this.withoutEmptiedLive(target),
+      holdsRoom: (element) => this._heldRoom.has(element),
+      noteHidden: (element, hidden) => this.noteHidden(element, hidden),
+      updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
+      namesWriteElements: (target, elements) => this.namesWriteElements(target, elements),
+      emitSettled: (request) => this.emitSettled(request),
+      settled: (method, answer) => this.settled(method, answer),
+    },
+  );
 
-  style = new this.Style();
+  readonly style = new StyleChannel(this.stateStore, this.elementTree, {
+    simulating: () => Boolean(this.context?.system?.simulating),
+    saveState: (target, style) => this.saveTargetState("style", target, style),
+    saveEntryStyle: (target, style, waiting) => this.streams.saveEntryStyle(target, style, waiting),
+    waits: (element) => this.streams.waits(element),
+    updateElement: (element, state) => this.updateElementUncounted(element, state),
+  });
 
-  attributes = new this.Attributes();
+  readonly attributes = new AttributesChannel(this.stateStore, this.elementTree, {
+    simulating: () => Boolean(this.context?.system?.simulating),
+    saveState: (target, attributes) => this.saveTargetState("attributes", target, attributes),
+    updateElement: (element, state) => this.updateElement(element, state),
+  });
 
   override onReceiveNotification(msg: NotificationMessage): void {
     if (MorphNeedMessage.type.isNotification(msg)) {
