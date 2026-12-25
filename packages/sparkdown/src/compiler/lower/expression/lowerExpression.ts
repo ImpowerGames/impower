@@ -135,11 +135,12 @@ export function lowerExpressionFromContainer(
     scope = null;
   }
   const end = scope === "expression" ? closingTokenOf(parent) : undefined;
-  const expr = lowerExpressionFromNodes(containerValueNodes(parent), ctx, scope, end);
+  const nodes = containerValueNodes(parent);
   if (FUNCTION_CALL_SHORTHAND_NODES.has(parent.name)) {
-    return coerceFunctionCallShorthand(expr, parent, ctx);
+    const call = lowerExpressionFromNodes(nodes, ctx, scope, end, withoutCasts);
+    return coerceFunctionCallShorthand(call, parent, ctx);
   }
-  return expr;
+  return lowerExpressionFromNodes(nodes, ctx, scope, end);
 }
 
 const IF_CLAUSE_TRIVIA = new Set(["ExtraWhitespace", "Whitespace", "OptionalWhitespace", "RequiredWhitespace", "Newline"]);
@@ -198,10 +199,11 @@ export function lowerExpressionFromNodes(
   ctx: LowerContext,
   scope: ReadingErrorScope | null = "string",
   end?: number,
+  lowered: (expr: AstExpr) => AstExpr = (expr) => expr,
 ): Expression | null {
   const reading = readExpressionAst(nodes, ctx, end);
   if (reading && scope) reportReadingErrors(reading.source.errors, nodes[0]!, ctx, scope);
-  return reading ? lowerExpression(reading.expr, reading.source, ctx) : null;
+  return reading ? lowerExpression(lowered(reading.expr), reading.source, ctx) : null;
 }
 
 export function lowerExpression(
@@ -304,10 +306,11 @@ function lowerAccessOrCallExpression(
     const inner = lowerExpression(expr.expr, source, ctx);
     return inner ? asOneValue(inner) : null;
   }
-  if (
-    expr instanceof AstExprTypeAssertion ||
-    expr instanceof AstExprInstantiate
-  ) {
+  if (expr instanceof AstExprTypeAssertion) {
+    const inner = lowerExpression(expr.expr, source, ctx);
+    return inner ? asOneValue(inner) : null;
+  }
+  if (expr instanceof AstExprInstantiate) {
     return lowerExpression(expr.expr, source, ctx);
   }
   return undefined;
@@ -390,7 +393,7 @@ function lowerSparkdownExpression(
       FUNCTION_CALL_SHORTHAND_NODES,
     );
     return coerceFunctionCallShorthand(
-      lowerExpression(expr.expr, source, ctx),
+      lowerExpression(withoutCasts(expr.expr), source, ctx),
       node ?? rangeOf(expr.location, ctx),
       ctx,
     );
@@ -422,10 +425,7 @@ const MALFORMED_STRING = "String literal contains malformed escape sequence";
 
 export function asOneValue(expr: Expression): Expression {
   const maybeMultiValued =
-    expr instanceof FunctionCall ||
-    expr instanceof CallValueExpression ||
-    expr instanceof TernaryExpression ||
-    (expr instanceof VariableReference && expr.readsVarargs);
+    expr.fillsRemainingPlaces || expr instanceof TernaryExpression;
   return maybeMultiValued ? new SingleValueExpression(expr) : expr;
 }
 
@@ -752,6 +752,10 @@ function lowerNew(
     new VariableReference(names.map((name) => astIdentifier(name, ctx))),
     ...callArguments(expr.args, source, ctx),
   ]);
+}
+
+function withoutCasts(expr: AstExpr): AstExpr {
+  return expr instanceof AstExprTypeAssertion ? withoutCasts(expr.expr) : expr;
 }
 
 function coerceFunctionCallShorthand(

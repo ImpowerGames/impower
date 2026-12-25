@@ -5,7 +5,7 @@ import {
   headSeparator,
 } from "../../syntax/alternators";
 import { containerValueNodes, isTrivia } from "../../syntax/luauTreeHelpers";
-import { ATTRIBUTES, containsUnreadToken, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
+import { ATTRIBUTES, containsUnreadToken, isExplicitRuleName, nodeNameSet, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
 import { enclosingUnclosedIslandEnd, REPEAT_LOOPS } from "../../syntax/storyBlocks";
 import { isFunctionValue, LUAU_STATEMENTS } from "./LuauUnitNodes";
 
@@ -159,6 +159,7 @@ function addAssignment(parts: ArmPartNodes[], node: SyntaxNode): void {
 export function armParts(nodes: readonly SyntaxNode[], functionValues = false): ArmPartNodes[] {
   const parts: ArmPartNodes[] = [];
   for (const node of functionValues ? nodes.flatMap(unwrapNamedFunction) : nodes) {
+    if (node.name === STATEMENT_SEPARATOR) continue;
     const last = parts[parts.length - 1];
     if (last && addToAttributes(last, node, functionValues)) continue;
     if (

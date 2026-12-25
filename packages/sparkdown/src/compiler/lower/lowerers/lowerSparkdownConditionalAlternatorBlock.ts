@@ -208,7 +208,7 @@ export function lowerSparkdownConditionalAlternatorBlock(
   const content = STORY_SETS.has(prefix)
     ? storyArmsContent(nodeRef.node)
     : findChildByName(nodeRef.node, `${prefix}_content`);
-  const arms = read ? lowerReadArms(read, ctx, keyword === "match") : lowerStoryArms(content, ctx);
+  const arms = read ? lowerReadArms(read, ctx, keyword === "match") : lowerStoryArms(content, ctx, keyword === "match");
   if (keyword === "plural" && condExpr) {
     const counts = arms.flatMap(({ key }) => {
       const count = key && "lowerValue" in key && key.isNumber ? key.lowerValue() : null;

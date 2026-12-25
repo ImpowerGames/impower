@@ -26,6 +26,7 @@ import {
   containsUnreadToken,
   isExplicitRuleName,
   nodeNameSet,
+  STATEMENT_SEPARATOR,
 } from "../../syntax/ruleNames";
 import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
 import {
@@ -50,7 +51,10 @@ import {
   type AstStat,
 } from "../../typecheck/luau/Ast";
 import {
+  LUAU_STATEMENTS,
+  declaresOutsideLuau,
   enclosingAlternator,
+  isFunctionValue,
   isLuauNodeName,
 } from "../../typecheck/bridge/LuauUnitNodes";
 import {
@@ -85,6 +89,7 @@ import {
   readAlternatorAst,
   readBlockAst,
   readExpressionAst,
+  readStoryStatementsAst,
   topOf,
   type LuauSource,
 } from "../luau/luauAst";
@@ -325,14 +330,23 @@ function lowerArmElement(
   lowerStoryArmPart(part, current, armNodes, ctx);
 }
 
-export function lowerStoryArms(content: SyntaxNode | null, ctx: LowerContext): AlternatorArm[] {
+function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined, ctx: LowerContext): boolean {
+  if (node.name === STATEMENT_SEPARATOR) return last !== undefined && last.from === node.prevSibling?.from;
+  return isArmStatement(node) && !declaresOutsideLuau(node, (from, to) => ctx.read(from, to));
+}
+
+export function lowerStoryArms(content: SyntaxNode | null, ctx: LowerContext, needsNames = false): AlternatorArm[] {
   const arms: AlternatorArm[] = [];
   if (!content) return arms;
   let current: AlternatorArm | null = null;
   let armNodes: SyntaxNode[] = [];
+  let statements: SyntaxNode[] = [];
   const reportArm = () => {
     reportArmReading(armNodes, ctx, false);
+    const unnamed = needsNames && current?.key === null;
+    if (statements[0] && !unnamed) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "option");
     armNodes = [];
+    statements = [];
   };
   for (const part of armElements(content)) {
     const first = part[0]!;
@@ -343,6 +357,7 @@ export function lowerStoryArms(content: SyntaxNode | null, ctx: LowerContext): A
     } else if (current) {
       if (!isTrivia(first)) current.to = part[part.length - 1]!.to;
       lowerArmElement(part, current, armNodes, ctx);
+      statements.push(...part.filter((node) => readsAsArmStatement(node, statements[statements.length - 1], ctx)));
     }
   }
   reportArm();
@@ -565,17 +580,22 @@ export function armRunAlternator(node: AstNode): AstExprAlternator | null {
   return isAlternatorExpr(value) ? value : null;
 }
 
+function isArmStatement(node: SyntaxNode): boolean {
+  return LUAU_STATEMENTS.has(node.name) && !isFunctionValue(node);
+}
+
 function reportArmReading(
   nodes: readonly SyntaxNode[],
   ctx: LowerContext,
   unlowered: boolean,
 ): void {
   if (nodes.length === 0) return;
-  if (nodes.some(containsUnreadToken)) {
-    reportSyntaxErrors(readExpressionAst(nodes, ctx)?.source.errors ?? [], ctx);
+  const values = unlowered ? nodes : nodes.filter((node) => !isArmStatement(node));
+  if (values.some(containsUnreadToken)) {
+    reportSyntaxErrors(readExpressionAst(values, ctx)?.source.errors ?? [], ctx);
     return;
   }
-  for (const part of armParts(nodes)) {
+  for (const part of armParts(nodes, !unlowered)) {
     if (part.nodes.length === 0) continue;
     if (part.statement) {
       if (!unlowered) continue;
@@ -585,7 +605,7 @@ function reportArmReading(
     }
     const reading = readExpressionAst(part.nodes, ctx, tokenAfter(part.nodes, ctx));
     if (!reading) continue;
-    reportReadingErrors(reading.source.errors, part.nodes[0]!, ctx, "expression");
+    reportReadingErrors(reading.source.errors, part.nodes[0]!, ctx, unlowered ? "expression" : "option");
   }
 }
 

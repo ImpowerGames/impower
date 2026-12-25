@@ -1,9 +1,12 @@
-import { readLuauStatementCandidate, luauPositionOffset, nextLuauToken } from "./readLuauAst";
+import { readLuauBlock, readLuauStatementCandidate, luauPositionOffset, nextLuauToken } from "./readLuauAst";
 import { LuauDocumentCache } from "./luauDocumentCache";
 import type { SyntaxNode } from "@lezer/common";
 import type { LuauStatementSource, ReadOptions } from "./luauReadTypes";
 import type { Location } from "../luau/Location";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { braceBodyParts } from "../../syntax/braceBlocks";
+import { findChildByName } from "../../syntax/cstTraversal";
+import { COMMENT, isListCommaName, NEUTRAL } from "../../syntax/ruleNames";
 
 export interface LuauStatementError {
   message: string;
@@ -71,6 +74,22 @@ function ownedPastNodeEnd(
 ): boolean {
   const owner = statements.findLast((statement) => statement.errorsFrom <= errorIndex);
   return owner !== undefined && owner.from > scan.from && owner.from >= scan.nodeEnd;
+}
+
+function holdsAdjacentValues(declaration: SyntaxNodeLike): boolean {
+  let afterValue = false;
+  for (let child = findChildByName(declaration, `${declaration.name}_content`)?.firstChild ?? null; child; child = child.nextSibling) {
+    if (NEUTRAL.test(child.name) || COMMENT.test(child.name)) continue;
+    const separates = isListCommaName(child.name);
+    if (afterValue && !separates) return true;
+    afterValue = !separates;
+  }
+  return false;
+}
+
+export function storyRunOnStart(declaration: SyntaxNodeLike, documentText: string, cache?: LuauDocumentCache): number | undefined {
+  if (declaration.name !== "LuauSparkdownVariableDefinition" || !holdsAdjacentValues(declaration)) return undefined;
+  return readLuauBlock([declaration], documentText, false, {}, cache).statements[1]?.from;
 }
 
 export function luauStatementErrorsWithin(
