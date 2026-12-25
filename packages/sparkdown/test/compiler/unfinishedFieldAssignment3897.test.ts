@@ -222,11 +222,12 @@ describe("the tree where a field's value is missing (I-3897)", () => {
 
   test("a line with a compound operator is not the value of the unfinished field above it", () => {
     const top = compile(`define style.zz {\n  color =\n  other += 1\n  after = 2\n}\n`);
-    expect(top.errors).toEqual([missing(1, 8, "other")]);
+    const compound = "Nothing is set here, because only `=` sets a property. Write `other = …`.";
+    expect(top.errors).toEqual([missing(1, 8, "other"), `2:8 ${compound}`]);
     expect(top.context.style.zz.color).toBeUndefined();
     expect(top.context.style.zz.after).toBe("2");
     const nested = compile(`define style.zz {\n  text {\n    color =\n    other += 1\n    after = 2\n  }\n}\n`);
-    expect(nested.errors).toEqual([missing(2, 10, "other")]);
+    expect(nested.errors).toEqual([missing(2, 10, "other"), `3:10 ${compound}`]);
     expect(nested.context.style.zz.text).toEqual({ after: "2" });
   });
 });

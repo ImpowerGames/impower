@@ -861,23 +861,18 @@ sparkdown [0..503]
  │   │       │   │   │       │       │   │   └─ LuauAccessPath_end 359
  │   │       │   │   │       │       │   │       └─ LuauAccessPath_end_c1 359
  │   │       │   │   │       │       │   ├─ Newline [359..360]: "\n"
- │   │       │   │   │       │       │   └─ LuauReturnStatement [360..373]
- │   │       │   │   │       │       │       ├─ LuauReturnStatement_begin [360..370]
- │   │       │   │   │       │       │       │   ├─ LuauReturnStatement_begin_c1 [360..364]
- │   │       │   │   │       │       │       │   │   └─ OptionalWhitespace [360..364]: "    "
- │   │       │   │   │       │       │       │   ├─ LuauReturnStatement_begin_c2 [364..370]
- │   │       │   │   │       │       │       │   │   └─ LuauControlKeyword [364..370]: "return"
- │   │       │   │   │       │       │       │   └─ LuauReturnStatement_begin_c3 370
- │   │       │   │   │       │       │       │       └─ LuauReturnStatement_begin_c3 370
- │   │       │   │   │       │       │       │           └─ OptionalWhitespace 370
- │   │       │   │   │       │       │       ├─ LuauReturnStatement_content [370..373]
- │   │       │   │   │       │       │       │   └─ LuauReturnLineBreak [370..373]
- │   │       │   │   │       │       │       │       ├─ LuauReturnLineBreak_begin 370
- │   │       │   │   │       │       │       │       ├─ LuauReturnLineBreak_content [370..373]
- │   │       │   │   │       │       │       │       │   ├─ Newline [370..371]: "\n"
- │   │       │   │   │       │       │       │       │   └─ ExtraWhitespace [371..373]: "  "
- │   │       │   │   │       │       │       │       └─ LuauReturnLineBreak_end 373
- │   │       │   │   │       │       │       └─ LuauReturnStatement_end 373
+ │   │       │   │   │       │       │   ├─ LuauReturnStatement [360..370]
+ │   │       │   │   │       │       │   │   ├─ LuauReturnStatement_begin [360..370]
+ │   │       │   │   │       │       │   │   │   ├─ LuauReturnStatement_begin_c1 [360..364]
+ │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace [360..364]: "    "
+ │   │       │   │   │       │       │   │   │   ├─ LuauReturnStatement_begin_c2 [364..370]
+ │   │       │   │   │       │       │   │   │   │   └─ LuauControlKeyword [364..370]: "return"
+ │   │       │   │   │       │       │   │   │   └─ LuauReturnStatement_begin_c3 370
+ │   │       │   │   │       │       │   │   │       └─ LuauReturnStatement_begin_c3 370
+ │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace 370
+ │   │       │   │   │       │       │   │   └─ LuauReturnStatement_end 370
+ │   │       │   │   │       │       │   ├─ Newline [370..371]: "\n"
+ │   │       │   │   │       │       │   └─ ExtraWhitespace [371..373]: "  "
  │   │       │   │   │       │       └─ LuauDefineBlock_end [373..374]
  │   │       │   │   │       │           └─ LuauDefineBlock_end_c1 [373..374]
  │   │       │   │   │       │               └─ LuauStructBlockClose [373..374]: "}"
