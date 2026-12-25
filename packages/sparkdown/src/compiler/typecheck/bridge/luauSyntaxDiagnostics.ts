@@ -82,7 +82,7 @@ export function luauSyntaxDiagnostics(
     for (const syntaxError of inReportOrder(unit)) {
       if (syntaxError.sparkdown) continue;
       const message = syntaxError.message;
-      const { missingDo } = syntaxError;
+      const { missingDo, missingAttributedFunction } = syntaxError;
       const { start, written } = writtenAt(unit, syntaxError);
       const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
       if (missingDo ? !pureLuau && inStoryStore(placeOf(missingDo.loop)) : isSparkdownSyntax(end)) continue;
@@ -90,9 +90,9 @@ export function luauSyntaxDiagnostics(
       const stoppedAt = syntaxError.pastChunkEnd;
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
-        if (!missingDo && inStoryStore(start)) continue;
+        if (!missingDo && !missingAttributedFunction && inStoryStore(start)) continue;
         if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-        const owned = missingDo || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
+        const owned = missingDo || missingAttributedFunction || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
         if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
