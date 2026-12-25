@@ -5,6 +5,7 @@ import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { checkerView } from "./luauCheckerView";
 import { jsonLocation, jsonNodes, parseOfficialTree } from "./officialAstTestUtils";
 import { printOfficialAst } from "./printOfficialAst";
+import { PortedTypeChecks } from "../typecheck/compiledTypes";
 
 describe("written return semicolon locations", () => {
   for (const context of ["file", "scene", "branch", "function"]) for (const mark of ["", "& "]) {
@@ -31,10 +32,12 @@ describe("written return semicolon locations", () => {
 const URI = "inmemory:///main.sd";
 
 class ReturnSession extends SparkdownCompiler {
+  readonly ported = new PortedTypeChecks();
+
   check(text: string, version: number) {
     this.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version, languageId: "sparkdown" }] });
-    this.compile({ textDocument: { uri: URI } });
-    return this._validation.typechecker.checksOf(URI).flatMap((check) =>
+    this.ported.check(this, this.compile({ textDocument: { uri: URI } }).program);
+    return this.ported.typechecker.checksOf(URI).flatMap((check) =>
       jsonNodes(printOfficialAst(check.sourceModule.root, checkerView(text, "_G")))
         .filter((node) => node["type"] === "AstStatReturn")
         .map((node) => {
@@ -53,8 +56,8 @@ describe("incremental written return semicolon locations", () => {
     const before = session.check("scene a\n& return 5;\nBefore.\nend\n", 1);
     const after = session.check("scene a\n& return 5;\nAfter.\nend\n", 2);
     expect(after).toEqual(before);
-    expect(session.typecheckStats.checked).toBe(0);
-    expect(session.typecheckStats.reused).toBeGreaterThan(0);
+    expect(session.ported.typechecker.stats.checked).toBe(0);
+    expect(session.ported.typechecker.stats.reused).toBeGreaterThan(0);
   });
   for (const context of ["file", "scene", "branch", "function"]) {
     test.each(["return", "return 5", "return 1, 2", "return 5 +"])(`${context} %s updates its cached range when its suffix changes`, (returned) => {

@@ -1,6 +1,6 @@
 import { type GrammarSyntaxNode } from "../types/GrammarSyntaxNode";
 import { type SyntaxNodeLike } from "../types/SyntaxNodeLike";
-import { followingNode } from "./followingNode";
+import { nextWithin } from "./nextWithin";
 
 export function getDescendent<N extends string, T extends N = N>(
   descendentTypeName: T | T[],
@@ -24,20 +24,35 @@ export function getDescendent(
   const syntax = parent as Partial<GrammarSyntaxNode<string>>;
   if (typeof syntax.cursor === "function") {
     const cur = syntax.cursor();
-    while (cur.from <= parent.to) {
+    let depth = 0;
+    do {
       if (matches(cur.name)) {
         return cur.node;
       }
-      if (!cur.next()) {
-        break;
-      }
-    }
+      depth = nextWithin(cur, depth);
+    } while (depth > 0);
     return undefined;
   }
-  for (let cur: SyntaxNodeLike | null = parent; cur && cur.from <= parent.to; cur = followingNode(cur)) {
-    if (matches(cur.name)) {
-      return cur;
+  let node = parent;
+  let depth = 0;
+  for (;;) {
+    if (matches(node.name)) {
+      return node;
     }
+    let next = node.firstChild;
+    if (next) {
+      depth++;
+    }
+    while (!next && depth > 0) {
+      next = node.nextSibling;
+      if (!next) {
+        node = node.parent!;
+        depth--;
+      }
+    }
+    if (!next) {
+      return undefined;
+    }
+    node = next;
   }
-  return undefined;
 }

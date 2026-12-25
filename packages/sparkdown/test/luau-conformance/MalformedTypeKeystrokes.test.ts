@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { diagnoseDetailed, diagnosticMessage } from "./diagnosticTestHarness";
+import { compileTyped, newTypeChecks } from "../typecheck/compiledTypes";
 
 const URI = "inmemory:///main.sd";
 
@@ -18,17 +19,18 @@ function posAt(text: string, offset: number) {
   return { line, character: offset - lineStart };
 }
 
-function diagnosticsOf(compiler: SparkdownCompiler): string[] {
-  const program = compiler.compile({ textDocument: { uri: URI } }).program;
-  return (program.diagnostics?.[URI] ?? [])
+async function diagnosticsOf(compiler: SparkdownCompiler, checks?: ReturnType<typeof newTypeChecks>) {
+  const { program, stats } = await compileTyped(compiler, URI, checks);
+  const diagnostics = (program.diagnostics?.[URI] ?? [])
     .map((d) => `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${d.severity} ${d.code} ${diagnosticMessage(d)}`)
     .sort();
+  return { diagnostics, reused: stats?.reusedUnits ?? 0 };
 }
 
-function cold(text: string): string[] {
+async function cold(text: string): Promise<string[]> {
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [file(text)] });
-  return diagnosticsOf(compiler);
+  return (await diagnosticsOf(compiler)).diagnostics;
 }
 
 function keystrokes(from: string, to: string): { at: number; remove: number; insert: string; text: string }[] {
@@ -61,7 +63,7 @@ const cases: [string, string, string, string[], boolean][] = [
 ];
 
 describe("a malformed type typed one keystroke at a time", () => {
-  test.each(cases)("%s reports what a cold compile reports at each keystroke", (_name, valid, malformed, errors, reuses) => {
+  test.each(cases)("%s reports what a cold compile reports at each keystroke", async (_name, valid, malformed, errors, reuses) => {
     expect(
       diagnoseDetailed(malformed)
         .filter((d) => d.code !== "LocalUnused")
@@ -69,7 +71,8 @@ describe("a malformed type typed one keystroke at a time", () => {
     ).toEqual(errors);
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [file(valid)] });
-    diagnosticsOf(compiler);
+    const checks = newTypeChecks();
+    await diagnosticsOf(compiler, checks);
     let text = valid;
     let version = 1;
     let reused = 0;
@@ -80,8 +83,9 @@ describe("a malformed type typed one keystroke at a time", () => {
         contentChanges: [{ range: { start: posAt(text, step.at), end: posAt(text, step.at + step.remove) }, text: step.insert }],
       });
       text = step.text;
-      expect(diagnosticsOf(compiler), JSON.stringify(text)).toEqual(cold(text));
-      reused += compiler.typecheckStats.reused;
+      const warm = await diagnosticsOf(compiler, checks);
+      expect(warm.diagnostics, JSON.stringify(text)).toEqual(await cold(text));
+      reused += warm.reused;
     }
     expect(text).toBe(valid);
     if (reuses) expect(reused).toBeGreaterThan(0);

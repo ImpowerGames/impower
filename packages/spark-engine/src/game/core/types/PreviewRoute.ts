@@ -1,11 +1,12 @@
 import type {
   RouteDecisionKind,
   RoutePin,
+  ScriptAlternator,
   ScriptStructure,
 } from "@impower/sparkdown/src/route";
 import type { DocumentLocation } from "./DocumentLocation";
 
-export type { RouteDecisionKind, RoutePin, ScriptStructure };
+export type { RouteDecisionKind, RoutePin, ScriptAlternator, ScriptStructure };
 
 /** What a route's report reads of the scripts (`Game.previewRouteOf`),
  *  counting lines from 0: a line's text, and a script's loops and function
@@ -13,6 +14,11 @@ export type { RouteDecisionKind, RoutePin, ScriptStructure };
 export interface ScriptSource {
   lineText(uri: string, line: number): string | undefined;
   structure(uri: string): ScriptStructure;
+  alternator(
+    uri: string,
+    line: number,
+    column: number,
+  ): ScriptAlternator | undefined;
 }
 
 /** An option a menu on the route offered: its line, its text, which time
@@ -48,6 +54,7 @@ export interface PreviewRouteDecision {
   unofferedPins?: RoutePin[];
   /** The verdict the route forced. */
   verdict?: boolean;
+  arm?: number | "past";
   /** The passes a clipped loop ran before the route left it. */
   passes?: number;
 }

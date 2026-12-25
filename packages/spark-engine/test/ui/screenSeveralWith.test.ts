@@ -218,8 +218,8 @@ end
     h.jumpToFlow("start");
     const ui: any = h.game.module.ui;
     ui.setMotion(true);
-    expect(ui.moving()).toBe(true);
-    expect(ui.looksOf({ layout: "inventory" })).toMatchObject({ show: true, hide: true });
+    expect(ui.timeline.moving()).toBe(true);
+    expect(ui.timeline.looksOf({ layout: "inventory" })).toMatchObject({ show: true, hide: true });
     h.reset();
     await drive(h);
     expect(animateCalls(h).map(played)).toEqual([

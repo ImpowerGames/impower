@@ -63,7 +63,7 @@ const start = async (source: string, motion = false) => {
   const ui: any = h.game.module.ui;
   if (motion) {
     ui.setMotion(true);
-    expect(ui.moving()).toBe(true);
+    expect(ui.timeline.moving()).toBe(true);
   }
   return { h, ui };
 };
@@ -144,7 +144,7 @@ end
     expect(presences(h)).toEqual(["hide"]);
     expect(played(h)).toEqual([[{ name: "shake", duration: "300ms" }]]);
     expect(ui._mountedLayouts.has("panel")).toBe(false);
-    expect(ui._retiring.size).toBe(0);
+    expect(ui.timeline._retiring.size).toBe(0);
   });
 
   test("on a styled layout `using` takes the place of the styled arrival and departure", async () => {
@@ -259,7 +259,7 @@ end
       }
       await flushMicrotasks(30);
       expect(destroyed()).toEqual([]);
-      expect(ui._retiring.size).toBe(1);
+      expect(ui.timeline._retiring.size).toBe(1);
       if (order === "presence first") {
         expect(h.releaseAnimations()).toBe(1);
       } else {
@@ -267,7 +267,7 @@ end
       }
       await flushMicrotasks(30);
       expect(destroyed()).toHaveLength(1);
-      expect(ui._retiring.size).toBe(0);
+      expect(ui.timeline._retiring.size).toBe(0);
     },
   );
 

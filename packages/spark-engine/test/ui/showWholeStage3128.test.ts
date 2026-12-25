@@ -309,7 +309,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
     await update(h, 100);
     expect(coordinator(h)._finishedExecution).toBe(false);
     const ui = h.game.module.ui as any;
-    const recorded = (ui._beatPictures ?? []).flatMap((picture: any) => picture.elements);
+    const recorded = (ui.motions._beatPictures ?? []).flatMap((picture: any) => picture.elements);
     expect(recorded.length).toBeGreaterThan(0);
     await h.reconnect();
     await flushMicrotasks(30);
