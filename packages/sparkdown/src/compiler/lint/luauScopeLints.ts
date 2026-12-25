@@ -11,6 +11,7 @@ import {
   AstExprGlobal,
   AstExprIndexName,
   AstExprLocal,
+  AstExprSparkdownNew,
   AstExprTable,
   AstExprVarargs,
   AstStat,
@@ -38,6 +39,7 @@ import {
 import { doesCallError, getFallthrough } from "../typecheck/luau/DataFlowGraph";
 import type { Location, Position } from "../typecheck/luau/Location";
 import { isAuthoredLuauName, type LuauNameFacts, type NameRange } from "./luauNames";
+import { isAlternatorAst } from "../typecheck/bridge/alternatorArms";
 import {
   duplicateFunctionMessage,
   functionUnusedMessage,
@@ -46,6 +48,7 @@ import {
   keywordWords,
   Offsets,
   readToEnd,
+  type AlternatorArms,
   type GlobalShadowCandidate,
   type LuauLint,
 } from "./luauLintSupport";
@@ -143,49 +146,72 @@ export function lintImplicitReturns(fn: AstExprFunction, offsets: Offsets, out: 
   });
 }
 
+interface PlacedLocal {
+  local: AstLocal;
+  offsets: Offsets;
+}
+
 interface UnusedLocalScan {
-  declared: AstLocal[];
-  localFunctions: AstLocal[];
+  arms: AlternatorArms;
+  armParts: Set<AstNode>;
+  declared: PlacedLocal[];
+  localFunctions: PlacedLocal[];
   used: Set<AstLocal>;
   typeNames: { name: string; at: number }[];
   methodReads: { name: string; at: number }[];
   bindings: { local: AstLocal; from: number; to: number }[];
-  blocks: { block: AstStatBlock; from: number; to: number }[];
+  blocks: { block?: AstStatBlock; from: number; to: number }[];
   repeatEnds: Map<AstStatBlock, number>;
   declaredStatements: { stat: AstStat; locals: AstLocal[]; from: number; offsets: Offsets }[];
 }
 
-function scanLocalsInRoot(scan: UnusedLocalScan, root: AstNode, offsets: Offsets, own: boolean): void {
+function bindDeclarations(scan: UnusedLocalScan, node: AstNode, offsets: Offsets, reported: boolean): void {
   const bindBody = (locals: AstLocal[], body: AstStatBlock) => {
     for (const local of locals) scan.bindings.push({ local, from: offsets.of(body.location.begin), to: offsets.of(body.location.end) });
   };
-  visitAst(root, {
-    visit(node) {
-      if (node instanceof AstStatBlock) scan.blocks.push({ block: node, from: offsets.of(node.location.begin), to: offsets.of(node.location.end) });
-      if (node instanceof AstStatRepeat) scan.repeatEnds.set(node.body, offsets.of(node.location.end));
-      if (node instanceof AstExprFunction) bindBody([...(node.self ? [node.self] : []), ...node.args], node.body);
-      else if (node instanceof AstStatFor) bindBody([node.variable], node.body);
-      else if (node instanceof AstStatForIn) bindBody(node.vars, node.body);
-      else if (node instanceof AstStatLocalFunction) {
-        if (own) scan.localFunctions.push(node.name);
-        scan.declaredStatements.push({ stat: node, locals: [node.name], from: offsets.of(node.func.body.location.begin), offsets });
-      }
-      if (node instanceof AstStatLocal) {
-        if (own) scan.declared.push(...node.vars);
-        scan.declaredStatements.push({ stat: node, locals: node.vars, from: offsets.of(node.location.end), offsets });
-      } else if (node instanceof AstStatAssign) {
-        for (const target of node.vars) if (!isLocalWrite(target) && !(target instanceof AstExprGlobal)) visitAst(target, this);
-        for (const value of node.values) visitAst(value, this);
+  if (isAlternatorAst(node)) {
+    for (const { from, to, written } of scan.arms.of(node)) {
+      scan.blocks.push({ from, to });
+      for (const part of written) scan.armParts.add(part);
+    }
+  } else if (node instanceof AstStatBlock) {
+    if (!scan.armParts.has(node)) scan.blocks.push({ block: node, from: offsets.of(node.location.begin), to: offsets.of(node.location.end) });
+  } else if (node instanceof AstStatRepeat) scan.repeatEnds.set(node.body, offsets.of(node.location.end));
+  else if (node instanceof AstExprFunction) bindBody([...(node.self ? [node.self] : []), ...node.args], node.body);
+  else if (node instanceof AstStatFor) bindBody([node.variable], node.body);
+  else if (node instanceof AstStatForIn) bindBody(node.vars, node.body);
+  else if (node instanceof AstStatLocalFunction) {
+    if (reported) scan.localFunctions.push({ local: node.name, offsets });
+    scan.declaredStatements.push({ stat: node, locals: [node.name], from: offsets.of(node.func.body.location.begin), offsets });
+  } else if (node instanceof AstStatLocal) {
+    if (reported) scan.declared.push(...node.vars.map((local) => ({ local, offsets })));
+    scan.declaredStatements.push({ stat: node, locals: node.vars, from: offsets.of(node.location.end), offsets });
+  }
+}
+
+function scanLocalsInRoot(scan: UnusedLocalScan, root: AstNode, rootOffsets: Offsets, own: boolean): void {
+  scan.arms.walk(root, rootOffsets, ({ offsets, reported }, walk) => {
+    const readByName = (node: AstExprGlobal) => {
+      if (!own && node.name !== "self") scan.methodReads.push({ name: node.name, at: offsets.of(node.location.begin) }); // not a node name
+    };
+    return (node) => {
+      bindDeclarations(scan, node, offsets, own && reported);
+      if (node instanceof AstStatAssign) {
+        for (const target of node.vars) if (!isLocalWrite(target) && !(target instanceof AstExprGlobal)) walk(target);
+        for (const value of node.values) walk(value);
         return false;
-      } else if (node instanceof AstExprLocal) {
+      }
+      if (node instanceof AstExprLocal) {
         scan.used.add(node.local);
       } else if (node instanceof AstExprGlobal) {
-        if (!own && node.name !== "self") scan.methodReads.push({ name: node.name, at: offsets.of(node.location.begin) }); // not a node name
+        readByName(node);
+      } else if (node instanceof AstExprSparkdownNew) {
+        if (node.definitionName instanceof AstExprGlobal) readByName(node.definitionName);
       } else if (node instanceof AstTypeReference) {
         if (own) scan.typeNames.push({ name: node.prefix ?? node.name, at: offsets.of(node.location.begin) });
       }
       return true;
-    },
+    };
   });
 }
 
@@ -206,7 +232,7 @@ function collectDeclaredBindings(scan: UnusedLocalScan, fnTo: number): void {
     for (const block of scan.blocks) {
       if (block.from <= at && declOffsets.of(stat.location.end) <= block.to && block.from >= innermost) {
         innermost = block.from;
-        to = scan.repeatEnds.get(block.block) ?? block.to;
+        to = (block.block && scan.repeatEnds.get(block.block)) ?? block.to;
       }
     }
     for (const local of locals) scan.bindings.push({ local, from, to });
@@ -214,14 +240,13 @@ function collectDeclaredBindings(scan: UnusedLocalScan, fnTo: number): void {
 }
 
 function reportUnusedBindings(
-  locals: readonly AstLocal[],
+  locals: readonly PlacedLocal[],
   used: ReadonlySet<AstLocal>,
-  offsets: Offsets,
   code: "LocalUnused" | "FunctionUnused",
   formatMessage: (name: string) => string,
   out: LuauLint[],
 ): void {
-  for (const local of locals) {
+  for (const { local, offsets } of locals) {
     if (!isAuthoredLuauName(local.name) || local.name.startsWith("_") || used.has(local)) continue;
     out.push({ code, ...offsets.range(local.location), message: formatMessage(local.name) });
   }
@@ -233,16 +258,23 @@ export interface DefineMemberReading {
   method: boolean;
 }
 
+export interface LintedFunction {
+  fn: AstExprFunction;
+  tree: Tree;
+  text: string;
+  offsets: Offsets;
+  arms: AlternatorArms;
+}
+
 export function lintUnusedLocals(
-  fn: AstExprFunction,
-  tree: Tree,
-  text: string,
-  offsets: Offsets,
+  { fn, tree, text, offsets, arms }: LintedFunction,
   out: LuauLint[],
   broken: boolean,
   members: readonly DefineMemberReading[] = [],
 ): void {
   const scan: UnusedLocalScan = {
+    arms,
+    armParts: new Set(),
     declared: [],
     localFunctions: [],
     used: new Set(),
@@ -269,7 +301,7 @@ export function lintUnusedLocals(
     const local = resolveBindingAt(scan.bindings, name, at);
     if (local) scan.used.add(local);
   }
-  const names = new Set([...scan.declared, ...scan.localFunctions].map((local) => local.name));
+  const names = new Set([...scan.declared, ...scan.localFunctions].map(({ local }) => local.name));
   for (const { name, at } of scan.typeNames) {
     const local = names.has(name) ? resolveBindingAt(scan.bindings, name, at) : undefined;
     if (local) scan.used.add(local);
@@ -279,64 +311,62 @@ export function lintUnusedLocals(
     const local = resolveBindingAt(scan.bindings, name, at);
     if (local) scan.used.add(local);
   }
-  reportUnusedBindings(scan.declared, scan.used, offsets, "LocalUnused", (name) => `Variable '${name}' is never used; prefix with '_' to silence`, out);
-  if (!broken) reportUnusedBindings(scan.localFunctions, scan.used, offsets, "FunctionUnused", functionUnusedMessage, out);
+  reportUnusedBindings(scan.declared, scan.used, "LocalUnused", (name) => `Variable '${name}' is never used; prefix with '_' to silence`, out);
+  if (!broken) reportUnusedBindings(scan.localFunctions, scan.used, "FunctionUnused", functionUnusedMessage, out);
 }
 
 export function lintLocalShadows(
-  fn: AstExprFunction,
-  tree: Tree,
-  text: string,
-  offsets: Offsets,
+  { fn, tree, text, offsets, arms }: LintedFunction,
   out: LuauLint[],
   globals: GlobalShadowCandidate[],
   published: (local: AstLocal) => boolean,
 ): void {
-  const declared: AstLocal[] = [];
+  const placed = new Map<AstLocal, Offsets>();
   const statementOf = new Map<AstLocal, AstNode>();
   const localFunctions = new Set<AstLocal>();
   const parameters = new Set<AstLocal>();
   const used = new Set<AstLocal>();
-  visitAst(fn, {
-    visit(node) {
-      if (node instanceof AstExprFunction) {
-        const own = [...(node.self ? [node.self] : []), ...node.args];
-        declared.push(...own);
-        for (const local of own) parameters.add(local);
-      } else if (node instanceof AstStatFor) declared.push(node.variable);
-      else if (node instanceof AstStatForIn) declared.push(...node.vars);
-      else if (node instanceof AstStatLocalFunction) {
-        declared.push(node.name);
-        localFunctions.add(node.name);
-        statementOf.set(node.name, node);
-      } else if (node instanceof AstStatLocal) {
-        declared.push(...node.vars);
-        for (const local of node.vars) statementOf.set(local, node);
-      }
-      if (node instanceof AstStatAssign) {
-        for (const target of node.vars) if (!isLocalWrite(target)) visitAst(target, this);
-        for (const value of node.values) visitAst(value, this);
-        return false;
-      }
-      if (node instanceof AstExprLocal) used.add(node.local);
-      return true;
-    },
+  arms.walk(fn, offsets, (place, walk) => (node) => {
+    const declare = (...locals: AstLocal[]) => {
+      if (place.reported) for (const local of locals) placed.set(local, place.offsets);
+    };
+    if (node instanceof AstExprFunction) {
+      const own = [...(node.self ? [node.self] : []), ...node.args];
+      declare(...own);
+      for (const local of own) parameters.add(local);
+    } else if (node instanceof AstStatFor) declare(node.variable);
+    else if (node instanceof AstStatForIn) declare(...node.vars);
+    else if (node instanceof AstStatLocalFunction) {
+      declare(node.name);
+      localFunctions.add(node.name);
+      statementOf.set(node.name, node);
+    } else if (node instanceof AstStatLocal) {
+      declare(...node.vars);
+      for (const local of node.vars) statementOf.set(local, node);
+    }
+    if (node instanceof AstStatAssign) {
+      for (const target of node.vars) if (!isLocalWrite(target)) walk(target);
+      for (const value of node.values) walk(value);
+      return false;
+    }
+    if (node instanceof AstExprLocal) used.add(node.local);
+    return true;
   });
-  const names = new Set(declared.map((local) => local.name));
+  const names = new Set([...placed.keys()].map((local) => local.name));
   const uncertain = new Set(keywordWords(tree, text, offsets.of(fn.location.begin), offsets.of(fn.location.end), names).map(({ name }) => name));
-  for (const local of declared) {
+  for (const [local, localOffsets] of placed) {
     if (!used.has(local) || !isAuthoredLuauName(local.name) || local.name.startsWith("_") || uncertain.has(local.name)) continue;
     let shadow = local.shadow;
-    while (shadow && published(shadow)) shadow = shadow.shadow;
+    while (shadow && !placed.has(shadow) && published(shadow)) shadow = shadow.shadow;
     if (!shadow) {
-      globals.push({ name: local.name, ...offsets.range(local.location) });
+      globals.push({ name: local.name, ...localOffsets.range(local.location) });
       continue;
     }
     if (shadow.functionDepth !== local.functionDepth) continue;
     if (localFunctions.has(local) && localFunctions.has(shadow)) continue;
     const recorded = statementOf.has(shadow) || parameters.has(shadow) || used.has(shadow);
     if (recorded && statementOf.get(local) === statementOf.get(shadow)) continue;
-    out.push({ code: "LocalShadow", ...offsets.range(local.location), message: `Variable '${local.name}' shadows previous declaration at line ${offsets.line(shadow.location.begin) + 1}` });
+    out.push({ code: "LocalShadow", ...localOffsets.range(local.location), message: `Variable '${local.name}' shadows previous declaration at line ${(placed.get(shadow) ?? offsets).line(shadow.location.begin) + 1}` });
   }
 }
 
@@ -382,26 +412,24 @@ export function lintDuplicateFunctions(
   visitAst(root, visitor);
 }
 
-export function lintPlaceholderReads(fn: AstExprFunction, offsets: Offsets, out: LuauLint[]): void {
+export function lintPlaceholderReads({ fn, offsets: fnOffsets, arms }: LintedFunction, out: LuauLint[]): void {
   const isPlaceholder = (expr: AstExpr) => (expr instanceof AstExprLocal && expr.local.name === "_") || (expr instanceof AstExprGlobal && expr.name === "_"); // not a node name
-  visitAst(fn, {
-    visit(node) {
-      if (isTypeNode(node)) return false;
-      if (node instanceof AstStatAssign) {
-        for (const target of node.vars) if (!isPlaceholder(target)) visitAst(target, this);
-        for (const value of node.values) visitAst(value, this);
-        return false;
-      }
-      if (node instanceof AstStatFunction) {
-        if (!isPlaceholder(node.name)) visitAst(node.name, this);
-        visitAst(node.func, this);
-        return false;
-      }
-      if (node instanceof AstExpr && isPlaceholder(node)) {
-        out.push({ code: "PlaceholderRead", ...offsets.range(node.location), message: "Placeholder value '_' is read here; consider using a named variable" });
-      }
-      return true;
-    },
+  arms.walk(fn, fnOffsets, ({ offsets, reported }, walk) => (node) => {
+    if (isTypeNode(node) || !reported) return false;
+    if (node instanceof AstStatAssign) {
+      for (const target of node.vars) if (!isPlaceholder(target)) walk(target);
+      for (const value of node.values) walk(value);
+      return false;
+    }
+    if (node instanceof AstStatFunction) {
+      if (!isPlaceholder(node.name)) walk(node.name);
+      walk(node.func);
+      return false;
+    }
+    if (node instanceof AstExpr && isPlaceholder(node)) {
+      out.push({ code: "PlaceholderRead", ...offsets.range(node.location), message: "Placeholder value '_' is read here; consider using a named variable" });
+    }
+    return true;
   });
 }
 
@@ -409,58 +437,57 @@ function returnsMany(expr: AstExpr | undefined): boolean {
   return expr instanceof AstExprCall || expr instanceof AstExprVarargs;
 }
 
-export function lintUninitializedLocals(fn: AstExprFunction, tree: Tree, text: string, offsets: Offsets, out: LuauLint[], broken: boolean): void {
+export function lintUninitializedLocals({ fn, tree, text, offsets, arms }: LintedFunction, out: LuauLint[], broken: boolean): void {
   if (broken) return;
-  const locals = new Map<AstLocal, { defined: boolean; initialized: boolean; assigned: boolean; firstUse?: AstExprLocal }>();
+  const locals = new Map<AstLocal, { defined?: Offsets; initialized: boolean; assigned: boolean; firstUse?: NameRange }>();
   const local = (key: AstLocal) => {
     let found = locals.get(key);
-    if (!found) locals.set(key, (found = { defined: false, initialized: false, assigned: false }));
+    if (!found) locals.set(key, (found = { initialized: false, assigned: false }));
     return found;
   };
-  const visitor = {
-    visit(node: AstNode): boolean {
+  arms.walk(fn, offsets, (place, walk) => {
+    const assign = (target: AstExpr) => {
+      if (!isLocalWrite(target)) return walk(target);
+      const written = target instanceof AstExprError ? target.expressions[0] : target;
+      if (written instanceof AstExprLocal) local(written.local).assigned = true;
+    };
+    return (node) => {
       if (isTypeNode(node)) return false;
       if (node instanceof AstStatLocal) {
         const many = returnsMany(node.values[node.values.length - 1]);
         node.vars.forEach((key, i) => {
           const found = local(key);
-          found.defined = true;
+          if (place.reported) found.defined = place.offsets;
           found.initialized = many || i < node.values.length;
         });
         return true;
       }
       if (node instanceof AstStatAssign) {
         for (const target of node.vars) assign(target);
-        for (const value of node.values) visitAst(value, visitor);
+        for (const value of node.values) walk(value);
         return false;
       }
       if (node instanceof AstStatFunction) {
         assign(node.name);
-        visitAst(node.func, visitor);
+        walk(node.func);
         return false;
       }
       if (node instanceof AstExprLocal) {
-        local(node.local).firstUse ??= node;
+        local(node.local).firstUse ??= place.offsets.range(node.location);
         return false;
       }
       return true;
-    },
-  };
-  const assign = (target: AstExpr) => {
-    if (!isLocalWrite(target)) return visitAst(target, visitor);
-    const written = target instanceof AstExprError ? target.expressions[0] : target;
-    if (written instanceof AstExprLocal) local(written.local).assigned = true;
-  };
-  visitAst(fn, visitor);
+    };
+  });
   const found = [...locals].filter(([key, l]) => l.defined && !l.initialized && !l.assigned && l.firstUse && isAuthoredLuauName(key.name));
   if (!found.length) return;
   const uncertain = new Set(keywordWords(tree, text, offsets.of(fn.location.begin), offsets.of(fn.location.end), new Set(found.map(([key]) => key.name))).map(({ name }) => name));
-  for (const [key, { firstUse }] of found) {
+  for (const [key, { defined, firstUse }] of found) {
     if (uncertain.has(key.name)) continue;
     out.push({
       code: "UninitializedLocal",
-      ...offsets.range(firstUse!.location),
-      message: `Variable '${key.name}' defined at line ${offsets.line(key.location.begin) + 1} is never initialized or assigned; initialize with 'nil' to silence`,
+      ...firstUse!,
+      message: `Variable '${key.name}' defined at line ${defined!.line(key.location.begin) + 1} is never initialized or assigned; initialize with 'nil' to silence`,
     });
   }
 }

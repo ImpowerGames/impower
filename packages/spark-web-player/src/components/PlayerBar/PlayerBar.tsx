@@ -322,7 +322,6 @@ export default function PlayerBar({
       onKeyUp={keepActivationKeys}
       onKeyPress={keepActivationKeys}
     >
-      {controls.resize ? <div id="resize-handle" /> : null}
       {controls.run ? (
         <RunButton
           state={state}

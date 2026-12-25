@@ -433,21 +433,24 @@ describe("PlayerBar controls", () => {
     expect(onSkip).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves the resize handle and the size readout to a host that owns the display", () => {
+  it("leaves the size readout, the ratio label and the fullscreen button to a host that owns the display", () => {
     const resized = reducePlayerBar(
       initialPlayerBarState,
       GameResizedMessage.type.notification({
         width: 960,
         height: 540,
         aspectRatio: "16:9",
-        fit: "auto",
+        fit: "height",
       }),
     );
-    const $ = mount({ state: resized, controls: { resize: true } });
-    expect($("#resize-handle")).not.toBeNull();
+    const $ = mount({ state: resized, controls: { resize: true, fullscreen: true } });
+    const groups = () => [...$("#toolbar")!.children].map((child) => child.id);
+    expect(groups()).toEqual(["left-items", "middle-items", "right-items"]);
     expect($("#size-label")!.textContent).toBe("960 × 540");
+    expect($("#aspect-ratio-label")!.textContent).toBe("(16:9)");
+    expect($("#fullscreen-button")).not.toBeNull();
     mount({ state: resized, controls: {} });
-    expect($("#resize-handle")).toBeNull();
+    expect(groups()).toEqual(["left-items", "middle-items", "right-items"]);
     expect($("#size-label")).toBeNull();
     expect($("#aspect-ratio-label")).toBeNull();
     expect($("#fullscreen-button")).toBeNull();

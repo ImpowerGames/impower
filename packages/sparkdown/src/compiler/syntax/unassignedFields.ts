@@ -1,7 +1,7 @@
 import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "./cstTraversal";
-import { readsDefineStatement } from "./defineSyntax";
+import { defineBody, defineMemberContent, readsDefineStatement } from "./defineSyntax";
 import { isLineContinuation, isSyntaxTrivia } from "./luauTreeHelpers";
 import { nodeNameSet } from "./ruleNames";
 
@@ -54,6 +54,8 @@ const LINE_ENDS = nodeNameSet([
   "LuauDefineOpenMark", "LuauDefineBlock", "LuauLineComment", "LuauDocLineComment",
 ]);
 
+const FIELD_STARTS = nodeNameSet(["LuauPropertyDefinition", "LuauDefineOpenMark", "LuauDefineBlock"]);
+
 const isGap = (node: SyntaxNodeLike): boolean => node.from === node.to || isSyntaxTrivia(node);
 
 function firstPart(node: SyntaxNodeLike | null): SyntaxNodeLike | null {
@@ -76,8 +78,7 @@ function pathParts(node: SyntaxNodeLike): SyntaxNodeLike[] {
 
 function loneName(node: SyntaxNodeLike): SyntaxNodeLike | null {
   const parts = pathParts(node);
-  if (parts.length !== 1 || parts[0]!.name !== "LuauVariable") return null;
-  return getDescendent("LuauVariableName", parts[0]!) ?? null;
+  return parts.length === 1 && parts[0]!.name === "LuauVariable" ? parts[0]! : null;
 }
 
 function writtenKey(start: SyntaxNodeLike, { read, lineOf }: FieldText, config: boolean): WrittenKey | null {
@@ -123,10 +124,15 @@ function splitField<N extends SyntaxNodeLike>(
   return { keyFrom, key, name, last: last as NodeOf<N>, mistake: { kind: "split", opener } };
 }
 
-function onSameLine(node: SyntaxNodeLike, { lineOf }: FieldText): SyntaxNodeLike | null {
+function followingOnLine(node: SyntaxNodeLike, { lineOf }: FieldText): SyntaxNodeLike | null {
   let next = node.nextSibling;
   while (next && isGap(next) && !LINE_ENDS.has(next.name)) next = next.nextSibling;
-  return next && !LINE_ENDS.has(next.name) && lineOf(next.from) === lineOf(node.from) ? next : null;
+  return next && lineOf(next.from) === lineOf(node.from) ? next : null;
+}
+
+function onSameLine(node: SyntaxNodeLike, text: FieldText): SyntaxNodeLike | null {
+  const next = followingOnLine(node, text);
+  return next && !LINE_ENDS.has(next.name) ? next : null;
 }
 
 function lastOnLine(node: SyntaxNodeLike, text: FieldText): SyntaxNodeLike {
@@ -156,11 +162,10 @@ function stringCallField<N extends SyntaxNodeLike>(
 }
 
 function colonField<N extends SyntaxNodeLike>(start: N, text: FieldText): UnassignedField<N> | null {
-  const [owner, method] = pathParts(start);
-  if (owner?.name !== "LuauVariable" || !method) return null;
-  const key = getDescendent("LuauVariableName", owner);
+  const [key, method] = pathParts(start);
+  if (key?.name !== "LuauVariable" || !method) return null;
   const colon = getDescendent("LuauAccessorOperator", method);
-  if (!key || !colon || text.read(colon.from, colon.to) !== ":") return null;
+  if (!colon || text.read(colon.from, colon.to) !== ":") return null;
   return {
     keyFrom: key.from,
     key,
@@ -187,6 +192,18 @@ function unassignedField<N extends SyntaxNodeLike>(start: N, text: FieldText): U
   };
 }
 
+function bareField<N extends SyntaxNodeLike>(
+  start: N,
+  text: FieldText,
+  isField: (key: string) => boolean,
+): UnassignedField<N> | null {
+  const key = loneName(start);
+  if (!key || !isField(text.read(key.from, key.to))) return null;
+  const next = followingOnLine(start, text);
+  if (next && (!LINE_ENDS.has(next.name) || FIELD_STARTS.has(next.name))) return null;
+  return { keyFrom: key.from, key, name: key, last: start as NodeOf<N>, mistake: { kind: "unassigned", valueIsName: false } };
+}
+
 export function bodyFieldWithoutAssignment<N extends SyntaxNodeLike>(
   start: N,
   text: FieldText,
@@ -196,12 +213,26 @@ export function bodyFieldWithoutAssignment<N extends SyntaxNodeLike>(
   return field && readsDefineStatement(start, text.read) ? field : null;
 }
 
+export function bodyFieldsWithoutAssignment(define: SyntaxNodeLike, text: FieldText): UnassignedField<SyntaxNodeLike>[] {
+  const found: UnassignedField<SyntaxNodeLike>[] = [];
+  const bracedBody = defineBody(define) !== null;
+  for (let child = defineMemberContent(define)?.firstChild ?? null; child; child = child.nextSibling) {
+    if (isGap(child) || (!bracedBody && text.lineOf(child.from) === text.lineOf(define.from))) continue;
+    const field = bodyFieldWithoutAssignment(child, text, false);
+    if (!field) continue;
+    found.push(field);
+    child = field.last;
+  }
+  return found;
+}
+
 export function blockFieldWithoutAssignment<N extends SyntaxNodeLike>(
   start: N,
   text: FieldText,
   config: boolean,
+  isField: (key: string) => boolean = () => false,
 ): UnassignedField<N> | null {
   const split = splitField(start, text, config);
-  if (config) return split ?? unassignedField(start, text);
+  if (config) return split ?? unassignedField(start, text) ?? bareField(start, text, isField);
   return split?.mistake.kind === "split" && split.mistake.opener === "=" ? split : null;
 }

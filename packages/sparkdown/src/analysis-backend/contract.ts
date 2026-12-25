@@ -1,4 +1,4 @@
-import type { AstStatBlock } from "../compiler/typecheck/luau/Ast";
+import type { AstExpr, AstLocal, AstStatBlock } from "../compiler/typecheck/luau/Ast";
 
 export type AnalysisMode = "strict" | "nonstrict" | "nocheck";
 export type AnalysisStatus = "ok" | "cancelled" | "deadline" | "memory-limit" | "error" | "requires-reset";
@@ -28,7 +28,10 @@ export interface AnalysisUndeclaredProperty {
 export interface AnalysisDocument { module: string; version: number; source: string }
 export interface AnalysisDefinition { name: string; version: number; source: string }
 export interface AnalysisUnitContext { name: string; mode: AnalysisMode; prelude?: string; onlyDefinitions?: boolean }
-export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number }
+export interface StoryRead { at: number; expr: AstExpr; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
+export interface ForgottenLocals { at: number; forgotten: readonly AstLocal[] }
+export type StoryStatements = ReadonlyMap<AstStatBlock, readonly (StoryRead | ForgottenLocals)[]>;
+export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; story?: StoryStatements }
 export interface AnalysisUpdate {
   projectVersion: number;
   documents?: AnalysisDocument[];
@@ -44,6 +47,7 @@ export interface AnalysisUpdate {
 }
 export interface AnalysisTiming {
   initializationMs: number;
+  conversionMs: number;
   checkingMs: number;
   encodingMs: number;
   transferMs: number;
@@ -69,7 +73,13 @@ export interface AnalysisCheckResult extends AnalysisOutcome {
   documents: AnalysisHandle[];
   checkedModules: number;
 }
-export interface AnalysisUnitDiagnostics { name: string; version: number; diagnostics: AnalysisDiagnostic[]; undeclared: AnalysisUndeclaredProperty[] }
+export interface AnalysisUnitDiagnostics {
+  name: string;
+  version: number;
+  diagnostics: AnalysisDiagnostic[];
+  undeclared: AnalysisUndeclaredProperty[];
+  unchecked?: { failure?: string };
+}
 export interface AnalysisUnitsResult extends AnalysisOutcome {
   units: AnalysisUnitDiagnostics[];
   checkedUnits: number;
@@ -77,6 +87,22 @@ export interface AnalysisUnitsResult extends AnalysisOutcome {
   parsedModules: number;
 }
 export interface AnalysisQueryResult extends AnalysisOutcome { type: string | null; truncated: boolean }
+export interface AnalysisCursor extends AnalysisPosition { tokenBefore: AnalysisPosition; tokenAfter?: AnalysisPosition }
+export type AnalysisCompletionContext = "unknown" | "expression" | "statement" | "property" | "type" | "keyword" | "string" | "hotComment";
+export interface AnalysisCompletion {
+  name: string;
+  kind: "property" | "binding" | "keyword" | "string" | "type" | "module" | "generatedFunction" | "requirePath" | "hotComment";
+  type: string | null;
+  truncated: boolean;
+  typeCorrect: "none" | "correct" | "correctFunctionResult";
+  parens: "none" | "cursorAfter" | "cursorInside";
+  wrongIndexType: boolean;
+  indexedWithSelf: boolean;
+  deprecated: boolean;
+  replaceDotWithColon: boolean;
+  insertText?: string;
+}
+export interface AnalysisCompletionsResult extends AnalysisOutcome { context: AnalysisCompletionContext; entries: AnalysisCompletion[] }
 export interface AnalysisProject {
   readonly projectVersion: number;
   readonly initialization: AnalysisTiming;
@@ -84,8 +110,10 @@ export interface AnalysisProject {
   update(update: AnalysisUpdate, request?: AnalysisRequest): Promise<AnalysisOutcome>;
   check(module: string, request?: AnalysisRequest): Promise<AnalysisCheckResult>;
   queryType(handle: AnalysisHandle, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisQueryResult>;
+  queryCompletions(handle: AnalysisHandle, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisCompletionsResult>;
   checkUnits(request?: AnalysisRequest): Promise<AnalysisUnitsResult>;
   queryUnitType(name: string, version: number, position: AnalysisPosition, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisQueryResult>;
+  queryUnitCompletions(name: string, version: number, cursor: AnalysisCursor, maxLength?: number, request?: AnalysisRequest): Promise<AnalysisCompletionsResult>;
   reset(request?: AnalysisRequest): Promise<AnalysisOutcome>;
   dispose(): Promise<void>;
 }

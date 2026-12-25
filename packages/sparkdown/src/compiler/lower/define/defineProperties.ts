@@ -12,6 +12,14 @@ import { defineKeywordAround } from "../../syntax/amendSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode, writtenKeyNode } from "../../syntax/declarations";
 import {
+  lastOpenNode,
+  untypedDefinitionKind,
+  openMissingType,
+  unfinishedTypeOperator,
+  unvaluedAnnotation,
+  withBlankSpan,
+} from "../../syntax/definitionAnnotations";
+import {
   blockItemCandidates,
   blockMethodEnd,
   blockStatementLimit,
@@ -27,6 +35,7 @@ import {
   nestedBlocks,
   nextOnLine,
   parenKeyText,
+  propertyAnnotation,
   propertyKeyNode,
   readsDefineProperty,
   readsDefineStatement,
@@ -46,13 +55,14 @@ import {
 } from "../../syntax/unassignedFields";
 import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
-import { nextLuauToken } from "../../typecheck/bridge/readLuauAst";
+import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
+import { nextLuauToken, readLuauTrivia, readLuauTypeErrors } from "../../typecheck/bridge/readLuauAst";
 import { IGNORED_STATEMENT_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression, placeRefusedValue, placeWhole } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
-import { positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
+import { documentText, positionAt, rangeOf, readExpressionAst } from "../luau/luauAst";
 import { reportStartupVarargs } from "../luau/startupVarargs";
 import { validateAssignmentValue } from "../validation/validateAssignmentValue";
 import { buildDebugMetadata, makeSource, stampDebugMetadata } from "../weave/debugMetadata";
@@ -107,6 +117,123 @@ export function reportStoryTextDirectives(node: SyntaxNode, ctx: LowerContext): 
   }
 }
 
+function takesTypes(node: SyntaxNode, ctx: LowerContext): boolean {
+  let define: SyntaxNode | null = node;
+  while (define && define.name !== "LuauDefine") define = define.parent;
+  return !define || untypedDefinitionKind(define, (from, to) => ctx.read(from, to)) === null;
+}
+
+interface LoneType {
+  text: string;
+  to: number;
+  word: string | null;
+  colon: { from: number; to: number };
+}
+
+function loneType(annotation: SyntaxNode, ctx: LowerContext): LoneType {
+  const secondColon = getDescendent("LuauTypeStrayColon", annotation);
+  const written = ctx.read(annotation.from, secondColon?.from ?? annotation.to);
+  const [colon, ...type] = readLuauTrivia(written, 0, written.length).tokens;
+  const to = type.at(-1)?.to ?? colon?.to ?? written.length;
+  const colonFrom = annotation.from + (colon?.from ?? 0);
+  return {
+    colon: { from: colonFrom, to: colonFrom + 1 },
+    text: type.map(({ from, text }, index) => (index > 0 && from > type[index - 1]!.to ? ` ${text}` : text)).join(""),
+    to: annotation.from + to,
+    word: type.length === 1 && !secondColon ? type[0]!.text : null,
+  };
+}
+
+function endsAtColon(property: SyntaxNode, ctx: LowerContext): boolean {
+  const colon = getDescendent("LuauStructInvalidColon", property);
+  return !!colon && !nextLuauToken(0, ctx.read(colon.to, property.to));
+}
+
+function reportUnfinishedType(node: SyntaxNode, ctx: LowerContext): boolean {
+  const operator = unfinishedTypeOperator(node);
+  if (!operator) return false;
+  ctx.diagnostics?.push({
+    message: `Expected a type after \`${ctx.read(operator.from, operator.to)}\`.`,
+    severity: ErrorType.Error,
+    source: makeSource(operator.from, operator.to, ctx),
+  });
+  return true;
+}
+
+function reportEqualsInType(annotation: SyntaxNode, ctx: LowerContext): boolean {
+  const text = documentText(ctx);
+  const error = readLuauTypeErrors(annotation, text, lineIndexFor(text, ctx.luauCache))[0];
+  const at = error && rangeOf(error.location, ctx);
+  if (!at || text[at.from] !== "=") return false;
+  ctx.diagnostics?.push({
+    message: error.message,
+    severity: ErrorType.Error,
+    source: makeSource(at.from, at.to, ctx),
+  });
+  return true;
+}
+
+const holdsBlock = (key: string): string => `Nothing is set here, because \`${key}\` holds a block. Write \`${key} { … }\`.`;
+
+function valueFollowsStrayCloser(property: SyntaxNode): boolean {
+  const closer = nextOnLine(property);
+  let next: SyntaxNodeLike | null = closer;
+  while (next?.name === "LuauStrayCloser") next = nextOnLine(next);
+  return next !== closer && next?.name === "LuauAssignmentOperation";
+}
+
+export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, configForm?: FieldForm): boolean {
+  if (endsAtColon(property, ctx) || reportUnfinishedType(property, ctx)) return true;
+  const annotation = unvaluedAnnotation(property);
+  if (!annotation) return false;
+  if (valueFollowsStrayCloser(property)) {
+    reportEqualsInType(annotation, ctx);
+    return true;
+  }
+  const type = loneType(annotation, ctx);
+  const before = ctx.read(property.from, annotation.from);
+  const key = before.trim();
+  const from = property.from + before.length - before.trimStart().length;
+  if (configForm === "block") {
+    ctx.diagnostics?.push({ message: holdsBlock(key), severity: ErrorType.Error, source: makeSource(from, type.to, ctx) });
+    return true;
+  }
+  const unknownWord = type.word !== null && !getDescendent("LuauPrimitiveType", annotation);
+  if (configForm && (unknownWord || !takesTypes(property, ctx))) {
+    ctx.diagnostics?.push({
+      message: FIELD_COLON,
+      severity: ErrorType.Error,
+      source: makeSource(type.colon.from, type.colon.to, ctx),
+    });
+    return true;
+  }
+  if (reportEqualsInType(annotation, ctx)) return true;
+  const withType = `${key}: ${type.text} = …`;
+  const advice = type.word
+    ? `Write \`${withType}\` to give it a value, or \`${key} = ${type.word}\` if \`${type.word}\` is the value.`
+    : `Write \`${withType}\`.`;
+  ctx.diagnostics?.push({
+    message: `Nothing is set here. ${advice}`,
+    severity: ErrorType.Error,
+    source: makeSource(from, type.to, ctx),
+  });
+  return true;
+}
+
+export function reportAfterOpenMark(mark: SyntaxNode, ctx: LowerContext): SyntaxNode {
+  const report = (message: string, from: number, to: number) =>
+    ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
+  const last = lastOpenNode(mark);
+  if (reportUnfinishedType(last, ctx)) return last;
+  const missing = openMissingType(mark);
+  if (missing) report("Expected a type after `...:`, as in `...: number`.", mark.from, missing.to);
+  const after = last === mark ? null : lineTextSpan(last.to, mark.parent?.to ?? last.to, ctx);
+  if (!after || ctx.lineNumber(after.from) !== fieldEndLine(last, ctx)) return last;
+  if (nextLuauToken(0, after.text)?.text !== "=") return last;
+  report("`...` takes no value: it lets any property be added here. Write the property itself, as in `key = value`.", after.from, after.to);
+  return skipSiblingThrough(last, after.to);
+}
+
 function definitionStatementErrors(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext, limit = blockStatementLimit(last)) {
   const read = (from: number, to: number) => ctx.read(from, to);
   if (limit !== undefined) return luauStatementErrorsWithin(start, limit, read, ctx.documentText, ctx.luauCache);
@@ -137,10 +264,16 @@ export function reportDefineStatement(
     }
     last = through;
   }
-  const reported = start.name === "LuauStrayCloser" ? errors.slice(0, 1) : errors;
+  const reported =
+    start.name === "LuauStrayCloser" ? errors.slice(0, 1).filter((error) => !isReportedAt(error, ctx)) : errors;
   reportStatementErrors(start, last, reported, ctx, structureErrors);
   if (errors.length === 0 && structureErrors.length === 0) reportIgnoredStatement(start, last, ctx);
   return last;
+}
+
+function isReportedAt(error: LuauStatementError, ctx: LowerContext): boolean {
+  const source = makeSource(error.from, error.to, ctx);
+  return ctx.diagnostics?.some((diagnostic) => sameRange(diagnostic.source, source)) ?? false;
 }
 
 function ownedFunctionName(start: SyntaxNode): SyntaxNode | null {
@@ -199,21 +332,19 @@ export const fieldTextOf = (ctx: LowerContext): FieldText => ({
   lineOf: (pos) => ctx.lineNumber(pos),
 });
 
-function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boolean, form: FieldForm, ctx: LowerContext): string {
+function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, mayHoldList: boolean, form: FieldForm, ctx: LowerContext): string {
   const { mistake, keyFrom, key } = field;
   if (mistake.kind === "colon" && form !== "block") return FIELD_COLON;
   const written = ctx.read(keyFrom, key.to).trim();
   const opener = mistake.kind === "split" ? mistake.opener : null;
-  if (form === "block" && opener !== "{") {
-    return `Nothing is set here, because \`${written}\` holds a block. Write \`${written} { … }\`.`;
-  }
+  if (form === "block" && opener !== "{") return holdsBlock(written);
   if (opener && !(form === "value" && opener === "{")) {
     const later = `Nothing is set here, because the \`${opener}\` is on a later line.`;
     return form === "unknown"
       ? `${later} A key and its \`${opener}\` go on one line.`
       : `${later} Write \`${opener === "=" ? `${written} = …` : `${written} { … }`}\` with the \`${opener}\` on the line of its key.`;
   }
-  const maybeEntries = inBlock && mistake.kind === "unassigned" && mistake.valueIsName;
+  const maybeEntries = mayHoldList && mistake.kind === "unassigned" && mistake.valueIsName;
   if (form === "unknown") {
     const bare = `Nothing is set here, because \`${written}\` has neither an \`=\` nor a \`{ … }\` after it.`;
     return maybeEntries ? `${bare} If these are two list entries, put \`,\` between them.` : bare;
@@ -224,7 +355,7 @@ function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boo
 
 function reportUnassignedField(
   field: UnassignedField<SyntaxNode>,
-  inBlock: boolean,
+  mayHoldList: boolean,
   accepted: boolean,
   form: FieldForm,
   ctx: LowerContext,
@@ -233,7 +364,7 @@ function reportUnassignedField(
   const written = lineTextSpan(keyFrom, mistake.kind === "split" ? key.to : last.to, ctx) ?? key;
   const { from, to } = mistake.kind === "colon" && form !== "block" ? mistake.colon : written;
   ctx.diagnostics?.push({
-    message: unassignedFieldMessage(field, inBlock, form, ctx),
+    message: unassignedFieldMessage(field, mayHoldList, form, ctx),
     ...(accepted ? { code: IGNORED_STATEMENT_CODE } : {}),
     severity: accepted ? ErrorType.Warning : ErrorType.Error,
     source: makeSource(from, to, ctx),
@@ -259,8 +390,13 @@ export function reportUnassignedBodyField(
   if (!accepted || structureErrors.length === 0) reportUnassignedField(field, false, accepted, form, ctx);
 }
 
-export function reportUnassignedBlockField(field: UnassignedField<SyntaxNode>, ctx: LowerContext, form: FieldForm = "either"): void {
-  reportUnassignedField(field, true, false, form, ctx);
+export function reportUnassignedBlockField(
+  field: UnassignedField<SyntaxNode>,
+  ctx: LowerContext,
+  form: FieldForm = "either",
+  mayHoldList = true,
+): void {
+  reportUnassignedField(field, mayHoldList, false, form, ctx);
 }
 
 function reportIgnoredStatement(start: SyntaxNode, last: SyntaxNode, ctx: LowerContext): void {
@@ -314,13 +450,17 @@ export function reportDefineProperty(
   if (value && value.source.errors.length === 0) return null;
   const end = propertyEnd(propNode, { consumed });
   const colon = getDescendent("LuauStructInvalidColon", propNode);
-  const withEquals = (text: string, from: number) =>
-    colon && colon.from >= from && colon.from < from + text.length
+  const annotation = propertyAnnotation(propNode);
+  const isRewritten = !!colon || !!annotation;
+  const asAssignment = (text: string, from: number) => {
+    if (annotation) return withBlankSpan(text, annotation.from - from, annotation.to - from);
+    return colon && colon.from >= from && colon.from < from + text.length
       ? text.slice(0, colon.from - from) + "=" + text.slice(colon.from - from + 1)
       : text;
-  const read = (from: number, to: number) => withEquals(ctx.read(from, to), from);
-  const documentText = colon
-    ? () => withEquals(ctx.documentText?.() ?? ctx.read(0, end), 0)
+  };
+  const read = (from: number, to: number) => asAssignment(ctx.read(from, to), from);
+  const documentText = isRewritten
+    ? () => asAssignment(ctx.documentText?.() ?? ctx.read(0, end), 0)
     : ctx.documentText;
   const unnamed = opNode && !startsLuauStatement(propNode) ? opNode : null;
   const reading = luauStatementErrors(
@@ -329,7 +469,7 @@ export function reportDefineProperty(
     read,
     end,
     documentText,
-    colon ? undefined : ctx.luauCache,
+    isRewritten ? undefined : ctx.luauCache,
     unnamed ? { targetName: "_" } : {},
   );
   const errors = errorsWithin(reading.errors, fieldAfter(last.from >= propNode.to ? last : propNode));
@@ -504,15 +644,21 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors:
       openLine = null;
     } else if (child.name === OPEN_MARK) {
       startEntry(child);
-      openLine = ctx.lineNumber(child.to);
+      child = reportAfterOpenMark(child, ctx);
+      openLine = fieldEndLine(child, ctx);
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
+      if (reportUnvaluedProperty(child, ctx)) {
+        openLine = fieldEndLine(child, ctx);
+        child = child.nextSibling;
+        continue;
+      }
       const valuesOf = propertyValuesOf(child, ctx);
       const compound = compoundOperator(child, (from, to) => ctx.read(from, to));
       if (compound) {
         reportCompoundAssignment(child, compound, ctx);
         child = skipThrough(child, propertyEnd(child, valuesOf()));
-        openLine = fieldEndLine(child.from, child.to, ctx);
+        openLine = fieldEndLine(child, ctx);
         child = child.nextSibling;
         continue;
       }
@@ -534,7 +680,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext, structureErrors:
           : child.to
         : readEnd;
       if (end !== null) child = skipThrough(child, end);
-      openLine = fieldEndLine(child.from, child.to, ctx);
+      openLine = fieldEndLine(child, ctx);
     } else if (child.name === "LuauDefineBlock") {
       startEntry(child);
       entries.push(new ObjectExpressionEntry(index++, lowerDefineBlock(child, ctx, structureErrors)));

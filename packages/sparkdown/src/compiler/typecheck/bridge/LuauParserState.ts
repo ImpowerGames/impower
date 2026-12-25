@@ -8,6 +8,7 @@ import {
   AstStatError,
   AstType,
   AstTypeError,
+  type VisibleLocals,
 } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
 import {
@@ -178,10 +179,10 @@ export class LuauParserState {
   }
 
   private isAtSparkdownToken(boundedStoryEnd: boolean, malformed: MalformedConstruct | undefined): boolean {
-    if (boundedStoryEnd) return false;
+    if (boundedStoryEnd || malformed === "attribute") return false;
     const cur = this.current();
     if (!SPARKDOWN_TOKENS.has(cur.kind) && !(cur.story && cur.kind === "keyword")) return false;
-    return !(cur.story && (malformed === "type" || malformed === "annotation" || malformed === "attribute"));
+    return !(cur.story && (malformed === "type" || malformed === "annotation"));
   }
 
   private annotateReportedError(
@@ -296,6 +297,14 @@ export class LuauParserState {
   reportStatError(location: Location, expressions: AstExpr[], statements: AstStat[], message: string, malformed?: MalformedConstruct): AstStatError {
     this.report(location, message, malformed);
     return new AstStatError(location, expressions, statements, this.errors.length - 1);
+  }
+
+  reportMissingAttributedFunction(message: string): AstStatError {
+    const reported = this.errors.length;
+    const stat = this.reportStatError(this.current().location, [], [], message, "attribute");
+    const error = this.errors[reported];
+    if (error) error.missingAttributedFunction = true;
+    return stat;
   }
 
   reportTypeError(location: Location, types: AstType[], message: string, malformed?: MalformedConstruct): AstTypeError {
@@ -533,10 +542,15 @@ export class LuauParserState {
     return local;
   }
 
-  visibleLocals(): ReadonlyMap<string, AstLocal> {
-    const visible = new Map<string, AstLocal>();
-    for (const [name, local] of this.localMap) if (local) visible.set(name, local);
-    return visible;
+  visibleLocals(): VisibleLocals {
+    const locals = new Map<string, AstLocal>();
+    for (const [name, local] of this.localMap) if (local) locals.set(name, local);
+    return { locals, functionDepth: this.functionStack.length - 1 };
+  }
+
+  beginWithin({ locals, functionDepth }: VisibleLocals): void {
+    for (const [name, local] of locals) this.localMap.set(name, local);
+    while (this.functionStack.length <= functionDepth) this.functionStack.push({ vararg: true, loopDepth: 0 });
   }
 
   bodyScopes(): ScopeListener | undefined {

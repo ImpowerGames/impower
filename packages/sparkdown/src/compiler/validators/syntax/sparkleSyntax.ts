@@ -43,6 +43,7 @@ const ELEMENT_NAME_NODES: ReadonlySet<string> = nodeNameSet([
   "BuiltinComponentName",
   "CustomComponentName",
 ]);
+const SLOT_ELEMENTS: ReadonlySet<string> = new Set(["slot", "fill"]);
 const LUAU_SPARKLE_PROP_ATTRIBUTES: ReadonlySet<string> = nodeNameSet([
   "LuauSparklePropAttribute",
   "LuauSparklePropClosureAttribute",
@@ -205,6 +206,7 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
       const before = elementBeforeOnLine(node);
       if (!before || !hasAncestorNamed(node, LAYOUT_NAMES)) return [];
       const name = before.text();
+      if (SLOT_ELEMENTS.has(name)) return [];
       return [
         validationDiagnostic(
           `\`clear\` here starts a second element named \`clear\`, so \`${name}\` keeps its content after its line\n> Write \`${name} #clear\` to empty \`${name}\` after its line, or put a \`;\` between two elements on one line`,

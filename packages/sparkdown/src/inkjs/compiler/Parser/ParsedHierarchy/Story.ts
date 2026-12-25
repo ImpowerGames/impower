@@ -29,7 +29,7 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
-import { withAmendments } from "./Variable/AmendmentOrder";
+import { inSetupOrder } from "./Variable/SetupOrder";
 import { rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
@@ -39,7 +39,13 @@ import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";
 import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
-import { VariableReference } from "./Variable/VariableReference";
+import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
+import { defines } from "./Variable/definedFields";
+import { ANY_FIELD, fieldKey } from "../../../../program/fieldWrites";
+import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
+import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
+
+const hasUndeclaredMembers = (kind: string): boolean => isFileAssetType(kind) || kind === "style";
 
 const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
   obj instanceof VariableReference && obj.path.length === 1 && obj.name === name;
@@ -353,6 +359,28 @@ export class Story extends FlowBase {
     );
   }
 
+  public ReadsGlobalField(name: string, field: string): boolean {
+    if (name === GLOBALS_TABLE_NAME) return true;
+    if (this.DeclaresDefinition(name, field)) return false;
+    const declaration = this.variableDeclarations.get(name);
+    if (declaration?.isDefineDeclaration || this.builtinGlobalNames.has(name)) {
+      recordRead(fieldKey(name, field));
+      recordRead(fieldKey(name, ANY_FIELD));
+      return !hasUndeclaredMembers(name) && this._writesField(name, field);
+    }
+    return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
+  }
+
+  private DeclaresDefinition(kind: string, name: string): boolean {
+    const joined = `$${kind}_${name}`;
+    return [joined, `$${kind}_${joined}`, `$${joined}_${joined}`].some((key) => {
+      const declaration = this.variableDeclarations.get(key);
+      return !!declaration && defines(declaration, kind, name);
+    });
+  }
+
+  private _writesField: (kind: string, field: string) => boolean = () => false;
+
   private DeclaresFunction(name: string): boolean {
     recordRead(name);
     return !!this._subFlowsByName.get(name)?.isFunction;
@@ -379,16 +407,17 @@ export class Story extends FlowBase {
     if (assignment.isDeclaration) {
       return false;
     }
-    const bound =
-      assignment.boundLocally ??
-      this.IsBoundLocallyAt(assignment.variableName, assignment, (flow) => {
-        const around = asOrNull(ClosestFlowBase(flow), FlowBase) ?? this;
-        return sitesNaming(
-          flow,
-          functionSitesUnder(around).get(flow.identifier?.name ?? "") ?? [],
-        );
-      });
-    return !bound;
+    return !(assignment.boundLocally ?? this.BindsLocally(assignment.variableName, assignment));
+  }
+
+  public BindsLocally(name: string, node: ParsedObject): boolean {
+    return this.IsBoundLocallyAt(name, node, (flow) => {
+      const around = asOrNull(ClosestFlowBase(flow), FlowBase) ?? this;
+      return sitesNaming(
+        flow,
+        functionSitesUnder(around).get(flow.identifier?.name ?? "") ?? [],
+      );
+    });
   }
 
   /** The global `obj` writes: a plain assignment's name where it writes the
@@ -563,8 +592,10 @@ export class Story extends FlowBase {
       struct: StructDefinition,
     ) => RuntimeStructDefinition,
     declaresVariable: (name: string) => boolean,
+    writesField: (kind: string, field: string) => boolean,
   ): RuntimeStructDefinition[] {
     this._declaresVariable = declaresVariable;
+    this._writesField = writesField;
     // Find all constants before main export begins, so that VariableReferences know
     // whether to generate a runtime variable reference or the literal value
     this.constants = new RecordingMap(() => "consts");
@@ -705,10 +736,13 @@ export class Story extends FlowBase {
   }
 
   public DeclaredGlobals(): Iterable<readonly [string, VariableAssignment]> {
-    return withAmendments(
+    return inSetupOrder(
       this.variableDeclarations,
       this.amendments.filter((amendment) => this._declaredAmendments.has(amendment)),
-      (name) => this.variableDeclarations.has(name) || !!this._subFlowsByName.get(name)?.isFunction,
+      {
+        declaresVariable: (name) => this.variableDeclarations.has(name),
+        flowNamed: (name) => this._subFlowsByName.get(name),
+      },
     );
   }
 

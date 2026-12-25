@@ -160,10 +160,10 @@ export function collectSparkleStructureReferences(
 ): RefRange[] | undefined {
   if (state.inStructural && nodeRef.name === "LuauSparkleElement") {
     const references: RefRange[] = [];
-    const { name, words, call } = sparkleElementKeyParts(nodeRef.node);
+    const { name, slotName, words, call } = sparkleElementKeyParts(nodeRef.node);
     if (name && !call) {
       const nameText = read(name.from, name.to).trim();
-      const key = [name, ...words].map((n) => read(n.from, n.to).trim()).join(" ");
+      const key = [name, ...(slotName ? [slotName] : []), ...words].map((n) => read(n.from, n.to).trim()).join(" ");
       const path = [...braceBlockPath(nodeRef.node, read), key].join(".");
       references.push(
         SparkdownAnnotation.mark<Reference>({

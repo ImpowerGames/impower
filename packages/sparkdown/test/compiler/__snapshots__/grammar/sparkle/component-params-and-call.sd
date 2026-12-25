@@ -9,14 +9,14 @@ component card(title) {
   box {
     text "{title}"
     slot
-    slot.footer
+    slot footer
   }
 }
 
 layout sheet {
   card("Inventory") {
     text "10 / 20 slots"
-    fill.footer {
+    fill footer {
       button "Sort" @click=sort_bag
     }
   }

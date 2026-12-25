@@ -1212,6 +1212,56 @@ test("UI foundation collaborators cannot import UIModule, sibling Modules, Game 
   }
 });
 
+const UI_VM_RUNTIME_FILE = "packages/spark-engine/src/game/modules/ui/reactive/VmBindingRuntime.ts";
+
+const TYPE_ONLY_FORMS = (spec) => [
+  `import type { P } from "${spec}";\nexport type Q = P;\n`,
+  `import type * as P from "${spec}";\nexport type Q = P.Vm;\n`,
+  `import { type P } from "${spec}";\nexport type Q = P;\n`,
+  `export type { P } from "${spec}";\n`,
+  `export type * from "${spec}";\n`,
+  `import type P = require("${spec}");\nexport type Q = P;\n`,
+  `export type T = typeof import("${spec}");\n`,
+];
+
+const RUN_TIME_FORMS = (spec) => [
+  ...IMPORT_FORMS(spec).filter((code) => !/^(import|export) type /.test(code)),
+  `import { probe } from "${spec}";\nexport { probe };\n`,
+  `import { type P, probe } from "${spec}";\nexport type Q = P;\nexport { probe };\n`,
+  `import * as probe from "${spec}";\nexport { probe };\n`,
+  `export * as probe from "${spec}";\n`,
+];
+
+test("only VmBindingRuntime.ts imports the story VM's surface at run time under modules/ui/{state,inspect,tree,media,reactive,compose}", async () => {
+  for (const spec of [
+    "@impower/sparkdown/src/vm",
+    "@impower/sparkdown/src/vm/Vm",
+    "../../../../../../sparkdown/src/vm",
+  ]) {
+    assert.equal(RUN_TIME_FORMS(spec).length, 13);
+    for (const file of [...UI_FOUNDATION_PROBES, ...UI_RECORD_FILES]) {
+      for (const code of RUN_TIME_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file}: ${code}: ${messages.join("; ")}`);
+        assert.match(messages[0], /^no-restricted-syntax: .*only reactive\/VmBindingRuntime\.ts imports/);
+      }
+      for (const code of TYPE_ONLY_FORMS(spec)) {
+        assert.deepEqual(await lint(file, code), [], `${file}: ${code}`);
+      }
+    }
+    for (const code of [...RUN_TIME_FORMS(spec), ...TYPE_ONLY_FORMS(spec)]) {
+      assert.deepEqual(await lint(UI_VM_RUNTIME_FILE, code), [], code);
+    }
+  }
+  for (const spec of ["../classes/UIModule", "@impower/sparkdown/src/ts-vm/ProgramStory"]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(UI_VM_RUNTIME_FILE, code);
+      assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    }
+  }
+});
+
 test("UIStateStore.ts and LayoutCatalog.ts cannot import Connection, message classes or Element", async () => {
   for (const file of UI_RECORD_FILES) {
     for (const spec of [
@@ -1247,6 +1297,10 @@ test("UI foundation collaborators stay inside the size limits with no baseline e
 const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/reactive/SparkleDomRenderer.ts",
   "packages/spark-engine/src/game/modules/ui/reactive/PropResolver.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreeReconciler.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreePort.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/ControlFlow.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/reactiveRegions.ts",
   "packages/spark-engine/src/game/modules/ui/media/StyleImageController.ts",
   "packages/spark-engine/src/game/modules/ui/compose/BeatComposer.ts",
   "packages/spark-engine/src/game/modules/ui/compose/BeatMotions.ts",
@@ -1254,7 +1308,7 @@ const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/compose/SettledPictures.ts",
 ];
 
-test("SparkleDomRenderer.ts, PropResolver.ts, StyleImageController.ts, BeatComposer.ts, BeatMotions.ts, PresenceTimeline.ts and SettledPictures.ts cannot import UIModule or the story VM's own modules", async () => {
+test("the files moved out of UIModule.ts cannot import UIModule or the story VM's own modules", async () => {
   for (const file of UI_EXTRACTED_FILES) {
     for (const spec of [
       "../classes/UIModule",
@@ -2139,7 +2193,7 @@ test("compiler/lower refuses SparkdownCompiler, documents, upper stages, morph, 
   assert.deepEqual(
     await lint(
       LOWER_PROBE,
-      'import type { LowerContext } from "./context";\nimport type { CompiledBlock } from "./types";\nimport { AstStatIf } from "../typecheck/luau/Ast";\nimport { Location } from "../typecheck/luau/Location";\nimport { readLuauBlock } from "../typecheck/bridge/readLuauAst";\nimport { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";\nimport { isReadLuau } from "../typecheck/bridge/LuauUnitNodes";\nimport { closureReadingErrors } from "../typecheck/bridge/closureReading";\nimport { luauStatementErrors } from "../typecheck/bridge/luauStatementError";\nimport { syntaxErrorEnd } from "../typecheck/bridge/syntaxErrorRange";\nimport { readDirective } from "../syntax/directives";\nimport { withMessageLines } from "../diagnostics/compilerDiagnostics";\nexport type T = [LowerContext, CompiledBlock];\nexport const probe = [AstStatIf, Location, readLuauBlock, LuauDocumentCache, isReadLuau, closureReadingErrors, luauStatementErrors, syntaxErrorEnd, readDirective, withMessageLines];\n',
+      'import type { LowerContext } from "./context";\nimport type { CompiledBlock } from "./types";\nimport { AstStatIf } from "../typecheck/luau/Ast";\nimport { Location } from "../typecheck/luau/Location";\nimport { readLuauBlock } from "../typecheck/bridge/readLuauAst";\nimport { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";\nimport { readAlternatorScopes } from "../typecheck/bridge/alternatorArms";\nimport { isReadLuau } from "../typecheck/bridge/LuauUnitNodes";\nimport { closureReadingErrors } from "../typecheck/bridge/closureReading";\nimport { luauStatementErrors } from "../typecheck/bridge/luauStatementError";\nimport { syntaxErrorEnd } from "../typecheck/bridge/syntaxErrorRange";\nimport { readDirective } from "../syntax/directives";\nimport { withMessageLines } from "../diagnostics/compilerDiagnostics";\nexport type T = [LowerContext, CompiledBlock];\nexport const probe = [AstStatIf, Location, readLuauBlock, LuauDocumentCache, isReadLuau, closureReadingErrors, luauStatementErrors, syntaxErrorEnd, readDirective, withMessageLines];\n',
     ),
     [],
   );

@@ -4,7 +4,7 @@ import type { SparkdownCompiler } from "../compiler/SparkdownCompiler";
 import type { SparkProgram } from "../compiler/types/programTypes";
 import type { TypeCheckRequest } from "../compiler/validators/opaque/typeCheck";
 import { ProgramTypeChecks, type ProgramTypeChecksOptions } from "../typecheck/ProgramTypeChecks";
-import { CheckedTypesMessage, TypeAtMessage } from "../typecheck/typecheckMessages";
+import { CheckedTypesMessage, CompletionsAtMessage, TypeAtMessage } from "../typecheck/typecheckMessages";
 
 export interface TypeAnalysisOptions extends ProgramTypeChecksOptions {
   backend: AnalysisBackend;
@@ -21,7 +21,8 @@ export function installTypeChecks(
   compiler: SparkdownCompiler,
   { backend, ...options }: TypeAnalysisOptions,
 ): InstalledTypeChecks {
-  const checks = new ProgramTypeChecks(backend, options);
+  let received = 0;
+  const checks = new ProgramTypeChecks(backend, { ...options, receivedMessages: () => received });
   let begun = 0;
 
   const run = async (request: TypeCheckRequest, typeCheck: number) => {
@@ -32,8 +33,11 @@ export function installTypeChecks(
   };
 
   connection.addEventListener("message", ({ data: message }: MessageEvent) => {
+    received++;
     if (TypeAtMessage.isRequest(message)) {
       connection.sendResponse(message, () => checks.typeAt(message.params));
+    } else if (CompletionsAtMessage.isRequest(message)) {
+      connection.sendResponse(message, () => checks.completionsAt(message.params));
     }
   });
 

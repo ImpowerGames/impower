@@ -66,6 +66,34 @@ LuauTiledBody:
   assert.deepEqual(findings(source), ["17: LuauBody is closer-bounded"]);
 });
 
+test("a variant with an end of its own is read with its original's patterns", () => {
+  const source = grammar({
+    repository: `${CATCH_ALL}
+LuauTable:
+  begin: "[{]"
+  patterns:
+    - { include: "#LuauUnreadName" }
+    - { include: "#LuauUnreadToken" }
+  end: "[}]"
+LuauTiledTable:
+  variantOf: LuauTable
+  begin: "[{](?=x)"
+  end: ([}])|$
+LuauUntiledTable:
+  variantOf: LuauTable
+  begin: "[{](?=y)"
+  end: ([}])|$
+  replace:
+    LuauUnreadToken: LuauUnreadName
+LuauValues:
+  begin: "[+]"
+  patterns:
+    - { include: "#LuauTiledTable" }
+  end: $`,
+  });
+  assert.deepEqual(findings(source), ["24: LuauUntiledTable is closer-bounded"]);
+});
+
 test("an end that consumes ordinary tokens as well as a closer is not closer-bounded", () => {
   const source = grammar({
     repository: `${CATCH_ALL}

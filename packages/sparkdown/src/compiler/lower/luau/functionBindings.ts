@@ -13,20 +13,16 @@ import {
   AstStatLocalFunction,
   AstStatRepeat,
   AstStatSparkdownExplicit,
-  AstTypeGroup,
-  AstTypeOptional,
-  AstTypeReference,
-  AstTypeUnion,
   visitAst,
   type AstNode,
   type AstStat,
-  type AstType,
 } from "../../typecheck/luau/Ast";
 import { ERROR_NAME, readLuauParameters } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
-import { alternatorScopesOf } from "../display/alternators";
+import { isAlternatorAst, readAlternatorScopes } from "../../typecheck/bridge/alternatorArms";
 import { documentText, offsetAt } from "./luauAst";
+import { NilAdmission } from "./nilAdmission";
 
 const UNNAMED_BINDING = "_";
 
@@ -36,23 +32,6 @@ export function bindingName(name: string): string {
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;
-}
-
-const NIL_ADMITTING_TYPES: ReadonlySet<string> = new Set([
-  "nil",
-  "any",
-  "unknown",
-]);
-
-export function admitsNil(type: AstType | undefined): boolean {
-  if (type instanceof AstTypeGroup) return admitsNil(type.type);
-  if (type instanceof AstTypeUnion) return type.types.some(admitsNil);
-  if (type instanceof AstTypeOptional) return true;
-  return (
-    type instanceof AstTypeReference &&
-    type.prefix === undefined &&
-    NIL_ADMITTING_TYPES.has(type.name)
-  );
 }
 
 export function lowerArguments(
@@ -69,10 +48,11 @@ export function lowerArguments(
       (param) => [offsetAt(param.location.begin, ctx), param.annotation],
     ),
   );
+  const nil = new NilAdmission(ctx, paramsNode.from);
   for (const node of getDescendents("LuauFunctionParameter", paramsNode)) {
     const name = ctx.read(node.from, node.to);
     const arg = new Argument(new Identifier(name), false, false);
-    arg.admitsNil = admitsNil(annotations.get(node.from));
+    arg.admitsNil = nil.admitsNil(annotations.get(node.from));
     args.push(arg);
   }
   if (getDescendent("LuauVariadicParameter", paramsNode)) {
@@ -146,9 +126,8 @@ export function functionBindings(
       visit: (node) => {
         if (node === stat) return true;
         if (node instanceof AstExprFunction) return false;
-        const scopes = alternatorScopesOf(node, ctx);
-        if (scopes) {
-          for (const scope of scopes) {
+        if (isAlternatorAst(node)) {
+          for (const scope of readAlternatorScopes(node, documentText(ctx), ctx.luauCache)) {
             for (const part of scope.parts) {
               if (part instanceof AstStatBlock) walkBlock(part, scope);
               else nested(part);

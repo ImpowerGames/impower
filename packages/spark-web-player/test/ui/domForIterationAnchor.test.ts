@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+import { anchorFor, firstLiveOfGroup } from "@impower/spark-engine/src/game/modules/ui/reactive/reactiveRegions";
 import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 const SOURCE = `store rows = { "1", "2" }
@@ -25,7 +26,7 @@ function regionsOf(h: any, index: number) {
   const cond = iteration?.content
     ?.map((it: any) => it.region)
     .find((r: any) => r?.kind === "cond");
-  return { forRegion, iteration, cond, ui };
+  return { forRegion, iteration, cond };
 }
 
 describe("anchorFor escaping a for-iteration", () => {
@@ -34,12 +35,12 @@ describe("anchorFor escaping a for-iteration", () => {
     await h.ready;
     await flushMicrotasks(20);
 
-    const { forRegion, cond, ui } = regionsOf(h, 0);
+    const { forRegion, cond } = regionsOf(h, 0);
     expect(forRegion?.iterations?.length).toBe(2);
     expect(cond?.kind).toBe("cond");
 
-    const anchor = ui.anchorFor(cond);
-    const nextIterationFirst = ui.firstLiveOfGroup(
+    const anchor = anchorFor(cond);
+    const nextIterationFirst = firstLiveOfGroup(
       forRegion.iterations[1].content,
     );
     expect(nextIterationFirst).toBeTruthy();
@@ -51,9 +52,9 @@ describe("anchorFor escaping a for-iteration", () => {
     await h.ready;
     await flushMicrotasks(20);
 
-    const { cond, ui } = regionsOf(h, 1);
+    const { cond } = regionsOf(h, 1);
     expect(cond?.kind).toBe("cond");
-    expect(ui.anchorFor(cond)).toBe(null);
+    expect(anchorFor(cond)).toBe(null);
   });
 
   test("a revealed row renders inside its own iteration", async () => {

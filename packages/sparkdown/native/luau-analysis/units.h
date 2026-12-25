@@ -2,6 +2,7 @@
 #include "definition-types.h"
 #include "global-reads.h"
 #include "sparkdown-types.h"
+#include "unit-ast.h"
 #include "unit-exports.h"
 #include <functional>
 #include <optional>
@@ -11,8 +12,14 @@ namespace SparkdownAnalysis {
 
 bool namesUnfinishedType(const std::string& text);
 
+struct UnitCounts {
+    std::size_t checked = 0;
+    std::size_t skipped = 0;
+};
+
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
+    DefinitionReading reading;
     Luau::Mode mode = Luau::Mode::Nonstrict;
     std::string prelude;
     bool onlyDefinitions = false;
@@ -25,20 +32,23 @@ struct Unit {
     std::shared_ptr<UnitExports> exports;
     Luau::ModulePtr exported;
     bool stale = true;
+    std::optional<std::string> failure;
+
+    void forgetCheck();
 };
 
 class Units {
 public:
     using Report = std::function<void(const std::string&, const Unit&)>;
 
-    void setSource(const std::string& name, std::shared_ptr<Luau::SourceModule> source);
+    void setSource(const std::string& name, UnitAst ast);
     void setContext(const std::string& name, Luau::Mode mode, const std::string& prelude, bool onlyDefinitions);
     void remove(const std::string& name) { units.erase(name); }
     void setProgramNames(std::set<std::string> names);
     void setDefinitionShape(const std::string& type, const std::string& shape);
     void forgetChecks();
 
-    std::size_t check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
+    UnitCounts check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
     const Unit& checked(const std::string& name) const;
     std::size_t size() const { return units.size(); }
 

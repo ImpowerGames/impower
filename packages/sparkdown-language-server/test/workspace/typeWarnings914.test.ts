@@ -1,3 +1,4 @@
+import { withinLimit } from "@impower/sparkdown/src/typecheck/withinLimit";
 import { HeldAnalysis } from "@impower/sparkdown/test/typecheck/heldAnalysis";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
@@ -107,6 +108,22 @@ describe("type warnings that follow a compile (I-914)", () => {
     await vi.waitFor(() => expect(workspace.warnings()).toEqual([`4: ${MISMATCH}`, `6: ${MISMATCH}`]), WAIT);
   }, LIMIT);
 
+  it("shows a definition's wrong value in every mode but `nocheck`, and follows its edits (I-411)", async () => {
+    const source = (mode: string) => ["---", `typecheck: ${mode}`, "---", "define hero {", '  hp: number = "x"', "}", "scene start", "  Hello.", "end", ""].join("\n");
+    const workspace = await open({ [MAIN]: source("nonstrict") });
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`4: ${MISMATCH}`]), WAIT);
+    await type(workspace, 2, 3, "\n");
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+    await type(workspace, 3, 5, "1", MAIN, [15, 18]);
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([]), WAIT);
+    await type(workspace, 4, 5, '"y"', MAIN, [15, 16]);
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+    await type(workspace, 5, 1, "nocheck", MAIN, [11, 20]);
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([]), WAIT);
+    await type(workspace, 6, 1, "strict", MAIN, [11, 18]);
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+  }, LIMIT);
+
   it("ignores the answer to a program that a newer one replaced", async () => {
     const workspace = await open({ [MAIN]: TEXT });
     held.hold("check-units");
@@ -190,5 +207,48 @@ describe("type warnings that follow a compile (I-914)", () => {
     expect(await quietly(() => workspace.typeAt(MAIN, { line: 4, character: 8 }))).toMatchObject({ status: "ok", type: "number" });
     await type(workspace, 2, 4, '"a"', MAIN, [12, 13]);
     expect(await quietly(() => workspace.typeAt(MAIN, { line: 4, character: 8 }))).toMatchObject({ status: "ok", type: "string" });
+  }, LIMIT);
+});
+
+describe("the checker's completions through the workspace (I-4050)", () => {
+  const PLACE = { line: 5, character: 10 };
+  const offered = async (workspace: TypedWorkspace) => {
+    const answer = await quietly(() => workspace.completionsAt(MAIN, PLACE));
+    return answer.status === "ok" ? answer.entries.map(({ name }) => name) : answer.status;
+  };
+
+  it("answers for the edited text, and says that it is outdated while that text is checked", async () => {
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["size"]), WAIT);
+    held.hold("check-units");
+    await type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    await compiled(workspace, 2);
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(2), WAIT);
+    expect(await offered(workspace)).toBe("outdated");
+    held.release();
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
+  }, LIMIT);
+
+  it("says that it is outdated while the edited text waits for its compile", async () => {
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["size"]), WAIT);
+    workspace.page.hold();
+    const edited = type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    const answer = offered(workspace);
+    try {
+      expect((await withinLimit(answer, 20_000)) ?? "no answer while the compile was held").toBe("outdated");
+      expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(1);
+    } finally {
+      workspace.page.release();
+    }
+    await edited;
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
+  }, LIMIT);
+
+  it("has no answer for a document that the workspace does not hold", async () => {
+    const workspace = await open({ [MAIN]: TEXT });
+    await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
+    expect(await quietly(() => workspace.completionsAt("file:///project/gone.sd", PLACE))).toEqual({ status: "outdated" });
+    expect(await quietly(() => workspace.typeAt("file:///project/gone.sd", PLACE))).toEqual({ status: "outdated" });
   }, LIMIT);
 });

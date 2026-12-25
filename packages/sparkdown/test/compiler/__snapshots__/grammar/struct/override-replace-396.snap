@@ -499,8 +499,10 @@ sparkdown [0..1436]
  │   │       │   ├─ Whitespace [326..328]: "  "
  │   │       │   ├─ LuauSparkleElement [328..332]
  │   │       │   │   ├─ LuauSparkleElement_begin [328..332]
- │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [328..332]
- │   │       │   │   │       └─ LuauSparkleElementName [328..332]: "slot"
+ │   │       │   │   │   ├─ LuauSparkleElement_begin_c1 [328..332]
+ │   │       │   │   │   │   └─ LuauSparkleEntryElementName [328..332]: "slot"
+ │   │       │   │   │   ├─ LuauSparkleElement_begin_c2 332
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c3 332
  │   │       │   │   └─ LuauSparkleElement_end 332
  │   │       │   └─ Newline [332..333]: "\n"
  │   │       └─ LuauSparkleBraceBody_end [333..334]
