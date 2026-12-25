@@ -162,11 +162,10 @@ function stringCallField<N extends SyntaxNodeLike>(
 }
 
 function colonField<N extends SyntaxNodeLike>(start: N, text: FieldText): UnassignedField<N> | null {
-  const [owner, method] = pathParts(start);
-  if (owner?.name !== "LuauVariable" || !method) return null;
-  const key = getDescendent("LuauVariableName", owner);
+  const [key, method] = pathParts(start);
+  if (key?.name !== "LuauVariable" || !method) return null;
   const colon = getDescendent("LuauAccessorOperator", method);
-  if (!key || !colon || text.read(colon.from, colon.to) !== ":") return null;
+  if (!colon || text.read(colon.from, colon.to) !== ":") return null;
   return {
     keyFrom: key.from,
     key,

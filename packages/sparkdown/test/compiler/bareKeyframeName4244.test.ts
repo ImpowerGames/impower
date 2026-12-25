@@ -101,6 +101,11 @@ describe("other names alone in a keyframe of an animation (I-4244)", () => {
     expect(context["animation"]?.["mine"]?.["keyframes"]).toMatchObject([{ color: "red" }, { opacity: 1 }]);
   });
 
+  test.each(["opacity", "table", "string"])("`%s` with a `:` and a name after it is told that the `:` is an `=`", (name) => {
+    const { reports } = compile(inFrom(`${name}: red`, "scale = 2"));
+    expect(reports.filter(([, , message]) => message !== undeclared(name))).toEqual([[3, ":", "Expected '=' when parsing field, got ':'"]]);
+  });
+
   test("a name below a line that is a value is still a property", () => {
     expect(compile(inFrom('"red"', "opacity")).reports).toContainEqual([4, "opacity", missing("opacity")]);
   });
