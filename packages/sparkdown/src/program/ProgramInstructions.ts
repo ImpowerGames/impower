@@ -136,6 +136,7 @@ export const CALL_TUNNEL = 1;
 export const JUMP_ARGUMENTS = 2;
 
 export const COUNT_TURNS = 1;
+export const COUNT_VISITED = 2;
 
 export const CHOICE_CONDITION = 1;
 export const CHOICE_START = 2;
