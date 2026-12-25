@@ -1539,7 +1539,9 @@ export class MorphPlayback {
     if (this.session === session) return;
     this.session = session;
     this.speech = undefined;
-    this.restartAll();
+    for (const occurrence of this.occurrences.values()) {
+      if (occurrence.timing.trigger !== "change") this.restart(occurrence);
+    }
     this.render();
   }
 

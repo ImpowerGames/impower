@@ -176,6 +176,30 @@ describe("a change morph's play starts at the first frame it paints (#3105)", ()
     expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
   });
 
+  test("a finished change stays on its last pose when a new session starts, as when the player plays the game again (#3800)", async () => {
+    const { h, playback, edge, ready } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+    playback.setSession("play again");
+    expect(edge()).toBe(100);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([100, 100, 100, 100]);
+  });
+
+  test("a change drawn while the player holds a line's motions starts in the frame that lets them go (#3800)", async () => {
+    const { h, playback, edge, ready } = await changed();
+    playback.attachClock(h);
+    await h.display(h.nextBeat()!, false);
+    await flushMicrotasks(10);
+    await until(ready, "the change morph's view");
+    playback.gate();
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 40, 40, 40]);
+    playback.open(false);
+    expect(samples(() => playback.advance(FRAME), edge)).toEqual([40, 70, 100, 100]);
+  });
+
   test("a change drawn behind a hidden beat starts at the first frame after the beat is shown", async () => {
     const { h, playback, edge, ready, portrait } = await changed();
     playback.attachClock(h);
