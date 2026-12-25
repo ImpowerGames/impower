@@ -1,10 +1,10 @@
 import type { SyntaxNode } from "@lezer/common";
-import { holdsMenuOption } from "../../syntax/alternators";
+import { keepsItsOptions } from "../../syntax/alternators";
 import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LUAU_STATEMENTS } from "./LuauUnitNodes";
 import { findAll, findDescendant, type LineIndex } from "./luauLexUtils";
-import { isAlternator, readArmScopes, readStatementScopes, type KnownRun, type PartWithOptions, type ScopeEntry, type SettledRun } from "./statementScopes";
+import { isAlternator, readArmScopes, readStatementScopes, type ArmFindings, type KnownRun, type PartWithOptions, type ScopeEntry, type SettledRun } from "./statementScopes";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 export interface ParameterName {
@@ -110,7 +110,6 @@ class PartReader {
     const kept = before && this.kept(node, before);
     if (kept) return kept;
     const span: PartSpan = { node: node.name, length: node.to - node.from };
-    if (holdsMenuOption(node)) span.holdsOptions = true;
     if (isExplicitRuleName(node.name, "LuauUntilCondition")) return { ...span, kind: "condition" };
     const opening = before && this.openingPart(node, before);
     const placed: PlacedPart[] = [];
@@ -118,12 +117,15 @@ class PartReader {
     const within = new Map(placed.map(({ at, part }) => [at, part]));
     const partOf = (child: SyntaxNodeLike) => this.part(child, within);
     if (isAlternator(node)) {
-      const labels: number[] = [];
-      const entries = readArmScopes(node, node.from, this.text, partOf, labels);
-      return { ...span, kind: "statement", entries, settled: [], labels };
+      const found: ArmFindings = { labels: [], hasOption: false };
+      const entries = readArmScopes(node, node.from, this.text, partOf, found);
+      if (found.hasOption) span.holdsOptions = true;
+      return { ...span, kind: "statement", entries, settled: [], labels: found.labels };
     }
     const known = opening ? this.knownRuns(opening.settled, node.from, within) : [];
-    return { ...span, kind: "statement", ...readStatementScopes(node, this.text, this.index, partOf, known) };
+    const { entries, settled, labels, hasOption } = readStatementScopes(node, this.text, this.index, partOf, known);
+    if (hasOption && !keepsItsOptions(node)) span.holdsOptions = true;
+    return { ...span, kind: "statement", entries, settled, labels };
   }
 
   protected kept(node: SyntaxNodeLike, before: PartsAt): Part | undefined {

@@ -157,8 +157,11 @@ const BRANCHES: ReadonlySet<string> = new Set([
   "LuauSparkdownElseBlock",
 ]);
 
+export const keepsItsOptions = (node: SyntaxNodeLike): boolean =>
+  node.name === CHOOSE_BLOCK || node.name === FUNCTION;
+
 export const holdsMenuOption = (node: SyntaxNodeLike): boolean => {
-  if (node.name === CHOOSE_BLOCK || node.name === FUNCTION) {
+  if (keepsItsOptions(node)) {
     return false;
   }
   for (let child = node.firstChild; child; child = child.nextSibling) {

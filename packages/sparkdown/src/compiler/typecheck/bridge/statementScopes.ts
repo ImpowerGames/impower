@@ -62,10 +62,14 @@ export interface KnownRun<P> extends SettledRun {
   statements: readonly (Span & { part: P })[];
 }
 
-export interface StatementScopes<P> {
+export interface ArmFindings {
+  labels: number[];
+  hasOption: boolean;
+}
+
+export interface StatementScopes<P> extends ArmFindings {
   entries: ScopeEntry<P>[];
   settled: SettledRun[];
-  labels: number[];
 }
 
 interface OpenRun extends SettledRun {
@@ -119,6 +123,7 @@ class StatementTokenizer<P> extends LuauTokenizer {
   readonly alternators: SyntaxNodeLike[] = [];
   readonly labels: number[] = [];
   declares = false;
+  hasOption = false;
   protected started = false;
   protected functionDepth = 0;
 
@@ -207,6 +212,7 @@ class StatementTokenizer<P> extends LuauTokenizer {
       this.started = true;
       super.read(node);
     } else if (unread && isChoice) {
+      this.hasOption = true;
       this.push("choice", node.from, node.to, node);
     } else if (unread && this.functionDepth === 0 && STORY_ALTERNATORS.has(node.name)) {
       this.pushStatement(this.settle(node), node.from, node.to, node);
@@ -252,6 +258,7 @@ interface OpenScope<P> {
 
 class ScopeRecorder<P extends PartWithOptions> implements ScopeListener {
   readonly entries: ScopeEntry<P>[] = [];
+  hasOption = false;
   protected readonly open: OpenScope<P>[] = [];
 
   constructor(
@@ -301,7 +308,10 @@ class ScopeRecorder<P extends PartWithOptions> implements ScopeListener {
   held(token: Token): void {
     if (token.kind === "statement") {
       const part = this.partOf(token);
-      if (part.holdsOptions) this.openBody(token, false);
+      if (part.holdsOptions) {
+        this.hasOption = true;
+        this.openBody(token, false);
+      }
       this.add({ kind: "statement", at: this.placeOf(token), part });
       return;
     }
@@ -344,19 +354,23 @@ class ScopeRecorder<P extends PartWithOptions> implements ScopeListener {
   }
 }
 
-export function readArmScopes<P>(
+export function readArmScopes<P extends PartWithOptions>(
   alternator: SyntaxNodeLike,
   from: number,
   text: string,
   partOf: (node: SyntaxNodeLike) => P,
-  labels: number[],
+  found: ArmFindings,
 ): ScopeEntry<P>[] {
   const entries: ScopeEntry<P>[] = [];
   const readWithin = (node: SyntaxNodeLike): void => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (holdsLabel(child)) labels.push(child.from - from);
-      if (isOwnStatement(child, text)) entries.push({ kind: "statement", at: child.from - from, part: partOf(child) });
-      else if (isAlternator(child)) entries.push(...readArmScopes(child, from, text, partOf, labels));
+      if (holdsLabel(child)) found.labels.push(child.from - from);
+      if (isExplicitRuleName(child.name, "Choice")) found.hasOption = true;
+      if (isOwnStatement(child, text)) {
+        const part = partOf(child);
+        if (part.holdsOptions) found.hasOption = true;
+        entries.push({ kind: "statement", at: child.from - from, part });
+      } else if (isAlternator(child)) entries.push(...readArmScopes(child, from, text, partOf, found));
       else if (isDialogue(child) || isFunctionValue(child)) continue;
       else readWithin(child);
     }
@@ -376,8 +390,11 @@ export function readStatementScopes<P extends PartWithOptions>(
   const tokenizer = new StatementTokenizer(text, index, statement, known);
   tokenizer.read(statement);
   const { tokens } = tokenizer;
-  const labels = tokenizer.labels.map((at) => at - statement.from);
-  const arms = tokenizer.alternators.flatMap((node) => readArmScopes(node, statement.from, text, partOf, labels));
+  const found: ArmFindings = {
+    labels: tokenizer.labels.map((at) => at - statement.from),
+    hasOption: tokenizer.hasOption,
+  };
+  const arms = tokenizer.alternators.flatMap((node) => readArmScopes(node, statement.from, text, partOf, found));
   const within = (span: Span): Span => ({ from: span.from - statement.from, to: span.to - statement.from });
   const settled = tokenizer.runs
     .filter(({ from, last }) => last > from)
@@ -387,7 +404,7 @@ export function readStatementScopes<P extends PartWithOptions>(
       statements: statements.map(within),
       labels: labels.map(within),
     }));
-  if (!tokenizer.declares) return { entries: arms, settled, labels };
+  if (!tokenizer.declares) return { entries: arms, settled, ...found };
   const start = tokens[0]!.location.begin;
   const parser = new LuauParserState([...tokens], { text, index }, new Location(start, start));
   const recorder = new ScopeRecorder(statement, index, (token) => tokenizer.knownParts.get(token.from) ?? partOf(token.node!));
@@ -401,5 +418,5 @@ export function readStatementScopes<P extends PartWithOptions>(
   const last = recorder.entries[recorder.entries.length - 1];
   const lastToken = tokens.findLast(({ kind }) => kind !== "break");
   if (last?.kind === "block" && lastToken?.kind === "keyword" && lastToken.text === "until") last.awaitsCondition = true;
-  return { entries: [...arms, ...recorder.entries], settled, labels };
+  return { entries: [...arms, ...recorder.entries], settled, labels: found.labels, hasOption: found.hasOption || recorder.hasOption };
 }
