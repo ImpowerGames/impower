@@ -97,11 +97,6 @@ describe("an instance above a variable a function sets starts from the override 
       `${HELD}store rate = same(5)\n`,
     ],
     [
-      "the function counts in a variable",
-      "function count_up()\n  calls = calls + 1\n  return calls + 4\nend\n",
-      `${HELD}store calls = 0\nstore rate = count_up()\n`,
-    ],
-    [
       "the function formats text",
       "function five()\n  local text = `is {2 + 3}`\n  return tonumber(string.sub(text, 4))\nend\n",
       `${HELD}store rate = five()\n`,
@@ -136,19 +131,19 @@ ${SCENE}`,
 describe("a variable a function changes is read as it stands at the reader's place in the script", () => {
   const COUNT = "function bump()\n  total = total + 1\n  return total\nend\n";
 
-  test.each([["", 1], [UNRELATED, 1]])("by a definition below the call, beside %j", (beside, expected) => {
+  test("by a definition below the call", () => {
     const { program, value } = started({
-      [MAIN_URI]: `${COUNT}store total = 0\nstore a = bump()\ndefine tool {\n  n = total\n}\n${beside}${SCENE}`,
+      [MAIN_URI]: `${COUNT}store total = 0\nstore cost = ware.price + 1\nstore a = bump()\n${WARE}define tool {\n  n = total\n}\n${SCENE}`,
     });
     expect(messagesOf(program)).toEqual([[], []]);
-    expect(value("tool").n).toBe(expected);
+    expect([value("cost"), value("tool").n]).toEqual([2, 1]);
   });
 
-  test("by a variable above the call", () => {
+  test("by an override above the call", () => {
     const { value } = started({
-      [MAIN_URI]: `${COUNT}store total = 0\nstore before = total + 0\nstore a = bump()\ndefine tool {\n  n = total\n}\n${UNRELATED}${SCENE}`,
+      [MAIN_URI]: `${COUNT}${WARE}store total = 7\n${HELD}override ware {\n  price = total\n}\nstore a = bump()\n${SCENE}`,
     });
-    expect([value("before"), value("tool").n]).toEqual([0, 1]);
+    expect([value("held").price, value("ware").price, value("a")]).toEqual([7, 7, 8]);
   });
 
   test("by a function below the call that sets what an override reads", () => {
@@ -176,7 +171,15 @@ ${PRICED}${SCENE}`,
 
 describe("a function whose reads cannot be named keeps its place after everything above it", () => {
   test.each([
+    ["it counts in a variable", "function count_up()\n  calls = calls + 1\n  return calls + 4\nend\n", "store calls = 0\n", "count_up()"],
     ["it changes a table it is given", "function fill(t)\n  t.n = 5\n  return t.n\nend\n", "store list = {}\n", "fill(list)"],
+    ["it moves values into a table it is given", "function fill(t)\n  table.move({ 5 }, 1, 1, 1, t)\n  return t[1]\nend\n", "store list = {}\n", "fill(list)"],
+    [
+      "it reads the table of globals, beside a local of that name in a closed block",
+      "function find(name)\n  if name == nil then\n    local _G = 0\n  end\n  return _G[name].price + 4\nend\n",
+      "",
+      'find("held")',
+    ],
     ["it reads the table of globals", "function find(name)\n  return _G[name].price + 4\nend\n", "", 'find("held")'],
     ["it inserts through a value of the library's function", "function fill(t)\n  local add = table.insert\n  add(t, 5)\n  return t[1]\nend\n", "store list = {}\n", "fill(list)"],
   ])("%s", (_name, functions, stores, call) => {
@@ -185,6 +188,61 @@ describe("a function whose reads cannot be named keeps its place after everythin
     });
     expect(errorsOf(program)).toEqual([]);
     expect([value("held").price, value("rate"), value("ware").price]).toEqual([1, 5, 5]);
+  });
+});
+
+describe("what runs above a variable a function sets has run before it", () => {
+  const valuesOf = (text: string, names: readonly string[]) => {
+    const { program, value } = started({ [MAIN_URI]: text + SCENE });
+    expect(errorsOf(program)).toEqual([]);
+    return names.map((name) => value(name));
+  };
+
+  test("a call that fills a table the function reads", () => {
+    const text = `function fill(t)
+  t.n = 5
+  return t.n
+end
+function read()
+  return list.n
+end
+${WARE}store list = { n = 1 }
+store filled = fill(list)
+${HELD}store rate = read()
+${PRICED}`;
+    expect(valuesOf(text, ["rate", "ware", "held"]).map((value) => value.price ?? value)).toEqual([5, 5, 5]);
+  });
+
+  test("calls that seed and draw random numbers", () => {
+    const text = `function seed()
+  math.randomseed(42)
+  return 1
+end
+function roll()
+  return math.random(1, 1000000)
+end
+${WARE}store seeded = seed()
+store first = roll()
+store rate = roll()
+`;
+    expect(valuesOf(text + PRICED, ["first", "rate"])).toEqual(valuesOf(text, ["first", "rate"]));
+  });
+
+  test("a variable that reads what a definition's own function changes", () => {
+    const text = `function bump()
+  total = total + 1
+  return total
+end
+store total = 0
+store before = total + 0
+define tool {
+  n = bump()
+}
+`;
+    for (const beside of ["", UNRELATED]) {
+      const { value } = started({ [MAIN_URI]: text + beside + SCENE });
+      expect([value("before"), value("tool").n]).toEqual([0, 1]);
+    }
   });
 });
 
@@ -238,6 +296,29 @@ ${SCENE}`,
     expect(errorsOf(program)).toEqual([[0, expect.stringContaining(RAISES)]]);
     expect(value("held")).toBeNull();
   });
+});
+
+test("variables and overrides that need each other through a function keep the function after everything above it", () => {
+  const { value } = started({
+    [MAIN_URI]: `function read()
+  return crate.price + 1
+end
+${WARE}define crate {
+  store price = 6
+}
+override crate {
+  price = cost
+}
+override ware {
+  price = rate
+}
+store box = new crate()
+store cost = ware.price + 1
+store rate = read()
+${HELD}${SCENE}`,
+  });
+  expect(["ware", "crate", "held", "box"].map((name) => value(name).price)).toEqual([3, 2, 3, 2]);
+  expect([value("cost"), value("rate")]).toEqual([2, 3]);
 });
 
 type Edit = readonly [uri: string, before: string, after: string, held: number];

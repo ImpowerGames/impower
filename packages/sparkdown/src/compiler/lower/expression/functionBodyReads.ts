@@ -66,12 +66,10 @@ const NAMED_NODES = [
   AstExprTypeAssertion,
   AstExprUnary,
   AstExprVarargs,
-  AstStatBlock,
   AstStatBreak,
   AstStatContinue,
   AstStatExpr,
   AstStatIf,
-  AstStatRepeat,
   AstStatReturn,
   AstStatSparkdownExplicit,
   AstStatTypeAlias,
@@ -93,17 +91,23 @@ const STRINGS: ReadonlySet<string> = nodeNameSet([
   "LuauInterpolatedStringExpression",
 ]);
 
-const CHANGES_FIRST_ARGUMENT: ReadonlySet<string> = new Set([
-  "setmetatable",
-  "rawset",
-  "table.insert",
-  "table.remove",
-  "table.sort",
-  "table.clear",
-  "table.freeze",
+const FIRST_ARGUMENT = 0;
+const LAST_ARGUMENT_OF_MOVE = 4;
+
+const CHANGED_ARGUMENT: ReadonlyMap<string, number> = new Map([
+  ["setmetatable", FIRST_ARGUMENT],
+  ["rawset", FIRST_ARGUMENT],
+  ["table.insert", FIRST_ARGUMENT],
+  ["table.remove", FIRST_ARGUMENT],
+  ["table.sort", FIRST_ARGUMENT],
+  ["table.clear", FIRST_ARGUMENT],
+  ["table.freeze", FIRST_ARGUMENT],
+  ["table.move", LAST_ARGUMENT_OF_MOVE],
 ]);
 
-const CHANGES_RECEIVER: ReadonlySet<string> = new Set(["insert", "remove", "sort", "clear", "freeze"]);
+const CHANGES_RECEIVER: ReadonlySet<string> = new Set(["insert", "remove", "sort", "clear", "freeze", "move"]);
+
+const DRAWS_RANDOM_NUMBER = "random";
 
 function holdsStorySyntax(node: SyntaxNode): boolean {
   let found = false;
@@ -126,9 +130,8 @@ function calledName(func: AstExpr): string | null {
 
 class BodyReader {
   private readonly _references: Reference[] = [];
-  private readonly _writes = new Set<string>();
   private readonly _functionOf = new Map<AstLocal, AstExprFunction | null>();
-  private readonly _localNames: Set<string>;
+  private _localsInScope: ReadonlySet<string>;
   private readonly _ownTables = new Set<AstLocal>();
   private readonly _reassigned = new Set<AstLocal>();
   private _function: AstExprFunction | null = null;
@@ -136,19 +139,26 @@ class BodyReader {
   private _namesAll = true;
 
   constructor(private readonly _parameters: ReadonlySet<string>) {
-    this._localNames = new Set(_parameters);
+    this._localsInScope = _parameters;
   }
 
   read(parameters: readonly AstLocal[], body: AstStatBlock): FunctionReads {
     for (const parameter of parameters) this.declare(parameter);
     this.noteReassigned(body);
     this.visit(body);
-    return { references: this._references, writes: this._writes, namesAll: this._namesAll };
+    return { references: this._references, namesAll: this._namesAll };
   }
 
   private declare(local: AstLocal): void {
     this._functionOf.set(local, this._function);
-    this._localNames.add(local.name);
+    this._localsInScope = new Set([...this._localsInScope, local.name]);
+  }
+
+  private inScope(read: () => void): false {
+    const around = this._localsInScope;
+    read();
+    this._localsInScope = around;
+    return false;
   }
 
   private noteReassigned(body: AstStatBlock): void {
@@ -170,17 +180,19 @@ class BodyReader {
 
   private enter(node: AstNode): boolean {
     if (node instanceof AstType || node instanceof AstTypePack) return false;
-    if (node instanceof AstExpr) this._namesAll &&= node === this._callee || !CHANGES_FIRST_ARGUMENT.has(calledName(node) ?? "");
+    if (node instanceof AstExpr) this._namesAll &&= node === this._callee || !CHANGED_ARGUMENT.has(calledName(node) ?? "");
     if (node instanceof AstExprGlobal) this.refer(node.name);
     else if (node instanceof AstExprLocal) this._namesAll &&= this._functionOf.has(node.local);
     else if (node instanceof AstExprIndexName) return this.enterMember(node);
-    else if (node instanceof AstExprSparkdownNew) this.refer(node.kindName || node.className, node.kindName ? node.className : null);
+    else if (node instanceof AstExprSparkdownNew) this.referToMade(node);
     else if (node instanceof AstExprCall) this.enterCall(node);
     else if (node instanceof AstExprFunction) return this.enterFunction(node);
     else if (node instanceof AstStatLocal) return this.enterLocal(node);
     else if (node instanceof AstStatLocalFunction) this.declare(node.name);
-    else if (node instanceof AstStatFor) this.declare(node.variable);
-    else if (node instanceof AstStatForIn) node.vars.forEach((variable) => this.declare(variable));
+    else if (node instanceof AstStatBlock) return this.inScope(() => node.body.forEach((statement) => this.visit(statement)));
+    else if (node instanceof AstStatFor) return this.enterLoop([node.from, node.to, node.step], [node.variable], node.body);
+    else if (node instanceof AstStatForIn) return this.enterLoop(node.values, node.vars, node.body);
+    else if (node instanceof AstStatRepeat) return this.enterRepeat(node);
     else if (node instanceof AstStatAssign) node.vars.forEach((target) => this.assign(target));
     else if (node instanceof AstStatCompoundAssign) this.assign(node.variable);
     else this._namesAll &&= NAMED_NODES.some((named) => node instanceof named);
@@ -188,8 +200,27 @@ class BodyReader {
   }
 
   private refer(name: string, member?: string | null): void {
-    if (this._parameters.has(name)) return;
-    this._references.push({ name, member, ...(this._localNames.has(name) ? { mayBeLocal: true } : {}) });
+    if (!this._parameters.has(name)) this._references.push({ name, member });
+  }
+
+  private referToMade({ kindName, className }: AstExprSparkdownNew): void {
+    const name = kindName || className;
+    if (!this._localsInScope.has(name)) this.refer(name, kindName ? className : null);
+  }
+
+  private enterLoop(values: readonly (AstExpr | undefined)[], variables: readonly AstLocal[], body: AstStatBlock): false {
+    for (const value of values) if (value) this.visit(value);
+    return this.inScope(() => {
+      variables.forEach((variable) => this.declare(variable));
+      this.visit(body);
+    });
+  }
+
+  private enterRepeat({ body, condition }: AstStatRepeat): false {
+    return this.inScope(() => {
+      body.body.forEach((statement) => this.visit(statement));
+      this.visit(condition);
+    });
   }
 
   private enterMember(node: AstExprIndexName): boolean {
@@ -202,19 +233,25 @@ class BodyReader {
   private enterCall({ func, args, malformed }: AstExprCall): void {
     const callee = ungrouped(func);
     this._callee = callee;
-    const changed = CHANGES_FIRST_ARGUMENT.has(calledName(callee) ?? "")
-      ? args[0]
-      : callee instanceof AstExprIndexName && CHANGES_RECEIVER.has(callee.index)
-        ? callee.expr
-        : undefined;
-    if (malformed || (changed && !this.isOwnTable(changed))) this._namesAll = false;
+    const method = callee instanceof AstExprIndexName ? callee : undefined;
+    const position = CHANGED_ARGUMENT.get(calledName(callee) ?? "");
+    const changed =
+      position !== undefined
+        ? (args[position] ?? args[FIRST_ARGUMENT])
+        : method && CHANGES_RECEIVER.has(method.index)
+          ? method.expr
+          : undefined;
+    const isRandom = method?.op === ":" && method.index === DRAWS_RANDOM_NUMBER;
+    if (malformed || isRandom || (changed && !this.isOwnTable(changed))) this._namesAll = false;
   }
 
   private enterFunction(node: AstExprFunction): boolean {
     const around = this._function;
     this._function = node;
-    for (const parameter of node.self ? [node.self, ...node.args] : node.args) this.declare(parameter);
-    this.visit(node.body);
+    this.inScope(() => {
+      for (const parameter of node.self ? [node.self, ...node.args] : node.args) this.declare(parameter);
+      this.visit(node.body);
+    });
     this._function = around;
     return false;
   }
@@ -234,10 +271,8 @@ class BodyReader {
       this._namesAll &&= this.isOwnTable(target.expr);
     } else if (target instanceof AstExprLocal) {
       this._namesAll &&= this.isOwn(target.local);
-    } else if (target instanceof AstExprGlobal && this._parameters.has(target.name)) {
-      this._namesAll &&= this._function === null;
-    } else if (target instanceof AstExprGlobal) {
-      this._writes.add(target.name);
+    } else {
+      this._namesAll &&= target instanceof AstExprGlobal && this._parameters.has(target.name) && this._function === null;
     }
   }
 
@@ -252,7 +287,7 @@ class BodyReader {
   }
 }
 
-const NAMES_NOTHING: FunctionReads = { references: [], writes: new Set(), namesAll: false };
+const UNREAD: FunctionReads = { references: [], namesAll: false };
 
 export function functionBodyReads(
   node: SyntaxNode,
@@ -262,7 +297,7 @@ export function functionBodyReads(
     readonly parameterNames?: readonly string[];
   },
 ): FunctionReads {
-  if (!body) return NAMES_NOTHING;
+  if (!body) return UNREAD;
   const reads = new BodyReader(new Set(parameterNames)).read(parameters, body);
   return holdsStorySyntax(node) ? { ...reads, namesAll: false } : reads;
 }

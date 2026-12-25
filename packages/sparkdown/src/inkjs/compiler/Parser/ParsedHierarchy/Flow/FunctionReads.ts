@@ -3,12 +3,10 @@ import type { ParsedObject } from "../Object";
 export interface Reference {
   readonly name: string;
   readonly member?: string | null | undefined;
-  readonly mayBeLocal?: boolean;
 }
 
 export interface FunctionReads {
   readonly references: readonly Reference[];
-  readonly writes: ReadonlySet<string>;
   readonly namesAll: boolean;
 }
 

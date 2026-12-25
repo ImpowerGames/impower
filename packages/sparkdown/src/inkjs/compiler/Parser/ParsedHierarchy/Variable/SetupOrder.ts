@@ -18,11 +18,6 @@ const isStore = (declaration: VariableAssignment): boolean =>
   !declaration.isPreludeDeclaration &&
   !declaration.structDefinition;
 
-const intersect = (some: ReadonlySet<VariableAssignment>, others: ReadonlySet<VariableAssignment>): boolean => {
-  for (const one of some) if (others.has(one)) return true;
-  return false;
-};
-
 function storesReadBy(
   blocks: DeclaredBlocks,
   runs: InitialRuns,
@@ -30,20 +25,15 @@ function storesReadBy(
 ): ReadonlySet<VariableAssignment> {
   const read = new Set<VariableAssignment>();
   const readers = [...blocks.all];
-  const written = new Set([...stores.values()].flatMap((store) => [...runs.writesOf(store)]));
-  const add = (store: VariableAssignment): void => {
-    if (read.has(store)) return;
-    read.add(store);
-    for (const global of store.statementGlobals) read.add(global);
-    readers.push(store);
-    if (!written.has(store)) return;
-    for (const other of stores.values()) {
-      if (runs.storesTouchedBy(other).has(store)) add(other);
-    }
-  };
   for (let reader = readers.pop(); reader; reader = readers.pop()) {
-    if (runs.runsUnnamed(reader)) return new Set(stores.values());
-    runs.storesTouchedBy(reader).forEach(add);
+    if (runs.runOf(reader)) return new Set(stores.values());
+    for (const { name } of initialReads(reader).references) {
+      const store = stores.get(name);
+      if (!store || read.has(store)) continue;
+      read.add(store);
+      for (const global of store.statementGlobals) read.add(global);
+      readers.push(store);
+    }
   }
   return read;
 }
@@ -69,7 +59,6 @@ class InitialOrder {
   private readonly _placed = new Set<Step>();
   private readonly _placing = new Set<Step>();
   private readonly _unplacedBlocks: Set<Step>;
-  private readonly _writers: readonly Step[];
   private readonly _unnamed: readonly Step[];
 
   constructor(
@@ -82,7 +71,6 @@ class InitialOrder {
       for (const [, declaration] of step.entries) this._stepOf.set(declaration, step);
     }
     this._unplacedBlocks = new Set(this.stepsDeclaring(_blocks.all));
-    this._writers = _steps.filter(({ declaration }) => _runs.writesOf(declaration).size > 0);
     this._unnamed = _steps.filter(({ declaration }) => _runs.runsUnnamed(declaration));
   }
 
@@ -149,7 +137,6 @@ class InitialOrder {
       : inOrder([
           ...this.stepsDeclaring(this.declarationsNeededBy(declaration)),
           ...(this._runs.runOf(declaration) ? this._unnamed : []),
-          ...this.stepsKeptApartFrom(step),
         ]).filter((other) => other.index < index);
     this._needed.set(step, needed);
     return needed;
@@ -164,20 +151,6 @@ class InitialOrder {
           return [...(store ? [store] : []), ...this._blocks.definitionsOf(name, member)];
         });
     return isStore(declaration) ? read : [...this._blocks.extendedBy(declaration), ...read];
-  }
-
-  private stepsKeptApartFrom(step: Step): readonly Step[] {
-    if (this._writers.length === 0) return [];
-    const holds = this.storesHeldBy(step);
-    const writes = this._runs.writesOf(step.declaration);
-    return [
-      ...this._writers.filter(({ declaration }) => intersect(this._runs.writesOf(declaration), holds)),
-      ...(writes.size > 0 ? this._steps.filter((other) => intersect(writes, this.storesHeldBy(other))) : []),
-    ];
-  }
-
-  private storesHeldBy({ entries, declaration }: Step): ReadonlySet<VariableAssignment> {
-    return new Set([...entries.map(([, declared]) => declared), ...this._runs.storesTouchedBy(declaration)]);
   }
 
   private reachedBy(step: Step): readonly Step[] {

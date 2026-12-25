@@ -13,7 +13,6 @@ export interface StoryNames {
 export interface InitialRun {
   readonly touched: ReadonlySet<VariableAssignment>;
   readonly reached: ReadonlySet<VariableAssignment>;
-  readonly writes: ReadonlySet<VariableAssignment>;
   readonly namesAll: boolean;
 }
 
@@ -27,6 +26,7 @@ const UNNAMEABLE_FUNCTIONS: ReadonlySet<string> = new Set([
   "iinstances",
   "instances",
   "loadstring",
+  "math.random",
   "math.randomseed",
   "print",
   "require",
@@ -43,7 +43,6 @@ function readsNoStoryName({ name, member }: Reference): boolean {
 class RunFollower {
   readonly touched = new Set<VariableAssignment>();
   readonly reached = new Set<VariableAssignment>();
-  readonly writes = new Set<VariableAssignment>();
   namesAll = true;
   private readonly _flows = new Set<string>();
 
@@ -90,25 +89,16 @@ class RunFollower {
       read.forEach((declaration) => this.touched.add(declaration));
       this.namesAll &&=
         read.length > 0 ||
-        !!reference.mayBeLocal ||
         !!this._names.flowNamed(reference.name)?.isFunction ||
         readsNoStoryName(reference);
-    }
-    for (const written of reads.writes) {
-      const store = this._blocks.stores.get(written);
-      if (store && !store.isConstantDeclaration) this.writes.add(store);
-      else this.namesAll = false;
     }
     this.reach(reads.references, []);
   }
 }
 
-const NO_STORES: ReadonlySet<VariableAssignment> = new Set();
-
 export class InitialRuns {
   private readonly _followed = new Map<VariableAssignment, InitialRun>();
   private readonly _runs = new Map<VariableAssignment, InitialRun | null>();
-  private readonly _storesTouched = new Map<VariableAssignment, ReadonlySet<VariableAssignment>>();
 
   constructor(
     private readonly _blocks: DeclaredBlocks,
@@ -124,25 +114,8 @@ export class InitialRuns {
   }
 
   runsUnnamed(declaration: VariableAssignment): boolean {
-    return this.runOf(declaration)?.namesAll === false;
-  }
-
-  writesOf(declaration: VariableAssignment): ReadonlySet<VariableAssignment> {
-    return this.runOf(declaration)?.writes ?? NO_STORES;
-  }
-
-  storesTouchedBy(declaration: VariableAssignment): ReadonlySet<VariableAssignment> {
-    const known = this._storesTouched.get(declaration);
-    if (known) return known;
-    const { stores } = this._blocks;
     const run = this.runOf(declaration);
-    const touched = new Set(
-      run
-        ? [...run.touched].filter((read) => stores.get(read.variableName) === read)
-        : initialReads(declaration).references.flatMap(({ name }) => stores.get(name) ?? []),
-    );
-    this._storesTouched.set(declaration, touched);
-    return touched;
+    return !!run && (!run.namesAll || run.reached.has(declaration));
   }
 
   reachedBy(declaration: VariableAssignment): ReadonlySet<VariableAssignment> {
