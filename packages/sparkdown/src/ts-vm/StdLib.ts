@@ -4230,9 +4230,10 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     linkWaitingConfigChildren(story, written);
     return table;
   },
-  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg]) => {
+  "__amend": (story, [tableArg, nameArg, kindArg, modeArg, literalsArg, keepsWrittenArg]) => {
     const done = new BoolValue(true);
     if (!(tableArg instanceof ObjectValue)) return done;
+    if (keepsWrittenArg instanceof BoolValue && keepsWrittenArg.value) story.keepAmendment(tableArg);
     const name = coerceString(nameArg) ?? "";
     const kindName = coerceString(kindArg) ?? "";
     const replaces = coerceString(modeArg) === "replace";

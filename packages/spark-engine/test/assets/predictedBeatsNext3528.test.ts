@@ -23,8 +23,8 @@ describe("the nearest predicted line that shows pictures (#3528)", () => {
       { address: 4, text: true },
     ];
     const predicted = predictedBeats({ main: scene(beats) }, "main", 0, 0);
-    expect(predicted.next.map((b) => b.address)).toEqual([0, 1, 2]);
-    expect(predicted.scene.map((b) => b.address)).toEqual([3, 4]);
+    expect(predicted.next.map(({ beat }) => beat.address)).toEqual([0, 1, 2]);
+    expect(predicted.scene.map(({ beat }) => beat.address)).toEqual([3, 4]);
   });
 
   it("takes every picture of a scene's last directives, which show together", () => {
@@ -34,7 +34,7 @@ describe("the nearest predicted line that shows pictures (#3528)", () => {
       { address: 2, image: ["b"] },
     ];
     const predicted = predictedBeats({ main: scene(beats) }, "main", 0, 0);
-    expect(predicted.next.flatMap((b) => b.image ?? [])).toEqual(["a", "b"]);
+    expect(predicted.next.flatMap(({ beat }) => beat.image ?? [])).toEqual(["a", "b"]);
     expect(predicted.scene).toEqual([]);
   });
 });

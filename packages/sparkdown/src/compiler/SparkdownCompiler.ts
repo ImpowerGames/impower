@@ -1,9 +1,8 @@
 import { STORY_VM_BACKEND, type ProgramVmBackend } from "../program/ProgramVmBackend";
-import { inheritDefaults as inheritBuiltinDefaults } from "./builtins/builtinStructs";
 import { declaredGlobalNames, lintBuiltinNames, PRELUDE_PROVIDER } from "./compiledPrelude";
 import { CompileSessionTracker } from "./CompileSessionTracker";
-import { buildDefinesContext, readProgramDefine } from "./context/buildContextFromStory";
 import { IncrementalContextBuilder } from "./context/IncrementalContextBuilder";
+import { synthValuesOf } from "./context/synthValues";
 import { profile } from "./diagnostics/profile";
 import { DefinitionInspectorService, type DefinitionInspection } from "./inspector/DefinitionInspectorService";
 import { ProgramMaterializer } from "./materialize/ProgramMaterializer";
@@ -12,10 +11,9 @@ import type { EditDefinitionParams, InspectDefinitionParams } from "./messages/i
 import { RemovedCompilerFileMessage, SelectedCompilerDocumentMessage, type AddCompilerFileParams, type RemoveCompilerFileParams, type RemovedCompilerFileParams, type SelectCompilerDocumentParams, type SelectedCompilerDocumentParams, type UpdateCompilerDocumentParams, type UpdateCompilerFileParams } from "./messages/lifecycleMessages";
 import { StoryAssembler } from "./story/StoryAssembler";
 import { StoryChunkBuilder } from "./story/StoryChunkBuilder";
-import { getContextEntry } from "./syntax/contextEntries";
 import { inheritDefaults } from "./syntax/inheritDefaults";
 import type { SparkdownCompilerConfig } from "./types/configTypes";
-import { SYNTH_TYPE, type DefinitionEditResult, type InspectDefinitionResponse, type InspectSynthParams, type InspectSynthResponse, type TypedDefinitionResolver } from "./types/inspectionTypes";
+import { type DefinitionEditResult, type InspectDefinitionResponse, type InspectSynthParams, type InspectSynthResponse, type TypedDefinitionResolver } from "./types/inspectionTypes";
 import type { SparkProgram } from "./types/programTypes";
 import { ProgramValidationStage } from "./validators/ProgramValidationStage";
 import { ProjectValidationRunner, type ValidationSession } from "./validators/ProjectValidationRunner";
@@ -39,7 +37,10 @@ export class SparkdownCompiler {
   protected readonly _story: StoryAssembler;
   protected _materializer = new ProgramMaterializer<ValidationSession>(this._workspace.createMaterializeHost(), () => this._context, this._runner);
   protected _validation = new ProgramValidationStage(this.createValidationHost(), this._runner);
-  protected _inspector = new DefinitionInspectorService(this._workspace.createInspectorHost());
+  protected _inspector = new DefinitionInspectorService(this._workspace.createInspectorHost(), (program) => {
+    const values = program.chunks && this._story.chunkStore?.runtimeValues(program.chunks);
+    return values && synthValuesOf(values, program, this._workspace.synthHost.defaults());
+  });
   protected _session = new CompileSessionTracker();
   protected _events: { [K in keyof SparkdownCompilerEvents]: Set<SparkdownCompilerEvents[K]> } = {
     "compiler/didCompile": new Set(),
@@ -251,15 +252,7 @@ export class SparkdownCompiler {
       projectPlace: (scripts: readonly string[]) => workspace.projectPlace(scripts),
       onMorphIssueCollected: () => compiler._materializer.noteMorphIssueCollection(),
       validateSynthFields: (program: SparkProgram) => {
-        compiler._inspector.collectSynthFieldDiagnostics(program, workspace.preludeUri, () => {
-          const defines = program.chunks ? compiler._story.chunkStore?.runtimeDefines(program.chunks) : undefined;
-          if (!defines) return undefined;
-          const defaults = inheritBuiltinDefaults(
-            getContextEntry(buildDefinesContext(defines, SYNTH_TYPE), SYNTH_TYPE, "$default"),
-            workspace.synthHost.defaults(),
-          );
-          return (binding) => (binding === "$default" ? defaults : readProgramDefine(defines, program, binding, defaults));
-        });
+        compiler._inspector.collectSynthFieldDiagnostics(program);
       },
     };
   }

@@ -476,8 +476,44 @@ end
       .messages()
       .filter((m) => m?.method === "assets/prefetch" && m.params.replace !== undefined)
       .map((m) => `${m.params.priority}: ${m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" ")}`);
-    expect(loaded).toEqual(["1: p1", "2: p2", "1: p2", "2: "]);
+    expect(loaded).toEqual(["1: p1", "3: p2", "1: p1", "2: p2", "1: p2", "2: "]);
     expect(t.lists().map((list) => list.map((p) => `${p.content.imageNames}@${p.distance}`).join(" ")).slice(1)).toEqual(["p2@1", ""]);
+  });
+});
+
+describe("predictions and lists say how many lines the run had shown at the line they count from (#4073)", () => {
+  const counts = (messages: any[]) =>
+    messages
+      .filter((m) => (m?.method === "assets/prefetch" && m.params.replace) || m?.method === "assets/draw")
+      .map((m) => `${m.method === "assets/draw" ? "list" : "prediction"} ${m.params.linesShown}`);
+  const story = `scene start
+  Opening.
+  Plain.
+  -> Next
+end
+
+scene Next
+  [[show portrait p1]]
+  Line one.
+  [[show portrait p2]]
+  Line two.
+end
+`;
+
+  it("one more for each line that shows text, and the line about to show at the entry to a scene", async () => {
+    const t = await play(story, ["p1", "p2"].map((name) => image(name)));
+    await t.lines(3);
+    expect(counts(t.messages())).toEqual([
+      "prediction 1",
+      "list 1",
+      "prediction 2",
+      "list 2",
+      "prediction 3",
+      "prediction 3",
+      "list 3",
+      "prediction 4",
+      "list 4",
+    ]);
   });
 });
 
@@ -528,7 +564,7 @@ end
       .messages()
       .filter((m) => m?.method === "assets/prefetch" && m.params.priority === 1)
       .map((m) => m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" "));
-    expect(nearest.filter((name, index) => name !== "" && name !== nearest[index - 1])).toEqual(["p2", "p3", "p4", "p5", "p6"]);
+    expect(nearest.filter((name, index) => name !== "" && name !== nearest[index - 1])).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
   });
 
   it("loads the next line's picture first when the run goes on in another scene", async () => {
@@ -540,7 +576,7 @@ end
       .messages()
       .filter((m) => m?.method === "assets/prefetch" && m.params.replace !== undefined)
       .map((m) => `${m.params.priority}: ${m.params.items.map((item: any) => /(p[0-9])[.]svg/.exec(item.src)?.[1]).join(" ")}`);
-    expect(batches.slice(0, 3)).toEqual(["1: p2", "2: p3 p4 p5 p6", "1: p3"]);
+    expect(batches.slice(0, 6)).toEqual(["1: p1", "2: p2", "3: p3 p4 p5 p6", "1: p2", "2: p3 p4 p5 p6", "1: p3"]);
   });
 
   const branches: Record<string, [boolean, string]> = {

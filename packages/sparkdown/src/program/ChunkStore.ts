@@ -46,6 +46,7 @@ import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarch
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { STORY_VM_BACKEND, type ProgramVmBackend } from "./ProgramVmBackend";
 import { exportsLabel, sameDeclarationCode } from "./declarationCode";
+import type { RanAmendment, RuntimeValues } from "../compiler/types/programTypes";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host, Vm } from "../vm";
 import { processHost } from "./processHost";
 import { declarationSiteOf, failureRangeOf, lastLineOf, raisedInRunFile, type DeclarationSite, type SourceLine } from "./declarationSites";
@@ -966,11 +967,25 @@ export class ChunkStore {
   }
 
   runtimeDefines(root: ProgramRoot): readonly Define[] {
+    return this.runtimeValues(root).defines;
+  }
+
+  runtimeValues(root: ProgramRoot): RuntimeValues {
     const held = this._declared;
     const reusable = held && (held.root === root || root === this.current);
-    if (!reusable) return this._backend.create(root, new DeclarationHost().starting()).vm.defines();
+    if (!reusable) {
+      const { vm } = this._backend.create(root, new DeclarationHost().starting());
+      return { defines: vm.defines(), amendments: this.amendmentsOf(vm, root) };
+    }
     held.defines ??= held.vm.defines();
-    return held.defines;
+    return { defines: held.defines, amendments: this.amendmentsOf(held.vm, root) };
+  }
+
+  protected amendmentsOf(vm: Vm, root: ProgramRoot): RanAmendment[] {
+    return (this._backend.amendments?.(vm) ?? []).flatMap(({ address, fields }) => {
+      const at = root.locationOf(address);
+      return at ? [{ uri: at.uri, line: at.startLine, fields }] : [];
+    });
   }
 
   protected declarationDiagnostics(

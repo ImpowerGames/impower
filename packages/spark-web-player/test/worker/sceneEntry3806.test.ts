@@ -62,6 +62,11 @@ const drawnAhead = (sent: any[]): string[][] =>
     .filter((m) => m?.method === "assets/draw")
     .map((m) => m.params.pictures.map((picture: any) => `${picture.content.imageNames}@${picture.distance}`));
 
+const lineCounts = (sent: any[]) =>
+  ops(sent)
+    .filter((m) => (m?.method === "assets/prefetch" && m.params.replace) || m?.method === "assets/draw")
+    .map(({ method, params }) => `${method} ${params.linesShown}`);
+
 const playFrom = async (line: number, shown: string) => {
   const harness = await open(line);
   const before = harness.toRouter.length;
@@ -91,6 +96,18 @@ describe("where the story starts in a scene, the line about to be shown is not t
     const { loaded, played, standing } = AHEAD[text]!;
     expect(loadedAhead(toRouter)).toEqual([loaded]);
     expect(drawnAhead(toRouter).map((list) => [...list].sort())).toEqual([[...played, standing].sort()]);
+  }, 120_000);
+
+  it("the preview says no count of lines, on entering a scene or on a move of the caret within one (#4073)", async () => {
+    const harness = await open(lineOf("Line one."));
+    for (const text of ["Line two.", "Opening.", "Line three."]) {
+      await harness.select(lineOf(text));
+      await settle(40);
+    }
+    const counts = lineCounts(harness.toRouter);
+    expect(counts.filter((message) => message.startsWith("assets/draw")).length).toBeGreaterThanOrEqual(4);
+    expect(counts.filter((message) => message.startsWith("assets/prefetch")).length).toBeGreaterThanOrEqual(4);
+    expect(counts.filter((message) => !message.endsWith(" undefined"))).toEqual([]);
   }, 120_000);
 
   it.each(Object.keys(AHEAD))("PLAY started at %s loads and draws the lines after it", async (text) => {
