@@ -560,6 +560,23 @@ const HOLDERS: [form: string, block: string[], forced: Entry[]][] = [
     ["plural(count)", "  | one => * [Cart.]", "  | other => * [Horse.]", "end"],
     [["forced", "| other => * [Horse.]", 2]],
   ],
+  ...[
+    ["match who", '| "a" =>', '| "b" =>'],
+    ["cycle", "|", "|"],
+  ].map(([head, first, second]): [string, string[], Entry[]] => [
+    `arm of a ${head!.split(" ")[0]} with a local and statements before the option`,
+    [
+      head!,
+      `  ${first} * [Cart.]`,
+      `  ${second} local price = 4; count = 1`,
+      "    * [Mule.]",
+      "    * [Horse.]",
+      "      count = price; items = {}",
+      "      Neigh {price}.",
+      "end",
+    ],
+    [["forced", `${second} local price = 4; count = 1`, 2]],
+  ]),
 ];
 
 const LOOPS: [form: string, block: string[]][] = [

@@ -630,6 +630,47 @@ describe("statements that share a line in an option", () => {
   });
 });
 
+describe("an arm's own lines around its options", () => {
+  const ARMS: [string, string, string][] = [
+    ["cycle", "cycle", "|"],
+    ["match", "match mood", '| "sad" =>'],
+  ];
+  const inArm = (head: string, bar: string, first: string, rest: string[]) =>
+    menuScript([...FIRST, head, `  ${bar} ${first}`, ...rest.map((line) => `    ${line}`), "end", ...LAST])
+      .replace("scene start", "function add(x)\n  coins += x\nend\n\nscene start")
+      .replace("  After.", "  After {n} {coins}.");
+
+  it.each(ARMS)("a local declared before the options of a %s is read in their text, lines and `if`", async (_, head, bar) => {
+    const text = inArm(head, bar, "local cost = 4; n = cost", [
+      "* Horse {cost}",
+      "  n += 1; add(cost)",
+      "  It costs {cost}.",
+      "if cost > 3 then",
+      "  * Mule {cost + 1}",
+      "    It costs {cost + 1}.",
+      "end",
+      "if cost > 9 then",
+      "  * Goat",
+      "end",
+    ]);
+    const menu = ["First", "Horse 4", "Mule 5", "Last"];
+    const plays = [["Took First.", "After 4 3."], ["It costs 4.", "After 5 7."], ["It costs 5.", "After 4 3."], ["Took Last.", "After 4 3."]];
+    plays.forEach((lines, pick) => {
+      const { beats, menus } = played(text, [pick]);
+      expect(menus).toEqual([menu]);
+      expect(beats).toEqual([menu[pick], ...lines]);
+    });
+    expect(await typedMessagesOf(text)).toEqual([]);
+  }, 120_000);
+
+  it.each(ARMS)("a local in one option of a %s is not the next option's", async (_, head, bar) => {
+    const text = inArm(head, bar, "* Horse", ["  local cost = 7; add(cost)", "  It costs {cost}.", "* Mule", "  local cost = 8; add(cost)", "  It costs {cost}."]);
+    expect(played(text, [1]).beats).toEqual(["Horse", "It costs 7.", "After 0 10."]);
+    expect(played(text, [2]).beats).toEqual(["Mule", "It costs 8.", "After 0 11."]);
+    expect(await typedMessagesOf(text)).toEqual([]);
+  }, 120_000);
+});
+
 describe("a menu shown again", () => {
   const TWICE = [
     "scene start",
