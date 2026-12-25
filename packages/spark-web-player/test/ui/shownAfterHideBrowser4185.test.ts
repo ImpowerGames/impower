@@ -38,6 +38,11 @@ define animation.dim {
   timing { duration = 0 }
 }
 
+define animation.squash {
+  keyframes { { transform = "scale(0.5)" } }
+  timing { duration = 0 }
+}
+
 layout main {
   ${target} { image }
   action #clear { text }
@@ -215,6 +220,19 @@ describe("in Chromium, the animations that lines leave on an element (I-4185)", 
       },
       record,
     );
+  }, 120_000);
+
+  test("one whose opacity waits for the portrait to arrive still sets it afterwards", async () => {
+    const source = story("portrait", slides("portrait"), [
+      "[[show portrait raffles]] Raffles is here.",
+      "[[hide portrait]] Raffles leaves.",
+      "[[show portrait bunny after 0.2s]] [[animate portrait with dim]] [[animate portrait with squash]] Bunny is here.",
+    ]);
+    await open(source, true, async (page) => {
+      await call(page, "advance", ".portrait", 700);
+      const frames = await call<Frame[]>(page, "advance", ".portrait", 1000);
+      expect(drawn(frames.at(-1)!.looks)).toBe(0.5);
+    });
   }, 120_000);
 
   test("one that moves to a redrawn picture is still there once the browser has collected garbage", async () => {
