@@ -19,6 +19,7 @@ export const AUTHORED_NAME_NODES: Readonly<Partial<Record<SparkdownNodeName, Aut
   LuauSparkleClassName: "anywhere",
   LuauSparkleElementName: "anywhere",
   LuauSparkleEntryElementName: "anywhere",
+  LuauSparkleSlotName: "anywhere",
   CustomComponentName: "style key",
   BuiltinComponentName: "style key",
 };
