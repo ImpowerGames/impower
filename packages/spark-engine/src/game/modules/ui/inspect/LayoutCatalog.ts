@@ -7,7 +7,6 @@ import {
   clearMarkOf,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ComponentNode, ScreenNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { getAllProperties } from "../../../core/utils/getAllProperties";
 import { openName, openScreen } from "../navigation/openLayouts";
 import type { OpenLayout } from "../state/UIStateStore";
 import { bodyChildLists } from "../utils/bodyChildren";
@@ -472,18 +471,7 @@ export class LayoutCatalog {
     elements: readonly string[],
     outsideCasts = false,
   ): boolean {
-    const wanted = new Set(elements);
-    const sparkle = this.sparkle;
-    if (sparkle?.layouts) {
-      return holdsElement(sparkle, layoutName, wanted, outsideCasts);
-    }
-    const layout = ownEntry(this.context?.layout, layoutName);
-    if (!layout) {
-      return false;
-    }
-    return Object.keys(getAllProperties(layout)).some((path) =>
-      path.split(/[.\s]/).some((part) => wanted.has(part)),
-    );
+    return holdsElement(this.sparkle, layoutName, new Set(elements), outsideCasts);
   }
 
   protected placeTrees(): ReadonlyMap<string, readonly ElementPlace[]> {

@@ -109,7 +109,6 @@ TextInstruction,
 WithInstruction,
 } from "../../../core/types/Instruction";
 import { endingStatusText } from "../../../core/utils/endingStatusText";
-import { getAllProperties } from "../../../core/utils/getAllProperties";
 import { picturesInOrder } from "../../../core/utils/picturesInOrder";
 import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
@@ -1301,9 +1300,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
       this.constructLayoutsFromAst();
-    } else {
-      void this._game.module.assets?.prepareLayout("main");
-      this.constructLayouts();
     }
     this.styleImages.adoptStyleImageRecords();
     const kept = this._keptThroughConnect;
@@ -2560,83 +2556,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       content,
       style,
     });
-  }
-
-  constructLayouts(...structNames: string[]): void {
-    const targetAllStructs = !structNames || structNames.length === 0;
-    const validStructNames = targetAllStructs
-      ? Object.keys(this.context?.layout || {}).filter(
-          (name) => !this.context.layout?.[name]?.["$screen"],
-        )
-      : structNames;
-    for (const structName of validStructNames) {
-      if (structName && !structName.startsWith("$")) {
-        const layout = ownEntry(this.context.layout, structName);
-        if (layout) {
-          this.constructLayout(layout);
-        }
-      }
-    }
-  }
-
-  protected constructLayout(layout: Record<string, any>): Element {
-    const structName = layout["$name"];
-    const properties = getAllProperties(layout);
-    const parent = this.getOrCreateRootLayoutElement();
-    const uiEl = this.createElement(parent, layoutRoot(this.catalog.layoutRootName(structName), "cover"));
-    for (const [k, value] of Object.entries(properties)) {
-      const fullPath = k.startsWith(".") ? k.split(".").slice(1) : k.split(".");
-      const marksClear = fullPath.at(-1) === "$clear";
-      const path = marksClear ? fullPath.slice(0, -1) : fullPath;
-      const v = marksClear ? {} : value;
-      const isValidNode = path.length > 0 && !path.at(-1)?.startsWith("$");
-      if (isValidNode) {
-        let stack: Element[] = [uiEl];
-        for (let i = 0; i < path.length; i += 1) {
-          const name = path[i]!;
-          const child = stack.at(-1)!.children.find((c) => c.name === name);
-          if (child) {
-            stack.push(child);
-          } else {
-            stack.push(
-              this.createElement(stack.at(-1)!, {
-                type: "div",
-                name,
-              }),
-            );
-            const parent = stack.at(-1)!;
-            const isLast = i === path.length - 1;
-            if (isLast) {
-              const parentName = path.at(-1);
-              const parentClasses = parentName?.split(" ") || [];
-              const isText = parentClasses.includes("text");
-              const isStroke = parentClasses.includes("stroke");
-              const isImage = parentClasses.includes("image");
-              const isMask = parentClasses.includes("mask");
-              const text =
-                (isText || isStroke) && typeof v === "string" ? v : undefined;
-              if (text) {
-                this.createElement(parent, {
-                  type: "span",
-                  content: { text },
-                  style: { display: "inline" },
-                });
-              }
-              if (isImage) {
-                this.createImage(parent, [v], "background_image");
-              }
-              if (isMask) {
-                this.createImage(parent, [v], "mask_image");
-              }
-            }
-          }
-        }
-      }
-    }
-    if (this.searchForAll(uiEl, PAGE_COLUMN).length > 0) {
-      this.page.mounted();
-    }
-    return uiEl;
   }
 
   protected _layoutWork: Set<Promise<void>> = new Set();
