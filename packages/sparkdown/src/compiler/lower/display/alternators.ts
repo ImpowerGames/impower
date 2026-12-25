@@ -51,8 +51,8 @@ import {
   type AstStat,
 } from "../../typecheck/luau/Ast";
 import {
-  LUAU_STATEMENTS,
   declaresOutsideLuau,
+  LUAU_STATEMENTS,
   enclosingAlternator,
   isFunctionValue,
   isLuauNodeName,

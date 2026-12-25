@@ -30,7 +30,7 @@ import { documentText } from "../luau/luauAst";
 function propertyReads(property: SyntaxNode, ctx: LowerContext): Set<string> {
   const reads = new Set<string>();
   for (const nodes of propertyExpressions(property)) {
-    const { expr } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache, { arms: true });
+    const { expr } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache, { arms: "children" });
     const body = new AstStatBlock(expr.location, [new AstStatReturn(expr.location, [expr])]);
     for (const node of nodes) {
       for (const name of freeVariables([], body, ctx, { node, unscoped: true })) reads.add(name);

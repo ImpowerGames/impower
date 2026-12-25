@@ -264,7 +264,7 @@ describe("the guide's form check", () => {
     ],
     [
       "a slot name and a fill",
-      layout(`box { slot.footer }\n  card { fill.footer { text } }`),
+      layout(`box { slot footer }\n  card { fill footer { text } }`),
     ],
     [
       "a theme key of two words",

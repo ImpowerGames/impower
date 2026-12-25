@@ -36,7 +36,7 @@ export interface LuauSource<N extends SyntaxNodeLike = SyntaxNode> {
   errors: readonly LuauSyntaxError[];
 }
 
-const READ_ARMS = { arms: true } as const;
+const READ_ARMS = { arms: "children" } as const;
 
 export function documentText(ctx: LowerContext): string {
   const text = ctx.documentText?.();

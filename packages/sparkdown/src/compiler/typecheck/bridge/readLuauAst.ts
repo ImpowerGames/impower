@@ -47,7 +47,7 @@ import {
 import { parseLoneExpressionOrError } from "./readLuauExpressions";
 
 export { armParts, contentNodes, continuesValue } from "./alternatorParts";
-export { isAlternatorExpr } from "./readAlternatorArms";
+export { armsBeside, isAlternatorExpr } from "./readAlternatorArms";
 export { LuauDocumentCache } from "./luauDocumentCache";
 export {
   LOCAL_BY_NAME,
@@ -180,7 +180,10 @@ function parseLoneTokens(
   const first = tokenizer.tokens[0];
   const start = first ? first.location : new Location();
   const parser = new LuauParserState(tokenizer.tokens, { text: documentText, index }, new Location(start.begin, start.begin));
-  if (options.arms) parser.armTokenizer = () => new LuauTokenizer(documentText, index);
+  if (options.arms) {
+    parser.armTokenizer = () => new LuauTokenizer(documentText, index);
+    parser.armReading = options.arms;
+  }
   const expr = parseLoneExpressionOrError(parser);
   return { expr, errors: parser.errors, unreadStatements: parser.unreadStatements };
 }
@@ -323,6 +326,7 @@ export function readLuauMethod(
   node: SyntaxNodeLike,
   documentText: string,
   cache?: LuauDocumentCache,
+  options: Pick<ReadOptions, "arms"> = {},
 ): ReturnType<typeof parseLoneTokens> {
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
@@ -336,7 +340,7 @@ export function readLuauMethod(
       return true;
     });
   readWithoutName(node);
-  return parseLoneTokens(tokenizer, documentText, index);
+  return parseLoneTokens(tokenizer, documentText, index, options);
 }
 
 export function readLuauParameters(

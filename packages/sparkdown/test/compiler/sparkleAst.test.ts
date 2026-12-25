@@ -438,7 +438,7 @@ describe("reactive sparkle AST", () => {
     const ast = componentAst(`component card {
   box {
     slot
-    slot.footer
+    slot footer
   }
 }
 `);
@@ -450,7 +450,7 @@ describe("reactive sparkle AST", () => {
 
   test("fill lowers to FillNode with a name + children", () => {
     const ast = screenAst(`layout s {
-  fill.footer {
+  fill footer {
     button "Sort"
   }
 }
@@ -464,8 +464,8 @@ describe("reactive sparkle AST", () => {
   test("slot/fill still lower when the NAME collides with a builtin tag", () => {
     const ast = componentAst(`component card {
   box {
-    slot.text
-    slot.button
+    slot text
+    slot button
   }
 }
 `);
@@ -476,7 +476,7 @@ describe("reactive sparkle AST", () => {
 
   test("fill still lowers when the NAME collides with a builtin tag", () => {
     const ast = screenAst(`layout s {
-  fill.header {
+  fill header {
     button "Sort"
   }
 }
@@ -552,7 +552,7 @@ describe("reactive sparkle AST", () => {
     const ast = screenAst(`layout sheet {
   card("Inventory") {
     text "10 / 20 slots"
-    fill.footer {
+    fill footer {
       button "Sort"
     }
   }

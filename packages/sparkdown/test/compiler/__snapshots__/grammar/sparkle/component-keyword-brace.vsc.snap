@@ -47,7 +47,7 @@ text.source.sparkdown [0..165]
  ├─ meta.component.luau [91..99]
  │   └─ meta.embedded.block.luau [91..99]
  │       ├─ punctuation.whitespace.sd [91..95]: "    "
- │       └─ entity.name.type.class.view.sd [95..99]: "slot"
+ │       └─ keyword.other.component.builtin.name.sd [95..99]: "slot"
  ├─ Newline [99..100]: "\n"
  ├─ meta.component.luau [100..103]
  │   └─ meta.embedded.block.luau [100..103]

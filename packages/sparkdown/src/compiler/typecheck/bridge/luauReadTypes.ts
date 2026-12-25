@@ -87,9 +87,11 @@ export interface LuauAstUnit {
   unreadTypes?: readonly Location[];
 }
 
+export type ArmReading = "children" | "beside" | "besideInFunctions";
+
 export interface ReadOptions {
   unitLines?: boolean;
-  arms?: boolean;
+  arms?: ArmReading;
   eofOnNextLine?: boolean;
   targetName?: string;
 }

@@ -21,15 +21,26 @@ export function isAlternatorExpr(node: unknown): node is AstExprAlternator {
   return node instanceof AstExprSparkdownConditionalAlternator || node instanceof AstExprSparkdownSequentialAlternator;
 }
 
+interface AlternatorParts {
+  condition: AlternatorValue | undefined;
+  arms: readonly AlternatorArm[];
+}
+
+const beside = new WeakMap<AstExprAlternator, AlternatorParts>();
+
+export function armsBeside(expr: AstExprAlternator): AlternatorParts | undefined {
+  return beside.get(expr);
+}
+
 export function readSparkdownExpression(p: LuauParserState, token: Token): AstExpr {
   const expr = sparkdownExpression(token);
-  if (!p.armTokenizer || !isAlternatorExpr(expr)) return expr;
+  if (!p.armTokenizer || !p.readsArms() || !isAlternatorExpr(expr)) return expr;
   const candidate = token.node as SyntaxNode;
-  if (expr instanceof AstExprSparkdownConditionalAlternator) {
-    const nodes = conditionNodesOf(candidate);
-    if (nodes.length > 0) expr.condition = readValue(p, p.armTokenizer(), nodes);
-  }
-  expr.arms = armsOf(candidate, p.ctx.text).map((arm) => readArm(p, p.armTokenizer!, arm));
+  const head = expr instanceof AstExprSparkdownConditionalAlternator ? conditionNodesOf(candidate) : [];
+  const condition = head.length > 0 ? readValue(p, p.armTokenizer(), head) : undefined;
+  const arms = armsOf(candidate, p.ctx.text).map((arm) => readArm(p, p.armTokenizer!, arm));
+  if (p.armReading === "children") Object.assign(expr, { condition, arms });
+  else beside.set(expr, { condition, arms });
   return expr;
 }
 

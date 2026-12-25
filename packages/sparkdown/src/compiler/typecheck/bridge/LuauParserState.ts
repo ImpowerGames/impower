@@ -27,6 +27,7 @@ import {
   FatalReadError,
   RECURSION_LIMIT,
   SPARKDOWN_TOKENS,
+  type ArmReading,
   type Binding,
   type FunctionState,
   type LuauStatementSource,
@@ -80,6 +81,7 @@ export class LuauParserState {
 
   scopes?: ScopeListener;
   armTokenizer?: () => LuauTokenizer;
+  armReading: ArmReading = "children";
   private readonly scopesBefore: number | undefined;
 
   recordDepth = -1;
@@ -101,11 +103,16 @@ export class LuauParserState {
     this.scopes = outer?.scopes;
     this.scopesBefore = this.scopes?.depth;
     this.armTokenizer = outer?.armTokenizer;
+    if (outer) this.armReading = outer.armReading === "children" ? "children" : "beside";
     if (outer) this.storyFunctions = outer.functionStack.length;
     const last = tokens[tokens.length - 1];
     const end = eofAt ?? (last ? last.location.end : previous.end);
     this.eof = { kind: "eof", text: "", from: last?.to ?? 0, to: last?.to ?? 0, location: new Location(end, end), source: -1 };
     this.unitTokens = tokens;
+  }
+
+  readsArms(): boolean {
+    return this.armReading !== "besideInFunctions" || this.functionStack.length > this.storyFunctions;
   }
 
   isOutsideLoop(): boolean {
