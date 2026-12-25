@@ -535,3 +535,78 @@ describe("what an edit elsewhere in the script changes", () => {
     expect(rename(3, "size", "other")).toEqual(first);
   });
 });
+
+describe("a property with a type before its value", () => {
+  const HEAD = [
+    "store cfg = { size = 7 }",
+    OWN_MATH,
+    "define ware { size = 1 }",
+    "define ware.lamp { size = 2 }",
+  ];
+  const OBJECT = "Cannot assign 'object' to 'number' property";
+  type Value = [name: string, type: string, line: (type: string) => string, held: unknown, errors: string[]];
+  const VALUES: Value[] = [
+    ["a store's field", "number", (type) => `size${type} = cfg.size`, 7, []],
+    ["a misspelt name of the script's own kind", "number", (type) => `size${type} = ware.stand`, { $type: "ware", $name: "stand" }, [OBJECT]],
+    ["a library constant the script hides", "number", (type) => `size${type} = math.pi`, 3, []],
+    ["a table with a reference and an operator", "any", (type) => `declare art${type} = { slot = image.sky, count = 1 + 2 }`, { slot: SKY, count: 3 }, []],
+    ["a table with a reference and an operator", "{ slot: any, count: number }", (type) => `declare art${type} = { slot = image.sky, count = 1 + 2 }`, { slot: SKY, count: 3 }, []],
+  ];
+  const keyOf = (line: string) => (line.includes("art") ? "art" : "size");
+
+  const seen = (lines: readonly string[], name: string, key: string) => {
+    const { program } = compileScript(script([...HEAD, ...lines, ...scene("it")]), { seedBuiltinsIntoStory: true });
+    const live = buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Record<string, Record<string, any>>;
+    return {
+      held: live["ware"]![name][key],
+      errors: errorsOf(program),
+      warnings: warningsOf(program),
+      context: program.context!["ware"]![name],
+      struct: program.chunks!.tables!.structDefinitions["ware"]![name],
+    };
+  };
+
+  describe.each([
+    ["define ware.other", "other"],
+    ["override ware.lamp", "lamp"],
+    ["replace ware.lamp", "lamp"],
+  ])("in `%s`", (header, name) => {
+    test.each(VALUES)("%s, typed `%s`, reads as it does without the type", (_name, type, line, held, errors) => {
+      const block = (written: string) => seen([`${header} {`, `  ${written}`, "}"], name, keyOf(written));
+      const typed = block(line(`: ${type}`));
+      expect(typed.held).toEqual(held);
+      expect(typed.errors).toEqual(errors.map((message) => [HEAD.length + 1, message]));
+      expect(typed).toEqual(block(line("")));
+    });
+  });
+
+  test.for(VALUES)("in a definition a function builds, %s, typed `%s`, reads as it does without the type", ([, type, line, held], context) => {
+    const making = (written: string) => [
+      ...HEAD,
+      "function make(own)",
+      "  define ware.other {",
+      "    declare own = own",
+      `    ${written}`,
+      "  }",
+      "end",
+      "scene start",
+      "  & make(2)",
+      keyOf(written) === "art"
+        ? "  Got {ware.other.own} {ware.other.art.slot['$name']} {ware.other.art.count}."
+        : "  Got {ware.other.own} {type(ware.other.size)} {ware.other.size == 7 or ware.other.size == 3}.",
+      "end",
+    ];
+    const shown = keyOf(line("")) === "art" ? "2 sky 3" : typeof held === "number" ? "2 number true" : "2 table false";
+    const [typed, untyped] = [line(`: ${type}`), line("")].map(making);
+    expect(errorsOf(compileScript(script(typed!)).program)).toEqual(errorsOf(compileScript(script(untyped!)).program));
+    expect(play(typed!, context)).toEqual(got(shown));
+    expect(play(untyped!, context)).toEqual(got(shown));
+  });
+
+  test.each(["nickname: string? = nil", "nickname = nil"])("beside `%s`, a table of a kind's defaults keeps its reference", (nil) => {
+    const program = compile(["define hero {", `  ${nil}`, "  art = { slot = image.sky, count = 1 + 2 }", "  plain = { slot = image.sky }", "}", "define hero.ann { }"]);
+    const { hero } = buildDefinesContext(new ChunkStore().runtimeDefines(program.chunks!)) as Record<string, Record<string, any>>;
+    expect(hero!["$default"]).toMatchObject({ art: { slot: SKY, count: 3 }, plain: { slot: SKY } });
+    expect(program.context!["hero"]!["$default"].plain).toEqual({ slot: SKY });
+  });
+});
