@@ -46,6 +46,7 @@ describe.each([
 test.each([
   ["its path", THING + scene("return character.thing")],
   ["its bare name as a type", THING + scene("local v: thing = character.thing\n    return v")],
+  ["its bare name as a type, when it is in a function", `function h()\n${THING}end\n${scene("local v: thing = character.thing\n    return v")}`],
   ["a definition without a kind", `define thing {\n  name = "T"\n}\n${READ}`],
   ["a definition without a kind beside one of a kind", `define thing {\n  name = "A"\n}\n${THING}${READ}`],
   ["a store of the same name", `store thing = 1\n${THING}${READ}`],

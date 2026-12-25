@@ -131,9 +131,9 @@ export class FlowRunCache {
             n instanceof ParsedVariableAssignment
               ? n.variableName
               : n.identifier?.name;
-          const namesOnlyItsKind = n instanceof StructDefinition || isScopedDefine(n);
-          if (globalName && !namesOnlyItsKind) {
-            declaredNames.push(`g:${globalName}`);
+          if (globalName && !isScopedDefine(n)) {
+            const declares = n instanceof StructDefinition ? "t" : "g";
+            declaredNames.push(`${declares}:${globalName}`);
           }
         }
         if (n.content) {

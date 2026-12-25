@@ -79,7 +79,8 @@ export function typecheckGlobalNames(
   const names: string[] = [];
   const definitions: string[] = [];
   for (const entry of host.censusEntries ?? []) {
-    names.push(entry.slice(entry.indexOf(":", entry.indexOf("|")) + 1));
+    const [declares, name] = entry.slice(entry.indexOf("|") + 1).split(":", 2) as [string, string];
+    (declares === "t" ? definitions : names).push(name);
   }
   for (const [type, structs] of Object.entries(program.context ?? {})) {
     names.push(type);
