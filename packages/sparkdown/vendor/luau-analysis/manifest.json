@@ -5,18 +5,18 @@
   "compilerVersion": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 4.0.10 (b7dc6e5747465580df5984e723b9d1f10d8e804b)\r\nCopyright (C) 2025 the Emscripten authors (see AUTHORS.txt)\r\nThis is free and open source software under the MIT license.\r\nThere is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
   "nativeSha256": {
     "bridge.cpp": "b8d38538c7c0cc65163ca098ae0ca926efb785442e15fd4a7683f832c1bbd1f6",
-    "definition-types.cpp": "5469b217a01b4aba3a11748a7695a08ccd8541c22ac50be93c9bd504758f9e04",
+    "definition-types.cpp": "1dea7a7ea538f251d9eec4b11ebbed37e55250715c21e0b5ae160c97e1dc75b8",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "4bd49fbce4d5a1ebb1937f7fdc2d20deb4af929e1edee257b330f7061ce7b6ac",
     "sparkdown-types.cpp": "d19bfd302bc4c7709510f9cc967efe14755cbd4ed8a4b53a42a1b2cd9526e81c",
-    "unit-ast.cpp": "531446cc021f4c2345c237fd2dbd5d03c31057909753bc482e8f8e729dbae6c8",
+    "unit-ast.cpp": "79ab4117f519dcf46911681c7bf955004275d1be7eae86da4b46c99d1d655c49",
     "unit-exports.cpp": "c969b205cc8508036734f32363bcb490c5e81a9da84910b0905cc58bdb5432fd",
     "units.cpp": "5aef65d88debc9ed5eb1909e3746e970b1dae7179fa7f9ad39dd0aa5ead7cae6",
     "definition-types.h": "741f45e803a19f07785e34bd6bfcb2b2cd499a700fbc5c1bdf411c37871acdcf",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
     "global-reads.h": "be941a01023604c4d654e01e3ef96c0e3baa46f40aca243d262ce54bc76cb4a9",
     "sparkdown-types.h": "edab88e1beb3bc9d50e69b1feaead60040e2610f118506b6a2ec6b5c1bd28799",
-    "unit-ast.h": "98554a0852d36b5172041b321b251211ec1e715ac9fc6a49c45786b5d7981d5d",
+    "unit-ast.h": "ba424543e904ad00ce2bed8c839ba89e5c81cd37dab195a6751ffe4a80c97fa3",
     "unit-exports.h": "b9b4e712dc20a68d59ab447c9bde0faa111385cbd8389143f3ce02071553ec8e",
     "units.h": "166b170b747291cf703757ec04c061f5d2ed5c33fe045a2ce8783bc9fcf5bcb3",
     "patches/luau-750-shared-empty-pack.patch": "4e28ce15dbafb4a5f572350493f4b50ef5c19a80a41fd65fe73dbfbf2d3df1fb"
@@ -57,8 +57,8 @@
       "bytes": 17123
     },
     "backend.wasm": {
-      "sha256": "93942355265bd4a6602f31ea94eb9fbfb679bade5b76c2d035c95f7e62050d8d",
-      "bytes": 3326602
+      "sha256": "904eaa33a9c05e8525d558f34ca1868eaa82d3e9d10ac3d18fb094a4ad01771e",
+      "bytes": 3324626
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

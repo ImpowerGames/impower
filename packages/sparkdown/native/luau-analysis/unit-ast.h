@@ -24,9 +24,15 @@ struct StoryBlock {
     Luau::AstArray<Luau::AstStat*> withStory;
 };
 
+struct ReturnsAny {
+    Luau::AstExprFunction* function;
+    Luau::AstTypePack* any;
+};
+
 struct DefinitionReading {
     std::vector<NewValue> newValues;
     std::vector<StoryBlock> storyBlocks;
+    std::vector<ReturnsAny> severalReturns;
 };
 
 struct UnitAst {

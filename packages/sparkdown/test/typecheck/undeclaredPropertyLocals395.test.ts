@@ -209,15 +209,44 @@ describe("a value that can be one of several kinds", { timeout: LIMIT }, () => {
     expect(await kinds("local list = { new item() }", "table.insert(list, new tool())", "print(list[1].zzqx)")).toEqual([missing("zzqx", "item")]);
   });
 
-  test("has the properties of each kind a function returns", async () => {
-    const make = ["local function make()", "  if key then return new item() end", "  return new tool()", "end"];
-    expect(await kinds(...make, "print(make().weight)")).toEqual([]);
-    expect(await kinds(...make, "print(make().zzqx)")).toEqual([missing("zzqx", "item")]);
-    const pick = ["local function pick()", "  if key then return new item.sword() end", "  local function other() return new tool() end", "  return new item.axe()", "end"];
-    expect(await kinds(...pick, "print(pick().edge, pick().rune, pick().weight)")).toEqual([missing("weight", "sword")]);
-    const wider = ["local function pick()", "  if key then return new item() end", "  return new item.axe()", "end"];
-    expect(await kinds(...wider, "local made = pick()", "print(made.edge, made.weight)")).toEqual([missing("weight", "item")]);
+  test("is any value when a function with several returns gives it", async () => {
+    const more = lines("store held = new item()", "define bag {", "  ...", "  size = 1", "}");
+    const given: [string, string][] = [
+      ["new item()", "held"],
+      ["new item()", "flag"],
+      ["new item()", "new bag()"],
+      ["new item()", "new tool()"],
+      ["new item()", "new item.axe()"],
+      ["new item()", "nil"],
+      ["item.sword", "held"],
+      ["item.sword", "flag"],
+      ["item.sword", "bag.small"],
+      ["item.sword", "tool.saw"],
+      ["item.sword", "item.axe"],
+    ];
+    const kindsOf = lines("define bag.small {", "  size = 2", "}", "define tool.saw {", "  weight = 2", "}");
+    for (const [one, other] of given) {
+      for (const [first, second] of [[one, other], [other, one]]) {
+        const body = [`  if flag then return ${first} end`, `  return ${second}`, "end"];
+        const uses = (call: string) => [`local made = ${call}`, "print(made.edge, made.zzqx)"];
+        const outside = lines("function pick(flag)", ...body) + inFunction(...uses("pick(key)"));
+        const inScene = lines("scene start", "  & local key = 1", `  & local function pick(flag) if flag then return ${first} end; return ${second} end`, ...uses("pick(key)").map((line) => `  & ${line}`), "  Text {made.edge} {made.zzqx}.", "end");
+        expect([first, second, await check(DEFINITIONS + TOOL + more + kindsOf + outside + inScene)]).toEqual([first, second, []]);
+      }
+    }
+  });
+
+  test("is followed out of a function with one return that gives a value", async () => {
+    const weight = missing("weight", "item");
+    expect(await kinds("local function make()", "  local function other()", "    if key then return 1 end", "    return 2", "  end", "  return new item()", "end", "print(make().weight)")).toEqual([weight]);
+    expect(await kinds("local function make()", "  if key then return end", "  local made = new item()", "  made.weight = 1", "  return made", "end")).toEqual([extended("weight", "item")]);
     expect(await kinds("local function pick() return if key then item.sword else item.axe end", "print(pick().edge, pick().rune)")).toEqual([]);
+    expect(await kinds("local function make()", "  if key then return new item().weight end", "  local made = new item()", "  return made.weight", "end")).toEqual([weight, weight]);
+  });
+
+  test("is not changed by a function that returns two kinds and is not called", async () => {
+    const make = lines("function make(flag)", "  if flag then return new item() end", "  return new tool()", "end");
+    expect(await check(DEFINITIONS + TOOL + make + inFunction("local list = { new item() }", "print(list[1].weight)"))).toEqual([missing("weight", "item")]);
   });
 
   test("hides nothing in another function than the one that gives a list the other kind", async () => {

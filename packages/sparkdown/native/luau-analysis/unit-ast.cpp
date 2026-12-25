@@ -5,6 +5,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace SparkdownAnalysis {
@@ -118,6 +119,7 @@ private:
     std::vector<std::string_view> strings;
     std::vector<AstLocal*> locals;
     DefinitionReading reading;
+    std::size_t returnsWithValues = 0;
 
     [[noreturn]] static void fail(const char* message) { throw std::runtime_error(message); }
 
@@ -291,6 +293,11 @@ private:
         reading.newValues.push_back({value, any, made});
         return value;
     }
+    AstTypePack* anyPack(const Location& where) {
+        Allocator& a = *source->allocator;
+        AstType* any = a.alloc<AstTypeReference>(where, std::nullopt, source->names->getOrAdd("any"), std::nullopt, where);
+        return a.alloc<AstTypePackVariadic>(where, any);
+    }
     AstStat* forgottenLocals() {
         Allocator& a = *source->allocator;
         std::vector<AstExpr*> targets, values;
@@ -384,9 +391,13 @@ private:
             auto functionDepth = number();
             auto debugname = name();
             auto argLocation = optionalLocation();
+            const std::size_t outerReturns = std::exchange(returnsWithValues, 0);
             auto body = required<AstStatBlock>();
-            return a.alloc<AstExprFunction>(where, attributes, generics, genericPacks, self, arguments, vararg, varargLocation, body, functionDepth,
+            const std::size_t returns = std::exchange(returnsWithValues, outerReturns);
+            auto function = a.alloc<AstExprFunction>(where, attributes, generics, genericPacks, self, arguments, vararg, varargLocation, body, functionDepth,
                 debugname, returnAnnotation, varargAnnotation, argLocation);
+            if (returns > 1 && !returnAnnotation) reading.severalReturns.push_back({function, anyPack(Location(where.begin, where.begin))});
+            return function;
         }
         case Tag::ExprTable:
             return a.alloc<AstExprTable>(where, list([&] {
@@ -456,8 +467,11 @@ private:
             return a.alloc<AstStatBreak>(where);
         case Tag::StatContinue:
             return a.alloc<AstStatContinue>(where);
-        case Tag::StatReturn:
-            return a.alloc<AstStatReturn>(where, nodes<AstExpr>());
+        case Tag::StatReturn: {
+            auto values = nodes<AstExpr>();
+            if (values.size > 0) ++returnsWithValues;
+            return a.alloc<AstStatReturn>(where, values);
+        }
         case Tag::StatExpr:
             return a.alloc<AstStatExpr>(where, required<AstExpr>());
         case Tag::StatLocal: {
@@ -518,6 +532,7 @@ private:
             auto function = name();
             auto nameLocation = location();
             auto body = required<AstExprFunction>();
+            if (!reading.severalReturns.empty() && reading.severalReturns.back().function == body) reading.severalReturns.pop_back();
             bool exported = flag();
             return a.alloc<AstStatTypeFunction>(where, function, nameLocation, body, exported, flag());
         }
@@ -647,11 +662,13 @@ ReadForDefinitions::ReadForDefinitions(const DefinitionReading& reading)
     : reading(reading) {
     for (const NewValue& value : reading.newValues) value.value->expr = value.made;
     for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.withStory;
+    for (const ReturnsAny& several : reading.severalReturns) several.function->returnAnnotation = several.any;
 }
 
 ReadForDefinitions::~ReadForDefinitions() {
     for (const NewValue& value : reading.newValues) value.value->expr = value.any;
     for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.own;
+    for (const ReturnsAny& several : reading.severalReturns) several.function->returnAnnotation = nullptr;
 }
 
 UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName) {

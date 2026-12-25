@@ -112,26 +112,11 @@ std::vector<TypeId> optionsOf(TypeId type) {
     return options ? std::vector<TypeId>(begin(options), end(options)) : std::vector<TypeId>{type};
 }
 
-bool declaresKey(TypeId type, const std::string& key) {
-    auto table = get<TableType>(type);
-    return table && table->props.count(key);
-}
-
 bool mayHaveKey(TypeId type, const std::string& key) {
     if (get<PrimitiveType>(type)) return false;
     auto table = get<TableType>(type);
     return !table || table->indexer || table->props.count(key);
 }
-
-struct Returned : AstVisitor {
-    std::vector<AstArray<AstExpr*>> lists;
-
-    bool visit(AstExprFunction*) override { return false; }
-    bool visit(AstStatReturn* node) override {
-        lists.push_back(node->list);
-        return true;
-    }
-};
 
 struct OtherValues : AstVisitor {
     const DefinitionTypes& definitions;
@@ -142,7 +127,6 @@ struct OtherValues : AstVisitor {
         const AstStat* function;
     };
     std::multimap<const DefinitionLevel*, Given> found;
-    std::multimap<const DefinitionLevel*, TypeId> returned;
     std::map<AstLocal*, std::vector<AstExpr*>> stored;
 
     OtherValues(const DefinitionTypes& definitions, const Module& module, const SourceModule& source)
@@ -166,22 +150,6 @@ struct OtherValues : AstVisitor {
         for (TypeId holder : optionsOf(wanted))
             if (const DefinitionLevel* level = definitions.levelOf(holder))
                 for (TypeId value : optionsOf(given)) found.emplace(level, Given{value, functionAt(where)});
-    }
-    bool visit(AstExprFunction* node) override {
-        Returned returns;
-        node->body->visit(&returns);
-        std::vector<std::set<TypeId>> kinds;
-        for (const AstArray<AstExpr*>& list : returns.lists)
-            for (std::size_t i = 0; i < list.size; ++i) {
-                if (kinds.size() <= i) kinds.emplace_back();
-                if (const TypeId* type = module.astTypes.find(list.data[i]))
-                    for (TypeId option : optionsOf(*type)) kinds[i].insert(option);
-            }
-        for (const std::set<TypeId>& together : kinds)
-            for (TypeId holder : together)
-                if (const DefinitionLevel* level = definitions.levelOf(holder))
-                    for (TypeId other : together) returned.emplace(level, other);
-        return true;
     }
     bool visit(AstStatAssign* node) override {
         for (std::size_t i = 0; i < node->vars.size; ++i) {
@@ -233,9 +201,7 @@ struct OtherValues : AstVisitor {
     bool haveKey(const DefinitionLevel* level, const std::string& key, const Location& where) const {
         auto [value, last] = found.equal_range(level);
         const AstStat* function = functionAt(where);
-        if (std::any_of(value, last, [&](const auto& entry) { return entry.second.function == function && mayHaveKey(entry.second.value, key); })) return true;
-        auto [result, end] = returned.equal_range(level);
-        return std::any_of(result, end, [&](const auto& entry) { return declaresKey(entry.second, key); });
+        return std::any_of(value, last, [&](const auto& entry) { return entry.second.function == function && mayHaveKey(entry.second.value, key); });
     }
 };
 
