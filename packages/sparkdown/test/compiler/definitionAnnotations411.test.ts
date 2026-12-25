@@ -10,7 +10,7 @@ import { LuauDocumentCache } from "../../src/compiler/typecheck/bridge/luauDocum
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { programContent } from "../programListing";
-import { continueBeats, makeRuntimeStoryFromSource } from "../runtime/runtimeTestHarness";
+import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
 import { compileTyped } from "../typecheck/compiledTypes";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize } from "./vscodeGrammarSnapshot";
@@ -110,21 +110,21 @@ describe("an annotated property checks its default (I-411)", () => {
     const ANN = "define hero.ann {\n}\n";
     const from = 2 + property.length;
     const errorsIn = (program: SparkProgram) => reportsOf(program).map(({ at, text }) => `${at} ${text}`);
-    const told = (source: string) =>
-      continueBeats(makeRuntimeStoryFromSource(`${source}scene start\n  {hero.nickname} {hero.ann.nickname}\nend\n`).story).map(({ text }) => text.trim());
+    const told = (source: string, context: RecordingContext) =>
+      continueBeats(makeRuntimeStoryFromSource(`${source}scene start\n  {hero.nickname} {hero.ann.nickname}\nend\n`, context).story).map(({ text }) => text.trim());
 
-    test("is a default of a kind, and a calculated value beside it is not", async () => {
+    test("is a default of a kind, and a calculated value beside it is not", async (context) => {
       const source = `${define(`${property}nil`, "luck = 1 + 2")}${ANN}`;
       const program = await compile(source);
       expect(errorsIn(program)).toEqual([`2:9-2:14 ${REFUSED}`]);
       expect(program.context!["hero"]).toEqual({ $default: { $type: "hero", $name: "$default" }, ann: { $type: "hero", $name: "ann" } });
-      expect(told(source)).toEqual(["nil nil"]);
+      expect(told(source, context)).toEqual(["nil nil"]);
     });
 
-    test("is refused in an `override` of the kind, where the story keeps the earlier value", async () => {
+    test("is refused in an `override` of the kind, where the story keeps the earlier value", async (context) => {
       const source = `${AL}${ANN}override hero {\n  ${property}nil\n}\n`;
       expect(errorsIn(await compile(source))).toEqual([`6:${from}-6:${from + 3} ${REFUSED}`]);
-      expect(told(source)).toEqual(["Al Al"]);
+      expect(told(source, context)).toEqual(["Al Al"]);
     });
 
     test("is refused in a definition of the kind, which keeps the kind's value", async () => {
