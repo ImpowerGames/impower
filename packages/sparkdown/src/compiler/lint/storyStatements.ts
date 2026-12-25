@@ -93,15 +93,30 @@ function assignedLocals(unit: LuauAstUnit, offsets: Offsets): AssignedLocal[] {
   return found;
 }
 
-export function placeStory({ flows, flowRanges }: LuauAstUnits, { outside, choices }: DocumentLintFacts, starts: number[]): Map<LuauAstUnit, PlacedStatement[]> {
+export function placeStory({ flows, definitions, flowRanges }: LuauAstUnits, { outside, choices }: DocumentLintFacts, starts: number[]): Map<LuauAstUnit, PlacedStatement[]> {
   const placed = new Map<LuauAstUnit, PlacedStatement[]>();
   const document = new Offsets(starts, undefined);
   const flowsByStart = new Map(flows.map((flow) => [flow.header?.from, flow]));
+  const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit] as const] : [])));
   const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
   const points: { offset: number; expr?: AstExpr; choice?: NameRange }[] = [
     ...choices.map((choice) => ({ offset: choice.to, choice })),
     ...outside.flatMap(({ expr, statements, method }) => (statements || method || !readsMember(expr) ? [] : [{ offset: document.of(expr.location.begin), expr }])),
   ].sort((a, b) => a.offset - b.offset);
+  const add = (unit: LuauAstUnit, statement: PlacedStatement) => {
+    const others = placed.get(unit);
+    if (others) others.push(statement);
+    else placed.set(unit, [statement]);
+  };
+  const forgetAfter = (choice: NameRange, unit: LuauAstUnit) => {
+    const offsets = new Offsets(starts, unit.lines);
+    let writes = assigned.get(unit);
+    if (!writes) assigned.set(unit, (writes = assignedLocals(unit, offsets)));
+    const inChoice = new Set(writes.filter((write) => choice.from <= write.offset && write.offset < choice.to).map(({ local }) => local));
+    const place = inChoice.size ? placeIn(unit, choice.to, offsets) : undefined;
+    const forgotten = [...inChoice].filter((local) => place?.locals.get(local.name) === local);
+    if (place && forgotten.length) add(unit, { ...place, forgotten });
+  };
   let begun = 0;
   for (const { offset, expr, choice } of points) {
     while (begun < flowRanges.length && flowRanges[begun]!.from <= offset) begun++;
@@ -109,23 +124,14 @@ export function placeStory({ flows, flowRanges }: LuauAstUnits, { outside, choic
     while (around >= 0 && flowRanges[around]!.to <= offset) around--;
     const flow = flowsByStart.get(flowRanges[around]?.from);
     if (!flow) continue;
-    const offsets = new Offsets(starts, flow.lines);
-    const add = (statement: PlacedStatement) => {
-      const others = placed.get(flow);
-      if (others) others.push(statement);
-      else placed.set(flow, [statement]);
-    };
     if (expr) {
-      const place = placeIn(flow, offset, offsets);
-      if (place && globalsIn(expr).some(({ name }) => place.locals.has(name))) add({ ...place, expr });
-      continue;
+      const place = placeIn(flow, offset, new Offsets(starts, flow.lines));
+      if (place && globalsIn(expr).some(({ name }) => place.locals.has(name))) add(flow, { ...place, expr });
+    } else if (choice) {
+      forgetAfter(choice, flow);
+      const typed = typedFlowsByStart.get(flow.header!.from);
+      if (typed) forgetAfter(choice, typed);
     }
-    let writes = assigned.get(flow);
-    if (!writes) assigned.set(flow, (writes = assignedLocals(flow, offsets)));
-    const inChoice = new Set(writes.filter((write) => choice!.from <= write.offset && write.offset < choice!.to).map(({ local }) => local));
-    const place = inChoice.size ? placeIn(flow, offset, offsets) : undefined;
-    const forgotten = [...inChoice].filter((local) => place?.locals.get(local.name) === local);
-    if (place && forgotten.length) add({ ...place, forgotten });
   }
   return placed;
 }

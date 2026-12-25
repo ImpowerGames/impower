@@ -22,7 +22,7 @@ export function modeFromName(name: string): Mode | undefined {
 }
 
 export interface LuauUnit {
-  kind: "file" | "prelude" | "flow" | "definitionRead";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionRead";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -31,6 +31,8 @@ export interface LuauUnit {
   key: string;
   tokenRanges: Location[];
   markRanges: Location[];
+  reportedIn?: readonly Location[];
+  unreadTypes?: readonly Location[];
   story?: UnitStory;
 }
 
@@ -72,12 +74,13 @@ export { isLuauFile };
 
 function checkedUnit(read: LuauAstUnit): LuauUnit {
   if (read.kind === "block") throw new Error("A lowering block is not a document checking unit");
-  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [] };
+  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [], ...(read.reportedIn && { reportedIn: read.reportedIn }), ...(read.unreadTypes && { unreadTypes: read.unreadTypes }) };
 }
 
 export interface SparkdownUnits {
   prelude: LuauUnit;
   flows: LuauUnit[];
+  definitions: LuauUnit[];
 }
 
 const documentUnits = new WeakMap<Tree, LuauAstUnits>();
@@ -91,9 +94,9 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], flowRanges: [] }
+      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], definitions: [], flowRanges: [] }
       : readLuauUnits(tree, documentText, { unitLines: true }, cache);
-    for (const unit of [read.prelude, ...read.flows]) readSparkdownStatements(unit.root);
+    for (const unit of [read.prelude, ...read.flows, ...read.definitions]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;
@@ -106,13 +109,15 @@ export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDoc
   let units = storeUnits.get(read);
   if (!units) {
     const prelude = declareStores(read.prelude.root);
+    const withStores = (module: LuauAstUnit): LuauUnit => {
+      const unit = checkedUnit(module);
+      const { root, names } = declareAssignedStores(unit.root, prelude.names);
+      return names.size ? { ...unit, root, key: `${unit.key}\u0000${[...names].join(",")}` } : unit;
+    };
     units = {
       prelude: { ...checkedUnit(read.prelude), root: prelude.root },
-      flows: read.flows.map((flow) => {
-        const unit = checkedUnit(flow);
-        const { root, names } = declareAssignedStores(unit.root, prelude.names);
-        return names.size ? { ...unit, root, key: `${unit.key}\u0000${[...names].join(",")}` } : unit;
-      }),
+      flows: read.flows.map(withStores),
+      definitions: read.definitions.map(withStores),
     };
     storeUnits.set(read, units);
   }
