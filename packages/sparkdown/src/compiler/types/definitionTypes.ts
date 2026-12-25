@@ -26,13 +26,19 @@ export type DefineKeyword = AmendMode | "define";
 
 export interface WrittenValue {
   property: string;
+  key: string;
   written: string;
+  line: string;
   value: unknown;
+  table?: boolean;
+  runtime?: boolean;
+  nil?: boolean;
 }
 
 export interface WrittenValues {
   type: string;
   name: string;
+  mode?: AmendMode;
   values: readonly WrittenValue[];
 }
 

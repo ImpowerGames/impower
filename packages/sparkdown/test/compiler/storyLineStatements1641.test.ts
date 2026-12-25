@@ -94,6 +94,7 @@ describe("text after a block's `end` is Luau on a line that begins with a declar
     "x = 1 for i = 1, 2 do y = i end He left",
     "x = 1; do y = 2 end [[pic]]",
     "x = 1; while x < 2 do x += 1 end 5; y = 2",
+    "local q = 1 repeat x += 1 until x > 2 He (quietly) left",
   ])("%s", (line) => {
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
