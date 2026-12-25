@@ -132,7 +132,6 @@ export function createHarness(
   opts?: {
     reactive?: boolean;
     autoOpenAll?: boolean;
-    staticFallback?: boolean;
     loadCheckpoint?: string;
     beforeConnect?: (game: Game) => void;
     connect?: boolean;
@@ -152,9 +151,6 @@ export function createHarness(
     assets: opts?.assets,
     scripts: opts?.scripts,
   });
-  if (opts?.staticFallback) {
-    delete (program as any).sparkle;
-  }
   const messages: any[] = [];
 
   const pendingTimers: Array<{ fn: Function; args: any[]; ms: number }> = [];

@@ -23,8 +23,7 @@ import {
   placingValues,
   type PathName,
 } from "../expression/lowerExpression";
-import { offsetAt, rangeOf } from "../luau/luauAst";
-import { rootDeclarationSlot } from "../luau/functionBindings";
+import { rangeOf } from "../luau/luauAst";
 import { publishesConst, reportMissingConstInitializer } from "../luau/publishesConst";
 import { reportStartupVarargs } from "../luau/startupVarargs";
 import { statementSource } from "../weave/debugMetadata";
@@ -63,14 +62,12 @@ function lowerMultiTargetDefinition(
   targets: readonly PathName[],
   targetIdentifiers: Identifier[],
   expressions: Expression[],
-  ctx: LowerContext,
 ): CompiledBlock {
   const last = stat.values[stat.values.length - 1];
   if (scope === "local") {
     const multiExprs =
       expressions.length === 0 ? [new NullExpression()] : expressions;
     const multi = new MultiVariableAssignment(targetIdentifiers, multiExprs, true);
-    markRootDeclarations(multi.targetAssignments, targets, ctx);
     return wrapInWeave([multi]);
   }
   const assignments = targetIdentifiers.map(
@@ -156,13 +153,11 @@ export function lowerVariableDefinition(
       targets,
       targetIdentifiers,
       expressions,
-      ctx,
     );
   }
   if (scope === "store" && targets[0]!.name === ERROR_NAME) return {};
   if (scope === "local" && expressions.length > 1) {
     const multi = new MultiVariableAssignment([lastIdentifier], expressions, true);
-    markRootDeclarations(multi.targetAssignments, [targets[targets.length - 1]!], ctx);
     return wrapInWeave([multi]);
   }
   const isTemp = scope === "local";
@@ -173,18 +168,5 @@ export function lowerVariableDefinition(
     isTemporaryNewDeclaration: isTemp,
   });
   if (scope === "store") va.Discard(expressions.slice(1));
-  if (isTemp) markRootDeclarations([va], [targets[targets.length - 1]!], ctx);
   return wrapInWeave([va]);
-}
-
-function markRootDeclarations(
-  assignments: readonly VariableAssignment[],
-  targets: readonly PathName[],
-  ctx: LowerContext,
-): void {
-  assignments.forEach((assignment, i) => {
-    const target = targets[i];
-    if (!target || target.name === ERROR_NAME || !assignment.isNewTemporaryDeclaration) return;
-    assignment.rootSlot = rootDeclarationSlot(target.name, offsetAt(target.location.begin, ctx), ctx);
-  });
 }

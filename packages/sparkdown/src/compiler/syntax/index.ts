@@ -29,8 +29,6 @@ export * from "./outerElements";
 export * from "./parentClause";
 export * from "./parser";
 export * from "./propertyPath";
-export * from "./rootLocalParts";
-export * from "./rootLocals";
 export * from "./ruleNames";
 export * from "./scanAssetDirectives";
 export * from "./serialization";

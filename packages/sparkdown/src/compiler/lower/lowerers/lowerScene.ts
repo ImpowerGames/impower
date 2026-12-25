@@ -4,7 +4,7 @@ import { Knot } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Knot";
 import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
-import { lowerArguments, markRootParameters } from "../luau/functionBindings";
+import { lowerArguments } from "../luau/functionBindings";
 
 export function lowerScene(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -16,7 +16,6 @@ export function lowerScene(
   }
   const identifier = identifierAt(nameNode, ctx);
   const args = lowerArguments(nodeRef.node, ctx);
-  markRootParameters(nodeRef.node, args, ctx);
   const knot = new Knot(identifier, [], args, false);
   return { content: [knot] };
 }
