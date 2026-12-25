@@ -10,6 +10,7 @@ import {
   defineKindNode,
   inPlainDefineKey,
   isDefineMemberContent,
+  propertyKeyEnd,
   propertyKeyNode,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -55,7 +56,11 @@ const findCharacterNameValue = (
   const propertyDefinition = stack.find(
     (n) => n.name === "LuauPropertyDefinition",
   );
-  if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
+  if (
+    !propertyDefinition ||
+    !isDefineMemberContent(propertyDefinition.node.parent) ||
+    contentNode.from < propertyKeyEnd(propertyDefinition.node)
+  ) {
     return undefined;
   }
   const keyNode = propertyKeyNode(propertyDefinition.node);
@@ -144,7 +149,11 @@ const findTypewriterEffectValue = (
   const propertyDefinition = stack.find(
     (n) => n.name === "LuauPropertyDefinition",
   );
-  if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
+  if (
+    !propertyDefinition ||
+    !isDefineMemberContent(propertyDefinition.node.parent) ||
+    contentNode.from < propertyKeyEnd(propertyDefinition.node)
+  ) {
     return undefined;
   }
   if (propertyKeyNode(propertyDefinition.node)) {

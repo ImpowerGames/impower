@@ -19,6 +19,7 @@ import { setStructField } from "../../../program/StructDefinition";
 import { ContextVariable, UNREAD_VALUE } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { hasTypedValueCheck, propertyValueCandidates } from "../../syntax/defineSyntax";
+import { unvaluedAnnotation } from "../../syntax/definitionAnnotations";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
@@ -34,7 +35,7 @@ import {
   UnaryOp,
 } from "../../typecheck/luau/Ast";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
-import { isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { isSyntaxTrivia as isTrivia, lastSignificantLeaf } from "../../syntax/luauTreeHelpers";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
@@ -460,6 +461,9 @@ const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same li
 const UNCLOSED_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 
+export const lacksValueAfterColon = (field: SyntaxNodeLike): boolean =>
+  unvaluedAnnotation(field) !== null || lastSignificantLeaf(field)?.name === "LuauStructInvalidColon";
+
 export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   ctx.diagnostics?.push({
     message: UNSEPARATED_FIELDS,
@@ -468,8 +472,13 @@ export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   });
 }
 
-export function fieldEndLine(from: number, to: number, ctx: LowerContext): number {
-  return ctx.lineNumber(Math.max(from, from + ctx.read(from, to).trimEnd().length - 1));
+const endsAtType = (field: SyntaxNodeLike): boolean =>
+  field.name === "LuauDefineOpenType" || unvaluedAnnotation(field) !== null;
+
+export function fieldEndLine(field: SyntaxNodeLike, ctx: LowerContext): number {
+  const { from, to } = field;
+  const end = endsAtType(field) ? (lastSignificantLeaf(field) ?? field).to : to;
+  return ctx.lineNumber(Math.max(from, from + ctx.read(from, end).trimEnd().length - 1));
 }
 
 export function reportUnclosedBlock(block: SyntaxNode, ctx: LowerContext): void {

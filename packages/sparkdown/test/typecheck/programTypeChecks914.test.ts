@@ -148,6 +148,22 @@ describe("the type check of a program, apart from its compile (I-914)", () => {
     expect(await checks.typeAt(at(3, 4, 8))).toMatchObject({ status: "ok", type: "number" });
   }, LIMIT);
 
+  it("checks again after a stopped check when only a definition's typed property changed (I-411)", async () => {
+    const { held, checks, compiler } = start(["define hero {", "  hp: number = 1", "}", "", "scene start", "  Hello.", "end", ""].join("\n"));
+    held.hold("check-units");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const slow = checks.check(requestOf(compiler));
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(1), { timeout: 60_000 });
+    vi.advanceTimersByTime(CHECK_DEADLINE);
+    vi.useRealTimers();
+    expect(shown(await slow)).toEqual([TOO_SLOW]);
+    held.drop();
+    edit(compiler, 1, '  hp: number = "x"');
+    expect(shown(await checks.check(requestOf(compiler)))).toEqual([
+      "1:15 TypeMismatch: Expected this to be 'number', but got 'string'",
+    ]);
+  }, LIMIT);
+
   it("answers types again after a query was stopped, with no edit in between", async () => {
     const { held, checks, compiler } = start(scene("local n = 1"));
     await checks.check(requestOf(compiler));
