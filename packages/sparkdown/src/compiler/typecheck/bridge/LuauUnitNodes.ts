@@ -59,6 +59,16 @@ export const LUAU_STATEMENTS = new Set([
 
 export const FLOW_HEADERS = new Set(["Scene", "Branch"]);
 
+export const STORY_ALTERNATORS = new Set([
+  "LuauSparkdownAlternatorBlocks",
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+  "LuauSparkdownSingleLineConditionalAlternatorBlock",
+  "LuauSparkdownSingleLineSequentialAlternatorBlock",
+  "LuauSparkdownInlineGluedConditionalAlternatorBlock",
+  "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+].flatMap(explicitRuleNames));
+
 export const SPARKDOWN_ONLY = new Set([
   "LuauExplicitStatementMark",
   "LuauSparkdownChooseBlock_begin",
@@ -68,13 +78,7 @@ export const SPARKDOWN_ONLY = new Set([
   "LuauLayout",
   "LuauScreen",
   "LuauComponent",
-  "LuauSparkdownAlternatorBlocks",
-  "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
-  "LuauSparkdownInlineGluedConditionalAlternatorBlock",
-  "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+  ...STORY_ALTERNATORS,
 ].flatMap(explicitRuleNames));
 
 export const SPARKDOWN_EXPRESSIONS = new Set([
@@ -127,7 +131,7 @@ function declaresOutsideLuau(node: SyntaxNodeLike, read: (from: number, to: numb
   return modifier !== null && !LUAU_SCOPE_MODIFIERS.has(read(modifier.from, modifier.to).trim());
 }
 
-const STORY_ALTERNATORS = new Set(["LuauSparkdownSequentialAlternatorBlock", "LuauSparkdownConditionalAlternatorBlock"]);
+const ALTERNATORS_WITH_CODE = new Set(["LuauSparkdownSequentialAlternatorBlock", "LuauSparkdownConditionalAlternatorBlock"]);
 
 export function isReadInOption(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
   const inStoryTextCode = storyTextCodePath();
@@ -135,7 +139,7 @@ export function isReadInOption(node: SyntaxNodeLike, read: (from: number, to: nu
   let inOption = false;
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (inStoryTextCode(n)) continue;
-    if (STORY_ALTERNATORS.has(n.name)) return inStatement && inOption;
+    if (ALTERNATORS_WITH_CODE.has(n.name)) return inStatement && inOption;
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
     if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
     if (declaresOutsideLuau(n, read)) return false;

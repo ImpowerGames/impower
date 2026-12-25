@@ -283,34 +283,21 @@ function readEvents(lineNode: SyntaxNode, ctx: LowerContext): EventBinding[] {
     const nameNode = firstDescendant(attr, EVENT_NAME);
     const event = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!event) continue;
+    const add = (handler: EventBinding["handler"]) =>
+      events.push(locateProp({ event, handler }, bindingSpan(attr.from, attr.to, ctx)));
     const closureNode = firstDescendant(attr, EVENT_CLOSURE);
     if (closureNode) {
-      events.push({
-        event,
-        handler: {
-          kind: "closure",
-          binding: lowerHandlerClosure(closureNode, ctx, ["event"]),
-        },
-      });
+      add({ kind: "closure", binding: lowerHandlerClosure(closureNode, ctx, ["event"]) });
       continue;
     }
     const refNode = firstDescendant(attr, EVENT_HANDLER_NAME);
     if (refNode) {
-      events.push({
-        event,
-        handler: { kind: "ref", name: ctx.read(refNode.from, refNode.to).trim() },
-      });
+      add({ kind: "ref", name: ctx.read(refNode.from, refNode.to).trim() });
       continue;
     }
     const handlerNode = handlerContent(firstDescendant(attr, EVENT_CONTENT));
     if (handlerNode) {
-      events.push({
-        event,
-        handler: {
-          kind: "call",
-          binding: lowerBinding(handlerNode, ctx, ["event"]),
-        },
-      });
+      add({ kind: "call", binding: lowerBinding(handlerNode, ctx, ["event"]) });
     }
   }
   return events;
@@ -570,7 +557,10 @@ export function readParts(parts: SyntaxNode[], ctx: LowerContext): ElementParts 
     if (part.name !== "LuauSparkleEventClosureAttribute") {
       if (!out.content) {
         const contentNode = firstContentDescendant(part, FIELD_VALUE_NAMES);
-        if (contentNode) out.content = readContentParts(contentNode, ctx);
+        if (contentNode) {
+          out.content = readContentParts(contentNode, ctx);
+          locateProp(out.content[0]!, bindingSpan(contentNode.from, contentNode.to, ctx));
+        }
       }
       out.props = { ...out.props, ...readProps(part, ctx) };
     }

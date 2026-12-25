@@ -1,6 +1,9 @@
 import { ownEntry } from "../../program/startingValueLiterals";
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ComponentNode, ElementNode, ForNode, IfNode, MatchNode, StreamNode } from "../types/sparkleTypes";
+import { componentBody, controlFlowBodies } from "./outerElements";
+
+export { controlFlowBodies };
 
 export const TEMPLATED_TAGS: ReadonlySet<string> = new Set(["stream", "cast"]);
 
@@ -76,17 +79,6 @@ const enterBody = (where: Where, node: IfNode | MatchNode | ForNode, index: numb
       ? { kind: "loop", node, empty: index === last }
       : { kind: "branch", node, branch: index === last ? -1 : index },
   );
-
-export function controlFlowBodies(node: IfNode | MatchNode | ForNode): (readonly BodyNode[] | undefined)[] {
-  switch (node.kind) {
-    case "if":
-      return [...node.branches.map((b) => b.children), node.else];
-    case "match":
-      return [...node.cases.map((c) => c.children), node.else];
-    case "for":
-      return [node.children, node.else];
-  }
-}
 
 export function fillsOf(call: ElementNode): Map<string, BodyNode[]> {
   const fills = new Map<string, BodyNode[]>();
@@ -184,7 +176,7 @@ export function foldLayoutTree(
     if (where.stack.includes(node.tag)) {
       return false;
     }
-    return list(component.children, {
+    return list(componentBody(component, node), {
       ...enter(where, { kind: "call", node, component }),
       slots: { fills: fillsOf(node), slots: where.slots, stack: where.stack },
       stack: [...where.stack, node.tag],

@@ -13,6 +13,11 @@ export interface SparkleAttributeTyping {
 
 const ATTRIBUTE_BEFORE_CURSOR = /(?:^|\s)([#@])([\p{L}\p{N}_-]*)$/u;
 
+const HANDLER_BEFORE_CURSOR =
+  /(?:^|\s)(@[\p{L}\p{N}_@-]+\s*=\s*)((?:[\p{L}_][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]*)*)?)$/u;
+
+const HANDLER_AFTER_CURSOR = /^[\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*/u;
+
 const NAME_AFTER_CURSOR = /^[\p{L}\p{N}_-]*/u;
 
 const ATTRIBUTE_OPERATORS: ReadonlySet<string> = new Set(["StyleAttributeOperator", "EventAttributeOperator"]);
@@ -71,6 +76,23 @@ export const sparkleAttributeTypingAt = (
     to: cursor + NAME_AFTER_CURSOR.exec(lineAfterCursor)![0].length,
     inLayout: isInLayout(element),
   };
+};
+
+export const sparkleHandlerTypingAt = (
+  tree: Tree,
+  lineBeforeCursor: string,
+  lineAfterCursor: string,
+  cursor: number,
+): { from: number; to: number } | undefined => {
+  const match = HANDLER_BEFORE_CURSOR.exec(lineBeforeCursor);
+  if (!match) {
+    return undefined;
+  }
+  const from = cursor - match[2]!.length;
+  if (!elementAtSigil(tree, from - match[1]!.length)) {
+    return undefined;
+  }
+  return { from, to: cursor + HANDLER_AFTER_CURSOR.exec(lineAfterCursor)![0].length };
 };
 
 export const getSparkleEventCompletions = (

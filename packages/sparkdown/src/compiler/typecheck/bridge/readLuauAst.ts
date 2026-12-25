@@ -46,6 +46,13 @@ import {
 import { parseLoneExpression } from "./readLuauExpressions";
 
 export { LuauDocumentCache } from "./luauDocumentCache";
+export {
+  LOCAL_BY_NAME,
+  LOCAL_MAYBE,
+  LOCAL_OUT_OF_SCOPE,
+  type BindingPaths,
+  type BodyLocals,
+} from "./bodyLocals";
 export { readsNoTokens, skipComment } from "./luauLexUtils";
 export {
   ERROR_NAME,

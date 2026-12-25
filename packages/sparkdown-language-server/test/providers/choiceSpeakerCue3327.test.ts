@@ -144,7 +144,6 @@ end
     "* Pick [Wait] {ready @1}",
     "* Pick {{ready @1}}",
     "* Pick .. plural(ready @1) | a | b ..",
-    "* Pick <wait=ready @1>",
   ];
   const OPERAND_POSITIONS = ["* if (not @1) Pick", "* if (ready or @1) Pick"];
 
@@ -183,6 +182,12 @@ end
     test("completion after an operand in code inside a choice option offers `and` and `or`", () => {
       for (const line of AFTER_OPERAND_POSITIONS) {
         expect(complete(nestedScene(block, line), { program }).labels, line).toEqual(["and", "or"]);
+      }
+    });
+
+    test("completion in a text command's value inside a choice option offers nothing", () => {
+      for (const line of ["* Pick <wait=ready @1>", "* Pick <wait=re@1>"]) {
+        expect(complete(nestedScene(block, line), { program }).labels, line).toEqual([]);
       }
     });
 
