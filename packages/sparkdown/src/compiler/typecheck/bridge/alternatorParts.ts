@@ -104,9 +104,7 @@ const isAttribute = (node: SyntaxNode): boolean => ATTRIBUTES.has(node.name);
 function unwrapNamedFunction(node: SyntaxNode): SyntaxNode[] {
   if (!isExplicitRuleName(node.name, "LuauAttributedFunctionValue")) return [node];
   const nodes = contentNodes(node);
-  return nodes.some((child) => isExplicitRuleName(child.name, "LuauFunctionDefinition") && !isFunctionValue(child))
-    ? nodes
-    : [node];
+  return nodes.some(isFunctionValue) ? [node] : nodes;
 }
 
 function addToAttributes(last: ArmPartNodes, node: SyntaxNode, functionValues: boolean): boolean {

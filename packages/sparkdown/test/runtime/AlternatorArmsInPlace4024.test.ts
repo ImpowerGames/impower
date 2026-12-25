@@ -17,6 +17,7 @@ describe("an arm's statements are read as Luau reads them (I-4024)", () => {
     ["a function under two attributes", ["return cycle | @native @checked function g() return 3 end type(g) end"], "function"],
     ["a function under attributes on lines of their own", ["return cycle |", "  @native", "  @checked", "  function g() return 3 end", "  g()", "end"], "3"],
     ["a local function under an attribute", ["return cycle | @native local function g() return 3 end g() end"], "3"],
+    ["a stored function under an attribute", ["return cycle | @native store function g() return 3 end g() end"], "3"],
     ["a function of a table outside the arm", ["local t = {}", "return cycle | function t.g() return 3 end t.g() end"], "3"],
     ["a method of a table outside the arm", ["local t = { n = 3 }", "return cycle | function t:g() return self.n end t:g() end"], "3"],
     ["a function of a table under an attribute", ["local t = {}", "return cycle | @native function t.g() return 3 end t.g() end"], "3"],
