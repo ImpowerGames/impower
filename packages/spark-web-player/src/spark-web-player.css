@@ -1823,6 +1823,7 @@ spark-web-player #completion-status[data-state="stale"] {
   color: var(--swp-pause-color);
 }
 
+spark-web-player #paused-status,
 spark-web-player #ending-status {
   margin-left: auto;
   overflow: hidden;
@@ -1839,8 +1840,20 @@ spark-web-player #viewport:not(.fullscreen) #ending-status {
   pointer-events: auto;
 }
 
+spark-web-player #paused-status[hidden],
 spark-web-player #ending-status[hidden] {
   display: none;
+}
+
+spark-web-player #middle-items:has(#paused-status:not([hidden])) {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+}
+
+spark-web-player #middle-items:has(#paused-status:not([hidden]))::before {
+  content: "";
+  height: 100%;
 }
 
 spark-web-player #middle-items:has(#ending-status:not([hidden])) {
