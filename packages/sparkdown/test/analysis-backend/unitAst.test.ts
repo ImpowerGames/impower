@@ -156,7 +156,7 @@ test("a string key reads its own characters and nothing after them", async () =>
 
 test("the snippets hold every Luau node a unit can hold", () => {
   const declarations = ["StatDeclareGlobal", "StatDeclareFunction", "StatDeclareExternType"];
-  const sparkdown = ["AnyValue", "StringValue", "StoryTextValue"];
+  const sparkdown = ["AnyValue", "StringValue", "StoryTextValue", "NewValue"];
   const expected = UNIT_AST_TAGS.filter((tag) => ![...declarations, ...sparkdown, "Absent"].includes(tag));
   expect(expected.filter((tag) => !kinds.has(tag))).toEqual([]);
 });

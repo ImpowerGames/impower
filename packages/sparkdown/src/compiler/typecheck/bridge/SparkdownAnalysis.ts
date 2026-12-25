@@ -17,7 +17,7 @@ import { Mode, parseMode } from "../luau/Module";
 import {
   checkingUnits,
   documentLine,
-  type CheckingUnits,
+  type DefinitionReads,
   type LuauUnit,
 } from "./LuauDocumentChecker";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
@@ -32,7 +32,7 @@ export interface AnalysisDocumentInput {
   tree: Tree;
   mode: TypecheckModeName;
   cache?: LuauDocumentCache;
-  definitionReads?: readonly LuauUnit[];
+  definitionReads?: DefinitionReads;
 }
 
 export interface AnalyzedDocument {
@@ -87,7 +87,15 @@ interface PlacedDocument {
 
 const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 
-const unitsOf = (units: CheckingUnits): LuauUnit[] => ("file" in units ? [units.file] : [units.prelude, ...units.flows]);
+export function unitsToCheck({ uri, text, tree, cache, definitionReads }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
+  const read = checkingUnits(uri, text, tree, cache);
+  if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
+  const flows = read.flows.map((unit): LuauUnit => {
+    const story = definitionReads?.story.get(unit.root.body.at(-1)!);
+    return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
+  });
+  return { units: [read.prelude, ...flows, ...(definitionReads?.units ?? [])], isFile: false };
+}
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
@@ -114,10 +122,9 @@ function declaresTypeFunction(unit: LuauUnit, name: string): boolean {
 }
 
 function readDocument(input: AnalysisDocumentInput): ReadDocument {
-  const read = checkingUnits(input.uri, input.text, input.tree, input.cache);
-  const units = [...unitsOf(read), ...(input.definitionReads ?? [])];
+  const { units, isFile } = unitsToCheck(input);
   for (const unit of units) readSparkdownStatements(unit.root);
-  return { input, units, isFile: "file" in read };
+  return { input, units, isFile };
 }
 
 const checkedUnits = (read: readonly ReadDocument[]): LuauUnit[] =>
@@ -227,7 +234,7 @@ export class SparkdownAnalysis {
         unit,
       };
       const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }), onlyDefinitions: unit.kind === "definitionRead" };
-      if (changed) sent.push({ ...context, version: placed.version, source: uri, root: unit.root, ...(unit.firstLine === undefined ? {} : { firstLine: unit.firstLine }) });
+      if (changed) sent.push({ ...context, version: placed.version, source: uri, root: unit.root, ...(unit.firstLine === undefined ? {} : { firstLine: unit.firstLine }), ...(unit.story ? { story: unit.story.statements } : {}) });
       else if (match.mode !== placed.mode || match.prelude !== placed.prelude) contexts.push(context);
       if (unit.kind === "prelude") prelude = name;
       return placed;
