@@ -21,7 +21,8 @@
     "unit-ast.h": "7bc8454160b568d0357ce48d1e101722fba61cfb38140993876e74a18976b4c3",
     "unit-exports.h": "b9b4e712dc20a68d59ab447c9bde0faa111385cbd8389143f3ce02071553ec8e",
     "units.h": "166b170b747291cf703757ec04c061f5d2ed5c33fe045a2ce8783bc9fcf5bcb3",
-    "patches/luau-750-shared-empty-pack.patch": "4e28ce15dbafb4a5f572350493f4b50ef5c19a80a41fd65fe73dbfbf2d3df1fb"
+    "patches/luau-750-shared-empty-pack.patch": "4e28ce15dbafb4a5f572350493f4b50ef5c19a80a41fd65fe73dbfbf2d3df1fb",
+    "patches/luau-750-infinite-type-finder.patch": "889f9f6e23b5e8adf1b9c3e7515293348ace9a5af639ae98be34764ff06d6be5"
   },
   "sourceManifestSha256": "25f18a413eb6ed1f618e5a7ad99e92548d3e40b41c97a2b0709effae9bc22514",
   "compilerScriptSha256": "017f735c953318fdaaa4af68c8d4bf13936a787ddbd5dad804d532b0223b6c2f",
@@ -59,8 +60,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "9804df83b60d984c27e57192bfe589c629dc01c8856c53d1700e34e0b170680d",
-      "bytes": 3431821
+      "sha256": "e7a6bf99cf65e554d7be8ce5bda1c3de60c87615cbeea6046023ee071816c5cc",
+      "bytes": 3432500
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",
