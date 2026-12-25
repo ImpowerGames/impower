@@ -43,7 +43,7 @@ interface CheckedDefinition {
 const isReportedElsewhere = ({ type, name }: CheckedDefinition, path: readonly string[], key: string): boolean =>
   hasFixedFields(type) || isRemovedUiSetting(type, name, path, key);
 
-const ownerText = ({ type, name }: PropertyOwner): string =>
+export const ownerText = ({ type, name }: PropertyOwner): string =>
   name === undefined || name === KIND_DEFAULTS ? type : `${type} \`${name}\``;
 
 const checkedTarget = (node: NodeView): Required<PropertyOwner> | undefined => {
@@ -54,7 +54,7 @@ const checkedTarget = (node: NodeView): Required<PropertyOwner> | undefined => {
   return amendsWholeKind(node) ? { type: name, name: KIND_DEFAULTS } : undefined;
 };
 
-const oneOf = (names: readonly string[]): string =>
+export const oneOf = (names: readonly string[]): string =>
   `${names.length > 1 ? "one of " : ""}${names.map((name) => `\`${name}\``).join(", ")}`;
 
 export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
