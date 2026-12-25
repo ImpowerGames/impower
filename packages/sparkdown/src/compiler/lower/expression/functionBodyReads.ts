@@ -127,7 +127,7 @@ class BodyReader {
   private readonly _changedNames: string[] = [];
   private readonly _changedTables: Reference[] = [];
   private readonly _changedParameters: number[] = [];
-  private _parameterLocals: readonly AstLocal[] = [];
+  private readonly _positionOf = new Map<AstLocal, number>();
   private _changesAnyTable = false;
   private _isUnread = false;
   private _namesAll = true;
@@ -137,8 +137,10 @@ class BodyReader {
   }
 
   read(parameters: readonly AstLocal[], body: AstStatBlock): FunctionReads {
-    this._parameterLocals = parameters;
-    for (const parameter of parameters) this.declare(parameter);
+    parameters.forEach((parameter, position) => {
+      this._positionOf.set(parameter, position);
+      this.declare(parameter);
+    });
     this.noteReassigned(body);
     this.visit(body);
     return {
@@ -223,7 +225,7 @@ class BodyReader {
     const table = this.globalHolding(written);
     if (!table) {
       const parameter = this.parameterHolding(written);
-      if (parameter >= 0) this._changedParameters.push(parameter);
+      if (parameter !== null) this._changedParameters.push(parameter);
       return this.changeAnyTable();
     }
     this._changedTables.push(table);
@@ -232,14 +234,14 @@ class BodyReader {
 
   private givenBy(argument: AstExpr): GivenCall["given"][number] {
     const parameter = this.parameterHolding(argument);
-    return parameter >= 0 ? { parameter } : this.globalHolding(argument);
+    return parameter !== null ? { parameter } : this.globalHolding(argument);
   }
 
-  private parameterHolding(written: AstExpr): number {
+  private parameterHolding(written: AstExpr): number | null {
     const expr = ungrouped(written);
     if (expr instanceof AstExprIndexName || expr instanceof AstExprIndexExpr) return this.parameterHolding(expr.expr);
-    if (!(expr instanceof AstExprLocal) || this._reassigned.has(expr.local)) return -1;
-    return this._parameterLocals.indexOf(expr.local);
+    if (!(expr instanceof AstExprLocal) || this._reassigned.has(expr.local)) return null;
+    return this._positionOf.get(expr.local) ?? null;
   }
 
   private globalHolding(written: AstExpr): Reference | null {
