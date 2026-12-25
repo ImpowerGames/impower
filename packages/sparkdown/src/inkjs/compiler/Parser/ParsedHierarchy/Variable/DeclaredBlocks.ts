@@ -46,24 +46,34 @@ export class DeclaredBlocks {
   extendedBy(block: VariableAssignment): readonly VariableAssignment[] {
     const { kind, member } = targetOf(block);
     const definitions = this.definitionsOf(kind, member);
-    return block.amends ? [...definitions, ...(this.blocksOf(kind).amendmentsOf.get(member) ?? [])] : definitions;
+    if (!block.amends) return definitions;
+    const { amendmentsOf } = this.blocksOf(kind);
+    return [...definitions, ...this.lineageOf(kind, member).flatMap((name) => amendmentsOf.get(name) ?? [])];
   }
 
   reachedFrom(reads: InitialReads): ReadonlySet<VariableAssignment> {
     const reached = new Set<VariableAssignment>();
-    const kinds = new Set<string>();
     const readers = [reads];
     for (let reader = readers.pop(); reader; reader = readers.pop()) {
-      for (const { name } of reader.references) {
-        if (kinds.has(name)) continue;
-        kinds.add(name);
-        for (const block of this._kinds.get(name)?.all ?? []) {
+      for (const { name, member } of reader.references) {
+        for (const block of this.blocksRead(name, member)) {
+          if (reached.has(block)) continue;
           reached.add(block);
           readers.push(initialReads(block));
         }
       }
     }
     return reached;
+  }
+
+  private blocksRead(kind: string, member: string | undefined): readonly VariableAssignment[] {
+    const blocks = this._kinds.get(kind);
+    if (!blocks) return [];
+    if (member === undefined) return blocks.all;
+    return this.lineageOf(kind, member).flatMap((name) => [
+      ...(blocks.definitionsOf.get(name) ?? []),
+      ...(blocks.amendmentsOf.get(name) ?? []),
+    ]);
   }
 
   runsScript(declaration: VariableAssignment): boolean {
@@ -76,6 +86,18 @@ export class DeclaredBlocks {
       (reads.makesInstances && [...this.reachedFrom(reads)].some((block) => initialReads(block).statesInit));
     this._runsScript.set(declaration, runs);
     return runs;
+  }
+
+  private lineageOf(kind: string, member: string | null): readonly (string | null)[] {
+    const lineage = new Set([null, member]);
+    for (const name of lineage) {
+      if (name === null) continue;
+      for (const definition of this.blocksOf(kind).definitionsOf.get(name) ?? []) {
+        const parent = targetOf(definition).parent;
+        if (parent) lineage.add(parent);
+      }
+    }
+    return [...lineage];
   }
 
   private blocksOf(kind: string): KindBlocks {

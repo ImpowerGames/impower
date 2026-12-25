@@ -12,6 +12,7 @@ import { VariableReference } from "./VariableReference";
 export interface Target {
   readonly kind: string;
   readonly member: string | null;
+  readonly parent?: string | null;
 }
 
 interface Reference {
@@ -36,12 +37,15 @@ function defined({ expression }: VariableAssignment): Pick<InitialReads, "define
   if (!(expression instanceof FunctionCall) || !DEFINING_CALLS.has(expression.name)) {
     return { defines: null, statesInit: false };
   }
-  const [table, name, kind] = expression.args.map((argument) =>
+  const [table, name, kind, parent] = expression.args.map((argument) =>
     argument instanceof StringExpression ? argument.toString() : argument,
   );
   const written = typeof name === "string" ? name : "";
   return {
-    defines: kind && typeof kind === "string" ? { kind, member: written } : { kind: written, member: null },
+    defines:
+      kind && typeof kind === "string"
+        ? { kind, member: written, parent: typeof parent === "string" ? parent : null }
+        : { kind: written, member: null },
     statesInit: table instanceof ObjectExpression && table.entries.some(({ key }) => key === "init"),
   };
 }

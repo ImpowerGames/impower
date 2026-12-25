@@ -256,6 +256,68 @@ ${TOOL}${block("override ware.lamp", "declare best = held", "price = 3")}${block
   });
 });
 
+describe("a block waits for the blocks above it on what its definition is built on", () => {
+  const LAMP = `${WARE}${block("define ware.lamp", "price = 2")}`;
+  const DESK = `${LAMP}${block("define ware.desk as lamp", "size = { h = 3 }")}`;
+  const SHELF = `${DESK}${block("define ware.shelf as desk", "size = { h = 6 }")}`;
+
+  test.for([
+    [
+      "its kind",
+      LAMP,
+      "lamp",
+      block("override ware", "declare best = held", "price = 7") + block("replace ware.lamp", "size = { h = 5 }"),
+      "lamp 7,5 held 2,1",
+    ],
+    [
+      "its parent",
+      DESK,
+      "desk",
+      block("override ware.lamp", "declare best = held", "price = 9") + block("replace ware.desk", "size = { h = 4 }"),
+      "desk 9,4 held 2,3",
+    ],
+    [
+      "its parent's parent",
+      SHELF,
+      "shelf",
+      block("override ware.lamp", "declare best = held", "price = 9") + block("replace ware.shelf", "size = { h = 4 }"),
+      "shelf 9,4 held 2,6",
+    ],
+  ])("%s", ([_name, definitions, made, blocks, expected], context) => {
+    expect(
+      lineOf(
+        `${definitions}store held = new ware.${made}()
+${TOOL}${blocks}`,
+        `${made} {ware.${made}.price},{ware.${made}.size.h} held {held.price},{held.size.h}`,
+        context,
+      ),
+    ).toBe(expected);
+  });
+
+  test("and not for those of another definition of its kind", (context) => {
+    expect(
+      lineOf(
+        `${LAMP}${block("define ware.desk", "price = 3")}store held = new ware.lamp()
+${TOOL}${block("override ware.desk", "declare best = held")}${block("override ware.lamp", "price = 9")}`,
+        "{held.price} {tool.inst.price} {ware.desk.best.price}",
+        context,
+      ),
+    ).toBe("9 9 9");
+  });
+});
+
+test("an instance of one definition does not run the blocks of another before their time", (context) => {
+  expect(
+    lineOf(
+      `${WARE}${block("define ware.lamp", "price = 2")}${block("define ware.desk", "price = 3")}store held = new ware.lamp()
+store cost = ware.price + 10
+${block("override ware.desk", "declare best = cost")}${block("override ware", "declare best = held", "price = 20")}`,
+      "{cost} {ware.desk.best} {ware.price}",
+      context,
+    ),
+  ).toBe("30 30 20");
+});
+
 describe("an override that reads the instance it would change", () => {
   test("leaves the instance as the kind was defined", (context) => {
     expect(

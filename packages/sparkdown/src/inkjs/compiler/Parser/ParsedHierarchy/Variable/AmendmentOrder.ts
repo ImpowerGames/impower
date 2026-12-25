@@ -63,7 +63,7 @@ class InitialOrder {
     for (const step of _steps) {
       for (const [, declaration] of step.entries) this._stepOf.set(declaration, step);
     }
-    this._unplacedBlocks = new Set(this.stepsOf(_blocks.all));
+    this._unplacedBlocks = new Set(this.stepsDeclaring(_blocks.all));
   }
 
   entries(): Declared[] {
@@ -125,7 +125,7 @@ class InitialOrder {
     const { declaration, index } = step;
     const needed = this._blocks.runsScript(declaration)
       ? this._steps.slice(0, index)
-      : this.stepsOf(this.declarationsNeededBy(declaration)).filter((other) => other.index < index);
+      : this.stepsDeclaring(this.declarationsNeededBy(declaration)).filter((other) => other.index < index);
     this._needed.set(step, needed);
     return needed;
   }
@@ -143,7 +143,7 @@ class InitialOrder {
     if (this._blocks.runsScript(step.declaration)) return [...this._unplacedBlocks];
     const known = this._reached.get(step);
     if (known) return known;
-    const reached = this.stepsOf([...this._blocks.reachedFrom(initialReads(step.declaration))]);
+    const reached = this.stepsDeclaring([...this._blocks.reachedFrom(initialReads(step.declaration))]);
     this._reached.set(step, reached);
     return reached;
   }
@@ -152,7 +152,7 @@ class InitialOrder {
     return this.reachedBy(step).filter(({ declaration }) => declaration.amends);
   }
 
-  private stepsOf(declarations: readonly VariableAssignment[]): Step[] {
+  private stepsDeclaring(declarations: readonly VariableAssignment[]): Step[] {
     return declarations.map((declaration) => this._stepOf.get(declaration)!).sort((a, b) => a.index - b.index);
   }
 }
