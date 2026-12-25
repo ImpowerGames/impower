@@ -547,12 +547,12 @@ function parseDo(p: LuauParserState): AstStat {
 function parseBreak(p: LuauParserState): AstStat {
   const start = p.current().location;
   p.next();
-  if (p.currentFunction().loopDepth === 0) return p.reportStatError(start, [], [new AstStatBreak(start)], "break statement must be inside a loop");
+  if (p.isOutsideLoop()) return p.reportStatError(start, [], [new AstStatBreak(start)], "break statement must be inside a loop");
   return new AstStatBreak(start);
 }
 
 function parseContinue(p: LuauParserState, start: Location): AstStat {
-  if (p.currentFunction().loopDepth === 0) {
+  if (p.isOutsideLoop()) {
     return p.reportStatError(start, [], [new AstStatContinue(start)], "continue statement must be inside a loop");
   }
   return new AstStatContinue(start);

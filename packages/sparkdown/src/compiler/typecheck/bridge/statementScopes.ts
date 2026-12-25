@@ -301,7 +301,7 @@ class ScopeRecorder<P> implements ScopeListener {
 
   held(token: Token): void {
     if (token.kind === "statement") {
-      const endsEarly = token.to < token.node!.to;
+      const endsEarly = token.node !== undefined && token.to < token.node.to;
       this.add({ kind: "statement", at: this.placeOf(token), part: this.partOf(token), ...(endsEarly && { to: token.to - this.statement.from }) });
       return;
     }

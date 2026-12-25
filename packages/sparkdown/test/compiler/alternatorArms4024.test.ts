@@ -32,6 +32,30 @@ describe("a `|` after an `until` condition (I-4024)", () => {
   });
 });
 
+describe("a mistake in a statement of an arm (I-4024)", () => {
+  const messages = (lines: readonly string[]) => errorsOf(compileScript(textOf([...lines, ...scene(["Shown."])])).program).map(([, message]) => message);
+  const inBody = (body: string) => messages(["function f()", `  ${body}`, "end"]);
+  const inArm = (body: string) => messages(["function f()", `  return cycle | ${body} end`, "end"]);
+  const inBraces = (body: string) => errorsOf(compileScript(textOf(scene([`Shown {cycle | ${body} | 2 end}.`]))).program).map(([, message]) => message);
+
+  test.each([
+    "local a = 1 :: number | 3",
+    "local n = 0 repeat n = n + 1 until n :: 3",
+    "local n = 0 repeat n = n + 1 until n == +",
+    "local n = 0 repeat n = n + 1 until n ==",
+    "local n = 0 repeat n = n + 1 until",
+    "local n = 0 while n < do n = n + 1 end",
+  ])("is reported as in a function's body: %s", (body) => {
+    const expected = inBody(body);
+    expect(expected).not.toEqual([]);
+    expect(inArm(body)).toEqual(expected);
+  });
+
+  test("names the next arm's `|` where that is what follows", () => {
+    expect(inBraces("local n = 0 repeat n = n + 1 until n ==")).toEqual(["Expected identifier when parsing expression, got '|'"]);
+  });
+});
+
 describe("an edit in an arm (I-4024)", () => {
   const body = [
     "store a = 5",

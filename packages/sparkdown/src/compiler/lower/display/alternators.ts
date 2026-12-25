@@ -50,7 +50,6 @@ import {
   type AstStat,
 } from "../../typecheck/luau/Ast";
 import {
-  LUAU_STATEMENTS,
   enclosingAlternator,
   isLuauNodeName,
 } from "../../typecheck/bridge/LuauUnitNodes";
@@ -239,15 +238,18 @@ function readArmKey(separator: SyntaxNode, ctx: LowerContext): AlternatorKey | n
   return name ? { word: ctx.read(name.from, name.to).trim() } : null;
 }
 
+function outputValue(expr: Expression | null, body: ParsedObject[]): void {
+  if (!expr) return;
+  expr.outputWhenComplete = true;
+  body.push(expr);
+}
+
 function lowerStoryArmValue(
   nodes: readonly SyntaxNode[],
   body: ParsedObject[],
   ctx: LowerContext,
 ): void {
-  const expr = lowerExpressionFromNodes(nodes, ctx, null);
-  if (!expr) return;
-  expr.outputWhenComplete = true;
-  body.push(expr);
+  outputValue(lowerExpressionFromNodes(nodes, ctx, null), body);
 }
 
 function lowerArmDivert(child: SyntaxNode, body: ParsedObject[], ctx: LowerContext): boolean {
@@ -388,8 +390,7 @@ function armElements(content: SyntaxNode | null): SyntaxNode[][] {
 
 function partSource(part: AlternatorPart, ctx: LowerContext): LuauSource {
   const nodes = part.nodes as readonly SyntaxNode[];
-  const errors = part.kind === "value" ? endingAt(part.errors, tokenAfter(nodes, ctx), ctx) : part.errors;
-  return { top: topOf(nodes[0]!), errors };
+  return { top: topOf(nodes[0]!), errors: endingAt(part.errors, tokenAfter(nodes, ctx), ctx) };
 }
 
 export function lowerAlternatorPartValue(part: AlternatorValue, ctx: LowerContext): Expression | null {
@@ -473,10 +474,7 @@ function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
       } else if (isStatements(part)) {
         out.push(...lowerArmStatements(part, ctx, true));
       } else if (isAlternatorExpr(part.expr) || ARM_VALUES.has(part.nodes[part.nodes.length - 1]!.name) || ARM_VALUES.has(child.name)) {
-        const value = lowerAlternatorPartValue(part, ctx);
-        if (!value) continue;
-        value.outputWhenComplete = true;
-        out.push(value);
+        outputValue(lowerAlternatorPartValue(part, ctx), out);
       } else {
         const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
         forwardBlockDiagnostics(block, ctx);
@@ -579,9 +577,7 @@ function reportArmReading(
 function reportReadPart(part: AlternatorPart, ctx: LowerContext): void {
   if (isStatements(part)) for (const { statement } of part.statements) reportNestedAlternators(statement, ctx);
   else reportNestedAlternators(part.expr, ctx);
-  const nodes = part.nodes as readonly SyntaxNode[];
-  const scope = LUAU_STATEMENTS.has(nodes[nodes.length - 1]!.name) ? "string" : "expression";
-  reportReadingErrors(partSource(part, ctx).errors, nodes[0]!, ctx, scope);
+  reportReadingErrors(partSource(part, ctx).errors, part.nodes[0] as SyntaxNode, ctx, "expression");
 }
 
 function reportReadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<SyntaxNode>): void {

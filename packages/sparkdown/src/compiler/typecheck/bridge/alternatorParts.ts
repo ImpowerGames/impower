@@ -17,6 +17,7 @@ const CONTINUATIONS = nodeNameSet([
   "LuauConcatOperation",
   "LuauLogicalOperation",
   "LuauTypeCastOperation",
+  "LuauOperatorMissingOperand",
 ]);
 
 const CALLABLES = nodeNameSet([

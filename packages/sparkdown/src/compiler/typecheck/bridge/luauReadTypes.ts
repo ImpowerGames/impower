@@ -198,6 +198,7 @@ export interface ScopeListener {
 export interface FunctionState {
   vararg: boolean;
   loopDepth: number;
+  isArm?: boolean;
   luau?: boolean;
 }
 

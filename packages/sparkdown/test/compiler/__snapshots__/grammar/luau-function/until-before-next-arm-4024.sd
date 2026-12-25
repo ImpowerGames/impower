@@ -1,0 +1,12 @@
+function f()
+  local a = cycle | repeat n = n + 1 until n == 2 | 3 end
+  local b = cycle | repeat n = n + 1 until (n :: number | nil) == 2 | 3 end
+  local c = cycle | repeat n = n + 1 until n == "||" | 3 end
+  local d = cycle | repeat n = n + 1 until n --[[ a | b ]] == 2 | 3 end
+  local e = cycle | repeat n = n + 1 until n >= cycle | 2 | 3 end | 3 end
+  repeat n = n + 1 until n :: number | nil
+  repeat n = n + 1 until n >= cycle | 2 | 3 end
+  repeat n = n + 1 until n == 2 | 3
+  repeat n = n + 1
+  until n == 2 | 3
+end

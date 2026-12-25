@@ -95,7 +95,7 @@ export class LuauParserState {
     eofAt?: Position,
     outer?: LuauParserState,
   ) {
-    this.functionStack = [...(outer?.functionStack.slice(0, -1) ?? []), { vararg: true, loopDepth: 0 }];
+    this.functionStack = [...(outer?.functionStack.slice(0, -1) ?? []), { vararg: true, loopDepth: 0, isArm: outer !== undefined }];
     this.localMap = outer?.localMap ?? new Map();
     this.localStack = outer?.localStack ?? [];
     this.scopes = outer?.scopes;
@@ -106,6 +106,11 @@ export class LuauParserState {
     const end = eofAt ?? (last ? last.location.end : previous.end);
     this.eof = { kind: "eof", text: "", from: last?.to ?? 0, to: last?.to ?? 0, location: new Location(end, end), source: -1 };
     this.unitTokens = tokens;
+  }
+
+  isOutsideLoop(): boolean {
+    const { loopDepth, isArm } = this.currentFunction();
+    return loopDepth === 0 && !isArm;
   }
 
   within(tokens: Token[], eofAt?: Position): LuauParserState {
