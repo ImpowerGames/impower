@@ -115,11 +115,30 @@ export function isCheckedLuau(node: SyntaxNodeLike, read: (from: number, to: num
     if (inStoryTextCode(n)) continue;
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
     if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
-    if (VARIABLE_DEFINITION_NAMES.has(n.name)) {
-      const modifier = findChild(findChildByName(n, `${n.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");
-      if (modifier && !LUAU_SCOPE_MODIFIERS.has(read(modifier.from, modifier.to).trim())) return false;
-    }
+    if (declaresOutsideLuau(n, read)) return false;
     if (isTopLevelNode(n)) return LUAU_STATEMENTS.has(n.name);
+  }
+  return false;
+}
+
+function declaresOutsideLuau(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+  if (!VARIABLE_DEFINITION_NAMES.has(node.name)) return false;
+  const modifier = findChild(findChildByName(node, `${node.name}_begin`)?.firstChild ?? null, "LuauScopeModifier");
+  return modifier !== null && !LUAU_SCOPE_MODIFIERS.has(read(modifier.from, modifier.to).trim());
+}
+
+const STORY_ALTERNATORS = new Set(["LuauSparkdownSequentialAlternatorBlock", "LuauSparkdownConditionalAlternatorBlock"]);
+
+export function isReadInOption(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+  const inStoryTextCode = storyTextCodePath();
+  let inStatement = false;
+  for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
+    if (inStoryTextCode(n)) continue;
+    if (STORY_ALTERNATORS.has(n.name)) return inStatement;
+    if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
+    if (!isLuauNodeName(n.name) && !NEUTRAL.test(n.name)) return false;
+    if (declaresOutsideLuau(n, read)) return false;
+    if (LUAU_STATEMENTS.has(n.name)) inStatement = true;
   }
   return false;
 }
@@ -180,7 +199,7 @@ export function loweredReadingEnd(body: SyntaxNode): number {
 }
 
 export function isReadLuau(node: SyntaxNode, read: (from: number, to: number) => string): boolean {
-  return isCheckedLuau(node, read) || loweredLuauBodyOf(node) !== null || loweredDefineStatementOf(node, read) !== null;
+  return isCheckedLuau(node, read) || isReadInOption(node, read) || loweredLuauBodyOf(node) !== null || loweredDefineStatementOf(node, read) !== null;
 }
 
 export function isCheckedLuauAt(anyNode: SyntaxNode, position: number, read: (from: number, to: number) => string): boolean {
@@ -224,6 +243,7 @@ export function checkerReadsOnTo(node: SyntaxNode, tokenFrom: number | undefined
   const lowered = loweredLuauBodyOf(node);
   if (lowered) return tokenFrom === undefined || (tokenFrom < lowered.to && readingCarriesOnTo(node, tokenFrom, read));
   if (loweredDefineStatementOf(node, read) || loweredDefinePropertyOf(node, read)) return tokenFrom === undefined || readingCarriesOnTo(node, tokenFrom, read);
+  if (isReadInOption(node, read)) return true;
   if (!isCheckedLuau(node, read)) {
     const expression = loweredExpressionOf(node);
     return !!expression && (tokenFrom === undefined || tokenFrom < expression.to || unclosedBrace(expression));

@@ -343,7 +343,7 @@ export function lowerArms(
   const reportArm = () => {
     if (valued && current) current.body = valueArmBody(armNodes, ctx, valued, needsNames && current.key === null);
     else reportArmReading(armNodes, ctx, false);
-    if (statements[0]) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "expression");
+    if (statements[0]) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "option");
     armNodes = [];
     statements = [];
   };
@@ -662,7 +662,7 @@ function reportArmReading(
     reportSyntaxErrors(readExpressionAst(values, ctx)?.source.errors ?? [], ctx);
     return;
   }
-  for (const part of armParts(nodes)) {
+  for (const part of armParts(nodes, !unlowered)) {
     if (part.nodes.length === 0) continue;
     if (part.statement) {
       if (!unlowered) continue;
@@ -672,7 +672,7 @@ function reportArmReading(
     }
     const reading = readExpressionAst(part.nodes, ctx, tokenAfter(part.nodes, ctx));
     if (!reading) continue;
-    reportReadingErrors(reading.source.errors, part.nodes[0]!, ctx, "expression");
+    reportReadingErrors(reading.source.errors, part.nodes[0]!, ctx, unlowered ? "expression" : "option");
   }
 }
 

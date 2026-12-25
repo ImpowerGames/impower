@@ -11,7 +11,7 @@ import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../../types/d
 import {
   checkerReadsOnToInHost,
   endOfTokenBefore,
-  inArmStatement,
+  inOptionReading,
   inPureLuau,
   lineBreakEnd,
   LUAU_NON_TYPE_KEYWORDS,
@@ -266,7 +266,7 @@ function inDeclarationRunOn(host: LuauValidationHost, node: SyntaxNode): boolean
 }
 
 function validateDanglingAccessor(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
-  if (inDeclarationRunOn(host, nodeRef.node) || inArmStatement(nodeRef.node)) return;
+  if (inDeclarationRunOn(host, nodeRef.node) || inOptionReading(host, nodeRef.node)) return;
   const got = nextSignificantToken(
     nodeRef.node,
     nodeRef.to,

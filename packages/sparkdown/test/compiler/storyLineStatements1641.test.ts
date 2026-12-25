@@ -128,6 +128,9 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     "x = 1; y = 2 Hello there.",
     "x = 1; y(1) hello.",
     "x = 1; y = z.w.",
+    "x = a:",
+    "x = 1; y = a:",
+    "local function f() print(if a then b) end",
   ])("%s, whose error is in a block's header or at its end", (line) => {
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);
@@ -152,6 +155,38 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
       expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 4)));
       expect(starts(syntaxErrors(`scene start\n  match n\n  | 0 => ${line}\n  | 1 => Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 9)));
     }
+  });
+
+  const POSITIONS: ((value: string) => string)[] = [
+    (value) => `x = 1; y = ${value}`,
+    (value) => `local x: number = ${value}; y = 1`,
+    (value) => `x = 1; f(${value})`,
+    (value) => `x, y = 1, ${value}`,
+    (value) => `do local z = ${value} end`,
+    (value) => `local function g() print(${value}) end`,
+    (value) => `function g() local z = ${value} end`,
+    (value) => `x = function() return ${value} end; y = 1`,
+  ];
+  const FAULTS = ["a.", "(if a then b)", "a ? b", "1 +", "a[]", "f(,a)", "(a :: )", "function(a,) end", "function(a: ) end", "a or or b"];
+
+  test.each(FAULTS)("`%s` has Luau's errors alone wherever a value stands", (fault) => {
+    const starts = (errors: string[]) => errors.map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "));
+    for (const position of POSITIONS) {
+      const line = position(fault);
+      const official = officialErrorList(`${line}\n`);
+      expect(official.length, line).toBeGreaterThan(0);
+      expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`)), line).toEqual(starts(shifted(official, 2, 4)));
+    }
+  });
+
+  test.each([
+    ["return a. end", ["2:25 Expected identifier, got 'end'", "2:28 Expected 'end' (to close 'function' at line 3), got <eof>"]],
+    ["return (1 end", ["2:25 Expected ')' (to close '(' at column 23), got 'end'"]],
+    ["print(if a then b) end", ["2:32 Expected 'else' when parsing if then else expression, got ')'"]],
+  ])("a function that is an option's value: `function() %s`", (body, errors) => {
+    const starts = (found: string[]) => found.map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "));
+    expect(starts(syntaxErrors(`scene start\n  cycle\n  | function() ${body}\n  | Shown.\n  end\nend\n`))).toEqual(errors);
+    expect(starts(syntaxErrors(`scene start\n  match n\n  | 0 => function() ${body}\n  | 1 => Shown.\n  end\nend\n`)).length).toBe(errors.length);
   });
 
   test("a block that holds story text is read around the text", () => {
