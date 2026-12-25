@@ -1267,50 +1267,51 @@ sparkdown [0..1436]
  │   │       │   └─ LuauDefineBody_begin_c1 [789..790]
  │   │       │       └─ LuauStructBlockOpen [789..790]: "{"
  │   │       ├─ LuauDefineBody_content [790..812]
- │   │       │   ├─ LuauMethodDefinition [790..811]
- │   │       │   │   ├─ LuauMethodDefinition_begin [790..795]
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c2 [790..791]
- │   │       │   │   │   │   └─ OptionalWhitespace [790..791]: " "
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c4 [791..795]
- │   │       │   │   │   │   └─ LuauFunctionName [791..795]: "cost"
- │   │       │   │   │   └─ LuauMethodDefinition_begin_c5 795
- │   │       │   │   │       └─ LuauMethodDefinition_begin_c5 795
- │   │       │   │   │           └─ OptionalWhitespace 795
- │   │       │   │   ├─ LuauMethodDefinition_content [795..807]
- │   │       │   │   │   ├─ LuauParenthetical [795..797]
- │   │       │   │   │   │   ├─ LuauParenthetical_begin [795..796]
- │   │       │   │   │   │   │   └─ LuauParenthetical_begin_c1 [795..796]
- │   │       │   │   │   │   │       └─ PunctuationParenOpen [795..796]: "("
- │   │       │   │   │   │   └─ LuauParenthetical_end [796..797]
- │   │       │   │   │   │       ├─ LuauParenthetical_end_c1 [796..797]
- │   │       │   │   │   │       │   └─ PunctuationParenClose [796..797]: ")"
- │   │       │   │   │   │       └─ LuauParenthetical_end_c2 797
- │   │       │   │   │   ├─ LuauSemicolonSeparator [797..799]
- │   │       │   │   │   │   ├─ LuauSemicolonSeparator_c1 797
- │   │       │   │   │   │   ├─ LuauSemicolonSeparator_c2 [797..798]: ";"
- │   │       │   │   │   │   └─ LuauSemicolonSeparator_c3 [798..799]
- │   │       │   │   │   │       └─ LuauSemicolonSeparator_c3 [798..799]
- │   │       │   │   │   │           └─ OptionalWhitespace [798..799]: " "
- │   │       │   │   │   └─ LuauReturnStatement [799..807]
- │   │       │   │   │       ├─ LuauReturnStatement_begin [799..806]
- │   │       │   │   │       │   ├─ LuauReturnStatement_begin_c1 799
- │   │       │   │   │       │   │   └─ OptionalWhitespace 799
- │   │       │   │   │       │   ├─ LuauReturnStatement_begin_c2 [799..805]
- │   │       │   │   │       │   │   └─ LuauControlKeyword [799..805]: "return"
- │   │       │   │   │       │   └─ LuauReturnStatement_begin_c3 [805..806]
- │   │       │   │   │       │       └─ LuauReturnStatement_begin_c3 [805..806]
- │   │       │   │   │       │           └─ OptionalWhitespace [805..806]: " "
- │   │       │   │   │       ├─ LuauReturnStatement_content [806..807]
- │   │       │   │   │       │   └─ LuauNumericDecimal [806..807]
- │   │       │   │   │       │       ├─ LuauNumericDecimal_c1 [806..807]: "2"
- │   │       │   │   │       │       └─ LuauNumericDecimal_c2 807
- │   │       │   │   │       └─ LuauReturnStatement_end 807
- │   │       │   │   └─ LuauMethodDefinition_end [807..811]
- │   │       │   │       ├─ LuauMethodDefinition_end_c1 [807..808]
- │   │       │   │       │   └─ LuauMethodDefinition_end_c1 [807..808]
- │   │       │   │       │       └─ OptionalWhitespace [807..808]: " "
- │   │       │   │       └─ LuauMethodDefinition_end_c2 [808..811]
- │   │       │   │           └─ LuauEndKeyword [808..811]: "end"
+ │   │       │   ├─ ExtraWhitespace [790..791]: " "
+ │   │       │   ├─ LuauAccessPath [791..797]
+ │   │       │   │   ├─ LuauAccessPath_begin 791
+ │   │       │   │   ├─ LuauAccessPath_content [791..797]
+ │   │       │   │   │   └─ LuauAccessPart [791..797]
+ │   │       │   │   │       └─ LuauFunctionCall [791..797]
+ │   │       │   │   │           ├─ LuauFunctionCall_begin [791..795]
+ │   │       │   │   │           │   ├─ LuauFunctionCall_begin_c1 [791..795]
+ │   │       │   │   │           │   │   └─ LuauFunctionName [791..795]: "cost"
+ │   │       │   │   │           │   └─ LuauFunctionCall_begin_c2 795
+ │   │       │   │   │           ├─ LuauFunctionCall_content [795..797]
+ │   │       │   │   │           │   └─ LuauFunctionCallParameters [795..797]
+ │   │       │   │   │           │       ├─ LuauFunctionCallParameters_begin [795..796]
+ │   │       │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [795..796]
+ │   │       │   │   │           │       │       └─ PunctuationParenOpen [795..796]: "("
+ │   │       │   │   │           │       └─ LuauFunctionCallParameters_end [796..797]
+ │   │       │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [796..797]
+ │   │       │   │   │           │               └─ PunctuationParenClose [796..797]: ")"
+ │   │       │   │   │           └─ LuauFunctionCall_end 797
+ │   │       │   │   └─ LuauAccessPath_end 797
+ │   │       │   │       └─ LuauAccessPath_end_c1 797
+ │   │       │   ├─ LuauSemicolonSeparator [797..799]
+ │   │       │   │   ├─ LuauSemicolonSeparator_c1 797
+ │   │       │   │   ├─ LuauSemicolonSeparator_c2 [797..798]: ";"
+ │   │       │   │   └─ LuauSemicolonSeparator_c3 [798..799]
+ │   │       │   │       └─ LuauSemicolonSeparator_c3 [798..799]
+ │   │       │   │           └─ OptionalWhitespace [798..799]: " "
+ │   │       │   ├─ LuauReturnStatement [799..807]
+ │   │       │   │   ├─ LuauReturnStatement_begin [799..806]
+ │   │       │   │   │   ├─ LuauReturnStatement_begin_c1 799
+ │   │       │   │   │   │   └─ OptionalWhitespace 799
+ │   │       │   │   │   ├─ LuauReturnStatement_begin_c2 [799..805]
+ │   │       │   │   │   │   └─ LuauControlKeyword [799..805]: "return"
+ │   │       │   │   │   └─ LuauReturnStatement_begin_c3 [805..806]
+ │   │       │   │   │       └─ LuauReturnStatement_begin_c3 [805..806]
+ │   │       │   │   │           └─ OptionalWhitespace [805..806]: " "
+ │   │       │   │   ├─ LuauReturnStatement_content [806..807]
+ │   │       │   │   │   └─ LuauNumericDecimal [806..807]
+ │   │       │   │   │       ├─ LuauNumericDecimal_c1 [806..807]: "2"
+ │   │       │   │   │       └─ LuauNumericDecimal_c2 807
+ │   │       │   │   └─ LuauReturnStatement_end 807
+ │   │       │   ├─ ExtraWhitespace [807..808]: " "
+ │   │       │   ├─ LuauStrayCloser [808..811]
+ │   │       │   │   └─ LuauStrayCloser_c1 [808..811]
+ │   │       │   │       └─ LuauStrayEnd [808..811]: "end"
  │   │       │   └─ ExtraWhitespace [811..812]: " "
  │   │       └─ LuauDefineBody_end [812..813]
  │   │           └─ LuauDefineBody_end_c1 [812..813]
