@@ -16,6 +16,7 @@ const CONDITIONS = ["{ a = 1 }", '"a = 1"', "'local x = 1'", "`a = 1`", "[[a = 1
 const HELD_UNTILS = ['"until \\"dawn"', '"until \\"dawn\\""', "'until \\'dawn'", "`until \\`dawn`", "[[until dawn]]", "[=[until dawn]=]", '"until it\'s dawn"', '"until dawn]"'];
 
 const UNSEPARATED = new Set([
+  "a call after a one-line `repeat` on a line that begins with a declaration",
   ...CONDITIONS.flatMap((condition) => ["until", "until "].map((until) => `a call after \`${until}${condition}\` and an assignment`)),
   ...HELD_UNTILS.map((text) => `a call after the string ${text}`),
   "a call after a `repeat` with no body and an assignment",
@@ -104,6 +105,7 @@ const STATEMENTS: [string, string, string][] = [
     inScene(`local ${name} = {}`, `${name} [1] = function() return 1 end; m = 2`, "{m}"),
     "2\n",
   ]),
+  ["a call after a one-line `repeat` on a line that begins with a declaration", inScene("local q = 1 repeat m += 1 until m > 2 _bump()", "{n} {m}"), "10 3\n"],
   ["a call after a `repeat` with no body and an assignment", inScene("repeat until m == 0 n = 1 _bump()", "{n}"), "11\n"],
   ["a statement after an alternator's `end` in an `if`", inScene("if n == 0 then", "  cycle", "  | One.", "  | Two.", "  end; m = 3", "end", "{m}"), "One.\n3\n"],
   ["two stores", `store a = 5; store b = 1\n${inScene("{a} {b}")}`, "5 1\n"],
