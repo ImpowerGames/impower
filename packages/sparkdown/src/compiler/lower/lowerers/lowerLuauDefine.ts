@@ -31,6 +31,7 @@ import {
 } from "../../syntax/defineSyntax";
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
+import { AstExprConstantNil } from "../../typecheck/luau/Ast";
 import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -343,6 +344,7 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
 function reportInitialValues(
   definitions: readonly StructPropertyDefinition[],
   named: readonly DefineProperty[],
+  acceptsNil: boolean,
   ctx: LowerContext,
 ): void {
   const seen = new Set<string>();
@@ -351,6 +353,7 @@ function reportInitialValues(
     const { from, to } = value ? rangeOf(value.expr.location, ctx) : node;
     if (seen.has(name)) return;
     seen.add(name);
+    if (acceptsNil && value?.expr instanceof AstExprConstantNil) return;
     definition.GetValue((message) => {
       ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
     });
@@ -367,7 +370,7 @@ function propertyDefinitions(
     const readsVarargs = !!value && varargsIn(value.expr).length > 0;
     return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
   });
-  if (!kind || amendKeywordNode(node)) reportInitialValues(definitions, named, ctx);
+  if (!kind || amendKeywordNode(node)) reportInitialValues(definitions, named, !kind, ctx);
   return definitions;
 }
 

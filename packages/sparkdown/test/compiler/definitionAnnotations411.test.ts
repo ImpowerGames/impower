@@ -66,7 +66,7 @@ describe("an annotated property checks its default (I-411)", () => {
     ["a list", 'steps: { number } = { 1, "x" }', mismatch("1:27-1:30", "number", "string")],
     ["a table", 'size: { w: number, h: number } = { w = 1, h = "x" }', mismatch("1:48-1:51", "number", "string")],
     ["a function", 'greet: () -> number = function() return "x" end', mismatch("1:42-1:45", "number", "string")],
-    ["a value over several lines", "hp: string = 1\n    + 2", mismatch("1:15-2:7", "string", "number")],
+    ["a value over several lines", "hp: string = {\n    1,\n  }", mismatch("1:15-3:3", "string", "{number}")],
     ["`declare`", 'declare hp: number = "x"', mismatch("1:23-1:26", "number", "string")],
     ["a stored property", 'store hp: number = "x"', mismatch("1:21-1:24", "number", "string")],
     ["a reserved word as the name", 'then: number = "x"', mismatch("1:17-1:20", "number", "string")],
@@ -93,11 +93,33 @@ describe("an annotated property checks its default (I-411)", () => {
       "nickname: string? = nil",
       'mood: "calm" | "angry" = "calm"',
       "sizes: { [string]: number } = { small = 1 }",
-      "any_value: any = missing_type_is_fine and 1 or 2",
+      "any_value: any = missing_type_is_fine",
       "greet: (string) -> string = function(who) return who end",
     ).replace("missing_type_is_fine", "true");
     expect(await problems(fits)).toEqual([]);
     expect(await problems(`---\ntypecheck: strict\n---\n${fits}`)).toEqual([]);
+  });
+
+  test.each([
+    ["a type", "nickname: string? = "],
+    ["no type", "nickname = "],
+  ])("`nil` is a value of a kind's defaults with %s, and a calculated value is not", async (_, property) => {
+    const refused = "Initial value must be a number, string, boolean, or reference";
+    const refusals = (program: SparkProgram) => reportsOf(program).filter(({ text }) => text === refused).map(({ at }) => at);
+    const from = 2 + property.length;
+    const kind = await compile(`${define(`${property}nil`, "luck = 1 + 2")}define hero.ann {\n}\n`);
+    expect(reportsOf(kind).map(({ text }) => text)).toEqual([refused]);
+    expect(refusals(kind)).toEqual(["2:9-2:14"]);
+    expect(kind.context!["hero"]!["$default"]).toEqual({ $type: "hero", $name: "$default" });
+    expect(kind.context!["hero"]!["ann"]).toEqual({ $type: "hero", $name: "ann" });
+
+    const override = await compile(`${define('nickname = "Mia"', "luck = 1")}override hero {\n  ${property}nil\n  luck = 1 + 2\n}\n`);
+    expect(refusals(override)).toEqual(["6:9-6:14"]);
+    expect(override.context!["hero"]!["$default"]).toEqual({ $type: "hero", $name: "$default" });
+
+    const named = await compile(`${define('nickname = "Mia"')}define hero.ann {\n  ${property}nil\n}\n`);
+    expect(refusals(named)).toEqual([`4:${from}-4:${from + 3}`]);
+    expect(named.context!["hero"]!["ann"]).toEqual({ $type: "hero", $name: "ann", nickname: "Mia" });
   });
 
   test("the definitions a value names, and the types a script does not know, resolve as in script code", async () => {
