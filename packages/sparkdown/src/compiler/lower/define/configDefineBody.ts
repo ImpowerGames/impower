@@ -85,6 +85,7 @@ import {
   reportUnseparated,
   skipSiblingThrough,
 } from "./defineScalars";
+import { assignedText } from "./writtenValues";
 import type { SourceSpan } from "./structSource";
 
 export interface ConfigDefineReport {
@@ -578,6 +579,7 @@ function readReportedScalarProperty<N extends SyntaxNodeLike>(
     keySpan,
     ...wordsBeforeKey(propNode),
     line: { from: keySpan.from, to: readTo },
+    written: assignedText(propNode, reader.ctx),
     ...lineBelowStray(propNode, rangeOf(reading.expr.location, reader.ctx).from),
     value: readConfigExpression(reader, propNode, reading.expr, reported || reading.source.errors.length > 0),
   };

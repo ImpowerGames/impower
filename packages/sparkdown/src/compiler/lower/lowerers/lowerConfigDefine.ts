@@ -13,6 +13,8 @@ import {
 } from "../define/configDefineEval";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import { lowerStructDeclaration } from "../define/configDefineDeclaration";
+import { ConfigVariable, withoutVariables } from "../define/defineScalars";
+import type { WrittenValue } from "../../types/definitionTypes";
 
 export function lowerConfigDefine(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -22,7 +24,7 @@ export function lowerConfigDefine(
 ): CompiledBlock {
   const dropped = replayConfigDefineReport(reading.report, ctx);
   const diagnostics: InkDiagnostic[] = [];
-  const { body, sources, references } = evaluateConfigDefine(reading.fields, kind, ctx, {
+  const { body, sources, references, values } = evaluateConfigDefine(reading.fields, kind, ctx, {
     variables: true,
     diagnostics,
     keyword: defineKeywordAround(nodeRef.node, (from, to) => ctx.read(from, to)),
@@ -34,7 +36,7 @@ export function lowerConfigDefine(
   if (!nameNode || !name) return {};
   const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
   const parent = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
-  return lowerStructDeclaration({
+  const block = lowerStructDeclaration({
     type: kind,
     name,
     parent,
@@ -45,4 +47,17 @@ export function lowerConfigDefine(
     ctx,
     diagnostics,
   });
+  const written = reading.fields.flatMap((field): WrittenValue[] => {
+    if (field.kind !== "field" || field.written === undefined) return [];
+    const value = values.get(field);
+    return [
+      {
+        property: ctx.read(field.keySpan.from, field.keySpan.to).trim(),
+        written: field.written,
+        value: value instanceof ConfigVariable ? undefined : withoutVariables(value),
+      },
+    ];
+  });
+  block.writtenValues = { type: kind, name, values: written };
+  return block;
 }
