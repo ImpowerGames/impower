@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { askSparkdown, luauCompletions, sparkdownCompletions, without } from "./luauCompletions";
+import { analyzedState, newCompiler, URI } from "../analysis-backend/analysisSession";
+import { askSparkdown, luauCompletions, readAfterCompletions, readFresh, sparkdownCompletions, without } from "./luauCompletions";
 
 const LIMIT = 240_000;
 const FUNCTION = "function f(a: number, b: number) return a end\n";
@@ -14,6 +15,7 @@ const inFunction = (...lines: string[]) => inBlock("function run()", lines);
 const inScene = (...lines: string[]) => inBlock("scene start", lines);
 
 const TYPES = ["any", "boolean", "number", "string"];
+const DEFINE = 'define BOB as character { name = "Bob" }\n';
 
 describe("the completions of a half-typed form in a function (I-4050)", () => {
   describe.each(Object.entries(NEXT))("%s", (_place, next) => {
@@ -92,11 +94,13 @@ describe("the completions of a half-typed form in a scene (I-4050)", () => {
 
 describe("the names among the completions (I-4050)", () => {
   it("leaves out the names that the checker reads as any and the names that only the checker uses", async () => {
-    const text = (line: string) => `character BOB with\n  name = "Bob"\nend\nstore gold = 5\n${inScene(...VALUES, line)}scene cellar\n  Hello.\nend\n`;
+    const text = (line: string) => `${DEFINE}store gold = 5\n${inScene(...VALUES, line)}scene cellar\n  Hello.\nend\n`;
+    const hidden = ["BOB", "cellar", "start", "character"];
+    expect(analyzedState(newCompiler({ [URI]: text("local a = 1") }), [URI]).names).toEqual(expect.arrayContaining(hidden));
     for (const form of ["& f(¦", "local a: ¦", "local a = ¦"]) {
       const { entries } = await sparkdownCompletions(text(form));
       const names = Object.keys(entries);
-      for (const name of ["BOB", "cellar", "start", "character", "__flow"]) expect(names).not.toContain(name);
+      for (const name of [...hidden, "__flow"]) expect(names).not.toContain(name);
       expect(names.filter((name) => !/^[\w"]/.test(name))).toEqual([]);
       expect(JSON.stringify(entries)).not.toContain(String.fromCharCode(1));
     }
@@ -108,9 +112,14 @@ describe("the names among the completions (I-4050)", () => {
   }, LIMIT);
 
   it("keeps the program's names known to the checks and the queries after a completion", async () => {
-    const text = `character BOB with\n  name = "Bob"\nend\n${inScene("& other = BOB", "& f(¦")}`;
-    const first = await sparkdownCompletions(text);
-    expect(await sparkdownCompletions(text)).toEqual(first);
+    const text = (...lines: string[]) => `---\ntypecheck: strict\n---\n${DEFINE}${inScene(...lines)}`;
+    await sparkdownCompletions(text("local other = BOB", "& f(¦"));
+    const edited = text("local another = BO¦B", "local text: string = f(1, 2)");
+    const read = await readAfterCompletions(edited);
+    const { checkedUnits, ...fresh } = await readFresh(edited);
+    expect(read).toEqual({ checkedUnits: 1, ...fresh });
+    expect(checkedUnits).toBe(2);
+    expect(fresh).toMatchObject({ warnings: ["Expected this to be 'string', but got 'number'"], type: { status: "ok", type: "any" } });
   }, LIMIT);
 });
 
@@ -132,6 +141,32 @@ describe("the places without a completion (I-4050)", () => {
     const found = await sparkdownCompletions(text);
     expect(found).toEqual(await luauCompletions(text));
     expect(Object.keys(found.entries)).toEqual(expect.arrayContaining(["n", "s", "x", "local"]));
+  }, LIMIT);
+
+  it.each([
+    ["&¦", [], []],
+    ["& ¦", [], []],
+    ["& ¦", ["Hello."], []],
+    ["& ¦", ["& after = 1"], ["after = 1"]],
+  ])("%s followed by %j has the entries of an empty statement", async (mark, next, luauNext) => {
+    const luau = await luauCompletions(inFunction(...VALUES, "¦", ...luauNext));
+    expect(await sparkdownCompletions(inScene(...VALUES, mark, ...next))).toEqual(without(luau, "run"));
+  }, LIMIT);
+
+  it("& ¦ has the entries of an empty statement as a scene's only line, and at the end of a scene that is not closed", async () => {
+    const only = await sparkdownCompletions(inScene("Hello.", "& ¦", "Hello."));
+    expect(only.context).toBe("statement");
+    expect(Object.keys(only.entries)).toEqual(expect.arrayContaining(["f", "local"]));
+    const open = await sparkdownCompletions(`${FUNCTION}scene start\n  local n = 1\n  & ¦`);
+    expect(open.context).toBe("statement");
+    expect(Object.keys(open.entries)).toEqual(expect.arrayContaining(["f", "local", "n"]));
+  }, LIMIT);
+
+  it("a directive comment of a Luau file has none, where Luau names its directives", async () => {
+    expect(await askSparkdown("--!¦\nlocal n = 1\n", "inmemory:///main.luau")).toEqual({ status: "none" });
+    const luau = await luauCompletions("--!¦\nlocal n = 1\n");
+    expect(luau.context).toBe("hotComment");
+    expect(luau.entries["strict"]).toMatchObject({ kind: "hotComment" });
   }, LIMIT);
 
   it("the place after a block comment has the statements of its block", async () => {

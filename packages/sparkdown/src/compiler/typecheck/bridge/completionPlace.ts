@@ -34,7 +34,7 @@ function isInComment(node: SyntaxNodeLike, text: string, offset: number): boolea
 function tokensAround(unit: LuauUnit, index: LineIndex, offset: number): TokensAround {
   const around: TokensAround = { unit };
   const offsetOf = ({ line, column }: Position) => index.starts[unit.lines[line]!]! + column;
-  for (const { begin, end } of unit.tokenRanges) {
+  for (const { begin, end } of [...unit.tokenRanges, ...unit.markRanges]) {
     const from = offsetOf(begin);
     if (from < offset) {
       if (!around.before || from > around.before.from) around.before = { from, to: offsetOf(end), end };

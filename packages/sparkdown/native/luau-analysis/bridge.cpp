@@ -155,25 +155,71 @@ std::string selectedTypeText(const Luau::Module& module, const Luau::SourceModul
     auto [text, truncated] = typeText(*type, size_t(maxLength));
     return "{\"status\":\"ok\",\"type\":" + quote(text) + ",\"truncated\":" + (truncated ? "true}" : "false}");
 }
-const char* const kCompletionContexts[] = {"unknown", "expression", "statement", "property", "type", "keyword", "string", "hotComment"};
-const char* const kCompletionKinds[] = {"property", "binding", "keyword", "string", "type", "module", "generatedFunction", "requirePath", "hotComment"};
-const char* const kTypeCorrectness[] = {"none", "correct", "correctFunctionResult"};
-const char* const kCompletionParens[] = {"none", "cursorAfter", "cursorInside"};
+#pragma clang diagnostic push
+#pragma clang diagnostic error "-Wswitch"
+const char* nameOf(Luau::AutocompleteContext context) {
+    using Context = Luau::AutocompleteContext;
+    switch (context) {
+    case Context::Unknown: return "unknown";
+    case Context::Expression: return "expression";
+    case Context::Statement: return "statement";
+    case Context::Property: return "property";
+    case Context::Type: return "type";
+    case Context::Keyword: return "keyword";
+    case Context::String: return "string";
+    case Context::HotComment: return "hotComment";
+    }
+    throw std::logic_error("Unknown completion context");
+}
+const char* nameOf(Luau::AutocompleteEntryKind kind) {
+    using Kind = Luau::AutocompleteEntryKind;
+    switch (kind) {
+    case Kind::Property: return "property";
+    case Kind::Binding: return "binding";
+    case Kind::Keyword: return "keyword";
+    case Kind::String: return "string";
+    case Kind::Type: return "type";
+    case Kind::Module: return "module";
+    case Kind::GeneratedFunction: return "generatedFunction";
+    case Kind::RequirePath: return "requirePath";
+    case Kind::HotComment: return "hotComment";
+    }
+    throw std::logic_error("Unknown completion kind");
+}
+const char* nameOf(Luau::TypeCorrectKind correct) {
+    using Correct = Luau::TypeCorrectKind;
+    switch (correct) {
+    case Correct::None: return "none";
+    case Correct::Correct: return "correct";
+    case Correct::CorrectFunctionResult: return "correctFunctionResult";
+    }
+    throw std::logic_error("Unknown type correctness");
+}
+const char* nameOf(Luau::ParenthesesRecommendation parens) {
+    using Parens = Luau::ParenthesesRecommendation;
+    switch (parens) {
+    case Parens::None: return "none";
+    case Parens::CursorAfter: return "cursorAfter";
+    case Parens::CursorInside: return "cursorInside";
+    }
+    throw std::logic_error("Unknown parentheses recommendation");
+}
+#pragma clang diagnostic pop
 std::string completionsText(const Luau::AutocompleteResult& found, size_t maxLength) {
     std::map<std::string, const Luau::AutocompleteEntry*> entries;
     for (const auto& [name, entry] : found.entryMap) entries.emplace(name, &entry);
-    std::string json = std::string("{\"status\":\"ok\",\"context\":\"") + kCompletionContexts[int(found.context)] + "\",\"entries\":[";
+    std::string json = std::string("{\"status\":\"ok\",\"context\":\"") + nameOf(found.context) + "\",\"entries\":[";
     bool first = true;
     auto flag = [&](const char* name, bool value) { json += std::string(",\"") + name + "\":" + (value ? "true" : "false"); };
     for (const auto& [name, entry] : entries) {
         if (!first) json += ','; first = false;
-        json += "{\"name\":" + quote(name) + ",\"kind\":\"" + kCompletionKinds[int(entry->kind)] + "\"";
+        json += "{\"name\":" + quote(name) + ",\"kind\":\"" + nameOf(entry->kind) + "\"";
         TypeText type{"", false};
         if (entry->type) type = typeText(*entry->type, maxLength);
         bool typed = entry->type && !SparkdownAnalysis::namesUnfinishedType(type.text);
         json += ",\"type\":" + (typed ? quote(type.text) : std::string("null"));
         flag("truncated", typed && type.truncated);
-        json += std::string(",\"typeCorrect\":\"") + kTypeCorrectness[int(entry->typeCorrect)] + "\",\"parens\":\"" + kCompletionParens[int(entry->parens)] + "\"";
+        json += std::string(",\"typeCorrect\":\"") + nameOf(entry->typeCorrect) + "\",\"parens\":\"" + nameOf(entry->parens) + "\"";
         flag("wrongIndexType", entry->wrongIndexType);
         flag("indexedWithSelf", entry->indexedWithSelf);
         flag("deprecated", entry->deprecated);

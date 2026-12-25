@@ -7,6 +7,8 @@ import { newCompiler, URI } from "../analysis-backend/analysisSession";
 
 const DEADLINE = { deadlineMs: 60_000 };
 
+const newChecks = () => new ProgramTypeChecks(createNodeAnalysisBackend(), { checkDeadlineMs: 60_000, queryWaitMs: 60_000, completionWaitMs: 60_000 });
+
 export interface Completions {
   context: string;
   entries: Record<string, TypedCompletion>;
@@ -31,14 +33,39 @@ export function atCursor(marked: string): { text: string; line: number; characte
   return { text: before! + after, line: lines.length - 1, character: lines.at(-1)!.length };
 }
 
-export async function askSparkdown(marked: string, uri = URI): Promise<CompletionsAtResult> {
-  checks ??= new ProgramTypeChecks(createNodeAnalysisBackend(), { checkDeadlineMs: 60_000, completionWaitMs: 60_000 });
+async function checkedAt(by: ProgramTypeChecks, marked: string, uri: string) {
   const { text, line, character } = atCursor(marked);
   const compiler = newCompiler({ [uri]: text });
   const { program } = compiler.compile({ textDocument: { uri } });
-  const checked = await checks.check(compiler.validation.typeCheckRequest(program)!);
+  const checked = await by.check(compiler.validation.typeCheckRequest(program)!);
   if (checked.status !== "checked") throw new Error(JSON.stringify(checked));
-  return checks.completionsAt({ program: uri, textDocument: { uri, version: 1 }, position: { line, character } });
+  return { checked, place: { program: uri, textDocument: { uri, version: 1 }, position: { line, character } } };
+}
+
+export async function askSparkdown(marked: string, uri = URI): Promise<CompletionsAtResult> {
+  checks ??= newChecks();
+  const { place } = await checkedAt(checks, marked, uri);
+  return checks.completionsAt(place);
+}
+
+async function readBy(by: ProgramTypeChecks, marked: string) {
+  const { checked, place } = await checkedAt(by, marked, URI);
+  const warnings = Object.values(checked.diagnostics).flatMap((found) => found.map(({ message }) => message));
+  return { checkedUnits: checked.stats?.checkedUnits, warnings, type: await by.typeAt(place) };
+}
+
+export async function readAfterCompletions(marked: string) {
+  if (!checks) throw new Error("No completion was asked for");
+  return readBy(checks, marked);
+}
+
+export async function readFresh(marked: string) {
+  const fresh = newChecks();
+  try {
+    return await readBy(fresh, marked);
+  } finally {
+    await fresh.dispose();
+  }
 }
 
 export async function sparkdownCompletions(marked: string, uri?: string): Promise<Completions> {

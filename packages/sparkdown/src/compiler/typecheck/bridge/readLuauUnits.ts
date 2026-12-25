@@ -178,6 +178,7 @@ function readUnit(
   if (lines) {
     unit.lines = lines;
     unit.key = unitKey(tokenizer, start, eof, parser.sourceDependencies, parser.errors);
+    unit.markRanges = tokens.filter(({ kind }) => kind === "mark").map(({ location }) => location);
     unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument").map(({ location }) => location);
   }
   return unit;

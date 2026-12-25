@@ -212,6 +212,20 @@ describe("the checker's completions through the workspace (I-4050)", () => {
     await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
   }, LIMIT);
 
+  it("says that it is outdated while the edited text waits for its compile", async () => {
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["size"]), WAIT);
+    workspace.page.hold();
+    const edited = type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    const answer = offered(workspace);
+    const late = new Promise((resolve) => setTimeout(resolve, 20_000, "no answer while the compile was held"));
+    expect(await Promise.race([answer, late])).toBe("outdated");
+    expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(1);
+    workspace.page.release();
+    await edited;
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
+  }, LIMIT);
+
   it("has no answer for a document that the workspace does not hold", async () => {
     const workspace = await open({ [MAIN]: TEXT });
     await vi.waitFor(() => expect(workspace.warnings()).toEqual([`5: ${MISMATCH}`]), WAIT);
