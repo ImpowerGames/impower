@@ -2263,15 +2263,35 @@ function restateMemberField(
   written: Written,
   active: Set<ObjectValue>,
 ): void {
-  const displaced = displacedField(type, key);
   const held = shadowedField(type, key);
-  if (held instanceof ObjectValue && isRecordTable(held) && isRecordTable(value)) {
-    mergeEntries(held, copyRecords(value) as ObjectValue, written, active);
-  } else if (displaced !== undefined || isUndeclared(type)) {
-    setDisplacedField(type, key, value, written);
+  const merged =
+    isRecordTable(held) && isRecordTable(value)
+      ? mergedRecord(held, copyRecords(value) as ObjectValue, written, active)
+      : null;
+  if (displacedField(type, key) !== undefined || isUndeclared(type)) {
+    setDisplacedField(type, key, merged ?? value, written);
   } else {
-    setRestatedField(type, key, copyRecords(value), written);
+    setRestatedField(type, key, merged ?? copyRecords(value), written);
   }
+}
+
+function copyTable(table: ObjectValue): ObjectValue {
+  const copy = new ObjectValue(new Map(table.value!));
+  copy.metatable = table.metatable;
+  return copy;
+}
+
+function mergedRecord(
+  held: ObjectValue,
+  value: ObjectValue,
+  written: Written,
+  active: Set<ObjectValue>,
+): ObjectValue {
+  const merged = copyTable(held);
+  active.add(held);
+  mergeEntries(merged, value, written, active);
+  active.delete(held);
+  return merged;
 }
 
 function mergeEntries(
@@ -2289,18 +2309,14 @@ function mergeEntries(
       restateMemberField(into, key, value, written, active);
       if (displaced || !isRecordTable(value)) continue;
     }
-    if (
-      held instanceof ObjectValue &&
-      held !== value &&
-      !active.has(held) &&
-      isRecordTable(value) &&
-      (isRecordTable(held) || (isPlainTable(held) && isDefineTable(held)))
-    ) {
+    if (!(held instanceof ObjectValue) || held === value || active.has(held) || !isRecordTable(value)) {
+      map.set(key, value);
+    } else if (isMemberNamed(into, held, key)) {
       active.add(held);
       mergeEntries(held, value, written, active);
       active.delete(held);
     } else {
-      map.set(key, value);
+      map.set(key, isRecordTable(held) ? mergedRecord(held, value, written, active) : value);
     }
   }
 }
@@ -2324,9 +2340,12 @@ function fillMissingEntries(
       isRecordTable(own) &&
       isRecordTable(value)
     ) {
+      const filled = copyTable(own);
       active.add(own);
-      fillMissingEntries(own, value, written, active);
+      fillMissingEntries(filled, value, written, active);
       active.delete(own);
+      written(into);
+      map.set(key, filled);
     }
   }
 }

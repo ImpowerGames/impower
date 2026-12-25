@@ -1,0 +1,165 @@
+import { describe, expect, test } from "vitest";
+import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+
+const lineOf = (declarations: string, line: string, context: RecordingContext) => {
+  const { story, errorMessages } = makeRuntimeStoryFromSource(
+    `${declarations}
+scene start
+  ${line}
+end
+`,
+    context,
+  );
+  const errors = [...errorMessages];
+  story.onError = (message: string) => errors.push(message);
+  const texts = continueBeats(story).map(({ text }) => text.trim());
+  expect(errors).toEqual([]);
+  return texts.join("\n");
+};
+
+const block = (header: string, field: string) => `${header} {
+  ${field}
+}
+`;
+
+const WARES = `define ware {
+  price = 1
+  size = { w = 1, h = 1 }
+}
+define ware.lamp {
+  size = { w = 5, h = 6 }
+}
+define ware.cup {
+  size = { w = 8, h = 9 }
+}
+store extra = { w = 2 }
+`;
+
+const SIZES =
+  "lamp {ware.lamp.size.w},{ware.lamp.size.h} cup {ware.cup.size.w},{ware.cup.size.h} extra {extra.w},{extra.h}";
+
+const LAMP = block("override ware.lamp", "size = extra");
+const CUP = block("override ware.cup", "size = extra");
+
+describe("overriding with a table a variable holds", () => {
+  test.for([
+    ["two definitions, the first one first", LAMP + CUP, "lamp 2,6 cup 2,9 extra 2,nil"],
+    ["two definitions, the second one first", CUP + LAMP, "lamp 2,6 cup 2,9 extra 2,nil"],
+    ["one definition", LAMP, "lamp 2,6 cup 8,9 extra 2,nil"],
+    [
+      "one definition twice",
+      LAMP + block("override ware.lamp", "size = { h = 7 }"),
+      "lamp 2,7 cup 8,9 extra 2,nil",
+    ],
+    [
+      "one definition replaced, then changed",
+      block("replace ware.lamp", "size = extra") + block("override ware.lamp", "size = { h = 7 }"),
+      "lamp 2,7 cup 8,9 extra 2,nil",
+    ],
+  ])("changes only what is listed and leaves the variable alone: %s", ([_name, overrides, expected], context) => {
+    expect(lineOf(WARES + overrides!, SIZES, context)).toBe(expected);
+  });
+
+  test("leaves a variable alone that a definition was made with", (context) => {
+    expect(
+      lineOf(
+        `store extra = { w = 2 }
+${block("define ware", "size = { w = 1, h = 1 }")}${block("define ware.lamp", "size = extra")}${block("override ware.lamp", "size = { h = 7 }")}`,
+        "{ware.lamp.size.w},{ware.lamp.size.h} extra {extra.w},{extra.h}",
+        context,
+      ),
+    ).toBe("2,7 extra 2,nil");
+  });
+
+  test("leaves a table two levels down alone", (context) => {
+    expect(
+      lineOf(
+        `store deep = { x = 2 }
+${block("define ware", "price = 1")}${block("define ware.lamp", "a = { b = { x = 1, y = 3 }, c = 4 }")}${block("override ware.lamp", "a = { b = deep }")}`,
+        "{ware.lamp.a.b.x},{ware.lamp.a.b.y},{ware.lamp.a.c} deep {deep.x},{deep.y}",
+        context,
+      ),
+    ).toBe("2,3,4 deep 2,nil");
+  });
+
+  test("gives each built-in kind's definition its own values", (context) => {
+    expect(
+      lineOf(
+        `store env = { attack = 0.5 }
+${block("define synth.a", "envelope = { attack = 0.1, release = 0.7 }")}${block("define synth.b", "envelope = { attack = 0.2, release = 0.9 }")}${block("override synth.a", "envelope = env")}${block("override synth.b", "envelope = env")}`,
+        "a {synth.a.envelope.attack},{synth.a.envelope.release} b {synth.b.envelope.attack},{synth.b.envelope.release} env {env.attack},{env.release}",
+        context,
+      ),
+    ).toBe("a 0.5,0.7 b 0.5,0.9 env 0.5,nil");
+  });
+});
+
+describe("overriding a whole kind with a table a variable holds", () => {
+  test("leaves the variable alone that the kind was defined with", (context) => {
+    expect(
+      lineOf(
+        `store extra = { w = 2 }
+${block("define ware", "size = extra")}${block("define ware.lamp", "price = 5")}${block("override ware", "size = { h = 7 }")}`,
+        "{ware.size.w},{ware.size.h} lamp {ware.lamp.size.w},{ware.lamp.size.h} extra {extra.w},{extra.h}",
+        context,
+      ),
+    ).toBe("2,7 lamp 2,7 extra 2,nil");
+  });
+
+  test("leaves the variable alone that an earlier override gave", (context) => {
+    expect(
+      lineOf(
+        `store extra = { w = 2 }
+${block("define ware", "size = { w = 1, h = 1 }")}${block("override ware", "meta = extra")}${block("override ware", "meta = { h = 3 }")}`,
+        "{ware.meta.w},{ware.meta.h} extra {extra.w},{extra.h}",
+        context,
+      ),
+    ).toBe("2,3 extra 2,nil");
+  });
+
+  test("leaves a table two levels down alone", (context) => {
+    expect(
+      lineOf(
+        `store deep = { x = 2 }
+${block("define ware", "a = { b = deep, c = 4 }")}${block("override ware", "a = { b = { y = 3 } }")}`,
+        "{ware.a.b.x},{ware.a.b.y},{ware.a.c} deep {deep.x},{deep.y}",
+        context,
+      ),
+    ).toBe("2,3,4 deep 2,nil");
+  });
+
+  test("gives a stored field's new values to the kind's definitions", (context) => {
+    expect(
+      lineOf(
+        `store extra = { w = 2 }
+${block("define ware", "store size = extra")}${block("define ware.lamp", "price = 5")}${block("define ware.desk as lamp", "price = 6")}${block("override ware", "size = { h = 7 }")}`,
+        "lamp {ware.lamp.size.w},{ware.lamp.size.h} desk {ware.desk.size.w},{ware.desk.size.h} extra {extra.w},{extra.h}",
+        context,
+      ),
+    ).toBe("lamp 2,7 desk 2,7 extra 2,nil");
+  });
+
+  test("leaves the variable alone when a definition has the field's name", (context) => {
+    expect(
+      lineOf(
+        `store extra = { w = 2 }
+${block("define ware", "size = extra")}${block("define ware.size", "price = 5")}${block("define ware.lamp", "price = 6")}${block("override ware", "size = { h = 7 }")}`,
+        "lamp {ware.lamp.size.w},{ware.lamp.size.h} extra {extra.w},{extra.h}",
+        context,
+      ),
+    ).toBe("lamp 2,7 extra 2,nil");
+  });
+
+  test("leaves a definition of another kind alone that the field refers to", (context) => {
+    expect(
+      lineOf(
+        `${block("define paint", "shade = 1")}${block("define paint.red", "shade = 5")}function picked()
+  return paint.red
+end
+${block("define ware", "size = picked()")}${block("override ware", "size = { shade = 7 }")}`,
+        "{ware.size.shade} red {paint.red.shade}",
+        context,
+      ),
+    ).toBe("7 red 5");
+  });
+});
