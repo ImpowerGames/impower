@@ -1,0 +1,114 @@
+// @vitest-environment node
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { describe, expect, it } from "vitest";
+import { getHover } from "../../src/utils/providers/getHover";
+import { compileProject, type ProjectAsset } from "./completionHarness";
+
+const URI = "file:///proj/main.sd";
+
+const OVER = "  -- over the values it already had";
+
+const HEAD = `store base = 3
+store v = base + 4
+store seven = 7
+store tint = "red"
+const a = 3
+const c = a + 4
+
+define ware {
+  price = 1
+  size = 2
+}
+
+define item {
+  price = v
+  size = 2
+}
+
+define item.plain {
+}
+
+`;
+
+const define = (body: string) => `define ware.other {\n  ${body}\n}`;
+const override = (body: string) => `override ware.other {\n  ${body}\n}`;
+
+const shown = async (body: string, target = "ware.other", assets: ProjectAsset[] = []): Promise<string[]> => {
+  const header = `override ${target} {\n}\n`;
+  const text = `${HEAD}${body}\n\n${header}`;
+  const documents = new SparkdownDocumentRegistry(["references"]);
+  documents.set({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
+  const document = documents.get(URI)!;
+  const position = document.positionAt(text.length - header.length + 1);
+  const hover = await getHover(document, documents.tree(URI), documents.annotations(URI), compileProject(text, assets), undefined, position);
+  const lines = (hover!.contents as { value: string }).value.split("\n");
+  const from = lines.indexOf(`${target} {`);
+  expect(from).toBeGreaterThan(0);
+  const properties: string[] = [];
+  for (const line of lines.slice(from + 1, lines.indexOf("}", from))) {
+    if (/^ {2}[^\s}]/.test(line)) properties.push(line.slice(2));
+    else properties.push(`${properties.pop()}\n${line}`);
+  }
+  return properties;
+};
+
+describe("the hover on an `override` header shows what the script wrote for a run-time value (#4261)", { timeout: 300000 }, () => {
+  it.each([
+    ["price = 7", "price = 7"],
+    ["price = seven", "price = 7"],
+    ["price = { a = seven, b = 2 }", "price = { a = 7, b = 2 }"],
+    ["price = nil", "price = 1"],
+  ])("shows the known value of `%s` as `%s`", async (written, line) => {
+    expect(await shown(define(written))).toEqual([line, "size = 2"]);
+  });
+
+  it.each([
+    "price = v",
+    "price = c",
+    "price = -v",
+    "price = function() return 3 end",
+    "price = { a = v, b = 2 }",
+    "price = { a = v * 2, b = (v) }",
+    "price = { 1, v, { a = v, b = tostring(v) } }",
+    "price = { 1, { a = v, b = 2 } }",
+    "price = { [v] = 1, b = 2 }",
+    "price {\n    a = v * 2\n    b = 2\n  }",
+  ])("shows `%s` as it is written", async (written) => {
+    expect(await shown(define(written))).toEqual([written, "size = 2"]);
+  });
+
+  it.each([
+    ["the value a later `override` writes", `${define("price = 7")}\n\n${override("price = v")}`, ["price = v", "size = 2"]],
+    ["the value of an `override` above the definition", `${override("price = v")}\n\n${define("price = 7")}`, ["price = v", "size = 2"]],
+    ["a literal a later `override` writes", `${define("price = v")}\n\n${override("price = 9")}`, ["price = 9", "size = 2"]],
+    ["the old value when an `override` writes `nil`", `${define("price = 7")}\n\n${override("price = nil")}`, ["price = 7", "size = 2"]],
+    ["the default again after a `replace`", `${define("price = v")}\n\nreplace ware.other {\n  size = 4\n}`, ["price = 1", "size = 4"]],
+    ["a value of the parent", "define ware.dad {\n  price = v\n}\n\ndefine ware.other as dad {\n}", ["price = v", "size = 2"]],
+    ["a literal written over the parent's value", `define ware.dad {\n  price = v\n}\n\ndefine ware.other as dad {\n  price = 5\n}`, ["price = 5", "size = 2"]],
+    ["a value an `override` gives the kind", "override ware {\n  price = v\n}\n\ndefine ware.other {\n}", ["price = v", "size = 2"]],
+    ["that a run-time table joins a known one", `${define("size = { a = 1, b = 2 }")}\n\n${override("size = { b = v }")}`, ["price = 1", `size = { b = v }${OVER}`]],
+    ["that a known table joins a run-time one", `${define("size = { a = v, b = 2 }")}\n\n${override("size = { b = 3 }")}`, ["price = 1", `size = { b = 3 }${OVER}`]],
+  ])("shows %s", async (_name, body, lines) => {
+    expect((await shown(body)).sort()).toEqual(lines);
+  });
+
+  it("keeps a run-time value of the kind in the list", async () => {
+    expect((await shown("", "item")).sort()).toEqual(["price = v", "size = 2"]);
+    expect((await shown("", "item.plain")).sort()).toEqual(["price = v", "size = 2"]);
+  });
+
+  it("shows the variable a built-in kind's property reads", async () => {
+    expect(await shown("define style.mine {\n  opacity = 1\n  color = tint\n}", "style.mine")).toEqual(["color = tint", 'opacity = "1"']);
+    expect(await shown("override style.button {\n  background_color = tint\n}", "style.button")).toContain("background_color = tint");
+    const timing = "timing {\n    duration = v\n    delay = 2\n  }";
+    expect(await shown(`define animation.mine {\n  ${timing}\n}`, "animation.mine")).toContain(`${timing}${OVER}`);
+  });
+
+  it("keeps the fields a file gives beside a run-time value", async () => {
+    const picture: ProjectAsset = { type: "image", name: "sky", ext: "png" };
+    for (const keyword of ["define", "override"]) {
+      const lines = await shown(`${keyword} image.sky {\n  note = v\n}`, "image.sky", [picture]);
+      expect(lines, keyword).toEqual(expect.arrayContaining(["note = v", 'src = "/proj/sky.png"', 'ext = "png"']));
+    }
+  });
+});
