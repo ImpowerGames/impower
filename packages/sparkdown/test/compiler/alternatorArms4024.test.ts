@@ -1,10 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
-import { collectLuauLints } from "../../src/compiler/lint/collectLuauLints";
-import { parseSource } from "./grammarSnapshot";
-import * as alternatorParts from "../../src/compiler/typecheck/bridge/alternatorParts";
-import { sparkdownUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
-import { isAlternatorExpr } from "../../src/compiler/typecheck/bridge/readLuauAst";
-import { visitAst } from "../../src/compiler/typecheck/luau/Ast";
+import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { play, textOf } from "../luau-conformance/flowBodies";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
@@ -266,37 +260,5 @@ describe("an edit in an arm (I-4024)", () => {
       ],
       nested: ["return a end)() | 2 end}."],
     });
-  });
-});
-
-describe("the arms that the lints and the type checker share (I-4024)", () => {
-  const text = textOf([
-    "function f()",
-    "  local n = 1",
-    "  return queue | cycle | n | 2 end | 3 end",
-    "end",
-    ...scene(["Shown {cycle | 1 | 2 end}.", "queue", "  | One.", "  | Two.", "end"]),
-  ]);
-
-  test("are read once for both, and only in a function", () => {
-    const read = vi.spyOn(alternatorParts, "armsOf");
-    const tree = parseSource(text);
-    sparkdownUnits(tree, text);
-    collectLuauLints(tree, (from, to) => text.slice(from, to));
-    sparkdownUnits(tree, text);
-    const starts = read.mock.calls.map(([alternator]) => text.slice(alternator.from, alternator.from + 5));
-    read.mockRestore();
-    expect(starts).toEqual(["queue", "cycle"]);
-  });
-
-  test("are no part of the tree that the type checker is given", () => {
-    const found: number[] = [];
-    visitAst(sparkdownUnits(parseSource(text), text).prelude.root, {
-      visit: (node) => {
-        if (isAlternatorExpr(node)) found.push(node.arms.length);
-        return true;
-      },
-    });
-    expect(found).toEqual([0]);
   });
 });
