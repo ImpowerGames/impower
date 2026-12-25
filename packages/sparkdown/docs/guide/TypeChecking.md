@@ -106,7 +106,7 @@ The editor underlines `"two"`, with the warning "Expected this to be 'number', b
 
 - `self` is the definition, and is accepted as any type in `function greet()` and `greet()`.
 - Another function of the same definition is not known by its name alone: write `self:cheer()` or `hero.cheer()`, not `cheer()`.
-- When the property itself has a type, as in `greet: (string) -> string = function(who) … end`, the function is checked against that type, and everything in it is checked as in `strict`, whatever the script's mode is.
+- When the property itself has a type, as in `greet: (string) -> string = function(who) … end`, the function is checked against that type, and everything in it is checked as in `strict`, in a `nonstrict` script too. `nocheck` turns that off as well.
 
 ## Stores
 
