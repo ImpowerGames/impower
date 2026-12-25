@@ -444,12 +444,24 @@ export function serverCompletionOption(
     from: number,
     to: number,
   ) => {
-    edit(
-      request?.before ? editingAlso(view, completion, request.before) : view,
-      completion,
-      from,
-      to,
-    );
+    if (request?.before) {
+      const spec = recordedEdit(view.state, (recorder) => edit(recorder, completion, from, to));
+      if (spec) {
+        view.dispatch(
+          {
+            changes: spec.changes,
+            selection: spec.selection,
+            effects: spec.effects,
+            scrollIntoView: true,
+            userEvent: "input.complete",
+            annotations: pickedCompletion.of(completion),
+          },
+          { changes: request.before },
+        );
+      }
+    } else {
+      edit(view, completion, from, to);
+    }
     if (item.command?.command === "editor.action.triggerSuggest") {
       startCompletion(view);
     }
@@ -467,27 +479,35 @@ type CompletionEdit = (
   to: number,
 ) => void;
 
-const editingAlso = (
-  view: EditorView,
-  completion: Completion,
-  changes: ChangeSpec[],
-): EditedView => ({
-  state: view.state,
-  dispatch: ((spec: Transaction | TransactionSpec) => {
-    const main = spec instanceof Transaction ? spec : view.state.update(spec);
-    view.dispatch(
-      {
-        changes: main.changes,
-        selection: main.selection,
-        effects: main.effects,
-        scrollIntoView: true,
-        userEvent: "input.complete",
-        annotations: pickedCompletion.of(completion),
-      },
-      { changes },
-    );
-  }) as EditorView["dispatch"],
-});
+const recordedEdit = (
+  state: EditorState,
+  edit: (recorder: EditedView) => void,
+): TransactionSpec | undefined => {
+  let recorded: TransactionSpec | undefined;
+  const unapplied = {};
+  const recordingState = new Proxy(state, {
+    get(target, property) {
+      if (property === "update") {
+        return (...specs: TransactionSpec[]) => {
+          recorded ??= specs[0];
+          return unapplied;
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  edit({
+    state: recordingState,
+    dispatch: (...specs: (Transaction | TransactionSpec)[]) => {
+      const spec = specs[0];
+      if (spec !== unapplied && !(spec instanceof Transaction)) {
+        recorded ??= spec;
+      }
+    },
+  } as EditedView);
+  return recorded;
+};
 
 const previewableCompletions = new WeakMap<
   Completion,
@@ -510,35 +530,7 @@ export function completionChanges(
         previewable.validFor,
       )?.from ?? head);
   const to = head;
-  let recorded: TransactionSpec | undefined;
-  const unapplied = {};
-  const recordingState = new Proxy(state, {
-    get(target, property) {
-      if (property === "update") {
-        return (...specs: TransactionSpec[]) => {
-          recorded ??= specs[0];
-          return unapplied;
-        };
-      }
-      const value = Reflect.get(target, property, target);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  previewable.edit(
-    {
-      state: recordingState,
-      dispatch: (...specs: (Transaction | TransactionSpec)[]) => {
-        const spec = specs[0];
-        if (spec !== unapplied && !(spec instanceof Transaction)) {
-          recorded ??= spec;
-        }
-      },
-    } as Pick<EditorView, "state" | "dispatch">,
-    completion,
-    from,
-    to,
-  );
-  const changes = recorded?.changes;
+  const changes = recordedEdit(state, (recorder) => previewable.edit(recorder, completion, from, to))?.changes;
   if (!changes) {
     return null;
   }

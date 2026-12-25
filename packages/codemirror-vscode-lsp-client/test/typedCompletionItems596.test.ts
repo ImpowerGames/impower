@@ -10,10 +10,14 @@ import {
 import { history, undo } from "@codemirror/commands";
 import { EditorState, type Extension, type Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type * as lsp from "vscode-languageserver-protocol";
+import { TextDocument } from "vscode-languageserver-textdocument";
 import { completionChanges, completionPreview, serverCompletionSource, type CompletionPreviewEvent } from "../src/completion";
 import { LSPPlugin } from "../src/plugin";
+import { convertToChangeEvents } from "../src/pos";
+import { getDocumentVersion, versioning } from "../src/version";
 
 const views: EditorView[] = [];
 
@@ -61,6 +65,29 @@ const METHOD: lsp.CompletionItem = {
   additionalTextEdits: [{ range: range(1, 2), newText: ":" }],
 };
 
+const URI = "file:///project/main.sd";
+
+function announcing(doc: string) {
+  const registry = new SparkdownDocumentRegistry([]);
+  registry.add({ textDocument: { uri: URI, languageId: "sparkdown", version: 1, text: doc } });
+  const mirror = TextDocument.create(URI, "sparkdown", 1, doc);
+  const announced: { version: number; text: string }[] = [];
+  const extension = [
+    versioning(1),
+    EditorState.transactionExtender.of((tr) => {
+      if (tr.docChanged) {
+        const version = getDocumentVersion(tr.startState) + 1;
+        const contentChanges = convertToChangeEvents(tr.startState.doc, tr.changes);
+        registry.update({ textDocument: { uri: URI, version }, contentChanges });
+        TextDocument.update(mirror, contentChanges, version);
+        announced.push({ version, text: tr.newDoc.toString() });
+      }
+      return null;
+    }),
+  ];
+  return { extension, announced, serverTexts: () => [registry.get(URI)?.getText(), mirror.getText()] };
+}
+
 const infoOf = (option: Completion) => {
   if (typeof option.info !== "function") throw new Error("the option has no info");
   return option.info(option) as HTMLElement;
@@ -86,6 +113,24 @@ describe("completions that carry types in the web editor (I-596)", () => {
     expect(events.at(-1)).toMatchObject({ state: "close", accepted: edits[0] });
     undo(view);
     expect(view.state.doc.toString()).toBe("s.su");
+  });
+
+  test.each<[string, lsp.CompletionItem, string]>([
+    ["a method", METHOD, "s:sub()"],
+    ["a method with a place to fill in", { ...METHOD, textEdit: { range: range(2, 4), newText: "sub(${1:i})$0" } }, "s:sub(i)"],
+    ["a plain name", { label: "sub", textEdit: { range: range(2, 4), newText: "sub" }, additionalTextEdits: METHOD.additionalTextEdits }, "s:sub"],
+    ["an edit of another length", { ...METHOD, additionalTextEdits: [{ range: range(0, 1), newText: "word" }] }, "word.sub()"],
+  ])("choosing %s announces one change, and the server's text is the editor's", async (_name, item, expected) => {
+    const { extension, announced, serverTexts } = announcing("s.su");
+    const view = editing("s.su", [item], [extension, autocompletion({ override: [serverCompletionSource], interactionDelay: 0 })]);
+    startCompletion(view);
+    await vi.waitFor(() => expect(currentCompletions(view.state)).toHaveLength(1));
+    expect(acceptCompletion(view)).toBe(true);
+    expect(view.state.doc.toString()).toBe(expected);
+    expect(announced).toEqual([{ version: 2, text: expected }]);
+    expect(serverTexts()).toEqual([expected, expected]);
+    view.dispatch({ changes: { from: 0, insert: "-" } });
+    expect(serverTexts()).toEqual([`-${expected}`, `-${expected}`]);
   });
 
   test("a plain name accepted with an edit of another length keeps the cursor after the name", async () => {
