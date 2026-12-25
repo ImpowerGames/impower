@@ -3,6 +3,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../../language/sparkdown.language-grammar.json";
 import { isLuauDocument, isLuauFile, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../../syntax/parser";
 import { LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
+import { enclosingStoryStatement } from "../../../syntax/storyBlocks";
 import { checkerReadsOnTo, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
 import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
@@ -81,6 +82,14 @@ export function isRunWrapperEnd(host: LuauValidationHost, pos: number): boolean 
 
 export function inLuauDocument(host: LuauValidationHost): boolean {
   return !!host.uri && isLuauDocument(host.uri);
+}
+
+const STORY_ALTERNATORS = nodeNameSet(["LuauSparkdownSequentialAlternatorBlock", "LuauSparkdownConditionalAlternatorBlock"]);
+
+export function inArmStatement(node: SyntaxNode): boolean {
+  let holder = enclosingStoryStatement(node)?.parent ?? null;
+  while (holder && !STORY_ALTERNATORS.has(holder.name)) holder = holder.parent;
+  return holder !== null;
 }
 
 export function inPureLuau(host: LuauValidationHost, node: SyntaxNode): boolean {

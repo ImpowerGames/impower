@@ -5,7 +5,7 @@ import { nodeNameSet } from "./ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { loopBodyBlock, isTrivia } from "./luauTreeHelpers";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
-import { isExplicitRuleName, STATEMENT_SEPARATOR } from "./ruleNames";
+import { isExplicitRuleName } from "./ruleNames";
 
 const STORY_STATEMENTS = new Set([
   "LuauSparkdownExplicitStatement",
@@ -43,30 +43,10 @@ export const isMarkedStatement = (node: SyntaxNodeLike): boolean => {
   return !!begin && !!getDescendent("LuauExplicitStatementMark", begin);
 };
 
-export function storyStatementsIn(node: SyntaxNode): SyntaxNode[] {
-  if (STORY_STATEMENTS.has(node.name) || node.name === STATEMENT_SEPARATOR) return [node];
-  const statements: SyntaxNode[] = [];
-  for (let child = node.firstChild; child; child = child.nextSibling) statements.push(...storyStatementsIn(child));
-  return statements;
-}
-
-const endsBlockStatement = (node: SyntaxNode): boolean => {
-  let before = node.name === STATEMENT_SEPARATOR ? node.prevSibling : null;
-  while (before && isTrivia(before)) before = before.prevSibling;
-  return !!before && before.name !== STATEMENT_SEPARATOR;
-};
-
-export function storyStatementRuns(statements: readonly SyntaxNode[]): SyntaxNode[][] {
-  const runs: SyntaxNode[][] = [];
-  let run: SyntaxNode[] = [];
-  for (const statement of statements) {
-    let next = run[run.length - 1]?.nextSibling;
-    while (next && isTrivia(next)) next = next.nextSibling;
-    const follows = next?.from === statement.from && next.name === statement.name;
-    if (!follows) runs.push((run = []));
-    if (follows || !endsBlockStatement(statement)) run.push(statement);
-  }
-  return runs.filter((statements) => statements.length > 0);
+export function enclosingStoryStatement(node: SyntaxNode): SyntaxNode | null {
+  let statement: SyntaxNode | null = node;
+  while (statement && !STORY_STATEMENTS.has(statement.name)) statement = statement.parent;
+  return statement;
 }
 
 const isUnmarkedStatement = (node: SyntaxNodeLike): boolean =>

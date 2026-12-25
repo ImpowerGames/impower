@@ -111,6 +111,38 @@ describe("an option's line reports Luau's errors and shows nothing of what Luau 
     expect(shownText(source)).toEqual(["Shown."]);
   });
 
+  test.each([
+    "x = 1; if a ? b then y = 2 end",
+    "x = 1; while a ? b do y = 2 end",
+    "x = 1; for i = 1, ? do y = 2 end",
+    "x = 1; repeat y = 2 until a ? b",
+    "if a ? b then y = 2 end",
+    "if a then x = 1 elseif b ? then y = 2 end",
+    "do x = 1; y = (2 end",
+    "x = 1; local function f() return 1 ? 2 end",
+    "x = if a then 1; y = 2",
+    "x = 1; do y = 3 end He left.",
+    "x = 1; y = 2 Hello there.",
+    "x = 1; y(1) hello.",
+    "x = 1; y = z.w.",
+  ])("%s, whose error is in a block's header or at its end", (line) => {
+    const official = officialErrorList(`${line}\n`);
+    expect(official.length).toBeGreaterThan(0);
+    const starts = (errors: string[]) => errors.map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "));
+    expect(starts(syntaxErrors(`scene start\n  cycle\n  | ${line}\n  | Shown.\n  end\nend\n`))).toEqual(starts(shifted(official, 2, 4)));
+  });
+
+  test("a block that holds story text is read around the text", () => {
+    const source = "scene start\n  cycle\n  | x = 1; if a ? b then\n      Hello; there.\n      x = 1; hello\n    end\n  | Shown.\n  end\nend\n";
+    expect(syntaxErrors(source).map((error) => error.replace(/-[0-9]+:[0-9]+ /, " "))).toEqual([
+      "2:16 Expected 'then' when parsing if statement, got '?'",
+      "2:18 Incomplete statement: expected assignment or a function call",
+      "2:20 Expected identifier when parsing expression, got 'then'",
+      "4:13 Incomplete statement: expected assignment or a function call",
+    ]);
+    expect(shownText(source)).toEqual(["Hello; there.", "Shown."]);
+  });
+
   test.each(["x = (2", "x = 1; y = (2", "x = 1; y = {2", "x = 1; y("])("%s, whose bracket stays open", (line) => {
     const official = officialErrorList(`${line}\n`);
     expect(official.length).toBeGreaterThan(0);

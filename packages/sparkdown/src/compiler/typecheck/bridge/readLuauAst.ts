@@ -61,6 +61,7 @@ export {
 } from "./luauReadTypes";
 export {
   readLuauBlock,
+  readLuauStoryStatements,
   readLuauFile,
   readLuauRunFile,
   readLuauStatementCandidate,

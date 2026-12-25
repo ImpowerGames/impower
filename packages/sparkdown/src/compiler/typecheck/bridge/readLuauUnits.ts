@@ -1,4 +1,4 @@
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
 import { scopeOf } from "../../syntax/declarations";
@@ -183,7 +183,9 @@ function readUnit(
   return unit;
 }
 
-function storyBetween(tree: Tree, text: string, from: number, to: number): number | undefined {
+type StoryTree = Pick<Tree, "resolveInner"> | Pick<SyntaxNode, "resolveInner">;
+
+function storyBetween(tree: StoryTree, text: string, from: number, to: number): number | undefined {
   for (let at = from; at < to; ) {
     if (/\s/.test(text[at]!)) {
       at++;
@@ -197,7 +199,7 @@ function storyBetween(tree: Tree, text: string, from: number, to: number): numbe
   return undefined;
 }
 
-function insertStoryBreaks(tokenizer: LuauTokenizer, tree: Tree, end?: number): void {
+function insertStoryBreaks(tokenizer: LuauTokenizer, tree: StoryTree, end?: number): void {
   const tokens: Token[] = [];
   let previous: Token | undefined;
   const last = tokenizer.tokens[tokenizer.tokens.length - 1];
@@ -605,6 +607,21 @@ export function readLuauBlock(
   const unit = readUnit("block", tokenizer, refs, 1, first ? first.location.begin : new Position(0, 0), options);
   if (!afterType || at === undefined) return unit;
   return { ...unit, statements: unit.statements.slice(1) };
+}
+
+export function readLuauStoryStatements(
+  nodes: readonly SyntaxNode[],
+  root: SyntaxNode,
+  documentText: string,
+  cache?: LuauDocumentCache,
+): LuauAstUnit {
+  const tokenizer = new LuauTokenizer(documentText, lineIndexFor(documentText, cache));
+  nodes.forEach((node, i) => {
+    tokenizer.source = i;
+    tokenizer.read(node);
+  });
+  insertStoryBreaks(tokenizer, root);
+  return readUnit("block", tokenizer, nodes.map(ref), 1, tokenizer.tokens[0]?.location.begin ?? new Position(0, 0));
 }
 
 export function readLuauStatementCandidate(

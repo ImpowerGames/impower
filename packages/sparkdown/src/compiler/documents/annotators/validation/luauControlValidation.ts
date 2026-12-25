@@ -11,6 +11,7 @@ import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import {
   checkerReadsOnToInHost,
   inLuauDocument,
+  inArmStatement,
   inPureLuau,
   isRunWrapperEnd,
   lineBreakEnd,
@@ -193,7 +194,7 @@ function reportTernaryMissingElse(host: LuauValidationHost, nodeRef: SparkdownSy
 }
 
 function validateTernaryExpression(host: LuauValidationHost, nodeRef: SparkdownSyntaxNodeRef): void {
-  if (isInlineConditional(nodeRef.node) || loweredExpressionOf(nodeRef.node) || isIfStatement(nodeRef.node)) return;
+  if (isInlineConditional(nodeRef.node) || loweredExpressionOf(nodeRef.node) || isIfStatement(nodeRef.node) || inArmStatement(nodeRef.node)) return;
   const read = (from: number, to: number) => host.read(from, to);
   const found = missingIfExpressionPart(nodeRef.node, read);
   if (!found) return;
