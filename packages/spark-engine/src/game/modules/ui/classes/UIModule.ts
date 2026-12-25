@@ -33,10 +33,8 @@ import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled,
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { LaterArrivals } from "../utils/laterArrivals";
-import { begin, departsTogether, endingAlone, grouped, joined, leavesInTurn, motionFlags, removesInTurn, sparing, swapsAfterLeave } from "../utils/togetherMotions";
 import { WaitingIndicator, type IndicatorMode } from "../utils/WaitingIndicator";
-import { PresenceRecords, type HeldPresence } from "../utils/presenceRecords";
-import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
+import type { MotionPhase } from "../types/OwnedMotion";
 import { ownEntry, ownList, setOwnEntry } from "../../../core/utils/ownEntry";
 import {
   DISPLAY_TARGET_ATTRIBUTE,
@@ -93,7 +91,6 @@ import type { Game } from "../../../core/classes/Game";
 import type { BeatSpeech, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { EventMessage } from "../../../core/classes/messages/EventMessage";
-import { SUPERSEDED } from "../../../core/classes/Connection";
 import { Module } from "../../../core/classes/Module";
 import type { Event } from "../../../core/types/Event";
 import {
@@ -114,8 +111,6 @@ WithInstruction,
 import { endingStatusText } from "../../../core/utils/endingStatusText";
 import { getAllProperties } from "../../../core/utils/getAllProperties";
 import { picturesInOrder } from "../../../core/utils/picturesInOrder";
-import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
-import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Animation } from "../types/Animation";
 import { keyframeScale } from "../utils/keyframeScale";
 import {
@@ -173,16 +168,15 @@ import { LiveClears, refillCast, type CastMarks, type PlaceLink } from "../utils
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { Presented, PresentedText } from "../types/Presented";
 import type { ShownValues, StandingScreen } from "../types/StandingScreen";
-import { placeWritten, startHeld, type PlayedTimes } from "../utils/heldStart";
+import { placeWritten, type PlayedTimes } from "../utils/heldStart";
 import { nextPictureView, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
-import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 import {
   isPlainRichText,
   sameClasses,
   type RichTextSegment,
 } from "../utils/parseRichText";
 import { callBase, LayoutCatalog, MANAGED_LAYOUTS } from "../inspect/LayoutCatalog";
-import { ElementTree, holdsContent } from "../tree/ElementTree";
+import { ElementTree } from "../tree/ElementTree";
 import { isTruthy, PropResolver } from "../reactive/PropResolver";
 import { RegionLifetimes, type LivedRegion } from "../reactive/RegionLifetimes";
 import { SparkleDomRenderer, type ElementScope, type EntryLabels } from "../reactive/SparkleDomRenderer";
@@ -199,18 +193,17 @@ import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver, type ImagePick } from "../media/PictureResolver";
 import { StyleImageController } from "../media/StyleImageController";
-import type { StyleBend } from "../media/StyleImagePort";
 import { BeatComposer, type EndComposeOptions } from "../compose/BeatComposer";
-import type { SettlingElements } from "../compose/ComposePort";
+import { BeatMotions } from "../compose/BeatMotions";
+import type { MessageWire } from "../compose/ComposePort";
 import type { BeatWait, CompositionKind } from "../compose/Composition";
+import type { ContentKind, Retirement } from "../compose/Presence";
+import { PresenceTimeline } from "../compose/PresenceTimeline";
 import { SettledPictures } from "../compose/SettledPictures";
 import type { PicturePlace, StylePictureChange } from "../media/pictureChanges";
 import { ThemeSettings } from "../media/ThemeSettings";
 import { Element } from "./helpers/Element";
-import {
-  AnimateElementsMessage,
-  type AnimateElementsMessageMap,
-} from "./messages/AnimateElementsMessage";
+import type { AnimateElementsMessageMap } from "./messages/AnimateElementsMessage";
 import {
   type BatchElementsMessageMap,
 } from "./messages/BatchElementsMessage";
@@ -234,10 +227,7 @@ import {
   ObserveElementMessage,
   type ObserveElementMessageMap,
 } from "./messages/ObserveElementMessage";
-import {
-  LayoutMotionMessage,
-  type LayoutMotionMessageMap,
-} from "./messages/LayoutMotionMessage";
+import type { LayoutMotionMessageMap } from "./messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleImageMessageMap } from "./messages/StyleImageMessage";
 import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
 import {
@@ -248,11 +238,7 @@ import {
   MotionEndedMessage,
   type MotionEndedMessageMap,
 } from "./messages/MotionEndedMessage";
-import {
-  PresenceElementsMessage,
-  type PresenceElementsMessageMap,
-  type PresenceMotion,
-} from "./messages/PresenceElementsMessage";
+import type { PresenceElementsMessageMap } from "./messages/PresenceElementsMessage";
 import {
   PlayCutsceneMessage,
   type PlayCutsceneMessageMap,
@@ -269,10 +255,7 @@ import {
   SkipCutsceneMessage,
   type SkipCutsceneMessageMap,
 } from "./messages/SkipCutsceneMessage";
-import {
-  EndLeaveMessage,
-  type EndLeaveMessageMap,
-} from "./messages/EndLeaveMessage";
+import type { EndLeaveMessageMap } from "./messages/EndLeaveMessage";
 import {
   SweepReconcileMessage,
   type SweepReconcileMessageMap,
@@ -292,7 +275,6 @@ import {
   pictureStyleValue,
   WriteImageMessage,
   type WriteImageMessageMap,
-  type WriteImageParams,
 } from "./messages/WriteImageMessage";
 import {
   WriteTextMessage,
@@ -304,57 +286,8 @@ const sameEntries = (a: ShownValues, b: ShownValues): boolean =>
   a.size === b.size && [...a].every(([name, value]) => b.has(name) && Object.is(value, b.get(name)));
 
 
-interface Retirement {
-  name?: string;
-  held: Set<string>;
-  element: Element;
-  epoch: number;
-  root: Element | undefined;
-  pin?: string;
-  holders?: Set<"presence" | "beside">;
-  swaps?: boolean;
-}
-
-interface PictureExit {
-  elements: Element[];
-  epoch: number;
-}
-
-type ContentKind = "text" | "image";
-
-type LeaveHide = (keepShown: boolean) => void;
-
-interface Leave {
-  kind: ContentKind;
-  hide: LeaveHide;
-  moves: boolean;
-}
-
-interface PresenceRecord extends HeldPresence {
-  presence: PresenceMotion;
-  leave?: Leave;
-  retiring?: Retirement;
-  bend?: StyleBend<BeatWait>;
-  returns?: boolean;
-}
-
 const presenceAttributes = (mark: Record<string, string | null>) =>
   Object.keys(mark).length > 0 ? { attributes: mark } : {};
-
-interface BeatPicture {
-  elements: Element[];
-  write: RequestMessage<string, WriteImageParams>;
-}
-
-const namesLayout = (value: string): boolean =>
-  /(^|[\s,])layout([\s,]|$)/.test(value);
-
-const moved = (result: unknown): boolean =>
-  result instanceof Set
-    ? result.size > 0
-    : Array.isArray(result)
-      ? result.length > 0
-      : false;
 
 interface UITree {
   build: number;
@@ -460,8 +393,6 @@ interface ScreenFrame {
   hosts: WeakSet<SlotRegion>;
   fallback?: SlotRegion;
 }
-
-const holdsContentWithin = (el: Element): boolean => el.children.some((child) => holdsContent(child) || holdsContentWithin(child));
 
 interface ReactiveScope extends ElementScope {
   regions: ReactiveRegion[];
@@ -579,42 +510,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     Set<{ cancelled: boolean; cancel: () => void }>
   >();
 
-  protected _retiring = new Set<Retirement>();
-
-  protected _leavingRoots = new WeakSet<Element>();
-
   protected _vacating = new WeakMap<Element, BeatWait>();
 
   protected _awaitingEntry = new WeakSet<Element>();
-
-
-  protected _exits = new Set<PictureExit>();
-
-  protected _motion = false;
-
-  protected _still = false;
-
-  protected _endsTransitions = true;
-
-  protected _settlingMotion = false;
-
-  protected _contents = new WeakMap<Element, Set<ContentKind>>();
-
-  protected _presence = new PresenceRecords<Element, PresenceRecord>();
-
-  protected _leaving = new Map<Element, Leave>();
-
-  protected _leavingScheduled = false;
-
-  protected _beat?: BeatWait;
-
-  protected _lineClock?: { time: number; hold: number };
-
-  protected _inlineLayout = false;
-
-  protected _beatPictures?: BeatPicture[];
-
-  protected _collectingBeatPictures = false;
 
   protected _keptThroughConnect: string[] = [];
 
@@ -745,9 +643,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.clears.reset();
     this.styleImages.forgetCarriedStyleImages();
     this.stateStore.forgetPassing();
-    this.settleBeat();
-    this._exits.clear();
-    this._inlineLayout = false;
+    this.timeline.reset();
     this.elementTree.forgetListeners();
     this._mountedLayouts = new Map();
     this._mountedScreens = new Map();
@@ -999,7 +895,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       program: this._game.program,
       contentOnly:
         this._screenEdits === this._restoredEdits &&
-        this._retiring.size === 0 &&
+        this.timeline.retiring.size === 0 &&
         !waiting &&
         !this.composer.mounting,
       pictures: this.restoredPictureNames(),
@@ -1293,7 +1189,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const without = (kind: ContentKind) =>
         new Set(
           cleared.filter((el) => {
-            const contents = this.contentsOf(el);
+            const contents = this.timeline.contentsOf(el);
             return !contents.has(kind) && (contents.size > 0 || this._showingHidden.has(el));
           }),
         );
@@ -1306,7 +1202,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       room.signature = "";
     }
     this.bindings.takeChanges();
-    this._contents = new WeakMap();
+    this.timeline.forgetContents();
     await this.clearUnsaved(transient, emptySlots);
   }
 
@@ -1358,7 +1254,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.morphs.forgetDeliveries();
     this.composer.discard();
     this.composer.forgetSent();
-    this.forgetPresence();
+    this.timeline.forget();
     this._standing = undefined;
     this._restoredEdits = undefined;
     this._reconcileLayouts = false;
@@ -1380,14 +1276,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.composer.flush();
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({}));
-    for (const r of [...this._retiring]) {
-      this._retiring.delete(r);
-      this.destroyElement(r.element);
-      if (r.pin) {
-        this._game.module.assets?.releaseRetiredLayout(r.pin);
-      }
-    }
-    this._exits.clear();
+    this.timeline.dropRetired();
     const epoch = this._game.connection.epoch;
     const themeVariables = this.pictures.themeVariables();
     this.loadTheme(themeVariables);
@@ -1590,7 +1479,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     layouts: () => this.layoutsReached,
   });
 
-  readonly elementTree = new ElementTree(this.catalog, this.clears, (el) => this.insideLeaving(el));
+  readonly elementTree: ElementTree = new ElementTree(this.catalog, this.clears, (el) => this.timeline.insideLeaving(el));
 
   protected get _root(): Element | undefined {
     return this.elementTree.root;
@@ -1760,15 +1649,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     context: () => this.context,
     replaying: () => this._game.replaying,
     image: () => this.image,
-    beat: () => this._beat,
-    moving: () => this.moving(),
+    beat: () => this.motions.beat,
+    moving: () => this.timeline.moving(),
     attached: (element) => this.attached(element),
-    leaving: (element) => this.inside(element, this._leavingRoots),
-    keepsLook: (element) => this.keepsLook(element),
-    ownsPresence: (bend, element) => this.ownsPresence(bend, element),
+    leaving: (element) => this.timeline.insideLeavingRoot(element),
+    keepsLook: (element) => this.timeline.keepsLook(element),
+    ownsPresence: (bend, element) => this.timeline.ownsPresence(bend, element),
     pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
     showingClaims: (settled) => this.showingClaims(settled),
-    own: (beat, motion) => this.own(beat, motion),
+    own: (beat, motion) => this.motions.own(beat, motion),
     noteBending: (elements) => this.composer.noteBending(elements),
     markHolder: (element, marks) =>
       this.updateElement(element, { attributes: { [STYLE_IMAGE_ATTRIBUTE]: marks ? "" : null } }),
@@ -1781,41 +1670,80 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected readonly settledPictures = new SettledPictures(this.stateStore, this.styleImages, this.morphs, {
     program: () => this._game.program,
     image: () => this.image,
-    moving: () => this.moving(),
+    moving: () => this.timeline.moving(),
     attached: (element) => this.attached(element),
-    hiddenOnceSettled: (beat) => {
-      const hidden = new WeakSet(this.leaveHidden(beat, true));
-      return (element) => this.settledHidden(element, hidden);
-    },
+    hiddenOnceSettled: (beat) => this.timeline.hiddenOnceSettled(beat),
   });
 
+  protected readonly wire: MessageWire = {
+    send: (message) => void super.emit(message as NotificationMessage),
+    expect: (request) => this._game.connection.expect(request),
+    cancel: (id, error) => this._game.connection.cancel(id, error),
+  };
+
   protected readonly composer = new BeatComposer(this.stateStore, this.catalog, this.styleImages, this.settledPictures, {
-    wire: {
-      send: (message) => void super.emit(message as NotificationMessage),
-      expect: (request) => this._game.connection.expect(request),
-      cancel: (id, error) => this._game.connection.cancel(id, error),
-    },
+    wire: this.wire,
     context: () => this.context,
     replaying: () => this._game.replaying,
     beatPlaying: () => this._beatPlaying,
-    endsTransitions: () => this.endsTransitions(),
+    endsTransitions: () => this.timeline.endsTransitions(),
     breakpoints: () => this.breakpoints,
-    beat: () => this._beat,
+    beat: () => this.motions.beat,
     inside: (element, holders) => this.inside(element, holders),
     showingClaims: (settled) => this.showingClaims(settled),
-    settlingElements: (beat) => this.settlingElements(beat),
+    settlingElements: (beat) => this.timeline.settlingElements(beat),
     markDisplayTargets: () => this.markDisplayTargets(),
-    startMotions: (beat) => this.startMotions(beat),
-    settleBeat: (beat) => this.settleBeat(beat),
-    beatSent: (beat, waits) => {
-      if (waits) {
-        void this.playOut(beat);
-      } else {
-        this.startWords(beat, beat.time + beat.hold);
-      }
-    },
+    startMotions: (beat) => this.motions.startMotions(beat),
+    settleBeat: (beat) => this.motions.settleBeat(beat),
+    beatSent: (beat, waits) => this.motions.beatSent(beat, waits),
     stand: (standing) => this.stand(standing),
     locate: (source) => this._game.getDocumentLocation(source),
+  });
+
+  protected readonly motions: BeatMotions = new BeatMotions(this.composer, this.elementTree, {
+    wire: this.wire,
+    context: () => this.context,
+    storyLag: () => this._game.storyLag(),
+    settledStoryLag: () => this._game.settledStoryLag(),
+    moving: () => this.timeline.moving(),
+    transitionsLayout: () => this.timeline.transitionsLayout(),
+    retiring: () => this.timeline.retiring,
+    dropExits: (drops) => this.timeline.dropExits(drops),
+    emitSettled: (request) => this.emitSettled(request),
+    retimeWords: ({ time, hold }, played) => {
+      this.text.retime(time + hold, played.words);
+      this.text.retime(time, played.line, played);
+      this.streams.retime(time, played.words, played.line);
+      this.page.retime(time, played.words);
+    },
+  });
+
+  protected readonly timeline: PresenceTimeline = new PresenceTimeline(this.composer, this.motions, this.styleImages, this.elementTree, {
+    program: () => this._game.program,
+    context: () => this.context,
+    replaying: () => this._game.replaying,
+    reactive: () => this._reactive,
+    beatPlaying: () => this._beatPlaying,
+    epoch: () => this._game.connection.epoch,
+    mountedScopes: () => [
+      ...[...this._mountedLayouts.keys()].map((layout) => ({ layout })),
+      ...[...this._mountedScreens.keys()].map((screen) => ({ screen })),
+    ],
+    namesIn: (element) => this.heldNames(element),
+    keepsRoom: (element) => this.streams.keepsRoom(element),
+    keptHidden: (element) => this._showingHidden.has(element) && !this._awaitingEntry.has(element),
+    awaitsEntry: (element) => this._awaitingEntry.has(element),
+    updateElement: (element, state) => this.updateElement(element, state),
+    destroyElement: (element, retired) => this.destroyElement(element, retired),
+    endRegionsWithin: (element) => this.endRegionsWithin(element),
+    releaseRetiredLayout: (pin) => this._game.module.assets?.releaseRetiredLayout(pin),
+    rewrite: (kind, element) =>
+      void (kind === "text"
+        ? this.text.writeElements(element.name, [element], null, true)
+        : this.image.writeTo(element.name, [element], null, true)),
+    rewriteRemounted: (roots) => this.rewriteRemounted(roots),
+    emitSettled: (request) => this.emitSettled(request),
+    settled: (method, answer) => this.settled(method, answer),
   });
 
   stylePictures(): StylePictureChange[] {
@@ -1848,16 +1776,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected findElementById(id: string): Element | undefined {
     return this.elementTree.findElementById(id);
-  }
-
-  protected ownsPresence(bend: StyleBend<BeatWait>, element: Element): boolean {
-    for (let node: Element | null = element; node; node = node.parent) {
-      const records = this._presence.all(node);
-      if (records.length > 0) {
-        return records.some((record) => record.bend === bend);
-      }
-    }
-    return false;
   }
 
   protected restorePicturesIn(root: Element): Promise<void>[] {
@@ -1893,9 +1811,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ...(this._root ? this.heldNames(this._root, settled) : []),
     ]);
     if (!settled) {
-      for (const retiring of [...this._retiring].filter((r) => !departsTogether({ retiring: r }))) {
-        claim(retiring.name ? [retiring.name, ...retiring.held] : [...retiring.held]);
-      }
+      this.timeline.retiringNames().forEach(claim);
     }
     return claims;
   }
@@ -1916,18 +1832,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         writeElement(el, leaves);
       }
     };
-    for (const exit of this._exits) {
-      if (this.superseded(exit.epoch)) {
-        this._exits.delete(exit);
-        continue;
-      }
-      if (settled) {
-        continue;
-      }
-      for (const el of exit.elements) {
-        writeElement(el, ["image", "mask"]);
-      }
-    }
+    const exiting = this.timeline.exitingElements();
+    write(settled ? [] : exiting, ["image", "mask"]);
     for (const [target, elements] of this.textRestorePlan()) {
       if (ownEntry(this._state.text, target)?.length) {
         write(elements, ["text", "stroke"]);
@@ -1958,7 +1864,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (this._showingHidden.has(el) && !(settled && this._awaitingEntry.has(el))) {
         return false;
       }
-      if (settled && this._leavingRoots.has(el)) {
+      if (settled && this.timeline.isLeavingRoot(el)) {
         return false;
       }
       let holds = this._showingContent.has(el) || written.has(el);
@@ -2070,55 +1976,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.composer.end(options);
   }
 
-  protected startMotions(beat: BeatWait): void {
-    if (this.transitionsLayout()) {
-      this.ownLayoutMotion(beat, "leave");
-    }
-    if (!beat.motions.some(leavesInTurn)) {
-      this.startPhase(beat, beat.motions.some((m) => m.phase === "move") ? "move" : "arrive");
-    }
-  }
-
-  protected leaveHidden(beat: BeatWait, together = false): Element[] {
-    return [
-      ...new Set(beat.motions.flatMap((m) => (leavesInTurn(m) || (together && m.together) ? (m.hides ?? []) : []))),
-    ];
-  }
-
-  protected settledHidden(element: Element, hidden: WeakSet<Element>): boolean {
-    if (this._leavingRoots.has(element) || this.inside(element, this._leavingRoots) || hidden.has(element) || this.inside(element, hidden)) {
-      return true;
-    }
-    for (let at: Element | null = element.parent; at; at = at.parent) {
-      if (this._showingHidden.has(at) && !this._awaitingEntry.has(at)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  protected settlingElements(beat: BeatWait): SettlingElements {
-    const leaving: Element[] = [];
-    const visit = (element: Element) => {
-      if (this._leavingRoots.has(element)) {
-        leaving.push(element);
-        return;
-      }
-      element.children.forEach(visit);
-    };
-    if (this._root) {
-      visit(this._root);
-    }
-    const retired = [...this._retiring].filter((retiring) => retiring.root === this._root).map((retiring) => retiring.element);
-    const gone = [...retired, ...leaving];
-    const goneRoots = new WeakSet(gone);
-    const hidden = this.leaveHidden(beat, true).filter(
-      (element) => this.attached(element) && !goneRoots.has(element) && !this.inside(element, goneRoots),
-    );
-    const entering = (beat.entering ?? []).filter((element) => this._awaitingEntry.has(element) && this.attached(element));
-    return { gone, hidden, entering };
-  }
-
   startBeat(): number {
     return this.composer.startBeat();
   }
@@ -2155,7 +2012,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const id = this.generateId(parent, name, type);
     const content = state?.content;
     const style = state?.style;
-    this.noteLayoutStyle(style);
+    this.timeline.noteLayoutStyle(style);
     const breakpoints = this.breakpoints;
     const el = this.elementTree.create(parent, id, type, name, before);
     const marked = Boolean(name) && this.styleImages.markStyleImage(el);
@@ -2246,9 +2103,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._departed.add(el);
       this.regions.ownerGone(el);
     }
-    if (this._exits.size > 0) {
-      this.dropExits((el) => destroyed.has(el));
-    }
+    this.timeline.dropExits((el) => destroyed.has(el));
     for (const { event, id } of this.elementTree.dropListeners(subtree)) {
       this.composer.enqueue(
         UnobserveElementMessage.type.notification({
@@ -2330,7 +2185,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected updateElementUncounted(element: Element, state?: ElementState): void {
     const content = state?.content;
     const style = state?.style;
-    this.noteLayoutStyle(style);
+    this.timeline.noteLayoutStyle(style);
     this.elementTree.noteEntryUpdate(element, state);
     const attributes =
       state?.attributes && Object.hasOwn(state.attributes, "class") && state.attributes["class"] == null
@@ -2353,106 +2208,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected async animateElements(
-    effects: { element: Element; animations: Animation[] }[],
-  ) {
-    if (effects.length === 0 || this._game.replaying) {
-      return [];
-    }
-    this._screenEdits += 1;
-    this.composer.flush();
-    const played = this.emitSettled(
-      AnimateElementsMessage.type.request({
-        effects: effects.map((e) => ({
-          element: e.element.id,
-          animations: e.animations,
-        })),
-      }),
-    );
-    return played;
-  }
-
   setMotion(motion: boolean, still = false, endsTransitions = true): void {
-    this._endsTransitions = endsTransitions;
-    if (!motion) {
-      this.settleBeat();
-      this.settlePresence();
-    }
-    this._motion = motion;
-    this._still = still;
-  }
-
-  protected endsTransitions(): boolean {
-    return (!this._motion || this._settlingMotion) && this._endsTransitions;
+    this.timeline.setMotion(motion, still, endsTransitions);
   }
 
   get still(): boolean {
-    return this._still;
+    return this.timeline.still;
   }
 
-  beginBeat(time: number, number = this.startBeat(), wordsAfter = 0): Promise<number | null> | undefined {
-    this.abandonBeat();
-    const hold = wordsAfter * 1000;
-    this._lineClock = { time, hold };
-    this._beatPictures = [];
-    this._collectingBeatPictures = true;
-    if (!this.context?.system?.composeBeats || !this.moving()) {
-      return undefined;
-    }
-    return new Promise<number | null>((resolve) => {
-      let settle = () => {};
-      const settling = new Promise<void>((done) => {
-        settle = done;
-      });
-      this._beat = {
-        time,
-        hold,
-        lag: this._game.settledStoryLag(),
-        number,
-        presenting: true,
-        held: [],
-        motions: [],
-        settling,
-        settle,
-        resolve,
-      };
-    });
+  beginBeat(time: number, number?: number, wordsAfter?: number): Promise<number | null> | undefined {
+    return this.motions.beginBeat(time, number, wordsAfter);
   }
 
   closeBeat(): void {
-    this._collectingBeatPictures = false;
-    const beat = this._beat;
-    if (beat) {
-      beat.presenting = false;
-    }
-    if (beat && !beat.composition) {
-      this.startWords(beat, beat.time + beat.hold);
-    }
+    this.motions.closeBeat();
   }
 
   wordsTime<T extends number | undefined>(time: T, target = ""): T | number {
-    const clock = this._lineClock;
-    return time != null && time === clock?.time && !this.isCueText(target) ? time + clock.hold : time;
-  }
-
-  protected resumeTime(presented: { time?: number; cueTime?: number; lag?: number }, fresh: boolean, target = ""): number | undefined {
-    const cue = this.isCueText(target) ? presented.cueTime : undefined;
-    const time = cue ?? this.wordsTime(presented.time, target);
-    return fresh ? time : this.replayTime({ time, lag: presented.lag });
-  }
-
-  protected isCueText(target = ""): boolean {
-    return isSpeakerTarget(target, this.context?.config?.["interpreter"]?.fallbacks?.text_cue);
-  }
-
-  protected startWords(beat: BeatWait, time: number, line = time - beat.hold): void {
-    if (time !== beat.time) {
-      this.text.retime(beat.time + beat.hold, time);
-      this.text.retime(beat.time, line, { time: this.replayTime(beat)!, line, words: time });
-      this.streams.retime(beat.time, time, line);
-      this.page.retime(beat.time, time);
-    }
-    this.endBeat(beat, time);
+    return this.motions.wordsTime(time, target);
   }
 
   joinBeat(): void {
@@ -2461,7 +2234,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected enterAfterVacate(element: Element, frame: Element): void {
     const beat = this._vacating.get(frame);
-    if (!beat || beat !== this._beat || beat.leavePlayed) {
+    if (!beat || beat !== this.motions.beat || beat.leavePlayed) {
       return;
     }
     this.updateElement(element, { style: { display: "none" } });
@@ -2480,7 +2253,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     };
-    this.own(beat, {
+    this.motions.own(beat, {
       phase: "move",
       start: () => {
         enter();
@@ -2491,357 +2264,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
   }
 
-  protected stage(elements: Element[]): void {
-    const beat = this.composer.composingBeat();
-    for (const element of beat ? elements : []) {
-      (beat!.staged ??= new WeakSet()).add(element);
-    }
-  }
-
-  protected endBeat(beat: BeatWait, time: number | null): void {
-    if (this._beat === beat) {
-      this._beat = undefined;
-    }
-    beat.resolve(time);
-  }
-
-  protected leavesEnded(beat: BeatWait, waited = new Set<OwnedMotion>(), late = true): Promise<void> | undefined {
-    const pending = () => {
-      const found = beat.motions.filter(
-        (motion) =>
-          motion.phase === "leave" && !motion.resumes && !motion.together && (late || !motion.late) && motion.started && !waited.has(motion),
-      );
-      for (const motion of found) {
-        waited.add(motion);
-      }
-      return found;
-    };
-    const first = pending();
-    if (first.length === 0) {
-      return undefined;
-    }
-    return (async () => {
-      for (let leaving = first; leaving.length > 0; leaving = pending()) {
-        const settled = await Promise.race([
-          Promise.allSettled(leaving.map((motion) => motion.started)).then(() => false),
-          beat.settling.then(() => true),
-        ]);
-        if (settled) {
-          return;
-        }
-      }
-    })();
-  }
-
-  protected own(beat: BeatWait, motion: OwnedMotion): void {
-    const alone = motion.phase === "leave" && (motion.together || beat.leavePlayed || beat.swapping);
-    const owned = alone ? endingAlone(motion) : motion;
-    beat.motions.push(owned);
-    if (!this.composer.startWithLine(beat, owned) && (owned.together || owned.phase === "leave")) {
-      begin(owned);
-    }
-  }
-
-  protected ownLayoutMotion(beat: BeatWait, phase: MotionPhase): void {
-    this.own(beat, {
-      phase,
-      ahead: true,
-      start: () => {
-        this.composer.flush();
-        return this.emitSettled(LayoutMotionMessage.type.request({}));
-      },
-      finish: () => {},
-      settle: () => {
-        this.composer.flush();
-        void this.emitSettled(
-          LayoutMotionMessage.type.request({ settle: true }),
-        );
-      },
-    });
-  }
-
-  protected noteLayoutStyle(
-    style: Record<string, unknown> | null | undefined,
-  ): void {
-    if (this._inlineLayout || !style) {
-      return;
-    }
-    for (const [key, value] of Object.entries(style)) {
-      if (
-        key.includes("transition") &&
-        typeof value === "string" &&
-        namesLayout(value)
-      ) {
-        this._inlineLayout = true;
-        return;
-      }
-    }
-  }
-
-  protected transitionsLayout(): boolean {
-    if (this._inlineLayout) {
-      return true;
-    }
-    for (const layout of this._mountedLayouts.keys()) {
-      if (this.looksOf({ layout }).layout) {
-        return true;
-      }
-    }
-    for (const screen of this._mountedScreens.keys()) {
-      if (this.looksOf({ screen }).layout) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  protected startPhase(beat: BeatWait, phase: MotionPhase): OwnedMotion[] {
-    if (phase === "arrive") {
-      beat.arriving = true;
-    }
-    const due = beat.motions.filter((m) => (phase === "leave" ? leavesInTurn(m) : m.phase === phase));
-    for (const motion of due) {
-      motion.started ??= motion.start();
-    }
-    return due;
-  }
-
   settleBeatPictures(): void {
-    const pictures = (this._beatPictures ?? [])
-      .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => this.attached(el)) }))
-      .filter((picture) => picture.elements.length > 0);
-    this._beatPictures = undefined;
-    if (pictures.length === 0) {
-      return;
-    }
-    const settled = new Set(pictures.flatMap((picture) => picture.elements));
-    this.dropExits((element) => settled.has(element));
-    this.composer.flush();
-    for (const { elements, write } of pictures) {
-      void this.emitSettled({ ...write, params: { ...write.params, elements: elements.map((el) => el.id) } });
-    }
+    this.motions.settleBeatPictures();
   }
 
-  protected supersedeBeatPictures(elements: Element[]): void {
-    if (this._beatPictures && elements.length > 0) {
-      this._beatPictures = this._beatPictures
-        .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => !elements.includes(el)) }))
-        .filter((picture) => picture.elements.length > 0);
-    }
-  }
-
-  protected settleBeat(beat = this._beat): void {
-    if (beat && this._beat === beat) {
-      this.whileSettling(() => {
-        beat.settle();
-        this.endBeat(beat, null);
-        for (const motion of beat.motions) {
-          motion.settle();
-        }
-        this.endLeave(beat);
-        this.runAfterLeave(beat);
-      });
-    }
-  }
-
-  protected whileSettling(work: () => void): void {
-    const settling = this._settlingMotion;
-    this._settlingMotion = true;
-    try {
-      work();
-    } finally {
-      this._settlingMotion = settling;
-    }
-  }
-
-  afterLeave(work: () => void): void {
-    const beat = this._beat;
-    if (beat?.swapping && !beat.leavePlayed) {
-      (beat.afterLeave ??= []).push(work);
-    } else {
-      work();
-    }
-  }
-
-  protected runAfterLeave(beat: BeatWait): void {
-    for (const work of beat.afterLeave?.splice(0) ?? []) {
-      work();
-    }
-  }
-
-  protected abandonBeat(beat = this._beat): void {
-    if (beat && this._beat === beat) {
-      this.endBeat(beat, null);
-      for (const motion of beat.motions) {
-        if (motion.started) {
-          void motion.started.then(() => motion.finish());
-        } else {
-          motion.settle();
-        }
-      }
-      if (beat.afterLeave?.length) {
-        void Promise.allSettled(
-          beat.motions.filter((m) => m.phase === "leave" && m.started && !m.together).map((m) => m.started),
-        ).then(() => this.runAfterLeave(beat));
-      }
-    }
-  }
-
-  protected dropHeld(beat: BeatWait): void {
-    for (const message of beat.held) {
-      if ((message as { params?: WriteImageParams }).params?.reportsExit) {
-        this._game.connection.cancel((message as RequestMessage).id, {
-          code: SUPERSEDED,
-          message: "the beat that held it was settled",
-        });
-      }
-    }
-  }
-
-  protected async playOut(beat: BeatWait): Promise<void> {
-    let anyMoved = false;
-    const left = new Set<OwnedMotion>();
-    const play = async (phase: MotionPhase) => {
-      const due = this.startPhase(beat, phase);
-      if (phase === "leave") {
-        for (const motion of due) {
-          left.add(motion);
-        }
-      }
-      const results = await Promise.all(due.map((m) => m.started));
-      if (this._beat !== beat) {
-        this.dropHeld(beat);
-        return false;
-      }
-      anyMoved = anyMoved || results.some(moved);
-      if (phase !== "leave") {
-        for (const motion of due) {
-          motion.finish();
-        }
-      }
-      return true;
-    };
-    const removes = beat.motions.some(removesInTurn);
-    const swaps = swapsAfterLeave(beat.motions);
-    if (swaps) {
-      beat.swapping = true;
-      this.composeRemovals(beat, true);
-    }
-    if (!(await play("leave"))) {
-      return;
-    }
-    beat.leavePlayed = true;
-    this.runAfterLeave(beat);
-    if (removes && !swaps) {
-      this.composeRemovals(beat, false);
-    }
-    if ((removes || beat.motions.some((m) => m.phase === "move")) && !(await play("move"))) {
-      return;
-    }
-    const leaving = this.leavesEnded(beat, left);
-    if (leaving) {
-      await leaving;
-      if (this._beat !== beat) {
-        this.dropHeld(beat);
-        return;
-      }
-    }
-    for (let joins = beat.joins?.splice(0) ?? []; joins.length > 0; joins = beat.joins?.splice(0) ?? []) {
-      await Promise.race([Promise.all(joins), beat.settling]);
-      if (this._beat !== beat) {
-        this.dropHeld(beat);
-        return;
-      }
-    }
-    if (!(await play("arrive"))) {
-      return;
-    }
-    const time = anyMoved
-      ? this.context.system.now() + BEAT_LEAD_MS
-      : beat.time;
-    const planned = this.replayTime(beat)!;
-    const words = beat.hold > 0 ? Math.max(time, planned + beat.hold) : time;
-    startHeld(beat.held, beat, { time: planned, line: time, words });
-    this.startWords(beat, words, beat.hold > 0 ? time : words);
-    if (beat.held.length > 0) {
-      this.composer.sendBatch({ messages: sparing(beat.held, this._retiring), time }, beat.number);
-    }
-  }
-
-  protected composeRemovals(beat: BeatWait, swap: boolean): void {
-    const after = this.leaveHidden(beat).map((el) => el.id);
-    const composed = this.beginCompose("beat", beat.number);
-    this.composer.whileRemoving(() => {
-      for (const motion of beat.motions) {
-        if (motion.phase === "leave" && !motion.late) {
-          motion.finish();
-        }
-      }
-    });
-    if (this.transitionsLayout()) {
-      this.ownLayoutMotion(beat, "move");
-    }
-    if (swap || this.transitionsLayout() || Boolean(beat.entering?.length)) {
-      this.startPhase(beat, "move");
-    }
-    if (this.composer.registerBends(beat, "move", composed)) {
-      this.startPhase(beat, "move");
-    }
-    if (swap) {
-      this.afterCompose(() => {
-        beat.swapSent = true;
-        if (beat.cutPending) {
-          beat.cutPending = false;
-          void super.emit(EndLeaveMessage.type.notification({}));
-        }
-      });
-    }
-    if (composed) {
-      void this.endCompose({
-        time: this.context.system.now() + BEAT_LEAD_MS,
-        ...(swap ? { swap, after } : {}),
-      });
-    }
-  }
-
-  endLeave(beat = this._beat): boolean {
-    if (!beat?.swapping || beat.leavePlayed) {
-      return false;
-    }
-    if (beat.cut) {
-      return true;
-    }
-    beat.cut = true;
-    if (beat.swapSent) {
-      void super.emit(EndLeaveMessage.type.notification({}));
-    } else {
-      beat.cutPending = true;
-    }
-    return true;
-  }
-
-  protected replayTime(presented: { time?: number; lag?: number }): number | undefined {
-    return presented.time == null
-      ? undefined
-      : presented.time + (this._game.storyLag() - (presented.lag ?? 0));
-  }
-
-  protected canMove(): boolean {
-    return (
-      this._reactive &&
-      !this._still &&
-      !this._game.replaying &&
-      !this.context?.system?.simulating &&
-      this.context?.system?.transitions !== false
-    );
-  }
-
-  protected moving(): boolean {
-    return (
-      this._motion &&
-      this.canMove() &&
-      (this.composer.kind !== "display" || this.composer.heldForBeat || this._beatPlaying)
-    );
+  endLeave(): boolean {
+    return this.motions.endLeave();
   }
 
   protected saveTargetState(
@@ -2864,356 +2292,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected readonly _presenceRoots = new WeakMap<Element, PresenceScope>();
-
-  protected styled(presence: PresenceMotion, elements: readonly Element[]): boolean {
-    return elements.some((element) => this.looksOf(this.presenceScope(element))[presence]);
-  }
-
-  protected looksOf(scope: PresenceScope): PresenceLooks {
-    return presenceLooks(this._game.program?.sparkle, this.context?.style as Record<string, unknown> | undefined, scope);
-  }
-
-  protected presenceRoot(element: Element): Element | undefined {
-    let node: Element | null = element;
-    while (node && !this._presenceRoots.has(node)) {
-      node = node.parent;
-    }
-    return node ?? undefined;
-  }
-
-  protected presenceScope(element: Element): PresenceScope {
-    const root = this.presenceRoot(element);
-    return (root && this._presenceRoots.get(root)) ?? {};
-  }
-
   protected attached(element: Element): boolean {
-    let node = element;
-    while (node.parent) {
-      if (!node.parent.children.includes(node)) {
-        return false;
-      }
-      node = node.parent;
-    }
-    return node === this._root;
+    return this.elementTree.attached(element);
   }
-
-  protected contentsOf(element: Element): Set<ContentKind> {
-    let contents = this._contents.get(element);
-    if (!contents) {
-      contents = new Set();
-      this._contents.set(element, contents);
-    }
-    return contents;
-  }
-
-  protected arrives(element: Element, kind: ContentKind, moving: boolean): boolean {
-    const contents = this.contentsOf(element);
-    const pending = this._leaving.get(element);
-    this._leaving.delete(element);
-    const outgoing = pending ?? this._presence.get(element)?.leave;
-    if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
-      outgoing.hide(true);
-    }
-    if (pending?.moves) {
-      this.catchUpWithin(element);
-    }
-    const shown = Boolean(pending) || (contents.size > 0 && !this._presence.waits(element));
-    contents.add(kind);
-    return !shown && moving && (Boolean(outgoing) || this.styled("show", [element]));
-  }
-
-  protected leaves(element: Element, kind: ContentKind, hide: LeaveHide): boolean {
-    const departing =
-      this._leaving.get(element) ?? this._presence.get(element)?.leave;
-    if (this.moving() && departing) {
-      if (this.contentsOf(element).delete(kind) && departing.kind !== kind) {
-        const first = departing.hide;
-        departing.hide = (keepShown) => {
-          hide(true);
-          first(keepShown);
-        };
-      }
-      return true;
-    }
-    const contents = this.contentsOf(element);
-    if (!contents.delete(kind) || contents.size > 0 || !this.moving() || this._presence.waits(element)) {
-      return false;
-    }
-    const moves = this.styled("hide", [element]);
-    if (!moves && !this.styled("show", [element])) {
-      return false;
-    }
-    this._leaving.set(element, { kind, hide, moves });
-    if (!this._leavingScheduled) {
-      this._leavingScheduled = true;
-      queueMicrotask(() => this.startLeaving());
-    }
-    return true;
-  }
-
-  protected startLeaving(): void {
-    this._leavingScheduled = false;
-    const leaving = [...this._leaving];
-    this._leaving.clear();
-    for (const [element, leave] of leaving) {
-      if (!leave.moves && this.attached(element)) {
-        this._presence.delete(element);
-        leave.hide(false);
-      }
-    }
-    for (const [element, leave] of leaving.filter(([el, { moves }]) => moves && this.attached(el))) {
-      void this.present([element], "hide", () => ({ leave })).then((ended) => {
-        if (ended.has(element) && this.attached(element)) {
-          this.composer.sendAlone(() => this.endLeaving(element, leave));
-        }
-      });
-    }
-  }
-
-  protected settlePresence(): void {
-    const leaving = [...this._leaving];
-    this._leaving.clear();
-    const motions = [...this._presence];
-    this._presence.clear();
-    this.whileSettling(() => {
-      for (const [element, leave] of leaving) {
-        if (this.attached(element)) {
-          leave.hide(false);
-        }
-      }
-      for (const [element, motion] of motions) {
-        this.settleElement(element, motion);
-      }
-    });
-  }
-
-  protected endLeaving(element: Element, leave: Leave): void {
-    leave.hide(false);
-    this.catchUpWithin(element);
-  }
-
-  protected catchUpWithin(element: Element): void {
-    const inner = element.children.filter((child) => !holdsContent(child) && this.attached(child) && holdsContentWithin(child));
-    if (inner.length === 0) {
-      return;
-    }
-    const visit = (el: Element) => {
-      if (this.contentsOf(el).has("text")) {
-        void this.text.writeElements(el.name, [el], null, true);
-      }
-      if (this.contentsOf(el).has("image")) {
-        void this.image.writeTo(el.name, [el], null, true);
-      }
-      el.children.forEach(visit);
-    };
-    inner.forEach(visit);
-    this.rewriteRemounted(inner);
-  }
-
-  protected settleElement(element: Element, motion: PresenceRecord, alone = false): void {
-    this.settlePresenceRecord(element, motion, alone);
-    if (motion.bend) {
-      this.styleImages.settlePresenceBend(motion.bend);
-    }
-  }
-
-  protected settlePresenceRecord(element: Element, motion: PresenceRecord, alone = false): void {
-    this._presence.remove(element, motion);
-    if (motion.retiring) {
-      this.retire(motion.retiring, "presence");
-    } else if (!this.attached(element)) {
-      return;
-    } else if (motion.leave) {
-      const { leave } = motion;
-      const end = () => this.endLeaving(element, leave);
-      if (alone) {
-        this.composer.sendAlone(end);
-      } else {
-        end();
-      }
-    } else {
-      this.updateElement(element, {
-        attributes: { [PRESENCE_ATTRIBUTE]: null },
-      });
-    }
-  }
-
-  protected presenceMark(
-    element: Element,
-    arrives: boolean,
-    later?: "drop" | "wait",
-  ): Record<string, string | null> {
-    this._leaving.delete(element);
-    if (arrives) {
-      const leave = this._presence.get(element)?.leave;
-      this._presence.delete(element);
-      if (leave) {
-        this._returning.add(element);
-        leave.hide(true);
-        this.catchUpWithin(element);
-        return {};
-      }
-      return { [PRESENCE_ATTRIBUTE]: "initial" };
-    }
-    if (later === "wait") {
-      return this._presence.wait(element);
-    }
-    if (this._presence.get(element)?.presence === "hide" || (later && this._presence.hasLater(element))) {
-      this._presence.delete(element);
-      return { [PRESENCE_ATTRIBUTE]: null };
-    }
-    return {};
-  }
-
-  protected settleMark(element: Element, fading = false): Record<string, string | null> {
-    this._leaving.delete(element);
-    if (fading && this._presence.running(element)?.presence === "show") {
-      return {};
-    }
-    return this._presence.delete(element) ? { [PRESENCE_ATTRIBUTE]: null } : {};
-  }
-
-  protected present(
-    elements: Element[],
-    presence: PresenceMotion,
-    record?: (element: Element) => Omit<PresenceRecord, "presence">,
-    beat: BeatWait | null = this.composer.composingBeat() ?? null,
-    owner: BeatWait | undefined = beat ?? undefined,
-  ): Promise<Set<Element>> {
-    if (presence === "show" && beat) {
-      const groups = grouped(elements, (element) => this.presenceRoot(element));
-      if (groups.length > 1) {
-        return joined(groups.map((group) => this.present(group, presence, record, beat, owner)));
-      }
-    }
-    const bend = this.styleImages.presenceBend(elements, presence);
-    const motions = new Map<Element, PresenceRecord>();
-    for (const element of elements) {
-      const returns = presence === "show" && this._returning.delete(element);
-      const motion = { presence, ...record?.(element), ...(bend ? { bend } : {}), ...(returns ? { returns } : {}) };
-      motions.set(element, motion);
-      this._presence.set(element, motion);
-    }
-    if (bend && beat) {
-      bend.beat = beat;
-    }
-    if (bend && owner) {
-      bend.number = owner.number;
-    }
-    const starting = bend && presence === "show" && !motions.get(elements[0]!)?.arrival ? [...bend.elements].filter((element) => this.styleImages.presenceImages(element).has("initial") && !motions.get(element)?.returns) : [];
-    const initial = starting.length > 0 ? this.styleImages.sampleStyleBend(bend!, false, () => true, starting) : undefined;
-    const begun = () => {
-      const owned = elements.filter((element) => this._presence.holds(element, motions.get(element)));
-      return owned.length === 0
-        ? Promise.resolve(new Set<Element>())
-        : this.emitPresence(owned, presence, motions, bend, !owner && !this.composer.composing && !bend);
-    };
-    const play = initial ? () => initial.then(() => (bend!.settled ? new Set<Element>() : begun())) : begun;
-    if (!beat) {
-      return play();
-    }
-    let done = false;
-    const end = (alone = false) => {
-      if (done) {
-        return;
-      }
-      done = true;
-      for (const [element, motion] of motions) {
-        if (this._presence.holds(element, motion)) {
-          this.settleElement(element, motion, alone);
-        }
-      }
-    };
-    if (presence === "show") {
-      return new Promise((resolve) => {
-        this.own(beat, {
-          phase: "arrive",
-          together: true,
-          shows: elements,
-          start: play,
-          finish: () => {
-            done = true;
-            resolve(new Set(elements));
-          },
-          settle: () => {
-            end();
-            resolve(new Set());
-          },
-        });
-      });
-    }
-    const together = [...motions.values()].every(departsTogether);
-    this.own(beat, {
-      phase: "leave",
-      removes: true,
-      ...(together ? { together } : {}),
-      ...([...motions.values()].some((motion) => motion.retiring?.name) ? {} : { ahead: true }),
-      ...([...motions.values()].some((motion) => motion.retiring?.swaps) ? { drops: true } : {}),
-      hides: elements,
-      start: () =>
-        play().then((ended) => {
-          if (done) {
-            return new Set(elements);
-          }
-          for (const element of ended) {
-            this._presence.set(element, motions.get(element)!);
-          }
-          return ended;
-        }),
-      finish: () => end(together),
-      settle: () => end(),
-    });
-    return Promise.resolve(new Set());
-  }
-
-  protected emitPresence(
-    elements: Element[],
-    presence: PresenceMotion,
-    motions: Map<Element, PresenceRecord>,
-    bend?: StyleBend<BeatWait>,
-    unowned = false,
-  ): Promise<Set<Element>> {
-    const later = motions.get(elements[0]!)?.arrival != null;
-    const joins = unowned && !later;
-    if (!joins) {
-      this.composer.flush();
-    }
-    const showing =
-      bend && presence === "show" ? [...bend.elements].filter((element) => later || this.styleImages.presenceImages(element).has("show")) : [];
-    const rest = bend ? [...bend.elements].filter((element) => !showing.includes(element)) : [];
-    if (bend && showing.length > 0) {
-      bend.showing = { elements: new Set(showing), writes: [] };
-    }
-    const flags = motionFlags(elements, motions, presence, (element) => this.streams.keepsRoom(element));
-    const played = this._presence.play(elements, motions, (effects) => {
-      const request = PresenceElementsMessage.type.request({
-        effects: effects.map(({ element, ...arrival }) => ({ element, presence, ...arrival, ...flags.get(element) })),
-      });
-      return joins ? this.settled(request.method, this.composer.ask(request)) : this.emitSettled(request);
-    });
-    const bent =
-      bend && rest.length > 0 && !bend.settled
-        ? this.styleImages.sampleStyleBend(bend, showing.length === 0, undefined, rest)
-        : undefined;
-    const returned =
-      bend && showing.length > 0
-        ? played
-            .then(() => Promise.all(bend.showing?.writes ?? []))
-            .then(() => (bend.settled ? undefined : this.styleImages.sampleStyleBend(bend, true, undefined, showing)))
-        : undefined;
-    return Promise.all([played, bent, returned]).then(() => {
-      const ended = new Set<Element>();
-      for (const [element, motion] of motions) {
-        if (this._presence.remove(element, motion)) {
-          ended.add(element);
-        }
-      }
-      return ended;
-    });
-  }
-
-  protected readonly _returning = new WeakSet<Element>();
 
   protected readonly _indicator = new WaitingIndicator({
     save: (target, style, attributes, waiting) => {
@@ -3224,87 +2305,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     },
     silent: () => Boolean(this.context?.system?.simulating),
     elements: (target, waiting) => this.findElements(target).filter((el) => !waiting || this.streams.waits(el)),
-    moving: (animate) => (animate ? this.canMove() : this.moving()),
+    moving: (animate) => (animate ? this.timeline.canMove() : this.timeline.moving()),
     styles: () => this.context?.style as Record<string, unknown> | undefined,
     update: (el, state) => this.updateElementUncounted(el, state),
     attached: (el) => this.attached(el),
     withLine: (work) => this.composer.withLine(work),
     afterLine: (work) => this.afterCompose(work),
-    play: (elements, presence) => {
-      this.composer.flush();
-      return this.emitSettled(PresenceElementsMessage.type.request({ effects: elements.map((el) => ({ element: el.id, presence })) }));
-    },
+    play: (elements, presence) => this.timeline.playPresence(elements, presence),
   });
 
   setWaitingIndicator(target: string, mode: IndicatorMode, all = false, animate = false): void {
     this._indicator.set(target, mode, !all, animate);
-  }
-
-  protected arrive(elements: Element[]): void {
-    if (elements.length === 0) {
-      return;
-    }
-    for (const element of elements) {
-      this.updateElement(element, {
-        attributes: this.presenceMark(element, true),
-      });
-    }
-    void this.present(elements, "show");
-  }
-
-  protected retireElement(
-    element: Element,
-    name?: string,
-    pin?: string,
-    beside: { element: Element; animations: Animation[] }[] = [],
-    swaps = false,
-  ): void {
-    const retiring: Retirement = {
-      ...(swaps ? { swaps } : {}),
-      ...(name ? { name } : {}),
-      held: this.heldNames(element),
-      element,
-      epoch: this._game.connection.epoch,
-      root: this._root,
-      ...(pin ? { pin } : {}),
-      ...(beside.length ? { holders: new Set<"presence" | "beside">(["presence", "beside"]) } : {}),
-    };
-    element.remove();
-    this._retiring.add(retiring);
-    const beat = this.composer.composingBeat();
-    const ended = this.present([element], "hide", () => ({ retiring }));
-    if (!beat) {
-      void ended.then(() => this.retire(retiring, "presence"));
-    }
-    if (!beside.length) {
-      return;
-    }
-    let released = false;
-    const release = () => {
-      if (!released) {
-        released = true;
-        this.retire(retiring, "beside");
-      }
-    };
-    if (beat) {
-      this.own(beat, {
-        phase: "leave",
-        removes: true,
-        start: () => this.animateElements(beside),
-        finish: release,
-        settle: release,
-      });
-    } else {
-      void this.animateElements(beside).then(release);
-    }
-  }
-
-  protected forgetPresence(): void {
-    this.settleBeat();
-    this._motion = false;
-    this._endsTransitions = true;
-    this._presence.clear();
-    this._leaving.clear();
   }
 
   protected conceal() {
@@ -3330,7 +2341,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   show(target: string): void {
     for (const targetEl of this.findElements(target)) {
       this.noteHidden(targetEl, false);
-      this.updateElement(targetEl, { style: { display: this._presenceRoots.has(targetEl) ? null : "flex" } });
+      this.updateElement(targetEl, { style: { display: this.timeline.isRoot(targetEl) ? null : "flex" } });
     }
   }
 
@@ -3706,7 +2717,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ],
     ]);
     this._mountedScreens.set(name, frame);
-    this._presenceRoots.set(element, { screen: name });
+    this.timeline.noteRoot(element, { screen: name });
     const group = this.mountChildren(element, screen.children, scope, null);
     const fallback: SlotRegion = {
       kind: "slot",
@@ -3868,7 +2879,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
     slot?.content.push({ el: uiEl });
     const scope = this.makeScope({}, { base: this.catalog.rootOf(`layout:${layout.name}`) });
-    this._presenceRoots.set(uiEl, { layout: layout.name });
+    this.timeline.noteRoot(uiEl, { layout: layout.name });
     this._mountedLayouts.set(layout.name, {
       element: uiEl,
       scope,
@@ -4814,7 +3825,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected removeGroup(group: ReactiveGroup, swaps = false, gone: () => void = () => {}): Element[] {
     const roots = this.collectNodes(group);
-    if (!this.moving() || !this.styled("hide", roots)) {
+    if (!this.timeline.moving() || !this.timeline.styled("hide", roots)) {
       this.destroyGroup(group);
       gone();
       return [];
@@ -4828,15 +3839,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       gone();
     });
     for (const el of roots) {
-      this.retireElement(el, undefined, undefined, [], swaps);
+      this.timeline.retireElement(el, undefined, undefined, [], swaps);
     }
     return roots;
   }
 
   protected arriveGroup(group: ReactiveGroup): void {
     const roots = this.collectNodes(group);
-    if (this.moving() && this.styled("show", roots)) {
-      this.arrive(roots);
+    if (this.timeline.moving() && this.timeline.styled("show", roots)) {
+      this.timeline.arrive(roots);
     }
     this.rewriteRemounted(roots);
   }
@@ -4853,7 +3864,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         continue;
       }
       for (const el of elements) {
-        this.contentsOf(el).add("text");
+        this.timeline.contentsOf(el).add("text");
       }
       void this.text.restoreOnto(target, elements);
     }
@@ -5053,7 +4064,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       screen &&
       premount.hidden !== premount.element &&
       this._mountedScreens.get(screen)?.element === premount.hidden &&
-      !this._leavingRoots.has(premount.hidden)
+      !this.timeline.isLeavingRoot(premount.hidden)
     ) {
       this.updateElement(premount.hidden, { style: { visibility: null } });
     }
@@ -5180,7 +4191,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ...this.restoreTextsIn(arriving),
     ]);
     const styled =
-      layoutArrivesByStyle("enter", clauses, this.looksOf({ layout: layout.name })) && !instant && this.moving();
+      layoutArrivesByStyle("enter", clauses, this.timeline.looksOf({ layout: layout.name })) && !instant && this.timeline.moving();
     const enter = routed
       ? []
       : this.resolveLayoutAnimations("enter", clauses, instant, styled);
@@ -5188,21 +4199,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const accompanying = instant ? [] : parts;
     const effects = () => [...own, ...accompanying.filter((part) => this.partTargetLive(part.element))];
     if (styled || (own.length > 0 && !instant)) {
-      this.stage([arriving]);
+      this.motions.stage([arriving]);
     }
     if (styled) {
-      this.arrive([arriving]);
+      this.timeline.arrive([arriving]);
       if (own.length || accompanying.length) {
         const beat = this.composer.composingBeat();
         if (beat) {
-          this.own(beat, {
+          this.motions.own(beat, {
             phase: "arrive",
-            start: () => this.animateElements(effects()),
+            start: () => this.timeline.animateElements(effects()),
             finish: () => {},
             settle: () => {},
           });
         } else {
-          void this.animateElements(effects());
+          void this.timeline.animateElements(effects());
         }
       }
       await restored;
@@ -5213,12 +4224,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (beat) {
         this.updateElement(element, { style: { visibility: "hidden" } });
         let started = false;
-        this.own(beat, {
+        this.motions.own(beat, {
           phase: "arrive",
           start: () => {
             started = true;
             this.updateElement(element, { style: { visibility: null } });
-            return this.animateElements(effects());
+            return this.timeline.animateElements(effects());
           },
           finish: () => {},
           settle: () => {
@@ -5231,7 +4242,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         await restored;
         return;
       }
-      const entering = this.animateElements(effects());
+      const entering = this.timeline.animateElements(effects());
       if (this.composer.composing) {
         void entering;
         await restored;
@@ -5277,11 +4288,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
     }
     const element = leaving?.element ?? entry.element;
-    this._leavingRoots.add(element);
+    this.timeline.noteLeavingRoot(element);
     this.styleImages.forgetStyleImagePlaces();
     const travel = this.streams.joinBeforeClose(name, instant);
     const styled =
-      layoutArrivesByStyle("exit", clauses, this.looksOf({ layout: name })) && !instant && this.moving();
+      layoutArrivesByStyle("exit", clauses, this.timeline.looksOf({ layout: name })) && !instant && this.timeline.moving();
     const exit = routed
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
@@ -5301,8 +4312,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       let closed = false;
       const closeNow = () => {
         if (retiring) {
-          this._presence.delete(element);
-          this.retire(retiring);
+          this.timeline.retireNow(retiring);
           return;
         }
         if (closed) {
@@ -5329,37 +4339,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
           return exited!;
         }
-        const retired: Retirement = {
+        const retired = this.timeline.beginRetirement(element, {
           name,
-          held: this.heldNames(element),
-          element,
-          epoch: this._game.connection.epoch,
-          root: this._root,
           pin: this._game.module.assets?.retireLayout(name),
-          ...(styled && effects.length ? { holders: new Set<"presence" | "beside">(["presence", "beside"]) } : {}),
-        };
+          beside: styled && effects.length > 0,
+        });
         retiring = retired;
-        element.remove();
-        this._retiring.add(retired);
         exited = Promise.all([
           styled
-            ? this.present([element], "hide", () => ({ retiring: retired }), null, traveling).then(() => {
+            ? this.timeline.present([element], "hide", () => ({ retiring: retired }), null, traveling).then(() => {
                 if (!vacates) {
-                  this.retire(retired, "presence");
+                  this.timeline.retire(retired, "presence");
                 }
               })
             : undefined,
           effects.length
-            ? this.animateElements(effects).then(() => {
+            ? this.timeline.animateElements(effects).then(() => {
                 if (!vacates) {
-                  this.retire(retired, "beside");
+                  this.timeline.retire(retired, "beside");
                 }
               })
             : undefined,
         ]);
         return exited;
       };
-      this.own(traveling, {
+      this.motions.own(traveling, {
         phase: "leave",
         removes: true,
         start: () => travel.then(exit),
@@ -5370,7 +4374,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (styled) {
       this._mountedLayouts.delete(name);
-      this.retireElement(
+      this.timeline.retireElement(
         element,
         name,
         this._game.module.assets?.retireLayout(name),
@@ -5379,35 +4383,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     if (effects.length && !instant && this.composer.composing) {
-      const retiring: Retirement = {
+      const retiring = this.timeline.beginRetirement(element, {
         name,
-        held: this.heldNames(element),
-        element,
-        epoch: this._game.connection.epoch,
-        root: this._root,
         pin: this._game.module.assets?.retireLayout(name),
-      };
+      });
       this._mountedLayouts.delete(name);
-      element.remove();
-      this._retiring.add(retiring);
       const beat = this.composer.composingBeat();
       if (beat) {
-        this.own(beat, {
+        this.motions.own(beat, {
           phase: "leave",
           removes: true,
-          start: () => this.animateElements(effects),
-          finish: () => this.retire(retiring),
-          settle: () => this.retire(retiring),
+          start: () => this.timeline.animateElements(effects),
+          finish: () => this.timeline.retire(retiring),
+          settle: () => this.timeline.retire(retiring),
         });
         return;
       }
-      void this.animateElements(effects).then(() =>
-        this.retire(retiring),
+      void this.timeline.animateElements(effects).then(() =>
+        this.timeline.retire(retiring),
       );
       return;
     }
     if (effects.length && !instant) {
-      await this.animateElements(effects);
+      await this.timeline.animateElements(effects);
     }
     this.destroyElement(element);
     this._mountedLayouts.delete(name);
@@ -5415,70 +4413,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (frame && !leaving) {
       this.releaseIdleScreen(entry.screen!);
     }
-  }
-
-  protected retire(r: Retirement, holder?: "presence" | "beside"): void {
-    if (!this._retiring.has(r)) {
-      return;
-    }
-    if (r.holders && holder) {
-      r.holders.delete(holder);
-      if (r.holders.size > 0) {
-        return;
-      }
-    }
-    if (this.superseded(r.epoch) && r.root !== this._root) {
-      this._retiring.delete(r);
-      this.endRegionsWithin(r.element);
-    } else {
-      this.composer.flush();
-      this._retiring.delete(r);
-      this.destroyElement(r.element, true);
-      this.composer.sendRetired(!departsTogether({ retiring: r }));
-    }
-    if (r.pin) {
-      this._game.module.assets?.releaseRetiredLayout(r.pin);
-    }
-  }
-
-  protected exiting(target: string): boolean {
-    if (this._exits.size === 0) {
-      return false;
-    }
-    const elements = new Set(this.findElements(target, true));
-    return [...this._exits].some((exit) => exit.elements.some((el) => elements.has(el)));
-  }
-
-  protected dropExits(drops: (element: Element) => boolean): void {
-    let dropped = false;
-    for (const exit of this._exits) {
-      const kept = exit.elements.filter((el) => !drops(el));
-      if (kept.length === exit.elements.length) {
-        continue;
-      }
-      dropped = true;
-      if (kept.length === 0) {
-        this._exits.delete(exit);
-      } else {
-        exit.elements = kept;
-      }
-    }
-    if (dropped) {
-      this.composer.schedule();
-    }
-  }
-
-  protected endExit(exit: PictureExit): void {
-    if (!this._exits.has(exit)) {
-      return;
-    }
-    if (this.superseded(exit.epoch)) {
-      this._exits.delete(exit);
-      return;
-    }
-    this.composer.flush();
-    this._exits.delete(exit);
-    this.composer.sendRetired(true);
   }
 
   protected _mountWaiters = new Map<string, Array<() => void>>();
@@ -5759,7 +4693,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return false;
     }
     for (let node: Element | null | undefined = element; node; node = node.parent) {
-      if (this._leavingRoots.has(node)) {
+      if (this.timeline.isLeavingRoot(node)) {
         return false;
       }
     }
@@ -6098,10 +5032,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (effects.length === 0) {
       return;
     }
-    const playing = this.animateElements(effects);
+    const playing = this.timeline.animateElements(effects);
     const beat = this.composer.composingBeat();
     if (beat) {
-      this.own(beat, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
+      this.motions.own(beat, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
     }
   }
 
@@ -6131,15 +5065,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   ): Promise<void> {
     const names = new Set(this.screenTargets(screen));
     await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));
-  }
-
-  protected insideLeaving(el: Element | null): boolean {
-    return el?.parent ? this.keepsLook(el.parent) : false;
-  }
-
-  protected keepsLook(el: Element): boolean {
-    const { presence, leave } = this._presence.get(el) ?? {};
-    return (presence === "hide" && Boolean(leave)) || Boolean(this._leaving.get(el)?.moves) || this.insideLeaving(el);
   }
 
   protected findElements(target: string, writes = false): Element[] {
@@ -6207,7 +5132,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const name = target.split("#")[0];
     return (
       this.composer.composing ||
-      this._retiring.size > 0 ||
+      this.timeline.retiring.size > 0 ||
       this.streams.active ||
       this.casts.active ||
       elements.some((el) => el.name !== name) ||
@@ -6752,7 +5677,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 open,
                 presented.sequence,
                 false,
-                $.replayTime(presented),
+                $.motions.replayTime(presented),
                 presented.shown,
                 subset,
               )
@@ -6774,7 +5699,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                   [el],
                   typed,
                   false,
-                  $.replayTime(presented!),
+                  $.motions.replayTime(presented!),
                   typed.length - presented!.current.length + presented!.currentShown,
                   true,
                 )
@@ -6790,7 +5715,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         shown = 0,
       ) {
-        const staying = (el: Element) => !sequence || !$.inside(el, $._leavingRoots);
+        const staying = (el: Element) => !sequence || !$.timeline.insideLeavingRoot(el);
         const elements = $.textElements(target).filter(staying);
         const admitted = sequence
           ? $.lineTargets(target, $._state.line).filter(
@@ -6855,13 +5780,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $._overwritten.text.add(el);
           }
         }
-        const moving = !instant && $.moving();
+        const moving = !instant && $.timeline.moving();
         const arriving: Element[] = [];
         const immediateErase = !showsDuringBeat && !timedClear;
         const leaving = targetEls.filter(
           (targetEl) =>
             immediateErase &&
-            $.leaves(targetEl, "text", (keepShown) =>
+            $.timeline.leaves(targetEl, "text", (keepShown) =>
               this.hide(target, targetEl, keepShown),
             ),
         );
@@ -6875,7 +5800,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const targetEl of writing) {
           if (showsDuringBeat) {
             $.noteHidden(targetEl, false);
-            const arrives = $.arrives(targetEl, "text", moving);
+            const arrives = $.timeline.arrives(targetEl, "text", moving);
             if (arrives) {
               arriving.push(targetEl);
             }
@@ -6884,10 +5809,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               attributes: {
                 text: finalEvents ? finalEvents.map((t) => t.text).join("") : null,
                 ...(released.includes(targetEl) ? { [HELD_ROOM_ATTRIBUTE]: null } : {}),
-                ...$.presenceMark(targetEl, arrives),
+                ...$.timeline.presenceMark(targetEl, arrives),
               },
             });
-          } else if (timedClear || $.contentsOf(targetEl).size > 0) {
+          } else if (timedClear || $.timeline.contentsOf(targetEl).size > 0) {
             $.updateElementUncounted(targetEl, { attributes: { text: null } });
           } else {
             $.noteHidden(targetEl, true);
@@ -6895,7 +5820,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               style: { display: "none" },
               attributes: {
                 text: null,
-                ...$.settleMark(targetEl),
+                ...$.timeline.settleMark(targetEl),
               },
             });
           }
@@ -6905,7 +5830,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           if (finalEvents) {
             $.elementTree.noteSlots(el);
           } else {
-            $.contentsOf(el).delete("text");
+            $.timeline.contentsOf(el).delete("text");
             $.elementTree.forgetSlots(el);
           }
         }
@@ -6920,7 +5845,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         $.composer.flush();
         if (arriving.length > 0) {
-          void $.present(arriving, "show");
+          void $.timeline.present(arriving, "show");
         }
         const textEffects = $.textEffectsFor(emittedSequence);
         await $.emitSettled(
@@ -6942,7 +5867,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 emittedSequence.slice(shown).some(
                   (e) =>
                     (e.after ?? 0) > 0 ||
-                    (time ?? 0) > ($._beat?.time ?? Infinity) ||
+                    (time ?? 0) > ($.motions.beat?.time ?? Infinity) ||
                     e.effects?.some((entry) => {
                       const fx = ownEntry(textEffects, entry.name);
                       return (
@@ -6962,13 +5887,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       empty(target: string, within: (el: Element) => boolean): void {
         const elements = $.clearReach(target, "marked").filter(
-          (el) => within(el) && $.contentsOf(el).has("text"),
+          (el) => within(el) && $.timeline.contentsOf(el).has("text"),
         );
         for (const el of elements) {
-          const contents = $.contentsOf(el);
+          const contents = $.timeline.contentsOf(el);
           contents.delete("text");
           const keepShown = contents.size > 0;
-          const presence = $.settleMark(el);
+          const presence = $.timeline.settleMark(el);
           if (keepShown) {
             $.updateElementUncounted(el, { attributes: presence });
           } else {
@@ -7382,11 +6307,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         revealLayer = true,
       ) {
         const targetEls = elements ?? $.textElements(target);
-        if (!$._collectingBeatPictures) {
-          $.supersedeBeatPictures(targetEls);
+        if (!$.motions.collectingPictures) {
+          $.motions.supersedeBeatPictures(targetEls);
         }
         if (instant) {
-          $.dropExits((el) => targetEls.includes(el));
+          $.timeline.dropExits((el) => targetEls.includes(el));
         }
         const animateOnly = Boolean(
           sequence &&
@@ -7404,7 +6329,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!sequence) {
           $._emptiedPictures.add(targetEls);
         }
-        const moving = !instant && $.moving();
+        const moving = !instant && $.timeline.moving();
         const arriving: Element[] = [];
         const timed = (e: ImageInstruction) => $.timedPicture(e);
         const hides = sequence ? pictureHide(sequence, timed) : undefined;
@@ -7412,25 +6337,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           (targetEl) =>
             !departing &&
             (!sequence || hides === "plain") &&
-            $.leaves(targetEl, "image", (keepShown) =>
+            $.timeline.leaves(targetEl, "image", (keepShown) =>
               this.hide(target, targetEl, keepShown, sequence, view),
             ),
         );
         for (const targetEl of leaving) {
           $.noteHidden(targetEl, !sequence);
         }
-        if ($._collectingBeatPictures) {
-          $.supersedeBeatPictures(leaving);
+        if ($.motions.collectingPictures) {
+          $.motions.supersedeBeatPictures(leaving);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
         const later = new LaterArrivals<Element>(moving && revealLayer && !animateOnly ? (sequence ?? []) : [], time != null, $.context as AnimationContext);
         for (const targetEl of departing ? [] : writing) {
-          const unseen = revealLayer && $._presence.waits(targetEl);
-          const contents = $.contentsOf(targetEl);
-          const waits = later.waits(targetEl, $._leaving.has(targetEl) || (contents.size > 0 && !unseen));
+          const unseen = revealLayer && $.timeline.waitsToArrive(targetEl);
+          const contents = $.timeline.contentsOf(targetEl);
+          const waits = later.waits(targetEl, $.timeline.aboutToLeave(targetEl) || (contents.size > 0 && !unseen));
           if (sequence && !animateOnly) {
             $.noteHidden(targetEl, false);
-            const arrives = (!hides || later.opens) && (revealLayer || !$._presence.waits(targetEl)) && $.arrives(targetEl, "image", moving) && !waits;
+            const arrives = (!hides || later.opens) && (revealLayer || !$.timeline.waitsToArrive(targetEl)) && $.timeline.arrives(targetEl, "image", moving) && !waits;
             if (arrives) {
               arriving.push(targetEl);
             }
@@ -7442,17 +6367,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               style: { display: settles && unseen ? "none" : null },
               ...presenceAttributes(
                 !settles
-                  ? $.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
+                  ? $.timeline.presenceMark(targetEl, arrives, waits ? "wait" : revealLayer ? "drop" : undefined)
                   : contents.size === 0
-                    ? $.settleMark(targetEl, moving && hides === "timed")
+                    ? $.timeline.settleMark(targetEl, moving && hides === "timed")
                     : {},
               ),
             });
-          } else if (!sequence && $.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
+          } else if (!sequence && $.timeline.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);
             $.updateElementUncounted(targetEl, {
               style: { display: "none" },
-              ...presenceAttributes($.settleMark(targetEl)),
+              ...presenceAttributes($.timeline.settleMark(targetEl)),
             });
           }
         }
@@ -7462,19 +6387,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (writing.length === 0) {
           return;
         }
-        const exit: PictureExit | undefined =
-          exits && !instant && sequence?.some(timed)
-            ? { elements: writing, epoch: $._game.connection.epoch }
-            : undefined;
-        if (exit) {
-          $._exits.add(exit);
-        }
+        const exit = exits && !instant && sequence?.some(timed) ? $.timeline.beginExit(writing) : undefined;
         $.composer.flush();
         if (arriving.length > 0) {
-          void $.present(arriving, "show");
+          void $.timeline.present(arriving, "show");
         }
         for (const ids of later.motions) {
-          void $.present([...ids.keys()], "show", (el) => ({ arrival: ids.get(el) }), null, $.composer.composingBeat());
+          void $.timeline.present([...ids.keys()], "show", (el) => ({ arrival: ids.get(el) }), null, $.composer.composingBeat());
         }
         const plays =
           !instant &&
@@ -7500,17 +6419,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           partView = this.viewAfter(part.sequence, partView);
           return $.composer.onBeat(request, plays && !part.startsWithLine);
         });
-        if ($._collectingBeatPictures && !plays) {
-          $.supersedeBeatPictures(targetEls);
-        } else if ($._collectingBeatPictures) {
-          $._beatPictures?.push({
-            elements: writing,
-            write: WriteImageMessage.type.request({
+        if ($.motions.collectingPictures && !plays) {
+          $.motions.supersedeBeatPictures(targetEls);
+        } else if ($.motions.collectingPictures) {
+          $.motions.notePicture(writing, () =>
+            WriteImageMessage.type.request({
               target,
               instructions: sequence ? this.resolve(sequence, true, view, targetEls[0]?.name, revealLayer) : [],
               instant: true,
             }),
-          });
+          );
         }
         await Promise.all(
           requests.map((request) => {
@@ -7519,7 +6437,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               : $.emitSettled(request);
             if (exit && request.params.reportsExit) {
               const report = $.composer.exitReport(request);
-              void (report ? $.settled(request.method, report) : written).then(() => $.endExit(exit));
+              void (report ? $.settled(request.method, report) : written).then(() => $.timeline.endExit(exit));
             }
             return written;
           }),
@@ -7615,7 +6533,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         const onScreen =
           pictureShown(ownEntry($._state.image, target)) ||
-          $.exiting(target) ||
+          $.timeline.exiting(target) ||
           sequence.some((e) => e.control === "show" && e.assets?.length);
         this.saveState(target, sequence);
         const replaces = sequence.some((e) => e.assets?.length || e.control === "hide");
@@ -7980,7 +6898,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return;
         }
         const instant = presented?.instant ?? true;
-        const time = presented && $.resumeTime(presented, fresh);
+        const time = presented && $.motions.resumeTime(presented, fresh);
         const column = $.findElements(PAGE_COLUMN)[0];
         if (!column) {
           this.forget();
@@ -8655,8 +7573,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 claimed.add(el);
                 if (
                   index >= first &&
-                  $.contentsOf(el).size === 0 &&
-                  (el === settled || (!$._leaving.has(el) && !$._presence.get(el)?.leave))
+                  $.timeline.contentsOf(el).size === 0 &&
+                  (el === settled || !$.timeline.losesContent(el))
                 ) {
                   plan.set(el, { target, events });
                 }
@@ -8682,7 +7600,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           held.delete(el);
           if (!next && $.attached(el)) {
             $.updateElement(el, {
-              ...($.contentsOf(el).size === 0 ? { style: { display: "none" } } : {}),
+              ...($.timeline.contentsOf(el).size === 0 ? { style: { display: "none" } } : {}),
               attributes: { text: null, [HELD_ROOM_ATTRIBUTE]: null },
             });
             $.composer.flush();
@@ -8954,7 +7872,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const carried = this.carryOver(mount, entries, signatures, beat);
           if (beat && carried.waits) {
             const origins =
-              arriving && !instant && $.moving()
+              arriving && !instant && $.timeline.moving()
                 ? this.holdOrigins(mount, entries.slice(0, entries.length - (presented ? (stream?.reserved ?? 0) : 0)))
                 : new Set<Element>();
             this.enterAfterLeave(beat, mount, (settled) => {
@@ -8987,8 +7905,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           entries[i]?.id === joined &&
           !instant &&
           arriving &&
-          $.moving() &&
-          $.styled("show", [mount.element]);
+          $.timeline.moving() &&
+          $.timeline.styled("show", [mount.element]);
         for (let i = 0; i < Math.min(kept, started); i += 1) {
           const view = mount.entries[i]!;
           if (!view.reserved) {
@@ -8999,7 +7917,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
           }
           const travels =
-            !instant && arriving && $.moving() && (entries[i]!.id === joined || i >= current) && this.travel(mount, view, entries[i]!);
+            !instant && arriving && $.timeline.moving() && (entries[i]!.id === joined || i >= current) && this.travel(mount, view, entries[i]!);
           if (joins(i)) {
             this.write(mount, i, entries[i]!, { complete: true });
             this.arriveView(view, travels ? "leave" : "move");
@@ -9019,7 +7937,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             entries[i]!,
             atOnce ? { complete: true } : { complete: false, time },
           );
-          if (!atOnce && arriving && $.moving() && $.styled("show", [mount.element])) {
+          if (!atOnce && arriving && $.timeline.moving() && $.timeline.styled("show", [mount.element])) {
             this.arriveView(view, travels ? "leave" : "arrive");
           }
         }
@@ -9063,15 +7981,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             fresh && (!reveal || (reveal.time === time && reveal.lag === presented?.lag)),
           );
           const travels =
-            arriving && i >= shown && $.moving() && ((!instant && entry.id === joined) || !atOnce) && this.travel(mount, view, entry);
+            arriving && i >= shown && $.timeline.moving() && ((!instant && entry.id === joined) || !atOnce) && this.travel(mount, view, entry);
           if (i >= shown && joins(i)) {
             this.arriveView(view, travels ? "leave" : "move");
           } else if (
             !atOnce &&
             arriving &&
             i >= shown &&
-            $.moving() &&
-            $.styled("show", [mount.element])
+            $.timeline.moving() &&
+            $.timeline.styled("show", [mount.element])
           ) {
             this.arriveView(view, travels ? "leave" : "arrive");
           }
@@ -9216,12 +8134,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           });
           resume(settled);
         };
-        $.own(beat, {
+        $.motions.own(beat, {
           phase: "leave",
           removes: true,
           resumes: true,
           ahead: true,
-          start: () => ($.leavesEnded(beat, new Set(), false) ?? Promise.resolve()).then(() => new Set<Element>()),
+          start: () => ($.motions.leavesEnded(beat, new Set(), false) ?? Promise.resolve()).then(() => new Set<Element>()),
           finish: () => enter(false),
           settle: () => enter(true),
         });
@@ -9276,26 +8194,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       protected arriveView(view: StreamEntryView, phase: MotionPhase = "arrive"): void {
         const roots = $.collectNodes(view.group);
         for (const root of roots) {
-          $.updateElement(root, { attributes: $.presenceMark(root, true) });
+          $.updateElement(root, { attributes: $.timeline.presenceMark(root, true) });
         }
         const joins = phase === "move";
-        $.stage(roots);
+        $.motions.stage(roots);
         const beat = $.composer.composingBeat();
         if (!beat) {
           if (joins) {
             this.unhide(view);
           }
-          void $.present(roots, "show", undefined, null);
+          void $.timeline.present(roots, "show", undefined, null);
           return;
         }
-        $.own(beat, {
+        $.motions.own(beat, {
           phase,
           ahead: true,
           start: () => {
             if (joins) {
               this.unhide(view);
             }
-            return $.present($.collectNodes(view.group), "show", undefined, null, beat);
+            return $.timeline.present($.collectNodes(view.group), "show", undefined, null, beat);
           },
           finish: () => {},
           settle: () => {
@@ -9336,7 +8254,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected unmarkAfterCompose(elements: ReadonlySet<Element>, attribute: string): void {
         $.afterCompose(() =>
-          $.afterLeave(() => {
+          $.motions.afterLeave(() => {
             for (const el of elements) {
               if ($.attached(el)) {
                 $.updateElement(el, { attributes: { [attribute]: null } });
@@ -9423,13 +8341,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (!travels) {
           return undefined;
         }
-        $.composer.flush();
-        return $.emitSettled(LayoutMotionMessage.type.request({}));
+        return $.motions.moveLayout();
       }
 
       protected travelJoined(key: string, stream: StreamState): boolean {
         const entry = stream.joined;
-        if (!entry || !$.composer.composingBeat() || !$.moving()) {
+        if (!entry || !$.composer.composingBeat() || !$.timeline.moving()) {
           return false;
         }
         let travels = false;
@@ -9461,18 +8378,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected finishLeaves(within: (el: Element) => boolean): void {
-        for (const [el, leave] of [...$._leaving]) {
-          if (leave.kind === "text" && within(el)) {
-            $._leaving.delete(el);
-            leave.hide(false);
-          }
-        }
-        for (const [el, motion] of [...$._presence]) {
-          if (motion.presence === "hide" && motion.leave?.kind === "text" && within(el)) {
-            $._presence.delete(el);
-            motion.leave.hide(false);
-          }
-        }
+        $.timeline.finishLeaves("text", within);
       }
 
       retime(from: number, to: number, cueTime = to): void {
@@ -9517,7 +8423,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           show();
           return;
         }
-        $.own(beat, {
+        $.motions.own(beat, {
           phase: "arrive",
           start: () => {
             show();
@@ -9608,7 +8514,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             continue;
           }
           for (const el of elements) {
-            $.contentsOf(el).add("text");
+            $.timeline.contentsOf(el).add("text");
           }
           wrote = true;
           void $.text.writeElements(
@@ -9616,7 +8522,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             elements,
             events,
             instant,
-            $.resumeTime(reveal, fresh, target),
+            $.motions.resumeTime(reveal, fresh, target),
             instant ? 0 : (ownEntry(entry.shown, target) ?? 0),
             false,
             reveal.held === true,
@@ -10271,8 +9177,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             time,
             rewrite,
           );
-          if (built && !instant && $.moving() && $.styled("show", [mount.element])) {
-            $.arrive($.collectNodes(view.group));
+          if (built && !instant && $.timeline.moving() && $.timeline.styled("show", [mount.element])) {
+            $.timeline.arrive($.collectNodes(view.group));
           }
         }
       }

@@ -99,7 +99,7 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
     const { h, marks } = await play(SOURCE);
     const ui: any = h.game.module.ui;
     expect(ui._mountedLayouts.has("hud")).toBe(false);
-    expect(ui._retiring.size).toBe(1);
+    expect(ui.timeline._retiring.size).toBe(1);
     expect(marks).toEqual([["dialogue"], ["action"], ["action", "hud"], ["dialogue", "hud"]]);
   });
 
@@ -194,11 +194,11 @@ end
     void ui.closeLayout("hud", [{ with: "fadeout", over: 0.5 }]);
     await flushMicrotasks(10);
     expect(ui._mountedLayouts.has("hud")).toBe(false);
-    expect(ui._retiring.size).toBe(1);
+    expect(ui.timeline._retiring.size).toBe(1);
     expect(ui.showingNames()).toEqual(["hud"]);
-    const [retiring] = [...ui._retiring];
+    const [retiring] = [...ui.timeline._retiring];
     h.reset();
-    ui.retire(retiring);
+    ui.timeline.retire(retiring);
     expect(ui.showingNames()).toEqual([]);
     const cleared = showings(h).at(-1);
     expect(cleared?.params).toEqual({ changes: { hud: -1 }, retired: true });
@@ -388,14 +388,14 @@ end
     expect(ui.beginCompose()).toBe(true);
     void ui.closeLayout("overlay", [{ with: "fadeout", over: 0.5 }]);
     await flushMicrotasks(10);
-    expect(ui._retiring.size).toBe(1);
+    expect(ui.timeline._retiring.size).toBe(1);
     expect(ui.showingNames()).toEqual(["badge", "overlay", "text"]);
     await ui.text.change("line replace", ["badge"]);
     await flushMicrotasks(10);
     expect(ui.showingNames()).toEqual(["badge", "overlay", "text"]);
-    const [retiring] = [...ui._retiring];
+    const [retiring] = [...ui.timeline._retiring];
     h.reset();
-    ui.retire(retiring);
+    ui.timeline.retire(retiring);
     expect(ui.showingNames()).toEqual([]);
     expect(showings(h).at(-1)?.params).toEqual({
       changes: { badge: -1, overlay: -1, text: -1 },

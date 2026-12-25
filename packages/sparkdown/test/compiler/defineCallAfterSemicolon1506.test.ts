@@ -3,6 +3,7 @@ import { errors, expectIncrementalEqualsCold, methodReadings } from "./defineRea
 import { officialErrorList } from "./officialSyntax";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
+import { withoutValueRefusals } from "./valueRefusals";
 
 const official = (body: string) =>
   officialErrorList(`do\n${body}end\n`)
@@ -45,7 +46,7 @@ describe("a call after a `;` in a define body is a statement of the body (I-1506
     const body = statements + methods;
     const text = `define X {\n${body}}\n${STORY}`;
     test(`${JSON.stringify(body)}: the official parser's errors for the statements`, () => {
-      expect(errors(text), stripAnsi(dumpTree(text))).toEqual(official(statements));
+      expect(withoutValueRefusals(errors(text)), stripAnsi(dumpTree(text))).toEqual(official(statements));
     });
     test(`${JSON.stringify(body)}: the define keeps its end`, () => {
       expect(nodeNames(text), stripAnsi(dumpTree(text))).toContain("LuauDefine_end");

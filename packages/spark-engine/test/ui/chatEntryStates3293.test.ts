@@ -122,10 +122,10 @@ end
     const thread = ui.searchForAll(ui._root, "thread")[0];
     expect(panel, "card's panel is mounted").toBeDefined();
     expect(thread, "phone's thread is mounted").toBeDefined();
-    expect(ui.styled("show", [panel])).toBe(false);
-    expect(ui.styled("hide", [panel])).toBe(false);
-    expect(ui.styled("show", [thread])).toBe(true);
-    expect(ui.styled("hide", [thread])).toBe(true);
+    expect(ui.timeline.styled("show", [panel])).toBe(false);
+    expect(ui.timeline.styled("hide", [panel])).toBe(false);
+    expect(ui.timeline.styled("show", [thread])).toBe(true);
+    expect(ui.timeline.styled("hide", [thread])).toBe(true);
   });
 
   test("a line moves layouts only when an open layout's styles name `layout` in a transition, so the built-in chat's do not count while it is closed", async () => {
@@ -157,9 +157,9 @@ end
     await h.ready;
     const ui = h.game.module.ui as any;
     ui.constructLayoutsFromAst("card");
-    expect(ui.transitionsLayout()).toBe(false);
+    expect(ui.timeline.transitionsLayout()).toBe(false);
     ui.constructLayoutsFromAst("chat");
-    expect(ui.transitionsLayout()).toBe(true);
+    expect(ui.timeline.transitionsLayout()).toBe(true);
   });
 });
 
