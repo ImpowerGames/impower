@@ -96,8 +96,13 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/media/StyleImageController.ts",
     "modules/ui/media/StyleImagePort.ts",
     "modules/ui/compose/BeatComposer.ts",
+    "modules/ui/compose/BeatMotionPort.ts",
+    "modules/ui/compose/BeatMotions.ts",
     "modules/ui/compose/ComposePort.ts",
     "modules/ui/compose/Composition.ts",
+    "modules/ui/compose/Presence.ts",
+    "modules/ui/compose/PresencePort.ts",
+    "modules/ui/compose/PresenceTimeline.ts",
     "modules/ui/compose/SettledPictures.ts",
     "modules/ui/reactive/VmBindingRuntime.ts",
     "modules/ui/reactive/ScopeRefArena.ts",
@@ -289,8 +294,8 @@ layout main {
     expect(shown.size).toBe(2);
 
     const ui = h.game.module.ui as any;
-    ui.moving = () => true;
-    ui.styled = () => true;
+    ui.timeline.moving = () => true;
+    ui.timeline.styled = () => true;
     ui.refreshLayouts();
     await flushMicrotasks(10);
     expect([...shown].map((id) => holds.get(id))).toEqual([1, 1]);
