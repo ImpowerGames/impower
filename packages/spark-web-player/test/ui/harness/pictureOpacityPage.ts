@@ -1,3 +1,5 @@
+import AnimationPlayer from "../../../../spark-dom/src/classes/AnimationPlayer";
+import { movePictureState } from "../../../../spark-dom/src/utils/placePicture";
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { AudioClock } from "../../../src/app/AudioClock";
 import { bootPlayer, flush } from "./playerBoot";
@@ -128,6 +130,30 @@ async function cut(selector: string, ms: number, after: number): Promise<Frame[]
   return record(selector, after);
 }
 
+export async function pauseBriefly() {
+  ui.onPause();
+  await frame();
+  ui.onUnpause();
+  await frame();
+}
+
+async function moveHiddenPicture(): Promise<void> {
+  const overlay = document.getElementById("game-ui")!;
+  const [from, to] = [document.createElement("div"), document.createElement("div")];
+  to.id = "moved";
+  overlay.append(from, to);
+  const player = new AnimationPlayer({} as never);
+  const [hide] = player.add({
+    element: from,
+    animations: [{ keyframes: [{ opacity: "0" }], timing: { duration: 0, fill: "both" } }] as never,
+  });
+  await player.play();
+  movePictureState(from, to);
+  (hide!.effect as KeyframeEffect).target = to;
+  from.remove();
+  await frame();
+}
+
 async function reconnect(selector: string, ms: number, after: number): Promise<{ frames: Frame[]; motionEnded: boolean }> {
   await advance(selector, ms);
   await game.connect(send);
@@ -211,4 +237,6 @@ export async function loadSave(source: string, css: string, selector: string): P
   loadSave,
   looks,
   settles,
+  pauseBriefly,
+  moveHiddenPicture,
 };

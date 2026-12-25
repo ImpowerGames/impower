@@ -137,6 +137,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "variant-layouts",
   "speaker-names",
   "entry-templates",
+  "component-uses",
   "asset-collisions",
   "lints",
 ] as const;

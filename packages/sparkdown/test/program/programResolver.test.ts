@@ -597,6 +597,30 @@ describe("a naming collision", () => {
   const collisions = (program: SparkProgram) =>
     diagnostics(program).filter((d) => d.includes("Duplicate identifier"));
 
+  it("between a label and an override of a builtin type comes and goes with the override", () => {
+    const seeded = { seedBuiltinsIntoStory: true };
+    const LABEL = "scene start\n  label typewriter\n  Hi.\nend\n";
+    const ROOT = "define typewriter {\n  probe_field = 7\n}\n\n";
+    const MEMBER = "define override {\n}\n\ndefine override.typewriter {\n  probe_field = 1\n}\n\n";
+    const s = session({ [MAIN_URI]: LABEL }, seeded);
+    for (const [find, replace, clashes] of [
+      ["scene start", `${ROOT}scene start`, 1],
+      [ROOT, `${MEMBER}${ROOT}`, 1],
+      [ROOT, "", 0],
+      ["scene start", `${ROOT}scene start`, 1],
+      [MEMBER, "", 1],
+      [ROOT, "", 0],
+    ] as const) {
+      s.edit(find, replace);
+      expect(s.resolver.passesLastResolve.cold).toBe(false);
+      expect(collisions(s.program), s.text).toHaveLength(clashes);
+      expect(diagnostics(s.program), s.text).toEqual(diagnostics(cold({ [MAIN_URI]: s.text }, seeded)));
+      if (find === ROOT ? replace === "" : replace.includes(ROOT)) {
+        expect(s.resolver.changedNamesLastResolve).toContain("$override:typewriter");
+      }
+    }
+  });
+
   it("is found through the symbol table, keeps both places, and clears when the declaration goes", () => {
     const s = session({ [MAIN_URI]: text });
     expect(collisions(s.program)).toEqual([]);

@@ -1448,13 +1448,9 @@ sparkdown [0..1057]
  │   │   │   │       │   │   │           │   │       │   └─ TextCommandArguments [882..883]
  │   │   │   │       │   │   │           │   │       │       └─ TextCommandArguments_c1 [882..883]
  │   │   │   │       │   │   │           │   │       │           └─ TextCommandArgument [882..883]
- │   │   │   │       │   │   │           │   │       │               ├─ TextCommandArgument_begin 882
- │   │   │   │       │   │   │           │   │       │               ├─ TextCommandArgument_content [882..883]
- │   │   │   │       │   │   │           │   │       │               │   └─ LuauNumericDecimal [882..883]
- │   │   │   │       │   │   │           │   │       │               │       ├─ LuauNumericDecimal_c1 [882..883]: "1"
- │   │   │   │       │   │   │           │   │       │               │       └─ LuauNumericDecimal_c2 883
- │   │   │   │       │   │   │           │   │       │               └─ TextCommandArgument_end 883
- │   │   │   │       │   │   │           │   │       │                   └─ TextCommandArgument_end_c1 883
+ │   │   │   │       │   │   │           │   │       │               ├─ TextCommandArgument_c1 [882..883]
+ │   │   │   │       │   │   │           │   │       │               │   └─ TextCommandArgumentNumber [882..883]: "1"
+ │   │   │   │       │   │   │           │   │       │               └─ TextCommandArgument_c2 883
  │   │   │   │       │   │   │           │   │       └─ TextCommandContent_c7 883
  │   │   │   │       │   │   │           │   └─ TextCommand_c3 [883..884]: ">"
  │   │   │   │       │   │   │           └─ Word [884..888]: "Wait"

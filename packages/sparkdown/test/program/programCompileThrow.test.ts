@@ -55,7 +55,7 @@ describe("a compile whose statement throws", () => {
         declarationReports: [],
         variableLiterals: new Map(),
         styleVariables: new Map(),
-        contributions: { context: [], definitionLayers: [], amendments: [] },
+        contributions: { context: [], definitionLayers: [], amendments: [], writtenValues: [] },
         censusEntries: [],
         memoBlocks: new Set(),
       },

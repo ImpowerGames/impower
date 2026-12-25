@@ -300,7 +300,7 @@ export class StoryAssembler {
       memoBlocks: new Set(),
       memoCandidates: new Map(),
       nextFlowRuns: new Map(),
-      contributions: { context: [], definitionLayers: [], amendments: [] },
+      contributions: { context: [], definitionLayers: [], amendments: [], writtenValues: [] },
       censusEntries: [],
       flowReuseDisabled,
       attempt,
