@@ -757,6 +757,34 @@ describe("a pin on an option in a block of its menu", () => {
     ]);
   }, 120_000);
 
+  test("is forced on a second visit, once the first took the menu's other pin", () => {
+    const lines = [
+      "store no = false",
+      "scene start",
+      "  -> stable ->",
+      "  -> stable ->",
+      "  After.",
+      "end",
+      "branch stable",
+      "  choose",
+      "    if no then",
+      "      * [Horse.]",
+      "    end",
+      "    * [Goat.]",
+      "    + [Leave.]",
+      "  end",
+      "  ->->",
+      "end",
+      "",
+    ];
+    const { route } = preview(lines, 5, [pin(10), pin(12)]);
+    expect(route.decisions.map((d) => [d.kind, d.text.trim()])).toEqual([
+      ["pinned", "Goat."],
+      ["forced", "no"],
+      ["pinned", "Horse."],
+    ]);
+  }, 120_000);
+
   test("does not force an `if` around the whole menu", () => {
     const lines = [
       "store no = false",
@@ -771,6 +799,141 @@ describe("a pin on an option in a block of its menu", () => {
       "",
     ];
     expect(preview(lines, 8, [pin(5)]).route.decisions).toEqual([]);
+  }, 120_000);
+});
+
+describe.each([
+  ["the faithful planner", faithfulBudget.nodes],
+  ["the fallback planner", 0],
+])("%s, given several pins", (_, planned) => {
+  const nodes = faithfulBudget.nodes;
+
+  afterEach(() => {
+    faithfulBudget.nodes = nodes;
+  });
+
+  const routeTo = (lines: string[], target: string, pinned: string[]) => {
+    faithfulBudget.nodes = planned;
+    const lineOf = (text: string) => lines.findIndex((line) => line.includes(text)) + 1;
+    const { route } = preview(lines, lineOf(target), pinned.map((option) => pin(lineOf(option))));
+    return route.decisions.map((d) => [d.kind, d.text.trim(), Boolean(d.notFollowed)]);
+  };
+
+  const steps = [1, 2, 3, 4].flatMap((n) => ["choose", `  + [Step ${n}.]`, "end"]);
+  const stall = [
+    "branch stall",
+    "  choose",
+    "    + [Leave.]",
+    "    if visit == 2 then",
+    "      + [Goat.]",
+    "    end",
+    "  end",
+    "  & visit += 1",
+    "  ->->",
+    "end",
+    "",
+  ];
+
+  test.each([
+    ["in an `if`", ["if no then", "  * [Horse.]", "    -> stall ->", "    -> stall ->", "end"]],
+    ["without one", ["* [Horse.]", "  -> stall ->", "  -> stall ->"]],
+  ])("forces nothing for a pin that a later visit offers, met only through a pin %s", (form, horse) => {
+    const lines = [
+      "store no = false",
+      "store visit = 1",
+      "scene start",
+      "  choose",
+      "    * [Stay.]",
+      ...indent(steps, "      "),
+      ...indent(horse, "    "),
+      "  end",
+      "  After.",
+      "end",
+      ...stall,
+    ];
+    expect(routeTo(lines, "After.", ["[Horse.]", "[Goat.]"])).toEqual([
+      ...(form === "in an `if`" ? [["forced", "no", false]] : []),
+      ["pinned", "Horse.", false],
+      ["auto", "Leave.", false],
+      ["pinned", "Goat.", false],
+    ]);
+  }, 120_000);
+
+  test("forces the `if` of a pin met only through another pin, where no visit offers it", () => {
+    const lines = [
+      "store no = false",
+      "store none = false",
+      "scene start",
+      "  choose",
+      "    * [Stay.]",
+      ...indent(steps, "      "),
+      "    if no then",
+      "      * [Horse.]",
+      "        choose",
+      "          * [Trot.]",
+      "          if none then",
+      "            * [Canter.]",
+      "          end",
+      "        end",
+      "    end",
+      "  end",
+      "  After.",
+      "end",
+      "",
+    ];
+    expect(routeTo(lines, "After.", ["[Horse.]", "[Canter.]"])).toEqual([
+      ["forced", "no", false],
+      ["pinned", "Horse.", false],
+      ["forced", "none", false],
+      ["pinned", "Canter.", false],
+    ]);
+  }, 120_000);
+
+  const clash = (first: string[], second: string[]) => [
+    "store no = false",
+    "scene start",
+    "  choose",
+    "    + [Stay.]",
+    ...indent(first, "    "),
+    "  end",
+    "  choose",
+    "    + [Go.]",
+    ...indent(second, "    "),
+    "  end",
+    "  After.",
+    "end",
+    "",
+  ];
+  const HORSE = ["if no then", "  * [Horse.]", "end"];
+  const PAIR = ["if no then", "  * [Goat.]", "end", "if no then", "  * [Mule.]", "end"];
+  const PAIR_ROUTE = [
+    ["forced", "no", false],
+    ["pinned", "Goat.", true],
+  ];
+  const HORSE_ROUTE = [
+    ["forced", "no", false],
+    ["pinned", "Horse.", false],
+  ];
+
+  test.each([
+    ["before", clash(HORSE, PAIR), [...HORSE_ROUTE, ...PAIR_ROUTE]],
+    ["after", clash(PAIR, HORSE), [...PAIR_ROUTE, ...HORSE_ROUTE]],
+  ])("follows a pin in an `if` %s a menu that can take only one of its two pins", (_place, lines, expected) => {
+    expect(routeTo(lines, "After.", ["[Horse.]", "[Goat.]", "[Mule.]"])).toEqual(expected);
+  }, 120_000);
+
+  test.each([
+    ["before", (gated: string[], plain: string) => [...gated, plain]],
+    ["after", (gated: string[], plain: string) => [plain, ...gated]],
+  ])("does not force an `if` around a pin %s one that the menu offers by itself", (_place, menu) => {
+    const lines = clash(
+      menu(HORSE, "* [Goat.]"),
+      menu(["if no then", "  * [Cart.]", "end"], "* [Mule.]"),
+    );
+    expect(routeTo(lines, "After.", ["[Horse.]", "[Goat.]", "[Cart.]", "[Mule.]"])).toEqual([
+      ["pinned", "Goat.", true],
+      ["pinned", "Mule.", true],
+    ]);
   }, 120_000);
 });
 

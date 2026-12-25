@@ -2,7 +2,7 @@ import {
   chunkOfAddress,
   type ProgramAddress,
 } from "../compiler/types/programAddress";
-import type { RouteChoice } from "./routeTypes";
+import type { RouteChoice, RouteOverride } from "./routeTypes";
 
 export interface RoutePin {
   uri: string;
@@ -146,6 +146,28 @@ export const dueGateAt = (
         verdict: due.verdict,
       }
     : null;
+};
+
+export const forcedForMenu = (
+  pinned: PinnedOptions,
+  decisions: readonly RouteOverride[],
+  sources: readonly string[],
+): boolean => {
+  for (let i = decisions.length - 1; i >= 0; i -= 1) {
+    const decision = decisions[i]!;
+    if (decision.kind === "choice") {
+      return false;
+    }
+    if (
+      decision.departs &&
+      pinned.gates
+        .get(decision.site)
+        ?.some(({ source, verdict }) => verdict === decision.value && sources.includes(source))
+    ) {
+      return true;
+    }
+  }
+  return false;
 };
 
 export const pinnedAtMenu = (

@@ -52,6 +52,7 @@ export interface RouteCandidate {
   left: number;
   forced: number;
   met: readonly string[];
+  taken: number;
 }
 
 let lastRoute = 0;
@@ -276,5 +277,8 @@ export const pickCandidate = (
   const departed = list.filter((c) => c.left > 0);
   const tier = Math.min(...departed.map((c) => c.left));
   const first = fewestCandidate(departed.filter((c) => c.left === tier));
-  return held && (!first || held.forced <= first.forced) ? held : first;
+  return held &&
+    (!first || held.forced <= first.forced || held.taken > first.taken)
+    ? held
+    : first;
 };

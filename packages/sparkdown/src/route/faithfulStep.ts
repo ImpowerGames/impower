@@ -15,6 +15,7 @@ import {
 } from "./routeCandidates";
 import {
   dueGateAt,
+  forcedForMenu,
   pinnedAtMenu,
   pinnedOfferCounts,
   pinnedOfferKey,
@@ -201,8 +202,14 @@ const recordPassedAddress = (
   return previous !== undefined && previous === target;
 };
 
-const passMenu = (ctx: NodeRunContext, offered: readonly string[]): void => {
-  const missed = ctx.gatedPins.filter((key) => !offered.includes(key));
+const passMenu = (
+  ctx: NodeRunContext,
+  offered: readonly string[],
+  offeredByItself: boolean,
+): void => {
+  const missed = offeredByItself
+    ? []
+    : ctx.gatedPins.filter((key) => !offered.includes(key));
   for (const key of missed) {
     ctx.meetPin(key, ctx.left);
   }
@@ -261,6 +268,12 @@ const handleChoicesStop = (
     pinnedHere.map((i) =>
       pinnedOfferKey(sources[i]!, (counts!.get(sources[i]!) ?? 0) + 1),
     ),
+    pinnedHere.length > 0 &&
+      !forcedForMenu(
+        ctx.pinned,
+        [...flattenTrail(ctx.node.decisions), ...ctx.runDecisions],
+        pinnedHere.map((i) => sources[i]!),
+      ),
   );
   if (pinnedHere.length > 0) {
     const taken = pinnedHere[0]!;

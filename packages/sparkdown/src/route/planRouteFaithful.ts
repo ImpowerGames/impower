@@ -25,7 +25,7 @@ import {
   type RouteCandidate,
   type SearchLevel,
 } from "./routeCandidates";
-import { NO_PINS, type PinnedOptions } from "./routePins";
+import { NO_PINS, pinsTakenOn, type PinnedOptions } from "./routePins";
 import { extendTrail } from "./routeTrail";
 import type {
   LevelZeroStore,
@@ -312,6 +312,7 @@ const drainLevelQueue = (loop: FaithfulLoopState): void => {
           left: result.left,
           forced: node.forced,
           met: result.metPins ?? [],
+          taken: pinsTakenOn(result.choices, loop.pinned).size,
         };
         loop.found.push(candidate);
         loop.candidates.push(candidate);
