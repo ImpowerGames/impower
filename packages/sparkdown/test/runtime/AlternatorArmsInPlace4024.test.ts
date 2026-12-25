@@ -16,6 +16,9 @@ describe("an arm's statements are read as Luau reads them (I-4024)", () => {
     ["a function under two attributes", ["return cycle | @native @checked function g() return 3 end type(g) end"], "function"],
     ["a function under attributes on lines of their own", ["return cycle |", "  @native", "  @checked", "  function g() return 3 end", "  g()", "end"], "3"],
     ["a local function under an attribute", ["return cycle | @native local function g() return 3 end g() end"], "3"],
+    ["a function of a table outside the arm", ["local t = {}", "return cycle | function t.g() return 3 end t.g() end"], "3"],
+    ["a method of a table outside the arm", ["local t = { n = 3 }", "return cycle | function t:g() return self.n end t:g() end"], "3"],
+    ["a function of a table under an attribute", ["local t = {}", "return cycle | @native function t.g() return 3 end t.g() end"], "3"],
     ["a function value under two attributes", ["local g = cycle | @native @checked function() return 3 end end", "return g()"], "3"],
   ] as const)("%s", ([, body, value], context) => {
     expect(play(inFunction(...body), context)).toEqual(plays(`Value ${value}.`));
@@ -43,6 +46,8 @@ const READS: [name: string, top: string[], arm: string, shown: string][] = [
   ["a direct call, not the library", [], `local math = { abs = ${OWN} } math.abs(-3)`, "own"],
   ["a field, not the library's constant", [], "local math = { pi = 7 } math.pi", "7"],
   ["a method call", [], `local t = { get = ${OWN} } t:get()`, "own"],
+  ["a function it gives its table", [], 'local t = {} function t.g() return "own" end t.g()', "own"],
+  ["a method it gives its table", [], 'local t = { name = "own" } function t:g() return self.name end t:g()', "own"],
 ];
 
 describe("an arm of an alternator in braces reads its own local (I-4024)", () => {

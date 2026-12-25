@@ -237,13 +237,13 @@ function readArmKey(separator: SyntaxNode, ctx: LowerContext): AlternatorKey | n
 
 function lowerStoryArmValue(
   nodes: readonly SyntaxNode[],
-  current: AlternatorArm,
+  body: ParsedObject[],
   ctx: LowerContext,
 ): void {
   const expr = lowerExpressionFromNodes(nodes, ctx, null);
   if (!expr) return;
   expr.outputWhenComplete = true;
-  current.body.push(expr);
+  body.push(expr);
 }
 
 function lowerArmDivert(child: SyntaxNode, body: ParsedObject[], ctx: LowerContext): boolean {
@@ -274,7 +274,7 @@ function lowerStoryArmPart(
   const child = part[0]!;
   if (part.length > 1) {
     armNodes.push(...part);
-    lowerStoryArmValue(part, current, ctx);
+    lowerStoryArmValue(part, current.body, ctx);
     return;
   }
   if (lowerArmDivert(child, current.body, ctx)) return;
@@ -285,7 +285,7 @@ function lowerStoryArmPart(
     current.body.push(...unwrapBlockContent(block));
     return;
   }
-  if (ARM_VALUES.has(child.name)) lowerStoryArmValue([child], current, ctx);
+  if (ARM_VALUES.has(child.name)) lowerStoryArmValue([child], current.body, ctx);
 }
 
 function lowerArmElement(
@@ -454,14 +454,19 @@ const declaresLocal = (stat: AstStat): boolean =>
     ? declaresLocal(stat.statement)
     : stat instanceof AstStatLocal || stat instanceof AstStatLocalFunction;
 
+const DIVERT_LITERALS = nodeNameSet(["LuauDivertTargetLiteral", "LuauEmptyDivert"]);
+
 function displayArmBody(arm: SparkdownAlternatorArm, ctx: LowerContext): ParsedObject[] {
-  const diverts = new Set<unknown>();
+  const diverts = new Set<SyntaxNode>();
   const body = inArmScope(arm.body.body.some(declaresLocal), ctx, () => {
     const out: ParsedObject[] = [];
     for (const part of arm.parts) {
-      const child = part.nodes[0] as SyntaxNode;
-      if (part.nodes.length === 1 && lowerArmDivert(child, out, ctx)) diverts.add(child);
-      else if (isStatements(part)) {
+      const [child, ...rest] = part.nodes as [SyntaxNode, ...SyntaxNode[]];
+      const divertsAlone = rest.length === 0 || DIVERT_LITERALS.has(child.name);
+      if (divertsAlone && lowerArmDivert(child, out, ctx)) {
+        diverts.add(child);
+        if (rest.length > 0) lowerStoryArmValue(rest, out, ctx);
+      } else if (isStatements(part)) {
         out.push(...lowerArmStatements(part, ctx, true));
       } else if (ARM_VALUES.has(part.nodes[part.nodes.length - 1]!.name) || ARM_VALUES.has(child.name)) {
         const value = lowerAlternatorPartValue(part, ctx);
@@ -476,8 +481,7 @@ function displayArmBody(arm: SparkdownAlternatorArm, ctx: LowerContext): ParsedO
     }
     return out;
   });
-  const nodes = arm.nodes.filter((node) => !diverts.has(node));
-  reportReadArm({ ...arm, nodes, parts: arm.parts.filter((part) => !diverts.has(part.nodes[0])) }, ctx);
+  reportReadArm(arm, ctx, diverts);
   return body;
 }
 
@@ -576,9 +580,17 @@ function reportReadPart(part: AlternatorPart, ctx: LowerContext): void {
   reportReadingErrors(partSource(part, ctx).errors, nodes[0]!, ctx, scope);
 }
 
-function reportReadArm({ nodes, parts }: SparkdownAlternatorArm, ctx: LowerContext): void {
-  if (nodes.some(containsUnreadToken)) reportArmReading(nodes as readonly SyntaxNode[], ctx, true);
-  else for (const part of parts) reportReadPart(part, ctx);
+function reportReadArm(arm: SparkdownAlternatorArm, ctx: LowerContext, diverts?: ReadonlySet<SyntaxNode>): void {
+  const nodes = (arm.nodes as readonly SyntaxNode[]).filter((node) => !diverts?.has(node));
+  if (nodes.some(containsUnreadToken)) {
+    reportArmReading(nodes, ctx, true);
+    return;
+  }
+  for (const part of arm.parts) {
+    const [first, ...rest] = part.nodes as [SyntaxNode, ...SyntaxNode[]];
+    if (diverts?.has(first)) reportArmReading(rest, ctx, false);
+    else reportReadPart(part, ctx);
+  }
 }
 
 export function reportNestedAlternators(root: AstNode, ctx: LowerContext): void {

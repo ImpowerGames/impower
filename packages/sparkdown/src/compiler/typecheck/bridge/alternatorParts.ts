@@ -6,7 +6,6 @@ import {
   alternatorHeadNodes,
   headSeparator,
 } from "../../syntax/alternators";
-import { findChildByName } from "../../syntax/cstTraversal";
 import { containerValueNodes, isTrivia } from "../../syntax/luauTreeHelpers";
 import { containsUnreadToken, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
@@ -45,6 +44,8 @@ const BARE_ARGUMENTS = nodeNameSet([
   "LuauSingleQuotedString",
   "LuauMultilineString",
 ]);
+
+const FUNCTION_NAMES = nodeNameSet(["LuauFunctionDeclarationName", "LuauAccessPath"]);
 
 const ARM_ASSIGNMENTS = nodeNameSet([
   "LuauAssignmentOperation",
@@ -102,8 +103,7 @@ const isAttribute = (node: SyntaxNode): boolean => isExplicitRuleName(node.name,
 
 function isFunctionValue(node: SyntaxNode): boolean {
   if (!isExplicitRuleName(node.name, "LuauFunctionDefinition")) return false;
-  const content = findChildByName(node, `${node.name}_content`);
-  return !content || !findChildByName(content, "LuauFunctionDeclarationName");
+  return !contentNodes(node).some(({ name }) => FUNCTION_NAMES.has(name));
 }
 
 function unwrapNamedFunction(node: SyntaxNode): SyntaxNode[] {
