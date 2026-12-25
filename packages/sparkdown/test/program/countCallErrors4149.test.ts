@@ -1,0 +1,65 @@
+import { describe, expect, test } from "vitest";
+import {
+  compileScript,
+  errorsOf,
+  recordedScript,
+  storyRun,
+} from "./programHarness";
+
+const scene = (...body: string[]) =>
+  ["scene start", ...body.map((line) => `  ${line}`), "end", "scene other", "  Other.", "end", ""].join("\n");
+
+const reported = (...body: string[]) => errorsOf(compileScript(scene(...body)).program);
+
+const messagesOf = (...body: string[]) => reported(...body).map(([, message]) => message);
+
+const CALLS = ["count.visits", "count.visited", "count.turns"] as const;
+
+const INTERNAL = /READ_COUNT|TURNS_SINCE|FunctionCall|knot|stitch|gather/i;
+
+describe.each(CALLS)("the errors of a wrong %s call (#4149)", (call) => {
+  const takes = `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`;
+
+  test("arguments it does not take", () => {
+    expect(reported(`local a = ${call}(5)`)).toEqual([[1, takes]]);
+    expect(reported("One.", `Got {${call}("other")}.`)).toEqual([[2, takes]]);
+  });
+
+  test("a target that does not exist", () => {
+    const messages = messagesOf(`local a = ${call}(-> nowhere)`);
+    expect(messages).toContain(`\`${call}\` cannot find a scene, branch or label at \`-> nowhere\`.`);
+    expect(messages.filter((message) => INTERNAL.test(message))).toEqual([]);
+  });
+
+  test("an arrow before a variable", () => {
+    const messages = messagesOf("local x = -> start", `local a = ${call}(-> x)`);
+    expect(messages).toContain(`\`x\` is a variable, so remove the \`->\` before it: \`${call}(x)\`.`);
+    expect(messages.filter((message) => INTERNAL.test(message))).toEqual([]);
+  });
+
+  test("a scene's name with no arrow", () => {
+    expect(reported(`local a = ${call}(other)`)).toEqual([
+      [
+        1,
+        `Should be \`${call}(-> other)\`. Only a variable that holds a scene, branch or label is written without \`->\`.`,
+      ],
+    ]);
+  });
+
+  test.for([
+    ["a number", "1", "1. Did you pass a visit count (`my_scene`) instead of the scene itself (`-> my_scene`)?"],
+    ["a string", '"other"', "other"],
+    ["nil", "nil", "nil"],
+  ])("a variable that holds %s", ([, value, saw], context) => {
+    const story = recordedScript(scene(`local x = ${value}`, `local a = ${call}(x)`, "Got {a}."), context);
+    expect(storyRun(story, []).errors).toEqual([
+      `1: \`${call}\` expected a scene, branch or label, but saw ${saw}`,
+    ]);
+  });
+});
+
+test.each(["count.visits", "count.visited"])("two arguments to %s (#4149)", (call) => {
+  expect(messagesOf(`local a = ${call}(1, 2)`)).toEqual([
+    `\`${call}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${call}(-> my_scene)\`.`,
+  ]);
+});

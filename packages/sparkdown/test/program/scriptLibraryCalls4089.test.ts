@@ -207,7 +207,7 @@ describe("a `count` call with a divert target when the script has a `count` of i
   test("reports arguments the builtin does not take only when the script has no `count`", () => {
     const calling = ["scene start", "Got {count.visits(1, 2)}.", "end"];
     expect(errorsOf(compileScript(script(calling)).program)).toEqual([
-      [1, "The READ_COUNT() function should take one argument: a divert target to the target knot, stitch, gather or choice you want to check. e.g. TURNS_SINCE(-> myKnot)"],
+      [1, "`count.visits` takes the scene, branch or label to check, written with `->` before its name, as in `count.visits(-> my_scene)`."],
     ]);
     expect(errorsOf(compileScript(script([`store count = ${COUNT}`, ...calling])).program)).toEqual([]);
   });
@@ -285,7 +285,7 @@ describe("the code of a call whose target is certain while compiling", () => {
       "CountOf flags 1",
       "Int 5",
       'Sym "start"',
-      "CountOf",
+      "CountOf flags 2",
       "Int 0",
       "Native >/2",
       "MakeTable 5 spread",
@@ -303,7 +303,7 @@ describe("the code of a call whose target is certain while compiling", () => {
       "CallStd count.turns/0",
       "Int 3",
       'Sym "start"',
-      "CountOf",
+      "CountOf flags 2",
       "Int 0",
       "Native >/2",
       "MakeTable 3 spread",

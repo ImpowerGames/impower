@@ -526,6 +526,23 @@ describe("the beats of a save loaded into a release that differs", () => {
     expect(play(reloaded).beats).toEqual(["Three."]);
   });
 
+  it("name the count call as it was written when a loaded target's scene is gone (#4149)", () => {
+    const calls = "Now {count.visits(x)} {count.visited(x)} {count.turns(x)}.";
+    const start = scene(["& x = -> other", "One.", calls], "start", ["store x = nil", ""]);
+    const story = engine(rootOf(`${start}scene other\n  Other.\nend\n`));
+    expect(advance(story, 1)).toEqual(["One."]);
+    const loaded = engine(rootOf(scene(["One.", calls], "start", ["store x = nil", ""])));
+    loaded.loadSave(story.toSave());
+    const messages: string[] = [];
+    loaded.onError = (message) => messages.push(message);
+    expect(play(loaded).beats).toEqual(["Now 0 false -1."]);
+    expect(messages).toEqual([
+      "RUNTIME WARNING: 'main' line 5: `count.visits` cannot find a scene, branch or label at `other`.",
+      "RUNTIME WARNING: 'main' line 5: `count.visited` cannot find a scene, branch or label at `other`.",
+      "RUNTIME WARNING: 'main' line 5: `count.turns` cannot find a scene, branch or label at `other`.",
+    ]);
+  });
+
   it("tell apart two displayed lines that differ inside a string of their interpolation, a `//` included", () => {
     placesAt(
       scene(["P1.", "P2.", "P3.", 'Line {"a // b"}.', "End."]),
