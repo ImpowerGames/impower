@@ -7,6 +7,7 @@ import type { NameRange } from "./luauNames";
 import type { FieldKeysReader } from "./fieldKeyReads";
 import { getDocumentLintFacts, type DocumentLintFacts } from "./luauLintFacts";
 import {
+  AlternatorArms,
   completeFunctions,
   definedFunctions,
   Offsets,
@@ -34,6 +35,7 @@ import {
   lintUninitializedLocals,
   lintUnreachable,
   type DefineMemberReading,
+  type LintedFunction,
   lintUnusedLocals,
 } from "./luauScopeLints";
 
@@ -68,16 +70,18 @@ interface ScriptLintRun {
   flowParameter: (offsets: Offsets, local: AstLocal) => boolean;
   unsure: (range: NameRange) => boolean;
   members: DefineMemberReading[];
+  arms: AlternatorArms;
 }
 
 function lintFunctionsIn(run: ScriptLintRun, functions: AstExprFunction[], offsets: Offsets, errors: readonly { location: Location }[]): void {
   for (const fn of functions) {
     const broken = errors.some((error) => fn.location.overlaps(error.location));
-    lintUnusedLocals(fn, run.tree, run.text, offsets, run.out, broken, run.members.filter((member) => member.expr !== fn));
-    lintLocalShadows(fn, run.tree, run.text, offsets, run.out, run.globalShadows, run.published);
+    const linted: LintedFunction = { fn, tree: run.tree, text: run.text, offsets, arms: run.arms };
+    lintUnusedLocals(linted, run.out, broken, run.members.filter((member) => member.expr !== fn));
+    lintLocalShadows(linted, run.out, run.globalShadows, run.published);
     if (typeOnlyFunctions.has(fn)) continue;
-    lintPlaceholderReads(fn, offsets, run.out);
-    lintUninitializedLocals(fn, run.tree, run.text, offsets, run.out, broken);
+    lintPlaceholderReads(linted, run.out);
+    lintUninitializedLocals(linted, run.out, broken);
     lintUnreachable(fn, offsets, run.out);
     if (!broken) lintImplicitReturns(fn, offsets, run.out);
   }
@@ -126,6 +130,7 @@ export function collectLuauLints(
       ...facts.outside.filter((reading) => reading.method).map(({ expr }) => ({ expr, offsets: documentOffsets, method: true })),
       ...facts.defineValues.map((expr) => ({ expr, offsets: documentOffsets, method: false })),
     ],
+    arms: new AlternatorArms(text, documentOffsets, docCache),
   };
   for (const unit of [units.prelude, ...units.flows]) {
     const offsets = new Offsets(starts, unit.lines);
@@ -152,7 +157,7 @@ export function collectLuauLints(
     names: facts.names,
     roots: facts.roots,
     globalShadows: run.globalShadows.sort(order),
-    uncertainGlobalUses: facts.uncertainGlobalUses,
+    uncertainGlobalUses: run.arms.localUses.size ? new Set([...facts.uncertainGlobalUses, ...run.arms.localUses]) : facts.uncertainGlobalUses,
     outermostLocals: facts.outermostLocals,
     mentionsUnplaced: facts.mentionsUnplaced,
     mentionsUnplacedVariable: facts.mentionsUnplacedVariable,

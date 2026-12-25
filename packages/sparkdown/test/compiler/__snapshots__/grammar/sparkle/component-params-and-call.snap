@@ -226,23 +226,21 @@ sparkdown [0..330]
  │   │       │   │   │       │   ├─ Whitespace [139..143]: "    "
  │   │       │   │   │       │   ├─ LuauSparkleElement [143..147]
  │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [143..147]
- │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [143..147]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementName [143..147]: "slot"
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleElement_begin_c1 [143..147]
+ │   │       │   │   │       │   │   │   │   └─ LuauSparkleEntryElementName [143..147]: "slot"
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleElement_begin_c2 147
+ │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c3 147
  │   │       │   │   │       │   │   └─ LuauSparkleElement_end 147
  │   │       │   │   │       │   ├─ Newline [147..148]: "\n"
  │   │       │   │   │       │   ├─ Whitespace [148..152]: "    "
  │   │       │   │   │       │   ├─ LuauSparkleElement [152..163]
- │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [152..156]
- │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [152..156]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementName [152..156]: "slot"
- │   │       │   │   │       │   │   ├─ LuauSparkleElement_content [156..163]
- │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [156..163]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [156..163]
- │   │       │   │   │       │   │   │           └─ LuauSparkleElementClass [156..163]
- │   │       │   │   │       │   │   │               ├─ LuauSparkleElementClass_c1 [156..157]
- │   │       │   │   │       │   │   │               │   └─ LuauSparkleClassDot [156..157]: "."
- │   │       │   │   │       │   │   │               └─ LuauSparkleElementClass_c2 [157..163]
- │   │       │   │   │       │   │   │                   └─ LuauSparkleClassName [157..163]: "footer"
+ │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [152..163]
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleElement_begin_c1 [152..156]
+ │   │       │   │   │       │   │   │   │   └─ LuauSparkleEntryElementName [152..156]: "slot"
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleElement_begin_c2 [156..157]
+ │   │       │   │   │       │   │   │   │   └─ ExtraWhitespace [156..157]: " "
+ │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c3 [157..163]
+ │   │       │   │   │       │   │   │       └─ LuauSparkleSlotName [157..163]: "footer"
  │   │       │   │   │       │   │   └─ LuauSparkleElement_end 163
  │   │       │   │   │       │   ├─ Newline [163..164]: "\n"
  │   │       │   │   │       │   └─ Whitespace [164..166]: "  "
@@ -349,17 +347,14 @@ sparkdown [0..330]
  │   │       │   │   │       │   ├─ Newline [232..233]: "\n"
  │   │       │   │   │       │   ├─ Whitespace [233..237]: "    "
  │   │       │   │   │       │   ├─ LuauSparkleElement [237..292]
- │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [237..241]
- │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [237..241]
- │   │       │   │   │       │   │   │       └─ LuauSparkleElementName [237..241]: "fill"
- │   │       │   │   │       │   │   ├─ LuauSparkleElement_content [241..292]
- │   │       │   │   │       │   │   │   ├─ LuauSparkleElementParts [241..248]
- │   │       │   │   │       │   │   │   │   └─ LuauSparkleElementParts_c1 [241..248]
- │   │       │   │   │       │   │   │   │       └─ LuauSparkleElementClass [241..248]
- │   │       │   │   │       │   │   │   │           ├─ LuauSparkleElementClass_c1 [241..242]
- │   │       │   │   │       │   │   │   │           │   └─ LuauSparkleClassDot [241..242]: "."
- │   │       │   │   │       │   │   │   │           └─ LuauSparkleElementClass_c2 [242..248]
- │   │       │   │   │       │   │   │   │               └─ LuauSparkleClassName [242..248]: "footer"
+ │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [237..248]
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleElement_begin_c1 [237..241]
+ │   │       │   │   │       │   │   │   │   └─ LuauSparkleEntryElementName [237..241]: "fill"
+ │   │       │   │   │       │   │   │   ├─ LuauSparkleElement_begin_c2 [241..242]
+ │   │       │   │   │       │   │   │   │   └─ ExtraWhitespace [241..242]: " "
+ │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c3 [242..248]
+ │   │       │   │   │       │   │   │       └─ LuauSparkleSlotName [242..248]: "footer"
+ │   │       │   │   │       │   │   ├─ LuauSparkleElement_content [248..292]
  │   │       │   │   │       │   │   │   ├─ LuauSparkleElementAssign [248..249]
  │   │       │   │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [248..249]
  │   │       │   │   │       │   │   │   │       └─ Whitespace [248..249]: " "

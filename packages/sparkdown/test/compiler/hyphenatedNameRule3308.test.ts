@@ -55,6 +55,7 @@ const POSITIONS: Record<string, [string, string]> = {
   LuauDefineBlockAssignment: ["define character.hero {\n  my-block {\n    hp = 1\n  }\n}", "my-block"],
   LuauConfigDefineBlockAssignment: ["define style.card {\n  my-block {\n    opacity = 1\n  }\n}", "my-block"],
   LuauSparkleElement: ["layout hud {\n  my-box {}\n}", "my-box"],
+  LuauSparkleSlotElement: ["component card {\n  slot my-slot\n}", "my-slot"],
   LuauSparkleElementClass: ["layout hud {\n  column .my-class {}\n}", "my-class"],
   LuauSparklePropAttribute: ["layout hud {\n  column #child-gap=16 {}\n}", "child-gap"],
   LuauSparklePropParenAttribute: ["layout hud {\n  column #child-gap=calc(16px) {}\n}", "child-gap"],
@@ -72,6 +73,7 @@ const KINDS: Record<string, [template: string, plain: string, hyphen: string]> =
   LuauSparkleClassName: ["layout hud {\n  column .NAME {}\n}", "my_class", "my-class"],
   LuauSparkleElementName: ["layout hud {\n  NAME {}\n}", "my_box", "my-box"],
   LuauSparkleEntryElementName: ["layout hud {\n  NAME {}\n}", "cast", "cast-list"],
+  LuauSparkleSlotName: ["component card {\n  slot NAME\n}", "my_slot", "my-slot"],
   CustomComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "my_el", "my-el"],
   BuiltinComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "text", "-text"],
 };

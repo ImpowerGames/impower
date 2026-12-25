@@ -158,6 +158,7 @@ function readUnit(
   parser.recordDepth = recordDepth;
   parser.storyFunctions = kind === "flow" ? 2 : kind === "file" ? 0 : 1;
   parser.eofOnNextLine = options.eofOnNextLine === true;
+  if (options.visible) parser.beginWithin(options.visible);
   let root: AstStatBlock;
   try {
     root = parseChunk(parser);

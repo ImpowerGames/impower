@@ -937,12 +937,17 @@ export class AstExprSparkdownStoryText extends AstExpr {
   }
 }
 
+export interface VisibleLocals {
+  readonly locals: ReadonlyMap<string, AstLocal>;
+  readonly functionDepth: number;
+}
+
 export class AstExprSparkdownConditionalAlternator extends AstExpr {
   readonly kind = "SparkdownConditionalAlternator";
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public visible: VisibleLocals = { locals: new Map(), functionDepth: 0 },
   ) {
     super(location);
   }
@@ -953,7 +958,7 @@ export class AstExprSparkdownSequentialAlternator extends AstExpr {
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public visible: VisibleLocals = { locals: new Map(), functionDepth: 0 },
   ) {
     super(location);
   }

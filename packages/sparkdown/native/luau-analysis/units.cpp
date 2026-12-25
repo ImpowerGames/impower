@@ -231,18 +231,28 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
         return module;
     };
     const GlobalReads& reads = *unit.reads;
-    auto module = check(reads.inOwnAssignment, {}, mode, visible);
-    bool canSeparateMore = !unit.onlyDefinitions && reads.beforeAssignment.size() > reads.inOwnAssignment.size();
+    std::optional<HiddenValues> ownFunctions;
+    if (!environment) ownFunctions.emplace(programScope, reads.functions);
+    auto module = check(reads.apart, {}, mode, visible);
+    auto settle = [&](const std::vector<GlobalRead>& apart, const std::vector<GlobalRead>& names) {
+        if (names.empty() || isUnfinished(*module)) return;
+        SettledTypes settled = settledTypes(*module, names, frontend.builtinTypes);
+        if (settled.types.empty()) return;
+        AliasInstances before = aliases;
+        auto complete = check(apart, settled, mode, visible);
+        if (isUnfinished(*complete)) aliases = std::move(before);
+        else module = keepAlive(std::move(complete), settled.arena);
+    };
+    bool canSeparateMore = !unit.onlyDefinitions && reads.beforeAssignment.size() > reads.apart.size();
     if (canSeparateMore && (isUnfinished(*module) || holdsUnreducedOperator(*module, reads.beforeAssignment))) {
         module = check(reads.beforeAssignment, {}, mode, visible);
-        SettledTypes settled = isUnfinished(*module) ? SettledTypes{} : settledTypes(*module, reads.beforeAssignment, frontend.builtinTypes);
-        if (!settled.types.empty()) {
-            AliasInstances before = aliases;
-            auto complete = check(reads.beforeAssignment, settled, mode, visible);
-            if (isUnfinished(*complete)) aliases = std::move(before);
-            else module = keepAlive(std::move(complete), settled.arena);
-        }
+        settle(reads.beforeAssignment, reads.beforeAssignment);
+    } else if (!unit.onlyDefinitions) {
+        const bool all = holdsMismatchedCall(*module, reads.withEarlyFunctions);
+        settle(all ? reads.withEarlyFunctions : reads.apart, all ? reads.withEarlyFunctions : reads.functionsToSettle);
     }
+    if (ownFunctions) ownFunctions->dropUnknown(*module);
+    ownFunctions.reset();
     if (mode == Mode::NoCheck) module->errors.clear();
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
