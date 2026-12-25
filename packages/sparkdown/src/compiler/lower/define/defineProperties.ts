@@ -186,6 +186,10 @@ export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, 
   if (endsAtColon(property, ctx) || reportUnfinishedType(property, ctx)) return true;
   const annotation = unvaluedAnnotation(property);
   if (!annotation) return false;
+  if (valueFollowsStrayCloser(property)) {
+    reportEqualsInType(annotation, ctx);
+    return true;
+  }
   const type = loneType(annotation, ctx);
   const before = ctx.read(property.from, annotation.from);
   const key = before.trim();
@@ -203,7 +207,7 @@ export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, 
     });
     return true;
   }
-  if (reportEqualsInType(annotation, ctx) || valueFollowsStrayCloser(property)) return true;
+  if (reportEqualsInType(annotation, ctx)) return true;
   const withType = `${key}: ${type.text} = …`;
   const advice = type.word
     ? `Write \`${withType}\` to give it a value, or \`${key} = ${type.word}\` if \`${type.word}\` is the value.`

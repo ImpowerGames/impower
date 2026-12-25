@@ -65,6 +65,9 @@ describe.each(FORMS)("a stray closer beside a property's type in %s (I-411)", (_
     ["`}` in parentheses", "hp: (number}) = 10", "1:13-14 ( 7 }"],
     ["`>` in parentheses", "hp: (number>) = 10", "1:13-14 ( 7 >"],
     ["`}` in a function's parameters", "hp: (number, string}) -> number = 10", "1:21-22 ( 7 }"],
+    ["`}` after a function's first parameter", "hp: (number}, string) -> number = 10", "1:13-14 ( 7 }"],
+    ["`]` after a function's first named parameter", "hp: (a: number], b: string) -> number = 10", "1:16-17 ( 7 ]"],
+    ["`>` after a function's first parameter", "hp: (number>, string) -> number = 10", "1:13-14 ( 7 >"],
     ["`)` in an index", "hp: { [string)]: number } = {}", "1:15-16 [ 9 )"],
     ["`}` in an index", "hp: { [string}]: number } = {}", "1:15-16 [ 9 }"],
     ["`>` in an index", "hp: { [string>]: number } = {}", "1:15-16 [ 9 >"],
@@ -75,6 +78,7 @@ describe.each(FORMS)("a stray closer beside a property's type in %s (I-411)", (_
     ["two in a row in a table type", "hp: { a: number)) } = { a = 1 }", "1:17-18 { 7 )"],
     ["two in different fields of a table type", 'hp: { a: number), b: string] } = { a = 1, b = "b" }', "1:17-18 { 7 )"],
     ["two in parentheses", "hp: (number]}) = 10", "1:13-14 ( 7 ]"],
+    ["two after different parameters", "hp: (number}, string], boolean) -> number = 10", "1:13-14 ( 7 }"],
     ["two in an index", "hp: { [string)}]: number } = {}", "1:15-16 [ 9 )"],
     ["two in different type arguments", "hp: Map<string), number)> = 10", "1:16-17 < 10 )"],
   ])("%s: one report at the first, and the value and the lines below are kept", async (_name, line, expected) => {
@@ -104,4 +108,13 @@ describe.each(FORMS)("a stray closer beside a property's type in %s (I-411)", (_
 test("a closer that ends the definition on the property's line still ends it (I-411)", async () => {
   const { reports } = await read("define foe { hp: number = 1 }\ndefine imp { sizes: { number } = { 1 } }\n", "define gadget.mine {", ["ring = 1"]);
   expect(reports).toEqual([]);
+});
+
+test.each([
+  ["a style's property", "define style.mine {", 'color: number) = "red"', "1:15-16"],
+  ["a style's property in an `override`", "override style {", 'color: number) = "red"', "1:15-16"],
+  ["a block of an animation", "define animation.mine {", "timing: number) = 1", "1:16-17"],
+])("a stray closer before the `=` of %s is the one report (I-411)", async (_name, header, line, at) => {
+  const { reports } = await read("", header, [line]);
+  expect(reports).toEqual([stray(at, ")")]);
 });

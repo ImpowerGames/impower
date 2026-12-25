@@ -182,7 +182,7 @@ variables:
   LUAU_DEFINE_TYPE_VALUE_AHEAD: (?:{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_CLOSER_AFTER_VALUE}}))
   # lookaround: as for `LUAU_DEFINE_TYPE_VALUE_AHEAD`, with the `>` that closes a type's arguments.
   LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD: (?:{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_GENERIC_CLOSER_AFTER_VALUE}}))
-  # lookaround: a closer of another bracket ends a type's bracket, since the bracket around it may own the closer (`({ x: number) -> string`). In a definition it is a stray one when the bracket's own closer follows on the line, before the `=` of a value (`{ x: number) } = { x = 1 }`), whatever other closers stand between: then the bracket keeps it for `LuauUnreadToken`, and its own closer never reaches the definition's body, which a `}` would close. Only the text after the closer tells the two apart.
+  # lookaround: a closer of another bracket ends a type's bracket, since the bracket around it may own the closer (`({ x: number) -> string`). In a definition it is a stray one when the bracket's own closer follows on the line with no `=` before it (`{ x: number) } = { x = 1 }`), whatever other closers stand between: then the bracket keeps it for `LuauUnreadToken`, and its own closer never reaches the definition's body, which a `}` would close. Only the text after the closer tells the two apart.
   LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_BRACE_CLOSER}})(?!{{WS}}*(?:[)\]>]{{LUAU_DEFINE_TYPE_REST}}*)+[}])
   # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `)`. A `}` is such a closer too (`(number}) = 10`), though it closes the definition when no `)` follows.
   LUAU_DEFINE_TYPE_PARENTHESIS_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}})(?!{{WS}}*(?:[}\]>]{{LUAU_DEFINE_TYPE_REST}}*)+[)])
@@ -623,7 +623,8 @@ variables:
   LUAU_DEFINE_LONE_VALUE_START: (?:["'(]|->|{{LUAU_DEFINE_LONG_STRING_OPEN}}|{{LUAU_DEFINE_TYPE_BOOLEAN}}|[{](?!{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TABLE_TYPE_START}}))
   LUAU_DEFINE_GROUPED_CHOICE_START: (?:[(](?:{{LUAU_DEFINE_TYPE_QUOTED}}|{{LUAU_DEFINE_TYPE_COMMENT}}|[^()\[\]{}"'|&\r\n])*[|&])
   LUAU_DEFINE_LONG_STRING_OPEN: (?:\[=*\[)
-  LUAU_DEFINE_CLOSED_TYPE: (?:{{LUAU_DEFINE_TYPE_LITERAL}}|{{LUAU_DEFINE_TYPE_GROUP}}|->)
+  LUAU_DEFINE_CLOSED_TYPE: (?:{{LUAU_DEFINE_TYPE_LITERAL}}|{{LUAU_DEFINE_TYPE_PARENTHESES_WITH_STRAY_CLOSERS}}|{{LUAU_DEFINE_TYPE_GROUP}}|->)
+  LUAU_DEFINE_TYPE_PARENTHESES_WITH_STRAY_CLOSERS: (?:[(](?:{{LUAU_DEFINE_TYPE_CHAR}}|{{LUAU_DEFINE_TYPE_GROUP_2}})*(?:[}\]>]{{LUAU_DEFINE_TYPE_REST}}*)+[)])
   LUAU_DEFINE_TYPE_FOLLOW: (?:{{LUAU_DEFINE_TYPE_OPERATOR}}|{{LUAU_SINGLE_EQUALS}})
   LUAU_DEFINE_TYPE_OPERATOR: (?:[|&?]|->)
   LUAU_DEFINE_TABLE_TYPE_START: (?:(?:{{LUAU_DEFINE_TYPE_KEY}}?{{LUAU_DEFINE_TYPE_GAP}}[{]{{LUAU_DEFINE_TYPE_GAP}})*{{LUAU_DEFINE_TABLE_TYPE_ENTRY}})

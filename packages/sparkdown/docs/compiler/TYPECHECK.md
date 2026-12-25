@@ -94,7 +94,7 @@ A check that a newer one overtakes before it starts sends nothing, one overtaken
 `ProgramTypeChecks.completionsAt` answers with the entries that Luau's own autocomplete gives at a position, from the last check of the document's current version (`compiler/completionsAt` in the worker, `completionsAt` in the language server's workspace). Nothing the editor shows uses it yet. Its status is one of four:
 
 - `ok`: the entries, and what the place takes (a statement, an expression, a type, a property, ...).
-- `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or it is in a `define`, `override` or `replace` at the top level of a script, in a type as well as in a value, or no document of the program is type checked.
+- `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or it is in a `define`, `override` or `replace`, in a type as well as in a value, or no document of the program is type checked.
 - `outdated`: the version asked about is not the current one, or its check did not end within the wait (`COMPLETION_WAIT_MS`).
 - `unavailable`: the types could not be checked.
 

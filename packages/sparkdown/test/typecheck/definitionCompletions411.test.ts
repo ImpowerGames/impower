@@ -7,6 +7,8 @@ const TOP = 'type Mood = "calm" | "angry"\nlocal x = { size = 1, name = "a" }\n'
 const SCENE = "\nscene start\n  A coin.\nend\n";
 
 const define = (line: string) => `${TOP}define hero {\n  ${line}\n}\n${SCENE}`;
+const inFunction = (line: string) => `${TOP}function f()\n  local q = x\n  define foe {\n    ${line}\n  }\n  return q\nend\n${SCENE}`;
+const inScene = (line: string) => `${TOP}scene start\n  & local q = x\n  & define foe {\n    ${line}\n  }\n  A coin.\nend\n`;
 
 describe("completions beside a definition's types (I-411)", () => {
   it.each([
@@ -19,7 +21,7 @@ describe("completions beside a definition's types (I-411)", () => {
     ["a property's name below a typed one", "hp: number = 1\n  po¦"],
     ["a value without a type", "hp = x.¦"],
   ])("are none at %s", async (_, line) => {
-    expect((await askSparkdown(define(line))).status).toBe("none");
+    for (const place of [define, inFunction, inScene]) expect((await askSparkdown(place(line))).status, place(line)).toBe("none");
   });
 
   it.each([
