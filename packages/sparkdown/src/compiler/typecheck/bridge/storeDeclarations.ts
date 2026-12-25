@@ -157,6 +157,7 @@ export function declareStores(prelude: AstStatBlock): AstStatBlock {
   const stores = annotatedStores(prelude.body);
   const { body, untyped } = storesBeforeAssignments(prelude.body, (name) => stores.has(name));
   const firstDeclared = firstDeclarations(body);
+  const functions = new Set(body.flatMap((stat) => (stat instanceof AstStatFunction ? declaredBy(stat) : [])));
   const above: AstStat[] = [];
   const declaredAny = new Set<string>();
   const checked = body.map((stat, index): AstStat[] => {
@@ -164,7 +165,7 @@ export function declareStores(prelude: AstStatBlock): AstStatBlock {
     const typed = stat.vars.map(({ name, location }, i) => {
       if (stat.annotations[i]) return true;
       const empty = startsEmpty(stat, i);
-      if (stores.has(name) || firstDeclared.get(name) !== index || declaredAny.has(name) || !(empty || untyped.has(name))) return false;
+      if (stores.has(name) || functions.has(name) || firstDeclared.get(name) !== index || declaredAny.has(name) || !(empty || untyped.has(name))) return false;
       declaredAny.add(name);
       above.push(typedStore(name, location));
       return empty;
