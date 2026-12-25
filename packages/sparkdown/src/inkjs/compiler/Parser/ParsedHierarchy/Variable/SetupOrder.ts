@@ -185,7 +185,7 @@ class InitialOrder {
 
   private changes({ declaration }: Step, block: VariableAssignment): boolean {
     const { isAny, declarations } = this._runs.changedBy(declaration);
-    if (isAny && !block.amends) return true;
+    if (isAny) return true;
     if (declarations.size === 0) return false;
     if (declarations.has(block)) return true;
     for (const reached of this._runs.reachedBy(block)) if (declarations.has(reached)) return true;

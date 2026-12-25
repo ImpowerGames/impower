@@ -23,7 +23,9 @@ const COUNT = "function bump()\n  total = total + 1\n  return total\nend\nstore 
 
 const FILL = "function fill(t)\n  t.n = 5\n  return t.n\nend\n";
 
-const RESTATED = "define game {\n  loading = { percent = 5 }\n}\n";
+const SET = 'function set()\n  _G["total"] = 5\n  return 1\nend\nstore total = 0\n';
+
+const RESTATED ="define game {\n  loading = { percent = 5 }\n}\n";
 
 const valueOf = ({ chunkStore }: SparkdownCompiler, name: string) =>
   (chunkStore!.declarationVm!.global(name) as { value?: any } | undefined)?.value;
@@ -58,7 +60,7 @@ describe.each(BESIDE)("beside %s", (_beside, script) => {
     ["a value that changes a built-in definition above one that restates it", `store changed = rawset(game, "loading", math.abs)\n${RESTATED}`, { "game.loading.percent": 5 }],
     ["a value that changes another table above a definition that restates a built-in one", `store box = { n = 0 }\nstore changed = rawset(box, "n", game.loading.percent)\n${RESTATED}`, { "box.n": 5 }],
     ["a function that reads the table of globals", `function find(name)\n  return _G[name].price\nend\nstore p = find("ware")\ndefine ware {\n  price = 5\n}\n`, { p: 5 }],
-    ["a function that sets a variable through the table of globals", `function set()\n  _G["total"] = 5\n  return 1\nend\nstore total = 0\nstore done = set()\ndefine ware {\n  price = total\n}\n`, { "ware.price": 5 }],
+    ["a function that sets a variable through the table of globals", `${SET}store done = set()\ndefine ware {\n  price = total\n}\n`, { "ware.price": 5 }],
   ])("%s", (_name, text, expected) => {
     expect(setUp({ [MAIN_URI]: script(text) }, Object.keys(expected))).toEqual(Object.values(expected));
   });
@@ -77,8 +79,18 @@ describe("a block that reads a variable a call changes", () => {
     ["above the call reads the old value", `${COUNT}${WARE}${BLOCK}store rate = bump()\n`, 0],
     ["below the call reads the new value", `${COUNT}${WARE}store rate = bump()\n${BLOCK}`, 1],
     ["between two calls reads the value between them", `${COUNT}${WARE}store rate = bump()\n${BLOCK}store again = bump()\n`, 1],
+    ["above a call that sets it through the table of globals", `${SET}${WARE}${BLOCK}store done = set()\n`, 0],
+    ["below a call that sets it through the table of globals", `${SET}${WARE}store done = set()\n${BLOCK}`, 5],
+    ["below a value of `rawset` on the table of globals", `store total = 0\n${WARE}store done = rawset(_G, "total", 5)\n${BLOCK}`, 5],
   ])("%s", (_name, text, expected) => {
     expect(setUp({ [MAIN_URI]: text + SCENE }, ["ware.price"])).toEqual([expected]);
+  });
+
+  test("is applied ahead of the call when a variable above the call reads the definition, as a definition is", () => {
+    const calls = `${COUNT}store p = ware.price + 0\nstore rate = bump()\n`;
+    for (const text of [`${calls}define ware {\n  price = total\n}\n`, `${WARE}${calls}${BLOCK}`]) {
+      expect(setUp({ [MAIN_URI]: text + SCENE }, ["p", "ware.price", "rate"])).toEqual([0, 0, 1]);
+    }
   });
 });
 
