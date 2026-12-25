@@ -241,6 +241,7 @@ export const getSymbol = (
         n.name === "LuauSparkleElementName" ||
         n.name === "LuauSparkleEntryElementName" ||
         n.name === "LuauSparkleClassName" ||
+        n.name === "LuauSparkleSlotName" ||
         n.name === "ComponentName" ||
         n.name === "PropertyName" ||
         n.name === "SelectorPropertyNamePart" ||
@@ -263,7 +264,7 @@ export const getSymbol = (
         const nameRange = document.range(symbol.from + start, symbol.from + end);
         return { symbol, nameRange, canRename: true };
       }
-      return { symbol, nameRange: symbolRange, canRename: true };
+      return { symbol, nameRange: symbolRange, canRename: symbol.name !== "LuauSparkleSlotName" };
     }
   }
 

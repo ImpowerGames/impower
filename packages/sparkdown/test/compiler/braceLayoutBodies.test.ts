@@ -246,14 +246,14 @@ describe("a brace body lowers as its multiline blocks", () => {
   column {
     text "{title}"
     slot
-    slot.footer
+    slot footer
   }
 }
 
 layout main {
   card("Inventory") {
     text "body"
-    fill.footer {
+    fill footer {
       button "Ok"
     }
   }
@@ -263,14 +263,14 @@ layout main {
   column {
     text "{title}"
     slot
-    slot.footer
+    slot footer
   }
 }
 
 layout main {
   card("Inventory") {
     text "body"
-    fill.footer { button "Ok" }
+    fill footer { button "Ok" }
   }
 }
 `;

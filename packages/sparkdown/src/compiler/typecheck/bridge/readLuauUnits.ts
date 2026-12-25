@@ -158,6 +158,7 @@ function readUnit(
   parser.recordDepth = recordDepth;
   parser.storyFunctions = kind === "flow" ? 2 : kind === "file" ? 0 : 1;
   parser.eofOnNextLine = options.eofOnNextLine === true;
+  if (options.visible) parser.beginWithin(options.visible);
   let root: AstStatBlock;
   try {
     root = parseChunk(parser);
@@ -613,7 +614,7 @@ function readFlowUnit(
   } else {
     const last = tokenizer.tokens[tokenizer.tokens.length - 1]!;
     let at = last.to;
-    for (const island of tokenizer.storyIslandEnds) if (island.unclosed && island.end > at) at = island.end;
+    for (const island of tokenizer.storyIslandEnds) if (island.end > at) at = island.end;
     tokenizer.synthetic("keyword", "end", at);
   }
   insertStoryBreaks(tokenizer, tree);

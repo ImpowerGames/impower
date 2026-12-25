@@ -152,7 +152,7 @@ describe("a stream's entries come from its template elements (#3206)", () => {
       template.dialogue.fallback { text }`).replace(
         "layout phone {",
         `component badge {
-  box { slot.caption }
+  box { slot caption }
 }
 
 layout phone {`,
@@ -309,16 +309,16 @@ describe("a template's choice follows its own stream and character (#3206)", () 
       `${CHARACTERS}
 component feed {
   stream {
-    template { slot.message }
+    template { slot message }
   }
 }
 
 layout conversation {
-  feed { fill.message { dialogue { text } } }
+  feed { fill message { dialogue { text } } }
 }
 
 layout narration {
-  feed { fill.message { action { text } } }
+  feed { fill message { action { text } } }
 }
 
 scene start
@@ -399,15 +399,15 @@ store conversationMode = false
 
 component feed {
   stream {
-    template { slot.message }
+    template { slot message }
   }
 }
 
 layout journal {
   if conversationMode then
-    feed { fill.message { dialogue { text } } }
+    feed { fill message { dialogue { text } } }
   else
-    feed { fill.message { action { text } } }
+    feed { fill message { action { text } } }
   end
 }
 
