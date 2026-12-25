@@ -44,7 +44,7 @@ function variableNames(table: ObjectExpression | undefined): Record<string, unkn
   const names: Record<string, unknown> = {};
   for (const { key, value } of table?.entries ?? []) {
     if (typeof key !== "string") continue;
-    if (value instanceof VariableReference && value.path.length === 1) setStructField(names, key, value.name);
+    if (value instanceof VariableReference) setStructField(names, key, value.name);
     else if (value instanceof ObjectExpression && !isListed(value)) setStructField(names, key, variableNames(value));
     else setStructField(names, key, true);
   }
@@ -64,7 +64,7 @@ function amendmentDeclaration(
   const amended = ObjectExpression.ofProperties(
     (table?.entries ?? []).map(({ key, value }) => new ObjectExpressionEntry(key, value)),
   );
-  amended.addCheckedReferences(table?.checkedReferences ?? []);
+  amended.addChecks(table?.checks ?? []);
   const variableIdentifier = new Identifier(`$amend_${type}_${name}`);
   variableIdentifier.debugMetadata = buildDebugMetadata(at.from, at.to, ctx);
   return new VariableAssignment({
