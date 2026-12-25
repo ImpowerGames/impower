@@ -649,7 +649,7 @@ describe("a pin on an option in a block of its menu", () => {
   test.each([
     ["an `if` in front of the option", ["+ if (i == 2) [Horse.]", "  & horses += 1"]],
     ["an `if` around the option", ["if i == 2 then", "  + [Horse.]", "    & horses += 1", "end"]],
-    ["a `cycle`", ["cycle", "  | + [Mule.]", "  | + [Horse.]", "    & horses += 1", "end"]],
+    ["a `cycle`", ["cycle", "  | + [Mule.]", "  | + [Horse.]", "      & horses += 1", "end"]],
   ])("with %s, offered by itself on a loop's later pass, changes only that entry", (_, block) => {
     const lines = [
       "store horses = 0",

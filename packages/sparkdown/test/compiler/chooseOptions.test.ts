@@ -394,26 +394,26 @@ const HOLDERS: Holder[] = [
   ...["queue", "cycle", "chain"].map(
     (keyword): Holder => ({
       name: `a ${keyword}`,
-      lines: [keyword, "  | * A", "    Took A.", "  | * B", "    Took B.", "end"],
+      lines: [keyword, "  | * A", "      Took A.", "  | * B", "      Took B.", "end"],
       written: ["A", "B"],
       offered: [option("A")],
     }),
   ),
   {
     name: "a shuffle",
-    lines: ["shuffle", "  | * A", "    Took A.", "end"],
+    lines: ["shuffle", "  | * A", "      Took A.", "end"],
     written: ["A"],
     offered: [option("A")],
   },
   {
     name: "a match",
-    lines: ["match mood", "  | happy => * A", "    Took A.", "  | sad => * B", "    Took B.", "end"],
+    lines: ["match mood", "  | happy => * A", "      Took A.", "  | sad => * B", "      Took B.", "end"],
     written: ["A", "B"],
     offered: [option("B")],
   },
   {
     name: "a plural",
-    lines: ["plural coins", "  | one => * A", "    Took A.", "  | other => * B", "    Took B.", "end"],
+    lines: ["plural coins", "  | one => * A", "      Took A.", "  | other => * B", "      Took B.", "end"],
     written: ["A", "B"],
     offered: [option("B")],
   },
@@ -439,7 +439,7 @@ const HOLDERS: Holder[] = [
   },
   {
     name: "a cycle in an if",
-    lines: ["if yes then", "  cycle", "    | * A", "      Took A.", "    | * B", "  end", "end"],
+    lines: ["if yes then", "  cycle", "    | * A", "        Took A.", "    | * B", "  end", "end"],
     written: ["A", "B"],
     offered: [option("A")],
   },
@@ -580,7 +580,7 @@ describe("a menu shown again", () => {
     "        Stayed.",
     "      cycle",
     "        | + Horse",
-    "          It neighs.",
+    "            It neighs.",
     "        | Rain.",
     "          + Mule",
     "            It brays.",
@@ -665,7 +665,7 @@ describe("the messages on a menu whose blocks hold options", () => {
 describe("typing a block that holds options into a menu", () => {
   it.each([
     ["an if", ["if yes then", "  * Held", "    Took Held.", "  if yes then", "    * Inner", "  end", "end", "Between."]],
-    ["a cycle", ["cycle", "  | * Held", "    Took Held.", "    * Second", "  |", "    Lead.", "    * Third", "end", "Between."]],
+    ["a cycle", ["cycle", "  | * Held", "      Took Held.", "    * Second", "  |", "    Lead.", "    * Third", "end", "Between."]],
   ])("gives the program and messages of a new compile after each edit, for %s", (_, block) => {
     const LAST_LINE = "    * Last";
     const session = programSession(menuScript([...FIRST, ...LAST]));

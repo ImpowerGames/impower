@@ -426,6 +426,36 @@ function spansLineBreak(lineBreak: SyntaxNode) {
   return false;
 }
 
+const ALTERNATORS = nodeNameSet([
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+  "LuauSequentialAlternatorBlock",
+  "LuauConditionalAlternatorBlock",
+  "LuauSequentialAlternatorLineStart",
+  "LuauConditionalAlternatorLineStart",
+] as SparkdownNodeName[]);
+
+const ALTERNATOR_ARMS = nodeNameSet([
+  "LuauAlternatorArms",
+  "LuauAlternatorArms_content",
+  "LuauSparkdownAlternatorArmLines",
+  "LuauSparkdownAlternatorArmLines_content",
+] as SparkdownNodeName[]);
+
+function standsInArm(
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  contentIndex: number,
+): boolean {
+  let i = contentIndex - 1;
+  while (i >= 0 && ALTERNATOR_ARMS.has(stack[i]!.name)) i -= 1;
+  const line = stack[i];
+  if (!line || line.name === "LuauAlternatorSeparator") return false;
+  for (let before = line.node.prevSibling; before; before = before.prevSibling) {
+    if (before.name === "LuauAlternatorSeparator") return true;
+  }
+  return false;
+}
+
 function computeBlockIndent(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
 ): number {
@@ -456,7 +486,7 @@ function computeBlockIndent(
 
     if (node.name === "LuauDefine" && stack[i - 2]?.name === "LuauDefineBody") continue;
 
-    level += 1;
+    level += ALTERNATORS.has(node.name) && standsInArm(stack, i - 1) ? 2 : 1;
   }
   return level;
 }

@@ -1101,7 +1101,7 @@ describe("placement inside the construct at the caret", () => {
 
   it.each([
     ["an if", "    if true then", "      * Horse", "        It neighs.", "        "],
-    ["a cycle", "    cycle", "      | * Horse", "        It neighs.", "        "],
+    ["a cycle", "    cycle", "      | * Horse", "          It neighs.", "          "],
   ])("adds a story block inside an option of %s after a plain option", (_, opener, option, body, indent) => {
     const source = lines(
       "scene start",

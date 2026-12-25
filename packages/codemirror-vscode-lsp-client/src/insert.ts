@@ -525,7 +525,8 @@ function planStoryBlock(
     ACCEPTED_BY[construct].includes(candidate.kind),
   );
   if (!body) return null;
-  const indent = lines[body.headerLine]!.indent + STEP;
+  const header = lines[body.headerLine]!;
+  const indent = header.indent + (header.content.startsWith("|") ? STEP + STEP : STEP);
   let placement: Placement;
   if (index === body.headerLine) {
     placement = { mode: "after", line: index, indent };

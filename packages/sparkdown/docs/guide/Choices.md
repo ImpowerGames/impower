@@ -48,7 +48,7 @@ choose
   * Stay at the inn
   cycle
     | * Buy a horse
-      It neighs.
+        It neighs.
     | * Buy a mule
   end
   * Leave
