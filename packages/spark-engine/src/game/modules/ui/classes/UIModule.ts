@@ -194,7 +194,7 @@ import { BeatComposer, type EndComposeOptions } from "../compose/BeatComposer";
 import { BeatMotions } from "../compose/BeatMotions";
 import type { MessageWire } from "../compose/ComposePort";
 import type { BeatWait, CompositionKind } from "../compose/Composition";
-import type { ContentKind, Retirement } from "../compose/Presence";
+import type { ContentKind } from "../compose/Presence";
 import { PresenceTimeline } from "../compose/PresenceTimeline";
 import { SettledPictures } from "../compose/SettledPictures";
 import type { PicturePlace, StylePictureChange } from "../media/pictureChanges";
@@ -383,10 +383,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     string,
     Set<{ cancelled: boolean; cancel: () => void }>
   >();
-
-  protected _vacating = new WeakMap<Element, BeatWait>();
-
-  protected _awaitingEntry = new WeakSet<Element>();
 
   protected _keptThroughConnect: string[] = [];
 
@@ -1593,8 +1589,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ],
     namesIn: (element) => this.heldNames(element),
     keepsRoom: (element) => this.streams.keepsRoom(element),
-    keptHidden: (element) => this._showingHidden.has(element) && !this._awaitingEntry.has(element),
-    awaitsEntry: (element) => this._awaitingEntry.has(element),
+    keptHidden: (element) => this._showingHidden.has(element),
     updateElement: (element, state) => this.updateElement(element, state),
     destroyElement: (element, retired) => this.destroyElement(element, retired),
     endRegionsWithin: (element) => this.reconciler.endRegionsWithin(element),
@@ -1690,8 +1685,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     claim([
       ...[...this._mountedLayouts]
-        .filter(([name, entry]) => !this._premounts.has(name) && (settled || !this._awaitingEntry.has(entry.element)))
-        .map(([name]) => name),
+        .map(([name]) => name)
+        .filter((name) => !this._premounts.has(name)),
       ...(this._root ? this.heldNames(this._root, settled) : []),
     ]);
     if (!settled) {
@@ -1745,7 +1740,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (premounted.has(el)) {
         return false;
       }
-      if (this._showingHidden.has(el) && !(settled && this._awaitingEntry.has(el))) {
+      if (this._showingHidden.has(el)) {
         return false;
       }
       if (settled && this.timeline.isLeavingRoot(el)) {
@@ -2096,8 +2091,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.timeline.still;
   }
 
-  beginBeat(time: number, number?: number, wordsAfter?: number): Promise<number | null> | undefined {
-    return this.motions.beginBeat(time, number, wordsAfter);
+  beginBeat(time: number, number?: number, wordsAfter?: number, holdsForClosing?: boolean): Promise<number | null> | undefined {
+    return this.motions.beginBeat(time, number, wordsAfter, holdsForClosing);
   }
 
   closeBeat(): void {
@@ -2110,38 +2105,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   joinBeat(): void {
     this.composer.joinBeat();
-  }
-
-  protected enterAfterVacate(element: Element, frame: Element): void {
-    const beat = this._vacating.get(frame);
-    if (!beat || beat !== this.motions.beat || beat.leavePlayed) {
-      return;
-    }
-    this.updateElement(element, { style: { display: "none" } });
-    this._awaitingEntry.add(element);
-    (beat.staged ??= new WeakSet()).add(element);
-    (beat.entering ??= []).push(element);
-    this.noteHidden(element, true);
-    let entered = false;
-    const enter = () => {
-      if (!entered) {
-        entered = true;
-        this._awaitingEntry.delete(element);
-        this.noteHidden(element, false);
-        if (this.attached(element)) {
-          this.updateElement(element, { style: { display: null } });
-        }
-      }
-    };
-    this.motions.own(beat, {
-      phase: "move",
-      start: () => {
-        enter();
-        return Promise.resolve();
-      },
-      finish: enter,
-      settle: enter,
-    });
   }
 
   settleBeatPictures(): void {
@@ -3068,9 +3031,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const frame = layout.screen
       ? this._mountedScreens.get(layout.screen)
       : undefined;
-    if (frame && !premount) {
-      this.enterAfterVacate(element, frame.element);
-    }
     const arriving = frame && frame !== framed ? frame.element : element;
     const restored = Promise.all([
       ...this.restorePicturesIn(arriving),
@@ -3084,57 +3044,33 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const own = enter.length ? [{ element, animations: enter }] : [];
     const accompanying = instant ? [] : parts;
     const effects = () => [...own, ...accompanying.filter((part) => this.partTargetLive(part.element))];
-    if (styled || (own.length > 0 && !instant)) {
-      this.motions.stage([arriving]);
-    }
     if (styled) {
       this.timeline.arrive([arriving]);
-      if (own.length || accompanying.length) {
-        const beat = this.composer.composingBeat();
-        if (beat) {
-          this.motions.own(beat, {
-            phase: "arrive",
-            start: () => this.timeline.animateElements(effects()),
-            finish: () => {},
-            settle: () => {},
-          });
-        } else {
-          void this.timeline.animateElements(effects());
-        }
-      }
-      await restored;
-      return;
     }
     if ((own.length || accompanying.length) && !instant) {
       const beat = this.composer.composingBeat();
       if (beat) {
-        this.updateElement(element, { style: { visibility: "hidden" } });
         let started = false;
         this.motions.own(beat, {
           phase: "arrive",
+          together: true,
           start: () => {
             started = true;
-            this.updateElement(element, { style: { visibility: null } });
             return this.timeline.animateElements(effects());
           },
           finish: () => {},
           settle: () => {
-            this.updateElement(element, {
-              style: { visibility: null },
-              ...(started ? { attributes: { [PRESENCE_ATTRIBUTE]: null } } : {}),
-            });
+            if (started) {
+              this.updateElement(element, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
+            }
           },
         });
-        await restored;
-        return;
+      } else {
+        const entering = this.timeline.animateElements(effects());
+        if (!styled && !this.composer.composing) {
+          await entering;
+        }
       }
-      const entering = this.timeline.animateElements(effects());
-      if (this.composer.composing) {
-        void entering;
-        await restored;
-        return;
-      }
-      await entering;
     }
     await restored;
   }
@@ -3183,111 +3119,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
-    const traveling = travel ? this.composer.composingBeat() : undefined;
-    const vacates =
-      frame && !leaving
-        ? (traveling ?? (styled || (effects.length && !instant) ? this.composer.composingBeat() : undefined))
-        : undefined;
-    if (vacates) {
-      this._vacating.set(frame!.element, vacates);
-    }
-    if (travel && traveling) {
+    if (travel || styled || (effects.length && !instant && this.composer.composing)) {
       this._mountedLayouts.delete(name);
-      let retiring: Retirement | undefined;
-      let exited: Promise<unknown> | undefined;
-      let closed = false;
-      const closeNow = () => {
-        if (retiring) {
-          this.timeline.retireNow(retiring);
-          return;
-        }
-        if (closed) {
-          return;
-        }
-        closed = true;
-        exited ??= Promise.resolve();
-        this.composer.flush();
-        this.destroyElement(element);
-        this._game.module.assets?.releaseLayout(name);
-        if (frame && !leaving) {
-          this.releaseIdleScreen(entry.screen!);
-        }
-      };
-      const exit = (): Promise<unknown> => {
-        if (exited) {
-          return exited;
-        }
-        if (!styled && effects.length === 0) {
-          if (vacates) {
-            exited = Promise.resolve();
-          } else {
-            closeNow();
-          }
-          return exited!;
-        }
-        const retired = this.timeline.beginRetirement(element, {
-          name,
-          pin: this._game.module.assets?.retireLayout(name),
-          beside: styled && effects.length > 0,
-        });
-        retiring = retired;
-        exited = Promise.all([
-          styled
-            ? this.timeline.present([element], "hide", () => ({ retiring: retired }), null, traveling).then(() => {
-                if (!vacates) {
-                  this.timeline.retire(retired, "presence");
-                }
-              })
-            : undefined,
-          effects.length
-            ? this.timeline.animateElements(effects).then(() => {
-                if (!vacates) {
-                  this.timeline.retire(retired, "beside");
-                }
-              })
-            : undefined,
-        ]);
-        return exited;
-      };
-      this.motions.own(traveling, {
-        phase: "leave",
-        removes: true,
-        start: () => travel.then(exit),
-        finish: closeNow,
-        settle: closeNow,
-      });
-      return;
-    }
-    if (styled) {
-      this._mountedLayouts.delete(name);
-      this.timeline.retireElement(
-        element,
-        name,
-        this._game.module.assets?.retireLayout(name),
-        effects,
-      );
-      return;
-    }
-    if (effects.length && !instant && this.composer.composing) {
-      const retiring = this.timeline.beginRetirement(element, {
-        name,
+      this.timeline.retireLayout(element, {
         pin: this._game.module.assets?.retireLayout(name),
+        styled,
+        effects,
+        after: travel,
       });
-      this._mountedLayouts.delete(name);
-      const beat = this.composer.composingBeat();
-      if (beat) {
-        this.motions.own(beat, {
-          phase: "leave",
-          removes: true,
-          start: () => this.timeline.animateElements(effects),
-          finish: () => this.timeline.retire(retiring),
-          settle: () => this.timeline.retire(retiring),
-        });
-        return;
-      }
-      void this.timeline.animateElements(effects).then(() =>
-        this.timeline.retire(retiring),
-      );
       return;
     }
     if (effects.length && !instant) {
