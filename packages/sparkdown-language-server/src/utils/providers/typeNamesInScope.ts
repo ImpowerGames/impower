@@ -2,6 +2,7 @@ import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-g
 import { findChildByName, nodeNameSet, scopeOf } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode, type Tree } from "@lezer/common";
+import { type CompletionItem, CompletionItemKind } from "vscode-languageserver";
 
 const FLOW_HEADERS: ReadonlySet<string> = nodeNameSet(["Scene", "Branch"]);
 
@@ -22,6 +23,13 @@ export interface TypeNamesInScope {
   builtin: readonly string[];
   aliases: readonly string[];
 }
+
+const BUILTIN_TYPES: readonly string[] = GRAMMAR_DEFINITION.variables.LUAU_PRIMITIVE_TYPES;
+
+export const typeNameItem = (label: string): CompletionItem =>
+  BUILTIN_TYPES.includes(label)
+    ? { label, kind: CompletionItemKind.Keyword, labelDetails: { description: "built-in type" } }
+    : { label, kind: CompletionItemKind.TypeParameter, labelDetails: { description: "type" } };
 
 const declaredTypeName = (node: SyntaxNode): SyntaxNode | undefined => {
   const declaration = TYPE_DECLARATIONS.has(node.name)
@@ -84,5 +92,5 @@ export const typeNamesInScope = (
   }
   while (levels.length > 0) closeLevel();
   for (const { from, to } of typeNamesOfBlocksAround(tree.resolveInner(offset, -1))) aliases.add(read(from, to));
-  return { builtin: GRAMMAR_DEFINITION.variables.LUAU_PRIMITIVE_TYPES, aliases: [...aliases] };
+  return { builtin: BUILTIN_TYPES, aliases: [...aliases] };
 };

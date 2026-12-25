@@ -231,6 +231,19 @@ describe("completion with the type checker's answer (I-596)", () => {
     expect(list.labels.sort()).toEqual(["pos", "size"]);
   });
 
+  test("a type is shown in a function as it is in a define, and integer in neither", async () => {
+    const source = (slot: string) => `type Mood = string\n\n${slot}\n`;
+    const inFunctionSlot = await listAt(source("function main()\n  local a: @1\nend"));
+    const inDefine = await listAt(source("define hero {\n  hp: @1\n}"));
+    expect(inDefine.asked).toBe(false);
+    expect(inDefine.labels).toEqual(expect.arrayContaining(["Mood", "number", "nil"]));
+    for (const { label, kind, labelDetails } of inDefine.items) {
+      expect(inFunctionSlot.item(label)).toMatchObject({ kind, labelDetails });
+    }
+    expect(inFunctionSlot.answer).toMatchObject({ entries: expect.arrayContaining([expect.objectContaining({ name: "integer" })]) });
+    expect([...inFunctionSlot.labels, ...inDefine.labels]).not.toContain("integer");
+  });
+
   test("a define inside a function is not asked for types", async () => {
     const source = (body: string) => `function main()\n  define style.card {\n    ${body}\n  }\nend\n`;
     expect((await listAt(source("co@1"))).asked).toBe(false);

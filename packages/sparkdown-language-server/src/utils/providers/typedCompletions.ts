@@ -6,6 +6,7 @@ import { type SyntaxNode, type Tree } from "@lezer/common";
 import { CompletionItemKind, CompletionItemTag, InsertTextFormat, type CompletionItem, type CompletionList, type Range } from "vscode-languageserver";
 import { holdsCode, NAME_AFTER, NAME_BEFORE, quotedTextAt, stringPartNodeAt } from "./defineValueAt";
 import { isMemberOperator, PLAIN_FIELD } from "./getMemberCompletions";
+import { typeNameItem } from "./typeNamesInScope";
 
 type Operator = "." | ":";
 
@@ -46,6 +47,7 @@ const SNIPPET_SPECIAL = /[\\$}]/g;
 const TYPE_FUNCTION_NODE = "LuauFunctionTypeDeclaration";
 const TYPE_WITHOUT_VALUES = /\b(?:buffer|vector|integer)\b/;
 const FEWEST_LIBRARY_MEMBERS = 10;
+const UNSUPPORTED_TYPE = "integer";
 
 const isCheckedLuau = (node: SyntaxNode): boolean => {
   const path = storyLevelPath(node);
@@ -158,7 +160,7 @@ const itemFor = (label: string, entry: TypedCompletion, site: TypedCompletionSit
   }
   switch (kind) {
     case "type":
-      return { label, labelDetails: { description: "type" }, kind: CompletionItemKind.TypeParameter, textEdit: { range, newText: label } };
+      return label === UNSUPPORTED_TYPE ? undefined : { ...typeNameItem(label), textEdit: { range, newText: label } };
     case "property":
       if (!PLAIN_FIELD.test(label) || RESERVED.has(label) || (operator?.text === ":" && isUncallable(entry))) return undefined;
       return { label, kind: memberKind(entry), textEdit: { range, newText: label } };

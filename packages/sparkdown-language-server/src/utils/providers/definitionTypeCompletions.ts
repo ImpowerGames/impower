@@ -2,9 +2,9 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/document
 import { ANNOTATION, nodeNameSet, untypedDefinitionKind, withBlankSpan } from "@impower/sparkdown/src/compiler/syntax";
 import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { type CompletionItem, CompletionItemKind } from "vscode-languageserver";
+import { type CompletionItem } from "vscode-languageserver";
 import { stringPartAt } from "./defineValueAt";
-import { typeNamesInScope } from "./typeNamesInScope";
+import { typeNameItem, typeNamesInScope } from "./typeNamesInScope";
 
 const ANNOTATED = /^\s*(?:(?:[A-Za-z]+\s+)*(?:[\p{L}_][\p{L}\p{N}_-]*|\[[^\]]*\]|\([^()]*\))|[.]{3})\s*$/u;
 
@@ -87,13 +87,5 @@ export const definitionTypeCompletions = (
   if (isInValueFromEarlierLine(tree.resolveInner(offset, -1), lineFrom)) return undefined;
   if (typing.namesKey || !TYPE_STARTS.test(typing.type) || untypedDefinitionKind(define, read)) return [];
   const { builtin, aliases } = typeNamesInScope(tree, offset, read);
-  const item = (label: string, description: string, kind: CompletionItemKind): CompletionItem => ({
-    label,
-    kind,
-    labelDetails: { description },
-  });
-  return [
-    ...aliases.map((name) => item(name, "type", CompletionItemKind.TypeParameter)),
-    ...builtin.map((name) => item(name, "built-in type", CompletionItemKind.Keyword)),
-  ];
+  return [...aliases, ...builtin].map(typeNameItem);
 };
