@@ -1,0 +1,20 @@
+scene start
+  if a ] then
+    In the if.
+  elseif b } then
+    In the elseif.
+  end
+  while a ) do
+    In the loop.
+  end
+  for i = 1, 2 ] do
+    In the loop.
+  end
+  repeat
+    In the repeat.
+  until a ]
+  repeat
+    In the repeat.
+  until ]
+  After.
+end

@@ -589,11 +589,14 @@ describe("the story statement rules", () => {
       "LuauSparkdownExplicitIfCondition",
       "LuauSparkdownExplicitLoopCondition",
       "LuauSparkdownExplicitUntilCondition",
+      "LuauSparkdownIfCondition",
+      "LuauSparkdownLoopCondition",
+      "LuauSparkdownUntilCondition",
     ];
-    expect(repository["LuauSparkdownIfBlock"]!.patterns).toContainEqual({ include: "#LuauSparkdownExplicitIfCondition" });
-    expect(repository["LuauSparkdownForLoop"]!.patterns).toContainEqual({ include: "#LuauSparkdownExplicitLoopCondition" });
-    expect(repository["LuauSparkdownWhileLoop"]!.patterns).toContainEqual({ include: "#LuauSparkdownExplicitLoopCondition" });
-    expect(repository["LuauSparkdownControlBlock"]!.patterns).toContainEqual({ include: "#LuauSparkdownExplicitUntilCondition" });
+    expect(repository["LuauSparkdownIfBlock"]!.patterns).toContainEqual({ include: "#LuauSparkdownIfCondition" });
+    expect(repository["LuauSparkdownForLoop"]!.patterns).toContainEqual({ include: "#LuauSparkdownLoopCondition" });
+    expect(repository["LuauSparkdownWhileLoop"]!.patterns).toContainEqual({ include: "#LuauSparkdownLoopCondition" });
+    expect(repository["LuauSparkdownControlBlock"]!.patterns).toContainEqual({ include: "#LuauSparkdownUntilCondition" });
     for (const name of queue) reached.set(name, name);
     while (queue.length) {
       const name = queue.shift()!;
