@@ -14,8 +14,8 @@ import {
   type SearchLevel,
 } from "./routeCandidates";
 import {
-  dueGateAt,
-  forcedForMenu,
+  dueGatesAt,
+  gatesPassedBy,
   pinnedAtMenu,
   pinnedOfferCounts,
   pinnedOfferKey,
@@ -202,24 +202,16 @@ const recordPassedAddress = (
   return previous !== undefined && previous === target;
 };
 
-const passMenu = (
-  ctx: NodeRunContext,
-  offered: readonly string[],
-  offeredByItself: boolean,
-): void => {
-  const missed = offeredByItself
-    ? []
-    : ctx.gatedPins.filter((key) => !offered.includes(key));
-  for (const key of missed) {
-    ctx.meetPin(key, ctx.left);
-  }
+const passMenu = (ctx: NodeRunContext, offered: readonly string[]): number => {
+  const unoffered = ctx.gatedPins.filter((key) => !offered.includes(key));
+  const missed = gatesPassedBy(ctx.gatedPins, offered);
+  const passed = ctx.passedPins.filter(
+    (key) => !offered.includes(key) && !missed.includes(key),
+  );
+  missed.forEach((key, i) => ctx.meetPin(key, ctx.left + passed.length + i));
   ctx.gatedPins = [];
-  ctx.passedPins = [
-    ...ctx.passedPins.filter(
-      (key) => !offered.includes(key) && !missed.includes(key),
-    ),
-    ...missed,
-  ];
+  ctx.passedPins = [...passed, ...missed];
+  return unoffered.length - missed.length;
 };
 
 const handleChoicesStop = (
@@ -263,26 +255,22 @@ const handleChoicesStop = (
       ? pinnedOfferCounts(flattenTrail(ctx.node.choices), ctx.pinned)
       : null;
   const pinnedHere = counts ? pinnedAtMenu(ctx.pinned, sources, counts) : [];
-  passMenu(
+  const behind = passMenu(
     ctx,
     pinnedHere.map((i) =>
       pinnedOfferKey(sources[i]!, (counts!.get(sources[i]!) ?? 0) + 1),
     ),
-    pinnedHere.length > 0 &&
-      !forcedForMenu(
-        ctx.pinned,
-        [...flattenTrail(ctx.node.decisions), ...ctx.runDecisions],
-        pinnedHere.map((i) => sources[i]!),
-      ),
   );
   if (pinnedHere.length > 0) {
     const taken = pinnedHere[0]!;
     const source = sources[taken]!;
     const meeting = pinnedOfferKey(source, (counts!.get(source) ?? 0) + 1);
-    ctx.meetPin(meeting, ctx.left);
+    ctx.meetPin(meeting, ctx.left + ctx.passedPins.length);
     const met = [...ctx.metPins, meeting];
     for (let i = 0; i < sources.length; i += 1) {
-      ctx.branches.push(forkChoice(i, i === taken ? ctx.left : ctx.left + 1, met));
+      const pin = pinnedHere.indexOf(i);
+      const givenUp = pin >= 0 ? pin : pinnedHere.length + behind;
+      ctx.branches.push(forkChoice(i, ctx.left + givenUp, met));
     }
     states.settle(forkState);
     return false;
@@ -324,14 +312,14 @@ const handleDecisionStop = (
     return "terminal";
   }
 
-  const gate = dueGateAt(ctx.pinned, site, stop.raised, () =>
+  const gates = dueGatesAt(ctx.pinned, site, stop.raised, () =>
     flattenTrail(ctx.node.choices),
   );
-  const gateKey = gate && pinnedOfferKey(gate.source, gate.offer);
-  const gated =
-    gateKey && !ctx.gatedPins.includes(gateKey)
-      ? [...ctx.gatedPins, gateKey]
-      : ctx.gatedPins;
+  const [gate] = gates;
+  const gated = [
+    ...ctx.gatedPins,
+    ...gates.map(({ key }) => key).filter((key) => !ctx.gatedPins.includes(key)),
+  ];
   const at = markOf(ctx);
 
   if (natural !== null) {
@@ -341,10 +329,10 @@ const handleDecisionStop = (
       value: !natural,
       departs: true,
     };
-    const dodges = gate !== null && gate.verdict === natural;
+    const dodges = gate !== undefined && gate.verdict === natural;
     const otherLeft = dodges ? ctx.left + 1 : ctx.left;
     const otherGated = dodges
-      ? ctx.gatedPins.filter((key) => key !== gateKey)
+      ? gated.filter((key) => key !== gate.key)
       : gated;
     const passed = ctx.passedPins;
     states.hold(fork.state);

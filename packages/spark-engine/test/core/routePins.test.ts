@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { alternatorAt } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { faithfulBudget } from "@impower/sparkdown/src/route";
@@ -562,6 +562,12 @@ const HOLDERS: [form: string, block: string[], forced: Entry[]][] = [
   ],
 ];
 
+const LOOPS: [form: string, block: string[]][] = [
+  ["while", ["while count > 1 do", "  * [Horse.]", "  & count -= 1", "end"]],
+  ["numeric for", ["for i = 2, count do", "  * [Horse.]", "end"]],
+  ["for over a table", ["for _, item in ipairs(items) do", "  * [Horse.]", "end"]],
+];
+
 const GOATS = [1, 2, 3].map((n) => `| * [Goat ${n}.]`);
 
 const indent = (block: readonly string[], by: string) => block.map((line) => by + line);
@@ -586,7 +592,12 @@ const MENUS = [
   "store yes = true",
   'store who = "a"',
   "store count = 1",
+  "store items = {}",
   "",
+  ...LOOPS.flatMap(([, block], i) => [
+    ...menuScene(`loop_before_${i}`, block, []),
+    ...menuScene(`loop_after_${i}`, [], block),
+  ]),
   ...HOLDERS.flatMap(([, block], i) => [
     ...menuScene(`before_${i}`, block, []),
     ...menuScene(`after_${i}`, [], block),
@@ -621,7 +632,22 @@ const entriesOf = (route: PreviewRoute): Entry[] =>
     return forced === undefined ? [d.kind, line] : [d.kind, line, forced as boolean | number];
   });
 
-describe("a pin on an option in a block of its menu", () => {
+const PLANNERS = [
+  ["the faithful planner", faithfulBudget.nodes],
+  ["the fallback planner", 0],
+] as const;
+
+describe.each(PLANNERS)("%s, given a pin on an option in each kind of block", (_, planned) => {
+  const nodes = faithfulBudget.nodes;
+
+  beforeEach(() => {
+    faithfulBudget.nodes = planned;
+  });
+
+  afterEach(() => {
+    faithfulBudget.nodes = nodes;
+  });
+
   test.each(
     HOLDERS.flatMap(([form, block, forced], i) =>
       ["before", "after"].map(
@@ -646,6 +672,20 @@ describe("a pin on an option in a block of its menu", () => {
     );
   }, 120_000);
 
+  test.each(
+    LOOPS.flatMap(([form], i) =>
+      ["before", "after"].map((place) => [form, place, `loop_${place}_${i}`] as const),
+    ),
+  )("in a %s loop, %s a plain option, is followed by forcing one pass", (_, _place, scene) => {
+    const route = pinnedInMenus(scene, "Horse");
+    expect(route.decisions.map((d) => [d.kind, d.notFollowed])).toEqual([
+      ["forced", undefined],
+      ["pinned", undefined],
+    ]);
+  }, 120_000);
+});
+
+describe("a pin on an option in a block of its menu", () => {
   test.each([
     ["an `if` in front of the option", ["+ if (i == 2) [Horse.]", "  & horses += 1"]],
     ["an `if` around the option", ["if i == 2 then", "  + [Horse.]", "    & horses += 1", "end"]],
@@ -785,6 +825,36 @@ describe("a pin on an option in a block of its menu", () => {
     ]);
   }, 120_000);
 
+  const TWO_IFS = ["if no then", "  * [Goat.]", "end", "if no then", "  * [Mule.]", "end"];
+  const TWO_CONDITIONS = ["* if no [Goat.]", "* if no [Mule.]"];
+
+  test.each([
+    ["an `if` that skips it", TWO_IFS, ["if skip then", "  -> goal", "end"], []],
+    ["an option that skips it", TWO_IFS, ["choose", "  * [Go on.]", "  * [Skip.]", "    -> goal", "end"], ["Go on."]],
+    ["an `if` that skips it", TWO_CONDITIONS, ["if skip then", "  -> goal", "end"], []],
+    ["an option that skips it", TWO_CONDITIONS, ["choose", "  * [Go on.]", "  * [Skip.]", "    -> goal", "end"], ["Go on."]],
+  ])("does not make the route avoid a menu with two pins through %s", (_, pair, way, first) => {
+    const lines = [
+      "store no = false",
+      "store skip = false",
+      "scene start",
+      ...indent(way, "  "),
+      "  choose",
+      "    + [Stay.]",
+      ...indent(pair, "    "),
+      "  end",
+      "  label goal",
+      "  After.",
+      "end",
+      "",
+    ];
+    const lineOf = (text: string) => lines.findIndex((line) => line.includes(text)) + 1;
+    const { route } = preview(lines, lineOf("After."), [pin(lineOf("[Goat.]")), pin(lineOf("[Mule.]"))]);
+    const taken = route.decisions.filter((d) => d.kind !== "forced");
+    expect(taken.map((d) => d.text.trim())).toEqual([...first, "Goat."]);
+    expect(route.decisions.filter((d) => d.kind === "forced")).toHaveLength(1);
+  }, 120_000);
+
   test("does not force an `if` around the whole menu", () => {
     const lines = [
       "store no = false",
@@ -802,10 +872,7 @@ describe("a pin on an option in a block of its menu", () => {
   }, 120_000);
 });
 
-describe.each([
-  ["the faithful planner", faithfulBudget.nodes],
-  ["the fallback planner", 0],
-])("%s, given several pins", (_, planned) => {
+describe.each(PLANNERS)("%s, given several pins", (_, planned) => {
   const nodes = faithfulBudget.nodes;
 
   afterEach(() => {
@@ -923,16 +990,35 @@ describe.each([
   }, 120_000);
 
   test.each([
-    ["before", (gated: string[], plain: string) => [...gated, plain]],
-    ["after", (gated: string[], plain: string) => [plain, ...gated]],
-  ])("does not force an `if` around a pin %s one that the menu offers by itself", (_place, menu) => {
-    const lines = clash(
-      menu(HORSE, "* [Goat.]"),
-      menu(["if no then", "  * [Cart.]", "end"], "* [Mule.]"),
+    ["the `if` one", [...HORSE, "* [Goat.]"], HORSE_ROUTE],
+    ["the plain one", ["* [Goat.]", ...HORSE], [["pinned", "Goat.", true]]],
+  ])("with two pins on one menu, follows the one listed first: %s", (_first, menu, [...expected]) => {
+    const route = routeTo(clash(menu, ["+ [On.]"]), "After.", ["[Horse.]", "[Goat.]"]);
+    expect(route.slice(0, -1).map(([kind, text]) => [kind, text])).toEqual(
+      expected.map(([kind, text]) => [kind, text]),
     );
-    expect(routeTo(lines, "After.", ["[Horse.]", "[Goat.]", "[Cart.]", "[Mule.]"])).toEqual([
+  }, 120_000);
+
+  test("follows a pin whose option leads through more menus than the others", () => {
+    const horse = ["if no then", "  * [Horse.]", ...indent(steps, "    "), "end"];
+    expect(routeTo(clash(horse, []), "After.", ["[Horse.]"]).slice(0, 3)).toEqual([
+      ...HORSE_ROUTE,
+      ["auto", "Step 1.", false],
+    ]);
+  }, 120_000);
+
+  test.each([
+    ["two `if`s", ["if no then", "  * [Horse.]", "    done", "end", "if no then", "  * [Goat.]", "end"], "no"],
+    [
+      "an `elseif` and its `else`",
+      ["if yes then", "  * [Cart.]", "elseif no then", "  * [Horse.]", "    done", "else", "  * [Goat.]", "end"],
+      "yes",
+    ],
+  ])("follows the second pin of a menu where the line cannot be reached through the first, in %s", (_form, menu, forced) => {
+    const lines = ["store yes = true", ...clash(menu, ["+ [On.]"])];
+    expect(routeTo(lines, "After.", ["[Horse.]", "[Goat.]"]).slice(0, 2)).toEqual([
+      ["forced", forced, false],
       ["pinned", "Goat.", true],
-      ["pinned", "Mule.", true],
     ]);
   }, 120_000);
 });

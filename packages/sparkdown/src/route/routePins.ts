@@ -2,7 +2,7 @@ import {
   chunkOfAddress,
   type ProgramAddress,
 } from "../compiler/types/programAddress";
-import type { RouteChoice, RouteOverride } from "./routeTypes";
+import type { RouteChoice } from "./routeTypes";
 
 export interface RoutePin {
   uri: string;
@@ -118,57 +118,52 @@ export const pinnedOfferKey = (source: string, offer: number): string =>
 const pickedBefore = (menus: readonly RouteChoice[], source: string): boolean =>
   menus.some((menu) => menu.sources?.[menu.selected] === source);
 
-export const dueGateAt = (
+export interface DueGate {
+  readonly key: string;
+  readonly source: string;
+  readonly verdict: boolean;
+}
+
+export const dueGatesAt = (
   pinned: PinnedOptions,
   site: ProgramAddress,
   raised: readonly ProgramAddress[],
   menusBefore: () => readonly RouteChoice[],
-): { source: string; offer: number; verdict: boolean } | null => {
+): readonly DueGate[] => {
   const gates = pinned.gates.get(site);
   if (!gates) {
-    return null;
+    return [];
   }
   const menus = menusBefore();
   const counts = pinnedOfferCounts(menus, pinned);
   const isDue = (source: string) =>
     pinsNextOffer(pinned, source, counts.get(source) ?? 0);
   if (raised.some((option) => isDue(String(option)))) {
-    return null;
+    return [];
   }
-  const due = gates.find(
-    ({ source }) =>
-      isDue(source) && !(pinned.once.has(source) && pickedBefore(menus, source)),
-  );
-  return due
-    ? {
-        source: due.source,
-        offer: (counts.get(due.source) ?? 0) + 1,
-        verdict: due.verdict,
-      }
-    : null;
+  return gates
+    .filter(
+      ({ source }) =>
+        isDue(source) && !(pinned.once.has(source) && pickedBefore(menus, source)),
+    )
+    .map(({ source, verdict }) => ({
+      key: pinnedOfferKey(source, (counts.get(source) ?? 0) + 1),
+      source,
+      verdict,
+    }));
 };
 
-export const forcedForMenu = (
-  pinned: PinnedOptions,
-  decisions: readonly RouteOverride[],
-  sources: readonly string[],
-): boolean => {
-  for (let i = decisions.length - 1; i >= 0; i -= 1) {
-    const decision = decisions[i]!;
-    if (decision.kind === "choice") {
-      return false;
-    }
-    if (
-      decision.departs &&
-      pinned.gates
-        .get(decision.site)
-        ?.some(({ source, verdict }) => verdict === decision.value && sources.includes(source))
-    ) {
-      return true;
-    }
-  }
-  return false;
-};
+export const isListedAfter = (option: string, other: string): boolean =>
+  chunkOfAddress(parseInt(option)) === chunkOfAddress(parseInt(other)) &&
+  parseInt(option) > parseInt(other);
+
+export const gatesPassedBy = (
+  gated: readonly string[],
+  offered: readonly string[],
+): string[] =>
+  gated.filter(
+    (key) => !offered.includes(key) && !(offered[0] && isListedAfter(key, offered[0])),
+  );
 
 export const pinnedAtMenu = (
   pinned: PinnedOptions,
