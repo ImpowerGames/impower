@@ -1,4 +1,4 @@
-import { endsOptionBody } from "@impower/sparkdown/src/compiler/syntax";
+import { optionBodyEnd } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { ALTERNATOR_CANDIDATES, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
@@ -153,18 +153,23 @@ const CHOICE_SCOPE_TERMINATORS = nodeNameSet([
 
 function countChoiceBodies(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  bodyEnds: Map<number, number>,
 ): number {
+  const bodyEndOf = (choice: SyntaxNode): number => {
+    const end = bodyEnds.get(choice.from) ?? optionBodyEnd(choice);
+    bodyEnds.set(choice.from, end);
+    return end;
+  };
   let count = 0;
   for (const node of stack) {
     if (!node || !node.node) continue;
     if (CHOICE_SCOPE_TERMINATORS.has(node.name)) break;
-    if (endsOptionBody(node.node)) continue;
 
     let sibling = node.node.prevSibling;
     while (sibling) {
       if (CHOICE_SCOPE_TERMINATORS.has(sibling.name)) break;
-      if (endsOptionBody(sibling)) {
-        if (sibling.name === "Choice") count += 1;
+      if (sibling.name === "Choice") {
+        if (node.from < bodyEndOf(sibling)) count += 1;
         break;
       }
       sibling = sibling.prevSibling;
@@ -617,6 +622,7 @@ export const getFormatting = (
     });
   };
 
+  const choiceBodyEnds = new Map<number, number>();
   const listSource: ListSource = { text: document.getText(), lists: new Map(), blocks: new Map() };
 
   const processIndent = (from: number, to: number) => {
@@ -766,7 +772,7 @@ export const getFormatting = (
 
       newIndentLevel += sceneActive ? 1 : 0;
       newIndentLevel += branchActive ? 1 : 0;
-      newIndentLevel += countChoiceBodies(stack);
+      newIndentLevel += countChoiceBodies(stack, choiceBodyEnds);
 
       const frontMatterNode = stack.find(
         (n) => n && n.name === "FrontMatter",
