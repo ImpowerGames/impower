@@ -79,7 +79,8 @@ describe("completion offers the words of a font and an ease", () => {
     });
 
   const accepted = (line: string, label: string) => {
-    const edit = completing("font", line).items.find((item) => item.label === label)?.textEdit as TextEdit;
+    const edit = completing("font", line).items.find((item) => item.label === label)?.textEdit as TextEdit | undefined;
+    if (!edit) return undefined;
     const written = `  ${line.replace("@1", "")}`;
     return written.slice(0, edit.range.start.character) + edit.newText + written.slice(edit.range.end.character);
   };
