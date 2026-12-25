@@ -79,10 +79,9 @@ describe("the time of a type check on the side that asks for it (I-4170)", () =>
     const { inputs, read, encoded, waited, opened } = timed(stats);
     expect(codes).toEqual(["TypeMismatch"]);
     expect(encoding.steps).toBe(stats.sentUnits);
-    expect({ encoded, waited, opened }).toEqual({ encoded: stats.sentUnits, waited: 0, opened: 0 });
-    expect(inputs).toBeGreaterThan(0);
+    expect({ encoded, waited, opened, inputs }).toEqual({ encoded: stats.sentUnits, waited: 0, opened: 0, inputs: 0 });
     expect(read).toBeGreaterThan(0);
-    expect(inputs + read).toBe(reads);
+    expect(read).toBe(reads);
   }, LIMIT);
 
   it("reports no encoding for a check that sends no unit, and the same warnings", async () => {
