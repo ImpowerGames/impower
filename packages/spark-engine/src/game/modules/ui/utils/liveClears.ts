@@ -331,7 +331,7 @@ export class LiveClears {
         place.owner === key &&
         place.template !== undefined &&
         templateSignature(place.template) === signature &&
-        covers(place.name, target),
+        covers(place.fullName, target),
     );
   }
 

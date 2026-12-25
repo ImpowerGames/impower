@@ -369,7 +369,7 @@ export class StyleImageController<B extends LineBeat> {
   }
 
   styleImageReach(target: string): Element[] {
-    return this._tree.textElements(target).filter((element) => this.holdsStyleImage(element));
+    return this._tree.textElements(target, "all").filter((element) => this.holdsStyleImage(element));
   }
 
   holdStyleImages(target: string): void {

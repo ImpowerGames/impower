@@ -1,4 +1,4 @@
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
+import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
@@ -106,6 +106,7 @@ export const getClearPropHover = (
   document: SparkdownDocument,
   tree: Tree,
   position: Position,
+  program?: SparkProgram,
 ): Hover | null => {
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const name = stack.find((node) => node.name === "StyleAttributeName");
@@ -116,7 +117,7 @@ export const getClearPropHover = (
   if (!stack.some((node) => STREAM_BODIES.has(node.name))) {
     return null;
   }
-  const onStream = addPropPlace(stack, (from, to) => document.read(from, to)) === "stream";
+  const onStream = addPropPlace(stack, (from, to) => document.read(from, to), program) === "stream";
   return {
     contents: { kind: MarkupKind.Markdown, value: onStream ? STREAM_PROP_DOCS.clear : CLEAR_PROP_DOCUMENTATION },
     range: document.range(attribute.from, name.to),
