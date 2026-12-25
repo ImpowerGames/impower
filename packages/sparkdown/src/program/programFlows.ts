@@ -759,12 +759,9 @@ const addBodies = (
   values: readonly ParsedObject[],
   record: StatementRecord,
 ) => {
-  if (!values.some(holdsDivertTarget)) {
-    return;
-  }
   const last = source.bodies?.at(-1);
   const above = last ? last.firstLine + last.span : record.line;
-  const bodies = functionBodiesOf(values, record, above);
+  const bodies = values.some(holdsDivertTarget) ? functionBodiesOf(values, record, above) : [];
   if (bodies.length > 0) {
     (source as { bodies?: BodySource[] }).bodies = [...(source.bodies ?? []), ...bodies];
     source.lineEnd = record.lineEnd;
