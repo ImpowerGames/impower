@@ -1,4 +1,4 @@
-import { AstExprGlobal, visitAst, type AstNode } from "../luau/Ast";
+import { AstExprGlobal, AstExprSparkdownNew, visitAst, type AstNode } from "../luau/Ast";
 import type { LuauUnit } from "./LuauDocumentChecker";
 
 export interface DefinitionShapes {
@@ -12,12 +12,14 @@ export function globalsIn(root: AstNode): readonly AstExprGlobal[] {
   let found = globalsRead.get(root);
   if (!found) {
     const globals: AstExprGlobal[] = [];
-    visitAst(root, {
-      visit(node) {
+    const visitor = {
+      visit(node: AstNode) {
         if (node instanceof AstExprGlobal) globals.push(node);
+        if (node instanceof AstExprSparkdownNew && node.definition) visitAst(node.definition, visitor);
         return true;
       },
-    });
+    };
+    visitAst(root, visitor);
     globalsRead.set(root, (found = globals));
   }
   return found;

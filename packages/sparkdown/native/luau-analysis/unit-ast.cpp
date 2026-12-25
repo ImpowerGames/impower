@@ -14,6 +14,7 @@ using namespace Luau;
 const char* const kAnyValueName = "\x01" "any";
 const char* const kStringValueName = "\x01" "string";
 const char* const kStoryTextValueName = "\x01" "StoryText";
+const char* const kMakeName = "\x01" "make";
 
 namespace {
 
@@ -82,6 +83,7 @@ enum class Tag : std::uint32_t {
     AnyValue,
     StringValue,
     StoryTextValue,
+    NewValue,
     Count,
 };
 
@@ -96,7 +98,7 @@ public:
         source->type = SourceCode::Module;
     }
 
-    std::shared_ptr<SourceModule> run() {
+    UnitAst run() {
         if (number() != kFormat) fail("Unsupported unit AST format");
         std::uint32_t count = number();
         strings.reserve(count);
@@ -106,7 +108,7 @@ public:
         }
         source->root = node<AstStatBlock>();
         if (!source->root || at != end) fail("Incomplete unit AST");
-        return source;
+        return {source, std::move(newValues)};
     }
 
 private:
@@ -115,6 +117,7 @@ private:
     std::shared_ptr<SourceModule> source;
     std::vector<std::string_view> strings;
     std::vector<AstLocal*> locals;
+    std::vector<NewValue> newValues;
 
     [[noreturn]] static void fail(const char* message) { throw std::runtime_error(message); }
 
@@ -264,12 +267,21 @@ private:
         value->accessLocation = optionalLocation();
         return value;
     }
-    AstNode* sparkdownValue(const Location& where, const char* callee) {
+    AstExprGroup* sparkdownValue(const Location& where, const char* callee) {
         Allocator& a = *source->allocator;
         auto operands = nodes<AstExpr>();
         AstExpr* function = a.alloc<AstExprGlobal>(Location{where.begin, where.begin}, source->names->getOrAdd(callee));
         AstExpr* call = a.alloc<AstExprCall>(where, function, operands, false, AstArray<AstTypeOrPack>{}, where);
         return a.alloc<AstExprGroup>(where, call);
+    }
+    AstExprGroup* newValue(const Location& where) {
+        Allocator& a = *source->allocator;
+        AstExprGroup* value = sparkdownValue(where, kAnyValueName);
+        AstExpr* any = value->expr;
+        AstExpr* make = a.alloc<AstExprIndexName>(where, required<AstExpr>(), source->names->getOrAdd(kMakeName), where, where.begin, '.');
+        AstExpr* made = a.alloc<AstExprCall>(where, make, any->as<AstExprCall>()->args, false, AstArray<AstTypeOrPack>{}, where);
+        newValues.push_back({value, any, made});
+        return value;
     }
 
     AstNode* read() {
@@ -582,6 +594,8 @@ private:
             return sparkdownValue(where, kStringValueName);
         case Tag::StoryTextValue:
             return sparkdownValue(where, kStoryTextValueName);
+        case Tag::NewValue:
+            return newValue(where);
         case Tag::Absent:
         case Tag::Count:
             break;
@@ -592,7 +606,16 @@ private:
 
 }
 
-std::shared_ptr<SourceModule> decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName) {
+ReadAsMade::ReadAsMade(const std::vector<NewValue>& values)
+    : values(values) {
+    for (const NewValue& value : values) value.value->expr = value.made;
+}
+
+ReadAsMade::~ReadAsMade() {
+    for (const NewValue& value : values) value.value->expr = value.any;
+}
+
+UnitAst decodeUnitAst(const std::uint8_t* data, std::size_t size, const std::string& moduleName) {
     return Decoder(data, size, moduleName).run();
 }
 

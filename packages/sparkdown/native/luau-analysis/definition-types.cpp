@@ -1,6 +1,8 @@
 #include "definition-types.h"
+#include "unit-ast.h"
 #include "Luau/Ast.h"
 #include "Luau/Error.h"
+#include "Luau/TypePack.h"
 #include <iterator>
 #include <sstream>
 #include <stdexcept>
@@ -13,6 +15,7 @@ using namespace Luau;
 namespace {
 
 constexpr const char* kItem = "0";
+constexpr const char* kDefaults = "$default";
 
 struct ShapeReader {
     std::istringstream lines;
@@ -32,7 +35,7 @@ struct ShapeReader {
         TypeId any = builtins.anyType;
         TableType table;
         table.state = TableState::Sealed;
-        std::optional<TypeId> item;
+        std::optional<TypeId> item, made;
         bool keyed = false, open = false, ended = false;
         for (std::string line; !ended && std::getline(lines, line);) {
             if (line.empty()) throw std::runtime_error("Empty definition shape line");
@@ -42,6 +45,7 @@ struct ShapeReader {
             case 'N': table.props[key] = Property::rw(inner(key), any); break;
             case 'K': keyed = true; [[fallthrough]];
             case 'I': item = inner(kItem); break;
+            case 'D': made = inner(kDefaults); break;
             case 'O': open = true; break;
             case 'E': ended = true; break;
             default: throw std::runtime_error("Unknown definition shape line");
@@ -52,6 +56,11 @@ struct ShapeReader {
         else if (item) table.indexer = TableIndexer{keyed ? any : builtins.numberType, *item};
         else if (open) table.indexer = TableIndexer{builtins.stringType, any};
         TypeId type = arena.addType(std::move(table));
+        if (at.path.size() == 1) made = type;
+        if (made) {
+            TypeId make = arena.addType(FunctionType{builtins.anyTypePack, arena.addTypePack({*made})});
+            getMutable<TableType>(type)->props[kMakeName] = Property::readonly(make);
+        }
         persist(type);
         if (!at.path.empty()) levels.emplace(type, at);
         return type;
@@ -71,6 +80,7 @@ struct IndexedKeys : AstVisitor {
         if (target->is<AstExprIndexName>() || target->is<AstExprIndexExpr>()) sites[placeOf(target->location)].written = true;
     }
     bool visit(AstExprIndexName* node) override {
+        if (node->index == kMakeName) return true;
         sites[placeOf(node->location)].key = node->indexLocation;
         return true;
     }

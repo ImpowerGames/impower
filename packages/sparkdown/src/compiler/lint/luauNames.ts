@@ -1,5 +1,5 @@
 import {
-  AstExpr, AstExprCall, AstExprError, AstExprFunction, AstExprGlobal, AstExprGroup, AstExprIndexExpr, AstExprIndexName, AstExprLocal, AstExprSparkdownCallShorthand,
+  AstExpr, AstExprCall, AstExprError, AstExprFunction, AstExprGlobal, AstExprGroup, AstExprIndexExpr, AstExprIndexName, AstExprLocal, AstExprSparkdownCallShorthand, AstExprSparkdownNew,
   AstStatBlock, getFunctionNameAsString,
   AstStatAssign, AstStatCompoundAssign, AstStatFor, AstStatForIn,
   AstStatFunction, AstStatIf, AstStatLocal, AstStatLocalFunction, AstStatRepeat, AstStatSparkdownStore, AstStatWhile,
@@ -329,6 +329,8 @@ function visitStatementOrExpr(state: RootWalkState, visitor: { visit(node: AstNo
     return false;
   } else if (node instanceof AstExprLocal || node instanceof AstExprGlobal) {
     recordReference(state, node, "read");
+  } else if (node instanceof AstExprSparkdownNew && node.definition) {
+    visitAst(node.definition, visitor);
   }
   return true;
 }

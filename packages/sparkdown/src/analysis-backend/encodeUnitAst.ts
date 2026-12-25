@@ -1,5 +1,6 @@
 import {
   AstExpr,
+  AstExprSparkdownNew,
   AstStat,
   type AstArgumentName,
   type AstAttr,
@@ -129,6 +130,7 @@ export const UNIT_AST_TAGS = [
   "AnyValue",
   "StringValue",
   "StoryTextValue",
+  "NewValue",
 ] as const;
 
 type Tag = (typeof UNIT_AST_TAGS)[number];
@@ -292,6 +294,13 @@ class UnitAstEncoder {
   private node(node: AstNode | undefined): void {
     if (!node) {
       this.body.number(0);
+      return;
+    }
+    if (node instanceof AstExprSparkdownNew && node.definition) {
+      this.body.number(TAG_NUMBERS.get("NewValue")!);
+      this.location(node.location);
+      this.nodes(node.args);
+      this.node(node.definition);
       return;
     }
     const value = node instanceof AstExpr ? sparkdownValue(node) : undefined;

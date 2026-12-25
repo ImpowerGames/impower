@@ -1,5 +1,4 @@
 #include "units.h"
-#include "unit-ast.h"
 #include "Luau/TimeTrace.h"
 #include <algorithm>
 #include <iterator>
@@ -126,12 +125,14 @@ bool namesUnfinishedType(const std::string& text) {
     return false;
 }
 
-void Units::setSource(const std::string& name, std::shared_ptr<SourceModule> source) {
+void Units::setSource(const std::string& name, UnitAst ast) {
     Unit& unit = units[name];
-    unit.source = std::move(source);
+    unit.source = std::move(ast.source);
+    unit.newValues = std::move(ast.newValues);
     unit.mentions.clear();
     unit.declaresTypeFunctions = false;
     Mentions mentions(unit);
+    ReadAsMade readAsMade(unit.newValues);
     unit.source->root->visit(&mentions);
     unit.reads.reset();
     unit.stale = true;
@@ -252,8 +253,10 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     });
     unit.undeclared.clear();
     if (unit.mode != Mode::NoCheck)
-        if (ScopePtr scope = definitions.scopeFor(unit.mentions, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes))
-            unit.undeclared = definitions.undeclaredIn(*check(reads.inOwnAssignment, {}, Mode::Strict, scope), *unit.source);
+        if (ScopePtr scope = definitions.scopeFor(unit.mentions, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes)) {
+            ReadAsMade readAsMade(unit.newValues);
+            unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, scope), *unit.source);
+        }
     unit.module = std::move(module);
     unit.environment = std::move(environment);
     unit.stale = false;
