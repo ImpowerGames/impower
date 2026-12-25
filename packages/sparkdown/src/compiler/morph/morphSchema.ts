@@ -113,6 +113,11 @@ export const MORPH_CHANGE_EXCLUDED_TIMING = {
   iteration_delay_max: "it plays once each time the options change",
 } as const;
 
+export const MORPH_EXCLUDED_TIMING = {
+  speech: MORPH_SPEECH_EXCLUDED_TIMING,
+  change: MORPH_CHANGE_EXCLUDED_TIMING,
+} as const;
+
 export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `(from)` and `(to)`.";
 
 export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";

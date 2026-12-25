@@ -573,6 +573,35 @@ end
     });
   });
 
+  describe.each(["private", "exported"])("%s aliases of one applied to a builtin that cannot be reduced (I-4190)", (visibility) => {
+    test.each([
+      ["keyof<number>", "6:11-6:24", "6:9-6:25", "Type 'number' does not have keys, so 'keyof<number>' is invalid"],
+      ["rawkeyof<number>", "6:11-6:27", "6:9-6:28", "Type 'number' does not have keys, so 'rawkeyof<number>' is invalid"],
+      ['index<number, "x">', "6:11-6:29", "6:9-6:30", "Property '\"x\"' does not exist on type 'number'"],
+    ])(
+      "F<%s> words a wrong value otherwise where the alias is settled before the use, in a scene and a branch, than where Luau solves both together, in a function",
+      async (builtin, builtinAt, aliasAt, reason) => {
+        const declaration = `type U = F<${builtin}>\n`;
+        const head = `---\ntypecheck: strict\n---\n${F}${visibility === "exported" ? exportAliases(declaration) : declaration}`;
+        const shift = visibility === "exported" ? "export ".length : 0;
+        const moved = (at: string) => at.replace(/:(\d+)/g, (_, column) => `:${Number(column) + shift}`);
+        const atDeclaration = [`${moved(aliasAt)} ${reason}`, `${moved(builtinAt)} ${reason}`];
+        const body = `  local _x: U = "a"\n`;
+        const settled = `8:16-8:19 Expected this to be 'F<${builtin}>', but got 'string'; \nthe reduced type is \`never\`, and \`string\` is not a subtype of \`never\``;
+        expect(await scriptDiagnostics(`${head}function _f()\n${body}end\n\nscene start\nend\n`)).toEqual([
+          ...atDeclaration,
+          `8:16-8:19 ${reason}`,
+          `8:16-8:19 Expected this to be 'F<${builtin}> & string', but got '"a"'`,
+        ]);
+        expect(await scriptDiagnostics(`${head}scene start\n${body}end\n`)).toEqual([...atDeclaration, settled]);
+        expect(await scriptDiagnostics(`${head}scene start\n  -> one\n  branch one\n${body}  end\nend\n`)).toEqual([
+          ...atDeclaration,
+          settled.replace("8:16-8:19", "10:16-10:19"),
+        ]);
+      },
+    );
+  });
+
   describe.each(["strict", "nonstrict"])("in %s mode", (mode) => {
     const head = `---\ntypecheck: ${mode}\n---\n\n`;
 

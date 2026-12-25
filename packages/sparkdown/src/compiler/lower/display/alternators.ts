@@ -28,6 +28,7 @@ import {
   explicitRuleNames,
   isExplicitRuleName,
   nodeNameSet,
+  STATEMENT_SEPARATOR,
 } from "../../syntax/ruleNames";
 import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
 import {
@@ -48,6 +49,8 @@ import {
   type AstNode,
 } from "../../typecheck/luau/Ast";
 import {
+  declaresOutsideLuau,
+  LUAU_STATEMENTS,
   enclosingAlternator,
   isLuauNodeName,
 } from "../../typecheck/bridge/LuauUnitNodes";
@@ -62,6 +65,7 @@ import {
   bareContentChildren,
   continuesValue,
   isAlternatorAst,
+  isFunctionValue,
   readAlternatorScopes,
   type ArmPart,
   type AstAlternator,
@@ -79,7 +83,7 @@ import { emptyDivertDiagnostic } from "../lowerers/lowerDivert";
 import { LUAU_STATEMENT_NODES, lowerLuauStatementNode } from "../lowerers/lowerLuauStatement";
 import { lowerSparkdownConditionalAlternatorBlock } from "../lowerers/lowerSparkdownConditionalAlternatorBlock";
 import { lowerSparkdownSequentialAlternatorBlock } from "../lowerers/lowerSparkdownSequentialAlternatorBlock";
-import { documentText, offsetAt, readBlockAst, readExpressionAst } from "../luau/luauAst";
+import { documentText, offsetAt, readBlockAst, readExpressionAst, readStoryStatementsAst } from "../luau/luauAst";
 import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../weave/blockWrappers";
 import { makeSource, statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";
@@ -310,6 +314,11 @@ function lowerArmElement(
   lowerStoryArmPart(part, current, armNodes, ctx);
 }
 
+function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined, ctx: LowerContext): boolean {
+  if (node.name === STATEMENT_SEPARATOR) return last !== undefined && last.from === node.prevSibling?.from;
+  return isArmStatement(node) && !declaresOutsideLuau(node, (from, to) => ctx.read(from, to));
+}
+
 export function lowerArms(
   content: SyntaxNode | null,
   ctx: LowerContext,
@@ -328,10 +337,14 @@ export function lowerArms(
     : content;
   let current: AlternatorArm | null = null;
   let armNodes: SyntaxNode[] = [];
+  let statements: SyntaxNode[] = [];
   const reportArm = () => {
-    if (valued && current) current.body = valueArmBody(armNodes, ctx, valued, needsNames && current.key === null);
+    const unnamed = needsNames && current?.key === null;
+    if (valued && current) current.body = valueArmBody(armNodes, ctx, valued, unnamed);
     else reportArmReading(armNodes, ctx, false);
+    if (statements[0] && !unnamed) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "option");
     armNodes = [];
+    statements = [];
   };
   const startArm = (separator: SyntaxNode): AlternatorArm => {
     const arm = { key: readArmKey(separator, ctx), body: [], from: separator.from, to: separator.to };
@@ -348,6 +361,7 @@ export function lowerArms(
     } else if (current) {
       if (!isTrivia(part[0]!)) current.to = part[part.length - 1]!.to;
       lowerArmElement(part, current, armNodes, valued, ctx);
+      if (!valued) statements.push(...part.filter((node) => readsAsArmStatement(node, statements[statements.length - 1], ctx)));
     }
   }
   reportArm();
@@ -517,17 +531,9 @@ function untilTrailingValue(
   return lowerExpression(last.expressions[0]!, { top, errors: unit.errors }, ctx);
 }
 
-const STORY_BLOCK_PARTS: ReadonlySet<string> = nodeNameSet([
-  "LuauSparkdownIfBlock",
-  "LuauSparkdownWhileLoop",
-  "LuauSparkdownForLoop",
-  "LuauSparkdownRepeatLoop",
-  "LuauSparkdownExplicitUntilCondition",
-  "LuauSparkdownDoBlock",
-  "LuauSparkdownChooseBlock",
-]);
-
-const isStoryBlockPart = (node: SyntaxNode): boolean => STORY_BLOCK_PARTS.has(node.name);
+function isArmStatement(node: SyntaxNode): boolean {
+  return LUAU_STATEMENTS.has(node.name) && !isFunctionValue(node);
+}
 
 function reportArmReading(
   nodes: readonly SyntaxNode[],
@@ -535,16 +541,12 @@ function reportArmReading(
   unlowered: boolean,
 ): void {
   if (nodes.length === 0) return;
-  const unread = nodes.filter(containsUnreadToken);
-  if (!unread.every(isStoryBlockPart)) {
-    reportSyntaxErrors(readExpressionAst(nodes, ctx)?.source.errors ?? [], ctx);
+  const values = unlowered ? nodes : nodes.filter((node) => !isArmStatement(node));
+  if (values.some(containsUnreadToken)) {
+    reportSyntaxErrors(readExpressionAst(values, ctx)?.source.errors ?? [], ctx);
     return;
   }
-  if (unread.length > 0) {
-    const errors = readBlockAst(nodes.filter(isStoryBlockPart), ctx)?.source.errors ?? [];
-    reportSyntaxErrors(errors.filter((error) => error.unread), ctx);
-  }
-  for (const part of armParts(nodes)) {
+  for (const part of armParts(nodes, !unlowered)) {
     if (part.nodes.length === 0) continue;
     if (part.statement) {
       if (!unlowered) continue;
@@ -554,7 +556,7 @@ function reportArmReading(
     }
     const reading = readExpressionAst(part.nodes, ctx, tokenAfter(part.nodes, ctx));
     if (!reading) continue;
-    reportReadingErrors(reading.source.errors, part.nodes[0]!, ctx, "expression");
+    reportReadingErrors(reading.source.errors, part.nodes[0]!, ctx, unlowered ? "expression" : "option");
   }
 }
 

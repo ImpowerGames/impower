@@ -3,7 +3,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { ALTERNATOR_CANDIDATES, alternatorArms, alternatorHeadNodes, headSeparator } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { containerValueNodes, isTrivia } from "../../syntax/luauTreeHelpers";
-import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
+import { isExplicitRuleName, nodeNameSet, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
 import { enclosingUnclosedIslandEnd } from "../../syntax/storyBlocks";
 import {
   AstExprCall,
@@ -115,8 +115,10 @@ function isAttribute(node: SyntaxNode): boolean {
   return isExplicitRuleName(node.name, "LuauAttribute");
 }
 
-function isFunctionValue(node: SyntaxNode): boolean {
+export function isFunctionValue(node: SyntaxNode): boolean {
   if (!isExplicitRuleName(node.name, "LuauFunctionDefinition")) return false;
+  const begin = findChildByName(node, `${node.name}_begin`);
+  if (begin && getDescendent("LuauScopeModifier", begin)) return false;
   const content = findChildByName(node, `${node.name}_content`);
   return !content || !findChildByName(content, "LuauFunctionDeclarationName");
 }
@@ -129,6 +131,7 @@ export interface ArmPart {
 export function armParts(nodes: readonly SyntaxNode[], functionValues = false): ArmPart[] {
   const parts: ArmPart[] = [];
   for (const node of nodes) {
+    if (node.name === STATEMENT_SEPARATOR) continue;
     const last = parts[parts.length - 1];
     const attributed =
       last &&

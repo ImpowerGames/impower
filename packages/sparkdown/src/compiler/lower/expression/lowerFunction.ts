@@ -182,7 +182,7 @@ export function reportSyntaxErrors(
   }
 }
 
-export type ReadingErrorScope = "string" | "expression";
+export type ReadingErrorScope = "string" | "expression" | "option";
 
 function isPropertyName(node: SyntaxNode | null): boolean {
   for (let n = node; n; n = n.parent) {
@@ -206,7 +206,7 @@ export function reportReadingErrors(
     if (scope === "string" && !error.ofString) return false;
     const at = root.resolveInner(offsetAt(error.location.begin, ctx), 1);
     if (!error.ofString && isPropertyName(at)) return false;
-    return !isReadLuau(at, read) && !storyStoreOf(at, read);
+    return (scope === "option" || !isReadLuau(at, read)) && !storyStoreOf(at, read);
   });
   if (owned.length > 0) reportSyntaxErrors(owned, ctx);
 }
