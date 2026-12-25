@@ -3,7 +3,7 @@ import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
 import { conformanceLuau, luauInputs } from "./luauFixtures";
 import type { CapturedSnippet } from "./luauPortCapture";
 
-export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete" | "line-start";
+export type CorpusSource = "conformance" | "typecheck" | "lint" | "autocomplete" | "line-start" | "statement-line";
 
 export interface CorpusInput {
   name: string;
@@ -22,6 +22,7 @@ export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   lint: 89,
   autocomplete: 77,
   "line-start": 50,
+  "statement-line": 9,
 };
 
 export type CorpusCheck = "incomplete" | "extent" | "syntax" | "statements" | "incremental";
@@ -52,12 +53,6 @@ export const KNOWN_CORPUS_FAILURES: KnownCorpusFailure[] = [
   { input: "conformance/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "file/native.luau", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
   { input: "typecheck/TypeInfer.functions.test.cpp/fuzz_must_follow_in_overload_resolution", check: "statements", issue: 4036, reason: LOOP_HEADER_REASON },
-  {
-    input: "typecheck/TypeInfer.tables.test.cpp/evil_table_unification",
-    check: "statements",
-    issue: 1641,
-    reason: "an assignment whose target before a comma calls a method begins at its last target",
-  },
   { input: "typecheck/TypeInfer.classes.test.cpp/read_nested_field_of_uninitialized", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
   { input: "typecheck/TypeInfer.classes.test.cpp/typeof_indexing_ice_in_class_prop_typeof", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
   { input: "typecheck/TypeInfer.classes.test.cpp/variadic_constructor", check: "incomplete", divergence: CLASS_DIVERGENCE, reason: CLASS_REASON },
@@ -98,7 +93,16 @@ export interface UnrepresentedForm {
 
 export const UNREPRESENTED_FORMS: UnrepresentedForm[] = [{ form: /^\s*external(?:[^\S\n]|--\[(=*)\[.*?\]\1\])+[A-Za-z_]\w*\s*\(/, reason: "`external` declares a function the game supplies, and Luau has no such statement" }];
 
+const DIVERT_REASON = "a divert ends a story line of statements, and Luau has no such statement";
+
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
+  {
+    input: "sd/compiler/__snapshots__/grammar/display/story-line-look-alikes-1641.sd:31",
+    reason: "the text after the loop's `until` condition is a line of story, which the unit's lines hold as written",
+  },
+  { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:5", reason: DIVERT_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:6", reason: DIVERT_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/luau-reassignment/story-line-endings-1641.sd:7", reason: DIVERT_REASON },
   {
     input: "sd/compiler/__snapshots__/grammar/boundary/inline-content-after-end.sd:2",
     reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
@@ -212,6 +216,22 @@ export function lineStartInputs(): CorpusInput[] {
   ]);
 }
 
+const STATEMENT_LINES = [
+  "local n = 5; local q = 1; return n + q",
+  "local n = 5 local q = 1; n = 2; q += n return q",
+  "local n = 5 print(n); n = 2 print(n)",
+  "local n = 5 --[[c]] n = 2 --[[d]] print(n);",
+  "a:b()[1], c = 1, 2",
+  "a:b()[1] = 1",
+  "a : b(g(1), ')')().c = 1; a.b:c().d += 2",
+  "c, a:b().d = 1, 2",
+  "local n = 5; if n then n = 1; print(n) end; repeat n += 1; print(n) until n > 5; n = 0",
+];
+
+export function statementLineInputs(): CorpusInput[] {
+  return STATEMENT_LINES.map((line) => placeSnippet(`statement-line/${line}`, "statement-line", line));
+}
+
 export function corpusInputs(ports: Map<string, PortedCase[]>, snippets: CapturedSnippet[]): CorpusInput[] {
-  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets), ...lineStartInputs()];
+  return [...conformanceInputs(), ...typecheckInputs(ports), ...portInputs(snippets), ...lineStartInputs(), ...statementLineInputs()];
 }

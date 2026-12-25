@@ -36,8 +36,8 @@ text.source.sparkdown [0..299]
  │   ├─ punctuation.definition.template-expression.begin.sd [58..59]: "("
  │   └─ constant.numeric.decimal.luau [59..60]: "1"
  ├─ punctuation.whitespace.optional.sd [60..61]: " "
- ├─ string.display.text.chunk.sd [61..62]
- │   └─ markup.raw.punctuation.sd [61..62]: "]"
+ ├─ meta.embedded.line.luau [61..62]
+ │   └─ keyword.operator.luau [61..62]: "]"
  ├─ Newline [62..63]: "\n"
  ├─ punctuation.whitespace.optional.sd [63..65]: "  "
  ├─ string.display.text.chunk.sd [65..85]
