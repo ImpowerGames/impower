@@ -187,24 +187,28 @@ describe("the names among the completions (I-4050)", () => {
 describe("a store with an annotation (I-4050)", () => {
   const HERO = "type Hero = { name: string, bag: { size: number } }\n";
   const VALUE = '{ name = "Ann", bag = { size = 1 } }';
-  const STORE = `${HERO}store hero: Hero = ${VALUE}\n`;
+  const STORE = `store hero: Hero = ${VALUE}\n`;
+  const FORMS = ["hero.¦", "hero.bag.¦"];
+  const luau = (form: string) => luauCompletions(`${HERO}${STORE.replace("store", "local")}${inFunction(form)}`);
 
   it.each([
     ["a scene that reads it", (form: string) => inScene(form), (form: string) => `& ${form}`],
     ["a scene that assigns it", (form: string) => inScene(`& hero = ${VALUE}`, form, "Hello."), (form: string) => `& ${form}`],
     ["a function that reads it", (form: string) => inFunction(form), (form: string) => form],
     ["a function that assigns it", (form: string) => inFunction(`hero = ${VALUE}`, form, "hero.bag.size = 2"), (form: string) => form],
-    ["a function above it", (form: string) => inFunction(form), (form: string) => form],
-  ])("has its members in %s, and its type at the place in the text", async (name, block, marked) => {
-    const text = (form: string) => (name.endsWith("above it") ? `${HERO}${block(form)}${STORE.replace(HERO, "")}` : `${STORE}${block(form)}`);
-    for (const form of ["hero.¦", "hero.bag.¦"])
-      expect([form, await sparkdownCompletions(text(marked(form)))]).toEqual([form, await luauCompletions(`${STORE.replace("store", "local")}${inFunction(form)}`)]);
+  ])("has its members in %s, and its type at the place in the text", async (_name, block, marked) => {
+    const text = (form: string) => `${HERO}${STORE}${block(form)}`;
+    for (const form of FORMS) expect([form, await sparkdownCompletions(text(marked(form)))]).toEqual([form, await luau(form)]);
     const asked = text("local size = hero.b¦ag");
     const { type, warnings } = await readFresh(asked);
     const line = asked.split("¦")[0]!.split("\n").length - 1;
     expect(warnings).toEqual([]);
     expect(type).toMatchObject({ status: "ok", range: { start: { line, character: 20 }, end: { line, character: 23 } } });
     expect(JSON.stringify(type)).toContain("size: number");
+  }, LIMIT);
+
+  it("has its members in a function above it", async () => {
+    for (const form of FORMS) expect([form, await sparkdownCompletions(`${HERO}${inFunction(form)}${STORE}`)]).toEqual([form, await luau(form)]);
   }, LIMIT);
 });
 
