@@ -2,8 +2,9 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { rangesMeet } from "../diagnostics/compilerDiagnostics";
 import type { ConfigField, ConfigValue } from "../lower/define/configDefineReading";
 import { listedKeyframes } from "../lower/define/definitionShape";
+import { timeValue } from "../../display/storyParts";
 import { amendRejection } from "../syntax/amendHeaders";
-import { amendModeOf, KIND_DEFAULTS } from "../syntax/amendSyntax";
+import { amendModeOf } from "../syntax/amendSyntax";
 import { configDefineBodyKind } from "../syntax/defineSyntax";
 import { globalsIn } from "../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../typecheck/bridge/LuauDocumentChecker";
@@ -28,7 +29,6 @@ import {
   AstStatLocal,
   AstTypeReference,
   AstTypeTypeof,
-  AstTypeUnion,
   QuoteStyle,
   TableItemKind,
   UnaryOp,
@@ -43,7 +43,7 @@ import type { Range } from "../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type { ProgramDefinitions } from "../validators/opaque/undeclaredProperties";
 import type { AssignedValueType } from "../validators/tables/declarationExpectations";
-import { type ExpectedType, textForm } from "../validators/tables/definitionProperties";
+import type { ExpectedType } from "../validators/tables/definitionProperties";
 import { type DefinedTarget, definedTarget } from "./definitionAnnotationTypes";
 import { definitionReading, type PlacedReading } from "./definitionReadings";
 import { getDocumentLintFacts } from "./luauLintFacts";
@@ -53,7 +53,6 @@ const VALUE_TYPES = "\u0001value";
 const NEXT_PART = "\u0002";
 const NEXT_TYPE = "\u0001";
 const ITEM = "0";
-const ALSO_HELD = "*";
 const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
 
 const SCALAR_NAMES: Readonly<Record<string, string>> = { n: "number", s: "string", b: "boolean", t: "StoryText" };
@@ -80,15 +79,33 @@ function textOf(expr: AstExpr): string | undefined {
   return expr instanceof AstExprConstantString ? expr.value : undefined;
 }
 
-function isKnownToFit(expr: AstExpr, { written: expected, forms }: ExpectedType, readsNumbers: boolean): boolean {
+const TIMES: Readonly<Record<string, readonly string[]>> = { animation: ["timing.delay", "timing.duration", "timing.end_delay"] };
+
+const isTime = (type: string, path: readonly string[]): boolean => Object.hasOwn(TIMES, type) && TIMES[type]!.includes(path.join("."));
+
+const readsAsTime = (text: string): boolean => timeValue(text) !== undefined || text.includes("(");
+
+const SCALAR_ANNOTATION = /^(?:[\s|?()]|"[^"]*"|'[^']*'|\b(?:number|string|boolean|nil|true|false|StoryText)\b)+$/;
+
+const writtenType = (expected: string): string | undefined => (expected.startsWith("a") ? expected.slice(expected.indexOf(NEXT_PART) + 1) : undefined);
+
+function fitsWords(expr: AstExpr, type: string): boolean {
+  if (!SCALAR_ANNOTATION.test(type)) return false;
+  const words: readonly string[] = type.match(/"[^"]*"|'[^']*'|\w+/g) ?? [];
+  const value = literalType(expr);
+  if (value === "nil") return words.includes("nil") || type.includes("?");
+  const text = textOf(expr);
+  return words.includes(SCALAR_NAMES[value ?? ""] ?? "") || (text !== undefined && words.some((word) => /^["']/.test(word) && word.slice(1, -1) === text));
+}
+
+function isKnownToFit(expr: AstExpr, { written: expected, inner }: ExpectedType, readsNumbers: boolean): boolean {
+  const type = writtenType(expected);
+  if (type !== undefined) return inner.length === 0 && fitsWords(expr, type);
   const types = expected.split(NEXT_TYPE);
-  if (types[0]!.startsWith("a")) return false;
   const written = literalType(expr);
   if (written === undefined) return false;
   if (written === "nil" || types.includes(written)) return true;
-  const text = textOf(expr);
-  if (text === undefined ? types.includes(`${ALSO_HELD}${written}`) : forms.includes(textForm(text))) return true;
-  if (written === "t") return types.includes("s") || types.includes(`${ALSO_HELD}s`);
+  if (written === "t") return types.includes("s");
   return written === "s" && (types.some((type) => type.startsWith("r")) || (readsNumbers && types.includes("n") && holdsNumber(expr)));
 }
 
@@ -99,12 +116,13 @@ function isMistakenFor(expr: AstExpr, type: AstType): boolean {
   return written !== undefined && isScalarType(type) && type.name !== written;
 }
 
-const SCALAR_ANNOTATION = /^(?:[\s|?()]|"[^"]*"|'[^']*'|\b(?:number|string|boolean|nil|true|false)\b)+$/;
-
 function takesNoTable(expected: string): boolean {
-  if (expected.startsWith("a")) return SCALAR_ANNOTATION.test(expected.slice(expected.indexOf(NEXT_PART) + 1));
-  return expected.split(NEXT_TYPE).every((type) => /^[*]?[nsbt?]$/.test(type));
+  const type = writtenType(expected);
+  if (type !== undefined) return SCALAR_ANNOTATION.test(type);
+  return expected.split(NEXT_TYPE).every((type) => /^[nsbt?]$/.test(type));
 }
+
+const isWrittenElsewhere = ({ written }: ExpectedType, uri: string): boolean => written.startsWith("a") && !written.startsWith(`a${uri}${NEXT_PART}`);
 
 const pathText = ({ declaredIn, path, inner }: ExpectedType): string => [declaredIn, path.join(NEXT_PART), ...inner].join(".");
 
@@ -115,8 +133,6 @@ function typeAt(type: string, { declaredIn, path, inner }: ExpectedType): AstTyp
   const inside = inner.reduce((expr, step) => (step === ITEM ? new AstExprIndexExpr(HIDDEN, expr, new AstExprConstantNumber(HIDDEN, 1)) : named(expr, step)), place);
   return new AstTypeTypeof(HIDDEN, inside);
 }
-
-const unionOf = (type: AstType, others: AstType[]): AstType => (others.length > 0 ? new AstTypeUnion(HIDDEN, [type, ...others]) : type);
 
 const typeNamed = (name: string): AstTypeReference => new AstTypeReference(HIDDEN, undefined, name, undefined, HIDDEN);
 
@@ -142,12 +158,6 @@ function keysOf(fields: readonly ConfigField[], location: Location): AstExprTabl
     field.kind === "field" ? [{ kind: TableItemKind.Record, key: new AstExprConstantString(HIDDEN, field.key, QuoteStyle.QuotedSimple), value: any }] : [],
   );
   return new AstExprTable(location, items);
-}
-
-function typesAlsoHeld({ written, inner }: ExpectedType, own: string | undefined): AstType[] {
-  const held = written.split(NEXT_TYPE).flatMap((type) => (type.startsWith(ALSO_HELD) ? [type.slice(ALSO_HELD.length)] : []));
-  const codes = inner.length === 0 ? held : held.flatMap((type) => (type.startsWith("l") ? [...type.slice(1)] : []));
-  return [...new Set(codes)].filter((code) => code !== own).flatMap((code) => (SCALAR_NAMES[code] ? [typeNamed(SCALAR_NAMES[code])] : []));
 }
 
 function globalAt(expr: AstExpr): string | undefined {
@@ -186,6 +196,7 @@ class DefinitionValues {
     private readonly errors: readonly Range[],
     private readonly ownGlobals: ReadonlySet<string>,
     private readonly cache: LuauDocumentCache,
+    private readonly uri: string,
   ) {
     const read = (from: number, to: number) => text.slice(from, to);
     this.readsNumbers = configDefineBodyKind(define, read) !== null;
@@ -230,7 +241,7 @@ class DefinitionValues {
   private expected(path: readonly string[]): ExpectedType | undefined {
     const { type, name } = this.target;
     const expected = this.definitions.expectedType(type, name, path);
-    const isDeclaredHere = expected?.declaredIn === name && expected.amended === this.amends;
+    const isDeclaredHere = expected?.declaredIn === name && expected.amended === this.amends && !isWrittenElsewhere(expected, this.uri);
     return isDeclaredHere ? undefined : expected;
   }
 
@@ -249,13 +260,15 @@ class DefinitionValues {
   }
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
-    if (isKnownToFit(expr, expected, this.readsNumbers)) return;
+    const time = isTime(this.target.type, path) ? textOf(expr) : undefined;
+    if (time === undefined ? isKnownToFit(expr, expected, this.readsNumbers) : readsAsTime(time)) return;
     if (!this.isTopLevel && globalsIn(expr).some(({ name }) => !this.definitions.isType(name))) return;
     const { begin, end } = expr.location;
     const { lines } = this.reading.movedBy;
     const range = { start: { line: begin.line + lines, character: begin.column }, end: { line: end.line + lines, character: end.column } };
     if (this.errors.some((error) => rangesMeet(error, range))) return;
     const written = this.textAt(expr.location);
+    if (time !== undefined) return this.add(expr, typeNamed("number"), `number = ${written}`);
     const elsewhere = this.typeOfValue(expr, path, written);
     if (elsewhere) this.check(valueOfType(expr.location, typeNamed(elsewhere)), expected, `${elsewhere} ${written}`);
     else this.check(withoutBody(expr), expected, written);
@@ -306,8 +319,7 @@ class DefinitionValues {
   }
 
   private check(value: AstExpr, expected: ExpectedType, written: string): void {
-    const place = unionOf(typeAt(this.target.type, expected), typesAlsoHeld(expected, literalType(value)));
-    this.add(value, place, `${pathText(expected)} = ${written}`);
+    this.add(value, typeAt(this.target.type, expected), `${pathText(expected)} = ${written}`);
   }
 
   private add(value: AstExpr, type: AstType, key: string): void {
@@ -318,6 +330,7 @@ class DefinitionValues {
 }
 
 export function readDefinitionValues(
+  uri: string,
   tree: Tree,
   text: string,
   definitions: Definitions,
@@ -331,7 +344,6 @@ export function readDefinitionValues(
   return defines.flatMap((define) => {
     const target = definedTarget(define, read);
     if (!target || !definitions.isType(target.type) || amendRejection(define, read)) return [];
-    if (target.name === KIND_DEFAULTS && amendModeOf(define, read) === undefined) return [];
-    return new DefinitionValues(definitionReading(define, tree, text, cache), text, define, target, definitions, errors, ownGlobals, cache).unit();
+    return new DefinitionValues(definitionReading(define, tree, text, cache), text, define, target, definitions, errors, ownGlobals, cache, uri).unit();
   });
 }

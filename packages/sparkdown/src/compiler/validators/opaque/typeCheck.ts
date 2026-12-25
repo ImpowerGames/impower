@@ -1,9 +1,11 @@
+import { Tree } from "@lezer/common";
 import { INK_BUILTIN_NAMES, STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
+import type { BuiltinTypes } from "../../builtins/preludeTypes";
 import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
-import { definitionAnnotationsIn } from "../../lint/definitionAnnotationTypes";
+import { annotationLookup, annotationsIn } from "../../lint/definitionAnnotationTypes";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import { readDefinitionValues } from "../../lint/definitionValues";
 import { scriptLints } from "../../lint/scriptLints";
@@ -11,6 +13,7 @@ import { unassignedFieldKeys } from "../../lower/define/unassignedFieldKeys";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
 import type { AnalysisDocumentInput, AnalyzedDocument } from "../../typecheck/bridge/SparkdownAnalysis";
+import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { TypecheckDiagnostic } from "../../typecheck/bridge/unitDiagnostics";
 import {
   configTypecheckSettings,
@@ -38,6 +41,7 @@ export interface TypeCheckHost {
   censusEntries: readonly string[] | undefined;
   globalFunctionsOf(uri: string): readonly string[];
   preludeUri: string;
+  builtinTypes(): BuiltinTypes | undefined;
   definitions: object | undefined;
   inputs: Omit<LiveInputs, "definitions"> | undefined;
   profilerId: string | undefined;
@@ -57,6 +61,7 @@ export interface TypeCheckRequest {
   program: string;
   documents: AnalysisDocumentInput[];
   globalNames: string[];
+  definitionNames: string[];
   definitions: ProgramDefinitions;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
   counted: ReadonlyMap<string, readonly CountedCall[]>;
@@ -69,6 +74,8 @@ type TypeCheckReporter = (
   message: string,
   severity?: DiagnosticSeverity,
 ) => void;
+
+const UNKNOWN_MODE_CODE = "UnknownTypecheckMode";
 
 const COUNT_CODES: ReadonlySet<string> = new Set(["CountMismatch", "CheckedFunctionIncorrectArgs"]);
 
@@ -89,14 +96,16 @@ function assignedGlobals(host: TypeCheckHost, scripts: readonly string[]): strin
 export function typecheckGlobalNames(
   host: Pick<TypeCheckHost, "censusEntries" | "globalFunctionsOf">,
   program: SparkProgram,
-): string[] {
+): Pick<TypeCheckRequest, "globalNames" | "definitionNames"> {
   const names: string[] = [];
+  const definitions: string[] = [];
   for (const entry of host.censusEntries ?? []) {
-    names.push(entry.slice(entry.indexOf(":", entry.indexOf("|")) + 1));
+    const [declares, name] = entry.slice(entry.indexOf("|") + 1).split(":", 2) as [string, string];
+    (declares === "t" ? definitions : names).push(name);
   }
   for (const [type, structs] of Object.entries(program.context ?? {})) {
     names.push(type);
-    if (structs && typeof structs === "object") names.push(...Object.keys(structs));
+    if (structs && typeof structs === "object") definitions.push(...Object.keys(structs));
   }
   names.push(
     ...new Set(Object.keys(program.scripts).flatMap((uri) => host.globalFunctionsOf(uri))),
@@ -105,7 +114,7 @@ export function typecheckGlobalNames(
     ...[program.branchLocations, program.labelLocations].flatMap((locations) => Object.keys(locations ?? {}).map((path) => path.slice(path.lastIndexOf(".") + 1))),
     ...LIBRARY_NAMES,
   );
-  return names.filter(isLuauName);
+  return { globalNames: names.filter(isLuauName), definitionNames: definitions.filter(isLuauName) };
 }
 
 function resolveProjectMode(
@@ -135,7 +144,7 @@ function resolveProjectMode(
     report(
       script.uri,
       script.doc.range(setting.from, setting.to),
-      "UnknownTypecheckMode",
+      UNKNOWN_MODE_CODE,
       message,
     );
   }
@@ -143,7 +152,7 @@ function resolveProjectMode(
     report(
       program.uri,
       { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-      "UnknownTypecheckMode",
+      UNKNOWN_MODE_CODE,
       message,
     );
   }
@@ -172,12 +181,14 @@ const countedCalls = (program: SparkProgram, scriptUri: string): CountedCall[] =
 
 const isCallOf = (written: string, called: string): boolean => written === called || written.startsWith(`${called}(`);
 
+const builtinDocument = (uri: string, { declares }: BuiltinTypes): AnalysisDocumentInput => ({ uri, version: 0, text: "", tree: Tree.empty, mode: "strict", declares });
+
 function documentInput(
   host: TypeCheckHost,
   scriptUri: string,
   projectMode: TypecheckModeName,
   definitions: ProgramDefinitions,
-  errors: readonly Range[],
+  reported: readonly Range[],
 ): AnalysisDocumentInput | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
@@ -197,7 +208,7 @@ function documentInput(
     tree,
     mode,
     cache,
-    ...(reads && { definitionReads: { ...reads, units: [...reads.units, ...readDefinitionValues(tree, text, definitions, errors, cache)] } }),
+    ...(reads && { definitionReads: { ...reads, units: [...reads.units, ...readDefinitionValues(scriptUri, tree, text, definitions, reported, cache)] } }),
   };
 }
 
@@ -274,10 +285,11 @@ export function checkTypes(
     (scriptUri) => scriptUri !== host.preludeUri,
   );
   const projectMode = resolveProjectMode(host, program, userScripts, report);
-  const globalNames = typecheckGlobalNames(host, program);
+  const { globalNames, definitionNames } = typecheckGlobalNames(host, program);
   host.passWork.pass("typecheckGlobalNames", "keys").evaluated +=
-    globalNames.length;
+    globalNames.length + definitionNames.length;
   host.passWork.pass("validateTypes", "top-level nodes");
+  const builtins = host.builtinTypes();
   const definitions = programDefinitions(
     program,
     {
@@ -287,22 +299,25 @@ export function checkTypes(
       builtinContext: host.inputs?.builtinContext,
     },
     assignedGlobals(host, userScripts),
-    definitionAnnotationsIn(
-      userScripts.flatMap((scriptUri) => {
+    annotationLookup([
+      ...userScripts.flatMap((scriptUri) => {
         const doc = host.documents.get(scriptUri);
         const tree = host.documents.tree(scriptUri);
-        return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) }] : [];
+        return doc && tree ? [{ uri: scriptUri, annotations: annotationsIn(tree, doc.read(0, doc.length), host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache()) }] : [];
       }),
-    ),
+      ...(builtins ? [{ uri: host.preludeUri, annotations: builtins.annotations }] : []),
+    ]),
   );
-  const errorsIn = (scriptUri: string): Range[] =>
-    (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity }) => (severity === DiagnosticSeverity.Error ? [range] : []));
+  const reportedIn = (scriptUri: string): Range[] =>
+    (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
+  const documents = userScripts.flatMap(
+    (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, reportedIn(scriptUri)) ?? [],
+  );
   const request: TypeCheckRequest = {
     program: uri,
-    documents: userScripts.flatMap(
-      (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, errorsIn(scriptUri)) ?? [],
-    ),
+    documents: builtins && documents.some(({ mode }) => mode !== "nocheck") ? [...documents, builtinDocument(host.preludeUri, builtins)] : documents,
     globalNames,
+    definitionNames,
     definitions,
     unresolved: new Map(
       userScripts.map((scriptUri) => [

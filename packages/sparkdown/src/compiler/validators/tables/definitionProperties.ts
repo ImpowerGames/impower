@@ -10,7 +10,7 @@ import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTyp
 import type { File } from "../../types/programTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { EXPECTED_SELECTOR_TYPES, SCHEMA_SCALAR_TYPES } from "./declarationExpectations";
-import { BUILTIN_DEFINITIONS, CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson } from "../inputTables";
+import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson } from "../inputTables";
 
 export interface PropertyOwner {
   type: string;
@@ -209,7 +209,6 @@ const UNWRITABLE = /[\n\0]/;
 
 const NEXT_TYPE = "\u0001";
 const ANY_TYPE = "x";
-const ALSO_HELD = "*";
 const SCALAR_TYPE = /^[nsbt]$/;
 
 export type AnnotationOf = (type: string, name: string, path: readonly string[], amended: boolean) => string | undefined;
@@ -243,37 +242,6 @@ const typeOfValue = (value: unknown): string => {
   return items.length > 0 && items.every((item) => SCALAR_TYPE.test(item)) ? `l${items.join("")}` : ANY_TYPE;
 };
 
-const timesWritten = (...fields: string[]) => ["0s", "0ms"].map((time) => ({ timing: Object.fromEntries(fields.map((field) => [field, time])) }));
-
-const TEXT_ALSO_READ: Readonly<Record<string, readonly unknown[]>> = {
-  animation: timesWritten("delay", "duration", "end_delay"),
-  gradient: [{ stops: [{ position: "0%" }] }],
-  morph: [{ timing: { iterations: "infinite" } }],
-  texteffect: [...timesWritten("delay", "duration", "stagger_delay"), { timing: { iterations: "infinite" } }],
-};
-
-const builtinValuesAt = (read: ProjectReadView, type: string, path: readonly string[]): unknown[] => {
-  const builtins = Object.entries(read.get(BUILTIN_DEFINITIONS, type) ?? {}).flatMap(([name, value]) => (name.startsWith("$") ? [] : [value]));
-  const alsoRead = Object.hasOwn(TEXT_ALSO_READ, type) ? TEXT_ALSO_READ[type]! : [];
-  return [...builtins, ...alsoRead].flatMap((value) => valuesAt(value, path));
-};
-
-const BUILTIN_PROPERTY_TYPES: DerivedTable<readonly [type: string, ...path: string[]], readonly string[]> = {
-  name: "builtinPropertyTypes",
-  compute: ([type, ...path], read) => [...new Set(builtinValuesAt(read, type, path).map(typeOfValue))],
-  equal: sameJson,
-};
-
-export const textForm = (text: string): string => text.trim().replace(/[-+]?(?:\d+\.?\d*|\.\d+)/g, "#");
-
-const BUILTIN_TEXT_FORMS: DerivedTable<readonly [type: string, ...path: string[]], readonly string[]> = {
-  name: "builtinTextForms",
-  compute: ([type, ...path], read) => [
-    ...new Set(builtinValuesAt(read, type, path).flatMap((value) => (typeof value === "string" ? [textForm(value)] : []))),
-  ],
-  equal: sameJson,
-};
-
 const propertyType = (types: PropertyTypes, type: string, name: string, property: KnownProperty, path: readonly string[], nested: boolean): string => {
   const place = [type, property.owner.name ?? KIND_DEFAULTS, property.amended ? "amended" : "", nested ? "nested" : "", ...path].join(NEXT_TYPE);
   let found = types.found.get(place);
@@ -302,12 +270,10 @@ const typeWritten = (
     ...(read.get(SCHEMA_SCALAR_TYPES, at) ?? []).flatMap((scalar) => SCALAR_CODES[scalar] ?? []),
     ...read.get(EXPECTED_SELECTOR_TYPES, at).map(namedType),
   ];
-  const builtin = read.get(BUILTIN_PROPERTY_TYPES, [type, ...path]);
-  if (nested) return [...others, ...builtin].some((other) => other !== ANY_TYPE) ? ANY_TYPE : "";
+  if (nested) return others.some((other) => other !== ANY_TYPE) ? ANY_TYPE : "";
   const types = [...new Set([...declared.map(typeOfValue), ...others])];
-  if (types.includes(ANY_TYPE) || builtin.includes(ANY_TYPE)) return "";
-  const held = builtin.filter((other) => !types.includes(other)).map((other) => `${ALSO_HELD}${other}`);
-  return [...types.sort(), ...held.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
+  if (types.includes(ANY_TYPE)) return "";
+  return [...types.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
 };
 
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
@@ -340,7 +306,6 @@ export interface ExpectedType {
   path: readonly string[];
   inner: readonly string[];
   written: string;
-  forms: readonly string[];
   amended: boolean;
 }
 
@@ -350,7 +315,6 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
   let declaredIn = KIND_DEFAULTS;
   let amended = false;
   let written = "";
-  const forms = read.get(BUILTIN_TEXT_FORMS, [type, ...at]);
   for (let depth = 0; depth < at.length; depth++) {
     const known = knownDefinitionProperties(read, type, name, at.slice(0, depth), true);
     const property = known.properties.find(({ key }) => key === at[depth]);
@@ -363,10 +327,10 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
     const place = at.slice(0, depth + 1);
     const nested = knownDefinitionProperties(read, type, name, place, true).described;
     written = propertyType(types, type, name, property, place, nested);
-    if (written.startsWith("a") || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, forms, path: place, inner: at.slice(depth + 1) };
+    if (written.startsWith("a") || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1) };
     if (written === ANY_TYPE || (!written && !nested)) return undefined;
   }
-  return { declaredIn, amended, written, forms, path: at, inner: [] };
+  return { declaredIn, amended, written, path: at, inner: [] };
 };
 
 const OWN: DefinitionShape = { declares: "own" };

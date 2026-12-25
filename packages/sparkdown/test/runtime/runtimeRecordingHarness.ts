@@ -57,7 +57,15 @@ export const runtimeRecorderFor = (context: RecordingContext): CaseRecorder | nu
   return isCovered(path) && !playsRuntimeFixturesOnPackedPrograms(path) ? sharedRecorder : null;
 };
 
+export function makeUnrecordedStoryFromSource(source: string, context: RecordingContext): RecordedRuntimeContext {
+  return playedThroughSurface(new Map([[MAIN_FILE, source]]), context, null);
+}
+
 export function makeRuntimeStoryFromFiles(files: Files, context: RecordingContext): RecordedRuntimeContext {
-  const { story, program } = recordedStory(files, "story", context, runtimeRecorderFor(context));
+  return playedThroughSurface(files, context, runtimeRecorderFor(context));
+}
+
+function playedThroughSurface(files: Files, context: RecordingContext, recorder: CaseRecorder | null): RecordedRuntimeContext {
+  const { story, program } = recordedStory(files, "story", context, recorder);
   return { story, ...compileMessages(program.program), root: program.compiled };
 }

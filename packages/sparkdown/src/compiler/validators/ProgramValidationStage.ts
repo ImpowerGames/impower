@@ -8,6 +8,7 @@ import type { LoweredStatements } from "../diagnostics/loweringDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import { reconcileDiagnostics } from "../diagnostics/reconcileDiagnostics";
+import type { BuiltinTypes } from "../builtins/preludeTypes";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import type { VariableLiterals } from "../syntax/contextEntries";
 import { propSpan } from "../syntax/styleSyntax";
@@ -60,6 +61,7 @@ export interface ValidationStageHost {
   readonly documents: SparkdownDocumentRegistry;
   readonly config: SparkdownCompilerConfig;
   readonly preludeUri: string;
+  builtinTypes(): BuiltinTypes | undefined;
   inherit(base: any, override: any): any;
   lintBuiltinNames(): ReadonlySet<string>;
   builtinGlobalNames(): ReadonlySet<string>;
@@ -408,6 +410,7 @@ export class ProgramValidationStage {
       censusEntries: this._activeCensusEntries,
       globalFunctionsOf: (uri) => this._host.globalFunctionsOf(uri, this._runner.work),
       preludeUri: this._host.preludeUri,
+      builtinTypes: () => this._host.builtinTypes(),
       definitions: this._host.config.definitions,
       inputs: this._activeSession?.inputs,
       profilerId: this._profilerId,

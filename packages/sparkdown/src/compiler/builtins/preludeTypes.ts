@@ -1,4 +1,6 @@
 import type { ProgramRoot } from "../../program/ProgramRoot";
+import type { AnnotationsByPlace } from "../lint/definitionAnnotationTypes";
+import type { LuauUnit } from "../typecheck/bridge/LuauDocumentChecker";
 import type { DefinitionLayerByName } from "../types/definitionTypes";
 import type { ParsedText } from "../types/documentTypes";
 
@@ -13,10 +15,16 @@ export interface CompiledPrelude {
   parsed: ParsedText | undefined;
 }
 
+export interface BuiltinTypes {
+  annotations: AnnotationsByPlace;
+  declares: LuauUnit;
+}
+
 export interface PreludeProvider {
   readonly uri: string;
   readonly text: string;
   compiled(): CompiledPrelude;
   globalNames(): ReadonlySet<string>;
   typeNames(): ReadonlySet<string>;
+  types(): BuiltinTypes;
 }

@@ -118,6 +118,45 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     expect(await types(lines("define animation.a {", '  timing { delay = "slow" }', "}") + SCENE)).toEqual([wrong('"slow"', "number", "string")]);
   });
 
+  test("a value of a built-in kind is held to the type the built-in definitions write", async () => {
+    const text = lines(
+      "define animation.a {",
+      '  timing { fill = "sideways", direction = "reverse", iterations = "never" }',
+      "}",
+      "define gradient.b {",
+      '  type = "conic"',
+      '  stops = { { position = true } }',
+      "}",
+      "define layeredimage.c {",
+      "  assets = { body = image.none, face = 5 }",
+      "}",
+      "override config.ui {",
+      '  breakpoints { xs = "wide", sm = 700 }',
+      "}",
+    );
+    expect(await reports(text + SCENE)).toEqual([
+      wrong('"sideways"', '"auto" | "backwards" | "both" | "forwards" | "none"', '"sideways"'),
+      wrong('"never"', '"infinite" | number', '"never"'),
+      wrong('"conic"', '"linear" | "radial"', '"conic"'),
+      wrong("true", "(number | string)?", "boolean"),
+      wrong("5", "filteredimage | image | layeredimage", "number"),
+      wrong('"wide"', "number", "string"),
+    ]);
+  });
+
+  test("a script does not see the built-ins' aliases, and its own alias of the same name changes no built-in", async () => {
+    const own = lines("type Picture = number", "define filteredimage.a {", "  image = image.none", "}", "define filteredimage.b {", "  image = 5", "}");
+    expect(await reports(own + inScene("& local wave: Waveform = 1", "& local size: Picture = 3", "& print(wave, size)"))).toEqual([
+      "Waveform: Unknown type 'Waveform'",
+      wrong("5", "filteredimage | image | layeredimage", "number"),
+    ]);
+  });
+
+  test("a built-in kind written again keeps the built-in's types", async () => {
+    const text = lines("define gradient {", '  type = "conic"', "}", "define shadow {", '  layers = { { x = "wide" } }', "}") + SCENE;
+    expect((await reports(text)).filter((report) => !report.includes("Redefinition"))).toEqual([wrong('"conic"', '"linear" | "radial"', '"conic"'), wrong('"wide"', "number?", "string")]);
+  });
+
   test("a store given as a value has the store's type, in a built-in kind and from another file", async () => {
     const stores = lines('store title = "wide"', "store hp = 3");
     const framing = lines("define framing.mine {", "  zoom = title", "}", "define framing.other {", "  zoom = hp", "}");
@@ -310,6 +349,7 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
     ["a call without an argument it needs, in a line", lines("function half(n: number)", "  return n / 2", "end") + inScene("The {half()}."), ["  The {half()}."]],
     ["a call with an argument it does not take", lines("function one()", "  return 1", "end") + inScene("& print(one(2))"), ["  & print(one(2))"]],
     ["a library call without an argument it needs, in a line", inScene("The {math.abs()}."), ["  The {math.abs()}."]],
+    ["a type checking mode there is none of", lines("override config.typecheck {", '  mode = "loose"', "}") + SCENE, ['"loose"']],
     ["a value a framing cannot hold", lines("define framing.low {", "  y = -2", "}") + SCENE, ["-2"]],
   ])("%s", async (_, text, places) => {
     for (const mode of [STRICT, ""]) {

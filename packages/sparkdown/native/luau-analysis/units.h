@@ -17,6 +17,11 @@ struct UnitCounts {
     std::size_t skipped = 0;
 };
 
+struct ProgramNames {
+    std::set<std::string> values;
+    std::set<std::string> onlyTypes;
+};
+
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
     DefinitionReading reading;
@@ -48,7 +53,7 @@ public:
     void setSource(const std::string& name, UnitAst ast);
     void setContext(const std::string& name, Luau::Mode mode, const std::string& prelude, bool onlyDefinitions);
     void remove(const std::string& name);
-    void setProgramNames(std::set<std::string> names);
+    void setProgramNames(ProgramNames names);
     void setDefinitionShape(const std::string& type, const std::string& shape);
     void forgetChecks();
 
@@ -58,7 +63,7 @@ public:
 
 private:
     std::map<std::string, Unit> units;
-    std::set<std::string> programNames;
+    ProgramNames programNames;
     std::map<std::string, std::shared_ptr<UnitExports>> annotations;
     DefinitionTypes definitions;
     Luau::ScopePtr programScope;

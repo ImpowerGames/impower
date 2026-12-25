@@ -246,6 +246,7 @@ export class SparkdownCompiler {
       get preludeUri() { return workspace.preludeUri; },
       inherit: (base: any, override: any) => inheritDefaults(base, override),
       lintBuiltinNames,
+      builtinTypes: () => (workspace.config.useBuiltinsPrelude === false ? undefined : PRELUDE_PROVIDER.types()),
       builtinGlobalNames: () => (workspace.config.useBuiltinsPrelude === false ? new Set<string>() : PRELUDE_PROVIDER.globalNames()),
       displayScriptPath: (scriptUri: string, mainUri: string) => workspace.displayScriptPath(scriptUri, mainUri),
       scriptFacts: (uri: string) => workspace.scriptFacts(uri),

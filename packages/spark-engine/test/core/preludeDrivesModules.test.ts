@@ -103,7 +103,7 @@ describe("the compiled prelude is the only source of the builtin values the modu
       stopsOnReplay((prelude) =>
         replaceOnce(
           prelude,
-          /(define channel {[^]*?play_behavior = )"replace"/,
+          /(define channel {[^]*?play_behavior: [^=]*= )"replace"/,
           '$1"stack"',
         ),
       ),

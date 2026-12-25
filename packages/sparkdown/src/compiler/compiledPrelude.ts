@@ -4,10 +4,14 @@ import { H_CODE_WORDS, HEADER_WORDS } from "../program/ProgramChunk";
 import { flagsOf, Op, opOf, SET_DECLARE, SET_GLOBAL } from "../program/ProgramInstructions";
 import type { ProgramRoot } from "../program/ProgramRoot";
 import BUILTINS_PRELUDE from "./builtins/builtins.sd?raw";
-import { BUILTINS_PRELUDE_URI, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
+import { BUILTINS_PRELUDE_URI, type BuiltinTypes, type CompiledPrelude, type PreludeProvider } from "./builtins/preludeTypes";
+import { annotationsIn } from "./lint/definitionAnnotationTypes";
 import { projectLayersOf } from "./materialize/definitionLayersChannel";
 import { SparkdownCompiler } from "./SparkdownCompiler";
+import { createSparkdownParser } from "./syntax/parser";
 import { LAYOUT_STRUCT_TYPE } from "./syntax/ruleNames";
+import { sparkdownUnits } from "./typecheck/bridge/LuauDocumentChecker";
+import { LuauDocumentCache } from "./typecheck/bridge/luauDocumentCache";
 import type { DefinitionLayerByName } from "./types/definitionTypes";
 import { LANGUAGE_NAME, type ParsedText } from "./types/documentTypes";
 
@@ -137,6 +141,19 @@ export function getPreludeTypeNames(): Set<string> {
   return _preludeTypeNames;
 }
 
+let _preludeTypes: BuiltinTypes | undefined;
+export function getPreludeTypes(): BuiltinTypes {
+  if (!_preludeTypes) {
+    const tree = getCompiledPrelude().parsed?.tree ?? createSparkdownParser(BUILTINS_PRELUDE_URI).parse(BUILTINS_PRELUDE);
+    const cache = new LuauDocumentCache();
+    _preludeTypes = {
+      annotations: annotationsIn(tree, BUILTINS_PRELUDE, cache),
+      declares: sparkdownUnits(tree, BUILTINS_PRELUDE, cache).prelude,
+    };
+  }
+  return _preludeTypes;
+}
+
 export function lintBuiltinNames(): Set<string> {
   return new Set([...getPreludeGlobalNames(), ...getPreludeTypeNames()]);
 }
@@ -147,4 +164,5 @@ export const PRELUDE_PROVIDER: PreludeProvider = {
   compiled: getCompiledPrelude,
   globalNames: getPreludeGlobalNames,
   typeNames: getPreludeTypeNames,
+  types: getPreludeTypes,
 };

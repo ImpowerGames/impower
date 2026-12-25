@@ -288,10 +288,10 @@ describe("a checker that starts again", { timeout: LIMIT }, () => {
   test("still knows the definitions it was given", async () => {
     const compiler = compilerOf({ [MAIN]: DEFINITIONS + inFunction("print(character.hero.mood)") });
     const { program } = compiler.compile({ textDocument: { uri: MAIN } });
-    const { documents, globalNames, definitions } = compiler.validation.typeCheckRequest(program)!;
+    const { documents, globalNames, definitionNames, definitions } = compiler.validation.typeCheckRequest(program)!;
     const analysis = await newAnalysis();
     const undeclared = async () =>
-      (await analysis.check(documents, globalNames, DEADLINE, definitions)).documents.flatMap(({ diagnostics }) =>
+      (await analysis.check(documents, globalNames, DEADLINE, definitions, definitionNames)).documents.flatMap(({ diagnostics }) =>
         diagnostics.flatMap((diagnostic) => diagnostic.undeclared ?? []),
       );
     const mood = { type: "character", path: ["hero"], key: "mood" };

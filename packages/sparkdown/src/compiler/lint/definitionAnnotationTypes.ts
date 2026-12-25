@@ -28,7 +28,9 @@ const placeOf = (type: string, name: string, path: readonly string[], amended: b
 
 const annotationsRead = new WeakMap<Tree, ReadonlyMap<string, string>>();
 
-function annotationsIn(tree: Tree, text: string, cache: LuauDocumentCache): ReadonlyMap<string, string> {
+export type AnnotationsByPlace = ReadonlyMap<string, string>;
+
+export function annotationsIn(tree: Tree, text: string, cache: LuauDocumentCache): AnnotationsByPlace {
   let found = annotationsRead.get(tree);
   if (found) return found;
   const annotations = new Map<string, string>();
@@ -54,8 +56,8 @@ function annotationsIn(tree: Tree, text: string, cache: LuauDocumentCache): Read
   return found;
 }
 
-export function definitionAnnotationsIn(documents: readonly { uri: string; tree: Tree; text: string; cache?: LuauDocumentCache }[]): AnnotationOf {
-  const read = documents.map(({ uri, tree, text, cache = new LuauDocumentCache() }) => ({ uri, annotations: annotationsIn(tree, text, cache) })).filter(({ annotations }) => annotations.size > 0);
+export function annotationLookup(documents: readonly { uri: string; annotations: AnnotationsByPlace }[]): AnnotationOf {
+  const read = documents.filter(({ annotations }) => annotations.size > 0);
   return (type, name, path, amended) => {
     if (read.length === 0) return undefined;
     const place = placeOf(type, name, path, amended);

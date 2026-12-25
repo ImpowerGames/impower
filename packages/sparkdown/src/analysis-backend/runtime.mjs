@@ -29,7 +29,7 @@ function updateUnits({ units = [], unitContexts = [], removeUnits = [], programN
     ...removeUnits.map(name => ["analysis_unit_remove", ["string"], [name]]),
     ...units.map(unit => ["analysis_unit_source", ["string", "string", "bytes", "number"], [unit.name, unit.source, unit.ast, unit.ast.length]]),
     ...unitContexts.map(unit => ["analysis_unit_context", ["string", "number", "string", "number"], [unit.name, unit.mode, unit.prelude, unit.onlyDefinitions ? 1 : 0]]),
-    ...(programNames === undefined ? [] : [["analysis_program_names", ["string"], [programNames]]]),
+    ...(programNames === undefined ? [] : [["analysis_program_names", ["string", "string"], programNames]]),
     ...definitionShapes.map(shape => ["analysis_definition_shape", ["string", "string"], shape]),
   ];
   for (const step of steps) {

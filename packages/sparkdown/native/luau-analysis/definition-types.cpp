@@ -138,11 +138,7 @@ struct TableBuilder {
     }
     TypeId typed(const std::string& written, Use use) {
         std::vector<TypeId> options;
-        for (std::string part : split(written, kNextType)) {
-            if (part[0] == '*') {
-                if (use == Use::Value) continue;
-                part.erase(0, 1);
-            }
+        for (const std::string& part : split(written, kNextType)) {
             const std::string rest = part.substr(1);
             switch (part[0]) {
             case '?':

@@ -2,6 +2,7 @@ import type { Tree } from "@lezer/common";
 import type {
   AnalysisCompletionsResult,
   AnalysisOutcome,
+  AnalysisProgramNames,
   AnalysisProject,
   AnalysisQueryResult,
   AnalysisRequest,
@@ -35,6 +36,7 @@ export interface AnalysisDocumentInput {
   mode: TypecheckModeName;
   cache?: LuauDocumentCache;
   definitionReads?: DefinitionReads;
+  declares?: LuauUnit;
 }
 
 export interface AnalyzedDocument {
@@ -91,7 +93,8 @@ interface PlacedDocument {
 
 const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 
-export function unitsToCheck({ uri, text, tree, cache, definitionReads }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
+export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
+  if (declares) return { units: [declares], isFile: false };
   const read = checkingUnits(uri, text, tree, cache);
   if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
   const storyOf = (unit: LuauUnit) => definitionReads?.story.get(unit.root.body.at(-1)!);
@@ -179,9 +182,12 @@ export class SparkdownAnalysis {
     programNames: Iterable<string>,
     request?: AnalysisRequest,
     definitions?: DefinitionShapes,
+    definitionNames: Iterable<string> = [],
   ): Promise<SparkdownAnalysisResult> {
     const ticket = ++this.requested;
-    const names = [...new Set(programNames)].sort();
+    const values = new Set(programNames);
+    const onlyTypes = new Set([...definitionNames].filter((name) => !values.has(name)));
+    const names: AnalysisProgramNames = { values: [...values].sort(), onlyTypes: [...onlyTypes].sort() };
     const reading = performance.now();
     const read = documents.map(readDocument);
     const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions) : new Map<string, string>();
@@ -255,7 +261,7 @@ export class SparkdownAnalysis {
 
   private async update(
     read: readonly ReadDocument[],
-    names: string[],
+    names: AnalysisProgramNames,
     shapes: ReadonlyMap<string, string>,
     stats: AnalysisStats,
     request?: AnalysisRequest,
@@ -266,7 +272,7 @@ export class SparkdownAnalysis {
     if (documents.size !== read.length) throw new Error("Duplicate analysis document");
     const kept = new Set([...documents.values()].flatMap((document) => document.units.map(({ name }) => name)));
     const removeUnits = [...this.documents.values()].flatMap((document) => document.units.map(({ name }) => name)).filter((name) => !kept.has(name));
-    const namesKey = names.join("\n");
+    const namesKey = JSON.stringify(names);
     const programNames = namesKey === this.programNames ? undefined : names;
     const definitionShapes = Object.fromEntries([
       ...[...this.shapes.keys()].filter((type) => !shapes.has(type)).map((type) => [type, ""]),

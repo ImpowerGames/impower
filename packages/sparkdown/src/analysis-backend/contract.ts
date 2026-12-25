@@ -32,6 +32,7 @@ export interface StoryRead { at: number; expr: AstExpr; displayed: boolean; loca
 export interface ForgottenLocals { at: number; forgotten: readonly AstLocal[] }
 export type StoryStatements = ReadonlyMap<AstStatBlock, readonly (StoryRead | ForgottenLocals)[]>;
 export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; story?: StoryStatements }
+export interface AnalysisProgramNames { values: readonly string[]; onlyTypes: readonly string[] }
 export interface AnalysisUpdate {
   projectVersion: number;
   documents?: AnalysisDocument[];
@@ -42,7 +43,7 @@ export interface AnalysisUpdate {
   units?: AnalysisUnit[];
   unitContexts?: AnalysisUnitContext[];
   removeUnits?: string[];
-  programNames?: string[];
+  programNames?: AnalysisProgramNames;
   definitionShapes?: Readonly<Record<string, string>>;
 }
 export interface AnalysisTiming {
