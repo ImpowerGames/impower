@@ -518,6 +518,19 @@ describe("a property with a type and no value says how to give it one (I-411)", 
   test("a `style`, where a type does nothing, is told of the value alone", async () => {
     expect(await problems("define style.big {\n  color: red\n}\n")).toEqual([`1:7-1:8 ${COLON}`]);
   });
+
+  test.each([
+    ["animation", "timing: quick"],
+    ["animation", "timing: number"],
+    ["texteffect", "keyframes: { number }"],
+    ["morph", "timing: number"],
+  ])("a key of an `%s` that holds a block says so: `%s`", async (kind, line) => {
+    const [key] = line.split(":");
+    const reports = reportsOf(await compile(`define ${kind}.mine {\n  ${line}\n}\n`)).filter(({ at }) => at.startsWith("1:"));
+    expect(reports.map(({ at, text }) => `${at} ${text}`)).toEqual([
+      `1:2-1:${2 + line.length} Nothing is set here, because \`${key}\` holds a block. Write \`${key} { … }\`.`,
+    ]);
+  });
 });
 
 describe("a line whose type has no value is a line with an error for the lints (I-411)", () => {

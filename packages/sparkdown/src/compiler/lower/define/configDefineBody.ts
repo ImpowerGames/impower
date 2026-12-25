@@ -138,7 +138,7 @@ interface ConfigBodyReports<N extends SyntaxNodeLike> {
   unclosed(block: N): void;
   reading(errors: readonly LuauSyntaxError[], node: N): void;
   statement(node: N): N;
-  unvalued(node: N): boolean;
+  unvalued(node: N, path: readonly string[], key: string): boolean;
   open(mark: N): SyntaxNodeLike;
   unassigned(start: N, field: UnassignedField<N>, path: readonly string[]): void;
   compound(node: N, operator: NodeOf<N>): void;
@@ -183,7 +183,7 @@ const recordingReports = (
   reading: (errors, node) => reportReadingErrors(errors, node, ctx, "expression"),
   statement: (node) =>
     reportDefineStatement(node, ctx, structureErrors, node.name === "LuauMethodDefinition"),
-  unvalued: (node) => reportUnvaluedProperty(node, ctx, true),
+  unvalued: (node, path, key) => reportUnvaluedProperty(node, ctx, configFieldForm(kind, path, key)),
   open: (mark) => reportAfterOpenMark(mark, ctx),
   unassigned: (start, field, path) => {
     const form = configFieldForm(kind, path, ctx.read(field.name.from, field.name.to).trim());
@@ -656,8 +656,8 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   const { ctx, reports } = reader;
   const keyNode = writtenKeyNode(propNode) ?? propNode;
   const keySpan = { from: keyNode.from, to: keyNode.to };
-  if (reports ? reports.unvalued(propNode as N) : unvaluedAnnotation(propNode)) {
-    const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
+  const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
+  if (reports ? reports.unvalued(propNode as N, path, key ?? "") : unvaluedAnnotation(propNode)) {
     if (key !== null) fields.push(pendingField(propNode, key, keySpan, propNode.to));
     return propNode.to;
   }
@@ -676,7 +676,6 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   const { consumed, reading: whole } = propertyValueNodes(propNode, ctx);
   const reading = consumed.length > 0 ? (whole ?? readExpressionAst(consumed, ctx)) : null;
   const end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
-  const key = keyNode === propNode ? null : readConfigKeyText(ctx, keyNode);
   const expr = reading?.expr ?? null;
   if (key !== null && !expr) {
     fields.push(pendingField(propNode, key, keySpan, Math.max(end, propNode.to)));

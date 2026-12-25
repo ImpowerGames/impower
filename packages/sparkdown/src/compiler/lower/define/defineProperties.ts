@@ -173,13 +173,22 @@ function reportEqualsInType(annotation: SyntaxNode, ctx: LowerContext): boolean 
   return true;
 }
 
-export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, config = false): boolean {
+const holdsBlock = (key: string): string => `Nothing is set here, because \`${key}\` holds a block. Write \`${key} { … }\`.`;
+
+export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, configForm?: FieldForm): boolean {
   if (endsAtColon(property, ctx) || reportUnfinishedType(property, ctx)) return true;
   const annotation = unvaluedAnnotation(property);
   if (!annotation) return false;
   const type = loneType(annotation, ctx);
+  const before = ctx.read(property.from, annotation.from);
+  const key = before.trim();
+  const from = property.from + before.length - before.trimStart().length;
+  if (configForm === "block") {
+    ctx.diagnostics?.push({ message: holdsBlock(key), severity: ErrorType.Error, source: makeSource(from, type.to, ctx) });
+    return true;
+  }
   const unknownWord = type.word !== null && !getDescendent("LuauPrimitiveType", annotation);
-  if (config && (unknownWord || !takesTypes(property, ctx))) {
+  if (configForm && (unknownWord || !takesTypes(property, ctx))) {
     ctx.diagnostics?.push({
       message: FIELD_COLON,
       severity: ErrorType.Error,
@@ -188,8 +197,6 @@ export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, 
     return true;
   }
   if (reportEqualsInType(annotation, ctx)) return true;
-  const before = ctx.read(property.from, annotation.from);
-  const key = before.trim();
   const withType = `${key}: ${type.text} = …`;
   const advice = type.word
     ? `Write \`${withType}\` to give it a value, or \`${key} = ${type.word}\` if \`${type.word}\` is the value.`
@@ -197,7 +204,7 @@ export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, 
   ctx.diagnostics?.push({
     message: `Nothing is set here. ${advice}`,
     severity: ErrorType.Error,
-    source: makeSource(property.from + before.length - before.trimStart().length, type.to, ctx),
+    source: makeSource(from, type.to, ctx),
   });
   return true;
 }
@@ -313,9 +320,7 @@ function unassignedFieldMessage(field: UnassignedField<SyntaxNode>, inBlock: boo
   if (mistake.kind === "colon" && form !== "block") return FIELD_COLON;
   const written = ctx.read(keyFrom, key.to).trim();
   const opener = mistake.kind === "split" ? mistake.opener : null;
-  if (form === "block" && opener !== "{") {
-    return `Nothing is set here, because \`${written}\` holds a block. Write \`${written} { … }\`.`;
-  }
+  if (form === "block" && opener !== "{") return holdsBlock(written);
   if (opener && !(form === "value" && opener === "{")) {
     const later = `Nothing is set here, because the \`${opener}\` is on a later line.`;
     return form === "unknown"
