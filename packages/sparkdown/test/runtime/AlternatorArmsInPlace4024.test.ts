@@ -47,6 +47,26 @@ describe("a story line's block with its condition on the line (I-4024)", () => {
   });
 });
 
+describe("a call after an assignment's value runs, in an arm as on a story line (I-4024)", () => {
+  const top = ["store s = 0", "store a = 1", "function f(x)", "  s = s + x", "end"];
+  test.for([
+    ["a story line", ["a = 5 f(a)"]],
+    ["a story line, after a `;`", ["a = 5; f(a)"]],
+    ["an `&` line", ["& a = 5 f(a)"]],
+    ["an option", ["cycle", "  | a = 5 f(a)", "  | Two.", "end"]],
+    ["an option, after a `;`", ["cycle", "  | a = 5; f(a)", "  | Two.", "end"]],
+    ["an arm of an `&` line", ["& cycle | a = 5 f(a) | a = 2 end"]],
+    ["an arm of a local's value", ["& local v = cycle | a = 5 f(a) | 2 end"]],
+    ["an arm of an assignment's value, before a call of the line", ["local v = 0", "v = cycle | a = 5 f(a) | 2 end; f(0)"]],
+  ] as const)("on %s", ([, lines], context) => {
+    expect(play(scene([...lines, "Now {a} {s}."], top), context)).toEqual(plays("Now 5 5."));
+  });
+
+  test("in an arm in braces", (context) => {
+    expect(play(scene(["Shown {cycle | a = 5 f(a) | 2 end}.", "Now {a} {s}."], top), context)).toEqual(plays("Shown .", "Now 5 5."));
+  });
+});
+
 const PLACES: [name: string, place: (line: string) => string[], lead: string[]][] = [
   ["a scene's own line", (line) => [line], []],
   ["a dialogue block", (line) => ["HERO:", `  ${line}`], []],
