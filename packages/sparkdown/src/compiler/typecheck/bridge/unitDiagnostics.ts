@@ -4,12 +4,19 @@ import type { Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
 
+export interface UndeclaredProperty {
+  type: string;
+  path: readonly string[];
+  key: string;
+}
+
 export interface TypecheckDiagnostic {
   start: { line: number; character: number };
   end: { line: number; character: number };
   code: string;
   message: string;
   unknownGlobal?: string;
+  undeclared?: UndeclaredProperty;
 }
 
 export interface UnitDiagnostic {
@@ -18,6 +25,7 @@ export interface UnitDiagnostic {
   code: string;
   message: string;
   unknownGlobal?: string;
+  undeclared?: UndeclaredProperty;
 }
 
 export function inDocumentLines(unit: LuauUnit, message: string): string {
@@ -28,13 +36,14 @@ export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Set<string>();
 
-  add(unit: LuauUnit, { begin, end, code, message, unknownGlobal }: UnitDiagnostic): void {
+  add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
       code,
       message: inDocumentLines(unit, message),
       ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+      ...(undeclared === undefined ? {} : { undeclared }),
     };
     const { start, end: last } = diagnostic;
     const key = `${start.line}:${start.character}-${last.line}:${last.character} ${diagnostic.message}`;

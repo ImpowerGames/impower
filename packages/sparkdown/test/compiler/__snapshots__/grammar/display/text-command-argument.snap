@@ -1,0 +1,653 @@
+sparkdown [0..350]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ ImplicitAction [12..52]
+ │   ├─ ImplicitAction_begin [12..14]
+ │   │   └─ ImplicitAction_begin_c1 [12..14]
+ │   │       └─ OptionalWhitespace [12..14]: "  "
+ │   ├─ ImplicitAction_content [14..52]
+ │   │   └─ ActionLineEnd [14..52]
+ │   │       ├─ ActionLineEnd_begin 14
+ │   │       │   └─ ActionLineEnd_begin_c1 14
+ │   │       │       └─ OptionalWhitespace 14
+ │   │       ├─ ActionLineEnd_content [14..52]
+ │   │       │   └─ TextChunk [14..52]
+ │   │       │       ├─ TextChunk_begin 14
+ │   │       │       ├─ TextChunk_content [14..52]
+ │   │       │       │   ├─ Word [14..16]: "Go"
+ │   │       │       │   ├─ Space [16..17]: " "
+ │   │       │       │   ├─ TextCommand [17..27]
+ │   │       │       │   │   ├─ TextCommand_c1 [17..18]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [18..26]
+ │   │       │       │   │   │   └─ TextCommandContent [18..26]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 18
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [18..22]
+ │   │       │       │   │   │       │   └─ TextCommandControl [18..22]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [18..22]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [18..22]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 22
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [22..23]
+ │   │       │       │   │   │       │   └─ EqualOperator [22..23]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 23
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [23..26]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [23..26]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [23..26]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [23..26]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [23..26]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [23..26]: "0.5"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 26
+ │   │       │       │   │   │       └─ TextCommandContent_c7 26
+ │   │       │       │   │   └─ TextCommand_c3 [26..27]: ">"
+ │   │       │       │   ├─ Space [27..28]: " "
+ │   │       │       │   ├─ TextCommand [28..37]
+ │   │       │       │   │   ├─ TextCommand_c1 [28..29]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [29..36]
+ │   │       │       │   │   │   └─ TextCommandContent [29..36]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 29
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [29..33]
+ │   │       │       │   │   │       │   └─ TextCommandControl [29..33]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [29..33]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [29..33]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 33
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [33..34]
+ │   │       │       │   │   │       │   └─ EqualOperator [33..34]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 34
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [34..36]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [34..36]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [34..36]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [34..36]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [34..36]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [34..36]: "-1"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 36
+ │   │       │       │   │   │       └─ TextCommandContent_c7 36
+ │   │       │       │   │   └─ TextCommand_c3 [36..37]: ">"
+ │   │       │       │   ├─ Space [37..38]: " "
+ │   │       │       │   ├─ TextCommand [38..47]
+ │   │       │       │   │   ├─ TextCommand_c1 [38..39]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [39..46]
+ │   │       │       │   │   │   └─ TextCommandContent [39..46]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 39
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [39..43]
+ │   │       │       │   │   │       │   └─ TextCommandControl [39..43]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [39..43]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [39..43]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 43
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [43..44]
+ │   │       │       │   │   │       │   └─ EqualOperator [43..44]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 44
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [44..46]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [44..46]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [44..46]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [44..46]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [44..46]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [44..46]: ".5"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 46
+ │   │       │       │   │   │       └─ TextCommandContent_c7 46
+ │   │       │       │   │   └─ TextCommand_c3 [46..47]: ">"
+ │   │       │       │   ├─ Space [47..48]: " "
+ │   │       │       │   ├─ Word [48..51]: "now"
+ │   │       │       │   └─ Punctuation [51..52]: "."
+ │   │       │       └─ TextChunk_end 52
+ │   │       └─ ActionLineEnd_end 52
+ │   └─ ImplicitAction_end 52
+ ├─ Newline [52..53]: "\n"
+ ├─ ImplicitAction [53..102]
+ │   ├─ ImplicitAction_begin [53..55]
+ │   │   └─ ImplicitAction_begin_c1 [53..55]
+ │   │       └─ OptionalWhitespace [53..55]: "  "
+ │   ├─ ImplicitAction_content [55..102]
+ │   │   └─ ActionLineEnd [55..102]
+ │   │       ├─ ActionLineEnd_begin 55
+ │   │       │   └─ ActionLineEnd_begin_c1 55
+ │   │       │       └─ OptionalWhitespace 55
+ │   │       ├─ ActionLineEnd_content [55..102]
+ │   │       │   └─ TextChunk [55..102]
+ │   │       │       ├─ TextChunk_begin 55
+ │   │       │       ├─ TextChunk_content [55..102]
+ │   │       │       │   ├─ Word [55..57]: "Go"
+ │   │       │       │   ├─ Space [57..58]: " "
+ │   │       │       │   ├─ TextCommand [58..69]
+ │   │       │       │   │   ├─ TextCommand_c1 [58..59]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [59..68]
+ │   │       │       │   │   │   └─ TextCommandContent [59..68]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 59
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [59..63]
+ │   │       │       │   │   │       │   └─ TextCommandControl [59..63]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [59..63]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [59..63]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 63
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [63..64]
+ │   │       │       │   │   │       │   └─ EqualOperator [63..64]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 64
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [64..68]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [64..68]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [64..68]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [64..68]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [64..68]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [64..68]: "gold"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 68
+ │   │       │       │   │   │       └─ TextCommandContent_c7 68
+ │   │       │       │   │   └─ TextCommand_c3 [68..69]: ">"
+ │   │       │       │   ├─ Space [69..70]: " "
+ │   │       │       │   ├─ TextCommand [70..87]
+ │   │       │       │   │   ├─ TextCommand_c1 [70..71]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [71..86]
+ │   │       │       │   │   │   └─ TextCommandContent [71..86]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 71
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [71..75]
+ │   │       │       │   │   │       │   └─ TextCommandControl [71..75]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [71..75]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [71..75]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 75
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [75..76]
+ │   │       │       │   │   │       │   └─ EqualOperator [75..76]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 76
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [76..86]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [76..86]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [76..86]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [76..86]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [76..86]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [76..86]: "gold and 2"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 86
+ │   │       │       │   │   │       └─ TextCommandContent_c7 86
+ │   │       │       │   │   └─ TextCommand_c3 [86..87]: ">"
+ │   │       │       │   ├─ Space [87..88]: " "
+ │   │       │       │   ├─ TextCommand [88..97]
+ │   │       │       │   │   ├─ TextCommand_c1 [88..89]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [89..96]
+ │   │       │       │   │   │   └─ TextCommandContent [89..96]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 89
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [89..93]
+ │   │       │       │   │   │       │   └─ TextCommandControl [89..93]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [89..93]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [89..93]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 93
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [93..94]
+ │   │       │       │   │   │       │   └─ EqualOperator [93..94]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 94
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [94..96]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [94..96]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [94..96]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [94..96]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [94..96]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [94..96]: "1s"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 96
+ │   │       │       │   │   │       └─ TextCommandContent_c7 96
+ │   │       │       │   │   └─ TextCommand_c3 [96..97]: ">"
+ │   │       │       │   ├─ Space [97..98]: " "
+ │   │       │       │   ├─ Word [98..101]: "now"
+ │   │       │       │   └─ Punctuation [101..102]: "."
+ │   │       │       └─ TextChunk_end 102
+ │   │       └─ ActionLineEnd_end 102
+ │   └─ ImplicitAction_end 102
+ ├─ Newline [102..103]: "\n"
+ ├─ ImplicitAction [103..154]
+ │   ├─ ImplicitAction_begin [103..105]
+ │   │   └─ ImplicitAction_begin_c1 [103..105]
+ │   │       └─ OptionalWhitespace [103..105]: "  "
+ │   ├─ ImplicitAction_content [105..154]
+ │   │   └─ ActionLineEnd [105..154]
+ │   │       ├─ ActionLineEnd_begin 105
+ │   │       │   └─ ActionLineEnd_begin_c1 105
+ │   │       │       └─ OptionalWhitespace 105
+ │   │       ├─ ActionLineEnd_content [105..154]
+ │   │       │   └─ TextChunk [105..154]
+ │   │       │       ├─ TextChunk_begin 105
+ │   │       │       ├─ TextChunk_content [105..154]
+ │   │       │       │   ├─ Word [105..107]: "Go"
+ │   │       │       │   ├─ Space [107..108]: " "
+ │   │       │       │   ├─ TextCommand [108..118]
+ │   │       │       │   │   ├─ TextCommand_c1 [108..109]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [109..117]
+ │   │       │       │   │   │   └─ TextCommandContent [109..117]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 109
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [109..113]
+ │   │       │       │   │   │       │   └─ TextCommandControl [109..113]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [109..113]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [109..113]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 113
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [113..114]
+ │   │       │       │   │   │       │   └─ EqualOperator [113..114]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 114
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [114..117]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [114..117]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [114..117]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [114..117]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [114..117]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [114..117]: "1e3"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 117
+ │   │       │       │   │   │       └─ TextCommandContent_c7 117
+ │   │       │       │   │   └─ TextCommand_c3 [117..118]: ">"
+ │   │       │       │   ├─ Space [118..119]: " "
+ │   │       │       │   ├─ TextCommand [119..129]
+ │   │       │       │   │   ├─ TextCommand_c1 [119..120]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [120..128]
+ │   │       │       │   │   │   └─ TextCommandContent [120..128]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 120
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [120..124]
+ │   │       │       │   │   │       │   └─ TextCommandControl [120..124]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [120..124]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [120..124]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 124
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [124..125]
+ │   │       │       │   │   │       │   └─ EqualOperator [124..125]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 125
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [125..128]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [125..128]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [125..128]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [125..128]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [125..128]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [125..128]: "1 2"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 128
+ │   │       │       │   │   │       └─ TextCommandContent_c7 128
+ │   │       │       │   │   └─ TextCommand_c3 [128..129]: ">"
+ │   │       │       │   ├─ Space [129..130]: " "
+ │   │       │       │   ├─ TextCommand [130..139]
+ │   │       │       │   │   ├─ TextCommand_c1 [130..131]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [131..138]
+ │   │       │       │   │   │   └─ TextCommandContent [131..138]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 131
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [131..135]
+ │   │       │       │   │   │       │   └─ TextCommandControl [131..135]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [131..135]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [131..135]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 135
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [135..136]
+ │   │       │       │   │   │       │   └─ EqualOperator [135..136]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 [136..137]
+ │   │       │       │   │   │       │   └─ ExtraWhitespace [136..137]: " "
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [137..138]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [137..138]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [137..138]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [137..138]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [137..138]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [137..138]: "5"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 138
+ │   │       │       │   │   │       └─ TextCommandContent_c7 138
+ │   │       │       │   │   └─ TextCommand_c3 [138..139]: ">"
+ │   │       │       │   ├─ Space [139..140]: " "
+ │   │       │       │   ├─ TextCommand [140..149]
+ │   │       │       │   │   ├─ TextCommand_c1 [140..141]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [141..148]
+ │   │       │       │   │   │   └─ TextCommandContent [141..148]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 141
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [141..145]
+ │   │       │       │   │   │       │   └─ TextCommandControl [141..145]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [141..145]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [141..145]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 145
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [145..146]
+ │   │       │       │   │   │       │   └─ EqualOperator [145..146]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 146
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [146..148]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [146..148]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [146..148]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [146..148]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [146..147]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [146..147]: "5"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 [147..148]
+ │   │       │       │   │   │       │                   └─ ExtraWhitespace [147..148]: " "
+ │   │       │       │   │   │       └─ TextCommandContent_c7 148
+ │   │       │       │   │   └─ TextCommand_c3 [148..149]: ">"
+ │   │       │       │   ├─ Space [149..150]: " "
+ │   │       │       │   ├─ Word [150..153]: "now"
+ │   │       │       │   └─ Punctuation [153..154]: "."
+ │   │       │       └─ TextChunk_end 154
+ │   │       └─ ActionLineEnd_end 154
+ │   └─ ImplicitAction_end 154
+ ├─ Newline [154..155]: "\n"
+ ├─ ImplicitAction [155..234]
+ │   ├─ ImplicitAction_begin [155..157]
+ │   │   └─ ImplicitAction_begin_c1 [155..157]
+ │   │       └─ OptionalWhitespace [155..157]: "  "
+ │   ├─ ImplicitAction_content [157..234]
+ │   │   └─ ActionLineEnd [157..234]
+ │   │       ├─ ActionLineEnd_begin 157
+ │   │       │   └─ ActionLineEnd_begin_c1 157
+ │   │       │       └─ OptionalWhitespace 157
+ │   │       ├─ ActionLineEnd_content [157..234]
+ │   │       │   └─ TextChunk [157..234]
+ │   │       │       ├─ TextChunk_begin 157
+ │   │       │       ├─ TextChunk_content [157..234]
+ │   │       │       │   ├─ Word [157..159]: "Go"
+ │   │       │       │   ├─ Space [159..160]: " "
+ │   │       │       │   ├─ TextCommand [160..171]
+ │   │       │       │   │   ├─ TextCommand_c1 [160..161]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [161..170]
+ │   │       │       │   │   │   └─ TextCommandContent [161..170]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 161
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [161..165]
+ │   │       │       │   │   │       │   └─ TextCommandControl [161..165]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [161..165]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [161..165]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 165
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [165..166]
+ │   │       │       │   │   │       │   └─ EqualOperator [165..166]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 166
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [166..170]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [166..170]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [166..170]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [166..170]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [166..169]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [166..169]: "1 2"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 [169..170]
+ │   │       │       │   │   │       │                   └─ ExtraWhitespace [169..170]: " "
+ │   │       │       │   │   │       └─ TextCommandContent_c7 170
+ │   │       │       │   │   └─ TextCommand_c3 [170..171]: ">"
+ │   │       │       │   ├─ Space [171..172]: " "
+ │   │       │       │   ├─ TextCommand [172..183]
+ │   │       │       │   │   ├─ TextCommand_c1 [172..173]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [173..182]
+ │   │       │       │   │   │   └─ TextCommandContent [173..182]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 173
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [173..177]
+ │   │       │       │   │   │       │   └─ TextCommandControl [173..177]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [173..177]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [173..177]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 177
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [177..178]
+ │   │       │       │   │   │       │   └─ EqualOperator [177..178]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 178
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [178..182]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [178..182]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [178..182]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [178..182]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [178..182]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [178..182]: "0x10"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 182
+ │   │       │       │   │   │       └─ TextCommandContent_c7 182
+ │   │       │       │   │   └─ TextCommand_c3 [182..183]: ">"
+ │   │       │       │   ├─ Space [183..184]: " "
+ │   │       │       │   ├─ TextCommand [184..195]
+ │   │       │       │   │   ├─ TextCommand_c1 [184..185]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [185..194]
+ │   │       │       │   │   │   └─ TextCommandContent [185..194]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 185
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [185..189]
+ │   │       │       │   │   │       │   └─ TextCommandControl [185..189]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [185..189]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [185..189]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 189
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [189..190]
+ │   │       │       │   │   │       │   └─ EqualOperator [189..190]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 190
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [190..194]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [190..194]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [190..194]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [190..194]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [190..194]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [190..194]: "0b11"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 194
+ │   │       │       │   │   │       └─ TextCommandContent_c7 194
+ │   │       │       │   │   └─ TextCommand_c3 [194..195]: ">"
+ │   │       │       │   ├─ Space [195..196]: " "
+ │   │       │       │   ├─ TextCommand [196..206]
+ │   │       │       │   │   ├─ TextCommand_c1 [196..197]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [197..205]
+ │   │       │       │   │   │   └─ TextCommandContent [197..205]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 197
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [197..201]
+ │   │       │       │   │   │       │   └─ TextCommandControl [197..201]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [197..201]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [197..201]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 201
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [201..202]
+ │   │       │       │   │   │       │   └─ EqualOperator [201..202]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 202
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [202..205]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [202..205]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [202..205]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [202..205]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [202..205]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentNumber [202..205]: "0o7"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 205
+ │   │       │       │   │   │       └─ TextCommandContent_c7 205
+ │   │       │       │   │   └─ TextCommand_c3 [205..206]: ">"
+ │   │       │       │   ├─ Space [206..207]: " "
+ │   │       │       │   ├─ TextCommand [207..216]
+ │   │       │       │   │   ├─ TextCommand_c1 [207..208]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [208..215]
+ │   │       │       │   │   │   └─ TextCommandContent [208..215]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 208
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [208..212]
+ │   │       │       │   │   │       │   └─ TextCommandControl [208..212]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [208..212]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [208..212]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 212
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [212..213]
+ │   │       │       │   │   │       │   └─ EqualOperator [212..213]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 213
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [213..215]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [213..215]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [213..215]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [213..215]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [213..215]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [213..215]: "0x"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 215
+ │   │       │       │   │   │       └─ TextCommandContent_c7 215
+ │   │       │       │   │   └─ TextCommand_c3 [215..216]: ">"
+ │   │       │       │   ├─ Space [216..217]: " "
+ │   │       │       │   ├─ TextCommand [217..229]
+ │   │       │       │   │   ├─ TextCommand_c1 [217..218]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [218..228]
+ │   │       │       │   │   │   └─ TextCommandContent [218..228]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 218
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [218..222]
+ │   │       │       │   │   │       │   └─ TextCommandControl [218..222]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [218..222]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [218..222]: "wait"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 222
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [222..223]
+ │   │       │       │   │   │       │   └─ EqualOperator [222..223]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 223
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [223..228]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [223..228]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [223..228]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [223..228]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [223..228]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [223..228]: "-0x10"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 228
+ │   │       │       │   │   │       └─ TextCommandContent_c7 228
+ │   │       │       │   │   └─ TextCommand_c3 [228..229]: ">"
+ │   │       │       │   ├─ Space [229..230]: " "
+ │   │       │       │   ├─ Word [230..233]: "now"
+ │   │       │       │   └─ Punctuation [233..234]: "."
+ │   │       │       └─ TextChunk_end 234
+ │   │       └─ ActionLineEnd_end 234
+ │   └─ ImplicitAction_end 234
+ ├─ Newline [234..235]: "\n"
+ ├─ ImplicitAction [235..298]
+ │   ├─ ImplicitAction_begin [235..237]
+ │   │   └─ ImplicitAction_begin_c1 [235..237]
+ │   │       └─ OptionalWhitespace [235..237]: "  "
+ │   ├─ ImplicitAction_content [237..298]
+ │   │   └─ ActionLineEnd [237..298]
+ │   │       ├─ ActionLineEnd_begin 237
+ │   │       │   └─ ActionLineEnd_begin_c1 237
+ │   │       │       └─ OptionalWhitespace 237
+ │   │       ├─ ActionLineEnd_content [237..298]
+ │   │       │   └─ TextChunk [237..298]
+ │   │       │       ├─ TextChunk_begin 237
+ │   │       │       ├─ TextChunk_content [237..298]
+ │   │       │       │   ├─ Word [237..239]: "Go"
+ │   │       │       │   ├─ Space [239..240]: " "
+ │   │       │       │   ├─ TextCommand [240..251]
+ │   │       │       │   │   ├─ TextCommand_c1 [240..241]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [241..250]
+ │   │       │       │   │   │   └─ TextCommandContent [241..250]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 241
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [241..246]
+ │   │       │       │   │   │       │   └─ TextCommandControl [241..246]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [241..246]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [241..246]: "color"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 246
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [246..247]
+ │   │       │       │   │   │       │   └─ EqualOperator [246..247]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 247
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [247..250]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [247..250]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [247..250]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [247..250]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [247..250]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [247..250]: "red"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 250
+ │   │       │       │   │   │       └─ TextCommandContent_c7 250
+ │   │       │       │   │   └─ TextCommand_c3 [250..251]: ">"
+ │   │       │       │   ├─ Space [251..252]: " "
+ │   │       │       │   ├─ TextCommand [252..266]
+ │   │       │       │   │   ├─ TextCommand_c1 [252..253]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [253..265]
+ │   │       │       │   │   │   └─ TextCommandContent [253..265]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 253
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [253..257]
+ │   │       │       │   │   │       │   └─ TextCommandControl [253..257]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [253..257]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [253..257]: "mark"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 257
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [257..258]
+ │   │       │       │   │   │       │   └─ EqualOperator [257..258]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 258
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [258..265]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [258..265]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [258..265]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [258..265]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [258..265]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [258..265]: "#ff0000"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 265
+ │   │       │       │   │   │       └─ TextCommandContent_c7 265
+ │   │       │       │   │   └─ TextCommand_c3 [265..266]: ">"
+ │   │       │       │   ├─ Space [266..267]: " "
+ │   │       │       │   ├─ TextCommand [267..278]
+ │   │       │       │   │   ├─ TextCommand_c1 [267..268]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [268..277]
+ │   │       │       │   │   │   └─ TextCommandContent [268..277]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 268
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [268..272]
+ │   │       │       │   │   │       │   └─ TextCommandControl [268..272]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [268..272]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [268..272]: "size"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 272
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [272..273]
+ │   │       │       │   │   │       │   └─ EqualOperator [272..273]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 273
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [273..277]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [273..277]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [273..277]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [273..277]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [273..277]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [273..277]: "2rem"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 277
+ │   │       │       │   │   │       └─ TextCommandContent_c7 277
+ │   │       │       │   │   └─ TextCommand_c3 [277..278]: ">"
+ │   │       │       │   ├─ Space [278..279]: " "
+ │   │       │       │   ├─ TextCommand [279..293]
+ │   │       │       │   │   ├─ TextCommand_c1 [279..280]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [280..292]
+ │   │       │       │   │   │   └─ TextCommandContent [280..292]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 280
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [280..285]
+ │   │       │       │   │   │       │   └─ TextCommandControl [280..285]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [280..285]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [280..285]: "align"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 285
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [285..286]
+ │   │       │       │   │   │       │   └─ EqualOperator [285..286]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 286
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [286..292]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [286..292]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [286..292]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [286..292]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [286..292]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [286..292]: "center"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 292
+ │   │       │       │   │   │       └─ TextCommandContent_c7 292
+ │   │       │       │   │   └─ TextCommand_c3 [292..293]: ">"
+ │   │       │       │   ├─ Space [293..294]: " "
+ │   │       │       │   ├─ Word [294..297]: "now"
+ │   │       │       │   └─ Punctuation [297..298]: "."
+ │   │       │       └─ TextChunk_end 298
+ │   │       └─ ActionLineEnd_end 298
+ │   └─ ImplicitAction_end 298
+ ├─ Newline [298..299]: "\n"
+ ├─ ImplicitAction [299..345]
+ │   ├─ ImplicitAction_begin [299..301]
+ │   │   └─ ImplicitAction_begin_c1 [299..301]
+ │   │       └─ OptionalWhitespace [299..301]: "  "
+ │   ├─ ImplicitAction_content [301..345]
+ │   │   └─ ActionLineEnd [301..345]
+ │   │       ├─ ActionLineEnd_begin 301
+ │   │       │   └─ ActionLineEnd_begin_c1 301
+ │   │       │       └─ OptionalWhitespace 301
+ │   │       ├─ ActionLineEnd_content [301..345]
+ │   │       │   └─ TextChunk [301..345]
+ │   │       │       ├─ TextChunk_begin 301
+ │   │       │       ├─ TextChunk_content [301..345]
+ │   │       │       │   ├─ Word [301..303]: "Go"
+ │   │       │       │   ├─ Space [303..304]: " "
+ │   │       │       │   ├─ TextCommand [304..324]
+ │   │       │       │   │   ├─ TextCommand_c1 [304..305]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [305..323]
+ │   │       │       │   │   │   └─ TextCommandContent [305..323]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 305
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [305..310]
+ │   │       │       │   │   │       │   └─ TextCommandControl [305..310]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [305..310]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [305..310]: "color"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 310
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [310..311]
+ │   │       │       │   │   │       │   └─ EqualOperator [310..311]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 311
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [311..323]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [311..323]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [311..323]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [311..323]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [311..323]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [311..323]: "rgb(1, 2, 3)"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 323
+ │   │       │       │   │   │       └─ TextCommandContent_c7 323
+ │   │       │       │   │   └─ TextCommand_c3 [323..324]: ">"
+ │   │       │       │   ├─ Space [324..325]: " "
+ │   │       │       │   ├─ TextCommand [325..340]
+ │   │       │       │   │   ├─ TextCommand_c1 [325..326]: "<"
+ │   │       │       │   │   ├─ TextCommand_c2 [326..339]
+ │   │       │       │   │   │   └─ TextCommandContent [326..339]
+ │   │       │       │   │   │       ├─ TextCommandContent_c1 326
+ │   │       │       │   │   │       ├─ TextCommandContent_c2 [326..331]
+ │   │       │       │   │   │       │   └─ TextCommandControl [326..331]
+ │   │       │       │   │   │       │       └─ TextCommandControl_c1 [326..331]
+ │   │       │       │   │   │       │           └─ TextCommandControlKeyword [326..331]: "shout"
+ │   │       │       │   │   │       ├─ TextCommandContent_c3 331
+ │   │       │       │   │   │       ├─ TextCommandContent_c4 [331..332]
+ │   │       │       │   │   │       │   └─ EqualOperator [331..332]: "="
+ │   │       │       │   │   │       ├─ TextCommandContent_c5 332
+ │   │       │       │   │   │       ├─ TextCommandContent_c6 [332..339]
+ │   │       │       │   │   │       │   └─ TextCommandArguments [332..339]
+ │   │       │       │   │   │       │       └─ TextCommandArguments_c1 [332..339]
+ │   │       │       │   │   │       │           └─ TextCommandArgument [332..339]
+ │   │       │       │   │   │       │               ├─ TextCommandArgument_c1 [332..339]
+ │   │       │       │   │   │       │               │   └─ TextCommandArgumentText [332..339]: "a \"b\" c"
+ │   │       │       │   │   │       │               └─ TextCommandArgument_c2 339
+ │   │       │       │   │   │       └─ TextCommandContent_c7 339
+ │   │       │       │   │   └─ TextCommand_c3 [339..340]: ">"
+ │   │       │       │   ├─ Space [340..341]: " "
+ │   │       │       │   ├─ Word [341..344]: "now"
+ │   │       │       │   └─ Punctuation [344..345]: "."
+ │   │       │       └─ TextChunk_end 345
+ │   │       └─ ActionLineEnd_end 345
+ │   └─ ImplicitAction_end 345
+ ├─ Newline [345..346]: "\n"
+ ├─ LuauEndKeyword [346..349]: "end"
+ └─ Newline [349..350]: "\n"

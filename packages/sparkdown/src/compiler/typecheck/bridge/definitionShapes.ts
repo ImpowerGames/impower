@@ -1,0 +1,36 @@
+import { AstExprGlobal, visitAst, type AstNode } from "../luau/Ast";
+import type { LuauUnit } from "./LuauDocumentChecker";
+
+export interface DefinitionShapes {
+  isType(name: string): boolean;
+  shapeOf(type: string): string | undefined;
+}
+
+const globalsRead = new WeakMap<AstNode, AstExprGlobal[]>();
+
+export function globalsIn(root: AstNode): readonly AstExprGlobal[] {
+  let found = globalsRead.get(root);
+  if (!found) {
+    const globals: AstExprGlobal[] = [];
+    visitAst(root, {
+      visit(node) {
+        if (node instanceof AstExprGlobal) globals.push(node);
+        return true;
+      },
+    });
+    globalsRead.set(root, (found = globals));
+  }
+  return found;
+}
+
+export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: DefinitionShapes): Map<string, string> {
+  const read = new Map<string, string>();
+  for (const { root } of units) {
+    for (const { name } of globalsIn(root)) {
+      if (read.has(name) || !shapes.isType(name)) continue;
+      const shape = shapes.shapeOf(name);
+      if (shape !== undefined) read.set(name, shape);
+    }
+  }
+  return new Map([...read].sort(([a], [b]) => (a < b ? -1 : 1)));
+}

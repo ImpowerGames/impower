@@ -8,6 +8,7 @@ import {
   programSession,
   warningsOf,
 } from "../program/programHarness";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -301,6 +302,7 @@ describe("the edges of a root override", () => {
     line: string,
     expected: string,
     seeded = true,
+    refusals: readonly string[] = [],
   ): SparkProgram {
     const program = compileWith(
       {
@@ -314,7 +316,7 @@ end
       },
       seeded,
     );
-    expect(errorsOf(program)).toEqual([]);
+    expect(errorsOf(program).map(([, message]) => message)).toEqual(refusals);
     expect(play(program)).toEqual({ output: `${expected}\n`, errors: [] });
     return program;
   }
@@ -337,16 +339,39 @@ define ${type}.hero {
     },
   );
 
-  test("a builtin member of the displaced `typewriter` root inherits the override", () => {
+  test("a builtin member of the `typewriter` root inherits the override and the synth of that name does not", () => {
     shows(
       `define typewriter {
   probe_field = 7
 }
 `,
-      "{typewriter.title.probe_field}",
-      "7",
+      "{typewriter.title.probe_field} {synth.typewriter.shape} {tostring(synth.typewriter.probe_field)}",
+      "7 tangent nil",
     );
   });
+
+  const OVERRIDE_MEMBER = `define override.typewriter {
+  x = 1
+}
+`;
+  const ROOT_OVERRIDE = `define typewriter {
+  probe_field = 7
+}
+`;
+
+  test.each([
+    ["before", [OVERRIDE_MEMBER, ROOT_OVERRIDE]],
+    ["after", [ROOT_OVERRIDE, OVERRIDE_MEMBER]],
+  ])(
+    "a root override holds when a member of a type named `override` with its name is written %s it",
+    (_place, parts) => {
+      shows(
+        ["define override {\n}\n", ...parts].join("\n"),
+        "{typewriter.probe_field} {typewriter.title.probe_field} {override.typewriter.x}",
+        "7 7 1",
+      );
+    },
+  );
 
   test.each(["character", "typewriter"])(
     "two authored roots of the dual name `%s` collide at the second",
@@ -561,6 +586,8 @@ define game {
 `,
       "{type(original)} {type(game.loading)}",
       "table function",
+      true,
+      [REFUSED_VALUE],
     );
   });
 

@@ -4,12 +4,9 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { lookupGlobalStdLibBuiltin } from "../../../program/stdlib/StdLibSignatures";
 import type { LowerContext } from "../context";
 import { takesOffset } from "../memo/recordingContext";
-import {
-  resolveFunctionBinding,
-  rootBindingPaths,
-  type FunctionBinding,
-} from "../luau/functionBindings";
-import type { BindingPaths } from "../../syntax/rootLocals";
+import { resolveFunctionBinding, type FunctionBinding } from "../luau/functionBindings";
+import { bodyBindingPaths, bodyLocalAnswer, mayAnswerDeclaration } from "../luau/bodyLocalReads";
+import type { BindingPaths } from "../../typecheck/bridge/readLuauAst";
 import { currentStatement } from "../memo/statementShape";
 import { validateStdLibDeprecation } from "../luau/luauAst";
 
@@ -60,7 +57,7 @@ export function pathsHidingStdLib(
     const frame = locals[i]!;
     if (frame.has(name) && localInScope(frame, name, at)) return "every";
   }
-  return rootBindingPaths(name, at, ctx);
+  return bodyBindingPaths(name, at, ctx);
 }
 
 export function readsLocalAt(name: string, ctx: LowerContext, at: number): boolean {
@@ -68,7 +65,7 @@ export function readsLocalAt(name: string, ctx: LowerContext, at: number): boole
   if (ctx.declaredLocalsStack?.some((frame) => frame.has(name) && localInScope(frame, name, at))) {
     return true;
   }
-  return rootBindingPaths(name, at, ctx) !== "none";
+  return mayAnswerDeclaration(bodyLocalAnswer(name, at, ctx));
 }
 
 export function isLocal(name: string, ctx: LowerContext): boolean {

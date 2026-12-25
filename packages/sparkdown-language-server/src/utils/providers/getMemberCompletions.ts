@@ -32,6 +32,7 @@ import {
   writtenKeyNode,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
+  bodyDeclarationsOf,
   LuauDocumentCache,
   readLuauNamePath,
   readLuauStringKey,
@@ -339,11 +340,12 @@ class MemberReader {
     private readonly receiver: LuauNamePath,
     private readonly calls: boolean,
   ) {
-    this.scripts = [...scripts].flatMap(({ tree, read }) =>
-      tree
-        ? [{ tree, text: read(0, tree.length), bindings: new LocalBindings(tree, read), cache: new LuauDocumentCache() }]
-        : [],
-    );
+    this.scripts = [...scripts].flatMap(({ tree, read }) => {
+      if (!tree) return [];
+      const text = read(0, tree.length);
+      const cache = new LuauDocumentCache();
+      return [{ tree, text, bindings: new LocalBindings(tree, read, bodyDeclarationsOf(tree, () => text, cache)), cache }];
+    });
     this.script = this.scripts.find((script) => script.tree === tree);
   }
 

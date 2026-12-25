@@ -92,7 +92,6 @@ const EXPRESSION_CONTAINER_NODES: ReadonlySet<string> = new Set([
   "LuauUntilCondition",
   "LuauVariableDefinition",
   "LuauWhileCondition",
-  "TextCommandArgument",
 ]);
 
 const NON_EXPRESSION_STOP_NODES: ReadonlySet<string> = new Set([

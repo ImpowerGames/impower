@@ -17,6 +17,7 @@ import { TernaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import {
+  AstExpr,
   AstExprFunction,
   AstExprGlobal,
   AstExprIndexName,
@@ -37,11 +38,13 @@ import {
   functionArguments,
   lowerFunctionBody,
   parameterNames,
-  rootCaptureSlots,
-  type RootRead,
+  capturedGlobals,
+  type BodyLocalRead,
 } from "../expression/lowerFunction";
 import { lowerStoreBase } from "../luau/propertyTargetAssignment";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { answersDeclaration, bodyLocalAnswer } from "../luau/bodyLocalReads";
+import { offsetAt } from "../luau/luauAst";
 import { reportReassignedConst } from "../luau/publishesConst";
 import { syntheticId } from "../luau/functionBindings";
 import { statementNodeAt, type StatementSite } from "./lowerLuauStatement";
@@ -114,8 +117,8 @@ function lowerNestedNamedFunction(
   isLocal: boolean,
 ): CompiledBlock {
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
-  const rootReads: RootRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, rootReads });
+  const bodyLocalReads: BodyLocalRead[] = [];
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads });
 
   const selfName = identifier.name ?? "";
   const isSelfReferential =
@@ -136,9 +139,8 @@ function lowerNestedNamedFunction(
     synthName,
     upvals,
     func.args.length,
-    rootCaptureSlots(
-      rootReads.filter(({ name }) => !isSelfReferential || name !== selfName),
-      upvals,
+    capturedGlobals(
+      bodyLocalReads.filter(({ name }) => !isSelfReferential || name !== selfName),
       ctx,
     ),
   );
@@ -188,8 +190,8 @@ function lowerPropertyTargetFunctionDefinition(
   if (!baseExpr) return {};
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
 
-  const rootReads: RootRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, rootReads }).filter(
+  const bodyLocalReads: BodyLocalRead[] = [];
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads }).filter(
     (n) => !(isColonForm && n === "self"),
   );
   recordCaptureRead(ctx, upvals);
@@ -212,15 +214,20 @@ function lowerPropertyTargetFunctionDefinition(
     synthName,
     upvals,
     userArity,
-    rootCaptureSlots(rootReads, upvals, ctx),
+    capturedGlobals(bodyLocalReads, ctx),
   );
   if (isCutShort(name, func)) {
-    return name.expr instanceof AstExprGlobal
-      ? defineUnlessHeld(name.expr.name, closureValue)
-      : {};
+    const global = globalNameOf(name.expr, ctx);
+    return global === undefined ? {} : defineUnlessHeld(global, closureValue);
   }
   const keyExpr = new StringExpression([new Text(name.index)]);
   return defineMember(baseExpr, keyExpr, closureValue);
+}
+
+function globalNameOf(expr: AstExpr, ctx: LowerContext): string | undefined {
+  if (!(expr instanceof AstExprGlobal)) return undefined;
+  const at = offsetAt(expr.location.begin, ctx);
+  return answersDeclaration(bodyLocalAnswer(expr.name, at, ctx)) ? undefined : expr.name;
 }
 
 function isCutShort(name: AstExprIndexName, func: AstExprFunction): boolean {

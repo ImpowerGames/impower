@@ -1,6 +1,7 @@
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import type { BodyNode, PropValue } from "../../types/sparkleTypes";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../syntax/entryTemplates";
+import { componentUseWarnings } from "../../syntax/componentUses";
 import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../syntax/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
@@ -91,6 +92,29 @@ export const VARIANT_LAYOUTS: ProjectCheck<string> = {
   },
 };
 
+interface LocatedWarning {
+  at: object;
+  code: string;
+  message: string;
+}
+
+const outcomeOf = ({ at, code, message }: LocatedWarning): ProjectOutcome => ({
+  kind: "diagnostic",
+  place: { at },
+  from: 0,
+  to: 0,
+  code,
+  severity: DiagnosticSeverity.Warning,
+  message: { kind: "markdown", value: message },
+});
+
+export const COMPONENT_USES: ProjectCheck<SparkleRootKey> = {
+  name: "component-uses",
+  keys: sparkleRoots,
+  check: (key, read) =>
+    componentUseWarnings(rootOf(read, key)?.children, sparkleRecord(read).components).map(outcomeOf),
+};
+
 export const ENTRY_TEMPLATES: ProjectCheck<SparkleRootKey> = {
   name: "entry-templates",
   keys: sparkleRoots,
@@ -105,16 +129,6 @@ export const ENTRY_TEMPLATES: ProjectCheck<SparkleRootKey> = {
         callersOf: templateCallers(sparkle),
       },
     );
-    return warnings.map(
-      (warning): ProjectOutcome => ({
-        kind: "diagnostic",
-        place: { at: warning.at },
-        from: 0,
-        to: 0,
-        code: warning.code,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: warning.message },
-      }),
-    );
+    return warnings.map(outcomeOf);
   },
 };

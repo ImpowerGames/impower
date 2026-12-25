@@ -389,14 +389,14 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
       await finish(h, "show");
       await tick(coordinator, 1);
       expect(typed(h)).toHaveLength(1);
-      expect((h.game.module.ui as any)._beat).toBeUndefined();
+      expect((h.game.module.ui as any).motions._beat).toBeUndefined();
       expect(destroyed(h)).toEqual([]);
       await click(coordinator);
       if (swap.removes) {
         expect(destroyed(h).sort()).toEqual([...leaving].sort());
       }
       expect(typed(h).at(-1)?.params.instant).toBe(true);
-      expect((h.game.module.ui as any)._presence[Symbol.iterator]().next().done).toBe(true);
+      expect((h.game.module.ui as any).timeline._presence[Symbol.iterator]().next().done).toBe(true);
     });
 
     test(`one click before the typing finishes ${swap.name} that leave and arrive, and the words are whole`, async () => {
@@ -410,7 +410,7 @@ describe("a line starts what it removes and what it adds together (#3798)", () =
       const whole = typed(h).at(-1);
       expect(whole?.params.instructions.map((i: any) => i.text).join("")).toBe("Two.");
       expect(whole?.params.instant).toBe(true);
-      expect((h.game.module.ui as any)._presence[Symbol.iterator]().next().done).toBe(true);
+      expect((h.game.module.ui as any).timeline._presence[Symbol.iterator]().next().done).toBe(true);
     });
   }
 

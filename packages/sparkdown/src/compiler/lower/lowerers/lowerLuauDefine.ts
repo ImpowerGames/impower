@@ -32,6 +32,7 @@ import {
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
 import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import type { WrittenValue } from "../../types/definitionTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { ErrorType } from "../../types/Error";
@@ -51,11 +52,10 @@ import {
   BLOCK_SEPARATORS,
   OPEN_MARK,
   type DefineProperty,
-  coerceScalarLiteral,
-  expressionToContextValue,
   fieldEndLine,
   isMapTable,
   nameExpression,
+  propertyContextValue,
   propertyExpression,
   propertyValuesOf,
   reportUnseparated,
@@ -63,6 +63,7 @@ import {
   withoutReadsOf,
 } from "../define/defineScalars";
 import { KEYFRAMES_KEY, keyframesAsList } from "../define/structSource";
+import { assignedText } from "../define/writtenValues";
 import { placingValues } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import { recordCaptureRead } from "../expression/bindings";
@@ -276,40 +277,48 @@ function buildDefineEntries(
   return { entries, cellBindings, named };
 }
 
+const writtenValuesOf = (named: readonly DefineProperty[], ctx: LowerContext): WrittenValue[] =>
+  named.flatMap((prop) => {
+    const key = writtenKeyNode(prop.node);
+    const written = assignedText(prop.node, ctx);
+    if (!key || written === undefined) return [];
+    return [{ property: ctx.read(key.from, key.to).trim(), written, value: propertyContextValue(prop, ctx) }];
+  });
+
 function buildDefineContext(
   kindIdentifier: Identifier | null,
   nameIdentifier: Identifier,
   parentIdentifier: Identifier | null,
   named: DefineProperty[],
   ctx: LowerContext,
-): CompiledBlock["context"] {
+): Pick<CompiledBlock, "context" | "writtenValues"> {
   if (kindIdentifier) {
     const type = kindIdentifier.name ?? "";
     const name = nameIdentifier.name ?? "";
     const parent = parentIdentifier?.name ?? "";
-    if (!type || !name) return undefined;
+    if (!type || !name) return {};
     const struct: Record<string, unknown> = {
       $type: type,
       $name: name,
       ...(parent ? { $extends: parent } : {}),
     };
     for (const prop of named) {
-      const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+      const value = propertyContextValue(prop, ctx);
       if (value !== undefined) setStructField(struct, prop.name, value);
     }
-    return { [type]: { [name]: struct } };
+    return { context: { [type]: { [name]: struct } }, writtenValues: { type, name, values: writtenValuesOf(named, ctx) } };
   }
   const type = nameIdentifier.name ?? "";
-  if (!type) return undefined;
+  if (!type) return {};
   const struct: Record<string, unknown> = { $type: type, $name: "$default" };
   for (const prop of named) {
-    const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+    const value = propertyContextValue(prop, ctx);
     if (value !== undefined) setStructField(struct, prop.name, value);
   }
   if (type === "texteffect" && KEYFRAMES_KEY in struct) {
     struct[KEYFRAMES_KEY] = keyframesAsList(struct[KEYFRAMES_KEY], true);
   }
-  return { [type]: { $default: struct } };
+  return { context: { [type]: { $default: struct } } };
 }
 
 function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerContext): void {
@@ -334,7 +343,7 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
   }
 }
 
-function reportAmendedValues(
+function reportInitialValues(
   definitions: readonly StructPropertyDefinition[],
   named: readonly DefineProperty[],
   ctx: LowerContext,
@@ -349,6 +358,35 @@ function reportAmendedValues(
       ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
     });
   });
+}
+
+function propertyDefinitions(
+  node: SyntaxNode,
+  kind: Identifier | null,
+  named: readonly DefineProperty[],
+  ctx: LowerContext,
+): StructPropertyDefinition[] {
+  const definitions = named.map(({ name, expr, value }) => {
+    const readsVarargs = !!value && varargsIn(value.expr).length > 0;
+    return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
+  });
+  if (!kind || amendKeywordNode(node)) reportInitialValues(definitions, named, ctx);
+  return definitions;
+}
+
+function structDefinition(
+  properties: StructPropertyDefinition[],
+  kind: Identifier | null,
+  name: Identifier,
+  parent: Identifier | null,
+): StructDefinition | null {
+  if (!kind) return null;
+  const definition = new StructDefinition(properties);
+  definition.name = name;
+  definition.type = kind;
+  definition.asParent = parent;
+  definition.identifier = name;
+  return definition;
 }
 
 export function lowerLuauDefine(
@@ -405,19 +443,8 @@ export function lowerLuauDefine(
     new StringExpression([new Text(parentIdentifier?.name ?? "")]),
   ]);
 
-  let structDef: StructDefinition | null = null;
-  if (kindIdentifier) {
-    const propertyDefs = named.map((p) => {
-      const readsVarargs = !!p.value && varargsIn(p.value.expr).length > 0;
-      return new StructPropertyDefinition(new Identifier(p.name), readsVarargs ? null : p.expr);
-    });
-    if (amendKeywordNode(nodeRef.node)) reportAmendedValues(propertyDefs, named, ctx);
-    structDef = new StructDefinition(propertyDefs);
-    structDef.name = nameIdentifier;
-    structDef.type = kindIdentifier;
-    structDef.asParent = parentIdentifier;
-    structDef.identifier = nameIdentifier;
-  }
+  const propertyDefs = propertyDefinitions(nodeRef.node, kindIdentifier, named, ctx);
+  const structDef = structDefinition(propertyDefs, kindIdentifier, nameIdentifier, parentIdentifier);
 
   const declaration = new VariableAssignment({
     variableIdentifier: nameIdentifier,
@@ -432,7 +459,5 @@ export function lowerLuauDefine(
     return store;
   });
   const block = wrapInWeave([declaration, ...cellBindings, ...stores]);
-  const context = buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx);
-  if (context) block.context = context;
-  return block;
+  return Object.assign(block, buildDefineContext(kindIdentifier, nameIdentifier, parentIdentifier, named, ctx));
 }
