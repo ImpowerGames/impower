@@ -1,5 +1,5 @@
 import type { Tree } from "@lezer/common";
-import type { StoryReads } from "../../../analysis-backend/contract";
+import type { StoryStatements } from "../../../analysis-backend/contract";
 import type { AstStatBlock } from "../luau/Ast";
 import type { Location, Position } from "../luau/Location";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
@@ -29,18 +29,18 @@ export interface LuauUnit {
   firstLine?: number;
   key: string;
   tokenRanges: Location[];
-  story?: UnitStoryReads;
+  story?: UnitStory;
 }
 
-export interface UnitStoryReads {
-  reads: StoryReads;
+export interface UnitStory {
+  statements: StoryStatements;
   lines: number[];
   key: string;
 }
 
 export interface DefinitionReads {
   units: readonly LuauUnit[];
-  story: ReadonlyMap<AstStatBlock, UnitStoryReads>;
+  story: ReadonlyMap<AstStatBlock, UnitStory>;
 }
 
 export const STORY_LINES = 1 << 24;

@@ -38,6 +38,8 @@ const DEFINITIONS = lines(
 
 afterAll(disposeAnalyses);
 
+const sharpnes = missing("sharpnes", "item", "`sharpness`");
+
 const found = (...body: string[]) => check(DEFINITIONS + inFunction(...body));
 
 describe("a local that holds a definition", { timeout: LIMIT }, () => {
@@ -183,6 +185,37 @@ describe("what `new` makes", { timeout: LIMIT }, () => {
   });
 });
 
+describe("a value that can be one of several kinds", { timeout: LIMIT }, () => {
+  const TOOL = lines("define tool {", "  weight = 1", "}", "define item.axe {", "  sharpness = 2", "  declare edge = 1", "}");
+  const kinds = (...body: string[]) => check(DEFINITIONS + TOOL + inFunction(...body));
+
+  test("has the properties of each kind `new` can make it from", async () => {
+    const uses = ["local made = new T()", "print(made.weight, made.uses)"];
+    expect(await kinds("local T = item", "if key then T = tool end", ...uses)).toEqual([]);
+    expect(await kinds("local T = key and item or tool", ...uses)).toEqual([]);
+    expect(await kinds("local T = if key then item else tool", ...uses)).toEqual([]);
+    expect(await kinds("local T = ({ item, tool })[1]", ...uses)).toEqual([]);
+    expect(await kinds("for _, T in { item, tool } do", ...uses.map((line) => `  ${line}`), "end")).toEqual([]);
+  });
+
+  test("is checked in the values `new` is given", async () => {
+    expect(await kinds("local T = item", "local made = new T(item.sword.sharpnes, new item().sharpnes)", "print(made.sharpnes)")).toEqual([missing("sharpnes", "sword", "`sharpness`"), sharpnes, sharpnes]);
+  });
+
+  test("has the properties of each kind a list is given", async () => {
+    expect(await kinds("local list = { new item() }", "list[2] = new tool()", "list[1] = nil", "print(list[2].weight, list[2].zzqx)")).toEqual([missing("zzqx", "item")]);
+    expect(await kinds("local list = { new item() }", "table.insert(list, new tool())", "for _, made in list do print(made.weight) end")).toEqual([]);
+    expect(await kinds("local list = { item.sword }", "table.insert(list, item.axe)", "print(list[2].edge)")).toEqual([]);
+    expect(await kinds("local list = { new item() }", "table.insert(list, new tool())", "print(list[1].zzqx)")).toEqual([missing("zzqx", "item")]);
+  });
+
+  test("has the properties of each kind a function returns", async () => {
+    const make = ["local function make()", "  if key then return new item() end", "  return new tool()", "end"];
+    expect(await kinds(...make, "print(make().weight)")).toEqual([]);
+    expect(await kinds(...make, "print(make().zzqx)")).toEqual([missing("zzqx", "item")]);
+  });
+});
+
 describe("a value a script moves, as Luau follows it", { timeout: LIMIT }, () => {
   test("is what the last assignment before it gave", async () => {
     expect(await found("local h = character.hero", "h = key", "print(h.moood)")).toEqual([]);
@@ -215,7 +248,6 @@ describe("a value a script moves, as Luau follows it", { timeout: LIMIT }, () =>
 });
 
 describe("a local read in a scene's text", { timeout: LIMIT }, () => {
-  const sharpnes = missing("sharpnes", "item", "`sharpness`");
   const scene = (...body: string[]) => check(DEFINITIONS + lines("scene start", ...body.map((line) => `  ${line}`), "end"));
 
   test("is checked on the name alone, on its own line", async () => {
@@ -266,6 +298,29 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
     expect(await check(DEFINITIONS + lines("scene start", "  & local sword = new item()", "  Hello.", "end", "scene other", "  & local n = item.sword", "  {sword.sharpnes}", "end"))).toEqual([]);
   });
 
+  test("is any value after a choice that assigns it, and is checked in that choice", async () => {
+    const start = ["& local sword = new item()", "choose"];
+    const change = ["  * Take {sword.sharpnes}", "    & sword = character.hero", "    You see {sword.mood}, {sword.sharpnes}."];
+    const inChoice = [sharpnes, missing("sharpnes", "hero")];
+    const after = ["  * Leave {sword.sharpnes}", "    & print(sword.sharpnes)", "    With {sword.sharpnes}."];
+    expect(await scene(...start, ...after, ...change, "then", "  Then {sword.sharpnes}.", "end", "So {sword.sharpnes}.")).toEqual([sharpnes, sharpnes, sharpnes, ...inChoice]);
+    expect(await scene(...start, ...change, ...after, "end", "& print(sword.sharpnes)", "So {sword.sharpnes}.")).toEqual(inChoice);
+    expect(await scene(...start, ...change, ...after, "end", "& sword = new item()", "So {sword.sharpnes}.")).toEqual([...inChoice, sharpnes]);
+  });
+
+  test("is any value after a choice that assigns it in a block or a choice of its own", async () => {
+    const start = ["& local sword = new item()", "& local n = 1"];
+    expect(await scene(...start, "choose", "  * One", "    if n == 1 then", "      & sword = {}", "    end", "  * Two", "    {sword.sharpnes}", "end", "{sword.sharpnes}")).toEqual([]);
+    const inner = ["  choose", "    * One", "      choose", "        * Inner", "          & sword = {}", "        * Other {sword.sharpnes}", "      end", "    * Two {sword.sharpnes}", "  end"];
+    expect(await scene(...start, "if n == 1 then", ...inner, "  {sword.sharpnes}", "else", "  {sword.sharpnes}", "end")).toEqual([sharpnes]);
+    expect(await scene("& local sword = new item()", "choose", "  * One", "    & local sword = {}", "    & sword = {}", "    {sword.sharpnes}", "  * Two", "end")).toEqual([]);
+  });
+
+  test("is any value when a function outside the scene returns it", async () => {
+    const make = lines("function make()", "  return new item()", "end");
+    expect(await check(DEFINITIONS + make + lines("scene start", "  & local sword = make()", "  & print(sword.sharpnes)", "  Hello {sword.sharpnes}.", "end"))).toEqual([]);
+  });
+
   test("is checked once, with a definition's own path beside it", async () => {
     expect(await scene("& local sword = new item()", "{sword.sharpnes .. item.sword.runne} {item.sword.runne}")).toEqual([
       sharpnes,
@@ -294,6 +349,9 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
       ["  more.\n", "  & sword = {}\n", []],
       ["  & sword = {}\n", "", [sharpnes]],
       ["Two.", "Two. {sword.sharpnes}", [sharpnes, sharpnes]],
+      ["  One, and\n", "  choose\n    * One\n      & sword = {}\n    * Two\n  end\n", []],
+      ["& sword = {}", "& print(1)", [sharpnes, sharpnes]],
+      ["& print(1)", "& sword = {}", []],
       ["  sharpness = 1\n", "  sharpness = 1\n  sharpnes = 1\n", []],
     ];
     for (const [find, replacement, expected] of steps) {
@@ -334,8 +392,7 @@ describe("an edit", { timeout: LIMIT }, () => {
       return warm;
     };
     const moood = missing("moood", "hero", "`mood`");
-    const sharpnes = missing("sharpnes", "item", "`sharpness`");
-    expect(await step()).toEqual([moood, sharpnes]);
+      expect(await step()).toEqual([moood, sharpnes]);
 
     edit(compiler, MAIN, "  & print(h.moood)", "  & h = {}\n  & sword = {}\n  & print(h.moood)");
     expect(await step()).toEqual([]);

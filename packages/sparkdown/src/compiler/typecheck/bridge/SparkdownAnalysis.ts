@@ -234,7 +234,7 @@ export class SparkdownAnalysis {
         unit,
       };
       const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }), onlyDefinitions: unit.kind === "definitionRead" };
-      if (changed) sent.push({ ...context, version: placed.version, source: uri, root: unit.root, ...(unit.firstLine === undefined ? {} : { firstLine: unit.firstLine }), ...(unit.story ? { storyReads: unit.story.reads } : {}) });
+      if (changed) sent.push({ ...context, version: placed.version, source: uri, root: unit.root, ...(unit.firstLine === undefined ? {} : { firstLine: unit.firstLine }), ...(unit.story ? { story: unit.story.statements } : {}) });
       else if (match.mode !== placed.mode || match.prelude !== placed.prelude) contexts.push(context);
       if (unit.kind === "prelude") prelude = name;
       return placed;

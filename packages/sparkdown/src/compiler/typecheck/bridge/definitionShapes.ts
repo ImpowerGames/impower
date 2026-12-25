@@ -1,7 +1,7 @@
 import { AstExprGlobal, AstExprSparkdownNew, visitAst, type AstNode } from "../luau/Ast";
 import type { LuauUnit } from "./LuauDocumentChecker";
 
-const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.reads.values() ?? [])].flatMap((reads) => reads.map(({ expr }) => expr));
+const storyExpressions = ({ story }: LuauUnit): AstNode[] => [...(story?.statements.values() ?? [])].flat().flatMap((statement) => ("expr" in statement ? [statement.expr] : []));
 
 export interface DefinitionShapes {
   isType(name: string): boolean;

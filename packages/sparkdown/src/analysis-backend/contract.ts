@@ -28,9 +28,10 @@ export interface AnalysisUndeclaredProperty {
 export interface AnalysisDocument { module: string; version: number; source: string }
 export interface AnalysisDefinition { name: string; version: number; source: string }
 export interface AnalysisUnitContext { name: string; mode: AnalysisMode; prelude?: string; onlyDefinitions?: boolean }
-export interface StoryRead { expr: AstExpr; at: number; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
-export type StoryReads = ReadonlyMap<AstStatBlock, readonly StoryRead[]>;
-export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; storyReads?: StoryReads }
+export interface StoryRead { at: number; expr: AstExpr; locals: ReadonlyMap<string, AstLocal>; firstLine: number }
+export interface ForgottenLocals { at: number; forgotten: readonly AstLocal[] }
+export type StoryStatements = ReadonlyMap<AstStatBlock, readonly (StoryRead | ForgottenLocals)[]>;
+export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; story?: StoryStatements }
 export interface AnalysisUpdate {
   projectVersion: number;
   documents?: AnalysisDocument[];

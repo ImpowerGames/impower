@@ -3,6 +3,7 @@
 #include "Luau/Ast.h"
 #include "Luau/Error.h"
 #include "Luau/TypePack.h"
+#include <algorithm>
 #include <iterator>
 #include <sstream>
 #include <stdexcept>
@@ -57,10 +58,7 @@ struct ShapeReader {
         else if (open) table.indexer = TableIndexer{builtins.stringType, any};
         TypeId type = arena.addType(std::move(table));
         if (at.path.size() == 1) made = type;
-        if (made) {
-            TypeId make = arena.addType(FunctionType{builtins.anyTypePack, arena.addTypePack({*made})});
-            getMutable<TableType>(type)->props[kMakeName] = Property::readonly(make);
-        }
+        if (made) getMutable<TableType>(type)->props[kMakeName] = Property::readonly(*made);
         persist(type);
         if (!at.path.empty()) levels.emplace(type, at);
         return type;
@@ -99,6 +97,52 @@ struct IndexedKeys : AstVisitor {
     bool visit(AstStatFunction* node) override {
         write(node->name);
         return true;
+    }
+};
+
+std::vector<TypeId> optionsOf(TypeId type) {
+    type = follow(type);
+    auto options = get<UnionType>(type);
+    return options ? std::vector<TypeId>(begin(options), end(options)) : std::vector<TypeId>{type};
+}
+
+bool mayHaveKey(TypeId type, const std::string& key) {
+    if (get<PrimitiveType>(type)) return false;
+    auto table = get<TableType>(type);
+    return !table || table->indexer || table->props.count(key);
+}
+
+struct OtherValues : AstVisitor {
+    const DefinitionTypes& definitions;
+    const Module& module;
+    std::multimap<const DefinitionLevel*, TypeId> found;
+
+    OtherValues(const DefinitionTypes& definitions, const Module& module)
+        : definitions(definitions), module(module) {
+        for (const TypeError& error : module.errors) {
+            if (auto mismatch = get<TypeMismatch>(error)) add(mismatch->wantedType, mismatch->givenType);
+            else if (auto packs = get<TypePackMismatch>(error)) {
+                auto given = begin(packs->givenTp);
+                for (auto wanted = begin(packs->wantedTp); wanted != end(packs->wantedTp) && given != end(packs->givenTp); ++wanted, ++given) add(*wanted, *given);
+            }
+        }
+    }
+    void add(TypeId wanted, TypeId given) {
+        for (TypeId holder : optionsOf(wanted))
+            if (const DefinitionLevel* level = definitions.levelOf(holder))
+                for (TypeId value : optionsOf(given)) found.emplace(level, value);
+    }
+    bool visit(AstStatAssign* node) override {
+        for (std::size_t i = 0; i < node->vars.size && i < node->values.size; ++i) {
+            const TypeId* wanted = module.astTypes.find(node->vars.data[i]);
+            const TypeId* given = module.astTypes.find(node->values.data[i]);
+            if (wanted && given) add(*wanted, *given);
+        }
+        return true;
+    }
+    bool haveKey(const DefinitionLevel* level, const std::string& key) const {
+        auto [value, last] = found.equal_range(level);
+        return std::any_of(value, last, [&](const auto& entry) { return mayHaveKey(entry.second, key); });
     }
 };
 
@@ -178,11 +222,16 @@ const DefinitionLevel* DefinitionTypes::levelOf(TypeId type) const {
 std::vector<UndeclaredProperty> DefinitionTypes::undeclaredIn(const Module& module, const SourceModule& source) const {
     std::map<IndexedKeys::Place, UndeclaredProperty> found;
     std::optional<IndexedKeys> indexed;
+    std::optional<OtherValues> others;
     for (const TypeError& error : module.errors) {
         auto missed = missedKey(error);
         const DefinitionLevel* level = missed ? levelOf(missed->table) : nullptr;
         if (!level) continue;
-        if (!indexed) source.root->visit(&indexed.emplace());
+        if (!indexed) {
+            source.root->visit(&indexed.emplace());
+            source.root->visit(&others.emplace(*this, module));
+        }
+        if (others->haveKey(level, missed->key)) continue;
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
         if (site == indexed->sites.end()) continue;
         const Location& at = site->second.key;

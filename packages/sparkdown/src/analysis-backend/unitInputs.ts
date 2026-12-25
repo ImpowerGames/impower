@@ -48,14 +48,14 @@ function requireMode(mode: AnalysisMode): void {
 
 export function captureUnits(update: AnalysisUpdate): CapturedUnits {
   return {
-    units: (update.units ?? []).map(({ name, version, source, mode, prelude, onlyDefinitions, root, firstLine, storyReads }) => ({
+    units: (update.units ?? []).map(({ name, version, source, mode, prelude, onlyDefinitions, root, firstLine, story }) => ({
       name,
       version,
       source,
       mode,
       prelude: prelude ?? "",
       onlyDefinitions: onlyDefinitions ?? false,
-      ast: encodeUnitAst(root, firstLine, storyReads),
+      ast: encodeUnitAst(root, firstLine, story),
     })),
     contexts: (update.unitContexts ?? []).map((context) => ({ ...context })),
     removals: [...(update.removeUnits ?? [])],

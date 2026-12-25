@@ -62,7 +62,7 @@ import {
   type AstTypeTypeof,
   type AstTypeUnion,
 } from "../compiler/typecheck/luau/Ast";
-import type { StoryRead, StoryReads } from "./contract";
+import type { ForgottenLocals, StoryRead, StoryStatements } from "./contract";
 import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
 import type { Location, Position } from "../compiler/typecheck/luau/Location";
 
@@ -191,7 +191,7 @@ class UnitAstEncoder {
 
   constructor(
     private readonly firstLine: number,
-    private readonly storyReads: StoryReads,
+    private readonly story: StoryStatements,
   ) {}
 
   encode(root: AstStatBlock): Uint8Array {
@@ -242,10 +242,15 @@ class UnitAstEncoder {
   private readonly writeNode = (value: AstNode): void => this.node(value);
   private readonly writeLocal = (value: AstLocal): void => this.local(value);
 
-  private readonly writeStoryRead = (read: StoryRead): void => {
-    this.body.number(read.at);
-    this.storyRead = read;
-    this.node(read.expr);
+  private readonly writeStoryStatement = (statement: StoryRead | ForgottenLocals): void => {
+    this.body.number(statement.at);
+    if ("forgotten" in statement) {
+      this.node(undefined);
+      this.list(statement.forgotten, this.writeLocal);
+      return;
+    }
+    this.storyRead = statement;
+    this.node(statement.expr);
     this.storyRead = undefined;
   };
 
@@ -429,7 +434,7 @@ class UnitAstEncoder {
     StatBlock: (n: AstStatBlock) => {
       this.nodes(n.body);
       this.flag(n.hasEnd);
-      this.list(this.storyReads.get(n) ?? [], this.writeStoryRead);
+      this.list(this.story.get(n) ?? [], this.writeStoryStatement);
     },
     StatIf: (n: AstStatIf) => {
       this.node(n.condition);
@@ -603,6 +608,6 @@ class UnitAstEncoder {
   };
 }
 
-export function encodeUnitAst(root: AstStatBlock, firstLine = 0, storyReads: StoryReads = new Map()): Uint8Array {
-  return new UnitAstEncoder(firstLine, storyReads).encode(root);
+export function encodeUnitAst(root: AstStatBlock, firstLine = 0, story: StoryStatements = new Map()): Uint8Array {
+  return new UnitAstEncoder(firstLine, story).encode(root);
 }

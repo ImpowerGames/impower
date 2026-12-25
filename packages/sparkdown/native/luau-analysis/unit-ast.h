@@ -21,7 +21,7 @@ struct NewValue {
 struct StoryBlock {
     Luau::AstStatBlock* block;
     Luau::AstArray<Luau::AstStat*> own;
-    Luau::AstArray<Luau::AstStat*> withReads;
+    Luau::AstArray<Luau::AstStat*> withStory;
 };
 
 struct DefinitionReading {

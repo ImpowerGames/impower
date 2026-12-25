@@ -278,12 +278,31 @@ private:
         Allocator& a = *source->allocator;
         AstExprGroup* value = sparkdownValue(where, kAnyValueName);
         AstExpr* any = value->expr;
-        AstExpr* make = a.alloc<AstExprIndexName>(where, required<AstExpr>(), source->names->getOrAdd(kMakeName), where, where.begin, '.');
-        AstExpr* made = a.alloc<AstExprCall>(where, make, any->as<AstExprCall>()->args, false, AstArray<AstTypeOrPack>{}, where);
+        AstName name = source->names->getOrAdd(kMakeName);
+        AstExpr* made = a.alloc<AstExprIndexName>(where, required<AstExpr>(), name, where, where.begin, '.');
+        const AstArray<AstExpr*> args = any->as<AstExprCall>()->args;
+        if (args.size > 0) {
+            std::vector<AstExprTable::Item> items;
+            for (AstExpr* arg : args) items.push_back({AstExprTable::Item::Kind::List, nullptr, arg});
+            AstExpr* key = a.alloc<AstExprConstantString>(where, AstArray<char>{const_cast<char*>(name.value), std::strlen(name.value)}, AstExprConstantString::QuoteStyle::QuotedSimple);
+            items.push_back({AstExprTable::Item::Kind::Record, key, made});
+            made = a.alloc<AstExprIndexName>(where, a.alloc<AstExprTable>(where, copy(items)), name, where, where.begin, '.');
+        }
         reading.newValues.push_back({value, any, made});
         return value;
     }
-    void storyReads(AstStatBlock* block) {
+    AstStat* forgottenLocals() {
+        Allocator& a = *source->allocator;
+        std::vector<AstExpr*> targets, values;
+        Location where;
+        for (AstLocal* local : localList()) {
+            where = local->location;
+            targets.push_back(a.alloc<AstExprLocal>(where, local, false));
+            values.push_back(a.alloc<AstExprGlobal>(where, source->names->getOrAdd(kAnyValueName)));
+        }
+        return a.alloc<AstStatAssign>(where, copy(targets), copy(values));
+    }
+    void storyStatements(AstStatBlock* block) {
         std::uint32_t count = number();
         if (count == 0) return;
         const AstArray<AstStat*> own = block->body;
@@ -291,10 +310,10 @@ private:
         std::size_t next = 0;
         for (std::uint32_t i = 0; i < count; ++i) {
             std::size_t before = number();
-            if (before < next || before > own.size) fail("Invalid unit AST story read");
+            if (before < next || before > own.size) fail("Invalid unit AST story statement");
             while (next < before) all.push_back(own.data[next++]);
-            AstExpr* expr = required<AstExpr>();
-            all.push_back(source->allocator->alloc<AstStatExpr>(expr->location, expr));
+            AstExpr* expr = node<AstExpr>();
+            all.push_back(expr ? source->allocator->alloc<AstStatExpr>(expr->location, expr) : forgottenLocals());
         }
         while (next < own.size) all.push_back(own.data[next++]);
         reading.storyBlocks.push_back({block, own, copy(all)});
@@ -413,7 +432,7 @@ private:
         case Tag::StatBlock: {
             auto body = nodes<AstStat>();
             auto block = a.alloc<AstStatBlock>(where, body, flag());
-            storyReads(block);
+            storyStatements(block);
             return block;
         }
         case Tag::StatIf: {
@@ -627,7 +646,7 @@ private:
 ReadForDefinitions::ReadForDefinitions(const DefinitionReading& reading)
     : reading(reading) {
     for (const NewValue& value : reading.newValues) value.value->expr = value.made;
-    for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.withReads;
+    for (const StoryBlock& story : reading.storyBlocks) story.block->body = story.withStory;
 }
 
 ReadForDefinitions::~ReadForDefinitions() {
