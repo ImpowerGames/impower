@@ -412,10 +412,6 @@ export default function PlayerBar({
           aria-label={location?.failure ?? undefined}
         >
           <div id="launch-info">
-            <span
-              id="launch-state-icon"
-              data-state={state.launchState ?? undefined}
-            />
             <span id="launch-label">{location?.launch ?? ""}</span>
           </div>
           <div id="execution-info" hidden={!connection}>
