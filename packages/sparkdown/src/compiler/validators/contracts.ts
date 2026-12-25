@@ -37,6 +37,7 @@ export interface ProjectInputs {
   definitions?: object;
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
+  files?: Readonly<Record<string, object>>;
   definitionLayers?: DefinitionLayersByName;
   definedEntries?: object;
   builtinContext?: object;

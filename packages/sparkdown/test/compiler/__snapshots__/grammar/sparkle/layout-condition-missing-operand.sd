@@ -1,0 +1,15 @@
+layout hud {
+  if  == 5 then
+    text "a"
+  elseif == 6 then
+    text "b"
+  end
+  match  == 5 do
+    case true
+      text "c"
+  end
+  if = 5
+  iffy = 5
+  iffy == 5
+  matches == 5
+}

@@ -17,10 +17,18 @@ export interface AnalysisDiagnostic {
   message: string;
   range: AnalysisRange;
 }
+export interface AnalysisUndeclaredProperty {
+  module: string;
+  kind: string;
+  type: string;
+  path: string[];
+  key: string;
+  range: AnalysisRange;
+}
 export interface AnalysisDocument { module: string; version: number; source: string }
 export interface AnalysisDefinition { name: string; version: number; source: string }
-export interface AnalysisUnitContext { name: string; mode: AnalysisMode; prelude?: string }
-export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock }
+export interface AnalysisUnitContext { name: string; mode: AnalysisMode; prelude?: string; onlyDefinitions?: boolean }
+export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number }
 export interface AnalysisUpdate {
   projectVersion: number;
   documents?: AnalysisDocument[];
@@ -32,6 +40,7 @@ export interface AnalysisUpdate {
   unitContexts?: AnalysisUnitContext[];
   removeUnits?: string[];
   programNames?: string[];
+  definitionShapes?: Readonly<Record<string, string>>;
 }
 export interface AnalysisTiming {
   initializationMs: number;
@@ -60,7 +69,7 @@ export interface AnalysisCheckResult extends AnalysisOutcome {
   documents: AnalysisHandle[];
   checkedModules: number;
 }
-export interface AnalysisUnitDiagnostics { name: string; version: number; diagnostics: AnalysisDiagnostic[] }
+export interface AnalysisUnitDiagnostics { name: string; version: number; diagnostics: AnalysisDiagnostic[]; undeclared: AnalysisUndeclaredProperty[] }
 export interface AnalysisUnitsResult extends AnalysisOutcome {
   units: AnalysisUnitDiagnostics[];
   checkedUnits: number;

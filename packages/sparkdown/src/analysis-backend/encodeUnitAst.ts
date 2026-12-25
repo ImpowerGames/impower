@@ -184,6 +184,8 @@ class UnitAstEncoder {
   private readonly strings: Uint8Array[] = [];
   private readonly localIds = new Map<AstLocal, number>();
 
+  constructor(private readonly firstLine: number) {}
+
   encode(root: AstStatBlock): Uint8Array {
     this.node(root);
     const encoded = new ByteWriter();
@@ -216,7 +218,7 @@ class UnitAstEncoder {
     this.body.number(value ? 1 : 0);
   }
   private position(value: Position): void {
-    this.body.number(value.line);
+    this.body.number(Math.max(0, value.line - this.firstLine));
     this.body.number(value.column);
   }
   private location(value: Location): void {
@@ -573,6 +575,6 @@ class UnitAstEncoder {
   };
 }
 
-export function encodeUnitAst(root: AstStatBlock): Uint8Array {
-  return new UnitAstEncoder().encode(root);
+export function encodeUnitAst(root: AstStatBlock, firstLine = 0): Uint8Array {
+  return new UnitAstEncoder(firstLine).encode(root);
 }
