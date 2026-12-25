@@ -12,6 +12,8 @@ describe("an arm's statements are read as Luau reads them (I-4024)", () => {
     ["a call after a `repeat`'s condition on its line", ["return cycle | local n = 0 repeat n = n + 1 until n == 2 tostring(n) end"], "2"],
     ["a statement after a `repeat`'s condition on its line", ["return cycle | local n = 0 repeat n = n + 1 until n == 2 local m = n + 5 m end"], "7"],
     ["a `repeat` whose condition ends its arm", ["return match 2 | 1 => local n = 0 repeat n = n + 1 until n == 2 | 2 => 3 end"], "3"],
+    ["a condition on a line of its own that ends its arm", ["return match 2 | 1 =>", "  local n = 0", "  repeat", "    n = n + 1", "  until n == 2 | 2 => 3 end"], "3"],
+    ["a value after the condition, before the next arm", ["return match 1 | 1 => local n = 0 repeat n = n + 1 until n == 2 n + 1 | 2 => 5 end"], "3"],
     ["a union in the condition, before the next arm", ["return match 2 | 1 => local n = 0 repeat n = n + 1 until (n :: number | nil) == 2 | 2 => 3 end"], "3"],
     ["a `|` in a string and in a comment of the condition, before the next arm", ['return match 2 | 1 => local n = "" repeat n = n .. "|" until n --[[ a | b ]] == "||" | 2 => 3 end'], "3"],
     ["an alternator in the condition, before the next arm", ["return match 2 | 1 => local n = 0 repeat n = n + 1 until n >= cycle | 2 | 3 end | 2 => 3 end"], "3"],
@@ -27,6 +29,21 @@ describe("an arm's statements are read as Luau reads them (I-4024)", () => {
     ["a function value under two attributes", ["local g = cycle | @native @checked function() return 3 end end", "return g()"], "3"],
   ] as const)("%s", ([, body, value], context) => {
     expect(play(inFunction(...body), context)).toEqual(plays(`Value ${value}.`));
+  });
+});
+
+describe("a story line's block with its condition on the line (I-4024)", () => {
+  test.for([
+    ["a `repeat` on one line, above a line with a `|`", ["repeat x = true until x", "Shown | too."], ["Shown | too."]],
+    ["a `repeat` with a `|` in its text", ["repeat", "  Shown | too.", "until x"], ["Shown | too."]],
+    ["a `while` on one line, above a line with a `|`", ["while x do x = false end", "Shown | too."], ["Shown | too."]],
+    ["a `while` with a `|` in its text", ["while x do", "  Shown | too.", "  & x = false", "end"], ["Shown | too."]],
+    ["an `if` on one line, above a line with a `|`", ["if x then end", "Shown | too."], ["Shown | too."]],
+    ["an `if` with a `|` in its text", ["if x then", "  Shown | too.", "end"], ["Shown | too."]],
+    ["a `match` on one line, above a line with a `|`", ["match x | true => Shown. | false => No. end", "Then | this."], ["Shown.", "Then | this."]],
+    ["a `match` with a `|` in its text", ["match x", "  | true => Shown | too.", "  | false => No.", "end"], ["Shown | too."]],
+  ] as const)("%s", ([, block, texts], context) => {
+    expect(play(scene([...block, "After."], ["store x = true"]), context)).toEqual(plays(...texts, "After."));
   });
 });
 

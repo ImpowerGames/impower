@@ -1,7 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import {
-  ALTERNATOR_CANDIDATES,
   alternatorArms,
   alternatorHeadNodes,
   headSeparator,
@@ -17,7 +15,6 @@ const CONTINUATIONS = nodeNameSet([
   "LuauConcatOperation",
   "LuauLogicalOperation",
   "LuauTypeCastOperation",
-  "LuauOperatorMissingOperand",
 ]);
 
 const CALLABLES = nodeNameSet([
@@ -94,6 +91,14 @@ export function continuesValue(value: readonly SyntaxNode[], node: SyntaxNode): 
   return !BARE_ARGUMENTS.has(node.name) || !endsCalled(value);
 }
 
+function valueEnd(nodes: readonly SyntaxNode[], from: number): number {
+  let i = from + 1;
+  while (i < nodes.length && (continuesValue(nodes.slice(from, i), nodes[i]!) || lacksOperand(nodes[i]!))) i++;
+  return i;
+}
+
+const lacksOperand = (node: SyntaxNode): boolean => isExplicitRuleName(node.name, "LuauOperatorMissingOperand");
+
 export interface ArmPartNodes {
   statement: boolean;
   nodes: SyntaxNode[];
@@ -123,10 +128,13 @@ function addToAttributes(last: ArmPartNodes, node: SyntaxNode, functionValues: b
 function addUntil(repeat: ArmPartNodes, until: SyntaxNode, functionValues: boolean): ArmPartNodes[] {
   repeat.nodes.push(until);
   if (containsUnreadToken(until)) return [];
-  const [condition, ...after] = armParts(contentNodes(until), functionValues);
-  if (!condition || condition.statement || after.length === 0) return [];
-  repeat.ownOfLast = condition.nodes;
-  return after;
+  const content = contentNodes(until);
+  const [condition] = armParts(content, functionValues);
+  if (!condition || condition.statement) return [];
+  const end = valueEnd(content, 0);
+  if (end === content.length) return [];
+  repeat.ownOfLast = content.slice(0, end);
+  return armParts(content.slice(end), functionValues);
 }
 
 function addAssignment(parts: ArmPartNodes[], node: SyntaxNode): void {
@@ -208,11 +216,7 @@ export function armsOf(candidate: SyntaxNode, text: string): ArmNodes[] {
 }
 
 export function conditionNodesOf(candidate: SyntaxNode): SyntaxNode[] {
-  const condition = getDescendent("LuauConditionalAlternatorCondition", candidate) ?? null;
-  let owner = condition?.parent ?? null;
-  while (owner && !ALTERNATOR_CANDIDATES.has(owner.name)) owner = owner.parent;
-  if (condition && owner && owner.from === candidate.from && owner.name === candidate.name) {
-    return containerValueNodes(condition);
-  }
-  return alternatorHeadNodes(candidate).filter((node) => !isTrivia(node));
+  return alternatorHeadNodes(candidate)
+    .flatMap((node) => (node.name === "LuauConditionalAlternatorCondition" ? containerValueNodes(node) : [node]))
+    .filter((node) => !isTrivia(node));
 }

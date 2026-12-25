@@ -402,6 +402,7 @@ function lowerArmStatements(part: AlternatorStatements, ctx: LowerContext, stamp
   const node = nodes.find(({ name }) => LUAU_STATEMENT_NODES.has(name)) ?? nodes[nodes.length - 1]!;
   const nodeRef = node as unknown as SparkdownSyntaxNodeRef;
   let block: CompiledBlock | undefined;
+  if (!isInLoop(ctx)) for (const { statement } of part.statements) reportExitsOutsideLoop(statement, ctx);
   if (LUAU_STATEMENT_NODES.has(node.name)) {
     block = lowerReadStatements(node, part.statements, partSource(part, ctx), ctx);
     if (stamped) stampNode(block, nodeRef, ctx);
@@ -501,12 +502,17 @@ const EXIT_KEYWORDS = new Map<unknown, string>([
   [AstStatReturn, "return"],
 ]);
 
-function reportArmExits(root: AstNode, ctx: LowerContext): void {
+const isInLoop = (ctx: LowerContext): boolean => (ctx.loopStack?.length ?? 0) > 0;
+
+function visitArmExits(
+  root: AstNode,
+  entersAlternators: boolean,
+  report: (exit: AstNode, keyword: string) => void,
+): void {
   const run = new Set<AstNode>();
   const walk = (node: AstNode, loops: number) => {
     visitAst(node, {
       visit: (inner) => {
-        if (inner === node) return true;
         if (inner instanceof AstExprFunction) return false;
         if (
           inner instanceof AstStatWhile ||
@@ -518,24 +524,33 @@ function reportArmExits(root: AstNode, ctx: LowerContext): void {
           return false;
         }
         const keyword = EXIT_KEYWORDS.get(inner.constructor);
-        if (keyword && (keyword === "return" || loops === 0)) {
-          const from = offsetAt(inner.location.begin, ctx);
-          ctx.diagnostics?.push({
-            message:
-              "`" +
-              keyword +
-              "` cannot leave an arm of an alternator used as a value; write the alternator as a statement",
-            severity: ErrorType.Error,
-            source: makeSource(from, from + keyword.length, ctx),
-          });
-        }
-        const runs = armRunAlternator(inner);
+        if (keyword && (keyword === "return" || loops === 0)) report(inner, keyword);
+        const runs = entersAlternators && armRunAlternator(inner);
         if (runs) run.add(runs);
         return !isAlternatorExpr(inner) || run.has(inner);
       },
     });
   };
   walk(root, 0);
+}
+
+function reportExit(exit: AstNode, keyword: string, message: string, ctx: LowerContext): void {
+  const from = offsetAt(exit.location.begin, ctx);
+  ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, from + keyword.length, ctx) });
+}
+
+function reportArmExits(root: AstNode, ctx: LowerContext): void {
+  visitArmExits(root, true, (exit, keyword) => {
+    if (keyword !== "return" && !isInLoop(ctx)) return;
+    const message = "`" + keyword + "` cannot leave an arm of an alternator used as a value; write the alternator as a statement";
+    reportExit(exit, keyword, message, ctx);
+  });
+}
+
+function reportExitsOutsideLoop(root: AstNode, ctx: LowerContext): void {
+  visitArmExits(root, false, (exit, keyword) => {
+    if (keyword !== "return") reportExit(exit, keyword, `${keyword} statement must be inside a loop`, ctx);
+  });
 }
 
 export function armRunAlternator(node: AstNode): AstExprAlternator | null {
@@ -583,7 +598,7 @@ function reportReadPart(part: AlternatorPart, ctx: LowerContext): void {
 function reportReadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<SyntaxNode>): void {
   const nodes = (arm.nodes as readonly SyntaxNode[]).filter((node) => !diverts?.has(node));
   if (nodes.some(containsUnreadToken)) {
-    reportArmReading(nodes, ctx, true);
+    reportUnreadArm(arm, ctx, diverts);
     return;
   }
   for (const part of arm.parts) {
@@ -591,6 +606,23 @@ function reportReadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<Sy
     if (diverts?.has(first)) reportArmReading(rest, ctx, false);
     else reportReadPart(part, ctx);
   }
+}
+
+function reportUnreadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<SyntaxNode>): void {
+  let values: SyntaxNode[] = [];
+  const reportValues = () => {
+    reportArmReading(values, ctx, true);
+    values = [];
+  };
+  for (const part of arm.parts) {
+    if (isStatements(part)) {
+      reportValues();
+      reportReadPart(part, ctx);
+    } else {
+      values.push(...(part.nodes as readonly SyntaxNode[]).filter((node) => !diverts?.has(node)));
+    }
+  }
+  reportValues();
 }
 
 export function reportNestedAlternators(root: AstNode, ctx: LowerContext): void {

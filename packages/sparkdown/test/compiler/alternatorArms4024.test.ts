@@ -25,10 +25,53 @@ describe("a local of an arm in braces, below the arm (I-4024)", () => {
 describe("a `|` after an `until` condition (I-4024)", () => {
   test.each([
     ["that begins its line", ["repeat", "  Shown.", "until x | y"]],
-    ["on its loop's line", ["& repeat x = true until x | y"]],
+    ["on its loop's line", ["repeat x = true until x | y"]],
+    ["of a loop with an empty body", ["repeat until x | y"]],
+    ["in an `if` on its line", ["if true then repeat until x | y end"]],
+    ["after an `&`", ["& repeat x = true until x | y"]],
   ])("%s, outside an alternator, is an error and no text", (_name, loop) => {
     const { program } = compileScript(textOf(["store x = true", "store y = true", ...scene([...loop, "After."])]));
-    expect(errorsOf(program).map(([, message]) => message)).toContain("Expected identifier when parsing expression, got '|'");
+    const messages = errorsOf(program).map(([, message]) => message);
+    expect(messages).toContain("Expected identifier when parsing expression, got '|'");
+    expect(messages.join()).not.toContain("missing its closing");
+    expect(programListing(program.chunks!).join("|")).not.toContain("| y");
+  });
+});
+
+describe("a `|` or text after the condition of a story line's block (I-4024)", () => {
+  const NAME = "Expected identifier when parsing expression, got '|'";
+  const INCOMPLETE = "Incomplete statement: expected assignment or a function call";
+  const DOT = "Expected identifier after '.' on the same line";
+  const EOF = "Expected identifier, got <eof>";
+  const DO = "Expected 'do' when parsing while loop, got '|'";
+  const THEN = ["Expected 'then' when parsing if statement, got '|'", INCOMPLETE, "Expected identifier when parsing expression, got 'then'"];
+  test.each([
+    ["`until`, then text", ["repeat x = true until x Shown."], [DOT, EOF], []],
+    ["`until`, then text with a `|`", ["repeat x = true until x Shown | too."], [DOT, INCOMPLETE, NAME, EOF], []],
+    ["`until`, then a `|` and text", ["repeat x = true until x | too."], [DOT, NAME, EOF], []],
+    ["`until` on its own line, then text", ["repeat", "  Shown.", "until x Then this."], [DOT, INCOMPLETE, EOF], ["Shown"]],
+    ["`until` on its own line, then text with a `|`", ["repeat", "  Shown.", "until x Then | this."], [DOT, INCOMPLETE, NAME, EOF], ["Shown"]],
+    ["`while` on one line", ["while x | do x = false end"], [DO], []],
+    ["`while` over lines", ["while x | y do", "  Shown.", "  & x = false", "end"], [DO, INCOMPLETE], []],
+    ["`if` on one line", ["if x | y then end"], THEN, []],
+    ["`if` over lines", ["if x | y then", "  Shown.", "end"], THEN, ["Shown"]],
+    ["`match` with two values", ["match x y", "  | true => Shown.", "  | false => No.", "end"], ["Expected the end of the expression, got 'y'"], ["Shown", "No."]],
+  ])("%s", (_name, block, messages, texts) => {
+    const { program } = compileScript(textOf(["store x = true", "store y = true", ...scene([...block, "After."])]));
+    expect(errorsOf(program).map(([, message]) => message.split("\n")[0])).toEqual(messages);
+    const listing = programListing(program.chunks!).join("|");
+    expect(["Shown", "No.", "Then", "this", "too", "| y"].filter((text) => listing.includes(text))).toEqual(texts);
+  });
+});
+
+describe("the head of a `match` that holds more than its condition (I-4024)", () => {
+  test.each([
+    ["in braces", scene(["Shown {match 1 2 | 1 => 'a' | other => 'b' end}."])],
+    ["in braces in an arm", scene(["Shown {cycle | match 1 2 | 1 => 'a' | other => 'b' end | 2 end}."])],
+    ["returned", ["function f()", "  return match 1 2 | 1 => 'a' | other => 'b' end", "end", ...scene(["Shown {f()}."])]],
+    ["in a local of a scene", scene(["local v = match 1 2 | 1 => 'a' | other => 'b' end", "Shown {v}."])],
+  ])("is an error, %s", (_name, lines) => {
+    expect(errorsOf(compileScript(textOf(lines)).program).map(([, message]) => message)).toEqual(["Expected the end of the expression, got '2'"]);
   });
 });
 
@@ -45,6 +88,9 @@ describe("a mistake in a statement of an arm (I-4024)", () => {
     "local n = 0 repeat n = n + 1 until n ==",
     "local n = 0 repeat n = n + 1 until",
     "local n = 0 while n < do n = n + 1 end",
+    "break",
+    "if true then continue end",
+    "local g = function() break end",
   ])("is reported as in a function's body: %s", (body) => {
     const expected = inBody(body);
     expect(expected).not.toEqual([]);
@@ -52,7 +98,30 @@ describe("a mistake in a statement of an arm (I-4024)", () => {
   });
 
   test("names the next arm's `|` where that is what follows", () => {
-    expect(inBraces("local n = 0 repeat n = n + 1 until n ==")).toEqual(["Expected identifier when parsing expression, got '|'"]);
+    expect(inBraces("local a = 1 +")).toEqual(["Expected identifier when parsing expression, got '|'"]);
+  });
+
+  const MISREAD = "Unexpected '!'; did you mean 'not'?";
+  test.each([
+    ["local a = 1 !", MISREAD],
+    ["local n = 0 repeat n = n + 1 until n == 2 n !", "Expected identifier when parsing expression, got '!'"],
+  ])("names a character that Luau cannot read, not the statement before it: %s", (body, message) => {
+    for (const found of [inArm(body), inBraces(body)]) {
+      expect(found).toContain(message);
+      expect(found.join()).not.toMatch(/got '(local|repeat)'/);
+    }
+  });
+
+  const OUTSIDE = (keyword: string) => `${keyword} statement must be inside a loop`;
+  test.each(["break", "continue"])("tells once that a `%s` with no loop around the alternator leaves none", (keyword) => {
+    const inFunction = (...body: string[]) => messages(["function f()", ...body, "end"]);
+    expect(inBraces(keyword)).toEqual([OUTSIDE(keyword)]);
+    expect(inFunction(`  cycle | ${keyword} | local a = 1 end`)).toEqual([OUTSIDE(keyword)]);
+    expect(inFunction(`  local a = cycle | ${keyword} | 2 end`)).toEqual([OUTSIDE(keyword)]);
+    expect(inFunction(`  return 1 + (cycle | ${keyword} | 2 end)`)).toEqual([OUTSIDE(keyword)]);
+    expect(inFunction(`  cycle | cycle | ${keyword} | local a = 1 end | local a = 1 end`)).toEqual([OUTSIDE(keyword)]);
+    expect(inFunction("  for i = 1, 2 do", `    cycle | ${keyword} | local a = 1 end`, "  end")).toEqual([]);
+    expect(inFunction(`  cycle | for i = 1, 2 do ${keyword} end | local a = 1 end`)).toEqual([]);
   });
 });
 
@@ -62,6 +131,9 @@ describe("an edit in an arm (I-4024)", () => {
     "function f(x)",
     "  local kept = x",
     "  return cycle | local a = 1 (function() return a + kept end)() | match x | 1 => kept | other => 2 end end",
+    "end",
+    "function g()",
+    "  cycle | break | local n = 1 end",
     "end",
     "scene start",
     "  & local outer = { get = function() return 8 end }",
@@ -80,6 +152,7 @@ describe("an edit in an arm (I-4024)", () => {
     ["changes an inner arm", "| 1 => kept", "| 1 => kept + a"],
     ["removes the local the arm calls a method of", "  & local outer = { get = function() return 8 end }\n", ""],
     ["renames the local above the arm", "local kept = x", "local held = x"],
+    ["puts a loop around an arm that leaves it", "  cycle | break | local n = 1 end", "  for i = 1, 2 do cycle | break | local n = 1 end end"],
   ];
 
   const agreesAfter = (body: string, before: string, after: string) => {
