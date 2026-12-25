@@ -7,6 +7,13 @@ function run(context: RecordingContext, source: string) {
   return { errors: ctx.errorMessages, output: ctx.story.ContinueMaximally() };
 }
 
+function play(context: RecordingContext, source: string) {
+  const ctx = makeRuntimeStoryFromSource(source, context);
+  const raised: string[] = [];
+  ctx.story.onError = (message: string) => raised.push(message);
+  return { errors: ctx.errorMessages, raised, output: ctx.story.ContinueMaximally() };
+}
+
 function typeNames(source: string): string[] {
   return [...stripAnsi(dumpTree(source)).matchAll(/LuauTypeName_c3 \[[^\]]*\][^"\n]*"([^"\n]*)"/g)].map((match) => match[1]!);
 }
@@ -94,5 +101,69 @@ describe("a statement whose name directly follows a complete type (I-1647)", () 
   ] as const)("%s keeps its type", ([, source, names], context) => {
     expect(typeNames(source)).toEqual(names);
     expect(run(context, source)).toEqual({ errors: [], output: "Value 9.\n" });
+  });
+});
+
+const STORE = [
+  "store n = 0",
+  "store last = 0",
+  "store t = {}",
+  "store m = 1",
+  "function f(v)",
+  "  n += 1",
+  '  if type(v) == "table" then last = v[1] elseif v ~= nil then last = v end',
+  "  return function(w) last = w end",
+  "end",
+  "function t.f(v) f(v) end",
+  "function t:g(v) f(v) end",
+  "scene start",
+];
+
+const PLACES: Record<string, (line: string) => string> = {
+  "a story line": (line) => [...STORE, `  ${line}`, "  Now {n} {last}.", "end", ""].join("\n"),
+  "an arm's line": (line) => [...STORE, "  cycle", `  | ${line}`, "  | Other.", "  end", "  Now {n} {last}.", "end", ""].join("\n"),
+  "a keyed arm's line": (line) => [...STORE, "  match n", `  | 0 => ${line}`, "  end", "  Now {n} {last}.", "end", ""].join("\n"),
+  "a block's line": (line) => [...STORE, "  if n == 0 then", `    ${line}`, "  end", "  Now {n} {last}.", "end", ""].join("\n"),
+  "a one-line block": (line) => [...STORE, `  if n == 0 then ${line} end`, "  Now {n} {last}.", "end", ""].join("\n"),
+};
+
+const STORY_CALLS: [string, string][] = [
+  ["f(9)", "Now 1 9.\n"],
+  ['f"x"', "Now 1 x.\n"],
+  ["f'x'", "Now 1 x.\n"],
+  ["f{1}", "Now 1 1.\n"],
+  ["f (9)", "Now 1 9.\n"],
+  ["t.f(9)", "Now 1 9.\n"],
+  ["t:g(9)", "Now 1 9.\n"],
+  ["f(1)(2)", "Now 1 2.\n"],
+  ["typeof(n)", "Now 0 0.\n"],
+  ["f(9) n += 1", "Now 2 9.\n"],
+  ["f(9); f(8)", "Now 2 8.\n"],
+  ["f(9) f(8)", "Now 2 8.\n"],
+  ["f(9) local w = 1", "Now 1 9.\n"],
+];
+
+const STORY_TEXT = ["he left.", "x", "x: number", "x, y", "string", "then", "f(9) he left.", "f(9) x", "he left. f(9)", "Hello f(9)"];
+
+describe("what directly follows a declaration's type in a story (I-1647)", () => {
+  const calls = Object.keys(PLACES).flatMap((place) => STORY_CALLS.map(([call, shown]) => [call, place, shown] as const));
+  test.for(calls)("`%s` on %s runs as it does after a space", ([call, place, shown], context) => {
+    const write = PLACES[place]!;
+    expect(run(context, write(`local v: {}${call}`))).toEqual({ errors: [], output: shown });
+    expect(run(context, write(`local v: {} ${call}`))).toEqual({ errors: [], output: shown });
+  });
+
+  const types = ["a story line", "an arm's line"].flatMap((place) => TYPES.map(([name, type]) => [name, place, type] as const));
+  test.for(types)("a call after the %s type on %s runs", ([, place, type], context) => {
+    expect(run(context, PLACES[place]!(`local v: ${type}f(9)`))).toEqual({ errors: [], output: "Now 1 9.\n" });
+  });
+
+  const texts = ["a story line", "an arm's line", "a block's line"].flatMap((place) => [...STORY_TEXT, "return"].map((text) => [text, place] as const));
+  test.for(texts)("`%s` on %s reads as it does after a space", ([text, place], context) => {
+    const write = PLACES[place]!;
+    const adjacent = play(context, write(`local v: (number)${text}`));
+    expect(adjacent).toEqual(play(context, write(`local v: (number) ${text}`)));
+    expect([...adjacent.errors, ...adjacent.raised]).not.toEqual([]);
+    expect(adjacent.output).not.toContain(text);
   });
 });

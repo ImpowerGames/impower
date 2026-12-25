@@ -59,5 +59,12 @@ scene start
   & local v: {}count = 2
   & local w: {} | number?count = 3
   & local y: T<number>count += 1
+  local a1: {}h()
+  local a2: number?h() count = 5
+  local a3: "x"count = 6; h()
+  cycle
+  | local a4: (number)h()
+  | local a5: T<number>count += 1
+  end
   The count is {count}.
 end
