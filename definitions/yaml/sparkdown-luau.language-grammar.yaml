@@ -182,6 +182,13 @@ variables:
   LUAU_DEFINE_TYPE_VALUE_AHEAD: (?:{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_CLOSER_AFTER_VALUE}}))
   # lookaround: as for `LUAU_DEFINE_TYPE_VALUE_AHEAD`, with the `>` that closes a type's arguments.
   LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD: (?:{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_GENERIC_CLOSER_AFTER_VALUE}}))
+  # lookaround: a closer of another bracket ends a type's bracket, since the bracket around it may own the closer (`({ x: number) -> string`). In a definition it is a stray one when the bracket's own closer follows on the line, before the `=` of a value (`{ x: number) } = { x = 1 }`): then the bracket keeps it for `LuauUnreadToken`, and its own closer never reaches the definition's body, which a `}` would close. Only the text after the closer tells the two apart.
+  LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_BRACE_CLOSER}})(?!{{WS}}*[)\]>]{{LUAU_DEFINE_TYPE_REST}}*[}])
+  # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `)`, `]` and `>`.
+  LUAU_DEFINE_TYPE_PARENTHESIS_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}})(?!{{WS}}*[\]>]{{LUAU_DEFINE_TYPE_REST}}*[)])
+  LUAU_DEFINE_TYPE_SQUARE_BRACKET_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER}})(?!{{WS}}*[)>]{{LUAU_DEFINE_TYPE_REST}}*\])
+  LUAU_DEFINE_TYPE_GENERIC_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})(?!{{WS}}*[)\]]{{LUAU_DEFINE_TYPE_REST}}*[>])
+  LUAU_DEFINE_TYPE_REST: (?:[,;]|{{LUAU_DEFINE_UNFINISHED_TYPE_PART}})
   # lookaround: `LUAU_TYPE_BINARY_OPERATORS` reads a function type's `->` whole, so a `>` right after a `-` is the arrow's, never a generic's closer.
   LUAU_TYPE_GENERIC_CLOSER: (?:(?<![-])[>])
   LUAU_GLUED_KEYWORD: (?:(?:then|do|end|else|elseif|until){{LUAU_NAME_END}})
@@ -523,7 +530,7 @@ variables:
   LUAU_DEFINE_NO_WHOLE_TYPE: (?:{{LUAU_DEFINE_LONE_VALUE}}|{{LUAU_DEFINE_VALUE_NAME}}|{{LUAU_DEFINE_UNFINISHED_TYPE}}{{LUAU_DEFINE_FIELD_END}})
   LUAU_DEFINE_TYPE_START: (?:[|&<{("']|->|{{LUAU_DEFINE_LONG_STRING_OPEN}}|nil{{LUAU_NAME_END}}|{{LUAU_DEFINE_TYPE_BOOLEAN}}|{{LUAU_IDENTIFIER}})
   # lookaround: quoted text, `true`, `(...)`, `{...}` and `->` begin a type and a value alike, and no order of rules separates the two. They are a value, `LuauPropertyColonOperation`'s, unless an operator of a type or the `=` follows them, the parentheses hold a `|` or an `&`, or the table's first entry is one only a type has.
-  LUAU_DEFINE_LONE_VALUE: (?:(?!{{LUAU_DEFINE_CLOSED_TYPE}}{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TYPE_FOLLOW}}|{{LUAU_DEFINE_GROUPED_CHOICE_START}}){{LUAU_DEFINE_LONE_VALUE_START}})
+  LUAU_DEFINE_LONE_VALUE: (?:(?!{{LUAU_DEFINE_CLOSED_TYPE}}(?:{{LUAU_DEFINE_TYPE_GAP}}[)\]}])*{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TYPE_FOLLOW}}|{{LUAU_DEFINE_GROUPED_CHOICE_START}}){{LUAU_DEFINE_LONE_VALUE_START}})
   # lookaround: as for `LUAU_DEFINE_LONE_VALUE`.
   LUAU_DEFINE_LONE_VALUE_START: (?:["'(]|->|{{LUAU_DEFINE_LONG_STRING_OPEN}}|{{LUAU_DEFINE_TYPE_BOOLEAN}}|[{](?!{{LUAU_DEFINE_TYPE_GAP}}{{LUAU_DEFINE_TABLE_TYPE_START}}))
   LUAU_DEFINE_GROUPED_CHOICE_START: (?:[(](?:{{LUAU_DEFINE_TYPE_QUOTED}}|{{LUAU_DEFINE_TYPE_COMMENT}}|[^()\[\]{}"'|&\r\n])*[|&])
@@ -6584,14 +6591,14 @@ repository:
     replace:
       LuauTypeArgumentContents: LuauDefineTypeArgumentContents
     # lookaround: as `LUAU_DEFINE_TYPE_VALUE_AHEAD` says.
-    end: (?={{BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})|(?={{LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD}})
+    end: (?={{BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|{{LUAU_DEFINE_TYPE_GENERIC_FOREIGN_CLOSER_AHEAD}}|(?={{LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD}})
 
   LuauDefineTypeGenerics:
     variantOf: LuauTypeGenerics
     replace:
       LuauTypeArgumentContents: LuauDefineTypeArgumentContents
     # lookaround: as `LUAU_DEFINE_TYPE_VALUE_AHEAD` says.
-    end: (?={{NAMED_BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})|(?={{LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD}})
+    end: (?={{NAMED_BEAT}})|([>]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|{{LUAU_DEFINE_TYPE_GENERIC_FOREIGN_CLOSER_AHEAD}}|(?={{LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD}})
 
   LuauDefineTypeTableStruct:
     variantOf: LuauTypeTableStruct
@@ -6600,14 +6607,14 @@ repository:
       LuauTypeAnnotationOperation: LuauDefineTypeAnnotationOperation
       LuauTypeLiteral: LuauDefineTypeLiteral
     # lookaround: as `LUAU_DEFINE_TYPE_VALUE_AHEAD` says.
-    end: (?={{NAMED_BEAT}})|([}]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_BRACE_CLOSER}})|(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
+    end: (?={{NAMED_BEAT}})|([}]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|{{LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD}}|(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
 
   LuauDefineTypeTableIndexer:
     variantOf: LuauTypeTableIndexer
     replace:
       LuauTypeLiteral: LuauDefineTypeLiteral
     # lookaround: as `LUAU_DEFINE_TYPE_VALUE_AHEAD` says.
-    end: (?={{NAMED_BEAT}})|(\])|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER}})|(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
+    end: (?={{NAMED_BEAT}})|(\])|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|{{LUAU_DEFINE_TYPE_SQUARE_BRACKET_FOREIGN_CLOSER_AHEAD}}|(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
 
   LuauDefineTypeFunctionParameters:
     variantOf: LuauTypeFunctionParameters
@@ -6615,7 +6622,7 @@ repository:
       LuauTypeNamedFunctionParameter: LuauDefineTypeNamedFunctionParameter
       LuauTypeLiteral: LuauDefineTypeLiteral
     # lookaround: as `LUAU_DEFINE_TYPE_VALUE_AHEAD` says.
-    end: (?={{NAMED_BEAT}})|([)]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|(?={{WS}}*{{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}})|(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
+    end: (?={{NAMED_BEAT}})|([)]){{_LUAU_TYPE_OPERATOR_AHEAD_}}|(?={{WS}}*{{LUAU_NON_TYPE_KEYWORDS}})|{{LUAU_DEFINE_TYPE_PARENTHESIS_FOREIGN_CLOSER_AHEAD}}|(?={{LUAU_DEFINE_TYPE_VALUE_AHEAD}})
 
   LuauDefineTypeNamedFunctionParameter:
     variantOf: LuauTypeNamedFunctionParameter

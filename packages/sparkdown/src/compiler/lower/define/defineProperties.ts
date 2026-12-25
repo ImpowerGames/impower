@@ -175,6 +175,13 @@ function reportEqualsInType(annotation: SyntaxNode, ctx: LowerContext): boolean 
 
 const holdsBlock = (key: string): string => `Nothing is set here, because \`${key}\` holds a block. Write \`${key} { … }\`.`;
 
+function valueFollowsStrayCloser(property: SyntaxNode): boolean {
+  const closer = nextOnLine(property);
+  let next: SyntaxNodeLike | null = closer;
+  while (next?.name === "LuauStrayCloser") next = nextOnLine(next);
+  return next !== closer && next?.name === "LuauAssignmentOperation";
+}
+
 export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, configForm?: FieldForm): boolean {
   if (endsAtColon(property, ctx) || reportUnfinishedType(property, ctx)) return true;
   const annotation = unvaluedAnnotation(property);
@@ -196,7 +203,7 @@ export function reportUnvaluedProperty(property: SyntaxNode, ctx: LowerContext, 
     });
     return true;
   }
-  if (reportEqualsInType(annotation, ctx)) return true;
+  if (reportEqualsInType(annotation, ctx) || valueFollowsStrayCloser(property)) return true;
   const withType = `${key}: ${type.text} = …`;
   const advice = type.word
     ? `Write \`${withType}\` to give it a value, or \`${key} = ${type.word}\` if \`${type.word}\` is the value.`
