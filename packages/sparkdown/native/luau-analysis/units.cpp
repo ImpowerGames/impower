@@ -77,14 +77,14 @@ struct UnfinishedExpression : AstVisitor {
 };
 
 bool showsUnfinishedType(const TypeError& error) {
-    if (auto internal = get<InternalError>(error)) return internal->message.find("blocked type") != std::string::npos;
-    return namesUnfinishedType(toString(error));
+    auto internal = get<InternalError>(error);
+    return (internal && internal->message.find("blocked type") != std::string::npos) || namesUnfinishedType(toString(error));
 }
 
 std::optional<Location> firstLocation(ErrorVec::const_iterator from, ErrorVec::const_iterator to) {
     std::optional<Location> first;
     for (; from != to; ++from)
-        if (from->location != Location() && (!first || from->location.begin < first->begin)) first = from->location;
+        if (!get<InternalError>(*from) && from->location != Location() && (!first || from->location.begin < first->begin)) first = from->location;
     return first;
 }
 
@@ -103,9 +103,9 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
         source.root->visit(&expression);
         where = expression.found;
     }
-    if (!where) where = firstLocation(errors.begin(), shown);
+    bool replaces = shown != finished;
     errors.erase(shown, errors.end());
-    errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
+    if (where || replaces) errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
 }
 
 template<class Work>

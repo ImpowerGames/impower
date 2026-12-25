@@ -12,7 +12,7 @@
     "sparkdown-types.cpp": "d19bfd302bc4c7709510f9cc967efe14755cbd4ed8a4b53a42a1b2cd9526e81c",
     "unit-ast.cpp": "982a9675d7e92b0b1b84de1a2766b91fcaacd9c75e7d5e213b11da2b12292501",
     "unit-exports.cpp": "c969b205cc8508036734f32363bcb490c5e81a9da84910b0905cc58bdb5432fd",
-    "units.cpp": "528e36e4865b1f6f0df3000bbafc40954ce30b87a3cfd5f23794414bf877448b",
+    "units.cpp": "65215035984a3905ddc93edf1cd55812f7d6b85624cfd57eea99b9d32815242a",
     "completions.h": "298f90257d7889b5ed457253a677600a4396f7de94543be9e0b29e00b7558c7c",
     "definition-types.h": "741f45e803a19f07785e34bd6bfcb2b2cd499a700fbc5c1bdf411c37871acdcf",
     "error-kind.h": "9c36a17a128b220a4ff9af13953a1673645f9a7216a8f41c1961a56cc144a466",
@@ -60,8 +60,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "5e8f785383db0eace1d5601415238870a47d9a43415c9872ed8f996d2654dd44",
-      "bytes": 3434441
+      "sha256": "f4433acd892f61eb34d53d93b3395c6f794d98ba793b7a7f46f54e8c62bd722d",
+      "bytes": 3434271
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",
