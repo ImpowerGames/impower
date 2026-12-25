@@ -284,7 +284,7 @@ const kinds: Kind[] = [
       s.h.releasePresence();
     },
     final: (s) => {
-      expect((s.h.game.module.ui as any)._presence.get(
+      expect((s.h.game.module.ui as any).timeline._presence.get(
         (s.h.game.module.ui as any).findElements("caption", true)[0],
       )).toBeUndefined();
       expect(displayOf(s.h, s.ids.caption)).toBeNull();
@@ -303,13 +303,13 @@ const kinds: Kind[] = [
     }),
     pending: (s) => {
       expect(s.h.heldPresence()).not.toEqual([]);
-      expect((s.h.game.module.ui as any)._retiring.size).toBe(1);
+      expect((s.h.game.module.ui as any).timeline._retiring.size).toBe(1);
     },
     release: (s) => {
       s.h.releasePresence();
     },
     final: (s) => {
-      expect((s.h.game.module.ui as any)._retiring.size).toBe(0);
+      expect((s.h.game.module.ui as any).timeline._retiring.size).toBe(0);
       expect(wire(s.h.messages).filter((m: any) => m?.method === "ui/destroy")).toHaveLength(1);
     },
     settled: (s) => {
@@ -420,7 +420,7 @@ const kinds: Kind[] = [
     },
     final: (s) => {
       expect(destroyedIn(s.h, menuOf(s.h))).toHaveLength(1);
-      expect((s.h.game.module.ui as any)._retiring.size).toBe(0);
+      expect((s.h.game.module.ui as any).timeline._retiring.size).toBe(0);
     },
     settled: (s) => {
       expect(destroyedIn(s.h, menuOf(s.h))).toHaveLength(1);
@@ -498,7 +498,7 @@ const endings: Ending[] = [
       expect(s.sounds).toEqual([MOTION_END + LEAD]);
       const [animate] = shakes(s.h);
       expect(animate?.params.time).toBeGreaterThanOrEqual(MOTION_END);
-      expect((s.h.game.module.ui as any)._beat).toBeUndefined();
+      expect((s.h.game.module.ui as any).motions._beat).toBeUndefined();
       kind.playedOut?.(s);
     },
   },
@@ -515,7 +515,7 @@ const endings: Ending[] = [
       await flushMicrotasks(40);
     },
     check: (s, kind) => {
-      expect((s.h.game.module.ui as any)._beat).toBeUndefined();
+      expect((s.h.game.module.ui as any).motions._beat).toBeUndefined();
       expect(instantWrites(s.h, kind.words)).toHaveLength(1);
       expect(s.sounds).toEqual([100 + LEAD]);
       if (kind.name === "an arrival") {
@@ -561,7 +561,7 @@ const endings: Ending[] = [
       );
     },
     check: (s, kind) => {
-      expect((s.h.game.module.ui as any)._beat).toBeUndefined();
+      expect((s.h.game.module.ui as any).motions._beat).toBeUndefined();
       expect(typedWrites(s.h, kind.words)).toEqual([]);
       expect(instantWrites(s.h, kind.words).length).toBeGreaterThan(0);
       if (kind.name === "an arrival") {
@@ -582,7 +582,7 @@ const endings: Ending[] = [
       await flushMicrotasks(60);
     },
     check: (s, kind) => {
-      expect((s.h.game.module.ui as any)._beat).toBeUndefined();
+      expect((s.h.game.module.ui as any).motions._beat).toBeUndefined();
       expect(typedWrites(s.h, kind.words)).toEqual([]);
       expect(s.sounds).toEqual([]);
       if (kind.name === "a layout move") {
@@ -741,12 +741,12 @@ end
     await drive();
     expect(text()).toBe("Then a line of action arrives.");
     expect(h.heldPresence()).not.toEqual([]);
-    expect((h.game.module.ui as any)._beat).toBeDefined();
+    expect((h.game.module.ui as any).motions._beat).toBeDefined();
     return { h, drive, text, save };
   };
 
   const settledAfter = async (r: Awaited<ReturnType<typeof running>>) => {
-    expect((r.h.game.module.ui as any)._beat).toBeUndefined();
+    expect((r.h.game.module.ui as any).motions._beat).toBeUndefined();
     r.h.reset();
     r.h.releasePresence();
     await r.drive();

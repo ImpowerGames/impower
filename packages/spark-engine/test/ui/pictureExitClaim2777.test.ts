@@ -61,7 +61,7 @@ const marked = (h: UIHarness): string[] => {
   return [...counts].filter(([, count]) => count > 0).map(([name]) => name).sort();
 };
 
-const claims = (h: UIHarness): number => (h.game.module.ui as any)._exits.size;
+const claims = (h: UIHarness): number => (h.game.module.ui as any).timeline._exits.size;
 
 const reportedHides = (h: UIHarness) =>
   wire(h.messages).filter(
@@ -145,7 +145,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   test("a settled line that held the exit's write gives it up and releases its claim", async () => {
     const { h, coordinator } = await exiting({ holdPresence: true }, HIDES_AFTER_WORDS);
     const ui = h.game.module.ui as any;
-    expect(ui._beat?.held.some((m: any) => m.method === "ui/write-image" && m.params.reportsExit)).toBe(true);
+    expect(ui.motions._beat?.held.some((m: any) => m.method === "ui/write-image" && m.params.reportsExit)).toBe(true);
     expect(reportedHides(h)).toEqual([]);
     expect(claims(h)).toBe(1);
     (coordinator as any).showWhole();
@@ -335,7 +335,7 @@ end
   });
 
   const claimed = (h: UIHarness): Element[] =>
-    [...(h.game.module.ui as any)._exits].flatMap((exit: any) => exit.elements);
+    [...(h.game.module.ui as any).timeline._exits].flatMap((exit: any) => exit.elements);
 
   const attached = (h: UIHarness, el: any): boolean => {
     const root = (h.game.module.ui as any)._root;
