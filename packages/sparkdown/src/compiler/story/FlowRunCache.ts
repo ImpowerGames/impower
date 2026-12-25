@@ -9,6 +9,7 @@ import { StructDefinition } from "../../inkjs/compiler/Parser/ParsedHierarchy/St
 import { VariableAssignment as ParsedVariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import type { PassWork } from "../types/diagnosticTypes";
 import { isClosedFunctionFlow } from "../lower/weave/storyWeave";
+import { isRootDefine } from "./scopeDefineInstances";
 
 export type FlowRun = { flow: FlowBase; contentChunks: object[] };
 
@@ -34,6 +35,12 @@ const chunkFlowKind = (
   if (first) return "body";
   return "none";
 };
+
+const rootDefineNames = (nodes: readonly ParsedObject[]): string[] =>
+  nodes.flatMap((node) => [
+    ...(isRootDefine(node) ? [node.variableName] : []),
+    ...rootDefineNames(node.content ?? []),
+  ]);
 
 const isClosedFunctionChunk = (block: any): boolean =>
   isClosedFunctionFlow(block?.content?.[0]);
@@ -136,6 +143,9 @@ export class FlowRunCache {
     if (block?.content) {
       scan(block.content);
     }
+    for (const name of rootDefineNames(block?.hoistedKnots ?? [])) {
+      declaredNames.push(`g:${name}`);
+    }
     cached = { disqualifies, declaredNames, runCalls };
     (this._chunkReuseScan ??= new WeakMap()).set(block, cached);
     return cached;
@@ -162,7 +172,7 @@ export class FlowRunCache {
     let changeHazard = false;
     for (const rec of chunkRecords) {
       const block = rec.block;
-      if (!block.content) continue;
+      if (!block.content && !block.hoistedKnots) continue;
       const scan = this.scanChunk(block);
       if (!injectingPrelude) {
         for (const name of scan.declaredNames) {

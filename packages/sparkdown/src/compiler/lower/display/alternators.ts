@@ -517,15 +517,32 @@ function untilTrailingValue(
   return lowerExpression(last.expressions[0]!, { top, errors: unit.errors }, ctx);
 }
 
+const STORY_BLOCK_PARTS: ReadonlySet<string> = nodeNameSet([
+  "LuauSparkdownIfBlock",
+  "LuauSparkdownWhileLoop",
+  "LuauSparkdownForLoop",
+  "LuauSparkdownRepeatLoop",
+  "LuauSparkdownExplicitUntilCondition",
+  "LuauSparkdownDoBlock",
+  "LuauSparkdownChooseBlock",
+]);
+
+const isStoryBlockPart = (node: SyntaxNode): boolean => STORY_BLOCK_PARTS.has(node.name);
+
 function reportArmReading(
   nodes: readonly SyntaxNode[],
   ctx: LowerContext,
   unlowered: boolean,
 ): void {
   if (nodes.length === 0) return;
-  if (nodes.some(containsUnreadToken)) {
+  const unread = nodes.filter(containsUnreadToken);
+  if (!unread.every(isStoryBlockPart)) {
     reportSyntaxErrors(readExpressionAst(nodes, ctx)?.source.errors ?? [], ctx);
     return;
+  }
+  if (unread.length > 0) {
+    const errors = readBlockAst(nodes.filter(isStoryBlockPart), ctx)?.source.errors ?? [];
+    reportSyntaxErrors(errors.filter((error) => error.unread), ctx);
   }
   for (const part of armParts(nodes)) {
     if (part.nodes.length === 0) continue;

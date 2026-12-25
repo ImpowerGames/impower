@@ -12,7 +12,7 @@ export function writtenKeys(struct: Record<string, unknown>): Record<string, unk
   return keys;
 }
 
-const styleSpelling = (key: string): string | null => {
+export const styleSpelling = (key: string): string | null => {
   const match = /^(--|__)?([A-Za-z][A-Za-z0-9_-]*)$/.exec(key);
   return match ? `${match[1] ? "__" : ""}${match[2]!.replaceAll("-", "_")}` : null;
 };
