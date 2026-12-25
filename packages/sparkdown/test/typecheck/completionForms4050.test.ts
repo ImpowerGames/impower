@@ -104,7 +104,7 @@ describe("the names among the completions (I-4050)", () => {
 
   it("keeps the document's own store, whose type the checker knows", async () => {
     const { entries } = await sparkdownCompletions(`store gold = 5\n${inScene(...VALUES, "& f(x, ¦")}`);
-    expect(entries.gold).toMatchObject({ kind: "binding", type: "number", typeCorrect: "correct" });
+    expect(entries["gold"]).toMatchObject({ kind: "binding", type: "number", typeCorrect: "correct" });
   }, LIMIT);
 
   it("keeps the program's names known to the checks and the queries after a completion", async () => {
