@@ -47,6 +47,7 @@ import {
 import { parseLoneExpression } from "./readLuauExpressions";
 
 export { LuauDocumentCache } from "./luauDocumentCache";
+export { UNSEPARATED_ELEMENTS } from "./readLuauExpressions";
 export {
   LOCAL_BY_NAME,
   LOCAL_MAYBE,

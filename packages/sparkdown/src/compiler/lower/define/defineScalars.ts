@@ -34,7 +34,7 @@ import {
   QuoteStyle,
   UnaryOp,
 } from "../../typecheck/luau/Ast";
-import { UNSEPARATED_ELEMENTS } from "../../typecheck/bridge/readLuauExpressions";
+import { UNSEPARATED_ELEMENTS } from "../../typecheck/bridge/readLuauAst";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { isSyntaxTrivia as isTrivia, lastSignificantLeaf } from "../../syntax/luauTreeHelpers";
 import type { SparkdownNodeName } from "../../types/documentTypes";
