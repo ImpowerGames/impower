@@ -321,6 +321,7 @@ export default function PlayerBar({
   const location = executed ? playerBarLocation(executed, workspace) : null;
   const connection = location?.connection ?? null;
   const { completion, ending } = state.statuses;
+  const paused = state.launchState === "pause";
   const size = state.size;
   const debugging =
     !!controls.step && state.playing && state.launchState !== "ended";
@@ -437,6 +438,9 @@ export default function PlayerBar({
           data-state={completion?.status}
         >
           {completion?.text ?? ""}
+        </span>
+        <span id="paused-status" role="status" hidden={!paused}>
+          {paused ? "Paused" : ""}
         </span>
         <span
           id="ending-status"
