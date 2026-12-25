@@ -123,6 +123,40 @@ describe("a completion in a define body leaves the document as it was (I-4174)",
       expect(completeIn(documents, offset)).toEqual(completeIn(fresh, offset));
     }
   });
+
+  const reparsesAsFresh = (documents: SparkdownDocumentRegistry, version: number, offset: number) => {
+    const compiler = documents.tree(URI)!.prop(cachedCompilerProp);
+    type(documents, version, offset, "w");
+    const document = documents.get(URI)!;
+    const fresh = open(document.getText());
+    expect(documents.tree(URI)!.prop(cachedCompilerProp)).toBe(compiler);
+    expect(printTree(documents.tree(URI)!, document)).toBe(printTree(fresh.tree(URI)!, fresh.get(URI)!));
+  };
+
+  test("a completion whose parse fails part way leaves the next edit its state", () => {
+    const documents = open(SOURCE);
+    const offset = SOURCE.indexOf("  po\n") + 4;
+    const compiler = documents.tree(URI)!.prop(cachedCompilerProp)!;
+    const epoch = compiler.reuseEpoch;
+    vi.spyOn(Compiler.prototype, "step").mockImplementation(() => {
+      throw new Error("stopped part way");
+    });
+    expect(() => completeIn(documents, offset)).toThrow("stopped part way");
+    vi.restoreAllMocks();
+    expect(compiler.reuseEpoch).toBe(epoch);
+    reparsesAsFresh(documents, 2, offset);
+  });
+
+  test("a completion while a snapshot is held leaves the snapshot able to restore", () => {
+    const documents = open(SOURCE);
+    const offset = SOURCE.indexOf("  po\n") + 4;
+    const snapshot = documents.snapshot(URI)!;
+    type(documents, 2, offset, "wer = 2");
+    expect(completeIn(documents, offset)).toContain("power");
+    documents.restore(snapshot);
+    expect(documents.get(URI)!.getText()).toBe(SOURCE);
+    reparsesAsFresh(documents, 3, offset);
+  });
 });
 
 describe("the work of a completion does not grow with the text below the last field (I-4174)", () => {

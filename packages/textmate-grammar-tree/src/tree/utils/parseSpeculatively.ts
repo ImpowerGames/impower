@@ -10,11 +10,11 @@ export function parseSpeculatively<T>(
 ): T {
   const compiler = tree.prop(cachedCompilerProp);
   const epoch = (tree as { __compilerEpoch?: number }).__compilerEpoch;
-  const reusable = !!compiler && compiler.reuseEpoch === epoch && !compiler.holdsSnapshot;
+  const reusable = !!compiler && compiler.reuseEpoch === epoch && compiler.beginJournal();
   const fragments = reusable ? TreeFragment.applyChanges(TreeFragment.addTree(tree), [change]) : [];
   try {
     return read(parser.parse(input, fragments));
   } finally {
-    if (reusable && compiler.canRollBackTo(epoch)) compiler.rollback();
+    if (reusable) compiler.rollback();
   }
 }

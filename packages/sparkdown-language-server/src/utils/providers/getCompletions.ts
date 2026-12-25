@@ -365,6 +365,25 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
+const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+)$/u;
+
+const REST_OF_KEY = /^[\p{L}\p{N}_@%-]*\)?/u;
+
+const typedKeyAt = (
+  { entry, entryFrom }: DefineCursor,
+  define: SyntaxNode,
+  offset: number,
+  read: (from: number, to: number) => string,
+) => {
+  const typed = TYPED_KEY.exec(read(Math.min(entryFrom, offset), offset))?.[0] ?? "";
+  const from = offset - typed.length;
+  if (!typed) return { typed, from, to: offset };
+  const renames =
+    !!entry && entry.kind !== "item" && from <= entry.keySpan.to && entry.keySpan.from < offset && offset <= entry.keySpan.to;
+  const to = renames ? Math.max(entry.line.to, offset) : offset + REST_OF_KEY.exec(read(offset, define.to))![0].length;
+  return { typed, from, to };
+};
+
 const DEFINE_VALUE_REFERENCE = /^([A-Za-z_]\w*)\.[^.]*$/;
 
 const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
@@ -3530,12 +3549,11 @@ const completionsAt = (
     const bodyCursor = configDefine ? configCursor() : null;
     const settingCursor = configSettingCursorAt(tree, documentCursorOffset, read);
     const entryCursor = bodyCursor ?? plainCursor();
+    const typedKey = entryCursor && defineNode ? typedKeyAt(entryCursor, defineNode, documentCursorOffset, read) : null;
     fieldStart =
-      entryCursor && defineNode
-        ? defineFieldStartAt(tree, { cursor: entryCursor, define: defineNode, offset: documentCursorOffset }, read, document.uri)
-        : null;
+      typedKey && defineNode ? defineFieldStartAt(tree, { define: defineNode, from: typedKey.from, to: typedKey.to }, read, document.uri) : null;
     const entryBefore =
-      fieldStart?.typed ??
+      (fieldStart && typedKey?.typed) ??
       entryCursor?.entryText ??
       braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying = entryCursor

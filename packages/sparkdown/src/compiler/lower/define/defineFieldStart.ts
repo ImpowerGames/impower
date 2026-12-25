@@ -3,14 +3,13 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { ObjectExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { sharedSparkdownParser } from "../../syntax/parser";
 import { IGNORED_LIST_FIELD_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
-import { createLowerContextFromSource, type LowerContext } from "../context";
+import type { LowerContext } from "../context";
 import { evaluateDefineReading } from "../lowerers/lowerConfigDefine";
 import { lowerDefineMembers } from "../lowerers/lowerLuauDefine";
-import { type ConfigField, configDefineCursor, type ConfigDefineContainer, readConfigDefine, readDefine } from "./configDefineReading";
+import { type ConfigField, configDefineCursor, type ConfigDefineContainer, defineReadingContext, readConfigDefine, readDefine } from "./configDefineReading";
 import { isReportedUnseparated } from "./defineScalars";
 
 export interface DefineFieldStart {
-  typed: string;
   path: string[];
   form: ConfigDefineContainer["form"];
   separated: boolean;
@@ -19,15 +18,6 @@ export interface DefineFieldStart {
 type Read = (from: number, to: number) => string;
 
 const PLACED = "placed_field_at_cursor";
-
-// value-level: the source text before the cursor
-const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+)$/u;
-
-// value-level: the source text after the cursor
-const REST_OF_KEY = /^[\p{L}\p{N}_@%-]*\)?/u;
-
-// value-level: the source text after the cursor
-const ENDS_ENTRY = /^\s*(?:[,;}]|$)/;
 
 function fieldChain(fields: readonly ConfigField[], from: number): ConfigField[] | null {
   for (const field of fields) {
@@ -75,44 +65,31 @@ const keepsPlainField = (define: SyntaxNode, ctx: LowerContext): boolean =>
     ({ key, name, expr }) => (!key && name === PLACED) || holdsPlaced(expr),
   );
 
-const namesEntry = (entry: ConfigField | null, from: number, offset: number): entry is Exclude<ConfigField, { kind: "item" }> =>
-  !!entry && entry.kind !== "item" && from <= entry.keySpan.to && entry.keySpan.from < offset && offset <= entry.keySpan.to;
-
 const defineAt = (tree: Tree, from: number): SyntaxNode | null => {
   let node: SyntaxNode | null = tree.resolveInner(from, 1);
   while (node && node.name !== "LuauDefine") node = node.parent;
   return node;
 };
 
-function readFieldStart(tree: Tree, defineFrom: number, from: number, text: string, typed: string): DefineFieldStart | null {
+function readFieldStart(tree: Tree, defineFrom: number, from: number, read: Read): DefineFieldStart | null {
   const define = defineAt(tree, defineFrom);
   if (!define) return null;
-  const ctx = { ...createLowerContextFromSource(text), diagnostics: [] };
+  const ctx = { ...defineReadingContext(define, read), diagnostics: [] };
   if (!(keepsConfigField(define, from, ctx) ?? keepsPlainField(define, ctx))) return null;
   const cursor = configDefineCursor(readDefine(define, ctx.read), from + PLACED.length, ctx.read);
-  return cursor && { typed, path: cursor.path, form: cursor.container.form, separated: !isReportedUnseparated(from, ctx) };
+  return cursor && { path: cursor.path, form: cursor.container.form, separated: !isReportedUnseparated(from, ctx) };
 }
 
 export function defineFieldStartAt(
   tree: Tree,
-  { cursor, define, offset }: { cursor: { entry: ConfigField | null }; define: SyntaxNode; offset: number },
+  { define, from, to }: { define: SyntaxNode; from: number; to: number },
   read: Read,
   uri?: string,
 ): DefineFieldStart | null {
-  // value-level: the source text before the cursor
-  const typed = TYPED_KEY.exec(read(define.from, offset))?.[0] ?? "";
-  const from = offset - typed.length;
-  const { entry } = cursor;
-  let to = offset;
-  if (typed && namesEntry(entry, from, offset)) to = Math.max(entry.line.to, offset);
-  // value-level: the source text after the cursor
-  else if (typed) to += REST_OF_KEY.exec(read(offset, define.to))![0].length;
-  const after = read(to, tree.length);
-  // value-level: the source text after the cursor
-  const field = `${PLACED} = 1${ENDS_ENTRY.test(after) ? "" : ","}`;
-  const text = `${read(0, from)}${field}${after}`;
+  const field = `${PLACED} = 1\n`;
+  const text = `${read(0, from)}${field}${read(to, tree.length)}`;
   const change = { fromA: from, toA: to, fromB: from, toB: from + field.length };
   return parseSpeculatively(sharedSparkdownParser(uri), tree, change, text, (placed) =>
-    readFieldStart(placed, define.from, from, text, typed),
+    readFieldStart(placed, define.from, from, (start, end) => text.slice(start, end)),
   );
 }
