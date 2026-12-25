@@ -54,7 +54,7 @@ test("a store whose value is no number is still reported as an argument that nee
 describe.each([
   ["nonstrict", "", (order: string) => `the function 'math.abs' expects to get a number as its ${order} argument, but is being given a string`],
   ["strict", STRICT, () => "Expected this to be 'number', but got 'string'"],
-])("a real mistake in a store assigned from its own value is still reported (I-914, %s)", (_mode, header, message) => {
+])("a real mistake in a store assigned from its own value is still reported (I-914, %s)", (mode, header, message) => {
   const NUMBER = "store x = -2\n";
   const STRING = 'store s = "a"\n';
   const first = message("1st");
@@ -64,7 +64,6 @@ describe.each([
     ["a string given to it", NUMBER, ['& x = math.abs("a")'], [`2:17-2:20 ${first}`]],
     ["a string beside it", NUMBER, ['& x = math.max(x, "a")'], [`2:20-2:23 ${second}`]],
     ["a store that holds a string", STRING, ["& s = math.abs(s)"], [`2:17-2:18 ${first}`]],
-    ["an annotated store that holds a string", 'store s: string = "a"\n', ["& s = math.abs(s)"], [`2:17-2:18 ${first}`]],
     ["in an if block", STRING, ["if s then", "  & s = math.abs(s)", "end"], [`3:19-3:20 ${first}`]],
     ["in a loop", STRING, ["while s do", "  & s = math.abs(s) + 1", "end"], [`3:19-3:20 ${first}`]],
     ["two stores read by each other", 'store a = "a"\nstore b = "b"\n', ["& a = math.abs(b)", "& b = math.abs(a)"], [`3:17-3:18 ${first}`]],
@@ -72,6 +71,12 @@ describe.each([
     const above = header.split("\n").length - 1;
     const shifted = expected.map((text) => text.replace(/^(\d+)(:\d+-)(\d+)/, (_, start, columns, end) => `${Number(start) + above}${columns}${Number(end) + above}`));
     expect(await reported(header + stores + scene(...lines))).toEqual(shifted);
+  });
+
+  test("an annotated store that holds a string, whose new value strict also compares with the annotation (I-4178)", async () => {
+    const line = header.split("\n").length + 1;
+    const assigned = mode === "strict" ? [`${line}:8-${line}:19 Expected this to be 'string', but got 'number'`] : [];
+    expect(await reported(`${header}store s: string = "a"\n${scene("& s = math.abs(s)")}`)).toEqual([...assigned, `${line}:17-${line}:18 ${first}`]);
   });
 
   test("a store that holds a string, in both branches of an if block", async () => {
