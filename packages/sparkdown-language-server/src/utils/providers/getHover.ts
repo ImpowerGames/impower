@@ -538,11 +538,11 @@ export const getHover = async (
     if (customPropertyHover) {
       return customPropertyHover;
     }
-    const clearPropHover = getClearPropHover(document, tree, position);
+    const clearPropHover = getClearPropHover(document, tree, position, program);
     if (clearPropHover) {
       return clearPropHover;
     }
-    const streamPropHover = getStreamPropHover(document, tree, position);
+    const streamPropHover = getStreamPropHover(document, tree, position, program);
     if (streamPropHover) {
       return streamPropHover;
     }

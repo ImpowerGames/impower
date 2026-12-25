@@ -5,6 +5,7 @@ import {
   type RuleDiagnostics,
 } from "../diagnostics/fastTierDiagnostics";
 import type { LoweredStatements } from "../diagnostics/loweringDiagnostics";
+import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import { reconcileDiagnostics } from "../diagnostics/reconcileDiagnostics";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
@@ -65,6 +66,7 @@ export interface ValidationStageHost {
   displayScriptPath(scriptUri: string, mainUri: string): string;
   scriptFacts(uri: string): ScriptFacts | undefined;
   loweredStatements(uri: string): LoweredStatements | undefined;
+  globalFunctionsOf(uri: string, passWork: PassWorkCounter): readonly string[];
   projectPlace(scripts: readonly string[]): ProjectPlace | undefined;
   onMorphIssueCollected(): void;
   validateSynthFields(program: SparkProgram): void;
@@ -400,6 +402,7 @@ export class ProgramValidationStage {
       documents: this._host.documents,
       passWork: this._runner.work,
       censusEntries: this._activeCensusEntries,
+      globalFunctionsOf: (uri) => this._host.globalFunctionsOf(uri, this._runner.work),
       preludeUri: this._host.preludeUri,
       definitions: this._host.config.definitions,
       profilerId: this._profilerId,

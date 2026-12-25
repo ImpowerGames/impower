@@ -32,6 +32,7 @@ import {
   type LuauSyntaxError,
   type MalformedConstruct,
   type OpenBlock,
+  type ScopeListener,
   type ReadContext,
   type StatementSpan,
   type Token,
@@ -73,6 +74,8 @@ export class LuauParserState {
   readonly errorsAtUnread = new Set<number>();
   readonly malformedNamesRead = new Set<number>();
   readonly unreadStatements: { from: number; to: number }[] = [];
+
+  scopes?: ScopeListener;
 
   recordDepth = -1;
   storyFunctions = 1;
@@ -526,6 +529,7 @@ export class LuauParserState {
     );
     this.localMap.set(name.name, local);
     this.localStack.push(local);
+    if (!binding.isConst) this.bodyScopes()?.declared(name, this.previousLocation().end);
     return local;
   }
 
@@ -535,7 +539,12 @@ export class LuauParserState {
     return visible;
   }
 
+  bodyScopes(): ScopeListener | undefined {
+    return this.functionStack.length === 1 ? this.scopes : undefined;
+  }
+
   saveLocals(): number {
+    this.bodyScopes()?.opened();
     return this.localStack.length;
   }
 
@@ -545,6 +554,7 @@ export class LuauParserState {
       this.localMap.set(l.name, l.shadow);
     }
     this.localStack.length = offset;
+    this.bodyScopes()?.closed(this.current());
   }
 
   endsIslandBlock(begin: Token | undefined): boolean {

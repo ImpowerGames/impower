@@ -59,6 +59,16 @@ export const LUAU_STATEMENTS = new Set([
 
 export const FLOW_HEADERS = new Set(["Scene", "Branch"]);
 
+export const STORY_ALTERNATORS = new Set([
+  "LuauSparkdownAlternatorBlocks",
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+  "LuauSparkdownSingleLineConditionalAlternatorBlock",
+  "LuauSparkdownSingleLineSequentialAlternatorBlock",
+  "LuauSparkdownInlineGluedConditionalAlternatorBlock",
+  "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+].flatMap(explicitRuleNames));
+
 export const SPARKDOWN_ONLY = new Set([
   "LuauExplicitStatementMark",
   "LuauSparkdownChooseBlock_begin",
@@ -68,13 +78,7 @@ export const SPARKDOWN_ONLY = new Set([
   "LuauLayout",
   "LuauScreen",
   "LuauComponent",
-  "LuauSparkdownAlternatorBlocks",
-  "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
-  "LuauSparkdownInlineGluedConditionalAlternatorBlock",
-  "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+  ...STORY_ALTERNATORS,
 ].flatMap(explicitRuleNames));
 
 export const SPARKDOWN_EXPRESSIONS = new Set([

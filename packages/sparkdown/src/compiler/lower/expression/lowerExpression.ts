@@ -79,7 +79,7 @@ import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import { buildDebugMetadata, placeReports, stampDebugMetadata } from "../weave/debugMetadata";
 import { bindingName, syntheticId } from "../luau/functionBindings";
-import type { BindingPaths } from "../../syntax/rootLocals";
+import type { BindingPaths } from "../../typecheck/bridge/readLuauAst";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { lowerDivertPath } from "../weave/diverts";
 import {

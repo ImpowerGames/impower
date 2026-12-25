@@ -31,6 +31,7 @@ export interface TypeCheckHost {
   documents: Pick<SparkdownDocumentRegistry, "get" | "tree" | "luauCacheFor">;
   passWork: PassWorkCounter;
   censusEntries: readonly string[] | undefined;
+  globalFunctionsOf(uri: string): readonly string[];
   preludeUri: string;
   definitions: object | undefined;
   profilerId: string | undefined;
@@ -70,7 +71,7 @@ function assignedGlobals(host: TypeCheckHost, scripts: readonly string[]): strin
 }
 
 export function typecheckGlobalNames(
-  host: Pick<TypeCheckHost, "censusEntries">,
+  host: Pick<TypeCheckHost, "censusEntries" | "globalFunctionsOf">,
   program: SparkProgram,
 ): string[] {
   const names: string[] = [];
@@ -82,7 +83,7 @@ export function typecheckGlobalNames(
     if (structs && typeof structs === "object") names.push(...Object.keys(structs));
   }
   names.push(
-    ...Object.keys(program.functionLocations ?? {}),
+    ...new Set(Object.keys(program.scripts).flatMap((uri) => host.globalFunctionsOf(uri))),
     ...Object.keys(program.sceneLocations ?? {}),
     ...Object.keys(program.knotLocations ?? {}),
   );

@@ -4,7 +4,6 @@ import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { documentTag } from "../../syntax/parser";
-import { ROOT_IN_BLOCK, ROOT_MAYBE, ROOT_NONE, ROOT_ONLY, type BindingPaths } from "../../syntax/rootLocals";
 import {
   AstExprFunction,
   AstStatBlock,
@@ -80,54 +79,6 @@ export function lowerArguments(
     args.push(new Argument(new Identifier(VARARGS_LOCAL_NAME), false, false, true));
   }
   return args;
-}
-
-export function rootLocalAnswer(name: string, at: number, ctx: LowerContext): string {
-  const answer = ctx.rootLocals?.answer(name, at) ?? "";
-  ctx.recordRead?.({ kind: "rootLocal", value: `${name}=${answer}`, node: name, from: at });
-  return answer;
-}
-
-export function rootBindingPaths(name: string, at: number, ctx: LowerContext): BindingPaths {
-  const paths = ctx.rootLocals?.bindingPaths(name, at) ?? "none";
-  ctx.recordRead?.({ kind: "bindingPaths", value: `${name}=${paths}`, node: name, from: at });
-  return paths;
-}
-
-export function rootDeclarationAnswer(name: string, at: number, ctx: LowerContext): string {
-  const answer = ctx.rootLocals?.declared(name, at) ?? "";
-  ctx.recordRead?.({ kind: "rootDeclaration", value: `${name}=${answer}`, node: name, from: at });
-  return answer;
-}
-
-function answersDeclaration(answer: string): boolean {
-  return answer !== "" && answer !== ROOT_NONE && answer !== ROOT_IN_BLOCK && answer !== ROOT_MAYBE;
-}
-
-export function rootSlotName(name: string, answer: string, ctx: LowerContext): string | null {
-  if (!answersDeclaration(answer) || answer === ROOT_ONLY) return null;
-  return `${name}$${answer}$${documentTag(ctx.filePath)}`;
-}
-
-export function rootDeclarationSlot(name: string, at: number, ctx: LowerContext): string | null {
-  if (ctx.functionScopeStack?.length || ctx.scopeDepth) return null;
-  return rootSlotName(name, rootDeclarationAnswer(name, at, ctx), ctx);
-}
-
-export function markRootParameters(
-  header: SyntaxNode,
-  args: readonly Argument[],
-  ctx: LowerContext,
-): void {
-  const params = getDescendent("LuauFunctionParameters", header);
-  const nodes = params ? getDescendents("LuauFunctionParameter", params) : [];
-  nodes.forEach((node, i) => {
-    const arg = args[i];
-    const name = arg?.identifier?.name;
-    if (arg && name && !arg.isVararg) {
-      arg.rootSlot = rootDeclarationSlot(name, node.from, ctx);
-    }
-  });
 }
 
 export interface FunctionBinding {

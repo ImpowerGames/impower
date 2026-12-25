@@ -4,6 +4,7 @@ import { evaluatedIn } from "../diagnostics/passWork";
 import type { SparkdownAnnotation } from "../documents/SparkdownAnnotation";
 import { TreeNodeView } from "../documents/TreeNodeView";
 import { LocalBindings } from "../syntax/localBinding";
+import { bodyDeclarationsOf } from "../typecheck/bridge/bodyLocals";
 import type { PassWork, Range } from "../types/diagnosticTypes";
 import type { Outcome, StatementValidator } from "./contracts";
 import {
@@ -216,7 +217,11 @@ export function walkAnnotations(params: WalkAnnotationsParams): void {
   } = params;
   const collectItem = (entry: ResultEntry, itemFrom: number) =>
     collectFacts(uri, itemFrom - (entry.base ?? 0), entry.facts);
-  const bindings = new LocalBindings(tree, (from, to) => document.read(from, to));
+  const bindings = new LocalBindings(
+    tree,
+    (from, to) => document.read(from, to),
+    bodyDeclarationsOf(tree, () => document.read(0, tree.length)),
+  );
   const isRootLocal = (mark: SparkdownAnnotation<unknown>, from: number): boolean => {
     const offset = validator.offsetFromRoot?.(mark.type);
     return offset !== undefined && bindings.bindingOf(from - offset) !== null;

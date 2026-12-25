@@ -1,13 +1,15 @@
 import {
   DISPLAY_TARGET_ATTRIBUTE,
   PRESENCE_ATTRIBUTE,
+  carriesComponentName,
   toDataAttributeName,
+  writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
 import type { Event } from "../../../core/types/Event";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { Element, type ElementChanges } from "../classes/helpers/Element";
-import { CONTENT_TAGS, type LayoutCatalog } from "../inspect/LayoutCatalog";
+import { CONTENT_TAGS, type LayoutCatalog, type NamesRead } from "../inspect/LayoutCatalog";
 import type { LineLabels } from "../state/UIStateStore";
 import type { ElementState } from "../types/ElementState";
 import type { TextReasonRule } from "../types/TextReason";
@@ -29,6 +31,8 @@ export class ElementTree {
   protected readonly _searches = new Map<Element, Map<string, readonly Element[]>>();
 
   protected readonly _elementPaths = new WeakMap<Element, string>();
+
+  protected readonly _writtenNames = new WeakMap<Element, string>();
 
   protected readonly _limits = new WeakMap<Element, LineLabels>();
 
@@ -214,10 +218,32 @@ export class ElementTree {
   }
 
   notePath(el: Element, node: ElementNode, base: string | undefined): void {
+    if (carriesComponentName(node)) {
+      this._writtenNames.set(el, writtenName(node));
+    }
     const path = this._catalog.nodePath(node);
     if (path !== undefined && base !== undefined) {
       this._elementPaths.set(el, `${base}${path}`);
     }
+  }
+
+  protected lineName(el: Element): string {
+    return this._writtenNames.get(el) ?? el.name;
+  }
+
+  protected isNamed(el: Element, target: string): boolean {
+    return el.name === target || this.lineName(el) === target;
+  }
+
+  protected named(elements: readonly Element[], target: string, names: NamesRead): Element[] {
+    if (names === "all") {
+      return [...elements];
+    }
+    const words = target.split(" ");
+    return elements.filter((el) => {
+      const own = this.lineName(el).split(" ");
+      return words.every((word) => own.includes(word));
+    });
   }
 
   elementPath(el: Element): string | undefined {
@@ -307,12 +333,16 @@ export class ElementTree {
     return this.inside(el, this._castElements);
   }
 
-  entryTargets(roots: readonly Element[], target: string): Element[] {
+  entryTargets(roots: readonly Element[], target: string, names: NamesRead = "line"): Element[] {
     return this.writeTargets(
-      roots.flatMap((root) =>
-        root.isMatch(target)
-          ? [root, ...this.searchForAll(root, target)]
-          : this.searchForAll(root, target),
+      this.named(
+        roots.flatMap((root) =>
+          root.isMatch(target)
+            ? [root, ...this.searchForAll(root, target)]
+            : this.searchForAll(root, target),
+        ),
+        target,
+        names,
       ).filter((el) => !this._insideLeaving(el)),
       target,
       true,
@@ -343,9 +373,9 @@ export class ElementTree {
     );
   }
 
-  writeCandidates(name: string, found: Element[] = []): Element[] {
+  writeCandidates(name: string, names: NamesRead = "line"): Element[] {
     return this._root
-      ? this.searchForAll(this._root, name, found).filter(
+      ? this.named(this.searchForAll(this._root, name), name, names).filter(
           (el) =>
             !(
               this._streamElements.has(el) ||
@@ -362,12 +392,13 @@ export class ElementTree {
     target: string,
     writes = false,
     admit?: (el: Element) => boolean,
+    names: NamesRead = "line",
   ): Element[] {
     const [name, instance] = target.split("#");
     const found: Element[] = [];
     if (this._root && name) {
       const elements = writes
-        ? this.writeTargets(this.writeCandidates(name, found), name, true, admit)
+        ? this.writeTargets(this.writeCandidates(name, names), name, true, admit)
         : this.writeTargets(this.searchForAll(this._root, name, found).filter((el) => !this._insideLeaving(el)), name, false);
       if (instance) {
         const instanceIndex = Number(instance);
@@ -384,13 +415,13 @@ export class ElementTree {
     return found;
   }
 
-  textElements(target: string): Element[] {
+  textElements(target: string, names: NamesRead = "line"): Element[] {
     if (target.includes("#")) {
-      return this.findElements(target, true);
+      return this.findElements(target, true, undefined, names);
     }
-    const candidates = this.writeCandidates(target);
-    const settled = candidates.some((el) => el.name === target && !this.limited(el));
-    return candidates.filter((el) => el.name === target || (!settled && !holdsContent(el)));
+    const candidates = this.writeCandidates(target, names);
+    const settled = candidates.some((el) => this.isNamed(el, target) && !this.limited(el));
+    return candidates.filter((el) => this.isNamed(el, target) || (!settled && !holdsContent(el)));
   }
 
   lineTargets(target: string, line: LineLabels | undefined): Element[] {
@@ -424,11 +455,11 @@ export class ElementTree {
     admit?: (el: Element) => boolean,
   ): Element[] {
     if (!writes) {
-      const named = matches.filter((el) => el.name === name);
+      const named = matches.filter((el) => this.isNamed(el, name));
       return named.length > 0 ? named : matches;
     }
     const pool = admit ? matches.filter(admit) : matches;
-    const named = pool.filter((el) => el.name === name);
+    const named = pool.filter((el) => this.isNamed(el, name));
     return named.length > 0 ? named : pool.filter((el) => !holdsContent(el));
   }
 

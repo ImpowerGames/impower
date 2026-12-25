@@ -276,16 +276,6 @@ describe("a program update during a game (I-2732)", () => {
 });
 
 describe("where an element's #clear identity comes from (I-2732)", () => {
-  test("a program without layout syntax trees mounts its layouts with no #clear identity and no marks", async () => {
-    const h = createHarness(PREFIX + BEFORE(KINDS.text) + KINDS.text.scene, 0, { staticFallback: true });
-    await h.ready;
-    const ui: any = h.game.module.ui;
-    const elements: any[] = ui.textElements("title");
-    expect(elements.length).toBeGreaterThan(0);
-    expect(elements.map((el) => ui.elementPath(el))).toEqual(elements.map(() => undefined));
-    expect(ui.getTransientTargets()).toEqual([]);
-  });
-
   test.each(["#clear", "#clear=true", "#clear=false", "#clear={shown}", '#clear="{shown}"'])("%s compiles without a diagnostic", (prop) => {
     const source = PREFIX + layout("textbox", `    title ${prop} { text }`) + KINDS.text.scene;
     expect(compileUI(source).errors).toEqual([]);

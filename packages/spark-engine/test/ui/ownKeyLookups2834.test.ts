@@ -107,7 +107,7 @@ describe.each(NAMES)("a layout element written %s (I-2834)", (name) => {
       `component ${name} {\n  inside {\n    text "Hi"\n  }\n}\n\nlayout main {\n  ${name}\n}\n\nscene start\n  Hello.\nend\n`,
       true,
     );
-    expect(created(h, "inside")).toBeDefined();
+    expect(created(h, `inside ${name}`)).toBeDefined();
   });
 });
 

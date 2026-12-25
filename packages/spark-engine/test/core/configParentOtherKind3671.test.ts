@@ -34,6 +34,20 @@ define animation.card as hero {
     expect(ctx.animation.card.timing.duration).toBe(7);
   });
 
+  test("an animation with a parent of another kind takes the fields that parent lacks from the animation defaults", async () => {
+    const ctx = await contextOf(`define animation.character {
+}
+
+${HERO}
+define animation.card as hero {
+}
+`);
+    const defaults = ctx.animation.$default;
+    expect(defaults.timing.easing).toBe("ease");
+    expect(ctx.animation.card.timing).toEqual({ ...defaults.timing, duration: 7 });
+    expect(ctx.animation.card.target).toEqual(defaults.target);
+  });
+
   test("an animation inherits such a parent declared after it", async () => {
     const ctx = await contextOf(`define animation.card as hero {
 }
