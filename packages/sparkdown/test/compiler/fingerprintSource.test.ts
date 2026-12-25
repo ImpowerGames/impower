@@ -103,6 +103,7 @@ const STRINGS: [string, string][] = [
   ["* [Choice  one] two", "* [Choice one] two"],
   ["# tag  one", "# tag one"],
   ["Line #tag  x", "Line #tag x"],
+  ["Line <wait=a  b> on.", "Line <wait=a b> on."],
   [
     "A .. queue|red # red  x|white .. sequence.",
     "A .. queue|red # red x|white .. sequence.",

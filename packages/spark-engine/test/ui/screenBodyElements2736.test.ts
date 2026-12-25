@@ -375,12 +375,12 @@ screen menu {
 layout home in menu { home_page }
 `);
     await ui(h).openLayout("home", undefined, true);
-    expect(only(h, "home").parent?.name).toBe("frame");
+    expect(only(h, "home").parent?.name).toBe("frame wrapper");
 
     setGlobal(h.game.vm, "framed", false);
     ui(h).refreshLayouts();
-    expect(findAll(h, "frame")).toEqual([]);
-    only(h, "banner");
+    expect(findAll(h, "frame wrapper")).toEqual([]);
+    only(h, "banner wrapper");
     expect(only(h, "home").parent?.name).toBe("menu");
     only(h, "home_page");
   });

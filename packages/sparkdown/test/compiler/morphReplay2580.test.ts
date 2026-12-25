@@ -159,7 +159,7 @@ describe("the replay block's checks (#2580)", () => {
       { text: "-1", message: "`delay_min` must not be negative.", severity: 1 },
     ]);
     expect(reported(withReplay(block("    delay_min = \"170ms\"\n    delay_max = 1\n")))).toEqual([
-      { text: "\"170ms\"", message: "Timing values are numbers of seconds: write `delay_min = 170` (in seconds).", severity: 1 },
+      { text: "\"170ms\"", message: "Timing values are numbers of seconds: write `delay_min = 0.17`.", severity: 1 },
     ]);
     expect(reported(withReplay(block("    delay_min = 0.17\n")))).toEqual([
       { text: "0.17", message: "`delay_min` needs `delay_max`: the pause before a replay is drawn between the two.", severity: 1 },

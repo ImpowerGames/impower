@@ -1,3 +1,5 @@
+import { moveKeptAnimations } from "./keepAnimation";
+
 export interface PictureFramingValues {
   x: number;
   y: number;
@@ -241,6 +243,7 @@ export const movePictureState = (from: HTMLElement, to: HTMLElement) => {
     scheduled.set(to, pending);
   }
   movedTo.set(from, to);
+  moveKeptAnimations(from, to);
 };
 
 export const haltPicture = (el: HTMLElement) => {

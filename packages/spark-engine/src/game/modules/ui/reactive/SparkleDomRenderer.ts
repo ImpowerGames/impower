@@ -379,8 +379,8 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
   }
 
   protected mountEvents(el: Element, events: EventBinding[], scope: Scope): void {
-    for (const ev of events) {
-      this.mountEvent(el, ev, scope);
+    for (const name of new Set(events.map((ev) => ev.event))) {
+      this.mountEvent(el, name, events.filter((ev) => ev.event === name), scope);
     }
   }
 
@@ -523,15 +523,16 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
     }
   }
 
-  protected mountEvent(el: Element, ev: EventBinding, scope: Scope): void {
-    const handler = ev.handler;
-    this._host.listen(el, ev.event, (event) => {
+  protected mountEvent(el: Element, name: string, handled: readonly EventBinding[], scope: Scope): void {
+    this._host.listen(el, name, (event) => {
       const eventTable = eventTableOf(event);
-      if (handler.kind === "ref") {
-        this._bindings.runHandler(handler.name, eventTable);
-      } else {
-        const value = { kind: "value", value: eventTable } satisfies Argument;
-        this._bindings.evaluate(handler.binding, { ...scope.env, event: value });
+      for (const { handler } of handled) {
+        if (handler.kind === "ref") {
+          this._bindings.runHandler(handler.name, eventTable);
+        } else {
+          const value = { kind: "value", value: eventTable } satisfies Argument;
+          this._bindings.evaluate(handler.binding, { ...scope.env, event: value });
+        }
       }
     });
   }
