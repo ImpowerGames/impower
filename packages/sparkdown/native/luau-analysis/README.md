@@ -36,7 +36,7 @@ A unit is a syntax tree with a name, a version, the name of the document it belo
 - An export it mentions is added, removed or changed. `unit-exports.cpp` copies a checked prelude's names into an arena of their own and compares each name's whole type graph with the one before: names, sharing, generics and defaults, table state, access, metatables, type functions with their source, the functions they can call and the aliases they capture. An export defined through another one is therefore changed when the other one is. Positions are not compared, since no message or type names an imported declaration's position, except inside a type function, whose runtime errors name its line.
 - A type function of its prelude changes and the unit declares one, since a type function can call every type function in scope.
 
-When upstream finishes a module, it replaces each type function instance it could not reduce with an error type, in exported aliases only. The copy puts the instance back, so a scene reports a value that does not fit such an alias, as a function of the file does.
+When upstream finishes a module, it replaces each type function instance it could not reduce with an error type in exported aliases, and leaves private ones alone. The copy of an exported alias puts the instance back, so a scene reports a value that does not fit such an alias, as a function of the file does.
 
 A type the comparison does not know counts as changed. A unit keeps the exports it was checked against, and the prelude module that owns them, until it is checked again. At most four versions of one prelude's exports stay in use; the units on the oldest are checked again beyond that.
 

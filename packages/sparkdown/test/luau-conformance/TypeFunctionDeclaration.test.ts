@@ -480,6 +480,8 @@ end
     ["a table alias with a parameter and one that raises an error", `${FAILING}type U<T> = { a: T, x: F<string> }\n`, `  local _x: U<number> = { a = 1, x = "a" }\n`],
     ["a default argument that raises an error", `${FAILING}type U<T = F<string>> = T\n`, `  local _x: U = "a"\n`],
     ["a default argument that raises an error, replaced by one that cannot be reduced", `${FAILING}type U<T = F<string>> = T\n`, `  local _x: U<keyof<number>> = "a"\n`],
+    ["a second default argument that raises an error", `${FAILING}type U<A, T = F<string>> = T\n`, `  local _x: U<number> = "a"\n`],
+    ["a default pack that raises an error", `${FAILING}type U<T... = (F<string>)> = (T...) -> ()\n`, `  local _x: U = 5\n`],
     ["an alias of a builtin that cannot be reduced", "type U = keyof<number>\n", `  local _x: U = "a"\n`],
     ["one applied to an alias of a builtin that cannot be reduced", `${F}type U = keyof<number>\n`, `  local _x: F<U> = "a"\n`],
   ];
