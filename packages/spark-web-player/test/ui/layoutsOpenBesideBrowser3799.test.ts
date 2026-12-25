@@ -632,6 +632,54 @@ end
     });
   }, 120_000);
 
+  test.each([
+    ["a fade out", "[[animate veiled with fadeout over 0.2s]]", 0],
+    ["a fade out that takes no time", "[[animate veiled with fadeout over 0s]]", 0],
+    ["a dimming", "[[animate veiled with dim over 0.2s]]", 0.4],
+    ["a dimming of what is inside it", "[[animate veiled with dimfold over 0.2s]]", 0.4],
+  ])("what %s left on a layout is there after each load of a save made later", async (_, line, shown) => {
+    const source = OVER(
+      `[[open veil]]
+<speed=0>One.
+${line} <speed=0>Two.
+<speed=0>Three.`,
+      `layout veil {
+  veiled { fold }
+}
+
+define style.fold {
+  width = "300px"
+  height = "200px"
+}
+
+define animation.dim {
+  keyframes { { opacity = "0.4" } }
+  timing { fill = "both" }
+}
+
+define animation.dimfold {
+  target = layer.fold
+  keyframes { { opacity = "0.4" } }
+  timing { fill = "both" }
+}`,
+    );
+    await inPage(source, async (page) => {
+      const see = async () => (await call<Moment[]>(page, "watch", [".fold"], 1)).at(-1)!.seen[".fold"]!.map((each) => Number(each.shown.toFixed(2)));
+      await call(page, "press", [], 500);
+      await call(page, "press", [], 300);
+      expect(await see(), "played").toEqual([shown]);
+      const saved = await call(page, "save");
+      const told: number[][] = [];
+      for (let load = 0; load < 3; load += 1) {
+        await call(page, "loadSave", source, css, ".fold", saved);
+        told.push(await see());
+      }
+      await call(page, "loadSave", source, css, ".fold");
+      told.push(await see());
+      expect(told.flat(), "three loads on the same page and one on a new page").toEqual([shown, shown, shown, shown]);
+    });
+  }, 120_000);
+
   test("a page its game lets go of while a layout leaves keeps the new layout at its place, without the old one", async () => {
     await inPage(MENU("[[open menu to settings using fade over 3s]] <speed=0>Now."), async (page) => {
       const place = (await call<Moment[]>(page, "press", [".chosen"], 500)).at(-1)!.seen[".chosen"]![0]!;
