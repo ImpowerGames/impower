@@ -7,6 +7,7 @@
 * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { Matcher } from "../types/Matcher";
 import { analyzeCaptureGroups } from "../utils/analyzeCaptureGroups";
+import { anchorsAtMatchStart } from "../utils/anchorsAtMatchStart";
 import { needsInput } from "../utils/needsInput";
 import { escapeRegExpPattern } from "../utils/escapeRegExpPattern";
 import {
@@ -29,7 +30,7 @@ const ANCHOR = "\\G";
 
 const ANCHOR_REFUSED = "(?!)";
 
-const LEADING_ANCHOR_ALLOWED = "(?:)";
+const ANCHOR_ALLOWED = "(?:)";
 
 const anchorAt = (before: number) =>
   `(?<![\\s\\S]{${before + 1}})(?<=[\\s\\S]{${before}})`;
@@ -433,7 +434,7 @@ export class RegExpMatcher implements Matcher {
     return this.compiled;
   }
 
-  declare private leadingAnchoredRegexp: RegExp | undefined;
+  declare private startAnchoredRegexp: RegExp | undefined;
 
   private anchoredByPosition = new Map<number, RegExp>();
 
@@ -550,7 +551,7 @@ export class RegExpMatcher implements Matcher {
   protected compileSource(source: string) {
     this.compiledSource = source;
     this.anchoredByPosition.clear();
-    this.leadingAnchoredRegexp = undefined;
+    this.startAnchoredRegexp = undefined;
     const build =
       this.sharesCompiled && source === this._pattern ? compileShared : compile;
     if (!this.hasAnchor) {
@@ -562,13 +563,12 @@ export class RegExpMatcher implements Matcher {
       this.compileFlags,
       this.escapes,
     );
-    const rest = source.slice(ANCHOR.length);
-    if (
+    const leads =
       source.startsWith(ANCHOR) &&
-      resolveAnchor(rest, ANCHOR_REFUSED) == null
-    ) {
-      this.leadingAnchoredRegexp = build(
-        LEADING_ANCHOR_ALLOWED + rest,
+      resolveAnchor(source.slice(ANCHOR.length), ANCHOR_REFUSED) == null;
+    if (leads || anchorsAtMatchStart(source, this._flags)) {
+      this.startAnchoredRegexp = build(
+        resolveAnchor(source, ANCHOR_ALLOWED) ?? source,
         this.compileFlags,
         this.escapes,
       );
@@ -610,8 +610,8 @@ export class RegExpMatcher implements Matcher {
     if (!anchored || !this.hasAnchor) {
       return unanchored;
     }
-    if (this.leadingAnchoredRegexp) {
-      return this.leadingAnchoredRegexp;
+    if (this.startAnchoredRegexp) {
+      return this.startAnchoredRegexp;
     }
     const before = /[uv]/.test(this._flags)
       ? codePointsBefore(str, pos)
