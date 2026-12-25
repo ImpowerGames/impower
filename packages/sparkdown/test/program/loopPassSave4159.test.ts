@@ -79,6 +79,33 @@ describe("a save taken in a pass of a loop (I-4159)", () => {
     });
   });
 
+  it.each(LOOPS)("loads in the body of a choice that a `%s` offers, with the locals around it", (_name, open, close) => {
+    const text = [
+      "store n = 0",
+      "scene start",
+      "  local a = 1",
+      "  choose",
+      `    ${open}`,
+      "      & n = n + 1",
+      "      local a = n * 10",
+      "      + Pick {a}",
+      "        Took {a}.",
+      "        Still {a}.",
+      `    ${close}`,
+      "  end",
+      "  After {a}.",
+      "end",
+      "",
+    ].join("\n");
+    const story = engine(text);
+    advance(story);
+    quiet(() => story.ChooseChoiceIndex(1));
+    expect(advance(story, 2)).toEqual(["Pick 20", "Took 20."]);
+    const again = loaded(text, story.toSave());
+    expect(again.loadedSaveReport?.exact).toBe(true);
+    expect(advance(again)).toEqual(["Still 20.", "After 1."]);
+  });
+
   const OLD_SAVES: Record<string, Record<string, string>> = JSON.parse(
     readFileSync(new URL("./fixtures/program-save-one-loop-scope.json", import.meta.url), "utf8"),
   );

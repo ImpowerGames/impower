@@ -379,25 +379,77 @@ describe("a story's lines in a pass (I-4159)", () => {
     ]);
   });
 
+  test.for(LOOPS)("%s written on one line reads the outer local on every pass", ([, open, close], context) => {
+    const loop = [
+      "local a = 1",
+      ...open,
+      "fs[n] = function() return a end",
+      'out = out .. tostring(a) .. ","',
+      "local a = 2",
+      ...close,
+      "for k = 1, n do out = out .. tostring(fs[k]()) end",
+    ].map((line) => line.trim());
+    const script = [...STORES, "scene start", `  & ${loop.join(" ")}`, "  Got {out}.", "end"];
+    expect(play(script, context)).toEqual({ texts: ["Got 1,1,1,111."], errors: [] });
+  });
+
   test.for(LOOPS)("a gated choice in %s keeps its pass's locals", ([, open, close], context) => {
     const script = [
+      'store out = ""',
       "store n = 0",
       "scene start",
       "  local a = 1",
       "  choose",
       ...indent(marked(open), "    "),
+      '      & out = out .. tostring(a) .. ","',
+      "      local a = n * 10",
       "      if n == 1 then",
       "        continue",
       "      end",
       "      + Pick {a}",
       "        Took {a}.",
+      "        Still {a}.",
       ...indent(close, "    "),
       "  end",
-      "  After {a}.",
+      "  After {a} {out}.",
       "end",
     ];
-    const { texts, errors } = playPicking(script, [0], context);
+    for (const [pick, took] of [20, 30].entries()) {
+      const { texts, errors } = playPicking(script, [pick], context);
+      expect(errors).toEqual([]);
+      expect(texts.filter((text) => /^(Took|Still|After)/.test(text))).toEqual([
+        `Took ${took}.`,
+        `Still ${took}.`,
+        "After 1 1,1,1,.",
+      ]);
+    }
+  });
+
+  test.for(LOOPS)("a `break` in %s that offers choices keeps the choices of the passes before it", ([, open, close], context) => {
+    const script = [
+      'store out = ""',
+      "store n = 0",
+      "scene start",
+      "  local a = 1",
+      "  choose",
+      ...indent(marked(open), "    "),
+      '      & out = out .. tostring(a) .. ","',
+      "      local a = n * 10",
+      "      do",
+      "        local b = a",
+      "        if b == 30 then",
+      "          break",
+      "        end",
+      "      end",
+      "      + Pick {a}",
+      "        Took {a}.",
+      ...indent(close, "    "),
+      "  end",
+      "  After {a} {out}.",
+      "end",
+    ];
+    const { texts, errors } = playPicking(script, [1], context);
     expect(errors).toEqual([]);
-    expect(texts.filter((text) => /^(Took|After)/.test(text))).toEqual(["Took 1.", "After 1."]);
+    expect(texts.filter((text) => /^(Took|After)/.test(text))).toEqual(["Took 20.", "After 1 1,1,1,."]);
   });
 });
