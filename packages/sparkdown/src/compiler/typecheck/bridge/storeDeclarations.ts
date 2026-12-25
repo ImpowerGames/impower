@@ -7,7 +7,9 @@ import {
   AstStatAssign,
   AstStatBlock,
   AstStatDeclareGlobal,
+  AstStatFunction,
   AstStatLocal,
+  AstStatLocalFunction,
   AstTypeTypeof,
   visitAst,
   type AstNode,
@@ -18,32 +20,56 @@ import { Location } from "../luau/Location";
 import { AstStatStoreAssign } from "./SparkdownReading";
 
 const PRELUDE_TYPE_MARK = "\u0002";
+const VALUE_MARK = "\u0003";
 
 export interface StoreDeclarations {
   root: AstStatBlock;
   names: ReadonlySet<string>;
 }
 
-function readsValue(type: AstType): boolean {
-  let found = false;
-  visitAst(type, {
-    visit(node) {
-      found ||= node instanceof AstTypeTypeof;
-      return !found;
-    },
-  });
-  return found;
+const ABOVE_ALL = -1;
+
+type Declared = AstLocal | string;
+
+function annotated(stat: AstStat): stat is AstStatStoreAssign {
+  return stat instanceof AstStatStoreAssign && stat.annotations.some(Boolean);
 }
 
-function typedStore(name: string, location: Location, type: AstType): AstStat {
-  const value = new AstExprTypeAssertion(location, new AstExprSparkdownFlowArgument(location), type);
-  return new AstStatAssign(location, [new AstExprGlobal(location, name)], [value]);
+function declaredBy(stat: AstStat): Declared[] {
+  if (stat instanceof AstStatLocal) return stat.vars;
+  if (stat instanceof AstStatLocalFunction) return [stat.name];
+  if (stat instanceof AstStatFunction) return stat.name instanceof AstExprGlobal ? [stat.name.name] : [];
+  if (stat instanceof AstStatAssign) return stat.vars.flatMap((target) => (target instanceof AstExprGlobal ? [target.name] : []));
+  return [];
+}
+
+function namedIn(root: AstNode): Set<Declared> {
+  const named = new Set<Declared>();
+  visitAst(root, {
+    visit(node) {
+      if (node instanceof AstExprGlobal) named.add(node.name);
+      if (node instanceof AstExprLocal) named.add(node.local);
+      return true;
+    },
+  });
+  return named;
+}
+
+function namedByStatement(stat: AstStat): Set<Declared> {
+  if (!annotated(stat)) return namedIn(stat);
+  const parts = [...stat.values, ...stat.annotations.filter((type) => type !== undefined)];
+  return new Set(parts.flatMap((part) => [...namedIn(part)]));
+}
+
+function typedStore(name: string, location: Location, type?: AstType): AstStat {
+  const value = new AstExprSparkdownFlowArgument(location);
+  return new AstStatAssign(location, [new AstExprGlobal(location, name)], [type ? new AstExprTypeAssertion(location, value, type) : value]);
 }
 
 function checkedValues(store: AstStatStoreAssign): AstStat[] {
-  const locals = store.targets.map(({ name, location }, i) => new AstLocal(name, location, undefined, 0, 0, store.annotations[i]));
+  const locals = store.vars.map(({ name, location }, i) => new AstLocal(`${VALUE_MARK}${name}`, location, undefined, 0, 0, store.annotations[i]));
   const statements: AstStat[] = [new AstStatLocal(store.location, locals, store.values, store.equalsSignLocation)];
-  const inferred = store.targets.flatMap((target, i) => (store.annotations[i] ? [] : [{ target, local: locals[i]! }]));
+  const inferred = store.vars.flatMap((target, i) => (store.annotations[i] ? [] : [{ target, local: locals[i]! }]));
   if (inferred.length) {
     const values = inferred.map(({ target, local }) => new AstExprLocal(target.location, local, false));
     statements.push(new AstStatAssign(store.location, inferred.map(({ target }) => target), values));
@@ -52,20 +78,76 @@ function checkedValues(store: AstStatStoreAssign): AstStat[] {
 }
 
 export function declareStores(prelude: AstStatBlock): StoreDeclarations {
-  const names = new Set<string>();
-  const above: AstStat[] = [];
-  const body = prelude.body.flatMap((stat): AstStat[] => {
-    if (!(stat instanceof AstStatStoreAssign) || !stat.annotations.some(Boolean)) return [stat];
-    const inPlace: AstStat[] = [];
-    stat.targets.forEach((target, i) => {
+  const { body } = prelude;
+  const stores = new Map<string, { location: Location; type: AstType }>();
+  for (const stat of body) {
+    if (!annotated(stat)) continue;
+    stat.vars.forEach(({ name, location }, i) => {
       const type = stat.annotations[i];
-      if (!type || names.has(target.name)) return;
-      names.add(target.name);
-      (readsValue(type) ? inPlace : above).push(typedStore(target.name, target.location, type));
+      if (type && !stores.has(name)) stores.set(name, { location, type });
     });
-    return [...checkedValues(stat), ...inPlace];
+  }
+  if (!stores.size) return { root: prelude, names: new Set() };
+
+  const firstDeclared = new Map<Declared, number>();
+  body.forEach((stat, index) => {
+    for (const declared of declaredBy(stat)) if (!firstDeclared.has(declared)) firstDeclared.set(declared, index);
   });
-  return names.size ? { root: new AstStatBlock(prelude.location, [...above, ...body]), names } : { root: prelude, names };
+  const typeReads = new Map([...stores].map(([name, { type }]) => [name, namedIn(type)]));
+  const readByTypes = new Set([...typeReads.values()].flatMap((reads) => [...reads]));
+  const named = readByTypes.size ? body.map(namedByStatement) : [];
+  const typed = new Map<number, AstStat[]>([[ABOVE_ALL, []]]);
+  const functionsAfter = new Map<number, number>();
+  const placed = new Map<string, number>();
+
+  const functionsToMove = (name: string, place: number): { functions: Set<number>; after: number } | undefined => {
+    const functions = new Set<number>();
+    const pending = named.flatMap((names, index) => (index <= place && names.has(name) ? [index] : []));
+    let after = place;
+    for (const index of pending) {
+      if (functions.has(index)) continue;
+      const stat = body[index]!;
+      const own = stat instanceof AstStatFunction || stat instanceof AstStatLocalFunction ? declaredBy(stat) : [];
+      if (!own.length || own.some((declared) => readByTypes.has(declared))) return undefined;
+      functions.add(index);
+      const last = functionsAfter.get(index) ?? place;
+      if (last > after) {
+        after = last;
+        pending.push(...functions);
+        functions.clear();
+      }
+      for (let other = 0; other <= after; other++) if (other !== index && own.some((declared) => named[other]!.has(declared))) pending.push(other);
+    }
+    return { functions, after };
+  };
+
+  const placeStore = (name: string): number => {
+    const known = placed.get(name);
+    if (known !== undefined) return known;
+    placed.set(name, ABOVE_ALL);
+    const { location, type } = stores.get(name)!;
+    const reads = [...typeReads.get(name)!].map((read) =>
+      typeof read === "string" && stores.has(read) ? placeStore(read) : (firstDeclared.get(read) ?? ABOVE_ALL),
+    );
+    const place = Math.max(ABOVE_ALL, ...reads);
+    const moved = functionsToMove(name, place);
+    if (!moved) {
+      typed.get(ABOVE_ALL)!.push(typedStore(name, location));
+      return ABOVE_ALL;
+    }
+    for (const index of moved.functions) functionsAfter.set(index, moved.after);
+    typed.set(place, [...(typed.get(place) ?? []), typedStore(name, location, type)]);
+    placed.set(name, place);
+    return place;
+  };
+  for (const name of stores.keys()) placeStore(name);
+
+  const checked = body.flatMap((stat, index): AstStat[] => [
+    ...(functionsAfter.has(index) ? [] : annotated(stat) ? checkedValues(stat) : [stat]),
+    ...(typed.get(index) ?? []),
+    ...body.filter((_, moved) => functionsAfter.get(moved) === index),
+  ]);
+  return { root: new AstStatBlock(prelude.location, [...typed.get(ABOVE_ALL)!, ...checked]), names: new Set(stores.keys()) };
 }
 
 function assignedNames(root: AstNode, names: ReadonlySet<string>): string[] {

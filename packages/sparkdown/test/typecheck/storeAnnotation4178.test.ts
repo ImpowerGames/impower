@@ -77,6 +77,65 @@ describe("a later assignment is checked against the annotation", () => {
     const typeOf = `store b = 2\nstore a: typeof(b) = "x"\n${scene("a = 3", 'a = "y"')}`;
     expect(await typeWarnings(typeOf)).toEqual([mismatch("1:21-24", "number", "string"), mismatch("4:6-9", "number", "string")]);
   });
+
+  const TYPE_OF_CONST = 'const base = 1\nstore a: typeof(base) = "x"\n';
+  const badValue = (line: number) => mismatch(`${line}:24-27`, "number", "string");
+  test.each([
+    ["in a scene", TYPE_OF_CONST + scene('a = "y"'), [badValue(1), mismatch("3:6-9", "number", "string")]],
+    ["in a function below the store", `${TYPE_OF_CONST}function f()\n  a = "y"\nend\n${scene()}`, [badValue(1), mismatch("3:6-9", "number", "string")]],
+    [
+      "in a function between the constant and the store",
+      `const base = 1\nfunction f()\n  a = "y"\nend\nstore a: typeof(base) = "x"\n${scene()}`,
+      [mismatch("2:6-9", "number", "string"), badValue(4)],
+    ],
+    ["in a function above the constant", `function f()\n  a = "y"\nend\n${TYPE_OF_CONST}${scene()}`, [mismatch("1:6-9", "number", "string"), badValue(4)]],
+    [
+      "in two functions above, one of them local",
+      `local function g()\n  a = "y"\nend\nfunction f()\n  a = "z"\nend\n${TYPE_OF_CONST}${scene()}`,
+      [mismatch("1:6-9", "number", "string"), mismatch("4:6-9", "number", "string"), badValue(7)],
+    ],
+    [
+      "in functions above that call each other",
+      `function f(n: number)\n  a = "y"\n  g()\nend\nfunction g()\n  f("q")\nend\n${TYPE_OF_CONST}${scene()}`,
+      [mismatch("1:6-9", "number", "string"), mismatch("5:4-7", "number", "string"), badValue(8)],
+    ],
+    [
+      "in functions above that call each other, for two stores of different constants",
+      `function f()\n  a = "y"\n  g()\nend\nfunction g()\n  b = 5\nend\nconst one = 1\nstore a: typeof(one) = 1\nconst two = "x"\nstore b: typeof(two) = "x"\n${scene()}`,
+      [mismatch("1:6-9", "number", "string"), mismatch("5:6-7", "string", "number")],
+    ],
+    [
+      "in a function the constant's value calls, where the store is any",
+      `function f(): number\n  a = "y"\n  return 1\nend\nconst base = f()\nstore a: typeof(base) = "x"\nfunction g(): string\n  return a\nend\n${scene()}`,
+      [badValue(5)],
+    ],
+    [
+      "in a function whose own type the annotation reads, where the store is any",
+      `function f(): number\n  a = nil\n  return 1\nend\nstore a: typeof(f) = "x"\nstore b: typeof(f) = "x"\n${scene('b = "y"')}`,
+      [
+        mismatch("4:21-24", "(...any) -> number", "string"),
+        mismatch("5:21-24", "(...any) -> number", "string"),
+        mismatch("7:6-9", "(...any) -> number", "string"),
+      ],
+    ],
+    [
+      "through a second annotated store written below",
+      `function f()\n  a = "y"\nend\nconst c = 1\nstore a: typeof(b) = 1\nstore b: typeof(c) = 1\n${scene('a = "z"')}`,
+      [mismatch("1:6-9", "number", "string"), mismatch("7:6-9", "number", "string")],
+    ],
+    [
+      "in a function above a store whose annotation reads another store",
+      `function f()\n  a = "y"\nend\nfunction g(): string\n  return a\nend\nstore b = 2\nstore a: typeof(b) = 3\n${scene()}`,
+      [mismatch("1:6-9", "number", "string"), mismatch("4:9-10", "string", "number")],
+    ],
+    [
+      "through an alias of the constant's type",
+      `function f()\n  a = "y"\nend\nconst base = 1\ntype Base = typeof(base)\nstore a: Base = 3\n${scene()}`,
+      [mismatch("1:6-9", "number", "string")],
+    ],
+  ])("an annotation that reads a value: %s", async (_name, body, expected) => {
+    expect(await typeWarnings(body)).toEqual(expected);
+  });
 });
 
 describe("a use reads the annotation", () => {
@@ -117,6 +176,8 @@ describe("a use reads the annotation", () => {
   test("each name of a list has its own annotation, or its value's type", async () => {
     const body = `store a: number, b = 1, "x"\n${scene('a = "q"', "local n: number = b")}`;
     expect(await typeWarnings(body)).toEqual([mismatch("2:6-9", "number", "string"), mismatch("3:20-21", "number", "string")]);
+    const inFunctions = `store a: number, b = 1, "x"\nfunction f(): number\n  return b\nend\nfunction g()\n  b = 5\nend\n${scene()}`;
+    expect(await typeWarnings(inFunctions)).toEqual([mismatch("2:9-10", "number", "string"), mismatch("5:6-7", "string", "number")]);
   });
 
   test("a store of another file is still any", async () => {
@@ -125,6 +186,15 @@ describe("a use reads the annotation", () => {
 
   test("a store declared twice adds no type warning of its own", async () => {
     expect(await typeWarnings(`store x: number = 1\nstore x: string = "a"\n${scene()}`)).toEqual([]);
+  });
+
+  test("a store declared twice has its first annotation in a scene and in a function", async () => {
+    const stores = 'store x: number = 1\nstore x: string = "a"\n';
+    expect(await typeWarnings(stores + scene("local n: string = x", 'x = "b"'))).toEqual([
+      mismatch("3:20-21", "string", "number"),
+      mismatch("4:6-9", "number", "string"),
+    ]);
+    expect(await typeWarnings(`${stores}function f(): string\n  return x\nend\n${scene()}`)).toEqual([mismatch("3:9-10", "string", "number")]);
   });
 });
 

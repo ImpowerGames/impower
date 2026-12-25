@@ -15,14 +15,16 @@ import {
 import type { Location } from "../luau/Location";
 
 export class AstStatStoreAssign extends AstStatAssign {
+  declare vars: AstExprGlobal[];
+
   constructor(
     location: Location,
-    readonly targets: AstExprGlobal[],
+    vars: AstExprGlobal[],
     readonly annotations: readonly (AstType | undefined)[],
     values: AstExpr[],
     readonly equalsSignLocation: Location | undefined,
   ) {
-    super(location, targets, values);
+    super(location, vars, values);
   }
 }
 
