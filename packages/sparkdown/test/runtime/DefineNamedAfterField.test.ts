@@ -1,12 +1,13 @@
 import { describe, expect, test } from "vitest";
+import { REFUSED_VALUE } from "../compiler/valueRefusals";
 import { continueBeats, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
-const textsOf = (source: string, context: RecordingContext) => {
+const textsOf = (source: string, context: RecordingContext, refusals: readonly string[] = []) => {
   const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
   const errors = [...errorMessages];
   story.onError = (message: string) => errors.push(message);
   const texts = continueBeats(story).map(({ text }) => text.trim());
-  expect(errors).toEqual([]);
+  expect(errors).toEqual(refusals);
   return texts;
 };
 
@@ -208,6 +209,7 @@ scene start
 end
 `,
         context,
+        [REFUSED_VALUE],
       ),
     ).toEqual(["f00 f00 000 nil"]);
   });
