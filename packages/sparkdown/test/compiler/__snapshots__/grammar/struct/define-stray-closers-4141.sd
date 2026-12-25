@@ -1,0 +1,46 @@
+define gadget.mine {
+  color = 1)
+  power = 2], ring = 3
+  hover {
+    color = {
+      a = 1
+      end
+      b = { 1, 2) }
+    }
+    size = 2]
+  }
+  )
+  text = [[define x {]] end
+  glow { label = "define x {" end
+    size = 1
+  }
+  a.b = 1, ring = 4
+  print(1), ring = 5
+  print(
+    1
+  ); ring = 6
+  print(a,
+    b), ring = 7
+  go(
+    a,
+    b
+  )
+    print(a); local c = 1
+  end
+}
+define style.mine {
+  hover {
+    margin = {
+      "1px"
+      end
+      "2px"
+    }
+    color = "red")
+  }
+  width = 3]
+}
+scene start
+  if true then define gadget.open { size = { 1 end
+  if true then define gadget.other { hover { size = 1 end
+  Hello.
+end

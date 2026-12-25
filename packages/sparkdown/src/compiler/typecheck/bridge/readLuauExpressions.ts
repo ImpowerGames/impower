@@ -538,12 +538,26 @@ function reportAmbiguousCallError(p: LuauParserState): void {
   );
 }
 
+function passStrayClosers(p: LuauParserState, report: () => void): boolean {
+  const from = p.pos;
+  while (p.current().strayInTable) {
+    const at = p.pos;
+    report();
+    if (p.pos === at) p.next();
+  }
+  return p.pos > from;
+}
+
 function parseTableConstructor(p: LuauParserState): AstExpr {
   const items: AstExprTableItem[] = [];
   const start = p.current().location;
   const matchBrace = p.current();
   p.expectAndConsume("{", "table literal");
   while (!p.is("}")) {
+    if (passStrayClosers(p, () => parseExpr(p))) {
+      if (p.is(",") || p.is(";")) p.next();
+      continue;
+    }
     const itemStart = p.current().location.begin;
     if (p.is("[")) {
       const matchBracket = p.current();
@@ -564,6 +578,7 @@ function parseTableConstructor(p: LuauParserState): AstExpr {
       const expr = parseExpr(p);
       items.push({ kind: TableItemKind.List, key: undefined, value: expr });
     }
+    passStrayClosers(p, () => p.expectMatchAndConsumeFail("}", matchBrace));
     if (p.is(",") || p.is(";")) p.next();
     else if ((p.is("[") || p.isName()) && p.current().location.begin.line > p.previousLocation().end.line && p.current().location.begin.column === itemStart.column) {
       p.report(p.current().location, "Expected ',' after table constructor element");
