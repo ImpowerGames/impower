@@ -137,7 +137,7 @@ export function lowerExpressionFromContainer(
   const end = scope === "expression" ? closingTokenOf(parent) : undefined;
   const expr = lowerExpressionFromNodes(containerValueNodes(parent), ctx, scope, end);
   if (FUNCTION_CALL_SHORTHAND_NODES.has(parent.name)) {
-    return coerceFunctionCallShorthand(expr, parent, ctx);
+    return outsideStatements(ctx, () => coerceFunctionCallShorthand(expr, parent, ctx));
   }
   return expr;
 }
@@ -201,7 +201,17 @@ export function lowerExpressionFromNodes(
 ): Expression | null {
   const reading = readExpressionAst(nodes, ctx, end);
   if (reading && scope) reportReadingErrors(reading.source.errors, nodes[0]!, ctx, scope);
-  return reading ? lowerExpression(reading.expr, reading.source, ctx) : null;
+  return reading ? outsideStatements(ctx, () => lowerExpression(reading.expr, reading.source, ctx)) : null;
+}
+
+export function outsideStatements<T>(ctx: LowerContext, lower: () => T): T {
+  const outside = ctx.outsideStatements;
+  ctx.outsideStatements = true;
+  try {
+    return lower();
+  } finally {
+    ctx.outsideStatements = outside;
+  }
 }
 
 export function lowerExpression(
@@ -600,6 +610,10 @@ function lowerCall(
     callPaths === "some",
   );
   functionCall.proxyDivert.argumentsMalformed = call.malformed;
+  if (ctx.outsideStatements) {
+    const { from, to } = rangeOf(func.location, ctx);
+    functionCall.proxyDivert.uncheckedCalleeAt = buildDebugMetadata(from, to, ctx);
+  }
   return functionCall;
 }
 
@@ -769,13 +783,17 @@ function coerceFunctionCallShorthand(
           [],
         );
       }
-      return makeGlobalFunctionCall(
+      const functionCall = makeGlobalFunctionCall(
         new Identifier(nameStr),
         [],
         range,
         ctx,
         callPaths === "some",
       );
+      if (ctx.outsideStatements) {
+        functionCall.proxyDivert.uncheckedCalleeAt = path[0].debugMetadata;
+      }
+      return functionCall;
     }
     return new CallValueExpression(expr, []);
   }

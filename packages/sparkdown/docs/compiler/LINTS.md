@@ -38,7 +38,7 @@ Sparkdown also has warnings that correspond to two more Luau lints, in its own w
 
 | Luau lint | Sparkdown |
 | --- | --- |
-| `UnknownGlobal` | `Cannot find variable named ...`, for a read of a global that no script declares or assigns, at the top level and inside a function. |
+| `UnknownGlobal` | `Cannot find variable named ...`, for a read of a global that no script declares or assigns, at the top level and inside a function, and for a call of one where the type checker reads no call: in story text, a choice's text and condition, a divert's arguments, an alternator, and an interface's braces, conditions and handlers (`Divert.uncheckedCalleeAt`). A call on a code line gets the type checker's `Unknown global` instead. A handler that is a function's name or a call of it gets `Cannot find function ... for this handler` in its place. A call is not reported when a store through the globals table may assign its name. |
 | `DeprecatedGlobal`, `DeprecatedApi` | An Information diagnostic tagged Deprecated for Luau's deprecated stdlib entries (`unpack`, `table.getn`, `table.foreach` and others), naming the replacement. |
 
 The warnings sparkdown gives for its own syntax (unknown Sparkle events and props, unknown rich text tags, blank choices) are listed in `LintSparkdownWarnings.test.ts`.
