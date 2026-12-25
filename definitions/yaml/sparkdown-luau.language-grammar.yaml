@@ -184,9 +184,11 @@ variables:
   LUAU_DEFINE_TYPE_ARGUMENT_VALUE_AHEAD: (?:{{WS}}*{{LUAU_SINGLE_EQUALS}}(?!{{LUAU_TYPE_GENERIC_CLOSER_AFTER_VALUE}}))
   # lookaround: a closer of another bracket ends a type's bracket, since the bracket around it may own the closer (`({ x: number) -> string`). In a definition it is a stray one when the bracket's own closer follows on the line, before the `=` of a value (`{ x: number) } = { x = 1 }`): then the bracket keeps it for `LuauUnreadToken`, and its own closer never reaches the definition's body, which a `}` would close. Only the text after the closer tells the two apart.
   LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_BRACE_CLOSER}})(?!{{WS}}*[)\]>]{{LUAU_DEFINE_TYPE_REST}}*[}])
-  # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `)`, `]` and `>`.
+  # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `)`.
   LUAU_DEFINE_TYPE_PARENTHESIS_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_PARENTHESIS_CLOSER}})(?!{{WS}}*[\]>]{{LUAU_DEFINE_TYPE_REST}}*[)])
+  # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `]`.
   LUAU_DEFINE_TYPE_SQUARE_BRACKET_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER}})(?!{{WS}}*[)>]{{LUAU_DEFINE_TYPE_REST}}*\])
+  # lookaround: as `LUAU_DEFINE_TYPE_FOREIGN_CLOSER_AHEAD` says, for `>`.
   LUAU_DEFINE_TYPE_GENERIC_FOREIGN_CLOSER_AHEAD: (?={{WS}}*{{LUAU_NOT_TYPE_GENERIC_CLOSER}})(?!{{WS}}*[)\]]{{LUAU_DEFINE_TYPE_REST}}*[>])
   LUAU_DEFINE_TYPE_REST: (?:[,;]|{{LUAU_DEFINE_UNFINISHED_TYPE_PART}})
   # lookaround: `LUAU_TYPE_BINARY_OPERATORS` reads a function type's `->` whole, so a `>` right after a `-` is the arrow's, never a generic's closer.
