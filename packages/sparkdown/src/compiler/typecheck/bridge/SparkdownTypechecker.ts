@@ -130,6 +130,9 @@ export class SparkdownTypechecker {
     for (const flow of units.flows) {
       report(this.checkUnit(uri, flow, mode, exports.scope, `prelude ${exports.id}`, false), flow);
     }
+    for (const body of units.definitionFunctions) {
+      report(this.checkUnit(uri, body, mode, exports.scope, `prelude ${exports.id}`, false), body);
+    }
     const definitionMode = mode === Mode.NoCheck ? mode : Mode.Strict;
     for (const definition of units.definitions) {
       report(this.checkUnit(uri, definition, definitionMode, exports.scope, `prelude ${exports.id}`, false), definition);

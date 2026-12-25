@@ -1,0 +1,187 @@
+import { describe, expect, test } from "vitest";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { MAIN_URI, programCompiler } from "../program/programHarness";
+import { compileTyped, newTypeChecks } from "./compiledTypes";
+
+const MODES = ["strict", "nonstrict", "nocheck"] as const;
+type ModeName = (typeof MODES)[number];
+
+const fileIn = (mode: ModeName, text: string) => `---\ntypecheck: ${mode}\n---\n${text}\nscene start\n  Hi.\nend\n`;
+
+const typesOf = (program: SparkProgram): string[] =>
+  (program.diagnostics?.[MAIN_URI] ?? [])
+    .filter(({ origin }) => origin === "types")
+    .map(({ range: { start, end }, message }) => `${start.line}:${start.character}-${end.line}:${end.character} ${typeof message === "string" ? message : message.value}`);
+
+const warningsIn = async (mode: ModeName, text: string): Promise<string[]> => {
+  const { compiler } = programCompiler({ [MAIN_URI]: fileIn(mode, text) });
+  return typesOf((await compileTyped(compiler, MAIN_URI)).program);
+};
+
+const linesAbove = (text: string, needle: string) => text.slice(0, text.indexOf(needle)).split("\n").length - 1;
+
+const moved = (warnings: readonly string[], lines: number) =>
+  warnings.map((warning) => warning.replace(/^(\d+):(\d+)-(\d+):/, (_, from, column, to) => `${Number(from) + lines}:${column}-${Number(to) + lines}:`));
+
+const BODY = '    nope()\n    local x: number = "a"\n    hp = "b"\n    return x\n  end';
+const STORE = "store hp: number = 1\n";
+
+const FORMS: [string, string][] = [
+  ["function greet()", "function greet()"],
+  ["greet()", "greet()"],
+  ["greet = function()", "greet = function()"],
+];
+
+const HEADERS: [string, string][] = [
+  ["define hero", "define hero"],
+  ["define hero.ann", "define hero {}\ndefine hero.ann"],
+  ["override hero.ann", "define hero {}\ndefine hero.ann {}\noverride hero.ann"],
+];
+
+describe.each(MODES)("a function in a definition is checked as one outside it in %s", (mode) => {
+  const outside = `${STORE}function greet()\n${BODY}`;
+  test.each(HEADERS.flatMap(([header, opening]) => FORMS.map(([form, start]) => [header, form, `${STORE}${opening} {\n  ${start}\n${BODY}\n}`])))(
+    "%s, %s",
+    async (_header, _form, text) => {
+      const expected = await warningsIn(mode, outside);
+      expect(expected).toHaveLength({ strict: 3, nonstrict: 1, nocheck: 0 }[mode]);
+      expect(await warningsIn(mode, text)).toEqual(moved(expected, linesAbove(text, "nope()") - linesAbove(outside, "nope()")));
+    },
+  );
+});
+
+const inHero = (...lines: string[]) => `define hero {\n${lines.map((line) => `  ${line}\n`).join("")}}\n`;
+
+const unknown = (text: string, name: string) => {
+  const line = linesAbove(text, name) + 3;
+  const start = text.split("\n")[line - 3]!.indexOf(name);
+  return `${line}:${start}-${line}:${start + name.length} Unknown global '${name}'; consider assigning to it first`;
+};
+
+const mismatch = (at: string, expected: string, found: string) => `${at} Expected this to be '${expected}', but got '${found}'`;
+
+describe("the body gets the warnings the same body has outside the definition", () => {
+  test.each([
+    ["a declared result", "(): number", 'return "x"'],
+    ["typed parameters", "(who: string, ...: number)", "local a: number = who\n    local b: string = ...\n    return a, b"],
+    ["type parameters", "<T>(x: T): T", "return 1"],
+    ["a parameter without a type", "(x)", "return x.y + 1"],
+    ["a call of the file's function", "()", "return say(1)"],
+    ["a type of the file", "()", 'local mood: Mood = "sad"\n    return mood'],
+    ["a store without a type", "()", 'gold = "x"\n    return gold'],
+    ["a global of its own", "()", 'x = 1\n    x = "s"\n    return x'],
+    ["a function inside it", "()", "function inner() return nope end\n    return inner()"],
+    ["a syntax error", "()", "local x: = 1\n    nope()\n    x + 1"],
+  ])("%s", async (_name, header, body) => {
+    const above = 'type Mood = "calm" | "angry"\nstore gold = 1\nfunction say(who: string)\n  return who\nend\n';
+    const written = `greet${header}\n    ${body}\n  end\n`;
+    const outside = `${above}function ${written}`;
+    for (const mode of ["strict", "nonstrict"] as const) {
+      const expected = moved(await warningsIn(mode, outside), 1);
+      if (mode === "strict") expect(expected).not.toEqual([]);
+      expect(await warningsIn(mode, `${above}${inHero(`function ${written}`)}`)).toEqual(expected);
+    }
+  });
+});
+
+test("`self`, the definitions and the parameters cause no warning", async () => {
+  const text = `${inHero(
+    'name = "Ann"',
+    "function greet(who: string)",
+    "  self.name = who",
+    "  self.count = 3",
+    "  return self:other(1) .. self.bag.size .. hero.name",
+    "end",
+    "other(n)",
+    "  local function again() return self.name end",
+    "  return again() .. n",
+    "end",
+    "value = function() return self end",
+  )}`;
+  for (const mode of MODES) expect(await warningsIn(mode, text)).toEqual([]);
+});
+
+test("the bare name of the definition's own members is unknown in its functions", async () => {
+  const text = inHero('title = "Dr"', "function first() return 1 end", "function second()", "  first()", "  second()", "  return title", "end");
+  expect(await warningsIn("strict", text)).toEqual(
+    ["first", "second", "title"].map((name, i) => `${7 + i}:${i < 2 ? 4 : 11}-${7 + i}:${(i < 2 ? 4 : 11) + name.length} Unknown global '${name}'; consider assigning to it first`),
+  );
+});
+
+describe("a function anywhere in a property's value is checked", () => {
+  test.each([
+    ["a block", ["sub {", "  greet = function() nope() end", "}"]],
+    ["a block in a block", ["sub {", "  inner { greet = function() nope() end }", "}"]],
+    ["a list item", ["sub { 1, function() nope() end }"]],
+    ["a table", ["sub = { greet = function() nope() end }"]],
+    ["a parenthesised key", ["(on greet) = function() nope() end"]],
+    ["a bracket key", ['["greet"] = function() nope() end']],
+    ["beside a property with a type", ["hp: number = 1", "greet = function() nope() end"]],
+    ["whose type cannot be read", ["greet: number | = function() nope() end"]],
+  ])("%s", async (_name, lines) => {
+    const text = inHero(...lines);
+    expect(await warningsIn("nonstrict", text)).toEqual([unknown(text, "nope")]);
+    expect(await warningsIn("nocheck", text)).toEqual([]);
+  });
+});
+
+test.each([
+  ["a property with a type", ["greet: any = function()", "  nope()", "end"]],
+  ["a level whose values have a type", ["...: any", "greet = function()", "  nope()", "end"]],
+  ["a block in such a level", ["...: any", "sub {", "  greet = function()", "    nope()", "  end", "}"]],
+])("a function in %s is reported once", async (_name, lines) => {
+  const text = inHero(...lines);
+  for (const mode of ["strict", "nonstrict"] as const) expect(await warningsIn(mode, text)).toEqual([unknown(text, "nope")]);
+});
+
+test("a value with a type is checked strictly, and a function beside it in the file's mode", async () => {
+  const text = inHero('hp: number = "x"', "greet: any = function()", '  local a: number = "a"', "end", "function other()", '  local b: number = "b"', "end");
+  const typed = [mismatch("4:15-4:18", "number", "string"), mismatch("6:22-6:25", "number", "string")];
+  expect(await warningsIn("nonstrict", text)).toEqual(typed);
+  expect(await warningsIn("strict", text)).toEqual([...typed, mismatch("9:22-9:25", "number", "string")]);
+});
+
+test("a kind that takes no functions reports only that", async () => {
+  expect(await warningsIn("strict", "define style.box {\n  function a() nope() end\n  b = function() nope() end\n}\n")).toEqual([]);
+});
+
+const NESTED = ["define foe {", "  function greet()", "    local s: string = p", "    return near .. nope", "  end", "}"];
+
+describe("a definition written in a function is checked with the names around it", () => {
+  test.each([
+    ["a function", `function make(p: number)\n  local near = "n"\n${NESTED.join("\n")}\nend\n`],
+    ["a function value of a scene", `scene one\n  & local make = function(p: number)\n  local near = "n"\n${NESTED.join("\n")}\nend\nend\n`],
+    ["a definition's function", inHero("function make(p: number)", '  local near = "n"', ...NESTED, "end")],
+  ])("%s", async (_name, text) => {
+    const line = linesAbove(text, "local s") + 3;
+    const start = text.split("\n")[line - 3]!.indexOf("= p") + 2;
+    const wrong = mismatch(`${line}:${start}-${line}:${start + 1}`, "string", "number");
+    expect(await warningsIn("strict", text)).toEqual([wrong, unknown(text, "nope")]);
+    expect(await warningsIn("nonstrict", text)).toEqual([unknown(text, "nope")]);
+    expect(await warningsIn("nocheck", text)).toEqual([]);
+  });
+});
+
+test("an edit checks only the function it changes, and warnings move with their lines", async () => {
+  const text = fileIn("strict", inHero("function first()", "  nope()", "end", "function second()", "  local n = 1", "  return n", "end"));
+  const { compiler } = programCompiler({ [MAIN_URI]: text });
+  let current = text;
+  let version = 1;
+  const checks = newTypeChecks();
+  const edit = async (find: string, replacement: string) => {
+    const from = current.indexOf(find);
+    const at = (offset: number) => ({ line: current.slice(0, offset).split("\n").length - 1, character: offset - current.lastIndexOf("\n", offset - 1) - 1 });
+    const range = { start: at(from), end: at(from + find.length) };
+    compiler.updateDocument({ textDocument: { uri: MAIN_URI, version: ++version }, contentChanges: [{ range, text: replacement }] });
+    current = current.slice(0, from) + replacement + current.slice(from + find.length);
+    const { program, stats } = await compileTyped(compiler, MAIN_URI, checks);
+    const fresh = programCompiler({ [MAIN_URI]: current });
+    expect(typesOf(program)).toEqual(typesOf((await compileTyped(fresh.compiler, MAIN_URI)).program));
+    return { warnings: typesOf(program), sent: stats!.sentUnits, checked: stats!.checkedUnits };
+  };
+  await compileTyped(compiler, MAIN_URI, checks);
+  const nope = (line: number) => `${line}:4-${line}:8 Unknown global 'nope'; consider assigning to it first`;
+  expect(await edit("Hi.", "Hello.")).toEqual({ warnings: [nope(5)], sent: 0, checked: 0 });
+  expect(await edit("define hero", "\n\ndefine hero")).toEqual({ warnings: [nope(7)], sent: 0, checked: 0 });
+  expect(await edit("return n\n", "return m\n")).toMatchObject({ warnings: [nope(7), "11:11-11:12 Unknown global 'm'; consider assigning to it first"], sent: 1, checked: 1 });
+});

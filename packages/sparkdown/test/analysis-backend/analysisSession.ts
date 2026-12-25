@@ -76,7 +76,7 @@ export async function everyTokenType(analysis: SparkdownAnalysis, { documents }:
   const types: string[] = [];
   for (const { uri, version, text, tree } of documents) {
     const read = checkingUnits(uri, text, tree);
-    for (const unit of "file" in read ? [read.file] : [read.prelude, ...read.flows, ...read.definitions]) {
+    for (const unit of "file" in read ? [read.file] : [read.prelude, ...read.flows, ...read.definitions, ...read.definitionFunctions]) {
       for (const { begin } of unit.tokenRanges) {
         const position = { line: unit.lines[begin.line]!, character: begin.column };
         const found = await analysis.queryType(uri, version, position, undefined, DEADLINE);

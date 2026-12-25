@@ -113,27 +113,40 @@ export function declareStores(prelude: AstStatBlock): StoreDeclarations {
   return { root: new AstStatBlock(prelude.location, [...above, ...checked.flat()]), names: new Set(stores.keys()) };
 }
 
-function assignedNames(root: AstNode, names: ReadonlySet<string>): string[] {
+const globalsAssigned = new WeakMap<AstNode, readonly string[]>();
+
+function assignedGlobals(root: AstNode): readonly string[] {
+  const known = globalsAssigned.get(root);
+  if (known) return known;
   const assigned = new Set<string>();
   visitAst(root, {
     visit(node) {
       if (node instanceof AstStatAssign) {
-        for (const target of node.vars) if (target instanceof AstExprGlobal && names.has(target.name)) assigned.add(target.name);
+        for (const target of node.vars) if (target instanceof AstExprGlobal) assigned.add(target.name);
       }
       return true;
     },
   });
-  return [...assigned].sort();
+  const names = [...assigned].sort();
+  globalsAssigned.set(root, names);
+  return names;
 }
 
+const withAssignedStores = new WeakMap<AstStatBlock, { key: string; declarations: StoreDeclarations }>();
+
 export function declareAssignedStores(flow: AstStatBlock, stores: ReadonlySet<string>): StoreDeclarations {
-  const names = stores.size ? assignedNames(flow, stores) : [];
+  const names = stores.size ? assignedGlobals(flow).filter((name) => stores.has(name)) : [];
   if (!names.length) return { root: flow, names: new Set() };
+  const key = names.join(",");
+  const known = withAssignedStores.get(flow);
+  if (known?.key === key) return known.declarations;
   const at = new Location(flow.location.begin, flow.location.begin);
   const typeOf = (name: string) => new AstTypeTypeof(at, new AstExprGlobal(at, name));
-  const declarations = names.flatMap((name) => {
+  const declared = names.flatMap((name) => {
     const inPrelude = `${PRELUDE_TYPE_MARK}${name}`;
     return [new AstStatDeclareGlobal(at, inPrelude, at, typeOf(name)), typedStore(name, at, typeOf(inPrelude))];
   });
-  return { root: new AstStatBlock(flow.location, [...declarations, ...flow.body]), names: new Set(names) };
+  const declarations = { root: new AstStatBlock(flow.location, [...declared, ...flow.body]), names: new Set(names) };
+  withAssignedStores.set(flow, { key, declarations });
+  return declarations;
 }

@@ -10,7 +10,7 @@ There are three modes, as in Luau:
 - `strict` also works out the types of the code you did not annotate, and warns about every mismatch.
 - `nocheck` checks nothing.
 
-The types you write in a definition are checked in both `nonstrict` and `strict`; see [Types in a definition](#types-in-a-definition).
+The types you write in a definition are checked in both `nonstrict` and `strict`; see [Types in a definition](#types-in-a-definition). The functions you write in one follow the mode; see [Functions in a definition](#functions-in-a-definition).
 
 ## Choosing a mode
 
@@ -74,7 +74,7 @@ define hero {
 - Write a property's type on one line. If it is too long for that, give it a name with `type` first.
 - `...: number` lets any property be added to `stats`, and says each one is a number.
 
-A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". A property without a type is never warned about. The types change nothing in the story: the definition holds the same values with or without them.
+A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". The value of a property without a type is not checked, except for what its functions do. The types change nothing in the story: the definition holds the same values with or without them.
 
 An `override` or `replace` block takes types in the same way. A definition inside a function is checked too, and its types and values can name the function's parameters, locals and types. So is one inside a scene or a branch: write the types it uses at the top of the script.
 
@@ -83,6 +83,30 @@ A property needs a value as well as a type: `hp: number` on its own is an error,
 `= nil` works in a definition that names a kind, such as `define hero`. In a definition of that kind, such as `define hero.ann`, and in an `override`, `= nil` is an error with or without a type, so leave the property out there: it keeps the value it has.
 
 A type does nothing in a `style`, and the editor says so if you write one there.
+
+## Functions in a definition
+
+A function in a definition is checked as a function outside one is, by the script's mode:
+
+```sparkdown
+---
+typecheck: strict
+---
+
+define hero {
+  name = "Ann"
+  function greet(who: string)
+    local times: number = "two"
+    return self.name .. " greets " .. who
+  end
+}
+```
+
+The editor underlines `"two"`, with the warning "Expected this to be 'number', but got 'string'". In `nonstrict`, it warns there only about what is certainly wrong, such as a name nothing declares. This is so for `function greet()`, for `greet()` and for `greet = function()`.
+
+- `self` is the definition, and is accepted as any type in `function greet()` and `greet()`.
+- Another function of the same definition is not known by its name alone: write `self:cheer()` or `hero.cheer()`, not `cheer()`.
+- When the property itself has a type, as in `greet: (string) -> string = function(who) … end`, the function is checked against that type, and everything in it is checked as in `strict`, whatever the script's mode is.
 
 ## Stores
 
@@ -139,7 +163,7 @@ Write `sword.weight = 2` there, and the editor says "Cannot add property `weight
 
 ## What is not checked
 
-- A scene or a `define` is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. Of a `define`, only the names of its properties are checked, not their values.
+- A scene or a `define` is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. Where you use a `define`, only the names of its properties are checked, not their values.
 - A `store` whose annotation is the `typeof` a value, such as `store hp: typeof(base) = 3`, is accepted as any type if a line above that value names the store, for example in a function. Write the type itself, `store hp: number = 3`, to have it checked everywhere.
 - Sparkdown's own expressions, such as `plural(n)|one=>"is"|other=>"are"` or `-> start`, are accepted as any type too.
 - A scene and its branches share one `...`. Where they give it different types, such as `branch first(...: string)` and `branch second(...: number)`, `...` is accepted as any type in that scene.

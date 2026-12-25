@@ -91,7 +91,8 @@ export function firstTokenFrom(tokens: readonly Token[], from: number): number {
 }
 
 export interface KeptDefinition {
-  unit: LuauAstUnit | null;
+  types?: LuauAstUnit;
+  functions: LuauAstUnit[];
   line: number;
   from: number;
 }

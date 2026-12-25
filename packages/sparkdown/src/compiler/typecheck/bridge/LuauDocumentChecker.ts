@@ -22,7 +22,7 @@ export function modeFromName(name: string): Mode | undefined {
 }
 
 export interface LuauUnit {
-  kind: "file" | "prelude" | "flow" | "definition" | "definitionRead";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionFunction" | "definitionRead";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -81,6 +81,7 @@ export interface SparkdownUnits {
   prelude: LuauUnit;
   flows: LuauUnit[];
   definitions: LuauUnit[];
+  definitionFunctions: LuauUnit[];
 }
 
 const documentUnits = new WeakMap<Tree, LuauAstUnits>();
@@ -94,9 +95,9 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], definitions: [], flowRanges: [] }
+      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], definitions: [], definitionFunctions: [], flowRanges: [] }
       : readLuauUnits(tree, documentText, { unitLines: true }, cache);
-    for (const unit of [read.prelude, ...read.flows, ...read.definitions]) readSparkdownStatements(unit.root);
+    for (const unit of [read.prelude, ...read.flows, ...read.definitions, ...read.definitionFunctions]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;
@@ -118,6 +119,7 @@ export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDoc
       prelude: { ...checkedUnit(read.prelude), root: prelude.root },
       flows: read.flows.map(withStores),
       definitions: read.definitions.map(withStores),
+      definitionFunctions: read.definitionFunctions.map(withStores),
     };
     storeUnits.set(read, units);
   }
