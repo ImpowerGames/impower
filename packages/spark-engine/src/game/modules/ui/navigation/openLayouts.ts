@@ -10,8 +10,6 @@ type OpenEntry = RecursiveReadonly<OpenLayout>;
 
 const closableName = ({ path }: OpenEntry, tree: LayoutTree): string => leafOf(tree.unitOf(path));
 
-const sameUnit = (a: LayoutPath, b: LayoutPath, tree: LayoutTree): boolean => samePath(tree.unitOf(a), tree.unitOf(b));
-
 export const openKeys = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] => [
   ...new Set((open ?? []).flatMap(({ path }) => tree.keysOf(path))),
 ];
@@ -37,7 +35,7 @@ const withOpened = (
   if (!asked) {
     return open;
   }
-  const already = open?.find(({ path }) => sameUnit(path, asked, tree));
+  const already = open?.find(({ path }) => tree.sameUnit(path, asked));
   const shows = already !== undefined && pathStartsWith(already.path, asked);
   if (already && shows && (auto || !already.auto)) {
     return open;
@@ -61,7 +59,7 @@ export const nextOpenLayouts = (
       const asked = askedPath(e, tree);
       const kept =
         opensInside(e) && tree.showsSeveral(e.name)
-          ? open?.filter(({ path }) => !isInside(path, [e.name]) || (asked && sameUnit(path, asked, tree)))
+          ? open?.filter(({ path }) => !isInside(path, [e.name]) || (asked && tree.sameUnit(path, asked)))
           : open;
       return withOpened(kept, asked, e.auto, tree);
     }
@@ -128,9 +126,13 @@ export const keysClosedBy = (
   for (const e of instructions) {
     const before = next;
     next = nextOpenLayouts(before, e, tree);
-    if (next !== before && !tree.showsSeveral(e.name)) {
-      const stays = new Set(openKeys(next, tree));
-      openKeys(before, tree)
+    if (next !== before) {
+      const after = next ?? [];
+      const stays = new Set(openKeys(after, tree));
+      const turned = tree.showsSeveral(e.name)
+        ? before?.filter(({ path }) => after.some((other) => tree.sameUnit(other.path, path)))
+        : before;
+      openKeys(turned, tree)
         .filter((key) => !stays.has(key))
         .forEach((key) => closed.add(key));
     }
@@ -145,7 +147,7 @@ export const standingLayouts = (open: OpenLayout[] | undefined, tree: LayoutTree
   const standing: OpenLayout[] = [];
   for (const entry of open) {
     const path = tree.standing(entry.path) ?? entry.path;
-    if (!standing.some((other) => sameUnit(other.path, path, tree))) {
+    if (!standing.some((other) => tree.sameUnit(other.path, path))) {
       standing.push({ ...entry, path });
     }
   }

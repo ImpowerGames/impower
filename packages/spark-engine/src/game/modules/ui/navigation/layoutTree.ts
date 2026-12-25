@@ -1,7 +1,7 @@
 import type { BodyNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { bodyChildLists } from "../utils/bodyChildren";
-import { leafOf, pathKey, samePath, topOf, type LayoutPath } from "./layoutPaths";
+import { leafOf, pathKey, pathStartsWith, samePath, topOf, type LayoutPath } from "./layoutPaths";
 
 type Sparkle = SparkProgram["sparkle"];
 
@@ -149,6 +149,14 @@ export class LayoutTree {
     return path.slice(0, this.inFrame(path) ? 2 : 1);
   }
 
+  sameUnit(a: LayoutPath, b: LayoutPath): boolean {
+    return samePath(this.unitOf(a), this.unitOf(b));
+  }
+
+  leadsTo(outer: LayoutPath, path: LayoutPath): boolean {
+    return pathStartsWith(path, outer) && this.sameUnit(outer, path);
+  }
+
   showings(path: LayoutPath): ShownLayout[] {
     const framed = this.inFrame(path);
     return path.map((name, index) => {
@@ -198,7 +206,7 @@ export class LayoutTree {
       }
       kept.push(next);
     }
-    if (kept.length === 1 && path.length > 1 && !this.isLayout(topOf(path))) {
+    if (kept.length === 1 && path.length > 1 && (this.inFrame(path) || !this.isLayout(topOf(path)))) {
       return this.leafPath(path);
     }
     const full = this.withDefaults(kept);

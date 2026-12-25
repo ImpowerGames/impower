@@ -51,8 +51,8 @@ async function start(source: string, css: string, frameStyle: string, fontLoadMs
   if (fontLoadMs > 0) {
     const assets = game.module.assets;
     const prepare = assets.prepareLayout.bind(assets);
-    assets.prepareLayout = (name: string) => {
-      const ready = prepare(name);
+    assets.prepareLayout = (name: string, showing?: string) => {
+      const ready = prepare(name, showing);
       return new Promise((resolve) => setTimeout(resolve, fontLoadMs)).then(() => ready);
     };
   }

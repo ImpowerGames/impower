@@ -149,6 +149,7 @@ const NESTED = story(`
   [[open phone to chat to people]] MIA: Three.
   MIA: Four.
   [[open phone to chat to room to thread]] MIA: Five.
+  MIA: Six.
 `);
 
 const CHAIN = ["main", "phone", "phone/chat", "phone/chat/room", "phone/chat/room/thread"];
@@ -186,7 +187,7 @@ describe("slots with lists three levels deep (I-3864)", () => {
     ["Two.", CHAIN.slice(1), { "phone/chat/room/thread/0": ["One.", "Two."] }],
     ["Four.", TURNED, {}],
     ["Five.", CHAIN.slice(1), { "phone/chat/room/thread/0": ["Five."] }],
-  ])("shows the same after a save on `%s`, a checkpoint and in the stopped preview", async (text, keys, lines) => {
+  ])("shows the same after a save on `%s` and in the stopped preview", async (text, keys, lines) => {
     const played = await start(NESTED);
     await playTo(played, text);
     expect(inPhone(played)).toEqual(keys);
@@ -200,12 +201,19 @@ describe("slots with lists three levels deep (I-3864)", () => {
     const previewed = await preview(NESTED, text);
     expect(inPhone(previewed)).toEqual(keys);
     expect(streams(previewed)).toEqual(lines);
+  });
+
+  test.each([
+    ["Two.", CHAIN.slice(1), { "phone/chat/room/thread/0": ["One.", "Two."] }],
+    ["Four.", TURNED, {}],
+    ["Six.", CHAIN.slice(1), { "phone/chat/room/thread/0": ["Five.", "Six."] }],
+  ])("shows the same after the checkpoint on `%s` is loaded", async (text, keys, lines) => {
+    const played = await start(NESTED);
+    await playTo(played, text);
     const restored = await loadedCheckpoint(played, NESTED);
-    expect(inPhone(restored)).toEqual(
-      (restored.game.module.ui.state.layout ?? []).flatMap(({ path }) =>
-        path[0] === "phone" ? path.map((_, index) => path.slice(0, index + 1).join("/")) : [],
-      ).sort(),
-    );
+    expect(inPhone(restored)).toEqual(keys);
+    expect(streams(restored)).toEqual(lines);
+    expect(keys.map((key) => typeof rootOf(restored, key))).toEqual(keys.map(() => "string"));
   });
 
   test("a bare open shows the first layout of each list, and mounts nothing else", async () => {

@@ -135,10 +135,11 @@ describe("the page of a tree of layouts (I-3864)", () => {
     const inside = nodes.map((node) => [...node.children]);
     const changed: Node[] = [];
     const { MutationObserver } = h.overlay.ownerDocument.defaultView as any;
-    const observer = new MutationObserver((records: MutationRecord[]) => changed.push(...records.map(({ target }) => target)));
+    const note = (records: MutationRecord[]) => changed.push(...records.map(({ target }) => target));
+    const observer = new MutationObserver(note);
     observer.observe(h.overlay, { childList: true, characterData: true, subtree: true });
     await h.edit(STORY.replace(`text "Card"`, `text "Edited"`), line);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    note(observer.takeRecords());
     observer.disconnect();
     expect([...h.overlay.querySelectorAll(".badge")].map((node) => node.textContent)).toEqual(["Edited", "Edited"]);
     expect(around.map((selector) => at(h, selector))).toEqual(nodes);

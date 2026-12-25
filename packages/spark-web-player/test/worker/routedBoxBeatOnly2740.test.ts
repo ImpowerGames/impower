@@ -27,12 +27,12 @@ test("an edit that turns a line into the kind before it shows the edited text on
     });
     const prepare = game.module.assets.prepareLayout.bind(game.module.assets);
     let waited = 0;
-    game.module.assets.prepareLayout = (name: string) => {
+    game.module.assets.prepareLayout = (name: string, showing?: string) => {
       if (name === "action") {
         waited += 1;
         return fonts;
       }
-      return prepare(name);
+      return prepare(name, showing);
     };
     await h.edit([
       {

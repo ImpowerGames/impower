@@ -4,7 +4,6 @@ import type { AssetModule } from "../../modules/assets/classes/AssetModule";
 import type { AudioModule } from "../../modules/audio/classes/AudioModule";
 import type { InterpreterModule } from "../../modules/interpreter/classes/InterpreterModule";
 import type { UIModule, UIState } from "../../modules/ui/classes/UIModule";
-import { pathKey } from "../../modules/ui/navigation/layoutPaths";
 import { CheckpointStore, type CheckpointHost } from "../classes/CheckpointStore";
 import type { Connection } from "../classes/Connection";
 import { GameRolledMessage } from "../classes/messages/GameRolledMessage";
@@ -39,6 +38,7 @@ export interface RollHost {
     | "onRestore"
     | "scopes"
     | "setMotion"
+    | "showingsAfter"
     | "state"
     | "style"
     | "text"
@@ -68,11 +68,7 @@ interface Stage {
   layout: string[];
 }
 
-const placesOf = (layout: RecursiveReadonly<UIState>["layout"]): string[] => [
-  ...new Set((layout ?? []).flatMap(({ path }) => path.map((_, index) => pathKey(path.slice(0, index + 1))))),
-];
-
-const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
+const stageOf = (state: RecursiveReadonly<UIState>, showings: string[]): Stage => ({
   text: Object.keys(state.text ?? {}),
   image: Object.keys(state.image ?? {}),
   pictureCleared: [...(state.pictureCleared ?? [])],
@@ -88,7 +84,7 @@ const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
       Object.keys(set ?? {}),
     ]),
   ),
-  layout: placesOf(state.layout),
+  layout: showings,
 });
 
 const unsetKeys = (
@@ -245,7 +241,7 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     const { ui, audio } = host;
     const beat = this._run.beats[target]!;
     const before = audio.loopsPlaying();
-    const stage = stageOf(ui.state);
+    const stage = stageOf(ui.state, ui.showingsAfter([]));
     if (!host.restoreCheckpoint(beat.checkpoint)) {
       throw new Error("This beat can no longer be restored.");
     }
@@ -328,7 +324,7 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
         cleared.push(ui.attributes.applyChanges(target, unset));
       }
     }
-    const open = placesOf(now.layout);
+    const open = ui.showingsAfter([]);
     cleared.push(ui.closeShowings(stage.layout.filter((place) => !open.includes(place))));
     return cleared;
   }

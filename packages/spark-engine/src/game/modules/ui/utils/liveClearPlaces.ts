@@ -14,7 +14,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { BodyNode, ElementNode, PropValue, SparkProgram, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { callBase, type LayoutCatalog } from "../inspect/LayoutCatalog";
-import type { ShownLayout } from "../navigation/layoutTree";
+import { MANAGED_LAYOUTS, type ShownLayout } from "../navigation/layoutTree";
 import { bodyChildLists } from "./bodyChildren";
 import { streamKey } from "./streamTemplate";
 
@@ -119,9 +119,10 @@ export class ClearPlaces {
     protected _catalog: LayoutCatalog,
   ) {
     if (_sparkle && programHoldsLive(_sparkle)) {
+      const { tree } = _catalog;
       Object.keys(_sparkle.layouts ?? {})
-        .flatMap((name) => _catalog.pathsTo(name).map((path) => _catalog.tree.showings(path)))
-        .forEach((shown) => this.collect(this.showingAt(shown)));
+        .flatMap((name) => (MANAGED_LAYOUTS.has(name) ? [tree.placeOf(name)] : tree.pathsTo(name)))
+        .forEach((path) => this.collect(this.showingAt(tree.showings(path))));
     }
   }
 

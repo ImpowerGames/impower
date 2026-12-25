@@ -55,6 +55,7 @@ const historyOf = (
     },
     style: { applyChanges: async (target: string, unset: object) => void calls.push(`style ${target} ${JSON.stringify(unset)}`) },
     attributes: { applyChanges: async (target: string) => void calls.push(`attributes ${target}`) },
+    showingsAfter: () => (state.layout ?? []).map(({ path }: { path: string[] }) => path.join("/")),
     closeShowings: async (places: string[]) => places.forEach((place) => calls.push(`close ${place}`)),
     unobserve: (event: string, target: string) => void calls.push(`unobserve ${event} ${target}`),
     clearChoices: (reason: string, targets: string[]) => void calls.push(`clear ${reason}: ${targets.join(",")}`),

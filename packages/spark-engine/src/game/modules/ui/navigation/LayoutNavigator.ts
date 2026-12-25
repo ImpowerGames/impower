@@ -70,12 +70,6 @@ interface PendingOpen {
   done: () => void;
 }
 
-interface Premount {
-  key: string;
-  mounted: MountedLayout[];
-  hidden: Element;
-}
-
 interface LayoutStep {
   e: LayoutInstruction;
   path: string[] | undefined;
@@ -91,7 +85,7 @@ const code = (word: string) => "`" + word + "`";
 export class LayoutNavigator {
   protected readonly _pending = new Set<PendingOpen>();
 
-  protected _premounts = new Map<string, Premount>();
+  protected readonly _unshown = new Set<MountedLayout>();
 
   protected readonly _frameHolds = new Map<string, number>();
 
@@ -124,15 +118,15 @@ export class LayoutNavigator {
   }
 
   get hiddenRoots(): Set<Element> {
-    return new Set([...this._premounts.values()].map(({ hidden }) => hidden));
+    return new Set([...this._unshown].filter(({ parent }) => !parent || !this._unshown.has(parent)).map(({ element }) => element));
   }
 
   shown(showing: MountedLayout | undefined): showing is MountedLayout {
-    return showing !== undefined && ![...this._premounts.values()].some(({ mounted }) => mounted.includes(showing));
+    return showing !== undefined && !this._unshown.has(showing);
   }
 
   forgetPremounts(): void {
-    this._premounts = new Map();
+    this._unshown.clear();
   }
 
   settled(): Promise<void> | null {
@@ -160,18 +154,18 @@ export class LayoutNavigator {
       const mounted = this._stage.bindings.withoutChanges(() => this._mounts.mount(path));
       const layouts = mounted.filter(({ frame }) => !frame);
       this._port.hideUnwritten(layouts[0]!.element);
-      const hidden = mounted[0]!.element;
-      this._port.updateElement(hidden, { style: { visibility: "hidden" } });
-      const key = this._tree.keyOf(path);
-      this._premounts.set(key, { key, mounted, hidden });
+      const [top] = mounted;
+      if (!top!.parent || this.shown(top!.parent)) {
+        this._port.updateElement(top!.element, { style: { visibility: "hidden" } });
+      }
+      mounted.forEach((showing) => this._unshown.add(showing));
       layouts.forEach((showing) => this._port.scopesMounted(showing.key));
     }
   }
 
   async openLayout(name: string, move: LayoutMove = {}): Promise<void> {
     const asked = this._tree.placeOf(name);
-    const standing = this._mounted.get(this._tree.keyOf(asked));
-    if (!standing || !this.shown(standing)) {
+    if (!this.showsPath(asked)) {
       await this.open(this._tree.withDefaults(asked), move);
     }
   }
@@ -186,12 +180,11 @@ export class LayoutNavigator {
     if (leaf === "loading" && (system.previewing || system.simulating)) {
       return;
     }
-    const premount = this.takePremount(path);
-    const missing: readonly ShownLayout[] = premount?.mounted ?? this._mounts.missing(path);
-    if (missing.length === 0) {
+    const arriving = this._mounts.drawn(path).filter(({ key }) => !this.shown(this._mounted.get(key)));
+    if (arriving.length === 0) {
       return;
     }
-    const fonts = this.prepare(missing);
+    const fonts = this.prepare(arriving);
     const wait = fonts && this.beginWait(path);
     if (wait) {
       const epoch = this._port.epoch();
@@ -201,15 +194,13 @@ export class LayoutNavigator {
         wait.done();
         throw error;
       }
-      const standing = this._mounted.get(this._tree.keyOf(path));
-      const overtaken = standing !== undefined && standing !== premount?.mounted.at(-1);
-      if (wait.cancelled || overtaken || this._port.superseded(epoch) || (leaf === "loading" && !this._port.loading())) {
+      if (wait.cancelled || this.showsPath(path) || this._port.superseded(epoch) || (leaf === "loading" && !this._port.loading())) {
         wait.done();
-        this.abandon(wait, missing, premount);
+        this.abandon(wait, arriving);
         return;
       }
     }
-    const mounted = this.arrive(path, premount, routed, wait);
+    const mounted = this.arrive(path, routed, wait);
     await this.enter(mounted, { clauses, instant, routed, parts });
   }
 
@@ -383,7 +374,7 @@ export class LayoutNavigator {
         return { e, path: undefined };
       }
       const asked = askedPath(e, this._tree);
-      const shows = asked && open?.find(({ path }) => pathStartsWith(path, asked));
+      const shows = asked && open?.find(({ path }) => this._tree.leadsTo(asked, path));
       const alone = !asked && !opensInside(e) && this._tree.isLayout(e.name) ? this._tree.placeOf(e.name) : undefined;
       return { e, path: shows?.path ?? alone };
     });
@@ -538,47 +529,54 @@ export class LayoutNavigator {
     }
   }
 
-  protected abandon({ path, cancelled }: PendingOpen, missing: readonly ShownLayout[], premount: Premount | undefined): void {
-    const [top] = premount?.mounted ?? [];
-    if (
-      top &&
-      premount!.mounted.length > 1 &&
-      this._mounted.get(top.key) === top &&
-      !this._stage.timeline.isLeavingRoot(top.element)
-    ) {
-      this._port.updateElement(top.element, { style: { visibility: null } });
+  protected abandon({ path, cancelled }: PendingOpen, arriving: readonly ShownLayout[]): void {
+    const wanted = new Set(
+      [...this._pending].flatMap((open) => this._tree.showings(open.path).map(({ key }) => key)),
+    );
+    const unwanted = arriving.filter(({ key }) => !wanted.has(key));
+    const keys = new Set(unwanted.map(({ key }) => key));
+    const dropped = unwanted
+      .flatMap(({ key }) => this._mounted.get(key) ?? [])
+      .find((showing) => this._unshown.has(showing) && this._mounted.within(showing).every(({ key }) => keys.has(key)));
+    if (dropped) {
+      const inside = this._mounted.within(dropped);
+      this._mounts.leaveSlot(dropped);
+      this._mounted.delete(...inside);
+      inside.forEach((showing) => this._unshown.delete(showing));
+      this._port.destroyElement(dropped.element);
     }
     if (cancelled) {
-      missing
-        .filter(({ key, path: at, frame }) => {
-          const wanted = [...this._pending].some((open) => pathStartsWith(open.path, at));
-          return !frame && !wanted && !this._mounted.has(key);
-        })
+      unwanted
+        .filter(({ key, frame }) => !frame && !this._mounted.has(key))
         .forEach(({ key }) => this._port.assets()?.releaseLayout(key));
     }
     this.frameIn(path).forEach((frame) => this.releaseIdleFrame(frame));
   }
 
-  protected takePremount(path: LayoutPath): Premount | undefined {
-    const key = this._tree.keyOf(path);
-    const premount = this._premounts.get(key);
-    this._premounts.delete(key);
-    return premount?.mounted.every((showing) => this._mounted.get(showing.key) === showing) ? premount : undefined;
+  protected revealAhead(path: LayoutPath): MountedLayout[] {
+    const ahead = this._mounts
+      .drawn(path)
+      .flatMap(({ key }) => this._mounted.get(key) ?? [])
+      .filter((showing) => this._unshown.has(showing));
+    const [top] = ahead;
+    if (top) {
+      this._port.updateElementUncounted(top.element, { style: { visibility: null } });
+      ahead.forEach((showing) => this._unshown.delete(showing));
+      ahead
+        .flatMap((showing) => this._mounted.children(showing))
+        .filter((child) => this._unshown.has(child))
+        .forEach(({ element }) => this._port.updateElementUncounted(element, { style: { visibility: "hidden" } }));
+    }
+    return ahead;
   }
 
-  protected arrive(
-    path: LayoutPath,
-    premount: Premount | undefined,
-    routed: boolean,
-    wait: PendingOpen | undefined,
-  ): MountedLayout[] {
+  protected arrive(path: LayoutPath, routed: boolean, wait: PendingOpen | undefined): MountedLayout[] {
     const { bindings, elements } = this._stage;
     const edits = elements.screenEdits;
     try {
-      if (premount) {
-        this._port.updateElementUncounted(premount.hidden, { style: { visibility: null } });
-      }
-      const mounted = premount?.mounted ?? bindings.withoutChanges(() => this._mounts.mount(path));
+      const ahead = this.revealAhead(path);
+      const added = this._mounts.missing(path).length > 0 ? bindings.withoutChanges(() => this._mounts.mount(path)) : [];
+      const mounted = [...ahead, ...added];
       const layouts = mounted.filter(({ frame }) => !frame);
       this._port.hideUnwritten(layouts[0]!.element);
       layouts.forEach(({ name }) => this.notifyMounted(name));
@@ -655,13 +653,13 @@ export class LayoutNavigator {
     showing: MountedLayout,
     { clauses, instant = false, routed = false }: LayoutMove = {},
   ): Promise<void> {
-    this.cancel([...this._pending].filter(({ path }) => pathStartsWith(path, showing.path)));
+    this.cancel([...this._pending].filter(({ path }) => this._tree.leadsTo(showing.path, path)));
     if (!this.shown(showing)) {
       return;
     }
     const { timeline, styleImages, composer } = this._stage;
     const inside = this._mounted.within(showing);
-    this.dropPremountsIn(inside);
+    inside.forEach((layout) => this._unshown.delete(layout));
     const frame = showing.parent?.frame ? showing.parent : undefined;
     const leaving = frame && !this.held(frame, showing) ? frame : undefined;
     if (leaving) {
@@ -695,14 +693,6 @@ export class LayoutNavigator {
     }
   }
 
-  protected dropPremountsIn(showings: readonly MountedLayout[]): void {
-    for (const [key, { mounted }] of this._premounts) {
-      if (mounted.some((showing) => showings.includes(showing))) {
-        this._premounts.delete(key);
-      }
-    }
-  }
-
   protected notifyMounted(name: string): void {
     const waiters = this._mountWaiters.get(name) ?? [];
     this._mountWaiters.delete(name);
@@ -728,6 +718,7 @@ export class LayoutNavigator {
     const frame = this._mounted.frame(name);
     if (frame && !this.held(frame)) {
       this._mounted.delete(frame);
+      this._unshown.delete(frame);
       this._port.destroyElement(frame.element);
     }
   }

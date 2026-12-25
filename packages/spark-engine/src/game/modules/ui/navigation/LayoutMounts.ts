@@ -32,7 +32,8 @@ export class LayoutMounts {
   ) {}
 
   drawn(path: LayoutPath): ShownLayout[] {
-    return this._catalog.tree.showings(path).filter((shown) => this._catalog.draws(shown));
+    const drawn = this._catalog.tree.showings(path).filter((shown) => this._catalog.draws(shown));
+    return drawn.some(({ frame }) => !frame) ? drawn : [];
   }
 
   missing(path: LayoutPath): ShownLayout[] {
