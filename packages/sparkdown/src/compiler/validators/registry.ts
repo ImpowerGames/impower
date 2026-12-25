@@ -3,12 +3,10 @@ import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, Scrip
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
 import {
-  AMENDED_VALUE_TYPE,
-  ASSIGNED_VALUE_TYPE,
-  DEFINED_VALUE_TYPE,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
   SCHEMA_SCALAR_TYPES,
+  WRITTEN_VALUE_TYPE,
 } from "./tables/declarationExpectations";
 import { LAYER_NAME, SPARKLE_LAYER_NAMES, STRUCT_LAYER_NAMES } from "./tables/layerNames";
 import { CALLABLE, CLOSE_MATCH, RESOLVED_SELECTOR } from "./tables/lookups";
@@ -135,8 +133,6 @@ export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
 };
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
-  AMENDED_VALUE_TYPE,
-  ASSIGNED_VALUE_TYPE,
   BREAKPOINTS,
   CALLABLE,
   CHARACTER_ALIAS_TABLE,
@@ -144,7 +140,6 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   CLEARS_NO_STREAM,
   CLOSE_MATCH,
   CONTENT_NAMED,
-  DEFINED_VALUE_TYPE,
   ELEMENT_CLOSE_MATCH,
   ELEMENT_LABEL,
   ELEMENT_NAMED,
@@ -181,4 +176,5 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   SUBJECT_HOLDS_IMAGE,
   TEXT_FALLBACK,
   TYPES_OF_NAME,
+  WRITTEN_VALUE_TYPE,
 ];

@@ -1,5 +1,5 @@
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import type { DefinitionAmendment, DefinitionLayerByName } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayerByName, WrittenValues } from "../types/definitionTypes";
 import type { SourceMetadata } from "../types/Error";
 import type { InkDiagnostic } from "../types/diagnosticTypes";
 import type { SparkleTrees } from "../types/sparkleTypes";
@@ -34,6 +34,7 @@ export interface CompiledBlock {
   definitionLayers?: DefinitionLayerByName;
   sparkle?: SparkleTrees;
   amendment?: AmendmentBlock;
+  writtenValues?: WrittenValues;
   defaultDefinitions?: { [type: string]: any };
   uuid?: string;
   hoistedKnots?: ParsedObject[];

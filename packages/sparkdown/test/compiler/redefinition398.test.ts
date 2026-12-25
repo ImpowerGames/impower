@@ -4,7 +4,7 @@ import { buildDefinesContext, overlayStructs } from "../../src/compiler/context/
 import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
 import { REDEFINITION_CODE, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import { describeRoot, errorsOf, MAIN_URI, programCompiler, scriptFiles, warningsOf } from "../program/programHarness";
+import { describeRoot, errorsOf, MAIN_URI, programCompiler, recordedScript, scriptFiles, warningsOf } from "../program/programHarness";
 
 type Texts = Record<string, string>;
 
@@ -104,6 +104,27 @@ describe("a second definition of the project's own", () => {
       `other.sd ${range(0)} ${own(shown, "line 2 of `main.sd`", suggestion, purpose, across)}`,
     ]);
     expect(errorsOf(twoFiles)).toHaveLength(across === "error" ? 1 : 0);
+  });
+
+  const JOINED_TYPES = "define a {\n}\ndefine a_b {\n}\n";
+  const JOINED = "define a_b.c {\n  x = 9\n}\n";
+  const member = (y: number) => `define a.b_c {\n  y = ${y}\n}\n`;
+
+  test.each([
+    ["with", JOINED, 10, 8],
+    ["without", "", 7, 5],
+  ])("is reported once %s a definition whose kind and name join to the same text before it (#4144)", (_with, joined, line, first) => {
+    const program = compile(`${JOINED_TYPES}${joined}${member(1)}${member(2)}`);
+    expect(redefinitions(program)).toEqual([
+      `main.sd ${line}:7-${line}:12 ${own("a `b_c`", `line ${first}`, "override a.b_c { … }", "change")}`,
+    ]);
+    expect(errorsOf(program)).toHaveLength(1);
+  });
+
+  test("two definitions whose kinds and names join to the same text keep their own values (#4144)", (context) => {
+    const text = `${JOINED_TYPES}${JOINED}${member(1)}\nscene start\n  {a_b.c.x} {a.b_c.y}\n  fin\nend\n`;
+    expect(errorsOf(programCompiler({ [MAIN_URI]: text }).compile().program)).toEqual([]);
+    expect(recordedScript(text, context).ContinueMaximally()).toBe("9 1\n");
   });
 
   test("a style that repeats is an error only when an earlier one reads the script too", () => {

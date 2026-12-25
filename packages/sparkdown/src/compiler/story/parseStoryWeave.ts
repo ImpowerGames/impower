@@ -32,7 +32,7 @@ import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { BINDING_ID_PREFIX } from "../lower/sparkle/sparkleExpressions";
 import type { SparkdownCompilerState } from "../types/configTypes";
-import type { DefinitionLayerByName } from "../types/definitionTypes";
+import type { DefinitionLayerByName, WrittenValues } from "../types/definitionTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 import type { ChunkRecord, FlowRun, FlowRunCache } from "./FlowRunCache";
 import { rebasedSparkleSpans, rebaseSparkleSpans } from "./rebaseSparkleSpans";
@@ -403,6 +403,7 @@ export interface StoryContributions {
   readonly context: Record<string, any>[];
   readonly definitionLayers: DefinitionLayerByName[];
   readonly amendments: PlacedAmendment[];
+  readonly writtenValues: WrittenValues[];
 }
 
 export interface ChunkPassContext {
@@ -642,7 +643,7 @@ export function processChunkRecord(
   rec: ChunkRecord,
   chunkIdx: number,
 ): void {
-  const { context, definitionLayers, sparkle, defaultDefinitions, hoistedKnots } = rec.block;
+  const { context, definitionLayers, writtenValues, sparkle, defaultDefinitions, hoistedKnots } = rec.block;
   const lineNumberOffset = ctx.document?.lineAt(rec.from) ?? 0;
   if (ctx.refused(rec)) {
     reportStatementDiagnostics(
@@ -688,6 +689,9 @@ export function processChunkRecord(
   }
   if (context && !ctx.injectingPrelude && !sparkleCollides) {
     ctx.contributions.context.push(context);
+  }
+  if (writtenValues && !ctx.injectingPrelude) {
+    ctx.contributions.writtenValues.push(writtenValues);
   }
   if (definitionLayers && !ctx.injectingPrelude) {
     ctx.contributions.definitionLayers.push(definitionLayers);
