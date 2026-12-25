@@ -22,7 +22,7 @@ describe("the arms that the lints and the type checker share (I-4024)", () => {
     "end",
   ]);
 
-  test("are read once for both, and only in a function", () => {
+  test("are read once for both, of an alternator that stands in a function", () => {
     const read = vi.spyOn(alternatorParts, "armsOf");
     const tree = parseSource(text);
     sparkdownUnits(tree, text);
