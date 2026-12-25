@@ -47,6 +47,8 @@ const NO_ARGUMENTS: TypeArguments = new Map();
 export class NilAdmission {
   protected readonly _found = new Map<string, FileDeclaration | undefined>();
   protected readonly _decided = new Map<string, Admission>();
+  protected readonly _deciding: string[] = [];
+  protected _restsOn = Infinity;
   protected readonly _own: TypeArguments;
 
   constructor(
@@ -142,9 +144,22 @@ export class NilAdmission {
   protected once(key: string, decide: () => Admission): Admission {
     const decided = this._decided.get(key);
     if (decided) return decided;
-    this._decided.set(key, "refuses");
+    const cycle = this._deciding.indexOf(key);
+    if (cycle >= 0) {
+      this._restsOn = Math.min(this._restsOn, cycle);
+      return "undecided";
+    }
+    const restedOn = this._restsOn;
+    this._restsOn = Infinity;
+    const depth = this._deciding.push(key) - 1;
     const admission = decide();
-    this._decided.set(key, admission);
+    this._deciding.pop();
+    if (this._restsOn >= depth) {
+      this._decided.set(key, admission);
+      this._restsOn = restedOn;
+    } else {
+      this._restsOn = Math.min(this._restsOn, restedOn);
+    }
     return admission;
   }
 

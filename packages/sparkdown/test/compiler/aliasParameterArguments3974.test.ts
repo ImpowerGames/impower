@@ -47,6 +47,13 @@ const ACCEPTED = [
   ["typeof of a cast to an optional type", script("store v = 1", "typeof(v :: number?)")],
   ["a type function that adds nil", script("type function opt(t)\n  return types.optional(t)\nend", "opt<number>")],
   ["a property type that admits nil", script("", 'index<{ k: number? }, "k">')],
+  ["an alias marked with &", script("& type Maybe = number?", "Maybe")],
+  ["an exported alias marked with &", script("& export type Maybe = number?", "Maybe")],
+  ["the second alias of a line marked with &", script("& type A = number?; type Maybe = A", "Maybe")],
+  ["a type function marked with &", script("& type function opt()\n  return types.optional(types.number)\nend", "opt<>")],
+  ["typeof of a store marked with &", script("& store v: number? = 1", "typeof(v)")],
+  ["typeof of a const marked with &", script("& const v: number? = 1", "typeof(v)")],
+  ["typeof of the second store of a line marked with &", script("& store a = 1; store v: number? = 1", "typeof(v)")],
 ] as const;
 
 const REFUSED = [
@@ -63,6 +70,20 @@ const REFUSED = [
   ["typeof of the number in a list of stores", script("store a, v = nil, 1", "typeof(v)")],
   ["typeof of a function", script("function f()\n  return 1\nend", "typeof(f)")],
   ["typeof of a table", script("", "typeof({ a = 1 })")],
+  ["an alias of a plain type marked with &", script("& type Num = number", "Num")],
+  ["an exported alias of a plain type", script("export type Num = number", "Num")],
+  ["an exported alias of a plain type marked with &", script("& export type Num = number", "Num")],
+  ["the second alias of a line marked with & that is a plain type", script("& type A = number; type Num = A", "Num")],
+  ["typeof of a plain store marked with &", script("& store v: number = 1", "typeof(v)")],
+  ["typeof of a store marked with & that starts as a number", script("& store v = 1", "typeof(v)")],
+  ["typeof of a plain const marked with &", script("& const v: number = 1", "typeof(v)")],
+  ["typeof of a function marked with &", script("& function f()\n  return 1\nend", "typeof(f)")],
+  ["typeof of a function under an attribute", script("@native\nfunction f()\n  return 1\nend", "typeof(f)")],
+  ["typeof of a function after an attribute on its line", script("@native function f()\n  return 1\nend", "typeof(f)")],
+  ["typeof of a function under @checked", script("@checked\nfunction f()\n  return 1\nend", "typeof(f)")],
+  ["typeof of a function under two attributes", script("@native\n@checked\nfunction f()\n  return 1\nend", "typeof(f)")],
+  ["typeof of a function under a list of attributes", script("@[native, checked]\nfunction f()\n  return 1\nend", "typeof(f)")],
+  ["typeof of a function with an attribute marked with &", script("& @native function f()\n  return 1\nend", "typeof(f)")],
 ] as const;
 
 describe("a call may leave out an argument whose type is reached through an alias or typeof and admits nil (I-3974)", () => {
@@ -121,6 +142,32 @@ describe("a call may leave out an argument whose type is reached through an alia
   }, 240_000);
 });
 
+const ordersOf = <T,>(items: readonly T[]): T[][] =>
+  items.length < 2 ? [[...items]] : items.flatMap((item, i) => ordersOf(items.filter((_, j) => j !== i)).map((rest) => [item, ...rest]));
+
+describe("aliases that refer to each other are read alike in every order (I-3974)", () => {
+  test.for([
+    ["two, one of them with nil", { A: "B | nil", B: "A" }, 0],
+    ["three, one of them with nil", { A: "B", B: "C | nil", C: "A" }, 0],
+    ["two that name only each other", { A: "B", B: "A" }, 0],
+    ["two that end in a plain type", { A: "Plain<B>", B: "A" }, 2],
+    ["three that end in a plain type", { A: "B", B: "Plain<C>", C: "A" }, 3],
+  ] as const)("%s", ([, aliases, required]) => {
+    const names = Object.keys(aliases);
+    const declarations = Object.entries(aliases).map(([name, type]) => `type ${name} = ${type}`);
+    const expected = required
+      ? [`Function call to \`g\` requires ${required} arguments, but there weren't any passed to it`]
+      : [];
+    for (const declared of ordersOf(declarations)) {
+      for (const order of ordersOf(names)) {
+        const parameters = order.map((name) => `${name.toLowerCase()}: ${name}`).join(", ");
+        const text = `type Plain<T> = number\n${declared.join("\n")}\nfunction g(${parameters})\n  return true\nend\n${CALL}`;
+        expect(errors(text), text).toEqual(expected);
+      }
+    }
+  });
+});
+
 describe("a type of another file (I-3974)", () => {
   it("is unknown to the checker, and its argument has to be passed", async () => {
     const { compiler } = programCompiler({
@@ -149,6 +196,7 @@ describe("an edit of the declaration alone checks the calls again (I-3974)", () 
     ["a default of a generic alias", "type Id<T = number> = T", "type Id<T = number?> = T", "Id<>"],
     ["the annotation of a store", "store v: number = 1", "store v: number? = 1", "typeof(v)"],
     ["the value of a store", "store v = 1", "store v = nil", "typeof(v)"],
+    ["an alias marked with &", "& type Maybe = number", "& type Maybe = number?", "Maybe"],
     ["the name of an alias", "type Other = number?", "type Maybe = number?", "Maybe"],
   ] as const)("%s", ([, refused, accepted, type]) => {
     const { compiler, compile } = programCompiler({ [MAIN_URI]: around(refused, type) });

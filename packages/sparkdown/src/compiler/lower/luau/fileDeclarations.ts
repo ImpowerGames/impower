@@ -4,10 +4,12 @@ import { topLevelNodes } from "../../syntax/cstTraversal";
 import {
   assignmentListName,
   scopeOf,
+  unmarkedStatements,
   valueListAssignmentName,
   VARIABLE_DEFINITION_CONTENT_NAMES,
   VARIABLE_DEFINITION_NAMES,
 } from "../../syntax/declarations";
+import { isExplicitRuleName } from "../../syntax/ruleNames";
 import type { AstStat } from "../../typecheck/luau/Ast";
 import { readLuauBlock, type LuauDocumentCache } from "../../typecheck/bridge/readLuauAst";
 
@@ -21,9 +23,10 @@ export interface FileDeclaration {
 
 type Declared = Map<string, FileDeclaration>;
 
-const TYPE_DECLARATION_NAMES: Readonly<Record<string, string>> = {
-  LuauDataTypeDeclaration: "LuauTypeName",
-  LuauFunctionTypeDeclaration: "LuauTypeFunctionName",
+const typeNameNode = (node: SyntaxNode): SyntaxNode | undefined => {
+  if (isExplicitRuleName(node.name, "LuauDataTypeDeclaration")) return getDescendent("LuauTypeName", node);
+  if (isExplicitRuleName(node.name, "LuauFunctionTypeDeclaration")) return getDescendent("LuauTypeFunctionName", node);
+  return undefined;
 };
 
 const indexes = new WeakMap<Tree, FileDeclarations>();
@@ -40,6 +43,7 @@ export function fileDeclarationsOf(tree: Tree, documentText: () => string, cache
 export class FileDeclarations {
   protected _types?: Declared;
   protected _values?: Declared;
+  protected _statements?: readonly SyntaxNode[];
 
   constructor(
     protected readonly tree: Tree,
@@ -53,11 +57,14 @@ export class FileDeclarations {
     return declared.get(name);
   }
 
+  protected get statements(): readonly SyntaxNode[] {
+    return (this._statements ??= topLevelNodes(this.tree).flatMap(unmarkedStatements));
+  }
+
   protected types(): Declared {
     const declared: Declared = new Map();
-    for (const node of topLevelNodes(this.tree)) {
-      const nameNode = TYPE_DECLARATION_NAMES[node.name];
-      const name = nameNode && getDescendent(nameNode, node);
+    for (const node of this.statements) {
+      const name = typeNameNode(node);
       if (name) this.declare(declared, name, node);
     }
     return declared;
@@ -66,7 +73,7 @@ export class FileDeclarations {
   protected values(): Declared {
     const declared: Declared = new Map();
     const read = (from: number, to: number) => this.documentText.slice(from, to);
-    for (const node of topLevelNodes(this.tree)) {
+    for (const node of this.statements) {
       if (node.name === "LuauFunctionDefinition") {
         const name = getDescendent("LuauFunctionDeclarationName", node);
         if (name && scopeOf(node, read) !== "local") this.declare(declared, name, node);
