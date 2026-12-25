@@ -6,7 +6,6 @@ type BlocksByMember = Map<string | null, VariableAssignment[]>;
 
 interface KindBlocks {
   readonly all: VariableAssignment[];
-  readonly definitions: VariableAssignment[];
   readonly definitionsOf: BlocksByMember;
   readonly amendmentsOf: BlocksByMember;
 }
@@ -23,8 +22,6 @@ function addTo(blocks: BlocksByMember, member: string | null, block: VariableAss
   else blocks.set(member, [block]);
 }
 
-const isDeclared = (block: VariableAssignment): boolean => !!block.expression || block.isPreludeDeclaration;
-
 export class DeclaredBlocks {
   private readonly _kinds = new Map<string, KindBlocks>();
   private readonly _runsScript = new Map<VariableAssignment, boolean>();
@@ -37,7 +34,6 @@ export class DeclaredBlocks {
       const { kind, member } = targetOf(block);
       const blocks = this.blocksOf(kind);
       blocks.all.push(block);
-      if (!block.amends) blocks.definitions.push(block);
       addTo(block.amends ? blocks.amendmentsOf : blocks.definitionsOf, member, block);
     }
   }
@@ -50,15 +46,7 @@ export class DeclaredBlocks {
   extendedBy(block: VariableAssignment): readonly VariableAssignment[] {
     const { kind, member } = targetOf(block);
     const definitions = this.definitionsOf(kind, member);
-    if (!block.amends) return definitions;
-    const { definitions: members, definitionsOf, amendmentsOf } = this.blocksOf(kind);
-    const isKindDeclared = definitionsOf.get(null)?.some(isDeclared);
-    return [...(isKindDeclared ? definitions : members), ...(amendmentsOf.get(member) ?? [])];
-  }
-
-  inheritingFrom(block: VariableAssignment): readonly VariableAssignment[] {
-    const { kind, member } = targetOf(block);
-    return block.amends && member === null ? this.blocksOf(kind).definitions : [];
+    return block.amends ? [...definitions, ...(this.blocksOf(kind).amendmentsOf.get(member) ?? [])] : definitions;
   }
 
   reachedFrom(reads: InitialReads): ReadonlySet<VariableAssignment> {
@@ -93,7 +81,6 @@ export class DeclaredBlocks {
   private blocksOf(kind: string): KindBlocks {
     const blocks = this._kinds.get(kind) ?? {
       all: [],
-      definitions: [],
       definitionsOf: new Map(),
       amendmentsOf: new Map(),
     };

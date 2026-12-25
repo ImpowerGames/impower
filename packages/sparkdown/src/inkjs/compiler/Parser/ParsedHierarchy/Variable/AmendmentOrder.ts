@@ -49,6 +49,8 @@ function stepsOf(entries: readonly Declared[]): Step[] {
 
 class InitialOrder {
   private readonly _stepOf = new Map<VariableAssignment, Step>();
+  private readonly _needed = new Map<Step, readonly Step[]>();
+  private readonly _reached = new Map<Step, readonly Step[]>();
   private readonly _placed = new Set<Step>();
   private readonly _placing = new Set<Step>();
   private readonly _unplacedBlocks: Set<Step>;
@@ -74,8 +76,11 @@ class InitialOrder {
     this._placing.add(step);
     for (const needed of this.neededBy(step)) this.place(needed);
     const waiting = new Map<Step, boolean>();
-    for (const wanted of this.wantedBefore(step)) {
-      if (!this.waitsForPlacing(wanted, waiting)) this.place(wanted);
+    const waits = this._blocks.runsScript(step.declaration)
+      ? (block: Step) => this.wouldMissPlacing(block, waiting)
+      : (block: Step) => this.waitsForPlacing(block, waiting);
+    for (const block of this.reachedBy(step)) {
+      if (!this._placed.has(block) && !waits(block)) this.place(block);
     }
     this._placing.delete(step);
     this._placed.add(step);
@@ -85,33 +90,66 @@ class InitialOrder {
   private waitsForPlacing(step: Step, known: Map<Step, boolean>): boolean {
     if (this._placed.has(step)) return false;
     if (this._placing.has(step)) return true;
-    const waits = known.get(step) ?? this.needsPlacing(step, known);
+    const waits =
+      known.get(step) ??
+      (this.isHeldBehindPlacing(step) || this.neededBy(step).some((needed) => this.waitsForPlacing(needed, known)));
     known.set(step, waits);
     return waits;
   }
 
-  private needsPlacing(step: Step, known: Map<Step, boolean>): boolean {
-    if (this._blocks.runsScript(step.declaration)) {
-      for (const { index } of this._placing) if (index < step.index) return true;
-    }
-    return this.neededBy(step).some((needed) => this.waitsForPlacing(needed, known));
+  private wouldMissPlacing(block: Step, known: Map<Step, boolean>): boolean {
+    const visited = new Set<Step>();
+    const misses = (step: Step): boolean => {
+      if (this._placed.has(step) || visited.has(step)) return false;
+      if (this._placing.has(step)) return true;
+      const answer = known.get(step);
+      if (answer !== undefined) return answer;
+      visited.add(step);
+      const missed =
+        this.isHeldBehindPlacing(step) || this.neededBy(step).some(misses) || this.amendmentsReachedBy(step).some(misses);
+      if (missed) known.set(step, true);
+      return missed;
+    };
+    const missed = misses(block);
+    if (!missed) for (const step of visited) known.set(step, false);
+    return missed;
   }
 
-  private neededBy({ declaration, index }: Step): readonly Step[] {
-    if (this._blocks.runsScript(declaration)) return this._steps.slice(0, index);
+  private isHeldBehindPlacing({ declaration, index }: Step): boolean {
+    return this._blocks.runsScript(declaration) && [...this._placing].some((placing) => placing.index < index);
+  }
+
+  private neededBy(step: Step): readonly Step[] {
+    const known = this._needed.get(step);
+    if (known) return known;
+    const { declaration, index } = step;
+    const needed = this._blocks.runsScript(declaration)
+      ? this._steps.slice(0, index)
+      : this.stepsOf(this.declarationsNeededBy(declaration)).filter((other) => other.index < index);
+    this._needed.set(step, needed);
+    return needed;
+  }
+
+  private declarationsNeededBy(declaration: VariableAssignment): readonly VariableAssignment[] {
     const read = initialReads(declaration).references.flatMap(({ name, member }) => {
       const store = this._stores.get(name);
       return [...(store ? [store] : []), ...this._blocks.definitionsOf(name, member)];
     });
-    const extended = isStore(declaration) ? [] : this._blocks.extendedBy(declaration);
-    return this.stepsOf([...extended, ...read]).filter((needed) => needed.index < index);
+    return isStore(declaration) ? read : [...this._blocks.extendedBy(declaration), ...read];
   }
 
-  private wantedBefore({ declaration }: Step): readonly Step[] {
-    if (!isStore(declaration)) return this.stepsOf(this._blocks.inheritingFrom(declaration));
-    if (this._unplacedBlocks.size === 0) return [];
-    if (this._blocks.runsScript(declaration)) return [...this._unplacedBlocks];
-    return this.stepsOf([...this._blocks.reachedFrom(initialReads(declaration))]);
+  private reachedBy(step: Step): readonly Step[] {
+    if (!isStore(step.declaration) || this._unplacedBlocks.size === 0) return [];
+    if (this._blocks.runsScript(step.declaration)) return [...this._unplacedBlocks];
+    const known = this._reached.get(step);
+    if (known) return known;
+    const reached = this.stepsOf([...this._blocks.reachedFrom(initialReads(step.declaration))]);
+    this._reached.set(step, reached);
+    return reached;
+  }
+
+  private amendmentsReachedBy(step: Step): readonly Step[] {
+    return this.reachedBy(step).filter(({ declaration }) => declaration.amends);
   }
 
   private stepsOf(declarations: readonly VariableAssignment[]): Step[] {

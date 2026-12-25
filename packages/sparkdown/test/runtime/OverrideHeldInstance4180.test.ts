@@ -68,6 +68,17 @@ ${block("define tool", "inst = other")}${OVERRIDE}`,
     ).toBe("7 7 7");
   });
 
+  test("when a definition holds the kind it is made from", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${block("define shelf", "sells = ware")}store held = new shelf.sells()
+${TOOL}${OVERRIDE}`,
+        SHOWN,
+        context,
+      ),
+    ).toBe(CHANGED);
+  });
+
   test("when a member of its own kind holds it", (context) => {
     expect(
       lineOf(
@@ -159,6 +170,89 @@ describe("an instance whose kind has an `init`", () => {
         context,
       ),
     ).toBe("11");
+  });
+});
+
+describe("an override that reads a variable a function sets", () => {
+  const FIVE = "function five()\n  return 5\nend\n";
+  const RATE = "store rate = five()\n";
+  const PRICED = block("override ware", "price = rate");
+  const PRICES = "inst {tool.inst.price} held {held.price} ware {ware.price}";
+
+  test.for([
+    ["an instance", HELD],
+    ["an instance a function makes", "function make()\n  return new ware()\nend\nstore held = make()\n"],
+  ])("reaches %s made after the variable", ([_name, held], context) => {
+    expect(lineOf(`${FIVE}${WARE}${RATE}${held}${TOOL}${PRICED}`, PRICES, context)).toBe("inst 5 held 5 ware 5");
+  });
+
+  test("reaches a copied value", (context) => {
+    expect(
+      lineOf(
+        `${FIVE}${WARE}${RATE}store cost = ware.price + 1\n${block("define tool", "cost = cost")}${PRICED}`,
+        "{tool.cost} {cost} ware {ware.price}",
+        context,
+      ),
+    ).toBe("6 6 ware 5");
+  });
+
+  test("reaches an instance another block reads", (context) => {
+    expect(
+      lineOf(
+        `${FIVE}${WARE}${RATE}${HELD}${block("define tool", "inst = 0")}${block("override tool", "inst = held")}${PRICED}`,
+        PRICES,
+        context,
+      ),
+    ).toBe("inst 5 held 5 ware 5");
+  });
+
+  test("leaves an instance made before the variable, which the function could read", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${HELD}function doubled()
+  return held.price * 2
+end
+store rate = doubled()
+${TOOL}${PRICED}`,
+        PRICES,
+        context,
+      ),
+    ).toBe("inst 1 held 1 ware 2");
+  });
+
+  test("runs after the definitions a function-set variable needs", (context) => {
+    expect(
+      lineOf(
+        `${FIVE}store first = five()
+${block("define crate", "store price = 1", "from = first")}store total = crate.price + 1
+${block("define tool", "cost = total")}${block("define pan", "depth = 1")}${block("override pan", "depth = 2")}`,
+        "{tool.cost} {pan.depth} {crate.from}",
+        context,
+      ),
+    ).toBe("2 2 5");
+  });
+});
+
+describe("two blocks on one definition apply in written order when the first reads the instance", () => {
+  test("override, then override", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${HELD}${TOOL}${block("override ware", "declare best = held", "price = 7")}${block("override ware", "price = 8")}`,
+        "held {held.price} ware {ware.price}",
+        context,
+      ),
+    ).toBe("held 1 ware 8");
+  });
+
+  test("override, then replace", (context) => {
+    expect(
+      lineOf(
+        `${WARE}${block("define ware.lamp", "price = 2")}store held = new ware.lamp()
+${TOOL}${block("override ware.lamp", "declare best = held", "price = 3")}${block("replace ware.lamp", "size = { h = 5 }")}`,
+        "held {held.price} lamp {ware.lamp.price},{ware.lamp.size.h}",
+        context,
+      ),
+    ).toBe("held 2 lamp 1,5");
   });
 });
 

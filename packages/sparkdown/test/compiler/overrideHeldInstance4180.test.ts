@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { ChunkStore } from "../../src/program/ChunkStore";
@@ -29,6 +30,9 @@ const OVERRIDE = `override ware {
   price = 7
 }
 `;
+
+const storedCost = ({ chunkStore }: SparkdownCompiler) =>
+  (chunkStore!.declarationVm!.global("cost") as { value?: unknown }).value;
 
 const costIn = (program: SparkProgram) => live(program)["tool"]?.["$default"].cost;
 
@@ -68,20 +72,21 @@ ${SCENE}`,
 
 test("editing what reads the variable matches a cold compile", () => {
   const session = programSession(`${WARE}${HELD}${OVERRIDE}${SCENE}`);
-  const steps: [string, string, unknown][] = [
-    ["\nscene start", `${TOOL}\nscene start`, 7],
-    ["price = 7", "price = 8", 8],
-    ["Hello.", "Hello again.", 8],
-    [TOOL, "", undefined],
-    ["\nscene start", `${TOOL}\nscene start`, 8],
-    [OVERRIDE.replace("7", "8"), "", 1],
-    ["\nscene start", `${OVERRIDE}\nscene start`, 7],
-    ["ware.price + 0", "ware.price + 1", 8],
+  const steps: [string, string, unknown, number][] = [
+    ["\nscene start", `${TOOL}\nscene start`, 7, 7],
+    ["price = 7", "price = 8", 8, 8],
+    ["Hello.", "Hello again.", 8, 8],
+    [TOOL, "", undefined, 8],
+    ["\nscene start", `${TOOL}\nscene start`, 8, 8],
+    [OVERRIDE.replace("7", "8"), "", 1, 1],
+    ["\nscene start", `${OVERRIDE}\nscene start`, 7, 7],
+    ["ware.price + 0", "ware.price + 1", 8, 8],
   ];
-  for (const [before, after, cost] of steps) {
+  for (const [before, after, cost, stored] of steps) {
     session.edit(before, after);
     const fresh = programCompiler({ [MAIN_URI]: session.text }).compile().program;
     expect(costIn(session.program)).toEqual(cost);
+    expect(storedCost(session.compiler)).toBe(stored);
     expect(live(session.program)).toEqual(live(fresh));
     expect(session.program.context).toEqual(fresh.context);
     expect([errorsOf(session.program), warningsOf(session.program)]).toEqual([errorsOf(fresh), warningsOf(fresh)]);
