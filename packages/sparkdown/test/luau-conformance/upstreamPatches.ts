@@ -5,6 +5,38 @@ export interface UpstreamPatch {
 }
 
 export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
+  "tmerror.luau": [
+    {
+      find: `assert(string.find(result, ":11: Error") ~= nil)`,
+      replace: `assert(string.find(result, ":19: Error") ~= nil)`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 11 at line 19",
+    },
+    {
+      find: `":26: Error"`,
+      replace: `":34: Error"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 26 at line 34",
+    },
+    {
+      find: `":37: attempt to call a nil value"`,
+      replace: `":45: attempt to call a nil value"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 37 at line 45",
+    },
+    {
+      find: `":54: attempt to call a nil value"`,
+      replace: `":62: attempt to call a nil value"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 54 at line 62",
+    },
+    {
+      find: `":73: attempt to call a nil value"`,
+      replace: `":81: attempt to call a nil value"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 73 at line 81",
+    },
+  ],
   "stringinterp.luau": [
     {
       find: `assertEq(\`Escaped brace: \\{}\`, "Escaped brace: {}")`,
@@ -20,6 +52,30 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
     },
   ],
   "debug.luau": [
+    {
+      find: `assert(baz(2, "n") == "") -- main/anonymous`,
+      replace: `assert(baz(2, "n") == "conformance_file")`,
+      reason:
+        "Sparkdown has no file-level chunk to call as a function, so the case holds the file in conformance_file, which has that name where a chunk has none",
+    },
+    {
+      find: `assert(baz(3, "n") == nil)`,
+      replace: `assert(baz(3, "n") == "pcall")`,
+      reason:
+        "Sparkdown has no file-level chunk to call as a function, so the case holds the file in conformance_file, which pcall calls, so level 3 is pcall and not past the stack",
+    },
+    {
+      find: `assert(baz(1, "s") == "debug.luau")`,
+      replace: `assert(baz(1, "s") == "main.sd")`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, which is the source of its functions",
+    },
+    {
+      find: `assert(quux(1, "nlsf")[3] == "debug.luau")`,
+      replace: `assert(quux(1, "nlsf")[3] == "main.sd")`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, which is the source of its functions",
+    },
     {
       find: `function bar()
 	coroutine.yield()
@@ -194,6 +250,12 @@ coroutine.resume(wrapped3) ]==]`,
     },
   ],
   "basic.luau": [
+    {
+      find: `"false,basic.luau:39: oops"`,
+      replace: `"false,main.sd:47: oops"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 39 at line 47",
+    },
     {
       find: `assert((function() return concat(loadstring('hello world')) end)() == "nil,[string \\"hello world\\"]:1: Incomplete statement: expected assignment or a function call")`,
       replace: `assert((function() return select('#', loadstring('hello world')) == 2 and loadstring('hello world') == nil end)())`,
