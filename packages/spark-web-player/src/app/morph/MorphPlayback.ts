@@ -1,4 +1,6 @@
 import { inNextTask } from "../../utils/inNextTask";
+import { type ForecastChange } from "../assets/DrawingsAhead";
+import { DrawingRoom, type KeptDrawing } from "./DrawingRoom";
 import { getImageThing } from "@impower/sparkdown/src/compiler/syntax";
 import {
   formatImageSlice,
@@ -275,15 +277,6 @@ interface Outline {
   release?: () => void;
   distance?: number;
   stale?: boolean;
-}
-
-interface Kept {
-  bytes: number;
-  distance?: number;
-  stale?: boolean;
-  idle: boolean;
-  counted: boolean;
-  drop: () => void;
 }
 
 type OutlineSource =
@@ -738,6 +731,7 @@ interface PoseFrame {
   raster?: SvgLayerRaster;
   request?: DepartureSource;
   refused?: boolean;
+  between: boolean;
 }
 
 interface PoseSet {
@@ -847,9 +841,13 @@ function hostBoxOf(host: HTMLElement | undefined): HostBox | undefined {
   return { left: bounds.left, top: bounds.top, width: bounds.width, offsetWidth: host.offsetWidth };
 }
 
-interface Drawing {
-  key: string;
+export interface AskedDrawing {
   bytes: number;
+  between: boolean;
+}
+
+interface Drawing extends AskedDrawing {
+  key: string;
   holders: Holders;
   distance?: number;
   stale?: boolean;
@@ -888,7 +886,9 @@ export class MorphPlayback {
   readPose: MorphPoseReader;
   rasterizeSvgLayer: SvgLayerRasterizer;
   encodeOutline: OutlineEncoder;
-  frameBudget?: () => number;
+  frameBudget?: (rank: number) => number;
+  listedAfter?: number;
+  onForecast?: (change: ForecastChange) => void;
   reportStill?: (params: MorphStillParams) => void;
   reportChangeBake?: (ref: MorphRef, artifact: MorphArtifact) => void;
   keepWhole?: (srcs: string[]) => void;
@@ -965,7 +965,7 @@ export class MorphPlayback {
   outline(source: Extract<OutlineSource, { state: "ready" }>, forecast?: number, notes?: Set<string>): OutlineHold {
     const known = this.outlines.get(source.key);
     const bytes = source.width * source.height * FRAME_BYTES_PER_PIXEL;
-    if (forecast !== undefined) this.recording?.set(`outline ${source.key}`, bytes);
+    if (forecast !== undefined) this.recording?.set(`outline ${source.key}`, { bytes, between: false });
     notes?.add(`outline ${source.key}`);
     if (known) {
       this.outlines.delete(source.key);
@@ -993,6 +993,7 @@ export class MorphPlayback {
     };
     const hold = this.holdOutline(outline, forecast);
     this.outlines.set(source.key, outline);
+    if (forecast !== undefined) this.onForecast?.("drawn");
     const canvas = this.overlay.ownerDocument.createElement("canvas");
     canvas.width = source.width;
     canvas.height = source.height;
@@ -1036,7 +1037,7 @@ export class MorphPlayback {
 
   protected settleOutline(outline: Outline) {
     if (this.outlines.get(outline.key) !== outline) return;
-    if (outline.holders.idle && outline.distance !== undefined) this.makeRoom(0, 0);
+    if (outline.holders.idle && outline.distance !== undefined) this.makeRoom();
     this.trimOutlines();
   }
 
@@ -1081,7 +1082,7 @@ export class MorphPlayback {
   protected drawings = new Map<string, Drawing>();
   protected slicedSvgs = new WeakMap<SvgLayerSource, Map<string, string>>();
   protected static readonly SLICED_SVG_LIMIT = 32;
-  recording?: Map<string, number>;
+  recording?: Map<string, AskedDrawing>;
   poseTexts?: PoseTexts;
   keptPoseText?: (artifact: MorphArtifact, key: string) => string | undefined;
   protected sources = new WeakMap<SvgLayerSource, number>();
@@ -1122,19 +1123,21 @@ export class MorphPlayback {
     forecast?: number,
     byText = false,
     notes?: Set<string>,
+    between = false,
   ): Promise<SvgLayerRaster | undefined> {
     const key = this.drawingKey(source, natural, width, height, byText);
     const bytes = width * height * FRAME_BYTES_PER_PIXEL;
-    if (forecast !== undefined) this.recording?.set(key, bytes);
+    if (forecast !== undefined) this.recording?.set(key, { bytes, between });
     notes?.add(key);
     let drawing = this.drawings.get(key);
+    const kept = !!drawing;
     if (!drawing) {
       if (forecast !== undefined) {
-        if (!this.makeRoom(bytes, forecast)) return Promise.resolve(undefined);
+        if (!this.makeRoom(bytes, this.room.rank(forecast, between))) return Promise.resolve(undefined);
       } else {
         this.makeRoom(bytes, 0);
       }
-      const made: Drawing = { key, bytes, holders: new Holders(), made: Promise.resolve(undefined), ...(forecast !== undefined ? { distance: forecast } : {}) };
+      const made: Drawing = { key, bytes, between, holders: new Holders(), made: Promise.resolve(undefined), ...(forecast !== undefined ? { distance: forecast } : {}) };
       made.made = this.rasterizeSvgLayer(source, natural, width, height, doc)
         .catch(() => undefined)
         .then((raster) => {
@@ -1149,11 +1152,13 @@ export class MorphPlayback {
       this.drawings.set(key, made);
       drawing = made;
     } else if (forecast !== undefined) {
+      drawing.between &&= between;
       drawing.distance = drawing.stale ? forecast : Math.min(drawing.distance ?? forecast, forecast);
       drawing.stale = false;
     }
     const held = drawing;
     const hold = held.holders.hold(forecast !== undefined);
+    if (!kept && forecast !== undefined) this.onForecast?.("drawn");
     return held.made.then((raster) => {
       const release = () => {
         if (hold.release()) this.settleDrawing(held);
@@ -1187,7 +1192,7 @@ export class MorphPlayback {
   protected settleDrawing(drawing: Drawing) {
     if (!drawing.holders.idle || this.drawings.get(drawing.key) !== drawing) return;
     if (drawing.distance === undefined) this.dropDrawing(drawing);
-    else this.makeRoom(0, 0);
+    else this.makeRoom();
   }
 
   protected dropDrawing(drawing: Drawing) {
@@ -1196,39 +1201,20 @@ export class MorphPlayback {
     drawing.raster = undefined;
   }
 
-  protected mostRoom = -Infinity;
-  protected leastRoom = Infinity;
+  protected room = new DrawingRoom(
+    () => this.keptAhead(),
+    () => this.frameBudget,
+  );
 
-  protected room(): number {
-    const room = this.frameBudget?.() ?? Infinity;
-    if (room > this.mostRoom) this.mostRoom = this.leastRoom = room;
-    else this.leastRoom = Math.min(this.leastRoom, room);
-    return room;
-  }
-
-  protected forgetRoom() {
-    this.mostRoom = -Infinity;
-    this.leastRoom = Infinity;
-  }
-
-  protected fitsLastingly(bytes: number, distance: number): boolean {
-    this.room();
-    let room = this.leastRoom - this.drawnAheadBytes();
-    for (const kept of this.kept()) {
-      if (kept.idle && (kept.stale || kept.distance === undefined ? Infinity : kept.distance) > distance) room += kept.bytes;
-    }
-    return bytes <= room;
-  }
-
-  protected kept(): Kept[] {
-    const kept: Kept[] = [];
+  keptAhead(): KeptDrawing[] {
+    const kept: KeptDrawing[] = [];
     for (const drawing of this.drawings.values()) {
       kept.push({
         bytes: drawing.bytes,
-        ...(drawing.distance !== undefined ? { distance: drawing.distance } : {}),
-        ...(drawing.stale ? { stale: true } : {}),
+        rank: drawing.stale || drawing.distance === undefined ? Infinity : this.room.rank(drawing.distance, drawing.between),
+        listed: drawing.distance ?? Infinity,
         idle: drawing.holders.idle,
-        counted: !drawing.holders.shown,
+        shown: drawing.holders.shown,
         drop: () => this.dropDrawing(drawing),
       });
     }
@@ -1236,35 +1222,23 @@ export class MorphPlayback {
       if (outline.distance === undefined) continue;
       kept.push({
         bytes: outline.width * outline.height * FRAME_BYTES_PER_PIXEL,
-        distance: outline.distance,
-        ...(outline.stale ? { stale: true } : {}),
+        rank: outline.stale ? Infinity : outline.distance,
+        listed: outline.distance,
         idle: outline.holders.idle,
-        counted: !outline.holders.shown,
+        shown: outline.holders.shown,
         drop: () => this.dropOutline(outline),
       });
     }
     return kept;
   }
 
-  protected makeRoom(bytes: number, distance: number): boolean {
-    const budget = this.room();
-    let held = this.drawnAheadBytes();
-    if (held + bytes <= budget) return true;
-    const rank = (kept: Kept) => (kept.stale || kept.distance === undefined ? Infinity : kept.distance);
-    const idle = this.kept()
-      .filter((kept) => kept.idle && (bytes === 0 || rank(kept) > distance))
-      .sort((a, b) => rank(b) - rank(a) || (b.distance ?? Infinity) - (a.distance ?? Infinity) || 0);
-    for (const kept of idle) {
-      if (held + bytes <= budget) break;
-      kept.drop();
-      held -= kept.bytes;
-    }
-    return held + bytes <= budget;
+  makeRoom(bytes = 0, rank = 0): boolean {
+    return this.room.make(bytes, rank);
   }
 
   drawnAheadBytes(): number {
     let bytes = 0;
-    for (const kept of this.kept()) if (kept.counted) bytes += kept.bytes;
+    for (const kept of this.keptAhead()) if (!kept.shown) bytes += kept.bytes;
     return bytes;
   }
 
@@ -1300,16 +1274,17 @@ export class MorphPlayback {
     };
   }
 
-  retain(drawings: ReadonlyMap<string, number>, distance: number): boolean {
-    let missing = Infinity;
-    for (const [key, bytes] of drawings) if (!this.drawnAhead(key)) missing = Math.min(missing, bytes);
-    if (missing !== Infinity && this.fitsLastingly(missing, distance)) return false;
-    this.makeRoom(0, 0);
+  retain(drawings: ReadonlyMap<string, AskedDrawing>, distance: number): boolean {
+    for (const [key, { bytes, between }] of drawings) {
+      if (!this.drawnAhead(key) && this.room.fitsLastingly(bytes, this.room.rank(distance, between))) return false;
+    }
+    this.makeRoom();
     return true;
   }
 
-  beginForecast(listed: readonly { drawings: ReadonlyMap<string, number>; distance: number }[] = [], changed = false) {
-    if (changed) this.forgetRoom();
+  beginForecast(listed: readonly { drawings: ReadonlyMap<string, AskedDrawing>; distance: number }[] = [], changed = false, distances: Iterable<number> = []) {
+    if (changed) this.room.forget();
+    this.room.list(distances);
     for (const drawing of this.drawings.values()) drawing.stale = true;
     for (const outline of this.outlines.values()) if (outline.distance !== undefined) outline.stale = true;
     for (const { drawings, distance } of listed) {
@@ -1320,7 +1295,9 @@ export class MorphPlayback {
         held.stale = false;
       }
     }
-    this.makeRoom(0, 0);
+    this.onForecast?.("listed");
+    this.room.see();
+    this.makeRoom();
   }
 
   endForecast() {
@@ -1330,11 +1307,12 @@ export class MorphPlayback {
     for (const outline of [...this.outlines.values()]) {
       if (outline.distance !== undefined && outline.stale && outline.holders.idle) this.dropOutline(outline);
     }
-    this.makeRoom(0, 0);
+    this.makeRoom();
+    this.onForecast?.("ended");
   }
 
   dropForecasts() {
-    this.forgetRoom();
+    this.room.forget();
     for (const drawing of [...this.drawings.values()]) {
       if (drawing.holders.idle) this.dropDrawing(drawing);
       else delete drawing.distance;
@@ -4045,7 +4023,7 @@ export class MorphLayer {
     });
     const bytes = size.width * size.height * FRAME_BYTES_PER_PIXEL;
     const own = this.forecast === undefined ? this.targetPoseBytes(owner) : 0;
-    const room = (this.playback.frameBudget?.() ?? Infinity) - this.playback.frameBytes() + own;
+    const room = (this.playback.frameBudget?.(0) ?? Infinity) - this.playback.frameBytes() + own;
     const rest = frameText(morphFrameState(artifact, morphPosesAt(artifact, owner.turned ? Object.fromEntries(plays.map((play) => [play.morph, 0])) : {})));
     const cutOptions = plays.map((play, i) => (cut[i] ? cutOffsets(artifact, play.morph) : []));
     const cutLooks = plays.map((play, i) =>
@@ -4147,8 +4125,14 @@ export class MorphLayer {
         .join("");
       const id = motions.length === 0 && text === rest ? REST_POSE : hashText(`${text}${moved}`);
       set.keys.set(key, id);
-      if (id === REST_POSE || set.frames.has(id)) return;
-      set.frames.set(id, { offsets: { ...offsets }, motions });
+      if (id === REST_POSE) return;
+      const between = heads.some((head, i) => grids[i] !== undefined && head !== REST_POSE);
+      const same = set.frames.get(id);
+      if (same) {
+        same.between &&= between;
+        return;
+      }
+      set.frames.set(id, { offsets: { ...offsets }, motions, between });
       set.queue.push(id);
     };
     visit(0);
@@ -4250,7 +4234,7 @@ export class MorphLayer {
   protected async drawPose(owner: PoseOwner, poses: PoseFrames, set: PoseSet, frame: PoseFrame, request: DepartureSource | undefined) {
     const raster = request
       ? await this.playback
-          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText, this.notes)
+          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText, this.notes, frame.between)
           .catch(() => undefined)
       : undefined;
     if (set.released || !this.active || owner.poses !== poses) {

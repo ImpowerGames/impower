@@ -1,5 +1,11 @@
 # Delegated writing routes
 
+## Name the model of every launch
+
+Name the model of every launch (a subagent, a side session or its card, a workflow agent, a run's writer), and name Fable only when the user asked for it. A launch that names no model takes the session's own, so from a Fable session it runs on Fable without anyone choosing that; name Opus, Sonnet or Haiku there instead. A fork or a hand-off always keeps the session's model, so from a Fable session start a fresh subagent or session. The launch hook refuses both, and `init` refuses a Fable writer for a whole run whose recorded request does not name Fable. The hook cannot see what the user asked for, so it allows every launch that names Fable: that part of the rule is yours to keep.
+
+## Launch a writer
+
 An orchestrating session that resolves a ticket through a separate writer launches it at the ticket's Effort, so the writer's identity and effort in every review launcher plan match the ticket's tier. The writer runs exactly the requested model at that effort; a route that cannot provide both is a blocker for that ticket, never a reason to launch another model or effort in its place.
 
 | Runner      | Route        | Launch |

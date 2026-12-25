@@ -71,7 +71,7 @@ const takesAmendment = (definitions: Definitions, { type, name, tree }: Definiti
   ((isConfigDefineKind(type) || getContextEntry(definitions, type, KIND_DEFAULTS) !== undefined) &&
     !isTreeEntry(type, getContextEntry(definitions, type, name)));
 
-type TargetAmendments = readonly [DefinitionAmendment, ...DefinitionAmendment[]];
+export type TargetAmendments = readonly [DefinitionAmendment, ...DefinitionAmendment[]];
 
 export const amendedByAll = (existing: Struct, amendments: TargetAmendments): Struct =>
   amendments.reduce(amendedEntry, existing);

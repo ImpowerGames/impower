@@ -9,6 +9,7 @@ import {
 import {
   caseProblems,
   loadManifest,
+  needsOfficial,
   runPortedCase,
   type Assertion,
   type PortedCase,
@@ -70,6 +71,20 @@ const EXTERN_TYPES = `
 const METATABLE = `
     local mt = { __index = { a = 1 } }
     local t = setmetatable({ b = 2 }, mt)
+`;
+const TWO_UPPER_BOUNDS = `
+    local function f(a)
+        if math.random() > 0.5 then
+            math.abs(a)
+        else
+            string.len(a)
+        end
+    end
+`;
+const NESTED_FUNCTIONS = `local f = ${"function() return ".repeat(60)}1${" end".repeat(60)}`;
+const ANNOTATED = `
+    type alias = typeof("hello")
+    local f = function(a: alias) end
 `;
 
 describe("a field reads what Luau answers, so a wrong expectation fails", () => {
@@ -296,6 +311,113 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
       /types in the module's arena/,
     ],
     [
+      "a bound the module's interface arena exceeds",
+      checking("return { a = { b = 1 } }", { interfaceTypes: { atMost: 1 } }),
+      /types in the module's interface arena/,
+    ],
+    [
+      "a bound on an interface that holds nothing",
+      checking("local n = 1", { interfaceTypes: { atMost: 13 } }),
+      /the module kept no interface types/,
+    ],
+    [
+      "the interface arena of a type only the module sees",
+      checking("local t = { a = 1 }", { type: "t", arena: "interface" }),
+      /the arena that holds the type/,
+    ],
+    [
+      "the interface arena of a builtin type",
+      checking("local n = 1", { type: "n", arena: "interface" }),
+      /the arena that holds the type/,
+    ],
+    [
+      "the interface arena of another module",
+      having(
+        checking("return require(game.A)", {
+          moduleReturn: true,
+          path: [{ result: 0 }],
+          arena: "interface",
+        }),
+        {
+          fixture: "BuiltinsFixture",
+          module: "game/B",
+          moduleSources: { "game/A": "return { a = 1 }" },
+        },
+      ),
+      /the arena that holds the type/,
+    ],
+    [
+      "another number of upper bound contributors",
+      having(
+        checking(TWO_UPPER_BOUNDS, {
+          type: "f",
+          path: [{ argument: 0 }],
+          upperBoundContributors: 1,
+        }),
+        { fixture: "BuiltinsFixture" },
+      ),
+      /the contributors to the type's upper bound/,
+    ],
+    [
+      "the upper bound contributors of a type Luau recorded none for",
+      checking("local n = 1", { type: "n", upperBoundContributors: 1 }),
+      /recorded no upper bound contributors for this type/,
+    ],
+    [
+      "the upper bound contributors of a type pack",
+      checking("return 1", { moduleReturn: true, upperBoundContributors: 1 }),
+      /a type is needed here, not a type pack/,
+    ],
+    [
+      "another number of calls of the print hook",
+      having(checking("local a: _luau_print<number>", { printCalls: 2 }), {
+        flags: { DebugLuauMagicTypes: true },
+      }),
+      /calls of Luau's print hook during the check/,
+    ],
+    [
+      "a call of the print hook in a check that makes none",
+      checking("local n = 1", { printCalls: 1 }),
+      /calls of Luau's print hook during the check/,
+    ],
+    [
+      "another type for an argument's annotation",
+      checking(ANNOTATED, {
+        argumentAnnotationAt: [2, 14],
+        sameAs: { builtin: "number" },
+      }),
+      /same type as {"builtin":"number"}/,
+    ],
+    [
+      "the argument's annotation where no function is",
+      checking(ANNOTATED, {
+        argumentAnnotationAt: [1, 16],
+        kind: "PrimitiveType",
+      }),
+      /the node at this position is not a function/,
+    ],
+    [
+      "the argument's annotation of a function with two",
+      checking("local f = function(a: number, b: number) end", {
+        argumentAnnotationAt: [0, 12],
+        kind: "PrimitiveType",
+      }),
+      /has 2 arguments, not one/,
+    ],
+    [
+      "the annotation of an argument without one",
+      checking("local f = function(a) end", {
+        argumentAnnotationAt: [0, 12],
+        kind: "PrimitiveType",
+      }),
+      /the function's argument has no annotation/,
+    ],
+    [
+      "the arena of a type pack",
+      checking("return 1", { moduleReturn: true, arena: "interface" }),
+      /a type pack has no arena/,
+    ],
+    [
       "a table's state",
       expecting("builtin_tables_sealed", { type: "b", tableState: "Unsealed" }),
       /the table's state/,
@@ -349,6 +471,23 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
       /to be 'internal-error: _luau_ice encountered'/,
     ],
     [
+      "another number of calls of the internal-error handler",
+      having(upstream("non_testable_type_throws_ice"), {
+        internalErrorCalls: 2,
+      }),
+      /calls of the frontend's internal-error handler: expected 1 to be 2/,
+    ],
+    [
+      "a call of the handler for an internal error Luau throws past it",
+      having(checking(NESTED_FUNCTIONS), {
+        limits: { LuauVisitRecursionLimit: 12 },
+        internalError:
+          "Internal recursion counter limit exceeded in ReferenceCountInitializer",
+        internalErrorCalls: 1,
+      }),
+      /calls of the frontend's internal-error handler: expected [+]0 to be 1/,
+    ],
+    [
       "an extern type's parent",
       loading(EXTERN_TYPES, loaded, {
         globalAlias: "Dog",
@@ -395,6 +534,24 @@ describe("a field reads what Luau answers, so a wrong expectation fails", () => 
       /the level the same type had before the check/,
     );
   });
+});
+
+test("an arena is the one of the module the selector names", () => {
+  const inA = (selector: object): PortedCase =>
+    having(
+      checking("return require(game.A)", {
+        module: "game/A",
+        arena: "interface",
+        ...selector,
+      } as Assertion),
+      {
+        fixture: "BuiltinsFixture",
+        module: "game/B",
+        moduleSources: { "game/A": "local t = { a = 1 } return t" },
+      },
+    );
+  expect(run(inA({ moduleReturn: true, path: [{ result: 0 }] }))).not.toHaveBeenCalled();
+  expect(() => run(inA({ type: "t" }))).toThrow(/the arena that holds the type/);
 });
 
 test("the first of several errors at a position is taken", () => {
@@ -611,13 +768,23 @@ describe("a dependency Sparkdown does not read", () => {
   });
 });
 
-test("the TypeScript checker says it cannot answer", () => {
+test("a case the TypeScript checker cannot answer runs on Luau's own checker only", () => {
   const cases: PortedCase[] = [
     loading("declare foo: number", { loaded: true }),
     having(checking("local x = 1"), { internalError: "a message" }),
     checking("local x = 1", { internalTypes: { atMost: 80 } }),
+    checking("return {}", { interfaceTypes: { atMost: 80 } }),
+    checking("local x = {}", { type: "x", arena: "interface" }),
+    checking("local x = 1", { printCalls: 1 }),
+    checking("local x = 1", { type: "x", upperBoundContributors: 1 }),
+    checking("local x = function(a: number) end", {
+      argumentAnnotationAt: [0, 12],
+      kind: "PrimitiveType",
+    }),
     checking("local x = 1", { type: "y", absent: true }),
     checking("local x = 1", { type: "x", documentation: null }),
+    checking("local x = 1", { type: "x", bindingDocumentation: null }),
+    checking("local x = {}", { type: "x", propertyDocumentation: { a: null } }),
     checking("local x = 1", { type: "x", definition: { module: "@test" } }),
     checking("local x = {}", { type: "x", tableState: "Sealed" }),
     checking("local x = {}", { type: "x", path: [{ metatable: true }] }),
@@ -628,8 +795,26 @@ test("the TypeScript checker says it cannot answer", () => {
       mismatch: { wanted: { builtin: "number" }, given: { builtin: "string" } },
     }),
   ];
-  for (const c of cases)
+  for (const c of cases) {
     expect(() => run(c, checkLuau), JSON.stringify(c)).toThrow(NotImplemented);
+    expect(needsOfficial(c), JSON.stringify(c)).toBe(true);
+  }
+});
+
+test("Luau's debug types and a part only its checker answers keep a case off the TypeScript checker", () => {
+  const plain = checking("local x = {}", { errors: 0 }, { type: "x", path: [] });
+  expect(needsOfficial(plain)).toBe(false);
+  expect(needsOfficial(having(plain, { flags: { DebugLuauMagicTypes: false } }))).toBe(false);
+  expect(needsOfficial(having(plain, { flags: { DebugLuauMagicTypes: true } }))).toBe(true);
+  for (const last of [
+    { type: "x", sameAs: { type: "x", path: [{ table: true }] } },
+    { type: "x", sameAs: { builtin: "class" } },
+    { type: "x", sameAs: { argumentAnnotationAt: [0, 12] } },
+  ] as Assertion[])
+    expect(
+      needsOfficial(checking("local x = {}", { errors: 0 }, last)),
+      JSON.stringify(last),
+    ).toBe(true);
 });
 
 describe("a case that combines the fields wrongly is refused", () => {
@@ -698,6 +883,24 @@ describe("a case that combines the fields wrongly is refused", () => {
       /asks a definition load for internalTypes/,
     ],
     [
+      load({ expect: [{ loaded: true }, { interfaceTypes: { atMost: 1 } }] }),
+      /asks a definition load for interfaceTypes/,
+    ],
+    [
+      load({ expect: [{ loaded: true }, { global: "x", arena: "interface" }] }),
+      /arena needs a check/,
+    ],
+    [
+      load({ expect: [{ loaded: true }, { printCalls: 1 }] }),
+      /asks a definition load for printCalls/,
+    ],
+    [
+      load({
+        expect: [{ loaded: true }, { global: "x", upperBoundContributors: 1 }],
+      }),
+      /upperBoundContributors needs a check/,
+    ],
+    [
       load({ expect: [{ loaded: true }, { global: "x", levelUnchanged: true }] }),
       /levelUnchanged needs a check/,
     ],
@@ -758,6 +961,8 @@ describe("a case that combines the fields wrongly is refused", () => {
       { propertyDocumentation: { a: null } },
       { definition: { module: "@test" } },
       { tableState: "Sealed" },
+      { arena: "interface" },
+      { upperBoundContributors: 1 },
     ].map((fact): [PortedCase, RegExp] => [
       asserting({ type: "x", normalized: true, ...fact }),
       /normalized selects a new type, which does not keep/,
@@ -832,6 +1037,38 @@ describe("a case that combines the fields wrongly is refused", () => {
       /internalTypes must give a positive atMost/,
     ],
     [
+      asserting({ interfaceTypes: { atMost: 0 } }),
+      /interfaceTypes must give a positive atMost/,
+    ],
+    [
+      asserting({ interfaceTypes: 13 }),
+      /interfaceTypes must give a positive atMost/,
+    ],
+    [
+      asserting({ internalTypes: { atMost: 1 }, interfaceTypes: { atMost: 1 } }),
+      /has keys interfaceTypes that a internalTypes assertion does not take/,
+    ],
+    [
+      asserting({ type: "x", arena: "internal" }),
+      /arena must be "interface"/,
+    ],
+    [asserting({ printCalls: 0 }), /printCalls must be a positive count/],
+    [
+      asserting({ type: "x", upperBoundContributors: 0 }),
+      /upperBoundContributors must be a positive count/,
+    ],
+    [
+      asserting({ argumentAnnotationAt: [2], kind: "PrimitiveType" }),
+      /argumentAnnotationAt must be a nonnegative position/,
+    ],
+    [
+      check({
+        retainFullTypeGraphs: false,
+        expect: [{ diagnosticType: [0, "wantedType"], arena: "interface" }],
+      }),
+      /states an arena, but retainFullTypeGraphs false copies/,
+    ],
+    [
       check({
         retainFullTypeGraphs: false,
         expect: [{ internalTypes: { atMost: 1 } }],
@@ -842,6 +1079,14 @@ describe("a case that combines the fields wrongly is refused", () => {
     [
       check({ internalError: "a message", expect: [{ errors: 0 }] }),
       /expects an internal error, which leaves no result to assert on/,
+    ],
+    [
+      check({ internalErrorCalls: 1 }),
+      /internalErrorCalls must be a positive count and needs internalError/,
+    ],
+    [
+      check({ internalError: "a message", internalErrorCalls: 0 }),
+      /internalErrorCalls must be a positive count and needs internalError/,
     ],
     [
       check({ unparsedModules: { "game/A": { defect: 1 } } }),

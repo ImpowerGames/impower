@@ -15,7 +15,7 @@ There are three modes, as in Luau:
 For the whole project, set it with a `define`:
 
 ```sparkdown
-define config.typecheck {
+override config.typecheck {
   mode = "strict"
 }
 ```

@@ -69,7 +69,7 @@ function convertTable(map: ValueMap): unknown {
   return obj;
 }
 
-function levelProps(level: ValueMap): Record<string, unknown> {
+export function levelProps(level: ValueMap): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, value] of Object.entries(level)) {
     if (META_PROP_KEYS.has(k) || k.startsWith("$")) continue;

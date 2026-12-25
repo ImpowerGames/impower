@@ -120,8 +120,8 @@ host_record(new companion())
 
   test("a second define of one KIND.NAME is a duplicate named as KIND.NAME", () => {
     const { diagnostics } = compile(`define character.hero { }\n\ndefine character.hero { }\n${run("")}`);
-    expect(diagnostics.map((d) => [d.line, d.severity, d.message.split(" already exists")[0]])).toEqual([
-      [2, 1, "Duplicate identifier `character.hero`. A define named `character.hero`"],
+    expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
+      [2, 1, "Redefinition of character `hero`, previously defined at line 1. Use `override character.hero { … }` to change it."],
     ]);
   });
 

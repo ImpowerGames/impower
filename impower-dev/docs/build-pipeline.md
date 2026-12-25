@@ -104,7 +104,10 @@ cache version. `buildPages` injects it into the client, and `buildWorkers`
 renames each worker to `/<name>.<BUILD_ID>.js`, so a page can only start the
 workers of its own build. Development has no `BUILD_ID` and serves
 `/<name>.js`. The service worker's install waits for the whole precache, so a
-new build activates only once every file is cached. They're a separate bundler from Vite on purpose:
+new build activates only once every file is cached. The language server's build
+also writes the type checker, `luau-analysis.<hash>.wasm`, which the page fetches
+from the root when the language server asks for it and the service worker
+precaches with the rest. They're a separate bundler from Vite on purpose:
 they're reusable packages with their own build, also consumed by the VS Code
 extension.
 

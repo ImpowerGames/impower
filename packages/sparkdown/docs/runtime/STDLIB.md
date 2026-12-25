@@ -281,10 +281,7 @@ builtins under Luau-style names. These methods read the inkjs `Story`
 object's running state — turn counter, visit counts, choice count —
 and return numeric _counts_, hence the `count.*` prefix.
 
-`count` is registered as a stdlib namespace in the grammar, which
-means it's **reserved as an identifier** — users can't declare a
-variable named `count`. Syntax highlighting tags `count` with the
-stdlib scope so the reserved status is visible at the source level.
+`count` is registered as a stdlib namespace in the grammar, so syntax highlighting tags it with the stdlib scope. A script may still give the name to a value of its own, which every `count.` call then reads, as [`DIVERGENCES.md`](./DIVERGENCES.md#narrative-flow-builtins-live-under-count) describes.
 
 `count.choices()` and `count.turns()` (0-arg form) live in the unified
 `STDLIB` table as state-aware entries — they just read a field on
@@ -303,7 +300,7 @@ to the STDLIB lookup.
 | `count.turns()`           |  —  |  —   |   ✅   | `STDLIB["count.turns"]` (state-aware, 0-arg). Alias of ink's `TURNS`.                               |
 | `count.turns(-> target)`  |  —  |  —   |   ✅   | `INK_BUILTIN_ALIASES.count.turns` → `TURNS_SINCE` (legacy ControlCommand, needs compile-time setup) |
 | `count.visits(-> target)` |  —  |  —   |   ✅   | `INK_BUILTIN_ALIASES.count.visits` → `READ_COUNT` (legacy ControlCommand)                           |
-| `count.visited(-> target)`|  —  |  —   |   ✅   | Boolean shorthand for `count.visits(-> t) > 0` — the lowerer wraps `READ_COUNT` in `> 0`. The idiomatic "has the reader been here?" check (a bare read count is no longer falsy at 0 under Lua truthiness). |
+| `count.visited(-> target)`|  —  |  —   |   ✅   | Boolean shorthand for `count.visits(-> t) > 0` — `FunctionCall.countsAnyVisit` compares the `READ_COUNT` with 0. The idiomatic "has the reader been here?" check (a bare read count is no longer falsy at 0 under Lua truthiness). |
 
 ---
 

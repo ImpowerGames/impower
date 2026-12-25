@@ -543,9 +543,9 @@ export class Coordinator<G extends Game> {
     const instructions = this._instructions;
 
     if (!this._displayed) {
-      game.module.ui.page.shown(pageKey(instructions));
-      game.module.ui.streams.shown(pageKey(instructions));
-      game.module.ui.casts.shown(pageKey(instructions));
+      const { page, streams, casts } = game.module.ui;
+      [page, streams, casts].forEach((records) => records.shown(pageKey(instructions)));
+      game.module.assets.countShownLine(instructions);
     }
     const presenters = this.presenters({
       beat: this._beatNumber,

@@ -20,10 +20,10 @@ import {
 } from "../../src/compiler/typecheck/luau/Error";
 import { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
 import {
-  checkLuauUnit,
   modeFromName,
   runFileUnit,
 } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { checkLuauUnit } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
 import type { ModuleResolver } from "../../src/compiler/typecheck/luau/Module";
 import { toString, toStringPack } from "../../src/compiler/typecheck/luau/ToString";
 import {
@@ -119,6 +119,7 @@ export type TypeSelector = (
   | { diagnosticType: [index: number, field: string] }
   | { typeAt: [line: number, column: number] }
   | { expectedTypeAt: [line: number, column: number] }
+  | { argumentAnnotationAt: [line: number, column: number] }
   | { moduleReturn: true }
 ) & { path?: TypePathStep[]; module?: string; normalized?: true };
 
@@ -610,6 +611,7 @@ export function checkLuau(
   const find = (selector: TypeSelector): CheckedType => {
     if (
       ("builtin" in selector && selector.builtin === "class") ||
+      "argumentAnnotationAt" in selector ||
       selector.path?.some((step) =>
         OFFICIAL_PATH_STEPS.some((name) => name in step),
       )

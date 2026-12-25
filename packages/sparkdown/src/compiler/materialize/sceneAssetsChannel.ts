@@ -1,5 +1,5 @@
 import { setStructField } from "../../program/StructDefinition";
-import { NUMBERED_SYNTHETIC_NAME } from "../../program/ProgramSymbols";
+import type { ProgramRoot } from "../../program/ProgramRoot";
 import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import type {
   SceneAssetCapture,
@@ -7,7 +7,8 @@ import type {
   SparkProgram,
 } from "../types/programTypes";
 
-const CANONICAL_SYNTH_NAME = NUMBERED_SYNTHETIC_NAME;
+type FlowKinds = Pick<ProgramRoot, "isFunctionNamed">;
+
 const NAME_KEYS = ["image", "audio", "layouts", "loads"] as const;
 
 type AssetNames = {
@@ -37,18 +38,10 @@ const addUnique = (list: string[], seen: Set<string>, value: string): void => {
   }
 };
 
-const isInternalFlow = (
-  name: string,
-  functionNames: ReadonlySet<string>,
-): boolean =>
-  functionNames.has(name) ||
-  CANONICAL_SYNTH_NAME.test(name) ||
-  name.startsWith("__");
-
 function collectOwnSceneAssets(
   name: string,
   capture: SceneAssetCapture,
-  functionNames: ReadonlySet<string>,
+  flowKinds: FlowKinds,
 ): OwnSceneAssets {
   const entry: OwnSceneAssets = {
     capture,
@@ -80,9 +73,9 @@ function collectOwnSceneAssets(
       continue;
     }
     if (!edge.call) {
-      entry.functions.push([edge.target, functionNames.has(edge.target)]);
+      entry.functions.push([edge.target, flowKinds.isFunctionNamed(edge.target)]);
     }
-    if (edge.call || isInternalFlow(edge.target, functionNames)) {
+    if (edge.call || flowKinds.isFunctionNamed(edge.target)) {
       addUnique(entry.calls, seenCalls, edge.target);
     } else {
       addUnique(entry.successors, seenSuccessors, edge.target);
@@ -91,17 +84,50 @@ function collectOwnSceneAssets(
   return entry;
 }
 
+function armsOf(entry: OwnSceneAssets): SceneAssets["arms"] {
+  const arms = new Map<string, [number, number][][]>();
+  const always = new Set<string>();
+  const note = (name: string, scope: [number, number][] | undefined) => {
+    if (!scope) {
+      always.add(name);
+      return;
+    }
+    const known = arms.get(name) ?? [];
+    known.push(scope);
+    arms.set(name, known);
+  };
+  for (const beat of entry.capture.beats) {
+    for (const name of beat.loads ?? []) {
+      note(name, beat.scope);
+    }
+  }
+  for (const { target, scope } of entry.capture.edges) {
+    if (entry.successors.includes(target)) {
+      note(target, scope);
+    }
+  }
+  const scoped = [...arms].filter(([name]) => !always.has(name));
+  if (scoped.length === 0) {
+    return undefined;
+  }
+  const result: NonNullable<SceneAssets["arms"]> = {};
+  for (const [name, scopes] of scoped) {
+    setStructField(result, name, scopes);
+  }
+  return result;
+}
+
 function expandSceneAssetClosure(
   name: string,
   entry: OwnSceneAssets,
   ownOf: (target: string) => OwnSceneAssets | undefined,
-  functionNames: ReadonlySet<string>,
+  flowKinds: FlowKinds,
 ): KeptSceneAssetEntry {
   const closure: [string, SceneAssetCapture | undefined][] = [
     [name, entry.capture],
   ];
   const functions: [string, boolean][] = [
-    [name, functionNames.has(name)],
+    [name, flowKinds.isFunctionNamed(name)],
     ...entry.functions,
   ];
   const names: AssetNames = {
@@ -148,12 +174,16 @@ function expandSceneAssetClosure(
     pending.push(...c.calls);
   }
   const result: SceneAssets = {
-    kind: isInternalFlow(name, functionNames) ? "function" : "scene",
+    kind: flowKinds.isFunctionNamed(name) ? "function" : "scene",
     beats: [...entry.capture.beats],
     ...names,
     successors: entry.successors,
     calls: entry.calls,
   };
+  const arms = armsOf(entry);
+  if (arms) {
+    result.arms = arms;
+  }
   if (dynamic) {
     result.dynamic = true;
     if (dynamicBases.length > 0) {
@@ -177,14 +207,14 @@ export class SceneAssetsChannel {
     if (!accum) {
       return;
     }
-    const functionNames = new Set(Object.keys(program.functionLocations ?? {}));
+    const flowKinds = program.chunks!;
     const own = new Map<string, OwnSceneAssets>();
     const ownOf = (target: string): OwnSceneAssets | undefined => {
       const known = own.get(target);
       if (known) return known;
       const capture = accum.get(target);
       if (!capture) return undefined;
-      const entry = collectOwnSceneAssets(target, capture, functionNames);
+      const entry = collectOwnSceneAssets(target, capture, flowKinds);
       own.set(target, entry);
       return entry;
     };
@@ -199,7 +229,7 @@ export class SceneAssetsChannel {
           ([callee, capture]) => accum.get(callee) === capture,
         ) &&
         previous.functions.every(
-          ([target, was]) => functionNames.has(target) === was,
+          ([target, was]) => flowKinds.isFunctionNamed(target) === was,
         )
       ) {
         work.reused += 1;
@@ -217,7 +247,7 @@ export class SceneAssetsChannel {
         name,
         ownOf(name)!,
         ownOf,
-        functionNames,
+        flowKinds,
       );
       byName.set(name, computed);
       setStructField(sceneAssets, name, computed.result);

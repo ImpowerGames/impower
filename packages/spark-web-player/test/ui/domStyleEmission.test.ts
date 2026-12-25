@@ -172,7 +172,7 @@ layout main {
     expect(frames).toContain("100% {");
   });
 
-  test("tooltip emits a bubble, a caret, and a hover/focus reveal", async () => {
+  test("tooltip emits a bubble with its arrow in `::after` alone, and a hover/focus reveal", async () => {
     const out = await css(`layout main {
   text "Abbr." #tooltip="Abbreviation"
 }
@@ -182,12 +182,12 @@ layout main {
     expect(rule).toContain("[data-tooltip]");
     expect(rule).toContain("content: attr(data-tooltip);");
     expect(rule).toMatch(/opacity: 0;/);
-    expect(rule).toContain("border-top-color: var(--theme-color-slate95);");
-    expect(rule).toContain("border-left-color: transparent;");
-    expect(rule).toContain("&:hover::before");
-    expect(rule).toContain("&:focus::before");
+    expect(rule).toContain("background-color: var(--theme-color-slate95);");
+    expect(rule).toContain("mask: conic-gradient(");
+    expect(rule).toContain("&:hover::after");
+    expect(rule).toContain("&:focus::after");
+    expect(rule).not.toContain("&:hover::before");
     expect(out).toContain("@keyframes tooltipin");
-    expect(out).toContain("@keyframes caretin");
     expect(rule).toContain("pointer-events: none;");
   });
 

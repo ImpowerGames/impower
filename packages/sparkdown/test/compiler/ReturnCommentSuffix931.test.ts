@@ -5,6 +5,7 @@ import { parseSource } from "./grammarSnapshot";
 import { officialSyntaxErrors } from "./officialSyntax";
 import { printOfficialAst } from "./printOfficialAst";
 import { checkerView } from "./luauCheckerView";
+import { compileTyped, newTypeChecks } from "../typecheck/compiledTypes";
 
 const URI = "inmemory:///comment.sd";
 const messageOf = (message: unknown) => typeof message === "string" ? message : (message as { value: string }).value;
@@ -90,13 +91,16 @@ describe("return suffix comments retain native diagnostics and incremental posit
       if (first && suffix.endsWith("()")) expect(warm[0]!.range.start).toEqual({ line: first.location.begin.line, character: first.location.begin.column });
     });
   });
-  test("unrelated following prose still reuses the checked unit", () => {
+  test("unrelated following prose still reuses the checked unit", async () => {
     const compiler = new SparkdownCompiler();
+    const checks = newTypeChecks();
     const source = (prose: string) => `scene start\n  & return 5; --[[ é😀\nb ]] -- ok\n  ${prose}\nend\n`;
     expect(compile(source("First."), compiler, 1)).toEqual([]);
+    await compileTyped(compiler, URI, checks);
     expect(compile(source("Different prose."), compiler, 2)).toEqual([]);
-    expect(compiler.typecheckStats.checked).toBe(0);
-    expect(compiler.typecheckStats.reused).toBeGreaterThan(0);
+    const { stats } = await compileTyped(compiler, URI, checks);
+    expect(stats!.checkedUnits).toBe(0);
+    expect(stats!.reusedUnits).toBeGreaterThan(0);
   });
   test("retained comment trivia locates the prelude EOF in cold and cached units", () => {
     const cache = new Map<string, unknown>();
@@ -115,11 +119,12 @@ describe("return suffix comments retain native diagnostics and incremental posit
       expect(compile(source, compiler, i + 1)).toEqual(compile(source));
     }
   });
-  test("a written function closer excludes following story from EOF and cache dependencies", () => {
+  test("a written function closer excludes following story from EOF and cache dependencies", async () => {
     const compiler = new SparkdownCompiler();
+    const checks = newTypeChecks();
     const cache = new Map<string, unknown>();
     const states = ["After.\nLater prose.", "Other.\nDifferent prose.", "After.\nLater prose."];
-    states.forEach((prose, i) => {
+    for (const [i, prose] of states.entries()) {
       const source = `function f() return 5 end ${prose}\n`;
       const unit = readLuauUnits(parseSource(source), source, { unitLines: true }).prelude;
       expect(unit.errors).toEqual([]);
@@ -128,10 +133,11 @@ describe("return suffix comments retain native diagnostics and incremental posit
       expect(cache.get(unit.key!) ?? cold).toEqual(cold);
       cache.set(unit.key!, cold);
       expect(compile(source, compiler, i + 1)).toEqual(compile(source));
+      const { stats } = await compileTyped(compiler, URI, checks);
       if (i > 0) {
-        expect(compiler.typecheckStats.checked).toBe(0);
-        expect(compiler.typecheckStats.reused).toBeGreaterThan(0);
+        expect(stats!.checkedUnits).toBe(0);
+        expect(stats!.reusedUnits).toBeGreaterThan(0);
       }
-    });
+    }
   });
 });

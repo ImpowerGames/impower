@@ -21,6 +21,7 @@ export interface CompileProgramResult {
   textDocument: VersionedTextDocumentIdentifier;
   program: SparkProgram;
   checkpoint?: string;
+  typeCheck?: number;
   builtinGlobalNames?: string[];
   builtinTypeNames?: string[];
 }
@@ -51,6 +52,7 @@ export type CompiledProgramMethod = typeof CompiledProgramMessage.method;
 export interface CompiledProgramParams {
   textDocument: VersionedTextDocumentIdentifier;
   program: SparkProgram;
+  types?: "checked" | "unchecked";
   sources?: Record<string, number>;
   checkpoint?: string;
   simulationFailure?: SimulationFailure;

@@ -16,10 +16,13 @@ import {
   type SynthCadence,
   type SynthDeclaration,
   type SynthHost,
+  type SynthValues,
   type TypedDefinitionResolver,
 } from "../types/inspectionTypes";
-import type { SparkProgram } from "../types/programTypes";
+import type { DefineSite, SparkProgram } from "../types/programTypes";
 import { getContextEntry } from "../syntax/contextEntries";
+import { synthsByBlock, type SynthsByBlock, type WrittenAmendment } from "./synthsByBlock";
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { defineDeclarationAt, mapDeclarationStart } from "./definitionDeclarationAt";
 import { defineNodeAt, definitionFieldSources, planDefinitionEdits } from "./definitionFieldSources";
 import {
@@ -28,6 +31,7 @@ import {
   defineError,
   inheritedSynthError,
   invalidSynth,
+  otherBlockError,
   synthBinding,
   synthParentBinding,
 } from "./synthInspection";
@@ -48,6 +52,7 @@ export interface DefinitionInspection {
 
 export interface DefinitionInspectorHost extends SynthHost {
   readonly documents: SparkdownDocumentRegistry;
+  readonly preludeUri: string;
   filesEpoch(): number;
   dialogueDefaults(): Record<string, unknown> | undefined;
 }
@@ -70,7 +75,10 @@ export class DefinitionInspectorService {
       this.inspectSynth(point, programs, resolve),
   };
 
-  constructor(host: DefinitionInspectorHost) {
+  constructor(
+    host: DefinitionInspectorHost,
+    protected readonly _synthValues: (program: SparkProgram) => SynthValues | undefined = () => undefined,
+  ) {
     this._host = host;
   }
 
@@ -297,11 +305,8 @@ export class DefinitionInspectorService {
       ownError ?? inheritedSynthError(this._host, declaration, program);
     const synth =
       !diagnosticText && binding ? resolve(program, binding) : undefined;
-    const diagnostic =
-      diagnosticText ??
-      (synth
-        ? invalidSynth(this._host, synth)
-        : "The synth definition is incomplete.");
+    const invalid = synth ? invalidSynth(this._host, synth) : "The synth definition is incomplete.";
+    const diagnostic = diagnosticText ?? (invalid && (this.invalidBlockError(declaration, document, program) ?? invalid));
     const hint = this.synthHintFor(declaration, diagnostic, synth);
     const define = defineNodeAt(tree, document, declaration.range.start.line);
     const inheritedBinding =
@@ -374,19 +379,69 @@ export class DefinitionInspectorService {
     return this.buildResolvedSynthResponse(declaration, document, tree, program, ownError, resolve);
   }
 
-  collectSynthFieldDiagnostics(
+  private synthsByBlock(
     program: SparkProgram,
-    preludeUri: string,
-    createResolver: () => ((binding: string) => Record<string, unknown> | undefined) | undefined,
-  ): void {
-    const bindings = program.defineBindings;
-    const sites = [
+    name: string,
+    binding: string,
+    parentBinding: string | undefined,
+    { resolve, written }: SynthValues,
+  ): SynthsByBlock | undefined {
+    const amendments = (program.synthAmendments ?? []).filter((amendment) => amendment.name === name);
+    const isDefault = name === KIND_DEFAULTS;
+    const inherited = isDefault ? this._host.defaults() : parentBinding && resolve(parentBinding);
+    if (!inherited || amendments.length === 0) return undefined;
+    const ran = amendments.flatMap(({ site, replaces }): WrittenAmendment[] => {
+      const fields = written(site);
+      return fields ? [{ site, replaces, fields }] : [];
+    });
+    return synthsByBlock(resolve(binding), inherited, ran);
+  }
+
+  private synthProblem(
+    program: SparkProgram,
+    site: DefineSite,
+    declaration: SynthDeclaration,
+    values: SynthValues,
+    amended: Map<string, SynthsByBlock | undefined>,
+  ): string | undefined {
+    const { resolve } = values;
+    const binding = synthBinding(declaration, program);
+    if (!binding) return undefined;
+    const name = declaration.defaultSynth ? KIND_DEFAULTS : declaration.name;
+    const parentBinding = synthParentBinding(program.defineBindings?.get(binding)?.parent, program);
+    if (!amended.has(name)) amended.set(name, this.synthsByBlock(program, name, binding, parentBinding, values));
+    const blocks = amended.get(name);
+    const unamended = blocks ? blocks.defined : resolve(binding);
+    const synth = declaration.amends ? blocks?.amended.get(site) : unamended;
+    const message = synth ? invalidSynth(this._host, synth) : undefined;
+    if (!message || declaration.defaultSynth || !parentBinding) return message;
+    const parentSynth = resolve(parentBinding);
+    return parentSynth && invalidSynth(this._host, parentSynth) === message ? undefined : message;
+  }
+
+  private synthSites(program: SparkProgram): (DefineSite | undefined)[] {
+    const bindings = [...(program.defineBindings?.values() ?? [])];
+    return [
       program.authoredDefaultSynth,
-      ...[...(bindings?.values() ?? [])].filter(({ kind }) => kind === SYNTH_TYPE).map(({ site }) => site),
-    ].filter((site): site is NonNullable<typeof site> => Boolean(site && site.uri !== preludeUri));
+      ...(program.synthAmendments ?? []).map(({ site }) => site),
+      ...bindings.filter(({ kind }) => kind === SYNTH_TYPE).map(({ site }) => site),
+    ];
+  }
+
+  private invalidBlockError(declaration: SynthDeclaration, document: SparkdownDocument, program: SparkProgram): string | undefined {
+    const checked: SparkProgram = { ...program, diagnostics: {} };
+    this.collectSynthFieldDiagnostics(checked);
+    if (defineError(this._host, declaration, document, checked)) return undefined;
+    return otherBlockError(this._host, declaration, checked) ?? inheritedSynthError(this._host, declaration, checked);
+  }
+
+  collectSynthFieldDiagnostics(program: SparkProgram): void {
+    const { preludeUri } = this._host;
+    const sites = this.synthSites(program).filter((site): site is DefineSite => Boolean(site && site.uri !== preludeUri));
     if (sites.length === 0) return;
-    const resolve = createResolver();
-    if (!resolve) return;
+    const values = this._synthValues(program);
+    if (!values) return;
+    const amended = new Map<string, SynthsByBlock | undefined>();
     for (const site of sites) {
       const document = this._host.documents.get(site.uri);
       const tree = this._host.documents.tree(site.uri);
@@ -398,15 +453,8 @@ export class DefinitionInspectorService {
         continue;
       }
       if (defineError(this._host, declaration, document, program)) continue;
-      const binding = synthBinding(declaration, program);
-      const synth = binding ? resolve(binding) : undefined;
-      const message = synth ? invalidSynth(this._host, synth) : undefined;
+      const message = this.synthProblem(program, site, declaration, values, amended);
       if (!message) continue;
-      const parentBinding = declaration.defaultSynth
-        ? undefined
-        : synthParentBinding(declaration.parent, program);
-      const parentSynth = parentBinding ? resolve(parentBinding) : undefined;
-      if (parentSynth && invalidSynth(this._host, parentSynth) === message) continue;
       const header = defineNodeAt(tree, document, declaration.range.start.line)?.getChild("LuauDefine_begin");
       ((program.diagnostics ??= {})[document.uri] ??= []).push({
         range: header ? document.range(header.from, header.to) : declaration.range,

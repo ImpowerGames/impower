@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const URI = "file:///proj/main.sd";
 const STORY = ["", "scene start", '  local x: number = "hello"', "end", ""];
@@ -13,7 +14,7 @@ const compilerFor = (text: string) => {
   return compiler;
 };
 
-const compile = (compiler: SparkdownCompiler) => compiler.compile({ textDocument: { uri: URI } }).program;
+const compile = async (compiler: SparkdownCompiler) => (await compileTyped(compiler, URI)).program;
 
 const script = (lines: string[], eol = "\n") => ["---", ...lines, "---", ...STORY].join(eol);
 
@@ -34,9 +35,9 @@ function reports(program: SparkProgram, text: string) {
   });
 }
 
-const cold = (lines: string[], eol?: string) => {
+const cold = async (lines: string[], eol?: string) => {
   const text = script(lines, eol);
-  return reports(compile(compilerFor(text)), text);
+  return reports(await compile(compilerFor(text)), text);
 };
 
 describe("a front matter line that is not `keyword: value` is reported on its own range (I-4087)", () => {
@@ -51,48 +52,48 @@ describe("a front matter line that is not `keyword: value` is reported on its ow
     ["oops", ""],
     [": strict", ""],
     ["{typecheck}: strict", ""],
-  ])("%s", (line, correction) => {
-    expect(cold([line])).toEqual([{ line: 1, text: line, severity: 1, message: field(line, correction) }]);
-    expect(cold(["title: A", line, "author: B"], "\r\n")).toEqual([{ line: 2, text: line, severity: 1, message: field(line, correction) }]);
+  ])("%s", async (line, correction) => {
+    expect(await cold([line])).toEqual([{ line: 1, text: line, severity: 1, message: field(line, correction) }]);
+    expect(await cold(["title: A", line, "author: B"], "\r\n")).toEqual([{ line: 2, text: line, severity: 1, message: field(line, correction) }]);
   });
 
-  test("an indented first line is reported without its indentation", () => {
-    expect(cold(["  typecheck: strict"])).toEqual([
+  test("an indented first line is reported without its indentation", async () => {
+    expect(await cold(["  typecheck: strict"])).toEqual([
       { line: 1, text: "typecheck: strict", severity: 1, message: field("typecheck: strict") },
     ]);
   });
 
-  test.each(["typecheck = strict -- on", "typecheck = strict -- note: on"])("a comment is left out of the range: %s", (line) => {
-    expect(cold([line])).toEqual([
+  test.each(["typecheck = strict -- on", "typecheck = strict -- note: on"])("a comment is left out of the range: %s", async (line) => {
+    expect(await cold([line])).toEqual([
       { line: 1, text: "typecheck = strict", severity: 1, message: field("typecheck = strict", " Write `typecheck: strict`.") },
     ]);
   });
 
-  test("each such line gets its own report, and an indented line below one gets none", () => {
-    expect(cold(["title", "  My Story", "oops", "{x"])).toEqual([
+  test("each such line gets its own report, and an indented line below one gets none", async () => {
+    expect(await cold(["title", "  My Story", "oops", "{x"])).toEqual([
       { line: 1, text: "title", severity: 1, message: field("title") },
       { line: 3, text: "oops", severity: 1, message: field("oops") },
       { line: 4, text: "{x", severity: 1, message: field("{x") },
     ]);
   });
 
-  test.each([[[]], [["  strict"]], [["  note: hello"]]])("a bare typecheck line does not hide the field below it: %j", (indented) => {
-    expect(cold(["typecheck", ...indented, "typecheck: strict"])).toEqual([
+  test.each([[[]], [["  strict"]], [["  note: hello"]]])("a bare typecheck line does not hide the field below it: %j", async (indented) => {
+    expect(await cold(["typecheck", ...indented, "typecheck: strict"])).toEqual([
       { line: 1, text: "typecheck", severity: 1, message: field("typecheck") },
       "strict",
     ]);
   });
 
-  test("the report follows an edit of the separator", () => {
+  test("the report follows an edit of the separator", async () => {
     const wrong = script(["title: A", "typecheck = strict"]);
     const right = script(["title: A", "typecheck: strict"]);
     const separator = (text: string) => ({ start: { line: 2, character: 9 }, end: { line: 2, character: 9 + text.length } });
     const compiler = compilerFor(wrong);
-    expect(reports(compile(compiler), wrong)).toHaveLength(1);
+    expect(reports(await compile(compiler), wrong)).toHaveLength(1);
     compiler.updateDocument({ textDocument: { uri: URI, version: 2 }, contentChanges: [{ range: separator(" ="), text: ":" }] } as never);
-    expect(reports(compile(compiler), right)).toEqual(["strict"]);
+    expect(reports(await compile(compiler), right)).toEqual(["strict"]);
     compiler.updateDocument({ textDocument: { uri: URI, version: 3 }, contentChanges: [{ range: separator(":"), text: " =" }] } as never);
-    expect(reports(compile(compiler), wrong)).toEqual(cold(["title: A", "typecheck = strict"]));
+    expect(reports(await compile(compiler), wrong)).toEqual(await cold(["title: A", "typecheck = strict"]));
   });
 });
 
@@ -102,6 +103,6 @@ test.each([
   ["a value with an equals sign", ["contact: https://example.com/?a=b", "notes:", "  a = b", "", "  {c}", "  oops"], []],
   ["an author's own field", ["draft date: today", "mood: calm", "empty:"], []],
   ["an empty front matter", ["", "  "], []],
-])("%s is not reported", (_, lines, expected) => {
-  expect(cold(lines as string[])).toEqual(expected);
+])("%s is not reported", async (_, lines, expected) => {
+  expect(await cold(lines as string[])).toEqual(expected);
 });

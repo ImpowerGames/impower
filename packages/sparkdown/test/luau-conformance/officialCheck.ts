@@ -93,6 +93,8 @@ export interface OfficialCheckResult extends LuauCheckResult {
     wanted: CheckedType,
     given: CheckedType,
   ): boolean;
+  upperBoundContributors(type: CheckedType, module?: string): number;
+  printCalls(): number;
 }
 
 type NativeDiagnostic = Omit<LuauDiagnostic, "fields"> & {
@@ -273,6 +275,14 @@ export class OfficialSession {
       String(index),
       this.handleOf(wanted),
       this.handleOf(given),
+    );
+  }
+
+  upperBoundContributors(type: CheckedType, module = ""): number {
+    return this.call<number>(
+      "upperBoundContributors",
+      this.handleOf(type),
+      module,
     );
   }
 
@@ -493,6 +503,9 @@ function runCheck(
     moduleFacts: (name) => session.module(name),
     mismatchEquals: (index, wanted, given) =>
       session.mismatchEquals(index, wanted, given),
+    upperBoundContributors: (type, module) =>
+      session.upperBoundContributors(type, module),
+    printCalls: () => session.call<number>("printCalls"),
     dispose: () => session.dispose(),
   };
 }

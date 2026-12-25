@@ -100,7 +100,7 @@ export function renameMarkdown(source: string, pass: RenamePass): RenameResult {
   return { text, renamed, unread };
 }
 
-interface Reading {
+export interface Reading {
   text: string;
   at: number[];
 }
@@ -188,12 +188,7 @@ function templateReadings(typescript: typeof ts, node: ts.TemplateLiteral, sourc
   });
 }
 
-export function renameScript(
-  source: string,
-  typescript: typeof ts,
-  pass: RenamePass,
-  fileName = "file.ts",
-): RenameResult {
+export function scriptReadings(source: string, typescript: typeof ts, fileName: string): Reading[][] {
   const file = typescript.createSourceFile(fileName, source, typescript.ScriptTarget.Latest, true);
   const literals: Reading[][] = [];
   const visit = (node: ts.Node) => {
@@ -207,16 +202,28 @@ export function renameScript(
     typescript.forEachChild(node, visit);
   };
   visit(file);
-  return renameReadings(source, literals, pass);
+  return literals;
+}
+
+export function renameScript(
+  source: string,
+  typescript: typeof ts,
+  pass: RenamePass,
+  fileName = "file.ts",
+): RenameResult {
+  return renameReadings(source, scriptReadings(source, typescript, fileName), pass);
 }
 
 const JSON_STRING = /"(?:[^"\\\n]|\\.)*"/g;
 
-export function renameJsonLines(source: string, pass: RenamePass): RenameResult {
-  const literals = [...source.matchAll(JSON_STRING)].map((match) => {
+export function jsonReadings(source: string): Reading[][] {
+  return [...source.matchAll(JSON_STRING)].map((match) => {
     const reading: Reading = { text: "", at: [] };
     readLiteral(source, match.index + 1, match.index + match[0].length - 1, false, reading);
     return [reading];
   });
-  return renameReadings(source, literals, pass);
+}
+
+export function renameJsonLines(source: string, pass: RenamePass): RenameResult {
+  return renameReadings(source, jsonReadings(source), pass);
 }

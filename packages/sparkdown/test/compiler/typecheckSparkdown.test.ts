@@ -3,14 +3,15 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const MAIN = "inmemory:///main.sd";
 
-function compile(body: string): SparkProgram {
+async function compile(body: string): Promise<SparkProgram> {
   const text = `---\ntypecheck: strict\n---\n\n${body}`;
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
-  return compiler.compile({ textDocument: { uri: MAIN } }).program;
+  return (await compileTyped(compiler, MAIN)).program;
 }
 
 function describeDiagnostics(program: SparkProgram, types: boolean): string[] {
@@ -27,8 +28,8 @@ function typeWarnings(program: SparkProgram): string[] {
 }
 
 describe("the Luau of a .sd file", () => {
-  test("a choose block's statements are checked in its flow, which the block does not scope", () => {
-    const program = compile(`scene start(n: number)
+  test("a choose block's statements are checked in its flow, which the block does not scope", async () => {
+    const program = await compile(`scene start(n: number)
   choose
     + [Ask]
       Bunny asks.
@@ -44,8 +45,8 @@ end
     expect(typeWarnings(program)).toEqual(["8:31-8:32 Expected this to be 'string', but got 'number'"]);
   });
 
-  test("a branch is checked in its scene, seeing the scene's parameters as typed, the scene's locals as any and none of an earlier branch's", () => {
-    const program = compile(`scene intro(n: number)
+  test("a branch is checked in its scene, seeing the scene's parameters as typed, the scene's locals as any and none of an earlier branch's", async () => {
+    const program = await compile(`scene intro(n: number)
   local value: number = n
   local function helper() return n end
   branch inner(k: number)
@@ -71,8 +72,8 @@ end
     ]);
   });
 
-  test("a function in a branch reads its scene's parameter as typed (I-1674)", () => {
-    const program = compile(`-> main(5)
+  test("a function in a branch reads its scene's parameter as typed (I-1674)", async () => {
+    const program = await compile(`-> main(5)
 
 scene main(amount: number)
   branch b
@@ -90,8 +91,8 @@ end
     ]);
   });
 
-  test("an unknown type in a scene's parameter is reported once, though each branch reads the parameters (I-1674)", () => {
-    const program = compile(`scene start(n: Missing)
+  test("an unknown type in a scene's parameter is reported once, though each branch reads the parameters (I-1674)", async () => {
+    const program = await compile(`scene start(n: Missing)
   & local a = n
   branch one
     & local b = n
@@ -104,8 +105,8 @@ end
     expect(typeWarnings(program)).toEqual(["4:15-4:22 Unknown type 'Missing'"]);
   });
 
-  test("a string that spans lines is checked as written, blank lines and trailing spaces included", () => {
-    const program = compile(
+  test("a string that spans lines is checked as written, blank lines and trailing spaces included", async () => {
+    const program = await compile(
       [
         'local blank: "a\\n\\nb" = [[a',
         "",
@@ -121,8 +122,8 @@ end
     expect(typeWarnings(program)).toEqual(["9:22-11:3 Expected this to be '\"a\\nb\"', but got '\"a\\n\\nb\"'"]);
   });
 
-  test("a range after a character outside ASCII is in the document's columns", () => {
-    const program = compile(`function f(a: string, b: string) end
+  test("a range after a character outside ASCII is in the document's columns", async () => {
+    const program = await compile(`function f(a: string, b: string) end
 
 scene start
   & f("é", 42)
@@ -135,8 +136,8 @@ end
     ]);
   });
 
-  test("Sparkdown's own expressions are not Luau's to warn about, and the Luau around them is checked", () => {
-    const program = compile(`scene place
+  test("Sparkdown's own expressions are not Luau's to warn about, and the Luau around them is checked", async () => {
+    const program = await compile(`scene place
 end
 
 function geese(n: number): string
@@ -154,8 +155,8 @@ end
     expect(typeWarnings(program)).toEqual(["15:24-15:25 Expected this to be 'string', but got 'number'"]);
   });
 
-  test("a type the program defines can annotate Luau", () => {
-    const program = compile(`define companion {
+  test("a type the program defines can annotate Luau", async () => {
+    const program = await compile(`define companion {
   trust = 0
 }
 
@@ -167,8 +168,8 @@ end
     expect(typeWarnings(program)).toEqual([]);
   });
 
-  test("a flow sees the type aliases its file declares outside every flow", () => {
-    const program = compile(`type Point = { x: number, y: number }
+  test("a flow sees the type aliases its file declares outside every flow", async () => {
+    const program = await compile(`type Point = { x: number, y: number }
 
 scene start
   local good: Point = { x = 1, y = 2 }
@@ -178,8 +179,8 @@ end
     expect(typeWarnings(program)).toEqual(["8:34-8:39 Expected this to be 'number', but got 'string'"]);
   });
 
-  test("an unknown name is reported once, on the line that reads it", () => {
-    const program = compile(`function lookup()
+  test("an unknown name is reported once, on the line that reads it", async () => {
+    const program = await compile(`function lookup()
   return missingInFunction
 end
 
@@ -213,8 +214,8 @@ end
     });
   });
 
-  test("a branch's parameters before its `...` are declared, and its `...` has the type the branch gives it, past any comment", () => {
-    const program = compile(`scene start(a: number)
+  test("a branch's parameters before its `...` are declared, and its `...` has the type the branch gives it, past any comment", async () => {
+    const program = await compile(`scene start(a: number)
   branch inner(k: number, ...: boolean)
     local first: boolean = ...
     local wrong: string = k
@@ -241,8 +242,8 @@ end
     ]);
   });
 
-  test("where branches in a scene give `...` different types, each branch's `...` has its own, and the scene is still checked (I-1674)", () => {
-    const program = compile(`scene start
+  test("where branches in a scene give `...` different types, each branch's `...` has its own, and the scene is still checked (I-1674)", async () => {
+    const program = await compile(`scene start
   branch first(...: string)
     local mine: string = ...
     local wrongFirst: number = ...
@@ -272,8 +273,8 @@ end
     ]);
   });
 
-  test("a branch's own `...` replaces its variadic scene's, with the branch's type (I-1674)", () => {
-    const program = compile(`scene s(...: string)
+  test("a branch's own `...` replaces its variadic scene's, with the branch's type (I-1674)", async () => {
+    const program = await compile(`scene s(...: string)
   local fine: string = ...
   branch b(...: number)
     local wrong: string = ...
@@ -289,8 +290,8 @@ end
     ]);
   });
 
-  test("a branch's parameter without an annotation holds a value of any type, as an argument does", () => {
-    const program = compile(`scene start
+  test("a branch's parameter without an annotation holds a value of any type, as an argument does", async () => {
+    const program = await compile(`scene start
   branch inner(k)
     local sum: number = k + 1
     & k()
@@ -301,8 +302,8 @@ end
     expect(typeWarnings(program)).toEqual(["8:24-8:25 Expected this to be 'string', but got 'number'"]);
   });
 
-  test("the checker's own `any` values stay `any` where the script binds `_G`", () => {
-    const program = compile(`scene start
+  test("the checker's own `any` values stay `any` where the script binds `_G`", async () => {
+    const program = await compile(`scene start
   local _G: number = 1
   local target = -> start
   branch inner(k: string, m)
@@ -315,8 +316,8 @@ end
     expect(typeWarnings(program)).toEqual(["10:24-10:25 Expected this to be 'string', but got 'number'"]);
   });
 
-  test("a parameter list followed by more text in its header keeps its annotations", () => {
-    const program = compile(`scene start(n: number) -- how many times
+  test("a parameter list followed by more text in its header keeps its annotations", async () => {
+    const program = await compile(`scene start(n: number) -- how many times
   Hello.
   local wrong: string = n
   branch inner(k: number) oops
@@ -332,8 +333,8 @@ end
     ]);
   });
 
-  test("a parameter list whose type the grammar has no rule for is read whole", () => {
-    const program = compile(`scene intro(a: number)
+  test("a parameter list whose type the grammar has no rule for is read whole", async () => {
+    const program = await compile(`scene intro(a: number)
   branch inner(f: (...any) -> (), k: number)
     & f()
     & print(any)
