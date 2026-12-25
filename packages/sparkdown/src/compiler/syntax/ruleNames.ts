@@ -172,7 +172,10 @@ export const luauNameAtStart = (text: string): string | undefined => LUAU_NAME_A
 export const isLuauName = (text: string): boolean => LUAU_NAME_WHOLE.test(text);
 
 export const luauKeyText = (key: string): string =>
-  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteLuauString(key)}]`;
+  isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteScriptString(key)}]`;
+
+export const quoteScriptString = (s: string) =>
+  quoteLuauString(s).replace(/[{\p{Zl}\p{Zp}]/gu, (c) => (c === "{" ? "\\{" : `\\u{${c.charCodeAt(0).toString(16)}}`));
 
 export const quoteLuauString = (s: string) =>
   `"${s.replace(/[\\"\n\r\t\u0000-\u001f]/g, (c) =>
