@@ -1,6 +1,7 @@
 #include "units.h"
 #include "Luau/TimeTrace.h"
 #include <algorithm>
+#include <cstring>
 #include <iterator>
 #include <map>
 #include <stdexcept>
@@ -15,12 +16,19 @@ namespace {
 
 constexpr std::size_t kRetainedExportVersions = 4;
 
+bool isAnnotation(const std::string& name) { return name.compare(0, std::strlen(kAnnotationMark), kAnnotationMark) == 0; }
+
 struct Mentions : AstVisitor {
     Unit& unit;
     explicit Mentions(Unit& unit)
         : unit(unit) {}
     bool visit(AstExprGlobal* node) override {
         unit.mentions.insert(node->name.value);
+        unit.values.insert(node->name.value);
+        return true;
+    }
+    bool visit(AstStatLocal* node) override {
+        for (AstLocal* local : node->vars) unit.holdsAnnotations = unit.holdsAnnotations || isAnnotation(local->name.value);
         return true;
     }
     bool visit(AstExprCall* node) override {
@@ -130,12 +138,21 @@ void Units::setSource(const std::string& name, UnitAst ast) {
     unit.source = std::move(ast.source);
     unit.reading = std::move(ast.reading);
     unit.mentions.clear();
+    unit.values.clear();
     unit.declaresTypeFunctions = false;
+    if (std::exchange(unit.holdsAnnotations, false)) forgetAnnotations(unit.source->name);
     Mentions mentions(unit);
     ReadForDefinitions forDefinitions(unit.reading);
     unit.source->root->visit(&mentions);
     unit.reads.reset();
     unit.stale = true;
+}
+
+void Units::remove(const std::string& name) {
+    auto unit = units.find(name);
+    if (unit == units.end()) return;
+    if (unit->second.holdsAnnotations) forgetAnnotations(unit->second.source->name);
+    units.erase(unit);
 }
 
 void Units::setContext(const std::string& name, Mode mode, const std::string& prelude, bool onlyDefinitions) {
@@ -160,18 +177,23 @@ void Units::setProgramNames(std::set<std::string> names) {
 }
 
 void Units::setDefinitionShape(const std::string& type, const std::string& shape) {
-    if (!definitions.setShape(type, shape)) return;
+    if (definitions.setShape(type, shape)) markStale({type});
+}
+
+void Units::markStale(const std::set<std::string>& names) {
     for (auto& [name, unit] : units)
-        if (unit.mentions.count(type)) unit.stale = true;
+        if (intersects(unit.mentions, names)) unit.stale = true;
 }
 
 void Units::forgetChecks() {
     definitions.forgetTypes();
+    annotations.clear();
     for (auto& [name, unit] : units) {
         unit.module = nullptr;
         unit.environment = nullptr;
         unit.exports = nullptr;
         unit.exported = nullptr;
+        unit.held.clear();
         unit.stale = true;
     }
     programScope = nullptr;
@@ -201,7 +223,7 @@ void Units::prepareProgramScope(Frontend& frontend, const SparkdownTypes& types)
     programScope->bindings[symbol(kStoryTextValueName)] = Binding{types.makeStoryText, Location()};
 }
 
-void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, double seconds) {
+void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std::string& name, Unit& unit, double seconds, PropertyTypes properties) {
     std::shared_ptr<UnitExports> environment;
     if (!unit.prelude.empty()) {
         auto prelude = units.find(unit.prelude);
@@ -211,6 +233,12 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     if (!unit.reads) unit.reads = findGlobalReads(*unit.source, NotNull{&frontend.iceHandler});
     const ScopePtr& visible = environment ? environment->valuesIn(programScope) : programScope;
     const Mode mode = unit.onlyDefinitions ? Mode::NoCheck : unit.mode;
+    auto definitionsIn = [&](const std::set<std::string>& names, PropertyTypes properties) {
+        return definitions.scopeFor(properties, names, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes, types.storyText);
+    };
+    std::optional<DefinitionScope> typed;
+    if (mode != Mode::NoCheck) typed = definitionsIn(unit.mentions, properties);
+    const ScopePtr& parent = typed ? typed->scope : visible;
     AliasInstances aliases;
     TypeCheckLimits limits;
     limits.finishTime = TimeTrace::getClock() + seconds;
@@ -233,19 +261,21 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     const GlobalReads& reads = *unit.reads;
     std::optional<HiddenValues> ownFunctions;
     if (!environment) ownFunctions.emplace(programScope, reads.functions);
-    auto module = check(reads.apart, {}, mode, visible);
+    std::optional<ReadForTypes> forTypes;
+    if (mode != Mode::NoCheck) forTypes.emplace(unit.reading, typed ? typed->kinds : std::set<std::string>{});
+    auto module = check(reads.apart, {}, mode, parent);
     auto settle = [&](const std::vector<GlobalRead>& apart, const std::vector<GlobalRead>& names) {
         if (names.empty() || isUnfinished(*module)) return;
         SettledTypes settled = settledTypes(*module, names, frontend.builtinTypes);
         if (settled.types.empty()) return;
         AliasInstances before = aliases;
-        auto complete = check(apart, settled, mode, visible);
+        auto complete = check(apart, settled, mode, parent);
         if (isUnfinished(*complete)) aliases = std::move(before);
         else module = keepAlive(std::move(complete), settled.arena);
     };
     bool canSeparateMore = !unit.onlyDefinitions && reads.beforeAssignment.size() > reads.apart.size();
     if (canSeparateMore && (isUnfinished(*module) || holdsUnreducedOperator(*module, reads.beforeAssignment))) {
-        module = check(reads.beforeAssignment, {}, mode, visible);
+        module = check(reads.beforeAssignment, {}, mode, parent);
         settle(reads.beforeAssignment, reads.beforeAssignment);
     } else if (!unit.onlyDefinitions) {
         const bool all = holdsMismatchedCall(*module, reads.withEarlyFunctions);
@@ -253,7 +283,9 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     }
     if (ownFunctions) ownFunctions->dropUnknown(*module);
     ownFunctions.reset();
+    forTypes.reset();
     if (mode == Mode::NoCheck) module->errors.clear();
+    definitions.dropPropertyErrors(*module);
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
     for (auto& error : module->errors)
@@ -263,10 +295,12 @@ void Units::checkUnit(Frontend& frontend, const std::string& name, Unit& unit, d
     });
     unit.undeclared.clear();
     if (unit.mode != Mode::NoCheck)
-        if (ScopePtr scope = definitions.scopeFor(unit.mentions, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes)) {
+        if (auto untyped = definitionsIn(unit.values, PropertyTypes::Any)) {
             ReadForDefinitions forDefinitions(unit.reading);
-            unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, scope), *unit.source);
+            unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope), *unit.source);
         }
+    unit.held.clear();
+    if (typed) unit.held = std::move(typed->tables);
     unit.module = std::move(module);
     unit.environment = std::move(environment);
     unit.stale = false;
@@ -276,6 +310,7 @@ void Units::refreshExports(Frontend& frontend, const std::string& name, Unit& pr
     if (prelude.exported == prelude.module) return;
     prelude.exported = prelude.module;
     auto next = captureExports(frontend, prelude.module);
+    next->held = prelude.held;
     next->serial = ++nextSerial;
     if (prelude.exports) {
         ExportChanges changes = changedExports(*prelude.exports, *next);
@@ -294,11 +329,39 @@ void Units::refreshExports(Frontend& frontend, const std::string& name, Unit& pr
         if (unit.prelude == name && !unit.stale && unit.environment && unit.environment->serial < oldest) unit.stale = true;
 }
 
+void Units::forgetAnnotations(const std::string& document) {
+    annotations.erase(document);
+    markStale(definitions.setAnnotations(document, nullptr));
+}
+
+void Units::refreshAnnotations(Frontend& frontend, const std::string& document, const Unit& unit) {
+    auto next = captureExports(frontend, unit.module);
+    next->held = unit.held;
+    auto known = annotations.find(document);
+    if (known != annotations.end()) {
+        auto changed = changedExports(*known->second, *next).names;
+        if (std::none_of(changed.begin(), changed.end(), isAnnotation)) return;
+    }
+    annotations[document] = next;
+    markStale(definitions.setAnnotations(document, std::move(next)));
+}
+
 std::size_t Units::check(Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report) {
     prepareProgramScope(frontend, types);
     std::size_t count = 0;
+    for (auto& [name, unit] : units) {
+        if (!unit.stale || !unit.holdsAnnotations || !unit.prelude.empty()) continue;
+        checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Unannotated);
+        refreshAnnotations(frontend, unit.source->name, unit);
+        if (definitions.holdAnnotations(unit.mentions)) {
+            unit.stale = true;
+            continue;
+        }
+        report(name, unit);
+        ++count;
+    }
     auto run = [&](const std::string& name, Unit& unit) {
-        checkUnit(frontend, name, unit, seconds);
+        checkUnit(frontend, types, name, unit, seconds, PropertyTypes::Written);
         report(name, unit);
         ++count;
     };

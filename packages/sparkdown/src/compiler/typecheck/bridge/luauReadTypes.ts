@@ -60,6 +60,7 @@ export interface ReadOptions {
 export interface LuauAstUnits {
   prelude: LuauAstUnit;
   flows: LuauAstUnit[];
+  emptyFlows: LuauAstUnit[];
   definitions: LuauAstUnit[];
   flowRanges: readonly { from: number; to: number }[];
 }

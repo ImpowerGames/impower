@@ -6,6 +6,7 @@ import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typech
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
+import { declareAnnotations } from "./annotationTypes";
 import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { declareAssignedStores, declareStores } from "./storeDeclarations";
@@ -22,7 +23,7 @@ export function modeFromName(name: string): Mode | undefined {
 }
 
 export interface LuauUnit {
-  kind: "file" | "prelude" | "flow" | "definition" | "definitionRead";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionRead" | "definitionValue";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -48,6 +49,9 @@ export interface DefinitionReads {
 }
 
 export const STORY_LINES = 1 << 24;
+export const HIDDEN_LINES = 1 << 26;
+
+export const isHiddenLine = (line: number): boolean => line >= HIDDEN_LINES / 2;
 
 export function documentPosition(unit: LuauUnit, position: Pick<Position, "line" | "column">): { line: number; character: number } {
   return { line: documentLine(unit, position.line), character: position.column };
@@ -80,6 +84,7 @@ function checkedUnit(read: LuauAstUnit): LuauUnit {
 export interface SparkdownUnits {
   prelude: LuauUnit;
   flows: LuauUnit[];
+  emptyFlows: LuauUnit[];
   definitions: LuauUnit[];
 }
 
@@ -94,9 +99,9 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], definitions: [], flowRanges: [] }
+      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], emptyFlows: [], definitions: [], flowRanges: [] }
       : readLuauUnits(tree, documentText, { unitLines: true }, cache);
-    for (const unit of [read.prelude, ...read.flows, ...read.definitions]) readSparkdownStatements(unit.root);
+    for (const unit of [read.prelude, ...read.flows, ...read.emptyFlows, ...read.definitions]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;
@@ -114,9 +119,12 @@ export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDoc
       const { root, names } = declareAssignedStores(unit.root, prelude.names);
       return names.size ? { ...unit, root, key: `${unit.key}\u0000${[...names].join(",")}` } : unit;
     };
+    const written = checkedUnit(read.prelude);
+    const { root, texts } = declareAnnotations(prelude.root, tree, documentText);
     units = {
-      prelude: { ...checkedUnit(read.prelude), root: prelude.root },
+      prelude: { ...written, root, key: [written.key, ...texts].join("\u0000") },
       flows: read.flows.map(withStores),
+      emptyFlows: read.emptyFlows.map(withStores),
       definitions: read.definitions.map(withStores),
     };
     storeUnits.set(read, units);

@@ -8,28 +8,36 @@ import type { UndeclaredProperty } from "../../typecheck/bridge/unitDiagnostics"
 import type { SparkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import type { ProjectReadView } from "../contracts";
-import { finishedProgramView } from "../programView";
+import { finishedProgramView, type LiveInputs } from "../programView";
 import { oneOf, ownerText } from "../statement/definitionProperties";
 import {
+  type AnnotationOf,
+  definitionTypeShape,
+  type ExpectedType,
+  expectedType,
   isRecursiveType,
   knownDefinitionProperties,
   knownProperty,
   suggestedProperty,
-  TYPE_SHAPES,
 } from "../tables/definitionProperties";
+import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declarationExpectations";
 
 export interface ProgramDefinitions extends DefinitionShapes {
   view: ProjectReadView;
+  expectedType(type: string, name: string, path: readonly string[]): ExpectedType | undefined;
+  assignedType(type: string, name: string, property: string, written: string): AssignedValueType | undefined;
 }
 
 const WRITE = "CannotExtendTable";
 
 export function programDefinitions(
   program: SparkProgram,
-  definitions: object | undefined,
+  inputs: LiveInputs,
   assignedGlobals: readonly string[],
+  annotationOf: AnnotationOf,
 ): ProgramDefinitions {
-  const view = finishedProgramView(program, { definitions });
+  const view = finishedProgramView(program, inputs);
+  const types = { read: view, annotationOf, found: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>
@@ -40,7 +48,9 @@ export function programDefinitions(
   return {
     view,
     isType,
-    shapeOf: (type) => (isRecursiveType(view, type) ? undefined : view.get(TYPE_SHAPES, type)),
+    shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
+    expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),
+    assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),
   };
 }
 

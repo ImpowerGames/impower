@@ -46,6 +46,7 @@ const LINTED_NODES = nodeNameSet([
 
 const lintNodeTypes = new WeakMap<NodeSet, Uint8Array>();
 const CHOOSE_CONTENT = "LuauSparkdownChooseBlock_content";
+const DISPLAYED = "LuauInterpolatedStringExpression";
 const OPERATION = /^Luau\w*Operation(_content)?$/;
 const BEGIN_OR_END = /_(begin|end)(_c\d+)*$/;
 
@@ -59,6 +60,8 @@ export interface OutsideReading {
 
 export interface DocumentLintFacts {
   outside: OutsideReading[];
+  displayed: AstExpr[];
+  defines: SyntaxNode[];
   defineValues: AstExpr[];
   narrativeIfs: Set<number>;
   choices: NameRange[];
@@ -79,7 +82,7 @@ const documentFactsCache = new WeakMap<Tree, DocumentLintFacts>();
 function lintSyntaxNodes(tree: Tree, text: string): SyntaxNode[] {
   const found: { name: string; from: number; to: number }[] = [];
   const flags = (name: string) =>
-    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" || name === CHOOSE_CONTENT ? 1 : 0) |
+    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" || name === CHOOSE_CONTENT || name === DISPLAYED ? 1 : 0) |
     (name.startsWith("Luau") && name.endsWith("Keyword") ? 2 : 0);
   const eligible = (bits: number, from: number, to: number) => {
     if (bits & 1) return true;
@@ -279,6 +282,24 @@ const FUNCTION_NODES = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinit
 function isInFunction(node: SyntaxNode): boolean {
   for (let at = node.parent; at; at = at.parent) if (FUNCTION_NODES.has(at.name)) return true;
   return false;
+}
+
+const isLuau = ({ name }: SyntaxNode): boolean => name.startsWith("Luau") && !name.startsWith("LuauSparkdownIfBlock") && !name.startsWith("LuauSparkdownChoose");
+
+function isInStory(node: SyntaxNode): boolean {
+  for (let at = node.parent; at; at = at.parent) if (isLuau(at)) return false;
+  return true;
+}
+
+function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): AstExpr[] {
+  return nodes.flatMap((node) => {
+    const content = node.name === DISPLAYED && isInStory(node) ? node.getChild(`${DISPLAYED}_content`) : null;
+    if (!content) return [];
+    const parts: SyntaxNode[] = [];
+    for (let child = content.firstChild; child; child = child.nextSibling) parts.push(child);
+    const { expr, errors } = readLuauExpression(parts, text, cache);
+    return errors.length === 0 && parts.length > 0 ? [expr] : [];
+  });
 }
 
 function definePropertyValues(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): AstExpr[] {
@@ -490,6 +511,8 @@ export function getDocumentLintFacts(
   const { mentionsUnplaced, mentionsUnplacedVariable } = createUnplacedMentionLookups(tree, text, names, roots, misreadStatements.length > 0);
   const facts: DocumentLintFacts = {
     outside,
+    displayed: displayedExpressions(nodes, text, cache),
+    defines: nodes.filter((node) => node.name === "LuauDefine"),
     defineValues: definePropertyValues(nodes, text, cache),
     narrativeIfs: narrativeIfStarts(nodes),
     choices: choiceRanges(nodes),

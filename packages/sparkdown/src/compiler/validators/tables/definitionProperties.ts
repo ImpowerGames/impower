@@ -4,11 +4,13 @@ import { LIST_ITEM } from "../../syntax/defineSyntax";
 import { mergeShapes, shapeOfValue } from "../../syntax/definitionShapes";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { luauKeyText } from "../../syntax/ruleNames";
+import { storyTextOf } from "../../../display/storyParts";
 import { isStyleProperty } from "../../syntax/styleProperties";
 import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTypes";
 import type { File } from "../../types/programTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson } from "../inputTables";
+import { EXPECTED_SELECTOR_TYPES, SCHEMA_SCALAR_TYPES } from "./declarationExpectations";
+import { BUILTIN_DEFINITIONS, CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson } from "../inputTables";
 
 export interface PropertyOwner {
   type: string;
@@ -205,26 +207,154 @@ export const PROPERTY_PATHS: DerivedTable<
 
 const UNWRITABLE = /[\n\0]/;
 
-const writeShape = (lines: string[], layers: readonly Layer[], type: string, path: readonly string[]): void => {
+const NEXT_TYPE = "\u0001";
+const ANY_TYPE = "x";
+const ALSO_HELD = "*";
+const SCALAR_TYPE = /^[nsbt]$/;
+
+export type AnnotationOf = (type: string, name: string, path: readonly string[], amended: boolean) => string | undefined;
+
+export interface PropertyTypes {
+  read: ProjectReadView;
+  annotationOf: AnnotationOf;
+  found: Map<string, string>;
+}
+
+const valuesAt = (value: unknown, path: readonly string[]): unknown[] =>
+  path
+    .reduce<unknown[]>(
+      (values, segment) => values.flatMap((held) => (Array.isArray(held) && isIndex(segment) ? held : [ownValue(held, segment)])),
+      [value],
+    )
+    .filter((held) => held !== undefined && held !== null);
+
+const SCALAR_CODES: Readonly<Record<string, string>> = { number: "n", string: "s", boolean: "b" };
+
+const TYPE_NAME = /^[A-Za-z_]\w*$/;
+
+const namedType = (name: string): string => (TYPE_NAME.test(name) ? `r${name}` : ANY_TYPE);
+
+const typeOfValue = (value: unknown): string => {
+  const scalar = storyTextOf(value) === undefined ? SCALAR_CODES[typeof value] : "t";
+  if (scalar) return scalar;
+  const named = ownValue(value, "$type");
+  if (typeof named === "string") return namedType(named);
+  const items = Array.isArray(value) ? [...new Set(value.map(typeOfValue))].sort() : [];
+  return items.length > 0 && items.every((item) => SCALAR_TYPE.test(item)) ? `l${items.join("")}` : ANY_TYPE;
+};
+
+const builtinValuesAt = (read: ProjectReadView, type: string, path: readonly string[]): unknown[] =>
+  Object.entries(read.get(BUILTIN_DEFINITIONS, type) ?? {}).flatMap(([name, value]) => (name.startsWith("$") ? [] : valuesAt(value, path)));
+
+const BUILTIN_PROPERTY_TYPES: DerivedTable<readonly [type: string, ...path: string[]], readonly string[]> = {
+  name: "builtinPropertyTypes",
+  compute: ([type, ...path], read) => [...new Set(builtinValuesAt(read, type, path).map(typeOfValue))],
+  equal: sameJson,
+};
+
+export const textForm = (text: string): string => text.trim().replace(/[-+]?(?:\d+\.?\d*|\.\d+)/g, "#");
+
+const BUILTIN_TEXT_FORMS: DerivedTable<readonly [type: string, ...path: string[]], readonly string[]> = {
+  name: "builtinTextForms",
+  compute: ([type, ...path], read) => [
+    ...new Set(builtinValuesAt(read, type, path).flatMap((value) => (typeof value === "string" ? [textForm(value)] : []))),
+  ],
+  equal: sameJson,
+};
+
+const propertyType = (types: PropertyTypes, type: string, name: string, property: KnownProperty, path: readonly string[], nested: boolean): string => {
+  const place = [type, property.owner.name ?? KIND_DEFAULTS, property.amended ? "amended" : "", nested ? "nested" : "", ...path].join(NEXT_TYPE);
+  let found = types.found.get(place);
+  if (found === undefined) types.found.set(place, (found = typeWritten(types, type, name, property, path, nested)));
+  return found;
+};
+
+const typeWritten = (
+  { read, annotationOf }: PropertyTypes,
+  type: string,
+  name: string,
+  { owner, amended = false }: KnownProperty,
+  path: readonly string[],
+  nested: boolean,
+): string => {
+  const declaredIn = owner.name ?? KIND_DEFAULTS;
+  const annotation = annotationOf(type, declaredIn, path, amended);
+  if (annotation !== undefined) return `a${annotation}`;
+  const written = (!amended && read.get(DEFINED_ENTRY, [type, declaredIn])) || read.entry(type, declaredIn);
+  let declared = valuesAt(written, path);
+  const optional = declared.length === 0 && owner.name === undefined;
+  if (optional) declared = optionalValues(read, type, name).map((value) => valuesAt(value, path)).find((values) => values.length > 0) ?? [];
+  if (declared.length === 0) return "";
+  const at = [type, name, path.join(".")] as const;
+  const others = [
+    ...(read.get(SCHEMA_SCALAR_TYPES, at) ?? []).flatMap((scalar) => SCALAR_CODES[scalar] ?? []),
+    ...read.get(EXPECTED_SELECTOR_TYPES, at).map(namedType),
+  ];
+  const builtin = read.get(BUILTIN_PROPERTY_TYPES, [type, ...path]);
+  if (nested) return [...others, ...builtin].some((other) => other !== ANY_TYPE) ? ANY_TYPE : "";
+  const types = [...new Set([...declared.map(typeOfValue), ...others])];
+  if (types.includes(ANY_TYPE) || builtin.includes(ANY_TYPE)) return "";
+  const held = builtin.filter((other) => !types.includes(other)).map((other) => `${ALSO_HELD}${other}`);
+  return [...types.sort(), ...held.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
+};
+
+const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {
   const { open, properties } = knownAt(layers, type, path);
   if (open) lines.push("O");
-  for (const { key } of properties) {
+  for (const property of properties) {
+    const { key } = property;
     const inner = stepInto(layers, key);
+    const at = [...path, key];
+    const nested = knownAt(inner, type, at).described;
     if (UNWRITABLE.test(key)) {
       lines.push("O");
-    } else if (knownAt(inner, type, [...path, key]).described) {
-      lines.push(`N${key}`);
-      writeShape(lines, inner, type, [...path, key]);
-    } else {
-      lines.push(`P${key}`);
+      continue;
     }
+    const written = propertyType(types, type, name, property, at, nested);
+    if (written) lines.push(`T${written}`);
+    lines.push(`${nested ? "N" : "P"}${key}`);
+    if (nested) writeShape(lines, types, inner, type, name, at);
   }
   const items = stepInto(layers.filter(({ shape }) => shape.items !== undefined), ITEM);
   if (knownAt(items, type, [...path, ITEM]).described) {
     lines.push(type === "animation" && path.length === 1 && path[0] === KEYFRAMES ? "K" : "I");
-    writeShape(lines, items, type, [...path, ITEM]);
+    writeShape(lines, types, items, type, name, [...path, ITEM]);
   }
   lines.push("E");
+};
+
+export interface ExpectedType {
+  declaredIn: string;
+  path: readonly string[];
+  inner: readonly string[];
+  written: string;
+  forms: readonly string[];
+  amended: boolean;
+}
+
+export const expectedType = (types: PropertyTypes, type: string, name: string, path: readonly string[]): ExpectedType | undefined => {
+  const { read } = types;
+  const at = itemPath(type, path);
+  let declaredIn = KIND_DEFAULTS;
+  let amended = false;
+  let written = "";
+  const forms = read.get(BUILTIN_TEXT_FORMS, [type, ...at]);
+  for (let depth = 0; depth < at.length; depth++) {
+    const known = knownDefinitionProperties(read, type, name, at.slice(0, depth), true);
+    const property = known.properties.find(({ key }) => key === at[depth]);
+    if (!property) {
+      if (known.listed && isIndex(at[depth]!)) continue;
+      return undefined;
+    }
+    declaredIn = property.owner.name ?? KIND_DEFAULTS;
+    amended = property.amended ?? false;
+    const place = at.slice(0, depth + 1);
+    const nested = knownDefinitionProperties(read, type, name, place, true).described;
+    written = propertyType(types, type, name, property, place, nested);
+    if (written.startsWith("a") || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, forms, path: place, inner: at.slice(depth + 1) };
+    if (written === ANY_TYPE || (!written && !nested)) return undefined;
+  }
+  return { declaredIn, amended, written, forms, path: at, inner: [] };
 };
 
 const OWN: DefinitionShape = { declares: "own" };
@@ -252,25 +382,22 @@ const readableLayers = (read: ProjectReadView, type: string, name: string): Laye
   return [...layers, { owner: { type, name }, own: false, shape: FILE_SHAPE, introduced: true }];
 };
 
-export const TYPE_SHAPES: DerivedTable<string, string | undefined> = {
-  name: "definitionTypeShapes",
-  compute: (type, read) => {
-    const lines = ["O"];
-    const made = chainOf(read, true, type, KIND_DEFAULTS);
-    if (knownAt(made, type, []).described) {
-      lines.push("D");
-      writeShape(lines, made, type, []);
-    }
-    for (const name of read.names(type)) {
-      if (name.startsWith("$") || UNWRITABLE.test(name)) continue;
-      const layers = readableLayers(read, type, name);
-      if (!knownAt(layers, type, []).described) continue;
-      lines.push(`N${name}`);
-      writeShape(lines, layers, type, []);
-    }
-    return lines.length > 1 ? `${[...lines, "E"].join("\n")}\n` : undefined;
-  },
-  equal: (a, b) => a === b,
+export const definitionTypeShape = (types: PropertyTypes, type: string): string | undefined => {
+  const { read } = types;
+  const lines = ["O"];
+  const made = chainOf(read, true, type, KIND_DEFAULTS);
+  if (knownAt(made, type, []).described) {
+    lines.push("D");
+    writeShape(lines, types, made, type, KIND_DEFAULTS, []);
+  }
+  for (const name of read.names(type)) {
+    if (name.startsWith("$") || UNWRITABLE.test(name)) continue;
+    const layers = readableLayers(read, type, name);
+    if (!knownAt(layers, type, []).described) continue;
+    lines.push(`N${name}`);
+    writeShape(lines, types, layers, type, name, []);
+  }
+  return lines.length > 1 ? `${[...lines, "E"].join("\n")}\n` : undefined;
 };
 
 export const RECURSIVE_TYPES: DerivedTable<string, boolean> = {

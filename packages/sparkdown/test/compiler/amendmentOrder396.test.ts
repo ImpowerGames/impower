@@ -5,6 +5,7 @@ import { ChunkStore } from "../../src/program/ChunkStore";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { Op } from "../../src/program/ProgramInstructions";
 import { errorsOf, MAIN_URI, programCompiler, programSession, rootChunks, warningsOf } from "../program/programHarness";
+import { withTypes } from "../typecheck/compiledTypes";
 import { REFUSED_VALUE } from "./valueRefusals";
 
 type Tables = Record<string, Record<string, any>>;
@@ -195,43 +196,48 @@ ${SCENE}`);
   expect(costAfter("store math = { pi = 4, floor = twelve }\n", "")).toBeCloseTo(15.14);
 });
 
-const reports = (block: string) => {
-  const { program } = programCompiler(
-    { [MAIN_URI]: `${WARES}\n${block}\n${SCENE}` },
-    { seedBuiltinsIntoStory: true },
-  ).compile();
-  return Object.values(program.diagnostics ?? {})
+const projectOf = (block: string) =>
+  programCompiler({ [MAIN_URI]: `${WARES}\n${block}\n${SCENE}` }, { seedBuiltinsIntoStory: true });
+
+const reportsIn = (program: SparkProgram) =>
+  Object.values(program.diagnostics ?? {})
     .flat()
-    .filter(({ severity }) => severity === 1)
+    .filter(({ severity, origin }) => severity === 1 || origin === "types")
     .map(({ message, range }) => ({ message: typeof message === "string" ? message : message.value, range }));
+
+const reports = (block: string) => reportsIn(projectOf(block).compile().program);
+
+const typedReports = async (block: string) => {
+  const { compiler, compile } = projectOf(block);
+  return reportsIn((await withTypes(compiler, compile().program)).program);
 };
 
 describe("a value a definition cannot hold", () => {
   test.each([
     ["price = ware.lamp.price", "Property cannot reference another property."],
     ["price = 1 + 2", REFUSED_VALUE],
-    ['price = "tall"', "Cannot assign 'string' to 'number' property"],
-    ["price = ware.stand", "Cannot assign 'object' to 'number' property"],
+    ['price = "tall"', "Expected this to be 'number', but got 'string'"],
+    ["price = ware.stand", "Expected this to be 'number', but got 'ware'"],
     [
       "price = ...",
       "A `define` is set when the story starts, outside any function, where `...` has no values: give the property its own value",
     ],
-  ])("%s is reported in a block as in a `define`, naming the block's own word", (line, message) => {
-    const defined = reports(`define ware.other {\n  ${line}\n}`);
+  ])("%s is reported in a block as in a `define`, naming the block's own word", async (line, message) => {
+    const defined = await typedReports(`define ware.other {\n  ${line}\n}`);
     expect(defined.map((report) => report.message)).toContain(message);
     for (const word of ["override", "replace"]) {
       const named = defined.map((report) => ({
         ...report,
         message: report.message.replace("A `define`", word === "override" ? "An `override`" : "A `replace`"),
       }));
-      expect(reports(`${word} ware.lamp {\n  ${line}\n}`), word).toEqual(named);
+      expect(await typedReports(`${word} ware.lamp {\n  ${line}\n}`), word).toEqual(named);
     }
   });
 
-  test("each block is checked by what it writes itself", () => {
+  test("each block is checked by what it writes itself", async () => {
     const blocks = (...values: string[]) =>
       values.map((value) => `override ware.lamp {\n  price = ${value}\n}`).join("\n");
-    const [wrong] = reports(blocks('"tall"'));
+    const [wrong] = await typedReports(blocks('"tall"'));
     const below = (lines: number) => ({
       message: wrong!.message,
       range: {
@@ -239,17 +245,17 @@ describe("a value a definition cannot hold", () => {
         end: { ...wrong!.range.end, line: wrong!.range.end.line + lines },
       },
     });
-    expect(reports(blocks("10", '"tall"'))).toEqual([below(3)]);
-    expect(reports(blocks('"tall"', "10"))).toEqual([wrong]);
-    expect(reports(blocks('"tall"', "10", '"tall"'))).toEqual([wrong, below(6)]);
+    expect(await typedReports(blocks("10", '"tall"'))).toEqual([below(3)]);
+    expect(await typedReports(blocks('"tall"', "10"))).toEqual([wrong]);
+    expect(await typedReports(blocks('"tall"', "10", '"tall"'))).toEqual([wrong, below(6)]);
   });
 
-  test("no definition is reported when a block changes the type of its kind's default", () => {
-    expect(reports('override ware {\n  price = "cheap"\n}')).toEqual([]);
+  test("only the block is reported when it changes the type of its kind's default", async () => {
+    expect((await typedReports('override ware {\n  price = "cheap"\n}')).map(({ message }) => message)).toEqual(["Expected this to be 'number', but got 'string'"]);
   });
 
-  test("a property written twice is reported", () => {
-    expect(reports("override ware.lamp {\n  price = 2\n  price = 3\n}").map(({ message }) => message)).toEqual([
+  test("a property written twice is reported", async () => {
+    expect((await typedReports("override ware.lamp {\n  price = 2\n  price = 3\n}")).map(({ message }) => message)).toEqual([
       "Duplicate identifier `price`. A property named `price` already exists on line 10",
     ]);
   });

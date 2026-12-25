@@ -1,13 +1,14 @@
 import { STDLIB_SIGNATURES } from "../../../program/stdlib/StdLibSignatures";
-import { rangeContains } from "../../diagnostics/compilerDiagnostics";
+import { rangeContains, rangesStartTogether } from "../../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
+import { definitionAnnotationsIn } from "../../lint/definitionAnnotationTypes";
 import { readDefinitionReads } from "../../lint/definitionReads";
+import { readDefinitionValues } from "../../lint/definitionValues";
 import { scriptLints } from "../../lint/scriptLints";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
-import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
 import type { AnalysisDocumentInput, AnalyzedDocument } from "../../typecheck/bridge/SparkdownAnalysis";
 import type { TypecheckDiagnostic } from "../../typecheck/bridge/unitDiagnostics";
 import {
@@ -25,6 +26,7 @@ import {
 import { LANGUAGE_NAME } from "../../types/documentTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
+import type { LiveInputs } from "../programView";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
 export interface TypeCheckHost {
@@ -34,6 +36,7 @@ export interface TypeCheckHost {
   globalFunctionsOf(uri: string): readonly string[];
   preludeUri: string;
   definitions: object | undefined;
+  inputs: Omit<LiveInputs, "definitions"> | undefined;
   profilerId: string | undefined;
 }
 
@@ -152,7 +155,8 @@ function documentInput(
   host: TypeCheckHost,
   scriptUri: string,
   projectMode: TypecheckModeName,
-  definitions: DefinitionShapes,
+  definitions: ProgramDefinitions,
+  errors: readonly Range[],
 ): AnalysisDocumentInput | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
@@ -164,6 +168,7 @@ function documentInput(
   const text = doc.read(0, doc.length);
   const mode = knownMode(setting?.value) ?? projectMode;
   const cache = host.documents.luauCacheFor(scriptUri);
+  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, cache);
   return {
     uri: scriptUri,
     version: doc.version,
@@ -171,9 +176,7 @@ function documentInput(
     tree,
     mode,
     cache,
-    ...(mode === "nocheck"
-      ? {}
-      : { definitionReads: readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, cache) }),
+    ...(reads && { definitionReads: { ...reads, units: [...reads.units, ...readDefinitionValues(tree, text, definitions, errors, cache)] } }),
   };
 }
 
@@ -186,11 +189,11 @@ function typeDiagnosticsOf(
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
     .filter(
-      ({ unknownGlobal, start }) =>
-        unknownGlobal === undefined ||
-        !unresolved.some(
-          ({ name, range }) =>
-            name === unknownGlobal && rangeContains(range, start),
+      ({ unknownGlobal, code, start, end }) =>
+        !unresolved.some(({ name, range }) =>
+          unknownGlobal === undefined
+            ? code === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end)
+            : name === unknownGlobal && rangeContains(range, start),
         ),
     )
     .flatMap(({ start, end, code, message, undeclared }): SparkDiagnostic[] => {
@@ -252,11 +255,29 @@ export function checkTypes(
   host.passWork.pass("typecheckGlobalNames", "keys").evaluated +=
     globalNames.length;
   host.passWork.pass("validateTypes", "top-level nodes");
-  const definitions = programDefinitions(program, host.definitions, assignedGlobals(host, userScripts));
+  const definitions = programDefinitions(
+    program,
+    {
+      definitions: host.definitions,
+      definedEntries: host.inputs?.definedEntries,
+      writtenValues: host.inputs?.writtenValues,
+      builtinContext: host.inputs?.builtinContext,
+    },
+    assignedGlobals(host, userScripts),
+    definitionAnnotationsIn(
+      userScripts.flatMap((scriptUri) => {
+        const doc = host.documents.get(scriptUri);
+        const tree = host.documents.tree(scriptUri);
+        return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length) }] : [];
+      }),
+    ),
+  );
+  const errorsIn = (scriptUri: string): Range[] =>
+    (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity }) => (severity === DiagnosticSeverity.Error ? [range] : []));
   const request: TypeCheckRequest = {
     program: uri,
     documents: userScripts.flatMap(
-      (scriptUri) => documentInput(host, scriptUri, projectMode, definitions) ?? [],
+      (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, errorsIn(scriptUri)) ?? [],
     ),
     globalNames,
     definitions,

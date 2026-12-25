@@ -19,6 +19,9 @@ struct Unit {
     std::string prelude;
     bool onlyDefinitions = false;
     std::set<std::string> mentions;
+    std::set<std::string> values;
+    bool holdsAnnotations = false;
+    std::vector<std::shared_ptr<const void>> held;
     std::optional<GlobalReads> reads;
     bool declaresTypeFunctions = false;
     Luau::ModulePtr module;
@@ -35,7 +38,7 @@ public:
 
     void setSource(const std::string& name, UnitAst ast);
     void setContext(const std::string& name, Luau::Mode mode, const std::string& prelude, bool onlyDefinitions);
-    void remove(const std::string& name) { units.erase(name); }
+    void remove(const std::string& name);
     void setProgramNames(std::set<std::string> names);
     void setDefinitionShape(const std::string& type, const std::string& shape);
     void forgetChecks();
@@ -47,12 +50,16 @@ public:
 private:
     std::map<std::string, Unit> units;
     std::set<std::string> programNames;
+    std::map<std::string, std::shared_ptr<UnitExports>> annotations;
     DefinitionTypes definitions;
     Luau::ScopePtr programScope;
     std::size_t nextSerial = 0;
 
     void prepareProgramScope(Luau::Frontend& frontend, const SparkdownTypes& types);
-    void checkUnit(Luau::Frontend& frontend, const std::string& name, Unit& unit, double seconds);
+    void checkUnit(Luau::Frontend& frontend, const SparkdownTypes& types, const std::string& name, Unit& unit, double seconds, PropertyTypes properties);
+    void refreshAnnotations(Luau::Frontend& frontend, const std::string& document, const Unit& unit);
+    void forgetAnnotations(const std::string& document);
+    void markStale(const std::set<std::string>& names);
     void refreshExports(Luau::Frontend& frontend, const std::string& name, Unit& prelude);
 };
 

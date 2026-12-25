@@ -66,7 +66,7 @@ import type { ForgottenLocals, StoryRead, StoryStatements } from "./contract";
 import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
 import type { Location, Position } from "../compiler/typecheck/luau/Location";
 
-export const UNIT_AST_FORMAT = 2;
+export const UNIT_AST_FORMAT = 3;
 
 export const UNIT_AST_TAGS = [
   "Absent",
@@ -252,6 +252,7 @@ class UnitAstEncoder {
     this.storyRead = statement;
     this.node(statement.expr);
     this.storyRead = undefined;
+    this.flag(statement.displayed);
   };
 
   private list<T>(values: readonly T[], write: (value: T) => void): void {

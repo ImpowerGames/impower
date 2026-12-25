@@ -94,15 +94,16 @@ const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 export function unitsToCheck({ uri, text, tree, cache, definitionReads }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
   const read = checkingUnits(uri, text, tree, cache);
   if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
+  const storyOf = (unit: LuauUnit) => definitionReads?.story.get(unit.root.body.at(-1)!);
   const withStory = (unit: LuauUnit): LuauUnit => {
-    const story = definitionReads?.story.get(unit.root.body.at(-1)!);
+    const story = storyOf(unit);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
-  return { units: [read.prelude, ...read.flows.map(withStory), ...read.definitions.map(withStory), ...(definitionReads?.units ?? [])], isFile: false };
+  return { units: [read.prelude, ...[...read.flows, ...read.emptyFlows.filter(storyOf)].map(withStory), ...read.definitions.map(withStory), ...(definitionReads?.units ?? [])], isFile: false };
 }
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
-  if (unit.kind === "definition") return documentMode === "nocheck" ? documentMode : "strict";
+  if (unit.kind === "definition" || unit.kind === "definitionValue") return documentMode === "nocheck" ? documentMode : "strict";
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
     case Mode.Strict:
       return "strict";
@@ -114,6 +115,8 @@ function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckMod
       return documentMode;
   }
 }
+
+const PRELUDED: ReadonlySet<LuauUnit["kind"]> = new Set(["flow", "definition", "definitionValue"]);
 
 function declaresTypeFunction(unit: LuauUnit, name: string): boolean {
   let found = false;
@@ -238,7 +241,7 @@ export class SparkdownAnalysis {
         version: changed ? (match?.version ?? 0) + 1 : match.version,
         key,
         mode: unitMode(unit, mode),
-        prelude: unit.kind === "flow" || unit.kind === "definition" ? prelude : undefined,
+        prelude: PRELUDED.has(unit.kind) ? prelude : undefined,
         unit,
       };
       const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }), onlyDefinitions: unit.kind === "definitionRead" };
@@ -293,6 +296,7 @@ export class SparkdownAnalysis {
     for (const { name, unit } of document.units) {
       const { diagnostics, undeclared } = this.found.get(name) ?? { diagnostics: [], undeclared: [] };
       for (const { range, kind, message, unknownGlobal } of diagnostics) {
+        if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
         published.add(unit, {
           begin: range.start,
           end: range.end,

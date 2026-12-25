@@ -2,7 +2,7 @@ import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { lintComments } from "../luau/Linter";
 import { type Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
-import { documentLine, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
+import { documentLine, documentPosition, isHiddenLine, type LuauUnit } from "./LuauDocumentChecker";
 
 export interface UndeclaredProperty {
   type: string;
@@ -46,7 +46,7 @@ export class DocumentDiagnostics {
   private readonly reported = new Set<string>();
 
   add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
-    if (!reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column)) return;
+    if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column)) return;
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),

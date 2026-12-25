@@ -26,8 +26,7 @@ function read(text: string, kind = "gadget"): { fields: Record<string, unknown>;
     .map(({ message, range, severity }) => {
       const written = typeof message === "string" ? message : message.value;
       return `${severity === 1 ? "error" : "warning"} ${range.start.line - FIRST_LINE}:${range.start.character}-${range.end.character} ${written}`;
-    })
-    .filter((report) => !/Cannot assign '(?:object|string)' to 'number'/.test(report));
+    });
   return { fields, reports };
 }
 

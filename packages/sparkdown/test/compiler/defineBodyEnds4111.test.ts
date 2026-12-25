@@ -101,7 +101,7 @@ describe("a stray `end` in a definition whose braces are complete (I-4081)", () 
     const value = "if true then 1 else 2";
     const top = read(define([`power = ${value} end`, "ring = 2"]));
     expect(top.fields.ring).toBe(2);
-    expect(top.reports.filter((report) => !report.includes("Initial value") && !report.includes("Cannot assign"))).toEqual([
+    expect(top.reports.filter((report) => !report.includes("Initial value"))).toEqual([
       `error 1:32-35 ${STRAY_END}`,
     ]);
     expect(read(nested([`color = ${value} end`, "size = 2"])).reports).toEqual([`error 2:34-37 ${STRAY_END}`]);
