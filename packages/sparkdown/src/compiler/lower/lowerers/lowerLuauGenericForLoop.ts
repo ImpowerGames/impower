@@ -102,12 +102,13 @@ export function lowerLuauGenericForLoop(
     iterExprs,
   );
 
-  ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
+  const outerScopeDepth = ctx.scopeDepth ?? 0;
   ctx.loopStack?.push({
     continueLabel: loopLabel,
     breakLabel,
-    scopeDepth: ctx.scopeDepth,
+    scopeDepth: outerScopeDepth + 1,
   });
+  ctx.scopeDepth = outerScopeDepth + 2;
   const body = openBody(
     ctx,
     node.from,
@@ -116,7 +117,7 @@ export function lowerLuauGenericForLoop(
   );
   const bodyStatements = lowerStatements(bodyContent, ctx, FOR_IN_BODY_SKIP, body);
   ctx.loopStack?.pop();
-  ctx.scopeDepth--;
+  ctx.scopeDepth = outerScopeDepth;
 
   const iterCall = new CallValueExpression(
     new VariableReference([new Identifier(iterName)]),
@@ -151,7 +152,7 @@ export function lowerLuauGenericForLoop(
     callAndUnpack,
     new Conditional(null as never, [breakBranch]),
     ctrlUpdate,
-    ...bodyStatements,
+    ...wrapInScope(bodyStatements),
     tailDivert,
   ];
   for (const c of loopGatherContents) loopGather.AddContent(c);
