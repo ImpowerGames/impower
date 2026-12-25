@@ -175,9 +175,12 @@ void Units::setContext(const std::string& name, Mode mode, const std::string& pr
     unit.stale = true;
 }
 
-void Units::setProgramNames(std::set<std::string> names) {
+void Units::setProgramNames(ProgramNames names) {
     std::set<std::string> changed;
-    std::set_symmetric_difference(names.begin(), names.end(), programNames.begin(), programNames.end(), std::inserter(changed, changed.end()));
+    for (auto kind : {&ProgramNames::values, &ProgramNames::onlyTypes}) {
+        const auto &next = names.*kind, &before = programNames.*kind;
+        std::set_symmetric_difference(next.begin(), next.end(), before.begin(), before.end(), std::inserter(changed, changed.end()));
+    }
     if (changed.empty()) return;
     programNames = std::move(names);
     programScope = nullptr;
@@ -211,11 +214,15 @@ void Units::prepareProgramScope(Frontend& frontend, const SparkdownTypes& types)
     auto symbol = [&](const char* name) { return Symbol(frontend.globals.globalNames.names->getOrAdd(name)); };
     TypeId any = frontend.builtinTypes->anyType;
     programScope->privateTypeBindings["StoryText"] = TypeFun{types.storyText};
-    for (const auto& name : programNames) {
+    auto declareType = [&](const std::string& name) {
+        if (!programScope->lookupType(name)) programScope->privateTypeBindings[name] = TypeFun{any};
+    };
+    for (const auto& name : programNames.values) {
         Symbol value = symbol(name.c_str());
         if (!globals->lookup(value)) programScope->bindings[value] = Binding{any, Location()};
-        if (!programScope->lookupType(name)) programScope->privateTypeBindings[name] = TypeFun{any};
+        declareType(name);
     }
+    for (const auto& name : programNames.onlyTypes) declareType(name);
     programScope->bindings[symbol(kAnyValueName)] = Binding{any, Location()};
     programScope->bindings[symbol(kStringValueName)] = Binding{types.makeString, Location()};
     programScope->bindings[symbol(kStoryTextValueName)] = Binding{types.makeStoryText, Location()};
