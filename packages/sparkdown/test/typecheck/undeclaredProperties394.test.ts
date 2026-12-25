@@ -244,9 +244,18 @@ describe("a property a definition has", { timeout: LIMIT }, () => {
   test("is not reported when it is a style property of a keyframe or a key an asset's file gives", async () => {
     const pop = lines("define animation.pop {", "  keyframes {", "    from {", "      opacity = 0", "    }", "  }", "}");
     expect(
-      await check(pop + inFunction("print(animation.pop.keyframes.from.background_color)", "print(image.portrait.src, image.portrait.ext)")),
+      await check(pop + inFunction("print(animation.pop.keyframes.from.background_color, animation.pop.keyframes.from.letter_spacing)", "print(image.portrait.src, image.portrait.ext)")),
     ).toEqual([]);
     expect(await found("print(image.portrait.zzqx)")).toEqual([missing("zzqx", "portrait")]);
+  });
+
+  test("is not reported in a screen, a layout or a component, whatever a `define` of the type says", async () => {
+    const trees = lines("screen hud {", "  box {", "  }", "}", "define screen {", "  width = 1", "}", "define layout {", "  width = 1", "}");
+    expect(await check(trees + inFunction("print(screen.hud.box, layout.main.stage)"))).toEqual([]);
+  });
+
+  test("is not reported when its name is one Sparkdown keeps for itself", async () => {
+    expect(await found('print(character.hero["$type"], character.hero["$name"], character.hero["$zzqx"])')).toEqual([]);
   });
 });
 
@@ -269,6 +278,13 @@ describe("a value whose definition is not known", { timeout: LIMIT }, () => {
     expect(await found("local character = { hero = {} }", "print(character.hero.mood)")).toEqual([]);
     expect(await check(`store character = 1\n${DEFINITIONS}${inFunction("print(character.hero.mood)")}`)).toEqual([]);
     expect(await check(DEFINITIONS + inFunction("function animation() end", "print(animation.glide.zzqx)"))).toEqual([]);
+  });
+
+  test("is not reported when a script assigns to the type's name", async () => {
+    const read = DEFINITIONS + inFunction("print(character.hero.mood)");
+    expect(await check(read, { [OTHER]: inFunction("character = {}").replace("probe", "assign") })).toEqual([]);
+    expect(await check(read, { [OTHER]: "store character = 1\n" })).toEqual([]);
+    expect(await check(DEFINITIONS + lines("scene start", "  & character = {}", "  Hello {character.hero.mood}.", "end"))).toEqual([]);
   });
 
   test("is reported by what the definition declares, whatever else is wrong with it", async () => {
