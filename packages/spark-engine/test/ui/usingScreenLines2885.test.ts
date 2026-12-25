@@ -698,7 +698,7 @@ end
     expect(h.nextBeat()!.end).toBeCloseTo(end);
   });
 
-  test("a late presence reply after motion is turned off does not release a styled departure before its `with` ends", async () => {
+  test("turning motion off removes a styled layout that is leaving with a `with` at once, and late replies remove nothing more", async () => {
     const h = createHarness(`${MAIN}${STYLED}layout panel {
   bag {
     text "Bag"
@@ -718,11 +718,11 @@ end
     await ui.closeLayout("panel", [{}, { with: "shake" }]);
     await flushMicrotasks(10);
     const destroyed = () => sent(h, "ui/destroy").filter((m: any) => m.params?.element === root);
+    expect(destroyed()).toEqual([]);
     ui.setMotion(false);
     await flushMicrotasks(30);
+    expect(destroyed()).toHaveLength(1);
     expect(h.releasePresence()).toBe(1);
-    await flushMicrotasks(30);
-    expect(destroyed()).toEqual([]);
     expect(h.releaseAnimations()).toBe(1);
     await flushMicrotasks(30);
     expect(destroyed()).toHaveLength(1);
@@ -1005,16 +1005,15 @@ layout settings in menu {
     return { h, ui, screen, answer, lineEnded: () => lineEnded };
   };
 
-  test("`open … to … using screenfade` pulses main's screen from its departing half, and its arriving half does not wait for the pulse", async () => {
+  test("`open … to … using screenfade` starts both halves with the pulse on main's screen, and the line holds until all three have ended", async () => {
     const { h, ui, screen, answer, lineEnded } = await composedSwap(false);
     expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([
       expect.objectContaining({ element: screen, duration: "2s", arm: "screen" }),
     ]);
-    expect(effects(h).map((a) => a.name)).toContain("waitout");
-    expect(effects(h).map((a) => a.name)).not.toContain("waitin");
+    expect(effects(h).map((a) => a.name).sort()).toEqual(["blackpulse", "waitin", "waitout"]);
     answer("waitout");
     await flushMicrotasks(40);
-    expect(effects(h).map((a) => a.name)).toContain("waitin");
+    expect(lineEnded()).toBe(false);
     answer("waitin");
     await flushMicrotasks(40);
     expect(lineEnded()).toBe(false);
@@ -1024,12 +1023,10 @@ layout settings in menu {
     ui.setMotion(false);
   });
 
-  test("`open … to … using screenfade` plays no part on a layer inside the departing layout, and its arriving half follows its departing half", async () => {
+  test("`open … to … using screenfade` plays no part on a layer inside the departing layout", async () => {
     const { h, ui, answer } = await composedSwap(true);
-    expect(effects(h).map((a) => a.name)).toEqual(["waitout"]);
-    answer("waitout");
-    await flushMicrotasks(40);
     expect(effects(h).map((a) => a.name)).toEqual(["waitout", "waitin"]);
+    answer("waitout");
     answer("waitin");
     await flushMicrotasks(40);
     ui.setMotion(false);

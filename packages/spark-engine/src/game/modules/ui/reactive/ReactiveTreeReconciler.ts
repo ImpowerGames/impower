@@ -692,7 +692,7 @@ export class ReactiveTreeReconciler {
       gone();
     });
     for (const el of roots) {
-      this._timeline.retireElement(el, undefined, undefined, [], swaps);
+      this._timeline.retireElement(el, swaps);
     }
     return roots;
   }

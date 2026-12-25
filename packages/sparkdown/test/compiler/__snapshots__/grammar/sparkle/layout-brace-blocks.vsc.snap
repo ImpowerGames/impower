@@ -40,14 +40,14 @@ text.source.sparkdown [0..2596]
  ├─ meta.component.luau [65..73]
  │   └─ meta.embedded.block.luau [65..73]
  │       ├─ punctuation.whitespace.sd [65..69]: "    "
- │       └─ entity.name.type.class.view.sd [69..73]: "slot"
+ │       └─ keyword.other.component.builtin.name.sd [69..73]: "slot"
  ├─ Newline [73..74]: "\n"
  ├─ meta.component.luau [74..89]
  │   └─ meta.embedded.block.luau [74..89]
  │       ├─ punctuation.whitespace.sd [74..78]: "    "
- │       ├─ entity.name.type.class.view.sd [78..82]: "slot"
- │       ├─ punctuation.definition.class.sd [82..83]: "."
- │       └─ entity.name.type.class.view.sd [83..89]: "footer"
+ │       ├─ keyword.other.component.builtin.name.sd [78..82]: "slot"
+ │       ├─ punctuation.whitespace.extra.sd [82..83]: " "
+ │       └─ variable.other.property.slot.sd [83..89]: "footer"
  ├─ Newline [89..90]: "\n"
  ├─ meta.component.luau [90..93]
  │   └─ meta.embedded.block.luau [90..93]
@@ -454,9 +454,9 @@ text.source.sparkdown [0..2596]
  ├─ meta.layout.luau [696..757]
  │   └─ meta.embedded.block.luau [696..757]
  │       ├─ punctuation.whitespace.sd [696..702]: "      "
- │       ├─ entity.name.type.class.view.sd [702..706]: "fill"
- │       ├─ punctuation.definition.class.sd [706..707]: "."
- │       ├─ entity.name.type.class.view.sd [707..713]: "footer"
+ │       ├─ keyword.other.component.builtin.name.sd [702..706]: "fill"
+ │       ├─ punctuation.whitespace.extra.sd [706..707]: " "
+ │       ├─ variable.other.property.slot.sd [707..713]: "footer"
  │       ├─ punctuation.whitespace.sd [713..714]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [714..715]: "{"
  │       ├─ punctuation.whitespace.sd [715..716]: " "

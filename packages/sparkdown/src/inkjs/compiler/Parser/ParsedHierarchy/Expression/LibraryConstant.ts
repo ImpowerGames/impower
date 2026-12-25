@@ -49,6 +49,10 @@ export class LibraryConstant {
     return this.path[0]!;
   }
 
+  get hidden(): boolean {
+    return this._hidden;
+  }
+
   ResolveWith(story: Story): void {
     this._hidden = this._mayReadLocal || story.HidesLibrary(this.library);
   }

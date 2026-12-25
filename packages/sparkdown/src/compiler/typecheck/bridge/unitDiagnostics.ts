@@ -3,6 +3,9 @@ import { lintComments } from "../luau/Linter";
 import { type Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
+import { trimmedRange, type LineIndex } from "./luauLexUtils";
+
+export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
 
 export interface UndeclaredProperty {
   type: string;
@@ -32,6 +35,22 @@ export function inDocumentLines(unit: LuauUnit, message: string): string {
   return withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
 }
 
+function failureMessage({ kind, header, reportedIn }: LuauUnit, failure: string): string {
+  const unchecked = (what: string, where = "") => `${what} could not be checked, because the type checker failed${where}: ${failure}`;
+  switch (kind) {
+    case "flow":
+      return unchecked(`The types in this ${header?.name === "Branch" ? "branch" : "scene"}`);
+    case "prelude":
+      return unchecked("The types in this file", " on its functions and its code outside scenes and branches");
+    case "file":
+      return unchecked("The types in this file");
+    case "definition":
+      return unchecked(`The types in ${reportedIn && reportedIn.length > 1 ? "these definitions" : "this definition"}`);
+    case "definitionRead":
+      return unchecked("The properties read here");
+  }
+}
+
 export function reportsAt({ reportedIn }: Pick<LuauUnit, "reportedIn">, { line, column }: Pick<Position, "line" | "column">): boolean {
   return !reportedIn || isWithin(reportedIn, line, column);
 }
@@ -39,6 +58,21 @@ export function reportsAt({ reportedIn }: Pick<LuauUnit, "reportedIn">, { line, 
 function isWithin(spans: readonly Location[], line: number, column: number): boolean {
   const at = new Position(line, column);
   return spans.some(({ begin, end }) => begin.le(at) && end.ge(at));
+}
+
+function failurePlace(unit: LuauUnit, index: LineIndex): { from: number; to: number } {
+  const own = unit.reportedIn?.[0];
+  if (!own && unit.header) return unit.header;
+  const line = documentLine(unit, own?.begin.line ?? 0);
+  const lineEnd = index.lineEnd(line);
+  if (!own) return { from: index.starts[line]!, to: lineEnd };
+  const ownEnd = index.starts[documentLine(unit, own.end.line)]! + own.end.column;
+  return { from: index.starts[line]! + own.begin.column, to: Math.min(lineEnd, ownEnd) };
+}
+
+export function withoutRepeatedFailures(failures: ReadonlyMap<LuauUnit, string>): ReadonlyMap<LuauUnit, string> {
+  const flows = new Set([...failures.keys()].flatMap(({ kind, header }) => (kind === "flow" && header ? [header.from] : [])));
+  return new Map([...failures].filter(([{ kind, header }]) => kind !== "definition" || !header || !flows.has(header.from)));
 }
 
 export class DocumentDiagnostics {
@@ -60,6 +94,15 @@ export class DocumentDiagnostics {
     if (this.reported.has(key)) return;
     this.reported.add(key);
     this.diagnostics.push(diagnostic);
+  }
+
+  addFailure(unit: LuauUnit, failure: string, text: string, index: LineIndex): void {
+    const { from, to } = failurePlace(unit, index);
+    const [start, end] = trimmedRange(text, from, to).map((offset) => {
+      const { line, column } = index.position(offset);
+      return { line, character: column };
+    }) as [TypecheckDiagnostic["start"], TypecheckDiagnostic["end"]];
+    this.diagnostics.push({ start, end, code: TYPECHECK_UNAVAILABLE_CODE, message: failureMessage(unit, failure) });
   }
 
   addCommentDirectives(unit: LuauUnit, hotcomments: readonly HotComment[]): void {

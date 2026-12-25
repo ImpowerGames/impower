@@ -97,7 +97,7 @@ const childrenOf = (el: HTMLElement): HTMLElement[] => Array.from(el.children as
 
 const anchors = (el: HTMLElement, style: CSSStyleDeclaration): boolean => style.position !== "static" || lasts(el, style, ANCHORS);
 
-const holdsPlaced = (el: HTMLElement): boolean =>
+export const holdsPlaced = (el: HTMLElement): boolean =>
   !anchors(el, styleOf(el)) &&
   (decorations(el).some(({ position }) => position === "absolute") ||
     childrenOf(el).some((child) => {
@@ -105,7 +105,7 @@ const holdsPlaced = (el: HTMLElement): boolean =>
       return display !== "none" && !child.hasAttribute(LEAVING_ATTRIBUTE) && (position === "absolute" || holdsPlaced(child));
     }));
 
-const paints = (style: CSSStyleDeclaration): boolean =>
+export const paints = (style: CSSStyleDeclaration): boolean =>
   !/^(?:transparent|rgba\(.*,\s*0\)|.*\/\s*0\s*\)|)$/.test(style.backgroundColor) ||
   !/^(?:none|)$/.test(style.backgroundImage) ||
   !/^(?:none|)$/.test(style.boxShadow) ||
