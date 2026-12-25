@@ -2,6 +2,7 @@
 #include "definition-types.h"
 #include "global-reads.h"
 #include "sparkdown-types.h"
+#include "unit-ast.h"
 #include "unit-exports.h"
 #include <functional>
 #include <optional>
@@ -13,6 +14,7 @@ bool namesUnfinishedType(const std::string& text);
 
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
+    DefinitionReading reading;
     Luau::Mode mode = Luau::Mode::Nonstrict;
     std::string prelude;
     bool onlyDefinitions = false;
@@ -31,7 +33,7 @@ class Units {
 public:
     using Report = std::function<void(const std::string&, const Unit&)>;
 
-    void setSource(const std::string& name, std::shared_ptr<Luau::SourceModule> source);
+    void setSource(const std::string& name, UnitAst ast);
     void setContext(const std::string& name, Luau::Mode mode, const std::string& prelude, bool onlyDefinitions);
     void remove(const std::string& name) { units.erase(name); }
     void setProgramNames(std::set<std::string> names);
