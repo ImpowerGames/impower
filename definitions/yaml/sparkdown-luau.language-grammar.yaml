@@ -5209,7 +5209,10 @@ repository:
       - { include: "#LuauUnreadableCharacter" }
     end: "(?={{BEAT}})|(?={{WS}}+{{LUAU_UNTIL_CONDITION_END_KEYWORDS}})|(?={{WS}}+{{LUAU_REASSIGNMENT_START}})|(?={{WS}}+{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*[(])|$|(?={{LUAU_GLUED_KEYWORD}})|(?={{WS}}*[;&])|(?={{WS}}*[)\\]}])"
 
-  # lookaround: as for `LuauSparkdownExplicitUntilCondition`.
+  # lookaround: as for `LuauSparkdownExplicitUntilCondition`. The begin also
+  # looks ahead for a closing bracket, so that `until ]` opens the condition and
+  # leaves the bracket to `LuauUnreadCloser`, which would otherwise be story text
+  # to `Action`.
   LuauSparkdownUntilCondition:
     variantOf: LuauSparkdownExplicitUntilCondition
     begin: (?<={{LUAU_NAME_START_BEHIND}}until)({{WS}}*)(?:{{LUAU_EXPRESSION_START}}|(?=[)\]}]))
