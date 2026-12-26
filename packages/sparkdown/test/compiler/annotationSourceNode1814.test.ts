@@ -1,6 +1,10 @@
-import { RangeSet } from "@codemirror/state";
+import { RangeSet, Text } from "@codemirror/state";
+import type { SyntaxNodeRef } from "@lezer/common";
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { type EmittedAnnotations, recordSources } from "../../src/compiler/documents/AnnotationSource";
+import { SparkdownAnnotation } from "../../src/compiler/documents/SparkdownAnnotation";
+import { SparkdownAnnotator } from "../../src/compiler/documents/SparkdownAnnotator";
 import type { SparkdownAnnotators } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
@@ -131,30 +135,74 @@ function diagnosticsOf(compiler: SparkdownCompiler): string[] {
   return (program.diagnostics?.[URI] ?? []).map(({ range, message }) => JSON.stringify([range, message])).sort();
 }
 
+function rangeSetWork(work: () => void): { updates: number; read: number } {
+  const { update } = RangeSet.prototype;
+  let updates = 0;
+  let read = 0;
+  let depth = 0;
+  RangeSet.prototype.update = function (spec) {
+    const { filter } = spec;
+    if (depth === 0) updates++;
+    depth++;
+    try {
+      if (!filter) return update.call(this, spec);
+      return update.call(this, {
+        ...spec,
+        filter: (...args) => {
+          read++;
+          return filter(...args);
+        },
+      });
+    } finally {
+      depth--;
+    }
+  };
+  try {
+    work();
+  } finally {
+    RangeSet.prototype.update = update;
+  }
+  return { updates, read };
+}
+
 function annotationsReadBy(scenes: number, find: string, insert: string): number {
   const padding = (name: string) =>
     Array.from({ length: scenes }, (_, i) => `scene ${name}_${i}\nmara:\n  Line ${i}.\nend\n`).join("\n");
   const text = `${padding("before")}\n${SCRIPT}\n${padding("after")}`;
   const registry = open(text);
-  const { update } = RangeSet.prototype;
-  let read = 0;
-  RangeSet.prototype.update = function (spec) {
-    const { filter } = spec;
-    if (!filter) return update.call(this, spec);
-    return update.call(this, {
-      ...spec,
-      filter: (...args) => {
-        read++;
-        return filter(...args);
-      },
-    });
-  };
-  try {
-    replace(registry, text, find, insert);
-  } finally {
-    RangeSet.prototype.update = update;
+  return rangeSetWork(() => replace(registry, text, find, insert)).read;
+}
+
+class ProbeAnnotator extends SparkdownAnnotator<SparkdownAnnotation<string>> {}
+
+type Emission = [type: string, at: number, node: { from: number; to: number }, onLeave?: boolean];
+
+function emissions(...found: Emission[]): EmittedAnnotations<SparkdownAnnotation<string>> {
+  const emitted: EmittedAnnotations<SparkdownAnnotation<string>> = { marks: [], sources: [] };
+  for (const [type, at, node, onLeave] of found) {
+    emitted.marks.push(SparkdownAnnotation.mark(type).range(at));
+    recordSources(emitted, emitted.marks.length - 1, node, onLeave);
   }
-  return read;
+  return emitted;
+}
+
+function typesOf(annotator: ProbeAnnotator): string[] {
+  const found: string[] = [];
+  for (const iter = annotator.current.iter(0); iter.value; iter.next()) found.push(iter.value.type);
+  return found;
+}
+
+function anchoredRule(word: string, from: number, to: number): Config {
+  const rule: LocalSyntaxRule = {
+    name: "siblingAnchorProbe",
+    nodes: ["LuauFunctionName"],
+    check(node) {
+      if (!node.text().startsWith(word)) return [];
+      const message = `calls ${node.text()}`;
+      return [{ kind: "diagnostic", from, to, code: "SIBLING_ANCHOR_PROBE", severity: DiagnosticSeverity.Warning, message }];
+    },
+  };
+  return { validations: { rules: [rule] } };
 }
 
 describe("an annotation placed away from the node that emitted it (I-1814)", () => {
@@ -171,24 +219,7 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
   });
 
   it("is replaced, not kept beside its replacement, when a rule reports a new message at an earlier sibling", () => {
-    const rule: LocalSyntaxRule = {
-      name: "siblingAnchorProbe",
-      nodes: ["LuauFunctionName"],
-      check(node) {
-        if (node.text() !== "last" && node.text() !== "lastly") return [];
-        return [
-          {
-            kind: "diagnostic",
-            from: 0,
-            to: 8,
-            code: "SIBLING_ANCHOR_PROBE",
-            severity: DiagnosticSeverity.Warning,
-            message: `calls ${node.text()}`,
-          },
-        ];
-      },
-    };
-    const config: Config = { validations: { rules: [rule] } };
+    const config = anchoredRule("last", 0, 8);
     const lines = Array.from({ length: 30 }, (_, i) => `  local pad_${i} = ${i}`);
     const script = ["function long()", ...lines, "  last()", "end", ""].join("\n");
     const incremental = open(script, ["validations"], config);
@@ -204,8 +235,8 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
   });
 
   it("stays the same object when emitted again unchanged beside an edit, and is a new one when the text under it changed", () => {
-    const rooms = Array.from({ length: 10 }, (_, i) => [`scene room_${i}`, "  The rain falls.", "end", ""]).flat();
-    const script = [...rooms, "scene start", "  [[show backdrop mia:sad]]", "  mara:", "    Hello there.", "end", ""].join("\n");
+    const props = Array.from({ length: 20 }, (_, i) => `  prop_${i} = "value_${i}"`);
+    const script = ["define style.card {", '  image = "mia:sad"', ...props, "}", ""].join("\n");
     const registry = open(script);
     const at = (key: "references" | "implicits", text: string, word: string) => {
       const from = text.indexOf(word);
@@ -219,7 +250,7 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     const reference = at("references", script, "mia:sad");
     const implicit = at("implicits", script, "mia:sad");
 
-    let text = replace(registry, script, "Hello there.", "Hello there!\n    Again.");
+    let text = replace(registry, script, "value_15", "value_x");
     at("references", text, "mia:sad").forEach((value, i) => expect(value).toBe(reference[i]));
     at("implicits", text, "mia:sad").forEach((value, i) => expect(value).toBe(implicit[i]));
 
@@ -237,6 +268,78 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     const short = annotationsReadBy(10, find, insert);
     expect(short).toBeGreaterThan(0);
     expect(annotationsReadBy(100, find, insert)).toBe(short);
+  });
+
+  it("costs as many passes over the annotations in a long block as in a short one", () => {
+    const passes = (length: number) => {
+      const props = Array.from({ length }, (_, i) => `  prop_${i} = "value_${i}"`);
+      const script = ["define style.big {", ...props, "}", ""].join("\n");
+      const registry = open(script);
+      return rangeSetWork(() => replace(registry, script, "value_5", "value_x")).updates;
+    };
+    expect(passes(80)).toBe(passes(20));
+  });
+
+  it.each([
+    ["alone in its set", ""],
+    ["beside another diagnostic", "function earlier()\n  local z = a.\n  print(z)\nend\n\n"],
+  ])("goes with the text it stands on when its node stays, %s", (_name, earlier) => {
+    const at = "function long()\n".length + 4;
+    const config = anchoredRule("trigger", at, at + 8);
+    const readAfterwards = (functions: number) => {
+      const pads = Array.from({ length: 30 }, (_, i) => `  local pad_${i} = ${i}`);
+      const others = Array.from({ length: functions }, (_, i) => `function t_${i}()\n  local v = a.\n  print(v)\nend\n`);
+      const script = `${earlier}${["function long()", ...pads, "  trigger()", "end", "", ...others].join("\n")}`;
+      const registry = open(script, ["validations"], config);
+      const probes = () => snapshot(registry, ["validations"]).filter((entry) => entry.includes("calls"));
+      expect(probes()).toHaveLength(1);
+      let text = replace(registry, script, "  local pad_0 = 0\n", "");
+      expect(probes()).toEqual([]);
+      const { read } = rangeSetWork(() => {
+        text = replace(registry, text, "trigger()", "trigger2()");
+      });
+      expect(snapshot(registry, ["validations"])).toEqual(snapshot(open(text, ["validations"], config), ["validations"]));
+      return read;
+    };
+    expect(readAfterwards(100)).toBe(readAfterwards(10));
+  });
+
+  it.each<[string, string[]]>([
+    ["new", []],
+    ["changed", ["operator before the edit"]],
+  ])("is placed between the marks of an empty node before its own node and of one inside it when it is %s", (_name, old) => {
+    const script = "function f(a)\n  local c = a..b\nend\n";
+    const tree = open(script).tree(URI)!;
+    let operator: { from: number; to: number } | undefined;
+    const empty: boolean[] = [];
+    tree.iterate({
+      enter: (node: SyntaxNodeRef) => {
+        if (node.name === "LuauConcatOperator") operator ??= { from: node.from, to: node.to };
+        const at = script.indexOf("..");
+        if (node.from === at && node.to === at && !node.node.firstChild) empty.push(!!operator);
+      },
+    });
+    expect(empty).toContain(false);
+    expect(empty.filter(Boolean)).toHaveLength(1);
+    const { from, to } = operator!;
+    const annotator = new ProbeAnnotator();
+    annotator.update(tree, Text.of(script.split("\n")));
+    annotator.replaceAll(
+      emissions(
+        ["before", from, { from, to: from }],
+        ...old.map((type): Emission => [type, from, { from, to }]),
+        ["inside", from, { from, to: from }],
+      ),
+    );
+    annotator.replaceEmittedWithin(to, to, emissions(["operator", from, { from, to }]));
+    expect(typesOf(annotator)).toEqual(["before", "operator", "inside"]);
+  });
+
+  it("is placed after the marks of the nodes inside its own node when it is emitted on leaving", () => {
+    const annotator = new ProbeAnnotator();
+    annotator.replaceAll(emissions(["indent", 10, { from: 9, to: 10 }], ["end", 10, { from: 0, to: 10 }, true]));
+    annotator.replaceEmittedWithin(0, 5, emissions(["new end", 10, { from: 0, to: 10 }, true]));
+    expect(typesOf(annotator)).toEqual(["indent", "new end"]);
   });
 
   it.each([1, 2, 50])(

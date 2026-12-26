@@ -275,7 +275,7 @@ export class SparkdownCombinedAnnotator {
             const found = emitted[key as keyof SparkdownAnnotators];
             const first = found.marks.length;
             annotator.leave(found.marks, nodeRef, iteratingFrom, iteratingTo);
-            if (found.marks.length > first) recordSources(found, first, nodeRef);
+            if (found.marks.length > first) recordSources(found, first, nodeRef, true);
           }
         }
       },
