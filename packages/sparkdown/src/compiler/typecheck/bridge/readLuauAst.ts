@@ -320,7 +320,7 @@ export function readLuauMethod(
   const tokenizer = new LuauTokenizer(documentText, index);
   const name = findDescendant(node, "LuauFunctionName");
   const parameters = findDescendant(node, "LuauFunctionParameters");
-  tokenizer.synthetic("keyword", "function", parameters?.from ?? name?.to ?? node.from, true);
+  if (node.name === "LuauMethodDefinition") tokenizer.synthetic("keyword", "function", parameters?.from ?? name?.to ?? node.from, true);
   const readWithoutName = (around: SyntaxNodeLike): void =>
     tokenizer.readChildren(around, (child) => {
       if (!name || child.to <= name.from || child.from >= name.to) return false;
@@ -328,6 +328,8 @@ export function readLuauMethod(
       return true;
     });
   readWithoutName(node);
+  const keyword = tokenizer.tokens.find(({ kind, text }) => kind === "keyword" && text === "function");
+  if (keyword) keyword.method = name ? documentText.slice(name.from, name.to) : "";
   return parseLoneTokens(tokenizer, documentText, index, options);
 }
 

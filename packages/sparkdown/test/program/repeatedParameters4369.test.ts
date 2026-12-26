@@ -45,8 +45,6 @@ const PLACES: [place: string, write: (n: number, written: string) => Written][] 
   ["a definition's method", (n, written) => ({ top: [`define d${n} {`, `  function f${written} end`, "}"], call: `d${n}:f` })],
 ];
 
-const NO_LINT = "a definition's method";
-
 const lintsOf = (lines: readonly string[]): string[] =>
   lines.flatMap((text, line) => {
     const list = /\(([ab][^()]*)\)/.exec(text);
@@ -57,7 +55,7 @@ const lintsOf = (lines: readonly string[]): string[] =>
   });
 
 describe("a function whose parameters repeat a name holds the last argument of the name, as in Luau (I-4369)", () => {
-  test.for(PLACES)("%s", ([place, write], context) => {
+  test.for(PLACES)("%s", ([, write], context) => {
     const written = FUNCTIONS.map(([, parameters, body], n) => write(n, `${parameters} ${body}`));
     const lines = [
       ...written.flatMap(({ top = [] }) => top),
@@ -69,7 +67,7 @@ describe("a function whose parameters repeat a name holds the last argument of t
     ];
     const { program } = compileScript(lines.join("\n"));
     expect(messagesIn(program, ERRORS)).toEqual([]);
-    expect(messagesIn(program, LINT)).toEqual(place === NO_LINT ? [] : lintsOf(lines));
+    expect(messagesIn(program, LINT)).toEqual(lintsOf(lines));
     const { beats, errors } = storyBeats(recordedScript(lines.join("\n"), context), "start");
     expect(errors).toEqual([]);
     expect(beats.map(({ text }) => text.trim())).toEqual(FUNCTIONS.map(([does, , , , gives]) => `It ${does} and gives ${gives}.`));

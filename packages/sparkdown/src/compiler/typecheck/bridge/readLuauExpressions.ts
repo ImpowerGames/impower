@@ -445,7 +445,7 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
     }
     const matchFunction = p.current();
     p.next();
-    return parseFunctionBody(p, false, matchFunction, "", undefined, attributes)[0];
+    return parseFunctionBody(p, matchFunction.method !== undefined, matchFunction, matchFunction.method ?? "", undefined, attributes)[0];
   }
   const token = p.current();
   if (p.is("nil")) {
@@ -458,7 +458,7 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
   }
   if (p.is("function")) {
     p.next();
-    return parseFunctionBody(p, false, token, "", undefined, [])[0];
+    return parseFunctionBody(p, token.method !== undefined, token, token.method ?? "", undefined, [])[0];
   }
   if (token.kind === "number") return parseNumber(p);
   if (token.kind === "string" || token.kind === "rawstring") return parseString(p);

@@ -275,7 +275,7 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
     if (above === null) continue;
     const context = above ? above.from : -1;
     const method = isDefineMemberContent(node.parent);
-    if (node.name === "LuauMethodDefinition") {
+    if (node.name === "LuauMethodDefinition" || (method && node.name === "LuauFunctionDefinition" && !isFunctionValue(node))) {
       if (isDefineMethodCall(node, lineOf)) continue;
       readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text, cache, IN_FUNCTIONS), statements: false, method }) });
     } else if (node.name === "LuauSparkleHandlerClosure") {
