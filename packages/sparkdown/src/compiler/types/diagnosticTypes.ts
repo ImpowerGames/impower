@@ -129,6 +129,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "define-kinds",
   "definition-headers",
   "definition-properties",
+  "definition-values",
   "picture-defines",
   "picture-references",
   "picture-vocabulary",

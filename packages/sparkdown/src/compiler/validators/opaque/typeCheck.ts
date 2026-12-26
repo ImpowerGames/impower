@@ -52,6 +52,7 @@ export interface TypeCheckHost {
 export interface UnresolvedRead {
   name: string;
   range: Range;
+  isDefinitionValue: boolean;
 }
 
 export interface CountedCall {
@@ -172,7 +173,7 @@ function unresolvedReads(
       typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code)
         ? unresolvedNameOf(d.data)
         : undefined;
-    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range });
+    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isDefinitionValue: d.origin === "definition-values" });
   }
   return unresolved;
 }
@@ -215,6 +216,12 @@ function documentInput(
   };
 }
 
+function isReportOf({ name, range, isDefinitionValue }: UnresolvedRead, { unknownGlobal, code, start, end }: TypecheckDiagnostic): boolean {
+  if (isDefinitionValue && rangeContains(range, start) && rangeContains(range, end)) return true;
+  if (unknownGlobal !== undefined) return name === unknownGlobal && rangeContains(range, start);
+  return code === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end);
+}
+
 function typeDiagnosticsOf(
   request: TypeCheckRequest,
   uri: string,
@@ -225,13 +232,9 @@ function typeDiagnosticsOf(
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
     .filter(
-      ({ unknownGlobal, displayed, code, start, end }) =>
-        !(displayed && unknownGlobal !== undefined && (request.throughGlobals === "any" || request.throughGlobals.has(unknownGlobal))) &&
-        !unresolved.some(({ name, range }) =>
-          unknownGlobal === undefined
-            ? code === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end)
-            : name === unknownGlobal && rangeContains(range, start),
-        ),
+      (diagnostic) =>
+        !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.throughGlobals === "any" || request.throughGlobals.has(diagnostic.unknownGlobal))) &&
+        !unresolved.some((read) => isReportOf(read, diagnostic)),
     )
     .flatMap(({ start, end, code, message, undeclared }): SparkDiagnostic[] => {
       const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";

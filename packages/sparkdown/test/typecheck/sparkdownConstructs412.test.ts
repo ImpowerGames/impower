@@ -176,9 +176,9 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     expect(await reports(stores + own("hp") + SCENE)).toEqual([]);
   });
 
-  test("a definition given as a value is one of its kind, whether anything defines it or not", async () => {
+  test("a definition given as a value is one of its kind, and one that nothing defines is reported by its name alone", async () => {
     const text = ITEM + lines("define item.axe {", "  sharpness = item.sword", "  name = item.missing", "}") + SCENE;
-    expect(await reports(text)).toEqual([wrong("item.sword", "number", "item"), wrong("item.missing", "string", "item")]);
+    expect(await reports(text)).toEqual(["item.missing: Cannot find item or path named `item.missing`", wrong("item.sword", "number", "item")]);
   });
 
   test("a type in a definition is held to its kind's type", async () => {
@@ -320,7 +320,7 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
         "}",
         "define character.bob {",
         '  name = "Bob"',
-        '  color = "red"',
+        '  aliases = { "B" }',
         "}",
       ) +
       inScene("& animation.wobble.timing.iterations = 3", "& local axe = new item.axe()", "& axe.sharpness = 3 + item.sword.sharpness", "{axe.name} is {axe.sharpness * 2} sharp.");
@@ -462,6 +462,9 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
     ["a type that its property and its value break", lines("override item.sword {", "  sharpness: string = 3", "}") + SCENE, ["3"]],
     ["a definition that nothing makes", lines("define item.a {", "  sharpness = item.none", "}") + SCENE, ["item.none"]],
     ["a definition that nothing makes, with a type", lines("define item.a {", "  sharpness: number = item.none", "}") + SCENE, ["item.none"]],
+    ["a misspelt definition, as a value", lines("define item.a {", "  sharpness = item.swrd", "}") + SCENE, ["item.swrd"]],
+    ["a misspelt definition, as a value in a list", lines("define item.a {", "  tags = { item.swrd }", "}") + SCENE, ["item.swrd"]],
+    ["a misspelt definition, as a value with a type", lines("override item.sword {", "  sharpness: number = item.swrd", "}") + SCENE, ["item.swrd"]],
     ["a value a synth cannot hold", lines("define synth.a {", '  volume = "x"', "}") + SCENE, ['"x"']],
     ["a nested value a synth cannot hold", lines("define synth.a {", '  bandpass = { q = "x" }', "}") + SCENE, ["define synth.a "]],
     ["a property nothing declares", lines("define item.a {", '  sharpnes = "x"', "}") + SCENE, ["sharpnes"]],
