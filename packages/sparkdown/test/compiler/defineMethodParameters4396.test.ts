@@ -22,6 +22,7 @@ describe("the parameters of a definition's method are linted as those of a table
     ["a list over several lines", inDefine("function go(", "  a,", "  a", ")", "  return a", "end"), [repeated(3, 4, "line 3")]],
     ["two methods", inDefine("function go(a, a) return a end", "function no(self) return self end"), [repeated(1, 17, "column 15"), implicit(2, 14)]],
     ["a method written without its keyword", inDefine("go(self, a, a) return a end"), [implicit(1, 5), repeated(1, 14, "column 12")]],
+    ["a method written with `local`", inDefine("local function go(self, a, a) return a end"), [implicit(1, 20), repeated(1, 29, "column 27")]],
     ["a function value in a field, once", inDefine("go = function(a, a) return a end"), [repeated(1, 19, "column 17")]],
     ["an override", `define thing {\n  x = 1\n}\noverride thing {\n  function go(self, a, a) return a end\n}${SCENE}`, [implicit(4, 14), repeated(4, 23, "column 21")]],
     ["a replace", `define character.bell {\n  name = "B"\n}\nreplace character.bell {\n  function go(self, a, a) return a end\n}${SCENE}`, [implicit(4, 14), repeated(4, 23, "column 21")]],

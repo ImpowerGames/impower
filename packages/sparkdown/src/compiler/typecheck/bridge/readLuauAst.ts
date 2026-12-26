@@ -16,6 +16,7 @@ import {
 import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
+import { LUAU_SCOPE_MODIFIERS } from "./LuauUnitNodes";
 import {
   AheadTokenizer,
   firstTokenFrom,
@@ -328,8 +329,10 @@ export function readLuauMethod(
       return true;
     });
   readWithoutName(node);
-  const keyword = tokenizer.tokens.find(({ kind, text }) => kind === "keyword" && text === "function");
-  if (keyword) keyword.method = name ? documentText.slice(name.from, name.to) : "";
+  const { tokens } = tokenizer;
+  const at = tokens.findIndex(({ kind, text }) => kind === "keyword" && text === "function");
+  if (at >= 0) tokens[at]!.method = name ? documentText.slice(name.from, name.to) : "";
+  if (at > 0 && LUAU_SCOPE_MODIFIERS.has(tokens[at - 1]!.text)) tokens.splice(at - 1, 1);
   return parseLoneTokens(tokenizer, documentText, index, options);
 }
 
