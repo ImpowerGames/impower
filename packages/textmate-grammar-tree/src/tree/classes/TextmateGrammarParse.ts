@@ -15,6 +15,7 @@ import { NodeID } from "../../core/enums/NodeID";
 import { Grammar } from "../../grammar/classes/Grammar";
 import { ResumableTokenizer } from "../../grammar/classes/ResumableTokenizer";
 import { cachedCompilerProp } from "../props/cachedCompilerProp";
+import { recordTextAfter } from "../utils/textAfter";
 import { TextmateParseRegion } from "./TextmateParseRegion";
 
 export class TextmateGrammarParse implements PartialParse {
@@ -209,6 +210,7 @@ export class TextmateGrammarParse implements PartialParse {
       props[(cachedCompilerProp as any).id] = this.compiler;
       (tree as any).props = props;
       (tree as any).__compilerEpoch = this.compiler.reuseEpoch;
+      recordTextAfter(tree, this.region.input, to, this.region.readTo);
 
       return tree;
     }
