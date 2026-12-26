@@ -1,0 +1,272 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import type { RecordingContext } from "../corpus/recordedTests";
+import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { Editor, expectParity, openRegistry } from "./incrementalParity";
+import { compareEnginesFull, formatDivergences } from "./scopeEquality";
+
+const URI = "inmemory:///main.sd";
+
+const WORDS = ["match", "plural", "queue", "cycle", "chain", "shuffle"] as const;
+const NAMES = ["alpha", ...WORDS] as const;
+
+const spell = (text: string, name: string) => text.replaceAll("WORD", name);
+const tree = (text: string) => stripAnsi(dumpTree(text));
+
+const files = (text: string) => ({
+  files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+});
+
+function errorsFrom(compiler: SparkdownCompiler): string[] {
+  const { program } = compiler.compile({ textDocument: { uri: URI } } as never);
+  return (program.diagnostics?.[URI] ?? [])
+    .filter((d) => d.severity === DiagnosticSeverity.Error)
+    .map((d) => {
+      const message = typeof d.message === "string" ? d.message : (d.message as { value: string }).value;
+      return `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${message}`;
+    })
+    .sort();
+}
+
+function errorsOf(text: string): string[] {
+  const compiler = new SparkdownCompiler();
+  compiler.configure(files(text) as never);
+  return errorsFrom(compiler);
+}
+
+function play(text: string, context: RecordingContext) {
+  const { story, errorMessages } = makeRuntimeStoryFromSource(text, context);
+  return { errors: errorMessages, output: story.ContinueMaximally() };
+}
+
+const HEAD = `store s = 0
+function WORD(a)
+  if a == "f" then return function(b) return b end end
+  if a == "t" then return { name = 3, get = function(self, b) return b end } end
+  if type(a) == "string" then return #a end
+  if type(a) == "table" then return a.n end
+  if type(a) == "function" then return a() end
+  return a
+end
+`;
+
+type Place = [name: string, write: (call: string) => string, value: number, shown?: string];
+
+const functions = (places: Place[], call: string) =>
+  `${HEAD}${places.map(([, write], i) => `function f${i}()\n  local s = 0\n${write(call)}\n  return s\nend\n`).join("")}scene start\n${places.map(([name], i) => `  ${name} gives {f${i}()}.`).join("\n")}\nend\n`;
+const scenes = (places: Place[], call: string) =>
+  `${HEAD}scene start\n${places.map(([name, write]) => `${write(call)}\n  ${name} gives {s}.\n  & s = 0`).join("\n")}\nend\n`;
+const shown = (places: Place[]) => places.map(([name, , value, text = ""]) => `${text}${name} gives ${value}.\n`).join("");
+
+const CALLS = ["WORD(3)", 'WORD"abc"', "WORD{ n = 3 }", "WORD (3)", "WORD[[abc]]"];
+
+const FUNCTION_HEADERS: Place[] = [
+  ["An if", (c) => `  if ${c} then\n    s = 1\n  end`, 1],
+  ["A one-line if", (c) => `  if ${c} then s = 1 else s = 2 end`, 1],
+  ["An elseif", (c) => `  if s == 1 then\n    s = 2\n  elseif ${c} then\n    s = 3\n  end`, 3],
+  ["A while", (c) => `  while s < ${c} do\n    s += 1\n  end`, 3],
+  ["A for in", (c) => `  for i, v in {${c}, ${c}} do\n    s += v\n  end`, 6],
+  ["A for in of an iterator", (c) => `  for i, v in next, { 4 }, ${c} and nil do\n    s += v\n  end`, 4],
+  ["A numeric for", (c) => `  for i = 1, ${c} do\n    s += i\n  end`, 6],
+  ["The step of a for", (c) => `  for i = 1, 7, ${c} do\n    s += i\n  end`, 12],
+  ["A one-line for", (c) => `  for i = 1, ${c} do s += i end`, 6],
+  ["A loop with a break and a continue", (c) => `  for i = 1, 3 + ${c} do\n    if i == 2 then continue end\n    if i == 5 then break end\n    s += i\n  end`, 8],
+  ["A while with a break", (c) => `  while ${c} do\n    s += 1\n    if s == 2 then break end\n  end`, 2],
+  ["A keyword on its own line", (c) => `  if ${c}\n  then\n    s = 1\n  end\n  while s < ${c}\n  do\n    s += 1\n  end`, 3],
+  ["A header over two lines", (c) => `  if s == 0 and\n    ${c} then\n    s = 1\n  end\n  for i = 1,\n    ${c} do\n    s += i\n  end`, 7],
+  ["A comment before the keyword", (c) => `  if ${c} --[[c]] then\n    s = 1\n  end\n  for i = 1, ${c} --[[c]] do\n    s += i\n  end`, 7],
+  ["A keyword that touches the call", (c) => `  if ${c}then s = 1 end\n  for i = 1, ${c}do s += i end`, 7],
+  ["An if expression", (c) => `  s = if ${c} then ${c} else 2`, 3],
+  ["An arm", (c) => `  match s | 0 => for i = 1, ${c} do s += i end end`, 6],
+  ["Keyed arm lines", (c) => `  match s\n    | 0 =>\n      while s < ${c} do\n        s += 1\n      end\n    | 1 => s = 9\n  end`, 3],
+];
+
+const SCENE_HEADERS: Place[] = [
+  ["An if", (c) => `  if ${c} then\n    Hi.\n  end`, 0, "Hi.\n"],
+  ["An elseif", (c) => `  if s == 1 then\n    Hi.\n  elseif ${c} then\n    Ho.\n  end`, 0, "Ho.\n"],
+  ["A while", (c) => `  while s < ${c} do\n    Hi.\n    & s += 1\n  end`, 3, "Hi.\nHi.\nHi.\n"],
+  ["A for in", (c) => `  for i, v in {${c}} do\n    Hi {v}.\n  end`, 0, "Hi 3.\n"],
+  ["A numeric for with a continue and a break", (c) => `  for i = 1, ${c} do\n    if i == 1 then\n      continue\n    end\n    Hi {i}.\n    break\n  end`, 0, "Hi 2.\n"],
+  ["A code line with an if", (c) => `  & if ${c} then s = 1 end`, 1],
+  ["A code line with a while", (c) => `  & while s < ${c} do s += 1 end`, 3],
+  ["A code line with a for", (c) => `  & for i = 1, ${c} do s += i end`, 6],
+  ["An arm with a code line", (c) => `  cycle\n  | & for i = 1, ${c} do s += i end\n  | Other.\n  end`, 6],
+  ["Arm lines", (c) => `  cycle\n  |\n    if ${c} then\n      Hi.\n    end\n    for i = 1, ${c} do\n      Ho {i}.\n    end\n  | Other.\n  end`, 0, "Hi.\nHo 1.\nHo 2.\nHo 3.\n"],
+  ["A keyed arm", (c) => `  match s\n  | 0 => & if ${c} then s = 4 end\n  end`, 4],
+  ["A block with a code line", (c) => `  if s == 0 then\n    & for i = 1, ${c} do s += i end\n  end`, 6],
+  ["A one-line block", (c) => `  if s == 0 then & if ${c} then s = 1 end end`, 1],
+];
+
+const FOLLOWED: Place[] = [
+  ["A while", (c) => `  local v = ${c} while s < v do s += 1 end`, 3],
+  ["A for", (c) => `  ${c} for i = 1, 3 do s += i end`, 6],
+  ["A repeat", (c) => `  s = ${c} repeat s += 1 until s > 4`, 5],
+  ["A do block", (c) => `  local v = ${c} do s = v end`, 3],
+  ["A local", (c) => `  ${c} local v = 4 s = v`, 4],
+  ["A return", (c) => `  do ${c} return 5 end`, 5],
+  ["A break", (c) => `  for i = 1, 3 do s += i ${c} break end`, 1],
+];
+
+const FOLLOWED_BY_IF: Place[] = [
+  ["An if", (c) => `  ${c} if s == 0 then s = 3 end`, 3],
+  ["An if after a declaration", (c) => `  local v = ${c} if v then s = v end`, 3],
+  ["An if with an else", (c) => `  ${c} if s == 1 then s = 2 else s = 4 end`, 4],
+];
+
+const FOLLOWED_IN_SCENES: Place[] = [
+  ["A while on a code line", (c) => `  & local v = ${c} while s < v do s += 1 end`, 3],
+  ["An if on a code line", (c) => `  & ${c} if s == 0 then s = 4 end`, 4],
+  ["A block in an arm", (c) => `  cycle\n  | & ${c} do s = 4 end\n  | Other.\n  end`, 4],
+];
+
+const CONTINUED: Place[] = [
+  'WORD("f")(2)',
+  'WORD"f"{ 2 }',
+  'WORD("t").name',
+  'WORD("t")["name"]',
+  'WORD("t"):get(2)',
+  "WORD(2) == 2",
+  "2 == WORD(2)",
+  "not WORD(false)",
+  "WORD(1) and WORD(2)",
+  "s == 9 or WORD(1)",
+  "(WORD(1))",
+  "WORD(WORD(1))",
+  "WORD(function() if true then return 1 end end)",
+  "WORD(if s == 9 then false else 2)",
+].map((condition, i) => [`Condition ${i}`, () => `  if ${condition} then s += 1 end\n  while ${condition} do\n    s += 1\n    if s > 2 then break end\n  end`, 3]);
+
+const LINE_STARTS: Place[] = [
+  ["A value before a block", () => "  local v =\n  WORD do\n    s = 4\n  end", 4],
+  ["A value before a call and a block", () => "  local v =\n  WORD type(1) do\n    s = 4\n  end", 4],
+  ["The last name of a condition", () => "  if s == 0 and\n  WORD then\n    s = 4\n  end", 4],
+  ["A name before an operator", () => "  if s == 0 and\n  WORD and s then\n    s = 4\n  end", 4],
+  ["The last call of a while", (c) => `  while s < 3 and\n  ${c} do\n    s += 1\n  end`, 3],
+  ["The last call of an if", (c) => `  if s == 0 and\n  ${c} then\n    s = 4\n  end`, 4],
+];
+
+const GROUPS: [name: string, source: (call: string) => string, output: string, calls: string[]][] = [
+  ["in a function's headers", (c) => functions(FUNCTION_HEADERS, c), shown(FUNCTION_HEADERS), CALLS],
+  ["in a scene's headers", (c) => scenes(SCENE_HEADERS, c), shown(SCENE_HEADERS), CALLS],
+  ["before a statement on its line", (c) => functions(FOLLOWED, c), shown(FOLLOWED), CALLS],
+  ["before an `if` statement on its line", (c) => functions(FOLLOWED_BY_IF, c), shown(FOLLOWED_BY_IF), CALLS.slice(0, 4)],
+  ["before a statement on a scene's code line", (c) => scenes(FOLLOWED_IN_SCENES, c), shown(FOLLOWED_IN_SCENES), CALLS.slice(0, 4)],
+  ["when its value goes on in a header", (c) => functions(CONTINUED, c), shown(CONTINUED), CALLS.slice(0, 1)],
+  ["at the start of a line inside a statement", (c) => functions(LINE_STARTS, c), shown(LINE_STARTS), CALLS],
+];
+
+describe.each(NAMES)("`%s` is called (I-4019)", (word) => {
+  test.for(GROUPS)("%s", ([, source, output, calls], context) => {
+    for (const call of calls) expect(errorsOf(spell(source(call), word)), call).toEqual([]);
+    expect(play(spell(source("WORD(3)"), word), context)).toEqual({ errors: [], output });
+  });
+
+  test("on a root function's own line", (context) => {
+    const text = `${HEAD}function f() for i = 1, WORD(3) do s += i end while s < WORD"abcdefgh" do s += 1 end if WORD{ n = 1 } then s += 1 end return s end\nscene start\n  Value {f()}.\nend\n`;
+    expect(play(spell(text, word), context)).toEqual({ errors: [], output: "Value 9.\n" });
+  });
+});
+
+const CONDITIONAL_ARMS = [
+  "WORD(s) | 0 => true | 1 => false end",
+  "WORD g(s) | 0 => true | 1 => false end",
+  'WORD "a" | "a" => true | "b" => false end',
+  "WORD { 1 } | 0 => false | other => true end",
+  "WORD (if s == 0 then 1 else 2) | 1 => true | 2 => false end",
+  "WORD g(function() if true then return 1 end end) | 0 => false | other => true end",
+];
+const SEQUENTIAL_ARMS = ["WORD | true | true end", "WORD | g(1) | g(1) end", "WORD | s == 0 | s == 0 end"];
+
+const ARMS = /(?:LuauAlternatorArms|LuauKeylessAlternatorArms|LuauSparkdownExplicitAlternatorArms|LuauSparkdownExplicitKeylessAlternatorArms) \[/g;
+
+describe("arms after the word still make an alternator (I-4019)", () => {
+  test.for(WORDS)("`%s` in a header", (word, context) => {
+    const forms = word === "match" ? CONDITIONAL_ARMS : word === "plural" ? CONDITIONAL_ARMS.filter((form) => !/"a"|{|function/.test(form)) : SEQUENTIAL_ARMS;
+    const text = spell(
+      `store s = 0\nfunction g(a) return a end\n${forms.map((form, i) => `function f${i}()\n  if ${form} then return ${i} end\n  return "none"\nend\nfunction h${i}()\n  while (${form}) do return ${i} end\n  return "none"\nend\n`).join("")}scene start\n${forms.map((form, i) => `  Value {f${i}()} {h${i}()}.\n  if ${form} then\n    Hi.\n  end`).join("\n")}\nend\n`,
+      word,
+    );
+    expect(tree(text).match(ARMS)).toHaveLength(3 * forms.length);
+    expect(play(text, context)).toEqual({ errors: [], output: forms.map((_, i) => `Value ${i} ${i}.\nHi.\n`).join("") });
+  });
+
+  test("an `if` right after the word or an operator is the value matched", (context) => {
+    const heads = ["if s == 0 then 1 else 2", "1 * if s == 0 then 1 else 2", "(if s == 0 then 1 else 2)", "WORD(1)"];
+    const text = spell(`store s = 0\nfunction WORD(a) return a end\n${heads.map((head, i) => `function f${i}()\n  match ${head}\n    | 1 => return 5\n    | 2 => return 6\n  end\nend\n`).join("")}scene start\n${heads.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`, "cycle");
+    expect(play(text, context)).toEqual({ errors: [], output: heads.map(() => "Value 5.\n").join("") });
+  });
+
+  test("arms keep the blocks they hold", (context) => {
+    const blocks = ["if s == 0 then n = 5 end", "do n = 5 end", "while n < 5 do n += 1 end", "for i = 1, 5 do n = i end"];
+    const text = `store s = 0\n${blocks.map((block, i) => `function f${i}()\n  local n = 0\n  match (s) | 0 => ${block} | 1 => n = 7 end\n  queue | ${block} | n = 7 end\n  return n\nend\n`).join("")}scene start\n${blocks.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    expect(play(text, context)).toEqual({ errors: [], output: blocks.map(() => "Value 5.\n").join("") });
+  });
+
+  test.each(["then", "do"].flatMap((stray) => ["s", "(s)", "g(s)"].map((head) => [stray, head] as const)))("a stray `%s` before the bar of `match %s` is the one error", (stray, head) => {
+    const text = `function g(a) return a end\nfunction f(s)\n  local v = match ${head} ${stray} | 0 => 3 | 1 => 4 end\n  return v\nend\nscene start\n  Value {f(0)}.\nend\n`;
+    expect(errorsOf(text)).toEqual([expect.stringContaining(`Expected the end of the expression, got '${stray}'`)]);
+  });
+
+  const lines = (head: string, stray: string) =>
+    `function g(a) return a end\nfunction f(s)\n  match ${head} ${stray}\n    | 0 => s = 3\n    | 1 => s = 4\n  end\n  return s\nend\nscene start\n  Value {f(0)}.\nend\n`;
+
+  test.each(["then", "do", "then -- c"].flatMap((stray) => ["s", "s.kind", "1", "true"].map((head) => [stray, head] as const)))("a stray `%s` that ends the line of `match %s` is the one error", (stray, head) => {
+    expect(errorsOf(lines(head, stray))).toEqual([expect.stringContaining(`Expected the end of the expression, got '${stray.split(" ")[0]}'`)]);
+  });
+
+  test.each(["(s)", "g(s)", '"a"', "{ s }"])("`match %s then` that begins a line may end a header, so it takes no arms from the next line", (head) => {
+    expect(tree(lines(head, "then"))).not.toMatch(ARMS);
+    expect(errorsOf(lines(head, "then"))).toContainEqual(expect.stringContaining("Expected identifier when parsing expression, got 'then'"));
+  });
+});
+
+const TYPED: [name: string, before: string, typed: string, after: string][] = [
+  ["a function's if", `${HEAD}function f()\n  if WORD`, "(3) then", "\n    s = 1\n  end\n  return s\nend\nscene start\n  Value {f()}.\nend\n"],
+  ["a function's while", `${HEAD}function f()\n  while WORD`, "(3) do", "\n    break\n  end\n  return s\nend\nscene start\n  Value {f()}.\nend\n"],
+  ["a function's for", `${HEAD}function f()\n  for i = 1, WORD`, "(3) do", "\n    s += i\n  end\n  return s\nend\nscene start\n  Value {f()}.\nend\n"],
+  ["a scene's if", `${HEAD}scene start\n  if WORD`, "(3) then", "\n    Hi.\n  end\nend\n"],
+  ["a scene's for", `${HEAD}scene start\n  for i = 1, WORD`, "(3) do", "\n    Hi.\n  end\nend\n"],
+  ["an `&` line", `${HEAD}scene start\n  & if WORD`, "(3) then", " s = 1 end\n  Hi.\nend\n"],
+];
+
+describe.each(["match", "queue"])("typing a call of `%s` in a header (I-4019)", (word) => {
+  test.each(TYPED)("in %s reads as a new parse does", (_, before, typed, after) => {
+    const [head, tail] = [spell(before, word), spell(after, word)];
+    const editor = new Editor(openRegistry(URI, head + tail), URI, head + tail);
+    [...typed].forEach((char, i) => {
+      editor.replace(head.length + i, head.length + i, char);
+      expectParity(editor.registry, URI, editor.text, `typed ${typed.slice(0, i + 1)}`);
+    });
+    expect(editor.text).toBe(head + typed + tail);
+    editor.replace(head.length + 3, head.length + typed.length, "");
+    expectParity(editor.registry, URI, editor.text, "keyword removed");
+  });
+
+  test.each(TYPED)("in %s reports what a new compile does", (_, before, typed, after) => {
+    const [head, tail] = [spell(before, word), spell(after, word)];
+    const compiler = new SparkdownCompiler();
+    compiler.configure(files(head + tail) as never);
+    errorsFrom(compiler);
+    const line = head.split("\n").length - 1;
+    const column = head.length - head.lastIndexOf("\n") - 1;
+    [...typed].forEach((char, i) => {
+      const at = { line, character: column + i };
+      compiler.updateDocument({
+        textDocument: { uri: URI, version: 2 + i },
+        contentChanges: [{ range: { start: at, end: at }, text: char }],
+      } as never);
+      const text = head + typed.slice(0, i + 1) + tail;
+      expect(errorsFrom(compiler), typed.slice(0, i + 1)).toEqual(errorsOf(text));
+    });
+    expect(errorsFrom(compiler)).toEqual([]);
+  });
+
+  test("both engines give the headers the same scopes", async () => {
+    const lines = ["  if WORD(1) then", "    s = 1", "  end", "  while not WORD{1} do s = 2 end", '  for i = 1, WORD"a" do s = 3 end', "  local v = WORD(1) if v then s = 4 end", "  while s < 1 and", "  WORD(1) do s = 5 end", "  match s then", "    | 1 => s = 6", "  end", "  for i = 1, 2 do WORD(i) break end"];
+    const text = spell(`${HEAD}function f()\n${lines.join("\n")}\nend\nscene start\n  if WORD(1) then\n    Hi.\n  end\n  for i = 1, WORD(1) do\n    Ho.\n  end\nend\n`, word);
+    const result = await compareEnginesFull(text);
+    expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);
+  });
+});
