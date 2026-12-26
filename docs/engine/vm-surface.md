@@ -1054,7 +1054,6 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `endsTunnelAtBase` | `RunOptions.tunnelAtBase`. |
 | `tunnelEndedAt` | `tunnelReturn` and `address` of an `ended` stop. |
 | `startsAwayFromStoryStart` | Program root: whether the flow is a branch, or a scene other than the program's beginning. |
-| `pausedJumpValue` | `value` of a `decision` stop. |
 | `loadProgramSnapshot` | `loadSnapshot`. |
 | `loadSaveValues` | `loadSaveValues`, then `saveValues`. |
 | `editedSave` | A `sibling` that calls `loadSave`, `applySaveValues` and `toSave`. |

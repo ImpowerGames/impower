@@ -589,7 +589,7 @@ A program and an update share one layout. Every number is written little-endian,
 | Bytes | Field | Holds |
 | --- | --- | --- |
 | 0 to 7 | signature | the ASCII bytes `SPARKPGM` |
-| 8 to 11 | `u32` version | 5 |
+| 8 to 11 | `u32` version | 6 |
 | 12 to 15 | `u32` generation | the generation of the root's table |
 | 16 to 19 | `u32` id | the root's id |
 | 20 to 23 | `i32` since | the id of the root the compile built this one from, or -1 for a first root |

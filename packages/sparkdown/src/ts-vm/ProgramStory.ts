@@ -412,18 +412,6 @@ export class ProgramStory {
   pauseBeforeEvaluatingConditions = false;
   pausedBeforeCondition: ProgramAddress | null = null;
   pausedConditionValue: boolean | null = null;
-  get pausedJumpValue(): boolean | null {
-    const position = this._state.position;
-    if (this.pausedBeforeCondition === null || !position) {
-      return null;
-    }
-    const chunk = this.fetch(position);
-    const w0 = chunk?.[HEADER_WORDS + position.offset];
-    if (w0 === undefined || opOf(w0) === Op.Choice) {
-      return null;
-    }
-    return this.pausedConditionValue;
-  }
 
   stepCount = 0;
   stepLimit: number | null = null;
