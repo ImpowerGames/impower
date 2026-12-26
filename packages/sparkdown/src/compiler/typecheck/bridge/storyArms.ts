@@ -19,10 +19,7 @@ function storyArmsOf(alternator: SyntaxNode): StoryArm[] {
 }
 
 export function holdsArmStatements(alternator: SyntaxNode): boolean {
-  for (let child = armsContentOf(alternator)?.firstChild ?? null; child; child = child.nextSibling) {
-    if (LUAU_STATEMENTS.has(child.name) || (STORY_ALTERNATORS.has(child.name) && holdsArmStatements(child))) return true;
-  }
-  return false;
+  return storyArmsOf(alternator).some(({ nodes }) => nodes.some((node) => LUAU_STATEMENTS.has(node.name) || (STORY_ALTERNATORS.has(node.name) && holdsArmStatements(node))));
 }
 
 export function readArmsAsBranches(tokenizer: LuauTokenizer): (alternator: SyntaxNodeLike) => void {

@@ -117,6 +117,25 @@ describe("an arm reads as a branch of an `if` does", { timeout: LIMIT }, () => {
   });
 });
 
+describe("an alternator that is not written in full", { timeout: LIMIT }, () => {
+  const strict = async (...body: string[]) => {
+    const script = lines("---", "typecheck: strict", "---") + DEFINITIONS + lines("scene start", "  & local x = character.hero", ...indented(body), "end");
+    const { program } = await compileTyped(compilerOf({ [MAIN]: script }), MAIN);
+    return (program.diagnostics?.[MAIN] ?? []).flatMap(({ origin, code, range }) => (origin === "types" ? [`${script.split("\n")[range.start.line]!.trim()}: ${String(code)}`] : [])).sort();
+  };
+  const unchanged = ["& print(x.sharpness): UnknownProperty", "{x.sharpness}: UnknownProperty"];
+  const cases: [name: string, block: string[]][] = [
+    ["no arm yet", ["queue", `  ${assign}`, "end"]],
+    ["no arm yet, in an `if`", ["if true then", "  queue", `    ${assign}`, "  end", "end"]],
+    ["no arm yet, in another's arm", ["queue", "  |", "    queue", `      ${assign}`, "    end", "  |", "    Other.", "end"]],
+    ["a statement before its first arm", ["queue", `  ${assign}`, "  |", "    & print(1)", "end"]],
+    ["empty arms", ["queue", "  |", "  |", "end"]],
+  ];
+  test.each(cases)("with %s keeps the warnings after it", async (_, block) => {
+    expect(await strict(...block, ...reads("sharpness"))).toEqual(unchanged);
+  });
+});
+
 describe("the other type warnings", { timeout: LIMIT }, () => {
   const types = async (...text: string[]) => {
     const script = lines("---", "typecheck: strict", "---", ...text);
