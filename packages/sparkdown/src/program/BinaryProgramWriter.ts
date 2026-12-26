@@ -21,6 +21,7 @@ import type { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/Flo
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Object";
+import { Sequence } from "../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Wrap } from "../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
@@ -1509,6 +1510,9 @@ const raisesChoice = (obj: ParsedObject): boolean =>
     (obj.content ?? []).some(raisesChoice));
 
 const opensChoices = (obj: ParsedObject): boolean => {
+  if (obj instanceof Conditional || obj instanceof Sequence) {
+    return raisesChoice(obj);
+  }
   const body = loopOf.get(obj)?.body ?? bodyOfBlock.get(obj);
   return (
     !!body && inlinedBodies.has(body) && heldObjectsOf(body).some(raisesChoice)

@@ -149,6 +149,7 @@ function readUnit(
   for (const span of tokenizer.returnTriviaSpans) parser.recordSourceDependency(span.from, span.to);
   parser.recordDepth = recordDepth;
   parser.storyFunctions = kind === "flow" ? 2 : kind === "file" ? 0 : 1;
+  if (options.isArm) parser.currentFunction().isArm = true;
   parser.eofOnNextLine = options.eofOnNextLine === true;
   if (options.arms && kind !== "definition" && kind !== "definitionFunction") {
     parser.armTokenizer = () => new LuauTokenizer(tokenizer.text, index);
@@ -839,9 +840,10 @@ export function readLuauBlock(
 
 export function readLuauStoryStatements(
   nodes: readonly SyntaxNode[],
-  root: SyntaxNode,
+  root: StoryTree,
   documentText: string,
   cache?: LuauDocumentCache,
+  options: ReadOptions = {},
 ): LuauAstUnit {
   const tokenizer = new LuauTokenizer(documentText, lineIndexFor(documentText, cache));
   nodes.forEach((node, i) => {
@@ -849,7 +851,7 @@ export function readLuauStoryStatements(
     tokenizer.read(node);
   });
   insertStoryBreaks(tokenizer, root);
-  return readUnit("block", tokenizer, nodes.map(ref), 1, tokenizer.tokens[0]?.location.begin ?? new Position(0, 0));
+  return readUnit("block", tokenizer, nodes.map(ref), 1, tokenizer.tokens[0]?.location.begin ?? new Position(0, 0), options);
 }
 
 export function readLuauStatementCandidate(

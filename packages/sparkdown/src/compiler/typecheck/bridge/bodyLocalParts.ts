@@ -1,10 +1,11 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { keepsItsOptions } from "../../syntax/alternators";
 import { statementsFrom, statementStartingAt } from "../../syntax/cstTraversal";
 import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
 import { findAll, findDescendant, type LineIndex } from "./luauLexUtils";
-import { isAlternator, readStatementScopes, readStoryArmScopes, type KnownRun, type ScopeEntry, type SettledRun } from "./statementScopes";
+import { isAlternator, readStatementScopes, readStoryArmScopes, type ArmFindings, type KnownRun, type PartWithOptions, type ScopeEntry, type SettledRun } from "./statementScopes";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 export interface ParameterName {
@@ -13,7 +14,7 @@ export interface ParameterName {
   to: number;
 }
 
-interface PartSpan {
+interface PartSpan extends PartWithOptions {
   node: string;
   length: number;
 }
@@ -117,12 +118,15 @@ class PartReader {
     const within = new Map(placed.map(({ at, part }) => [at, part]));
     const partOf = (child: SyntaxNodeLike) => this.part(child, within);
     if (STORY_ALTERNATORS.has(node.name)) {
-      const labels: number[] = [];
-      const entries = readStoryArmScopes(node, node.from, this.text, partOf, labels);
-      return { ...span, kind: "statement", entries, settled: [], labels };
+      const found: ArmFindings = { labels: [], hasOption: false };
+      const entries = readStoryArmScopes(node, node.from, this.text, partOf, found);
+      if (found.hasOption) span.holdsOptions = true;
+      return { ...span, kind: "statement", entries, settled: [], labels: found.labels };
     }
     const known = opening ? this.knownRuns(opening.settled, node.from, within) : [];
-    return { ...span, kind: "statement", ...readStatementScopes(node, this.text, this.index, partOf, known) };
+    const { entries, settled, labels, hasOption } = readStatementScopes(node, this.text, this.index, partOf, known);
+    if (hasOption && !keepsItsOptions(node)) span.holdsOptions = true;
+    return { ...span, kind: "statement", entries, settled, labels };
   }
 
   protected kept(node: SyntaxNodeLike, before: PartsAt): Part | undefined {
@@ -179,7 +183,7 @@ class PartReader {
 export function placeParts(entries: readonly ScopeEntry<Part>[], origin: number, parts: PlacedPart[]): void {
   for (const entry of entries) {
     if (entry.kind === "statement") parts.push({ at: origin + entry.at, part: entry.part });
-    else if (entry.kind === "choose") for (const body of [...entry.bodies, entry.gather]) placeParts(body, origin, parts);
+    else if (entry.kind === "choose") for (const body of [entry.preamble, ...entry.bodies.map(({ entries }) => entries), entry.gather]) placeParts(body, origin, parts);
     else if (entry.kind !== "local") placeParts(entry.entries, origin, parts);
   }
 }
