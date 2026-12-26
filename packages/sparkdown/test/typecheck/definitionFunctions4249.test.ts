@@ -217,12 +217,51 @@ describe("the typed properties of a definition written in a definition's functio
     ["greet = function()", inHero("greet = function(top: string)", ...indented(...inner), "end")],
     ["a function with a type", inHero("greet: any = function(top: string)", ...indented(...inner), "end")],
     ["a definition in between", inHero("greet(top: string)", ...indented("define middle {", ...indented("other()", ...indented(...inner), "end"), "}"), "end")],
+    [
+      "a definition in between, in a function with a type",
+      inHero("greet: any = function(top: string)", ...indented("define middle {", ...indented("other()", ...indented(...inner), "end"), "}"), "end"),
+    ],
+    [
+      "a definition in between, in a function under an open type",
+      inHero("...: any", "greet = function(top: string)", ...indented("define middle {", ...indented("other()", ...indented(...inner), "end"), "}"), "end"),
+    ],
     ["a definition in a function", `function outer()\n${inHero("greet(top: string)", ...indented(...inner), "end")}end\n`],
   ];
   test.each(MODES.flatMap((mode) => cases.map(([name, text]) => [mode, name, text] as const)))("%s, %s", async (mode, _name, text) => {
     const expected = fromInner(await warningsIn(mode, outside), outside);
     expect(expected).toHaveLength(mode === "nocheck" ? 0 : 2);
     expect(fromInner(await warningsIn(mode, text), text)).toEqual(expected);
+  });
+});
+
+describe("a function between two typed properties follows the script's mode, also when it holds a definition with types", () => {
+  const middle = [
+    "define middle {",
+    '  a: number = "a"',
+    "  other()",
+    '    local own: number = "own"',
+    "    define inner {",
+    '      hp: number = "hp"',
+    "    }",
+    "  end",
+    '  b: number = "b"',
+    "}",
+  ];
+  const surroundings: [string, string][] = [
+    ["a definition's function", inHero("greet()", ...middle.map((line) => `  ${line}`), "end")],
+    ["a function", `function outer()\n${middle.join("\n")}\nend\n`],
+    ["a scene's function", `scene two\n  & local f = function()\n${middle.map((line) => `    ${line}\n`).join("")}  end\nend\n`],
+  ];
+  test.each(surroundings)("in %s", async (_name, text) => {
+    const wrong = (value: string) => {
+      const line = linesAbove(text, `"${value}"`);
+      const start = text.split("\n")[line]!.indexOf(`"${value}"`);
+      return mismatch(`${line + 3}:${start}-${line + 3}:${start + value.length + 2}`, "number", "string");
+    };
+    const typed = ["a", "hp", "b"].map(wrong);
+    expect((await warningsIn("nonstrict", text)).sort()).toEqual([...typed].sort());
+    expect((await warningsIn("strict", text)).sort()).toEqual([...typed, wrong("own")].sort());
+    expect(await warningsIn("nocheck", text)).toEqual([]);
   });
 });
 

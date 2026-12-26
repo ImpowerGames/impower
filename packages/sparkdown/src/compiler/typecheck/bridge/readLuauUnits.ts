@@ -339,6 +339,18 @@ function reportFunctionsAlone(unit: LuauAstUnit, written: readonly LuauTokenizer
   return { ...unit, kind: "definitionFunction", errors: [], reportedIn: written.map(({ tokens }) => spanOf(tokens)) };
 }
 
+function spansOfTypes({ tokenizer, functionsBetween = [] }: DefinitionTokensRead): Location[] {
+  const starts = functionsBetween.map(({ tokens }) => tokens[0]!.location.begin);
+  const parts = new Map<number, Token[]>();
+  for (const token of tokenizer.tokens) {
+    const part = starts.filter((start) => start.le(token.location.begin)).length;
+    const tokens = parts.get(part);
+    if (tokens) tokens.push(token);
+    else parts.set(part, [token]);
+  }
+  return [...parts.values()].map(spanOf);
+}
+
 function reportDefinitionsAlone(unit: LuauAstUnit, written: readonly DefinitionTokensRead[]): LuauAstUnit {
   const unreadTypes = written.flatMap(({ brokenTypes }) => brokenTypes.map(brokenTypeSpan));
   const opened = written.flatMap(({ tokenizer }) => tokenizer.tokens.filter(({ text, from, to }) => text === "do" && from === to));
@@ -348,7 +360,7 @@ function reportDefinitionsAlone(unit: LuauAstUnit, written: readonly DefinitionT
     kind: "definition",
     errors: withOneErrorPerType(unit.errors.filter((error) => !isAtOpened(error)), unreadTypes),
     unreadTypes,
-    reportedIn: written.map(({ tokenizer }) => spanOf(tokenizer.tokens)),
+    reportedIn: written.flatMap(spansOfTypes),
   };
 }
 

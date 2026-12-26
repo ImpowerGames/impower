@@ -47,6 +47,7 @@ export interface DefinitionTokensRead {
   tokenizer: LuauTokenizer;
   isSelfContained: boolean;
   brokenTypes: readonly BrokenType[];
+  functionsBetween?: readonly LuauTokenizer[];
 }
 
 interface CheckedSpan {
@@ -86,20 +87,26 @@ class DefinitionTokens {
   ) {
     this.out = new LuauTokenizer(text, index);
     this.out.source = 0;
-    this.out.readDefinition = (inner) => {
-      const { types, functions } = readDefinition(inner, text, index, cache);
-      if (types) {
-        this.brokenTypes.push(...types.brokenTypes);
-        this.isSelfContained &&= types.isSelfContained;
-      }
-      return [...(types?.tokenizer.tokens ?? []), ...functions.flatMap(({ tokens }) => tokens)];
-    };
+    this.out.readDefinition = (inner) => this.definition(inner);
   }
 
   read(): DefinitionTokensRead | undefined {
     this.level(defineMemberContent(this.define));
     if (this.out.tokens.length === 0) return undefined;
     return { tokenizer: this.out, isSelfContained: this.isSelfContained, brokenTypes: this.brokenTypes };
+  }
+
+  private definition(inner: SyntaxNodeLike): Token[] {
+    const { types, functions } = splitDefinition(inner, this.text, this.index, this.cache);
+    if (types) {
+      this.brokenTypes.push(...types.brokenTypes);
+      this.isSelfContained &&= types.isSelfContained;
+    }
+    const readInner = (define: SyntaxNodeLike) => this.definition(define);
+    return [
+      ...(types?.tokenizer.tokens ?? []),
+      ...functions.flatMap((found) => functionTokens(found, this.text, this.index, readInner).tokens),
+    ];
   }
 
   private level(level: SyntaxNodeLike | null): void {
@@ -303,11 +310,20 @@ export interface TypesInFunction {
   written: DefinitionTokensRead[];
 }
 
-export function readDefinition(define: SyntaxNodeLike, text: string, index: LineIndex, cache?: LuauDocumentCache): DefinitionRead {
+function splitDefinition(
+  define: SyntaxNodeLike,
+  text: string,
+  index: LineIndex,
+  cache?: LuauDocumentCache,
+): { types?: DefinitionTokensRead; functions: DefinitionFunction[] } {
   const typed = holdsCheckedTypes(define, text) ? new DefinitionTokens(define, text, index, cache) : undefined;
   const types = typed?.read();
   const isChecked = ({ from, to }: SyntaxNodeLike) => typed?.checked.some((span) => span.from <= from && to <= span.to);
-  const functions = functionsIn(define, text, index).filter(({ node }) => !isChecked(node));
+  return { ...(types && { types }), functions: functionsIn(define, text, index).filter(({ node }) => !isChecked(node)) };
+}
+
+export function readDefinition(define: SyntaxNodeLike, text: string, index: LineIndex, cache?: LuauDocumentCache): DefinitionRead {
+  const { types, functions } = splitDefinition(define, text, index, cache);
   const typesInFunctions: TypesInFunction[] = [];
   const tokenizers = functions.map((found) => {
     let holdsDefinition = false;
@@ -329,7 +345,7 @@ export const writeTypesTo =
   (written: DefinitionTokensRead[], text: string, index: LineIndex, cache?: LuauDocumentCache) =>
   (define: SyntaxNodeLike): Token[] => {
     const { types, typesInFunctions } = readDefinition(define, text, index, cache);
-    if (types) written.push(types);
+    if (types) written.push({ ...types, functionsBetween: typesInFunctions.map(({ tokenizer }) => tokenizer) });
     for (const inner of typesInFunctions) written.push(...inner.written);
     return [...(types?.tokenizer.tokens ?? []), ...typesInFunctions.flatMap(({ tokenizer }) => tokenizer.tokens)];
   };
