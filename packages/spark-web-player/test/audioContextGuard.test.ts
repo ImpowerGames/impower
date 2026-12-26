@@ -1,93 +1,100 @@
-import { describe, expect, test, vi } from "vitest";
-import { Clock } from "../../spark-engine/src/game/core/classes/Clock";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Application } from "../src/app/Application";
+import { createFrameClock } from "../src/app/frameClock";
+import { captureProperty, restoreProperty } from "./ui/domGlobalsRegistry";
 
 const setAudioContext = Application.prototype.setAudioContext;
 
-function fakeApp(clock: Clock) {
+const page = document as unknown as Record<string, unknown>;
+
+let pending: (() => void)[];
+let timeline: ReturnType<typeof captureProperty>;
+
+beforeEach(() => {
+  pending = [];
+  timeline = captureProperty(page, "timeline");
+  Object.defineProperty(page, "timeline", {
+    configurable: true,
+    writable: true,
+    value: { currentTime: 1000 },
+  });
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) =>
+    pending.push(() => callback(0)),
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  restoreProperty(page, "timeline", timeline);
+});
+
+function fakeApp() {
   return {
-    _audioContext: undefined as any,
-    _clock: clock,
-    _manager: { audio: { onAudioContextRunning: () => {} } },
+    _audioContext: undefined as AudioContext | undefined,
+    _clock: createFrameClock(),
+    _manager: { audio: { onAudioContextRunning: vi.fn() } },
     watchAudioContext: () => {},
   };
 }
 
-function fakeAudioContext(currentTime: number) {
-  return { state: "running" as const, currentTime } as unknown as AudioContext;
+function fakeAudioContext(state: AudioContextState = "running") {
+  return { state, currentTime: 5 } as unknown as AudioContext;
+}
+
+function frame(startedAt: number, reachedAt = startedAt) {
+  (document.timeline as unknown as { currentTime: number }).currentTime = startedAt;
+  vi.spyOn(performance, "now").mockReturnValue(reachedAt);
+  pending.splice(0).forEach((run) => run());
 }
 
 describe("Application.setAudioContext identity guard (#394)", () => {
-  test("calling with the same context twice does not re-sync the clock", () => {
-    const source = { currentTime: 0 };
-    const clock = new Clock(source, () => 0);
-    const syncSpy = vi.spyOn(clock, "syncToClock");
+  test("adopts the same running context once, and a different one again", () => {
+    const app = fakeApp();
+    const adopted = app._manager.audio.onAudioContextRunning;
+    const first = fakeAudioContext();
 
-    const ctx = fakeAudioContext(5);
-    const app = fakeApp(clock);
+    setAudioContext.call(app as never, first);
+    setAudioContext.call(app as never, first);
+    expect(app._audioContext).toBe(first);
+    expect(adopted).toHaveBeenCalledTimes(1);
 
-    setAudioContext.call(app, ctx);
-    expect(syncSpy).toHaveBeenCalledTimes(1);
-    expect(app._audioContext).toBe(ctx);
-
-    setAudioContext.call(app, ctx);
-    expect(syncSpy).toHaveBeenCalledTimes(1);
-  });
-
-  test("calling with a different context does re-sync", () => {
-    const source = { currentTime: 0 };
-    const clock = new Clock(source, () => 0);
-    const syncSpy = vi.spyOn(clock, "syncToClock");
-
-    const ctx1 = fakeAudioContext(5);
-    const ctx2 = fakeAudioContext(8);
-    const app = fakeApp(clock);
-
-    setAudioContext.call(app, ctx1);
-    expect(syncSpy).toHaveBeenCalledTimes(1);
-
-    setAudioContext.call(app, ctx2);
-    expect(syncSpy).toHaveBeenCalledTimes(2);
-  });
-
-  test("the clock's next delta stays positive after a same-context call", () => {
-    const source = { currentTime: 0 };
-    let tickCount = 0;
-    let nextFrame: (() => void) | undefined;
-    const clock = new Clock(source, (frame) => {
-      nextFrame = frame;
-      return 0;
-    });
-    clock.add(() => { tickCount += 1; });
-    clock.start();
-
-    const ctx = fakeAudioContext(8);
-    const app = fakeApp(clock);
-
-    source.currentTime = 2;
-    setAudioContext.call(app, ctx);
-
-    (ctx as { currentTime: number }).currentTime = 8.5;
-    setAudioContext.call(app, ctx);
-
-    tickCount = 0;
-    nextFrame?.();
-    expect(tickCount).toBeGreaterThan(0);
+    const second = fakeAudioContext();
+    setAudioContext.call(app as never, second);
+    expect(app._audioContext).toBe(second);
+    expect(adopted).toHaveBeenCalledTimes(2);
   });
 
   test("a non-running context is ignored entirely", () => {
-    const source = { currentTime: 0 };
-    const clock = new Clock(source, () => 0);
-    const syncSpy = vi.spyOn(clock, "syncToClock");
-
-    const ctx = {
-      state: "suspended" as const,
-      currentTime: 5,
-    } as unknown as AudioContext;
-    const app = fakeApp(clock);
-
-    setAudioContext.call(app, ctx);
-    expect(syncSpy).not.toHaveBeenCalled();
+    const app = fakeApp();
+    setAudioContext.call(app as never, fakeAudioContext("suspended"));
     expect(app._audioContext).toBeUndefined();
+  });
+});
+
+describe("the player's clock (I-4415)", () => {
+  test.each([
+    ["without sound", false],
+    ["once the page's audio runs", true],
+  ])("advances by the time between frames however late the page reaches them, %s", (_, sound) => {
+    const app = fakeApp();
+    const clock = app._clock;
+    const deltas: number[] = [];
+    clock.add(({ deltaMS }) => deltas.push(Math.round(deltaMS)));
+    clock.start();
+    if (sound) {
+      setAudioContext.call(app as never, fakeAudioContext());
+    }
+
+    frame(1020, 1032);
+    frame(1040, 1041);
+    frame(1060, 1075);
+    expect(deltas).toEqual([20, 20, 20]);
+
+    clock.speed = 0;
+    frame(1080);
+    clock.speed = 1;
+    frame(1100);
+    expect(deltas).toEqual([20, 20, 20, 0, 20]);
+    expect(clock.elapsedTime).toBeCloseTo(0.08, 9);
   });
 });

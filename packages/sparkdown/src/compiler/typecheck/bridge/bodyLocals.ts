@@ -1,9 +1,9 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import { type BodyDeclarations, LocalBindings } from "../../syntax/localBinding";
 import { LOOPS, REPEAT_LOOPS } from "../../syntax/storyBlocks";
+import { changedSpan } from "../../syntax/treeEdits";
 import { placeParts, readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import type { ChooseEntry, ScopeEntry } from "./statementScopes";
@@ -21,7 +21,7 @@ interface Range {
   to: number;
 }
 
-type Place = "flow" | "block" | "arm";
+type Place = "flow" | "block";
 
 interface Declaration {
   name: string;
@@ -34,7 +34,6 @@ interface Declaration {
   hidden: readonly Range[];
   certainTo: number;
   boundTo: number;
-  callsTo: number;
 }
 
 interface Reach {
@@ -44,7 +43,6 @@ interface Reach {
   hidden: readonly Range[];
   certainTo: number;
   boundTo: number;
-  callsTo: number;
   pending: readonly Range[];
 }
 
@@ -57,7 +55,6 @@ const FLOW_REACH: Reach = {
   hidden: [],
   certainTo: EVERYWHERE,
   boundTo: EVERYWHERE,
-  callsTo: EVERYWHERE,
   pending: [],
 };
 
@@ -121,16 +118,16 @@ export function carryBodyLocals(
   cache?: LuauDocumentCache,
 ): void {
   const table = before && tables.get(before);
-  const reparsed = after.prop(cachedCompilerProp);
-  if (!table || reparsed?.reparsedFrom == null) return;
+  const span = changedSpan(after);
+  if (!table || !span) return;
   const text = documentText();
   const parts = rereadParts(
     after,
     text,
     lineIndexFor(text, cache),
     {
-      from: Math.min(reparsed.reparsedFrom, edit.fromA),
-      to: Math.max(reparsed.reparsedTo ?? EVERYWHERE, edit.toB),
+      from: Math.min(span.from, edit.fromA),
+      to: Math.max(span.to ?? EVERYWHERE, edit.toB),
       shift: edit.toB - edit.toA,
     },
     { tree: before, parts: table.parts },
@@ -168,7 +165,6 @@ export class BodyLocals {
     const around = this.flowsAround(at);
     let paths: BindingPaths = "none";
     for (const declared of list) {
-      if (at - this.startOf(declared.slot) >= declared.declaration.callsTo) continue;
       if (!this.visibleAt(declared, at, around)) continue;
       if (this.boundOnEveryPath(declared, at, around)) return "every";
       paths = "some";
@@ -182,7 +178,7 @@ export class BodyLocals {
     const around = this.flowsAround(at);
     for (let i = list.length - 1; i >= 0; i--) {
       const declared = list[i]!;
-      if (declared.declaration.place !== "arm" && this.visibleAt(declared, at, around)) return this.positionOf(declared);
+      if (this.visibleAt(declared, at, around)) return this.positionOf(declared);
     }
     return null;
   }
@@ -364,7 +360,7 @@ function declarationsOf(part: Part): readonly Declaration[] {
 function declare(
   local: { name: string; at: number; visibleFrom: number },
   origin: number,
-  { place, to, throughCondition, hidden, certainTo, boundTo, callsTo }: Reach,
+  { place, to, throughCondition, hidden, certainTo, boundTo }: Reach,
   found: Declaration[],
   parameter = false,
 ): void {
@@ -379,7 +375,6 @@ function declare(
     hidden,
     certainTo,
     boundTo,
-    callsTo,
   });
 }
 
@@ -408,11 +403,6 @@ function collect(
         const to = (entry.awaitsCondition ? conditionTo : undefined) ?? origin + entry.to;
         const throughCondition = entry.awaitsCondition && beforeNextSlot;
         collect(entry.entries, origin, { ...FLOW_REACH, place: "block", to, throughCondition }, found, false);
-        return;
-      }
-      case "arms": {
-        const callsTo = reach.place === "flow" ? origin + entry.to : reach.callsTo;
-        collect(entry.entries, origin, { ...reach, place: "arm", certainTo: -1, boundTo: -1, callsTo }, found, false);
         return;
       }
       case "choose":

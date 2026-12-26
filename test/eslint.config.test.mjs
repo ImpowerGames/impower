@@ -1185,6 +1185,7 @@ const UI_RECORD_FILES = [
   "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
   "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
   "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts",
 ];
 
 test("UI foundation collaborators cannot import UIModule, sibling Modules, Game or the story VM's own modules", async () => {
@@ -1263,7 +1264,7 @@ test("only VmBindingRuntime.ts imports the story VM's surface at run time under 
   }
 });
 
-test("UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts cannot import Connection, message classes, Element or ElementTree", async () => {
+test("UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts cannot import Connection, message classes, Element or ElementTree", async () => {
   for (const file of UI_RECORD_FILES) {
     for (const spec of [
       "../../../core/classes/Connection",
@@ -1284,11 +1285,13 @@ test("UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts cannot import Connec
   }
 });
 
-test("UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts take only types from the channels", async () => {
+test("UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts take only types from the channels", async () => {
   for (const file of UI_RECORD_FILES) {
     for (const spec of [
       "./PageChannel",
       "./TargetPatchChannels.ts",
+      "./HeldRooms",
+      "./StreamEntryViews.ts",
       "@impower/spark-engine/src/game/modules/ui/channels/ImageChannel",
     ]) {
       for (const code of RUN_TIME_FORMS(spec)) {
@@ -1336,6 +1339,10 @@ const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts",
   "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
   "packages/spark-engine/src/game/modules/ui/channels/CastChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamEntryViews.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/HeldRooms.ts",
 ];
 
 test("the files moved out of UIModule.ts cannot import UIModule or the story VM's own modules", async () => {

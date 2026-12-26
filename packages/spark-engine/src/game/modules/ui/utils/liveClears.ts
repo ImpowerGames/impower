@@ -1,3 +1,4 @@
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import {
   clearMarkOf,
   marksClear,
@@ -132,7 +133,7 @@ export class LiveClears {
 
   protected _written = new WeakSet<Element>();
 
-  protected _mounted = new WeakMap<Element, { node: ElementNode; place: PlaceLink | undefined }>();
+  protected _mounted = new WeakMap<Element, { node: ElementNode; place: PlaceLink | undefined; base: string }>();
 
   constructor(protected _reads: LiveClearReads) {
     this._refused = new RefusedProps(() => this._reads.game());
@@ -171,10 +172,10 @@ export class LiveClears {
     return this.places.looped ? { outer, within } : outer;
   }
 
-  mount(el: Element, node: ElementNode, place: PlaceLink | undefined): void {
+  mount(el: Element, node: ElementNode, place: PlaceLink | undefined, base: string): void {
     const mark = clearMarkOf(node);
     if (mark === "live") {
-      this._mounted.set(el, { node, place });
+      this._mounted.set(el, { node, place, base });
     } else if (mark) {
       this._written.add(el);
     }
@@ -258,7 +259,7 @@ export class LiveClears {
         calls.unshift(at.call);
       }
     }
-    const place = this.places.at(mounted.node, calls);
+    const place = this.places.at(mounted.node, calls, mounted.base);
     return place && { place, passes: passesUpTo(mounted.place, () => false).passes };
   }
 
@@ -291,8 +292,8 @@ export class LiveClears {
     );
   }
 
-  marksLine(element: Pick<LayoutTreeElement, "node" | "path">): boolean {
-    const place = this.any ? this.places.atPath(element) : undefined;
+  marksLine(element: Pick<LayoutTreeElement, "node" | "path">, showing: string): boolean {
+    const place = this.any ? this.places.atPath(element, showing) : undefined;
     return place ? this.all(place) : marksClear(element.node);
   }
 
@@ -378,11 +379,13 @@ export class LiveClears {
     const game = this._reads.game();
     const { ui } = game.module;
     const prior: LayoutInstruction[] = [];
-    let before = [...ui.openedLayoutsAfter([]), ...(ui.initialLayoutsOpened ? [] : initialLayouts(game))];
+    let before = ui.showingsAfter(
+      ui.initialLayoutsOpened ? [] : initialLayouts(game).map((name) => ({ control: LayoutVerb.open, name })),
+    );
     for (const beat of beats) {
       const routed = this._reads.scopes().apart(() => routeLine(game, beat, prior));
       prior.push(...layoutEvents(routed));
-      const after = ui.openedLayoutsAfter(prior);
+      const after = ui.showingsAfter(prior);
       if (due.includes(beat)) {
         beat.clears = this.readIn([...before, ...after], {});
       }
@@ -396,7 +399,7 @@ export class LiveClears {
       return routed;
     }
     const { ui } = this._reads.game().module;
-    const layouts = [...ui.openedLayoutsAfter([]), ...ui.openedLayoutsAfter(layoutEvents(routed))];
+    const layouts = [...ui.showingsAfter([]), ...ui.showingsAfter(layoutEvents(routed))];
     const known = beat.clears ?? {};
     const clears = this.readIn(layouts, known);
     beat.clears = clears;
@@ -414,7 +417,7 @@ export class LiveClears {
   }
 
   resume(shown: Record<string, ClearReading> = {}): void {
-    const read = this.any ? this.readIn(this._reads.game().module.ui.openedLayoutsAfter([]), shown) : {};
+    const read = this.any ? this.readIn(this._reads.game().module.ui.showingsAfter([]), shown) : {};
     this.settle(Object.fromEntries(Object.entries(read).filter(([key]) => !Object.hasOwn(shown, key))));
   }
 
@@ -557,7 +560,7 @@ export class LiveClears {
 
   protected reportFailed(place: ClearPlace, readEarlier: boolean): void {
     if (readEarlier && !this._reads.trapped(() => this.raise(place)).failed) {
-      this._refused.report(place.key, UNREAD_CLEAR, place.prop);
+      this._refused.report(place.reported, UNREAD_CLEAR, place.prop);
       return;
     }
     this.raise(place);
@@ -611,7 +614,7 @@ export class LiveClears {
 
   protected warnRefused(place: ClearPlace): void {
     for (const value of this.reading(place)?.got ?? []) {
-      this._refused.report(place.key, refusedClear(value), place.prop);
+      this._refused.report(place.reported, refusedClear(value), place.prop);
     }
   }
 }

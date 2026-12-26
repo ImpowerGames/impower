@@ -518,6 +518,7 @@ const UI_RECORD_FILES = [
   "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
   "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
   "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts",
 ];
 
 const UI_FOUNDATION_SYNTAX = importFormSyntax(
@@ -551,11 +552,11 @@ const UI_VM_TYPES_ONLY_SYNTAX = typesOnlySyntax(
 const UI_RECORD_SYNTAX = [
   ...importFormSyntax(
     "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element|ElementTree)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
-    "UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts hold records and program facts only: import neither Connection, message classes, Element nor ElementTree there.",
+    "UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts hold records and program facts only: import neither Connection, message classes, Element nor ElementTree there.",
   ),
   ...typesOnlySyntax(
-    "/(^|[\\\\/])[A-Za-z]+Channels?(\\.[cm]?[jt]s)?$/",
-    "UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts hold records and program facts only: the channels load message classes and elements, so take their types with `import type` there.",
+    "/(^|[\\\\/])([A-Za-z]+Channels?|HeldRooms|StreamEntryViews)(\\.[cm]?[jt]s)?$/",
+    "UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts hold records and program facts only: the channels load message classes and elements, so take their types with `import type` there.",
   ),
 ];
 
@@ -688,6 +689,7 @@ const STATEMENT_READER_DIRECTORIES = [
   "packages/sparkdown-language-server/src/",
   "packages/sparkdown-document-views/src/",
   "packages/sparkdown-screenplay/src/",
+  "packages/codemirror-vscode-lsp-client/src/",
 ];
 
 const STATEMENT_LIST_DIRECTORIES = [COMPILER_DIRECTORY, ...STATEMENT_READER_DIRECTORIES];
@@ -721,7 +723,7 @@ const STATEMENT_LIST_SYNTAX = [
 ].map((selector) => ({
   selector,
   message:
-    "Read the script's statements through packages/sparkdown/src/compiler/syntax/cstTraversal.ts: topLevelNodes for the list, isStatement, isTopLevelNode, statementHolding or statementPlace for membership, nodeAfter, nodeBefore or nodePast for a walk. No other file of the compiler, the language server, the document views or the screenplay export reads the root of the syntax tree or compares a node's parent with it.",
+    "Read the script's statements through packages/sparkdown/src/compiler/syntax/cstTraversal.ts: topLevelNodes for the list, isStatement, isTopLevelNode, statementHolding or statementPlace for membership, nodeAfter, nodeBefore or nodePast for a walk. No other file of the compiler, the language server, the document views, the screenplay export or the editor's language client reads the root of the syntax tree or compares a node's parent with it.",
 }));
 
 const withStatementListRules = (configs) =>

@@ -12,55 +12,34 @@ import {
   type StyleImageRecords,
   type UIState,
 } from "../state/UIStateStore";
-import {
-  LAYOUT_VERBS,
-  LayoutVerb,
-  isLayoutVerb,
-} from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage } from "./messages/MorphStillMessage";
-import { pageKey } from "../../../core/utils/pageKey";
-import type { StreamRun } from "../../../core/classes/presenters/streamRuns";
 import { endsLinesIn, layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
-import { aheadLine, firstNamed, holdsWords, knownAfter, lineLabelled, numberEntries, streamAt, streamEntry, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { holdsWords, streamKey } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { WaitingIndicator, type IndicatorMode } from "../utils/WaitingIndicator";
-import type { MotionPhase } from "../types/OwnedMotion";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import {
   DISPLAY_TARGET_ATTRIBUTE,
   DISPLAY_TARGETS,
   HANDLER_ATTRIBUTE,
-  HELD_ROOM_ATTRIBUTE,
-  PRESENCE_ATTRIBUTE,
-  STREAM_FROM_ATTRIBUTE,
-  STREAM_ORIGIN_ATTRIBUTE,
-  STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
-  ElementNode,
   ForNode,
   IfNode,
   MatchNode,
-  LayoutNode,
   StreamNode,
   TextEffect,
 } from "@impower/sparkdown/src/compiler/types";
 import {
-  addsAfter,
-  findTemplate,
-  fromWord,
-  type StreamSettings,
   layoutCasts,
-  layoutStreamCallers,
   layoutStreams,
-  templatesReadScope,
-  type EntryPropOf,
   type TemplateCaller,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
@@ -90,9 +69,6 @@ import {
   animationDefinition,
   beatOffset,
   layoutAnimation,
-  layoutAnimations,
-  layoutArrivesByStyle,
-  layoutTransitionParts,
   pictureLineEnd,
   withEntries,
   withTiming,
@@ -102,13 +78,6 @@ import {
 } from "../utils/lineAnimations";
 import type { ElementContent } from "../types/ElementContent";
 import type { ElementState } from "../types/ElementState";
-import type {
-  StreamAheadLine,
-  StreamEntry,
-  StreamRestart,
-  StreamRunState,
-  StreamState,
-} from "../types/StreamState";
 import type { TextState } from "../types/TextState";
 import type { UIBuiltins } from "../types/UIBuiltins";
 import builtinBreakpoints from "../builtinBreakpoints.json";
@@ -116,36 +85,38 @@ import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
-import { layoutRoot, withLayoutRoots } from "../utils/layoutRoots";
+import { withLayoutRoots } from "../utils/layoutRoots";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
-import { openedName, opensInside } from "../utils/openPath";
-import { leafOf, samePath } from "../navigation/layoutPaths";
-import { layoutTreeOf } from "../navigation/layoutTree";
-import { autoNames, openLayoutsAfter, openNames, screensClosedAfter } from "../navigation/openLayouts";
+import { LayoutMounts } from "../navigation/LayoutMounts";
+import { LayoutNavigator } from "../navigation/LayoutNavigator";
+import { pathKey, samePath, showingName, type LayoutPath } from "../navigation/layoutPaths";
+import { MANAGED_LAYOUTS } from "../navigation/layoutTree";
+import { hostsOf, MountedLayouts } from "../navigation/MountedLayouts";
+import {
+  autoNames,
+  keysClosedBy,
+  openKeys,
+  openLayoutsAfter,
+  openNames,
+  screensClosedAfter,
+  standingLayouts,
+} from "../navigation/openLayouts";
 import { LiveClears } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
-import type { Presented } from "../types/Presented";
 import type { ShownValues, StandingScreen } from "../types/StandingScreen";
 import { pictureShown } from "../utils/pictureSequence";
-import { LayoutCatalog, MANAGED_LAYOUTS, type NamesRead } from "../inspect/LayoutCatalog";
+import { LayoutCatalog, type NamesRead } from "../inspect/LayoutCatalog";
 import { ElementTree, isWithin } from "../tree/ElementTree";
 import { ControlFlow } from "../reactive/ControlFlow";
 import { PropResolver } from "../reactive/PropResolver";
 import {
-  anchorFor,
-  collectNodes,
-  liveSlotOf,
-  makeScope,
   type MountedCast,
   type MountedStream,
   type ReactiveScope,
   type SlotMap,
-  type SlotRegion,
-  type StreamEntryView,
 } from "../reactive/reactiveRegions";
 import { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
 import { SparkleDomRenderer } from "../reactive/SparkleDomRenderer";
-import type { ReactiveEnv } from "../reactive/storyValues";
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver } from "../media/PictureResolver";
@@ -163,6 +134,10 @@ import { CastChannel } from "../channels/CastChannel";
 import { CastRecorder } from "../channels/CastRecorder";
 import { ImageChannel } from "../channels/ImageChannel";
 import { PAGE_COLUMN, PageChannel } from "../channels/PageChannel";
+import { HeldRooms } from "../channels/HeldRooms";
+import { StreamChannel } from "../channels/StreamChannel";
+import { StreamEntryViews } from "../channels/StreamEntryViews";
+import { StreamRecorder } from "../channels/StreamRecorder";
 import { AttributesChannel, StyleChannel } from "../channels/TargetPatchChannels";
 import { TextChannel } from "../channels/TextChannel";
 import { Element } from "./helpers/Element";
@@ -192,6 +167,8 @@ import {
 } from "./messages/ObserveElementMessage";
 import type { LayoutMotionMessageMap } from "./messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleImageMessageMap } from "./messages/StyleImageMessage";
+import { WriteImageMessage } from "./messages/WriteImageMessage";
+import { StyleBendsMessage, type StyleBendsMessageMap } from "./messages/StyleBendsMessage";
 import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
 import {
   MotionBeginMessage,
@@ -237,7 +214,6 @@ import {
   type WriteImageMessageMap,
 } from "./messages/WriteImageMessage";
 import {
-  WriteTextMessage,
   type WriteTextMessageMap,
 } from "./messages/WriteTextMessage";
 import { SpeechMessage, type SpeechMessageMap } from "./messages/SpeechMessage";
@@ -277,15 +253,6 @@ export type { StandingScreen } from "../types/StandingScreen";
 const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
   a?.variant === b?.variant && a?.speaker === b?.speaker;
 
-interface ScreenFrame {
-  element: Element;
-  scope: ReactiveScope;
-  hosts: WeakSet<SlotRegion>;
-  fallback?: SlotRegion;
-}
-
-const AVATAR_ELEMENT = "avatar";
-
 const CUTSCENE_MUSIC_FADE = 0.5;
 
 export {
@@ -307,6 +274,7 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
   StyleImageMessageMap &
+  StyleBendsMessageMap &
   StyleImagesMessageMap &
   MotionBeginMessageMap &
   MotionEndedMessageMap &
@@ -322,10 +290,7 @@ export type UIMessageMap = AnimateElementsMessageMap &
   WriteTextMessageMap;
 
 export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
-  protected _pendingOpens = new Map<
-    string,
-    Set<{ cancelled: boolean; cancel: () => void }>
-  >();
+  protected readonly _mountedLayouts = new MountedLayouts();
 
   protected _keptThroughConnect: string[] = [];
 
@@ -396,7 +361,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     created: (element, node, scope, { labels, style, attributes }) => {
       this.elementTree.limit(element, labels);
       this.clearEntryUpdates(element, style, attributes);
-      this.clears.mount(element, node, scope.place);
+      this.clears.mount(element, node, scope.place, scope.base ?? "");
     },
     mounted: (element, node, scope) => this.elementTree.notePath(element, node, scope.base),
   });
@@ -440,11 +405,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.clears.reset();
     this.styleImages.forgetCarriedStyleImages();
     this.stateStore.forgetPassing();
+    this.navigator.dropUnsettled("all");
     this.timeline.reset();
     this.elementTree.forgetListeners();
-    this._mountedLayouts = new Map();
-    this._mountedScreens = new Map();
-    this._premounts = new Map();
+    this._mountedLayouts.clear();
     this.scopes.reset();
     this.morphs.advance();
     this.image.forgetCleared();
@@ -452,6 +416,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
+    this.styleImages.bends.forget();
     const dropped = this.stateStore.loaded();
     this.morphs.advance();
     this.image.forgetCleared();
@@ -486,18 +451,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected setMountsAside(): () => void {
-    const layouts = this._mountedLayouts;
-    const screens = this._mountedScreens;
+    const returnLayouts = this._mountedLayouts.setAside();
     const returnStreams = this.streams.setMountsAside();
     const returnCasts = this.casts.setMountsAside();
-    this._mountedLayouts = new Map();
-    this._mountedScreens = new Map();
     return () => {
-      for (const { element } of [...this._mountedLayouts.values(), ...this._mountedScreens.values()]) {
+      for (const { element } of returnLayouts()) {
         this.reconciler.endRegionsWithin(element);
       }
-      this._mountedLayouts = layouts;
-      this._mountedScreens = screens;
       returnStreams();
       returnCasts();
     };
@@ -549,18 +509,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._reconcileLayouts = false;
     const edits = this._screenEdits;
-    const open = new Set(openNames(this._state.layout));
-    const stale = [...this._mountedLayouts.keys()].filter(
-      (name) => !UIModule.MANAGED_LAYOUTS.has(name) && !open.has(name),
-    );
-    const missing = [...open].filter((name) => !this._mountedLayouts.has(name));
+    const stale = this.navigator.strays();
+    const missing = this.navigator.unmounted();
     if (missing.length > 0) {
       const epoch = this._game.connection.epoch;
       const presentation = this._presentation;
-      const mounted = this.applyLayoutInstructions(
-        missing.map((name) => ({ control: LayoutVerb.open, name, auto: true })),
-        true,
-      );
+      const mounted = this.navigator.restore(missing);
       this.composeWait(
         mounted.then(async () => {
           if (!this.superseded(epoch) && this.isCurrentPresentation(presentation)) {
@@ -569,9 +523,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }),
       );
     }
-    for (const name of stale) {
-      void this.closeLayout(name, undefined, true, true);
-    }
+    void this.navigator.closeShowings(stale, { instant: true, routed: true });
     this._screenEdits = edits;
   }
 
@@ -632,7 +584,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!tree || this._restoredEdits === undefined) {
       return undefined;
     }
-    const waiting = [...this._pendingOpens.values()].some((s) => s.size > 0);
     const movable = this.movableScreen(tree);
     return {
       ...(movable ? { movable } : {}),
@@ -641,7 +592,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       contentOnly:
         this._screenEdits === this._restoredEdits &&
         this.timeline.retiring.size === 0 &&
-        !waiting &&
+        !this.navigator.waiting &&
         !this.composer.mounting,
       pictures: this.restoredPictureNames(),
     };
@@ -793,19 +744,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected layoutsInOpenOrder(): boolean {
-    const open = openNames(this._state.layout).filter((name) => name && !UIModule.MANAGED_LAYOUTS.has(name));
-    const names = new Map([...this._mountedLayouts].map(([name, { element }]) => [element, name]));
+    const open = openKeys(this.openLayouts(), this.catalog.tree);
+    const keys = new Map([...this._mountedLayouts.values()].map(({ element, key }) => [element, key]));
     const placed: string[] = [];
     const visit = (element: Element) => {
-      const name = names.get(element);
-      if (name === undefined) {
-        element.children.forEach(visit);
-      } else if (!UIModule.MANAGED_LAYOUTS.has(name)) {
-        placed.push(name);
+      const key = keys.get(element);
+      if (key !== undefined && !UIModule.MANAGED_LAYOUTS.has(key)) {
+        placed.push(key);
       }
+      element.children.forEach(visit);
     };
     visit(this.getOrCreateRootLayoutElement());
-    return placed.length === open.length && placed.every((name, i) => name === open[i]);
+    return placed.length === open.length && placed.every((key, i) => key === open[i]);
   }
 
   standsForLoadedState(): boolean {
@@ -943,9 +893,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.composer.flush();
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({ content: true }));
-    for (const room of this._heldRoom.values()) {
-      room.signature = "";
-    }
+    this.heldRooms.rewriteNext();
     this.bindings.takeChanges();
     this.timeline.forgetContents();
     await this.clearUnsaved(transient, emptySlots);
@@ -1022,6 +970,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({}));
     this.timeline.dropRetired();
+    this.navigator.dropUnsettled("superseded");
     const epoch = this._game.connection.epoch;
     const themeVariables = this.pictures.themeVariables();
     this.loadTheme(themeVariables);
@@ -1031,7 +980,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._root = undefined;
     this.page.forget();
     this.streams.forget();
-    this._heldRoom.clear();
+    this.heldRooms.clear();
     this.casts.unmount();
     this._root = this.getOrCreateRootElement();
     this.elementTree.forgetListeners();
@@ -1062,35 +1011,26 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onRestore() {
     this._layoutsAfterBeat = undefined;
-    const epoch = this._game.connection.epoch;
+    this.navigator.dropUnsettled("superseded");
     if (this._state.layout && this._reactive) {
       let remounted = false;
-      for (const { path, auto } of this._state.layout) {
-        const name = leafOf(path);
-        if (
-          name &&
-          !UIModule.MANAGED_LAYOUTS.has(name) &&
-          !this._mountedLayouts.has(name) &&
-          !(auto && this._reconcileLayouts)
-        ) {
-          const layout = ownEntry(this._game.program?.sparkle?.layouts, name);
-          if (layout) {
-            const fonts = this._game.module.assets?.prepareLayout(name);
-            if (fonts) {
-              await fonts;
-              if (this.superseded(epoch)) {
-                return;
-              }
-            }
-            if (this._building) {
-              this.bindings.watch();
-            }
-            this.hideUnwrittenTargets(this.constructLayoutFromAst(layout));
-            if (this._building) {
-              this.noteBuildWrites();
-            }
-            remounted = true;
-          }
+      const mount = (path: LayoutPath) => {
+        if (this._building) {
+          this.bindings.watch();
+        }
+        const [root] = this.mounts.mount(path).filter(({ frame }) => !frame);
+        if (root) {
+          this.hideUnwrittenTargets(root.element);
+        }
+        if (this._building) {
+          this.noteBuildWrites();
+        }
+        remounted = true;
+      };
+      for (const { path, auto } of this.openLayouts() ?? []) {
+        const restored = auto && this._reconcileLayouts ? undefined : this.navigator.mountRestored(path, mount);
+        if (restored && !(await restored)) {
+          return;
         }
       }
       if (remounted) {
@@ -1166,7 +1106,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _slotCallers = new WeakMap<SlotMap, TemplateCaller>();
 
   protected slotCaller(slots: SlotMap | undefined): TemplateCaller | undefined {
-    if (!slots) {
+    if (!slots || [...slots.values()].some(({ host }) => host)) {
       return undefined;
     }
     let caller = this._slotCallers.get(slots);
@@ -1185,6 +1125,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   readonly scopes = new TemplatedScopes({
     sparkle: () => this._game.program?.sparkle,
     moved: (layout) => this.scopeMoved(layout),
+    showingOf: (name) => this.showingOf(name),
     waiting: () => this._game.module.interpreter.queuedBeats,
     tracking: () => Boolean(this._building) || this.bindings.tracking,
     resolve: (prop, env) => this.bindings.passingNil(() => this.props.resolveProp(prop, env)),
@@ -1277,10 +1218,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     stackOf: ({ layout, index }) => this._state.streams?.[streamKey(layout, index)]?.stack,
   });
 
-  protected attachedMount<M extends { element: Element }>(mounts: readonly M[] | undefined): M | undefined {
-    return mounts?.find((mount) => this.attached(mount.element));
-  }
-
   protected scopeMoved(layout: string): boolean {
     if (this._game.replaying || !this._mountedLayouts.has(layout)) {
       return true;
@@ -1335,19 +1272,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     target: string,
     line: LineLabels,
     unmarked: boolean,
-    layouts: readonly string[] = this.openedLayoutsAfter([]),
+    showings: readonly string[] = this.showingsAfter([]),
   ): boolean {
     if (target.includes(" ") || !this._game.program?.sparkle?.layouts) {
       return true;
     }
     const sparkle = this._game.program.sparkle;
-    return layouts.some((name) =>
+    return showings.some((showing) =>
       foldLayoutTree(
         sparkle,
-        name,
+        showingName(showing),
         (element) =>
           limitsLine(element.node) &&
-          !(unmarked && this.clears.marksLine(element)) &&
+          !(unmarked && this.clears.marksLine(element, showing)) &&
           showsLine(element, target, line, { boundShows: true }),
         "some",
       ),
@@ -1385,7 +1322,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.stateStore.saved() as RecursiveReadonly<UIState>;
   }
 
-  readonly styleImages = new StyleImageController<BeatWait>(this.stateStore, this.elementTree, this.clears, {
+  readonly styleImages: StyleImageController<BeatWait> = new StyleImageController<BeatWait>(this.stateStore, this.elementTree, this.clears, {
     program: () => this._game.program,
     context: () => this.context,
     replaying: () => this._game.replaying,
@@ -1395,6 +1332,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     attached: (element) => this.attached(element),
     leaving: (element) => this.timeline.insideLeavingRoot(element),
     keepsLook: (element) => this.timeline.keepsLook(element),
+    moves: (element, presence) => this.timeline.moves(element, presence),
     ownsPresence: (bend, element) => this.timeline.ownsPresence(bend, element),
     pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
     showingClaims: (settled) => this.showingClaims(settled),
@@ -1402,10 +1340,36 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     noteBending: (elements) => this.composer.noteBending(elements),
     markHolder: (element, marks) =>
       this.updateElement(element, { attributes: { [STYLE_IMAGE_ATTRIBUTE]: marks ? "" : null } }),
+    notePictured: (element) => {
+      this.motions.supersedeBeatPictures([element]);
+      this.image.overwritten.add(element);
+      this.noteHidden(element, false);
+      this.timeline.contentsOf(element).add("image");
+      this.composer.noteContent("image", [element], false);
+      this.elementTree.noteEntryUpdate(element, { style: { display: null } });
+    },
+    empty: (element) => this.timeline.contentsOf(element).size === 0,
+    composing: () => this.composer.composing,
+    afterSent: (work) => this.composer.afterSent(work),
+    bend: (params, beat) => {
+      this.composer.flush();
+      const request = StyleBendsMessage.type.request(params);
+      return this.composer.composing ? this.emitSettled(request) : this.settled(request.method, this.composer.sendBend(request, beat));
+    },
     sample: (elements) => {
       this.composer.flush();
       return this.emitSettled(StyleImagesMessage.type.request({ elements }));
     },
+    scriptWaits: (element) =>
+      Boolean(
+        this.motions.beat?.held.some((message) => {
+          const request = message as RequestMessage<string, any>;
+          return (
+            WriteImageMessage.type.isRequest(request) &&
+            (request.params.elements?.includes(element.id) ?? this.findElements(request.params.target).includes(element))
+          );
+        }),
+      ),
   });
 
   protected readonly settledPictures = new SettledPictures(this.stateStore, this.styleImages, this.morphs, {
@@ -1459,7 +1423,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     },
   });
 
-  protected readonly timeline: PresenceTimeline = new PresenceTimeline(this.composer, this.motions, this.styleImages, this.elementTree, {
+  protected readonly timeline: PresenceTimeline = new PresenceTimeline(this.composer, this.motions, this.styleImages.bends, this.elementTree, {
     program: () => this._game.program,
     context: () => this.context,
     replaying: () => this._game.replaying,
@@ -1467,8 +1431,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     beatPlaying: () => this._beatPlaying,
     epoch: () => this._game.connection.epoch,
     mountedScopes: () => [
-      ...[...this._mountedLayouts.keys()].map((layout) => ({ layout })),
-      ...[...this._mountedScreens.keys()].map((screen) => ({ screen })),
+      ...[...this._mountedLayouts.values()].map(({ name }) => ({ layout: name })),
+      ...this._mountedLayouts.frames().map(({ name }) => ({ screen: name })),
     ],
     namesIn: (element) => this.heldNames(element),
     keepsRoom: (element) => this.streams.keepsRoom(element),
@@ -1505,6 +1469,58 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       destroyElement: (element) => this.destroyElement(element),
       rewriteCast: (cast, id, view) => this.casts.rewrite(cast, id, view),
       rewriteRemounted: (roots) => this.rewriteRemounted(roots),
+    },
+  );
+
+  protected readonly mounts = new LayoutMounts(this._mountedLayouts, this.catalog, this.reconciler, this.timeline, {
+    sparkle: () => this._game.program?.sparkle,
+    layoutsElement: () => this.getOrCreateRootLayoutElement(),
+    createElement: (parent, state, before) => this.createElement(parent, state, before),
+    updateElement: (element, state) => this.updateElement(element, state),
+    destroyElement: (element) => this.destroyElement(element),
+    hideUnwritten: (root) => this.hideUnwrittenTargets(root),
+    rewriteRemounted: (roots) => this.rewriteRemounted(roots),
+    layoutMounted: (root) => {
+      if (this.searchForAll(root, PAGE_COLUMN).length > 0) {
+        this.page.mounted();
+      }
+    },
+  });
+
+  protected readonly navigator: LayoutNavigator = new LayoutNavigator(
+    this._mountedLayouts,
+    this.mounts,
+    this.catalog.tree,
+    {
+      bindings: this.bindings,
+      composer: this.composer,
+      motions: this.motions,
+      timeline: this.timeline,
+      styleImages: this.styleImages,
+      elements: this.elementTree,
+    },
+    {
+      context: () => this.context,
+      sparkle: () => this._game.program?.sparkle,
+      assets: () => this._game.module.assets,
+      replaying: () => this._game.replaying,
+      reactive: () => this._reactive,
+      loading: () => Boolean(this._loading),
+      epoch: () => this._game.connection.epoch,
+      superseded: (epoch) => this.superseded(epoch),
+      open: () => this.openLayouts(),
+      recordOpen: (instructions) => this.noteOpened(instructions),
+      toggle: (name, shown) => (shown ? this.showLayout(name) : this.hideLayout(name)),
+      updateElement: (element, state) => this.updateElement(element, state),
+      updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
+      destroyElement: (element) => this.destroyElement(element),
+      hideUnwritten: (root) => this.hideUnwrittenTargets(root),
+      reveal: () => this.reveal(),
+      live: (element) => this.partTargetLive(element),
+      restoreIn: (root) => [...this.restorePicturesIn(root), ...this.restoreTextsIn(root)],
+      joinBeforeClose: (showing, instant) => this.streams.joinBeforeClose(showing, instant),
+      scopesMounted: (showing) => this.scopes.mounted(showing),
+      warn: (message) => this._game.log(message, "warning"),
     },
   );
 
@@ -1566,12 +1582,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     };
-    claim([
-      ...[...this._mountedLayouts]
-        .map(([name]) => name)
-        .filter((name) => !this._premounts.has(name)),
-      ...(this._root ? this.heldNames(this._root, settled) : []),
-    ]);
+    const shown = [...this._mountedLayouts.values()].filter((showing) => this.navigator.shown(showing));
+    const layouts = new Set(shown.map(({ name }) => name));
+    shown.forEach(({ name }) => claim([name]));
+    if (this._root) {
+      claim([...this.heldNames(this._root, settled)].filter((name) => !layouts.has(name)));
+    }
     if (!settled) {
       this.timeline.retiringNames().forEach(claim);
     }
@@ -1618,7 +1634,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ["image", "mask"],
       );
     }
-    const premounted = new Set([...this._premounts.values()].map((entry) => entry.hidden));
+    const premounted = this.navigator.hiddenRoots;
     const visit = (el: Element): boolean => {
       if (premounted.has(el)) {
         return false;
@@ -2122,8 +2138,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected _unknownLayoutVerbs = new Set<string>();
-
   protected _speaking = false;
 
   protected _voicedSpeech?: BeatSpeech;
@@ -2288,30 +2302,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
   }
 
-  protected _layoutWork: Set<Promise<void>> = new Set();
-
   protected _presentation = 0;
-
-  protected _mountedLayouts: Map<
-    string,
-    {
-      element: Element;
-      scope: ReactiveScope;
-      screen?: string;
-      slot?: SlotRegion;
-    }
-  > = new Map();
-
-  protected _mountedScreens: Map<string, ScreenFrame> = new Map();
-
-  protected _screenHolds: Map<string, number> = new Map();
 
   static readonly MANAGED_LAYOUTS = MANAGED_LAYOUTS;
 
   constructLayoutsFromAst(...structNames: string[]): void {
-    this._mountedLayouts = new Map();
-    this._mountedScreens = new Map();
-    this._premounts = new Map();
+    this._mountedLayouts.clear();
     const layouts = this._game.program?.sparkle?.layouts;
     if (!layouts) {
       return;
@@ -2325,9 +2321,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : Object.keys(layouts).filter((name) => name === "main");
     for (const layoutName of validLayoutNames) {
       if (layoutName && !layoutName.startsWith("$")) {
-        const layout = ownEntry(layouts, layoutName);
-        if (layout) {
-          this.constructLayoutFromAst(layout);
+        if (ownEntry(layouts, layoutName)) {
+          this.mounts.mount(this.catalog.tree.placeOf(layoutName));
         }
       }
     }
@@ -2337,136 +2332,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.bindings.takeChanges();
     }
   }
-
-  protected mountScreenFrame(name: string): ScreenFrame | undefined {
-    const mounted = this._mountedScreens.get(name);
-    if (mounted) {
-      return mounted;
-    }
-    const screen = ownEntry(this._game.program?.sparkle?.screens, name);
-    if (!screen?.children?.length) {
-      return undefined;
-    }
-    const element = this.createElement(
-      this.getOrCreateRootLayoutElement(),
-      layoutRoot(this.catalog.screenRootName(screen), "cover"),
-    );
-    const scope = makeScope({}, { base: this.catalog.rootOf(`screen:${screen.name}`) });
-    const frame: ScreenFrame = { element, scope, hosts: new WeakSet() };
-    scope.slots = new Map([
-      [
-        "",
-        {
-          children: [],
-          scope,
-          host: (region) => {
-            frame.hosts.add(region);
-          },
-        },
-      ],
-    ]);
-    this._mountedScreens.set(name, frame);
-    this.timeline.noteRoot(element, { screen: name });
-    const group = this.reconciler.mountChildren(element, screen.children, scope, null);
-    const fallback = this.reconciler.appendSlot(element, scope, group);
-    frame.hosts.add(fallback);
-    frame.fallback = fallback;
-    this.hideUnwrittenTargets(element);
-    return frame;
-  }
-
-  protected screenHeld(screen: string, except?: string): boolean {
-    if ((this._screenHolds.get(screen) ?? 0) > 0) {
-      return true;
-    }
-    for (const [name, entry] of this._mountedLayouts) {
-      if (name !== except && entry.screen === screen) {
-        return true;
-      }
-    }
-    const layouts = this._game.program?.sparkle?.layouts;
-    for (const [name, opens] of this._pendingOpens) {
-      if (
-        name !== except &&
-        opens.size > 0 &&
-        ownEntry(layouts, name)?.screen === screen
-      ) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  protected releaseIdleScreen(screen: string): void {
-    const frame = this._mountedScreens.get(screen);
-    if (frame && !this.screenHeld(screen)) {
-      this._mountedScreens.delete(screen);
-      this.destroyElement(frame.element);
-    }
-  }
-
-  protected rehostScreenLayouts(screen: string, frame: ScreenFrame): void {
-    const layouts = this._game.program?.sparkle?.layouts;
-    const slot = liveSlotOf(frame);
-    for (const [name, entry] of [...this._mountedLayouts]) {
-      if (entry.screen !== screen) {
-        continue;
-      }
-      const placed = isWithin(entry.element, frame.element);
-      if (placed && entry.slot === slot) {
-        continue;
-      }
-      if (placed) {
-        this.destroyElement(entry.element);
-      }
-      if (entry.slot) {
-        entry.slot.content = entry.slot.content.filter(
-          (it) => !("el" in it && it.el === entry.element),
-        );
-      }
-      const layout = ownEntry(layouts, name);
-      if (layout) {
-        const rehosted = this.constructLayoutFromAst(layout);
-        this.hideUnwrittenTargets(rehosted);
-        this.rewriteRemounted([rehosted]);
-      } else {
-        this._mountedLayouts.delete(name);
-      }
-    }
-  }
-
-  protected constructLayoutFromAst(layout: LayoutNode): Element {
-    const frame = layout.screen
-      ? this.mountScreenFrame(layout.screen)
-      : undefined;
-    const slot = frame ? liveSlotOf(frame) : undefined;
-    const parent =
-      slot?.parent ?? frame?.element ?? this.getOrCreateRootLayoutElement();
-    const uiEl = this.createElement(
-      parent,
-      layoutRoot(
-        this.catalog.layoutRootName(layout.name),
-        frame ? (slot === frame.fallback ? "fill" : "slot") : "cover",
-      ),
-      slot ? anchorFor(slot) : null,
-    );
-    slot?.content.push({ el: uiEl });
-    const scope = makeScope({}, { base: this.catalog.rootOf(`layout:${layout.name}`) });
-    this.timeline.noteRoot(uiEl, { layout: layout.name });
-    this._mountedLayouts.set(layout.name, {
-      element: uiEl,
-      scope,
-      ...(layout.screen ? { screen: layout.screen } : {}),
-      ...(slot ? { slot } : {}),
-    });
-    this.reconciler.mountChildren(uiEl, layout.children, scope, null);
-    if (this.searchForAll(uiEl, PAGE_COLUMN).length > 0) {
-      this.page.mounted();
-    }
-    return uiEl;
-  }
-
-  protected _heldRoom = new Map<Element, { target: string; signature: string }>();
 
   protected mountStream(
     parent: Element,
@@ -2510,15 +2375,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     node: StreamNode,
     find: typeof layoutStreams,
   ): { key: string; layout: string; index: number } | undefined {
-    for (const [name, { element }] of this._mountedLayouts) {
-      for (let el: Element | null = parent; el; el = el.parent) {
-        if (el === element) {
-          const index = find(this._game.program?.sparkle, name).indexOf(node);
-          return index >= 0 ? { key: streamKey(name, index), layout: name, index } : undefined;
-        }
-      }
+    const showing = this._mountedLayouts.around(parent);
+    if (!showing || showing.frame) {
+      return undefined;
     }
-    return undefined;
+    const { key: layout, name } = showing;
+    const index = find(this._game.program?.sparkle, name).indexOf(node);
+    return index >= 0 ? { key: streamKey(layout, index), layout, index } : undefined;
   }
 
   protected inside(el: Element, holders: WeakSet<Element>): boolean {
@@ -2546,10 +2409,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return el;
   }
 
-  protected entryTargets(roots: Element[], target: string, names?: NamesRead): Element[] {
-    return this.elementTree.entryTargets(roots, target, names);
-  }
-
   protected listen(el: Element, event: keyof EventMap, respond: (event: Event) => void): void {
     this.elementTree.listen(event, el.id, (received) => {
       this.scopes.across(() => this._game.inOrder(() => respond(received)));
@@ -2573,13 +2432,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     this.reconciler.refresh((refreshScope) => {
-      for (const [screen, frame] of this._mountedScreens) {
-        refreshScope(frame.scope);
-        this.rehostScreenLayouts(screen, frame);
-      }
-      for (const { scope } of this._mountedLayouts.values()) {
-        refreshScope(scope);
-      }
+      this.mounts.refresh(refreshScope);
     });
     this.streams.hold();
     this.composer.flush();
@@ -2694,36 +2547,37 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
     const sparkle = this._game.program?.sparkle;
     return sparkle?.layouts
-      ? holdsLine(
-          sparkle,
-          layoutName,
-          element,
-          line,
-          (node) => this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node)),
-          (template, key) => this.scopes.labelOf(layoutName, template, key, () => this.streams.envOf(layoutName, template)),
+      ? this.showingsOf(layoutName).some((showing) =>
+          holdsLine(
+            sparkle,
+            layoutName,
+            element,
+            line,
+            (node) => this.scopes.branchOf(showing, node, () => this.mountedBranch(showing, node)),
+            (template, key) => this.scopes.labelOf(showing, template, key, () => this.streams.envOf(showing, template)),
+          ),
         )
       : this.layoutHolds(layoutName, [element], true);
   }
 
   layoutClaimsLine(layoutName: string, element: string, line: LineLabels): boolean {
-    const closed = !this._mountedLayouts.has(layoutName) && !this.openedLayoutsAfter([]).includes(layoutName);
-    return claimsVariantLine(
-      this._game.program?.sparkle,
-      layoutName,
-      element,
-      line,
-      (node) => (closed ? undefined : this.scopes.branchOf(layoutName, node, () => this.mountedBranch(layoutName, node))),
-      (template, key) => this.scopes.labelOf(layoutName, template, key, () => (closed ? {} : this.streams.envOf(layoutName, template))),
-    );
+    const open = this.showingsAfter([]);
+    return this.showingsOf(layoutName).some((showing) => {
+      const closed = !this._mountedLayouts.has(showing) && !open.includes(showing);
+      return claimsVariantLine(
+        this._game.program?.sparkle,
+        layoutName,
+        element,
+        line,
+        (node) => (closed ? undefined : this.scopes.branchOf(showing, node, () => this.mountedBranch(showing, node))),
+        (template, key) => this.scopes.labelOf(showing, template, key, () => (closed ? {} : this.streams.envOf(showing, template))),
+      );
+    });
   }
 
-  protected mountedBranch(layoutName: string, node: IfNode | MatchNode | ForNode): number | undefined {
-    const mounted = this._mountedLayouts.get(layoutName);
-    if (!mounted) {
-      return undefined;
-    }
-    const screen = mounted.screen ? this._mountedScreens.get(mounted.screen) : undefined;
-    return mountedBranch(screen ? [mounted.scope, screen.scope] : [mounted.scope], node);
+  protected mountedBranch(showing: string, node: IfNode | MatchNode | ForNode): number | undefined {
+    const mounted = this._mountedLayouts.get(showing);
+    return mounted && mountedBranch(hostsOf(mounted).map(({ scope }) => scope), node);
   }
 
   protected resolveLayoutAnimation(
@@ -2732,15 +2586,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     instant: boolean,
   ): Animation | undefined {
     return layoutAnimation(this.context as AnimationContext, direction, clauses, instant);
-  }
-
-  protected resolveLayoutAnimations(
-    direction: "enter" | "exit",
-    clauses: LayoutClauses[] | undefined,
-    instant: boolean,
-    styled = false,
-  ): Animation[] {
-    return layoutAnimations(this.context as AnimationContext, direction, clauses, instant, styled);
   }
 
   withEntries(e: { with?: WithInstruction[] }): WithInstruction[] {
@@ -2759,292 +2604,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return withTiming(entry);
   }
 
-  protected _premounts = new Map<string, { element: Element; hidden: Element; framed: ScreenFrame | undefined }>();
-
   premountOpened(events: readonly LayoutInstruction[]): void {
-    const sparkle = this._game.program?.sparkle;
-    if (!this._reactive || !sparkle?.layouts || this._game.replaying) {
-      return;
-    }
-    for (const event of events) {
-      const name = openedName(event);
-      const layout = event.control === LayoutVerb.open ? ownEntry(sparkle.layouts, name) : undefined;
-      if (!layout || this._mountedLayouts.has(name) || !templatesReadScope(sparkle, name)) {
-        continue;
-      }
-      const framed = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
-      const element = this.bindings.withoutChanges(() => this.constructLayoutFromAst(layout));
-      this.hideUnwrittenTargets(element);
-      const frame = layout.screen ? this._mountedScreens.get(layout.screen) : undefined;
-      const hidden = frame && frame !== framed ? frame.element : element;
-      this.updateElement(hidden, { style: { visibility: "hidden" } });
-      this._premounts.set(name, { element, hidden, framed });
-      this.scopes.mounted(name);
-    }
+    this.navigator.premountOpened(events);
   }
 
-  protected layoutShown(name: string): boolean {
-    return this._mountedLayouts.has(name) && !this._premounts.has(name);
+  openLayout(name: string, clauses?: LayoutClauses[], instant = false): Promise<void> {
+    return this.navigator.openLayout(name, { clauses, instant });
   }
 
-  protected releasePremount(
-    premount: { element: Element; hidden: Element; framed: ScreenFrame | undefined } | undefined,
-    screen: string | undefined,
-  ): void {
-    if (
-      premount &&
-      screen &&
-      premount.hidden !== premount.element &&
-      this._mountedScreens.get(screen)?.element === premount.hidden &&
-      !this.timeline.isLeavingRoot(premount.hidden)
-    ) {
-      this.updateElement(premount.hidden, { style: { visibility: null } });
-    }
+  closeLayout(name: string, clauses?: LayoutClauses[], instant = false): Promise<void> {
+    return this.navigator.closeLayout(name, { clauses, instant });
   }
 
-  protected takePremount(name: string): { element: Element; hidden: Element; framed: ScreenFrame | undefined } | undefined {
-    const premount = this._premounts.get(name);
-    this._premounts.delete(name);
-    return premount && this._mountedLayouts.get(name)?.element === premount.element ? premount : undefined;
-  }
-
-  async openLayout(
-    name: string,
-    clauses?: LayoutClauses[],
-    instant = false,
-    routed = false,
-    parts: { element: Element; animations: Animation[] }[] = [],
-  ): Promise<void> {
-    if (!this._reactive) {
-      this.showLayout(name);
-      return;
-    }
-    if (!name) {
-      return;
-    }
-    if (
-      name === "loading" &&
-      (this.context.system.previewing || this.context.system.simulating)
-    ) {
-      return;
-    }
-    const premount = this.takePremount(name);
-    if (!premount && this._mountedLayouts.has(name)) {
-      return;
-    }
-    const layouts = this._game.program?.sparkle?.layouts;
-    const layout = ownEntry(layouts, name);
-    if (!layout) {
-      return;
-    }
-    const fonts = this._game.module.assets?.prepareLayout(name);
-    let mounted: (() => void) | undefined;
-    if (fonts) {
-      const epoch = this._game.connection.epoch;
-      let cancel = () => {};
-      const cancelledOpen = new Promise<void>((resolve) => {
-        cancel = resolve;
-      });
-      const pendingOpen = { cancelled: false, cancel };
-      const opens = this._pendingOpens.get(name) ?? new Set();
-      opens.add(pendingOpen);
-      this._pendingOpens.set(name, opens);
-      const mount = new Promise<void>((resolve) => {
-        mounted = () => {
-          opens.delete(pendingOpen);
-          if (opens.size === 0 && this._pendingOpens.get(name) === opens) {
-            this._pendingOpens.delete(name);
-          }
-          this.composer.releaseMount(mount);
-          resolve();
-        };
-      });
-      this.composer.ownMount(mount);
-      try {
-        await Promise.race([fonts, cancelledOpen]);
-      } catch (error) {
-        mounted?.();
-        throw error;
-      }
-      if (
-        pendingOpen.cancelled ||
-        this.superseded(epoch) ||
-        (this._mountedLayouts.has(name) && this._mountedLayouts.get(name)?.element !== premount?.element) ||
-        (name === "loading" && !this._loading)
-      ) {
-        mounted?.();
-        this.releasePremount(premount, layout.screen);
-        if (
-          pendingOpen.cancelled &&
-          !this._mountedLayouts.has(name) &&
-          !this._pendingOpens.get(name)?.size
-        ) {
-          this._game.module.assets?.releaseLayout(name);
-        }
-        if (layout.screen) {
-          this.releaseIdleScreen(layout.screen);
-        }
-        return;
-      }
-    }
-    let element: Element;
-    const framed = premount
-      ? premount.framed
-      : layout.screen
-        ? this._mountedScreens.get(layout.screen)
-        : undefined;
-    const edits = this._screenEdits;
-    try {
-      if (premount) {
-        element = premount.element;
-        this.updateElementUncounted(premount.hidden, { style: { visibility: null } });
-        this.hideUnwrittenTargets(element);
-      } else {
-        element = this.bindings.withoutChanges(() => this.constructLayoutFromAst(layout));
-        this.hideUnwrittenTargets(element);
-      }
-      this.notifyMounted(name);
-      this.reveal();
-    } finally {
-      mounted?.();
-      if (routed) {
-        this._screenEdits = edits;
-      }
-    }
-    const frame = layout.screen
-      ? this._mountedScreens.get(layout.screen)
-      : undefined;
-    const arriving = frame && frame !== framed ? frame.element : element;
-    const restored = Promise.all([
-      ...this.restorePicturesIn(arriving),
-      ...this.restoreTextsIn(arriving),
-    ]);
-    const styled =
-      layoutArrivesByStyle("enter", clauses, this.timeline.looksOf({ layout: layout.name })) && !instant && this.timeline.moving();
-    const enter = routed
-      ? []
-      : this.resolveLayoutAnimations("enter", clauses, instant, styled);
-    const own = enter.length ? [{ element, animations: enter }] : [];
-    const accompanying = instant ? [] : parts;
-    const effects = () => [...own, ...accompanying.filter((part) => this.partTargetLive(part.element))];
-    if (styled) {
-      this.timeline.arrive([arriving]);
-    }
-    if ((own.length || accompanying.length) && !instant) {
-      const beat = this.composer.composingBeat();
-      if (beat) {
-        let started = false;
-        this.motions.own(beat, {
-          phase: "arrive",
-          together: true,
-          start: () => {
-            started = true;
-            return this.timeline.animateElements(effects());
-          },
-          finish: () => {},
-          settle: () => {
-            if (started) {
-              this.updateElement(element, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
-            }
-          },
-        });
-      } else {
-        const entering = this.timeline.animateElements(effects());
-        if (!styled && !this.composer.composing) {
-          await entering;
-        }
-      }
-    }
-    await restored;
-  }
-
-  async closeLayout(
-    name: string,
-    clauses?: LayoutClauses[],
-    instant = false,
-    routed = false,
-  ): Promise<void> {
-    if (!this._reactive) {
-      this.hideLayout(name);
-      return;
-    }
-    const opens = name ? this._pendingOpens.get(name) : undefined;
-    for (const open of opens ?? []) {
-      open.cancelled = true;
-      open.cancel();
-    }
-    if (name && this._premounts.has(name)) {
-      return;
-    }
-    const entry = name ? this._mountedLayouts.get(name) : undefined;
-    if (!entry) {
-      return;
-    }
-    const frame = entry.screen
-      ? this._mountedScreens.get(entry.screen)
-      : undefined;
-    const leaving =
-      frame && !this.screenHeld(entry.screen!, name) ? frame : undefined;
-    if (leaving) {
-      this._mountedScreens.delete(entry.screen!);
-    } else if (entry.slot) {
-      entry.slot.content = entry.slot.content.filter(
-        (it) => !("el" in it && it.el === entry.element),
-      );
-    }
-    const element = leaving?.element ?? entry.element;
-    this.timeline.noteLeavingRoot(element);
-    this.styleImages.forgetStyleImagePlaces();
-    const travel = this.streams.joinBeforeClose(name, instant);
-    const styled =
-      layoutArrivesByStyle("exit", clauses, this.timeline.looksOf({ layout: name })) && !instant && this.timeline.moving();
-    const exit = routed
-      ? []
-      : this.resolveLayoutAnimations("exit", clauses, instant, styled);
-    const effects = exit.length ? [{ element, animations: exit }] : [];
-    if (travel || styled || (effects.length && !instant && this.composer.composing)) {
-      this._mountedLayouts.delete(name);
-      this.timeline.retireLayout(element, {
-        pin: this._game.module.assets?.retireLayout(name),
-        styled,
-        effects,
-        after: travel,
-      });
-      return;
-    }
-    if (effects.length && !instant) {
-      await this.timeline.animateElements(effects);
-    }
-    this.destroyElement(element);
-    this._mountedLayouts.delete(name);
-    this._game.module.assets?.releaseLayout(name);
-    if (frame && !leaving) {
-      this.releaseIdleScreen(entry.screen!);
-    }
-  }
-
-  protected _mountWaiters = new Map<string, Array<() => void>>();
-
-  protected whenMounted(name: string): Promise<void> {
-    if (this._mountedLayouts.has(name)) {
-      return Promise.resolve();
-    }
-    return new Promise((resolve) => {
-      const waiters = this._mountWaiters.get(name) ?? [];
-      waiters.push(resolve);
-      this._mountWaiters.set(name, waiters);
-    });
-  }
-
-  protected notifyMounted(name: string): void {
-    const waiters = this._mountWaiters.get(name);
-    if (!waiters) {
-      return;
-    }
-    this._mountWaiters.delete(name);
-    for (const resolve of waiters) {
-      resolve();
-    }
+  closeShowings(keys: readonly string[]): Promise<void> {
+    return this.navigator.closeShowings(keys, { instant: true });
   }
 
   protected _loading?: {
@@ -3150,7 +2723,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     if (loading.opening && !this._mountedLayouts.has("loading")) {
-      await Promise.race([loading.opening, this.whenMounted("loading")]);
+      await Promise.race([loading.opening, this.navigator.whenMounted("loading")]);
     }
     this.setLoadingState(
       this._loadingReported === undefined
@@ -3232,70 +2805,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.emit(SkipCutsceneMessage.type.notification({}));
   }
 
-  async openInside(
-    screen: string,
-    name: string,
-    clauses?: LayoutClauses[],
-    instant = false,
-    parts: { element: Element; animations: Animation[] }[] = [],
-  ): Promise<void> {
-    if (!this._reactive) {
-      this.showLayout(name);
-      return;
-    }
-    const { toClose, pending } = this.replacedInside(screen, name);
-    const held = ownEntry(this._game.program?.sparkle?.layouts, name)?.screen;
-    await this.holdingScreens(held ? [held] : [], () =>
-      Promise.all([
-        ...[...toClose, ...pending].map((n) =>
-          this.closeLayout(n, clauses, instant),
-        ),
-        this.openLayout(name, clauses, instant, false, parts),
-      ]),
-    );
-  }
-
-  protected replacedInside(screen: string, name: string): { toClose: string[]; pending: string[] } {
-    const toClose = [...this._mountedLayouts.entries()]
-      .filter(
-        ([n, entry]) =>
-          n !== name &&
-          this.layoutShown(n) &&
-          !UIModule.MANAGED_LAYOUTS.has(n) &&
-          entry.screen === screen,
-      )
-      .map(([n]) => n);
-    const layouts = this._game.program?.sparkle?.layouts;
-    const pending = [...this._pendingOpens.keys()].filter(
-      (n) =>
-        n !== name &&
-        !UIModule.MANAGED_LAYOUTS.has(n) &&
-        !toClose.includes(n) &&
-        ownEntry(layouts, n)?.screen === screen,
-    );
-    return { toClose, pending };
-  }
-
-  protected screenTargets(screen: string): string[] {
-    const layouts = this._game.program?.sparkle?.layouts;
-    return [
-      ...[...this._mountedLayouts]
-        .filter(([name, entry]) => entry.screen === screen && this.layoutShown(name))
-        .map(([name]) => name),
-      ...[...this._pendingOpens.keys()].filter((name) => ownEntry(layouts, name)?.screen === screen),
-    ];
-  }
-
-  protected insideScreenFrame(element: Element): boolean {
-    const frames = new Set([...this._mountedScreens.values()].map((frame) => frame.element));
-    for (let node: Element | null | undefined = element; node; node = node.parent) {
-      if (frames.has(node)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   protected partTargetLive(element: Element): boolean {
     if (!this.attached(element)) {
       return false;
@@ -3308,39 +2817,84 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return true;
   }
 
-  protected readonly layoutTree = layoutTreeOf(() => this._game.program?.sparkle);
-
   isScreen(name: string): boolean {
-    return this.layoutTree.isScreen(name);
+    return this.catalog.tree.isScreen(name);
+  }
+
+  protected openLayouts(): OpenLayout[] | undefined {
+    return standingLayouts(this._state.layout, this.catalog.tree);
   }
 
   protected layoutsAfter(instructions: readonly LayoutInstruction[]): OpenLayout[] | undefined {
-    return openLayoutsAfter(this._state.layout, instructions, this.layoutTree);
+    return openLayoutsAfter(this.openLayouts(), instructions, this.catalog.tree);
   }
 
   protected recordOpen(instructions: LayoutInstruction[]): void {
     this.stateStore.recordOpen(this.layoutsAfter(instructions), this.screensClosedAfter(instructions));
   }
 
+  protected noteOpened(instructions: LayoutInstruction[]): void {
+    this.recordOpen(instructions);
+    const open = this._state.layout ?? [];
+    if (
+      this._layoutsAfterBeat?.length === open.length &&
+      this._layoutsAfterBeat.every(({ path }, index) => samePath(path, open[index]!.path))
+    ) {
+      this._layoutsAfterBeat = undefined;
+    }
+    this.pruneLineText();
+  }
+
   screensClosedAfter(instructions: LayoutInstruction[]): string[] {
-    return screensClosedAfter(this._state.screensClosed, instructions, this.layoutTree) ?? [];
+    return screensClosedAfter(this._state.screensClosed, instructions, this.catalog.tree) ?? [];
   }
 
   autoLayoutsAfter(instructions: LayoutInstruction[]): string[] {
-    return autoNames(this.layoutsAfter(instructions));
+    return autoNames(this.layoutsAfter(instructions), this.catalog.tree);
   }
 
-  protected reportUnknownLayoutVerb(verb: never): void {
-    const name = String(verb);
-    if (this._unknownLayoutVerbs.has(name)) {
-      return;
+  openedLayoutsAfter(instructions: LayoutInstruction[]): string[] {
+    return ["main", ...openNames(this.layoutsAfter(instructions), this.catalog.tree)];
+  }
+
+  showingsAfter(instructions: readonly LayoutInstruction[]): string[] {
+    return ["main", ...openKeys(this.layoutsAfter(instructions), this.catalog.tree)];
+  }
+
+  autoShowingsAfter(instructions: readonly LayoutInstruction[]): string[] {
+    return openKeys(this.layoutsAfter(instructions)?.filter(({ auto }) => auto), this.catalog.tree);
+  }
+
+  showingsClosedBy(own: readonly LayoutInstruction[], prior: readonly LayoutInstruction[] = []): ReadonlySet<string> {
+    const { tree } = this.catalog;
+    const moves = own.filter(({ control }) => control !== LayoutVerb.clear);
+    if (moves.length === 0) {
+      return new Set();
     }
-    this._unknownLayoutVerbs.add(name);
-    const code = (word: string) => "`" + word + "`";
-    this._game.log(
-      `${code(name)} is not a layout command, so it was skipped; the layout commands are ${LAYOUT_VERBS.map(code).join(", ")}.`,
-      "warning",
+    const named = moves.filter(
+      ({ control, name }) => control === LayoutVerb.close && tree.pathsTo(name).some((path) => path.length === 1),
     );
+    return new Set([...named.map(({ name }) => name), ...keysClosedBy(this.layoutsAfter(prior), moves, tree)]);
+  }
+
+  showingOf(name: string): string {
+    const paths = this.catalog.pathsTo(name);
+    const open = paths.length > 1 ? this.showingsAfter([]).find((key) => showingName(key) === name) : undefined;
+    return open ?? this._mountedLayouts.named(name)[0]?.key ?? (paths[0] ? pathKey(paths[0]) : name);
+  }
+
+  protected showingAt(layout: string): string {
+    return layout.includes("/") ? layout : this.showingOf(layout);
+  }
+
+  protected showingsOf(name: string): string[] {
+    const open = this.showingsAfter([]).filter((key) => showingName(key) === name);
+    const showings = new Set([...open, ...this._mountedLayouts.named(name).map(({ key }) => key)]);
+    return showings.size > 0 ? [...showings] : [this.showingOf(name)];
+  }
+
+  layoutsShownWith(name: string): string[] {
+    return this.catalog.tree.shownWith(name);
   }
 
   protected _layoutsAfterBeat: readonly OpenLayout[] | undefined;
@@ -3349,7 +2903,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!this._game.program?.sparkle?.layouts) {
       return;
     }
-    const turn = layoutTurn(this._state.layout ?? [], runs, restored, this.layoutTree);
+    const turn = layoutTurn(this.openLayouts() ?? [], runs, restored, this.catalog.tree);
     const { closed, changed } = turn;
     this._layoutsAfterBeat = turn.reached;
     if (changed.size === 0) {
@@ -3415,15 +2969,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  openedLayoutsAfter(instructions: LayoutInstruction[]): string[] {
-    return ["main", ...openNames(this.layoutsAfter(instructions))];
-  }
-
   whenLayoutsSettled(): Promise<void> | null {
-    if (this._layoutWork.size === 0) {
-      return null;
-    }
-    return Promise.allSettled([...this._layoutWork]).then(() => undefined);
+    return this.navigator.settled();
   }
 
   beginPresentation(): number {
@@ -3439,241 +2986,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     instructions: LayoutInstruction[],
     instant: boolean,
   ): Promise<void> {
-    const work = this.runLayoutInstructions(instructions, instant);
-    this._layoutWork.add(work);
-    const settled = () => {
-      this._layoutWork.delete(work);
-    };
-    work.then(settled, settled);
-    return work;
-  }
-
-  protected async runLayoutInstructions(
-    layout: LayoutInstruction[],
-    instant: boolean,
-  ): Promise<void> {
-    const instructions = layout.filter((e) => {
-      if (!isLayoutVerb(e.control)) {
-        this.reportUnknownLayoutVerb(e.control as never);
-        return false;
-      }
-      return e.control !== LayoutVerb.clear;
-    });
-    this.recordOpen(instructions);
-    const open = this._state.layout ?? [];
-    if (
-      this._layoutsAfterBeat?.length === open.length &&
-      this._layoutsAfterBeat.every(({ path }, index) => samePath(path, open[index]!.path))
-    ) {
-      this._layoutsAfterBeat = undefined;
-    }
-    this.pruneLineText();
-    if (this._game.replaying) {
-      return;
-    }
-    if (instructions.some((e) => !e.auto)) {
-      this._screenEdits += 1;
-    }
-    const run = (e: LayoutInstruction): Promise<void> => {
-      if (!e.auto) {
-        return runOwn(e);
-      }
-      const edits = this._screenEdits;
-      const done = runOwn(e);
-      this._screenEdits = edits;
-      return done;
-    };
-    const runOwn = (e: LayoutInstruction): Promise<void> => {
-      const entries = this.withEntries(e);
-      const clauses: LayoutClauses[] = [
-        { ...(e.using ? { using: e.using } : {}), after: e.after, ...this.beatOffset(e), over: e.over, ease: e.ease },
-        ...entries.map((entry) => ({ with: entry.name, ...this.withTiming(entry) })),
-      ];
-      const { parts, ridesArrival } =
-        e.control === LayoutVerb.clear
-          ? { parts: [], ridesArrival: false }
-          : this.transitionPartEffects(e, clauses, instant);
-      if (!ridesArrival) {
-        this.playTransitionParts(parts);
-      }
-      return runVerb(e, clauses, ridesArrival ? parts : []);
-    };
-    const runVerb = (
-      e: LayoutInstruction,
-      clauses: LayoutClauses[],
-      parts: { element: Element; animations: Animation[] }[],
-    ): Promise<void> => {
-      switch (e.control) {
-        case LayoutVerb.open:
-          return opensInside(e)
-            ? this.openInside(e.name, openedName(e), clauses, instant, parts)
-            : this.openLayout(e.name, clauses, instant, Boolean(e.auto), parts);
-        case LayoutVerb.close:
-          return this.isScreen(e.name)
-            ? this.closeScreen(e.name, clauses, instant)
-            : this.closeLayout(e.name, clauses, instant, Boolean(e.auto));
-        case LayoutVerb.clear:
-          return Promise.resolve();
-        default:
-          this.reportUnknownLayoutVerb(e.control);
-          return Promise.resolve();
-      }
-    };
-    const layouts = this._game.program?.sparkle?.layouts;
-    const opened = (events: LayoutInstruction[]): string[] => [
-      ...new Set(
-        events.flatMap((e) => {
-          const screen = e.control === LayoutVerb.open ? ownEntry(layouts, e.name)?.screen : undefined;
-          return screen ? [screen] : [];
-        }),
-      ),
-    ];
-    const epoch = this._game.connection.epoch;
-    const segments: LayoutInstruction[][] = [[]];
-    for (const e of instructions) {
-      if (opensInside(e)) {
-        segments.push([e], []);
-      } else {
-        segments[segments.length - 1]!.push(e);
-      }
-    }
-    for (const segment of segments) {
-      if (this.superseded(epoch)) {
-        return;
-      }
-      if (segment.length === 0) {
-        continue;
-      }
-      if (segment.length === 1 && opensInside(segment[0]!)) {
-        await run(segment[0]!);
-        continue;
-      }
-      const byLayout = new Map<string, LayoutInstruction[]>();
-      for (const e of segment) {
-        const key = e.name ?? "";
-        const group = byLayout.get(key);
-        if (group) {
-          group.push(e);
-        } else {
-          byLayout.set(key, [e]);
-        }
-      }
-      await this.holdingScreens(opened(segment), () =>
-        Promise.all(
-          [...byLayout.values()].map(async (group) => {
-            for (const e of group) {
-              if (this.superseded(epoch)) {
-                return;
-              }
-              await run(e);
-            }
-          }),
-        ),
-      );
-    }
-  }
-
-  protected departingLayouts(e: LayoutInstruction): { closing: string[]; changes: boolean } {
-    if (e.control === LayoutVerb.close) {
-      if (this.isScreen(e.name)) {
-        const names = this.screenTargets(e.name);
-        return {
-          closing: names.filter((name) => this.layoutShown(name)),
-          changes: names.some((name) => this.layoutShown(name) || this.openPending(name)),
-        };
-      }
-      return {
-        closing: this.layoutShown(e.name) ? [e.name] : [],
-        changes: this.layoutShown(e.name) || this.openPending(e.name),
-      };
-    }
-    if (opensInside(e)) {
-      const { toClose, pending } = this.replacedInside(e.name, openedName(e));
-      return {
-        closing: toClose,
-        changes: toClose.length > 0 || pending.some((name) => this.openPending(name)) || !this.layoutShown(openedName(e)),
-      };
-    }
-    return { closing: [], changes: true };
-  }
-
-  protected openPending(name: string): boolean {
-    return [...(this._pendingOpens.get(name) ?? [])].some((open) => !open.cancelled);
-  }
-
-  protected transitionPartEffects(
-    e: LayoutInstruction,
-    clauses: LayoutClauses[],
-    instant: boolean,
-  ): { parts: { element: Element; animations: Animation[] }[]; ridesArrival: boolean } {
-    if (instant || !this._reactive) {
-      return { parts: [], ridesArrival: false };
-    }
-    const transitionParts = layoutTransitionParts(this.context as AnimationContext, clauses, instant);
-    if (transitionParts.length === 0) {
-      return { parts: [], ridesArrival: false };
-    }
-    const { closing, changes } = this.departingLayouts(e);
-    const departing = closing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []);
-    const ridesArrival =
-      e.control === LayoutVerb.open &&
-      (!opensInside(e) || (departing.length === 0 && !this.layoutShown(openedName(e))));
-    if (!changes) {
-      return { parts: [], ridesArrival };
-    }
-    const persists = (element: Element): boolean => {
-      for (let node: Element | null | undefined = element; node; node = node.parent) {
-        if (departing.includes(node)) {
-          return false;
-        }
-      }
-      return !this.insideScreenFrame(element) && this.partTargetLive(element);
-    };
-    const parts = [...new Set(transitionParts.flatMap((part) => (part.arm ? [part.arm] : [])))].flatMap((arm) =>
-      this.findElements(arm)
-        .filter(persists)
-        .map((element) => ({ element, animations: transitionParts.filter((part) => part.arm === arm) })),
-    );
-    return { parts, ridesArrival };
-  }
-
-  protected playTransitionParts(effects: { element: Element; animations: Animation[] }[]): void {
-    if (effects.length === 0) {
-      return;
-    }
-    const playing = this.timeline.animateElements(effects);
-    const beat = this.composer.composingBeat();
-    if (beat) {
-      this.motions.own(beat, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
-    }
-  }
-
-  protected async holdingScreens<T>(screens: string[], work: () => Promise<T>): Promise<T> {
-    for (const screen of screens) {
-      this._screenHolds.set(screen, (this._screenHolds.get(screen) ?? 0) + 1);
-    }
-    try {
-      return await work();
-    } finally {
-      for (const screen of screens) {
-        const holds = (this._screenHolds.get(screen) ?? 1) - 1;
-        if (holds > 0) {
-          this._screenHolds.set(screen, holds);
-        } else {
-          this._screenHolds.delete(screen);
-        }
-        this.releaseIdleScreen(screen);
-      }
-    }
-  }
-
-  protected async closeScreen(
-    screen: string,
-    clauses: LayoutClauses[],
-    instant: boolean,
-  ): Promise<void> {
-    const names = new Set(this.screenTargets(screen));
-    await Promise.all([...names].map((name) => this.closeLayout(name, clauses, instant)));
+    return this.navigator.applyLayoutInstructions(instructions, instant);
   }
 
   protected findElements(target: string, writes = false): Element[] {
@@ -3774,7 +3087,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected get layoutsReached(): readonly OpenLayout[] {
-    return this._layoutsAfterBeat ?? this._state.layout ?? [];
+    return this._layoutsAfterBeat ?? this.openLayouts() ?? [];
   }
 
   protected picturePlace(target: string): string | null | undefined {
@@ -4011,1495 +3324,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.setEventListener(event, target, null);
   }
 
-  Streams = (($) => {
-    class Streams {
-      protected _mounted = new Map<string, MountedStream[]>();
-
-      protected _reveals = new Map<string, Presented>();
-
-      protected _typing = new Map<StreamEntryView, Presented>();
-
-      protected _typed = new WeakSet<Presented>();
-
-      get active(): boolean {
-        return this._mounted.size > 0;
-      }
-
-      setMountsAside(): () => void {
-        const mounted = this._mounted;
-        this._mounted = new Map();
-        return () => {
-          this._mounted = mounted;
-        };
-      }
-
-      typed(): void {
-        for (const [view, reveal] of this._typing) {
-          this._typed.add(reveal);
-          if (collectNodes(view.group).some((root) => $.attached(root))) {
-            this.mark(view, "data-typing", null);
-          }
-        }
-        this._typing.clear();
-      }
-
-      protected _presented?: Omit<Presented, "complete"> & { instant: boolean };
-
-      protected _beat?: StreamAheadLine;
-
-      protected _closing = new Map<string, StreamState>();
-
-      protected _loaded = false;
-
-      protected _resumed = false;
-
-      entries(layout: string, index = 0): readonly StreamEntry[] {
-        return $._state.streams?.[streamKey(layout, index)]?.entries ?? [];
-      }
-
-      runLines(layout: string, index = 0, turns = false): number {
-        const run = this.runOf(streamKey(layout, index));
-        return !run || run.ends || (turns && run.waited) ? 0 : run.lines;
-      }
-
-      protected runOf(key: string): StreamRunState | undefined {
-        return ownEntry($._state.streamRuns, key);
-      }
-
-      loaded(): void {
-        this._loaded = true;
-        this._reveals.clear();
-        this._closing.clear();
-        this._typing.clear();
-        this._beat = undefined;
-        for (const stream of Object.values($._state.streams ?? {})) {
-          numberEntries(stream);
-        }
-      }
-
-      started(): void {
-        this._resumed = this._loaded;
-        this._loaded = false;
-      }
-
-      shown(key: string): void {
-        const resumed = this._resumed;
-        this._resumed = false;
-        if (!resumed) {
-          return;
-        }
-        const beat = $.page.state.shown ?? 0;
-        for (const stream of Object.values($._state.streams ?? {})) {
-          if (stream.key === key && stream.beat === beat - 1) {
-            stream.beat = beat;
-          }
-        }
-      }
-
-      record(instructions: Instructions, run?: StreamRun): void {
-        this._presented = undefined;
-        const sparkle = $._game.program?.sparkle;
-        const events = Object.values(instructions.layout ?? {}).flat();
-        const beat = $.page.state.shown ?? 0;
-        const key = pageKey(instructions);
-        const states = $._state.streams ?? {};
-        const live: Record<string, StreamState> = {};
-        const runs = new Map<string, StreamRunState>();
-        const aheads = new Map<string, StreamAheadLine[]>();
-        const ending = new Map(
-          Object.entries(states).flatMap(([id, stream]): [string, StreamEntry][] =>
-            stream.after && stream.beat !== beat && !instructions.hold ? [[id, stream.after]] : [],
-          ),
-        );
-        const before = new Map([...ending.keys()].map((id) => [id, structuredClone(states[id]!)]));
-        this._beat = aheadLine(instructions);
-        for (const layout of $.openedLayoutsAfter(events)) {
-          const own = events.filter((event) => event.name === layout);
-          const closed = own.some((event) => event.control === LayoutVerb.close);
-          const lines = layoutStreams(sparkle, layout).map((node, index) => {
-            const id = streamKey(layout, index);
-            const at = { layout, index };
-            const line = this.entryFor(node, instructions, at);
-            const pending = ending.get(id);
-            const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
-            const { entryProps } = $.streamSettings;
-            const after = entryProps.startsAfter({
-              template: line && this.resolvedTemplate(node, line, at),
-              propOf: entryProps.propsAt(node, at, run?.lanes.get(id)?.gathering.reads ?? instructions),
-              known: knownAfter(states[id], states[id]?.beat === beat || Boolean(instructions.hold), key, (last) =>
-                this.continuesEntry(node, line, last, at),
-              ),
-            });
-            return { node, id, at, line, joins, adds: joins || (line !== undefined && !after), after };
-          });
-          const adds = lines.some((stream) => stream.adds);
-          const entered = lines.some((stream) => stream.line !== undefined);
-          const repeated =
-            Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const { node, id, at, line, joins, after } of lines) {
-            const lane = run?.lanes.get(id);
-            const stream = states[id] ?? { entries: [], current: 0 };
-            const repeat = stream.beat === beat || Boolean(instructions.hold);
-            const previous = this.runOf(id);
-            const takes = line !== undefined || joins;
-            const empties =
-              !repeated && !takes && $.clears.stream(node, id) &&
-              stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, layout);
-            const { stack, kept: keptStack, turns, clears, carry, run: counted } = $.streamSettings.turnOf(instructions, {
-              node, at, lane, previous, events: own, takes, repeat, entered, adds, empties,
-            });
-            this.restack(id, stack);
-            const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
-            if (kept && kept.length > 0) {
-              aheads.set(id, kept);
-            }
-            if (repeated) {
-              if (previous) {
-                runs.set(id, previous);
-              }
-            } else if (adds || entered) {
-              runs.set(id, counted);
-            }
-            const reserves = lane !== undefined && !(turns && !clears);
-            const endsAfter = (position: number, from: StreamEntry | undefined) => {
-              let last = position;
-              let entry = from;
-              while (lane && last + 1 < lane.ahead.length) {
-                const next = this.entryFor(node, lane.ahead[last + 1]!, at);
-                if (!this.continuesEntry(node, next, entry, at)) {
-                  break;
-                }
-                entry = next;
-                last += 1;
-              }
-              return !lane || last >= lane.ahead.length - 1;
-            };
-            const ahead = repeat
-              ? stream.entries.slice(stream.entries.length - (stream.reserved ?? 0))
-              : lane && reserves
-                ? lane.ahead.flatMap((next, position) => {
-                    const entry = this.entryFor(node, next, at);
-                    return entry &&
-                      !entry.shown &&
-                      (!endsAfter(position, entry) || !this.addsAfterAt(node, entry, at, lane.aheadReads[position]))
-                      ? [entry]
-                      : [];
-                  })
-                : [];
-            this.recordStream(
-              stream,
-              node,
-              instructions,
-              {
-                repeat,
-                carry,
-                closed,
-                holdsOwn: reserves && !endsAfter(-1, line),
-                after,
-                propOf: $.streamSettings.entryProps.propsAt(node, at, instructions),
-              },
-              ahead,
-              at,
-            );
-            stream.beat = beat;
-            stream.key = key;
-            if (keptStack) {
-              stream.stack = keptStack;
-            } else {
-              delete stream.stack;
-            }
-            live[id] = stream;
-          }
-        }
-        this._closing.clear();
-        for (const [id, stream] of before) {
-          if ((!live[id] || live[id].restart?.closed) && this.joinPending(stream, streamAt(id), instructions)) {
-            this._closing.set(id, stream);
-          }
-        }
-        if (Object.keys(live).length > 0) {
-          $._state.streams = live;
-        } else {
-          delete $._state.streams;
-        }
-        if (runs.size > 0) {
-          $._state.streamRuns = Object.fromEntries(runs);
-        } else {
-          delete $._state.streamRuns;
-        }
-        if (aheads.size > 0) {
-          $._state.streamAhead = Object.fromEntries(aheads);
-        } else {
-          delete $._state.streamAhead;
-        }
-      }
-
-      protected restack(id: string, stack: StreamSettings["stack"]): void {
-        const bottom = stack === "bottom";
-        for (const mount of this._mounted.get(id) ?? []) {
-          if (mount.bottom === bottom) {
-            continue;
-          }
-          mount.bottom = bottom;
-          $.updateElement(mount.element, { attributes: { [STREAM_STACK_ATTRIBUTE]: bottom ? "bottom" : null } });
-          for (const view of mount.entries) {
-            if (view.reserved) {
-              this.mark(view, STREAM_RESERVED_ATTRIBUTE, bottom ? "" : null);
-            }
-          }
-        }
-      }
-
-      protected recordStream(
-        stream: StreamState,
-        node: StreamNode,
-        instructions: Instructions,
-        options: { repeat: boolean; carry?: number; closed: boolean; holdsOwn: boolean; after: boolean; propOf: EntryPropOf },
-        ahead: StreamEntry[],
-        at: StreamAt,
-      ): void {
-        if (options.repeat && stream.ended) {
-          return;
-        }
-        delete stream.ended;
-        const started = stream.entries.slice(
-          0,
-          stream.entries.length - (stream.reserved ?? 0),
-        );
-        const line = this.entryFor(node, instructions, at);
-        const continues = (last: StreamEntry | undefined): boolean =>
-          this.continuesEntry(node, line, last, at);
-        const ended = options.repeat ? stream.joined : stream.after;
-        const carriedOn = !options.repeat && continues(ended) ? ended : undefined;
-        const joining = carriedOn ? undefined : ended;
-        const { after, repeat } = options;
-        const arriving = (entry: StreamEntry) =>
-          $.streamSettings.entryProps.arriving(entry, this.resolvedTemplate(node, entry, at), at, options.propOf);
-        const extendsLast = (entries: readonly StreamEntry[]): boolean =>
-          !after && !ended && continues(entries[entries.length - 1]);
-        const restart: StreamRestart | undefined = options.repeat
-          ? stream.restart
-          : options.closed
-            ? { carried: 0, closed: true }
-            : options.carry !== undefined
-              ? {
-                  carried: Math.min(
-                    extendsLast(started) ? Math.max(options.carry, 1) : options.carry,
-                    started.length,
-                  ),
-                }
-              : undefined;
-        const before = (
-          !options.repeat
-            ? started
-            : restart
-              ? (stream.absorbed ?? [])
-              : [...started.slice(0, stream.current), ...(stream.absorbed ?? [])]
-        ).filter((kept) => kept.id === undefined || kept.id !== joining?.id);
-        const extended = !restart?.closed && extendsLast(before) ? before[before.length - 1] : undefined;
-        const head = restart
-          ? before
-              .slice(before.length - restart.carried)
-              .map((kept): StreamEntry => ({ ...kept, carried: true }))
-          : before;
-        const joined = restart?.closed || !joining ? undefined : repeat ? joining : arriving(joining);
-        let next = stream.next ?? 0;
-        const id =
-          extended?.id ??
-          (options.repeat
-            ? after
-              ? stream.after?.id
-              : stream.entries[stream.current]?.id
-            : undefined) ??
-          carriedOn?.id ??
-          next;
-        if (line && !options.repeat && !extended && !carriedOn) {
-          next = id + 1;
-        }
-        const added = extended ?? (repeat && !after ? stream.entries[stream.current] : undefined);
-        const own: StreamEntry | undefined = line && {
-          ...line,
-          id,
-          ...(extended && (restart || extended.carried) ? { carried: true as const } : {}),
-          ...(added?.from ? { from: added.from } : {}),
-        };
-        const entry = own && !after && !added ? arriving(own) : own;
-        const reserved = options.repeat
-          ? ahead
-          : [
-              ...(after && entry && options.holdsOwn ? [entry] : []),
-              ...ahead.map((upcoming, index): StreamEntry => ({ ...upcoming, id: next + index })),
-            ];
-        if (restart && !options.repeat) {
-          stream.cleared = (stream.cleared ?? 0) + 1;
-        }
-        const keep = extended ? head.length - 1 : head.length;
-        const absorbed = restart ? before : before.slice(keep);
-        stream.entries = [
-          ...head.slice(0, keep),
-          ...(joined ? [joined] : []),
-          ...(entry && !after ? [entry] : []),
-          ...reserved,
-        ];
-        stream.current = keep + (joined ? 1 : 0);
-        stream.next = next;
-        if (restart) {
-          stream.restart = restart;
-        } else {
-          delete stream.restart;
-        }
-        if (reserved.length > 0) {
-          stream.reserved = reserved.length;
-        } else {
-          delete stream.reserved;
-        }
-        if (after && entry) {
-          stream.after = entry;
-        } else {
-          delete stream.after;
-        }
-        if (joined) {
-          stream.joined = joined;
-        } else {
-          delete stream.joined;
-        }
-        const keptIds = new Set(head.slice(0, keep).map((kept) => kept.id));
-        for (const key of Object.keys(stream.styles ?? {})) {
-          if (!keptIds.has(Number(key))) {
-            delete stream.styles![Number(key)];
-          }
-        }
-        if (absorbed.length > 0) {
-          stream.absorbed = absorbed;
-        } else {
-          delete stream.absorbed;
-        }
-      }
-
-      protected addsAfterAt(node: StreamNode, entry: StreamEntry, at: StreamAt, reads: Instructions | undefined): boolean {
-        return addsAfter(this.resolvedTemplate(node, entry, at), $.streamSettings.entryProps.propsAt(node, at, reads));
-      }
-
-      protected continuesEntry(
-        node: StreamNode,
-        line: StreamEntry | undefined,
-        last: StreamEntry | undefined,
-        at: StreamAt,
-      ): boolean {
-        return Boolean(
-          line?.shown &&
-            last &&
-            this.resolvedTemplate(node, last, at) === this.resolvedTemplate(node, line, at) &&
-            Object.keys(line.shown).every((target) => ownEntry(last.text, target)),
-        );
-      }
-
-      resolvedTemplate(node: StreamNode, entry: StreamEntry, at: StreamAt): ElementNode | undefined {
-        if (entry.templateKey === undefined) {
-          return node.templates[entry.template];
-        }
-        return (
-          findTemplate(node.templates, entry.template, entry.templateKey) ??
-          node.templates[
-            this.templateFor(
-              node,
-              {
-                text: entry.text,
-                ...(entry.variant ? { variant: entry.variant } : {}),
-                ...(entry.speaker ? { speaker: { character: entry.speaker } } : {}),
-              } as Instructions,
-              at,
-            )
-          ]
-        );
-      }
-
-      envOf(layout: string, template: ElementNode): ReactiveEnv {
-        const sparkle = $._game.program?.sparkle;
-        const nodes = layoutStreams(sparkle, layout);
-        const index = nodes.findIndex((node) => node.templates.includes(template));
-        return index < 0 ? {} : this.scopeEnv(nodes[index]!, { layout, index });
-      }
-
-      scopeEnv(node: StreamNode, at: StreamAt): ReactiveEnv {
-        return $.scopes.envOf(at.layout, node, $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope.env);
-      }
-
-      templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
-        const sparkle = $._game.program?.sparkle;
-        const scope = $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope;
-        let env: ReactiveEnv | undefined;
-        const envOf = () => (env ??= this.scopeEnv(node, at));
-        const caller = scope?.slots ? $.slotCaller(scope.slots) : layoutStreamCallers(sparkle, at.layout)[at.index];
-        const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
-        return streamTemplate(node, instructions, {
-          labelOf: (child, key) => $.scopes.labelOf(at.layout, child, key, envOf),
-          ...(sparkle?.components ? { components: sparkle.components } : {}),
-          ...(caller ? { caller } : {}),
-          ...(cueParenTarget ? { cueParenTarget } : {}),
-        });
-      }
-
-      protected entryFor(
-        node: StreamNode,
-        instructions: Instructions,
-        at: StreamAt,
-      ): StreamEntry | undefined {
-        const text = Object.fromEntries(
-          Object.entries(instructions.text ?? {}).filter(
-            ([target]) => !target.startsWith("choice "),
-          ),
-        );
-        const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
-        if (!writesWords(text, cueParenTarget)) {
-          return undefined;
-        }
-        const template = $.scopes.forLine(instructions, () => this.templateFor(node, instructions, at));
-        if (template < 0) {
-          return undefined;
-        }
-        return streamEntry(node, template, instructions, text);
-      }
-
-      mounted(stream: MountedStream): void {
-        const mounts = (this._mounted.get(stream.key) ?? []).filter((m) =>
-          $.attached(m.element),
-        );
-        mounts.push(stream);
-        this._mounted.set(stream.key, mounts);
-        if (!$.context?.system?.simulating) {
-          this.render(stream, this._presented, 0);
-        }
-      }
-
-      forget(): void {
-        this._mounted.clear();
-        this._closing.clear();
-        this._typing.clear();
-      }
-
-      rewriteHeld(affected: (el: Element) => boolean): void {
-        for (const [el, room] of $._heldRoom) {
-          if (affected(el)) {
-            room.signature = "";
-          }
-        }
-        this.hold();
-      }
-
-      keepsRoom(el: Element): boolean {
-        return this.plannedRoom(el).has(el);
-      }
-
-      protected plannedRoom(settled?: Element) {
-        const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
-        const sparkle = $._game.program?.sparkle;
-        for (const [layout, mounted] of $._mountedLayouts) {
-          const root = mounted.element;
-          const ahead = layoutStreams(sparkle, layout)
-            .map((_, index) => ownEntry($._state.streamAhead, streamKey(layout, index)) ?? [])
-            .reduce((longest, lines) => (lines.length > longest.length ? lines : longest), []);
-          if (ahead.length === 0 || !root || !$.partTargetLive(root)) {
-            continue;
-          }
-          const host = mounted.screen ? $._mountedScreens.get(mounted.screen)?.element : undefined;
-          const others = host
-            ? [...$._mountedLayouts]
-                .filter(([name, other]) => name !== layout && isWithin(other.element, host))
-                .map(([, other]) => other.element)
-            : [];
-          const owns = (el: Element) =>
-            isWithin(el, root) ||
-            (host !== undefined &&
-              isWithin(el, host) &&
-              !others.some((other) => isWithin(el, other)));
-          const claimed = new Set<Element>();
-          const lines = this._beat ? [this._beat, ...ahead] : ahead;
-          const first = lines.length - ahead.length;
-          for (const [index, { text, ...line }] of lines.entries()) {
-            for (const [target, events] of Object.entries(text)) {
-              if (target.startsWith("choice ")) {
-                continue;
-              }
-              for (const el of $.lineTargets(target, line)) {
-                if (claimed.has(el) || !owns(el)) {
-                  continue;
-                }
-                claimed.add(el);
-                if (
-                  index >= first &&
-                  $.timeline.contentsOf(el).size === 0 &&
-                  (el === settled || !$.timeline.losesContent(el))
-                ) {
-                  plan.set(el, { target, events });
-                }
-              }
-            }
-          }
-        }
-        return plan;
-      }
-
-      hold(settled?: Element): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        const plan = this.plannedRoom(settled);
-        const held = $._heldRoom;
-        for (const [el, room] of [...held]) {
-          const next = plan.get(el);
-          if (next && $.attached(el) && room.signature === JSON.stringify(next)) {
-            plan.delete(el);
-            continue;
-          }
-          held.delete(el);
-          if (!next && $.attached(el)) {
-            $.updateElement(el, {
-              ...($.timeline.contentsOf(el).size === 0 ? { style: { display: "none" } } : {}),
-              attributes: { text: null, [HELD_ROOM_ATTRIBUTE]: null },
-            });
-            $.composer.flush();
-            void $.emitSettled(
-              WriteTextMessage.type.request({
-                target: room.target,
-                instructions: [],
-                instant: true,
-                elements: [el.id],
-              }),
-            );
-          }
-        }
-        for (const [el, next] of plan) {
-          held.set(el, { target: next.target, signature: JSON.stringify(next) });
-          $.noteHidden(el, true);
-          $.updateElement(el, {
-            style: { display: null },
-            attributes: {
-              text: next.events.map((event) => event.text).join(""),
-              [HELD_ROOM_ATTRIBUTE]: "",
-              [PRESENCE_ATTRIBUTE]: null,
-            },
-          });
-          $.composer.flush();
-          void $.emitSettled(
-            WriteTextMessage.type.request({
-              target: next.target,
-              instructions: [],
-              instant: true,
-              elements: [el.id],
-            }),
-          );
-          const heldTextEffects = $.textEffectsFor(next.events);
-          void $.emitSettled(
-            WriteTextMessage.type.request({
-              target: next.target,
-              instructions: next.events,
-              ...(heldTextEffects ? { textEffects: heldTextEffects } : {}),
-              instant: false,
-              held: true,
-              elements: [el.id],
-            }),
-          );
-        }
-      }
-
-      waits(el: Element): boolean {
-        if (!$.insideStream(el)) {
-          return true;
-        }
-        for (const mounts of this._mounted.values()) {
-          for (const mount of mounts) {
-            const view = this.waiting(mount);
-            if (
-              view &&
-              collectNodes(view.group).some((root) => {
-                for (let node: Element | null = el; node; node = node.parent) {
-                  if (node === root) {
-                    return true;
-                  }
-                }
-                return false;
-              })
-            ) {
-              return true;
-            }
-          }
-        }
-        return false;
-      }
-
-      protected waiting(mount: MountedStream): StreamEntryView | undefined {
-        const stream = $._state.streams?.[mount.key];
-        if (!stream || stream.entries.length - (stream.reserved ?? 0) <= stream.current) {
-          return undefined;
-        }
-        return mount.entries[stream.current];
-      }
-
-      protected saveEntryMap(
-        field: "styles" | "attributes",
-        target: string,
-        values: Record<string, string | null> | null,
-        waiting: boolean,
-      ): void {
-        for (const stream of Object.values($._state.streams ?? {})) {
-          const waitingId = stream.entries[stream.current]?.id;
-          const ids = waiting
-            ? stream.entries.length - (stream.reserved ?? 0) > stream.current &&
-              waitingId !== undefined
-              ? [waitingId]
-              : []
-            : Object.keys(stream[field] ?? {})
-                .map(Number)
-                .filter((id) => ownEntry(stream[field]?.[id], target));
-          for (const id of ids) {
-            const map = (stream[field] ??= {});
-            const entries = (map[id] ??= {});
-            if (!values) {
-              delete entries[target];
-              continue;
-            }
-            const state = ownEntry(entries, target) ?? setOwnEntry(entries, target, {});
-            for (const [k, v] of Object.entries(values)) {
-              setOwnEntry(state, k, v ?? "");
-            }
-          }
-        }
-      }
-
-      entryKeys(field: "styles" | "attributes", target: string): Set<string> {
-        const keys = new Set<string>();
-        for (const stream of Object.values($._state.streams ?? {})) {
-          for (const entry of Object.values(stream[field] ?? {})) {
-            Object.keys(ownEntry(entry, target) ?? {}).forEach((key) => keys.add(key));
-          }
-        }
-        return keys;
-      }
-
-      saveEntryStyle(
-        target: string,
-        style: Record<string, string | null> | null,
-        waiting: boolean,
-      ): void {
-        this.saveEntryMap("styles", target, style, waiting);
-      }
-
-      saveEntryAttributes(
-        target: string,
-        attributes: Record<string, string | null> | null,
-        waiting: boolean,
-      ): void {
-        this.saveEntryMap("attributes", target, attributes, waiting);
-      }
-
-      protected applyEntryMap(
-        field: "styles" | "attributes",
-        mount: MountedStream,
-        view: StreamEntryView,
-        index: number,
-        within?: (element: Element) => boolean,
-      ): void {
-        const stream = $._state.streams?.[mount.key];
-        const id = stream?.entries[index]?.id;
-        const savedMap = id === undefined ? undefined : stream?.[field]?.[id];
-        if (!savedMap) {
-          return;
-        }
-        const roots = collectNodes(view.group);
-        for (const [target, saved] of Object.entries(savedMap)) {
-          const patch = Object.fromEntries(
-            Object.entries(saved).map(([k, v]) => [k, v || null]),
-          );
-          for (const root of roots) {
-            for (const el of root.isMatch(target)
-              ? [root, ...$.searchForAll(root, target)]
-              : $.searchForAll(root, target)) {
-              if (within && !within(el)) {
-                continue;
-              }
-              if (field === "styles") {
-                $.updateElement(el, { style: patch });
-              } else {
-                $.updateElementUncounted(el, { attributes: patch });
-              }
-            }
-          }
-        }
-      }
-
-      protected applyAttributes(
-        mount: MountedStream,
-        view: StreamEntryView,
-        index: number,
-        within?: (element: Element) => boolean,
-      ): void {
-        this.applyEntryMap("attributes", mount, view, index, within);
-      }
-
-      protected applyStyles(
-        mount: MountedStream,
-        view: StreamEntryView,
-        index: number,
-        within?: (element: Element) => boolean,
-      ): void {
-        this.applyEntryMap("styles", mount, view, index, within);
-      }
-
-      show(instant: boolean, time?: number): void {
-        this._presented = { instant, time, lag: $._game.settledStoryLag() };
-        this.sync(this._presented, undefined, !instant, true);
-        this.hold();
-        if (!$.context?.system?.simulating && this.ended()) {
-          this.clearEnded();
-        }
-      }
-
-      restore(): void {
-        this._closing.clear();
-        for (const [id, mounts] of this._mounted) {
-          const mount = $.attachedMount(mounts);
-          if (mount) {
-            this.restack(id, $.streamSettings.stackAtMount(mount.node, mount.at, mount.scope.env));
-          }
-        }
-        this._presented = { instant: true };
-        this.sync(this._presented, 0);
-        this.hold();
-      }
-
-      protected sync(
-        presented: { instant: boolean; time?: number; lag?: number },
-        rewriteFrom?: number,
-        arriving = false,
-        fresh = false,
-      ): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        for (const [key, mounts] of [...this._mounted]) {
-          const live = mounts.filter((m) => $.attached(m.element));
-          if (live.length === 0) {
-            this._mounted.delete(key);
-            continue;
-          }
-          this._mounted.set(key, live);
-          for (const mount of live.filter((m) => $.partTargetLive(m.element))) {
-            this.render(mount, presented, rewriteFrom, arriving, fresh);
-          }
-        }
-      }
-
-      protected render(
-        mount: MountedStream,
-        presented?: { instant: boolean; time?: number; lag?: number },
-        rewriteFrom?: number,
-        arriving = false,
-        fresh = false,
-        stream = $._state.streams?.[mount.key],
-      ): void {
-        if (mount.awaitingLeave) {
-          return;
-        }
-        const current = stream?.current ?? 0;
-        const entries = (stream?.entries ?? []).slice(
-          0,
-          presented ? undefined : current,
-        );
-        const instant = presented?.instant ?? true;
-        const time = presented?.time;
-        const epoch = `${stream?.cleared ?? 0}:`;
-        const signatures = entries.map((entry) => this.signatureOf(stream, entry));
-        let kept = 0;
-        while (
-          kept < entries.length &&
-          kept < mount.rendered.length &&
-          mount.rendered[kept] === signatures[kept]
-        ) {
-          kept += 1;
-        }
-        const restarted = mount.rendered.some(
-          (signature) => !signature.startsWith(epoch),
-        );
-        let shown = restarted ? 0 : mount.entries.length;
-        if (restarted) {
-          const beat = $.composer.composingBeat();
-          const carried = this.carryOver(mount, entries, signatures, beat);
-          if (beat && carried.waits) {
-            const origins =
-              arriving && !instant && $.timeline.moving()
-                ? this.holdOrigins(mount, entries.slice(0, entries.length - (presented ? (stream?.reserved ?? 0) : 0)))
-                : new Set<Element>();
-            this.enterAfterLeave(beat, mount, (settled) => {
-              const shownNow = settled ? { instant: true } : (this._presented ?? presented);
-              const growing = mount.growing?.reused ? mount.growing.index : undefined;
-              mount.growing = undefined;
-              if (growing !== undefined) {
-                this.continueInPlace(mount, growing, shownNow, fresh);
-              }
-              this.render(mount, shownNow, rewriteFrom, arriving && !settled, fresh);
-              this.unmarkAfterCompose(origins, STREAM_ORIGIN_ATTRIBUTE);
-            });
-            return;
-          }
-          ({ kept, shown } = carried);
-          if (carried.continues !== undefined) {
-            this.continueInPlace(mount, carried.continues, presented, fresh);
-          }
-        } else {
-          for (let i = mount.entries.length - 1; i >= kept; i -= 1) {
-            $.reconciler.destroyGroup(mount.entries[i]!.group);
-          }
-        }
-        mount.entries.length = kept;
-        mount.rendered.length = kept;
-        const started = entries.length - (presented ? (stream?.reserved ?? 0) : 0);
-        const joined = stream?.joined?.id;
-        const joins = (i: number) =>
-          joined !== undefined &&
-          entries[i]?.id === joined &&
-          !instant &&
-          arriving &&
-          $.timeline.moving() &&
-          $.timeline.styled("show", [mount.element]);
-        for (let i = 0; i < Math.min(kept, started); i += 1) {
-          const view = mount.entries[i]!;
-          if (!view.reserved) {
-            continue;
-          }
-          view.reserved = false;
-          if (mount.bottom) {
-            this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
-          }
-          const travels =
-            !instant && arriving && $.timeline.moving() && (entries[i]!.id === joined || i >= current) && this.travel(mount, view, entries[i]!);
-          if (joins(i)) {
-            this.write(mount, i, entries[i]!, { complete: true });
-            this.arriveView(view, travels ? "leave" : "move");
-            continue;
-          }
-          this.showReserved(view);
-          if (instant) {
-            if (i < (rewriteFrom ?? current)) {
-              this.write(mount, i, entries[i]!, { complete: true });
-            }
-            continue;
-          }
-          const atOnce = i < current;
-          this.write(
-            mount,
-            i,
-            entries[i]!,
-            atOnce ? { complete: true } : { complete: false, time },
-          );
-          if (!atOnce && arriving && $.timeline.moving() && $.timeline.styled("show", [mount.element])) {
-            this.arriveView(view, travels ? "leave" : "arrive");
-          }
-        }
-        if (instant) {
-          for (let i = rewriteFrom ?? current; i < Math.min(kept, started); i += 1) {
-            this.write(mount, i, entries[i]!, { complete: true });
-            this.applyStyles(mount, mount.entries[i]!, i);
-            this.applyAttributes(mount, mount.entries[i]!, i);
-          }
-        }
-        for (let i = kept; i < entries.length; i += 1) {
-          const entry = entries[i]!;
-          const view = this.build(mount, entry);
-          mount.entries.push(view);
-          mount.rendered.push(signatures[i]!);
-          if (i < started) {
-            this.restate(view, null);
-          }
-          this.applyStyles(mount, view, i);
-          this.applyAttributes(mount, view, i);
-          if (entry.carried) {
-            this.mark(view, "data-carried", "");
-          }
-          if (i >= started) {
-            view.reserved = true;
-            this.restate(view, "hidden", mount.bottom);
-            this.write(mount, i, entry, { complete: false, held: true });
-            continue;
-          }
-          const reveal = this._reveals.get(this.revealKey(mount, i));
-          const shownBefore = reveal ? reveal.complete : !presented || i < current;
-          const atOnce = Boolean(presented?.instant) || shownBefore;
-          this.write(
-            mount,
-            i,
-            entry,
-            atOnce
-              ? { complete: true }
-              : (reveal ?? { complete: false, time, lag: presented?.lag }),
-            undefined,
-            fresh && (!reveal || (reveal.time === time && reveal.lag === presented?.lag)),
-          );
-          const travels =
-            arriving && i >= shown && $.timeline.moving() && ((!instant && entry.id === joined) || !atOnce) && this.travel(mount, view, entry);
-          if (i >= shown && joins(i)) {
-            this.arriveView(view, travels ? "leave" : "move");
-          } else if (
-            !atOnce &&
-            arriving &&
-            i >= shown &&
-            $.timeline.moving() &&
-            $.timeline.styled("show", [mount.element])
-          ) {
-            this.arriveView(view, travels ? "leave" : "arrive");
-          }
-        }
-        const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
-        for (const key of this._reveals.keys()) {
-          if (key.startsWith(`${mount.key}\n`) && !live.has(key)) {
-            this._reveals.delete(key);
-          }
-        }
-        const latest = mount.entries[Math.min(mount.entries.length, started) - 1];
-        if (latest !== mount.latest) {
-          if (mount.latest && mount.entries.includes(mount.latest)) {
-            this.mark(mount.latest, "data-latest", null);
-          }
-          if (latest) {
-            this.mark(latest, "data-latest", "");
-          }
-          mount.latest = latest;
-        }
-        mount.entries.forEach((view, index) => {
-          const speaker = entries[index]?.speaker;
-          const repeated = Boolean(speaker) && entries[index - 1]?.speaker === speaker;
-          if (repeated !== Boolean(view.repeated)) {
-            view.repeated = repeated;
-            this.mark(view, "data-speaker-repeated", repeated ? "" : null);
-          }
-        });
-      }
-
-      protected signatureOf(stream: StreamState | undefined, entry: StreamEntry): string {
-        const { carried: _carried, from: _from, ...shown } = entry;
-        return `${stream?.cleared ?? 0}:${shown.id}:${JSON.stringify(shown)}`;
-      }
-
-      protected carryOver(
-        mount: MountedStream,
-        entries: readonly StreamEntry[],
-        signatures: readonly string[],
-        beat?: BeatWait,
-      ): { kept: number; shown: number; waits: boolean; continues?: number } {
-        const leading = entries.findIndex((entry) => !entry.carried);
-        const count = leading < 0 ? entries.length : leading;
-        const idOf = (signature: string) => signature.split(":", 2)[1];
-        const content = (signature: string) =>
-          signature.slice(signature.indexOf(":", signature.indexOf(":") + 1) + 1);
-        const viewOf = new Map(mount.rendered.map((signature, index) => [idOf(signature), index]));
-        const found = signatures.slice(0, count).map((signature) => viewOf.get(idOf(signature)));
-        const keeps = new Set(
-          found.every((index): index is number => index !== undefined) ? found : [],
-        );
-        const views = [...keeps].map((index) => mount.entries[index]!);
-        const previous = [...keeps].map((index) => mount.rendered[index]!);
-        let leaving = false;
-        for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-          if (!keeps.has(i) && $.reconciler.removeGroup(mount.entries[i]!.group, true).length > 0) {
-            leaving = true;
-          }
-        }
-        const waits = leaving && beat !== undefined;
-        mount.entries.splice(0, mount.entries.length, ...views);
-        mount.rendered.splice(0, mount.rendered.length, ...signatures.slice(0, views.length));
-        const extended = views.length - 1;
-        const grows = extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!);
-        const before = grows ? (JSON.parse(content(previous[extended]!)) as StreamEntry) : undefined;
-        const reused =
-          before !== undefined &&
-          before.speaker === entries[extended]!.speaker &&
-          before.variant === entries[extended]!.variant;
-        if (waits) {
-          if (before) {
-            mount.growing = { index: extended, shown: before, reused };
-            if (!reused) {
-              const signature = signatures[extended]!;
-              mount.rendered[extended] = signature.slice(0, signature.indexOf(":") + 1);
-            }
-          }
-          return { kept: views.length, shown: 0, waits };
-        }
-        for (const view of views) {
-          this.mark(view, "data-carried", "");
-        }
-        if (reused) {
-          return { kept: views.length, shown: 0, waits, continues: extended };
-        }
-        if (grows) {
-          $.reconciler.destroyGroup(views[extended]!.group);
-          return { kept: extended, shown: extended + 1, waits };
-        }
-        return { kept: views.length, shown: 0, waits };
-      }
-
-      protected continueInPlace(
-        mount: MountedStream,
-        index: number,
-        presented: { instant: boolean; time?: number; lag?: number } | undefined,
-        fresh: boolean,
-      ): void {
-        const entry = $._state.streams?.[mount.key]?.entries[index];
-        const view = mount.entries[index];
-        if (!entry || !view) {
-          return;
-        }
-        this.write(
-          mount,
-          index,
-          entry,
-          presented?.instant ?? true
-            ? { complete: true }
-            : { complete: false, time: presented?.time, lag: presented?.lag },
-          undefined,
-          fresh,
-        );
-        this.applyStyles(mount, view, index);
-        this.applyAttributes(mount, view, index);
-      }
-
-      protected enterAfterLeave(
-        beat: BeatWait,
-        mount: MountedStream,
-        resume: (settled: boolean) => void,
-      ): void {
-        mount.awaitingLeave = true;
-        let entered = false;
-        const enter = (settled: boolean) => {
-          if (entered) {
-            return;
-          }
-          entered = true;
-          mount.awaitingLeave = false;
-          if (!$.attached(mount.element)) {
-            return;
-          }
-          if (!settled) {
-            $.composer.adopt(beat);
-          }
-          const entries = $._state.streams?.[mount.key]?.entries ?? [];
-          mount.entries.forEach((view, index) => {
-            if (entries[index]?.carried) {
-              this.mark(view, "data-carried", "");
-            }
-          });
-          resume(settled);
-        };
-        $.motions.own(beat, {
-          phase: "leave",
-          removes: true,
-          resumes: true,
-          ahead: true,
-          start: () => ($.motions.leavesEnded(beat, new Set(), false) ?? Promise.resolve()).then(() => new Set<Element>()),
-          finish: () => enter(false),
-          settle: () => enter(true),
-        });
-      }
-
-      remounted(
-        replaced: (el: Element) => boolean,
-        rebuilt: (el: Element) => boolean,
-        holdsRebuilt: (el: Element) => boolean,
-      ): void {
-        for (const mounts of this._mounted.values()) {
-          for (const mount of mounts) {
-            if (replaced(mount.element)) {
-              continue;
-            }
-            const restore = holdsRebuilt(mount.element);
-            const stream = $._state.streams?.[mount.key];
-            const entries = stream?.entries ?? [];
-            mount.entries.forEach((view, index) => {
-              const shown =
-                mount.awaitingLeave && mount.growing?.index === index ? mount.growing.shown : undefined;
-              const entry = shown ?? entries[index];
-              if (!entry || (!shown && mount.rendered[index] !== this.signatureOf(stream, entry))) {
-                return;
-              }
-              if (restore) {
-                this.applyStyles(mount, view, index, rebuilt);
-                this.applyAttributes(mount, view, index, rebuilt);
-              }
-              const reveal = (!shown && this._reveals.get(this.revealKey(mount, index))) || {
-                complete: true,
-              };
-              if (this.write(mount, index, entry, reveal, replaced)) {
-                if (view === mount.latest) {
-                  this.mark(view, "data-latest", "");
-                }
-                if (mount.awaitingLeave ? view.carried : entry.carried) {
-                  this.mark(view, "data-carried", "");
-                }
-                if (view.repeated) {
-                  this.mark(view, "data-speaker-repeated", "");
-                }
-                if (this._typing.has(view)) {
-                  this.mark(view, "data-typing", "");
-                }
-              }
-            });
-          }
-        }
-      }
-
-      protected arriveView(view: StreamEntryView, phase: MotionPhase = "arrive"): void {
-        const roots = collectNodes(view.group);
-        for (const root of roots) {
-          $.updateElement(root, { attributes: $.timeline.presenceMark(root, true) });
-        }
-        const joins = phase === "move";
-        $.motions.stage(roots);
-        const beat = $.composer.composingBeat();
-        if (!beat) {
-          if (joins) {
-            this.unhide(view);
-          }
-          void $.timeline.present(roots, "show", undefined, null);
-          return;
-        }
-        $.motions.own(beat, {
-          phase,
-          ahead: true,
-          start: () => {
-            if (joins) {
-              this.unhide(view);
-            }
-            return $.timeline.present(collectNodes(view.group), "show", undefined, null, beat);
-          },
-          finish: () => {},
-          settle: () => {
-            if (joins) {
-              this.unhide(view);
-            }
-            for (const root of collectNodes(view.group)) {
-              $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
-            }
-          },
-        });
-      }
-
-      protected travel(mount: MountedStream, view: StreamEntryView, entry: StreamEntry): boolean {
-        const own = new Set(collectNodes(view.group));
-        const origin = this.originOf(mount, entry, own);
-        if (!origin) {
-          return false;
-        }
-        for (const el of own) {
-          $.updateElement(el, { style: { visibility: null }, attributes: { [STREAM_FROM_ATTRIBUTE]: origin.id } });
-        }
-        this.unmarkAfterCompose(own, STREAM_FROM_ATTRIBUTE);
-        return true;
-      }
-
-      protected holdOrigins(mount: MountedStream, entries: readonly StreamEntry[]): Set<Element> {
-        const origins = new Set(
-          entries.flatMap((entry) => (entry.carried ? [] : [this.originOf(mount, entry, new Set())])).filter(
-            (origin): origin is Element => origin !== undefined,
-          ),
-        );
-        for (const origin of origins) {
-          $.updateElement(origin, { attributes: { [STREAM_ORIGIN_ATTRIBUTE]: "" } });
-        }
-        return origins;
-      }
-
-      protected unmarkAfterCompose(elements: ReadonlySet<Element>, attribute: string): void {
-        $.afterCompose(() =>
-          $.motions.afterLeave(() => {
-            for (const el of elements) {
-              if ($.attached(el)) {
-                $.updateElement(el, { attributes: { [attribute]: null } });
-              }
-            }
-          }),
-        );
-      }
-
-      protected originOf(mount: MountedStream, entry: StreamEntry, own: ReadonlySet<Element>): Element | undefined {
-        const word = entry.from ?? fromWord(this.resolvedTemplate(mount.node, entry, mount.at));
-        const root = $._mountedLayouts.get(mount.at.layout)?.element;
-        return word && root ? firstNamed(root, word, own) : undefined;
-      }
-
-      protected joinPending(stream: StreamState, at: StreamAt, reads?: Instructions): boolean {
-        const node = layoutStreams($._game.program?.sparkle, at.layout)[at.index];
-        if (!stream.after || !node) {
-          return false;
-        }
-        this.recordStream(
-          stream,
-          node,
-          {} as Instructions,
-          {
-            repeat: false,
-            closed: false,
-            holdsOwn: false,
-            after: false,
-            propOf: $.streamSettings.entryProps.propsAt(node, at, reads),
-          },
-          [],
-          at,
-        );
-        stream.ended = true;
-        return true;
-      }
-
-      end(): void {
-        const joined = Object.entries($._state.streams ?? {}).filter(([id, stream]) =>
-          this.joinPending(stream, streamAt(id)),
-        );
-        if ($.context?.system?.simulating || !this.ended()) {
-          return;
-        }
-        $.composer.composeDisplay(() => {
-          this.clearEnded();
-          for (const [id, stream] of joined) {
-            this.joinNow(id, stream);
-          }
-        });
-      }
-
-      protected ended(): boolean {
-        return Object.values($._state.streams ?? {}).some((stream) => stream.ended);
-      }
-
-      protected clearEnded(): void {
-        $.clears.end();
-        void $.text.change("line clear", $.getTransientTargets());
-        this.finishLeaves(this.outsideStreams());
-      }
-
-      joinBeforeClose(layout: string, instant: boolean): Promise<unknown> | undefined {
-        const joined = [...this._closing].filter(([key]) => streamAt(key).layout === layout);
-        for (const [key] of joined) {
-          this._closing.delete(key);
-        }
-        const root = $._mountedLayouts.get(layout)?.element;
-        if (instant || joined.length === 0 || !root || $.context?.system?.simulating) {
-          return undefined;
-        }
-        const outside = this.outsideStreams();
-        const within = (el: Element) => isWithin(el, root) && outside(el);
-        this.finishLeaves(within);
-        for (const target of $.getTransientTargets()) {
-          $.text.empty(target, within);
-        }
-        let travels = false;
-        for (const [key, stream] of joined) {
-          this.joinNow(key, stream);
-          travels = this.travelJoined(key, stream) || travels;
-        }
-        if (!travels) {
-          return undefined;
-        }
-        return $.motions.moveLayout();
-      }
-
-      protected travelJoined(key: string, stream: StreamState): boolean {
-        const entry = stream.joined;
-        if (!entry || !$.composer.composingBeat() || !$.timeline.moving()) {
-          return false;
-        }
-        let travels = false;
-        for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
-          const index = mount.rendered.findIndex((signature) => Number(signature.split(":", 2)[1]) === entry.id);
-          const view = index < 0 ? undefined : mount.entries[index];
-          travels = (view !== undefined && this.travel(mount, view, entry)) || travels;
-        }
-        return travels;
-      }
-
-      protected joinNow(key: string, stream: StreamState): void {
-        const kept = new Set(stream.entries.map((entry) => entry.id));
-        for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
-          for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-            if (!kept.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
-              $.reconciler.destroyGroup(mount.entries[i]!.group);
-              mount.entries.splice(i, 1);
-              mount.rendered.splice(i, 1);
-            }
-          }
-          this.render(mount, { instant: true }, undefined, false, false, stream);
-        }
-      }
-
-      protected outsideStreams(): (el: Element) => boolean {
-        const mounts = [...this._mounted.values()].flat().map((mount) => mount.element);
-        return (el) => !mounts.some((mount) => isWithin(el, mount));
-      }
-
-      protected finishLeaves(within: (el: Element) => boolean): void {
-        $.timeline.finishLeaves("text", within);
-      }
-
-      retime(from: number, to: number, cueTime = to): void {
-        for (const reveal of [...this._reveals.values(), this._presented]) {
-          if (reveal?.time === from) {
-            reveal.time = to;
-            reveal.cueTime = cueTime;
-            reveal.lag = $._game.settledStoryLag();
-          }
-        }
-      }
-
-      protected revealKey(mount: MountedStream, index: number): string {
-        return `${mount.key}\n${index}\n${mount.rendered[index]}`;
-      }
-
-      protected restate(
-        view: StreamEntryView,
-        visibility: "hidden" | null,
-        reserved = false,
-      ): void {
-        for (const root of collectNodes(view.group)) {
-          $.updateElement(root, {
-            style: { visibility },
-            attributes: reserved
-              ? { "data-latest": null, [STREAM_RESERVED_ATTRIBUTE]: "" }
-              : { "data-latest": null },
-          });
-        }
-      }
-
-      protected unhide(view: StreamEntryView): void {
-        for (const root of collectNodes(view.group)) {
-          $.updateElement(root, { style: { visibility: null } });
-        }
-      }
-
-      protected showReserved(view: StreamEntryView): void {
-        const show = () => this.unhide(view);
-        const beat = $.composer.composingBeat();
-        if (!beat) {
-          show();
-          return;
-        }
-        $.motions.own(beat, {
-          phase: "arrive",
-          start: () => {
-            show();
-            return Promise.resolve();
-          },
-          finish: () => {},
-          settle: show,
-        });
-      }
-
-      protected mark(
-        view: StreamEntryView,
-        attribute:
-          | "data-latest"
-          | "data-carried"
-          | "data-typing"
-          | "data-speaker-repeated"
-          | typeof STREAM_RESERVED_ATTRIBUTE,
-        value: string | null,
-      ): void {
-        if (attribute === "data-carried") {
-          view.carried = value !== null;
-        }
-        for (const root of collectNodes(view.group)) {
-          $.updateElement(root, { attributes: { [attribute]: value } });
-        }
-      }
-
-      protected writeAvatar(
-        view: StreamEntryView,
-        roots: Element[],
-        entry: StreamEntry,
-        replaced?: (el: Element) => boolean,
-      ): void {
-        const character = entry.speaker
-          ? (getContextEntry($.context, "character", entry.speaker) as { avatar?: unknown } | undefined)
-          : undefined;
-        const named = character?.avatar;
-        const avatar =
-          typeof named === "string"
-            ? named
-            : named != null && typeof named === "object" && "$name" in named && typeof named.$name === "string"
-              ? named.$name
-              : "";
-        const elements = roots.flatMap((root) =>
-          root.isMatch(AVATAR_ELEMENT)
-            ? [root, ...$.searchForAll(root, AVATAR_ELEMENT)]
-            : $.searchForAll(root, AVATAR_ELEMENT),
-        );
-        const stale = replaced ? elements.filter(replaced) : view.avatar === avatar ? [] : elements;
-        view.avatar = avatar;
-        for (const el of stale) {
-          void $.image.writeStyle(AVATAR_ELEMENT, el, avatar || undefined, [], true, false);
-        }
-      }
-
-      protected build(mount: MountedStream, entry: StreamEntry): StreamEntryView {
-        const scope = makeScope(mount.scope.env, {
-          slots: mount.scope.slots,
-          base: mount.scope.base,
-          place: { outer: mount.scope.place, entry: true },
-          labels: { parent: mount.element, entry },
-        });
-        const template = this.resolvedTemplate(mount.node, entry, mount.at);
-        const group = template
-          ? $.reconciler.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
-          : [];
-        const view: StreamEntryView = { group, scope };
-        return view;
-      }
-
-      protected write(
-        mount: MountedStream,
-        index: number,
-        entry: StreamEntry,
-        reveal: Presented,
-        replaced?: (el: Element) => boolean,
-        fresh = false,
-      ): boolean {
-        this._reveals.set(this.revealKey(mount, index), reveal);
-        const instant = reveal.complete;
-        const roots = collectNodes(mount.entries[index]!.group);
-        let wrote = false;
-        for (const [target, events] of Object.entries(entry.text)) {
-          const elements = $.entryTargets(roots, target);
-          const first = elements[0];
-          if (!first || (replaced && !elements.some(replaced))) {
-            continue;
-          }
-          for (const el of elements) {
-            $.timeline.contentsOf(el).add("text");
-          }
-          wrote = true;
-          void $.text.writeElements(
-            first.id,
-            elements,
-            events,
-            instant,
-            $.motions.resumeTime(reveal, fresh, target),
-            instant ? 0 : (ownEntry(entry.shown, target) ?? 0),
-            false,
-            reveal.held === true,
-          );
-        }
-        const view = mount.entries[index]!;
-        this.writeAvatar(view, roots, entry, replaced);
-        const typing = wrote && !instant && reveal.held !== true && !this._typed.has(reveal);
-        if (typing !== this._typing.has(view)) {
-          if (typing) {
-            this._typing.set(view, reveal);
-          } else {
-            this._typing.delete(view);
-          }
-          this.mark(view, "data-typing", typing ? "" : null);
-        }
-        return wrote;
-      }
-    }
-    return Streams;
-  })(this);
-
   readonly text: TextChannel = new TextChannel(
     this.stateStore,
     this.elementTree,
@@ -5515,8 +3339,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       lineHeld: (target, line, unmarked) => this.lineHeld(target, line, unmarked),
       keepLineText: (target, keep) => this.keepLineText(target, keep),
       replaceLineText: (target) => this.replaceLineText(target),
-      holdsRoom: (element) => this._heldRoom.has(element),
-      releaseRoom: (element) => this._heldRoom.delete(element),
+      holdsRoom: (element) => this.heldRooms.holds(element),
+      releaseRoom: (element) => this.heldRooms.release(element),
       holdRooms: (settled) => this.streams.hold(settled),
       noteHidden: (element, hidden) => this.noteHidden(element, hidden),
       updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
@@ -5536,8 +3360,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     destroyElement: (element) => this.destroyElement(element),
     markHandler: (element) => this.markHandler(element),
   });
-
-  streams = new this.Streams();
 
   readonly image: ImageChannel = new ImageChannel(
     {
@@ -5560,12 +3382,88 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       picturePlace: (target) => this.picturePlace(target),
       pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
       withoutEmptiedLive: (target) => this.withoutEmptiedLive(target),
-      holdsRoom: (element) => this._heldRoom.has(element),
+      holdsRoom: (element) => this.heldRooms.holds(element),
       noteHidden: (element, hidden) => this.noteHidden(element, hidden),
       updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
       namesWriteElements: (target, elements) => this.namesWriteElements(target, elements),
       emitSettled: (request) => this.emitSettled(request),
       settled: (method, answer) => this.settled(method, answer),
+    },
+  );
+
+  protected readonly streamRecorder: StreamRecorder = new StreamRecorder(
+    this.stateStore,
+    this.page,
+    this.clears,
+    this.scopes,
+    this.streamSettings,
+    {
+      sparkle: () => this._game.program?.sparkle,
+      context: () => this.context,
+      mountedEnv: (key) => this.streams.mountedScope(key)?.env,
+      mountedCaller: (key) => this.slotCaller(this.streams.mountedScope(key)?.slots),
+      showingAt: (layout) => this.showingAt(layout),
+      showingsAfter: (events) => this.showingsAfter(events),
+      showingsClosedBy: (events) => this.showingsClosedBy(events),
+      endsLinesIn: (instructions, layout) => endsLinesIn(this._game, instructions, layout),
+    },
+  );
+
+  protected readonly heldRooms: HeldRooms = new HeldRooms(
+    {
+      recorder: this.streamRecorder,
+      layouts: this._mountedLayouts,
+      tree: this.elementTree,
+      timeline: this.timeline,
+      composer: this.composer,
+    },
+    {
+      simulating: () => Boolean(this.context?.system?.simulating),
+      partTargetLive: (element) => this.partTargetLive(element),
+      noteHidden: (element, hidden) => this.noteHidden(element, hidden),
+      updateElement: (element, state) => this.updateElement(element, state),
+      textEffectsFor: (instructions) => this.textEffectsFor(instructions),
+      emitSettled: (request) => this.emitSettled(request),
+    },
+  );
+
+  protected readonly streamViews: StreamEntryViews = new StreamEntryViews(
+    {
+      recorder: this.streamRecorder,
+      layouts: this._mountedLayouts,
+      tree: this.elementTree,
+      reconciler: this.reconciler,
+      timeline: this.timeline,
+      motions: this.motions,
+      composer: this.composer,
+      image: this.image,
+    },
+    {
+      updateElement: (element, state) => this.updateElement(element, state),
+      updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
+    },
+  );
+
+  readonly streams: StreamChannel = new StreamChannel(
+    {
+      recorder: this.streamRecorder,
+      views: this.streamViews,
+      rooms: this.heldRooms,
+      layouts: this._mountedLayouts,
+      tree: this.elementTree,
+      reconciler: this.reconciler,
+      timeline: this.timeline,
+      motions: this.motions,
+      composer: this.composer,
+      clears: this.clears,
+      settings: this.streamSettings,
+      text: this.text,
+    },
+    {
+      simulating: () => Boolean(this.context?.system?.simulating),
+      storyLag: () => this._game.settledStoryLag(),
+      partTargetLive: (element) => this.partTargetLive(element),
+      updateElement: (element, state) => this.updateElement(element, state),
     },
   );
 
@@ -5579,9 +3477,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       sparkle: () => this._game.program?.sparkle,
       context: () => this.context,
       mountedEnv: (key) => this.casts.mountedEnv(key),
-      openedLayoutsAfter: (events) => this.openedLayoutsAfter(events),
-      layoutsClosedBy: (events) =>
-        new Set(events.flatMap(({ name, control }) => (control === LayoutVerb.close ? [name] : []))),
+      showingAt: (layout) => this.showingAt(layout),
+      showingsAfter: (events) => this.showingsAfter(events),
+      showingsClosedBy: (events) => this.showingsClosedBy(events),
     },
   );
 

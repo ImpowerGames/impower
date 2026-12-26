@@ -225,8 +225,18 @@ export class FormattingAnnotator extends SparkdownAnnotator<
 > {
   processedLineFrom = -1;
 
-  override begin(): void {
+  private walkFrom = 0;
+
+  override begin(iterateFrom: number): void {
     this.processedLineFrom = -1;
+    this.walkFrom = iterateFrom;
+  }
+
+  private indentedByUnwalkedNewline(lineFrom: number): boolean {
+    if (lineFrom >= this.walkFrom) return false;
+    let node: SyntaxNode | null = this.tree?.resolveInner(lineFrom, -1) ?? null;
+    while (node && node.to === lineFrom && node.name !== "Newline") node = node.parent;
+    return node?.to === lineFrom && node.name === "Newline";
   }
 
   private readonly readText = (from: number, to: number): string => this.read(from, to);
@@ -251,7 +261,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       const firstChar = this.read(nodeRef.from, nodeRef.from + 1);
       if (firstChar !== "" && !/\s/.test(firstChar)) {
         this.processedLineFrom = nodeRef.from;
-        this.mark(annotations, "indent", nodeRef.from);
+        if (!this.indentedByUnwalkedNewline(nodeRef.from)) this.mark(annotations, "indent", nodeRef.from);
       }
     }
   }
@@ -273,6 +283,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     if (currentLine.from === nodeRef.from) {
       if (this.processedLineFrom < currentLine.from) {
         this.processedLineFrom = currentLine.from;
+        if (this.indentedByUnwalkedNewline(currentLine.from)) return true;
         const currentIndentation = currentLine.text.match(INDENT_REGEX)?.[0] || "";
         this.mark(annotations, "indent", currentLine.from, currentLine.from + currentIndentation.length);
       }

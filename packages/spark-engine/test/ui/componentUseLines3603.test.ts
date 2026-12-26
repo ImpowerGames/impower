@@ -36,7 +36,7 @@ end
 `;
 
 const layoutsOpen = (h: Harness): string[] =>
-  [...((h.game.module.ui as any)._mountedLayouts as Map<string, unknown>).keys()].filter(
+  [...((h.game.module.ui as any)._mountedLayouts as Map<string, { name: string }>).values()].map(({ name }) => name).filter(
     (name) => !["main", "loading", "ending"].includes(name),
   );
 

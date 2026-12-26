@@ -174,11 +174,11 @@ const walkStyleImages = (
   }
 };
 
-export const collectStylePictures = (styles: Record<string, unknown> | undefined): Record<string, string[]> => {
+export const collectStylePictures = (styles: Record<string, unknown> | undefined, presence?: Presence): Record<string, string[]> => {
   const found = new Map<string, Set<string>>();
   walkStyleImages(styles, (path, value) => {
     const picture = getPictureName(value);
-    if (!picture || picture === "none") return;
+    if (!picture || picture === "none" || (presence && !path.presence.includes(presence))) return;
     const subject = formatStyleSubject(path.subject);
     const pictures = found.get(subject) ?? new Set<string>();
     pictures.add(picture);

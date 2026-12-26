@@ -5,6 +5,7 @@ import type { SparkdownAnnotation } from "../documents/SparkdownAnnotation";
 import { TreeNodeView } from "../documents/TreeNodeView";
 import { topLevelNodes } from "../syntax/cstTraversal";
 import { LocalBindings } from "../syntax/localBinding";
+import { statementIdentity } from "../syntax/statementIdentity";
 import { bodyDeclarationsOf } from "../typecheck/bridge/bodyLocals";
 import type { PassWork, Range } from "../types/diagnosticTypes";
 import type { Outcome, StatementValidator } from "./contracts";
@@ -69,47 +70,6 @@ const sameMarks = (
       item.length === marks[i]!.length &&
       item.rootIsLocal === marks[i]!.rootIsLocal,
   );
-
-const bufferedStatements = new WeakMap<object, Map<number, string>>();
-
-const structureOf = (nodes: Uint16Array, at: number): string => {
-  const from = nodes[at + 1]!;
-  let structure = "";
-  for (let i = at; i < nodes[at + 3]!; i += 4) {
-    structure += String.fromCharCode(
-      nodes[i]!,
-      nodes[i + 1]! - from,
-      nodes[i + 2]! - from,
-      nodes[i + 3]! - at,
-    );
-  }
-  return structure;
-};
-
-const statementIdentity = (
-  node: SyntaxNode,
-  read: (from: number, to: number) => string,
-): object | string | undefined => {
-  if (node.tree) return node.tree;
-  const internals = node as unknown as {
-    context?: { buffer?: { buffer: Uint16Array } };
-    index?: unknown;
-  };
-  const buffer = internals.context?.buffer;
-  const index = internals.index;
-  if (!buffer || typeof index !== "number") return undefined;
-  let statements = bufferedStatements.get(buffer);
-  if (!statements) {
-    statements = new Map();
-    bufferedStatements.set(buffer, statements);
-  }
-  let identity = statements.get(index);
-  if (identity === undefined) {
-    identity = structureOf(buffer.buffer, index) + read(node.from, node.to);
-    statements.set(index, identity);
-  }
-  return identity;
-};
 
 export interface ValidatorWalkCallbacks {
   reusable(

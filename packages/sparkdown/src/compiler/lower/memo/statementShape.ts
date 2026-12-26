@@ -224,6 +224,14 @@ export const recordChooseContext = (ctx: LowerContext, value: string): void => {
   currentStatement(ctx)?.reads.other.push(`choose:${value}`);
 };
 
+export const recordArmBlock = (ctx: LowerContext, isBlock: boolean): void => {
+  currentStatement(ctx)?.reads.other.push(`arm:${isBlock}`);
+};
+
+export const recordEndsFlow = (ctx: LowerContext, value: boolean): void => {
+  currentStatement(ctx)?.reads.other.push(`endsFlow:${value}`);
+};
+
 export const choiceBodyOf = new WeakMap<ParsedObject, BodyShape>();
 export const partOfBody = new WeakMap<BodyShape, ParsedObject>();
 

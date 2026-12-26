@@ -120,10 +120,13 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
     composer,
     motions,
     {
-      presenceBend: () => undefined,
-      presenceImages: () => new Set(),
-      sampleStyleBend: () => Promise.resolve([]),
-      settlePresenceBend: () => {},
+      ask: () => Promise.resolve(),
+      askSoon: () => {},
+      carried: ({ id }) => ({ bend: id, choices: [] }),
+      ended: () => Promise.resolve(),
+      owned: (bend) => bend,
+      presence: () => undefined,
+      settlePresence: () => () => {},
     },
     tree,
     {
@@ -462,7 +465,7 @@ describe("an element that is removed", () => {
     t.timeline.setMotion(true);
     const menu = t.add("menu");
     t.now.names.set(menu, ["choice"]);
-    t.timeline.retireLayout(menu, { pin: "pin", styled: true, effects: [] });
+    t.timeline.retireLayout(menu, { pins: ["pin"], styled: true, effects: [] });
     await answered();
     expect(t.said()).toEqual(["[presence hide:menu:lifts:removed]"]);
     expect(t.tree.attached(menu)).toBe(false);
@@ -533,7 +536,7 @@ describe("an element that is removed", () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
     for (const after of [undefined, new Promise(() => {})]) {
-      t.timeline.retireLayout(t.add("menu"), { pin: "pin", styled: false, effects: [], after });
+      t.timeline.retireLayout(t.add("menu"), { pins: ["pin"], styled: false, effects: [], after });
       expect(t.said()).toEqual(["[destroy menu retired]", "release pin"]);
       expect(t.timeline.retiring.size).toBe(0);
     }
@@ -543,7 +546,7 @@ describe("an element that is removed", () => {
     const t = timelineOf();
     t.timeline.setMotion(true);
     const [menu, box] = [t.add("menu"), t.add("box")];
-    t.timeline.retireLayout(menu, { pin: "pin", styled: true, effects: [] });
+    t.timeline.retireLayout(menu, { pins: ["pin"], styled: true, effects: [] });
     await answered();
     t.said();
     t.composer.enqueue(updateOf(box));
@@ -676,10 +679,10 @@ describe("a checkpoint taken and restored while something leaves", () => {
       t.timeline.contentsOf(element).add("text");
     }
     await t.line(() => {
-      t.timeline.retireLayout(old, { pin: "pin", styled: true, effects: [] });
+      t.timeline.retireLayout(old, { pins: ["pin"], styled: true, effects: [] });
       t.timeline.leaves(box, "text", (keepShown) => t.log.push(`hide box ${keepShown}`));
     });
-    t.timeline.retireLayout(panel, { pin: "panel pin", styled: true, effects: [] });
+    t.timeline.retireLayout(panel, { pins: ["panel pin"], styled: true, effects: [] });
     t.timeline.leaves(aside, "text", (keepShown) => t.log.push(`hide aside ${keepShown}`));
     await answered();
     t.timeline.beginExit([box]);

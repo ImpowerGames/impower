@@ -68,6 +68,7 @@ import {
   type ProgramStoryTables,
   type RunFile,
 } from "./ProgramRoot";
+import { lineRowOf, placeOf, type LineRow } from "./lineRow";
 import { identityOf, StatementWatch } from "./StatementWatch";
 import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
 import { sameNumbers, TwinLikeness, unlikeness, type AlignmentNesting } from "./TwinLikeness";
@@ -307,6 +308,7 @@ export interface BodyHandOff {
 interface ChunkInfo {
   syntax: string;
   reads: string;
+  rows: readonly (LineRow | null)[];
   emitReads: readonly string[];
   resolutions: readonly string[];
   globals?: string;
@@ -1620,6 +1622,7 @@ export class ChunkStore {
     this._info.set(chunk, {
       syntax: statement.syntax(),
       reads: statement.reads,
+      rows: rowsOf(statement),
       emitReads: emitted.reads,
       resolutions: emitted.resolutions,
       facts: emitted.facts,
@@ -1785,17 +1788,25 @@ export class ChunkStore {
     }
     const chunkAt = (entry: number) => build.chunkOf.get(list[entry]!);
     const lineAt = (entry: number) => list[entry]!.firstLine - firstLine;
-    const same = (entry: number, oldEntry: number, delta: number) =>
-      chunkAt(entry) === old.chunks[oldEntry] &&
-      lineAt(entry) === old.lineStarts[oldEntry]! + delta;
-    if (head > 0 && !(same(0, 0, 0) && same(head - 1, head - 1, 0))) {
+    const same = (from: number, oldFrom: number, length: number, delta: number) => {
+      for (let i = 0; i < length; i += 1) {
+        if (
+          lineAt(from + i) !== old.lineStarts[oldFrom + i]! + delta ||
+          chunkAt(from + i) !== old.chunks[oldFrom + i]
+        ) {
+          return false;
+        }
+      }
+      return true;
+    };
+    if (!same(0, 0, head, 0)) {
       return undefined;
     }
     let delta = 0;
     if (tail > 0) {
       const oldFrom = oldCount - tail;
       delta = lineAt(count - tail) - old.lineStarts[oldFrom]!;
-      if (!(same(count - tail, oldFrom, delta) && same(count - 1, oldCount - 1, delta))) {
+      if (!same(count - tail, oldFrom, tail, delta)) {
         return undefined;
       }
     }
@@ -3196,6 +3207,7 @@ export class ChunkStore {
         hoistedOf(statement),
         this.placementOf(statement),
         paramsOf(statement),
+        rowsOf(statement),
         compilerNamedTexts(statement.objects, exclude),
         resolutionsOf([...statement.objects, ...hoistedLocals(statement)], exclude),
         (statement.bodies ?? []).map((body) => [!!body.fn, body.headLines]),
@@ -3225,6 +3237,7 @@ export class ChunkStore {
         info.hoisted,
         info.placement,
         info.params,
+        info.rows,
         info.emitReads,
         info.resolutions,
         blocks,
@@ -3538,6 +3551,20 @@ const entryFunctions = (statement: StatementSource): ParsedObject[] => [
   ...(statement.bodies ?? []).flatMap((body) => (body.fn ? [body.fn] : [])),
   ...statement.objects.filter((obj) => obj instanceof FlowBase),
 ];
+
+const rowsOf = (statement: StatementSource): (LineRow | null)[] => {
+  const exclude = bodyObjects(statement);
+  const place = placeOf(
+    { firstLine: statement.firstLine, blocks: statement.bodies, lineEnd: statement.lineEnd },
+    statement.source,
+  );
+  return [
+    statement.range,
+    ...statement.objects
+      .filter((obj) => !exclude?.has(obj))
+      .map((obj) => obj.ownDebugMetadata),
+  ].map((range) => range && lineRowOf(range, place));
+};
 
 const hoistedOf = (statement: StatementSource): string =>
   entryFunctions(statement)

@@ -1,156 +1,161 @@
 sparkdown [0..179]
- ├─ Scene [0..11]
- │   ├─ Scene_begin [0..6]
- │   │   ├─ Scene_begin_c1 0
- │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ Scene_begin_c2 [0..5]
- │   │   │   └─ SceneKeyword [0..5]: "scene"
- │   │   └─ Scene_begin_c3 [5..6]
- │   │       └─ RequiredWhitespace [5..6]: " "
- │   ├─ Scene_content [6..11]
- │   │   └─ SceneWithoutParametersDeclaration [6..11]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
- │   │       │   └─ SceneDeclarationName [6..11]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 11
- │   └─ Scene_end 11
- ├─ Newline [11..12]: "\n"
- ├─ LuauSparkdownForLoop [12..60]
- │   ├─ LuauSparkdownForLoop_begin [12..18]
- │   │   ├─ LuauSparkdownForLoop_begin_c1 [12..14]
- │   │   │   └─ OptionalWhitespace [12..14]: "  "
- │   │   ├─ LuauSparkdownForLoop_begin_c2 [14..17]
- │   │   │   └─ LuauForKeyword [14..17]: "for"
- │   │   └─ LuauSparkdownForLoop_begin_c3 [17..18]
- │   │       └─ LuauSparkdownForLoop_begin_c3 [17..18]
- │   │           └─ OptionalWhitespace [17..18]: " "
- │   ├─ LuauSparkdownForLoop_content [18..60]
- │   │   ├─ LuauSparkdownExplicitLoopCondition [18..41]
- │   │   │   ├─ LuauSparkdownExplicitLoopCondition_begin 18
- │   │   │   ├─ LuauSparkdownExplicitLoopCondition_content [18..41]
- │   │   │   │   ├─ LuauBlockComment [18..28]
- │   │   │   │   │   ├─ LuauBlockComment_begin [18..22]
- │   │   │   │   │   │   ├─ LuauBlockComment_begin_c1 18
- │   │   │   │   │   │   ├─ LuauBlockComment_begin_c2 [18..21]
- │   │   │   │   │   │   │   └─ LuauCommentMark [18..21]: "--["
- │   │   │   │   │   │   ├─ LuauBlockComment_begin_c3 21
- │   │   │   │   │   │   └─ LuauBlockComment_begin_c4 [21..22]
- │   │   │   │   │   │       └─ LuauCommentMark [21..22]: "["
- │   │   │   │   │   ├─ LuauBlockComment_content [22..25]
- │   │   │   │   │   │   ├─ LuauBlockCommentContent [22..23]: " "
- │   │   │   │   │   │   ├─ LuauBlockCommentContent [23..24]: "x"
- │   │   │   │   │   │   └─ LuauBlockCommentContent [24..25]: " "
- │   │   │   │   │   └─ LuauBlockComment_end [25..28]
- │   │   │   │   │       ├─ LuauBlockComment_end_c1 [25..26]
- │   │   │   │   │       │   └─ LuauCommentMark [25..26]: "]"
- │   │   │   │   │       ├─ LuauBlockComment_end_c2 26
- │   │   │   │   │       ├─ LuauBlockComment_end_c3 [26..27]
- │   │   │   │   │       │   └─ LuauCommentMark [26..27]: "]"
- │   │   │   │   │       └─ LuauBlockComment_end_c4 [27..28]
- │   │   │   │   │           └─ LuauBlockComment_end_c4 [27..28]
- │   │   │   │   │               └─ OptionalWhitespace [27..28]: " "
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [28..29]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 28
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [28..29]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [28..29]
- │   │   │   │   │   │       └─ LuauVariable [28..29]
- │   │   │   │   │   │           └─ LuauVariable_c1 [28..29]
- │   │   │   │   │   │               └─ LuauVariableName [28..29]: "i"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end 29
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 29
- │   │   │   │   ├─ RequiredWhitespace [29..30]: " "
- │   │   │   │   ├─ LuauInKeyword [30..32]: "in"
- │   │   │   │   ├─ RequiredWhitespace [32..33]: " "
- │   │   │   │   └─ LuauSparkdownExplicitAccessPath [33..41]
- │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 33
- │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [33..41]
- │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [33..41]
- │   │   │   │       │       └─ LuauSparkdownExplicitFunctionCall [33..41]
- │   │   │   │       │           ├─ LuauSparkdownExplicitFunctionCall_begin [33..38]
- │   │   │   │       │           │   ├─ LuauSparkdownExplicitFunctionCall_begin_c1 [33..38]
- │   │   │   │       │           │   │   └─ LuauStdLibFunctions [33..38]: "pairs"
- │   │   │   │       │           │   └─ LuauSparkdownExplicitFunctionCall_begin_c2 38
- │   │   │   │       │           ├─ LuauSparkdownExplicitFunctionCall_content [38..41]
- │   │   │   │       │           │   └─ LuauFunctionCallParameters [38..41]
- │   │   │   │       │           │       ├─ LuauFunctionCallParameters_begin [38..39]
- │   │   │   │       │           │       │   └─ LuauFunctionCallParameters_begin_c1 [38..39]
- │   │   │   │       │           │       │       └─ PunctuationParenOpen [38..39]: "("
- │   │   │   │       │           │       ├─ LuauFunctionCallParameters_content [39..40]
- │   │   │   │       │           │       │   └─ LuauAccessPath [39..40]
- │   │   │   │       │           │       │       ├─ LuauAccessPath_begin 39
- │   │   │   │       │           │       │       ├─ LuauAccessPath_content [39..40]
- │   │   │   │       │           │       │       │   └─ LuauAccessPart [39..40]
- │   │   │   │       │           │       │       │       └─ LuauVariable [39..40]
- │   │   │   │       │           │       │       │           └─ LuauVariable_c1 [39..40]
- │   │   │   │       │           │       │       │               └─ LuauVariableName [39..40]: "t"
- │   │   │   │       │           │       │       └─ LuauAccessPath_end 40
- │   │   │   │       │           │       │           └─ LuauAccessPath_end_c1 40
- │   │   │   │       │           │       └─ LuauFunctionCallParameters_end [40..41]
- │   │   │   │       │           │           └─ LuauFunctionCallParameters_end_c1 [40..41]
- │   │   │   │       │           │               └─ PunctuationParenClose [40..41]: ")"
- │   │   │   │       │           └─ LuauSparkdownExplicitFunctionCall_end 41
- │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 41
- │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 41
- │   │   │   └─ LuauSparkdownExplicitLoopCondition_end 41
- │   │   └─ LuauSparkdownDoBlock [41..60]
- │   │       ├─ LuauSparkdownDoBlock_begin [41..44]
- │   │       │   ├─ LuauSparkdownDoBlock_begin_c1 [41..42]
- │   │       │   │   └─ OptionalWhitespace [41..42]: " "
- │   │       │   ├─ LuauSparkdownDoBlock_begin_c2 [42..44]
- │   │       │   │   └─ LuauDoKeyword [42..44]: "do"
- │   │       │   └─ LuauSparkdownDoBlock_begin_c3 44
- │   │       │       └─ LuauSparkdownDoBlock_begin_c3 44
- │   │       │           └─ OptionalWhitespace 44
- │   │       ├─ LuauSparkdownDoBlock_content [44..55]
- │   │       │   ├─ Newline [44..45]: "\n"
- │   │       │   ├─ LuauSparkdownReassignment [45..54]
- │   │       │   │   ├─ LuauSparkdownReassignment_begin [45..50]
- │   │       │   │   │   ├─ LuauSparkdownReassignment_begin_c1 [45..49]
- │   │       │   │   │   │   └─ OptionalWhitespace [45..49]: "    "
- │   │       │   │   │   └─ LuauSparkdownReassignment_begin_c2 [49..50]
- │   │       │   │   │       └─ LuauAccessPath [49..50]
- │   │       │   │   │           ├─ LuauAccessPath_begin 49
- │   │       │   │   │           ├─ LuauAccessPath_content [49..50]
- │   │       │   │   │           │   └─ LuauAccessPart [49..50]
- │   │       │   │   │           │       └─ LuauVariable [49..50]
- │   │       │   │   │           │           └─ LuauVariable_c1 [49..50]
- │   │       │   │   │           │               └─ LuauVariableName [49..50]: "x"
- │   │       │   │   │           └─ LuauAccessPath_end 50
- │   │       │   │   │               └─ LuauAccessPath_end_c1 50
- │   │       │   │   ├─ LuauSparkdownReassignment_content [50..54]
- │   │       │   │   │   └─ LuauSparkdownAssignmentOperation [50..54]
- │   │       │   │   │       ├─ LuauSparkdownAssignmentOperation_begin [50..51]
- │   │       │   │   │       │   └─ LuauSparkdownAssignmentOperation_begin_c1 [50..51]
- │   │       │   │   │       │       └─ OptionalWhitespace [50..51]: " "
- │   │       │   │   │       ├─ LuauSparkdownAssignmentOperation_content [51..54]
- │   │       │   │   │       │   ├─ LuauAssignmentOperator [51..53]
- │   │       │   │   │       │   │   ├─ LuauAssignmentOperator_begin [51..53]
- │   │       │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [51..52]: "="
- │   │       │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [52..53]
- │   │       │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [52..53]
- │   │       │   │   │       │   │   │           └─ OptionalWhitespace [52..53]: " "
- │   │       │   │   │       │   │   └─ LuauAssignmentOperator_end 53
- │   │       │   │   │       │   └─ LuauSparkdownExplicitAccessPath [53..54]
- │   │       │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 53
- │   │       │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_content [53..54]
- │   │       │   │   │       │       │   └─ LuauSparkdownExplicitAccessPart [53..54]
- │   │       │   │   │       │       │       └─ LuauVariable [53..54]
- │   │       │   │   │       │       │           └─ LuauVariable_c1 [53..54]
- │   │       │   │   │       │       │               └─ LuauVariableName [53..54]: "i"
- │   │       │   │   │       │       └─ LuauSparkdownExplicitAccessPath_end 54
- │   │       │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 54
- │   │       │   │   │       └─ LuauSparkdownAssignmentOperation_end 54
- │   │       │   │   └─ LuauSparkdownReassignment_end 54
- │   │       │   └─ Newline [54..55]: "\n"
- │   │       └─ LuauSparkdownDoBlock_end [55..60]
- │   │           ├─ LuauSparkdownDoBlock_end_c1 [55..57]
- │   │           │   └─ LuauSparkdownDoBlock_end_c1 [55..57]
- │   │           │       └─ OptionalWhitespace [55..57]: "  "
- │   │           ├─ LuauSparkdownDoBlock_end_c2 [57..60]
- │   │           │   └─ LuauEndKeyword [57..60]: "end"
- │   │           └─ LuauSparkdownDoBlock_end_c3 60
- │   └─ LuauSparkdownForLoop_end 60
- ├─ Newline [60..61]: "\n"
- ├─ LuauEndKeyword [61..64]: "end"
+ ├─ SceneBlock [0..64]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..61]
+ │   │   ├─ Scene [0..11]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..11]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │   │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   │   │   └─ Scene_end 11
+ │   │   ├─ Newline [11..12]: "\n"
+ │   │   ├─ LuauSparkdownForLoop [12..60]
+ │   │   │   ├─ LuauSparkdownForLoop_begin [12..18]
+ │   │   │   │   ├─ LuauSparkdownForLoop_begin_c1 [12..14]
+ │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   │   │   ├─ LuauSparkdownForLoop_begin_c2 [14..17]
+ │   │   │   │   │   └─ LuauForKeyword [14..17]: "for"
+ │   │   │   │   └─ LuauSparkdownForLoop_begin_c3 [17..18]
+ │   │   │   │       └─ LuauSparkdownForLoop_begin_c3 [17..18]
+ │   │   │   │           └─ OptionalWhitespace [17..18]: " "
+ │   │   │   ├─ LuauSparkdownForLoop_content [18..60]
+ │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition [18..41]
+ │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition_begin 18
+ │   │   │   │   │   ├─ LuauSparkdownExplicitLoopCondition_content [18..41]
+ │   │   │   │   │   │   ├─ LuauBlockComment [18..28]
+ │   │   │   │   │   │   │   ├─ LuauBlockComment_begin [18..22]
+ │   │   │   │   │   │   │   │   ├─ LuauBlockComment_begin_c1 18
+ │   │   │   │   │   │   │   │   ├─ LuauBlockComment_begin_c2 [18..21]
+ │   │   │   │   │   │   │   │   │   └─ LuauCommentMark [18..21]: "--["
+ │   │   │   │   │   │   │   │   ├─ LuauBlockComment_begin_c3 21
+ │   │   │   │   │   │   │   │   └─ LuauBlockComment_begin_c4 [21..22]
+ │   │   │   │   │   │   │   │       └─ LuauCommentMark [21..22]: "["
+ │   │   │   │   │   │   │   ├─ LuauBlockComment_content [22..25]
+ │   │   │   │   │   │   │   │   ├─ LuauBlockCommentContent [22..23]: " "
+ │   │   │   │   │   │   │   │   ├─ LuauBlockCommentContent [23..24]: "x"
+ │   │   │   │   │   │   │   │   └─ LuauBlockCommentContent [24..25]: " "
+ │   │   │   │   │   │   │   └─ LuauBlockComment_end [25..28]
+ │   │   │   │   │   │   │       ├─ LuauBlockComment_end_c1 [25..26]
+ │   │   │   │   │   │   │       │   └─ LuauCommentMark [25..26]: "]"
+ │   │   │   │   │   │   │       ├─ LuauBlockComment_end_c2 26
+ │   │   │   │   │   │   │       ├─ LuauBlockComment_end_c3 [26..27]
+ │   │   │   │   │   │   │       │   └─ LuauCommentMark [26..27]: "]"
+ │   │   │   │   │   │   │       └─ LuauBlockComment_end_c4 [27..28]
+ │   │   │   │   │   │   │           └─ LuauBlockComment_end_c4 [27..28]
+ │   │   │   │   │   │   │               └─ OptionalWhitespace [27..28]: " "
+ │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [28..29]
+ │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 28
+ │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [28..29]
+ │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [28..29]
+ │   │   │   │   │   │   │   │       └─ LuauVariable [28..29]
+ │   │   │   │   │   │   │   │           └─ LuauVariable_c1 [28..29]
+ │   │   │   │   │   │   │   │               └─ LuauVariableName [28..29]: "i"
+ │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end 29
+ │   │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 29
+ │   │   │   │   │   │   ├─ RequiredWhitespace [29..30]: " "
+ │   │   │   │   │   │   ├─ LuauInKeyword [30..32]: "in"
+ │   │   │   │   │   │   ├─ RequiredWhitespace [32..33]: " "
+ │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath [33..41]
+ │   │   │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 33
+ │   │   │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [33..41]
+ │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [33..41]
+ │   │   │   │   │   │       │       └─ LuauSparkdownExplicitFunctionCall [33..41]
+ │   │   │   │   │   │       │           ├─ LuauSparkdownExplicitFunctionCall_begin [33..38]
+ │   │   │   │   │   │       │           │   ├─ LuauSparkdownExplicitFunctionCall_begin_c1 [33..38]
+ │   │   │   │   │   │       │           │   │   └─ LuauStdLibFunctions [33..38]: "pairs"
+ │   │   │   │   │   │       │           │   └─ LuauSparkdownExplicitFunctionCall_begin_c2 38
+ │   │   │   │   │   │       │           ├─ LuauSparkdownExplicitFunctionCall_content [38..41]
+ │   │   │   │   │   │       │           │   └─ LuauFunctionCallParameters [38..41]
+ │   │   │   │   │   │       │           │       ├─ LuauFunctionCallParameters_begin [38..39]
+ │   │   │   │   │   │       │           │       │   └─ LuauFunctionCallParameters_begin_c1 [38..39]
+ │   │   │   │   │   │       │           │       │       └─ PunctuationParenOpen [38..39]: "("
+ │   │   │   │   │   │       │           │       ├─ LuauFunctionCallParameters_content [39..40]
+ │   │   │   │   │   │       │           │       │   └─ LuauAccessPath [39..40]
+ │   │   │   │   │   │       │           │       │       ├─ LuauAccessPath_begin 39
+ │   │   │   │   │   │       │           │       │       ├─ LuauAccessPath_content [39..40]
+ │   │   │   │   │   │       │           │       │       │   └─ LuauAccessPart [39..40]
+ │   │   │   │   │   │       │           │       │       │       └─ LuauVariable [39..40]
+ │   │   │   │   │   │       │           │       │       │           └─ LuauVariable_c1 [39..40]
+ │   │   │   │   │   │       │           │       │       │               └─ LuauVariableName [39..40]: "t"
+ │   │   │   │   │   │       │           │       │       └─ LuauAccessPath_end 40
+ │   │   │   │   │   │       │           │       │           └─ LuauAccessPath_end_c1 40
+ │   │   │   │   │   │       │           │       └─ LuauFunctionCallParameters_end [40..41]
+ │   │   │   │   │   │       │           │           └─ LuauFunctionCallParameters_end_c1 [40..41]
+ │   │   │   │   │   │       │           │               └─ PunctuationParenClose [40..41]: ")"
+ │   │   │   │   │   │       │           └─ LuauSparkdownExplicitFunctionCall_end 41
+ │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 41
+ │   │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 41
+ │   │   │   │   │   └─ LuauSparkdownExplicitLoopCondition_end 41
+ │   │   │   │   └─ LuauSparkdownDoBlock [41..60]
+ │   │   │   │       ├─ LuauSparkdownDoBlock_begin [41..44]
+ │   │   │   │       │   ├─ LuauSparkdownDoBlock_begin_c1 [41..42]
+ │   │   │   │       │   │   └─ OptionalWhitespace [41..42]: " "
+ │   │   │   │       │   ├─ LuauSparkdownDoBlock_begin_c2 [42..44]
+ │   │   │   │       │   │   └─ LuauDoKeyword [42..44]: "do"
+ │   │   │   │       │   └─ LuauSparkdownDoBlock_begin_c3 44
+ │   │   │   │       │       └─ LuauSparkdownDoBlock_begin_c3 44
+ │   │   │   │       │           └─ OptionalWhitespace 44
+ │   │   │   │       ├─ LuauSparkdownDoBlock_content [44..55]
+ │   │   │   │       │   ├─ Newline [44..45]: "\n"
+ │   │   │   │       │   ├─ LuauSparkdownReassignment [45..54]
+ │   │   │   │       │   │   ├─ LuauSparkdownReassignment_begin [45..50]
+ │   │   │   │       │   │   │   ├─ LuauSparkdownReassignment_begin_c1 [45..49]
+ │   │   │   │       │   │   │   │   └─ OptionalWhitespace [45..49]: "    "
+ │   │   │   │       │   │   │   └─ LuauSparkdownReassignment_begin_c2 [49..50]
+ │   │   │   │       │   │   │       └─ LuauAccessPath [49..50]
+ │   │   │   │       │   │   │           ├─ LuauAccessPath_begin 49
+ │   │   │   │       │   │   │           ├─ LuauAccessPath_content [49..50]
+ │   │   │   │       │   │   │           │   └─ LuauAccessPart [49..50]
+ │   │   │   │       │   │   │           │       └─ LuauVariable [49..50]
+ │   │   │   │       │   │   │           │           └─ LuauVariable_c1 [49..50]
+ │   │   │   │       │   │   │           │               └─ LuauVariableName [49..50]: "x"
+ │   │   │   │       │   │   │           └─ LuauAccessPath_end 50
+ │   │   │   │       │   │   │               └─ LuauAccessPath_end_c1 50
+ │   │   │   │       │   │   ├─ LuauSparkdownReassignment_content [50..54]
+ │   │   │   │       │   │   │   └─ LuauSparkdownAssignmentOperation [50..54]
+ │   │   │   │       │   │   │       ├─ LuauSparkdownAssignmentOperation_begin [50..51]
+ │   │   │   │       │   │   │       │   └─ LuauSparkdownAssignmentOperation_begin_c1 [50..51]
+ │   │   │   │       │   │   │       │       └─ OptionalWhitespace [50..51]: " "
+ │   │   │   │       │   │   │       ├─ LuauSparkdownAssignmentOperation_content [51..54]
+ │   │   │   │       │   │   │       │   ├─ LuauAssignmentOperator [51..53]
+ │   │   │   │       │   │   │       │   │   ├─ LuauAssignmentOperator_begin [51..53]
+ │   │   │   │       │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [51..52]: "="
+ │   │   │   │       │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [52..53]
+ │   │   │   │       │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [52..53]
+ │   │   │   │       │   │   │       │   │   │           └─ OptionalWhitespace [52..53]: " "
+ │   │   │   │       │   │   │       │   │   └─ LuauAssignmentOperator_end 53
+ │   │   │   │       │   │   │       │   └─ LuauSparkdownExplicitAccessPath [53..54]
+ │   │   │   │       │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 53
+ │   │   │   │       │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_content [53..54]
+ │   │   │   │       │   │   │       │       │   └─ LuauSparkdownExplicitAccessPart [53..54]
+ │   │   │   │       │   │   │       │       │       └─ LuauVariable [53..54]
+ │   │   │   │       │   │   │       │       │           └─ LuauVariable_c1 [53..54]
+ │   │   │   │       │   │   │       │       │               └─ LuauVariableName [53..54]: "i"
+ │   │   │   │       │   │   │       │       └─ LuauSparkdownExplicitAccessPath_end 54
+ │   │   │   │       │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 54
+ │   │   │   │       │   │   │       └─ LuauSparkdownAssignmentOperation_end 54
+ │   │   │   │       │   │   └─ LuauSparkdownReassignment_end 54
+ │   │   │   │       │   └─ Newline [54..55]: "\n"
+ │   │   │   │       └─ LuauSparkdownDoBlock_end [55..60]
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c1 [55..57]
+ │   │   │   │           │   └─ LuauSparkdownDoBlock_end_c1 [55..57]
+ │   │   │   │           │       └─ OptionalWhitespace [55..57]: "  "
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c2 [57..60]
+ │   │   │   │           │   └─ LuauEndKeyword [57..60]: "end"
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c3 60
+ │   │   │   └─ LuauSparkdownForLoop_end 60
+ │   │   └─ Newline [60..61]: "\n"
+ │   └─ SceneBlock_end [61..64]
+ │       └─ SceneBlock_end_c1 [61..64]
+ │           └─ LuauEndKeyword [61..64]: "end"
  ├─ Newline [64..65]: "\n"
  ├─ LuauFunctionDefinition [65..178]
  │   ├─ LuauFunctionDefinition_begin [65..74]

@@ -67,9 +67,9 @@ define style.box {
   });
 
   test("states the four rules", () => {
-    expect(appearing).toContain("- `@initial`: the element appears showing that picture, with no motion, and bends to its settled picture as part of its arrival.");
+    expect(appearing).toContain("- `@initial`: the element appears showing that picture, with no motion, and starts to bend to its settled picture as it appears, as part of its arrival.");
     expect(appearing).toContain("- `@show`: the picture holds while the element arrives");
-    expect(appearing).toContain("- `@hide`: the element bends to that picture when it leaves, and is removed when the bend ends.");
+    expect(appearing).toContain("- `@hide`: the element starts to bend to that picture in the frame it starts to leave, and is removed when the bend ends.");
     expect(appearing).toContain("- An arrival or a departure lasts at least as long as the bend it starts");
   });
 });

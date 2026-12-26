@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { compileScript } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 import { officialErrorList } from "./officialSyntax";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const SCENE = "scene start\n  ";
 
@@ -23,7 +24,7 @@ const shifted = (errors: string[], line: number, column: number): string[] =>
 const lineNodes = (source: string, from: number): string[] => {
   const nodes: string[] = [];
   const to = source.indexOf("\n", from);
-  for (let node = parseSource(source).topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(parseSource(source))) {
     if (node.to > from && node.from < to && node.name !== "Newline") nodes.push(`${node.name.replace(/_c\d+$/, "")} ${source.slice(node.from, node.to).trim()}`);
   }
   return nodes;

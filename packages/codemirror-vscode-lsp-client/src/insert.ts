@@ -8,7 +8,7 @@ import {
   assetCommandOf,
   type AssetReferenceKind,
 } from "@impower/sparkdown/src/attributes/assetReference";
-import { armLevelsUnder, endsOptionBody } from "@impower/sparkdown/src/compiler/syntax";
+import { armLevelsUnder, endsOptionBody, isFlowBlockPart, statementsFrom } from "@impower/sparkdown/src/compiler/syntax";
 import { LSPPlugin } from "./plugin";
 
 export const INSERT_CONSTRUCTS = [
@@ -218,11 +218,8 @@ function rootStatements(
 ): Statement[] {
   const statements: Statement[] = [];
   const start = lines[firstLine]?.from ?? 0;
-  for (
-    let node = tree.topNode.childAfter(start);
-    node && lineIndexAt(lines, node.from) <= lastLine;
-    node = node.nextSibling
-  ) {
+  for (const node of statementsFrom(tree, start + 1)) {
+    if (lineIndexAt(lines, node.from) > lastLine) break;
     const statement = statementOf(lines, node);
     if (!statement) continue;
     const branch = branches.find(
@@ -278,7 +275,7 @@ function treeBodiesAt(lines: SourceLine[], tree: Tree, index: number): Body[] {
           () => false,
         ),
       });
-    } else if (node.parent) {
+    } else if (node.parent && !isFlowBlockPart(node)) {
       let choice: SyntaxNode | null = null;
       for (let child = node.firstChild; child; child = child.nextSibling) {
         if (lineIndexAt(lines, child.from) > index) break;
