@@ -65,6 +65,18 @@ const unlessRestarted = (e: unknown) => {
   }
 };
 
+const OVERTAKEN = Symbol("overtaken");
+
+interface StartedCompile {
+  uri: string;
+  root: string;
+  document: string;
+  versions: Map<string, number>;
+  filesRevision: number;
+  superseded: boolean;
+  removed: Set<string>;
+}
+
 interface ProgramState {
   program?: SparkProgram;
   version: number;
@@ -175,7 +187,7 @@ export abstract class SparkdownWorkspace {
 
   protected _onNextCompiled = new Map<
     string,
-    ((program: SparkProgram | undefined) => void)[]
+    ((program: SparkProgram | undefined | typeof OVERTAKEN) => void)[]
   >();
 
   omitImageData = false;
@@ -941,7 +953,7 @@ export abstract class SparkdownWorkspace {
   protected _changeCompileRunning = false;
   protected _changeCompileDue = false;
   protected _compilesInFlight = 0;
-  protected _compilesStarted = new Set<{ root: string; versions: Map<string, number>; filesRevision: number }>();
+  protected _compilesStarted = new Set<StartedCompile>();
   protected _compileSettledWaiters: (() => void)[] = [];
 
   protected scheduleChangeCompile(
@@ -995,6 +1007,9 @@ export abstract class SparkdownWorkspace {
     void (async () => {
       for (const pendingUri of pendingUris) {
         this._pendingChangeCompileUris.delete(pendingUri);
+        if (this.compilingVersionOf(pendingUri)) {
+          continue;
+        }
         try {
           await this.compile(pendingUri, false);
         } catch (e) {
@@ -1034,6 +1049,97 @@ export abstract class SparkdownWorkspace {
       }
     }
     return false;
+  }
+
+  protected compilingVersionOf(uri: string): boolean {
+    const compiling = this._programStates.get(uri)?.compilingDocumentVersion;
+    return compiling != null && this._documentVersions.get(uri)! <= compiling;
+  }
+
+  protected startDocumentCompile(started: StartedCompile, document: string) {
+    this._compilesStarted.delete(started);
+    started.document = document;
+    started.superseded = false;
+    this._compilesStarted.add(started);
+    return this.compileDocument(document);
+  }
+
+  protected newerCompileOf(started: StartedCompile): boolean {
+    const compiling = Array.from(this._compilesStarted).filter(
+      ({ document }) => document === started.document,
+    );
+    return started.superseded || compiling.at(-1) !== started;
+  }
+
+  protected acceptCompile(
+    started: StartedCompile,
+    result: CompileProgramResult,
+  ): boolean {
+    const { document, removed } = started;
+    if (
+      this.newerCompileOf(started) ||
+      removed.has(document) ||
+      Object.keys(result.program?.scripts ?? {}).some((uri) => removed.has(uri))
+    ) {
+      return false;
+    }
+    for (const other of this._compilesStarted) {
+      if (other !== started && other.document === document) {
+        other.superseded = true;
+      }
+    }
+    if (this._sentFilesRevisions.has(result)) {
+      this._compiledFilesRevisions.set(
+        document,
+        this._sentFilesRevisions.get(result),
+      );
+    }
+    return true;
+  }
+
+  protected endUnaccepted(
+    started: StartedCompile,
+    answer: undefined | typeof OVERTAKEN,
+  ) {
+    const { uri, root } = started;
+    const state = this._programStates.get(uri);
+    if (
+      state &&
+      !Array.from(this._compilesStarted).some(
+        (other) => other !== started && other.uri === uri,
+      )
+    ) {
+      state.compilingDocumentVersion = undefined;
+    }
+    for (const waitingUri of new Set([uri, root])) {
+      const callbacks = this._onNextCompiled.get(waitingUri);
+      this._onNextCompiled.delete(waitingUri);
+      callbacks?.forEach((c) => c(answer));
+    }
+  }
+
+  protected dropOvertaken(started: StartedCompile) {
+    this.endUnaccepted(started, OVERTAKEN);
+    const last = this._lastCompiledUri;
+    if (
+      !this.newerCompileOf(started) &&
+      this.holdsScript(started.root) &&
+      !(last && (this.getMainScriptUri(last) ?? last) === started.root)
+    ) {
+      this.scheduleChangeCompile(
+        this.holdsScript(started.uri) ? started.uri : started.root,
+      );
+    }
+  }
+
+  protected async programOfNewerCompile(
+    uri: string,
+  ): Promise<SparkProgram | undefined> {
+    while (this.compilingCurrent(uri)) {
+      await this.nextCompileSettled();
+    }
+    const program = this._programStates.get(uri)?.program;
+    return program && this.programCurrent(program) ? program : undefined;
   }
 
   protected nextCompileSettled(): Promise<void> {
@@ -1085,28 +1191,41 @@ export abstract class SparkdownWorkspace {
     }
     if (
       !force &&
-      (this._pendingChangeCompileUris.has(uri) ||
-        (state.compilingDocumentVersion != null &&
-          this._documentVersions.get(uri)! <= state.compilingDocumentVersion))
+      (this._pendingChangeCompileUris.has(uri) || this.compilingVersionOf(uri))
     ) {
-      const program = await new Promise<SparkProgram | undefined>(
-        (resolve) => {
-          const nextCompiledCallbacks = this._onNextCompiled.get(uri) || [];
-          nextCompiledCallbacks.push(resolve);
-          this._onNextCompiled.set(uri, nextCompiledCallbacks);
-        },
-      );
+      const program = await new Promise<
+        SparkProgram | undefined | typeof OVERTAKEN
+      >((resolve) => {
+        const nextCompiledCallbacks = this._onNextCompiled.get(uri) || [];
+        nextCompiledCallbacks.push(resolve);
+        this._onNextCompiled.set(uri, nextCompiledCallbacks);
+      });
+      if (program === OVERTAKEN) {
+        return (
+          (await this.programOfNewerCompile(uri)) ?? this.compile(uri, false)
+        );
+      }
       return program && !this.programCurrent(program)
         ? this.compile(uri, false)
         : program;
     }
+    const compiled = await this.startCompile(uri);
+    return compiled || force ? compiled : this.programOfNewerCompile(uri);
+  }
+
+  protected async startCompile(uri: string): Promise<SparkProgram | undefined> {
+    const state = this.getProgramState(uri);
     profile("start", this._profilerId, "workspace" + " " + "compile", uri);
     this._compilesInFlight++;
     const mainScriptUri = this.getMainScriptUri(uri);
-    const started = {
+    const started: StartedCompile = {
+      uri,
       root: mainScriptUri ?? uri,
+      document: mainScriptUri ?? uri,
       versions: new Map(this._documentVersions),
       filesRevision: this._filesRevision,
+      superseded: false,
+      removed: new Set(),
     };
     this._compilesStarted.add(started);
     try {
@@ -1116,12 +1235,22 @@ export abstract class SparkdownWorkspace {
       let storyUnchanged = false;
       try {
         if (mainScriptUri) {
-          const previousProgram = this.getProgramState(mainScriptUri).program;
-          result = await this.compileDocument(mainScriptUri);
+          result = await this.startDocumentCompile(started, mainScriptUri);
+          const accepted = this.acceptCompile(started, result);
+          if (
+            started.removed.has(uri) ||
+            (!accepted && (uri === mainScriptUri || result.program?.scripts[uri] != null))
+          ) {
+            this.dropOvertaken(started);
+            return undefined;
+          }
+          const previousProgram = this._programStates.get(mainScriptUri)?.program;
           programUnchanged = result.program === previousProgram;
-          storyUnchanged = isSameProgram(result.program, previousProgram);
-          this.getProgramState(mainScriptUri).program = result.program;
-          if (result.program.scripts) {
+          storyUnchanged = !accepted || isSameProgram(result.program, previousProgram);
+          if (accepted) {
+            this.getProgramState(mainScriptUri).program = result.program;
+          }
+          if (accepted && result.program.scripts) {
             for (const [uri, version] of Object.entries(result.program.scripts)) {
               const state = this.getProgramState(uri);
               state.program = result.program;
@@ -1144,10 +1273,13 @@ export abstract class SparkdownWorkspace {
           ) {
             this.publishCompiled(mainScriptUri, result, false);
           }
-          const previousProgram = this.getProgramState(uri).program;
-          result = await this.compileDocument(uri);
-          programUnchanged = result.program === previousProgram;
+          result = await this.startDocumentCompile(started, uri);
+          if (!this.acceptCompile(started, result)) {
+            this.dropOvertaken(started);
+            return undefined;
+          }
           const state = this.getProgramState(uri);
+          programUnchanged = result.program === state.program;
           state.program = result.program;
           state.compilingDocumentVersion = undefined;
           state.compiledDocumentVersion = result.program?.scripts[uri];
@@ -1158,18 +1290,10 @@ export abstract class SparkdownWorkspace {
           this._onNextCompiled.delete(uri);
         }
       } catch (e) {
-        const flush = (flushUri: string) => {
-          const callbacks = this._onNextCompiled.get(flushUri);
-          if (callbacks) {
-            this._onNextCompiled.delete(flushUri);
-            callbacks.forEach((c) => c?.(undefined));
-          }
-        };
-        flush(uri);
-        if (mainScriptUri) {
-          flush(mainScriptUri);
-        }
-        state.compilingDocumentVersion = undefined;
+        this.endUnaccepted(
+          started,
+          this.newerCompileOf(started) ? OVERTAKEN : undefined,
+        );
         if (e instanceof CompilerRestartedError) {
           return undefined;
         }
@@ -1373,12 +1497,13 @@ export abstract class SparkdownWorkspace {
     if (!result.program?.summary) {
       this._programTransport.decode(result.program);
     }
-    this._compiledFilesRevisions.set(uri, filesRevision);
     const scripts = Object.keys(result.program?.scripts ?? {}).filter((script) => !updating.has(script));
-    return {
+    const stamped = {
       ...result,
       sources: Object.fromEntries(scripts.map((script) => [script, generations.get(script) ?? 0])),
     };
+    this._sentFilesRevisions.set(stamped, filesRevision);
+    return stamped;
   }
 
   locatorOf(program: SparkProgram): AsyncProgramLocator {
@@ -1460,6 +1585,11 @@ export abstract class SparkdownWorkspace {
 
   protected _compiledFilesRevisions = new Map<string, number | undefined>();
 
+  protected _sentFilesRevisions = new WeakMap<
+    CompileProgramResult,
+    number | undefined
+  >();
+
   async currentProgram(
     uri: string,
     options?: { debounced?: boolean },
@@ -1475,10 +1605,22 @@ export abstract class SparkdownWorkspace {
         !(options?.debounced && this.changeCompileScheduledFor(entry)) &&
         !this.compilingCurrent(entry)
       ) {
-        return this.compile(entry, true);
+        return (
+          (await this.compile(entry, true)) ?? this.programAfterOvertaken(uri)
+        );
       }
       await this.nextCompileSettled();
     }
+  }
+
+  protected async programAfterOvertaken(
+    uri: string,
+  ): Promise<SparkProgram | undefined> {
+    await this._fileUpdates;
+    const entry = this.compileEntryFor(uri);
+    return (
+      (await this.programOfNewerCompile(entry)) ?? this.compile(entry, false)
+    );
   }
 
   protected holdsScript(uri: string) {
@@ -1702,6 +1844,9 @@ export abstract class SparkdownWorkspace {
       this._imageVocabularyCache.delete(uri);
       this._watchedFiles.delete(uri);
       this._programStates.delete(uri);
+      for (const started of this._compilesStarted) {
+        started.removed.add(uri);
+      }
       this._documentVersions.delete(uri);
       this._documentTexts.delete(uri);
       this._configuredDocumentVersions.delete(uri);

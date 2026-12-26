@@ -36,6 +36,7 @@ function setup(files: { uri: string; text: string }[], markupMessageSupport: boo
     _pendingChangeCompileUris: new Set(),
     _compilesInFlight: 0,
     _compilesStarted: new Set(),
+    _sentFilesRevisions: new WeakMap(),
     _compileSettledWaiters: [],
     _openDocuments: new Set(),
     _scriptFilePattern: /[.]sd$/,

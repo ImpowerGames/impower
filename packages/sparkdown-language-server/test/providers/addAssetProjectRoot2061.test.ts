@@ -31,6 +31,7 @@ function setup(scriptUri: string, withMain: boolean) {
     _pendingChangeCompileUris: new Set(),
     _compilesInFlight: 0,
     _compilesStarted: new Set(),
+    _sentFilesRevisions: new WeakMap(),
     _compileSettledWaiters: [],
     _openDocuments: new Set(),
     _scriptFilePattern: /[.]sd$/,

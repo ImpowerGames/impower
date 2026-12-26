@@ -419,6 +419,25 @@ describe("keystroke compiles", () => {
     expect(workspace.compiles[1]!.version).toBe(latest);
   });
 
+  it("go on after a run reaches a script a forced compile already holds and the script is typed again", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace, MAIN);
+    await open(workspace, LOOSE);
+    type(workspace, MAIN);
+    type(workspace, LOOSE);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(workspace.running.map((c) => c.uri)).toEqual([MAIN]);
+    void workspace.compile(LOOSE, true);
+    await vi.advanceTimersByTimeAsync(0);
+    workspace.compiles[0]!.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    const latest = type(workspace, LOOSE);
+    workspace.compiles[1]!.answer();
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect(workspace.compiles.map((c) => c.uri)).toEqual([MAIN, LOOSE, LOOSE]);
+    expect(workspace.compiles[2]!.version).toBe(latest);
+  });
+
   it("compile the latest text on the new worker when it restarts while one waits", async () => {
     const workspace = new TestWorkspace();
     await open(workspace);
