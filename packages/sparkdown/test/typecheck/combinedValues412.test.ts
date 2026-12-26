@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { askSparkdown, readFresh } from "./luauCompletions";
 import { lines } from "./undeclaredPropertyReports";
 import { reports, SCENE, wrong } from "./typeReports";
 
@@ -55,5 +56,46 @@ describe("a value made of others is taken as a whole (I-412)", { timeout: LIMIT 
     const values = ["flag and 1 or nil", "if flag then 1 else nil"];
     expect(await reports(STORES + KIND + definitions(values, (value) => block(`strength = ${value}`)) + SCENE)).toEqual([]);
     expect(await reports(STORES + KIND + definitions(["flag and 1 or nil"], (value) => block("...: number", `agility = ${value}`)) + SCENE)).toEqual([`${wrong("flag and 1 or nil", "number", "number?")}; `]);
+  });
+
+  const MARKS: [string, string[]][] = [
+    ["against the kind's type", []],
+    ["under the block's own `...: Type`", ["...: number"]],
+  ];
+  const POSITIVE = lines("function positive(n: number): boolean", "  return n > 0", "end");
+
+  test.each(MARKS)("text with a value in it, a call on each side, a comment inside and a sum, %s", async (_, mark) => {
+    const name = mark.length > 0 ? "agility" : "strength";
+    const one = async (first: string, ...rest: string[]) =>
+      (await reports(STORES + KIND + POSITIVE + lines("define hero.a {", block(...mark, `${name} = ${first}`, ...rest), "}") + SCENE)).filter((report) => !report.startsWith("severity"));
+    expect(await one("positive(1) and 2 or 3")).toEqual([]);
+    expect(await one("flag and -- why", "  1 or 2")).toEqual([]);
+    expect(await one("(flag and 1 or 2) + 1")).toEqual([]);
+    expect(await one("positive(1) and positive(2)")).toEqual([wrong("positive(1) and positive(2)", "number", "boolean")]);
+    expect(await one('positive("x") and 2 or 3')).toEqual([wrong('"x"', "number", "string")]);
+    const text = await one('flag and `a{word}` or "b"');
+    expect(text).toHaveLength(1);
+    expect(text[0]).toMatch(/^flag and `a\{word\}` or "b": Expected this to be 'number', but got /);
+  });
+
+  test("text with a value in it fits text", async () => {
+    const text = 'flag and `a{word}` or "b"';
+    expect(await reports(STORES + KIND + lines("define hero.a {", block(`name = ${text}`), "}") + SCENE)).toEqual([]);
+    expect(await reports(STORES + KIND + lines("define hero.a {", block("...: string", `title = ${text}`), "}") + SCENE)).toEqual([]);
+  });
+
+  test.each(MARKS)("one with a syntax error has only that error, %s", async (_, mark) => {
+    const found = await reports(STORES + KIND + lines("define hero.a {", block(...mark, `${mark.length > 0 ? "agility" : "strength"} = flag and 1 or`), "}") + SCENE);
+    expect(found).toEqual(["severity 1 }: Expected identifier when parsing expression, got '}'"]);
+  });
+
+  test("the editor still finds the names in it", async () => {
+    const at = (value: string) => STORES + KIND + lines("define hero.a {", block("...: number", `agility = ${value}`), "}") + SCENE;
+    const type = async (value: string) => (await readFresh(at(value))).type;
+    expect(await type("op¦t or 2")).toEqual(await type("op¦t"));
+    expect(await type("op¦t or 2")).toMatchObject({ status: "ok", type: "number?", range: { start: { character: 14 }, end: { character: 17 } } });
+    expect(await type("(flag and op¦t) or 2")).toMatchObject({ status: "ok", type: "number?", range: { start: { character: 24 }, end: { character: 27 } } });
+    expect(await type("opt or 2 + wo¦rd")).toMatchObject({ status: "ok", type: "string" });
+    expect(await askSparkdown(at("op¦ or 2"))).toEqual(await askSparkdown(at("op¦")));
   });
 });
