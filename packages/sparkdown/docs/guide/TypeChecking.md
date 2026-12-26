@@ -104,7 +104,7 @@ define hero {
 
 The editor underlines `"two"`, with the warning "Expected this to be 'number', but got 'string'". In `nonstrict`, it warns there only about what is certainly wrong, such as a name nothing declares. This is so for `function greet()`, for `greet()` and for `greet = function()`.
 
-- `self` is the definition, and is accepted as any type in `function greet()` and `greet()`.
+- `self` is the definition, and is accepted as any type in `function greet()` and `greet()`. `greet = function()` has no `self`, so the editor underlines it there as an unknown name.
 - Another function of the same definition is not known by its name alone: write `self:cheer()` or `hero.cheer()`, not `cheer()`.
 - When the property itself has a type, as in `greet: (string) -> string = function(who) … end`, the function is checked against that type, and everything in it is checked as in `strict`, in a `nonstrict` script too. `nocheck` turns that off as well.
 
@@ -124,7 +124,27 @@ scene start
 end
 ```
 
-The editor underlines `"full"` and `"none"`, each with the warning "Expected this to be 'number', but got 'string'". Wherever you use `hp`, it is a `number`. A store without an annotation has the type of its first value.
+The editor underlines `"full"` and `"none"`, each with the warning "Expected this to be 'number', but got 'string'". Every scene, branch and function starts with `hp` as a `number`.
+
+A store without a type is held to the type of its first value:
+
+```sparkdown
+---
+typecheck: strict
+---
+
+store gold = 5
+store target = nil
+store bag = {}
+
+scene start
+  gold = "none"
+  target = "door"
+  bag.coins = 1
+end
+```
+
+The editor underlines `"none"`, with the warning "Expected this to be 'number', but got 'string'". `nil` and `{}` say nothing about what comes later, so `target` and `bag` take any value. To let a store hold more than one kind of value, write its type: `store gold: number | string = 5`.
 
 ## Properties of your definitions
 

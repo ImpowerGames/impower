@@ -69,11 +69,12 @@ describe("the body gets the warnings the same body has outside the definition", 
     ["a call of the file's function", "()", "return say(1)"],
     ["a type of the file", "()", 'local mood: Mood = "sad"\n    return mood'],
     ["a store with a type", "()", 'gold = "x"\n    return gold'],
+    ["a store without a type", "()", 'silver = "x"\n    return silver'],
     ["a global of its own", "()", 'x = 1\n    x = "s"\n    return x'],
     ["a function inside it", "()", "function inner() return nope end\n    return inner()"],
     ["a syntax error", "()", "local x: = 1\n    nope()\n    x + 1"],
   ])("%s", async (_name, header, body) => {
-    const above = 'type Mood = "calm" | "angry"\nstore gold: number = 1\nfunction say(who: string)\n  return who\nend\n';
+    const above = 'type Mood = "calm" | "angry"\nstore gold: number = 1\nstore silver = 1\nfunction say(who: string)\n  return who\nend\n';
     const written = `greet${header}\n    ${body}\n  end\n`;
     const outside = `${above}  function ${written}`;
     for (const mode of ["strict", "nonstrict"] as const) {
@@ -96,9 +97,14 @@ test("`self`, the definitions and the parameters cause no warning", async () => 
     "  local function again() return self.name end",
     "  return again() .. n",
     "end",
-    "value = function() return self end",
   )}`;
   for (const mode of MODES) expect(await warningsIn(mode, text)).toEqual([]);
+});
+
+test("`self` is unknown in a function that is a property's value, as in a function outside a definition", async () => {
+  const text = inHero("value = function() return self end");
+  for (const mode of ["strict", "nonstrict"] as const) expect(await warningsIn(mode, text)).toEqual([unknown(text, "self")]);
+  expect(await warningsIn("strict", inHero("value = function(self) return self end"))).toEqual([]);
 });
 
 test("the bare name of the definition's own members is unknown in its functions", async () => {
@@ -132,6 +138,38 @@ test.each([
 ])("a function in %s is reported once", async (_name, lines) => {
   const text = inHero(...lines);
   for (const mode of ["strict", "nonstrict"] as const) expect(await warningsIn(mode, text)).toEqual([unknown(text, "nope")]);
+});
+
+describe.each<[string, (...body: string[]) => string]>([
+  ["a method", (...body) => inHero("greet()", ...body.map((line) => `  ${line}`), "end")],
+  ["a nested function", (...body) => inHero("function greet()", "local function inner()", ...body, "end", "return inner()", "end")],
+  ["a function in a table", (...body) => inHero("moods = {", "greet = function()", ...body, "end,", "}")],
+])("%s of a definition knows the names of the program", (_place, written) => {
+  const at = (text: string, needle: string, shown: string) => {
+    const line = linesAbove(text, needle);
+    const start = text.split("\n")[line]!.indexOf(needle) + needle.indexOf(shown);
+    return `${line + 3}:${start}-${line + 3}:${start + shown.length}`;
+  };
+
+  test("a store without a type holds its first value's type", async () => {
+    const text = `store gold = 5\n${written('gold = "none"', "gold = 7")}`;
+    expect(await warningsIn("strict", text)).toEqual([mismatch(at(text, 'gold = "none"', '"none"'), "number", "string")]);
+    expect(await warningsIn("nonstrict", text)).toEqual([]);
+  });
+
+  test.each([
+    ["nil", ['held = "door"', "held = 3"]],
+    ["{}", ["held.coins = 1", 'held = "none"']],
+  ])("a store that starts as %s takes any value", async (first, body) => {
+    expect(await warningsIn("strict", `store held = ${first}\n${written(...body)}`)).toEqual([]);
+  });
+
+  test("a definition of a kind is known by its path only", async () => {
+    const thing = 'define character.thing {\n  name = "T"\n}\n';
+    const bare = `${thing}${written("return thing")}`;
+    expect(await warningsIn("strict", bare)).toEqual([`${at(bare, "return thing", "thing")} Unknown global 'thing'; consider assigning to it first`]);
+    expect(await warningsIn("strict", `${thing}${written("return character.thing")}`)).toEqual([]);
+  });
 });
 
 test("a value with a type is checked strictly, and a function beside it in the file's mode", async () => {

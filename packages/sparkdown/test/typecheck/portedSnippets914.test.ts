@@ -64,8 +64,8 @@ const KNOWN_DIFFERENCES: Record<string, string> = {
 };
 
 async function shipped(analysis: SparkdownAnalysis, uri: string, source: string): Promise<string[]> {
-  const { documents, names } = analyzedState(newCompiler({ [uri]: HEADER + source }), [uri]);
-  const result = await analysis.check(documents, names, DEADLINE);
+  const { documents, names, definitionNames } = analyzedState(newCompiler({ [uri]: HEADER + source }), [uri]);
+  const result = await analysis.check(documents, names, DEADLINE, undefined, definitionNames);
   if (result.status !== "ok") return [`${result.status} ${result.message ?? ""}`];
   return result.documents[0]!.diagnostics.map(({ start, code, message }) => written(start.line - HEADER_LINES, start.character, code, message));
 }

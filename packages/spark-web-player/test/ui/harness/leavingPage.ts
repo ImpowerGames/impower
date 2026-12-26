@@ -1,4 +1,4 @@
-import { boot, click, holdLines, loadSave, preview, rest, step, stepBack } from "./pictureOpacityPage";
+import { boot, click, holdLines, letGo, loadSave, pause, preview, rest, save, step, stepBack } from "./pictureOpacityPage";
 import { uiScale } from "./playerBoot";
 import { findTargets } from "../../../src/app/managers/BatchPage";
 
@@ -121,6 +121,25 @@ async function freezeWhenOver(selector: string, by?: string): Promise<{ x: numbe
   throw new Error("the new one never covered the old one");
 }
 
+async function freezeBoth(leaving: string, arriving: string): Promise<{ x: number; y: number } | undefined> {
+  for (let i = 0; i < 300; i += 1) {
+    await step(16);
+    const old = elements(leaving).find((el) => el.closest("[data-leaving]"));
+    const next = elements(arriving).find((el) => !el.closest("[data-leaving]") && el.getClientRects().length > 0);
+    if (old && next) {
+      document.getAnimations().forEach((animation) => animation.pause());
+      const [a, b] = [old.getBoundingClientRect(), next.getBoundingClientRect()];
+      const [left, right] = [Math.max(a.left, b.left), Math.min(a.right, b.right)];
+      const [top, bottom] = [Math.max(a.top, b.top), Math.min(a.bottom, b.bottom)];
+      if (right - left < 4 || bottom - top < 4) {
+        throw new Error(`they do not meet: ${left} to ${right}, ${top} to ${bottom}`);
+      }
+      return { x: left + 2, y: top + 2 };
+    }
+  }
+  return undefined;
+}
+
 const marked = () => document.querySelectorAll("#game-ui [data-leaving]").length;
 
 const named = (target: string) => findTargets(document.querySelector("#game-ui")!, target).map((el) => el.textContent);
@@ -140,11 +159,15 @@ const under = (x: number, y: number): string => String((document.elementFromPoin
   press,
   paint,
   freezeWhenOver,
+  freezeBoth,
   marked,
   under,
   named,
   scrollBy,
   preview,
   stepBack,
+  save,
   loadSave,
+  letGo,
+  pause,
 };

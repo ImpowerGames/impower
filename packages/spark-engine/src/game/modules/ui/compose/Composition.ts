@@ -10,7 +10,7 @@ export interface BeatWait {
   hold: number;
   lag: number;
   number: number;
-  presenting: boolean;
+  holdsForClosing?: boolean;
   composition?: Composition;
   held: IMessage[];
   motions: OwnedMotion[];
@@ -22,7 +22,6 @@ export interface BeatWait {
   afterLeave?: (() => void)[];
   joins?: Promise<void>[];
   arriving?: boolean;
-  entering?: Element[];
   staged?: WeakSet<Element>;
   settledBySent?: boolean;
   settling: Promise<void>;

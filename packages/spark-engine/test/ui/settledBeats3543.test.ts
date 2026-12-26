@@ -152,28 +152,28 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
   });
 
   test("a step back while a layout is still leaving marks the batch that retires it", async () => {
-    const h = await whileLeaving();
-    await h.game.rollBack("beat");
+    const left = await whileLeaving();
+    await left.h.game.rollBack("beat");
     await flushMicrotasks(10);
-    expectRetiredMarked(h);
+    expectRetiredMarked(left);
   });
 
   test("a reconnect while a layout is still leaving marks the batch that retires it", async () => {
-    const h = await whileLeaving();
-    await h.reconnect();
+    const left = await whileLeaving();
+    await left.h.reconnect();
     await flushMicrotasks(10);
-    expectRetiredMarked(h);
+    expectRetiredMarked(left);
   });
 
   test("a reset while a layout is still leaving marks the batch that retires it", async () => {
-    const h = await whileLeaving();
-    h.game.reset();
+    const left = await whileLeaving();
+    left.h.game.reset();
     await flushMicrotasks(10);
-    expectRetiredMarked(h);
+    expectRetiredMarked(left);
   });
 });
 
-async function whileLeaving(): Promise<UIHarness> {
+async function whileLeaving(): Promise<{ h: UIHarness; id: string }> {
   const h = createHarness(LEAVING, 0, { holdPresence: true });
   await h.ready;
   composeBeats(h);
@@ -189,14 +189,18 @@ async function whileLeaving(): Promise<UIHarness> {
     await flushMicrotasks(5);
   }
   expect(h.heldPresence().length).toBeGreaterThan(0);
+  const [retiring] = [...(h.game.module.ui as any).timeline.retiring];
+  expect(retiring).toBeDefined();
   h.reset();
-  return h;
+  return { h, id: retiring.element.id };
 }
 
-function expectRetiredMarked(h: UIHarness) {
-  const retiring = plain(h).filter((m) =>
-    (m.params.messages as any[]).some((inner) => inner?.params?.retired === true),
-  );
+const destroys = (message: any, id: string): boolean =>
+  (message.method === "ui/destroy" && message.params.element === id) ||
+  (message.params?.messages ?? []).some((inner: any) => destroys(inner, id));
+
+function expectRetiredMarked({ h, id }: { h: UIHarness; id: string }) {
+  const retiring = batches(h).filter((m) => destroys(m, id));
   expect(retiring.length).toBeGreaterThan(0);
   expect(retiring.every((m) => m.params.settled === true)).toBe(true);
 }

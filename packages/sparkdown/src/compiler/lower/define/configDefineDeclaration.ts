@@ -7,14 +7,14 @@ import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Fun
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import type { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
+import { DefinitionReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionReference";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import type { LowerContext } from "../context";
 import { wrapInWeave } from "../weave/blockWrappers";
 import { isBuiltInTagName } from "../../../display/storyTags";
 import { ErrorType } from "../../types/Error";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
-import type { ValueReferences } from "./configDefineEval";
+import type { ValueCheck } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ValueCheck";
 import {
   ConfigVariable,
   contextValueToExpression,
@@ -41,27 +41,28 @@ export interface StructDeclarationInput {
   parent: string;
   body: Record<string, unknown>;
   sources: WeakMap<object, StructSource>;
-  references: ValueReferences;
   nameNode: SourceSpan;
   ctx: LowerContext;
   diagnostics: InkDiagnostic[];
 }
 
-function withoutPoseEntries(body: Record<string, unknown>, references: ValueReferences): ValueReferences {
-  const kept = new Map(references);
+function acceptPoseNames(body: Record<string, unknown>): void {
   for (const { pose } of poseContainers(body)) {
     for (const [key, value] of Object.entries(pose)) {
-      if (key !== OFFSET_KEY) kept.delete(value);
+      const expression = value instanceof ConfigVariable ? value.expression : null;
+      if (key !== OFFSET_KEY && expression instanceof DefinitionReference) expression.warnsOfUnknownName = false;
     }
   }
-  return kept;
 }
 
-function referencesHeldBy(value: unknown, references: ValueReferences): VariableReference[] {
-  const reference = references.get(value);
-  if (reference) return [reference];
-  if (!value || typeof value !== "object" || value instanceof ConfigVariable) return [];
-  return Object.values(value).flatMap((item) => referencesHeldBy(item, references));
+function readFromContext(style: Record<string, unknown>): void {
+  for (const value of Object.values(style)) {
+    if (value instanceof ConfigVariable) {
+      if (value.expression instanceof DefinitionReference) value.expression.isPublishedOnly = true;
+    } else if (value && typeof value === "object" && !Array.isArray(value)) {
+      readFromContext(value as Record<string, unknown>);
+    }
+  }
 }
 
 export function lowerStructDeclaration({
@@ -70,13 +71,13 @@ export function lowerStructDeclaration({
   parent,
   body,
   sources,
-  references,
   nameNode,
   ctx,
   diagnostics,
 }: StructDeclarationInput): CompiledBlock {
+  const checks: ValueCheck[] = [];
   if (type === "framing") {
-    diagnostics.push(...validateFramingBody(body, sources.get(body), nameNode, ctx));
+    diagnostics.push(...validateFramingBody(body, sources.get(body), nameNode, ctx, checks));
   }
   if ((type === "animation" || type === "texteffect") && KEYFRAMES_KEY in body) {
     body[KEYFRAMES_KEY] = keyframesAsList(body[KEYFRAMES_KEY], type === "texteffect");
@@ -89,10 +90,10 @@ export function lowerStructDeclaration({
         source: makeSource(nameNode.from, nameNode.to, ctx),
       });
     }
-    diagnostics.push(...validateAndLowerTextEffectBody(body, sources, nameNode, ctx));
+    diagnostics.push(...validateAndLowerTextEffectBody(body, sources, nameNode, ctx, checks));
   }
 
-  const held = referencesHeldBy(body, type === "morph" ? withoutPoseEntries(body, references) : references);
+  if (type === "morph") acceptPoseNames(body);
   const literal = withoutVariables(body);
   const struct: Record<string, unknown> = {
     $type: type,
@@ -100,7 +101,7 @@ export function lowerStructDeclaration({
     ...(parent ? { $extends: parent } : {}),
     ...literal,
   };
-  if (type === "style" && literal === body && held.length === 0) {
+  if (type === "style" && literal === body) {
     return {
       content: [],
       context: { [type]: { [name]: struct } },
@@ -108,13 +109,14 @@ export function lowerStructDeclaration({
     };
   }
 
+  if (type === "style") readFromContext(body);
   const declared = type === "style" ? onlyVariables(body) : body;
   const table = ObjectExpression.ofProperties(
     Object.entries(declared).map(
       ([k, v]) => new ObjectExpressionEntry(k, contextValueToExpression(v)),
     ),
   );
-  table.addCheckedReferences(held);
+  table.addChecks(checks);
   const defineExpr = new FunctionCall(new Identifier("__defs"), [
     table,
     new StringExpression([new Text(name)]),

@@ -54,7 +54,7 @@ export class BeatMotions {
     return this._collectingBeatPictures;
   }
 
-  beginBeat(time: number, number = this._composer.startBeat(), wordsAfter = 0): Promise<number | null> | undefined {
+  beginBeat(time: number, number = this._composer.startBeat(), wordsAfter = 0, holdsForClosing = false): Promise<number | null> | undefined {
     this.abandonBeat();
     const hold = wordsAfter * 1000;
     this._lineClock = { time, hold };
@@ -73,7 +73,7 @@ export class BeatMotions {
         hold,
         lag: this._port.settledStoryLag(),
         number,
-        presenting: true,
+        holdsForClosing,
         held: [],
         motions: [],
         settling,
@@ -86,9 +86,6 @@ export class BeatMotions {
   closeBeat(): void {
     this._collectingBeatPictures = false;
     const beat = this._beat;
-    if (beat) {
-      beat.presenting = false;
-    }
     if (beat && !beat.composition) {
       this.startWords(beat, beat.time + beat.hold);
     }
@@ -302,6 +299,12 @@ export class BeatMotions {
     return due;
   }
 
+  protected closingHeldFor(beat: BeatWait): Promise<unknown>[] {
+    return beat.holdsForClosing
+      ? beat.motions.flatMap(({ closes, started }) => (closes && started ? [started] : []))
+      : [];
+  }
+
   protected runAfterLeave(beat: BeatWait): void {
     for (const work of beat.afterLeave?.splice(0) ?? []) {
       work();
@@ -395,6 +398,15 @@ export class BeatMotions {
     if (!(await play("arrive"))) {
       return;
     }
+    const closing = this.closingHeldFor(beat);
+    if (closing.length > 0) {
+      const results = await Promise.race([Promise.all(closing), beat.settling]);
+      if (this._beat !== beat) {
+        this.dropHeld(beat);
+        return;
+      }
+      anyMoved = anyMoved || (results ?? []).some(moved);
+    }
     this.releaseHeld(beat, anyMoved ? this.leadTime() : beat.time);
   }
 
@@ -425,7 +437,7 @@ export class BeatMotions {
     if (this._port.transitionsLayout()) {
       this.ownLayoutMotion(beat, "move");
     }
-    if (swap || this._port.transitionsLayout() || Boolean(beat.entering?.length)) {
+    if (swap || this._port.transitionsLayout()) {
       this.startPhase(beat, "move");
     }
     if (this._composer.registerBends(beat, "move", composed)) {
