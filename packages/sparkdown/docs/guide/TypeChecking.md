@@ -10,7 +10,7 @@ There are three modes, as in Luau:
 - `strict` also works out the types of the code you did not annotate, and warns about every mismatch.
 - `nocheck` checks nothing.
 
-The values and types you write in a definition are checked in both `nonstrict` and `strict`; see [Values in a definition](#values-in-a-definition) and [Types in a definition](#types-in-a-definition).
+The values and types you write in a definition are checked in both `nonstrict` and `strict`; see [Values in a definition](#values-in-a-definition) and [Types in a definition](#types-in-a-definition). The functions you write in one follow the mode; see [Functions in a definition](#functions-in-a-definition).
 
 ## Choosing a mode
 
@@ -128,6 +128,30 @@ define hero.bob {
 ```
 
 The editor underlines `"sleepy"`, with the warning "Expected this to be '"angry" | "calm"', but got '"sleepy"'".
+
+## Functions in a definition
+
+A function in a definition is checked as a function outside one is, by the script's mode:
+
+```sparkdown
+---
+typecheck: strict
+---
+
+define hero {
+  name = "Ann"
+  function greet(who: string)
+    local times: number = "two"
+    return self.name .. " greets " .. who
+  end
+}
+```
+
+The editor underlines `"two"`, with the warning "Expected this to be 'number', but got 'string'". In `nonstrict`, it warns there only about what is certainly wrong, such as a name nothing declares. This is so for `function greet()`, for `greet()` and for `greet = function()`.
+
+- `self` is the definition, and is accepted as any type in `function greet()` and `greet()`. `greet = function()` has no `self`, so the editor underlines it there as an unknown name.
+- Another function of the same definition is not known by its name alone: write `self:cheer()` or `hero.cheer()`, not `cheer()`.
+- When the property itself has a type, as in `greet: (string) -> string = function(who) … end`, the function is checked against that type, and everything in it is checked as in `strict`, in a `nonstrict` script too. `nocheck` turns that off as well.
 
 ## Stores
 

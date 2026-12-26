@@ -427,6 +427,8 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
     ["a missing key of a made value, in a line", inScene("& local made = new item()", "The {made.sharpnes}."), ["sharpnes"]],
     ["a missing key of a value whose type is a kind", inFunction("local made: item = item.sword", "print(made.sharpnes)") + SCENE, ["sharpnes"]],
     ["a name nothing declares, in a line", inScene("The {missing}."), ["missing"]],
+    ["a call to a function nothing declares, in a line", inScene("The {missing(1)}."), ["missing"]],
+    ["a call to a function nothing declares, in a choice", inScene("choose", "  * Take {missing(1)}", "    Taken.", "end"), ["missing"]],
     ["a name nothing declares, as a value", lines("define item.a {", "  sharpness = missing", "}") + SCENE, ["missing"]],
     ["a missing library function, in a line", inScene('The {string.uper("x")}.'), ["string.uper"]],
     ["a call without an argument it needs, in a line", lines("function half(n: number)", "  return n / 2", "end") + inScene("The {half()}."), ["  The {half()}."]],
@@ -440,6 +442,57 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
       const { program } = await compileTyped(compilerOf({ [MAIN]: source }), MAIN);
       expect(withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => written(source, diagnostic))).toEqual(places);
     }
+  });
+});
+
+describe("a function in a definition (I-412, I-4249)", { timeout: LIMIT }, () => {
+  const inHero = (header: string, ...body: string[]) => lines(`${header} {`, ...body.map((line) => `  ${line}`), "}");
+  const GREET = inHero("define hero", "hp = 1", "greet: (string) -> string = function(who)", "  return who", "end", "wave = function()", "  return 1", "end");
+
+  test("a function that fits its kind's type gets no warning, however it returns", async () => {
+    const fitting = [
+      ["greet = function(who)", "  return who", "end"],
+      ["greet = function()", '  return "x"', "end"],
+      ["greet = function(who: string): string", '  if who == "" then', "    return who", "  end", '  return ""', "end"],
+      ["wave = function(times)", "  return times", "end"],
+    ];
+    const text = GREET + fitting.map((body, i) => inHero(`define hero.at_${i}`, ...body)).join("") + inHero("override hero", ...fitting[0]!) + SCENE;
+    expect(await reports(text)).toEqual([]);
+    expect(await reports(STRICT + text)).toEqual([]);
+  });
+
+  test("a function that does not fit is reported on the function", async () => {
+    const said = async (...body: string[]) => (await reports(GREET + inHero("define hero.bob", ...body) + SCENE)).map((report) => report.slice(0, report.indexOf(": Expected") + 1 || report.indexOf(":")));
+    expect(await said("greet = function(who: number)", "  return who", "end")).toEqual(["function(who: number)…:"]);
+    expect(await said("greet = function(who): number", "  return 1", "end")).toEqual(["function(who): number…:"]);
+    expect(await said("greet = function(who)", "end")).toEqual(["end"]);
+    expect(await said("greet = 5")).toEqual(["5:"]);
+  });
+
+  test.each<[string, (body: string[]) => string]>([
+    ["without a type", (body) => inHero("define hero.bob", 'hp = "one"', "wave = function()", ...body, "end")],
+    ["whose kind has a type", (body) => inHero("define hero.bob", 'hp = "one"', "greet = function(who)", ...body, "end")],
+    ["with a type", (body) => inHero("define hero.bob", 'hp = "one"', "greet: (string) -> string = function(who)", ...body, "end")],
+    ["in an `override`", (body) => inHero("override hero", 'hp = "one"', "greet = function(who)", ...body, "end")],
+    ["in a definition in a function", (body) => lines("function make()") + inHero("define hero.bob", 'hp = "one"', "greet = function(who)", ...body, "end") + lines("end")],
+  ])("a mistake inside a function %s is reported once, and so is one beside it", async (_, define) => {
+    for (const mode of [STRICT, ""]) {
+      const source = mode + GREET + define(['  local _n = math.abs("a")', '  return "x"']) + SCENE;
+      const { program } = await compileTyped(compilerOf({ [MAIN]: source }), MAIN);
+      expect(withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => written(source, diagnostic)).sort()).toEqual(['"a"', '"one"']);
+    }
+  });
+});
+
+describe("a store has the type a scene gives it (I-412, I-4264)", { timeout: LIMIT }, () => {
+  const STORES = STRICT + lines('store title = "a"', "store points = 1", "store later = nil", "store bag = {}", "store typed: number = 1");
+  const WRITES = ["& bag.coins = 1", "& later = 2"];
+
+  test.each(["title", "points", "later", "bag.coins", "typed"])("`%s` in a definition's value and in a line", async (read) => {
+    const inCode = await reports(STORES + inScene(...WRITES, `& local n: number = ${read}`, "& print(n)"));
+    expect(inCode).toEqual(read === "title" ? [wrong("title", "number", "string")] : []);
+    expect(await reports(STORES + ITEM + lines("define item.a {", `  sharpness = ${read}`, "}") + inScene(...WRITES))).toEqual(inCode);
+    expect(await reports(STORES + inScene(...WRITES, `The {math.abs(${read})}.`))).toEqual(inCode);
   });
 });
 

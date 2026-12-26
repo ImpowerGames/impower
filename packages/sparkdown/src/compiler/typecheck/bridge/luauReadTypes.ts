@@ -72,7 +72,7 @@ export type AstExprAlternator = (AstExprSparkdownConditionalAlternator | AstExpr
 };
 
 export interface LuauAstUnit {
-  kind: "file" | "prelude" | "flow" | "definition" | "block";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionFunction" | "block";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -101,6 +101,7 @@ export interface LuauAstUnits {
   flows: LuauAstUnit[];
   emptyFlows: LuauAstUnit[];
   definitions: LuauAstUnit[];
+  definitionFunctions: LuauAstUnit[];
   flowRanges: readonly { from: number; to: number }[];
 }
 

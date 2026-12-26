@@ -34,6 +34,7 @@ import {
   QuoteStyle,
   TableItemKind,
   UnaryOp,
+  visitAst,
   type AstExpr,
   type AstExprTableItem,
   type AstStat,
@@ -167,11 +168,19 @@ function globalsSetIn({ body }: AstStatBlock): Set<string> {
   return new Set(targets.flatMap((target) => (target instanceof AstExprGlobal ? [target.name] : [])));
 }
 
-function withoutBody(expr: AstExpr): AstExpr {
-  if (!(expr instanceof AstExprFunction)) return expr;
-  const { location } = expr;
-  return new AstExprFunction(location, [], [], [], undefined, [], false, location, new AstStatBlock(new Location(location.end, location.end), []), 1, "", undefined, undefined, undefined);
+function functionBodiesIn(root: AstStatBlock): Location[] {
+  const bodies: Location[] = [];
+  visitAst(root, {
+    visit(node) {
+      if (!(node instanceof AstExprFunction)) return true;
+      bodies.push(node.body.location);
+      return false;
+    },
+  });
+  return bodies;
 }
+
+const movedUp = ({ begin, end }: Location, lines: number): Location => new Location(new Position(begin.line - lines, begin.column), new Position(end.line - lines, end.column));
 
 interface CheckedValue {
   statement: AstStat;
@@ -214,7 +223,8 @@ class DefinitionValues {
     const keys = this.found.map(({ statement: { location }, key }) => `${location.begin.line - line}:${location.begin.column} ${key}`);
     const messages = new Map(this.found.flatMap(({ statement: { location }, message }): [string, string][] => (message ? [[messagePlace({ ...location.begin, line: location.begin.line - line }), message]] : [])));
     const unit = statementsUnit("definitionValue", this.found.map(({ statement }) => statement), [this.target.type, ...keys], this.reading.movedBy.lines);
-    return [messages.size > 0 ? { ...unit, messages } : unit];
+    const functionBodies = functionBodiesIn(unit.root).map((body) => movedUp(body, line));
+    return [{ ...unit, ...(messages.size > 0 && { messages }), ...(functionBodies.length > 0 && { functionBodies }) }];
   }
 
   private isRefusedSynth(): boolean {
@@ -282,7 +292,7 @@ class DefinitionValues {
     }
     const elsewhere = this.typeOfValue(expr, path, written);
     if (elsewhere) this.check(valueOfType(expr.location, typeNamed(elsewhere)), expected, `${elsewhere} ${written}`);
-    else this.check(withoutBody(expr), expected, written);
+    else this.check(expr, expected, written);
   }
 
   private table({ span, fields }: ConfigValue & { kind: "table" }, expected: ExpectedType | undefined, isInList: boolean): void {
