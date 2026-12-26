@@ -406,10 +406,11 @@ end
       { element: one, presence: "hide" },
       { element: three, presence: "show" },
     ]);
+    h.releaseWords();
+    await flushMicrotasks(40);
     expect(h.startedTexts().map(({ text }) => text)).toEqual(["three"]);
 
     h.releasePresence();
-    h.releaseWords();
     await flushMicrotasks(40);
     for (let i = 0; i < 3; i += 1) {
       (c as any)._onTick?.(100);

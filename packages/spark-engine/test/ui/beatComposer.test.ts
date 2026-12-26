@@ -111,6 +111,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       beat: () => now.beat,
       inside: () => false,
       mayResize: () => now.mayResize,
+      resizesOnArrival: () => false,
       turnsWords: () => false,
       removedIds: () => new Set(),
       showingClaims: (settled) => (settled ? now.settledClaims : now.claims),

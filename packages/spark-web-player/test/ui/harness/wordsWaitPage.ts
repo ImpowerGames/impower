@@ -23,6 +23,7 @@ export interface Fault {
   delay?: number;
   refuse?: boolean;
   busy?: number;
+  pause?: number;
   late?: number;
   keep?: boolean;
 }
@@ -116,6 +117,10 @@ async function boot(source: string, css: string, latency = 0, lists: Record<stri
         if (fault.busy && messages.some(({ method }: any) => method === "ui/start-words")) {
           setTimeout(() => spend(fault.busy!), 0);
         }
+        if (fault.pause && messages.some(({ method }: any) => method === "ui/start-words")) {
+          player().ui.onPause();
+          setTimeout(() => player().ui.onUnpause(), fault.pause);
+        }
         return to(message);
       }, ...others);
     const receive = booting.connection.receive.bind(booting.connection);
@@ -152,17 +157,25 @@ const giveBack = (): number => {
   return held.length;
 };
 
-const places = (selector: string): { words: number; height: number }[] =>
+export interface Place {
+  words: number;
+  width: number;
+  height: number;
+  left: number;
+}
+
+const places = (selector: string): Place[] =>
   elements(selector).map((el) => {
     let words = 0;
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       words += shownOf(node.parentElement!) > 0 ? (node.textContent?.trim().length ?? 0) : 0;
     }
-    return { words, height: el.getBoundingClientRect().height };
+    const { width, height, left } = el.getBoundingClientRect();
+    return { words, width, height, left };
   });
 
-async function compare(selector: string, ms: number): Promise<{ words: number; height: number }[][]> {
+async function compare(selector: string, ms: number): Promise<Place[][]> {
   await rest();
   click();
   const start = performance.now();

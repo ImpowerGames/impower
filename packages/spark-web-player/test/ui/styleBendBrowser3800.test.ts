@@ -487,6 +487,53 @@ describe("in Chromium, a style that depends on what only the page knows ends on 
     });
   }, 60_000);
 
+  test("a text whose own element comes back from its `@initial` picture types once the picture has bent (I-3801)", async () => {
+    const source = `define config.ui {
+  layouts_initial = { "main" }
+}
+
+layout main {
+  dialogue #clear { text }
+  action #clear {
+    box { image }
+    text
+  }
+}
+
+define style.action {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "300px"
+  height = "100px"
+}
+
+define style.box {
+  position = "absolute"
+  width = "100px"
+  height = "100px"
+  image = "${picture("speech")}"
+  (@initial) { image = "${picture("small")}" }
+}
+
+${MORPH(0.4)}
+`;
+    await played(`${source}${LINES}`, async (probe) => {
+      for (const line of ["first", "second"]) {
+        const frames: BendSample[][] = await probe("advance", ".box", ".action", 900);
+        const seen = `${line} ${told(frames)}`;
+        const cleared = frames.findIndex(([s]) => s!.letters === 0);
+        const typed = frames.findIndex(([s], i) => i > cleared && s!.letters > 0);
+        const bent = frames.findIndex(([s], i) => i > cleared && s!.wide >= SHAPES.speech - 0.5);
+        const began = frames.findIndex(([s], i) => i >= cleared && s!.wide > 0);
+        expect(cleared, seen).toBeGreaterThan(0);
+        expect(frames[bent]![0]!.at - frames[began]![0]!.at, seen).toBeGreaterThan(300);
+        expect(typed - bent, seen).toBeGreaterThanOrEqual(-2);
+        await probe("advance", ".box", ".action", 900);
+      }
+    });
+  }, 60_000);
+
   test("a line that resizes the container a style asks about", async () => {
     const source = FRAME(
       `image = "${picture("speech")}"

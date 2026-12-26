@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { mayResizeBox } from "../../src/game/core/utils/boxSizeStyles";
 import { BEAT_LEAD_MS } from "../../src/game/core/utils/sharedClock";
 import { click, clickToContinue, coordinator } from "./harness/reactiveDrivers";
 import type { SlotLists } from "./harness/slotLists";
@@ -58,13 +59,14 @@ const playing = (game: Game) => {
   game.context.system.composeBeats = true;
 };
 
-const ready = async (source: string, lists?: SlotLists, loadCheckpoint?: string, holdLayout = false): Promise<Story> => {
+const ready = async (source: string, lists?: SlotLists, loadCheckpoint?: string, holdLayout = false, holdPresence = false): Promise<Story> => {
   const h = createHarness(source, 0, {
     reactive: true,
     autoOpenAll: false,
     holdWords: true,
     beforeConnect: playing,
     holdLayout,
+    holdPresence,
     ...(lists ? { lists } : {}),
     ...(loadCheckpoint ? { loadCheckpoint } : {}),
   });
@@ -164,6 +166,82 @@ describe("what a line's text waits for (I-3801)", () => {
   });
 });
 
+describe("a text of one letter (I-3801)", () => {
+  test.each([
+    ["that types", "letter_pause = 0.03", ["resize"]],
+    ["that types", 'letter_pause = 0.03, start_after = "nothing"', []],
+    ["that types", 'letter_pause = 0.03, start_after = "motion"', ["motion"]],
+    ["that shows at once", "letter_pause = 0", []],
+  ])("%s with { %s } waits for %j", async (_, typewriter, waits) => {
+    const { h } = await started(SOURCE({ typewriter, lines: "SAM: !" }));
+    expect(asked(h).map((text) => text.waits)).toEqual(waits);
+    expect(h.startedTexts("dialogue").map(({ text, at }) => ({ text, at }))).toEqual(waits.length > 0 ? [] : [{ text: "!", at: BEAT_LEAD_MS }]);
+  });
+});
+
+describe("a rule that may change a box's size (I-3801)", () => {
+  test.each([
+    ["transition_duration", "0.3s", true],
+    ["transition_duration", "0s", false],
+    ["transition", "0.3s steps(4, end) width", true],
+    ["transition", "opacity 0.3s cubic-bezier(0.1, 0.7, 1, 0.1), height 1s", true],
+    ["transition", "opacity 0.3s steps(4, end), translate 1s linear(0, calc(1 / 2), 1)", false],
+    ["transition", "var(--settles)", true],
+    ["transition", "opacity var(--slow)", false],
+    ["transition_property", "opacity, padding_left", true],
+    ["animation", "none", false],
+  ])("%s = %j: %s", (key, value, resizes) => {
+    expect(mayResizeBox(key, value)).toBe(resizes);
+  });
+
+  test("a box whose only transition setting is how long it takes holds the words until the page answers", async () => {
+    const source = SOURCE({ lines: "SAM: Hello there." }).replace('transition = "layout 300ms"', 'width = "200px"\n  transition_duration = "0.3s"');
+    const { h } = await started(source);
+    expect(asked(h).map((text) => text.waits)).toEqual(["resize"]);
+  });
+});
+
+describe("what a line writes at once beside what it writes later (I-3801)", () => {
+  const NOTE = `define typewriter.note {
+  letter_pause = 0
+}
+
+layout pad {
+  note { text }
+}
+
+`;
+
+  test("shows with the line, and what comes after the words is counted from them", async () => {
+    const story = await started(NOTE + SOURCE({ lines: "[[open pad]] SAM: One.\n(write note First.) SAM: Hello there. (write note Second.)" }));
+    await nextLine(story);
+    const { h, clock } = story;
+    expect(asked(h)).toHaveLength(1);
+    const notes = () =>
+      wire(h.messages)
+        .filter((m: any) => m?.method === "ui/write-text" && m.params.target === "note" && m.params.instructions.length > 0)
+        .map(({ params }: any) => ({
+          held: Boolean(params.held),
+          at: params.instructions.map((event: any) => [event.text, params.time + (event.after ?? 0) * 1000]),
+        }));
+    const line = clock.now + BEAT_LEAD_MS;
+    const [first] = notes();
+    expect(notes()).toHaveLength(1);
+    expect(first!.held).toBe(false);
+    expect(first!.at[0]).toEqual(["First.", line]);
+    expect(first!.at[1][1]).toBeGreaterThan(line + 60_000);
+    await step(story, 100);
+    h.releaseWords({ resize: 300 });
+    await flushMicrotasks(20);
+    const words = h.startedTexts("dialogue")[0]!.at;
+    const last = notes().at(-1)!;
+    expect(last.held).toBe(false);
+    expect(last.at[0]).toEqual(["First.", line]);
+    expect(last.at[1][1]).toBeGreaterThan(words);
+    expect(last.at[1][1]).toBeLessThan(words + 3_000);
+  });
+});
+
 describe("a line whose words start after its box has settled (I-3801)", () => {
   const LINE = {
     text: { dialogue: letters("Hello there.") },
@@ -213,6 +291,15 @@ describe("a line whose words start after its box has settled (I-3801)", () => {
     expect(imageTimes(later.h)).toEqual([BEAT_LEAD_MS + 200]);
     expect(at.advanced).toBeGreaterThan(1_000);
     expect(Math.abs(later.advanced - at.advanced - 200)).toBeLessThanOrEqual(10);
+  });
+
+  test("a line that moves on at once waits until its words have started", async () => {
+    const SIGN = { text: { dialogue: [{ control: "show", text: "Sign.", start_after: "resize" }] }, onward: true, auto: true, pause: 0, end: 0 };
+    const at = await play(SIGN, 0);
+    const later = await play(SIGN, 500);
+    expect(at.advanced).toBeLessThanOrEqual(BEAT_LEAD_MS + 10);
+    expect(later.advanced).toBeGreaterThanOrEqual(BEAT_LEAD_MS + 500);
+    expect(later.advanced).toBeLessThanOrEqual(BEAT_LEAD_MS + 520);
   });
 
   test("a picture part-way through the words keeps its distance from them", async () => {
@@ -286,7 +373,7 @@ describe("a click while a line's words wait (I-3801)", () => {
 });
 
 describe("a text in a stream entry that arrives after the others have moved (I-3801)", () => {
-  const THREAD = (typewriter: string) => `define config.ui {
+  const THREAD = (typewriter: string, resizes = false) => `define config.ui {
   layouts_initial = { }
 }
 
@@ -295,8 +382,12 @@ override typewriter.dialogue {
 }
 
 define style.bubble {
-  transition = "opacity 300ms, layout 300ms"
-  (@initial) { opacity = 0 }
+  transition = "opacity 300ms, translate 300ms${resizes ? ", width 300ms" : ""}"
+  (@initial) { ${resizes ? 'width = "10px"' : "opacity = 0"} }
+}
+
+define style.thread {
+  transition = "layout 300ms"
 }
 
 layout phone {
@@ -322,12 +413,13 @@ end
     expect(reached()).toBe(true);
   };
 
-  const sliding = async (typewriter: string) => {
-    const story = await ready(THREAD(typewriter), undefined, undefined, true);
+  const sliding = async (typewriter: string, resizes = false, holdPresence = false) => {
+    const story = await ready(THREAD(typewriter, resizes), undefined, undefined, true, holdPresence);
     story.h.game.start();
     await flushMicrotasks(20);
     for (let i = 0; i < 400 && shown(story) !== "Two."; i += 1) {
       story.h.releaseLayout();
+      story.h.releasePresence();
       story.h.releaseWords();
       await step(story, 10);
     }
@@ -345,10 +437,35 @@ end
     expect(shown(story)).toBe("Two.");
     h.releaseLayout();
     await flushMicrotasks(20);
+    h.releaseWords();
+    await flushMicrotasks(20);
     expect(texts().map(({ at }) => at)).toEqual([clock.now + BEAT_LEAD_MS]);
     const from = clock.now;
     await until(story, () => shown(story) === "Three.");
     expect(clock.now - from).toBeGreaterThanOrEqual(500);
+  });
+
+  test.each([
+    ["the entry has stopped moving", 'letter_pause = 0.02, start_after = "motion"', false, "motion"],
+    ["the entry has its size", "letter_pause = 0.02", true, "resize"],
+  ])("starts when %s with { %s }, and the line's automatic advance counts from there", async (_, typewriter, resizes, waits) => {
+    const story = await sliding(typewriter, resizes, true);
+    const { h, clock } = story;
+    const texts = () => h.startedTexts().filter(({ text }) => text === "Two.");
+    await step(story, 700);
+    expect(asked(h)).toEqual([]);
+    h.releaseLayout();
+    await flushMicrotasks(20);
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    expect(asked(h).map((text) => text.waits)).toEqual([waits]);
+    expect(texts()).toEqual([]);
+    const from = clock.now;
+    h.releaseWords({ [waits]: 300 });
+    await flushMicrotasks(20);
+    expect(texts().map(({ at }) => at)).toEqual([from + BEAT_LEAD_MS + 300]);
+    h.releasePresence();
+    await until(story, () => shown(story) === "Three.");
+    expect(clock.now - from).toBeGreaterThanOrEqual(800);
   });
 
   test("that shows all at once does not let the line move on before the entry has shown", async () => {

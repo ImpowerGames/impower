@@ -9,6 +9,7 @@ import type { BeatWait, Composition } from "./Composition";
 
 export interface WordWaitsPort {
   mayResize(elements: readonly Element[]): boolean;
+  resizesOnArrival(elements: readonly Element[]): boolean;
   turnsWords(): boolean;
   removedIds(): ReadonlySet<string>;
   inside(element: Element, roots: WeakSet<Element>): boolean;
@@ -70,12 +71,22 @@ export class WordWaits {
     return undefined;
   }
 
+  askEntered(beat: BeatWait, line: number): RequestMessage | undefined {
+    const asked = new Set(beat.asks.flatMap(({ writes }) => writes));
+    const texts = beat.held.filter((message) => this._texts.has(message) && !asked.has(message));
+    return texts.some((text) => this.waitsForPage(text)) ? this.request(beat, texts, line) : undefined;
+  }
+
   protected request(beat: BeatWait, texts: readonly IMessage[], line?: number): RequestMessage {
     const removed = this._port.removedIds();
     const request = StartWordsMessage.type.request({
       texts: texts.map((message) => {
-        const text = this.textOf(message)!;
-        return { ...text, elements: text.elements.filter((id) => !removed.has(id)) };
+        const { text, elements } = this._texts.get(message)!;
+        return {
+          ...text,
+          elements: text.elements.filter((id) => !removed.has(id)),
+          ...(this._port.resizesOnArrival(elements) ? { arrives: true as const } : {}),
+        };
       }),
       ...(line !== undefined ? { line } : {}),
     });

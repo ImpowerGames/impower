@@ -20,6 +20,7 @@ export interface BeatMotionComposer {
   afterSent(work: () => void): void;
   end(options: { time: number; swap?: boolean; after?: string[] }): Promise<void>;
   waitingText(write: IMessage): WaitingText | undefined;
+  askEntered(beat: BeatWait, line: number, time: number): void;
   flush(): void;
   leave(messages: readonly IMessage[]): void;
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void;

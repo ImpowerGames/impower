@@ -25,6 +25,13 @@ const holdOf = (event: TextInstruction | undefined): number => (event?.wordsAfte
 const opening = (events: readonly TextInstruction[]): TextInstruction[] =>
   events.filter((event) => !event.reached);
 
+const UNREACHED_S = 3600;
+
+export const openingOnly = (events: readonly TextInstruction[]): TextInstruction[] | undefined =>
+  opening(events).some((event) => event.control !== "erase")
+    ? events.map((event) => (event.reached ? { ...event, after: (event.after ?? 0) + UNREACHED_S } : event))
+    : undefined;
+
 export const openingHold = (events: readonly TextInstruction[]): number => holdOf(opening(events)[0]);
 
 export const wordsWait = (

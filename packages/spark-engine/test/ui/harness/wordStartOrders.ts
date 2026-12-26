@@ -113,6 +113,7 @@ interface Answer {
   request: any;
   at: number;
   line: number;
+  fires: number;
   words: number;
   refused: boolean;
   held: ReadonlyMap<string, unknown>;
@@ -201,10 +202,11 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
             typed(line, time + (instructions[shown]?.after ?? 0) * 1000);
           }
         } else if (message?.method === "ui/start-words") {
-          const line = message.params.line ?? batch.params.time;
+          const fires = batch.params.time ?? now + BEAT_LEAD_MS;
+          const line = message.params.line ?? fires;
           const report = now + pick([0, 5, 20, 60, 240]);
           const words = pick([0, 0, 120, 300, 700]);
-          answers.push({ request: message, at: report, line, words, refused: random() < 0.08, held: new Map(waiting) });
+          answers.push({ request: message, at: report, line, fires: Math.max(line, fires), words, refused: random() < 0.08, held: new Map(waiting) });
           lines[current()!]!.asked = true;
           log.push(`${now}: line ${current()} asks, answered at ${report} with ${words}`);
         }
@@ -212,7 +214,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
     }
   };
 
-  const answer = async ({ request, line, words, refused, held }: Answer) => {
+  const answer = async ({ request, line, fires, words, refused, held }: Answer) => {
     const { texts, line: from = line } = request.params;
     const told = { jsonrpc: "2.0", id: request.id, method: request.method };
     const standing = (element: string) => (waiting.get(element) === held.get(element) ? waiting.get(element) : undefined);
@@ -222,7 +224,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
       log.push(`${now}: refused`);
       h.game.connection.receive({ ...told, error: { code: -32000, message: "refused" } } as never);
     } else {
-      const starts = Object.fromEntries(texts.map(({ waits }: any) => [waits, from + words]));
+      const starts = Object.fromEntries(texts.map(({ waits }: any) => [waits, fires + words]));
       for (const { elements, waits, hold = 0 } of texts) {
         for (const element of elements) {
           const write = standing(element);
@@ -233,7 +235,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
           }
         }
       }
-      if (from + words < now) {
+      if (fires + words < now) {
         note("an answer later than the start it names");
       }
       if (!answered) {

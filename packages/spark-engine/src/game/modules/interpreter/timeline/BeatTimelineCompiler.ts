@@ -38,6 +38,7 @@ interface TimelineState {
   readonly debug: boolean;
   voiced: boolean;
   readonly opening: LineOpening;
+  readonly typed: WeakSet<TextInstruction>;
   hold: number;
   time: number;
 }
@@ -142,6 +143,7 @@ export class BeatTimelineCompiler {
     const event: TextInstruction = { control: "show", text: chunk.text! };
     this.placeText(state, event);
     if (typewriter?.start_after) event.start_after = typewriter.start_after;
+    if (letterPause > 0 && !chunk.shown && chunk.speed > 0) state.typed.add(event);
     if (fadeDuration && !chunk.shown) event.over = fadeDuration;
     if (chunk.centered) {
       event.style ??= {};
@@ -159,6 +161,15 @@ export class BeatTimelineCompiler {
     }
     this.applyTextAnimationsAndDebug(event, chunk, letterPause, state.debug);
     return event;
+  }
+
+  protected holdLoneLetters({ result, typed }: TimelineState): void {
+    for (const events of [...Object.values(result.text ?? {}), ...Object.values(result.writes ?? {})]) {
+      const [first, ...others] = events.filter((event) => event.control === "show" && !event.reached);
+      if (first && others.length === 0 && typed.has(first)) {
+        first.start_after ??= "resize";
+      }
+    }
   }
 
   protected placeText(state: TimelineState, event: TextInstruction): void {
@@ -257,6 +268,7 @@ export class BeatTimelineCompiler {
       };
     }
     state.result.end = state.time;
+    this.holdLoneLetters(state);
     if (state.hold > 0) {
       state.result.wordsAfter = state.hold;
       holdOpenings(state.result);
@@ -291,6 +303,7 @@ export class BeatTimelineCompiler {
       debug: this._contextView.isDebugging,
       voiced: false,
       opening: options?.opening ?? { over: false },
+      typed: new WeakSet(),
       hold: 0,
       time: options?.delay || 0,
     };

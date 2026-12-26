@@ -25,6 +25,7 @@ import type { StyleImageController } from "../media/StyleImageController";
 import type { LineLabels, UIStateStore } from "../state/UIStateStore";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
+import { openingOnly } from "../utils/lineClock";
 import { LineStart, removesInTurn, swapsAfterLeave } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
 import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
@@ -82,6 +83,7 @@ export class BeatComposer {
   ) {
     this._words = new WordWaits({
       mayResize: _port.mayResize,
+      resizesOnArrival: _port.resizesOnArrival,
       turnsWords: _port.turnsWords,
       removedIds: _port.removedIds,
       inside: _port.inside,
@@ -226,6 +228,14 @@ export class BeatComposer {
 
   waitingText(write: IMessage): WaitingText | undefined {
     return this._words.textOf(write);
+  }
+
+  askEntered(beat: BeatWait, line: number, time: number): void {
+    const ask = this._words.askEntered(beat, line);
+    if (ask) {
+      this.flush();
+      this.afterSent(() => this.sendBatch({ messages: [ask], time }, beat.number));
+    }
   }
 
   leave(messages: readonly IMessage[]): void {
@@ -754,7 +764,9 @@ export class BeatComposer {
   }
 
   protected heldWrite(write: RequestMessage<string, WriteTextParams>): RequestMessage<string, WriteTextParams> {
-    return { ...write, params: { ...write.params, held: true } };
+    const { params } = write;
+    const instructions = this._words.textOf(write) ? undefined : openingOnly(params.instructions);
+    return { ...write, params: { ...params, ...(instructions ? { instructions } : { held: true }) } };
   }
 
   protected settledBy(beat: BeatWait): IMessage[] | undefined {

@@ -1,4 +1,4 @@
-import { mayResizeBox } from "./boxSizeStyles";
+import { mayResizeBox, resizesBox } from "./boxSizeStyles";
 import { ownEntry } from "./ownEntry";
 import { walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
@@ -8,6 +8,7 @@ export type PresenceStyleMotion = "show" | "hide";
 export interface PresenceLooks extends Record<PresenceStyleMotion, boolean> {
   layout: boolean;
   resize: boolean;
+  arrivalResize: boolean;
 }
 
 export interface PresenceScope {
@@ -22,7 +23,7 @@ const PRESENCE_BLOCKS: Record<PresenceStyleMotion, RegExp> = {
   hide: /@hide(?![\p{L}\p{N}_-])/u,
 };
 
-const NO_LOOKS: PresenceLooks = { show: false, hide: false, layout: false, resize: false };
+const NO_LOOKS: PresenceLooks = { show: false, hide: false, layout: false, resize: false, arrivalResize: false };
 
 const NAMES_LAYOUT = /(^|[\s,])layout([\s,]|$)/;
 
@@ -31,8 +32,8 @@ const styleLooksCache = new WeakMap<object, Map<string, PresenceLooks>>();
 const scopeLooksCache = new WeakMap<object, WeakMap<object, Map<string, PresenceLooks>>>();
 
 const looksOfStyle = (style: unknown): PresenceLooks => {
-  const looks: PresenceLooks = { show: false, hide: false, layout: false, resize: false };
-  const visit = (value: unknown) => {
+  const looks: PresenceLooks = { ...NO_LOOKS };
+  const visit = (value: unknown, presence = false) => {
     if (value == null || typeof value !== "object") {
       return;
     }
@@ -40,7 +41,9 @@ const looksOfStyle = (style: unknown): PresenceLooks => {
       if (typeof inner === "string" && key.includes("transition") && NAMES_LAYOUT.test(inner)) {
         looks.layout = true;
       }
-      looks.resize ||= mayResizeBox(key, inner);
+      const resizes = mayResizeBox(key, inner);
+      looks.resize ||= resizes;
+      looks.arrivalResize ||= presence && (resizes || resizesBox(key));
       if (inner == null || typeof inner !== "object") {
         continue;
       }
@@ -49,7 +52,7 @@ const looksOfStyle = (style: unknown): PresenceLooks => {
           looks[motion] = true;
         }
       }
-      visit(inner);
+      visit(inner, presence || PRESENCE_BLOCKS.show.test(key) || PRESENCE_BLOCKS.hide.test(key));
     }
   };
   visit(style);
@@ -126,13 +129,14 @@ export const presenceLooks = (
   const key = `${scope.layout ?? ""}\n${scope.screen ?? ""}`;
   let looks = cache.get(key);
   if (!looks) {
-    looks = { show: false, hide: false, layout: false, resize: false };
+    looks = { ...NO_LOOKS };
     for (const name of scopeNames(sparkle, scope)) {
       const own = styleLooks(styles, name);
       looks.show ||= own.show;
       looks.hide ||= own.hide;
       looks.layout ||= own.layout;
       looks.resize ||= own.resize;
+      looks.arrivalResize ||= own.arrivalResize;
     }
     cache.set(key, looks);
   }

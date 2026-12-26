@@ -3407,8 +3407,8 @@ export default class UIManager extends Manager {
       this.flushPendingBatch();
       return;
     }
-    this._wordStarts.foresee(pending.params, pending.ops, pending.plan);
     if (this._heldAt == null) {
+      this._wordStarts.foresee(pending.params, pending.ops, pending.plan, this.lag(now) - pending.lag);
       pending.timer = setTimeout(() => pending.owner.commitWhenDue(pending), Math.max(0, due - this.preciseNow(now)));
     }
   }

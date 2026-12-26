@@ -236,7 +236,8 @@ export function createHarness(
   const answerWords = ({ request, line }: { request: any; line: number }, waits: { line?: number; resize?: number; motion?: number } = {}) => {
     const { texts } = request.params;
     const from = request.params.line ?? line + (waits.line ?? 0);
-    const starts = Object.fromEntries(texts.map((text: any) => [text.waits, from + (waits[text.waits as "resize" | "motion"] ?? 0)]));
+    const fires = Math.max(from, line);
+    const starts = Object.fromEntries(texts.map((text: any) => [text.waits, fires + (waits[text.waits as "resize" | "motion"] ?? 0)]));
     for (const text of texts) {
       const write = messages
         .flatMap((message) => (message?.method === "ui/batch" ? message.params.messages : []))

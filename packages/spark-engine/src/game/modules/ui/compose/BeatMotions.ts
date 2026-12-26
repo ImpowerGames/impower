@@ -463,8 +463,15 @@ export class BeatMotions {
       return;
     }
     await turned;
+    let late: number | undefined;
     if (beat.entersInTurn) {
       await entered;
+      if (this._beat !== beat || beat.started) {
+        this.releaseExits(beat);
+        return;
+      }
+      late = this.leadTime();
+      this._composer.askEntered(beat, this.replayTime(beat)!, late);
     }
     const { asks } = beat;
     let answers: (WordStarts | undefined)[];
@@ -476,13 +483,14 @@ export class BeatMotions {
       return;
     }
     const typing = new Set(asks.flatMap(({ writes }, i) => (answers[i] ? writes : [])));
-    const late = beat.entersInTurn || asks.length === 0 || answers.includes(undefined) ? this.leadTime() : undefined;
+    if (asks.length === 0 || beat.held.some((message) => this._composer.waitingText(message) && !typing.has(message))) {
+      late = this.leadTime();
+    }
     this.releaseHeld(beat, this.clockFrom(beat, answers, late), typing);
   }
 
   protected clockFrom(beat: BeatWait, answers: readonly (WordStarts | undefined)[], late?: number): LineClock {
-    const planned = this.replayTime(beat)!;
-    const line = answers[0]?.line ?? planned;
+    const line = Math.max(this.replayTime(beat)!, ...answers.flatMap((answer) => answer?.line ?? []));
     const latest = (wait: "resize" | "motion") => {
       const starts = [late, ...answers.map((answer) => answer?.[wait])].filter((start) => start !== undefined);
       return starts.length > 0 ? { [wait]: Math.max(...starts) } : {};

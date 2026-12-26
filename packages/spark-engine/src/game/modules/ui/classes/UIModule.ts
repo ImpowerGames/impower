@@ -1407,6 +1407,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     stand: (standing) => this.stand(standing),
     locate: (source) => this._game.getDocumentLocation(source),
     mayResize: (elements) => this.timeline.mayResize(elements),
+    resizesOnArrival: (elements) => this.timeline.resizesOnArrival(elements),
     removedIds: () => removedIn(this.timeline.retiring),
     turnsWords: () =>
       Object.values(this._state.streams ?? {}).some(

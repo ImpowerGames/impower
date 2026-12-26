@@ -177,11 +177,15 @@ export class PresenceTimeline {
   }
 
   mayResize(elements: readonly Element[]): boolean {
-    return (
-      this._inlineResize ||
-      this._styleBends.moving ||
-      elements.some((element) => this.rootsAround(element).some((root) => this.looksOf(this._presenceRoots.get(root)!).resize))
-    );
+    return this._inlineResize || this._styleBends.moving || this.looksAround(elements, "resize");
+  }
+
+  resizesOnArrival(elements: readonly Element[]): boolean {
+    return this.looksAround(elements, "arrivalResize");
+  }
+
+  protected looksAround(elements: readonly Element[], look: "resize" | "arrivalResize"): boolean {
+    return elements.some((element) => this.rootsAround(element).some((root) => this.looksOf(this._presenceRoots.get(root)!)[look]));
   }
 
   boxEnd(element: Element): Element {

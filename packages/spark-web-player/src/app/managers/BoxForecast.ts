@@ -91,9 +91,10 @@ export class BoxForecast {
           page.apply(op);
           this.settle(page, op, plan.get(op) === "rebuild");
         }
+        const arriving = this.arriving(ops, page);
         return (
           !ops.flatMap(choicesOf).some((choice) => this.changesPicture(choice, page, view)) &&
-          texts.every((text) => this.keeps(text, page, view))
+          texts.every((text) => !this.arrivesAnew(text, page, arriving) && this.keeps(text, page, view))
         );
       }) ?? false
     );
@@ -133,12 +134,31 @@ export class BoxForecast {
     }
   }
 
-  protected changesPicture({ element }: StylePictureChoice, page: BatchPage, view: Window): boolean {
+  protected arriving(ops: readonly IMessage[], page: BatchPage): HTMLElement[] {
+    return ops.flatMap((op) => {
+      const request = requestOf(op);
+      return PresenceElementsMessage.type.isRequest(request)
+        ? request.params.effects.flatMap(({ element, presence, arrival }) => (presence === "show" && arrival == null ? (page.byId(element) ?? []) : []))
+        : [];
+    });
+  }
+
+  protected arrivesAnew({ arrives, elements }: WaitingText, page: BatchPage, arriving: readonly HTMLElement[]): boolean {
+    return (
+      arrives === true &&
+      elements.some((id) => {
+        const el = page.byId(id);
+        return el !== undefined && arriving.some((root) => root.contains(el));
+      })
+    );
+  }
+
+  protected changesPicture({ element, initial }: StylePictureChoice, page: BatchPage, view: Window): boolean {
     const twin = page.byId(element);
     return (
       twin?.isConnected === true &&
       twin.closest(`[${LEAVING_ATTRIBUTE}]`) === null &&
-      (this._host.standing(element) ?? "") !== readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image"))
+      (initial !== undefined || (this._host.standing(element) ?? "") !== readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image")))
     );
   }
 

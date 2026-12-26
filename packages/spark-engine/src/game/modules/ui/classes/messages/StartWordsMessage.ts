@@ -9,6 +9,7 @@ export interface WaitingText {
   waits: WordsWait;
   until: string[];
   hold?: number;
+  arrives?: true;
 }
 
 export interface StartWordsParams {

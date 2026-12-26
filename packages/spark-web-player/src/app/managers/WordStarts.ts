@@ -7,6 +7,7 @@ import {
   type WordStarts as Starts,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
 import { resizesBox } from "../../../../spark-engine/src/game/core/utils/boxSizeStyles";
+import { LEAVING_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type { MorphLayer } from "../morph/MorphPlayback";
 import { animationsOf, endAfter } from "../utils/remainingMs";
@@ -62,11 +63,11 @@ export class WordStarts {
     });
   }
 
-  foresee(batch: { time?: number; sweep?: boolean }, ops: readonly IMessage[], plan: Map<IMessage, string>): void {
+  foresee(batch: { time?: number; sweep?: boolean }, ops: readonly IMessage[], plan: Map<IMessage, string>, lag: number): void {
     const op = this._read.has(batch) ? undefined : ops.find(askOf);
     this._read.add(batch);
     const { texts, line: asked } = (op && askOf(op)?.params) ?? { texts: [] };
-    const line = batch.time;
+    const line = batch.time === undefined ? undefined : batch.time + lag;
     if (!op || line === undefined || asked !== undefined || batch.sweep || !texts.every((text) => text.waits === "resize" && this.standsStill(text))) {
       return;
     }
@@ -150,7 +151,7 @@ export class WordStarts {
         waits === "motion" ? this.motionEnd(end, now, fires) : this.boxEnd(el, end, now, fires),
         ...this._host
           .layersIn(end)
-          .filter((layer) => waits === "motion" || layer.span.closest(`[${STYLE_IMAGE_ATTRIBUTE}]`) !== null)
+          .filter(({ span }) => waits === "motion" || (span.closest(`[${STYLE_IMAGE_ATTRIBUTE}]`) !== null && span.closest(`[${LEAVING_ATTRIBUTE}]`) === null))
           .map((layer) => layer.changeLeft())
           .map((left) => (left > 0 ? fires + left : 0)),
       ]),
