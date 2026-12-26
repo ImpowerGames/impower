@@ -180,6 +180,23 @@ describe("the built-in definitions' values across edits", () => {
     expect(startOf(session.compiler)).toBe("{a = 1}");
   });
 
+  test("a preview compile without them leaves the values that the committed program reads", () => {
+    const session = programSession(`define tool {\n  declare c = color.red.value\n}\n${SCENE}`);
+    const store = session.compiler.chunkStore!;
+    const committed = store.current!;
+    const tool = () => buildDefinesContext(store.runtimeValues(committed).defines)["tool"]!["$default"];
+    session.compiler.configure({ useBuiltinsPrelude: false });
+    session.compiler.previewCompile({
+      textDocument: { uri: MAIN_URI, version: 1 },
+      root: { uri: MAIN_URI },
+      contentChanges: [{ range: { start: { line: 1, character: 10 }, end: { line: 1, character: 11 } }, text: "d" }],
+    } as never);
+    expect(store.current === committed).toBe(true);
+    expect(tool()).toMatchObject({ c: RED });
+    store.reseed();
+    expect(tool()).toMatchObject({ c: RED });
+  });
+
   test("a compile without the built-in definitions reads none of them", () => {
     const session = programSession(`store c = { a = color.red.value }\n${SCENE}`);
     const compile = (useBuiltinsPrelude: boolean) => {

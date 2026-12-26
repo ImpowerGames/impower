@@ -7,6 +7,7 @@ import {
   BoolValue,
   ObjectValue,
 } from "./Value";
+import type { GlobalSource } from "./BuiltinValues";
 import { setOwnField } from "./typeFields";
 import { VariableAssignment } from "./VariableAssignment";
 import { InkObject } from "./Object";
@@ -345,7 +346,7 @@ export class VariablesState extends VariablesStateAccessor<
     return val.exists ? val.result : null;
   }
 
-  public builtinGlobals: ((name: string) => InkObject | undefined) | null = null;
+  public builtinGlobals: GlobalSource | null = null;
 
   private heldGlobal(name: string | null): InkObject | undefined {
     if (name === null) return undefined;
