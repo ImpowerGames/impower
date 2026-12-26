@@ -4,6 +4,7 @@ import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax
 import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/syntax";
 import { isDefineMethodCall } from "@impower/sparkdown/src/compiler/syntax";
 import { isNameChar, JOINING_PAIRS } from "@impower/sparkdown/src/compiler/syntax";
+import { isStatement, nodeBefore, nodesBeside, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
 import { oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
 import { reassignmentParts } from "@impower/sparkdown/src/compiler/syntax";
@@ -161,14 +162,14 @@ function countChoiceBodies(
     if (node.name === "LuauSparkdownChooseThenClause") continue;
     if (CHOICE_SCOPE_TERMINATORS.has(node.name)) break;
 
-    let sibling = node.node.prevSibling;
+    let sibling = nodeBefore(node.node);
     while (sibling) {
       if (CHOICE_SCOPE_TERMINATORS.has(sibling.name)) break;
       if (sibling.name === "Choice") {
         count += 1;
         break;
       }
-      sibling = sibling.prevSibling;
+      sibling = nodeBefore(sibling);
     }
   }
   return count;
@@ -310,10 +311,9 @@ function functionHeaderName(node: SyntaxNode): SyntaxNode | null {
 function listEnd(reassignment: SyntaxNode, source: ListSource): number {
   const cached = source.lists.get(reassignment.from);
   if (cached !== undefined) return cached;
-  let blockStart = reassignment.from;
-  for (let prev = reassignment.prevSibling; prev; prev = prev.prevSibling) blockStart = prev.from;
-  let blockEnd = reassignment.to;
-  for (let next = reassignment.nextSibling; next; next = next.nextSibling) blockEnd = next.to;
+  const beside = nodesBeside(reassignment);
+  const blockStart = beside[0]!.from;
+  const blockEnd = beside.at(-1)!.to;
   const key = `${blockStart}:${blockEnd}`;
   let block = source.blocks.get(key);
   if (!block) {
@@ -358,8 +358,8 @@ function readIndented(text: string, from: number, to: number): IndentedReading {
   listParser ??= createSparkdownParser();
   const tree = listParser.parse(indented);
   const statements = new Map<number, SyntaxNode>();
-  const body = tree.topNode
-    .getChild("LuauFunctionDefinition")
+  const body = topLevelNodes(tree)
+    .find(({ name }) => name === "LuauFunctionDefinition")
     ?.getChild("LuauFunctionDefinition_content")
     ?.getChild("LuauFunctionBody")
     ?.getChild("LuauFunctionBody_content");
@@ -399,10 +399,10 @@ const LIST_STATEMENTS = new Set(["LuauReassignment", "LuauVariableDefinition"]);
 
 function continuesReassignmentList(node: SyntaxNode, source: ListSource): boolean {
   if (beginsListEndingStatement(node)) return false;
-  let prev = node.prevSibling;
+  let prev = nodeBefore(node);
   while (prev && !LIST_STATEMENTS.has(prev.name)) {
     if (beginsListEndingStatement(prev)) return false;
-    prev = prev.prevSibling;
+    prev = nodeBefore(prev);
   }
   if (!prev) return false;
   const parts = reassignmentParts(prev).filter((part) => !LINE_TRIVIA.has(part.name));
@@ -516,7 +516,7 @@ function sceneSpans(
     if (scene) spans.push({ from: scene.from, to, closed: false });
     open.length = 0;
   };
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(tree)) {
     if (node.name === "Scene") {
       setAsideScene(node.from);
       open.push({ kind: "scene", from: node.from });
@@ -749,14 +749,7 @@ export const getFormatting = (
       const isStrayEnd =
         !!leaf &&
         leaf.name === "LuauEndKeyword" &&
-        !stack.some(
-          (n, i) =>
-            i > 0 &&
-            n &&
-            (INDENTING_BLOCKS.has(n.name) ||
-              n.name.endsWith("_content") ||
-              n.name.endsWith("_end")),
-        );
+        isStatement(leaf);
       if (isStrayEnd) {
         if (branchActive) {
           branchActive = false;

@@ -684,6 +684,14 @@ const COMPILER_DIRECTORY = "packages/sparkdown/src/compiler/";
 
 const STATEMENT_LIST_FILE = `${COMPILER_DIRECTORY}syntax/cstTraversal.ts`;
 
+const STATEMENT_READER_DIRECTORIES = [
+  "packages/sparkdown-language-server/src/",
+  "packages/sparkdown-document-views/src/",
+  "packages/sparkdown-screenplay/src/",
+];
+
+const STATEMENT_LIST_DIRECTORIES = [COMPILER_DIRECTORY, ...STATEMENT_READER_DIRECTORIES];
+
 const PARENT_OF_PARENT =
   'MemberExpression[property.name="parent"]:matches([object.property.name="parent"], [object.expression.property.name="parent"], [object.name="parent"])';
 
@@ -713,14 +721,15 @@ const STATEMENT_LIST_SYNTAX = [
 ].map((selector) => ({
   selector,
   message:
-    "Read the script's statements through packages/sparkdown/src/compiler/syntax/cstTraversal.ts: topLevelNodes for the list, isStatement, isTopLevelNode, statementHolding or statementPlace for membership, nodeAfter, nodeBefore or nodePast for a walk. No other compiler file reads the root of the syntax tree or compares a node's parent with it.",
+    "Read the script's statements through packages/sparkdown/src/compiler/syntax/cstTraversal.ts: topLevelNodes for the list, isStatement, isTopLevelNode, statementHolding or statementPlace for membership, nodeAfter, nodeBefore or nodePast for a walk. No other file of the compiler, the language server, the document views or the screenplay export reads the root of the syntax tree or compares a node's parent with it.",
 }));
 
 const withStatementListRules = (configs) =>
   configs.flatMap((config) => {
     const baseRules = config.rules?.["no-restricted-syntax"];
     const patterns = config.files?.map((pattern) => [pattern].flat()) ?? [];
-    if (!baseRules || !patterns.length || !patterns.every(([first]) => first.startsWith(COMPILER_DIRECTORY))) {
+    const readsStatements = ([first]) => STATEMENT_LIST_DIRECTORIES.some((directory) => first.startsWith(directory));
+    if (!baseRules || !patterns.length || !patterns.every(readsStatements)) {
       return [config];
     }
     return [
@@ -783,6 +792,17 @@ export default withStatementListRules(withVitestRetryRules([
   {
     files: SCRIPT_FILES,
     ignores: ["packages/impower-ui/**", "packages/sparkdown/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: STATEMENT_READER_DIRECTORIES.map((directory) => `${directory}**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`),
     rules: {
       "no-restricted-syntax": [
         "error",

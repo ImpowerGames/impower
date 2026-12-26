@@ -180,7 +180,10 @@ function reconcileUri(
   const withdrawn = (code: unknown, range: Range) =>
     typeof code === "string" && suppress.some((p) => (p.outcome as { code: string }).code === code && rangesMeet(range, p.range));
   const earlier = (diagnostics[uri] ?? []).filter((d) => d.origin === FAST_TIER_ORIGIN || !withdrawn(d.code, d.range));
-  const left = raised.filter((q) => !withdrawn(q.outcome.code, q.range));
+  const applies = ({ outcome: { onlySuperseding, supersedes }, range }: DiagnosticOutcome) =>
+    !onlySuperseding ||
+    earlier.some((d) => typeof d.code === "string" && !!supersedes?.includes(d.code) && rangesStartTogether(d.range, range));
+  const left = raised.filter((q) => !withdrawn(q.outcome.code, q.range) && applies(q));
   const entries = buildReconcileEntries(earlier, left, fast, relations);
   const reported = resolveReportedEntries(entries, relations);
   const kept = earlier.filter((_, i) => reported[i] !== false);
