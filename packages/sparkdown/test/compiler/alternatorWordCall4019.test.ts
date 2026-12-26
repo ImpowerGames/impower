@@ -231,7 +231,7 @@ describe("arms after the word still make an alternator (I-4019)", () => {
 
   test("a comment between the value and the arms may hold any word", (context) => {
     const comments = ["--[[ a then ]]", "--[[ a ]=] then ]]", "--[[ a ]=] local ]]", "--[[ a ]=] if x ]]", "--[=[ a]] do ]=]"];
-    const text = `store s = 0\n${comments.map((comment, i) => `function f${i}()\n  match (s) ${comment} | 0 => return 5 | 1 => return 6 end\nend\nfunction g${i}()\n  match (s) ${comment}\n    | 0 => return 5\n    | 1 => return 6\n  end\nend\n`).join("")}scene start\n${comments.map((_, i) => `  Value {f${i}()} {g${i}()}.`).join("\n")}\nend\n`;
+    const text = `store s = 0\n${comments.map((comment, i) => `function f${i}()\n  local n = 0\n  match (s) ${comment} | 0 => n = 5 | 1 => n = 6 end\n  return n\nend\nfunction g${i}()\n  match (s) ${comment}\n    | 0 => return 5\n    | 1 => return 6\n  end\nend\n`).join("")}scene start\n${comments.map((_, i) => `  Value {f${i}()} {g${i}()}.`).join("\n")}\nend\n`;
     expect(play(text, context)).toEqual({ errors: [], output: comments.map(() => "Value 5 5.\n").join("") });
   });
 
