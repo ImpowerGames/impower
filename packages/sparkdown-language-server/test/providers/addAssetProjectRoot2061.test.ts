@@ -2,6 +2,7 @@ import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { afterEach, describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
+import { CompileOrder } from "@impower/sparkdown/src/workspace/classes/CompileOrder";
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 import { getCodeActions } from "../../src/utils/providers/getCodeActions";
 
@@ -27,11 +28,8 @@ function setup(scriptUri: string, withMain: boolean) {
     _programStates: new Map(),
     _entryPrograms: new Map(),
     _lastPublishedDiagnostics: new Map(),
-    _onNextCompiled: new Map(),
     _pendingChangeCompileUris: new Set(),
-    _compilesInFlight: 0,
-    _compilesStarted: new Set(),
-    _compileSettledWaiters: [],
+    _compiles: new CompileOrder(),
     _openDocuments: new Set(),
     _scriptFilePattern: /[.]sd$/,
     _clientCapabilities: { textDocument: { codeAction: {} } },
