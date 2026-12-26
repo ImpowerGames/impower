@@ -496,6 +496,8 @@ export function lintUnbalancedAssignments(root: AstNode, text: string, offsets: 
     const vars = node.vars.length;
     const values = node.values.length;
     if (vars === values || values === 0) return true;
+    const { begin, end } = node.location;
+    if (arms.errorsAt(offsets).some(({ location }) => location.begin.line <= end.line && begin.line <= location.end.line)) return true;
     const range = offsets.range(node.location);
     if (unsure(range) || /^store\b/.test(text.slice(range.from, range.from + 6))) return true;
     const last = node.values[values - 1];

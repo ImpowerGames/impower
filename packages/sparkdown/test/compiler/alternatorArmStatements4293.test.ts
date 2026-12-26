@@ -77,6 +77,17 @@ describe("a statement in an arm is linted as one outside it", () => {
   });
 });
 
+test("an assignment on a line with a syntax error is left alone, in an arm as outside one", () => {
+  const broken = "local k = 1, m = 2\ndisplay(k)";
+  expect(reported(inFunction(broken), "UnbalancedAssignment")).toEqual([]);
+  expect(reported(inFunction(inArm("queue", broken)), "UnbalancedAssignment")).toEqual([]);
+});
+
+test("a line that a definition ignores gets no lint, in its arms either", () => {
+  const body = 'define box.b {\n  color "red" queue | local a, b = 1 display(a, b) | 2 end\n}\nreturn box.b';
+  expect(diagnoseDetailed(`define box { x = 1 }\n${inFunction(body)}`).map(({ code }) => code)).toEqual(["ignored-statement"]);
+});
+
 describe("an arm is a block of its own", () => {
   test("a local or a function of one arm is no duplicate of another arm's or of the function's", () => {
     expect(reported(inFunction("queue\n|\n  local a = 1\n  display(a)\n|\n  local a = 2\n  display(a)\nend"))).toEqual([]);
