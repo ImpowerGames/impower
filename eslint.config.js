@@ -517,6 +517,7 @@ const UI_FOUNDATION_FILES = [
 const UI_RECORD_FILES = [
   "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
   "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
 ];
 
 const UI_FOUNDATION_SYNTAX = importFormSyntax(
@@ -548,8 +549,8 @@ const UI_VM_TYPES_ONLY_SYNTAX = [
 }));
 
 const UI_RECORD_SYNTAX = importFormSyntax(
-  "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
-  "UIStateStore.ts and LayoutCatalog.ts hold records and program facts only: import neither Connection, message classes nor Element there.",
+  "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element|ElementTree)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
+  "UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts hold records and program facts only: import neither Connection, message classes, Element nor ElementTree there.",
 );
 
 const GAME_CORE_FILES = ["packages/spark-engine/src/game/core/**"];
