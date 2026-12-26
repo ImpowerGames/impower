@@ -335,7 +335,7 @@ describe("two streams in one layout that differ (I-3753)", () => {
       ),
     );
     expect(shown(h)).toBe("one");
-    const held = [...(h.game.module.ui as any)._heldRoom.values()] as { signature: string }[];
+    const held = [...(h.game.module.ui as any).heldRooms._rooms.values()] as { signature: string }[];
     expect(held.map(({ signature }) => JSON.parse(signature).events.map((event: any) => event.text).join(""))).toEqual([
       "three",
     ]);
@@ -561,7 +561,7 @@ layout phon {
     const loaded = await load(source);
     expect(loaded.game.load(JSON.stringify(data))).toBe(true);
     await loaded.game.module.ui.onRestore();
-    expect([...(loaded.game.module.ui as any)._heldRoom.values()]).toEqual([]);
+    expect([...(loaded.game.module.ui as any).heldRooms._rooms.values()]).toEqual([]);
     expect(positions(loaded)[0]).toBe(0);
   });
 
