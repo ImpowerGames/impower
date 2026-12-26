@@ -190,7 +190,7 @@ export function parseFunctionBody(
   const localsBegin = p.saveLocals();
   p.functionStack.push({ vararg, loopDepth: 0, luau: matchFunction.from < matchFunction.to || matchFunction.written === true });
   let self: AstLocal | undefined;
-  if (hasself) self = p.pushLocal({ name: { name: "self", location: start }, annotation: undefined, isConst: false });
+  if (hasself || matchFunction.method !== undefined) self = p.pushLocal({ name: { name: "self", location: start }, annotation: undefined, isConst: false });
   const vars = args.map((arg) => p.pushLocal(arg));
   const body = parseBlock(p, matchFunction);
   p.functionStack.pop();
@@ -210,7 +210,7 @@ export function parseFunctionBody(
     varargLocation,
     body,
     p.functionStack.length,
-    debugname,
+    matchFunction.method ?? debugname,
     typelist,
     varargAnnotation,
     argLocation,
@@ -445,7 +445,7 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
     }
     const matchFunction = p.current();
     p.next();
-    return parseFunctionBody(p, matchFunction.method !== undefined, matchFunction, matchFunction.method ?? "", undefined, attributes)[0];
+    return parseFunctionBody(p, false, matchFunction, "", undefined, attributes)[0];
   }
   const token = p.current();
   if (p.is("nil")) {
@@ -458,7 +458,7 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
   }
   if (p.is("function")) {
     p.next();
-    return parseFunctionBody(p, token.method !== undefined, token, token.method ?? "", undefined, [])[0];
+    return parseFunctionBody(p, false, token, "", undefined, [])[0];
   }
   if (token.kind === "number") return parseNumber(p);
   if (token.kind === "string" || token.kind === "rawstring") return parseString(p);
