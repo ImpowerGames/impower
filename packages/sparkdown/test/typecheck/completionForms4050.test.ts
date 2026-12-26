@@ -244,7 +244,7 @@ describe("the names among the completions (I-4050)", () => {
       expect(fresh.warnings).toEqual(["Expected this to be 'string', but got 'number'"]);
       return fresh.type;
     };
-    expect(await reads("pla¦in")).toMatchObject({ status: "ok", type: "any" });
+    expect(await reads("pla¦in")).toMatchObject({ status: "ok", type: "typeof(plain)" });
     const undeclared = await reads("NO¦B");
     expect(undeclared).toMatchObject({ status: "ok", type: "*error-type*" });
     expect(await reads("BO¦B")).toEqual(undeclared);
