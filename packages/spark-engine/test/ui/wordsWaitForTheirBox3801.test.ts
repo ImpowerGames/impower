@@ -388,6 +388,51 @@ describe("a chat line that comes on screen after the words' start has moved (I-3
   });
 });
 
+describe("a line that is left before its words have started (I-3801)", () => {
+  const KEPT = `layout kept {
+  note { text }
+  stream.history {
+    template.dialogue.said { text }
+  }
+}
+
+`;
+
+  const left = async (box: string, typewriter: string) => {
+    const lines = `[[open kept]] SAM: One.
+SAM: Hello there. [[show portrait HERO]] (write note A note.)
+SAM: Three.`;
+    const story = await started(KEPT + SOURCE({ box, typewriter, lines }));
+    await nextLine(story);
+    const { h, clock } = story;
+    expect(h.startedTexts("dialogue")).toEqual([]);
+    expect(h.heldWords()).toHaveLength(1);
+    h.game.clickedToContinue();
+    const start = clock.now + BEAT_LEAD_MS;
+    await flushMicrotasks(20);
+    return { ...story, start };
+  };
+
+  test.each([
+    ["a box that resizes", "layout 300ms", ""],
+    ["a line that waits for motion", "opacity 300ms", 'start_after = "motion"'],
+  ])("lets go of what it still held, beside the next line: %s", async (_, box, typewriter) => {
+    const { h, start } = await left(box, typewriter);
+    const texts = h.startedTexts();
+    expect(texts.filter(({ text }) => text.startsWith("Hello there.")).map(({ at }) => at)).toContain(start);
+    const notes = texts.filter(({ target }) => target === "note");
+    expect(notes.map(({ text }) => text)).toEqual(["A note."]);
+    expect(notes[0]!.at).toBeGreaterThan(start);
+    expect(imageTimes(h).at(-1)).toBeGreaterThan(start);
+  });
+
+  test("does not sound", async () => {
+    const story = await left("layout 300ms", "");
+    expect(story.sounds).toEqual([]);
+    expect(story.h.heldWords().length).toBeGreaterThan(0);
+  });
+});
+
 describe("the element a text's box ends at (I-3801)", () => {
   const HOSTS = `define config.ui {
   layouts_initial = { }

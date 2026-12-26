@@ -327,6 +327,9 @@ export class BeatMotions {
   protected abandonBeat(beat = this._beat): void {
     if (beat && this._beat === beat) {
       this.endBeat(beat);
+      if (!beat.started && beat.held.length > 0) {
+        this.releaseHeld(beat, this.clockFrom(beat, [], this.leadTime()));
+      }
       for (const motion of beat.motions) {
         if (motion.started) {
           void motion.started.then(() => motion.finish());

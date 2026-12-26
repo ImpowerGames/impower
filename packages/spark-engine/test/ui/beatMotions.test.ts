@@ -359,14 +359,25 @@ describe("a line whose words wait for their box", () => {
     ]);
   });
 
-  test.each(["settled", "followed by the next line"])("an answer that comes once the line was %s starts nothing", async (how) => {
+  test("an answer that comes once the line was settled starts nothing", async () => {
     const t = asking();
     await t.play(t.beat);
-    if (how === "settled") {
-      t.motions.settleBeat();
-    } else {
-      t.beatOf(2000);
-    }
+    t.motions.settleBeat();
+    t.said();
+    await t.answer({ line: 1010, resize: 1210 });
+    expect(t.typesAt()).toBeNull();
+    expect(t.sent).toEqual([]);
+    expect(t.said()).toEqual([]);
+  });
+
+  test("a line followed by the next line lets go of what it held, and an answer after that starts nothing", async () => {
+    const t = asking();
+    await t.play(t.beat);
+    t.beatOf(2000);
+    expect(t.sent.map(({ params }) => params.messages.map((m: any) => [m.method, m.params.time]))).toEqual([
+      [["ui/write-text", LED], ["ui/write-image", LED]],
+    ]);
+    t.sent.length = 0;
     t.said();
     await t.answer({ line: 1010, resize: 1210 });
     expect(t.typesAt()).toBeNull();

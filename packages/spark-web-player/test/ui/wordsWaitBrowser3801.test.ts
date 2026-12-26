@@ -498,6 +498,23 @@ end
 });
 
 describe("in Chromium, a game that leaves or comes back while its words wait (I-3801)", () => {
+  test("a line left while its words wait still types in the log, and not over the next line", async () => {
+    const log = `layout log {
+  stream.history {
+    template.dialogue.said { text }
+  }
+}`;
+    await onPage(async (page) => {
+      await boot(page, SOURCE({ extra: log, line: FADES + LONG }).replace("SAM: [[sam]]", "SAM: [[open log]] [[sam]]"));
+      const waits = await advance(page, 150);
+      expect(waits.seen.at(-1)!.words, tell(waits)).toBe(0);
+      await page.evaluate(() => (window as any).wordsProbe.leave());
+      const after = (await page.evaluate(() => (window as any).wordsProbe.watch("", 4500))) as Shown[];
+      expect(after.at(-1)!.words, tell({ seen: after })).toBe(wholeOf("The last line."));
+      expect(await page.evaluate(() => (window as any).wordsProbe.textIn(".history"))).toContain(LONG);
+    });
+  }, 120_000);
+
   test("a step back shows its line whole at once", async () => {
     await onPage(async (page) => {
       await boot(page, SOURCE({ line: FADES + LONG }));
@@ -511,7 +528,7 @@ describe("in Chromium, a game that leaves or comes back while its words wait (I-
   }, 120_000);
 
   test("a game saved while its words wait loads with the line whole, and moves on", async () => {
-    const loaded = await onPage(async (page) => {
+    const loaded: { text: string; next: Pick<Played, "seen"> } = await onPage(async (page) => {
       const source = SOURCE({ line: FADES + LONG });
       await boot(page, source);
       await advance(page, 150);

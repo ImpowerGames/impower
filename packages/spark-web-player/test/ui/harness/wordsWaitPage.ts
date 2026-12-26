@@ -63,7 +63,7 @@ const pictureOf = (el: HTMLElement): string =>
     .match(/example\.com\/(\w+)/)?.[1] ?? "?";
 
 function see(at: number, before: string): Shown {
-  const words = letters(".dialogue, .action");
+  const words = letters(".box .dialogue, .box .action");
   const old = words.text === before;
   const [box] = elements(".box").filter((el) => !el.closest("[data-leaving]"));
   const rect = box?.getBoundingClientRect();
@@ -186,7 +186,11 @@ async function advance(before: string, ms: number, clicks: readonly number[] = [
   return { seen, told: told.map((each) => ({ ...each, at: each.at - start })), start };
 }
 
-const text = (): string => letters(".dialogue, .action").text;
+const leave = (): void => game.clickedToContinue();
+
+const textIn = (selector: string): string => letters(selector).text;
+
+const text = (): string => letters(".box .dialogue, .box .action").text;
 
 (window as unknown as { wordsProbe: unknown }).wordsProbe = {
   boot,
@@ -194,7 +198,10 @@ const text = (): string => letters(".dialogue, .action").text;
   compare,
   breakWith,
   giveBack,
+  leave,
+  watch,
   text,
+  textIn,
   stepBack,
   save,
   loadSave,

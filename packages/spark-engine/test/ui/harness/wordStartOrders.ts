@@ -326,7 +326,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
   if (current() !== LINES - 1 || !coordinator(h)._finishedExecution) {
     return problem(`the story stands on line ${current()} at the end`);
   }
-  const stays = [...waiting.values()].map(textOf).filter((text) => text && !lines[Number(/[NW](\d+)[nw]/.exec(text)?.[1])]?.left);
+  const stays = [...waiting.values()].map(textOf).filter(Boolean);
   if (answers.length > 0 || stays.length > 0) {
     return problem(`text still waits at the end: ${stays}`);
   }
