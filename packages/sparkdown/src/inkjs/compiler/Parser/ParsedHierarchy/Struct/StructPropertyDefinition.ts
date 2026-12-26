@@ -110,12 +110,7 @@ export class StructPropertyDefinition extends ParsedObject {
       if (expression.path === null) {
         return fail("Property reference is invalid.");
       }
-      if (expression.path.length <= 2) {
-        return undefined;
-      }
-      if (expression.path.length > 2) {
-        return fail("Property cannot reference another property.");
-      }
+      return undefined;
     }
     return fail("Initial value must be a number, string, boolean, or reference");
   }

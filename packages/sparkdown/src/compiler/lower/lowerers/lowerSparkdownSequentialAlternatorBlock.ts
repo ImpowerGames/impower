@@ -8,9 +8,12 @@ import type { CompiledBlock } from "../types";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
-  lowerArms,
+  lowerReadArms,
+  lowerStoryArms,
+  readDisplayAlternator,
   reportAlternatorHead,
-  type ValuedArms,
+  reportStoryAlternatorHead,
+  type ReadAlternator,
 } from "../display/alternators";
 import { recordAlternatorSource } from "../memo/statementShape";
 import { statementSource } from "../weave/debugMetadata";
@@ -25,7 +28,7 @@ const TYPE_BY_KEYWORD: { [k: string]: SequenceType } = {
 export function lowerSparkdownSequentialAlternatorBlock(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
-  valued: ValuedArms | false = false,
+  read: ReadAlternator | undefined = readDisplayAlternator(nodeRef.node, ctx),
 ): CompiledBlock {
   const prefix = nodeRef.node.name;
   const begin = findChildByName(nodeRef.node, `${prefix}_begin`);
@@ -45,8 +48,9 @@ export function lowerSparkdownSequentialAlternatorBlock(
   if (isShuffle) seqType |= SequenceType.Shuffle;
 
   const content = findChildByName(nodeRef.node, `${prefix}_content`);
-  if (!valued) reportAlternatorHead(nodeRef.node, ctx);
-  const arms = lowerArms(content, ctx, valued);
+  if (!read) reportStoryAlternatorHead(nodeRef.node, ctx);
+  else if (!read.valued) reportAlternatorHead(read.expr, ctx);
+  const arms = read ? lowerReadArms(read, ctx) : lowerStoryArms(content, ctx);
 
   if (arms.length === 0) {
     const first = keywordNodes[0];
@@ -66,7 +70,7 @@ export function lowerSparkdownSequentialAlternatorBlock(
 
   const contentLists = arms.map((arm) => new ContentList(arm.body));
   const sequence = new Sequence(contentLists, seqType);
-  sequence.valued = valued !== false;
+  sequence.valued = !!read?.valued;
   recordAlternatorSource(ctx, sequence, nodeRef.node);
   return wrapInWeave([sequence]);
 }

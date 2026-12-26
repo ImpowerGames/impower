@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { collectLuauLints } from "../../src/compiler/lint/collectLuauLints";
-import * as alternatorArms from "../../src/compiler/typecheck/bridge/alternatorArms";
+import * as alternatorArms from "../../src/compiler/typecheck/bridge/readAlternatorArms";
 import { testCompiler } from "../engineUnderTest";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
 
@@ -150,7 +150,7 @@ test("the lints read each alternator of a function once, and none where a functi
     compiler.configure({ files: [{ uri, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
     compiler.compile({ textDocument: { uri } });
     const tree = compiler.documents.tree(uri)!;
-    const read = vi.spyOn(alternatorArms, "readAlternatorScopes");
+    const read = vi.spyOn(alternatorArms, "armsBeside");
     collectLuauLints(tree, (from, to) => text.slice(from, to));
     const count = read.mock.calls.length;
     read.mockRestore();

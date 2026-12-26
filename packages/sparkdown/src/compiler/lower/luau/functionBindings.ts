@@ -20,7 +20,6 @@ import {
 import { ERROR_NAME, readLuauParameters } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
-import { isAlternatorAst, readAlternatorScopes } from "../../typecheck/bridge/alternatorArms";
 import { documentText, offsetAt } from "./luauAst";
 import { NilAdmission } from "./nilAdmission";
 
@@ -126,15 +125,6 @@ export function functionBindings(
       visit: (node) => {
         if (node === stat) return true;
         if (node instanceof AstExprFunction) return false;
-        if (isAlternatorAst(node)) {
-          for (const scope of readAlternatorScopes(node, documentText(ctx), ctx.luauCache)) {
-            for (const part of scope.parts) {
-              if (part instanceof AstStatBlock) walkBlock(part, scope);
-              else nested(part);
-            }
-          }
-          return false;
-        }
         if (node instanceof AstStatBlock) {
           walkBlock(node, blockRange(node));
           return false;

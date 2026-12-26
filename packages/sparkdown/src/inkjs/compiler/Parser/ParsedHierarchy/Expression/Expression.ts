@@ -57,6 +57,10 @@ export abstract class Expression extends ParsedObject {
     emitter.unsupported(this.typeName);
   }
 
+  public isOmittedFrom(_emitter: ProgramEmitter): boolean {
+    return false;
+  }
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   public Equals(_obj: ParsedObject): boolean {
     return false;

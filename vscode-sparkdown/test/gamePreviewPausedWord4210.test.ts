@@ -29,7 +29,6 @@ const status = (id: string, text: string) =>
 const bar = (state: BarState) => `
   <div id="viewport">
     <div id="toolbar">
-      <div id="resize-handle"></div>
       <div id="run-items" style="flex: none; width: 57px"></div>
       <div id="left-items">
         <div id="location-items">
@@ -44,7 +43,7 @@ const bar = (state: BarState) => `
       </div>
       <div id="right-items">
         <div id="saves-button" style="flex: none; width: 62px"></div>
-        <div id="size-label">521 × 475</div>
+        <button id="aspect-ratio-button" class="toolbar-button bar-menu-button"><span id="size-label">521 × 475</span></button>
       </div>
     </div>
   </div>`;

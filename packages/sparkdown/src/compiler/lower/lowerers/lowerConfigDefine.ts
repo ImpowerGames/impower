@@ -1,4 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { type SyntaxNode } from "@lezer/common";
 import { configDefinitionName, defineKeywordAround } from "../../syntax/amendSyntax";
 import { type ConfigDefineKind, defineHeader } from "../../syntax/defineSyntax";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -8,28 +9,44 @@ import {
   replayConfigDefineReport,
 } from "../define/configDefineBody";
 import {
+  type ConfigEvaluation,
   type ConfigField,
   evaluateConfigDefine,
 } from "../define/configDefineEval";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import { lowerStructDeclaration } from "../define/configDefineDeclaration";
-import { ConfigVariable, withoutVariables } from "../define/defineScalars";
+import { ConfigVariable, holdsUnpublished, withoutVariables } from "../define/defineScalars";
 import type { WrittenValue } from "../../types/definitionTypes";
+
+interface ReportedReading {
+  fields: ConfigField[];
+  report: ConfigDefineReport;
+}
+
+export function evaluateDefineReading(
+  define: SyntaxNode,
+  kind: ConfigDefineKind,
+  ctx: LowerContext,
+  { fields, report }: ReportedReading,
+  diagnostics: InkDiagnostic[],
+): ConfigEvaluation {
+  const dropped = replayConfigDefineReport(report, ctx);
+  return evaluateConfigDefine(fields, kind, ctx, {
+    variables: true,
+    diagnostics,
+    keyword: defineKeywordAround(define, (from, to) => ctx.read(from, to)),
+    dropped,
+  });
+}
 
 export function lowerConfigDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   kind: ConfigDefineKind,
   ctx: LowerContext,
-  reading: { fields: ConfigField[]; report: ConfigDefineReport },
+  reading: ReportedReading,
 ): CompiledBlock {
-  const dropped = replayConfigDefineReport(reading.report, ctx);
   const diagnostics: InkDiagnostic[] = [];
-  const { body, sources, references, values } = evaluateConfigDefine(reading.fields, kind, ctx, {
-    variables: true,
-    diagnostics,
-    keyword: defineKeywordAround(nodeRef.node, (from, to) => ctx.read(from, to)),
-    dropped,
-  });
+  const { body, sources, values } = evaluateDefineReading(nodeRef.node, kind, ctx, reading, diagnostics);
   const header = defineHeader(nodeRef.node);
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
   const name = configDefinitionName(nodeRef.node, (from, to) => ctx.read(from, to));
@@ -42,7 +59,6 @@ export function lowerConfigDefine(
     parent,
     body,
     sources,
-    references,
     nameNode,
     ctx,
     diagnostics,
@@ -51,7 +67,7 @@ export function lowerConfigDefine(
     if (field.kind !== "field") return [];
     const line = ctx.read(field.line.from, field.line.to).trim();
     const value = values.get(field);
-    const known = value instanceof ConfigVariable ? undefined : withoutVariables(value);
+    const known = value instanceof ConfigVariable ? value.published : withoutVariables(value);
     return [
       {
         property: ctx.read(field.keySpan.from, field.keySpan.to).trim(),
@@ -60,7 +76,7 @@ export function lowerConfigDefine(
         line,
         value: known,
         table: field.value.kind === "table" && !Array.isArray(value),
-        runtime: known !== value,
+        runtime: holdsUnpublished(value),
         nil: field.written === "nil",
       },
     ];

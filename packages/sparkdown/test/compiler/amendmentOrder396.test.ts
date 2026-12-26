@@ -208,7 +208,7 @@ const reports = (block: string) => {
 
 describe("a value a definition cannot hold", () => {
   test.each([
-    ["price = ware.lamp.price", "Property cannot reference another property."],
+    ["price = ware.lamp.prcie", "Cannot find item or path named `ware.lamp.prcie`"],
     ["price = 1 + 2", REFUSED_VALUE],
     ['price = "tall"', "Cannot assign 'string' to 'number' property"],
     ["price = ware.stand", "Cannot assign 'object' to 'number' property"],
