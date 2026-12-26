@@ -60,6 +60,7 @@ export class AssetModule extends Module<
       getImageSrcsByName: (name) => self._game.module.ui.getImageSrcsByName(name),
       layeredImageFiles: (name) => self._game.module.ui.layeredImageFiles(name),
       getFontNamesForLayout: (name) => self._game.module.ui.getFontNamesForLayout(name),
+      layoutsShownWith: (name) => self._game.module.ui.layoutsShownWith(name),
       clearedPictureNames: (beat) => self._game.module.ui.clearedPictureNames(beat),
       resolveAudioLoadParams: (ch, names) => self._game.module.audio.resolveLoadParams(ch, names),
       get videos() {
@@ -197,16 +198,16 @@ export class AssetModule extends Module<
     return this._pins.prepareBeat(instructions);
   }
 
-  prepareLayout(name: string): Promise<void> | undefined {
-    return this._pins.prepareLayout(name);
+  prepareLayout(name: string, showing?: string): Promise<void> | undefined {
+    return this._pins.prepareLayout(name, showing);
   }
 
-  releaseLayout(name: string): void {
-    this._pins.releaseLayout(name);
+  releaseLayout(showing: string): void {
+    this._pins.releaseLayout(showing);
   }
 
-  retireLayout(name: string): string | undefined {
-    return this._pins.retireLayout(name);
+  retireLayout(name: string, showing?: string): string | undefined {
+    return this._pins.retireLayout(name, showing);
   }
 
   releaseRetiredLayout(pin: string): void {

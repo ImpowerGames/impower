@@ -746,9 +746,9 @@ async function advanceTo(h: Harness, text: string) {
 const descendants = (el: any): any[] => (el ? [el, ...el.children.flatMap(descendants)] : []);
 
 function phoneElements(h: Harness): Set<string> {
-  const layout = ui(h)._mountedLayouts.get("phone");
+  const [layout] = ui(h)._mountedLayouts.named("phone");
   const screen = h.game.program?.sparkle?.layouts?.["phone"]?.screen;
-  const frame = screen ? ui(h)._mountedScreens.get(screen)?.element : undefined;
+  const frame = screen ? ui(h)._mountedLayouts.frame(screen)?.element : undefined;
   return new Set(
     [...descendants(layout?.element), ...descendants(frame)]
       .filter((el) => !ui(h).elementTree.insideCast(el))

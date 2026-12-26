@@ -577,8 +577,8 @@ end
       await clickToContinue(h);
     }
     expect(mountedTemplates(h)).toEqual(["alpha", "alpha"]);
-    const mounted = (h.game.module.ui as unknown as { _mountedLayouts: Map<string, unknown> })._mountedLayouts;
-    expect([...mounted.keys()]).not.toContain("dialogue");
+    const mounted = (h.game.module.ui as unknown as { _mountedLayouts: Map<string, { name: string }> })._mountedLayouts;
+    expect([...mounted.values()].map(({ name }) => name)).not.toContain("dialogue");
   });
 
   test("a component named template does not take over a stream's entries", async () => {
@@ -633,8 +633,8 @@ describe("routing and resuming read a template the way the stream that holds it 
     expect(shownNow(h)).toBe(line);
   };
   const mountedLayouts = (h: Awaited<ReturnType<typeof begin>>) => [
-    ...(h.game.module.ui as unknown as { _mountedLayouts: Map<string, unknown> })._mountedLayouts.keys(),
-  ];
+    ...(h.game.module.ui as unknown as { _mountedLayouts: Map<string, { name: string }> })._mountedLayouts.values(),
+  ].map(({ name }) => name);
   const phoneEntries = (h: Awaited<ReturnType<typeof begin>>) =>
     (h.game.module.ui.streams.entries("phone") as StreamEntry[]).map((entry) => [
       (entry.text["dialogue"] ?? []).map((e) => e.text).join(""),
@@ -839,8 +839,10 @@ layout phone in device {
         : [m];
     });
   const frameVisibility = (h: Awaited<ReturnType<typeof begin>>, screen: string) => {
-    const ui = h.game.module.ui as unknown as { _mountedScreens: Map<string, { element: { id: string } }> };
-    const frame = ui._mountedScreens.get(screen)?.element.id;
+    const ui = h.game.module.ui as unknown as {
+      _mountedLayouts: { frame(name: string): { element: { id: string } } | undefined };
+    };
+    const frame = ui._mountedLayouts.frame(screen)?.element.id;
     return uiMessages(h)
       .filter((m: any) => (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.element === frame)
       .map((m: any) => (m.params.style && "visibility" in m.params.style ? m.params.style.visibility : undefined))

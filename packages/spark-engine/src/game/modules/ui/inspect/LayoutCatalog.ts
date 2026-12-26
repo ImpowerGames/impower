@@ -8,8 +8,9 @@ import {
   componentBody,
   writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
-import type { BodyNode, ComponentNode, ScreenNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { openName, openScreen } from "../navigation/openLayouts";
+import type { BodyNode, ComponentNode, ScreenNode, SlotNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { pathKey } from "../navigation/layoutPaths";
+import { layoutTreeOf, MANAGED_LAYOUTS, type ShownLayout } from "../navigation/layoutTree";
 import type { OpenLayout } from "../state/UIStateStore";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { FontReferences, LayoutFontSources, type FontTable } from "./layoutFonts";
@@ -25,8 +26,6 @@ export interface LayoutCatalogPort {
   context(): LayoutCatalogContext | undefined;
 }
 
-export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set(["main", "loading", "ending"]);
-
 export type ContentKind = "text" | "image";
 
 export type NamesRead = "line" | "all";
@@ -37,7 +36,19 @@ export interface ElementPlace {
   path?: string;
   pass?: string;
   certain: boolean;
+  lists?: true;
   children: ElementPlace[];
+}
+
+export const slotPlace = (slot: SlotNode): ElementPlace => ({
+  certain: true,
+  ...(slot.entries?.length ? { lists: true } : {}),
+  children: [],
+});
+
+interface ShownRoot {
+  root: string;
+  inside: Map<string, ShownRoot>;
 }
 
 export type PlacesIn = (nodes: readonly BodyNode[] | undefined, root: string | undefined) => ElementPlace[];
@@ -183,6 +194,8 @@ export class LayoutCatalog {
 
   protected _placesOf = new Map<string, ReadonlyMap<string, readonly string[]>>();
 
+  readonly tree = layoutTreeOf(() => this.sparkle);
+
   constructor(protected readonly _port: LayoutCatalogPort) {}
 
   protected get sparkle(): SparkProgram["sparkle"] {
@@ -203,6 +216,22 @@ export class LayoutCatalog {
 
   get ownPaths(): Readonly<Record<ContentKind, ReadonlySet<string>>> {
     return this._ownPaths;
+  }
+
+  entriesOf(name: string): readonly string[] {
+    return this.tree.entriesOf(name);
+  }
+
+  parentsOf(name: string): readonly string[] {
+    return this.tree.parentsOf(name);
+  }
+
+  pathsTo(name: string): readonly string[][] {
+    return this.tree.pathsTo(name);
+  }
+
+  defaultPath(name: string): string[] {
+    return this.tree.defaultPath(name);
   }
 
   rootOf(place: string): string | undefined {
@@ -254,21 +283,28 @@ export class LayoutCatalog {
     const components = sparkle?.components ?? {};
     this._placesOf = new Map();
     this._placeTrees = undefined;
-    const collect = (kind: string, name: string, nodes: readonly BodyNode[] | undefined) => {
-      const root = `${kind}:${name}@${hashText(bodyShape(nodes, components))}`;
-      this._roots.set(`${kind}:${name}`, root);
-      this.collectMarks(nodes, root, "", []);
+    const collect = (places: readonly string[], nodes: readonly BodyNode[] | undefined) => {
+      const shape = hashText(bodyShape(nodes, components));
+      for (const place of places) {
+        const root = `${place}@${shape}`;
+        this._roots.set(place, root);
+        this.collectMarks(nodes, root, "", []);
+      }
     };
     for (const [name, layout] of Object.entries(sparkle?.layouts ?? {})) {
       if (layout) {
-        collect("layout", name, layout.children);
+        collect(this.rootsOf(name), layout.children);
       }
     }
     for (const [name, screen] of Object.entries(sparkle?.screens ?? {})) {
       if (screen) {
-        collect("screen", name, screen.children);
+        collect([`screen:${name}`], screen.children);
       }
     }
+  }
+
+  protected rootsOf(name: string): string[] {
+    return this.pathsTo(name).map((path) => `layout:${pathKey(path)}`);
   }
 
   protected collectMarks(
@@ -338,7 +374,7 @@ export class LayoutCatalog {
           this.elementPlaces(children, base, `${here}${suffix}`, calls, known),
         );
       if (node.kind === "slot") {
-        return calls.length === 0 ? [{ certain, children: [] }] : [];
+        return calls.length === 0 ? [{ ...slotPlace(node), certain }] : [];
       }
       if (node.kind !== "element") {
         return inside(false);
@@ -488,20 +524,21 @@ export class LayoutCatalog {
   protected treesOf(placesIn: PlacesIn, wanted?: ReadonlySet<string>): Map<string, readonly ElementPlace[]> {
     const sparkle = this.sparkle;
     const trees = new Map<string, readonly ElementPlace[]>();
-    const add = (kind: string, name: string, rootName: string, nodes: readonly BodyNode[] | undefined) => {
-      const key = `${kind}:${name}`;
-      if (!wanted || wanted.has(key)) {
-        trees.set(key, [{ name: rootName, certain: true, children: placesIn(nodes, this._roots.get(key)) }]);
+    const add = (roots: readonly string[], rootName: string, nodes: readonly BodyNode[] | undefined) => {
+      for (const root of roots) {
+        if (!wanted || wanted.has(root)) {
+          trees.set(root, [{ name: rootName, certain: true, children: placesIn(nodes, this._roots.get(root)) }]);
+        }
       }
     };
     for (const [name, layout] of Object.entries(sparkle?.layouts ?? {})) {
       if (layout && (name === "main" || !MANAGED_LAYOUTS.has(name))) {
-        add("layout", name, this.layoutRootName(name), layout.children);
+        add(this.rootsOf(name), this.layoutRootName(name), layout.children);
       }
     }
     for (const [name, screen] of Object.entries(sparkle?.screens ?? {})) {
       if (screen) {
-        add("screen", name, this.screenRootName(screen), screen.children);
+        add([`screen:${name}`], this.screenRootName(screen), screen.children);
       }
     }
     return trees;
@@ -544,40 +581,53 @@ export class LayoutCatalog {
   }
 
   protected openPlaces(layouts: readonly OpenLayout[], trees: ReadonlyMap<string, readonly ElementPlace[]>): ElementPlace[] {
-    const roots = new Map<string, ElementPlace[]>([["layout:main", []]]);
-    for (const entry of layouts) {
-      const name = openName(entry);
-      const screen = openScreen(entry);
-      const tree = trees.get(`layout:${name}`) ?? [];
-      const framed = screen && ownEntry(this.sparkle?.screens, screen)?.children?.length;
-      if (framed) {
-        const hosted = roots.get(`screen:${screen}`) ?? [];
-        hosted.push(...tree);
-        roots.set(`screen:${screen}`, hosted);
-      } else {
-        roots.set(`layout:${name}`, []);
+    return this.shownRoots(layouts).flatMap((shown) => this.shownPlaces(shown, trees));
+  }
+
+  protected shownRoots(layouts: readonly OpenLayout[]): ShownRoot[] {
+    const tops = new Map<string, ShownRoot>([["layout:main", { root: "layout:main", inside: new Map() }]]);
+    for (const { path } of layouts) {
+      let inside = tops;
+      for (const { root } of this.tree.showings(path).filter((shown) => this.draws(shown))) {
+        const shown: ShownRoot = inside.get(root) ?? { root, inside: new Map() };
+        inside.set(root, shown);
+        inside = shown.inside;
       }
     }
-    return [...roots].flatMap(([root, hosted]) => {
-      const tree = trees.get(root) ?? [];
-      if (hosted.length === 0) {
-        return tree;
-      }
-      let placed = false;
-      const fill = (places: readonly ElementPlace[]): ElementPlace[] =>
-        places.flatMap((place) => {
-          if (place.name !== undefined) {
-            return [{ ...place, children: fill(place.children) }];
-          }
-          if (placed) {
-            return [];
-          }
-          placed = true;
-          return hosted.map((layout) => (place.certain ? layout : { ...layout, certain: false }));
-        });
-      const filled = fill(tree);
-      return placed ? filled : filled.map((frame) => ({ ...frame, children: [...frame.children, ...hosted] }));
-    });
+    return [...tops.values()];
+  }
+
+  draws({ name, frame }: Pick<ShownLayout, "name" | "frame">): boolean {
+    return frame
+      ? Boolean(ownEntry(this.sparkle?.screens, name)?.children?.length)
+      : Boolean(ownEntry(this.sparkle?.layouts, name));
+  }
+
+  protected shownPlaces({ root, inside }: ShownRoot, trees: ReadonlyMap<string, readonly ElementPlace[]>): readonly ElementPlace[] {
+    const tree = trees.get(root) ?? [];
+    const hosted = [...inside.values()].flatMap((shown) => this.shownPlaces(shown, trees));
+    if (hosted.length === 0) {
+      return tree;
+    }
+    const listed = this.listsWithin(tree);
+    let placed = false;
+    const fill = (places: readonly ElementPlace[]): ElementPlace[] =>
+      places.flatMap((place) => {
+        if (place.name !== undefined) {
+          return [{ ...place, children: fill(place.children) }];
+        }
+        if (placed || (listed && !place.lists)) {
+          return [];
+        }
+        placed = true;
+        return hosted.map((layout) => (place.certain ? layout : { ...layout, certain: false }));
+      });
+    const filled = fill(tree);
+    return placed ? filled : filled.map((frame) => ({ ...frame, children: [...frame.children, ...hosted] }));
+  }
+
+  protected listsWithin(places: readonly ElementPlace[]): boolean {
+    return places.some(({ lists, children }) => lists || this.listsWithin(children));
   }
 
   indexedPlace(
@@ -594,10 +644,7 @@ export class LayoutCatalog {
   }
 
   drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
-    const open = layouts.flatMap((entry) => {
-      const screen = openScreen(entry);
-      return [`layout:${openName(entry)}`, ...(screen ? [`screen:${screen}`] : [])];
-    });
+    const open = layouts.flatMap(({ path }) => this.tree.showings(path).map(({ root }) => root));
     const trees = this.treesOf(placesIn, new Set(["layout:main", ...open]));
     return this.numberedPlaces(target, this.openPlaces(layouts, trees), "all").places;
   }

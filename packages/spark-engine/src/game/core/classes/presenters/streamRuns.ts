@@ -17,6 +17,7 @@ import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import { streamKey, writesWords, type StreamAt } from "../../../modules/ui/utils/streamTemplate";
 import type { LiveValue } from "../../../modules/ui/utils/templatedScopes";
+import { showingName } from "../../../modules/ui/navigation/layoutPaths";
 import { layoutEvents, routeLine, type GameStage } from "./textLayouts";
 
 export interface RefusedSetting {
@@ -184,6 +185,7 @@ interface RunLine {
   own: LayoutInstruction[];
   after: LayoutInstruction[];
   open: string[];
+  closed: ReadonlySet<string>;
 }
 
 const anyWaits = (pacing: readonly Pick<StreamReading, "settings">[]): boolean =>
@@ -227,8 +229,9 @@ function runLines(game: GameStage, beats: readonly Instructions[]): (index: numb
       const routed = routeAhead(game, beats[at]!, prior);
       const own = layoutEvents(routed);
       const after = prior ? [...prior, ...own] : own;
-      const open = showsWords(game, routed) ? game.module.ui.openedLayoutsAfter(after) : [];
-      lines.push({ routed, own, after, open });
+      const { ui } = game.module;
+      const open = showsWords(game, routed) ? ui.showingsAfter(after) : [];
+      lines.push({ routed, own, after, open, closed: ui.showingsClosedBy(own, prior) });
     }
     return lines[index]!;
   };
@@ -253,7 +256,7 @@ function showsElsewhereIn(
     if (known) {
       return known;
     }
-    const found = layoutStreams(sparkle, layout).filter((node, at) =>
+    const found = layoutStreams(sparkle, showingName(layout)).filter((node, at) =>
       takesLine(game, { node, at: { layout, index: at } }, line(index).routed),
     );
     taken.set(key, found);
@@ -275,8 +278,8 @@ function gatheringOf(
   showsElsewhere: ShowsElsewhere | undefined,
 ): (index: number) => GatheredLine {
   const ui = game.module.ui;
-  const opened = ui.autoLayoutsAfter(line(0).after).includes(layout);
-  const nodes = layoutStreams(game.program?.sparkle, layout).map((node, index) => ({ node, at: { layout, index } }));
+  const opened = ui.autoShowingsAfter(line(0).after).includes(layout);
+  const nodes = layoutStreams(game.program?.sparkle, showingName(layout)).map((node, index) => ({ node, at: { layout, index } }));
   const live = nodes.some(({ node }) => readsLiveProps(node));
   const last = beats.length - 1;
   const unfinished = (index: number) => index > 0 && index === last && pending(beats[index]!);
@@ -286,7 +289,7 @@ function gatheringOf(
       (stream) =>
         !unfinished(index) &&
         line(index).open.includes(layout) &&
-        (index === 0 || !restarts(line(index).own, layout)) &&
+        (index === 0 || !restarts(line(index), layout)) &&
         takesLine(game, stream, line(index).routed),
     ));
   const readings: StreamReading[][] = [];
@@ -353,18 +356,14 @@ const endsRun = (
 ): boolean =>
   stopsAfter(beat) || ((!opened || settings.replace === "run") && (limited || waitsAfter(beat, pacing)));
 
-const restarts = (own: LayoutInstruction[], layout: string): boolean =>
-  own.some(
-    (event) =>
-      event.name === layout &&
-      (event.control === LayoutVerb.clear || event.control === LayoutVerb.close),
-  );
+const restarts = ({ own, closed }: RunLine, layout: string): boolean =>
+  closed.has(layout) ||
+  own.some((event) => event.control === LayoutVerb.clear && event.name === showingName(layout));
 
-function layoutsRead(game: GameStage, { own, after }: RunLine): string[] {
-  const opened = game.module.ui.openedLayoutsAfter(after);
-  const closed = own.filter((event) => event.control === LayoutVerb.close).map((event) => event.name);
+function layoutsRead(game: GameStage, { after, closed }: RunLine): string[] {
+  const opened = game.module.ui.showingsAfter(after);
   const { live } = layoutsWithStreams(game);
-  return [...opened, ...live.filter((layout) => closed.includes(layout) && !opened.includes(layout))];
+  return [...opened, ...[...closed].filter((layout) => live.includes(showingName(layout)) && !opened.includes(layout))];
 }
 
 function openingLanes(
@@ -426,7 +425,7 @@ export function streamRun(
       .filter(([, gathered]) => gathered(0).taking.length > 0),
   );
   for (const [layout, gathered] of gatherings) {
-    const { waits, opened } = openingLanes(game, first, restarts(line(0).own, layout), gathered(0), firstCounted);
+    const { waits, opened } = openingLanes(game, first, restarts(line(0), layout), gathered(0), firstCounted);
     if (waits) {
       waited.add(layout);
     }

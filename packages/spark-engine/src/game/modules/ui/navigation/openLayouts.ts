@@ -2,36 +2,53 @@ import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { RecursiveReadonly } from "../../../core/types/RecursiveReadonly";
 import type { OpenLayout } from "../state/UIStateStore";
-import { openedName, opensInside } from "../utils/openPath";
-import { isInside, leafOf, topOf } from "./layoutPaths";
+import { opensInside } from "../utils/openPath";
+import { isInside, leafOf, pathStartsWith, samePath, type LayoutPath } from "./layoutPaths";
 import type { LayoutTree } from "./layoutTree";
 
 type OpenEntry = RecursiveReadonly<OpenLayout>;
 
-export const openName = ({ path }: OpenEntry): string => leafOf(path);
+const inScreen = (path: LayoutPath, screen: string, tree: LayoutTree): boolean =>
+  tree.inFrame(path) && isInside(path, [screen]);
 
-export const openScreen = ({ path }: OpenEntry): string | undefined => (path.length > 1 ? topOf(path) : undefined);
+const closableName = ({ path }: OpenEntry, tree: LayoutTree): string => leafOf(tree.unitOf(path));
 
-export const openNames = (open: readonly OpenEntry[] | undefined): string[] => (open ?? []).map(openName);
+export const openKeys = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] => [
+  ...new Set((open ?? []).flatMap(({ path }) => tree.keysOf(path))),
+];
 
-export const autoNames = (open: readonly OpenEntry[] | undefined): string[] =>
-  (open ?? []).filter(({ auto }) => auto).map(openName);
+export const openNames = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] => [
+  ...new Set(
+    (open ?? []).flatMap(({ path }) => tree.showings(path).flatMap(({ name, frame }) => (frame ? [] : [name]))),
+  ),
+];
+
+export const autoNames = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] =>
+  (open ?? []).filter(({ auto }) => auto).map((entry) => closableName(entry, tree));
+
+export const askedPath = (e: LayoutInstruction, tree: LayoutTree): string[] | undefined =>
+  tree.opened(e.name, opensInside(e) ? e.to : undefined);
+
+export const tradesScreen = (e: LayoutInstruction, tree: LayoutTree): boolean =>
+  e.control === LayoutVerb.close ? tree.isScreen(e.name) : opensInside(e) && tree.tradesScreen(e.name, askedPath(e, tree));
 
 const withOpened = (
   open: OpenLayout[] | undefined,
-  name: string,
+  asked: LayoutPath | undefined,
   auto: true | undefined,
   tree: LayoutTree,
 ): OpenLayout[] | undefined => {
-  const path = tree.pathTo(name);
-  if (!path) {
+  if (!asked) {
     return open;
   }
-  const already = open?.find((entry) => openName(entry) === name);
-  if (already) {
-    return already.auto && !auto ? open!.map((entry) => (entry === already ? { path: entry.path } : entry)) : open;
+  const already = open?.find(({ path }) => tree.sameUnit(path, asked));
+  const shows = already !== undefined && pathStartsWith(already.path, asked);
+  if (already && shows && (auto || !already.auto)) {
+    return open;
   }
-  return [...(open ?? []), { path, ...(auto ? { auto } : {}) }];
+  const path = already && shows ? already.path : tree.withDefaults(asked);
+  const entry: OpenLayout = { path, ...(auto && (!already || already.auto) ? { auto } : {}) };
+  return already ? open!.map((other) => (other === already ? entry : other)) : [...(open ?? []), entry];
 };
 
 export const nextOpenLayouts = (
@@ -42,14 +59,14 @@ export const nextOpenLayouts = (
   switch (e.control) {
     case LayoutVerb.close:
       return tree.isScreen(e.name)
-        ? open?.filter(({ path }) => !isInside(path, [e.name]))
-        : open?.filter((entry) => openName(entry) !== e.name);
+        ? open?.filter(({ path }) => !inScreen(path, e.name, tree))
+        : open?.filter((entry) => closableName(entry, tree) !== e.name);
     case LayoutVerb.open: {
-      const name = openedName(e);
-      const kept = opensInside(e)
-        ? open?.filter((entry) => !isInside(entry.path, [e.name]) || openName(entry) === name)
+      const asked = askedPath(e, tree);
+      const kept = tradesScreen(e, tree)
+        ? open?.filter(({ path }) => !inScreen(path, e.name, tree) || (asked && tree.sameUnit(path, asked)))
         : open;
-      return withOpened(kept, name, e.auto, tree);
+      return withOpened(kept, asked, e.auto, tree);
     }
     case LayoutVerb.clear:
       return open;
@@ -102,4 +119,41 @@ export const screensClosedAfter = (
     next = nextScreensClosed(next, e, tree);
   }
   return next;
+};
+
+export const keysClosedBy = (
+  open: OpenLayout[] | undefined,
+  instructions: readonly LayoutInstruction[],
+  tree: LayoutTree,
+): ReadonlySet<string> => {
+  const closed = new Set<string>();
+  let next = open;
+  for (const e of instructions) {
+    const before = next;
+    next = nextOpenLayouts(before, e, tree);
+    if (next !== before) {
+      const stays = new Set(openKeys(next, tree));
+      if (tradesScreen(e, tree)) {
+        before?.forEach(({ path }) => stays.add(tree.keyOf(tree.unitOf(path))));
+      }
+      openKeys(before, tree)
+        .filter((key) => !stays.has(key))
+        .forEach((key) => closed.add(key));
+    }
+  }
+  return closed;
+};
+
+export const standingLayouts = (open: OpenLayout[] | undefined, tree: LayoutTree): OpenLayout[] | undefined => {
+  if (!open?.some(({ path }) => !samePath(tree.standing(path) ?? path, path))) {
+    return open;
+  }
+  const standing: OpenLayout[] = [];
+  for (const entry of open) {
+    const path = tree.standing(entry.path) ?? entry.path;
+    if (!standing.some((other) => tree.sameUnit(other.path, path))) {
+      standing.push({ ...entry, path });
+    }
+  }
+  return standing;
 };

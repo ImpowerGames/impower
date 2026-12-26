@@ -528,8 +528,7 @@ describe("a rebuilt screen holds what the first one held", () => {
   test("after the values of layouts opened during a replay are dropped", async () => {
     const { refs, ui } = await connected(SHOWN);
     ui.onReplay();
-    const layout = ui._game.program.sparkle.layouts.main;
-    ui.constructLayoutFromAst(layout);
+    ui.mounts.mount(["main"]);
     expect(refs.count()).toBe(10);
     ui.onReplayEnd();
     expect(refs.count()).toBe(5);

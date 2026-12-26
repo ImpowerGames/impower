@@ -446,13 +446,13 @@ export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageIn
 
 export const screenLineEnd = (
   context: AnimationContext | undefined,
-  line: Pick<LayoutInstruction, "control" | "name" | "to">,
+  line: Pick<LayoutInstruction, "control" | "name" | "to"> & { turns?: boolean },
   clauses: LayoutClauses[] | undefined,
   looksFor: (direction: "enter" | "exit") => PresenceLooks,
 ): number => {
   const directions: ("enter" | "exit")[] =
     line.control === LayoutVerb.open
-      ? opensInside(line)
+      ? opensInside(line) || line.turns
         ? ["exit", "enter"]
         : ["enter"]
       : line.control === LayoutVerb.close

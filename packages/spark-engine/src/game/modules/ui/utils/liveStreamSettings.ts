@@ -21,6 +21,7 @@ import {
 import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
 import type { StreamRunState } from "../types/StreamState";
+import { showingName } from "../navigation/layoutPaths";
 import { LiveEntryProps } from "./liveEntryProps";
 import { RefusedProps } from "./refusedProps";
 import { streamKey, type StreamAt } from "./streamTemplate";
@@ -39,7 +40,8 @@ export interface StreamBeat {
   at: StreamAt;
   lane: StreamLane | undefined;
   previous: StreamRunState | undefined;
-  events: readonly LayoutInstruction[];
+  closed: boolean;
+  clearedBy: readonly LayoutInstruction[];
   takes: boolean;
   repeat: boolean;
   entered: boolean;
@@ -86,13 +88,12 @@ export class LiveStreamSettings {
   }
 
   turnOf(line: Instructions, beat: StreamBeat): StreamTurn {
-    const { node, at, lane, events, takes, adds, empties } = beat;
-    const id = streamKey(at.layout, at.index);
+    const { node, at, lane, closed, clearedBy, takes, adds, empties } = beat;
+    const id = streamKey(showingName(at.layout), at.index);
     const { settings, refused } =
       lane?.gathering ?? this._reads.scopes().forLine(line, () => this.readingOf(node, at));
-    const closed = events.some((event) => event.control === LayoutVerb.close);
-    const restarted = closed || events.some((event) => event.control === LayoutVerb.clear);
-    const clearing = this.carryAtClear(events, at.index) ?? { carry: settings.carry, refused };
+    const restarted = closed || clearedBy.length > 0;
+    const clearing = this.carryAtClear(clearedBy, at.index) ?? { carry: settings.carry, refused };
     const ended = endedBefore(settings, beat.previous);
     const turns = settings.replace === "run" && (ended || Boolean(beat.previous?.unturned) || !beat.entered);
     const replaces = turns && adds;
@@ -145,13 +146,14 @@ export class LiveStreamSettings {
       }
       const nodes = layoutStreams(game.program?.sparkle, event.name);
       if (nodes.some((node) => liveStreamProps(node).includes("carry"))) {
+        const layout = game.module.ui.showingOf(event.name);
         event.carry = scopes.apart(() =>
           nodes.map((node, index) => {
             if (!liveStreamProps(node).includes("carry")) {
               return streamSettingOf("carry", writtenStreamProp(node, "carry"));
             }
-            const envOf = () => this._reads.envAt(node, { layout: event.name, index });
-            return scopes.valueOf(event.name, node, "carry", envOf) ?? null;
+            const envOf = () => this._reads.envAt(node, { layout, index });
+            return scopes.valueOf(layout, node, "carry", envOf) ?? null;
           }),
         );
       }
@@ -167,10 +169,10 @@ export class LiveStreamSettings {
   }
 
   protected carryAtClear(
-    events: readonly LayoutInstruction[],
+    clearedBy: readonly LayoutInstruction[],
     index: number,
   ): { carry: number; refused: RefusedSetting[] } | undefined {
-    const cleared = events.findLast((event) => event.control === LayoutVerb.clear && event.carry);
+    const cleared = clearedBy.findLast((event) => event.carry);
     const got = cleared?.carry?.[index];
     if (got === undefined) {
       return undefined;

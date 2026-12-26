@@ -35,6 +35,7 @@ export interface AssetCatalogPort {
   ): readonly (string | null | undefined)[] | null | undefined;
   layeredImageFiles(name: string): unknown;
   getFontNamesForLayout(layoutName: string): string[];
+  layoutsShownWith(layoutName: string): string[];
   clearedPictureNames(
     instructions: Pick<Instructions, "image" | "extended">,
   ): string[];
@@ -228,7 +229,7 @@ export class AssetItemResolver {
         images.push(...beat.image);
       }
       if (beat.layouts) {
-        layouts.push(...beat.layouts);
+        layouts.push(...beat.layouts.flatMap((name) => this._port.layoutsShownWith(name)));
       }
       if (beat.audio) {
         audios.push(...beat.audio);

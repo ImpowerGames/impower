@@ -24,14 +24,14 @@ import type {
 import type { PresenceComposer, PresencePort } from "./PresencePort";
 
 export interface RetirementOptions {
-  pin?: string;
+  pins?: readonly string[];
   beside?: boolean;
   swaps?: boolean;
   closes?: boolean;
 }
 
 export interface LayoutDeparture {
-  pin?: string;
+  pins?: readonly string[];
   styled: boolean;
   effects: ElementEffect[];
   after?: Promise<unknown>;
@@ -144,9 +144,7 @@ export class PresenceTimeline {
     for (const r of [...this._retiring]) {
       this._retiring.delete(r);
       this._port.destroyElement(r.element, false);
-      if (r.pin) {
-        this._port.releaseRetiredLayout(r.pin);
-      }
+      r.pins.forEach((pin) => this._port.releaseRetiredLayout(pin));
     }
     this._exits.clear();
   }
@@ -449,7 +447,7 @@ export class PresenceTimeline {
     return played;
   }
 
-  beginRetirement(element: Element, { pin, beside, swaps, closes }: RetirementOptions = {}): Retirement {
+  beginRetirement(element: Element, { pins = [], beside, swaps, closes }: RetirementOptions = {}): Retirement {
     const retiring: Retirement = {
       ...(swaps ? { swaps } : {}),
       ...(closes ? { closes } : {}),
@@ -457,7 +455,7 @@ export class PresenceTimeline {
       element,
       epoch: this._port.epoch(),
       root: this._tree.root,
-      ...(pin ? { pin } : {}),
+      pins,
       ...(beside ? { holders: new Set<RetirementHolder>(["presence", "beside"]) } : {}),
     };
     element.remove();
@@ -469,8 +467,8 @@ export class PresenceTimeline {
     this.leaveByStyle(this.beginRetirement(element, { swaps }));
   }
 
-  retireLayout(element: Element, { pin, styled, effects, after }: LayoutDeparture): void {
-    const retiring = this.beginRetirement(element, { pin, beside: styled && effects.length > 0, closes: true });
+  retireLayout(element: Element, { pins, styled, effects, after }: LayoutDeparture): void {
+    const retiring = this.beginRetirement(element, { pins, beside: styled && effects.length > 0, closes: true });
     const beat = this._composer.composingBeat();
     if (after && beat) {
       this.leaveAfter(beat, retiring, after, styled, effects);
@@ -506,9 +504,7 @@ export class PresenceTimeline {
       this._port.destroyElement(r.element, true);
       this._composer.sendRetired(!departsTogether({ retiring: r }));
     }
-    if (r.pin) {
-      this._port.releaseRetiredLayout(r.pin);
-    }
+    r.pins.forEach((pin) => this._port.releaseRetiredLayout(pin));
   }
 
   retireNow(r: Retirement): void {

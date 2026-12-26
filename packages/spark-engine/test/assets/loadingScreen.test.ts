@@ -77,7 +77,7 @@ describe("the loading layout", () => {
       true,
     );
     await flushMicrotasks(20);
-    expect(ui._mountedLayouts.has("menu")).toBe(true);
+    expect(ui._mountedLayouts.has("pages/menu")).toBe(true);
     expect(ui._mountedLayouts.has("loading")).toBe(true);
     expect(ui._mountedLayouts.has("main")).toBe(true);
     const saved = JSON.parse(h.game.save());

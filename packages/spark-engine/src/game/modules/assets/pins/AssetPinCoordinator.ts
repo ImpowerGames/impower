@@ -392,7 +392,7 @@ export class AssetPinCoordinator {
     }
   }
 
-  prepareLayout(name: string): Promise<void> | undefined {
+  prepareLayout(name: string, showing = name): Promise<void> | undefined {
     if (this._host.silent || !name) {
       return undefined;
     }
@@ -400,31 +400,31 @@ export class AssetPinCoordinator {
     if (items.length === 0) {
       return undefined;
     }
-    this._layoutPins.add(name);
+    this._layoutPins.add(showing);
     return this.waitWithinUpdate(
       items,
-      `layout:${name}`,
+      `layout:${showing}`,
       `layout "${name}" fonts`,
     );
   }
 
-  releaseLayout(name: string): void {
-    if (this._layoutPins.delete(name)) {
-      this.release([`layout:${name}`], false);
+  releaseLayout(showing: string): void {
+    if (this._layoutPins.delete(showing)) {
+      this.release([`layout:${showing}`], false);
     }
   }
 
-  retireLayout(name: string): string | undefined {
-    if (!this._layoutPins.delete(name)) {
+  retireLayout(name: string, showing = name): string | undefined {
+    if (!this._layoutPins.delete(showing)) {
       return undefined;
     }
     this._retiredLayouts += 1;
-    const pin = `layout:${name}:retiring:${this._retiredLayouts}`;
+    const pin = `layout:${showing}:retiring:${this._retiredLayouts}`;
     this._retiringPins.add(pin);
     void this.request(this._resolver.resolveFontItems([name]), 0, pin).catch(
       () => {},
     );
-    this.release([`layout:${name}`], false);
+    this.release([`layout:${showing}`], false);
     return pin;
   }
 

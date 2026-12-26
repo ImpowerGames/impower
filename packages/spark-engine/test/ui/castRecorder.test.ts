@@ -67,8 +67,9 @@ function recorderOf(sparkle = PLAIN) {
         now.envs.push(key);
         return now.env;
       },
-      openedLayoutsAfter: () => now.open,
-      layoutsClosedBy: (events) => new Set(events.flatMap(({ name, control }) => (control === "close" ? [name] : []))),
+      showingAt: (layout) => layout,
+      showingsAfter: () => now.open,
+      showingsClosedBy: (events) => new Set(events.flatMap(({ name, control }) => (control === "close" ? [name] : []))),
     },
   );
   let beats = 0;
@@ -416,5 +417,22 @@ layout side {
     t.now.open = [];
     t.beat({});
     expect(t.store.state).not.toHaveProperty("casts");
+  });
+
+  test("a layout that shows in two places keeps a cast in each, and the one that closes starts empty", () => {
+    const t = recorderOf(sparkleOf(`layout chat {
+  cast { template.actor { portrait { image } } }
+}
+`));
+    const speakers = (showing: string) => t.recorder.entries(showing).map(({ speaker }) => speaker);
+    t.now.open = ["phone", "phone/chat", "desk", "desk/chat"];
+    t.beat({ image: { portrait: [show("mia@happy")] } });
+    expect(Object.keys(t.store.state.casts!)).toEqual(["phone/chat/0", "desk/chat/0"]);
+    const close = { layout: { desk: [{ name: "desk/chat", control: "close" } as unknown as LayoutInstruction] } };
+    t.beat({ ...close, image: { portrait: [show("sam@calm")] } });
+    expect([speakers("phone/chat"), speakers("desk/chat")]).toEqual([["mia", "sam"], ["sam"]]);
+    t.now.open = ["phone", "phone/chat"];
+    t.beat({});
+    expect(Object.keys(t.store.state.casts!)).toEqual(["phone/chat/0"]);
   });
 });

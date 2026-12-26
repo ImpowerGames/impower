@@ -41,7 +41,7 @@ const ids = (h: Harness, name: string): string[] =>
   findAll(h, name).map((el) => el.id);
 
 const mounted = (h: Harness): string[] =>
-  [...ui(h)._mountedLayouts.keys()].filter(
+  [...ui(h)._mountedLayouts.values()].map(({ name }) => name).filter(
     (name: string) => !["main", "loading", "ending"].includes(name),
   );
 
