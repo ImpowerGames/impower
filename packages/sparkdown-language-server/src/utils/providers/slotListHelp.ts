@@ -61,14 +61,15 @@ export const getSlotListCompletions = (
   let before: SyntaxNode | undefined;
   let typed: SyntaxNode | undefined;
   for (let child = findChildByName(list, "LuauSparkleSlotList_content")?.firstChild; child; child = child.nextSibling) {
-    if (child.from >= offset) break;
-    if (child.name === "LuauSparkleSlotListEntry" && offset <= child.to) typed = child;
+    const isEntry = child.name === "LuauSparkleSlotListEntry";
+    if (child.from > offset || (child.from === offset && !isEntry)) break;
+    if (isEntry && offset <= child.to) typed = child;
     else if (!TRIVIA.has(child.name)) before = child;
   }
   if (before && before.name !== "LuauSparkleSlotListBar") return [];
   const listed = new Set(
     namesIn(list)
-      .filter(({ from, to }) => offset < from || to < offset)
+      .filter(({ from, to }) => offset <= from || to < offset)
       .map(({ from, to }) => read(from, to)),
   );
   const { order, reachedFrom } = layoutListsOf(program);

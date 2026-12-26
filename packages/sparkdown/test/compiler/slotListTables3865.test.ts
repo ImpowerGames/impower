@@ -62,6 +62,7 @@ const project = (start: string) => {
       recomputed: keysOf("layoutPaths"),
       pathsTo: keysOf("layoutPathsTo"),
       lists: keysOf("layoutList"),
+      listings: keysOf("layoutsListing"),
       directives: keysOf("open-paths").length,
     }),
     edit(find: string, replace: string) {
@@ -120,8 +121,8 @@ describe("the path table of a layout is computed again only when what it lists c
       ["layout popup", "layout toast", ["toast"]],
       [popup.replace("popup", "toast"), "", []],
     ] as const) {
-      const { recomputed, pathsTo, lists, directives } = story.edit(find, replace);
-      expect([recomputed, pathsTo, lists]).toEqual([[], [], own]);
+      const { recomputed, pathsTo, lists, listings, directives } = story.edit(find, replace);
+      expect([recomputed, pathsTo, lists, listings]).toEqual([[], [], own, []]);
       expect(directives).toBe(0);
     }
   });
@@ -209,5 +210,46 @@ end
     const missing = (badge: string) => reportsOf(text(badge)).filter((report) => report.includes("no `image`"));
     expect(missing("badge")).toEqual(["`panel badge` has no `image` to show a picture in."]);
     expect(missing("badge { image }")).toEqual([]);
+  });
+
+  test("a style's picture is checked again when the slot that lists its element moves or lists another layout", () => {
+    const text = (subject: string) => `layout menu {
+  panel {
+  }
+  slot { gallery }
+}
+
+layout gallery {
+  badge
+}
+
+layout other {
+  badge
+}
+
+define style.${subject} {
+  (badge) {
+    image = "ui_box"
+  }
+}
+
+scene start
+  Hello.
+end
+`;
+    const missing = ({ reports }: { reports: string[] }) => reports.filter((report) => report.includes("no `image`"));
+    const nested = project(text("panel"));
+    expect(missing(nested.compile())).toEqual([]);
+    const outside = "  panel {\n  }\n  slot { gallery }";
+    const inside = "  panel {\n    slot { gallery }\n  }";
+    expect(missing(nested.edit(outside, inside))).toEqual(["`panel badge` has no `image` to show a picture in."]);
+    expect(missing(nested.edit(inside, outside))).toEqual([]);
+
+    const listed = project(text("gallery"));
+    expect(missing(listed.compile())).toEqual(["`gallery badge` has no `image` to show a picture in."]);
+    expect(missing(listed.edit("slot { gallery }", "slot { other }"))).toEqual([]);
+    expect(missing(listed.edit("slot { other }", "slot { gallery }"))).toEqual([
+      "`gallery badge` has no `image` to show a picture in.",
+    ]);
   });
 });

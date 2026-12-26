@@ -33,8 +33,11 @@ const componentsOf = (kind: SparkleKind, names: readonly string[], read: Project
       .map((tag) => [tag, read.get(SPARKLE_TREE, ["components", tag])]),
   ) as Components;
 
-const holderKey = ({ words, parent, index, holds, inline, branch }: ImageHolderEntry, at: ReadonlyMap<ImageHolderEntry, number>) =>
-  JSON.stringify([words, parent ? at.get(parent) : null, index, holds, inline ?? null, branch]);
+const holderKey = (
+  { words, parent, index, holds, inline, branch }: ImageHolderEntry,
+  at: ReadonlyMap<ImageHolderEntry, number>,
+): string =>
+  JSON.stringify([words, parent ? (at.get(parent) ?? holderKey(parent, at)) : null, index, holds, inline ?? null, branch]);
 
 const sameHolders = (a: readonly ImageHolderEntry[], b: readonly ImageHolderEntry[]): boolean => {
   if (a.length !== b.length) return false;

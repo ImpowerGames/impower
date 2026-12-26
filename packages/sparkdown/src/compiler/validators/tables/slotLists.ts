@@ -1,4 +1,5 @@
 import {
+  layoutListings,
   layoutPathsBelow,
   layoutPathsTo,
   layoutsReached,
@@ -43,9 +44,15 @@ export const LAYOUT_PATHS: DerivedTable<string, LayoutPaths> = {
   equal: sameJson,
 };
 
+const LAYOUT_LISTINGS: DerivedTable<"layouts", ReadonlyMap<string, readonly string[]>> = {
+  name: "layoutListings",
+  compute: (kind, read) => layoutListings(read.get(SPARKLE_ORDER, kind), (layout) => read.get(LAYOUT_LIST, layout)),
+  equal: (a, b) => sameJson([...a], [...b]),
+};
+
 export const LAYOUTS_LISTING: DerivedTable<string, readonly string[]> = {
   name: "layoutsListing",
-  compute: (name, read) => read.get(SPARKLE_ORDER, "layouts").filter((layout) => read.get(LAYOUT_LIST, layout).includes(name)),
+  compute: (name, read) => read.get(LAYOUT_LISTINGS, "layouts").get(name) ?? [],
   equal: sameStrings,
 };
 

@@ -1,5 +1,6 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { describe, expect, test, vi } from "vitest";
+import { type TextEdit } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { getCodeActions } from "../../src/utils/providers/getCodeActions";
@@ -88,6 +89,19 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
       range: { start: { line: 1, character: line.indexOf("se") }, end: { line: 1, character: line.indexOf("se") + 2 } },
       newText: "settings",
     });
+  });
+
+  test.each([
+    ["the first name", "slot { @1home | audio }", "slot { settings | audio }"],
+    ["a name after a bar", "slot { audio | @1home }", "slot { audio | settings }"],
+    ["a name with no space before it", "slot { audio |@1home }", "slot { audio |settings }"],
+  ])("right before %s, a chosen name takes its place and the names already listed are left out", (_, list, expected) => {
+    const menu = `layout menu {\n  ${list}\n}`;
+    const { own, items } = offered(menu);
+    expect(own).toEqual(["settings", "controls"]);
+    const document = TextDocument.create(URI, "sparkdown", 1, story(menu.replace("@1", "")));
+    const { textEdit } = items.find(({ label }) => label === "settings")!;
+    expect(TextDocument.applyEdits(document, [textEdit as TextEdit]).split("\n")[1]).toBe(`  ${expected}`);
   });
 
   test.each([
@@ -243,6 +257,20 @@ describe("the full-path quick fix (I-3865)", { timeout: 60_000 }, () => {
   test("the directive a fix writes is not reported", () => {
     const [fix] = fixes(story(MENU, "[[open controls wait]]"));
     expect(reported(story(MENU, fix!.line!.trim()))).toEqual([]);
+  });
+
+  test("is not offered while the line holds a word that belongs to no clause", () => {
+    for (const line of ["[[open settings in menu]]", "[[open settings home using fade]]"]) {
+      expect(reported(story(MENU, line))).toHaveLength(1);
+      expect(fixes(story(MENU, line))).toEqual([]);
+    }
+  });
+
+  test("gives one fix when a `screen` and a layout of the same name both show the layout", () => {
+    const boxes = `screen box {\n  slot\n}\n\nlayout box {\n  slot { item }\n}\n\nlayout item in box {\n  text "Item"\n}`;
+    expect(fixes(story(boxes, "[[open item]]"))).toEqual([
+      { title: "Change to `[[open box to item]]`", line: "  [[open box to item]]" },
+    ]);
   });
 
   test("is not offered when the line changed since the report, for `close`, or for a layout that is in no list", () => {

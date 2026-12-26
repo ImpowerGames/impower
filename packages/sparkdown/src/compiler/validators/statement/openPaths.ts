@@ -45,7 +45,7 @@ const closeAdvice = (name: string, path: readonly string[], read: ProjectReadVie
 
 const listedTarget = (
   node: NodeView,
-  { control, path: steps = [], from, to }: SourceDirective,
+  { control, names, path: steps = [], from, to }: SourceDirective,
   target: DirectiveWord,
   read: ProjectReadView,
 ): Outcome[] => {
@@ -58,10 +58,12 @@ const listedTarget = (
   }
   const text = viewReader(node);
   const written = openDirective([...path, ...steps.map((step) => step.text)]);
+  const message = `${shows}: open it by its path, as \`${written}\``;
+  if (names.length > 0) return [report(target, LISTED_LAYOUT_CODE, message)];
   return [
-    report(target, LISTED_LAYOUT_CODE, `${shows}: open it by its path, as \`${written}\``, {
+    report(target, LISTED_LAYOUT_CODE, message, {
       listedLayout: {
-        paths: paths.map((names) => [...names]),
+        paths: paths.map((steps) => [...steps]),
         before: text(from, target.from),
         after: text(target.to, to).trimEnd(),
       },
