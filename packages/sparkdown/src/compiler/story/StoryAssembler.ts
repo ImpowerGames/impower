@@ -513,13 +513,11 @@ export class StoryAssembler {
     this._memos.dropNumberedMemos(ctx.memoCandidates, (obj) =>
       this._syntheticNames.isSynthFree(obj),
     );
-    const usePreludeGlobals =
-      this._workspace.config.useBuiltinsPrelude !== false &&
-      !this._workspace.config.seedBuiltinsIntoStory;
-    if (usePreludeGlobals) {
+    const usesPrelude = this._workspace.config.useBuiltinsPrelude !== false;
+    if (usesPrelude && !this._workspace.config.seedBuiltinsIntoStory) {
       parsedStory.DeclareBuiltinGlobals(this._prelude.globalNames());
     }
-    if (this._workspace.config.useBuiltinsPrelude !== false) parsedStory.builtinDefinitions = this._prelude.compiled().context;
+    if (usesPrelude) parsedStory.builtinDefinitions = this._prelude.compiled().context;
     profile("start", this._profilerId, "program/resolve", uri);
     this._programResolver ??= new ProgramResolver();
     const tables = this._programResolver.resolve(
@@ -549,8 +547,7 @@ export class StoryAssembler {
         ),
     );
     profile("end", this._profilerId, "program/resolve", uri);
-    ctx.contributions.readsField = (path, at) =>
-      parsedStory.ReadsFieldAlong(path) || path.slice(1, at + 1).some((field) => parsedStory.WritesFieldInAnyTable(field));
+    ctx.contributions.readsField = (path, at) => parsedStory.MayHoldField(path, at);
     const stale = this._programResolver.staleMemosLastResolve;
     if (stale.length > 0) {
       throw new StatementMemoRetry(

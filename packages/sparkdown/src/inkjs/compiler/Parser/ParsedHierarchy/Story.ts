@@ -392,8 +392,9 @@ export class Story extends FlowBase {
     return this.ReadsGlobalField(kind!, name!);
   }
 
-  public WritesFieldInAnyTable(field: string): boolean {
-    return this.WritesField(fieldKey(ANY_FIELD, field));
+  public MayHoldField(path: readonly string[], at: number): boolean {
+    const mayBeWritten = path.slice(1, at + 1).some((field) => this.WritesField(fieldKey(ANY_FIELD, field)));
+    return this.ReadsFieldAlong(path) || mayBeWritten;
   }
 
   public builtinDefinitions: BuiltinDefinitions | undefined;
