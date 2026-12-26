@@ -34,7 +34,7 @@ struct OrderedRead {
 
 struct ReadOrder : AstVisitor {
     std::map<AstName, bool> assigned;
-    std::set<AstName> stored;
+    std::set<AstName> stored, declared;
     std::map<AstName, std::size_t> functions;
     std::vector<OrderedRead> reads;
     std::vector<AstExprGlobal*> own;
@@ -83,6 +83,7 @@ struct ReadOrder : AstVisitor {
             auto global = target->as<AstExprGlobal>();
             if (global) {
                 stored.insert(global->name);
+                if (depth == 0) declared.insert(global->name);
                 readers.push_back(global->name);
             }
             if (!global || !assigned.try_emplace(global->name, false).second) continue;
@@ -194,6 +195,8 @@ GlobalReads findGlobalReads(const SourceModule& source, NotNull<InternalErrorRep
         if (settles || own.count(node) || ofFunction) reads.withEarlyFunctions.push_back(read);
     }
     reads.functions = std::move(order.functions);
+    reads.stored = std::move(order.stored);
+    reads.declared = std::move(order.declared);
     return reads;
 }
 

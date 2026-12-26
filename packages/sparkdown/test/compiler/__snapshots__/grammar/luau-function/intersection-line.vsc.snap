@@ -548,7 +548,7 @@ text.source.sparkdown [0..865]
  │           ├─ punctuation.whitespace.optional.sd [716..717]: " "
  │           ├─ punctuation.definition.template-expression.begin.sd [717..718]: "{"
  │           ├─ punctuation.definition.template-expression.end.sd [718..719]: "}"
- │           ├─ entity.name.type.luau [719..720]: "a"
+ │           ├─ variable.other.readwrite.luau [719..720]: "a"
  │           ├─ punctuation.whitespace.optional.sd [720..721]: " "
  │           ├─ keyword.operator.assignment.luau [721..722]: "="
  │           ├─ punctuation.whitespace.optional.sd [722..723]: " "
