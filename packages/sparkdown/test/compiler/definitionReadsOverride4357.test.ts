@@ -19,6 +19,9 @@ const B = "define ware.b {\n  price = ware.a.price\n}\n";
 const C = "define ware.c {\n  price = ware.b.price\n}\n";
 const FIVE = "override ware.a {\n  price = 5\n}\n";
 const FROM_B = "override ware.a {\n  price = ware.b.price\n}\n";
+const TAG = 'override ware.a {\n  declare tag = "x"\n}\n';
+
+const throughGlobals = (text: string): string => text.replaceAll("= ware.", "= _G.ware.");
 
 const RAISED = "This starting value raised an error when it ran: attempt to index nil with 'price'";
 
@@ -111,6 +114,7 @@ ${FIVE}`;
     ["the only `override`", FROM_B, [1, 1]],
     ["the second `override`", FIVE + FROM_B, [5, 5]],
     ["the first `override`", FROM_B + FIVE, [5, 1]],
+    ["the only `override`, through `_G`,", throughGlobals(FROM_B), [1, 1]],
   ])("as a `store` does when %s reads the definition back", (_case, blocks, [a, b]) => {
     expect(setUp(WARE + A + B + blocks, ["ware.a.price", "ware.b.price"])).toEqual([a, b]);
     const { store } = started(
@@ -169,7 +173,7 @@ describe.each([
   test.each([
     ["above the block that changes it", D_FROM_A + FIVE],
     ["below the block that changes it", FIVE + D_FROM_A],
-    ["above it, through `_G`", D_FROM_A.replace("ware.a", "_G.ware.a") + FIVE],
+    ["above it, through `_G`", throughGlobals(D_FROM_A) + FIVE],
     ["above it, as a `replace`", D_FROM_A.replace("override", "replace") + FIVE],
     ["between two blocks that change it", FIVE.replace("5", "3") + D_FROM_A + FIVE],
   ])("%s", (_case, blocks) => {
@@ -188,10 +192,21 @@ describe.each([
   test.each([
     ["the one that reads the unchanged field first", D_FROM_A + A_FROM_D, [1, 1]],
     ["the other first", A_FROM_D + D_FROM_A, [2, 2]],
+    ["with the second reading through `_G`", D_FROM_A + throughGlobals(A_FROM_D), [1, 1]],
+    ["with both reading through `_G`", throughGlobals(D_FROM_A + A_FROM_D), [1, 1]],
+    ["with a block below that sets another field", D_FROM_A + A_FROM_D + TAG, [1, 1]],
+    ["with a block below that sets the same field", D_FROM_A + A_FROM_D + FIVE, [5, 1]],
   ])("except in a circle, where two blocks keep the order they are written in: %s", (_case, blocks, expected) => {
     const { read } = setUp(WARE + A + D + box + blocks);
     expect(["ware.a.price", "ware.d.price"].map(read)).toEqual(expected);
   });
+});
+
+test.each(["ware.a.price", "_G.ware.a.price"])("a `store` that reads `%s` leaves the value of a definition below it alone", (read) => {
+  const text = `${WARE}${A}${D.replace("ware.d", "ware.b")}store s = { v = ${read} }\n${C}override ware.b {\n  price = s.v\n}\n`;
+  const { errors, read: valueOf, store } = started({ [MAIN_URI]: text + SCENE }, true);
+  expect(errors).toEqual([]);
+  expect([store("s").v, ...["ware.b.price", "ware.c.price"].map(valueOf)]).toEqual([1, 1, 1]);
 });
 
 test.for(["override", "replace"])("a played line shows the value a `%s` gives, in a definition and in a store", (keyword, context) => {
