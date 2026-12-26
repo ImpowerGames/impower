@@ -195,8 +195,6 @@ const FLOW_MODULE_KEYWORDS =
   GRAMMAR_DEFINITION.variables.FLOW_MODULE_KEYWORDS || [];
 
 const CHOICE_CODE_RULES: SparkdownNodeName[] = [
-  "ChoiceCondition",
-  "ChoiceConditional",
   "LuauInterpolatedStringExpression",
   "LuauFunctionCallShorthand",
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",

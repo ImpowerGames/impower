@@ -17,8 +17,6 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ContentList";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
-import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
-import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
@@ -53,9 +51,6 @@ import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../display/tagContent";
 import { recordAlternatorSource } from "../memo/statementShape";
 import { wrapInWeave } from "../weave/blockWrappers";
-
-const UNREADABLE_CHOICE_CONDITION_MESSAGE =
-  "This condition cannot be read here, so the choice is never offered. Close any bracket left open, or compute the condition into a variable on an earlier line and test that, as in `* if ready Text`.";
 
 function isInsideChoose(node: SyntaxNode): boolean {
   let cur: SyntaxNode | null = node.parent;
@@ -113,24 +108,16 @@ function collectChoiceDiagnostics(
   opts: {
     hasWeaveStyleInlineBrackets: boolean;
     divertNode: SyntaxNode | undefined;
-    unreadableOpen: SyntaxNode | undefined;
     ctx: LowerContext;
   },
 ): InkDiagnostic[] {
-  const { hasWeaveStyleInlineBrackets, divertNode, unreadableOpen, ctx } = opts;
+  const { hasWeaveStyleInlineBrackets, divertNode, ctx } = opts;
   const diagnostics: InkDiagnostic[] = [];
   if (!isInsideChoose(node)) {
     diagnostics.push({
       message: CHOICE_OUTSIDE_CHOOSE_MESSAGE,
       severity: ErrorType.Error,
       source: statementSource(node, ctx),
-    });
-  }
-  if (unreadableOpen) {
-    diagnostics.push({
-      message: UNREADABLE_CHOICE_CONDITION_MESSAGE,
-      severity: ErrorType.Error,
-      source: statementSource(unreadableOpen, ctx),
     });
   }
   const onlyHasAutoNewline =
@@ -141,7 +128,7 @@ function collectChoiceDiagnostics(
     startContent.content.length === 0 && choiceOnlyContent.content.length === 0;
   const allContentEmpty =
     headerEmpty && (innerContent.content.length === 0 || onlyHasAutoNewline);
-  if (allContentEmpty && !divertNode && !unreadableOpen) {
+  if (allContentEmpty && !divertNode) {
     diagnostics.push({
       message:
         "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->",
@@ -149,7 +136,7 @@ function collectChoiceDiagnostics(
       source: statementSource(node, ctx),
     });
   }
-  if (headerEmpty && hasWeaveStyleInlineBrackets && !unreadableOpen) {
+  if (headerEmpty && hasWeaveStyleInlineBrackets) {
     diagnostics.push({
       message:
         "Blank choice - if you intended a default fallback choice, use the `* ->` syntax",
@@ -272,11 +259,6 @@ export function lowerChoice(
   choice.indentationDepth = depth;
   if (identifier) choice.identifier = identifier;
 
-  const unreadableOpen = getDescendent("ChoiceUnreadableConditionOpen", nodeRef.node);
-  const condition = unreadableOpen
-    ? new NumberExpression(false, "bool")
-    : collectChoiceCondition(nodeRef.node, ctx);
-  if (condition) choice.condition = condition;
   if (startContent.content.length === 0 && choiceOnlyContent.content.length === 0) {
     choice.isInvisibleDefault = true;
   }
@@ -286,7 +268,7 @@ export function lowerChoice(
     startContent,
     choiceOnlyContent,
     innerContent,
-    { hasWeaveStyleInlineBrackets, divertNode, unreadableOpen, ctx },
+    { hasWeaveStyleInlineBrackets, divertNode, ctx },
   );
   const block = wrapInWeave([choice]);
   if (diagnostics.length > 0) block.diagnostics = diagnostics;
@@ -404,16 +386,6 @@ function withoutLeadingSpace(words: ParsedObject[]): ParsedObject[] {
   const rest = first.text.slice(i);
   return rest ? [new Text(rest), ...words.slice(1)] : words.slice(1);
 }
-
-function collectChoiceCondition(
-  choiceNode: SyntaxNode,
-  ctx: LowerContext,
-): Expression | null {
-  const condCapture = getDescendent("ChoiceCondition", choiceNode);
-  if (!condCapture) return null;
-  return lowerExpressionFromContainer(condCapture, ctx, "expression");
-}
-
 
 function isChoiceTextOpaque(node: SyntaxNode): boolean {
   return choiceTextMarkerKind(node) !== null || isInlineGluedAlternator(node);

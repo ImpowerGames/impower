@@ -7,7 +7,6 @@ import {
   type ProgramChunk,
 } from "./ProgramChunk";
 import {
-  CHOICE_DECISION,
   CHOICE_ONCE,
   DONE_HOLD,
   JUMP_DECISION,
@@ -126,9 +125,6 @@ export const optionGatesOf = (root: ProgramRoot, option: number): OptionGates =>
     if (menusIn(chunk, without).some((menu) => menus!.has(menu))) {
       verdicts.set(addressOf(id, offset), holds);
     }
-  }
-  if (flags & CHOICE_DECISION) {
-    verdicts.set(option, true);
   }
   return { once: (flags & CHOICE_ONCE) !== 0, verdicts };
 };

@@ -286,19 +286,6 @@ describe("a brace's if expression may leave out its else", () => {
   });
 });
 
-describe("a choice's if condition reports its reading's errors", () => {
-  for (const condition of ["(1 2)", "(x y)", "(x[1 2])", "(1 `a {} b`)"]) {
-    test(`* if ${condition} Go`, () => {
-      const text = `scene start\n  choose\n    * if ${condition} Go\n      Hi.\n  end\nend\n`;
-      const errors = sparkdownErrors(text);
-      const luau = official(`\n\n    * if ${condition} then end\n`.replace("* ", "  "));
-      expect(errors).toHaveLength(1);
-      expect(luau[0]).toBe(errors[0]);
-      expectIncrementalEqualsCold(text);
-    });
-  }
-});
-
 describe("a story if whose condition's backtick string Luau gives up on", () => {
   for (const string of ["`a {1 2} b`", "`a\\x {y} b`"]) {
     test(`if ${string} == "x" then`, () => {

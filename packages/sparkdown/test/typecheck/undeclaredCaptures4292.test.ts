@@ -104,8 +104,8 @@ describe("a name nothing declares, in a function the type checker does not read"
     await both(scene("& local x = (", "  queue", `  | ${f}`, "    f", "  end", ")", "{x}"), [missing("3:34"), missing("3:43")]);
     await both(scene("match tostring(function() return nowhere() end)", "| 1 =>", `  & ${f}`, "end"), [missing("1:35"), missing("3:34"), missing("3:43")]);
     await both(
-      scene("choose", "  * if tostring(function() return nowhere() end) then Buy {tostring(function() return nowhere end)}", "    A.", "end"),
-      [missing("2:36"), missing("2:88")],
+      scene("choose", "  * Buy {tostring(function() return nowhere end)}", "    A.", "end"),
+      [missing("2:38")],
     );
   });
 

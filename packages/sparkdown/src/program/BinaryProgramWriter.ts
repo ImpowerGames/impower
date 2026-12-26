@@ -42,8 +42,6 @@ import {
   AUX_MAX,
   CALL_METHOD,
   CALL_RECEIVER_LAST,
-  CHOICE_CONDITION,
-  CHOICE_DECISION,
   CHOICE_INVISIBLE_DEFAULT,
   CHOICE_ONCE,
   CHOICE_ONLY,
@@ -932,10 +930,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
         this.emitObjects(choice.choiceOnlyContent.content);
         this.emit(Op.EndString, 0, 0, STRING_RUNS);
         flags |= CHOICE_ONLY;
-      }
-      if (choice.condition) {
-        this.emitDecisionTest(choice.condition);
-        flags |= CHOICE_CONDITION | CHOICE_DECISION;
       }
       if (choice.onceOnly) {
         flags |= CHOICE_ONCE;

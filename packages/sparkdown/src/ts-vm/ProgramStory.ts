@@ -79,8 +79,6 @@ import {
   CALL_DISCARD,
   CALL_TUNNEL,
   JUMP_ARGUMENTS,
-  CHOICE_CONDITION,
-  CHOICE_DECISION,
   CHOICE_INVISIBLE_DEFAULT,
   CHOICE_ONCE,
   CHOICE_ONLY,
@@ -2052,10 +2050,7 @@ export class ProgramStory {
       if (!this.simulator?.willForceCondition(address)) {
         this.pausedBeforeCondition = address;
         const w0 = chunk[HEADER_WORDS + position.offset]!;
-        const condition =
-          opOf(w0) === Op.Choice && !(flagsOf(w0) & CHOICE_CONDITION)
-            ? null
-            : state.PeekEvaluationStack();
+        const condition = state.PeekEvaluationStack();
         this.pausedConditionValue = ProgramStory.decidesLuau(w0)
           ? isLuauTruthy(oneValue(condition))
           : condition instanceof Value && !(condition instanceof SymbolValue)
@@ -2162,10 +2157,7 @@ export class ProgramStory {
     if (ProgramStory.decidesLuau(w0)) {
       return !this.root.inFunction(position.sequence);
     }
-    return (
-      (op === Op.JumpIfFalse && (flagsOf(w0) & JUMP_DECISION) !== 0) ||
-      (op === Op.Choice && (flagsOf(w0) & CHOICE_DECISION) !== 0)
-    );
+    return op === Op.JumpIfFalse && (flagsOf(w0) & JUMP_DECISION) !== 0;
   }
 
   protected static decidesLuau(w0: number): boolean {
@@ -2224,26 +2216,6 @@ export class ProgramStory {
   ): void {
     const state = this._state;
     const at = position.offset - 2;
-    let show = true;
-    if (flags & CHOICE_CONDITION) {
-      if (flags & CHOICE_DECISION && this.simulator) {
-        const forced = this.simulator.forceCondition(
-          ProgramStory.addressOf(chunk, at),
-        );
-        if (forced != null) {
-          state.PopEvaluationStack();
-          state.PushEvaluationStack(new IntValue(forced ? 1 : 0));
-        }
-      }
-      const value = state.PopEvaluationStack();
-      const truthy = this.isTruthy(value);
-      if (this.onEvaluateCondition) {
-        this.onEvaluateCondition(truthy);
-      }
-      if (!truthy) {
-        show = false;
-      }
-    }
     const tags: string[] = [];
     const choiceOnly = flags & CHOICE_ONLY ? this.popChoiceText(tags) : [];
     const start = flags & CHOICE_START ? this.popChoiceText(tags) : [];
@@ -2254,11 +2226,8 @@ export class ProgramStory {
         this.Error("A choice's entry does not count it.");
       }
       if (state.VisitCount(this.countId(chunk[HEADER_WORDS + entry + 1]!)) > 0) {
-        show = false;
+        return;
       }
-    }
-    if (!show) {
-      return;
     }
     const choice = new ProgramChoice(
       { sequence: position.sequence, entry: position.entry, offset: entry },

@@ -1487,7 +1487,8 @@ const KINDS = {
   repeat: { head: "repeat", body: ["  In the repeat.", "until r <= 0"] },
   choose: {
     head: "choose",
-    body: ["  * if c > 0 [Left]", "    You go left.", "  + [Right]", "    You go right.", "end"],
+    body: ["  if c > 0 then", "    * [Left]", "      You go left.", "  end", "  + [Right]", "    You go right.", "end"],
+    options: ["* [Left]"],
   },
 } as const;
 
@@ -1504,7 +1505,8 @@ describe("an edit that changes what a loop or a `choose` block written in a body
       const s = warmed(kindScript(kind));
       const before = new Set(rootChunks(s.root));
       s.edit("    Line one.\n", `    Line one.\n    local ${readers[kind]} = 5\n`);
-      expect(loweredOutside(s)).toEqual([KINDS[kind].head]);
+      const { head, options = [] }: { head: string; options?: readonly string[] } = KINDS[kind];
+      expect(loweredOutside(s)).toEqual([...options, head]);
       expect(rootChunks(s.root).filter((chunk) => !before.has(chunk)).length).toBeLessThanOrEqual(2);
       sameAsCold(s);
       expect(storyFacts(s.compiler)).toEqual(coldFacts(s.text));

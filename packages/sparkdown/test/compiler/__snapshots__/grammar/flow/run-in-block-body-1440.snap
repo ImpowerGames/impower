@@ -205,10 +205,7 @@ sparkdown [0..218]
  │   │   │   │   ├─ Choice_begin_c2 [145..147]
  │   │   │   │   │   └─ ChoiceMark [145..147]: "+ "
  │   │   │   │   ├─ Choice_begin_c3 147
- │   │   │   │   ├─ Choice_begin_c4 147
- │   │   │   │   ├─ Choice_begin_c5 147
- │   │   │   │   ├─ Choice_begin_c6 147
- │   │   │   │   └─ Choice_begin_c7 147
+ │   │   │   │   └─ Choice_begin_c4 147
  │   │   │   ├─ Choice_content [147..151]
  │   │   │   │   └─ ChoiceStartText [147..151]
  │   │   │   │       ├─ ChoiceStartText_begin 147

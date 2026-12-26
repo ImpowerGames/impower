@@ -32,10 +32,7 @@ sparkdown [0..88]
  │   │   │   │   ├─ Choice_begin_c2 [24..26]
  │   │   │   │   │   └─ ChoiceMark [24..26]: "* "
  │   │   │   │   ├─ Choice_begin_c3 26
- │   │   │   │   ├─ Choice_begin_c4 26
- │   │   │   │   ├─ Choice_begin_c5 26
- │   │   │   │   ├─ Choice_begin_c6 26
- │   │   │   │   └─ Choice_begin_c7 26
+ │   │   │   │   └─ Choice_begin_c4 26
  │   │   │   ├─ Choice_content [26..28]
  │   │   │   │   └─ ChoiceStartText [26..28]
  │   │   │   │       ├─ ChoiceStartText_begin 26
@@ -53,10 +50,7 @@ sparkdown [0..88]
  │   │   │   │   ├─ Choice_begin_c2 [33..35]
  │   │   │   │   │   └─ ChoiceMark [33..35]: "* "
  │   │   │   │   ├─ Choice_begin_c3 35
- │   │   │   │   ├─ Choice_begin_c4 35
- │   │   │   │   ├─ Choice_begin_c5 35
- │   │   │   │   ├─ Choice_begin_c6 35
- │   │   │   │   └─ Choice_begin_c7 35
+ │   │   │   │   └─ Choice_begin_c4 35
  │   │   │   ├─ Choice_content [35..38]
  │   │   │   │   └─ ChoiceStartText [35..38]
  │   │   │   │       ├─ ChoiceStartText_begin 35

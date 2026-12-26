@@ -153,8 +153,10 @@ describe("choose blocks on the program engine", () => {
       "scene start",
       "  The door is shut.",
       "  choose",
-      "    + if true [Open the door]",
-      "      The door swings open.",
+      "    if true then",
+      "      + [Open the door]",
+      "        The door swings open.",
+      "    end",
       "    * Knock",
       "      Nobody answers.",
       "  then (hallway)",
@@ -231,9 +233,13 @@ describe("choose blocks on the program engine", () => {
       "      * Pay",
       "        Paid.",
       "    end",
-      "    * if (coins > 5) Bribe",
-      "    * if (coins > 0) [Beg] for more",
-      "      Begged.",
+      "    if coins > 5 then",
+      "      * Bribe",
+      "    end",
+      "    if coins > 0 then",
+      "      * [Beg] for more",
+      "        Begged.",
+      "    end",
       "  end",
       "  After.",
       "end",
@@ -402,7 +408,7 @@ describe("choose blocks on the program engine", () => {
     expect(texts(after!.run)).toEqual(["Pick", "Inside true.", "After false."]);
   });
 
-  it("reads the global in a later choice's condition, not the local of the branch that gated an earlier choice", (context) => {
+  it("reads the global in a condition around a later choice, not the local of the branch that gated an earlier choice", (context) => {
     const { run: actual } = programRun(context,
       [
         "store open = false",
@@ -412,7 +418,9 @@ describe("choose blocks on the program engine", () => {
         "      local open = true",
         "      * First",
         "    end",
-        "    * if open Global",
+        "    if open then",
+        "      * Global",
+        "    end",
         "  end",
         "end",
         "",
@@ -773,7 +781,7 @@ describe("the choose chunk", () => {
     "scene start",
     "  The door is shut.",
     "  choose",
-    "    + if true [Open the door]",
+    "    + [Open the door]",
     "      The door swings open.",
     "      You go in.",
     "    * Knock",
@@ -813,22 +821,24 @@ describe("the choose chunk", () => {
       reader.rangeAt(at.sequence, at.entry, offset)!.startLine;
     const lines = text.split("\n");
     expect(choices.map((c) => lineOf(c.offset))).toEqual([
-      lines.indexOf("    + if true [Open the door]"),
+      lines.indexOf("    + [Open the door]"),
       lines.indexOf("    * Knock"),
     ]);
     expect(choices.map((c) => lineOf(c.offset + 2 + instructionsOf(chunk!).find((i) => i.offset === c.offset)!.arg))).toEqual([
-      lines.indexOf("    + if true [Open the door]"),
+      lines.indexOf("    + [Open the door]"),
       lines.indexOf("    * Knock"),
     ]);
   });
 
-  it("names each choice by the address of its Choice, pauses before a conditional one and takes the verdict and the choice a route forces", () => {
+  it("names each choice by the address of its Choice, pauses before the condition around one and takes the verdict and the choice a route forces", () => {
     const script = [
       "store open = true",
       "scene start",
       "  choose",
-      "    * if open Enter",
-      "      Entered.",
+      "    if open then",
+      "      * Enter",
+      "        Entered.",
+      "    end",
       "    * Wait",
       "      Waited.",
       "  end",
@@ -841,12 +851,16 @@ describe("the choose chunk", () => {
     const [enter, wait] = choicesOf(chunk!).map((c) =>
       ProgramStory.addressOf(chunk!, c.offset),
     );
+    const gate = ProgramStory.addressOf(
+      chunk!,
+      instructionsOf(chunk!).find((i) => i.op === Op.JumpIfFalse)!.offset,
+    );
     const paused = new ProgramStory(root);
     paused.pauseBeforeEvaluatingConditions = true;
     while (paused.canContinue && paused.pausedBeforeCondition === null) {
       paused.Continue();
     }
-    expect(paused.pausedBeforeCondition).toBe(enter);
+    expect(paused.pausedBeforeCondition).toBe(gate);
     paused.pauseBeforeEvaluatingConditions = false;
     while (paused.canContinue) paused.Continue();
     expect(paused.currentChoices.map((c) => c.sourcePath)).toEqual([
@@ -857,7 +871,7 @@ describe("the choose chunk", () => {
     const forced = new ProgramStory(root);
     const sites: number[] = [];
     forced.simulator = {
-      forceCondition: (site) => (site === enter ? false : null),
+      forceCondition: (site) => (site === gate ? false : null),
       forceChoice: (site) => {
         sites.push(site);
         return String(wait);
@@ -883,7 +897,9 @@ describe("the choose chunk", () => {
         "    if gold > 1 then",
         "      * Pay [up] now # paid",
         "    end",
-        "    * if gold > 2 Spend {gold}",
+        "    if gold > 2 then",
+        "      * Spend {gold}",
+        "    end",
         "    + Leave",
         "    * ->",
         "  then (after)",
@@ -1126,8 +1142,10 @@ describe("a menu restored from the beat before it", () => {
       "  label top",
       "  Before the menu {top}.",
       "  choose",
-      "    * if (gold > 1) Pay # paid [now]",
-      "      Paid.",
+      "    if gold > 1 then",
+      "      * Pay # paid [now]",
+      "        Paid.",
+      "    end",
       "    + [Wait # idle]",
       "      Waited.",
       "    * ->",
