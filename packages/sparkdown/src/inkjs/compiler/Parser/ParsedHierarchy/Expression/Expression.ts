@@ -1,9 +1,24 @@
 import { ParsedObject } from "../Object";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
+import type { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
 
 export abstract class Expression extends ParsedObject {
   public outputWhenComplete: boolean = false;
+
+  public valueRange?: DebugMetadata;
+
+  get canFail(): boolean {
+    return true;
+  }
+
+  get yieldsOneValue(): boolean {
+    return false;
+  }
+
+  get fillsRemainingPlaces(): boolean {
+    return false;
+  }
 
   protected override Prepare(): boolean {
     this.PrepareIntoContainer();
@@ -40,6 +55,10 @@ export abstract class Expression extends ParsedObject {
    *  program does not cover yet names itself. */
   public EmitExpression(emitter: ProgramEmitter): void {
     emitter.unsupported(this.typeName);
+  }
+
+  public isOmittedFrom(_emitter: ProgramEmitter): boolean {
+    return false;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

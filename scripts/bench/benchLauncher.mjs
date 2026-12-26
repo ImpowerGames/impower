@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
+
+export const ANALYSIS_WORKER = pathToFileURL(path.join(ROOT, "packages", "sparkdown", "src", "analysis-backend", "node-worker.mjs")).href;
 
 export function workspaceAliases(root = ROOT) {
   const aliases = {};
@@ -19,6 +21,21 @@ export function workspaceAliases(root = ROOT) {
   add(path.join(root, "definitions"));
   return aliases;
 }
+
+export const TYPE_CHECK_FIGURES = [
+  "the type check, which runs after compile() (each figure in ms):",
+  "  compile()                 stops when compile() returns; the type check is not in it, and its validateTypes phase only prepares the request",
+  "  wait                      from the end of compile() to the check's first work, less the transport encode where that is a row of its own",
+  "  checker start             opening the program's checker: its worker, the WASM module and its built-in types on the first check, nearly nothing later",
+  "  conversion                on the compiler's thread: reading the documents' units and the definition shapes, and encoding each unit that is sent",
+  "  transfer                  the messages to the checker's worker and back, without the worker's own time",
+  "  native check              inside the WASM checker",
+  "  worker encoding           on the worker: writing the input into the checker's memory and its answer as JSON",
+  "  everything else           the rest, so that the rows add up: placing units, decoding them in the checker, placing the warnings, yields",
+  "  end of compile() to the type warnings   the sum of the rows above but compile()",
+  "  the whole way to the type warnings      the same and the compile: how long until a type warning is ready",
+  "The warnings are then ready in the compiler; sending them on to the editor is what the drivers' `diagnostics` time.",
+];
 
 export function value(args, i, name) {
   const v = args[i + 1];

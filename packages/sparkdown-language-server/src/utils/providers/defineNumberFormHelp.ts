@@ -78,6 +78,7 @@ export const addDefineNumberCompletions = (
   name: string,
   path: string[],
   value: ConfigDefineValueAt,
+  readsGlobalNumbers: boolean,
 ) => {
   if (kind === "style" || (kind === "morph" && MORPH_LITERAL_KEYS.has(path[path.length - 1] ?? ""))) return;
   if (!readsNumber(program, config, kind, name, path)) return;
@@ -109,6 +110,7 @@ export const addDefineNumberCompletions = (
   }
   const spacing = valueSpacing(value, from, (start, end) => document.read(start, end));
   for (const [constant, number] of NUMBER_NAMES) {
+    if (!readsGlobalNumbers && !constant.startsWith(MATH)) continue;
     completions.set(constant, {
       label: constant,
       filterText: constant,

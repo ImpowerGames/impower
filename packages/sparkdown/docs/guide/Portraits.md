@@ -239,12 +239,12 @@ The editor's autocomplete, after you type `:`, lists only the options this portr
 
 ## How long a portrait stays
 
-A picture written with no layer, such as `[[mia:happy]]`, goes to the `portrait` element of the built-in `main` view. That element is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so the portrait lasts as long as the line it came with: the next line that shows no portrait empties the slot, and a line that shows another portrait replaces it. The `backdrop` element has no `#clear`, so a backdrop stays until another one replaces it or the script hides it.
+A picture written with no layer, such as `[[mia:happy]]`, goes to the `portrait` element of the built-in `main` layout. That element is marked [`#clear`](./Structure.md#clear-content-that-lasts-one-line), so the portrait lasts as long as the line it came with: the next line that shows no portrait empties the slot, and a line that shows another portrait replaces it. The `backdrop` element has no `#clear`, so a backdrop stays until another one replaces it or the script hides it.
 
-In a `view main` of your own, write `#clear` on each picture slot that should empty after its line, and leave it off a slot whose picture should stay:
+In a `main` layout of your own, write `#clear` on each picture slot that should empty after its line, and leave it off a slot whose picture should stay:
 
 ```sparkdown
-view main {
+replace layout main {
   stage {
     backdrop { image }
     portrait #clear { image }
@@ -419,9 +419,9 @@ The rules:
 
 Folders beside a picture are not read this way: `ava face.happy/` next to `ava.png` stays an ordinary folder.
 
-An explicit `layeredimage` definition with the same name overrides the folder convention.
+An explicit `layeredimage` or `image` definition with the same name overrides the folder convention: the name shows what the definition says, and sharing it with the folder gives no name-collision warning.
 
-Portrait names are shared by the whole project: two folders named `mia` anywhere in one project, or a folder named `mia` beside `mia.png`, produce a name-collision warning. A sub-project (a subfolder with its own `main.sd`) has names of its own, in a folder layout such as VS Code's; the web editor's layout migration currently moves a sub-project's assets out of its folder ([Scripts and projects](./Structure.md#28-scripts-and-projects)). Rename one to make each image addressable. A file such as `01_intro.png` is not a layer, so `[[01_intro]]` names it. Repeated filenames such as `90 body.png` in different portrait folders are private layers; refer to their portrait instead.
+Portrait names are shared by the whole project: two folders named `mia` anywhere in one project, or a folder named `mia` beside `mia.png`, produce a name-collision warning on each line that names `mia`. A name no script uses is reported once, on one of its files. A sub-project (a subfolder with its own `main.sd`) has names of its own, in a folder layout such as VS Code's; the web editor's layout migration currently moves a sub-project's assets out of its folder ([Scripts and projects](./Structure.md#28-scripts-and-projects)). Rename one to make each image addressable. A file such as `01_intro.png` is not a layer, so `[[01_intro]]` names it. Repeated filenames such as `90 body.png` in different portrait folders are private layers; refer to their portrait instead.
 
 Export naming differs between programs and export commands. The numbered names above are the input convention. Some export commands replace each space with a hyphen, which turns `20 hair-top hat.off.png` into `20 hair-top-hat.off.png`: a valid name that means something else, a switch called `hair-top-hat`, so nothing warns about it. Check the exported files and the exported SVG layer names, and rename them to this pattern when necessary. Measured export compatibility for Photoshop, Krita, and Clip Studio Paint is tracked in [the export compatibility follow-up](https://github.com/ImpowerGames/impower/issues/486).
 
@@ -490,7 +490,7 @@ A picture with layer files is still named `image.ava` in a define, so a named lo
 
 A picture made of layer files, from a portrait folder, from layer files beside a picture, or from a `layeredimage`, is drawn by stacking its files on a canvas inside the element that shows it. So is a picture that is an SVG file, and a layered picture with an SVG layer file: its rest pose is drawn on a canvas inside its element, on a backdrop, a portrait or an element you lay out yourself. A single image file (PNG, WebP, JPEG, GIF) keeps its usual drawing. A picture used as a `mask` takes its outline from that drawing ([How a mask is drawn](#how-a-mask-is-drawn)).
 
-Export every layer at the size of the whole document, so the files line up. The empty part of a layer costs nothing: as the player loads a layer file it cuts it to the box of its painted pixels, plus a 2-pixel margin, and draws it back at its place. Only a pixel that is fully transparent counts as empty. A layer counts against the [loading budgets](./Loading.md#91-what-happens-on-its-own) at its cut size, so a prop that covers a tenth of the backdrop costs about a tenth of a whole file. The picture looks the same either way. `trim_layers = false` in `define config.assets` turns the cutting off.
+Export every layer at the size of the whole document, so the files line up. The empty part of a layer costs nothing: as the player loads a layer file it cuts it to the box of its painted pixels, plus a 2-pixel margin, and draws it back at its place. Only a pixel that is fully transparent counts as empty. A layer counts against the [loading budgets](./Loading.md#91-what-happens-on-its-own) at its cut size, so a prop that covers a tenth of the backdrop costs about a tenth of a whole file. The picture looks the same either way. `trim_layers = false` in `override config.assets` turns the cutting off.
 
 These pictures keep the usual CSS drawing, and their files count at their whole size once they are shown:
 
@@ -503,7 +503,7 @@ These pictures keep the usual CSS drawing, and their files count at their whole 
 
 A line waits, silently, until every picture it shows is drawn at the size it shows it. That size comes from the element's box, the screen's pixel density, the framing the line shows the picture at (both ends of a move), the scale the element's styles apply, and the scale keyframes of the line's animations on the picture or on the elements around it. A picture is never drawn larger than an image file's own pixels allow, unless it has an SVG layer, and never larger than 4096 by 4096 pixels. The wait counts under `beat_timeout`, while the game plays and in the stopped preview ([Loading](./Loading.md#91-what-happens-on-its-own)).
 
-A drawn portrait a morph plays on is drawn the same way, in every pose the line can show. Each pose of a morph that switches between states (each mouth shape of a talking morph, each state of a blink) is drawn before the line shows, and the portrait changes pose by showing a drawing already made. A morph that changes smoothly between its states, or moves or fades a labelled layer, is drawn ahead as frames: its `frame_rate` frames a second ([Timing](./PortraitMorphs.md#timing)), 60 unless the morph sets another, or one frame for each step of a `steps(...)` easing. A blink and a talking mouth playing together are drawn in every combination they can show. These drawings count against `predict_cache_size`: when a smooth morph's frames do not fit what prediction leaves, it is drawn with fewer frames, and with no room at all it holds the rest pose, without a warning. Each pose takes four bytes for each pixel of the portrait's drawn size. A portrait is drawn in at most 256 poses, so long smooth morphs playing together are drawn with fewer frames each; a morph whose `easing` goes above 1 or below 0 is drawn at the shapes its curve reaches, and gives up all its frames, holding the rest pose, before a smooth morph beside it whose easing stays within 0 and 1 loses any. When the switching morphs on one portrait alone would need more, the last of them listed hold the rest pose.
+A drawn portrait a morph plays on is drawn the same way, in every pose the line can show. Each pose of a morph that switches between states (each mouth shape of a talking morph, each state of a blink) is drawn before the line shows, and the portrait changes pose by showing a drawing already made. A morph that changes smoothly between its states, or moves or fades a labelled layer, is drawn ahead as frames: its `frame_rate` frames a second ([Timing](./PortraitMorphs.md#timing)), 60 unless the morph sets another, or one frame for each step of a `steps(...)` easing. A blink and a talking mouth playing together are drawn in every combination they can show. These drawings count against `predict_cache_size`: when a smooth morph's frames do not fit what the portraits on screen leave of it, it is drawn with fewer frames, and with no room at all it holds the rest pose, without a warning. Each pose takes four bytes for each pixel of the portrait's drawn size. A portrait is drawn in at most 256 poses, so long smooth morphs playing together are drawn with fewer frames each; a morph whose `easing` goes above 1 or below 0 is drawn at the shapes its curve reaches, and gives up all its frames, holding the rest pose, before a smooth morph beside it whose easing stays within 0 and 1 loses any. When the switching morphs on one portrait alone would need more, the last of them listed hold the rest pose.
 
 A picture is not drawn again because a framing starts moving. When the preview or the window changes size, the picture is stretched until the resize ends, and then drawn again at its new size. A line that zooms a picture already shown further, or changes the size of its element, waits until the picture is drawn at its new size, and the picture keeps its current drawing until then. A few changes are not seen before the line shows: a picture that grows because an element before it is removed and a style depends on its position among its siblings, because text written on the line pushes it, or because the line both zooms it and resizes its element, keeps its drawing, is stretched as the line shows, and is drawn again once the change settles.
 
@@ -529,7 +529,7 @@ A picture drawn on a canvas follows these rules:
 A `mask` element shows the outline of the picture written to its element, as a shadow behind a portrait does. The outline is cut from the `mask` element's child, so the fill goes on `> *`, while the opacity and offset go on the `mask` element itself. A fill set on the `mask` element itself shows as a full rectangle:
 
 ```
-view main {
+replace layout main {
   portrait #clear {
     mask.shadow
     image

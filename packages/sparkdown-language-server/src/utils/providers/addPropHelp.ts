@@ -1,7 +1,7 @@
-import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { continuedElement, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
-import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { notOnCastTemplate, onlyOnStreamTemplate } from "@impower/sparkdown/src/compiler/syntax";
+import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements } from "@impower/sparkdown/src/compiler/syntax";
 import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -29,17 +29,42 @@ export const ADD_VALUE_DOCUMENTATION = "The entry is added when its line ends.";
 
 export type AddPropPlace = "stream" | "stream-template" | "cast-template" | "elsewhere";
 
+const headedElement = (node: { name: string }): SyntaxNode | null =>
+  node.name === "LuauSparkleElementContinuation"
+    ? continuedElement(node as SyntaxNode)
+    : (node as SyntaxNode);
+
+const elementNodes = <T extends { name: string }>(stack: readonly T[]): T[] =>
+  stack.filter((node) => node.name === "LuauSparkleElement" || node.name === "LuauSparkleElementContinuation");
+
+export const innermostElement = (stack: readonly { name: string }[]): SyntaxNode | null => {
+  const [own] = elementNodes(stack);
+  return own ? headedElement(own) : null;
+};
+
+export const enclosingElementNames = (
+  stack: readonly { name: string }[],
+  read: (from: number, to: number) => string,
+): string[] =>
+  elementNodes(stack).map((node) => {
+    const element = headedElement(node);
+    const name = element ? sparkleElementParts(element).name : undefined;
+    return name ? read(name.from, name.to).trim() : "";
+  });
+
+const outerIsStream = (name: string | undefined, program: SparkProgram | undefined): boolean => {
+  const components = program?.sparkle?.components ?? {};
+  const component = name !== undefined && Object.hasOwn(components, name) ? components[name] : undefined;
+  return component !== undefined && outerElements(component, components).reached.some(isStream);
+};
+
 export const addPropPlace = (
   stack: readonly { name: string }[],
   read: (from: number, to: number) => string,
+  program?: SparkProgram,
 ): AddPropPlace => {
-  const [own, owner] = stack
-    .filter((node) => node.name === "LuauSparkleElement")
-    .map((node) => {
-      const name = sparkleElementParts(node as SyntaxNode).name;
-      return name ? read(name.from, name.to).trim() : "";
-    });
-  if (own === "stream") {
+  const [own, owner] = enclosingElementNames(stack, read);
+  if (own === "stream" || outerIsStream(own, program)) {
     return "stream";
   }
   if (own !== TEMPLATE_TAG) {
@@ -50,7 +75,13 @@ export const addPropPlace = (
 
 const VALUE_AFTER_PROP = /#([A-Za-z_]+)\s*=\s*"?([A-Za-z]*)$/;
 
-export const STREAM_BODIES = new Set(["LuauView", "LuauScreen", "LuauComponent"]);
+export const STREAM_BODIES = new Set(["LuauLayout", "LuauScreen", "LuauComponent"]);
+
+export const PROP_ATTRIBUTES: ReadonlySet<string> = new Set([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
+  "LuauSparklePropParenAttribute",
+]);
 
 export const outsideString = (text: string) => (text.match(/"/g)?.length ?? 0) % 2 === 0;
 
@@ -103,7 +134,7 @@ export const streamTemplatePropHover = (
   documentation: string,
 ): Hover | null => {
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const attribute = stack.find((node) => node.name === "LuauSparklePropAttribute");
+  const attribute = stack.find((node) => PROP_ATTRIBUTES.has(node.name));
   const name = attribute ? getDescendent("StyleAttributeName", attribute) : undefined;
   if (
     !name ||

@@ -44,13 +44,80 @@ define style.panel { -- applies to any element with the `panel` class
   padding = "16px"
 }
 
-define style.button { -- the tag is a class too, so this styles EVERY button
+override style.button { -- the tag is a class too, so this styles EVERY button
   cursor = "pointer"
 }
 
-view main {
+replace layout main {
   column.panel { -- gets the `panel` style
     button "OK" -- gets the `button` style
+  }
+}
+```
+
+### What you set wins
+
+The built-in elements, layouts and screens have styles of their own. What you set in a style of the same name wins over the built-in one in every state: at rest, hovered, pressed, focused and checked, at every screen size, in both colour schemes, and as a variant such as `button.secondary` or a child of `group`.
+
+```sparkdown
+override style.button {
+  background_color = "black" -- black at rest, hovered, pressed and focused
+}
+
+override style.speakerinfo {
+  font_size = "60px" -- 60px on a phone too, where the built-in size is smaller
+}
+```
+
+What you leave out keeps its built-in value. To give a state a look of its own, write that state: `(@hovered) { background_color = "navy" }`.
+
+A layout's or a screen's own box covers the whole stage, or fills its slot when it is in a screen. Its place can be changed the same way, with a style of the layout's name:
+
+```sparkdown
+define style.inventory {
+  position = "absolute"
+  inset = "10% 20%"
+}
+```
+
+The box is held to all four edges of the stage. To put it in a corner or against one edge, give it a size and let go of the opposite edges with `"auto"`:
+
+```sparkdown
+define style.inventory {
+  top = "auto"
+  left = "auto"
+  bottom = 0
+  right = 0 -- the bottom right corner
+  width = "50%"
+  height = "30%"
+}
+```
+
+#### The hover and pressed tint
+
+A built-in button, link, choice, reply or menu label shows that it is hovered, pressed or focused with a **tint**: a faint layer of the element's own text colour, drawn over its whole face, border and corners included. The tint is lighter or darker than whatever is under it, so it shows on any background colour or picture you set and never replaces it. A busy element shows its spinner instead of the tint. Text fields, dropdowns and sliders show a thin outline.
+
+The tint is the element's `@before`. Change its strength or colour, or take it away, there:
+
+```sparkdown
+override style.button {
+  (@hovered) {
+    (@before) { opacity = 0.3 }
+  }
+}
+
+override style.choice {
+  (@before) { background_color = "transparent" } -- no tint
+}
+```
+
+A mark of your own, such as a star beside a button's label, goes in `@after`, which is free unless the element has a tooltip. In `@before` it takes the tint's place over the whole element and stays invisible until the element is hovered:
+
+```sparkdown
+override style.button {
+  (@after) {
+    content = "★"
+    margin_left = "6px"
   }
 }
 ```
@@ -62,7 +129,7 @@ and interaction states. A nested rule is a selector in parentheses followed by a
 block of properties, `(selector) { … }`:
 
 ```sparkdown
-define style.dialogue {
+override style.dialogue {
   height = "100%"
   -- a direct child `text`
   (> text) {
@@ -80,7 +147,7 @@ define style.dialogue {
   (@hovered) { background_color = "black" }
 }
 
-define style.button {
+override style.button {
   -- a button that also has the `secondary` class
   (&.secondary) { background_color = "black" }
 }
@@ -90,10 +157,10 @@ define style.button {
   descendant. Add a class to a selector with a dot: `> text.headline`.
 - `(+ selector) { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
 - `(&.class) { … }` targets the styled element itself when it also has that class.
-- `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint. The default `config.ui.breakpoints` are `{ xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }`. When `config.ui.scale_with_screen_size = true` (the default), both `px` lengths and `@screen_size(...)` resolve in `#game-ui`'s logical scaled coordinate space rather than raw physical CSS pixels: at the default `1920×1080` reference resolution with `match = 1`, any `16:9` viewport has a logical width of `1920px` regardless of window size, while a narrow `9:16` portrait viewport has a logical width of `607.5px` (`<= 960px`, matching `sm`). See [Scaling with screen size](./Views.md#66-scaling-with-screen-size).
+- `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint. The default `config.ui.breakpoints` are `{ xs = 600, sm = 960, md = 1152, lg = 1536, xl = 1920 }`. When `config.ui.scale_with_screen_size = true` (the default), both `px` lengths and `@screen_size(...)` resolve in `#game-ui`'s logical scaled coordinate space rather than raw physical CSS pixels: at the default `1920×1080` reference resolution with `match = 1`, any `16:9` viewport has a logical width of `1920px` regardless of window size, while a narrow `9:16` portrait viewport has a logical width of `607.5px` (`<= 960px`, matching `sm`). See [Scaling with screen size](./Layouts.md#66-scaling-with-screen-size).
 - `(@hovered) { … }` / `(@focused) { … }` / `(@pressed) { … }` / `(@checked) { … }` /
   `(@disabled) { … }` target interaction states.
-- `(@showing(name)) { … }` applies while a view or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).
+- `(@showing(name)) { … }` applies while a layout or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).
 - `(@variant(name)) { … }` and `(@speaker(name)) { … }` apply while the newest line showing has that variant or is spoken by that character, and `(#variant=name) { … }` and `(#speaker=name) { … }` select the elements written with that prop (see [Variants](./Variants.md)).
 - `(@initial) { … }` / `(@show) { … }` / `(@hide) { … }` say how an element appears and leaves (see [Appearing and leaving](#appearing-and-leaving)).
 - `(@latest) { … }` targets the newest entry of a [stream](./Streams.md), and the entry of whoever is speaking now in a [cast](./Streams.md#a-cast-keeps-one-entry-per-character). `(@carried) { … }` targets a stream entry that was kept when its stream turned to a fresh page (see [Replacing at each run](./Streams.md#replacing-at-each-run)). `(@typing) { … }` targets a stream entry while its line types, and `(@speaker_repeated) { … }` a stream entry whose speaker is the speaker of the entry before it (see [The built-in chat](./Streams.md#the-built-in-chat)).
@@ -108,7 +175,7 @@ define style.button {
 `+` in a nested rule selects the element that comes straight after the styled one, inside the same parent. Write the name of the element to select after it. In a message thread, a received bubble that follows another received bubble is a second message from the same sender, so `+ incoming` tucks it closer to the one before:
 
 ```sparkdown
-view phone {
+layout phone {
   stream.thread {
     template.dialogue.bubble.incoming #variant=receive { text }
     template.dialogue.bubble.outgoing #variant=send { text }
@@ -128,9 +195,9 @@ The rule applies to the second bubble of each pair, so in a run of three message
 
 #### What is on screen
 
-`@showing(name)` applies while a view or an element named `name` is on screen. A view is on screen while it is open, and while it plays the animation it leaves with. An element is on screen while it, or an element inside it, has content: text written in its view, the text of the line it shows, or a picture. A picture hidden with an animation stays on screen until that animation ends, or until it holds the hidden element, or its picture, at full transparency with nothing left to play that could show it again. A fade on an element outside the one the hide names, or a hide animation that sets `display` or animates a custom property, keeps the picture on screen until the animation ends. A style that hides an element does not change what is on screen.
+`@showing(name)` applies while a layout or an element named `name` is on screen. A layout is on screen while it is open. An element is on screen while it, or an element inside it, has content: text written in its layout, the text of the line it shows, or a picture. A picture hidden with an animation stays on screen until that animation ends, or until it holds the hidden element, or its picture, at full transparency with nothing left to play that could show it again. A fade on an element outside the one the hide names, or a hide animation that sets `display` or animates a custom property, keeps the picture on screen until the animation ends. A layout that closes, and an element that leaves with it, from a cast, by `#clear` or with an `if`, `match` or `for`, is no longer on screen from the moment it starts to leave. A style that hides an element does not change what is on screen.
 
-The condition holds across the whole game, so a style can react to what another view shows. This frame changes colour while an action line is on screen, wherever the frame is:
+The condition holds across the whole game, so a style can react to what another layout shows. This frame changes colour while an action line is on screen, wherever the frame is:
 
 ```sparkdown
 define style.frame {
@@ -140,7 +207,7 @@ define style.frame {
 
 Write `@showing(name)` as a state of the style's own selector, alone or beside other states such as `@hovered` or `@theme(dark)`, or as its own nested block, read together with the blocks it sits in; anywhere else, inside another function's parentheses, an at-rule or after a combinator (`(> icon) { (@showing(hud)) { … } }` included), it gets a warning and its block never applies. For the look while a name is not showing, write it as the style's own properties, and the `@showing` block as the look while it is.
 
-A name that is no view and no element gets a warning, because the block would never apply.
+A name that is no layout and no element gets a warning, because the block would never apply.
 
 > **Inline vs block:** inline props take a `#` and can be dynamic (`#child_gap={n}`);
 > a style's properties use `key = value` and are evaluated once. For a value
@@ -152,7 +219,7 @@ Three blocks in a style say how an element appears and leaves:
 
 - `(@initial) { … }` is the look at the instant the element appears.
 - `(@show) { … }` applies only while the element is arriving. The settled look is the style's own properties, so an arrival can have its own time and ease.
-- `(@hide) { … }` is the look the element moves to when it leaves. The element stays in place until that motion ends, and is then removed.
+- `(@hide) { … }` is the look the element moves to when it leaves. It is removed when that motion ends.
 
 ```sparkdown
 define style.frame {
@@ -166,7 +233,22 @@ define style.frame {
 
 The frame fades in over 280ms, takes 80ms for any later change of look, and goes at once when it leaves.
 
-An element appears when it gains its content, when its view opens with no `using` clause, and when the `if`, `for` or `match` branch that holds it is added. The continue indicator (`continuemark`) also uses `@initial`, `@show`, and `@hide` when a line starts typing, finishes, and advances (see [Around the box](./Views.md#around-the-box)). Whenever an element appears via `@show`, any idle morph (`trigger = "appear"`, the default) inside it restarts its timing, including any `delay`, from that moment. It leaves when it loses its content, when its view closes with no `using` clause, and when its branch is removed. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them. An element whose styles hold no `@hide` is removed at once.
+An element that shows a picture takes the same blocks. Here a portrait fades in when a line gives it a picture, and fades out when it is left without one:
+
+```sparkdown
+override style.portrait {
+  opacity = 1
+  transition_duration = "220ms"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+```
+
+The picture is drawn at the opacity the element's style gives, so a portrait styled with `opacity = 0.6` shows its pictures at 0.6. `[[hide portrait]]` keeps the element hidden until a line shows it again or gives it a new picture. When that `[[show]]` comes later in its line, by its `after` or by its place among the words, the hidden or empty portrait stays unseen until then, and its `@initial` and `@show` play from that moment.
+
+An element appears when it gains its content, when its layout opens with no `using` clause, and when the `if`, `for` or `match` branch that holds it is added. The continue indicator (`continuemark`) also uses `@initial`, `@show`, and `@hide` when a line starts typing, finishes, and advances (see [Around the box](./Layouts.md#around-the-box)). Whenever an element appears via `@show`, any idle morph (`trigger = "appear"`, the default) inside it restarts its timing, including any `delay`, from that moment. It leaves when it loses its content, when its layout closes with no `using` clause, and when its branch is removed. A `using` clause on `open` or `close` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them. An element whose styles hold no `@hide` is removed at once.
+
+A layout that closes, an entry of a [cast](./Streams.md), an element that `#clear` empties and the content of an `if`, a `match` or a `for` give up their room as they start to leave: what stays and what arrives are placed as if they were gone. Each keeps its own size and place until its `@hide` ends, is drawn under what takes its place and takes no clicks. It also keeps the look that `@showing`, `@variant` and `@speaker` gave it, changed only by its `@hide`. When the box around it changes size in one step, it stays where it was on the screen; when the box glides there by a `layout` transition, it goes along. An entry of a `stream` keeps its room until its motion ends.
 
 The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:
 
@@ -196,7 +278,7 @@ define animation.pop {
   timing { duration = 0.26 }
 }
 
-define style.badge {
+override style.badge {
   (@show) {
     animation = "pop"
   }
@@ -206,7 +288,7 @@ define style.badge {
 An [`image`](#image) may be set inside any of the three blocks too, so an element drawn as one layered picture can bend in as it appears and bend out as it leaves:
 
 ```sparkdown
-view menu {
+layout menu {
   box { image }
 }
 
@@ -227,12 +309,12 @@ define morph.unfold {
 
 The box appears folded and unfolds as it arrives, and folds again before it is removed.
 
-- `@initial`: the element appears showing that picture, with no motion, and bends to its settled picture as part of its arrival.
+- `@initial`: the element appears showing that picture, with no motion, and starts to bend to its settled picture as it appears, as part of its arrival. An element inside a portrait that a line shows later, as in `[[show portrait bunny after 0.4s]]`, starts its bend when the portrait arrives.
 - `@show`: the picture holds while the element arrives, as any `@show` property does, and bends to the settled one when the arrival ends.
-- `@hide`: the element bends to that picture when it leaves, and is removed when the bend ends.
+- `@hide`: the element starts to bend to that picture in the frame it starts to leave, and is removed when the bend ends.
 - An arrival or a departure lasts at least as long as the bend it starts, so a line that waits for the arrival waits for the bend, and one click finishes both.
 
-A line waits for the motion it causes. The elements that leave because of the line play their `@hide` and are removed, then the elements whose place or size the line changes move there where their style names a `layout` transition, then the elements that arrive because of it play their arrival, and only then do the line's words start, with the sounds and animations written on the line and the pictures written after its first word or first pause. A picture written before them does not wait: it changes [as the line starts](#pictures-that-start-with-the-line). A line that makes nothing appear or leave and changes the shape of no box with a `layout` transition starts at once. A screen line's `wait` holds for exactly that motion and adds nothing after it, so `[[open inventory using fade over 2s wait]]` continues after 2 seconds, and a screen line with nothing to play continues at once. When the game plays no transitions, a line does not wait for its motion: its animations play all at once, and a screen line's `wait` holds for the longest animation the line names, as declared or as `over` stretches it, so a `navigate` with `using fade over 2s` waits 2 seconds there.
+What a line removes, moves and adds starts together, in the frame the line starts: a new speaker's portrait fades in while the old one fades out, and a layout that opens arrives while the one it replaces leaves. An element whose place or size the line changes moves there where its style names a `layout` transition. An element whose style names another picture for the line starts to bend to it in that same frame, so a box changes shape while it changes size. The entries of a stream take turns instead: the ones that leave play their `@hide` and are removed, then the elements move, then the ones that arrive play their arrival. The line's words start once everything the line moves and adds has settled, with the sounds and animations written on the line and the pictures written after its first word or first pause. A picture written before them does not wait: it changes [as the line starts](#pictures-that-start-with-the-line). The words do not wait for a layout that leaves, or for what leaves from a cast, by `#clear` or with an `if`, `match` or `for`: it goes on leaving while they type, and into the next line if its `@hide` is that long. A line with no words, or with a screen line that says `wait`, holds until the layouts it closes have left. A line whose words have nothing to wait for starts them at once. A screen line's `wait` holds for exactly the motion the line plays and adds nothing after it, so `[[open inventory using fade over 2s wait]]` continues after 2 seconds, and a screen line with nothing to play continues at once. When the game plays no transitions, a line does not wait for its motion: its animations play all at once, and a screen line's `wait` holds for the longest animation the line names, as declared or as `over` stretches it, so `[[open menu to settings using fade over 2s wait]]` waits 2 seconds there.
 
 Text that takes no time to type, such as a line at `<speed=0>` or under a typewriter with `letter_pause = 0` and `word_pause = 0`, is there from the moment its element appears; only typed text waits. One click during the wait or the typing finishes the motion and shows the whole line.
 
@@ -240,7 +322,7 @@ Pausing the game holds a motion where it is. The editor preview on a line, a ste
 
 #### Pictures that start with the line
 
-A picture written before a line's first word and first pause changes in the frame the line starts, beside the motion the line causes. That covers `[[show]]`, `[[hide]]` and a picture's name on its own, on any element. A speaker's name is a word here only while it types letter by letter. An `[[animate]]` or a sound written there still starts with the words. So does a picture written after a view, a sound or an `[[animate]]` that says to `wait`: in `[[open inventory wait]] [[show backdrop dusk]] You look inside.` the background changes once the inventory has opened.
+A picture written before a line's first word and first pause changes in the frame the line starts, beside the motion the line causes. That covers `[[show]]`, `[[hide]]` and a picture's name on its own, on any element. A speaker's name is a word here only while it types letter by letter. An `[[animate]]` or a sound written there still starts with the words. So does a picture written after a layout, a sound or an `[[animate]]` that says to `wait`: in `[[open inventory wait]] [[show backdrop dusk]] You look inside.` the background changes once the inventory has opened.
 
 ```sparkdown
 scene start
@@ -267,12 +349,12 @@ A second picture written after one that waits starts once that wait is over, and
 A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a style, `__accent = "red"` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
 
 ```sparkdown
-define style.card {
+override style.card {
   __accent = "red"
   border_color = "var(__accent)"
 }
 
-view main {
+replace layout main {
   column.card #__gutter=20px {
     text "Score" #padding="var(__gutter, 8px)"
   }
@@ -516,7 +598,7 @@ A background is drawn still, and takes no options. To choose a layered picture's
 `image` sets the picture an element shows in its `image`, the same place where a script line's `[[show box ui_box:shape.action]]` shows one. The element needs an `image` inside it.
 
 ```sparkdown
-screen textbox {
+replace screen textbox {
   frame {
     box { image }
     slot
@@ -542,13 +624,13 @@ define morph.box_shape {
 - The value is a picture written as a script line writes it: its name, then a colon and an option for each thing to set, such as `ui_box:shape.action:header.on`. A [named look](./Portraits.md#named-looks) works too, and `none` shows no picture.
 - `image` may be written wherever a style property may be: as the style's own property, under any condition or state, under `#variant=` and `#speaker=`, in a nested selector, and inline on an element as `#image=ui_box:shape.action`. The last block that holds wins. A bound value, `#image={…}`, is not read, and the editor warns "`image` takes a written picture, not a bound value."
 - The picture is drawn the way a script line's picture is, so the morphs that fit it play on it. A looping morph plays from the moment the picture appears, and a [change morph](./PortraitMorphs.md#playing-on-a-change) plays when the value changes to other options of the same picture. A change to a different picture replaces the old one at once, and a picture that appears shows its state with no motion. When no block that holds sets `image`, the element shows no picture.
-- A line waits for the bend it causes. Elements that leave go, the box bends while the elements that stay move, elements that arrive play their arrival, and then the line's text starts. One click during the wait finishes the bend and the text together.
+- A line's text waits for the bend the line causes. The bend starts with the line, beside what else the line removes, moves and adds. The entries of a stream take turns with it: where one leaves, the bend starts once it is gone, and where one arrives, it arrives once the bend has ended (see [Appearing and leaving](#appearing-and-leaving)). One click during the wait finishes the bend and the text together.
 - The editor preview on a line, a step back, a loaded save, skipping and the click that finishes a line show the style's picture at once, with no bend.
 
 Because any condition or state may choose the picture, the same property serves art outside the text box. This button bends to its raised shape while the pointer is over it, and to its pressed shape while it is held:
 
 ```sparkdown
-view menu {
+layout menu {
   confirm {
     image
     text "Start"
@@ -564,7 +646,7 @@ define style.confirm {
 
 ### A script line and a style on one element
 
-A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes or the element's view closes. The style writes:
+A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes or the element's layout closes. The style writes:
 
 - when the element appears;
 - each time a `@showing`, `@variant` or `@speaker` condition that one of its `image` blocks tests starts or stops holding;
@@ -574,7 +656,7 @@ A condition that changes puts the style's picture back even when it is the pictu
 
 Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own styles test it, and a rule tests the elements its whole selector reaches. In `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. In the same way, `define style.frame { (@showing(hud)) { (> box) { image = "ui_box:shape.action" } } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
 
-The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its view is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
+The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
 
 ### Slicing an image with `image_slice`
 

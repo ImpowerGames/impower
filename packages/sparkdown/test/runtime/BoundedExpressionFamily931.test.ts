@@ -5,6 +5,7 @@ import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality"
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { parseOfficialTree } from "../compiler/officialAstTestUtils";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const repository = GRAMMAR.repository as Record<string, Record<string, unknown>>;
 const pairs = Object.keys(repository).flatMap(name => {
@@ -30,7 +31,7 @@ function captureScopes(value: unknown): unknown {
 
 describe("closed narrative expression family", () => {
   test("all recursive counterparts keep scopes and never escape to an ordinary expression child", () => {
-    expect(pairs).toHaveLength(75);
+    expect(pairs).toHaveLength(77);
     const originals = new Set(pairs.map(([original]) => original));
     for (const [original, twin] of pairs) {
       for (const field of ["name", "contentName", "captures", "beginCaptures", "endCaptures"]) expect(captureScopes(repository[twin]![field])).toEqual(captureScopes(repository[original]![field]));
@@ -45,7 +46,7 @@ describe("closed narrative expression family", () => {
       "LuauString", "LuauDoubleQuotedString", "LuauSingleQuotedString",
       "LuauMultilineString", "LuauInterpolatedString", "LuauRegexLiteral", "LuauStoryTextLiteral",
       "LuauFunctionBody", "LuauFunctionDefinition", "LuauFunctionTypeDeclaration",
-      "LuauView", "LuauScreen", "LuauComponent", "LuauDefine",
+      "LuauLayout", "LuauScreen", "LuauComponent", "LuauDefine",
       "LuauParenthetical", "LuauTable", "LuauPropertyIndexer", "LuauFunctionCallParameters",
       "LuauTypeTableStruct", "LuauTypeFunctionParameters", "LuauTypeofFunctionParameters", "LuauAttributeList",
     ]);
@@ -70,7 +71,7 @@ describe("closed narrative expression family", () => {
     const source = `${prefix}\nreturn to the village\nscene Next\nAfter.\nend\n`;
     const tree = parseSource(source);
     expect(treeScopeStackAt(tree, source.indexOf("return to"))).not.toContain("string.display.text.chunk.sd");
-    expect(tree.topNode.getChildren("Scene").map((scene) => scene.from)).toEqual([source.indexOf("scene Next")]);
+    expect(topLevelNodes(tree).filter(({ name }) => name === "Scene").map((scene) => scene.from)).toEqual([source.indexOf("scene Next")]);
     expect(treeScopeStackAt(tree, source.indexOf("After"))).toContain("string.display.text.chunk.sd");
     const uri = "inmemory:///bounded.sd";
     const compiler = new SparkdownCompiler();

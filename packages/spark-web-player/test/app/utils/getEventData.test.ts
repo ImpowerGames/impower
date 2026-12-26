@@ -23,11 +23,11 @@ const capture = (el: HTMLElement, event: Event): any => {
 
 describe("getEventData structural ids", () => {
   it("reports the structural id when an authored #id owns the DOM id", () => {
-    const el = elementWith("save_btn", "e-views-0-main-0-button-0");
+    const el = elementWith("save_btn", "e-layouts-0-main-0-button-0");
     const data = capture(el, new MouseEvent("click", { bubbles: true }));
     expect(data.type).toBe("click");
-    expect(data.currentTargetId).toBe("e-views-0-main-0-button-0");
-    expect(data.targetId).toBe("e-views-0-main-0-button-0");
+    expect(data.currentTargetId).toBe("e-layouts-0-main-0-button-0");
+    expect(data.targetId).toBe("e-layouts-0-main-0-button-0");
   });
 
   it("falls back to the DOM id for elements the UIManager never stamped", () => {
@@ -37,16 +37,16 @@ describe("getEventData structural ids", () => {
   });
 
   it("uses the structural id on the input/change branch (two-way binding)", () => {
-    const el = elementWith("name_field", "e-views-0-main-0-input-0");
+    const el = elementWith("name_field", "e-layouts-0-main-0-input-0");
     const data = capture(el, new Event("input", { bubbles: true }));
     expect(data.type).toBe("input");
-    expect(data.currentTargetId).toBe("e-views-0-main-0-input-0");
+    expect(data.currentTargetId).toBe("e-layouts-0-main-0-input-0");
   });
 
   it("keeps the structural id on the terminal fallback branch (scroll)", () => {
-    const el = elementWith("scroll_box", "e-views-0-main-0-scroller-0");
+    const el = elementWith("scroll_box", "e-layouts-0-main-0-scroller-0");
     const data = capture(el, new Event("scroll", { bubbles: true }));
     expect(data.type).toBe("scroll");
-    expect(data.currentTargetId).toBe("e-views-0-main-0-scroller-0");
+    expect(data.currentTargetId).toBe("e-layouts-0-main-0-scroller-0");
   });
 });

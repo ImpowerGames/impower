@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { viewCasts, viewStreams } from "@impower/sparkdown/src/compiler/syntax";
-import { variantViews } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutCasts, layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { streamTemplate } from "../../src/game/modules/ui/utils/streamTemplate";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
@@ -20,7 +20,7 @@ interface Case {
 const CASES: Case[] = [
   {
     name: "an element in the layout",
-    source: `view phone {
+    source: `layout phone {
   dialogue #variant=receive { text }
 }`,
     shownIn: "phone",
@@ -32,7 +32,7 @@ const CASES: Case[] = [
   slot
 }
 
-view phone in inbox {
+layout phone in inbox {
   decoration
 }`,
     shownIn: "phone",
@@ -43,18 +43,18 @@ view phone in inbox {
   dialogue #variant=receive { text }
 }
 
-view phone {
+layout phone {
   incoming
 }
 
-view radio {
+layout radio {
   incoming
 }`,
     shownIn: "phone",
   },
   {
     name: "a stream template in the layout",
-    source: `view phone {
+    source: `layout phone {
   stream {
     template.dialogue #variant=receive { text }
   }
@@ -71,7 +71,7 @@ view radio {
   slot
 }
 
-view phone in inbox {
+layout phone in inbox {
   decoration
 }`,
     shownIn: "dialogue",
@@ -82,7 +82,7 @@ view phone in inbox {
   dialogue { text }
 }
 
-view phone {
+layout phone {
   stream {
     template #variant=receive { incoming }
   }
@@ -92,7 +92,7 @@ view phone {
   },
   {
     name: "an element nested inside a stream template",
-    source: `view phone {
+    source: `layout phone {
   stream {
     template.bubble #variant=receive {
       dialogue { text }
@@ -104,7 +104,7 @@ view phone {
   },
   {
     name: "a stream nested inside a stream template",
-    source: `view phone {
+    source: `layout phone {
   stream {
     template.bubble {
       stream {
@@ -117,7 +117,7 @@ view phone {
   },
   {
     name: "a cast nested inside a stream template",
-    source: `view phone {
+    source: `layout phone {
   stream {
     template.bubble {
       cast {
@@ -138,7 +138,7 @@ view phone {
   }
 }
 
-view phone {
+layout phone {
   stream {
     template { box }
   }
@@ -147,7 +147,7 @@ view phone {
   },
   {
     name: "a container carrying the kind as a class beside a real holder",
-    source: `view phone {
+    source: `layout phone {
   stream.dialogue #variant=receive {
     template.action { text }
   }
@@ -157,7 +157,7 @@ view phone {
   },
   {
     name: "a stream that carries the kind as a class",
-    source: `view phone {
+    source: `layout phone {
   stream.dialogue #variant=receive {
     template.action { text }
   }
@@ -166,7 +166,7 @@ view phone {
   },
   {
     name: "a cast that carries the kind as a class",
-    source: `view phone {
+    source: `layout phone {
   cast.dialogue #variant=receive {
     template.actor { text }
   }
@@ -175,7 +175,7 @@ view phone {
   },
   {
     name: "a cast template in the layout",
-    source: `view phone {
+    source: `layout phone {
   cast {
     template.actor {
       dialogue #variant=receive { text }
@@ -186,7 +186,7 @@ view phone {
   },
   {
     name: "an element matched by its class, not its tag",
-    source: `view phone {
+    source: `layout phone {
   bubble.dialogue #variant=receive { text }
 }`,
     shownIn: "phone",
@@ -206,7 +206,7 @@ const ui = (h: Harness): any => h.game.module.ui;
 const coordinator = (h: Harness): any => (h.game as any)._coordinator;
 
 const mounted = (h: Harness): string[] =>
-  [...ui(h)._mountedLayouts.keys()].filter(
+  [...ui(h)._mountedLayouts.values()].map(({ name }) => name).filter(
     (name: string) => !["main", "loading", "ending"].includes(name),
   );
 
@@ -244,16 +244,16 @@ async function play(source: string, opened: boolean) {
 }
 
 const NOTE_CASES: [string, string, boolean][] = [
-  ["an element in the layout", "view note {\n  note { text }\n}", true],
-  ["an element in the layout's screen body", "screen paper {\n  note { text }\n  slot\n}\n\nview note in paper {\n  margin\n}", true],
-  ["an element in a component", "component memo {\n  note { text }\n}\n\nview note {\n  memo\n}", true],
-  ["a stream template in the layout", "view note {\n  stream {\n    template.note { text }\n  }\n}", true],
-  ["an element nested inside a stream template", "view note {\n  stream {\n    template.memo {\n      note { text }\n    }\n  }\n}", true],
-  ["a stream template in the layout's screen body", "screen paper {\n  stream {\n    template.note { text }\n  }\n  slot\n}\n\nview note in paper {\n  margin\n}", false],
-  ["a cast template in the layout", "view note {\n  cast {\n    template.actor {\n      note { text }\n    }\n  }\n}", true],
-  ["an element matched by its class, not its tag", "view note {\n  memo.note { text }\n}", true],
-  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nview note {\n  memo {\n    note { text }\n  }\n}", false],
-  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nview note {\n  memo {\n    note { text }\n  }\n}", true],
+  ["an element in the layout", "layout note {\n  note { text }\n}", true],
+  ["an element in the layout's screen body", "screen paper {\n  note { text }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", true],
+  ["an element in a component", "component memo {\n  note { text }\n}\n\nlayout note {\n  memo\n}", true],
+  ["a stream template in the layout", "layout note {\n  stream {\n    template.note { text }\n  }\n}", true],
+  ["an element nested inside a stream template", "layout note {\n  stream {\n    template.memo {\n      note { text }\n    }\n  }\n}", true],
+  ["a stream template in the layout's screen body", "screen paper {\n  stream {\n    template.note { text }\n  }\n  slot\n}\n\nlayout note in paper {\n  margin\n}", false],
+  ["a cast template in the layout", "layout note {\n  cast {\n    template.actor {\n      note { text }\n    }\n  }\n}", true],
+  ["an element matched by its class, not its tag", "layout note {\n  memo.note { text }\n}", true],
+  ["an element given to a component with no slot", "component memo {\n  margin\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", false],
+  ["an element placed by a component's slot", "component memo {\n  margin { slot }\n}\n\nlayout note {\n  memo {\n    note { text }\n  }\n}", true],
 ];
 
 describe("what a layout named after a kind holds (I-2744)", () => {
@@ -270,9 +270,9 @@ describe("every walk of a layout's tree agrees with holding and routing (I-2744)
     const h = await play(source, false);
     const sparkle = h.game.program?.sparkle;
     const holds = ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" });
-    const limits = variantViews(sparkle, "dialogue", "receive").includes("phone");
-    const streams = viewStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE, sparkle?.components ? { components: sparkle.components } : {}) >= 0);
-    const casts = viewCasts(sparkle, "phone").length > 0;
+    const limits = variantLayouts(sparkle, "dialogue", "receive").includes("phone");
+    const streams = layoutStreams(sparkle, "phone").some((node) => streamTemplate(node, LINE, sparkle?.components ? { components: sparkle.components } : {}) >= 0);
+    const casts = layoutCasts(sparkle, "phone").length > 0;
     const opened = mounted(h);
     const shows = shownIn === "phone";
     expect({ holds, limits, opened: opened.includes("phone") }).toEqual({

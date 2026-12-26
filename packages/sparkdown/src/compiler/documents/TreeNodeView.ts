@@ -1,4 +1,6 @@
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
+import { nodeAfter, nodeBefore } from "../syntax/cstTraversal";
 import type { NodeView } from "../validators/contracts";
 
 type ReadText = (from: number, to: number) => string;
@@ -31,12 +33,8 @@ export class TreeNodeView implements NodeView {
     return new TreeNodeView(node, 0, read, depth, true);
   }
 
-  static script(top: SyntaxNode, read: ReadText): TreeNodeView[] {
-    const statements: TreeNodeView[] = [];
-    for (let node = top.firstChild; node; node = node.nextSibling) {
-      statements.push(new TreeNodeView(node, 0, read, 0, true, null));
-    }
-    return statements;
+  static script(statements: readonly SyntaxNode[], read: ReadText): TreeNodeView[] {
+    return statements.map((node) => new TreeNodeView(node, 0, read, 0, true, null));
   }
 
   get parent(): NodeView | null {
@@ -58,11 +56,11 @@ export class TreeNodeView implements NodeView {
   }
 
   get nextSibling(): NodeView | null {
-    return this.sibling(this.depth > 0 || this.linked ? this.syntax.nextSibling : null);
+    return this.sibling(this.depth > 0 || this.linked ? nodeAfter(this.syntax) : null);
   }
 
   get prevSibling(): NodeView | null {
-    return this.sibling(this.depth > 0 || this.linked ? this.syntax.prevSibling : null);
+    return this.sibling(this.depth > 0 || this.linked ? nodeBefore(this.syntax) : null);
   }
 
   children(): readonly NodeView[] {
@@ -75,6 +73,10 @@ export class TreeNodeView implements NodeView {
 
   text(): string {
     return this.read(this.syntax.from, this.syntax.to);
+  }
+
+  inTree<Reading>(read: (node: SyntaxNodeLike, text: ReadText) => Reading): Reading {
+    return read(this.syntax, this.read);
   }
 
   protected sibling(node: SyntaxNode | null): NodeView | null {

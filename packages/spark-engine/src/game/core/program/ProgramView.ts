@@ -1,12 +1,17 @@
-import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/context";
+import { ownEntry, setOwnEntry } from "../utils/ownEntry";
+import { buildDefinesContext, builtinBeneath, overlayStructs } from "@impower/sparkdown/src/compiler/context";
 import type {
   ProgramAddress,
   ProgramLocator,
   SparkProgram,
+  StyleOrigins,
 } from "@impower/sparkdown/src/compiler/types";
+import { rangesMeet } from "@impower/sparkdown/src/compiler/diagnostics";
+import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
 import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
+import { authoredLocation } from "@impower/sparkdown/src/program/runDocument";
 import { globalsDeclaredBy } from "@impower/sparkdown/src/program/rootStartingValues";
 import type { Vm } from "@impower/sparkdown/src/vm";
 import type { DocumentLocation } from "../types/DocumentLocation";
@@ -106,12 +111,13 @@ export class ProgramView {
     }
     const location = this._locator.locationOf(address);
     if (location) {
-      const script = this._scripts.indexOf(location.uri);
+      const { uri, startLine, endLine } = authoredLocation(location);
+      const script = this._scripts.indexOf(uri);
       return [
         script < 0 ? 0 : script,
-        location.startLine,
+        startLine,
         location.startColumn,
-        location.endLine,
+        endLine,
         location.endColumn,
       ];
     }
@@ -124,6 +130,14 @@ export class ProgramView {
     return documentLocationIn(this._program, this._scripts, location);
   }
 
+  reportsErrorAt({ uri, range }: DocumentLocation): boolean {
+    return (this._program.diagnostics?.[uri] ?? []).some(
+      (diagnostic) =>
+        diagnostic.severity === DiagnosticSeverity.Error &&
+        rangesMeet(diagnostic.range, range),
+    );
+  }
+
   documentLocationOf(
     address: ProgramAddress | null | undefined,
   ): DocumentLocation | null {
@@ -134,10 +148,10 @@ export class ProgramView {
   flowDocumentLocationOf(flow: string): DocumentLocation | null {
     const program = this._program;
     const location =
-      program.knotLocations?.[flow] ||
-      program.functionLocations?.[flow] ||
-      program.sceneLocations?.[flow] ||
-      program.branchLocations?.[flow];
+      ownEntry(program.knotLocations, flow) ||
+      ownEntry(program.functionLocations, flow) ||
+      ownEntry(program.sceneLocations, flow) ||
+      ownEntry(program.branchLocations, flow);
     return location ? this.documentLocation(location) : null;
   }
 
@@ -148,14 +162,7 @@ export class ProgramView {
   }
 
   isFunctionFlow(flow: string): boolean {
-    const kind = this._program?.sceneAssets?.[flow]?.kind;
-    if (kind) {
-      return kind === "function";
-    }
-    return (
-      Boolean(this._program?.functionLocations?.[flow]) ||
-      flow.startsWith("__")
-    );
+    return this.root.isFunctionNamed(flow);
   }
 
   sceneOf(address: ProgramAddress | null | undefined): string | null {
@@ -229,10 +236,10 @@ export class ProgramView {
   ): void {
     this.assignRuntimeDefines(context, vm, declarationsCarried);
     for (const [type, structs] of Object.entries(this._program.assets ?? {})) {
-      context[type] = structs;
+      setOwnEntry(context, type, structs);
     }
-    if (this._program.views) {
-      context["view"] = this._program.views;
+    if (this._program.layouts) {
+      context["layout"] = this._program.layouts;
     }
     if (this._program.screens) {
       context["screen"] = this._program.screens;
@@ -259,6 +266,23 @@ export class ProgramView {
     return styles;
   }
 
+  styleOrigins(): StyleOrigins {
+    const compiled = this._program.styleOrigins ?? { builtin: {}, authored: this._program.styles ?? {} };
+    const declared = this._declaredStyles;
+    if (!declared) {
+      return compiled;
+    }
+    const authored = overlayStructs(compiled.authored, declared);
+    return {
+      builtin: builtinBeneath(compiled.builtin, authored),
+      authored: Object.fromEntries(
+        Object.keys(this.styles() ?? {})
+          .filter((name) => Object.hasOwn(authored, name))
+          .map((name) => [name, authored[name]]),
+      ),
+    };
+  }
+
   protected assignRuntimeDefines(
     context: GameContext,
     vm: Pick<Vm, "defines">,
@@ -281,7 +305,7 @@ export class ProgramView {
     const { style, ...others } = runtime;
     this._declaredStyles = style;
     for (const [type, structs] of Object.entries(others)) {
-      context[type] = structs;
+      setOwnEntry(context, type, structs);
     }
     this._definesContextBuilds++;
     this._definesContextBuilt = true;

@@ -4,18 +4,19 @@ import { FlowBase } from "../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowB
 import { Knot } from "../../inkjs/compiler/Parser/ParsedHierarchy/Knot";
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import type {
-  DeclarationWarning,
+  DeclarationReport,
   UnsupportedConstructSite,
 } from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import type { DebugMetadata } from "../diagnostics/DebugMetadata";
 import type { SourceMetadata } from "../types/Error";
+import type { SourceLocation } from "../types/programAddress";
 import { buildDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { severityOf } from "../diagnostics/loweringDiagnostics";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import { UNREACHABLE_STATEMENT_MESSAGE } from "../lower/lowerers/lowerDoneOrFin";
-import { displayScriptPath, isLuauDocument } from "../syntax/parser";
+import { isLuauDocument } from "../syntax/parser";
 import type { SparkdownCompilerState } from "../types/configTypes";
 import {
   DiagnosticSeverity,
@@ -24,7 +25,10 @@ import {
   type DiagnosticOrigin,
 } from "../types/diagnosticTypes";
 import type { SparkProgram } from "../types/programTypes";
-import { unsupportedConstructMessage } from "./unsupportedConstructMessage";
+import {
+  REPORTED_WHERE_WRITTEN,
+  unsupportedConstructMessage,
+} from "./unsupportedConstructMessage";
 
 export type StoryDiagnosticCallback = (
   message: string,
@@ -80,34 +84,19 @@ export function makeDiagnosticHandler(
   };
 }
 
-export function recordSparkleDeclarations(params: {
-  sparkle: NonNullable<CompiledBlock["sparkle"]>;
-  uri: string;
-  rootUri: string;
-  uriPathsAsWritten: boolean | undefined;
-  state: SparkdownCompilerState;
-  source: SourceMetadata;
-  onDiagnostic: StoryDiagnosticCallback;
-}): boolean {
-  const { sparkle, uri, rootUri, uriPathsAsWritten, state, source, onDiagnostic } =
-    params;
-  const declared = (state.sparkleDeclaredAt ??= new Map());
+export function recordSparkleDeclarations(
+  sparkle: NonNullable<CompiledBlock["sparkle"]>,
+  uri: string,
+  state: SparkdownCompilerState,
+): boolean {
+  const declaredIn = (state.sparkleDeclaredIn ??= new Map());
   let collides = false;
-  for (const [kind, label] of [
-    ["views", "View"],
-    ["components", "Component"],
-  ] as const) {
+  for (const kind of ["layouts", "components"] as const) {
     for (const name of Object.keys(sparkle[kind] ?? {})) {
       const key = `${kind}:${name}`;
-      const first = declared.get(key);
-      if (!first || first.uri === uri) {
-        declared.set(key, { uri, source });
-        continue;
-      }
-      collides = true;
-      const message = `${label} \`${name}\` is declared in ${displayScriptPath(first.uri, rootUri, uriPathsAsWritten)} and in ${displayScriptPath(uri, rootUri, uriPathsAsWritten)}. Declare it in one script.`;
-      onDiagnostic(message, ErrorType.Error, first.source);
-      onDiagnostic(message, ErrorType.Error, source);
+      const first = declaredIn.get(key);
+      if (first === undefined) declaredIn.set(key, uri);
+      else if (first !== uri) collides = true;
     }
   }
   return collides;
@@ -225,6 +214,7 @@ function buildDeferredEntry(
   fallbackUri: string,
   origin: DiagnosticOrigin,
   suppressIfErrorInLines?: DeferredStoryDiagnostic["suppressIfErrorInLines"],
+  suppressIfErrorMeets = false,
 ): DeferredStoryDiagnostic | undefined {
   const diagUri = source.filePath || fallbackUri;
   const diagnostic = buildDiagnostic(message, severityOf(type), diagUri, {
@@ -245,18 +235,60 @@ function buildDeferredEntry(
     uri: diagUri,
     diagnostic,
     ...(suppressIfErrorInLines ? { suppressIfErrorInLines } : {}),
+    ...(suppressIfErrorMeets ? { suppressIfErrorMeets } : {}),
   };
+}
+
+const sourceOfRange = (range: SourceLocation): SourceMetadata => ({
+  fileName: null,
+  filePath: range.uri,
+  startLineNumber: range.startLine + 1,
+  startCharacterNumber: range.startColumn + 1,
+  endLineNumber: range.endLine + 1,
+  endCharacterNumber: range.endColumn + 1,
+});
+
+function declarationEntries(
+  { severity, message, startingValue, site, range, raisedAt }: DeclarationReport,
+  uri: string,
+  lineSource: (uri: string, line: number) => SourceMetadata,
+): DeferredStoryDiagnostic[] {
+  const failed = severity === "error";
+  const type = failed ? ErrorType.Error : ErrorType.Warning;
+  const origin = failed ? "declaration-errors" : "declaration-warnings";
+  const raised = `raised ${failed ? "an error" : "a warning"} when it ran: ${message}`;
+  const entries = [
+    buildDeferredEntry(
+      `This ${startingValue ? "starting value" : "statement"} ${raised}`,
+      type,
+      range ? sourceOfRange(range) : lineSource(site?.uri ?? uri, site?.line ?? 0),
+      uri,
+      origin,
+      undefined,
+      failed,
+    ),
+    raisedAt &&
+      buildDeferredEntry(
+        `This line ${raised}`,
+        type,
+        lineSource(raisedAt.uri, raisedAt.line),
+        uri,
+        origin,
+        { startLine: 0, endLine: Infinity },
+      ),
+  ];
+  return entries.filter((entry) => entry !== undefined);
 }
 
 export function buildDeferredStoryDiagnostics(params: {
   uri: string;
   unsupported?: UnsupportedConstructSite;
-  declarationWarnings: readonly DeclarationWarning[];
+  declarationReports: readonly DeclarationReport[];
   compileThrew: boolean;
   thrown: unknown;
   lineSource: (uri: string, line: number) => SourceMetadata;
 }): DeferredStoryDiagnostic[] {
-  const { uri, unsupported, declarationWarnings, compileThrew, thrown, lineSource } =
+  const { uri, unsupported, declarationReports, compileThrew, thrown, lineSource } =
     params;
   const deferred: DeferredStoryDiagnostic[] = [];
   if (unsupported) {
@@ -267,27 +299,21 @@ export function buildDeferredStoryDiagnostics(params: {
       lineSource(unsupported.uri, unsupported.line),
       uri,
       "unsupported-construct",
-      {
-        startLine: unsupported.line,
-        endLine: unsupported.line,
-        matchMessage: message,
-      },
+      REPORTED_WHERE_WRITTEN.has(unsupported.construct)
+        ? { startLine: 0, endLine: Infinity }
+        : {
+            startLine: unsupported.line,
+            endLine: unsupported.line,
+            matchMessage: message,
+          },
     );
     if (entry) {
+      entry.diagnostic.construct = unsupported.construct;
       deferred.push(entry);
     }
   }
-  for (const { message, site } of declarationWarnings) {
-    const entry = buildDeferredEntry(
-      `This starting value raised a warning when it ran: ${message}`,
-      ErrorType.Warning,
-      lineSource(site?.uri ?? uri, site?.line ?? 0),
-      uri,
-      "declaration-warnings",
-    );
-    if (entry) {
-      deferred.push(entry);
-    }
+  for (const report of declarationReports) {
+    deferred.push(...declarationEntries(report, uri, lineSource));
   }
   if (compileThrew) {
     const site = thrown instanceof StatementFailure ? thrown : undefined;

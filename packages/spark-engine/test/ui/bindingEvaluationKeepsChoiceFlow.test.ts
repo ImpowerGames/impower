@@ -3,7 +3,7 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const STORY = `store stamp = 7
 
-view main {
+layout main {
   badge {
     text "{stamp}"
   }
@@ -41,7 +41,7 @@ async function visitsAfterChoice(refresh: boolean): Promise<string> {
   await flushMicrotasks();
   if (refresh) {
     const ui = harness.game.module.ui as any;
-    ui._refreshAll = true;
+    ui.reconciler.refreshAllNext();
     ui.refreshLayouts();
   }
   const [choice] = harness.observedElementIds();

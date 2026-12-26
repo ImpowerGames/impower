@@ -9,14 +9,14 @@ import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Ga
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import type { CompiledBlock } from "../types";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, nodeAfter, untilKeywordOf } from "../../syntax/cstTraversal";
 import { AstStatRepeat } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { lowerExpression } from "../expression/lowerExpression";
+import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { wrapInScope, wrapInWeave } from "../weave/blockWrappers";
-import { untilKeywordOf } from "../../syntax/storyBlocks";
+import { nextPassScope, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { syntheticId } from "../luau/functionBindings";
+import { nextTokenOnLine, offsetAt, testHasSyntaxError } from "../luau/luauAst";
 import {
   extendStatement,
   recordLoop,
@@ -31,6 +31,23 @@ const REPEAT_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
 
 const REPEAT_NODES = nodeNameSet(["LuauRepeatLoop", "LuauSparkdownRepeatLoop", "LuauSparkdownExplicitRepeatLoop"]);
 
+const BEGINS_NO_STATEMENT_OR_VALUE: ReadonlySet<string> = new Set([
+  "=",
+  "~",
+  "!",
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "^",
+  ",",
+  ":",
+  ")",
+  "]",
+  "}",
+]);
+
 export function lowerLuauRepeatLoop(
   stat: AstStatRepeat,
   site: StatementSite,
@@ -43,8 +60,21 @@ export function lowerLuauRepeatLoop(
   const untilKeyword = untilKeywordOf(node);
   if (!untilKeyword) return {};
   const condition = findNextUntilSibling(node);
-  const condExpr = lowerExpression(stat.condition, site.source, ctx);
-  if (!condExpr) return {};
+  const condExpr = lowerPlacedExpression(stat.condition, site.source, ctx);
+  const test = stat.condition.location;
+  const following = nextTokenOnLine(test.end, ctx);
+  if (
+    !condExpr ||
+    testHasSyntaxError(
+      site.source,
+      test,
+      following && BEGINS_NO_STATEMENT_OR_VALUE.has(following.text)
+        ? following.at
+        : undefined,
+    )
+  ) {
+    return {};
+  }
 
   const id = syntheticId(node.from, ctx);
   const loopLabel = `__repeat_${id}_loop`;
@@ -64,6 +94,7 @@ export function lowerLuauRepeatLoop(
     untilKeyword.from,
   );
   extendStatement(ctx, condition?.to ?? untilKeyword.to);
+  if (following) extendStatement(ctx, offsetAt(following.at, ctx) + 1);
   const bodyStatements = lowerStatements(
     bodyContent,
     ctx,
@@ -82,7 +113,7 @@ export function lowerLuauRepeatLoop(
 
   const continueGather = new Gather(new Identifier(continueLabel), 1);
   const toLoop = new Divert([new Identifier(loopLabel)]);
-  const loopBackBranch = new ConditionalSingleBranch([toLoop]);
+  const loopBackBranch = new ConditionalSingleBranch([...nextPassScope(), toLoop]);
   loopBackBranch.ownExpression = notCond;
   loopBackBranch.isElse = false;
   continueGather.AddContent(
@@ -106,6 +137,6 @@ export function lowerLuauRepeatLoop(
 
 export function findNextUntilSibling(repeatNode: SyntaxNode): SyntaxNode | null {
   if (!untilKeywordOf(repeatNode)) return null;
-  const next = repeatNode.nextSibling;
+  const next = nodeAfter(repeatNode);
   return next && isExplicitRuleName(next.name, "LuauUntilCondition") ? next : null;
 }

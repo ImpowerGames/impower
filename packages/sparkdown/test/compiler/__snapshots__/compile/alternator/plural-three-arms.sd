@@ -1,7 +1,7 @@
 scene start
   plural (potion_count)
-    | zero = -> Empty
-    | one = -> One
-    | other = -> Many
+    | zero => -> Empty
+    | one => -> One
+    | other => -> Many
   end
 end

@@ -12,7 +12,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-view main {
+layout main {
   textbox {
     speakerinfo {
       speakername #clear {
@@ -28,7 +28,7 @@ view main {
   }
 }
 
-view phone {
+layout phone {
   thread {
     stream ${props} {
       template.dialogue.bubble { text }
@@ -36,7 +36,7 @@ view phone {
   }
 }
 
-view note {
+layout note {
   stream {
     template.note.memo { text }
   }

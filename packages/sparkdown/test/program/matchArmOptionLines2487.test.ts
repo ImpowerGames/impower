@@ -26,8 +26,8 @@ const ARMS = `scene start
   choose
     Prompt.
     match "b"
-      | a = * A
-      | b = * B
+      | a => * A
+      | b => * B
     end
     * Outer
   end

@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { chromium, type Browser, type CDPSession, type Page } from "playwright";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { FRAME_CONTROL_ARGS, FRAME_MS, frameControlledPage } from "./harness/frameControl";
 
 const TRIALS = 4;
 
@@ -30,14 +31,9 @@ beforeAll(async () => {
   const file = join(outDir, "page.html");
   writeFileSync(file, `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><script src="page.js"></script></body>`);
   pageUrl = pathToFileURL(file).href;
-  browser = await chromium.launch({ args: ["--enable-begin-frame-control", "--run-all-compositor-stages-before-draw", "--js-flags=--expose-gc"] });
+  browser = await chromium.launch({ args: [...FRAME_CONTROL_ARGS, "--js-flags=--expose-gc"] });
   const context = await browser.newContext({ viewport: { width: 200, height: 200 } });
-  const opener = await context.newPage();
-  const root = await browser.newBrowserCDPSession();
-  const { targetInfos } = await root.send("Target.getTargets");
-  const browserContextId = targetInfos.find((info) => info.type === "page")?.browserContextId;
-  [page] = await Promise.all([context.waitForEvent("page"), root.send("Target.createTarget", { url: "about:blank", browserContextId, enableBeginFrameControl: true })]);
-  await opener.close();
+  page = await frameControlledPage(browser, context);
   cdp = await context.newCDPSession(page);
   page.on("pageerror", (error) => console.error(error.message));
   await page.goto(pageUrl);
@@ -51,8 +47,8 @@ afterAll(async () => {
 });
 
 async function frame() {
-  frameTime += 1000 / 60;
-  const result = await cdp.send("HeadlessExperimental.beginFrame", { frameTimeTicks: frameTime, interval: 1000 / 60, screenshot: { format: "png" } });
+  frameTime += FRAME_MS;
+  const result = await cdp.send("HeadlessExperimental.beginFrame", { frameTimeTicks: frameTime, interval: FRAME_MS, screenshot: { format: "png" } });
   if (!result.screenshotData) return undefined;
   const { data } = await sharp(Buffer.from(result.screenshotData, "base64")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { red: data[0]!, green: data[1]!, blue: data[2]! };

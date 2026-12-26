@@ -2,12 +2,12 @@ import { isExplicitRuleName } from "../syntax/ruleNames";
 import { ALTERNATOR_CANDIDATES } from "../syntax/alternators";
 import { eachNodeTouching, topLevelNodes } from "../syntax/cstTraversal";
 import { nodeNameSet } from "../syntax/ruleNames";
+import { changedSpan } from "../syntax/treeEdits";
 import { documentString } from "./documentString";
 import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
-import { ChangeDesc, ChangeSet, type ChangeSpec, Range, RangeSet, Text } from "@codemirror/state";
-import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
+import { ChangeDesc, ChangeSet, type ChangeSpec, RangeSet, Text } from "@codemirror/state";
 import { type SyntaxNode, Tree } from "@lezer/common";
-import { nextSignificantToken } from "../lower/validation/validateAssignmentValue";
+import { nextLuauToken } from "../typecheck/bridge/readLuauAst";
 import { assignmentListName, VARIABLE_DEFINITION_CONTENT_NAMES } from "../syntax/declarations";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { DefineTypeNameIndex, type DefineTypeNameIndexSnapshot } from "./DefineTypeNameIndex";
@@ -22,27 +22,10 @@ import { LinkAnnotator } from "./annotators/LinkAnnotator";
 import { ReferenceAnnotator } from "./annotators/ReferenceAnnotator";
 import { SemanticAnnotator } from "./annotators/SemanticAnnotator";
 import { ValidationAnnotator } from "./annotators/ValidationAnnotator";
-import { SparkdownAnnotation } from "./SparkdownAnnotation";
+import { type EmittedAnnotations, recordSources } from "./AnnotationSource";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "./SparkdownAnnotator";
 
 type Writeable<T> = { -readonly [P in keyof T]: T[P] };
-
-let uncomparableCounter = 0;
-function annotationValueKey(value: SparkdownAnnotation<any>): string {
-  const type = value?.type;
-  if (type == null || typeof type !== "object") {
-    return `p:${String(type)}`;
-  }
-  try {
-    const key = JSON.stringify(type);
-    if (key !== undefined) {
-      return `o:${key}`;
-    }
-  } catch {
-  }
-  uncomparableCounter += 1;
-  return `!:${uncomparableCounter}`;
-}
 
 const DELIMITED_VALUE_NAMES = nodeNameSet([
   "LuauTable",
@@ -121,6 +104,8 @@ export type SparkdownAnnotationRanges = {
     >
   >;
 };
+
+type EmittedByAnnotator = Record<keyof SparkdownAnnotators, EmittedAnnotations>;
 
 export type SparkdownAnnotations = {
   [K in keyof SparkdownAnnotators]: SparkdownAnnotators[K]["current"];
@@ -245,18 +230,19 @@ export class SparkdownCombinedAnnotator {
     to?: number,
     annotate?: Set<keyof SparkdownAnnotators>,
   ) {
-    const ranges: SparkdownAnnotationRanges = {
-      colors: [],
-      characters: [],
-      declarations: [],
-      compilations: [],
-      references: [],
-      validations: [],
-      implicits: [],
-      formatting: [],
-      links: [],
-      lenses: [],
-      semantics: [],
+    const none = (): EmittedAnnotations => ({ marks: [], sources: [] });
+    const emitted: EmittedByAnnotator = {
+      colors: none(),
+      characters: none(),
+      declarations: none(),
+      compilations: none(),
+      references: none(),
+      validations: none(),
+      implicits: none(),
+      formatting: none(),
+      links: none(),
+      lenses: none(),
+      semantics: none(),
     };
 
     const iteratingFrom = from ?? 0;
@@ -276,73 +262,25 @@ export class SparkdownCombinedAnnotator {
         if (validating) this._validationNodes++;
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
-            annotator.enter(
-              ranges[key as keyof SparkdownAnnotators]!,
-              nodeRef,
-              iteratingFrom,
-              iteratingTo,
-            );
+            const found = emitted[key as keyof SparkdownAnnotators];
+            const first = found.marks.length;
+            annotator.enter(found.marks, nodeRef, iteratingFrom, iteratingTo);
+            if (found.marks.length > first) recordSources(found, first, nodeRef, iteratingFrom);
           }
         }
       },
       (nodeRef) => {
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
-            annotator.leave(
-              ranges[key as keyof SparkdownAnnotators]!,
-              nodeRef,
-              iteratingFrom,
-              iteratingTo,
-            );
+            const found = emitted[key as keyof SparkdownAnnotators];
+            const first = found.marks.length;
+            annotator.leave(found.marks, nodeRef, iteratingFrom, iteratingTo);
+            if (found.marks.length > first) recordSources(found, first, nodeRef, iteratingFrom, true);
           }
         }
       },
     );
-    return ranges;
-  }
-
-  protected pruneRedundant<T extends SparkdownAnnotation<any>>(
-    add: Range<T>[],
-    current: RangeSet<T>,
-    windowFrom: number,
-    windowTo: number,
-    rederived: (from: number, to: number, value: T) => boolean,
-  ): Range<T>[] {
-    let redundant: Set<number> | undefined;
-    let prunedSoFar: Map<string, number> | undefined;
-    for (let i = 0; i < add.length; i++) {
-      const candidate = add[i]!;
-      if (candidate.to >= windowFrom && candidate.from <= windowTo) {
-        continue;
-      }
-      const valueKey = annotationValueKey(candidate.value);
-      let survivors = 0;
-      current.between(candidate.from, candidate.to, (from, to, value) => {
-        if (
-          from === candidate.from &&
-          to === candidate.to &&
-          annotationValueKey(value) === valueKey &&
-          !rederived(from, to, value)
-        ) {
-          survivors += 1;
-        }
-        return undefined;
-      });
-      if (survivors === 0) {
-        continue;
-      }
-      const key = `${candidate.from}:${candidate.to}:${valueKey}`;
-      prunedSoFar ??= new Map();
-      const alreadyPruned = prunedSoFar.get(key) ?? 0;
-      if (alreadyPruned < survivors) {
-        prunedSoFar.set(key, alreadyPruned + 1);
-        (redundant ??= new Set()).add(i);
-      }
-    }
-    if (!redundant) {
-      return add;
-    }
-    return add.filter((_, i) => !redundant!.has(i));
+    return emitted;
   }
 
   create(
@@ -394,8 +332,6 @@ export class SparkdownCombinedAnnotator {
         wide.from,
         wide.to,
         new Set<keyof SparkdownAnnotators>(["validations"]),
-        undefined,
-        wide.from > 0 ? text.lineAt(wide.from - 1).from : 0,
       );
     }
   }
@@ -409,22 +345,20 @@ export class SparkdownCombinedAnnotator {
     uri?: string,
   ) {
     this._validationNodes = 0;
-    const cachedCompiler = tree.prop(cachedCompilerProp);
-    const reparsedFrom = cachedCompiler?.reparsedFrom;
-    const reparsedTo = cachedCompiler?.reparsedTo;
+    const span = changedSpan(tree);
     for (const [key, annotator] of this._currentEntries) {
       if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
         annotator.update(tree, text, uri);
       }
     }
     const runsCompilations = this.runsCompilations(annotate);
-    if (!changes || reparsedFrom == null) {
+    if (!changes || !span) {
       return this.updateFull(tree, text, annotate, runsCompilations);
     }
     const changeDesc = ChangeSet.of(changes, Math.max(tree.length, length)).desc;
-    const editStart = extendToAlternatorWord(tree, reparsedFrom);
+    const editStart = extendToAlternatorWord(tree, span.from);
     if (runsCompilations) {
-      this._defineTypeNames.update(tree, text, changeDesc, editStart, reparsedTo ?? text.length);
+      this._defineTypeNames.update(tree, text, changeDesc, editStart, span.to ?? text.length);
     } else {
       this._defineTypeNames.invalidate();
     }
@@ -433,7 +367,7 @@ export class SparkdownCombinedAnnotator {
         annotator.mapState(changeDesc);
       }
     }
-    const windowTo = extendToValueListEnd(tree, editStart, reparsedTo ?? undefined);
+    const windowTo = extendToValueListEnd(tree, editStart, span.to);
     if (runsCompilations) {
       this.current.compilations.rebuilt = { from: editStart, to: windowTo ?? text.length };
     }
@@ -449,7 +383,7 @@ export class SparkdownCombinedAnnotator {
   }
 
   forget(key: keyof SparkdownAnnotators) {
-    this.current[key].current = RangeSet.empty;
+    this.current[key].clear();
     if (key === "compilations") {
       this.current.compilations.settle(true);
     }
@@ -469,11 +403,11 @@ export class SparkdownCombinedAnnotator {
       this._defineTypeNames.rebuild(tree, text);
       this.current.compilations.rebuilt = { from: 0, to: text.length };
     }
-    const ranges = this.annotate(tree, undefined, undefined, annotate);
+    const rebuilt = this.annotate(tree, undefined, undefined, annotate);
     if (lowers) {
       this.current.compilations.settle();
     }
-    this.replace(ranges, annotate);
+    this.replace(rebuilt, annotate);
     if (lowers) {
       this.current.compilations.markDocumentNamesChecked();
     }
@@ -482,7 +416,7 @@ export class SparkdownCombinedAnnotator {
   beginLowering(tree: Tree, text: Text, uri?: string) {
     const compilations = this.current.compilations;
     compilations.update(tree, text, uri);
-    compilations.current = RangeSet.empty;
+    compilations.clear();
     compilations.settle(true);
     this._defineTypeNames.rebuild(tree, text);
     compilations.markDocumentNamesChecked();
@@ -561,17 +495,13 @@ export class SparkdownCombinedAnnotator {
   }
 
   protected replace(
-    ranges: SparkdownAnnotationRanges,
+    emitted: EmittedByAnnotator,
     annotate?: Set<keyof SparkdownAnnotators>,
   ) {
-    for (const [key, add] of Object.entries(ranges)) {
+    for (const [key, annotator] of this._currentEntries) {
       if (!annotate || annotate.has(key as keyof SparkdownAnnotators)) {
-        const annotator = this.current[key as keyof SparkdownAnnotators];
-        if (annotator) {
-          annotator.current =
-            add.length > 0 ? RangeSet.of(add, true) : RangeSet.empty;
-          annotator.end();
-        }
+        annotator.replaceAll(emitted[key as keyof SparkdownAnnotators]);
+        annotator.end();
       }
     }
   }
@@ -582,11 +512,9 @@ export class SparkdownCombinedAnnotator {
     from: number,
     to: number | undefined,
   ): { from: number; to: number | undefined } {
-    const read = (a: number, b: number) =>
-      text.sliceString(a, Math.min(b, text.length));
     const document = () => documentString(text);
     type Line = ReturnType<Text["line"]>;
-    const isCode = (line: Line) => !this.holdsOnlyTrivia(tree, line, read, document);
+    const isCode = (line: Line) => !this.holdsOnlyTrivia(tree, line, document);
     const previousCode = (line: Line): Line | null => {
       for (let n = line.number - 1; n >= 1; n--) {
         const candidate = text.line(n);
@@ -618,7 +546,7 @@ export class SparkdownCombinedAnnotator {
     if (to == null) {
       return { from: windowFrom, to };
     }
-    const next = nextSignificantToken(tree.topNode, text.lineAt(to).to, read, document, undefined, this._luauCache);
+    const next = nextLuauToken(text.lineAt(to).to, document(), undefined, this._luauCache);
     if (!next) {
       return { from: windowFrom, to: text.length };
     }
@@ -645,7 +573,6 @@ export class SparkdownCombinedAnnotator {
   protected holdsOnlyTrivia(
     tree: Tree,
     line: { from: number; to: number; text: string },
-    read: (from: number, to: number) => string,
     document: () => string,
   ): boolean {
     const indent = line.text.length - line.text.trimStart().length;
@@ -659,7 +586,7 @@ export class SparkdownCombinedAnnotator {
     if (!comment) {
       return false;
     }
-    const next = nextSignificantToken(tree.topNode, comment.to, read, document, undefined, this._luauCache);
+    const next = nextLuauToken(comment.to, document(), undefined, this._luauCache);
     return next == null || next.from > line.to;
   }
 
@@ -694,36 +621,19 @@ export class SparkdownCombinedAnnotator {
     windowTo: number | undefined,
     annotate?: Set<keyof SparkdownAnnotators>,
     changes?: ChangeDesc,
-    walkFrom: number = windowFrom,
   ) {
-    const filterTo = windowTo ?? Infinity;
-    for (const [key, add] of Object.entries(
-      this.annotate(tree, walkFrom, windowTo, annotate),
-    )) {
-      if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
-        const annotator: SparkdownAnnotator<SparkdownAnnotation<any>> =
-          this.current[key as keyof SparkdownAnnotators];
-        if (annotator) {
-          if (changes) {
-            annotator.current = annotator.current.map(changes);
-          }
-          const rederived = (from: number, to: number, value: SparkdownAnnotation<any>) =>
-            annotator.rederived(from, to, value);
-          const kept = this.pruneRedundant(
-            add as any,
-            annotator.current,
-            windowFrom,
-            filterTo,
-            rederived,
-          );
-          annotator.current = annotator.current.update({
-            filter: (from, to, value) =>
-              (to < windowFrom || from > filterTo) && !rederived(from, to, value),
-            add: kept,
-            sort: true,
-          });
-          annotator.end();
+    const emitted = this.annotate(tree, windowFrom, windowTo, annotate);
+    for (const [key, annotator] of this._currentEntries) {
+      if (!annotate || annotate.has(key as keyof SparkdownAnnotators)) {
+        if (changes) {
+          annotator.mapThrough(changes);
         }
+        annotator.replaceEmittedWithin(
+          windowFrom,
+          windowTo ?? Infinity,
+          emitted[key as keyof SparkdownAnnotators],
+        );
+        annotator.end();
       }
     }
   }

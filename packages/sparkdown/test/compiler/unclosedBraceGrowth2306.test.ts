@@ -2,6 +2,7 @@ import { CompileStack } from "@impower/textmate-grammar-tree/src/compiler/classe
 import { GrammarState } from "@impower/textmate-grammar-tree/src/grammar/classes/GrammarState";
 import vstm from "vscode-textmate";
 import { describe, expect, test, vi } from "vitest";
+import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { parseSource } from "./grammarSnapshot";
 import { createRegistry } from "./vscodeGrammarSnapshot";
 
@@ -97,6 +98,30 @@ const scannedForNonAscii = (read: () => unknown) => {
     RegExp.prototype.test = test;
   }
   return scanned;
+};
+
+const positionWork = (read: () => unknown) => {
+  const NativeRegExp = globalThis.RegExp;
+  const charCodeAt = String.prototype.charCodeAt;
+  let compiled = 0;
+  let characters = 0;
+  globalThis.RegExp = new Proxy(NativeRegExp, {
+    construct(target, args, newTarget) {
+      compiled++;
+      return Reflect.construct(target, args, newTarget);
+    },
+  });
+  String.prototype.charCodeAt = function (this: string, at: number) {
+    characters++;
+    return charCodeAt.call(this, at);
+  };
+  try {
+    read();
+  } finally {
+    globalThis.RegExp = NativeRegExp;
+    String.prototype.charCodeAt = charCodeAt;
+  }
+  return { compiled, characters };
 };
 
 const quietly = <T>(read: () => T) => {
@@ -240,6 +265,25 @@ describe("the tree parser reads a long line in time linear in its length (#2306)
       expect(scannedForNonAscii(() => parseSource(source))).toBeLessThan(4 * source.length);
     });
   });
+
+  test.each(LONG_LINES)(
+    "%s of 2,000 items compiles no regex that 500 items did not, and reads its characters as few times over (#4211)",
+    (_line, line) => {
+      quietly(() => {
+        const parser = createSparkdownParser();
+        const fewSource = inScene(line(FEW));
+        const manySource = inScene(line(BRACES));
+        parser.parse(fewSource);
+        const few = positionWork(() => parser.parse(fewSource));
+        const many = positionWork(() => parser.parse(manySource));
+        const read = `${FEW} read ${few.characters}, ${BRACES} read ${many.characters}`;
+        expect(few.characters).toBeGreaterThan(0);
+        expect.soft(many.compiled, "regexes compiled for the longer line").toBe(0);
+        expect.soft(many.characters, read).toBeLessThan(5 * few.characters);
+      });
+    },
+    60000,
+  );
 
   test.each(LONG_LINES)(
     "%s takes less than six times as long with 2,000 items as with 500",

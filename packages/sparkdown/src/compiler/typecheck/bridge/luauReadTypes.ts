@@ -1,6 +1,16 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { VALUE_EXPECTED_TOKENS } from "../../syntax/luauTreeHelpers";
-import { AstAttrType, AstExpr, AstStat, AstStatBlock, AstType, BinaryOp } from "../luau/Ast";
+import {
+  AstAttrType,
+  AstExpr,
+  AstStat,
+  AstStatBlock,
+  AstType,
+  BinaryOp,
+  type AstExprSparkdownConditionalAlternator,
+  type AstExprSparkdownSequentialAlternator,
+  type SparkdownAlternatorArm,
+} from "../luau/Ast";
 import { Position, type Location } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 
@@ -8,6 +18,8 @@ export interface LuauSyntaxError {
   location: Location;
   message: string;
   sparkdown?: true;
+  missingDo?: { loop: number; from: number; to: number };
+  missingAttributedFunction?: true;
   pastChunkEnd?: Location;
   malformed?: MalformedConstruct;
   unread?: true;
@@ -27,11 +39,53 @@ export interface TreeNodeRef {
 
 export interface LuauStatementSource {
   statement: AstStat;
+  from: number;
   nodes: TreeNodeRef[];
+  errorsFrom: number;
 }
 
+interface AlternatorReading {
+  nodes: readonly SyntaxNodeLike[];
+  errors: readonly LuauSyntaxError[];
+}
+
+export interface AlternatorValue extends AlternatorReading {
+  kind: "value";
+  expr: AstExpr;
+}
+
+export interface AlternatorStatements extends AlternatorReading {
+  kind: "statements";
+  statements: readonly LuauStatementSource[];
+}
+
+export type AlternatorPart = AlternatorValue | AlternatorStatements;
+
+export class ArmBlock extends AstStatBlock {
+  constructor(
+    location: Location,
+    body: AstStat[],
+    readonly bar: Position,
+  ) {
+    super(location, body);
+  }
+}
+
+export class AlternatorArmBlock extends ArmBlock {}
+
+export interface AlternatorArm extends SparkdownAlternatorArm {
+  block: AlternatorArmBlock;
+  nodes: AlternatorPart["nodes"];
+  parts: readonly AlternatorPart[];
+}
+
+export type AstExprAlternator = (AstExprSparkdownConditionalAlternator | AstExprSparkdownSequentialAlternator) & {
+  condition?: AlternatorValue;
+  arms: readonly AlternatorArm[];
+};
+
 export interface LuauAstUnit {
-  kind: "file" | "prelude" | "flow" | "block";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionFunction" | "block";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
@@ -40,16 +94,30 @@ export interface LuauAstUnit {
   header?: TreeNodeRef;
   lines?: number[];
   key?: string;
+  tokenRanges?: Location[];
+  markRanges?: Location[];
+  reportedIn?: readonly Location[];
+  unreadTypes?: readonly Location[];
+  armRanges?: readonly Location[];
+  withArms?: LuauAstUnit;
 }
+
+export type ArmReading = "children" | "beside" | "besideInFunctions";
 
 export interface ReadOptions {
   unitLines?: boolean;
+  arms?: ArmReading;
   eofOnNextLine?: boolean;
+  targetName?: string;
+  isArm?: boolean;
 }
 
 export interface LuauAstUnits {
   prelude: LuauAstUnit;
   flows: LuauAstUnit[];
+  definitions: LuauAstUnit[];
+  definitionFunctions: LuauAstUnit[];
+  flowRanges: readonly { from: number; to: number }[];
 }
 
 export interface LuauTrivia {
@@ -90,6 +158,8 @@ export type TokenKind =
   | "choose"
   | "chooseThen"
   | "chooseEnd"
+  | "choice"
+  | "statement"
   | "flowArgument"
   | "unknown"
   | "break";
@@ -111,13 +181,16 @@ export interface Token {
   methodColon?: true;
   authoredIsland?: number;
   unread?: true;
+  strayInTable?: true;
   lexemesOf?: { token: Token; count: number };
   broken?: true;
   malformedName?: { to: number; text: string; location: Location };
   section?: true;
   openInterpolations?: number[];
   written?: true;
+  method?: string;
   luauCodeStore?: true;
+  arm?: true;
 }
 
 interface BinaryOpPriority {
@@ -136,9 +209,21 @@ export interface Binding {
   isConst: boolean;
 }
 
+export interface ScopeListener {
+  opened(): void;
+  closed(at: Token): void;
+  declared(name: Name, visibleFrom: Position): void;
+  chooseOpened(): void;
+  chooseThen(at: Token): void;
+  held(token: Token): void;
+  readonly depth: number;
+  unwind(depth: number, at: Token): void;
+}
+
 export interface FunctionState {
   vararg: boolean;
   loopDepth: number;
+  isArm?: boolean;
   luau?: boolean;
 }
 

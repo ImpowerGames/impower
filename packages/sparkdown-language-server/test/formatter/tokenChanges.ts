@@ -43,7 +43,7 @@ const LITERALS = new Set([
   "LuauBlockComment",
   "LuauDocLineComment",
   "LuauAttributeLineComment",
-  "LuauStructBlockSlashComment",
+  "LuauSparkleStraySlash",
   "SparkdownInlineComment",
   "SparkdownLineComment",
   "SparkdownBlockComment",

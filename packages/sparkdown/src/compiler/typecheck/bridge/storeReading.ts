@@ -1,10 +1,10 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName } from "../../syntax/cstTraversal";
-import { nodeAt } from "../../syntax/cstTraversal";
+import { findChildByName, nodeAfter, nodeAt } from "../../syntax/cstTraversal";
 import { unclosedIslandEnd } from "../../syntax/storyBlocks";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import { inLuauFunction, luauReadingReportsAllAt, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY, storyStoreOf } from "./LuauUnitNodes";
 import { LuauDocumentCache } from "./luauDocumentCache";
+import { storyRunOnStart } from "./luauStatementError";
 import { luauPositionOffset, readLuauBlock, readLuauStatementCandidate, type LuauSyntaxError } from "./readLuauAst";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 
@@ -53,7 +53,7 @@ function readDeclarationLine(
   const found = documentText[declaration.to - 1] === "\n" ? declaration.to : documentText.indexOf("\n", declaration.to);
   const lineEnd = found < 0 ? documentText.length : found;
   let storyEnd = declaration.to;
-  for (let n = declaration.nextSibling; n && n.from < lineEnd && n.name !== "Newline" && !n.name.startsWith("Luau"); n = n.nextSibling) {
+  for (let n = nodeAfter(declaration); n && n.from < lineEnd && n.name !== "Newline" && n.name !== "Divert" && !n.name.startsWith("Luau"); n = nodeAfter(n)) {
     storyEnd = Math.min(n.to, lineEnd);
   }
   const story = /\S/.test(documentText.slice(declaration.to, storyEnd));
@@ -78,8 +78,8 @@ function storeErrors(store: SyntaxNodeLike, documentText: string, read: ReadText
   while (statement.parent) statement = statement.parent;
   const cut = unclosedIslandEnd(store, documentText) !== undefined;
   const errors = reading.errors.filter((error) => {
-    const from = luauPositionOffset(error.location.begin, documentText, cache);
-    if (!cut && holdsDoubleQuotedInterpolation(statement, from, luauPositionOffset(error.location.end, documentText, cache))) return false;
+    const from = error.missingDo?.loop ?? luauPositionOffset(error.location.begin, documentText, cache);
+    if (!cut && !error.missingDo && holdsDoubleQuotedInterpolation(statement, from, luauPositionOffset(error.location.end, documentText, cache))) return false;
     if (story && from >= store.to) return true;
     const owner = storyStoreOf(nodeAt(statement, from, from < store.to ? 1 : -1), read);
     return from >= store.from && owner?.from === store.from && owner.to === store.to;
@@ -88,7 +88,8 @@ function storeErrors(store: SyntaxNodeLike, documentText: string, read: ReadText
 }
 
 function storyLocalRunOnErrors(local: SyntaxNodeLike, documentText: string, cache: LuauDocumentCache): DeclarationReading {
-  const reading = readDeclarationLine(local, documentText, cache, true);
+  const runsOn = storyRunOnStart(local, documentText, cache) !== undefined;
+  const reading = readDeclarationLine(local, documentText, cache, !runsOn);
   return { ...reading, errors: reading.errors.filter((error) => luauPositionOffset(error.location.begin, documentText, cache) >= local.to) };
 }
 

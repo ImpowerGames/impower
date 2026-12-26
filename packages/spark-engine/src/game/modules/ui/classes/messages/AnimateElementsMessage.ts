@@ -7,6 +7,8 @@ export interface AnimateElementsParams {
   effects: {
     element: string;
     animations: Animation[];
+    lifts?: boolean;
+    removed?: boolean;
   }[];
 }
 

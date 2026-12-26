@@ -74,3 +74,24 @@ describe("an animation or theme written inside a function (I-1405)", () => {
     });
   }
 });
+
+describe("an animation or theme written inside a define or a story block (I-1530)", () => {
+  const positions = {
+    "a define": (decl: readonly string[]) => `define thing {\n${indent(decl, 2)}\n}`,
+    "an if block": (decl: readonly string[]) => `if true then\n${indent(decl, 2)}\nend`,
+  };
+  for (const kind of KINDS) {
+    for (const [position, source] of Object.entries(positions)) {
+      test(`\`${kind.keyword}\` inside ${position} is not registered when it runs`, (context) => {
+        const ctx = makeRuntimeStoryFromSource(
+          `${kind.sibling}\n${source(kind.lines)}\nscene start\n  Registered {${kind.path} ~= nil}.\nend\n`, context,
+        );
+        const text = ctx.story.Continue();
+        expect(ctx.errorMessages.filter((message) => message.includes("top-level declaration"))).toEqual([
+          `'${kind.keyword}' is a top-level declaration and cannot be written inside ${position}`,
+        ]);
+        expect(text).toBe("Registered false.\n");
+      });
+    }
+  }
+});

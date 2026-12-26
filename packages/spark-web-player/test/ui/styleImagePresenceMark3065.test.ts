@@ -8,9 +8,11 @@ describe("the presence player's show mark (#3065)", () => {
     const element = document.createElement("div");
     document.body.append(element);
     element.setAttribute(PRESENCE, "initial");
-    const player = new PresencePlayer({ add: () => Promise.resolve() } as any);
     const seen: (string | null)[] = [];
-    await player.play(element, "show", () => seen.push(element.getAttribute(PRESENCE)));
+    const player = new PresencePlayer({ add: () => Promise.resolve() } as any, () =>
+      seen.push(element.getAttribute(PRESENCE)),
+    );
+    await player.play(element, "show");
     expect(seen).toEqual(["show"]);
     expect(element.hasAttribute(PRESENCE)).toBe(false);
   });
@@ -34,11 +36,11 @@ describe("the presence player's show mark (#3065)", () => {
   test("does not call back when the element was not marked initial", async () => {
     const element = document.createElement("div");
     document.body.append(element);
-    const player = new PresencePlayer({ add: () => Promise.resolve() } as any);
     let called = false;
-    await player.play(element, "show", () => {
+    const player = new PresencePlayer({ add: () => Promise.resolve() } as any, () => {
       called = true;
     });
+    await player.play(element, "show");
     expect(called).toBe(false);
   });
 });

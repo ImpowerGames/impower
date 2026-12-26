@@ -35,17 +35,17 @@ const scene = (body: string) =>
   ["define image.BG {", '  src = "https://example.com/bg.png"', "}", "", "= scene", "", body, ""].join("\n");
 
 describe("layer reference validity", () => {
-  it("accepts the elements the builtin view declares", () => {
+  it("accepts the elements the builtin layout declares", () => {
     const program = compile(
       scene("  [[show backdrop BG]]\n  [[show portrait BG]]\n  [[hide backdrop]]"),
     );
     expect(missingLayers(program)).toEqual([]);
   });
 
-  it("accepts an element the author declares in their own view", () => {
+  it("accepts an element the author declares in their own layout", () => {
     const program = compile(
       [
-        "view main {",
+        "layout main {",
         "  stage {",
         "    weather_overlay",
         "  }",
@@ -65,7 +65,7 @@ describe("layer reference validity", () => {
   it("accepts either token of a classed element", () => {
     const program = compile(
       [
-        "view main {",
+        "layout main {",
         "  stage {",
         "    portrait {",
         "      mask.shadow_1",
@@ -82,7 +82,7 @@ describe("layer reference validity", () => {
   it("accepts an element whose value is content rather than children", () => {
     const program = compile(
       [
-        "view main {",
+        "layout main {",
         "  column {",
         '    text.h1 "Sparkle x Pico"',
         '    label "plain"',
@@ -100,7 +100,7 @@ describe("layer reference validity", () => {
     expect(missingLayers(program)).toEqual([]);
   });
 
-  it("still reports a name no view declares", () => {
+  it("still reports a name no layout declares", () => {
     const program = compile(scene("  [[show backdropp BG]]"));
     expect(missingLayers(program)).toEqual(["backdropp"]);
   });

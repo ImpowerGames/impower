@@ -19,7 +19,7 @@ const ARRIVES = `define style.action {
 `;
 
 const SOURCE = (body: string, arrives: boolean, defines: string, notes: boolean) => `${defines}define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 define image.dusk {
   src = "https://example.com/dusk.png"
@@ -43,7 +43,7 @@ define style.dialogue {
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
 }
-${arrives ? ARRIVES : ""}view main {
+${arrives ? ARRIVES : ""}layout main {
   backdrop {
     image
   }
@@ -60,7 +60,7 @@ ${notes ? "  parenthetical #clear {\n    text\n  }\n  location {\n    text\n  }\
     text
   }
 }
-view panel {
+layout panel {
   note {
     text "Panel"
   }
@@ -103,7 +103,7 @@ function toggle()
   expanded = not expanded
 end
 
-view phone {
+layout phone {
   stream.thread {
     template.dialogue.bubble {
       if expanded then
@@ -401,7 +401,6 @@ describe("a picture written before a line's first word and first pause starts wi
 
   test.each([
     ["an `open`", "[[open panel using fade over 2s wait]] [[show backdrop dusk]] You look inside."],
-    ["an `open` on a row with no words", "[[open panel using fade over 2s wait]] [[show backdrop dusk]]"],
     ["a sound", "[[play ding wait]] [[show backdrop dusk]] It rings."],
     ["an `[[animate]]`", "[[animate portrait with shake wait]] [[show backdrop dusk]] It shakes."],
   ])("a picture after %s that says to wait is held until the line's motion has ended", async (_, text) => {
@@ -412,6 +411,14 @@ describe("a picture written before a line's first word and first pause starts wi
     expect(pictures(h.messages, "backdrop")).toEqual([]);
     await settle(2000);
     expect(pictures(h.messages, "backdrop")).toEqual([{ time: clock.now + LEAD, shows: ["dusk"] }]);
+  });
+
+  test("a picture after an `open` that says to wait, on a row with no words, does not wait for the text that leaves", async () => {
+    const { h, play } = await story("  [[open panel using fade over 2s wait]] [[show backdrop dusk]]");
+    const { at, beat } = await play();
+    expect(beat.image!["backdrop"]![0]!.startsWithLine).toBeUndefined();
+    expect(h.heldPresence().flatMap((request: any) => request.params.effects.map((effect: any) => effect.presence))).toEqual(["hide", "hide"]);
+    expect(pictures(h.messages, "backdrop")).toEqual([{ time: at, shows: ["dusk"] }]);
   });
 
   test.each([

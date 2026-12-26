@@ -18,7 +18,7 @@ const PROJECT = `define style.card {
   border_color = "var(__accent)"
 }
 
-view main {
+layout main {
   column.card #__gutter=20px {
     text "Score"
   }
@@ -304,9 +304,9 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
   }
 
   it("a table in a define of another kind keeps its own completion", () => {
-    expect(labels("define character.hero {\n  tag = h|\n}\n")).toContain("hero");
-    expect(labels("define character.hero {\n  tags = { h| }\n}\n")).toContain("hero");
-    expect(labels("define character.hero {\n  tags = { first, h| }\n}\n")).toContain("hero");
+    expect(labels("const helm = 1\ndefine character.hero {\n  tag = h|\n}\n")).toContain("helm");
+    expect(labels("const helm = 1\ndefine character.hero {\n  tags = { h| }\n}\n")).toContain("helm");
+    expect(labels("const helm = 1\ndefine character.hero {\n  tags = { first, h| }\n}\n")).toContain("helm");
   });
 
   it("a block chosen inside `= { … }` is inserted as a table field", () => {
@@ -324,7 +324,7 @@ describe("a field after `,` or `;` on a line completes as on a line of its own (
 });
 
 describe("`@showing`, `@variant` and `@speaker` in a define of another kind are plain key text (I-3303)", () => {
-  it("they offer no view or speaker names", () => {
+  it("they offer no layout or speaker names", () => {
     expect(labels("define character.hero {\n  (@showing(|)) = 1\n}\n")).toEqual([]);
     expect(labels("define style.card {\n  (@showing(|)) { opacity = 1 }\n}\n")).toContain("main");
     const speakers = compile("define character.hero {\n}\n");
@@ -576,7 +576,7 @@ describe("comments, bracket keys, quoted items and unclosed tables read as the c
     ["morph.blink", "timing = {\n    |"],
   ] as const) {
     it(`inside an unclosed \`= { … }\` in \`define ${kind}\` the table's fields are offered`, () => {
-      const block = labels(`define ${kind} {\n  timing {\n    |`);
+      const block = labels(`define ${kind} {\n  timing {\n    |`).filter((label) => label !== "declare");
       expect(block.length).toBeGreaterThan(0);
       expect(labels(`define ${kind} {\n  ${body}`)).toEqual(block);
     });

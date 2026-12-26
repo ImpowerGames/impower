@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bundlePage, frames, openPage, stylesFor } from "./pageBundle";
+import { bundlePage, frames, opened, openPage, stylesFor } from "./pageBundle";
 
 type Theme = "charcoal" | "chalk";
 
@@ -115,7 +115,7 @@ describe("The Assets page's last differences from the Folio prototype (I-2544)",
     const page = await open({ width });
     try {
       await page.locator(VIEW).click();
-      await settle(page);
+      await opened(page, "menu");
       const measured = await page.evaluate((selector) => {
         const element = document.querySelector<HTMLElement>('[role="menu"]')!;
         const menu = element.getBoundingClientRect();
@@ -266,12 +266,12 @@ describe("The Assets page's last differences from the Folio prototype (I-2544)",
       const page = await open({ width: 1440, theme });
       try {
         await page.locator(SORT).click();
-        await settle(page);
+        await opened(page, "menu");
         expect(await separatorsOf(page)).toEqual([{ left: 7, right: 7, height: 1, above: 6, below: 6 }]);
         await page.keyboard.press("Escape");
         await settle(page);
         await page.locator('[aria-label="Options for Crew"]').click();
-        await settle(page);
+        await opened(page, "menu");
         expect(await separatorsOf(page)).toEqual([{ left: 7, right: 7, height: 1, above: 6, below: 6 }]);
       } finally {
         await close(page);
@@ -283,7 +283,7 @@ describe("The Assets page's last differences from the Folio prototype (I-2544)",
       try {
         await page.evaluate(() => window.scriptsPage.mount());
         await page.locator(SORT).first().click({ timeout: 4000 });
-        await settle(page);
+        await opened(page, "menu");
         expect(await separatorsOf(page)).toEqual([{ left: 7, right: 7, height: 1, above: 4, below: 4 }]);
       } finally {
         await close(page);
@@ -299,13 +299,13 @@ describe("The Assets page's last differences from the Folio prototype (I-2544)",
         const menus = page.locator('[data-asset-inspector] [aria-label^="Options for "]');
         expect(await menus.count()).toBeGreaterThan(1);
         await menus.first().click();
-        await settle(page);
+        await opened(page, "menu");
         expect(await separatorsOf(page)).toEqual([{ left: 7, right: 7, height: 1, above: 6, below: 6 }]);
         await page.keyboard.press("Escape");
         await settle(page);
         await menus.nth(1).scrollIntoViewIfNeeded();
         await menus.nth(1).click();
-        await settle(page);
+        await opened(page, "menu");
         expect(await separatorsOf(page)).toEqual([{ left: 7, right: 7, height: 1, above: 6, below: 6 }]);
       } finally {
         await close(page);

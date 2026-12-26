@@ -253,10 +253,7 @@ describe("a line of open, nested or unmatched marks is read in time linear in it
     "%s in %s, in the tree parser, grows less than eightfold from 4,000 characters to 16,000",
     async (_what, _where, line) => {
       const result = await growth(parseSource, line);
-      expect(
-        result.ok,
-        `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
-      ).toBe(true);
+      expect(result.ok, result.summary).toBe(true);
     },
   );
 
@@ -264,10 +261,7 @@ describe("a line of open, nested or unmatched marks is read in time linear in it
     "%s in %s, in vscode-textmate, grows less than eightfold from 4,000 characters to 16,000",
     async (_what, _where, line) => {
       const result = await growth(tokenize, line);
-      expect(
-        result.ok,
-        `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
-      ).toBe(true);
+      expect(result.ok, result.summary).toBe(true);
     },
   );
 });
@@ -279,27 +273,56 @@ const growth = async (read: (source: string) => unknown, line: (n: number) => st
   return measureGrowth(
     () => read(shortInput),
     () => read(longInput),
-    { pairs: 5, maxRatio: 8, slackMs: 40 },
+    { shortRuns: 4, maxRatio: 8, slackMs: 40 },
   );
 };
+
+const COMMENT_RUNS: [what: string, before: string, after: string][] = [
+  ["comments before one over two lines", "", "/* b\n        c */ Text."],
+  ["comments between two over two lines", "/* a\n        b */ ", "/* c\n        d */ Text."],
+  ["comments after one over two lines", "/* a\n        b */ ", "Text."],
+  ["comments after one over two lines, with no text", "/* a\n        b */ ", ""],
+];
+
+describe("a run of comments in a block that opens after other text is read in time linear in its length (#4054)", () => {
+  const block = (cue: string, before: string, after: string) => (n: number) =>
+    `scene start\n  cycle\n    ${cue}\n        ${before}${"/* a */ ".repeat(Math.floor(n / 8))}${after}\n  end\nend\n`;
+
+  test.each(COMMENT_RUNS)(
+    "%s, in the tree parser, grow less than eightfold from 4,000 characters to 16,000",
+    async (_what, before, after) => {
+      const result = await growth(parseSource, block("| GUIDE:", before, after));
+      expect(result.ok, result.summary).toBe(true);
+    },
+  );
+
+  test.each(COMMENT_RUNS)(
+    "%s, in vscode-textmate, take less than twice as long as under a cue on a line of its own",
+    async (_what, before, after) => {
+      const ownLine = block("|\n      GUIDE:", before, after)(16000);
+      const midLine = block("| GUIDE:", before, after)(16000);
+      await tokenize(block("| GUIDE:", before, after)(40));
+      const result = await measureGrowth(
+        () => tokenize(ownLine),
+        () => tokenize(midLine),
+        { maxRatio: 2, slackMs: 40 },
+      );
+      expect(result.ok, result.summary).toBe(true);
+    },
+  );
+});
 
 describe("a run of one mark is read in time linear in its length (#2196)", () => {
   test.each(LONG_RUNS)("%s in %s, in the tree parser, grows less than eightfold from 4,000 marks to 16,000", async (_mark, _where, line) => {
     const result = await growth(parseSource, line);
-    expect(
-      result.ok,
-      `median pair: 4,000 marks took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
-    ).toBe(true);
+    expect(result.ok, result.summary).toBe(true);
   });
 
   test.each(LONG_RUNS.filter(([mark]) => mark !== "_"))(
     "%s in %s, in vscode-textmate, grows less than eightfold from 4,000 marks to 16,000",
     async (_mark, _where, line) => {
       const result = await growth(tokenize, line);
-      expect(
-        result.ok,
-        `median pair: 4,000 marks took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
-      ).toBe(true);
+      expect(result.ok, result.summary).toBe(true);
     },
   );
 
@@ -346,7 +369,7 @@ const ruleGrowth = async (search: (line: string) => unknown, line: (n: number) =
   return measureGrowth(
     () => search(shortInput),
     () => search(longInput),
-    { pairs: 5, maxRatio: 8, slackMs: 40 },
+    { shortRuns: 4, maxRatio: 8, slackMs: 40 },
   );
 };
 
@@ -357,19 +380,13 @@ describe("a choice text rule that reads a code span whole searches a long line i
       re.lastIndex = 0;
       return re.exec(text);
     }, line);
-    expect(
-      result.ok,
-      `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
-    ).toBe(true);
+    expect(result.ok, result.summary).toBe(true);
   });
 
   test.each(CHOICE_TEXT_CASES)("%s, %s, as vscode-textmate runs it, grows less than eightfold from 4,000 characters to 16,000", async (_what, rule, line) => {
     const search = await onigScanner(rulePattern(rule));
     const result = await ruleGrowth(search, line);
-    expect(
-      result.ok,
-      `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
-    ).toBe(true);
+    expect(result.ok, result.summary).toBe(true);
   });
 });
 

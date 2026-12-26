@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
@@ -27,7 +27,7 @@ define audio.beep {
   src = "https://example.com/beep.wav"
 }
 
-view phone {
+layout phone {
   thread {
     stream ${phone} {
       template.dialogue.bubble { text }
@@ -35,7 +35,7 @@ view phone {
   }
 }
 
-view note {
+layout note {
   stream ${note} {
     template.note.memo { text }
   }
@@ -62,7 +62,7 @@ end
 type Harness = ReturnType<typeof createHarness>;
 
 const settingsOf = (h: Harness, layout: string) =>
-  streamSettings(viewStreams(h.game.program?.sparkle, layout)[0]!);
+  streamSettings(layoutStreams(h.game.program?.sparkle, layout)[0]!);
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
@@ -411,7 +411,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
     const layouts = pauses
       .map(
         ([pause], i) =>
-          `view log${i} {\n  stream #advance=auto #pause=${pause} {\n    template.dialogue { text }\n  }\n}\n`,
+          `layout log${i} {\n  stream #advance=auto #pause=${pause} {\n    template.dialogue { text }\n  }\n}\n`,
       )
       .join("\n");
     const h = createHarness(`${DEFS()}\n${layouts}\nscene start\n  RAFFLES: one\nend\n`, 0, {
@@ -420,7 +420,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
     await h.ready;
     expect(h.errors).toEqual([]);
     expect(pauses.map((_, i) => settingsOf(h, `log${i}`))).toEqual(
-      pauses.map(([, seconds]) => ({ advance: "auto", pause: seconds, replace: undefined, carry: 0, stack: "top", clear: false })),
+      pauses.map(([, seconds]) => ({ advance: "auto", pause: seconds, replace: undefined, carry: 0, stack: "top" })),
     );
   });
 });
@@ -465,8 +465,8 @@ end
 describe("streams and sounds across a gathered run (I-2743)", () => {
   test("every stream in the layout makes room for the gathered lines", async () => {
     const h = await play(`${DEFS(AUTO).replace(
-      `view phone {\n  thread {\n    stream ${AUTO} {\n      template.dialogue.bubble { text }\n    }\n  }\n}`,
-      `view phone {\n  left {\n    stream ${AUTO} { template.dialogue.bubble { text } }\n  }\n  right {\n    stream ${AUTO} { template.dialogue.bubble { text } }\n  }\n}`,
+      `layout phone {\n  thread {\n    stream ${AUTO} {\n      template.dialogue.bubble { text }\n    }\n  }\n}`,
+      `layout phone {\n  left {\n    stream ${AUTO} { template.dialogue.bubble { text } }\n  }\n  right {\n    stream ${AUTO} { template.dialogue.bubble { text } }\n  }\n}`,
     )}\nscene start\n  [[open phone]]\n  RAFFLES: one\n  RAFFLES: two\n  RAFFLES: three >\nend\n`);
     expect(shown(h)).toBe("one");
     const lengths = (h.game.module.ui as any)._state.streams;

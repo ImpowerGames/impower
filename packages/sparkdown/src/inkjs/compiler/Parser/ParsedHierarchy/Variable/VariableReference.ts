@@ -1,19 +1,33 @@
+import { ConstantDeclaration } from "../Declaration/ConstantDeclaration";
 import { Expression } from "../Expression/Expression";
 import { FlowBase } from "../Flow/FlowBase";
 import { ParsedObject } from "../Object";
 import { Path } from "../Path";
 import { Story } from "../Story";
 import { Identifier } from "../Identifier";
+import { VariableAssignment } from "./VariableAssignment";
 import { asOrNull, filterUndef } from "../../../../../compiler/types/TypeAssertion";
 import {
   isStdLibConstantName,
   isStdLibFunctionName,
   isStdLibNamespaceName,
 } from "../../../../../program/stdlib/StdLibSignatures";
+import { isLuauDocument } from "../../../../../compiler/syntax/parser";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
-import { UNRESOLVED_PATH_CODE, UNRESOLVED_VARIABLE_CODE } from "../../../../../compiler/types/diagnosticTypes";
-import { NUMBERED_SYNTHETIC_NAME } from "../../../../../program/ProgramSymbols";
+import {
+  OUTSIDE_VARARG_MESSAGE,
+  SYNTAX_ERROR_CODE,
+  UNRESOLVED_PATH_CODE,
+  unresolvedVariable,
+} from "../../../../../compiler/types/diagnosticTypes";
+import {
+  NUMBERED_SYNTHETIC_NAME,
+  readableVariableName,
+  VARARGS_LOCAL_NAME,
+} from "../../../../../program/ProgramSymbols";
+
+export const GLOBALS_TABLE_NAME = "_G";
 
 export class VariableReference extends Expression {
   // - Normal variables have a single item in their "path"
@@ -25,6 +39,14 @@ export class VariableReference extends Expression {
 
   get path(): string[] {
     return this.pathIdentifiers.map((id) => id.name!).filter(filterUndef);
+  }
+
+  get readsVarargs(): boolean {
+    return this.name === VARARGS_LOCAL_NAME;
+  }
+
+  override get fillsRemainingPlaces(): boolean {
+    return this.readsVarargs;
   }
 
   /**
@@ -59,6 +81,8 @@ export class VariableReference extends Expression {
   // across both names, as the dot form's path reference does. The compiler
   // rebases its position with the reference's other identifiers.
   public unresolvedMember: Identifier | null = null;
+
+  public mayBeUndefined = false;
 
   // Whether the reference was prepared since its last `ResetRuntime`.
   private _preparedReference = false;
@@ -136,40 +160,30 @@ export class VariableReference extends Expression {
 
     // Couldn't find this multi-part path at all as a divert target.
     if (this.path.length > 1) {
-      // Last chance: maybe this is property access on a table-typed
-      // variable (sparkdown extension — `result.value` where `result`
-      // is a stored table). If the FIRST segment resolves as a variable
-      // (arg / temp / global), treat the remaining segments as key
-      // lookups.
-      const baseName = this.path[0];
-      if (baseName) {
-        const baseResolve = context.ResolveVariableWithName(baseName, this);
-        const baseStruct = context.ResolveStruct(baseName);
-        if (
-          baseResolve.found &&
-          this.IsFoundNameInScope(baseName, context) &&
-          !context.constants.has(baseName) &&
-          // `companion.O` — the base is a `define` runtime table, so
-          // the dotted access walks it at runtime. Pure data structs
-          // (no runtime table) stay blocked as before.
-          (!baseStruct || baseStruct.variableAssignment?.expression != null)
-        ) {
-          // Variable-with-property-access — no compile-time error.
-          this.resolvedAs = "variable";
-          return;
-        }
+      if (this.IsDeclaredBase(this.path[0]!, context)) {
+        this.resolvedAs = "variable";
+        return;
       }
 
       this.ReportUnresolvedPath(this.path, this.diagnosticSource);
       return;
     }
 
-    // `_G`, Luau's globals table, is always there: the runtime makes it
-    // where it is read (I-1091).
-    if (this.name === "_G" && this.unresolvedMember === null) {
+    if (this.name === GLOBALS_TABLE_NAME) {
       return;
     }
-    if (!this.IsResolvedVariable(context)) {
+    if (isStdLibFunctionName(this.name) && this.unresolvedMember === null) {
+      return;
+    }
+    if (this.readsVarargs) {
+      if (!this.isInLuauDocument() && !this.isInStartupValue()) {
+        this.Error(OUTSIDE_VARARG_MESSAGE, this.diagnosticSource, false, this, {
+          code: SYNTAX_ERROR_CODE,
+        });
+      }
+      return;
+    }
+    if (!this.mayBeUndefined && !this.IsResolvedVariable(context)) {
       if (this.unresolvedMember) {
         this.ReportUnresolvedPath(
           [this.name, this.unresolvedMember.name],
@@ -182,14 +196,40 @@ export class VariableReference extends Expression {
       // still surfaces in the IDE as a probable typo / forgotten
       // declaration. The runtime falls back to `NullValue` (see
       // Story.PerformLogicAndFlowControl's variable-reference branch).
-      this.Error(
-        `Cannot find variable named \`${this.name}\``,
-        this.diagnosticSource,
-        true,
-        this,
-        { code: UNRESOLVED_VARIABLE_CODE, data: { unresolved: this.name } },
-      );
+      const { message, detail } = unresolvedVariable(this.name);
+      this.Error(message, this.diagnosticSource, true, this, detail);
     }
+  }
+
+  protected get reportsUnresolvedPath(): boolean {
+    return true;
+  }
+
+  private IsDeclaredBase(name: string, context: Story): boolean {
+    if (name === GLOBALS_TABLE_NAME) return true;
+    const struct = context.ResolveStruct(name);
+    return (
+      context.ResolveVariableWithName(name, this).found &&
+      this.IsFoundNameInScope(name, context) &&
+      !context.variableDeclarations.get(name)?.isConstantDeclaration &&
+      (!struct || struct.variableAssignment?.expression != null)
+    );
+  }
+
+  private isInLuauDocument(): boolean {
+    return isLuauDocument(this.identifier?.debugMetadata?.filePath ?? "");
+  }
+
+  private isInStartupValue(): boolean {
+    for (let node = this.parent; node && !(node instanceof FlowBase); node = node.parent) {
+      if (
+        node instanceof ConstantDeclaration ||
+        (node instanceof VariableAssignment && node.isGlobalDeclaration)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // A local named like a library (`local table = {...}`) is found from
@@ -209,12 +249,27 @@ export class VariableReference extends Expression {
     );
   }
 
+  public NamesFunction(context: Story): boolean {
+    const variable = context.ResolveVariableWithName(this.name, this);
+    const isDeclaredGlobal =
+      context.variableDeclarations.get(this.name)?.isDeclaration ?? false;
+    if (variable.found && (!variable.isGlobal || isDeclaredGlobal)) {
+      return false;
+    }
+    const flow = asOrNull(
+      new Path(this.pathIdentifiers).ResolveFromContext(this),
+      FlowBase,
+    );
+    return flow?.isFunction ?? false;
+  }
+
   // An unresolved dotted path: `table.nogetn`, or the `table:nogetn()` a colon
   // call reads from its receiver.
   private ReportUnresolvedPath(
     path: string[],
     source: ParsedObject | Identifier,
   ): void {
+    if (!this.reportsUnresolvedPath) return;
     const pathStr = path.join(".");
 
     // `math.pi()`: a call through a registered stdlib constant. The path
@@ -234,9 +289,13 @@ export class VariableReference extends Expression {
     // back to `NullValue` for property reads (`_G.bar`,
     // `unknown.field`, ...). The diagnostic still surfaces in the
     // IDE as a probable typo / forgotten declaration.
-    this.Error(`Cannot find item or path named \`${pathStr}\``, source, true, this, {
+    this.ReportMissingPath(pathStr, source, true);
+  }
+
+  protected ReportMissingPath(path: string, source: ParsedObject | Identifier, isWarning: boolean): void {
+    this.Error(`Cannot find item or path named \`${path}\``, source, isWarning, this, {
       code: UNRESOLVED_PATH_CODE,
-      data: { unresolved: pathStr },
+      data: { unresolved: path },
     });
   }
 
@@ -255,6 +314,10 @@ export class VariableReference extends Expression {
   // counted symbol keeps, so no fact about the target is recorded and a read
   // added in one flow emits nothing of the flow it counts
   // (docs/engine/binary-program.md, section 5).
+  override get canFail(): boolean {
+    return this.path.length > 1 && this.resolvedAs !== "count";
+  }
+
   public override EmitExpression(emitter: ProgramEmitter): void {
     emitter.recordResolution(this.resolutionKey);
     if (this.resolvedAs === "count") {
@@ -278,7 +341,8 @@ export class VariableReference extends Expression {
     return `${name}:${this.resolvedAs}`;
   }
 
-  public override readonly toString = (): string => `{${this.path.join(".")}}`;
+  public override readonly toString = (): string =>
+    `{${readableVariableName(this.name)}}`;
 
   override OnResetRuntime(): void {
     this._preparedReference = false;

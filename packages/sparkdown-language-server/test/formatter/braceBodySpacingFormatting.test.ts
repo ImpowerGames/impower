@@ -11,20 +11,20 @@ function expectFormat(source: string, expected: string, tabs = false) {
 describe("formatting the spacing of a brace body", () => {
   test("a class is glued to the name or class before it, and keeps one space after anything else", () => {
     expectFormat(
-      `view a {
+      `layout a {
   column {
     text   .title   .big "a"   .after #w=1   .y
     card("x")   .c
-    fill.footer   .f { text }
+    box   .f { text }
     button @click={ go() }   .wide
   }
 }
 `,
-      `view a {
+      `layout a {
   column {
     text.title.big "a" .after #w=1 .y
     card("x") .c
-    fill.footer.f { text }
+    box.f { text }
     button @click={ go() } .wide
   }
 }
@@ -34,7 +34,7 @@ describe("formatting the spacing of a brace body", () => {
 
   test("a class is glued to any name the grammar takes, a letter outside ASCII or a final `_` included", () => {
     expectFormat(
-      `view a {
+      `layout a {
   column {
     café   .title
     custom_ .title .big
@@ -43,7 +43,7 @@ describe("formatting the spacing of a brace body", () => {
   }
 }
 `,
-      `view a {
+      `layout a {
   column {
     café.title
     custom_.title.big
@@ -55,9 +55,34 @@ describe("formatting the spacing of a brace body", () => {
     );
   });
 
+  test("the name after `slot` or `fill` takes one space before it and one before its block", () => {
+    expectFormat(
+      `component a {
+  column {
+    slot   footer
+    slot   side   -- the side
+    box{slot   caption;slot}
+    fill   footer   { text }
+    fill   { text }
+  }
+}
+`,
+      `component a {
+  column {
+    slot footer
+    slot side -- the side
+    box { slot caption; slot }
+    fill footer { text }
+    fill { text }
+  }
+}
+`,
+    );
+  });
+
   test("a `;` takes no space before it and one after it, except at the end of a line or after a `{`", () => {
     expectFormat(
-      `view a {
+      `layout a {
   column {
     row {  ;  }
     text "a" ;
@@ -65,7 +90,7 @@ describe("formatting the spacing of a brace body", () => {
   }
 }
 `,
-      `view a {
+      `layout a {
   column {
     row { ; }
     text "a";
@@ -78,7 +103,7 @@ describe("formatting the spacing of a brace body", () => {
 
   test("a block takes one space before its `{`", () => {
     expectFormat(
-      `view a {
+      `layout a {
   column{
     row{text}
     row   {   text   }
@@ -87,7 +112,7 @@ describe("formatting the spacing of a brace body", () => {
   }
 }
 `,
-      `view a {
+      `layout a {
   column {
     row { text }
     row { text }
@@ -121,14 +146,14 @@ describe("formatting the spacing of a brace body", () => {
 
   test("a one-line closure has the same spacing at the root and inside a block", () => {
     expectFormat(
-      `view a {
+      `layout a {
   button @click={ a=1 }
   column {
     button @click={a=1}
   }
 }
 `,
-      `view a {
+      `layout a {
   button @click={ a = 1 }
   column {
     button @click={ a = 1 }
@@ -142,26 +167,26 @@ describe("formatting the spacing of a brace body", () => {
 describe("formatting the indentation of a brace body", () => {
   test("a comment between an element and its continuation lines lines up with them", () => {
     expectFormat(
-      `view a {
+      `layout a {
   button
 -- at the top of the body
         .fancy
   column {
     text
-  // inside a block
+  -- inside a block
           "Inventory"
     -- before the next element
     row
   }
 }
 `,
-      `view a {
+      `layout a {
   button
     -- at the top of the body
     .fancy
   column {
     text
-      // inside a block
+      -- inside a block
       "Inventory"
     -- before the next element
     row
@@ -173,16 +198,16 @@ describe("formatting the indentation of a brace body", () => {
 
   test("every comment of a run before a continuation lines up with it, and the next run is decided on its own", () => {
     expectFormat(
-      `view a {
+      `layout a {
   button
 -- one
-     // two
+     -- two
 
   -- three
         .fancy
   column {
       -- four
-  // five
+  -- five
     row
     text
  -- six
@@ -192,16 +217,16 @@ describe("formatting the indentation of a brace body", () => {
   }
 }
 `,
-      `view a {
+      `layout a {
   button
     -- one
-    // two
+    -- two
 
     -- three
     .fancy
   column {
     -- four
-    // five
+    -- five
     row
     text
       -- six
@@ -216,7 +241,7 @@ describe("formatting the indentation of a brace body", () => {
 
   test("a multi-line closure's statements indent by their Luau blocks, and a comment in it stays with them", () => {
     expectFormat(
-      `view a {
+      `layout a {
   button
     @click={
   -- reset
@@ -226,7 +251,7 @@ describe("formatting the indentation of a brace body", () => {
         }
 }
 `,
-      `view a {
+      `layout a {
   button
     @click={
       -- reset
@@ -241,7 +266,7 @@ describe("formatting the indentation of a brace body", () => {
 
   test("tabs indent one per level", () => {
     expectFormat(
-      `view a {
+      `layout a {
   column {
       text
         .title
@@ -251,7 +276,7 @@ describe("formatting the indentation of a brace body", () => {
   }
 }
 `,
-      `view a {
+      `layout a {
 \tcolumn {
 \t\ttext
 \t\t\t.title

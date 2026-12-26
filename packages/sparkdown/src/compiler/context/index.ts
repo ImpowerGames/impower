@@ -5,3 +5,4 @@ export {
   readProgramDefine,
   readRuntimeDefine,
 } from "./buildContextFromStory";
+export { builtinBeneath } from "./styleOrigins";

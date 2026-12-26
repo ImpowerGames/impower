@@ -3,6 +3,7 @@ import {
   choiceMadeSource,
   consoleToggleSource,
   runStartSource,
+  printSource,
   runtimeErrorSource,
 } from "./problems/gameSources";
 import problems from "./problems/ProblemsStore";
@@ -80,6 +81,7 @@ export namespace Workspace {
 
 registerWorkspaceProtocol(Workspace);
 problems.addPlayedSource(runtimeErrorSource);
+problems.addPlayedSource(printSource);
 problems.addPlayedSource(choiceMadeSource);
 problems.addRunSource(runStartSource);
 problems.addPanelSource(consoleToggleSource);

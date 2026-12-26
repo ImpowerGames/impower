@@ -3,7 +3,7 @@ import { createHarness } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const HUD = `store hp = 100
-view hud {
+layout hud {
   text "HP: {hp}"
 }
 `;
@@ -49,7 +49,7 @@ describe("reactive content binding (Phase 3 I2)", () => {
 
   test("static (binding-free) content is not registered for re-eval", async () => {
     const h = createHarness(
-      `view hud {
+      `layout hud {
   text "static label"
 }
 `,

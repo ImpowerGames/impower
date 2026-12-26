@@ -20,7 +20,7 @@ define character.sam {
   name = "SAM"
 }
 
-view main {
+layout main {
   stage {
     cast {
       template.actor {
@@ -30,7 +30,7 @@ view main {
   }
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto #pause=0.6s {
       template.dialogue.bubble { text }

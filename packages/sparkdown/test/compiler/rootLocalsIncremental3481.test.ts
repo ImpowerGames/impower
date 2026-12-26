@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
-import { readParts } from "../../src/compiler/syntax/rootLocalParts";
-import { RootLocals, rootLocalsOf } from "../../src/compiler/syntax/rootLocals";
+import { readParts } from "../../src/compiler/typecheck/bridge/bodyLocalParts";
+import { BodyLocals, bodyLocalsOf, LOCAL_BY_NAME, LOCAL_OUT_OF_SCOPE } from "../../src/compiler/typecheck/bridge/bodyLocals";
+import { LineIndex } from "../../src/compiler/typecheck/bridge/luauLexUtils";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
+import { compileScript, programSession } from "../program/programHarness";
+import { programListing } from "../programListing";
 
 const URI = "inmemory:///main.sd";
 
@@ -71,6 +74,128 @@ scene harbour
       I trust you.
   end
   The tide is out.
+  label quayside
+  queue
+  | & local rope = 13
+    label on_deck
+    The rope is wet.
+  | The deck is dry.
+  end
+  choose
+    + (waiting) Wait for the boat.
+      & local waited = 14
+  then (aboard)
+    The boat leaves with {boats} aboard.
+  end
+end
+`;
+
+const RUNS = `store trust = 0
+
+scene street
+  & local outer = 1
+  choose
+    + First pick.
+      The first run opens here.
+      & local early = 2
+      A plain line follows.
+      label halfway
+      & if early > 1 then trust = early end
+      Another plain line follows.
+      & local late = 3
+      The first run closes here.
+    + Second pick.
+      The second run opens here.
+      & local second = 4
+      The second run closes here.
+  then
+    The third run opens here.
+    & local settled = 5
+    A story line stands alone.
+    if trust > 3 then
+      The fourth run opens here.
+      & local inside = 6
+      The fourth run closes here.
+    else
+      The fifth run opens here.
+      & local other = 7
+      The fifth run closes here.
+    end
+    & local closing = 8
+    The third run closes here.
+  end
+  The street empties.
+end
+`;
+
+const GATED = `store trust = 0
+
+scene street
+  choose
+    & local offered = 1
+    if trust > 1 then
+      The gate opens here.
+      & local shared = 2
+      + First pick.
+        & local first = 3
+        The first pick ends here.
+      + Second pick.
+        & local second = 4
+        The second pick starts here.
+        do
+          + Third pick.
+            & local third = 5
+            The third pick ends here.
+          + Fourth pick.
+            & local fourth = 6
+        end
+        The second pick ends here.
+    end
+    + Last pick.
+      & local last = 7
+  end
+  The street empties.
+end
+`;
+
+const ARMS = `store trust = 0
+
+scene street
+  cycle
+  | & local opened = 1
+    The first arm speaks.
+  | The second arm speaks.
+  end
+  if trust > 1 then
+    The block opens here.
+    match trust
+    | 2 => & local paired = 2
+      The third arm speaks.
+      if trust > 1 then
+        & local deep = 3
+      end
+    | other => & local paired = 4
+      queue
+      | & local queued = 5
+        The fourth arm speaks.
+      | The fifth arm speaks.
+      end
+    end
+    The block goes on here.
+    & local valued = cycle | local inner = 6 inner + 1 | 7 end
+    The block ends here.
+  end
+  choose
+    + First pick.
+      chain
+      | & local picked = 8
+        The sixth arm speaks.
+      end
+      The first pick ends here.
+    + Second pick.
+      The second pick ends here.
+  end
+  The street empties.
 end
 `;
 
@@ -80,7 +205,12 @@ const unread = () => {
 
 const names = (text: string) => [...new Set(text.match(/[A-Za-z_]\w*/g) ?? []), "absent"];
 
-function answers(table: RootLocals, text: string, step: number): string {
+function scopes({ parts }: BodyLocals): string {
+  const kept = parts.filter(({ part }) => part.kind !== "statement" || part.entries.length + part.labels.length > 0);
+  return JSON.stringify(kept, (key, value) => (key === "settled" ? undefined : value));
+}
+
+function answers(table: BodyLocals, text: string, step: number): string {
   const lines: string[] = [];
   const asked = names(text);
   for (let at = 0; at <= text.length + 1; at += step) {
@@ -91,15 +221,14 @@ function answers(table: RootLocals, text: string, step: number): string {
           at,
           name,
           table.answer(name, at),
-          table.answerIgnoringBlocks(name, at),
           table.declarationOf(name, at),
           table.declared(name, at),
-          table.blockLocal(name, at),
+          table.bindingPaths(name, at),
         ].join(" "),
       );
     }
   }
-  return lines.join("\n");
+  return `${scopes(table)}\n${lines.join("\n")}`;
 }
 
 function firstDifference(carried: string, scratch: string): string {
@@ -123,12 +252,12 @@ class Editor {
     return this.registry.tree(URI)!;
   }
 
-  table(read = (from: number, to: number) => this.text.slice(from, to)) {
-    return rootLocalsOf(this.tree(), read);
+  table(documentText = () => this.text) {
+    return bodyLocalsOf(this.tree(), documentText);
   }
 
   scratch() {
-    return new RootLocals(readParts(topLevelNodes(this.tree()), (from, to) => this.text.slice(from, to)));
+    return new BodyLocals(readParts(topLevelNodes(this.tree()), this.text, new LineIndex(this.text)));
   }
 
   replace(from: number, to: number, insert: string) {
@@ -152,8 +281,8 @@ class Editor {
     return this.replace(from, from + find.length, insert);
   }
 
-  difference(read?: () => string, step = 1) {
-    return firstDifference(answers(this.table(read), this.text, step), answers(this.scratch(), this.text, step));
+  difference(documentText?: () => string, step = 1) {
+    return firstDifference(answers(this.table(documentText), this.text, step), answers(this.scratch(), this.text, step));
   }
 }
 
@@ -179,6 +308,107 @@ const EDITS: [label: string, find: string, insert: string][] = [
   ["a removed end of a choose block", "    The street empties.\n  end\n", "    The street empties.\n"],
   ["an added end", "  The rain keeps falling.\n", "  The rain keeps falling.\nend\n"],
   ["renamed flow parameters", "(guest, mood)", "(visitor)"],
+  ["dialogue inside a queue arm", "The rope is wet", "The rope is wet through"],
+  ["a removed declaration inside a queue arm", "& local rope = 13", "The rope is new."],
+  ["a removed label inside a queue arm", "    label on_deck\n", ""],
+  ["a removed queue header", "  queue\n", ""],
+  ["a removed label of a flow", "  label quayside\n", ""],
+  ["an added label of a flow", "  if trust > 3 then\n", "  label doorstep\n  if trust > 3 then\n"],
+  ["an added label inside a block", "    local inside = 12\n", "    local inside = 12\n    label indoors\n"],
+  ["a removed label of a choice", "+ (waiting) Wait", "+ Wait"],
+  ["a removed label of a then clause", "then (aboard)", "then"],
+];
+
+const RUN_EDITS: [label: string, find: string, insert: string][] = [
+  ["the first line of a run", "The first run opens here", "It opens"],
+  ["the last line of a run", "The first run closes here", "It closes here, a little later"],
+  ["a line between two statements of a run", "A plain line follows", "No"],
+  ["the first line of a nested block's run", "The fourth run opens here", "It opens"],
+  ["the last line of a nested block's run", "The fifth run closes here", "It closes here, a little later"],
+  ["a statement of a run", "local early", "local earliest"],
+  ["a removed choice that joins two runs", "    + Second pick.\n", ""],
+  ["an added choice that splits a run", "      Another plain line follows.\n", "    + Third pick.\n      Another plain line follows.\n"],
+  ["a removed `else` that joins two runs", "    else\n", ""],
+  ["a story line that becomes a statement", "A story line stands alone.", "& local turned = 9"],
+  ["a statement that becomes a story line", "& local late = 3", "Later on."],
+  ["a line that opens a block inside a run", "    A story line stands alone.\n", "    if trust then\n"],
+  ["a line that closes the block around a run", "    A story line stands alone.\n", "  end\n"],
+  ["a block opened and closed inside a run", "    A story line stands alone.\n", "    do\n      & local boxed = 9\n      Boxed in.\n    end\n"],
+  ["a removed label inside a run", "      label halfway\n", ""],
+  ["an added label inside a run", "      The fifth run opens here.\n", "      The fifth run opens here.\n      label turning\n"],
+  ["a label added to a choice of a run", "+ Second pick", "+ (second) Second pick"],
+  ["a label added to a `then` clause", "  then\n", "  then (settling)\n"],
+  ["a removed `end` of a block inside a run", "      The fifth run closes here.\n    end\n", "      The fifth run closes here.\n"],
+];
+
+const PICKED_IN_ARMS: [name: string, head: string, first: string, later: string][] = [
+  ["queue", "queue", "|", "|"],
+  ["cycle", "cycle", "|", "|"],
+  ["chain", "chain", "|", "|"],
+  ["shuffle", "shuffle", "|", "|"],
+  ["match", "match trust", "| 0 =>", "| other =>"],
+  ["plural", "plural trust", "| one =>", "| other =>"],
+];
+
+const pickedInArms = (head: string, first: string, later: string) => `store trust = 0
+
+scene street
+  choose
+    ${head}
+      ${first}
+        & local offered = 1
+        + First pick.
+          & local first = 2
+          The first pick ends here.
+        + Second pick.
+          & local second = 3
+          The second pick ends here.
+        if trust > 1 then
+          + Third pick.
+            & local third = 4
+            The third pick ends here.
+        end
+      ${later}
+        + Fourth pick.
+          & local fourth = 5
+          The fourth pick ends here.
+    end
+    + Last pick.
+      The last pick ends here.
+  end
+  The street empties.
+end
+`;
+
+const PICKED_EDITS: [label: string, find: string, insert: string][] = [
+  ["a line of a choice in an arm", "The first pick ends here", "It ends"],
+  ["a removed choice in an arm", "        + Second pick.\n", ""],
+  ["the first choice of an arm removed", "        + First pick.\n", ""],
+  ["an added choice in an arm", "          The first pick ends here.\n", "        + Wait.\n          The first pick ends here.\n"],
+  ["a removed `end` of an alternator around choices", "          The fourth pick ends here.\n    end\n", "          The fourth pick ends here.\n"],
+  ["a removed head of an alternator around choices", "    cycle\n", ""],
+];
+
+const GATED_EDITS: [label: string, find: string, insert: string][] = [
+  ["a line of a choice in a block", "The first pick ends here", "It ends"],
+  ["a line above the choices of a block", "The gate opens here", "It opens"],
+  ["a removed choice in a block", "      + Second pick.\n", ""],
+  ["the first choice of a block removed", "      + First pick.\n", ""],
+  ["an added choice in a block", "        The first pick ends here.\n", "      + Wait.\n        The first pick ends here.\n"],
+  ["a removed block around choices", "    if trust > 1 then\n", ""],
+  ["a removed `end` of a block around choices", "            & local fourth = 6\n        end\n", "            & local fourth = 6\n"],
+];
+
+const ARM_EDITS: [label: string, find: string, insert: string][] = [
+  ["a line of an arm", "The first arm speaks", "It speaks"],
+  ["a line after an alternator in a block", "The block goes on here", "It goes on"],
+  ["a renamed local of an arm", "local paired = 2", "local single = 2"],
+  ["a removed local of an arm", "& local picked = 8", "Nothing declared."],
+  ["an added local of an arm", "The second arm speaks.", "& local second = 9"],
+  ["a removed `end` of an alternator in a block", "      | The fifth arm speaks.\n      end\n", "      | The fifth arm speaks.\n"],
+  ["a removed head of an alternator in a block", "    match trust\n", ""],
+  ["a removed block around alternators", "  if trust > 1 then\n    The block opens here.\n", ""],
+  ["an alternator that becomes a line", "      chain\n", "      Chained.\n"],
 ];
 
 describe("the locals table after an edit (I-3481)", () => {
@@ -196,6 +426,159 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
     undo();
     expect(editor.text).toBe(SCRIPT);
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it("is carried over edits that give a block in a menu options and take them away again", () => {
+    const editor = new Editor(
+      `scene street
+  choose
+    & local before = 1
+    * Stay.
+      & local stayed = 2
+    if before > 0 then
+      You look at the horses.
+    end
+    cycle
+      | It rains.
+      | It pours.
+    end
+    & local between = 3
+    choose
+      * Wait.
+        & local waited = 4
+    end
+    * Leave.
+      & local left = 5
+  end
+end
+`,
+    );
+    for (const [find, insert] of [
+      ["You look at the horses.", "* Buy a horse."],
+      ["| It pours.", "| * Buy a mule."],
+    ] as const) {
+      const undo = editor.edit(find, insert);
+      expect(editor.difference(unread), insert).toBe("");
+      undo();
+      expect(editor.difference(unread), find).toBe("");
+      editor.edit(find, insert);
+      expect(editor.difference(unread), insert).toBe("");
+    }
+  }, 120_000);
+
+  it.each(RUN_EDITS)("is carried over %s and back, in blocks of unchanged lines (I-1468)", (_, find, insert) => {
+    const editor = new Editor(RUNS);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(RUNS);
+    expect(editor.difference(unread)).toBe("");
+    editor.edit("The street empties", "The street fills");
+    editor.edit("The third run closes here", "It closes");
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it.each(GATED_EDITS)("is carried over %s and back, around choices in blocks (I-1468)", (_, find, insert) => {
+    const editor = new Editor(GATED);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(GATED);
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it.each(ARM_EDITS)("is carried over %s and back, around alternators in blocks (I-1468)", (_, find, insert) => {
+    const editor = new Editor(ARMS);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(ARMS);
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it("ends the local of a story alternator's arm with the arm (I-4242)", () => {
+    const table = new Editor(ARMS).table();
+    const lines = [
+      "The first arm",
+      "The second arm",
+      "The third arm",
+      "The fourth arm",
+      "The fifth arm",
+      "The block goes",
+      "The block ends",
+      "First pick",
+      "The sixth arm",
+      "The first pick",
+      "Second pick",
+      "The second pick",
+      "The street",
+    ];
+    const seenAt = (name: string) => lines.filter((line) => table.answer(name, ARMS.indexOf(line)) !== LOCAL_OUT_OF_SCOPE);
+    const readAt = (name: string) => lines.filter((line) => table.answer(name, ARMS.indexOf(line)) === LOCAL_BY_NAME);
+    for (const [name, arms] of [
+      ["opened", ["The first arm"]],
+      ["paired", ["The third arm", "The fourth arm", "The fifth arm"]],
+      ["deep", []],
+      ["queued", ["The fourth arm"]],
+      ["inner", []],
+      ["picked", ["The sixth arm"]],
+    ] as const) {
+      expect([name, ...readAt(name)]).toEqual([name, ...arms]);
+      expect([name, ...seenAt(name)]).toEqual([name, ...arms]);
+    }
+  });
+
+  it("ends the local of a choice in a block at the next choice, or at a block that holds one (I-1468, I-4054)", () => {
+    const table = new Editor(GATED).table();
+    const lines = ["The gate opens", "First pick", "The first pick", "Second pick", "The second pick starts", "The third pick", "Fourth pick", "The second pick ends", "Last pick", "The street empties"];
+    const seenAt = (name: string) => lines.filter((line) => table.answer(name, GATED.indexOf(line)) === LOCAL_BY_NAME);
+    expect(seenAt("shared")).toEqual(["First pick", "The first pick", "Second pick", "The second pick starts", "The third pick", "Fourth pick", "The second pick ends"]);
+    expect(seenAt("first")).toEqual(["The first pick"]);
+    expect(seenAt("second")).toEqual(["The second pick starts"]);
+    expect(seenAt("third")).toEqual(["The third pick"]);
+    expect(seenAt("last")).toEqual([]);
+  });
+
+  it.each(PICKED_IN_ARMS)("ends the local of a choice in an arm of a %s at the next choice or arm (I-4054)", (_, ...alternator) => {
+    const text = pickedInArms(...alternator);
+    const table = new Editor(text).table();
+    const lines = ["First pick", "The first pick", "Second pick", "The second pick", "Third pick", "The third pick", "Fourth pick", "The fourth pick", "Last pick", "The last pick"];
+    const seenAt = (name: string) => lines.filter((line) => table.answer(name, text.indexOf(line)) !== LOCAL_OUT_OF_SCOPE);
+    expect(seenAt("offered")).toEqual(expect.arrayContaining(lines.slice(0, 6)));
+    expect(seenAt("first")).toEqual(["The first pick"]);
+    expect(seenAt("second")).toEqual(["The second pick"]);
+    expect(seenAt("third")).toEqual(["The third pick"]);
+    expect(seenAt("fourth")).toEqual(["The fourth pick"]);
+  });
+
+  it.each(PICKED_EDITS)("is carried over %s and back, around choices in arms (I-4054)", (_, find, insert) => {
+    const text = pickedInArms("cycle", "|", "|");
+    const editor = new Editor(text);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(text);
+    expect(editor.difference(unread)).toBe("");
+  });
+
+  it("is carried over an edit above statements the converter did not reach (I-1468)", () => {
+    const editor = new Editor(`store a = 0
+scene s
+  local a = 1
+    Plain words here.
+    a words here.
+      function q(z)
+    Plain words here.
+      return a
+    She waits {a} hours.
+    Plain words here.
+    return a
+      local
+`);
+    const undo = editor.edit("    She waits {a} hours.", "else");
+    expect(editor.difference(unread)).toBe("");
+    undo();
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
@@ -223,7 +606,13 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
-  it.each([1, 2, 3, 4, 5, 6])("answers alike through random edits and undos, seed %i", (seed) => {
+  it.each([
+    ...[1, 2, 3, 4, 5, 6].map((seed) => [seed, "every kind of body", SCRIPT] as const),
+    ...[7, 8, 9].map((seed) => [seed, "blocks of unchanged lines", RUNS] as const),
+    ...[10, 11].map((seed) => [seed, "choices in blocks", GATED] as const),
+    ...[12, 13].map((seed) => [seed, "alternators in blocks", ARMS] as const),
+    ...[14, 15].map((seed) => [seed, "choices in arms", pickedInArms("cycle", "|", "|")] as const),
+  ])("answers alike through random edits and undos, seed %i in %s", (seed, _, script) => {
     let state = Math.imul(seed, 0x9e3779b1);
     const random = (below: number) => {
       state = (state + 0x6d2b79f5) | 0;
@@ -231,8 +620,8 @@ describe("the locals table after an edit (I-3481)", () => {
       mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
       return ((mixed ^ (mixed >>> 14)) >>> 0) % below;
     };
-    const lines = SCRIPT.split("\n").map((line) => `${line}\n`);
-    const editor = new Editor(SCRIPT);
+    const lines = script.split("\n").map((line) => `${line}\n`);
+    const editor = new Editor(script);
     const undos: (() => unknown)[] = [];
     for (let n = 0; n < 40; n++) {
       const starts = [0, ...[...editor.text.matchAll(/\n/g)].map(({ index }) => index + 1)];
@@ -249,4 +638,39 @@ describe("the locals table after an edit (I-3481)", () => {
       expect(editor.difference(undefined, 11), `seed ${seed}, edit ${n}, kind ${kind}, line ${line + 1}`).toBe("");
     }
   }, 120_000);
+});
+
+describe("an incremental compile of an alternator above an unchanged closure (I-1468)", () => {
+  const BASE = `store f = nil
+scene start
+  if true then
+    Lead.
+    cycle
+    | local a = 1
+      In.
+    | Other.
+    end
+    Between one.
+    Between two.
+    & f = function() return a end
+    After {tostring(f())} and {tostring(a)}.
+  end
+  & f = function() return a end
+end
+`;
+  const EDITS: [name: string, edits: [before: string, after: string][]][] = [
+    ["an arm's local renamed and named back", [["local a = 1", "local c = 1"], ["local c = 1", "local a = 1"]]],
+    ["an arm's local removed and added back", [["local a = 1", "Gone."], ["Gone.", "local a = 4"]]],
+    ["a local added to the other arm and removed", [["Other.", "local a = 2"], ["local a = 2", "Other."]]],
+    ["a line between them changed, then the arm's local renamed", [["Between one", "Among one"], ["local a = 1", "local d = 1"]]],
+    ["a local added above the alternator", [["Lead.", "local a = 8"]]],
+  ];
+
+  it.each(EDITS)("gives what a cold compile gives with %s", (_, edits) => {
+    const session = programSession(BASE);
+    for (const [before, changed] of edits) {
+      const edited = programListing(session.edit(before, changed));
+      expect(edited).toEqual(programListing(compileScript(session.text).program.chunks!));
+    }
+  });
 });

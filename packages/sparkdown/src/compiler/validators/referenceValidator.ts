@@ -1,3 +1,4 @@
+import { assetCollisionReport } from "../diagnostics/compilerDiagnostics";
 import type { Reference } from "../documents/annotators/ReferenceAnnotator";
 import {
   formatList,
@@ -12,10 +13,9 @@ import {
   transitionWithoutUsingMessage,
 } from "../syntax/directives";
 import { typedImageTypes } from "../syntax/imageResolution";
-import {
-  DiagnosticSeverity,
-  UNRESOLVED_VARIABLE_CODE,
-} from "../types/diagnosticTypes";
+import { ASSET_TYPES } from "../syntax/styleConstants";
+import { isStdLibFunctionName } from "../../program/stdlib/StdLibSignatures";
+import { DiagnosticSeverity, UNRESOLVED_VARIABLE_CODE, type AssetCollision } from "../types/diagnosticTypes";
 import type { SparkSelector } from "../types/programTypes";
 import type {
   AnnotationItem,
@@ -23,18 +23,18 @@ import type {
   ProjectReadView,
   StatementValidator,
 } from "./contracts";
-import { DECLARED_PARENT_TYPE } from "./inputTables";
+import { ASSET_COLLISIONS, DECLARED_PARENT_TYPE } from "./inputTables";
 import {
   CHARACTER_ALIAS_TABLE,
   CHARACTER_NAME_OWNERS,
 } from "./tables/characterNames";
 import {
-  ASSIGNED_VALUE_TYPE,
   declarationKeyOf,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
   satisfiesExpectedType,
   SCHEMA_SCALAR_TYPES,
+  WRITTEN_VALUE_TYPE,
 } from "./tables/declarationExpectations";
 import { LAYER_NAME } from "./tables/layerNames";
 import {
@@ -47,6 +47,8 @@ import {
 import { PICTURED_CHARACTER } from "./tables/pictureOwners";
 
 const isNoPicture = (type: string, name: string) => type === "image" && name === "none";
+
+export const ASSET_COLLISION_CODE = "asset-collision";
 
 export const REFERENCE_CODES = {
   missingHandler: "missing-handler",
@@ -67,7 +69,7 @@ type ReportOutcome = (
   data?: Partial<CloseMatchData & MissingAssetData>,
 ) => void;
 
-const viewElementName = (selector: SparkSelector | undefined) => {
+const layoutElementName = (selector: SparkSelector | undefined) => {
   if (selector?.displayType !== "layer" || !selector.name) {
     return undefined;
   }
@@ -312,7 +314,7 @@ function checkSelectors(
     reportAmbiguousAlias(reference, selector, aliasOwners, report);
     return;
   }
-  const layer = viewElementName(selector);
+  const layer = layoutElementName(selector);
   if (layer !== undefined && read.get(LAYER_NAME, layer)) {
     if (reference.castTarget && read.get(PICTURED_CHARACTER, selector!.name!)) {
       report(
@@ -328,10 +330,12 @@ function checkSelectors(
 
 function checkPropertyValue(
   declaration: ReturnType<typeof declarationKeyOf>,
+  written: string,
   read: ProjectReadView,
   report: ReportOutcome,
 ): void {
-  const assigned = read.get(ASSIGNED_VALUE_TYPE, declaration);
+  if (declaration[1] === "$default") return;
+  const assigned = read.get(WRITTEN_VALUE_TYPE, [...declaration, written]);
   if (assigned === undefined) return;
   const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
   if (!expected || satisfiesExpectedType(assigned, expected)) return;
@@ -345,9 +349,50 @@ function checkPropertyValue(
   }
 }
 
+const COLLIDING_TYPES: readonly string[] = ASSET_TYPES;
+
+function referencedAsset(reference: Reference): { types: readonly string[]; name: string } | undefined {
+  if (reference.asset) return reference.asset;
+  if (reference.usage || reference.amends || reference.kind !== "read") return undefined;
+  const types: string[] = [];
+  let name = "";
+  for (const id of reference.symbolIds ?? []) {
+    const dot = id.indexOf(".");
+    const type = id.slice(0, Math.max(dot, 0));
+    if (!COLLIDING_TYPES.includes(type)) continue;
+    types.push(type);
+    name = id.slice(dot + 1);
+  }
+  return name ? { types, name } : undefined;
+}
+
+const offsetFromAssetRoot = (value: unknown): number | undefined => {
+  const reference = value as Reference;
+  return reference.root !== undefined && referencedAsset(reference) ? reference.root : undefined;
+};
+
+function collisionOf(item: AnnotationItem<Reference>, read: ProjectReadView): AssetCollision | undefined {
+  const asset = item.rootIsLocal ? undefined : referencedAsset(item.value);
+  if (!asset) return undefined;
+  const { types, name } = asset;
+  const collisions = read.get(ASSET_COLLISIONS, name);
+  if (collisions.length === 0) return undefined;
+  for (const type of types.flatMap(typedImageTypes)) {
+    if (!read.has(type, name)) continue;
+    const image = type === "filteredimage" ? read.entry(type, name)?.image : undefined;
+    const shown =
+      image?.$name === name
+        ? typedImageTypes(image.$type ?? "image").find((table) => read.has(table, name))
+        : type;
+    return collisions.find((collision) => collision.table === shown);
+  }
+  return undefined;
+}
+
 const checkReference = (
   item: AnnotationItem<Reference>,
   read: ProjectReadView,
+  emit: (key: string, fact: true) => void,
 ): Outcome[] => {
   const reference = item.value;
   const outcomes: Outcome[] = [];
@@ -363,14 +408,28 @@ const checkReference = (
       ...(data ? { data } : {}),
     });
   };
+  const collision = collisionOf(item, read);
+  if (collision) {
+    outcomes.push({ kind: "diagnostic", from, to, code: ASSET_COLLISION_CODE, ...assetCollisionReport(collision) });
+    emit(`${collision.table}/${collision.name}`, true);
+  }
   if (reference.usage === "handler") {
     const name = reference.symbolIds?.[0];
     if (name && !read.get(CALLABLE, name)) {
-      report(
-        REFERENCE_CODES.missingHandler,
-        DiagnosticSeverity.Warning,
-        `Cannot find function \`${name}\` for this handler — define \`function ${name}() … end\`, or use an inline handler \`{ … }\``,
-      );
+      const value =
+        !reference.called && isStdLibFunctionName(name)
+          ? `\`${name}\` is a library function, which a handler runs only as a call — write \`${name}(…)\`, or use an inline handler \`{ … }\``
+          : `Cannot find function \`${name}\` for this handler — define \`function ${name}() … end\`, or use an inline handler \`{ … }\``;
+      outcomes.push({
+        kind: "diagnostic",
+        from,
+        to,
+        code: REFERENCE_CODES.missingHandler,
+        severity: DiagnosticSeverity.Warning,
+        message: { value, kind: "markdown" },
+        supersedes: [UNRESOLVED_VARIABLE_CODE],
+        ...(reference.called ? { onlySuperseding: true as const } : {}),
+      });
     }
     return outcomes;
   }
@@ -379,13 +438,11 @@ const checkReference = (
     return outcomes;
   }
   if (reference.asset) {
-    const { types, name, typed } = reference.asset;
+    const { types, name } = reference.asset;
     const declared = types.some((type) =>
       typedImageTypes(type).some((table) => read.has(table, name)),
     );
-    if (declared && !typed) {
-      outcomes.push({ kind: "suppress", from, to, code: UNRESOLVED_VARIABLE_CODE });
-    } else if (!declared && typed && !isNoPicture(types[0]!, name)) {
+    if (!declared && !isNoPicture(types[0]!, name)) {
       report(
         REFERENCE_CODES.unresolvedName,
         DiagnosticSeverity.Warning,
@@ -414,16 +471,17 @@ const checkReference = (
   if (reference.selectors) {
     checkSelectors(reference, expectedSelectorTypes, read, report);
   } else if (reference.prop) {
-    checkPropertyValue(declaration, read, report);
+    checkPropertyValue(declaration, item.written, read, report);
   }
   return outcomes;
 };
 
 export const REFERENCE_VALIDATOR: StatementValidator<
-  AnnotationItem<Reference>
+  AnnotationItem<Reference>,
+  true
 > = {
   name: "references",
   items: { annotations: "references" },
-  suppresses: [UNRESOLVED_VARIABLE_CODE],
-  check: (item, read) => checkReference(item, read),
+  offsetFromRoot: offsetFromAssetRoot,
+  check: checkReference,
 };

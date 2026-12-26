@@ -1,3 +1,4 @@
+import { setStructField } from "../../../program/StructDefinition";
 import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
@@ -22,6 +23,7 @@ import { makeSource } from "../weave/debugMetadata";
 import {
   lowerExpressionFromContainer,
   lowerExpressionFromNodes,
+  outsideStatements,
 } from "../expression/lowerExpression";
 import {
   inFunctionScopes,
@@ -141,6 +143,7 @@ export function lowerBinding(
   ctx: LowerContext,
   extraParams: string[] = [],
   scope: ReadingErrorScope = "string",
+  isHandler = false,
 ): Binding {
   const exprId = bindingId(interpNode.from, ctx);
   const source = ctx.read(interpNode.from, interpNode.to);
@@ -158,6 +161,7 @@ export function lowerBinding(
       ]),
       loopVars.map((n) => new Argument(new Identifier(n), false, false)),
     );
+    fn.isHandler = isHandler;
     stampDebugMetadata([fn], interpNode.from, interpNode.to, ctx);
     closeFunctionBody(ctx, body, fn, interpNode, [], true);
     ctx.hoistedKnots.push(fn);
@@ -282,34 +286,21 @@ function readEvents(lineNode: SyntaxNode, ctx: LowerContext): EventBinding[] {
     const nameNode = firstDescendant(attr, EVENT_NAME);
     const event = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!event) continue;
+    const add = (handler: EventBinding["handler"]) =>
+      events.push(locateProp({ event, handler }, bindingSpan(attr.from, attr.to, ctx)));
     const closureNode = firstDescendant(attr, EVENT_CLOSURE);
     if (closureNode) {
-      events.push({
-        event,
-        handler: {
-          kind: "closure",
-          binding: lowerHandlerClosure(closureNode, ctx, ["event"]),
-        },
-      });
+      add({ kind: "closure", binding: lowerHandlerClosure(closureNode, ctx, ["event"]) });
       continue;
     }
     const refNode = firstDescendant(attr, EVENT_HANDLER_NAME);
     if (refNode) {
-      events.push({
-        event,
-        handler: { kind: "ref", name: ctx.read(refNode.from, refNode.to).trim() },
-      });
+      add({ kind: "ref", name: ctx.read(refNode.from, refNode.to).trim() });
       continue;
     }
     const handlerNode = handlerContent(firstDescendant(attr, EVENT_CONTENT));
     if (handlerNode) {
-      events.push({
-        event,
-        handler: {
-          kind: "call",
-          binding: lowerBinding(handlerNode, ctx, ["event"]),
-        },
-      });
+      add({ kind: "call", binding: lowerBinding(handlerNode, ctx, ["event"], "string", true) });
     }
   }
   return events;
@@ -350,7 +341,7 @@ function lowerHandlerClosure(
       closureBody,
       ctx,
       () => {
-        const inner = lowerStatements(body, ctx, undefined, shape);
+        const inner = outsideStatements(ctx, () => lowerStatements(body, ctx, undefined, shape));
         if (closureBody) reportErasedConstErrors(closureBody, closureNode, ctx);
         return inner;
       },
@@ -367,6 +358,7 @@ function lowerHandlerClosure(
       [...hoisted, ...stmts, ...nested],
       loopVars.map((n) => new Argument(new Identifier(n), false, false)),
     );
+    fn.isHandler = true;
     stampDebugMetadata([fn], closureNode.from, closureNode.to, ctx);
     closeFunctionBody(ctx, shape, fn, closureNode, hoisted, true);
     ctx.hoistedKnots.push(fn);
@@ -422,7 +414,7 @@ function readProps(lineNode: SyntaxNode, ctx: LowerContext): Record<string, Prop
     if (!name) continue;
     const value = readProp(attr, ctx) ?? (STREAM_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
     if (value) {
-      props[name] = locateProp(value, bindingSpan(attr.from, attr.to, ctx));
+      setStructField(props, name, locateProp(value, bindingSpan(attr.from, attr.to, ctx)));
     }
   }
   return props;
@@ -547,29 +539,34 @@ const CLOSURE_ATTRIBUTES = nodeNameSet([
 
 const HEAD_CLASS_NAMES = nodeNameSet(["LuauSparkleClassName"]);
 
-export function partClasses(parts: SyntaxNode[], ctx: LowerContext): string[] {
+export function partClassNodes(parts: SyntaxNode[]): SyntaxNode[] {
   return parts.flatMap((part) =>
-    CLOSURE_ATTRIBUTES.has(part.name)
-      ? []
-      : descendants(part, HEAD_CLASS_NAMES)
-          .map((t) => ctx.read(t.from, t.to).trim())
-          .filter(Boolean),
+    CLOSURE_ATTRIBUTES.has(part.name) ? [] : descendants(part, HEAD_CLASS_NAMES),
   );
+}
+
+export function partClasses(parts: SyntaxNode[], ctx: LowerContext): string[] {
+  return partClassNodes(parts)
+    .map((t) => ctx.read(t.from, t.to).trim())
+    .filter(Boolean);
 }
 
 export function readParts(parts: SyntaxNode[], ctx: LowerContext): ElementParts {
   const out: ElementParts = { classes: partClasses(parts, ctx), props: {}, events: [] };
   for (const part of parts) {
     if (part.name === "LuauSparklePropClosureAttribute") {
-      Object.assign(out.props, readProps(part, ctx));
+      out.props = { ...out.props, ...readProps(part, ctx) };
       continue;
     }
     if (part.name !== "LuauSparkleEventClosureAttribute") {
       if (!out.content) {
         const contentNode = firstContentDescendant(part, FIELD_VALUE_NAMES);
-        if (contentNode) out.content = readContentParts(contentNode, ctx);
+        if (contentNode) {
+          out.content = readContentParts(contentNode, ctx);
+          locateProp(out.content[0]!, bindingSpan(contentNode.from, contentNode.to, ctx));
+        }
       }
-      Object.assign(out.props, readProps(part, ctx));
+      out.props = { ...out.props, ...readProps(part, ctx) };
     }
     out.events.push(...readEvents(part, ctx));
   }

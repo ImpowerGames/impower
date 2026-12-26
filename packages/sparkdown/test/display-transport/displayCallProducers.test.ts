@@ -286,21 +286,21 @@ describe("producers outside display statements", () => {
     expect(step!.tables).toEqual([{ target: "action", text: "54" }]);
   });
 
-  test("print() pushes a table on the default target", () => {
+  test("display(text) pushes a table on the default target", () => {
     const run = displayCallSteps(
-      `scene start\n  & f()\n  Next.\n  done\nend\n\nfunction f()\nprint("hi", 2)\nprint("two")\nend\n`,
+      `scene start\n  & f()\n  Next.\n  done\nend\n\nfunction f()\ndisplay("hi")\ndisplay("two")\nend\n`,
       [
-        ["hi 2\n", []],
+        ["hi\n", []],
         ["two\n", []],
         ["Next.\n", []],
       ],
     );
-    expect(run[0]!.tables).toEqual([{ text: "hi 2" }]);
+    expect(run[0]!.tables).toEqual([{ text: "hi" }]);
   });
 
-  test("print() inside an interpolation lands in the enclosing line's text", () => {
+  test("display(text) inside an interpolation lands in the enclosing line's text", () => {
     const [step] = steps(
-      `scene start\n  Say {f()} now.\n  done\nend\n\nfunction f()\nprint("hi")\nreturn "!"\nend\n`,
+      `scene start\n  Say {f()} now.\n  done\nend\n\nfunction f()\ndisplay("hi")\nreturn "!"\nend\n`,
     );
     expect(step!.flatText).toBe("");
     expect(step!.tables).toEqual([{ target: "action", text: "Say hi! now." }]);

@@ -5,6 +5,7 @@ import { DefineTypeNameIndex } from "../DefineTypeNameIndex";
 import type { LowerContext, LoweringRead } from "../../lower/context";
 import { continuationRoutingRead } from "../../lower/display/displayCalls";
 import { lower } from "../../lower/lower";
+import { fileDeclarationsOf, type FileDeclarations } from "../../lower/luau/fileDeclarations";
 import { unreachableRead } from "../../lower/lowerers/lowerDoneOrFin";
 import {
   collectMemos,
@@ -26,14 +27,15 @@ import type {
 } from "../../lower/types";
 import { validateBlockEnds } from "../../lower/validation/validateBlockEnds";
 import { onlyDeclares } from "../../lower/weave/storyWeave";
-import { topLevelNodes } from "../../syntax/cstTraversal";
+import { isStatement, topLevelNodes } from "../../syntax/cstTraversal";
+import { nestedDeclarationPosition } from "../../syntax/declarationPlacement";
 import {
   scopeOf,
   valueListAssignmentName,
   VARIABLE_DEFINITION_CONTENT_NAMES,
   VARIABLE_DEFINITION_NAMES,
 } from "../../syntax/declarations";
-import { rootLocalsOf, type RootLocals } from "../../syntax/rootLocals";
+import { bodyLocalsOf, type BodyLocals } from "../../typecheck/bridge/bodyLocals";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
@@ -249,18 +251,22 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     return this._defineTypeNameIndex?.names ?? new Set<string>();
   }
 
-  private rootLocals(): RootLocals | undefined {
+  private bodyLocals(): BodyLocals | undefined {
     const tree = this.tree;
-    return tree && rootLocalsOf(tree, (from, to) => this.read(from, to));
+    return tree && bodyLocalsOf(tree, () => this.documentText(), this._luauCache);
   }
 
-  private rootLocalsForLowering(): LowerContext["rootLocals"] {
-    const locals = this.rootLocals();
+  private fileDeclarations(): FileDeclarations | undefined {
+    const tree = this.tree;
+    return tree && fileDeclarationsOf(tree, () => this.documentText(), this._luauCache);
+  }
+
+  private bodyLocalsForLowering(): LowerContext["bodyLocals"] {
+    const locals = this.bodyLocals();
     if (!locals) return undefined;
     return {
       answer: takesOffset((name: string, at: number) => locals.answer(name, at)),
-      answerIgnoringBlocks: takesOffset((name: string, at: number) => locals.answerIgnoringBlocks(name, at)),
-      blockLocal: takesOffset((name: string, at: number) => locals.blockLocal(name, at)),
+      bindingPaths: takesOffset((name: string, at: number) => locals.bindingPaths(name, at)),
       declared: takesOffset((name: string, at: number) => locals.declared(name, at)),
     };
   }
@@ -327,7 +333,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<CompiledBlock>>[] {
     if (
-      nodeRef.node.parent?.type.isTop &&
+      isStatement(nodeRef.node) &&
       nodeRef.name !== "Newline" &&
       nodeRef.name !== "Whitespace" &&
       nodeRef.name !== "ExtraWhitespace" &&
@@ -415,10 +421,10 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     const globalCallableReads = new Map<string, boolean>();
     const typeNames = this.computeDefineTypeNames();
     const defineTypeReads = new Map<string, boolean>();
-    const viewElementNames =
-      (this.uri ? this.config?.viewElementNamesFor?.(this.uri) : undefined) ??
-      this.config?.viewElementNames;
-    const viewElementReads = new Map<string, boolean>();
+    const layoutElementNames =
+      (this.uri ? this.config?.layoutElementNamesFor?.(this.uri) : undefined) ??
+      this.config?.layoutElementNames;
+    const layoutElementReads = new Map<string, boolean>();
     const configuredTextFallback =
       (this.uri ? this.config?.textFallbackFor?.(this.uri) : undefined) ??
       this.config?.textFallback ??
@@ -449,7 +455,8 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       functionScopeStack: [],
       loopStack: [],
       diagnostics: chunkDiagnostics,
-      rootLocals: this.rootLocalsForLowering(),
+      bodyLocals: this.bodyLocalsForLowering(),
+      fileDeclarations: this.fileDeclarations(),
       globalCallableNames: {
         has: (name) => {
           const found = callableNames.has(name);
@@ -467,11 +474,11 @@ export class CompilationAnnotator extends SparkdownAnnotator<
         },
       },
       builtinTypeNames: this.config?.builtinTypeNames,
-      viewElementNames: {
+      layoutElementNames: {
         has: (name) => {
-          const found = viewElementNames?.has(name) ?? false;
-          viewElementReads.set(name, found);
-          innermost()?.reads.other.push(`viewElement:${name}=${found}`);
+          const found = layoutElementNames?.has(name) ?? false;
+          layoutElementReads.set(name, found);
+          innermost()?.reads.other.push(`layoutElement:${name}=${found}`);
           return found;
         },
       },
@@ -485,7 +492,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       siblingSubFlowNamesStack: [],
       scopeDepth: 0,
     };
-    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, viewElementReads, textFallbackState, reads };
+    return { ctx, statement, hoistedKnots, chunkDiagnostics, globalCallableReads, defineTypeReads, layoutElementReads, textFallbackState, reads };
   }
 
   protected finalizeCompiledBlock(
@@ -500,7 +507,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (state.hoistedKnots.length > 0) lowered.hoistedKnots = state.hoistedKnots;
     if (state.globalCallableReads.size > 0) lowered.globalCallableReads = state.globalCallableReads;
     if (state.defineTypeReads.size > 0) lowered.defineTypeReads = state.defineTypeReads;
-    if (state.viewElementReads.size > 0) lowered.viewElementReads = state.viewElementReads;
+    if (state.layoutElementReads.size > 0) lowered.layoutElementReads = state.layoutElementReads;
     if (state.textFallbackState.read !== undefined) lowered.textFallbackRead = state.textFallbackState.read;
     if (state.reads.length > 0) {
       lowered.reads = state.reads;
@@ -560,19 +567,25 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     if (!text || !tree) {
       return undefined;
     }
-    if (kind === "rootLocal" || kind === "rootDeclaration" || kind === "rootLocalIgnoringBlocks") {
-      const locals = this.rootLocals();
+    if (kind === "bodyLocal" || kind === "bodyDeclaration" || kind === "bindingPaths") {
+      const locals = this.bodyLocals();
       const answer =
-        kind === "rootLocal"
+        kind === "bodyLocal"
           ? (locals?.answer(name, from) ?? "")
-          : kind === "rootLocalIgnoringBlocks"
-            ? (locals?.answerIgnoringBlocks(name, from) ?? "")
+          : kind === "bindingPaths"
+            ? (locals?.bindingPaths(name, from) ?? "none")
             : (locals?.declared(name, from) ?? "");
       return `${name}=${answer}`;
+    }
+    if (kind === "typeDeclaration" || kind === "valueDeclaration") {
+      return `${name}=${this.fileDeclarations()?.find(kind, name)?.text ?? ""}`;
     }
     const node = nodeStartingAt(tree, from, name);
     if (!node) {
       return undefined;
+    }
+    if (kind === "declarationPosition") {
+      return nestedDeclarationPosition(node, (a, b) => this.read(a, b)) ?? "";
     }
     const ctx = {
       read: (a: number, b: number) => this.read(a, b),

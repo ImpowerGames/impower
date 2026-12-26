@@ -59,8 +59,8 @@ describe("a type at the end of a line still ends at the next line's code", () =>
     ["a local and a local function", `scene start\n  local x: number\n  local function f()\n    return 5\n  end\n  Hello {f()}.\nend\n`, "Hello 5.\n"],
     ["a type alias and prose", `type T = number\nscene start\n  Hello {f()}.\nend\nfunction f()\n  return 5\nend\n`, "Hello 5.\n"],
     ["a return type and an unindented body", `scene start\n  Hello {f()}.\nend\nfunction f(): number\nreturn 5\nend\n`, "Hello 5.\n"],
-    ["a return type and a call", `scene start\n  Hello {f()}.\nend\nfunction f(): number\n  print(1)\n  return 5\nend\n`, "Hello 15.\n"],
-    ["an unindented local and a call", `scene start\n  Hello {f()}.\nend\nfunction f()\nlocal _v: number\nprint(1)\nreturn 5\nend\n`, "Hello 15.\n"],
+    ["a return type and a call", `scene start\n  Hello {f()}.\nend\nfunction f(): number\n  display(1)\n  return 5\nend\n`, "Hello 15.\n"],
+    ["an unindented local and a call", `scene start\n  Hello {f()}.\nend\nfunction f()\nlocal _v: number\ndisplay(1)\nreturn 5\nend\n`, "Hello 15.\n"],
     ["a local with a value and another local", `scene start\n  Hello {f()}.\nend\nfunction f()\n  local a: number = 2 local b = 3\n  return a + b\nend\n`, "Hello 5.\n"],
   ])("after %s", ([_name, source, output], context) => {
     const ctx = makeRuntimeStoryFromSource(source, context);
@@ -74,19 +74,19 @@ describe("every statement of a function runs", () => {
     ["a typed local on the header's line", `scene start\n  Value {f()}.\nend\nfunction f() local x: number = 5\n  return x\nend\n`, "Value 5.\n"],
     ["statements separated by semicolons on the header's line", `scene start\n  Value {f(3)}.\nend\nfunction f(n) local x = {}; for i = 1, n do x[i] = i end;\n  return #x\nend\n`, "Value 3.\n"],
     ["call values after a comma", `scene start\n  Value {f()}.\nend\nfunction f()\n  local a, b = math.sqrt(4), math.sqrt(9)\n  return a + b\nend\n`, "Value 5.\n"],
-    ["a call in parentheses first on the header's line", `scene start\n  Value {f()}.\nend\nfunction f() (function() print(1) end)() return 5 end\n`, "Value 15.\n"],
-    ["a call in parentheses first after parameters", `scene start\n  Value {f(1)}.\nend\nfunction f(a) (function() print(a) end)() return 5 end\n`, "Value 15.\n"],
-    ["a call in parentheses first after a return type ending in `?`", `scene start\n  Value {f()}.\nend\nfunction f(): number? (function() print(1) end)() return 5 end\n`, "Value 15.\n"],
-    ["a call in parentheses first after a return type ending in a name", `scene start\n  Value {f()}.\nend\nfunction f(): number (function() print(1) end)() return 5 end\n`, "Value 15.\n"],
-    ["parameters after a space, then a call in parentheses", `scene start\n  Value {f(1)}.\nend\nfunction f (a) (function() print(a) end)() return 5 end\n`, "Value 15.\n"],
-    ["generic parameters after a space, then a call in parentheses", `scene start\n  Value {f(1)}.\nend\nfunction f<T> (a: T) (function() print(a) end)() return 5 end\n`, "Value 15.\n"],
-    ["a call in parentheses right after the header", `scene start\n  Value {f()}.\nend\nfunction f()(function() print(1) end)() return 5 end\n`, "Value 15.\n"],
-    ["a call in parentheses right after generic parameters", `scene start\n  Value {f(1)}.\nend\nfunction f<T>(a: T)(function() print(a) end)() return 5 end\n`, "Value 15.\n"],
-    ["a call in parentheses right after a dotted header", `store t = {}\nfunction t.g()(function() print(1) end)() return 5 end\nscene start\n  Value {t.g()}.\nend\n`, "Value 15.\n"],
-    ["a call in parentheses right after a method header", `store t = {}\nfunction t:m()(function() print(1) end)() return 5 end\nscene start\n  Value {t:m()}.\nend\n`, "Value 15.\n"],
-    ["a call in parentheses right after an anonymous header", `scene start\n  local f = function()(function() print(1) end)() return 5 end\n  Value {f()}.\nend\n`, "Value 15.\n"],
+    ["a call in parentheses first on the header's line", `scene start\n  Value {f()}.\nend\nfunction f() (function() display(1) end)() return 5 end\n`, "Value 15.\n"],
+    ["a call in parentheses first after parameters", `scene start\n  Value {f(1)}.\nend\nfunction f(a) (function() display(a) end)() return 5 end\n`, "Value 15.\n"],
+    ["a call in parentheses first after a return type ending in `?`", `scene start\n  Value {f()}.\nend\nfunction f(): number? (function() display(1) end)() return 5 end\n`, "Value 15.\n"],
+    ["a call in parentheses first after a return type ending in a name", `scene start\n  Value {f()}.\nend\nfunction f(): number (function() display(1) end)() return 5 end\n`, "Value 15.\n"],
+    ["parameters after a space, then a call in parentheses", `scene start\n  Value {f(1)}.\nend\nfunction f (a) (function() display(a) end)() return 5 end\n`, "Value 15.\n"],
+    ["generic parameters after a space, then a call in parentheses", `scene start\n  Value {f(1)}.\nend\nfunction f<T> (a: T) (function() display(a) end)() return 5 end\n`, "Value 15.\n"],
+    ["a call in parentheses right after the header", `scene start\n  Value {f()}.\nend\nfunction f()(function() display(1) end)() return 5 end\n`, "Value 15.\n"],
+    ["a call in parentheses right after generic parameters", `scene start\n  Value {f(1)}.\nend\nfunction f<T>(a: T)(function() display(a) end)() return 5 end\n`, "Value 15.\n"],
+    ["a call in parentheses right after a dotted header", `store t = {}\nfunction t.g()(function() display(1) end)() return 5 end\nscene start\n  Value {t.g()}.\nend\n`, "Value 15.\n"],
+    ["a call in parentheses right after a method header", `store t = {}\nfunction t:m()(function() display(1) end)() return 5 end\nscene start\n  Value {t:m()}.\nend\n`, "Value 15.\n"],
+    ["a call in parentheses right after an anonymous header", `scene start\n  local f = function()(function() display(1) end)() return 5 end\n  Value {f()}.\nend\n`, "Value 15.\n"],
     ["statements right after the header", `scene start\n  Value {f()}.\nend\nfunction f()local x = 5 return x end\n`, "Value 5.\n"],
-    ["a block comment between the header and a statement", `scene start\n  Value {f()}.\nend\nfunction f() --[[c]] print(1) return 5 end\n`, "Value 15.\n"],
+    ["a block comment between the header and a statement", `scene start\n  Value {f()}.\nend\nfunction f() --[[c]] display(1) return 5 end\n`, "Value 15.\n"],
   ])("with %s", ([_name, source, output], context) => {
     const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
@@ -94,8 +94,8 @@ describe("every statement of a function runs", () => {
   });
 
   test.for<[string, string]>([
-    ["a `;` right after a return type", `scene start\n  Value {f()}.\nend\nfunction f(): number; print(1) return 5 end\n`],
-    ["a `;` right after the parameters", `scene start\n  Value {f()}.\nend\nfunction f(); print(1) return 5 end\n`],
+    ["a `;` right after a return type", `scene start\n  Value {f()}.\nend\nfunction f(): number; display(1) return 5 end\n`],
+    ["a `;` right after the parameters", `scene start\n  Value {f()}.\nend\nfunction f(); display(1) return 5 end\n`],
   ])("with %s, which Luau rejects", ([_name, source], context) => {
     const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual(["Expected identifier when parsing expression, got ';'"]);
@@ -130,11 +130,11 @@ describe("a type in Luau code goes on past comments", () => {
   });
 
   test.for<[string, string]>([
-    ["a return type", `scene start\n  Value {f()}.\nend\nfunction f(): number --[[c]] print(1) return 5 end\n`],
-    ["a typed local", `scene start\n  Value {f()}.\nend\nfunction f()\n  local w: number --[[c]] print(1)\n  return 5\nend\n`],
-    ["a typed local, holding a `]`", `scene start\n  Value {f()}.\nend\nfunction f()\n  local w: number --[[a]b]] print(1)\n  return 5\nend\n`],
-    ["a typed local, with a level", `scene start\n  Value {f()}.\nend\nfunction f()\n  local w: number --[=[a]b]=] print(1)\n  return 5\nend\n`],
-    ["a return type, holding a `]`", `scene start\n  Value {f()}.\nend\nfunction f(): number --[[a]b]] print(1) return 5 end\n`],
+    ["a return type", `scene start\n  Value {f()}.\nend\nfunction f(): number --[[c]] display(1) return 5 end\n`],
+    ["a typed local", `scene start\n  Value {f()}.\nend\nfunction f()\n  local w: number --[[c]] display(1)\n  return 5\nend\n`],
+    ["a typed local, holding a `]`", `scene start\n  Value {f()}.\nend\nfunction f()\n  local w: number --[[a]b]] display(1)\n  return 5\nend\n`],
+    ["a typed local, with a level", `scene start\n  Value {f()}.\nend\nfunction f()\n  local w: number --[=[a]b]=] display(1)\n  return 5\nend\n`],
+    ["a return type, holding a `]`", `scene start\n  Value {f()}.\nend\nfunction f(): number --[[a]b]] display(1) return 5 end\n`],
   ])("a block comment after %s leaves the call after it a statement", ([_name, source], context) => {
     const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([]);
@@ -153,9 +153,9 @@ describe("a type in Luau code goes on past comments", () => {
 
 describe("a union member line that continues no type", () => {
   test.for<[string, string]>([
-    ["after a call", `scene start\n  Value {f()}.\nend\nfunction f()\n  print(1)\n  -- note\n  | string\n  return 5\nend\n`],
+    ["after a call", `scene start\n  Value {f()}.\nend\nfunction f()\n  display(1)\n  -- note\n  | string\n  return 5\nend\n`],
     ["after an untyped local", `scene start\n  Value {f()}.\nend\nfunction f()\n  local v\n  -- note\n  | string = 5\n  return v\nend\n`],
-    ["at the start of a function with no return type", `scene start\n  Value {f()}.\nend\nfunction f()\n  | string = print(9)\n  return 5\nend\n`],
+    ["at the start of a function with no return type", `scene start\n  Value {f()}.\nend\nfunction f()\n  | string = display(9)\n  return 5\nend\n`],
   ])("is reported %s", ([_name, source], context) => {
     const ctx = makeRuntimeStoryFromSource(source, context);
     expect(ctx.errorMessages).toEqual([expect.stringContaining("continues a type, but the line before it does not end in one")]);

@@ -9,7 +9,7 @@ import {
   type UIHarness,
 } from "./harness/uiTestHarness";
 
-const OWN_LINE = `view hud {
+const OWN_LINE = `layout hud {
   text "HUD"
 }
 
@@ -19,7 +19,7 @@ scene start
 end
 `;
 
-const SAME_LINE = `view hud {
+const SAME_LINE = `layout hud {
   text "HUD"
 }
 
@@ -99,7 +99,7 @@ describe("Replay beat plays a screen line written before the text (#3085)", () =
     const same = await preview(SAME_LINE, "Four.", false);
     expect(own.held?.layout?.["hud"]).toEqual(opened);
     expect((own.ui as { layout: unknown }).layout).toEqual((same.ui as { layout: unknown }).layout);
-    expect((own.ui as { layout: { name: string }[] }).layout.map((l) => l.name)).toContain("hud");
+    expect((own.ui as { layout: { path: string[] }[] }).layout.map((l) => l.path.at(-1))).toContain("hud");
   });
 
   test("the screen line's own line still previews the screen line alone", async () => {
@@ -111,13 +111,13 @@ describe("Replay beat plays a screen line written before the text (#3085)", () =
 
 const MENUS = `screen menu {
 }
-view pause in menu {
+layout pause in menu {
   text "Pause"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
-view hud {
+layout hud {
   text "HUD"
 }
 define video.intro {
@@ -129,31 +129,31 @@ const scene = (lines: string[]) =>
   [MENUS, "scene start", ...lines.map((line) => "  " + line), "end", ""].join("\n");
 
 const openNames = (ui: unknown) =>
-  ((ui as { layout?: { name: string }[] }).layout ?? []).map(({ name }) => name).sort();
+  ((ui as { layout?: { path: string[] }[] }).layout ?? []).map(({ path }) => path.at(-1)).sort();
 
 describe("screen lines before the previewed line that are not merged into it (#3085)", () => {
-  const navigated = scene([
+  const swapped = scene([
     "[[open pause]]",
-    "[[navigate menu to settings]]",
+    "[[open menu to settings]]",
     "[[open pause]]",
     "Four.",
     "Five.",
   ]);
 
-  test("screen lines keep their order: a layout reopened after a navigate stays open", async () => {
-    const four = await preview(navigated, "Four.", true);
+  test("screen lines keep their order: a layout reopened after its screen swapped it out stays open", async () => {
+    const four = await preview(swapped, "Four.", true);
     expect(Object.keys(four.held?.layout ?? {})).toEqual(["pause"]);
-    const still = await preview(navigated, "Four.", false);
+    const still = await preview(swapped, "Four.", false);
     expect(openNames(still.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
   });
 
-  test("a checkpoint saved for a later line keeps a layout reopened after a navigate", async () => {
-    const line = lineOf(navigated, "Five.");
-    const h = createHarness(navigated, line, { connect: false, reactive: true, autoOpenAll: false });
+  test("a checkpoint saved for a later line keeps a layout reopened after its screen swapped it out", async () => {
+    const line = lineOf(swapped, "Five.");
+    const h = createHarness(swapped, line, { connect: false, reactive: true, autoOpenAll: false });
     h.game.setStartFrom({ file: MAIN_URI, line });
     h.game.simulate();
     expect(h.game.simulation).toBe("success");
-    const restored = createHarness(navigated, 0, {
+    const restored = createHarness(swapped, 0, {
       autoOpenAll: false,
       reactive: true,
       loadCheckpoint: h.game.save(),
@@ -172,21 +172,21 @@ describe("screen lines before the previewed line that are not merged into it (#3
   });
 
   test("a screen line above a text line that changes the same layout is shown before it, keeping their order", async () => {
-    const reopened = await preview(scene(["[[open pause]]", "Four. [[navigate menu to settings]] [[open pause]]"]), "Four.", false);
+    const reopened = await preview(scene(["[[open pause]]", "Four. [[open menu to settings]] [[open pause]]"]), "Four.", false);
     expect(openNames(reopened.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
-    const navigatedAbove = await preview(
-      scene(["[[open pause]]", "[[open pause]] [[navigate menu to settings]]", "Four. [[open pause]]"]),
+    const swappedAbove = await preview(
+      scene(["[[open pause]]", "[[open pause]] [[open menu to settings]]", "Four. [[open pause]]"]),
       "Four.",
       false,
     );
-    expect(openNames(navigatedAbove.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
+    expect(openNames(swappedAbove.ui)).toEqual(expect.arrayContaining(["pause", "settings"]));
   });
 
   test("a screen line joined to the text keeps its layouts ahead of the text line's", async () => {
-    const navigate = scene(["[[open pause]]", "Four. [[navigate menu to settings]]"]);
-    const replayed = await preview(navigate, "Four.", true);
+    const swap = scene(["[[open pause]]", "Four. [[open menu to settings]]"]);
+    const replayed = await preview(swap, "Four.", true);
     expect(Object.keys(replayed.held?.layout ?? {})).toEqual(["pause", "settings"]);
-    const still = await preview(navigate, "Four.", false);
+    const still = await preview(swap, "Four.", false);
     expect(openNames(still.ui)).toContain("settings");
     expect(openNames(still.ui)).not.toContain("pause");
   });
@@ -203,7 +203,7 @@ describe("screen lines before the previewed line that are not merged into it (#3
   test("a layout named like an object property is joined by its own name only", async () => {
     const source = scene(["[[open constructor using fade over 1.5s]]", "Four. [[open hud]]"]).replace(
       "scene start",
-      'view constructor {\n  text "Constructor"\n}\n\nscene start',
+      'layout constructor {\n  text "Constructor"\n}\n\nscene start',
     );
     const replayed = await preview(source, "Four.", true);
     expect(Object.keys(replayed.held?.layout ?? {})).toEqual(["constructor", "hud"]);

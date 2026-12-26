@@ -27,7 +27,7 @@ const installTransitions = (win: any) => {
 };
 
 const FADING_BOX = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define style.dialogue {
@@ -38,7 +38,7 @@ define style.dialogue {
   (@hide) { opacity = 0, transition_duration = "120ms" }
 }
 
-view main {
+layout main {
   dialogue #clear {
     text
   }
@@ -297,7 +297,7 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
 
   test("a click that shows the whole line removes a branch still leaving", async () => {
     const h = await playing(`define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 store shown = true
@@ -306,7 +306,7 @@ define style.badge {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   if shown then
     badge {
       text "Badge"
@@ -353,7 +353,7 @@ view main {
 
   test("a picture replacing a leaving line clears the line and keeps the target", async () => {
     const h = await playing(`define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define image.SPRITE {
@@ -364,7 +364,7 @@ define style.dialogue {
   (@hide) { opacity = 0 }
 }
 
-view main {
+layout main {
   dialogue #clear {
     text
     image

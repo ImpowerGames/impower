@@ -17,6 +17,17 @@ export {
   morphKey,
 };
 
+export {
+  MORPH_CLIP_FIELDS,
+  MORPH_CONTAINER_FIELDS,
+  MORPH_LAYER_PROPERTIES,
+  MORPH_PAINT_FIELDS,
+  MORPH_POLICY_FIELDS,
+  MORPH_REPLAY_FIELDS,
+  MORPH_ROOT_FIELDS,
+  MORPH_TIMING_FIELDS,
+} from "../syntax/morphFieldForms";
+
 export const MORPH_BLENDS =["morph", "fade", "cut", "scale"] as const;
 export const MORPH_FALLBACKS = ["fade", "cut", "scale"] as const;
 export const MORPH_METHODS = ["match", "bend", "trace"] as const;
@@ -44,24 +55,6 @@ export const MORPH_STEP_POSITIONS = [
   "end",
 ] as const;
 
-export const MORPH_ROOT_FIELDS = [
-  "blend",
-  "method",
-  "fallback",
-  "depth",
-  "spread",
-  "layers",
-  "keyframes",
-  "timing",
-  "replay",
-  "clips",
-  "paints",
-  "when",
-  "unless",
-  "rest",
-  "default",
-] as const;
-
 export const MORPH_OWN_FIELDS: ReadonlySet<string> = new Set(["default"]);
 
 export function withoutMorphOwnFields<T>(struct: T): T {
@@ -76,8 +69,6 @@ export const MORPH_DEFAULT_VALUES = ["true", "false"] as const;
 
 export const MORPH_CLAUSE_DOC =
   "Picks the speech morph this directive plays, such as `morph talk_gritted`, among the speech morphs that play on its images and drive the same group; `morph none` plays no speech morph, so the directive's and the art's choices show in those groups. Without the clause, the one marked `default = true` plays, or the only one that plays there. The pick applies to every image in the directive the morph plays on, and lasts until the next directive shows an image on that layer.";
-
-export const MORPH_POLICY_FIELDS = ["blend", "method", "fallback", "depth", "spread"] as const;
 
 export const MORPH_DEPTH_REST = "rest";
 
@@ -122,14 +113,19 @@ export const MORPH_CHANGE_EXCLUDED_TIMING = {
   iteration_delay_max: "it plays once each time the options change",
 } as const;
 
+export const MORPH_EXCLUDED_TIMING = {
+  speech: MORPH_SPEECH_EXCLUDED_TIMING,
+  change: MORPH_CHANGE_EXCLUDED_TIMING,
+} as const;
+
 export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `(from)` and `(to)`.";
 
 export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";
 
-export const MORPH_CHANGE_KEYFRAME_OFFSET_GROUP =
+export const MORPH_KEYFRAME_OFFSET_GROUP =
   "A keyframe cannot pose a group named `offset`: in a keyframe `offset` is its position, so this pose is lost. Rename the group in the artwork.";
 
-export const changeKeyframeItemProblem = (written: string) => {
+export const keyframeItemProblem = (written: string) => {
   const qualified = /^([\w-]+)\.([\w-]+)$/.exec(written);
   return qualified
     ? `\`${written}\` is not a pose. Write \`${morphKey(qualified[1]!)} { state = "${qualified[2]}" }\`.`
@@ -139,7 +135,7 @@ export const changeKeyframeItemProblem = (written: string) => {
 export const changeKeyframeEntryProblem = (key: string) =>
   `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`(from) { eyes { state = "closed" } }\`.`;
 
-export const changeKeyframeOffsetProblem = (position: string) =>
+export const keyframeOffsetProblem = (position: string) =>
   `A keyframe written as \`(${position})\` takes its offset from that position. Remove \`offset\`.`;
 
 export type MorphChangeEnd = "from" | "to";
@@ -187,21 +183,6 @@ export const MORPH_BEEP_EXCLUDED_TIMING = {
   iteration_delay_max: "its character's beeps decide when its plays start",
 } as const;
 
-export const MORPH_TIMING_FIELDS = [
-  "trigger",
-  "sync",
-  "duration",
-  "delay",
-  "easing",
-  "frame_rate",
-  "iterations",
-  "direction",
-  "iteration_delay_min",
-  "iteration_delay_max",
-] as const;
-
-export const MORPH_REPLAY_FIELDS = ["from", "to", "chance", "count", "delay_min", "delay_max"] as const;
-
 export const MORPH_REPLAY_COUNT_MAX = 1000;
 
 export const isMorphReplayCount = (value: unknown): value is number =>
@@ -234,22 +215,6 @@ export function readMorphReplayRange(value: unknown): MorphReplay | undefined {
   return { from, to, chance, count, delay_min: min, delay_max: max };
 }
 
-export const MORPH_LAYER_PROPERTIES = [
-  "translate",
-  "rotate",
-  "scale",
-  "transform",
-  "transform_origin",
-  "opacity",
-] as const;
-
-export const MORPH_CONTAINER_FIELDS = [
-  "state",
-  ...MORPH_LAYER_PROPERTIES,
-] as const;
-
-export const MORPH_CLIP_FIELDS = [...MORPH_CLIP_LIST_FIELDS, "spread"] as const;
-
 export const MORPH_CLIP_SPREAD_DEFAULT = 1;
 
 export const MORPH_MIN_DURATION = 0.001;
@@ -265,8 +230,6 @@ export function parseMorphSpread(value: unknown): number | undefined {
   const pixels = match ? Number(match[1]) : NaN;
   return Number.isFinite(pixels) ? pixels || 0 : undefined;
 }
-
-export const MORPH_PAINT_FIELDS = ["targets", "state", "when", "fill", "stroke", "opacity", "span"] as const;
 
 export const MORPH_PAINT_SPAN_DEFAULT = 1;
 

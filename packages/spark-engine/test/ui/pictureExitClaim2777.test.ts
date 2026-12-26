@@ -10,7 +10,7 @@ const SOURCE = `define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-view main {
+layout main {
   stage {
     portrait #clear {
       image
@@ -61,7 +61,7 @@ const marked = (h: UIHarness): string[] => {
   return [...counts].filter(([, count]) => count > 0).map(([name]) => name).sort();
 };
 
-const claims = (h: UIHarness): number => (h.game.module.ui as any)._exits.size;
+const claims = (h: UIHarness): number => (h.game.module.ui as any).timeline._exits.size;
 
 const reportedHides = (h: UIHarness) =>
   wire(h.messages).filter(
@@ -89,10 +89,14 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
   await flushMicrotasks(30);
 }
 
-const HIDES_AFTER_WORDS = SOURCE.replace(
+const HIDES_AFTER_WORDS = `define style.action {
+  (@initial) { opacity = 0 }
+}
+
+${SOURCE.replace(
   "[[hide portrait with fadeout over 0.5s]] Bye.",
   "Bye. [[hide portrait with fadeout over 0.5s]]",
-);
+)}`;
 
 async function exiting(opts: { holdPresence?: boolean } = {}, source = SOURCE) {
   const h = createHarness(source, 0, {
@@ -141,7 +145,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   test("a settled line that held the exit's write gives it up and releases its claim", async () => {
     const { h, coordinator } = await exiting({ holdPresence: true }, HIDES_AFTER_WORDS);
     const ui = h.game.module.ui as any;
-    expect(ui._beat?.held.some((m: any) => m.method === "ui/write-image" && m.params.reportsExit)).toBe(true);
+    expect(ui.motions._beat?.held.some((m: any) => m.method === "ui/write-image" && m.params.reportsExit)).toBe(true);
     expect(reportedHides(h)).toEqual([]);
     expect(claims(h)).toBe(1);
     (coordinator as any).showWhole();
@@ -254,7 +258,7 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
   src = "https://example.com/hero.png"
 }
 
-view main {
+layout main {
   left {
     portrait #clear {
       image
@@ -331,7 +335,7 @@ end
   });
 
   const claimed = (h: UIHarness): Element[] =>
-    [...(h.game.module.ui as any)._exits].flatMap((exit: any) => exit.elements);
+    [...(h.game.module.ui as any).timeline._exits].flatMap((exit: any) => exit.elements);
 
   const attached = (h: UIHarness, el: any): boolean => {
     const root = (h.game.module.ui as any)._root;
@@ -364,7 +368,7 @@ function shrink()
   items = {1}
 end
 
-view gallery {
+layout gallery {
   for n in items do
     face #clear {
       image
@@ -412,7 +416,7 @@ define character.RAFFLES {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream {
       template.dialogue.bubble {
@@ -440,7 +444,7 @@ scene start
 end
 `,
       0,
-      { reactive: true, autoOpenAll: false, holdExits: true, beforeConnect: live },
+      { reactive: true, autoOpenAll: false, holdExits: true, holdAnimations: true, beforeConnect: live },
     );
     await h.ready;
     await flushMicrotasks(10);
@@ -478,7 +482,7 @@ screen menu {
   end
 }
 
-view home in menu {
+layout home in menu {
   face #clear {
     image
   }
@@ -515,7 +519,7 @@ define style.frame {
   src = "https://example.com/hero.png"
 }
 
-view main {
+layout main {
   first #clear {
     image
   }

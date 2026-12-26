@@ -46,7 +46,7 @@ export const activateLanguageClient = async (
     command: string;
     arguments?: LSPAny[];
   }) => {
-    const result = await executeLanguageCommand(params);
+    const result = await executeLanguageCommand(params, context.extensionUri);
     if (result !== undefined) {
       return result;
     }

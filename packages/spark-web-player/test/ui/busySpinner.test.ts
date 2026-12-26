@@ -21,7 +21,7 @@ function globalSpinnerBlock(sheet: string): string {
 
 describe("busy spinner", () => {
   test("is declared once, globally, not per component", async () => {
-    const sheet = await css(`view main {
+    const sheet = await css(`layout main {
   box #busy=true
 }
 `);
@@ -30,7 +30,7 @@ describe("busy spinner", () => {
   });
 
   test("draws on a plain container, not only button and article", async () => {
-    const sheet = await css(`view main {
+    const sheet = await css(`layout main {
   box #busy=true
 }
 `);
@@ -43,7 +43,7 @@ describe("busy spinner", () => {
 
   async function inlineSpinnerColor(prop: string): Promise<string> {
     const h = createDOMHarness(
-      `view main {
+      `layout main {
   box #busy=true ${prop}
 }
 `,

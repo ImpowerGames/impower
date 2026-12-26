@@ -14,7 +14,7 @@ let beatNumber = 0;
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   stage {
     portrait {
       image
@@ -587,8 +587,8 @@ const SCRIPT_BODY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 14
 const SCRIPT = `${CHOMP}
 define layeredimage.kit {
   assets = {
-    ["body"] = body,
-    ["face"] = bunny,
+    ["body"] = image.body,
+    ["face"] = image.bunny,
   }
 }
 

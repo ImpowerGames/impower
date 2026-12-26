@@ -78,14 +78,14 @@ end
 
 test("formatting still glues a class to a name that ends in a digit", () => {
   expectFormatsTo(
-    `view a {
+    `layout a {
   column {
     text2 .title
     text .level2 .big
   }
 }
 `,
-    `view a {
+    `layout a {
   column {
     text2.title
     text.level2.big
@@ -97,13 +97,13 @@ test("formatting still glues a class to a name that ends in a digit", () => {
 
 test("formatting keeps a match alternator's word apart from the next word", () => {
   const expected = `function f()
-  local v = match match("x")|x="mage"end|mage="yes"end
+  local v = match match("x")|x=>"mage"end|mage=>"yes"end
   return v
 end
 `;
   expectFormatsTo(
     `function f()
-  local v = match match("x") | x = "mage" end | mage = "yes" end
+  local v = match match("x") | x => "mage" end | mage => "yes" end
   return v
 end
 `,
@@ -111,7 +111,7 @@ end
   );
   expectFormatsTo(
     `function f()
-  local v = match match("x") | x = "mage" end| mage = "yes" end
+  local v = match match("x") | x => "mage" end| mage => "yes" end
   return v
 end
 `,
@@ -120,15 +120,15 @@ end
 });
 
 test("formatting keeps a cycle alternator's word apart from the next word", () => {
-  const expected = `store s = cycle match("x")|x="a"end|"b"end
+  const expected = `store s = cycle match("x")|x=>"a"end|"b"end
 `;
   expectFormatsTo(
-    `store s = cycle match("x") | x = "a" end | "b" end
+    `store s = cycle match("x") | x => "a" end | "b" end
 `,
     expected,
   );
   expectFormatsTo(
-    `store s = cycle match("x") | x = "a" end| "b" end
+    `store s = cycle match("x") | x => "a" end| "b" end
 `,
     expected,
   );
@@ -136,9 +136,9 @@ test("formatting keeps a cycle alternator's word apart from the next word", () =
 
 test("formatting keeps nested alternator words apart in an interpolation", () => {
   expectFormatsTo(
-    `{cycle cycle match("x") | x = "a" end | "b" end}
+    `{cycle cycle match("x") | x => "a" end | "b" end}
 `,
-    `{cycle cycle match("x")|x="a"end|"b"end}
+    `{cycle cycle match("x")|x=>"a"end|"b"end}
 `,
   );
 });
@@ -166,7 +166,7 @@ end
 test("formatting glues a class to an underscored or long name ending in a digit", () => {
   const long = "text" + "1".repeat(65);
   expectFormatsTo(
-    `view a {
+    `layout a {
   column {
     text_2 .title
     text.level_2 .title
@@ -174,7 +174,7 @@ test("formatting glues a class to an underscored or long name ending in a digit"
   }
 }
 `,
-    `view a {
+    `layout a {
   column {
     text_2.title
     text.level_2.title

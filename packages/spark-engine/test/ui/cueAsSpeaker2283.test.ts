@@ -21,7 +21,7 @@ define synth.raffles {
   }
 }
 
-view main {
+layout main {
   textbox {
     speakerinfo {
       speakername #clear {

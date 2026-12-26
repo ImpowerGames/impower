@@ -6,7 +6,7 @@ const DEFINITIONS = `define character.ada {
   name = "ADA"
 }
 
-view main {
+layout main {
   speakername #clear { text }
   dialogue #speaker=ada #clear { text }
 }`;

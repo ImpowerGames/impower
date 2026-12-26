@@ -1,3 +1,4 @@
+import { setOwnEntry } from "../../../core/utils/ownEntry";
 import { isStoryRef, refKey, type StoryRef } from "./storyValues";
 
 export interface ScopeRefsPort {
@@ -38,7 +39,7 @@ export class ScopeRefArena<Scope extends Record<string, unknown> = Record<string
         this._live.add(into);
       }
     }
-    (scope as Record<string, unknown>)[name] = value;
+    setOwnEntry<unknown>(scope, name, value);
   }
 
   hold(values: readonly unknown[]): () => void {

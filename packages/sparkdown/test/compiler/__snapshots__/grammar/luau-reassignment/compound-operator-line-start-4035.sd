@@ -1,0 +1,17 @@
+function f(t)
+  local g = 2
+  g
++= 3
+  g
+  -= 1 g = g * 2
+  t.x
+//= 2
+  t
+.y
+  ..= "a"
+  g = g
++ 1
+  - 2
+  if g then g
+%= 3 end
+end

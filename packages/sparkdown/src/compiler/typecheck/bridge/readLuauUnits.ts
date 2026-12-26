@@ -1,16 +1,17 @@
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
+import { findChildByName, isTopLevelNode, nodeAfter, topLevelNodes } from "../../syntax/cstTraversal";
+import { ALTERNATOR_CANDIDATES, armSeparators } from "../../syntax/alternators";
 import { scopeOf } from "../../syntax/declarations";
 import { RUN_WRAPPER_SUFFIX } from "../../syntax/parser";
-import { rootLocalsOf } from "../../syntax/rootLocals";
-import { isExplicitRuleName, luauNameAtStart } from "../../syntax/ruleNames";
+import { isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
 import { AstStatBlock } from "../luau/Ast";
 import { Location, Position } from "../luau/Location";
-import { FLOW_HEADERS, LUAU_STATEMENTS, NEUTRAL } from "./LuauUnitNodes";
+import { bodyLocalsOf } from "./bodyLocals";
+import { FLOW_HEADERS, LUAU_STATEMENTS, NEUTRAL, STORY_ALTERNATORS } from "./LuauUnitNodes";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
-import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
+import { lineIndexFor, type KeptDefinition, type LuauDocumentCache } from "./luauDocumentCache";
 import {
   appendAll,
   findAll,
@@ -24,16 +25,17 @@ import {
 import type {
   LuauAstUnit,
   LuauAstUnits,
-  LuauStatementSource,
   LuauSyntaxError,
   ReadContext,
   ReadOptions,
   Token,
   TreeNodeRef,
 } from "./luauReadTypes";
+import { brokenTypeSpan, type DefinitionTokensRead, holdsCheckedTypes, holdsFunctions, holdsTypesInFunctions, readDefinition, withOneErrorPerType, writeTypesTo } from "./readDefinitionTokens";
 import { parseChunk, readsAsParameterList } from "./readLuauStatements";
+import { holdsArmStatements, readArmsAsBranches } from "./storyArms";
 
-const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
+export const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
 const WRAPPER = /_(begin|content|end)(_c\d+)*$/;
 
 interface Vararg {
@@ -115,6 +117,12 @@ function unitKey(
   return parts.join("\n");
 }
 
+function armsOfAlternator({ kind, node, location }: Token, index: LineIndex): Location[] {
+  if (kind !== "sparkdown" || !node || !ALTERNATOR_CANDIDATES.has(node.name)) return [];
+  const bar = armSeparators(node as SyntaxNode)[0];
+  return bar ? [new Location(index.position(bar.from), location.end)] : [];
+}
+
 function readUnit(
   kind: LuauAstUnit["kind"],
   tokenizer: LuauTokenizer,
@@ -126,37 +134,27 @@ function readUnit(
 ): LuauAstUnit {
   let index: LineIndex = tokenizer.index;
   let lines: number[] | undefined;
-  let retainedEnd: Position | undefined;
-  for (const span of tokenizer.returnTriviaSpans) {
-    const end = tokenizer.index.position(span.to);
-    if (!retainedEnd || end.gt(retainedEnd)) retainedEnd = end;
-  }
   if (options.unitLines) {
     lines = unitLinesOf(kind, tokenizer, start, eofAt === undefined ? undefined : tokenizer.index.position(eofAt).line);
     const unitIndex = new UnitLineIndex(index, lines);
     const toUnit = (location: Location) => new Location(unitIndex.unitPosition(location.begin), unitIndex.unitPosition(location.end));
     for (const token of tokenizer.tokens) token.location = toUnit(token.location);
     for (const comment of tokenizer.hotcomments) comment.location = toUnit(comment.location);
-    if (retainedEnd) retainedEnd = unitIndex.unitPosition(retainedEnd);
     start = unitIndex.unitPosition(start);
     index = unitIndex;
   }
   const ctx: ReadContext = { text: tokenizer.text, index };
-  const lastEnd = tokenizer.tokens.at(-1)?.location.end;
-  const cutEof = tokenizer.wholePastCut?.token === tokenizer.tokens.at(-1) ? tokenizer.wholePastCut?.cut : undefined;
-  const eof =
-    eofAt !== undefined
-      ? index.position(eofAt)
-      : cutEof !== undefined
-        ? index.position(cutEof)
-        : retainedEnd && (!lastEnd || retainedEnd.gt(lastEnd))
-          ? retainedEnd
-          : undefined;
+  const eof = eofAt !== undefined ? index.position(eofAt) : tokenizer.inputEnd(index);
   const parser = new LuauParserState(tokenizer.tokens, ctx, new Location(start, start), eof);
   for (const span of tokenizer.returnTriviaSpans) parser.recordSourceDependency(span.from, span.to);
   parser.recordDepth = recordDepth;
   parser.storyFunctions = kind === "flow" ? 2 : kind === "file" ? 0 : 1;
+  if (options.isArm) parser.currentFunction().isArm = true;
   parser.eofOnNextLine = options.eofOnNextLine === true;
+  if (options.arms && kind !== "definition" && kind !== "definitionFunction") {
+    parser.armTokenizer = () => new LuauTokenizer(tokenizer.text, index);
+    parser.armReading = options.arms;
+  }
   let root: AstStatBlock;
   try {
     root = parseChunk(parser);
@@ -166,23 +164,21 @@ function readUnit(
     root = new AstStatBlock(new Location(start, start), []);
   }
   const tokens = tokenizer.tokens;
-  const statements: LuauStatementSource[] = parser.statements.map(({ statement, first, end }) => {
-    const seen = new Set<number>();
-    for (let i = first; i < end; i++) {
-      const source = tokens[i]?.source ?? -1;
-      if (source >= 0) seen.add(source);
-    }
-    return { statement, nodes: [...seen].sort((a, b) => a - b).map((i) => nodes[i]!) };
-  });
+  const statements = parser.statementSources(nodes);
   const unit: LuauAstUnit = { kind, root, errors: parser.errors, hotcomments: tokenizer.hotcomments, statements, unreadStatements: parser.unreadStatements };
   if (lines) {
     unit.lines = lines;
     unit.key = unitKey(tokenizer, start, eof, parser.sourceDependencies, parser.errors);
+    unit.markRanges = tokens.filter(({ kind, arm }) => kind === "mark" && !arm).map(({ location }) => location);
+    unit.armRanges = tokens.flatMap((token) => (token.arm ? [token.location] : armsOfAlternator(token, index)));
+    unit.tokenRanges = tokens.filter((token) => token.to > token.from && !token.story && token.kind !== "break" && token.kind !== "mark" && token.kind !== "flowArgument" && !token.arm).map(({ location }) => location);
   }
   return unit;
 }
 
-function storyBetween(tree: Tree, text: string, from: number, to: number): number | undefined {
+type StoryTree = Pick<Tree, "resolveInner"> | Pick<SyntaxNode, "resolveInner">;
+
+function storyBetween(tree: StoryTree, text: string, from: number, to: number): number | undefined {
   for (let at = from; at < to; ) {
     if (/\s/.test(text[at]!)) {
       at++;
@@ -196,7 +192,7 @@ function storyBetween(tree: Tree, text: string, from: number, to: number): numbe
   return undefined;
 }
 
-function insertStoryBreaks(tokenizer: LuauTokenizer, tree: Tree, end?: number): void {
+function insertStoryBreaks(tokenizer: LuauTokenizer, tree: StoryTree, end?: number): void {
   const tokens: Token[] = [];
   let previous: Token | undefined;
   const last = tokenizer.tokens[tokenizer.tokens.length - 1];
@@ -294,8 +290,7 @@ function openFlowHeader(
   if (enclosing && node.name === "Branch") {
     const own = enclosing.variadic ? enclosing.varargs[0] : undefined;
     const branchVararg = parameters?.vararg;
-    const roots = rootLocalsOf(tree, (from, to) => documentText.slice(from, to));
-    const sceneLocals = enclosing.sceneHeader ? [] : roots.flowLocals(enclosing.header.from);
+    const sceneLocals = enclosing.sceneHeader ? [] : bodyLocalsOf(tree, () => documentText).flowLocals(enclosing.header.from);
     const flow: Flow = {
       header: node,
       sceneHeader: enclosing.sceneHeader ?? enclosing.header,
@@ -315,40 +310,212 @@ function openFlowHeader(
   open.push(flow);
 }
 
+function movedUnit(unit: LuauAstUnit, lines: number, offset: number): LuauAstUnit {
+  if (lines === 0 && offset === 0) return unit;
+  const movedNode = (node: TreeNodeRef): TreeNodeRef => ({ ...node, from: node.from + offset, to: node.to + offset });
+  return {
+    ...unit,
+    ...(unit.lines && { lines: unit.lines.map((line) => line + lines) }),
+    statements: unit.statements.map((source) => ({ ...source, nodes: source.nodes.map(movedNode) })),
+  };
+}
+
+function spanOf(tokens: readonly Token[]): Location {
+  let { begin, end } = tokens[0]!.location;
+  for (const { location } of tokens) {
+    if (location.begin.lt(begin)) begin = location.begin;
+    if (location.end.gt(end)) end = location.end;
+  }
+  return new Location(begin, end);
+}
+
+function writeDefinitionsInto(tokenizer: LuauTokenizer, cache: LuauDocumentCache | undefined): DefinitionTokensRead[] {
+  const written: DefinitionTokensRead[] = [];
+  tokenizer.readDefinition = writeTypesTo(written, tokenizer.text, tokenizer.index, cache);
+  return written;
+}
+
+function writeFunctionsInto(tokenizer: LuauTokenizer, cache: LuauDocumentCache | undefined): LuauTokenizer[] {
+  const written: LuauTokenizer[] = [];
+  tokenizer.readDefinition = (define) => {
+    const { functions } = readDefinition(define, tokenizer.text, tokenizer.index, cache);
+    written.push(...functions);
+    return functions.flatMap(({ tokens }) => tokens);
+  };
+  return written;
+}
+
+function reportFunctionsAlone(unit: LuauAstUnit, written: readonly LuauTokenizer[]): LuauAstUnit {
+  return { ...unit, kind: "definitionFunction", errors: [], reportedIn: written.map(({ tokens }) => spanOf(tokens)) };
+}
+
+function spansOfTypes({ tokenizer, functionsBetween = [] }: DefinitionTokensRead): Location[] {
+  const starts = functionsBetween.map(({ tokens }) => tokens[0]!.location.begin);
+  const parts = new Map<number, Token[]>();
+  for (const token of tokenizer.tokens) {
+    const part = starts.filter((start) => start.le(token.location.begin)).length;
+    const tokens = parts.get(part);
+    if (tokens) tokens.push(token);
+    else parts.set(part, [token]);
+  }
+  return [...parts.values()].map(spanOf);
+}
+
+function reportDefinitionsAlone(unit: LuauAstUnit, written: readonly DefinitionTokensRead[]): LuauAstUnit {
+  const unreadTypes = written.flatMap(({ brokenTypes }) => brokenTypes.map(brokenTypeSpan));
+  const opened = written.flatMap(({ tokenizer }) => tokenizer.tokens.filter(({ text, from, to }) => text === "do" && from === to));
+  const isAtOpened = ({ location }: LuauSyntaxError) => opened.some((token) => token.location.begin.equals(location.begin));
+  return {
+    ...unit,
+    kind: "definition",
+    errors: withOneErrorPerType(unit.errors.filter((error) => !isAtOpened(error)), unreadTypes),
+    unreadTypes,
+    reportedIn: written.flatMap(spansOfTypes),
+  };
+}
+
+interface DefinitionUnits {
+  types: LuauAstUnit[];
+  functions: LuauAstUnit[];
+}
+
+function readUnitsOfDefinition(
+  node: SyntaxNodeLike,
+  tree: Tree,
+  documentText: string,
+  index: LineIndex,
+  options: ReadOptions,
+  cache?: LuauDocumentCache,
+): DefinitionUnits & { isSelfContained: boolean } {
+  const start = new Position(index.lineAt(node.from), 0);
+  if (node.name === "LuauDefine") {
+    const { types: read, functions, typesInFunctions } = readDefinition(node, documentText, index, cache);
+    const readFunction = (kind: LuauAstUnit["kind"], tokenizer: LuauTokenizer) => {
+      const { begin } = tokenizer.tokens[0]!.location;
+      return readUnit(kind, tokenizer, [ref(node)], 1, new Position(begin.line, 0), options);
+    };
+    const functionUnits = functions.map((tokenizer) => ({ ...readFunction("definitionFunction", tokenizer), errors: [] }));
+    const types = typesInFunctions.map(({ tokenizer, written }) => reportDefinitionsAlone(readFunction("definition", tokenizer), written));
+    const isSelfContained = typesInFunctions.every(({ written }) => written.every((inner) => inner.isSelfContained));
+    if (!read) return { types, functions: functionUnits, isSelfContained };
+    const unit = readUnit("definition", read.tokenizer, [ref(node)], 1, start, options);
+    unit.unreadTypes = read.brokenTypes.map(brokenTypeSpan);
+    unit.errors = withOneErrorPerType(unit.errors, unit.unreadTypes);
+    return { types: [unit, ...types], functions: functionUnits, isSelfContained: isSelfContained && read.isSelfContained };
+  }
+  const readNode = (tokenizer: LuauTokenizer): LuauAstUnit => {
+    tokenizer.source = 0;
+    tokenizer.read(node);
+    insertStoryBreaks(tokenizer, tree);
+    return readUnit("definition", tokenizer, [ref(node)], 1, start, options);
+  };
+  const typed = new LuauTokenizer(documentText, index);
+  const types = writeDefinitionsInto(typed, cache);
+  const typesUnit = readNode(typed);
+  const untyped = new LuauTokenizer(documentText, index);
+  const functions = writeFunctionsInto(untyped, cache);
+  const functionsUnit = readNode(untyped);
+  return {
+    types: types.length > 0 ? [reportDefinitionsAlone(typesUnit, types)] : [],
+    functions: functions.length > 0 ? [reportFunctionsAlone(functionsUnit, functions)] : [],
+    isSelfContained: types.every((read) => read.isSelfContained),
+  };
+}
+
+function readDefinitionUnits(
+  holders: readonly SyntaxNodeLike[],
+  tree: Tree,
+  documentText: string,
+  index: LineIndex,
+  options: ReadOptions,
+  cache?: LuauDocumentCache,
+): DefinitionUnits[] {
+  const units: DefinitionUnits[] = [];
+  const kept = new Map<string, KeptDefinition>();
+  for (const define of holders) {
+    const line = index.lineAt(define.from);
+    const lineStart = index.starts[line]!;
+    const lines = documentText.slice(lineStart, index.starts[index.lineAt(define.to) + 1]);
+    const key = `${define.from - lineStart} ${define.to - lineStart} ${lines}`;
+    const before = options.unitLines && !kept.has(key) ? cache?.definitions.get(key) : undefined;
+    if (before) {
+      const moved = (unit: LuauAstUnit) => movedUnit(unit, line - before.line, define.from - before.from);
+      const { types, functions } = before;
+      const placed = { types: types.map(moved), functions: functions.map(moved) };
+      kept.set(key, { ...placed, line, from: define.from });
+      units.push(placed);
+      continue;
+    }
+    const { isSelfContained, ...read } = readUnitsOfDefinition(define, tree, documentText, index, options, cache);
+    units.push(read);
+    if (isSelfContained && read.types.every(({ errors }) => errors.length === 0)) kept.set(key, { ...read, line, from: define.from });
+  }
+  if (cache && options.unitLines) cache.definitions = kept;
+  return units;
+}
+
 export function readLuauUnits(tree: Tree, documentText: string, options: ReadOptions = {}, cache?: LuauDocumentCache): LuauAstUnits {
   const index = lineIndexFor(documentText, cache);
   const preludeNodes: SyntaxNodeLike[] = [];
   const flows: Flow[] = [];
   const open: Flow[] = [];
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  const holders: SyntaxNodeLike[] = [];
+  let last: { from: number; flow: Flow | undefined } | undefined;
+  const add = (node: SyntaxNodeLike, flow: Flow | undefined) => {
+    if (flow) flow.body.push({ node });
+    else preludeNodes.push(node);
+    last = { from: node.from, flow };
+  };
+  const statements = topLevelNodes(tree);
+  for (const [i, node] of statements.entries()) {
     if (FLOW_HEADERS.has(node.name)) {
       openFlowHeader(node, open, flows, tree, documentText, index);
     } else if (node.name === "LuauEndKeyword") {
       const closed = open.pop();
       if (closed && !open.includes(closed)) closed.end = node;
+    } else if (node.name === "LuauDefine") {
+      holders.push(node);
     } else if (node.name === "LuauFunctionDefinition" && (open.length === 0 || scopeOf(node, (from, to) => documentText.slice(from, to)) !== "local")) {
-      preludeNodes.push(node);
+      add(node, undefined);
     } else if (LUAU_STATEMENTS.has(node.name) || node.name === "LuauFunctionDefinition") {
-      const flow = open[open.length - 1];
-      if (flow) flow.body.push({ node });
-      else preludeNodes.push(node);
+      add(node, open[open.length - 1]);
+    } else if (STORY_ALTERNATORS.has(node.name) && open.length > 0) {
+      add(node, open[open.length - 1]);
+    } else if (node.name === STATEMENT_SEPARATOR && last && last.from === statements[i - 1]?.from) {
+      add(node, last.flow);
     }
   }
   const preludeTokenizer = new LuauTokenizer(documentText, index);
   preludeNodes.forEach((node, i) => {
+    let isHolder = false;
+    preludeTokenizer.readDefinition = (define) => {
+      isHolder ||= holdsCheckedTypes(define, documentText) || holdsFunctions(define, documentText, index);
+      return [];
+    };
     preludeTokenizer.source = i;
     preludeTokenizer.read(node);
+    if (isHolder) holders.push(node);
   });
   insertStoryBreaks(preludeTokenizer, tree, documentText.length);
   const preludeStart = preludeNodes[0] ? new Position(index.lineAt(preludeNodes[0].from), 0) : new Position(0, 0);
   const prelude = readUnit("prelude", preludeTokenizer, preludeNodes.map(ref), 1, preludeStart, options);
 
   const units: LuauAstUnit[] = [];
+  const inFlows: DefinitionUnits[] = [];
   for (const flow of flows) {
-    const unit = readFlow(flow, tree, documentText, index, options);
-    if (unit) units.push(unit);
+    const read = readFlow(flow, tree, documentText, index, options, cache);
+    if (!read) continue;
+    units.push(read.unit);
+    inFlows.push(read.definitions);
   }
-  return { prelude, flows: units };
+  const definitions = [...readDefinitionUnits(holders, tree, documentText, index, options, cache), ...inFlows];
+  return {
+    prelude,
+    flows: units,
+    definitions: definitions.flatMap(({ types }) => types),
+    definitionFunctions: definitions.flatMap(({ functions }) => functions),
+    flowRanges: flows.map(({ header, end }) => ({ from: header.from, to: end?.to ?? documentText.length })),
+  };
 }
 
 function writeAnyParameters(tokenizer: LuauTokenizer, names: SyntaxNodeLike[]): void {
@@ -417,8 +584,71 @@ function emitFlowSignature(
   }
 }
 
-function readFlow(flow: Flow, tree: Tree, documentText: string, index: LineIndex, options: ReadOptions): LuauAstUnit | undefined {
-  const tokenizer = new LuauTokenizer(documentText, index);
+function readFlow(
+  flow: Flow,
+  tree: Tree,
+  documentText: string,
+  index: LineIndex,
+  options: ReadOptions,
+  cache?: LuauDocumentCache,
+): { unit: LuauAstUnit; definitions: DefinitionUnits } | undefined {
+  let holdsTypes = false;
+  let holdsBodies = false;
+  let holdsArms = false;
+  const plain = new LuauTokenizer(documentText, index);
+  plain.readDefinition = (define) => {
+    holdsTypes ||= holdsCheckedTypes(define, documentText) || holdsTypesInFunctions(define, documentText, index);
+    holdsBodies ||= holdsFunctions(define, documentText, index);
+    return [];
+  };
+  plain.readStoryArms = (alternator) => {
+    holdsArms ||= holdsArmStatements(alternator as SyntaxNode);
+  };
+  const readPlain = (tokenizer: LuauTokenizer) => readFlowUnit(tokenizer, flow, tree, documentText, index, options, () => holdsArms);
+  const unit = readPlain(plain);
+  if (!unit) return undefined;
+  holdsArms ||= plain.tokens.some(({ kind, node }) => kind === "sparkdown" && !!node && ALTERNATOR_CANDIDATES.has(node.name));
+  const readWithArms = (tokenizer: LuauTokenizer): LuauAstUnit | undefined => {
+    tokenizer.readStoryArms = readArmsAsBranches(tokenizer);
+    return readFlowUnit(tokenizer, flow, tree, documentText, index, { ...options, ...(options.arms && { arms: "beside" }) });
+  };
+  const addArms = (to: LuauAstUnit, read: () => LuauAstUnit | undefined) => {
+    const branched = holdsArms ? read() : undefined;
+    if (branched) to.withArms = { ...branched, errors: [] };
+  };
+  addArms(unit, () => readWithArms(new LuauTokenizer(documentText, index)));
+  const definitions: DefinitionUnits = { types: [], functions: [] };
+  if (holdsTypes) {
+    const readTypes = (read: typeof readPlain) => {
+      const typed = new LuauTokenizer(documentText, index);
+      const written = writeDefinitionsInto(typed, cache);
+      const checked = read(typed);
+      return checked && written.length > 0 ? reportDefinitionsAlone(checked, written) : undefined;
+    };
+    const types = readTypes(readPlain);
+    if (types) {
+      addArms(types, () => readTypes(readWithArms));
+      definitions.types.push(types);
+    }
+  }
+  if (holdsBodies) {
+    const untyped = new LuauTokenizer(documentText, index);
+    const written = writeFunctionsInto(untyped, cache);
+    const checked = readWithArms(untyped);
+    if (checked && written.length > 0) definitions.functions.push(reportFunctionsAlone(checked, written));
+  }
+  return { unit, definitions };
+}
+
+function readFlowUnit(
+  tokenizer: LuauTokenizer,
+  flow: Flow,
+  tree: Tree,
+  documentText: string,
+  index: LineIndex,
+  options: ReadOptions,
+  keepsEmpty: () => boolean = () => false,
+): LuauAstUnit | undefined {
   const nodes: TreeNodeRef[] = [];
   const opening = flow.sceneHeader ?? flow.header;
   const headerText = documentText.slice(opening.from, opening.to);
@@ -446,7 +676,7 @@ function readFlow(flow: Flow, tree: Tree, documentText: string, index: LineIndex
     }
     tokenizer.source = -1;
   }
-  if (statements === 0) return undefined;
+  if (statements === 0 && !keepsEmpty()) return undefined;
 
   if (flow.end) {
     const [from, to] = trimmedRange(documentText, flow.end.from, flow.end.to);
@@ -455,7 +685,7 @@ function readFlow(flow: Flow, tree: Tree, documentText: string, index: LineIndex
   } else {
     const last = tokenizer.tokens[tokenizer.tokens.length - 1]!;
     let at = last.to;
-    for (const island of tokenizer.storyIslandEnds) if (island.unclosed && island.end > at) at = island.end;
+    for (const island of tokenizer.storyIslandEnds) if (island.end > at) at = island.end;
     tokenizer.synthetic("keyword", "end", at);
   }
   insertStoryBreaks(tokenizer, tree);
@@ -503,16 +733,27 @@ function declareBranchParameters(tokenizer: LuauTokenizer, header: SyntaxNodeLik
   tokenizer.synthetic("symbol", "=", end);
   named.forEach((name, i) => {
     if (i > 0) tokenizer.synthetic("symbol", ",", name.to);
-    tokenizer.tokens.push({ kind: "flowArgument", text: "", from: name.from, to: name.to, location: tokenizer.location(name.from, name.to), source: tokenizer.source });
+    tokenizer.tokens.push({ kind: "flowArgument", text: "", from: name.from, to: name.to, location: tokenizer.location(end, end), source: tokenizer.source });
   });
 }
 
-function readBodyStatements(tokenizer: LuauTokenizer, nodes: TreeNodeRef[], parent: SyntaxNodeLike): void {
-  let at = parent.from;
-  for (let child = parent.firstChild; child; child = child.nextSibling) {
+function readBody(tokenizer: LuauTokenizer, nodes: TreeNodeRef[], body: SyntaxNodeLike): void {
+  const children: SyntaxNodeLike[] = [];
+  for (let child = body.firstChild; child; child = child.nextSibling) children.push(child);
+  readBodyStatements(tokenizer, nodes, children, body);
+}
+
+function readBodyStatements(
+  tokenizer: LuauTokenizer,
+  nodes: TreeNodeRef[],
+  statements: readonly SyntaxNodeLike[],
+  span: { from: number; to: number },
+): void {
+  let at = span.from;
+  for (const child of statements) {
     if (child.from > at) tokenizer.lex(at, child.from);
     if (WRAPPER.test(child.name)) {
-      readBodyStatements(tokenizer, nodes, child);
+      readBody(tokenizer, nodes, child);
     } else {
       tokenizer.source = nodes.length;
       nodes.push(ref(child));
@@ -521,18 +762,14 @@ function readBodyStatements(tokenizer: LuauTokenizer, nodes: TreeNodeRef[], pare
     }
     at = Math.max(at, child.to);
   }
-  if (parent.to > at) tokenizer.lex(at, parent.to);
+  if (span.to > at) tokenizer.lex(at, span.to);
 }
 
 export function readLuauRunFile(tree: Tree, documentText: string, options: ReadOptions = {}, cache?: LuauDocumentCache): LuauAstUnit | undefined {
   const index = lineIndexFor(documentText, cache);
-  let wrapper: SyntaxNodeLike | null = null;
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name === "LuauFunctionDefinition") {
-      wrapper = node;
-      break;
-    }
-  }
+  const statements = topLevelNodes(tree);
+  const wrapperAt = statements.findIndex((node) => node.name === "LuauFunctionDefinition");
+  const wrapper = statements[wrapperAt];
   const wrapped = wrapper && findChildByName(wrapper, "LuauFunctionDefinition_content");
   const headerEnd =
     wrapped && (findChildByName(wrapped, "LuauFunctionHeaderLineBreak") ?? findChildByName(wrapped, "LuauFunctionBody"));
@@ -544,7 +781,7 @@ export function readLuauRunFile(tree: Tree, documentText: string, options: ReadO
   for (let part: SyntaxNodeLike | null = headerEnd; part; part = part.nextSibling) {
     if (part.from > bodyEnd) tokenizer.lex(bodyEnd, part.from);
     if (part.name === "LuauFunctionHeaderLineBreak" || part.name === "LuauFunctionBody") {
-      readBodyStatements(tokenizer, nodes, part);
+      readBody(tokenizer, nodes, part);
     } else {
       tokenizer.source = nodes.length;
       nodes.push(ref(part));
@@ -557,7 +794,8 @@ export function readLuauRunFile(tree: Tree, documentText: string, options: ReadO
   if (fileEnd !== undefined && wrapper.to < fileEnd) {
     tokenizer.lex(bodyEnd, wrapper.to);
     let at = wrapper.to;
-    for (let node = wrapper.nextSibling; node && node.from < fileEnd; node = node.nextSibling) {
+    for (const node of statements.slice(wrapperAt + 1)) {
+      if (node.from >= fileEnd) break;
       if (node.from > at) tokenizer.lex(at, node.from);
       tokenizer.source = nodes.length;
       nodes.push(ref(node));
@@ -580,7 +818,7 @@ export function readLuauFile(tree: Tree, documentText: string, options: ReadOpti
   const tokenizer = new LuauTokenizer(documentText, lineIndexFor(documentText, cache));
   tokenizer.luauThroughout = true;
   const nodes: TreeNodeRef[] = [];
-  readBodyStatements(tokenizer, nodes, tree.topNode);
+  readBodyStatements(tokenizer, nodes, topLevelNodes(tree), { from: 0, to: tree.length });
   return readUnit("file", tokenizer, nodes, 1, new Position(0, 0), options, documentText.length);
 }
 
@@ -613,6 +851,22 @@ export function readLuauBlock(
   return { ...unit, statements: unit.statements.slice(1) };
 }
 
+export function readLuauStoryStatements(
+  nodes: readonly SyntaxNode[],
+  root: StoryTree,
+  documentText: string,
+  cache?: LuauDocumentCache,
+  options: ReadOptions = {},
+): LuauAstUnit {
+  const tokenizer = new LuauTokenizer(documentText, lineIndexFor(documentText, cache));
+  nodes.forEach((node, i) => {
+    tokenizer.source = i;
+    tokenizer.read(node);
+  });
+  insertStoryBreaks(tokenizer, root);
+  return readUnit("block", tokenizer, nodes.map(ref), 1, tokenizer.tokens[0]?.location.begin ?? new Position(0, 0), options);
+}
+
 export function readLuauStatementCandidate(
   node: SyntaxNodeLike,
   documentText: string,
@@ -620,10 +874,11 @@ export function readLuauStatementCandidate(
   to: number,
   options: ReadOptions = {},
   cache?: LuauDocumentCache,
-): Pick<LuauAstUnit, "root" | "errors"> {
+): Pick<LuauAstUnit, "root" | "errors" | "statements"> {
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.luauThroughout = true;
+  tokenizer.hyphenatedNamesWhole = true;
   const firstChildren = new Map<SyntaxNodeLike, SyntaxNodeLike>();
   let root = node;
   while ((root.from > from || root.to < to) && !isTopLevelNode(root)) {
@@ -632,7 +887,7 @@ export function readLuauStatementCandidate(
     root = parent;
   }
   const statements = [root];
-  for (let next = root.nextSibling; next && statements.at(-1)!.to < to; next = next.nextSibling) statements.push(next);
+  for (let next = nodeAfter(root); next && statements.at(-1)!.to < to; next = nodeAfter(next)) statements.push(next);
   if (from < node.from || from > node.to || to < from || to > Math.min(statements.at(-1)!.to, documentText.length)) {
     throw new Error("Statement diagnostic span lies outside its document tree");
   }
@@ -653,6 +908,7 @@ export function readLuauStatementCandidate(
     }
     if (at < Math.min(to, current.to)) tokenizer.lex(at, Math.min(to, current.to));
   };
+  if (options.targetName) tokenizer.synthetic("name", options.targetName, from);
   let at = from;
   for (const statement of statements) {
     if (statement.from > at) tokenizer.lex(at, Math.min(to, statement.from));
@@ -660,5 +916,5 @@ export function readLuauStatementCandidate(
     at = Math.max(at, Math.min(to, statement.to));
   }
   const result = readUnit("block", tokenizer, [], 1, index.position(from), options, to);
-  return { root: result.root, errors: result.errors };
+  return { root: result.root, errors: result.errors, statements: result.statements };
 }

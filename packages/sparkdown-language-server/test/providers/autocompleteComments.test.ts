@@ -1,5 +1,4 @@
 import { describe, expect } from "vitest";
-import { BUG } from "./autocompleteBugs";
 import { labelsAt, upstreamCase } from "./completionHarness";
 
 describe("autocomplete · comments, strings and broken input", () => {
@@ -10,11 +9,11 @@ describe("autocomplete · comments, strings and broken input", () => {
     expect(labels).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.comments, "dont_offer_any_suggestions_from_within_a_comment", "a space inside a block comment in Luau code offers nothing", () => {
+  upstreamCase("dont_offer_any_suggestions_from_within_a_comment", "a space inside a block comment in Luau code offers nothing", () => {
     expect(labelsAt("function main()\n  --[[\n    @1\n  ]]\nend\n")).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.comments, "dont_offer_any_suggestions_from_within_a_broken_comment", "an unclosed block comment in Luau code offers nothing", () => {
+  upstreamCase("dont_offer_any_suggestions_from_within_a_broken_comment", "an unclosed block comment in Luau code offers nothing", () => {
     expect(labelsAt("function main()\n  --[[ @1\n")).toEqual([]);
   });
 
@@ -33,7 +32,7 @@ describe("autocomplete · comments, strings and broken input", () => {
     expect(labelsAt("//foo@1")).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.comments, "comments", "a line comment in Luau code offers nothing", () => {
+  upstreamCase("comments", "a line comment in Luau code offers nothing", () => {
     expect(labelsAt("function main()\n  --foo@1\nend\n")).toEqual([]);
     expect(labelsAt("function main()\n  -- @1\nend\n")).toEqual([]);
   });
@@ -46,11 +45,11 @@ describe("autocomplete · comments, strings and broken input", () => {
     expect(at('`{"a"} @1 {"b"}`')).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.comments, "autocomplete_interpolated_string_constant", "a word in a quoted string offers nothing", () => {
+  upstreamCase("autocomplete_interpolated_string_constant", "a word in a quoted string offers nothing", () => {
     expect(labelsAt('function main()\n  return "g@1"\nend\n')).toEqual([]);
   });
 
-  upstreamCase.bug(BUG.emptySlot, "autocomplete_interpolated_string_expression", "an empty interpolation offers the names in scope", () => {
+  upstreamCase("autocomplete_interpolated_string_expression", "an empty interpolation offers the names in scope", () => {
     expect(labelsAt("store gold = 5\nfunction main()\n  f(`expression = {@1}`)\nend\n")).toContain("gold");
     expect(labelsAt("store gold = 5\nYou have {@1} gold.\n")).toContain("gold");
   });
@@ -61,7 +60,7 @@ describe("autocomplete · comments, strings and broken input", () => {
     expect(labelsAt("store gold = 5\nYou have {g@1} gold.\n")).toContain("gold");
   });
 
-  upstreamCase.bug(BUG.emptySlot, "autocomplete_interpolated_string_expression_with_comments", "an interpolation holding a comment still offers the names in scope", () => {
+  upstreamCase("autocomplete_interpolated_string_expression_with_comments", "an interpolation holding a comment still offers the names in scope", () => {
     expect(
       labelsAt("store gold = 5\nfunction main()\n  f(`expression = {--[[ bla bla bla ]]@1`)\nend\n"),
     ).toContain("gold");

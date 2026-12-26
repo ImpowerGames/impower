@@ -1,6 +1,7 @@
 import { type SceneBeat } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, it } from "vitest";
 import { assetItemKey, type AssetItem } from "../../src/game/modules/assets/types/AssetItem";
+import { showsText } from "../../src/game/modules/assets/utils/loadingBeats";
 import { itemsByLine } from "../../src/game/modules/assets/utils/itemsByLine";
 
 const itemsOf = (beats: readonly SceneBeat[]): AssetItem[] => [
@@ -14,13 +15,20 @@ let address = 0;
 const beat = (parts: Partial<SceneBeat>): SceneBeat =>
   ({ address: ++address, ...parts }) as SceneBeat;
 
+const lined = (batches: SceneBeat[][]) => {
+  let line = 1;
+  return batches.map((beats) =>
+    beats.map((beat) => ({ beat, line: showsText(beat) ? line++ : line })),
+  );
+};
+
 const listed = (...batches: SceneBeat[][]) =>
-  itemsByLine(batches, itemsOf).map(({ items, lines }) =>
+  itemsByLine(lined(batches), itemsOf).map(({ items, lines }) =>
     items.map((item, i) => `${assetItemKey(item)}@${lines[i]}`),
   );
 
 describe("itemsByLine", () => {
-  it("counts the lines that load something, a line's directives with the text they show with", () => {
+  it("names a file's line, its directives counted with the text they show with", () => {
     expect(
       listed([
         beat({ image: ["room"] }),
@@ -32,13 +40,13 @@ describe("itemsByLine", () => {
         beat({ text: true }),
         beat({ audio: ["rain"], text: true }),
       ]),
-    ).toEqual([["room@0", "hall@1", "theme@0", "bell@1", "rain@2"]]);
+    ).toEqual([["room@1", "hall@4", "theme@1", "bell@4", "rain@5"]]);
   });
 
   it("names the nearest line's sounds when no line ahead shows a picture", () => {
     expect(
       listed([], [beat({ text: true }), beat({ audio: ["one", "two"], text: true }), beat({ audio: ["three"], text: true })]),
-    ).toEqual([[], ["one@0", "two@0", "three@1"]]);
+    ).toEqual([[], ["one@2", "two@2", "three@3"]]);
   });
 
   it("keeps counting from one batch to the next, and lists a file once per batch at its nearest line", () => {
@@ -48,6 +56,6 @@ describe("itemsByLine", () => {
         [beat({ image: ["b"], text: true }), beat({ image: ["a"], text: true }), beat({ image: ["b"] })],
         [beat({ image: ["c"], text: true })],
       ),
-    ).toEqual([["a@0"], ["b@1", "a@2"], ["c@3"]]);
+    ).toEqual([["a@1"], ["b@2", "a@3"], ["c@4"]]);
   });
 });

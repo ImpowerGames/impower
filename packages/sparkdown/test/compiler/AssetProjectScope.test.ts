@@ -100,7 +100,7 @@ describe("assets scoped to the project of the compiled script", () => {
     expect(fileUris(program)).toEqual([sub]);
   });
 
-  it("warns on both files when two assets in one project share a type and name", () => {
+  it("warns once when two unreferenced assets in one project share a type and name", () => {
     const a = `${ROOT}backgrounds/forest.png`;
     const b = `${ROOT}scripts/chapters/forest.png`;
     const program = compile(
@@ -112,9 +112,9 @@ describe("assets scoped to the project of the compiled script", () => {
       ]),
     );
     expect(collisionsOn(program, a)).toHaveLength(1);
-    expect(collisionsOn(program, b)).toHaveLength(1);
+    expect(collisionsOn(program, b)).toHaveLength(0);
     expect(msg(collisionsOn(program, a)[0])).toBe(
-      "Asset name collision: `forest` (image) is provided by more than one file. Asset names are shared across the project, so a script that references `forest` is ambiguous — rename or remove one of the files.",
+      "Asset name collision: `forest` (image) is provided by more than one file.\n`backgrounds/forest.png` and `scripts/chapters/forest.png` share the name, so a script that references `forest` is ambiguous. Rename or remove one of them.",
     );
   });
 
@@ -172,15 +172,15 @@ describe("assets scoped to the project of the compiled script", () => {
     ]);
     const before = compile(compiler);
     expect(fileUris(before)).toEqual(expect.arrayContaining([portrait, twin]));
-    expect(collisionsOn(before, portrait)).toHaveLength(1);
-    expect(collisionsOn(before, twin)).toHaveLength(1);
+    expect(collisionsOn(before, MAIN_URI)).toHaveLength(1);
+    expect(collisionsOn(before, portrait)).toHaveLength(0);
+    expect(collisionsOn(before, twin)).toHaveLength(0);
 
     compiler.addFile({ file: scriptFile(SUB_MAIN_URI) });
     const after = compile(compiler);
     expect(fileUris(after)).toEqual([twin]);
     expect(after.context?.["image"]?.["bunny"]?.uri).toBe(twin);
-    expect(collisionsOn(after, portrait)).toHaveLength(0);
-    expect(collisionsOn(after, twin)).toHaveLength(0);
+    for (const uri of [MAIN_URI, portrait, twin]) expect(collisionsOn(after, uri)).toHaveLength(0);
   });
 
   it("drops an asset from the next compile once it moves out of the project", () => {

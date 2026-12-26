@@ -5,7 +5,7 @@
 /* This Source Code Form is subject to the terms of the Mozilla Public
 * License, v. 2.0. If a copy of the MPL was not distributed with this
 * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-import type { GrammarToken,ParserAction } from "../../core";
+import { type GrammarToken, NodeID, type ParserAction } from "../../core";
 import { type TokenizerResume } from "../../grammar/classes/ResumableTokenizer";
 
 import { type IReusedRecords } from "../types/IReusedRecords";
@@ -71,6 +71,10 @@ export class Chunk {
   inheritedCloseRecords?: { seedIndex: number; offset: number }[] = undefined;
 
   spliceSafe = false;
+
+  unfinished = false;
+
+  closing?: Chunk = undefined;
 
   version = 0;
 
@@ -192,6 +196,37 @@ export class Chunk {
         }
       }
     }
+  }
+
+  closedAt(pos: number): Chunk {
+    const fresh = new Chunk(pos);
+    fresh.inheritFrom(this);
+    const { stack } = fresh;
+    while (stack.length > 0) {
+      fresh.add([NodeID.incomplete, pos, pos, undefined, [stack.id(stack.length - 1)]]);
+    }
+    const known = this.closing;
+    if (!known?.hasNodesOf(fresh)) {
+      this.closing = fresh;
+      return fresh;
+    }
+    known.start = pos;
+    known.shift = UNSHIFTED;
+    known.compiled = fresh.compiled;
+    known.version++;
+    return known;
+  }
+
+  private hasNodesOf(other: Chunk): boolean {
+    if (this.nodeCount !== other.nodeCount) {
+      return false;
+    }
+    for (let i = 0; i < this.nodeCount * 4; i += 4) {
+      if (this.compiled[i] !== other.compiled[i]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   canConvertToTreeBuffer() {

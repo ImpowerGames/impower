@@ -8,7 +8,7 @@ function ruleBody(css: string, selector: string): string | undefined {
   return css.slice(start, end);
 }
 
-const LOCKED_BESIDE_AUTHOR = `view main {
+const LOCKED_BESIDE_AUTHOR = `layout main {
   column {
     checkbox "Locked" #interactable=false #tooltip="Help"
     checkbox "Open" #tooltip="Help"
@@ -32,7 +32,7 @@ async function render(source: string) {
 
 describe("labelled input widgets in the page", () => {
   test("a widget's name finds it labelled or bare alike", async () => {
-    const { h } = await render(`view settings {
+    const { h } = await render(`layout settings {
   column {
     slider "Named volume" #value=50
     slider #value=50
@@ -50,7 +50,7 @@ describe("labelled input widgets in the page", () => {
 
   test("the tooltip opt-in leaves out exactly the labelled widgets' controls", async () => {
     const { h, css } = await render(LOCKED_BESIDE_AUTHOR);
-    const layouts = ruleBody(css, ".views");
+    const layouts = ruleBody(css, ".layouts");
     expect(layouts).toBeDefined();
     const tooltip = layouts!.slice(layouts!.indexOf("& [data-tooltip] {"));
     const exception = tooltip.match(

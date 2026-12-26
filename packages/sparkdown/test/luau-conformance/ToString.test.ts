@@ -4,7 +4,8 @@ import { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
 import { Location } from "../../src/compiler/typecheck/luau/Location";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import checkedAbsDefinition from "../compiler/definition-fixtures/checked-abs.json";
-import { checkLuauUnit, luauFileUnit, type LuauUnit } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { luauFileUnit, type LuauUnit } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { checkLuauUnit } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
 import { Mode } from "../../src/compiler/typecheck/luau/Module";
 import {
   toString,

@@ -6,7 +6,11 @@ import type {
   ProgramEmitter,
   ProgramLabel,
 } from "../../../../../program/ProgramEmitter";
-import { ConstValue, Op } from "../../../../../program/ProgramInstructions";
+import {
+  ConstValue,
+  JUMP_DECISION,
+  Op,
+} from "../../../../../program/ProgramInstructions";
 
 export class Sequence extends ParsedObject {
   public sequenceElements: ParsedObject[];
@@ -87,12 +91,20 @@ export class Sequence extends ParsedObject {
         emitter.bind(skip);
       }
     }
+    const place = emitter.alternatorPlace(this);
     const end: ProgramLabel = { offset: -1 };
     for (let arm = 0; arm < branches; arm += 1) {
-      emitter.emit(Op.Dup);
-      emitter.emit(Op.Int, arm);
-      native("==");
-      const next = emitter.jump(Op.JumpIfFalse);
+      let next: ProgramLabel | null = null;
+      if (arm < branches - 1) {
+        emitter.emit(Op.Dup);
+        emitter.emit(Op.Int, arm);
+        native("==");
+        next = emitter.jump(
+          Op.JumpIfFalse,
+          emitter.inDecisionTest ? 0 : JUMP_DECISION,
+          place,
+        );
+      }
       emitter.emit(Op.Pop);
       if (arm < elements) {
         emitter.emitObject(this.sequenceElements[arm]!);
@@ -100,7 +112,9 @@ export class Sequence extends ParsedObject {
         emitter.emit(Op.Const, 0, ConstValue.Nil);
       }
       emitter.jumpBack(Op.Jump, end);
-      emitter.bind(next);
+      if (next) {
+        emitter.bind(next);
+      }
     }
     emitter.bind(end);
   }

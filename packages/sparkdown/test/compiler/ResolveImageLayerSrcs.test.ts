@@ -45,9 +45,9 @@ describe("resolveImageLayerSrcs", () => {
     const program = compile(
       `define layeredimage.bg {
   assets = {
-    bg__base,
-    bg__prop,
-    bg__light,
+    image.bg__base,
+    image.bg__prop,
+    image.bg__light,
   }
 }
 `,
@@ -68,8 +68,8 @@ describe("resolveImageLayerSrcs", () => {
     const program = compile(
       `define layeredimage.bg {
   assets = {
-    base = bg__base,
-    prop = bg__prop,
+    base = image.bg__base,
+    prop = image.bg__prop,
   }
 }
 `,
@@ -107,13 +107,13 @@ describe("resolveImageLayerSrcs", () => {
     const program = compile(
       `define layeredimage.bg {
   assets = {
-    bg__base,
-    bg__prop,
+    image.bg__base,
+    image.bg__prop,
   }
 }
 
 define filteredimage.bg_dim {
-  image = bg
+  image = layeredimage.bg
 }
 `,
       [
@@ -131,9 +131,9 @@ define filteredimage.bg_dim {
     const program = compile(
       `define layeredimage.bg {
   assets = {
-    bg__base,
-    bg__prop,
-    bg__base,
+    image.bg__base,
+    image.bg__prop,
+    image.bg__base,
   }
 }
 `,
@@ -149,8 +149,8 @@ define filteredimage.bg_dim {
     const program = compile(
       `define layeredimage.bg {
   assets = {
-    bg__missing,
-    bg__real,
+    image.bg__missing,
+    image.bg__real,
   }
 }
 `,
@@ -164,11 +164,11 @@ define filteredimage.bg_dim {
   it("terminates on a circular chain", () => {
     const program = compile(
       `define filteredimage.loop_a {
-  image = loop_b
+  image = filteredimage.loop_b
 }
 
 define filteredimage.loop_b {
-  image = loop_a
+  image = filteredimage.loop_a
 }
 `,
       [],

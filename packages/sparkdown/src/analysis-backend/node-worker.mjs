@@ -6,7 +6,7 @@ import { handleAnalysisRequest } from "./runtime.mjs";
 const base = new URL("../../vendor/luau-analysis/", import.meta.url);
 async function initialize() {
   const manifest = JSON.parse(await readFile(new URL("manifest.json", base), "utf8"));
-  if (manifest.abi !== 1 || manifest.source !== "7d5f73364fdbbaa984fa545071630eba73cfea98" || manifest.compiler !== "Emscripten 4.0.10")
+  if (manifest.abi !== 2 || manifest.source !== "7d5f73364fdbbaa984fa545071630eba73cfea98" || manifest.compiler !== "Emscripten 4.0.10")
     throw Error("Analysis artifact provenance mismatch");
   let wasmBinary;
   for (const name of ["backend.js", "backend.wasm"]) {

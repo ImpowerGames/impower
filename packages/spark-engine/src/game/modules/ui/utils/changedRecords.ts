@@ -22,7 +22,7 @@ export function sameValue(a: unknown, b: unknown): boolean {
   const keys = Object.keys(x);
   return (
     keys.length === Object.keys(y).length &&
-    keys.every((k) => k in y && sameValue(x[k], y[k]))
+    keys.every((k) => Object.hasOwn(y, k) && sameValue(x[k], y[k]))
   );
 }
 

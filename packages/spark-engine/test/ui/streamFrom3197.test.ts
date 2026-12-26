@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
 
@@ -15,7 +16,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread #advance=auto #pause=0.2s ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -97,7 +98,7 @@ const draftIds = (h: Harness): string[] => ui(h).findIds("draft");
 const rootIdsOf = (h: Harness, text: string): string[] => {
   const all = h.game.module.ui.streams.entries("phone");
   return mountOf(h).entries.flatMap((view: any, index: number) =>
-    all[index] && textOf(all[index]) === text ? ui(h).collectNodes(view.group).map((root: any) => root.id) : [],
+    all[index] && textOf(all[index]) === text ? collectNodes(view.group).map((root: any) => root.id) : [],
   );
 };
 
@@ -294,7 +295,8 @@ SAM [send]: reply >
     expect(held()).toContain("SEAL");
     const leaving = ui(h)._mountedLayouts.get("phone").element;
     await pressHeld(h);
-    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h).attached(leaving)).toBe(false);
+    expect(destroyed(h, leaving.id)).toBe(false);
     expect(ui(h)._mountedLayouts.get("phone").element === leaving).toBe(false);
     expect(held()).not.toContain("SEAL");
     expect(JSON.stringify(JSON.parse(h.game.save()).modules.ui)).not.toContain("SEAL");
@@ -309,7 +311,7 @@ define image.PLAIN {
   src = "https://example.com/plain.svg"
 }
 
-view holder { emblem { image } }
+layout holder { emblem { image } }
 
 define style.emblem { image = "PLAIN" }
 
@@ -328,7 +330,8 @@ SAM [send]: reply >
     const leaving = ui(h)._mountedLayouts.get("phone").element;
     const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
     await pressHeld(h);
-    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h).attached(leaving)).toBe(false);
+    expect(destroyed(h, leaving.id)).toBe(false);
     const cleared = [...(ui(h)._state.pictureCleared ?? [])];
     expect(cleared).toHaveLength(1);
     h.game.connection.receive({
@@ -338,7 +341,7 @@ SAM [send]: reply >
     } as any);
     await flushMicrotasks(20);
     expect(ui(h)._state.pictureCleared).toEqual(cleared);
-    ui(h).recordNamedStyleImages();
+    ui(h).styleImages.recordNamedStyleImages();
     expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
   });
 
@@ -351,7 +354,7 @@ define image.PLAIN {
   src = "https://example.com/plain.svg"
 }
 
-view holder { emblem { image } }
+layout holder { emblem { image } }
 
 define style.emblem { image = "PLAIN" }
 
@@ -370,7 +373,8 @@ SAM [send]: reply >
     const leaving = ui(h)._mountedLayouts.get("phone").element;
     const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
     await pressHeld(h);
-    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h).attached(leaving)).toBe(false);
+    expect(destroyed(h, leaving.id)).toBe(false);
     expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
     h.game.connection.receive({
       jsonrpc: "2.0",

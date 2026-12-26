@@ -97,7 +97,7 @@
         ]
       },
       {
-        "matcher": "Agent|Task|Workflow|Bash|PowerShell|mcp__.*__start_session|mcp__.*__hand_off_to_session|mcp__.*__set_session_model",
+        "matcher": "Agent|Task|Workflow|mcp__.*__start_session|mcp__.*__hand_off_to_session",
         "hooks": [
           {
             "type": "command",

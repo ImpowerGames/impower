@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
 import { morphOverlaps, parseMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
@@ -57,7 +58,7 @@ export class MorphReports {
     const recipes = refs
       .flatMap((ref) =>
         ref.morphs.flatMap((name) => {
-          const recipe = parseMorphRecipe(ref.recipes?.[name] ?? this._port.morphs()?.recipes[name] ?? "");
+          const recipe = parseMorphRecipe(ownEntry(ref.recipes, name) ?? ownEntry(this._port.morphs()?.recipes, name) ?? "");
           return recipe ? [recipe] : [];
         }),
       )

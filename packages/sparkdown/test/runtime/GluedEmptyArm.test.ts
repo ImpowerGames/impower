@@ -20,10 +20,10 @@ describe("a glued alternator with an empty alternative", () => {
     ["They see .. queue | | a dog .. outside.", "They see .. queue | a cat | a dog .. outside.", ["a cat "]],
     ["They see .. queue | a dog | .. outside.", "They see .. queue | a dog | a cat .. outside.", ["a cat "]],
     ["They see .. queue | | .. outside.", "They see .. queue | a cat | a cow .. outside.", ["a cat ", "a cow "]],
-    ["It is .. match(1) | | warm .. today.", "It is .. match(1) | cool | warm .. today.", ["cool "]],
+    ["It is .. match(1) | 1 => | 2 => warm .. today.", "It is .. match(1) | 1 => cool | 2 => warm .. today.", ["cool "]],
     ["It is .. cycle | | warm .. today.", "It is .. cycle | cool | warm .. today.", ["cool "]],
     ["It is .. cycle | cool | .. today.", "It is .. cycle | cool | warm .. today.", ["warm "]],
-    ["It is .. match(1) | cool | .. today.", "It is .. match(1) | cool | warm .. today.", []],
+    ["It is .. match(1) | 1 => cool | 2 => .. today.", "It is .. match(1) | 1 => cool | 2 => warm .. today.", []],
   ] as const)("%j plays like %j without its words", ([line, control, words], context) => {
     const empty = story(context, line);
     const written = story(context, control);

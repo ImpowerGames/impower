@@ -1,10 +1,12 @@
+import type { Define, ValueMap } from "../../vm";
 import type { Presence } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type { AttributeVocabulary } from "../../attributes/types";
 import type { ProgramAddress } from "./programAddress";
+import type { DefinitionLayersByName } from "./definitionTypes";
 import type { Range, SparkDiagnostic } from "./diagnosticTypes";
 import type { MorphProgramChannel } from "../../morph/types";
 import type { ProgramRoot } from "../../program/ProgramRoot";
-import type { ComponentNode, ViewNode, ScreenNode } from "./sparkleTypes";
+import type { ComponentNode, LayoutNode, ScreenNode } from "./sparkleTypes";
 
 export interface StyleImageConditions {
   showing?: string[];
@@ -93,7 +95,7 @@ export interface SceneBeat {
   writes?: SceneImageWrite[];
   scope?: [number, number][];
   audio?: string[];
-  views?: string[];
+  layouts?: string[];
   loads?: string[];
 }
 
@@ -102,9 +104,10 @@ export interface SceneAssets {
   beats: SceneBeat[];
   image: string[];
   audio: string[];
-  views: string[];
+  layouts: string[];
   loads: string[];
   successors: string[];
+  arms?: Record<string, [number, number][][]>;
   calls: string[];
   dynamic?: true;
   dynamicBases?: string[];
@@ -112,7 +115,7 @@ export interface SceneAssets {
 
 export interface SceneAssetCapture {
   beats: SceneBeat[];
-  edges: Array<{ target: string; call: boolean }>;
+  edges: Array<{ target: string; call: boolean; scope?: [number, number][] }>;
   dynamic: boolean;
   dynamicBases: string[];
 }
@@ -179,6 +182,28 @@ export interface DefineBinding {
   site?: DefineSite;
 }
 
+export interface SynthAmendment {
+  readonly name: string;
+  readonly replaces: boolean;
+  readonly site: DefineSite;
+}
+
+export interface RanAmendment extends DefineSite {
+  readonly fields: ValueMap;
+}
+
+export interface RuntimeValues {
+  readonly defines: readonly Define[];
+  readonly amendments: readonly RanAmendment[];
+}
+
+export type StyleTable = { [name: string]: any };
+
+export interface StyleOrigins {
+  builtin: StyleTable;
+  authored: StyleTable;
+}
+
 export interface SparkProgram {
   uri: string;
   scripts: Record<string, number>;
@@ -191,14 +216,18 @@ export interface SparkProgram {
     [type: string]: { [name: string]: any };
   };
   contextRevision?: string;
+  runtimeLines?: { [type: string]: { [name: string]: { [property: string]: string } } };
+  definitionLayers?: DefinitionLayersByName;
   defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;
-  views?: { [name: string]: any };
+  synthAmendments?: readonly SynthAmendment[];
+  layouts?: { [name: string]: any };
   screens?: { [name: string]: any };
   components?: { [name: string]: any };
-  styles?: { [name: string]: any };
+  styles?: StyleTable;
+  styleOrigins?: StyleOrigins;
   sparkle?: {
-    views?: { [name: string]: ViewNode };
+    layouts?: { [name: string]: LayoutNode };
     screens?: { [name: string]: ScreenNode };
     components?: { [name: string]: ComponentNode };
   };

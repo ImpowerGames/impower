@@ -4,6 +4,6 @@ export interface Transition
   extends
     Reference<"transition">,
     Record<string, string | Reference<"animation"> | any | undefined> {
-  on_hide?: Reference<"animation">;
-  on_show?: Reference<"animation">;
+  on_hide?: string | Reference<"animation">;
+  on_show?: string | Reference<"animation">;
 }

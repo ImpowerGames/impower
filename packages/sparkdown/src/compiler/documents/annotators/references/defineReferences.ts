@@ -10,9 +10,12 @@ import {
   defineKindNode,
   defineWrittenKindNode,
   isDefineMemberContent,
+  OWN_KEYWORD_KINDS,
   parenKeyText,
   propertyKeyNode,
+  propertyValueCandidates,
 } from "../../../syntax/defineSyntax";
+import { amendKeywordNode } from "../../../syntax/amendSyntax";
 import { CHARACTER_ALIAS_ID } from "../../../syntax/dialogue";
 import { processLuauEscapes } from "../../../syntax/literals";
 import { nodeNameSet } from "../../../syntax/ruleNames";
@@ -24,12 +27,8 @@ import type { Reference } from "../ReferenceAnnotator";
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
 
-export const DEFINE_ASSET_TYPES = ["image", "layeredimage", "filteredimage"];
-
-export const DEFINE_MEMBER_KINDS = ["color", "framing", "ease", "animation"];
-
 export const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
-  LuauView: "view",
+  LuauLayout: "layout",
   LuauScreen: "screen",
   LuauComponent: "component",
 };
@@ -51,6 +50,7 @@ export interface DefineTraversalState {
   defineType: string;
   defineName: string;
   inStructural: boolean;
+  amends: boolean;
   oopKind: string;
   oopKindWritten: boolean;
   defineBlockPaths: Map<number, string[] | null>;
@@ -61,6 +61,7 @@ export function createDefineTraversalState(): DefineTraversalState {
     defineType: "",
     defineName: "",
     inStructural: false,
+    amends: false,
     oopKind: "",
     oopKindWritten: false,
     defineBlockPaths: new Map(),
@@ -71,6 +72,7 @@ export function resetDefineTraversalState(state: DefineTraversalState): void {
   state.defineType = "";
   state.defineName = "";
   state.inStructural = false;
+  state.amends = false;
   state.oopKind = "";
   state.oopKindWritten = false;
 }
@@ -78,9 +80,10 @@ export function resetDefineTraversalState(state: DefineTraversalState): void {
 const textOf = (node: SyntaxNode | null | undefined, read: ReadText): string =>
   node ? read(node.from, node.to).trim() : "";
 
-const typeNameSelector = (type: string): SparkSelector[] => [
-  { types: [type], name: "$default", displayType: "type", displayName: type },
-];
+const typeNameSelector = (type: string): { selectors?: SparkSelector[] } =>
+  OWN_KEYWORD_KINDS.has(type)
+    ? {}
+    : { selectors: [{ types: [type], name: "$default", displayType: "type", displayName: type }] };
 
 export function enterDefineBlockHeader(
   nodeRef: SparkdownSyntaxNodeRef,
@@ -89,6 +92,7 @@ export function enterDefineBlockHeader(
 ): boolean {
   if (nodeRef.name === "LuauDefine") {
     resetDefineTraversalState(state);
+    state.amends = !!amendKeywordNode(nodeRef.node);
     const configKind = configDefineKind(nodeRef.node, (from, to) => read(from, to) ?? "");
     if (configKind) {
       state.inStructural = true;
@@ -116,12 +120,39 @@ export function enterDefineBlockHeader(
   if (structuralType) {
     resetDefineTraversalState(state);
     state.inStructural = true;
+    state.amends = !!amendKeywordNode(nodeRef.node);
     state.defineType = structuralType;
-    const begin = findChildByName(nodeRef.node, `${nodeRef.name}_begin`);
-    state.defineName = begin ? textOf(getDescendent("LuauDefineName", begin), read) : "";
+    state.defineName = textOf(getDescendent("LuauDefineName", nodeRef.node), read);
     return true;
   }
   return false;
+}
+
+function amendedTargetReference(
+  { name, from, to }: SparkdownSyntaxNodeRef,
+  state: DefineTraversalState,
+  read: ReadText,
+): RefRange | null | undefined {
+  if (name === "LuauDefineParentName") {
+    if (!state.inStructural && !state.oopKindWritten) return null;
+    return SparkdownAnnotation.mark<Reference>({
+      symbolIds: [`${state.defineType}.${read(from, to).trim()}`],
+      kind: "read",
+      linkable: true,
+    }).range(from, to);
+  }
+  if (name === "LuauDefineKindName") {
+    return SparkdownAnnotation.mark<Reference>({ symbolIds: [read(from, to).trim()], kind: "read" }).range(from, to);
+  }
+  if (name !== "LuauDefineName") return undefined;
+  const target = read(from, to).trim();
+  const ofKind = !state.inStructural && !state.oopKind;
+  return SparkdownAnnotation.mark<Reference>({
+    symbolIds: [ofKind ? target : `${state.defineType}.${target}`],
+    kind: "read",
+    linkable: true,
+    amends: true,
+  }).range(from, to);
 }
 
 export function collectDefineHeaderNameReference(
@@ -129,6 +160,7 @@ export function collectDefineHeaderNameReference(
   state: DefineTraversalState,
   read: ReadText,
 ): RefRange | null | undefined {
+  if (state.amends) return amendedTargetReference(nodeRef, state, read);
   if (nodeRef.name === "LuauDefineName") {
     const name = read(nodeRef.from, nodeRef.to).trim();
     if (state.inStructural) {
@@ -156,7 +188,7 @@ export function collectDefineHeaderNameReference(
       declaration: "define_type_name",
       symbolIds: [name],
       kind: "write",
-      selectors: typeNameSelector(name),
+      ...typeNameSelector(name),
     }).range(nodeRef.from, nodeRef.to);
   }
   if (nodeRef.name === "LuauDefineKindName") {
@@ -167,7 +199,7 @@ export function collectDefineHeaderNameReference(
       declaration: "define_type_name",
       symbolIds: [kind],
       kind: "write",
-      selectors: typeNameSelector(kind),
+      ...typeNameSelector(kind),
     }).range(nodeRef.from, nodeRef.to);
   }
   if (nodeRef.name === "LuauDefineParentName") {
@@ -183,7 +215,7 @@ export function collectDefineHeaderNameReference(
             declaration: "define_type_name",
             symbolIds: [parent],
             kind: "write",
-            selectors: typeNameSelector(parent),
+            ...typeNameSelector(parent),
           })
     ).range(nodeRef.from, nodeRef.to);
   }
@@ -254,12 +286,12 @@ function structKeyReference(
     declaration: "property",
     symbolIds: [
       `${state.defineType}.${state.defineName}.${path.join(".")}`,
-      ...(state.defineType === "view" ? classWords.map((w) => `layer.${w}`) : []),
+      ...(state.defineType === "layout" ? classWords.map((w) => `layer.${w}`) : []),
     ],
     interdependentIds:
       state.defineType === "style"
         ? classWords.map((w) => `layer.${w}`)
-        : state.defineType === "view"
+        : state.defineType === "layout"
           ? classWords.map((w) => `style.${w}`)
           : [],
     kind: "write",
@@ -280,7 +312,8 @@ function assignedValueReferences(
     name: state.defineName,
     property,
   };
-  const references = [SparkdownAnnotation.mark<Reference>({ assigned, prop: true }).range(first.from, last.to)];
+  const amends = state.amends ? { amends: true as const } : {};
+  const references = [SparkdownAnnotation.mark<Reference>({ assigned, prop: true, ...amends }).range(first.from, last.to)];
   if (values.length === 1 && first.name === "LuauAccessPath") {
     references.push(SparkdownAnnotation.mark<Reference>({ assigned }).range(first.from, first.to));
   }
@@ -333,7 +366,8 @@ function characterPropertyReferences(
   }
   if (propName === "name") {
     const references: RefRange[] = [];
-    const stringNode = getDescendent("LuauDoubleQuotedString", propertyNode);
+    const written = propertyValueCandidates(propertyNode).opNode;
+    const stringNode = written && getDescendent("LuauDoubleQuotedString", written);
     const contentNode = stringNode ? getDescendent("LuauDoubleQuotedString_content", stringNode) : null;
     if (contentNode) {
       const value = processLuauEscapes(read(contentNode.from, contentNode.to));
@@ -345,7 +379,7 @@ function characterPropertyReferences(
         }).range(contentNode.from, contentNode.to),
       );
     }
-    const literal = contentNode ? null : getDescendent("LuauStoryTextLiteral", propertyNode);
+    const literal = contentNode ? null : written && getDescendent("LuauStoryTextLiteral", written);
     const run = literal ? storyTextRun(literal as SyntaxNode, { read }) : undefined;
     if (run) {
       references.push(
@@ -359,7 +393,8 @@ function characterPropertyReferences(
     return references;
   }
   if (propName === "avatar") {
-    const stringNode = getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], propertyNode);
+    const written = propertyValueCandidates(propertyNode).opNode;
+    const stringNode = written && getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], written);
     const contentNode = stringNode
       ? getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], stringNode)
       : null;

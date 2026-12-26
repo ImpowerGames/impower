@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import {
@@ -76,7 +77,7 @@ function resolveStyleVariables(
 
 function sparkleKeyCount(program: SparkProgram): number {
   let keys = 0;
-  for (const kind of ["views", "screens", "components"] as const) {
+  for (const kind of ["layouts", "screens", "components"] as const) {
     keys += Object.keys(program.sparkle?.[kind] ?? {}).length;
   }
   return keys;
@@ -133,7 +134,7 @@ function computeStyleImages(
     [...sightings.values()].map((entry) => entry.sightings),
   );
   for (const name of inline) {
-    found[name] ??= {};
+    if (!Object.hasOwn(found, name)) setStructField(found, name, {});
   }
   return { sightings, inline, found };
 }
@@ -163,8 +164,8 @@ export class ContextChannelCache {
       type: string,
       derive: (structs: { [name: string]: any }) => { [name: string]: any },
     ) => this.updateEngineChannel(program, channels, type, derive, commit, work);
-    const views = deriveChannel("view", structuredClone);
-    if (views) program.views = views;
+    const layouts = deriveChannel("layout", structuredClone);
+    if (layouts) program.layouts = layouts;
     const screens = deriveChannel("screen", structuredClone);
     if (screens) program.screens = screens;
     const components = deriveChannel("component", structuredClone);
@@ -292,7 +293,7 @@ export class ContextChannelCache {
     );
     const variables = JSON.stringify(resolved);
     const sparkle = program.sparkle;
-    const kinds = [sparkle?.views, sparkle?.screens, sparkle?.components];
+    const kinds = [sparkle?.layouts, sparkle?.screens, sparkle?.components];
     const roots = kinds.flatMap((trees) => Object.entries(trees ?? {})).flat();
     const kept = this._styleImages;
     const sameRoots =

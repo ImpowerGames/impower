@@ -4,13 +4,13 @@ import { compileSource } from "./compileSnapshot";
 const PRELUDE = "store score = 0\nfunction go()\n  score = 1\nend\n";
 
 const BODIES = {
-  multiline: (line: string) => `view hud {\n  ${line}\n}\n`,
-  "one-line": (line: string) => `view hud { ${line} }\n`,
+  multiline: (line: string) => `layout hud {\n  ${line}\n}\n`,
+  "one-line": (line: string) => `layout hud { ${line} }\n`,
 };
 
 const hud = (body: (line: string) => string, line: string) =>
   compileSource(PRELUDE + body(line)).find((e: any) => e.block?.sparkle)
-    ?.block?.sparkle?.views?.["hud"]?.children?.[0] as any;
+    ?.block?.sparkle?.layouts?.["hud"]?.children?.[0] as any;
 
 describe.each(Object.entries(BODIES))(
   "parts written after a one-line element's content or handler (%s body)",

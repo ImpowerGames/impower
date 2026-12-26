@@ -30,7 +30,7 @@ const run = (h: UIHarness, fn: string): void => {
 const refresh = (h: UIHarness): void =>
   (h.game.module.ui as any).refreshLayouts();
 const handlerIds = (h: UIHarness, event: string): string[] =>
-  Object.keys((h.game.module.ui as any)._events?.[event] ?? {});
+  Object.keys((h.game.module.ui as any).elementTree._events?.[event] ?? {});
 
 describe("slot inside a control block", () => {
   test("a slot inside `if` still renders the caller's children", async () => {
@@ -42,7 +42,7 @@ component card {
     slot
   end
 }
-view main {
+layout main {
   card()
     text "child content"
 }
@@ -64,7 +64,7 @@ component card {
     slot
   end
 }
-view main {
+layout main {
   card()
     text "inside the loop"
 }
@@ -87,7 +87,7 @@ store list = { "one" }
 function swap()
   players = { { name = "C" }, { name = "D" } }
 end
-view main {
+layout main {
   for k, player in players do
     for x in list do
       text "{player.name}:{x}"
@@ -120,7 +120,7 @@ end
 function drop()
   rows = { 1 }
 end
-view main {
+layout main {
   for r in rows do
     button "Row" @click=noop
   end

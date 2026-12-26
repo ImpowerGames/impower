@@ -1,3 +1,4 @@
+import { setStructField } from "../program/StructDefinition";
 import { formatColor, readEntryColor } from "./color";
 import { morphMotionLabels } from "./motion";
 import { own, table } from "./own";
@@ -211,7 +212,7 @@ export function recipeAsMorph(recipe: MorphRecipe): Record<string, unknown> {
   return {
     keyframes: recipe.keyframes.map((k) => {
       const frame: Record<string, unknown> = { offset: k.offset };
-      for (const [group, state] of Object.entries(k.states)) frame[group] = { state };
+      for (const [group, state] of Object.entries(k.states)) setStructField(frame, group, { state });
       return frame;
     }),
     ...(recipe.rest ? { rest: Object.fromEntries(Object.entries(recipe.rest).map(([group, state]) => [group, { state }])) } : {}),
@@ -267,7 +268,7 @@ export function parseMorphRecipe(text: string): MorphRecipe | undefined {
           if (!isRecord(k)) return {};
           const frame: Record<string, unknown> = { offset: k["offset"] };
           if (isRecord(k["states"])) {
-            for (const [group, state] of Object.entries(k["states"])) frame[group] = { state };
+            for (const [group, state] of Object.entries(k["states"])) setStructField(frame, group, { state });
           }
           return frame;
         })

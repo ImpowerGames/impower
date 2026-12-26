@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
@@ -22,7 +23,7 @@ component incoming {
   end
 }
 
-view phone {
+layout phone {
   stream #advance=auto #pause=0.2s #stack=bottom #carry=${carry} { template.dialogue { incoming } }
 }
 
@@ -96,7 +97,7 @@ const writes = (h: Harness, id: string) =>
     .map((m) => m.params.instructions.map((i: any) => i.text).join(""));
 
 const bubbleIds = (h: Harness, variant: string) =>
-  wire(h.messages).filter((m) => m?.method === "ui/create" && m.params.name === "dialogue bubble " + variant)
+  wire(h.messages).filter((m) => m?.method === "ui/create" && m.params.name === `dialogue bubble ${variant} incoming`)
     .map((m) => m.params.element as string);
 
 const page = (h: Harness) => {
@@ -104,8 +105,8 @@ const page = (h: Harness) => {
   const mount = ui.streams._mounted.get("phone/0")?.[0];
   return mount?.entries?.map((view: any, index: number) => ({
     text: ui.streams.entries("phone")[index]?.text.dialogue?.map((e: any) => e.text).join(""),
-    id: ui.collectNodes(view.group)[0]?.id,
-    bubble: ui.collectNodes(view.group)[0]?.children[0]?.id,
+    id: collectNodes(view.group)[0]?.id,
+    bubble: collectNodes(view.group)[0]?.children[0]?.id,
     reserved: Boolean(view.reserved),
     carried: Boolean(view.carried),
   }));
@@ -158,9 +159,9 @@ test("reconnection during the leave restores the current run without waiting on 
 test("a reactive retirement started while the swap is realizing is finalized", async () => {
   const h = await atWait(story(before, extension));
   const ui = h.game.module.ui as any;
-  const endCompose = ui.endCompose.bind(ui);
+  const endCompose = ui.composer.end.bind(ui.composer);
   let retired: string | undefined;
-  ui.endCompose = (...args: unknown[]) => {
+  ui.composer.end = (...args: unknown[]) => {
     if ((args[0] as { swap?: boolean } | undefined)?.swap && !retired) {
       const bubble = page(h)[0].bubble;
       queueMicrotask(() => {

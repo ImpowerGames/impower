@@ -1,11 +1,14 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { ownEntry } from "../../../core/utils/ownEntry";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { PICTURE_ELEMENT_NAME, sameTargetElement } from "@impower/sparkdown/src/compiler/syntax";
-import type { ImageInstruction, WithInstruction } from "../../../core/types/Instruction";
+import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../../../core/types/Instruction";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { LineAnimation } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
+import { opensInside } from "./openPath";
+import { playsForward } from "./playsForward";
 
 export interface AnimationContext {
   animation?: Record<string, Animation>;
@@ -64,11 +67,11 @@ export const animationDefinition = (
   instant: boolean,
 ): Animation | undefined => {
   const { name, after, afterIsBeatOffset, over, ease, loop } = event;
-  const animation = context?.animation?.[name];
+  const animation = ownEntry(context?.animation, name);
   if (!animation) {
     return undefined;
   }
-  const easeDefinition = ease ? context?.ease?.[ease] : null;
+  const easeDefinition = ease ? ownEntry(context?.ease, ease) : null;
   const declaredDelay = getTimeValue(animation.timing?.delay) ?? 0;
   const timing = {
     delay: `${after == null ? declaredDelay : afterIsBeatOffset ? after + declaredDelay : after}s`,
@@ -116,15 +119,6 @@ const endpointFrames = (
   };
 };
 
-const playsForward = (direction: string, iteration: number): boolean =>
-  direction === "reverse"
-    ? false
-    : direction === "alternate"
-      ? iteration % 2 === 0
-      : direction === "alternate-reverse"
-        ? iteration % 2 === 1
-        : true;
-
 const endsAwayFromStart = (animation: Animation, iterations: number): boolean => {
   const frames: Record<string, unknown>[] = animation.keyframes ?? [];
   if (frames.length === 0 || !(iterations > 0)) {
@@ -153,7 +147,7 @@ const endsAwayFromStart = (animation: Animation, iterations: number): boolean =>
 
 export const heldPose = (context: AnimationContext | undefined, entries: readonly WithInstruction[]): WithInstruction[] =>
   entries.flatMap((entry): WithInstruction[] => {
-    const animation = context?.animation?.[entry.name];
+    const animation = ownEntry(context?.animation, entry.name);
     if (!animation) {
       return [];
     }
@@ -192,7 +186,7 @@ export const armEvent = (
   arm: "on_show" | "on_hide",
 ): AnimationEvent => {
   const timing = withTiming(entry);
-  const transition = context?.transition?.[entry.name];
+  const transition = ownEntry(context?.transition, entry.name);
   if (!transition) {
     return { name: entry.name, ...timing };
   }
@@ -202,10 +196,10 @@ export const armEvent = (
 };
 
 const animationDuration = (context: AnimationContext | undefined, name: string | undefined): number =>
-  getTimeValue(context?.animation?.[name ?? ""]?.timing?.duration) ?? 0;
+  getTimeValue(ownEntry(context?.animation, name ?? "")?.timing?.duration) ?? 0;
 
 const stretchedOver = (context: AnimationContext | undefined, entry: WithInstruction, name: string): number | undefined => {
-  const transition = context?.transition?.[entry.name];
+  const transition = ownEntry(context?.transition, entry.name);
   if (!transition || entry.over == null) {
     return undefined;
   }
@@ -226,7 +220,7 @@ const transitionParts = (
   entry: WithInstruction,
   instant: boolean,
 ): LineAnimation[] =>
-  Object.entries(context?.transition?.[entry.name] ?? {}).flatMap(([k, v]: [string, any]) => {
+  Object.entries(ownEntry(context?.transition, entry.name) ?? {}).flatMap(([k, v]: [string, any]) => {
     if (k.startsWith("$") || k.startsWith("on_")) {
       return [];
     }
@@ -237,6 +231,25 @@ const transitionParts = (
       : undefined;
     return animation ? [{ ...animation, arm: k }] : [];
   });
+
+const releaseAtShow = (
+  context: AnimationContext | undefined,
+  e: ImageInstruction,
+  instant: boolean,
+): LineAnimation[] => {
+  const show = animationDefinition(context, { name: "show", after: e.after, ...beatOffset(e), over: 0 }, instant);
+  return show
+    ? [
+        {
+          ...show,
+          $name: "release_opacity",
+          keyframes: [],
+          timing: { delay: show.timing.delay, duration: "0s", iterations: 1, easing: "linear", fill: "none", direction: "normal" },
+          releases: "opacity",
+        },
+      ]
+    : [];
+};
 
 export const pictureLineAnimations = (
   context: AnimationContext | undefined,
@@ -257,14 +270,7 @@ export const pictureLineAnimations = (
   const assets = e.assets;
   const pictured = Boolean(assets && assets.length > 0);
   if (revealLayer && e.control === "show" && pictured) {
-    const reveal = animationDefinition(
-      context,
-      { name: "show", after: e.after, ...beatOffset(e), over: 0, ...(e.ease !== undefined ? { ease: e.ease } : {}) },
-      instant,
-    );
-    if (reveal) {
-      result.targetAnimations.push(reveal);
-    }
+    result.targetAnimations.push(...releaseAtShow(context, e, instant));
   }
   const written = withEntries(e);
   const entries = written.filter((entry) => !entry.kept);
@@ -309,6 +315,15 @@ export const pictureLineAnimations = (
       return end > 0 ? { ...animation, timing: { ...animation.timing, delay: `${end}s` } } : animation;
     });
   };
+  const layerArrival = (): LineAnimation[] => {
+    const own = definitions(ownMotion("on_show"));
+    if (!revealLayer) {
+      return own;
+    }
+    return own.length > 0 ? own.map((animation) => ({ ...animation, releases: "opacity" })) : releaseAtShow(context, e, instant);
+  };
+  const layerLeaving = (): LineAnimation[] =>
+    leavingOwnMotion(layerElementName ?? "").map((animation) => (revealLayer ? { ...animation, hides: true } : animation));
   const leaving = (): Animation[] => [...leavingOwnMotion(PICTURE_ELEMENT_NAME), ...withs()];
   if (pictured) {
     if (e.control === "show") {
@@ -323,7 +338,7 @@ export const pictureLineAnimations = (
     result.targetAnimations.push(...usingArms);
   } else if (e.control === "hide" || e.control === "show") {
     result.targetAnimations.push(
-      ...(e.control === "hide" ? leavingOwnMotion(layerElementName ?? "") : definitions(ownMotion("on_show"))),
+      ...(e.control === "hide" ? layerLeaving() : layerArrival()),
       ...usingArms,
       ...withs(),
     );
@@ -333,13 +348,16 @@ export const pictureLineAnimations = (
   return result;
 };
 
+export const layerShowDelay = (context: AnimationContext | undefined, e: ImageInstruction): number =>
+  getTimeValue(pictureLineAnimations(context, e, false).targetAnimations.find((animation) => animation.releases)?.timing.delay) ?? 0;
+
 export const layoutAnimation = (
   context: AnimationContext | undefined,
   direction: "enter" | "exit",
   clauses: LayoutClauses,
   instant: boolean,
 ): Animation | undefined => {
-  const transition = clauses.using ? context?.transition?.[clauses.using] : undefined;
+  const transition = clauses.using ? ownEntry(context?.transition, clauses.using) : undefined;
   const fallback = direction === "enter" ? "show" : "hide";
   const arm = transition ? (direction === "enter" ? transition.on_show : transition.on_hide) : undefined;
   const name = transition ? (typeof arm === "string" ? arm : arm?.$name) || fallback : clauses.with || fallback;
@@ -428,18 +446,18 @@ export const pictureLineEnd = (context: AnimationContext | undefined, e: ImageIn
 
 export const screenLineEnd = (
   context: AnimationContext | undefined,
-  control: string,
+  line: Pick<LayoutInstruction, "control" | "name" | "to"> & { turns?: boolean },
   clauses: LayoutClauses[] | undefined,
   looksFor: (direction: "enter" | "exit") => PresenceLooks,
 ): number => {
   const directions: ("enter" | "exit")[] =
-    control === ViewVerb.open
-      ? ["enter"]
-      : control === ViewVerb.close
+    line.control === LayoutVerb.open
+      ? opensInside(line) || line.turns
+        ? ["exit", "enter"]
+        : ["enter"]
+      : line.control === LayoutVerb.close
         ? ["exit"]
-        : control === ViewVerb.navigate
-          ? ["exit", "enter"]
-          : [];
+        : [];
   const using = directions.length ? layoutUsing(clauses) : undefined;
   return animationsEnd([
     ...directions.flatMap((direction) =>

@@ -65,9 +65,9 @@ const appear = `define morph.glow {
 
 const kit = `define layeredimage.kit {
   assets = {
-    ["base"] = backing,
-    ["rim.low"] = low,
-    ["rim.high"] = high,
+    ["base"] = image.backing,
+    ["rim.low"] = image.low,
+    ["rim.high"] = image.high,
   }
 }`;
 
@@ -264,11 +264,11 @@ describe("a change morph's arriving layer shows the drawing its first pose start
 
   test("two named looks of one image start from the first look's drawing", async () => {
     const looks = `define filteredimage.low_panel {
-  image = box
+  image = image.box
   attributes = { "rim.low" }
 }
 define filteredimage.high_panel {
-  image = box
+  image = image.box
   attributes = { "rim.high" }
 }
 `;

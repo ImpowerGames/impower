@@ -15,13 +15,16 @@ import {
 
 export const REFERENCED_FROM = "referenced-from:";
 
-function reachedFrom(
-  mapping: YAMLMapping,
-  rules: ReturnType<typeof getGrammarIndex>["grammar"]["rules"],
-): string[] {
-  const own = includesUnder(mapping);
+type Rules = ReturnType<typeof getGrammarIndex>["grammar"]["rules"];
+
+export interface VariantSource {
+  original: YAMLMapping | undefined;
+  replaced: ReadonlyMap<string, string>;
+}
+
+export function variantSource(mapping: YAMLMapping, rules: Rules): VariantSource | undefined {
   const variantOf = getStringValue(mapping, "variantOf")?.value;
-  if (!variantOf) return own;
+  if (!variantOf) return undefined;
   const replaced = new Map<string, string>();
   const replace = findPair(mapping, "replace");
   if (replace && isMapping(replace.value)) {
@@ -32,12 +35,15 @@ function reachedFrom(
       }
     }
   }
-  const original = rules.get(variantOf);
-  const inherited =
-    original && isMapping(original.value)
-      ? includesUnder(original.value).map((name) => replaced.get(name) ?? name)
-      : [];
-  return [...own, ...inherited];
+  const original = rules.get(variantOf)?.value;
+  return { original: original && isMapping(original) ? original : undefined, replaced };
+}
+
+function reachedFrom(mapping: YAMLMapping, rules: Rules): string[] {
+  const own = includesUnder(mapping);
+  const source = variantSource(mapping, rules);
+  if (!source?.original) return own;
+  return [...own, ...includesUnder(source.original).map((name) => source.replaced.get(name) ?? name)];
 }
 
 const { rule, find } = defineBaselinedRule(

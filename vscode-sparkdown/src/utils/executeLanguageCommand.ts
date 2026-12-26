@@ -67,10 +67,22 @@ const getFileLanguageId = async (uri: string) => {
   return null;
 };
 
-export const executeLanguageCommand = async <T>(params: {
-  command: string;
-  arguments?: LSPAny[];
-}): Promise<T | undefined> => {
+const readAnalysisArtifact = (extensionUri: vscode.Uri, name: string) =>
+  vscode.workspace.fs.readFile(vscode.Uri.joinPath(extensionUri, "out", "workers", name));
+
+export const executeLanguageCommand = async <T>(
+  params: {
+    command: string;
+    arguments?: LSPAny[];
+  },
+  extensionUri?: vscode.Uri,
+): Promise<T | undefined> => {
+  if (params.command === "sparkdown.readAnalysisArtifact" && extensionUri) {
+    const [name] = params.arguments || [];
+    if (typeof name === "string") {
+      return readAnalysisArtifact(extensionUri, name) as T;
+    }
+  }
   if (params.command === "sparkdown.getFileText") {
     const [uri] = params.arguments || [];
     if (uri && typeof uri === "string") {

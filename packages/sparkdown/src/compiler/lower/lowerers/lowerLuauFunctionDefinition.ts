@@ -11,8 +11,13 @@ import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHi
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
+import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
+import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { TernaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/TernaryExpression";
+import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import {
+  AstExpr,
   AstExprFunction,
   AstExprGlobal,
   AstExprIndexName,
@@ -20,6 +25,7 @@ import {
   AstStatFunction,
   AstStatLocalFunction,
 } from "../../typecheck/luau/Ast";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import { recordCaptureRead, recordRebind } from "../expression/bindings";
@@ -32,13 +38,17 @@ import {
   functionArguments,
   lowerFunctionBody,
   parameterNames,
-  rootCaptureSlots,
-  type RootRead,
+  capturedGlobals,
+  type BodyLocalRead,
+  type CapturePlaces,
+  unlistedNames,
 } from "../expression/lowerFunction";
 import { lowerStoreBase } from "../luau/propertyTargetAssignment";
 import { wrapInWeave } from "../weave/blockWrappers";
+import { answersDeclaration, bodyLocalAnswer } from "../luau/bodyLocalReads";
+import { offsetAt } from "../luau/luauAst";
 import { reportReassignedConst } from "../luau/publishesConst";
-import { syntheticId } from "../luau/functionBindings";
+import { bindingLastOfEachName, syntheticId } from "../luau/functionBindings";
 import { statementNodeAt, type StatementSite } from "./lowerLuauStatement";
 
 const FUNCTION_NODES = nodeNameSet(["LuauFunctionDefinition"]);
@@ -80,7 +90,9 @@ export function lowerLuauFunctionDefinition(
     return lowerNestedNamedFunction(func, node, identifier, ctx, ctx.hoistedKnots, true);
   }
 
-  const args = functionArguments(func);
+  if (stat instanceof AstStatLocalFunction && stat.name.name === ERROR_NAME) return {};
+
+  const args = bindingLastOfEachName(functionArguments(func, ctx));
   const { hoisted, body, nested, close } = lowerFunctionBody(func, node, ctx);
   const knot = new Knot(identifier, [], args, true);
   close(knot);
@@ -107,8 +119,9 @@ function lowerNestedNamedFunction(
   isLocal: boolean,
 ): CompiledBlock {
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
-  const rootReads: RootRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, rootReads });
+  const bodyLocalReads: BodyLocalRead[] = [];
+  const places: CapturePlaces = new Map();
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads, places });
 
   const selfName = identifier.name ?? "";
   const isSelfReferential =
@@ -121,7 +134,7 @@ function lowerNestedNamedFunction(
 
   if (!isLocal) recordRebind(selfName, ctx);
 
-  const fn = buildFunction(func, node, synthName, ctx, upvals);
+  const fn = buildFunction(func, node, synthName, ctx, upvals, [], unlistedNames(bodyLocalReads));
   fn._authoredName = selfName || null;
   enclosingScope.push(fn);
 
@@ -129,11 +142,11 @@ function lowerNestedNamedFunction(
     synthName,
     upvals,
     func.args.length,
-    rootCaptureSlots(
-      rootReads.filter(({ name }) => !isSelfReferential || name !== selfName),
-      upvals,
+    capturedGlobals(
+      bodyLocalReads.filter(({ name }) => !isSelfReferential || name !== selfName),
       ctx,
     ),
+    places,
   );
 
   if (!isLocal) {
@@ -181,8 +194,9 @@ function lowerPropertyTargetFunctionDefinition(
   if (!baseExpr) return {};
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
 
-  const rootReads: RootRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, rootReads }).filter(
+  const bodyLocalReads: BodyLocalRead[] = [];
+  const places: CapturePlaces = new Map();
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads, places }).filter(
     (n) => !(isColonForm && n === "self"),
   );
   recordCaptureRead(ctx, upvals);
@@ -193,7 +207,7 @@ function lowerPropertyTargetFunctionDefinition(
   const enclosingScope =
     stack && stack.length > 0 ? stack[stack.length - 1] : null;
   if (!enclosingScope && !ctx.hoistedKnots) return {};
-  const fn = buildFunction(func, node, synthName, ctx, upvals, leading);
+  const fn = buildFunction(func, node, synthName, ctx, upvals, leading, unlistedNames(bodyLocalReads));
   if (enclosingScope) {
     enclosingScope.push(fn);
   } else {
@@ -205,10 +219,47 @@ function lowerPropertyTargetFunctionDefinition(
     synthName,
     upvals,
     userArity,
-    rootCaptureSlots(rootReads, upvals, ctx),
+    capturedGlobals(bodyLocalReads, ctx),
+    places,
   );
+  if (isCutShort(name, func)) {
+    const global = globalNameOf(name.expr, ctx);
+    return global === undefined ? {} : defineUnlessHeld(global, closureValue);
+  }
   const keyExpr = new StringExpression([new Text(name.index)]);
-  const definition = new StorePropertyAssignment(baseExpr, keyExpr, closureValue);
+  return defineMember(baseExpr, keyExpr, closureValue);
+}
+
+function globalNameOf(expr: AstExpr, ctx: LowerContext): string | undefined {
+  if (!(expr instanceof AstExprGlobal)) return undefined;
+  const at = offsetAt(expr.location.begin, ctx);
+  return answersDeclaration(bodyLocalAnswer(expr.name, at, ctx)) ? undefined : expr.name;
+}
+
+function isCutShort(name: AstExprIndexName, func: AstExprFunction): boolean {
+  if (name.index === ERROR_NAME) return true;
+  const nameOnLaterLine = name.indexLocation.begin.line > name.opPosition.line;
+  return nameOnLaterLine && !func.argLocation;
+}
+
+function defineMember(base: Expression, key: Expression, value: Expression): CompiledBlock {
+  const definition = new StorePropertyAssignment(base, key, value);
   definition.definesFunction = true;
   return wrapInWeave([definition]);
+}
+
+function defineUnlessHeld(name: string, value: Expression): CompiledBlock {
+  const held = () => {
+    const reference = new VariableReference([new Identifier(name)]);
+    reference.mayBeUndefined = true;
+    return reference;
+  };
+  return defineMember(
+    new VariableReference([new Identifier("_G")]),
+    new StringExpression([new Text(name)]),
+    new TernaryExpression([
+      { condition: new BinaryExpression(held(), new NullExpression(), "=="), value },
+      { condition: null, value: held() },
+    ]),
+  );
 }

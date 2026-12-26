@@ -66,6 +66,7 @@ function makeCatalogPort(
     getImageSrcsByName: () => null,
     layeredImageFiles: () => undefined,
     getFontNamesForLayout: () => [],
+    layoutsShownWith: (name) => [name],
     clearedPictureNames: () => [],
     resolveAudioLoadParams: () => [],
     videos: undefined,
@@ -84,7 +85,7 @@ function makeSceneAssets(
     beats,
     image: [],
     audio: [],
-    views: [],
+    layouts: [],
     loads: [],
     successors: [],
     calls: [],
@@ -491,10 +492,13 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
         },
       },
       module: {
+        interpreter: { queuedBeats: [] },
         ui: {
           getImageSrcsByName: (name: string) => [`/img/${name}.png`],
           layeredImageFiles: () => undefined,
+          casts: { standing: () => [] },
           getFontNamesForLayout: () => [],
+          layoutsShownWith: (name: string) => [name],
           clearedPictureNames: () => [],
           restoredPictureNames: () => ["room"],
           beginLoading: () => {},
@@ -629,6 +633,24 @@ describe("AssetItemResolver", () => {
     ]);
   });
 
+  it("hands on a font weight written as a number as the string the font face takes", () => {
+    const resolver = new AssetItemResolver(
+      makeCatalogPort({
+        getFontNamesForLayout: () => ["Numbered", "Quoted", "Unset"],
+        fonts: {
+          Numbered: { src: "/fonts/numbered.woff2", font_weight: 700 },
+          Quoted: { src: "/fonts/quoted.woff2", font_weight: "100 900" },
+          Unset: { src: "/fonts/unset.woff2" },
+        },
+      }),
+    );
+
+    const weights = resolver
+      .resolveFontItems(["hud"])
+      .flatMap((item) => (item.kind === "font" ? [item.weight] : []));
+    expect(weights).toEqual(["700", "100 900", undefined]);
+  });
+
   it("caches layout font lookups until clearFontCache and filters synth or timed items appropriately", () => {
     let layoutCalls = 0;
     const resolver = new AssetItemResolver(
@@ -682,7 +704,7 @@ describe("AssetItemResolver", () => {
       {
         address: 10 as ProgramAddress,
         image: ["room", "clip"],
-        views: ["hud"],
+        layouts: ["hud"],
         audio: ["voice", "synth_beep", "voice"],
       },
     ];
@@ -759,6 +781,8 @@ describe("SceneAssetPredictor", () => {
       isSceneLoadPinned: () => false,
       shown: () => undefined,
       showing: () => [],
+      queuedBeats: () => [],
+      standing: () => [],
       stylePictures: () => [],
       getFraming: () => undefined,
       effectScale: () => 1,
@@ -913,6 +937,8 @@ describe("SceneAssetPredictor", () => {
       shown: (target) =>
         target === "backdrop" ? { assets: ["already_on_screen"] } : undefined,
       showing: () => [],
+      queuedBeats: () => [],
+      standing: () => [],
       stylePictures: () => [{ target: "textbox", picture: "frame_svg" }],
       getFraming: (name) =>
         name === "close"
@@ -962,6 +988,13 @@ describe("SceneAssetPredictor", () => {
       scale: p.scale,
     }))).toEqual([
       {
+        target: "portrait",
+        imageNames: "hero",
+        distance: 1,
+        zoom: 1.75,
+        scale: 1.9,
+      },
+      {
         target: "textbox",
         imageNames: "frame_svg",
         distance: 1,
@@ -969,16 +1002,9 @@ describe("SceneAssetPredictor", () => {
         scale: 1,
       },
       {
-        target: "portrait",
-        imageNames: "hero",
-        distance: 2,
-        zoom: 1.75,
-        scale: 1.9,
-      },
-      {
         target: "backdrop",
         imageNames: "castle",
-        distance: 3,
+        distance: 2,
         zoom: 1.1,
         scale: 1,
       },

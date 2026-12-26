@@ -170,7 +170,7 @@ describe("a layer's picture travels to a framing with animate … to (I-2481)", 
   it("a cleared layer kept for a beat that only animates it comes back with its framing and travels from there", async () => {
     const h = await after(7);
     const ui = h.game.module.ui as any;
-    await ui.clearTransientPictures(["portrait"]);
+    await ui.image.clearTransient(["portrait"]);
     const eighth = h.nextBeat()!;
     await h.display(eighth, false);
     const ninth = h.nextBeat()!;

@@ -5,6 +5,38 @@ export interface UpstreamPatch {
 }
 
 export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
+  "tmerror.luau": [
+    {
+      find: `assert(string.find(result, ":11: Error") ~= nil)`,
+      replace: `assert(string.find(result, ":19: Error") ~= nil)`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 11 at line 19",
+    },
+    {
+      find: `":26: Error"`,
+      replace: `":34: Error"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 26 at line 34",
+    },
+    {
+      find: `":37: attempt to call a nil value"`,
+      replace: `":45: attempt to call a nil value"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 37 at line 45",
+    },
+    {
+      find: `":54: attempt to call a nil value"`,
+      replace: `":62: attempt to call a nil value"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 54 at line 62",
+    },
+    {
+      find: `":73: attempt to call a nil value"`,
+      replace: `":81: attempt to call a nil value"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 73 at line 81",
+    },
+  ],
   "stringinterp.luau": [
     {
       find: `assertEq(\`Escaped brace: \\{}\`, "Escaped brace: {}")`,
@@ -17,6 +49,176 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
       replace: `assertEq(\`Escaped brace \\{} with {"expression"}\`, 'Escaped brace {} with expression')`,
       reason:
         "Sparkdown has no plain braces in a double-quoted string, where they begin an interpolation; single quotes write the same string",
+    },
+  ],
+  "debug.luau": [
+    {
+      find: `assert(baz(2, "n") == "") -- main/anonymous`,
+      replace: `assert(baz(2, "n") == "conformance_file")`,
+      reason:
+        "Sparkdown has no file-level chunk to call as a function, so the case holds the file in conformance_file, which has that name where a chunk has none",
+    },
+    {
+      find: `assert(baz(3, "n") == nil)`,
+      replace: `assert(baz(3, "n") == "pcall")`,
+      reason:
+        "Sparkdown has no file-level chunk to call as a function, so the case holds the file in conformance_file, which pcall calls, so level 3 is pcall and not past the stack",
+    },
+    {
+      find: `assert(baz(1, "s") == "debug.luau")`,
+      replace: `assert(baz(1, "s") == "main.sd")`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, which is the source of its functions",
+    },
+    {
+      find: `assert(quux(1, "nlsf")[3] == "debug.luau")`,
+      replace: `assert(quux(1, "nlsf")[3] == "main.sd")`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, which is the source of its functions",
+    },
+    {
+      find: `function bar()
+	coroutine.yield()
+end`,
+      replace: `--[==[ function bar()
+	coroutine.yield()
+end ]==]`,
+      reason:
+        "Sparkdown has no coroutines; the function only yields one",
+    },
+    {
+      find: `local co = coroutine.create(bar)
+coroutine.resume(co)
+
+assert(debug.traceback(co):find("bar") > 0)
+assert(debug.traceback(co, "hello"):find("hello") > 0)
+assert(debug.traceback(co, "hello"):find("bar") > 0)
+assert(debug.traceback(co, "hello", 2):find("hello") > 0)
+assert(debug.traceback(co, "hello", 2):find("bar") == nil)`,
+      replace: `--[==[ local co = coroutine.create(bar)
+coroutine.resume(co)
+
+assert(debug.traceback(co):find("bar") > 0)
+assert(debug.traceback(co, "hello"):find("hello") > 0)
+assert(debug.traceback(co, "hello"):find("bar") > 0)
+assert(debug.traceback(co, "hello", 2):find("hello") > 0)
+assert(debug.traceback(co, "hello", 2):find("bar") == nil) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so debug.traceback has no thread to trace",
+    },
+    {
+      find: `local co2 = coroutine.create(halp)
+coroutine.resume(co2, 0 / 0, 42)
+
+assert(debug.traceback(co2) == "debug.luau:31 function halp\\n")
+assert(debug.info(co2, 0, "l") == 31)
+assert(debug.info(co2, 0, "f") == halp)`,
+      replace: `--[==[ local co2 = coroutine.create(halp)
+coroutine.resume(co2, 0 / 0, 42)
+
+assert(debug.traceback(co2) == "debug.luau:31 function halp\\n")
+assert(debug.info(co2, 0, "l") == 31)
+assert(debug.info(co2, 0, "f") == halp) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so there is no failed thread whose top frame can be read",
+    },
+    {
+      find: `assert(qux(co):find("function or level expected"))
+assert(qux(co, 1):find("string expected"))`,
+      replace: `--[==[ assert(qux(co):find("function or level expected"))
+assert(qux(co, 1):find("string expected")) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so debug.info has no thread argument",
+    },
+    {
+      find: `assert(baz(co, 1, "n") == "bar")
+assert(baz(co, 2, "n") == nil)`,
+      replace: `--[==[ assert(baz(co, 1, "n") == "bar")
+assert(baz(co, 2, "n") == nil) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so debug.info has no thread argument",
+    },
+    {
+      find: `-- don't leave garbage on the other thread
+local wrapped1 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "llf") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped1)
+
+local wrapped2 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "ff") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped2)
+
+local wrapped3 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "?f") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped3)`,
+      replace: `--[==[ -- don't leave garbage on the other thread
+local wrapped1 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "llf") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped1)
+
+local wrapped2 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "ff") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped2)
+
+local wrapped3 = coroutine.create(function()
+	local thread = coroutine.create(function(target)
+		for i = 1, 100 do pcall(debug.info, target, 0, "?f") end
+		return 123
+	end)
+
+	local success, res = coroutine.resume(thread, coroutine.running())
+	assert(success)
+	assert(res == 123)
+end)
+
+coroutine.resume(wrapped3) ]==]`,
+      reason:
+        "Sparkdown has no coroutines, so debug.info has no other thread to leave values on",
     },
   ],
   "errors.luau": [
@@ -48,6 +250,12 @@ export const UPSTREAM_PATCHES: Record<string, UpstreamPatch[]> = {
     },
   ],
   "basic.luau": [
+    {
+      find: `"false,basic.luau:39: oops"`,
+      replace: `"false,main.sd:47: oops"`,
+      reason:
+        "Sparkdown has no script file of another language, so the case holds the file in main.sd, where the wrapper puts its line 39 at line 47",
+    },
     {
       find: `assert((function() return concat(loadstring('hello world')) end)() == "nil,[string \\"hello world\\"]:1: Incomplete statement: expected assignment or a function call")`,
       replace: `assert((function() return select('#', loadstring('hello world')) == 2 and loadstring('hello world') == nil end)())`,

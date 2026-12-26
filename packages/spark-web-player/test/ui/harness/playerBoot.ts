@@ -24,6 +24,8 @@ export const flush = async (rounds = 10) => {
   }
 };
 
+export const assetFiles: object[] = [];
+
 function compile(source: string) {
   const compiler = new SparkdownCompiler(vmBackendUnderTest);
   compiler.configure({
@@ -39,6 +41,7 @@ function compile(source: string) {
         version: 1,
         languageId: "sparkdown",
       },
+      ...assetFiles,
     ] as never,
   });
   return compiler.compile({ textDocument: { uri: MAIN_URI } }).program;
@@ -47,6 +50,12 @@ function compile(source: string) {
 export interface BootedPlayer {
   game: any;
   ui: any;
+  router: MessageRouter;
+}
+
+export function letGo({ router, ui }: BootedPlayer): void {
+  router.disconnect();
+  ui.onDispose();
 }
 
 export function uiScale(): number {
@@ -70,9 +79,16 @@ export async function bootPlayer(
   connected: (ui: any) => void = () => {},
   now: () => number = () => 0,
   play = true,
+  beforeConnect: (game: any) => void = () => {},
+  replaces?: BootedPlayer,
 ): Promise<BootedPlayer> {
   const program = compile(source);
-  document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
+  if (replaces) {
+    letGo(replaces);
+    replaces.game.destroy();
+  } else {
+    document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
+  }
   const overlay = document.getElementById("game-ui") as HTMLElement;
   const pending: Function[] = [];
   const game: any = gameUnderTest({
@@ -120,15 +136,23 @@ export async function bootPlayer(
     () => [ui, assets, silent] as never,
     (message) => game.connection.receive(structuredClone(message)),
   );
-  await game.connect((msg: unknown) => router.receive(structuredClone(msg) as never));
+  beforeConnect(game);
+  if (replaces) {
+    game.context.system.previewing = undefined;
+  }
+  await game.connect((msg: unknown) => router.receive(structuredClone(msg) as never), {
+    holdForFirstBeat: replaces !== undefined,
+  });
   await flush(30);
   connected(ui);
-  game.module.ui.sweepReconcile();
-  await flush(30);
+  if (!replaces) {
+    game.module.ui.sweepReconcile();
+    await flush(30);
+  }
   if (play) {
     game.context.system.previewing = undefined;
     game.start();
     await flush(30);
   }
-  return { game, ui };
+  return { game, ui, router };
 }

@@ -97,7 +97,7 @@ describe("a closed scope releases the values it holds at once", () => {
     ["a loop inside an element", `box {\n      for it in items do\n        text "{it.name}"\n      end\n    }`, 2],
     ["a loop inside a component's words", `panel(hero) {\n      for it in items do\n        text "{it.name}"\n      end\n    }`, 3],
   ])("%s in a branch that closes", async (_name, body, holds) => {
-    const { h, refs, run } = await connected(`view main {
+    const { h, refs, run } = await connected(`layout main {
   text "always"
   if open then
     ${body}
@@ -117,7 +117,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("a loop written between a component's braces, when the component's own condition hides it", async () => {
-    const { h, refs, run } = await connected(`view main {
+    const { h, refs, run } = await connected(`layout main {
   panel(hero) {
     for it in items do
       text "{it.name}"
@@ -139,7 +139,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("the loop and the component inside each row of a loop", async () => {
-    const { refs, run } = await connected(`view main {
+    const { refs, run } = await connected(`layout main {
   for group in groups do
     text "{group.name}"
     for it in group.items do
@@ -155,7 +155,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 
   test("the words a loop shows while it is empty", async () => {
-    const { refs, run } = await connected(`view main {
+    const { refs, run } = await connected(`layout main {
   for it in items do
     text "{it.name}"
   else
@@ -172,7 +172,7 @@ describe("a closed scope releases the values it holds at once", () => {
   });
 });
 
-const FILLED = `view main {
+const FILLED = `layout main {
   panel(hero) {
     text "bound: {hero.name}"
     if #items > 2 then
@@ -219,8 +219,8 @@ describe("everything written between a component's braces stops while its slot i
     const { h, refs, ui, run } = await connected(FILLED, { holdPresence: true });
     h.releasePresence();
     await flushMicrotasks(10);
-    ui.moving = () => true;
-    ui.styled = () => true;
+    ui.timeline.moving = () => true;
+    ui.timeline.styled = () => true;
     await run("hide");
     expect(refs.count()).toBe(4);
     await run("other_items");
@@ -254,8 +254,8 @@ describe("everything written between a component's braces stops while its slot i
     const { h, refs, ui, run } = await connected(source, { holdPresence: true }, stores);
     h.releasePresence();
     await flushMicrotasks(10);
-    ui.moving = () => true;
-    ui.styled = () => true;
+    ui.timeline.moving = () => true;
+    ui.timeline.styled = () => true;
     await run("hide");
     expect(refs.count()).toBe(4);
     h.messages.length = 0;
@@ -293,20 +293,20 @@ describe("everything written between a component's braces stops while its slot i
   });
 });
 
-const MENU = `view main {
+const MENU = `layout main {
   text "main"
 }
 screen room {
   card(hero)
   slot
 }
-view menu in room {
+layout menu in room {
   card(hero)
   for it in items do
     text "{it.name}"
   end
 }
-view other in room {
+layout other in room {
   box { card(hero) }
 }
 `;
@@ -338,7 +338,7 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
     h.releasePresence();
     await flushMicrotasks(10);
     expect(refs.count()).toBe(4);
-    ui.moving = () => true;
+    ui.timeline.moving = () => true;
     const closing = ui.closeLayout("menu", undefined, false);
     await flushMicrotasks(10);
     expect(h.heldPresence().length).toBe(1);
@@ -350,7 +350,7 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
   });
 
   test("a loop that leaves with a transition stops growing and holds its rows until they go", async () => {
-    const { h, refs, ui, run } = await connected(`view main {
+    const { h, refs, ui, run } = await connected(`layout main {
   panel(hero) {
     for it in items do
       text "{it.name}"
@@ -360,8 +360,8 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
 `, { holdPresence: true });
     h.releasePresence();
     await flushMicrotasks(10);
-    ui.moving = () => true;
-    ui.styled = () => true;
+    ui.timeline.moving = () => true;
+    ui.timeline.styled = () => true;
     await run("hide");
     expect(refs.count()).toBe(3);
     await run("other_items");
@@ -373,7 +373,74 @@ ${MENU}`, { autoOpenAll: false, holdPresence: true });
   });
 });
 
-const SHOWN = `view main {
+describe("a loop that loses one of its rows", () => {
+  const ROWS = `layout main {
+  for it in items do
+    text "{it.name}"
+    box { card(it) }
+  end
+}
+`;
+
+  const LOSES = STORES.replace("component card", `function drop_first()
+  items = { items[2] }
+end
+
+component card`);
+
+  const ROW_LEFT = ["card: shield", "shield"];
+
+  test("releases that row's values at once and keeps the other's", async () => {
+    const { h, refs, run } = await connected(ROWS, {}, LOSES);
+    expect(refs.count()).toBe(4);
+    await run("drop_first");
+    expect(shownTexts(h).sort()).toEqual(ROW_LEFT);
+    expect(refs.count()).toBe(2);
+    expect(refs.refused()).toBe(0);
+    expect(runtimeErrors(h)).toEqual([]);
+  });
+
+  const leaving = async () => {
+    const shown = await connected(ROWS, { holdPresence: true }, LOSES);
+    const { h, refs, ui, run } = shown;
+    h.releasePresence();
+    await flushMicrotasks(10);
+    ui.timeline.moving = () => true;
+    ui.timeline.styled = () => true;
+    await run("drop_first");
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    expect(shownTexts(h).sort()).toEqual(ROW_LEFT);
+    expect(refs.count()).toBe(4);
+    return shown;
+  };
+
+  test("releases that row's values once its elements have left", async () => {
+    const { h, refs, ui } = await leaving();
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect(shownTexts(h).sort()).toEqual(ROW_LEFT);
+    expect(refs.count()).toBe(2);
+    expect(ui.bindings.refs.held).toBe(2);
+    expect(refs.refused()).toBe(0);
+  });
+
+  test("releases everything when the game resets while the row is leaving", async () => {
+    const { h, refs, ui } = await leaving();
+    h.game.reset();
+    expect(refs.count()).toBe(0);
+    expect(ui.bindings.refs.held).toBe(0);
+    h.releasePresence();
+    await flushMicrotasks(10);
+    expect(refs.count()).toBe(0);
+    await h.reconnect();
+    await settle(h);
+    expect(refs.count()).toBe(4);
+    expect(refs.refused()).toBe(0);
+    expect(runtimeErrors(h)).toEqual([]);
+  });
+});
+
+const SHOWN = `layout main {
   card(hero)
   for it in items do
     box { card(it) }
@@ -413,7 +480,7 @@ describe("a rebuilt screen holds what the first one held", () => {
     await run("empty_items");
     expect(refs.count()).toBe(1);
     expect(h.game.load(saved)).toBe(true);
-    ui._refreshAll = true;
+    ui.reconciler.refreshAllNext();
     ui.refreshLayouts();
     await flushMicrotasks(10);
     expect(refs.count()).toBe(5);
@@ -425,7 +492,7 @@ describe("a rebuilt screen holds what the first one held", () => {
 
   test.each([
     ["to a scene, which keeps the stores", "  hello", "  world\n", true],
-    ["to a view, which declares the stores again", "  card(hero)", '  text "edited"\n', false],
+    ["to a layout, which declares the stores again", "  card(hero)", '  text "edited"\n', false],
     ["that adds a store", "store hero", "store extra = 1\n", false],
   ])("after an edit %s", async (_name, at, added, carried) => {
     const { h, refs, ui } = await connected(SHOWN);
@@ -461,12 +528,11 @@ describe("a rebuilt screen holds what the first one held", () => {
   test("after the values of layouts opened during a replay are dropped", async () => {
     const { refs, ui } = await connected(SHOWN);
     ui.onReplay();
-    const layout = ui._game.program.sparkle.views.main;
-    ui.constructLayoutFromAst(layout);
+    ui.mounts.mount(["main"]);
     expect(refs.count()).toBe(10);
     ui.onReplayEnd();
     expect(refs.count()).toBe(5);
-    ui._refreshAll = true;
+    ui.reconciler.refreshAllNext();
     ui.refreshLayouts();
     expect(refs.count()).toBe(5);
     expect(refs.refused()).toBe(0);
@@ -487,7 +553,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view main {
+layout main {
   stream {
     template.bubble {
       text
@@ -559,7 +625,7 @@ component thread(who) {
   }
 }
 
-view dialogue {
+layout dialogue {
   thread(person)
   if shows then
     card(person)

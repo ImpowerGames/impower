@@ -52,7 +52,7 @@ A video with an alpha channel shows the layers behind it through its transparent
 
 ## 14.3 Cutscenes
 
-`play` inside `[[ ]]` plays a video full screen, above every view and the loading screen:
+`play` inside `[[ ]]` plays a video full screen, above every layout and the loading screen:
 
 ```sparkdown
 scene start
@@ -77,7 +77,7 @@ The cutscene plays once. The story goes on to the next line when the video ends,
 When a cutscene starts, the `music` channel fades out, and it stays stopped after the cutscene ends, as in Ren'Py. Start the music again with `((play music …))` where the story wants it back. To keep the music playing through cutscenes, turn this off:
 
 ```sparkdown
-define config.movie {
+override config.movie {
   stop_music = false
 }
 ```
@@ -85,11 +85,11 @@ define config.movie {
 The cutscene's backdrop and video are the builtin styles `cutscene` and `cutscenevideo`. The backdrop is black and the video is scaled to fit inside the screen. Restyle them as you would any style:
 
 ```sparkdown
-define style.cutscene {
+override style.cutscene {
   background_color = "white"
 }
 
-define style.cutscenevideo {
+override style.cutscenevideo {
   object_fit = "cover"
 }
 ```
@@ -99,7 +99,7 @@ define style.cutscenevideo {
 A movie's sound plays through the builtin `movie` channel and its `movie` mixer, so the mixer's volume applies to every movie, on a layer or in a cutscene:
 
 ```sparkdown
-define mixer.movie {
+override mixer.movie {
   gain = 0.5
 }
 ```
@@ -110,7 +110,7 @@ Movies follow the game clock. Pausing the game pauses every movie on screen, and
 
 The engine loads a video before the line that shows or plays it, the way it loads images and sounds ([Loading & Preloading](./Loading.md)), and keeps the file while the movie is on screen.
 
-In the editor's Game Preview, a movie shows its first frame and does not play unless the preview plays its beat, and only the start of the file is read to find that frame. A cutscene in the preview shows its first frame over the scene. Press PLAY, or play the beat in the preview ([Playing a beat](PreviewingALine.md#playing-a-beat)), to see a movie move. Turn on **Audio → Play beat audio** to hear a movie in a played beat.
+In the editor's Game Preview, a movie shows its first frame and does not play unless the preview plays its beat, and only the start of the file is read to find that frame. A cutscene in the preview shows its first frame over the scene. Press PLAY, or play the beat in the preview ([Playing a beat](PreviewingALine.md#playing-a-beat)), to see a movie move. To hear a movie in a played beat, turn on **Play beat audio**, which is in **Preview settings**: the gear in the preview's top bar in the web editor, and the gear on the bar under the Game Preview in VS Code.
 
 ## 14.5 Formats
 

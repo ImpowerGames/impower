@@ -249,7 +249,7 @@ describe("morph previews through the providers", () => {
     const { workspace } = setup();
     const program = compileServed();
     workspace.onCompiledTextDocument({ textDocument: { uri: main }, program });
-    const composed = { $type: "layeredimage", $name: "bunny+bunny:eyes.closed", assets: [{ $name: "bunny" }, { $name: "bunny:eyes.closed" }] };
+    const composed = { $type: "layeredimage", $name: "bunny+bunny:eyes.closed", assets: [{ $type: "image", $name: "bunny" }, { $type: "filteredimage", $name: "bunny:eyes.closed" }] };
     program.context.filteredimage["bunny:eyes.closed"] ??= { $type: "filteredimage", $name: "bunny:eyes.closed", image: { $name: "bunny" }, attributes: ["eyes.closed"] };
     const layers = await resolvePreviewLayers(program.context, composed, createImageCompositeOptions(workspace));
     expect(layers).toHaveLength(2);

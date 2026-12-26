@@ -14,7 +14,7 @@ define image.bg {
   src = "https://example.com/bg.png"
 }
 
-view main {
+layout main {
   stage {
     portrait #clear {
       image
@@ -38,7 +38,7 @@ view main {
   }
 }
 
-view phone {
+layout phone {
   thread {
     stream {
       template.dialogue.bubble { text }

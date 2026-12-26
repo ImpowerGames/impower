@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import { StylePicturePage, styleBendRequests } from "./harness/stylePicturePage";
 import { createHarness, flushMicrotasks, MAIN_URI, type UIHarness } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
@@ -18,7 +19,7 @@ const DEFS = `define character.HERO {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -100,32 +101,20 @@ const live = (game: any) => {
   game.context.system.composeBeats = true;
 };
 
-const syncs = (h: UIHarness) => wire(h.messages).filter((m: any) => m?.method === "ui/style-images");
-
-async function displayLive(h: UIHarness, answer?: string) {
+async function displayLive(h: UIHarness, answer?: string, ends = true) {
   const beat = h.nextBeat();
   if (!beat) {
     throw new Error("the scene has no more beats");
   }
   const coordinator = new Coordinator(h.game, beat);
-  const answered = new Set<unknown>();
+  const page = new StylePicturePage(h, () => answer);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(20);
-    for (const request of syncs(h)) {
-      if ("id" in request && !answered.has(request.id)) {
-        answered.add(request.id);
-        h.game.connection.receive({
-          jsonrpc: "2.0",
-          id: request.id,
-          method: request.method,
-          result: answer === undefined ? {} : Object.fromEntries(request.params.elements.map((id: string) => [id, answer])),
-        } as any);
-      }
-    }
+    page.play(ends);
     coordinator.onUpdate({ deltaMS: 100 } as Clock);
   }
   await flushMicrotasks(30);
-  return coordinator;
+  return { coordinator, page };
 }
 
 async function start(opts: Parameters<typeof createHarness>[2] = {}, source = SCENE) {
@@ -205,13 +194,13 @@ describe("a style's `image` (#3062)", () => {
     await displayLive(h);
     await displayLive(h);
     h.reset();
-    await displayLive(h, "ui_box:shape.action");
-    const [sync] = syncs(h);
-    expect(sync.params.elements).toEqual([boxId(h)]);
-    const [bend] = writes(h);
-    expect(shown(bend)).toBe("ui_box:shape.action");
-    expect(bend.params.bends).toBe(true);
-    expect(bend.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    const { page } = await displayLive(h, "ui_box:shape.action");
+    const [request] = styleBendRequests(h.messages);
+    expect(request.params.choices.map((choice: any) => choice.element)).toEqual([boxId(h)]);
+    const [bend] = page.bent;
+    expect(bend?.picture).toBe("ui_box:shape.action");
+    expect(bend?.write.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    expect(writes(h)).toEqual([]);
   });
 
   test("a beat's bend is sent under the beat's own number, so the beat keeps what the player holds for it (#3546)", async () => {
@@ -222,7 +211,7 @@ describe("a style's `image` (#3062)", () => {
     h.reset();
     await displayLive(h, "ui_box:shape.action");
     const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
-    const bent = batches.find((batch: any) => wire([batch]).some((m: any) => m?.method === "ui/write-image" && m.params?.bends));
+    const bent = batches.find((batch: any) => wire([batch]).some((m: any) => m?.method === "ui/style-bends"));
     expect(bent).toBeDefined();
     expect(typeof batches[0]?.params.beat).toBe("number");
     expect(bent.params.beat).toBe(batches[0].params.beat);
@@ -235,7 +224,7 @@ describe("a style's `image` (#3062)", () => {
     ui.setMotion(true);
     const beat = ui.startBeat();
     void ui.beginBeat(0, beat);
-    expect(ui._beat?.number).toBe(beat);
+    expect(ui.motions._beat?.number).toBe(beat);
     h.reset();
     await report(h, "ui_box:shape.action");
     const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
@@ -314,9 +303,8 @@ describe("a style's `image` (#3062)", () => {
     await displayLive(h);
     await displayLive(h);
     h.reset();
-    await displayLive(h, "ui_box:shape.action");
-    const bends = writes(h).filter((m: any) => m.params.bends);
-    expect(bends.map((m: any) => [m.params.elements, shown(m)])).toEqual(boxes.map((id) => [[id], "ui_box:shape.action"]));
+    const { page } = await displayLive(h, "ui_box:shape.action");
+    expect(page.bent.map(({ element, picture }) => [element, picture])).toEqual(boxes.map((id) => [id, "ui_box:shape.action"]));
   });
 
   test("hovering back and forth after a condition change rewrites each element without growing the saved state", async () => {
@@ -324,8 +312,8 @@ describe("a style's `image` (#3062)", () => {
     await report(h, "ui_box");
     await displayLive(h);
     await displayLive(h);
-    await displayLive(h, "ui_box:shape.action");
-    expect(writes(h).filter((m: any) => m.params.bends)).toHaveLength(1);
+    const { page } = await displayLive(h, "ui_box:shape.action");
+    expect(page.bent).toHaveLength(1);
     h.reset();
     await report(h, "ui_box:shape.action");
     expect(writes(h)).toEqual([]);
@@ -344,8 +332,8 @@ describe("a style's `image` (#3062)", () => {
     await report(h, "ui_box");
     await displayLive(h);
     await displayLive(h);
-    const coordinator = await displayLive(h, "ui_box:shape.action");
-    expect(writes(h).filter((m: any) => m.params.bends).map(shown)).toEqual(["ui_box:shape.action"]);
+    const { coordinator, page } = await displayLive(h, "ui_box:shape.action", false);
+    expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:shape.action"]);
     h.reset();
     (coordinator as any).showWhole();
     await flushMicrotasks(40);
@@ -357,8 +345,8 @@ describe("a style's `image` (#3062)", () => {
     await report(h, "ui_box");
     await displayLive(h);
     await displayLive(h);
-    const coordinator = await displayLive(h, "ui_box:shape.action");
-    expect(writes(h).filter((m: any) => m.params.bends).map(shown)).toEqual(["ui_box:shape.action"]);
+    const { coordinator, page } = await displayLive(h, "ui_box:shape.action", false);
+    expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:shape.action"]);
     await report(h, "ui_box:header.on");
     h.reset();
     (coordinator as any).showWhole();
@@ -376,12 +364,12 @@ describe("a style's `image` (#3062)", () => {
     await displayLive(h);
     await report(h, "ui_box");
     h.reset();
-    await displayLive(h, "ui_box:shape.action");
-    expect(syncs(h)).toHaveLength(1);
-    expect(writes(h).map(shown)).toEqual(["ui_box:shape.action"]);
+    const { page } = await displayLive(h, "ui_box:shape.action");
+    expect(styleBendRequests(h.messages)).toHaveLength(1);
+    expect(page.bent.map(({ picture }) => picture)).toEqual(["ui_box:shape.action"]);
     h.reset();
     await displayLive(h, "ui_box");
-    expect(syncs(h)).toHaveLength(1);
+    expect(styleBendRequests(h.messages)).toHaveLength(1);
   });
 });
 
@@ -401,7 +389,7 @@ describe("a style's `image` through a save, a load and a preview (#3062)", () =>
     );
 
   test("two elements of one name keep their own pictures through a save and a load", async () => {
-    const source = `view main {
+    const source = `layout main {
   box #image=first { image }
   box #image=second { image }
 }
@@ -435,7 +423,7 @@ end
   });
 
   test("two elements of one name that first report the same picture both draw it", async () => {
-    const source = `view main {
+    const source = `layout main {
   box { image }
   box { image }
 }
@@ -461,7 +449,7 @@ end
   });
 
   test("two elements of one name showing different pictures are each cleared", async () => {
-    const source = `view main {
+    const source = `layout main {
   box { image }
   box { image }
 }
@@ -489,14 +477,14 @@ end
   });
 
   test("a condition a sibling's picture tests leaves a script picture held", async () => {
-    const source = `view main {
+    const source = `layout main {
   frame {
     box { image }
     tray { image }
   }
 }
 
-view hud {
+layout hud {
   badge { text "HUD" }
 }
 
@@ -529,7 +517,7 @@ end
   });
 
   test("an empty first report after a load clears a picture its style no longer sets", async () => {
-    const source = `view main {
+    const source = `layout main {
   box { image }
 }
 
@@ -556,11 +544,11 @@ end
   });
 
   test("a preview replays a showing condition that turns on and back off", async () => {
-    const source = `view main {
+    const source = `layout main {
   box { image }
 }
 
-view hud {
+layout hud {
   badge { text "HUD" }
 }
 
@@ -611,7 +599,7 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
   };
 
   test("a reconnect clears a marked element's picture and redraws its unmarked sibling's", async () => {
-    const source = `view main {\n  box #clear #image=first { image }\n  box #image=second { image }\n}\n\n${scene()}`;
+    const source = `layout main {\n  box #clear #image=first { image }\n  box #image=second { image }\n}\n\n${scene()}`;
     const h = createHarness(source, 0, options);
     await h.ready;
     const [first, second] = idsOf(h, "box");
@@ -625,7 +613,7 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
   });
 
   test("a script line that only moves the pictures keeps each element's own picture and place through a load", async () => {
-    const source = `view main {\n  box #image=first { image }\n  box #image=second { image }\n}\n\n${scene("[[animate box to left over 1s]] Move.")}`;
+    const source = `layout main {\n  box #image=first { image }\n  box #image=second { image }\n}\n\n${scene("[[animate box to left over 1s]] Move.")}`;
     const h = createHarness(source, 0, options);
     await h.ready;
     const [first, second] = idsOf(h, "box");
@@ -649,7 +637,7 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
   });
 
   test("a load waits for each element's own picture, not only the name's last one", async () => {
-    const source = `view main {\n  box #image=first { image }\n  box #image=second { image }\n}\n\n${scene()}`;
+    const source = `layout main {\n  box #image=first { image }\n  box #image=second { image }\n}\n\n${scene()}`;
     const h = createHarness(source, 0, options);
     await h.ready;
     const [first, second] = idsOf(h, "box");
@@ -662,7 +650,7 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
   });
 
   test("restoring a checkpoint on the same page clears an element that was empty and keeps its sibling", async () => {
-    const source = `view main {\n  box { image }\n  box { image }\n}\n\ndefine style.box {\n  image = "first"\n  (@hovered) { image = "none" }\n}\n\n${scene()}`;
+    const source = `layout main {\n  box { image }\n  box { image }\n}\n\ndefine style.box {\n  image = "first"\n  (@hovered) { image = "none" }\n}\n\n${scene()}`;
     const h = createHarness(source, 0, options);
     await h.ready;
     const [left, right] = idsOf(h, "box");
@@ -684,15 +672,15 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
   });
 
   test("each arm of a grouped selector tests only its own conditions", async () => {
-    const source = `view main {
+    const source = `layout main {
   frame {
     box { image }
     tray { image }
   }
 }
 
-view hud { side { text "HUD" } }
-view menu { side { text "Menu" } }
+layout hud { side { text "HUD" } }
+layout menu { side { text "Menu" } }
 
 define style.frame {
   (tray) { image = "first" }
@@ -723,7 +711,7 @@ end
   });
 
   test("an element inside a cast entry gets its style picture back after a load", async () => {
-    const source = `define character.mia {\n  name = "MIA"\n}\n\nview main {\n  stage {\n    cast {\n      template.actor {\n        portrait #image=second { image }\n      }\n    }\n  }\n}\n\n${scene()}`;
+    const source = `define character.mia {\n  name = "MIA"\n}\n\nlayout main {\n  stage {\n    cast {\n      template.actor {\n        portrait #image=second { image }\n      }\n    }\n  }\n}\n\n${scene()}`;
     const castOptions = { assets, reactive: true };
     const h = createHarness(source, 0, castOptions);
     await h.ready;
@@ -752,7 +740,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   const assets = ["resting", "raised", "scripted"].map((name) => ({ uri: `inmemory:///${name}.svg`, type: "image", name, ext: "svg", data: svg })) as any[];
   const options = { assets, reactive: true, autoOpenAll: false };
   const source = (first = "box { image }", cue = "Hello.") =>
-    `view main {\n  ${first}\n  box { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  ${cue}\nend\n`;
+    `layout main {\n  ${first}\n  box { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  ${cue}\nend\n`;
 
   const pictures = (h: UIHarness, initial: string[] = ["", ""]): string[] => {
     const ids = idsOf(h, "box");
@@ -851,7 +839,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("a newer script picture for the whole name replaces an older indexed one through a load", async () => {
-    const text = `view main {\n  box { image }\n  box { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  [[show box#0 scripted]] First.\n  [[show box raised]] Second.\nend\n`;
+    const text = `layout main {\n  box { image }\n  box { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  [[show box#0 scripted]] First.\n  [[show box raised]] Second.\nend\n`;
     const h = await open(text);
     const [left, right] = idsOf(h, "box");
     await report(h, "resting", left);
@@ -868,7 +856,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("a preview counts an indexed picture that shows and hides during the replay as a `@showing` change", async () => {
-    const text = `view main {\n  box { image }\n  badge { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@showing(badge)) { image = "raised" }\n}\n\nscene start\n  [[show box scripted]] First.\n  [[show badge#0 raised]] Showing.\n  [[hide badge#0]] Hidden.\n  Last cue.\nend\n`;
+    const text = `layout main {\n  box { image }\n  badge { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@showing(badge)) { image = "raised" }\n}\n\nscene start\n  [[show box scripted]] First.\n  [[show badge#0 raised]] Showing.\n  [[hide badge#0]] Hidden.\n  Last cue.\nend\n`;
     const line = text.split("\n").findIndex((row) => row.includes("Last cue."));
     const h = createHarness(text, line, { ...options, connect: false });
     h.game.setStartFrom({ file: MAIN_URI, line });
@@ -883,7 +871,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("an element a branch removes and builds again leaves no records behind", async () => {
-    const text = `store shown = true\n\nview main {\n  frame {\n    if shown then\n      box { image }\n    end\n  }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  Hello.\nend\n`;
+    const text = `store shown = true\n\nlayout main {\n  frame {\n    if shown then\n      box { image }\n    end\n  }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  Hello.\nend\n`;
     const h = await open(text);
     const ids = new Set<string>();
     for (let pass = 0; pass < 3; pass += 1) {
@@ -906,7 +894,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("two elements one loop builds keep their own pictures through a load", async () => {
-    const text = `view main {\n  for item in { 1, 2 } do\n    box { image }\n  end\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  Hello.\nend\n`;
+    const text = `layout main {\n  for item in { 1, 2 } do\n    box { image }\n  end\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  Hello.\nend\n`;
     const h = await open(text);
     const [left, right] = idsOf(h, "box");
     expect(idsOf(h, "box")).toHaveLength(2);
@@ -936,12 +924,12 @@ describe("a style's `image` kept per element (#3062)", () => {
   };
 
   test("a condition one class of a name tests releases only that class's script picture, through a reconnect", async () => {
-    const source = `view main {
+    const source = `layout main {
   box.left { image }
   box.right { image }
 }
 
-view hud { side { text "HUD" } }
+layout hud { side { text "HUD" } }
 
 define style.left {
   image = "resting"
@@ -984,11 +972,11 @@ end
   });
 
   test("a preview counts an element whose style always sets a picture as showing while its layout is open", async () => {
-    const source = `view main {
+    const source = `layout main {
   box { image }
 }
 
-view hud {
+layout hud {
   badge { image }
 }
 
@@ -1023,7 +1011,7 @@ end
   });
 
   test("an element a `> *` block reaches is watched and drawn, and its siblings elsewhere are not", async () => {
-    const source = `view main {
+    const source = `layout main {
   frame {
     box { image }
   }
@@ -1084,7 +1072,7 @@ describe("a style's `image` matched by its whole selector and kept with its elem
   };
 
   test("a load keeps an unstyled element blank when a same-name element a `> *` block reaches draws a picture", async () => {
-    const source = `view main {
+    const source = `layout main {
   frame { box { image } }
   box { image }
 }
@@ -1106,7 +1094,7 @@ end
   });
 
   test("a script line holds only the elements its picture reaches", async () => {
-    const source = `view main {
+    const source = `layout main {
   box { image }
   box.left { image }
 }
@@ -1136,7 +1124,7 @@ end
 
   test("a load restores each picture after a branch removes and builds its elements again", async () => {
     const source = `store shown = true
-view main {
+layout main {
   frame {
     if shown then
       box { image }
@@ -1172,8 +1160,8 @@ end
   });
 
   test("a closed element's picture leaves the pictures a load waits for", async () => {
-    const source = `view main { box { image } }
-view hud { badge { image } }
+    const source = `layout main { box { image } }
+layout hud { badge { image } }
 define style.badge { image = "raised" }
 scene start
   [[open hud]] Open it.
@@ -1195,11 +1183,11 @@ end
   });
 
   test("a condition a block tests inside one element leaves a same-name element outside it held", async () => {
-    const source = `view main {
+    const source = `layout main {
   frame { box { image } }
   box { image }
 }
-view hud { badge { text "HUD" } }
+layout hud { badge { text "HUD" } }
 define style.box { image = "resting" }
 define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
 scene start
@@ -1224,11 +1212,11 @@ end
   });
 
   test("a preview puts the style picture back only in the element whose own block tests the condition", async () => {
-    const source = `view main {
+    const source = `layout main {
   frame { box { image } }
   side { box { image } }
 }
-view hud { badge { text "HUD" } }
+layout hud { badge { text "HUD" } }
 define style.box { image = "resting" }
 define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
 scene start
@@ -1253,7 +1241,7 @@ end
   });
 
   test("a preview keeps a script picture held for a class-only style that tests nothing", async () => {
-    const source = `view main {
+    const source = `layout main {
   box.left { image }
 }
 define style.left { image = "resting" }
@@ -1283,8 +1271,8 @@ end
     { name: "a holder a branch never builds", layout: "if false then\n    badge { image }\n  end", style: "define style.badge { image = \"raised\" }", expires: false },
     { name: "a holder with an inline `#image=none`", layout: "badge #image=none { image }", style: "", expires: false },
   ])("a preview counts toward `@showing` only a holder that is built and always shows a picture: $name", async ({ layout, style, expires }) => {
-    const source = `view main { box { image } }
-view hud {
+    const source = `layout main { box { image } }
+layout hud {
   ${layout}
 }
 define style.box {
@@ -1374,10 +1362,10 @@ describe("a style's `image` beside cast cues, moves, sibling selectors and the p
     return named(h, "box");
   };
 
-  const showingStory = (hud: string, style: string, showing: string, extra = "") => `view main {
+  const showingStory = (hud: string, style: string, showing: string, extra = "") => `layout main {
   box { image }
 }
-view hud { ${hud} }
+layout hud { ${hud} }
 ${extra}
 define style.box {
   image = "resting"
@@ -1395,7 +1383,7 @@ end
   const castSource = `define character.mia {
   name = "MIA"
 }
-view main {
+layout main {
   stage {
     cast {
       template.actor { portrait { image } }
@@ -1437,7 +1425,7 @@ end
   });
 
   test("a line that only moves style pictures sends each element its own travel", async () => {
-    const source = `view main {
+    const source = `layout main {
   box #image=resting { image }
   box #image=raised { image }
 }
@@ -1489,13 +1477,13 @@ end
   });
 
   test("a preview reads each element's own inline picture, not another same-name element's", async () => {
-    const source = showingStory("badge #image=none { image }", "", "badge", "view never { badge #image=raised { image } }");
+    const source = showingStory("badge #image=none { image }", "", "badge", "layout never { badge #image=raised { image } }");
     expect(await previewLast(source)).toEqual([]);
   });
 
   test("a holder starts being watched when a sibling its selector needs is built before it", async () => {
     const source = `store occupied = false
-view main {
+layout main {
   frame {
     if occupied then
       lead { text "Lead" }
@@ -1532,7 +1520,7 @@ end
 
   test("a holder's style picture is cleared when a sibling its selector needs is removed", async () => {
     const source = `store occupied = true
-view main {
+layout main {
   frame {
     if occupied then
       lead { text "Lead" }
@@ -1565,7 +1553,7 @@ end
   });
 
   test("a descendant written between two names in one selector is watched", async () => {
-    const source = `view main {
+    const source = `layout main {
   frame { group { box { image } } }
 }
 define style.frame { (group >> box) { image = "raised" } }
@@ -1623,8 +1611,8 @@ describe("a style's `image` through reordered siblings, cast moves, component bo
   };
 
   test("a preview counts an always-shown picture a component mounts straight into the element that uses it", async () => {
-    const story = `view main { box { image } }
-view hud { frame { emblem } }
+    const story = `layout main { box { image } }
+layout hud { frame { emblem } }
 component emblem { badge { image } }
 define style.frame { (> badge) { image = "raised" } }
 define style.box {
@@ -1654,8 +1642,8 @@ end
   });
 
   test("a preview lets an inline `none` win over a style that always sets a picture", async () => {
-    const story = `view main { box { image } }
-view hud { badge #image=none { image } }
+    const story = `layout main { box { image } }
+layout hud { badge #image=none { image } }
 define style.badge { image = "raised" }
 define style.box {
   image = "resting"
@@ -1676,7 +1664,7 @@ end
 function reverse()
   items = { items[2], items[1] }
 end
-view main {
+layout main {
   frame {
     for it in items do
       if it.n == 1 then
@@ -1717,7 +1705,7 @@ end
     const story = `define character.mia {
   name = "MIA"
 }
-view main {
+layout main {
   stage {
     cast {
       template.actor { portrait { image } }

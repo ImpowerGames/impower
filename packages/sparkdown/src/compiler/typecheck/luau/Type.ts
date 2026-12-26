@@ -986,6 +986,7 @@ export class TypeFun {
     public typeParams: GenericTypeDefinition[] = [],
     public typePackParams: GenericTypePackDefinition[] = [],
     public definitionLocation?: Location,
+    public declaresTypeFunction = false,
   ) {}
 }
 

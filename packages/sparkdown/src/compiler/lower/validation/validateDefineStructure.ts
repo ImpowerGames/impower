@@ -1,21 +1,28 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
+import { amendKeywordNode, configKindOf } from "../../syntax/amendSyntax";
 import { blockIsClosed } from "../../syntax/braceBlocks";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
+import { isFunctionBody, nestedDeclarationPosition } from "../../syntax/declarationPlacement";
 import {
   OWN_KEYWORD_KINDS,
   configDefineKind,
   defineBody,
   defineHeader,
   defineKindNode,
+  defineOfMemberContent,
+  firstUnexpectedHeaderToken,
   isOwnKeywordDeclaration,
   ownKeywordNode,
+  unreadHeaderToken,
 } from "../../syntax/defineSyntax";
+import { missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
 import { isCommentNode, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { BUILTIN_TYPE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
 import { makeSource } from "../weave/debugMetadata";
+import { amendStructureProblems } from "./validateAmendStructure";
 
 const VOWELS: ReadonlySet<string> = new Set(["a", "e", "i", "o", "u"]);
 
@@ -30,17 +37,23 @@ const NAME_RULE =
 
 type DefineError = (message: string, from: number, to: number) => InkDiagnostic;
 
+const defineError =
+  (ctx: LowerContext): DefineError =>
+  (message, from, to) => ({
+    message,
+    severity: ErrorType.Error,
+    source: makeSource(from, to, ctx),
+  });
+
 export function validateDefineStructure(
   node: SyntaxNode,
   ctx: LowerContext,
 ): InkDiagnostic[] {
   const headerLine = lineTextSpan(node.from, node.to, ctx);
   if (!headerLine) return [];
-  const error: DefineError = (message, from, to) => ({
-    message,
-    severity: ErrorType.Error,
-    source: makeSource(from, to, ctx),
-  });
+  const amended = amendStructureProblems(node, ctx, headerLine);
+  if (amended) return amended;
+  const error = defineError(ctx);
   const onHeaderLine = (pos: number) =>
     ctx.lineNumber(pos) === ctx.lineNumber(headerLine.from);
 
@@ -91,12 +104,17 @@ function structKeywordKind(
   return null;
 }
 
-function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {
-  const begin = findChildByName(define, "LuauDefine_begin");
-  const unread = begin ? getDescendent("LuauDefineUnreadHeader", begin) : null;
-  if (!unread) return null;
-  const capture = unread.firstChild ?? unread;
-  return capture.firstChild ?? capture;
+export function validateWholeKindDefine(
+  define: SyntaxNode,
+  nameNode: SyntaxNode,
+  members: readonly { name: string }[],
+  ctx: LowerContext,
+): void {
+  if (!defineBody(define) || defineKindNode(define) || amendKeywordNode(define)) return;
+  // value-level: the name of a property or method, already read
+  if (members.length > 0 && members.every(({ name }) => name.startsWith("$"))) return;
+  const kindError = structKeywordKind(nameNode, ctx, defineError(ctx));
+  if (kindError) ctx.diagnostics?.push(kindError);
 }
 
 function firstCommentFrom(define: SyntaxNode, from: number, to: number): number | null {
@@ -108,17 +126,6 @@ function firstCommentFrom(define: SyntaxNode, from: number, to: number): number 
     }
   } while (cursor.next());
   return null;
-}
-
-function firstUnexpectedHeaderToken(node: SyntaxNode): SyntaxNode | null {
-  const unread = unreadHeaderToken(node);
-  if (unread) return unread;
-  const content = findChildByName(node, "LuauDefine_content");
-  let first = content?.firstChild ?? null;
-  while (first && first.name !== "LuauDefineBody" && isTrivia(first)) {
-    first = first.nextSibling;
-  }
-  return first;
 }
 
 function headerTrailingDiagnostic(
@@ -168,6 +175,10 @@ function validateBraceDefine(
   error: DefineError,
   onHeaderLine: (pos: number) => boolean,
 ): InkDiagnostic[] {
+  const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
+  if (unnamedParent) {
+    return [error(missingParentMessage(node, "define"), unnamedParent.from, unnamedParent.to)];
+  }
   const header = defineHeader(node);
   const body = defineBody(node);
   const first = firstUnexpectedHeaderToken(node);
@@ -222,9 +233,9 @@ export function validateDefineTypeShadow(
   if (!ctx.diagnostics) return;
   const trimmed = name.trim();
   const isInDocumentType = ctx.defineTypeNames?.has(trimmed) ?? false;
-  const isBuiltinType = !isInDocumentType && (ctx.builtinTypeNames?.has(trimmed) ?? false);
+  const isBuiltinType = ctx.builtinTypeNames?.has(trimmed) ?? false;
   if (!isInDocumentType && !isBuiltinType) return;
-  const message = isBuiltinType
+  const message = !isInDocumentType
     ? `'${trimmed}' is a reserved builtin type/namespace. The bare name now ` +
       `refers to this variable, which will break '${trimmed}.<member>' access — ` +
       `rename this variable.`
@@ -233,17 +244,18 @@ export function validateDefineTypeShadow(
       `or rename this variable.`;
   ctx.diagnostics.push({
     message,
+    ...(isBuiltinType ? { code: BUILTIN_TYPE_NAME_CODE } : {}),
     severity: ErrorType.Warning,
     source: makeSource(range.from, range.to, ctx),
   });
 }
 
-const FUNCTIONS = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);
-
 function misplacedDeclaration(
   node: SyntaxNode,
   ctx: LowerContext,
 ): { keyword: string; at: { from: number; to: number } } | undefined {
+  const amend = amendKeywordNode(node);
+  if (amend) return { keyword: ctx.read(amend.from, amend.to), at: amend };
   if (node.name === "LuauDefine") {
     const kind = configDefineKind(node, (from, to) => ctx.read(from, to));
     return kind ? { keyword: kind, at: defineKindNode(node) ?? node } : undefined;
@@ -259,19 +271,40 @@ export function validateTopLevelDeclaration(
   if (node.name !== "LuauDefine" && !isOwnKeywordDeclaration(node.name)) {
     return undefined;
   }
-  let inFunction = false;
-  for (let n = node.parent; n; n = n.parent) {
-    if (FUNCTIONS.has(n.name)) {
-      inFunction = true;
-      break;
-    }
-  }
-  if (!inFunction) return undefined;
   const declaration = misplacedDeclaration(node, ctx);
-  if (!declaration) return undefined;
+  if (!declaration || isTopLevelNode(node)) return undefined;
+  const position = nestedDeclarationPosition(node, (from, to) => ctx.read(from, to));
+  ctx.recordRead?.({
+    kind: "declarationPosition",
+    value: position ?? "",
+    node: node.name,
+    from: node.from,
+  });
+  if (!position) return undefined;
+  const article = capitalizedArticle(position).toLowerCase();
   return {
-    message: `'${declaration.keyword}' is a top-level declaration and cannot be written inside a function`,
+    message: `'${declaration.keyword}' is a top-level declaration and cannot be written inside ${article} ${position}`,
     severity: ErrorType.Error,
     source: makeSource(declaration.at.from, declaration.at.to, ctx),
   };
+}
+
+export function validateDefineBodyDeclarations(
+  define: SyntaxNode,
+  ctx: LowerContext,
+): InkDiagnostic[] {
+  const found: InkDiagnostic[] = [];
+  const reportsMembers = configKindOf(define, (from, to) => ctx.read(from, to)) !== null;
+  const visit = (parent: SyntaxNode) => {
+    const reported = reportsMembers
+      && (parent.name === "LuauDefineBlock_content" || defineOfMemberContent(parent)?.from === define.from);
+    for (let child = parent.firstChild; child; child = child.nextSibling) {
+      if (isFunctionBody(child.name)) continue;
+      const misplaced = validateTopLevelDeclaration(child, ctx);
+      if (!misplaced) visit(child);
+      else if (!reported) found.push(misplaced);
+    }
+  };
+  visit(define);
+  return found;
 }

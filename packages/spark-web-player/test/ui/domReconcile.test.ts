@@ -3,7 +3,7 @@ import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const V1 = `view main {
+const V1 = `layout main {
   stage {
     backdrop #clear {
       image
@@ -20,7 +20,9 @@ const V1 = `view main {
 }
 `;
 
-const V2 = `view main {
+const PLACED = V1.replace("stage {", 'stage #position="absolute" #display="flex" {');
+
+const V2 = `layout main {
   stage {
     backdrop #clear {
       image
@@ -38,7 +40,7 @@ const BTN = `store hp = 100
 function heal()
   hp = hp + 5
 end
-view main {
+layout main {
   button "Heal" @click=heal
 }
 `;
@@ -94,7 +96,7 @@ describe("UIManager reconcile (live-preview DOM patching)", () => {
 
   test("a resent create writes back the content a ui/update replaced on the reused node (#1223)", async () => {
     const SRC = `store mode = false
-view main {
+layout main {
   badge {
     text "{mode}"
   }
@@ -123,12 +125,12 @@ view main {
   });
 
   test("a resent create takes back the style a ui/update gave the reused node (I-3673)", async () => {
-    const h = createDOMHarness(V1, 0, { reactive: true });
+    const h = createDOMHarness(PLACED, 0, { reactive: true });
     await h.ready;
     await flushMicrotasks();
-    const main = h.overlay.querySelector(".main") as HTMLElement;
+    const stage = h.overlay.querySelector(".stage") as HTMLElement;
     const backdrop = h.overlay.querySelector(".main .backdrop") as HTMLElement;
-    const created = main.style.cssText;
+    const created = stage.style.cssText;
     expect(created).toContain("position: absolute");
     const update = (el: HTMLElement, style: Record<string, string | null>) =>
       h.ui.onReceiveRequest({
@@ -137,30 +139,30 @@ view main {
         method: "ui/update",
         params: { element: (el as any).__sdId, style },
       } as any);
-    await update(main, { position: "relative", display: null, opacity: "0.5" });
+    await update(stage, { position: "relative", display: null, opacity: "0.5" });
     await update(backdrop, { display: "none", background_color: "red" });
     backdrop.style.setProperty("z-index", "3");
-    expect(main.style.position).toBe("relative");
+    expect(stage.style.position).toBe("relative");
     expect(backdrop.style.display).toBe("none");
 
-    await h.rerender(V1);
+    await h.rerender(PLACED);
 
-    expect(h.overlay.querySelector(".main")).toBe(main);
+    expect(h.overlay.querySelector(".stage")).toBe(stage);
     expect(h.overlay.querySelector(".main .backdrop")).toBe(backdrop);
-    expect(main.style.position).toBe("absolute");
-    expect(main.style.display).toBe("flex");
-    expect(main.style.opacity).toBe("");
+    expect(stage.style.position).toBe("absolute");
+    expect(stage.style.display).toBe("flex");
+    expect(stage.style.opacity).toBe("");
     expect(backdrop.style.backgroundColor).toBe("");
     expect(backdrop.style.zIndex).toBe("3");
   });
 
   test("the page a batch is measured on takes back an updated style as the real page does (I-3673)", async () => {
-    const h = createDOMHarness(V1, 0, { reactive: true });
+    const h = createDOMHarness(PLACED, 0, { reactive: true });
     await h.ready;
     await flushMicrotasks();
-    const main = h.overlay.querySelector(".main") as HTMLElement;
-    const element = (main as any).__sdId as string;
-    const [, type, name, , style] = JSON.parse((main as any).__sdCreate);
+    const stage = h.overlay.querySelector(".stage") as HTMLElement;
+    const element = (stage as any).__sdId as string;
+    const [, type, name, , style] = JSON.parse((stage as any).__sdCreate);
     await h.ui.onReceiveRequest({
       jsonrpc: "2.0",
       id: "u1",
@@ -168,11 +170,11 @@ view main {
       params: { element, style: { display: "none", opacity: "0.5" } },
     } as any);
     const page = (h.ui as any).batchPage(true);
-    expect(page.cloneRoot().querySelector(".main").style.display).toBe("none");
+    expect(page.cloneRoot().querySelector(".stage").style.display).toBe("none");
 
     page.apply(
       CreateElementMessage.type.request({
-        parent: (main.parentElement as any).__sdId,
+        parent: (stage.parentElement as any).__sdId,
         element,
         type,
         name,
@@ -183,7 +185,7 @@ view main {
 
     expect(page.byId(element).style.display).toBe("flex");
     expect(page.byId(element).style.opacity).toBe("");
-    expect(main.style.display).toBe("none");
+    expect(stage.style.display).toBe("none");
   });
 
   test.each([

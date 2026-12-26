@@ -15,6 +15,9 @@ import { validationDiagnostic } from "./validationOutcome";
 const UNCLOSED_BLOCK_COMMENT_MESSAGE =
   "This comment is missing its closing `*/`. Without it, the rest of the script is read as part of this comment.";
 
+const UNCLOSED_FRONT_MATTER_MESSAGE =
+  "This front matter is missing its closing `---`. Without it, the rest of the script is read as part of this front matter.";
+
 const HEADER_CONTENT: ReadonlySet<string> = nodeNameSet(["Scene_content", "Branch_content"]);
 
 export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
@@ -60,6 +63,24 @@ export const UNCLOSED_BLOCK_COMMENT: LocalSyntaxRule = {
         UNCLOSED_BLOCK_COMMENT_MESSAGE,
         opener?.from ?? node.from,
         opener?.to ?? node.from + 2,
+        DiagnosticSeverity.Error,
+      ),
+    ];
+  },
+};
+
+export const UNCLOSED_FRONT_MATTER: LocalSyntaxRule = {
+  name: "unclosedFrontMatter",
+  nodes: ["FrontMatter"],
+  check(node) {
+    if (findExplicitChild(node, "FrontMatter_end")) return [];
+    const begin = findExplicitChild(node, "FrontMatter_begin");
+    const dashes = begin && findExplicitChild(begin, "FrontMatter_begin_c1");
+    return [
+      validationDiagnostic(
+        UNCLOSED_FRONT_MATTER_MESSAGE,
+        dashes?.from ?? node.from,
+        dashes?.to ?? node.from + 3,
         DiagnosticSeverity.Error,
       ),
     ];

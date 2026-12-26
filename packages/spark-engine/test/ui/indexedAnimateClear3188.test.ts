@@ -16,7 +16,7 @@ define image.a {
   src = "https://example.com/a.png"
 }
 
-view main {
+layout main {
   stage {
     portrait #clear {
       image

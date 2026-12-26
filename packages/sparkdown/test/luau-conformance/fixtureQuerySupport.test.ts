@@ -1484,14 +1484,39 @@ describe("faithful fixture and query execution", () => {
       },
     });
     expect(n.diagnostics[0]?.message).toContain("cannot be `~(false?)`");
-    expect(() =>
-      checkLuau("export const x=1", { flags: { LuauExportValueSyntax: true } }),
-    ).toThrow(/not implemented.*LuauExportValueSyntax/);
+    for (const source of [
+      "export const x=1",
+      "const x=1\nexport local y=x",
+      "const x=1\nexport function f() end",
+      "const x=1\n@native export function f() end",
+    ])
+      expect(
+        () => checkLuau(source, { flags: { LuauExportValueSyntax: true } }),
+        source,
+      ).toThrow(/not implemented.*LuauExportValueSyntax/);
     expect(() =>
       checkLuau("local a=1", {
         flags: { LuauFixSuperNegationTypePaths: false },
       }),
     ).toThrow(/not implemented.*LuauFixSuperNegationTypePaths/);
+  });
+  test.each([
+    "export local y=x",
+    "export const y=x",
+    "export function f() end",
+    "@native export function f() end",
+  ])("a value export is refused where export is also a local's name: %s", (form) => {
+    expect(() =>
+      checkLuau(`local export=1\nconst x=1\n${form}`, {
+        flags: { LuauExportValueSyntax: true },
+      }),
+    ).toThrow(/not implemented.*LuauExportValueSyntax/);
+  });
+  test("a variable named export is not a value export", () => {
+    const r = checkLuau("local export=1\nconst x=1\nexport=x", {
+      flags: { LuauExportValueSyntax: true },
+    });
+    expect(r.diagnostics).toEqual([]);
   });
   test("discarded nonpersistent diagnostic graphs are owned by the public arena", () => {
     const source = "local x:{a:number}={a=1}\nlocal y:number=x";

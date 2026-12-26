@@ -10,7 +10,7 @@ scene start
   Hi.
 end
 
-view list {
+layout list {
   row {
     text "a"
 }

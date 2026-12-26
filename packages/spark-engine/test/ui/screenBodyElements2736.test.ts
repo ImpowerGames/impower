@@ -3,7 +3,7 @@ import { holdsPresentedText } from "../../src/game/core/classes/presenters/textL
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   textbox {
     dialogue #clear {
       text
@@ -23,21 +23,21 @@ screen bare {
   banner { text "Banner" }
 }
 
-view title in menu {
+layout title in menu {
   title_page { text "Title" }
 }
 
-view settings in menu {
+layout settings in menu {
   settings_page { text "Settings" }
 }
 
-view alone in bare {
+layout alone in bare {
   alone_page { text "Alone" }
 }
 
 scene start
-  [[navigate menu to title]] One.
-  [[navigate menu to settings]] Two.
+  [[open menu to title]] One.
+  [[open menu to settings]] Two.
   [[close settings]] Three.
   [[open alone]] Four.
 end
@@ -111,7 +111,7 @@ async function started() {
 
 describe("a screen's own elements stay while any of its layouts is open", () => {
   for (const instant of [true, false]) {
-    test(`they mount once, keep their ids across navigate and leave with the last layout (instant: ${instant})`, async () => {
+    test(`they mount once, keep their ids across an open inside the screen and leave with the last layout (instant: ${instant})`, async () => {
       const h = await started();
       expect(findAll(h, "panel")).toEqual([]);
 
@@ -138,7 +138,7 @@ describe("a screen's own elements stay while any of its layouts is open", () => 
       expect(findAll(h, "panel")).toEqual([]);
       expect(findAll(h, "header")).toEqual([]);
       expect(findAll(h, "settings")).toEqual([]);
-      expect((h.game.module.ui as any)._mountedLayouts.has("settings")).toBe(
+      expect((h.game.module.ui as any)._mountedLayouts.has("menu/settings")).toBe(
         false,
       );
     });
@@ -199,11 +199,11 @@ screen menu {
   end
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Home" }
 }
 
-view options in menu {
+layout options in menu {
   options_page { text "Options" }
 }
 `);
@@ -216,7 +216,7 @@ view options in menu {
     expect(only(h, "home").parent?.name).toBe("right_panel");
     expect(only(h, "home_page").parent?.name).toBe("home");
 
-    await ui(h).navigateScreen("options", "menu", undefined, true);
+    await ui(h).applyLayoutInstructions([{ control: "open", name: "menu", to: ["options"] }], true);
     expect(findAll(h, "home")).toEqual([]);
     expect(only(h, "options").parent?.name).toBe("right_panel");
   });
@@ -230,7 +230,7 @@ screen menu {
   end
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Home" }
 }
 `);
@@ -253,7 +253,7 @@ screen menu {
   end
 }
 
-view home in menu { home_page }
+layout home in menu { home_page }
 `);
     await ui(h).openLayout("home", undefined, true);
     expect(childNames(only(h, "menu"))).toEqual(["shared_heading", "home"]);
@@ -273,18 +273,19 @@ view home in menu { home_page }
   slot
 }
 
-view home in menu { home_page }
-view options in menu { options_page }
-view elsewhere { other_page }
+layout home in menu { home_page }
+layout options in menu { options_page }
+layout elsewhere { other_page }
 `);
     await ui(h).openLayout("home", undefined, true);
     await ui(h).openLayout("options", undefined, true);
     only(h, "shared_heading");
 
-    await ui(h).navigateScreen(
-      "elsewhere",
-      undefined,
-      [{ using: "fade", over: 0.1 }],
+    await ui(h).applyLayoutInstructions(
+      [
+        { control: "close", name: "menu", using: "fade", over: 0.1 },
+        { control: "open", name: "elsewhere", using: "fade", over: 0.1 },
+      ],
       false,
     );
     await flushMicrotasks();
@@ -292,7 +293,7 @@ view elsewhere { other_page }
     expect(findAll(h, "options")).toEqual([]);
     only(h, "other_page");
     expect(findAll(h, "shared_heading")).toEqual([]);
-    expect(ui(h)._mountedScreens.size).toBe(0);
+    expect(ui(h)._mountedLayouts.frames().length).toBe(0);
   });
 
   test("opening a screen's layout loads a font only the screen's elements use", async () => {
@@ -302,7 +303,7 @@ view elsewhere { other_page }
   slot
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Home" }
 }
 `,
@@ -334,9 +335,9 @@ describe("a screen's elements count as its layouts' own", () => {
   slot
 }
 
-view page in conversation { marker }
+layout page in conversation { marker }
 
-view loose { marker }
+layout loose { marker }
 `);
     expect(holdsPresentedText(h.game, "page")).toBe(true);
     expect(holdsPresentedText(h.game, "loose")).toBe(false);
@@ -348,9 +349,9 @@ view loose { marker }
   slot
 }
 
-view home in menu { home_page }
+layout home in menu { home_page }
 
-view notes { note #clear { text } }
+layout notes { note #clear { text } }
 `);
     const transient = ui(h).getTransientTargets();
     expect(transient).toContain("caption");
@@ -371,15 +372,15 @@ screen menu {
   wrapper { slot }
 }
 
-view home in menu { home_page }
+layout home in menu { home_page }
 `);
     await ui(h).openLayout("home", undefined, true);
-    expect(only(h, "home").parent?.name).toBe("frame");
+    expect(only(h, "home").parent?.name).toBe("frame wrapper");
 
     setGlobal(h.game.vm, "framed", false);
     ui(h).refreshLayouts();
-    expect(findAll(h, "frame")).toEqual([]);
-    only(h, "banner");
+    expect(findAll(h, "frame wrapper")).toEqual([]);
+    only(h, "banner wrapper");
     expect(only(h, "home").parent?.name).toBe("menu");
     only(h, "home_page");
   });

@@ -1,6 +1,7 @@
 .agents/test/claude/hooks/doubled-backslash-hook.test.mjs
 .agents/test/claude/hooks/grammar-edit-hook.test.sh
 .agents/test/claude/hooks/local-test-hook.test.mjs
+.agents/test/claude/hooks/no-fable-launch-hook.test.mjs
 .agents/test/claude/hooks/shared-stash-hook.test.mjs
 .agents/test/claude/hooks/typed-issue-hook.test.mjs
 .agents/test/github-app.test.mjs
@@ -20,6 +21,7 @@
 .agents/test/hooks/maintainer-request-hook.test.mjs
 .agents/test/hooks/policy.test.mjs
 .agents/test/hooks/session-title.test.mjs
+.agents/test/hooks/worktree-cleanup-timeout.test.mjs
 .agents/test/scripts/agent-handoff-blocked-report.test.mjs
 .agents/test/scripts/agent-handoff-drain.test.mjs
 .agents/test/scripts/agent-handoff-lock.test.mjs
@@ -51,6 +53,7 @@
 .agents/test/scripts/test-suite-child.test.mjs
 .agents/test/scripts/test-suite-contention.test.mjs
 .agents/test/scripts/test-suite-flakes.test.mjs
+.agents/test/scripts/test-suite-waiting.test.mjs
 .agents/test/scripts/test-suite.test.mjs
 .agents/test/scripts/typecheck-compiler.test.mjs
 .agents/test/scripts/windows-hide.test.mjs
@@ -93,6 +96,7 @@
 .agents/test/skills/orchestrate-issues/coordinator-address.test.mjs
 .agents/test/skills/orchestrate-issues/cross-repo-push-state.test.mjs
 .agents/test/skills/orchestrate-issues/flake-lane.test.mjs
+.agents/test/skills/orchestrate-issues/handoff-snapshot.test.mjs
 .agents/test/skills/orchestrate-issues/integration.test.mjs
 .agents/test/skills/orchestrate-issues/issue-run.test.mjs
 .agents/test/skills/orchestrate-issues/recorded-delivery.test.mjs

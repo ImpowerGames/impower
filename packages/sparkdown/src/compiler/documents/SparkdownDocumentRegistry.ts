@@ -14,7 +14,8 @@ import { collectDefineTypeNames } from "../syntax/defineSyntax";
 import { sharedSparkdownParser } from "../syntax";
 import { documentString, documentText, editedDocumentText } from "./documentString";
 import { profile } from "../diagnostics/profile";
-import { carryRootLocals } from "../syntax/rootLocals";
+import { bodyDeclarationsOf, carryBodyLocals } from "../typecheck/bridge/bodyLocals";
+import type { BodyDeclarations } from "../syntax/localBinding";
 import { noteTreeEdit } from "../syntax/treeEdits";
 import { type SparkdownAnnotatorConfigs, type SparkdownAnnotators, SparkdownCombinedAnnotator, type SparkdownCombinedAnnotatorSnapshot } from "./SparkdownCombinedAnnotator";
 import { SparkdownDocument } from "./SparkdownDocument";
@@ -207,6 +208,13 @@ export class SparkdownDocumentRegistry {
     return this._documentStates.get(uri)?.luauCache;
   }
 
+  bodyDeclarations(uri: string): BodyDeclarations {
+    const { tree, text, luauCache } = this.getDocumentState(uri);
+    return tree && text
+      ? bodyDeclarationsOf(tree, () => documentString(text), luauCache)
+      : { declarationOf: () => null };
+  }
+
   protected getDocumentState(uri: string): TextDocumentState {
     const state = this._documentStates.get(uri);
     if (state) {
@@ -269,8 +277,8 @@ export class SparkdownDocumentRegistry {
       state.text = text;
       const treeBeforeChange = state.tree;
       state.tree = this.parserFor(afterDocument.uri).parse(changeDocument, state.treeFragments);
-      carryRootLocals(treeBeforeChange, state.tree, treeChange, (from, to) => text.sliceString(from, to));
       noteTreeEdit(treeBeforeChange, state.tree, treeChange);
+      carryBodyLocals(treeBeforeChange, state.tree, treeChange, () => documentString(text), state.luauCache);
       state.treeFragments = TreeFragment.addTree(state.tree, state.treeFragments);
       const warming = state.warming;
       const restartsWarming =

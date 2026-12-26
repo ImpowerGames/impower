@@ -1,0 +1,2 @@
+{"case":"one","text":"define config.ui {\n}\nlayout hud {\n}\n"}
+{"case":"two","text":"replace layout main {\n}\n"}

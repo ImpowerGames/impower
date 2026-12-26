@@ -59,7 +59,7 @@ async function play(source: string): Promise<{ h: DOMHarness; css: string }> {
 
 describe("a builtin target's style", () => {
   test("reaches the builtin target and not an author's element with its class", async () => {
-    const { h, css } = await play(`view inventory {
+    const { h, css } = await play(`layout inventory {
   column.panel #child_gap=8 {
 ${TARGETS.map((t) => `    text.${t} "Inventory ${t}"`).join("\n")}
     row.title { text "Row" }
@@ -93,7 +93,7 @@ end
   });
 
   test("reaches a container that is the target's slot in a layout that replaces `main`", async () => {
-    const { h, css } = await play(`view main {
+    const { h, css } = await play(`layout main {
   column.panel {
     row.title { text "Inventory" }
     text.heading "Rope"
@@ -122,7 +122,7 @@ end
 
   test("reaches the story's choices and not an author's element with the choice class", async () => {
     const h = createDOMHarness(
-      `view inventory {
+      `layout inventory {
   column.panel {
     button.choice "Use"
     text "Rope"
@@ -170,7 +170,7 @@ end
   name = "HERO"
 }
 
-view main {
+layout main {
   column.panel {
     title #clear { text }
     row.dialogue.title #clear { text }
@@ -210,7 +210,7 @@ end
     const h = createDOMHarness(
       `store named = false
 
-view main {
+layout main {
   column.panel {
     row.title { text "Inventory" }
     if named then

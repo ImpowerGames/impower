@@ -35,7 +35,7 @@ function listed()
   end
   return out
 end
-view hud {
+layout hud {
   text "count {#items}"
   text "all {table.concat(items, \",\")}"
   text "listed {listed()}"

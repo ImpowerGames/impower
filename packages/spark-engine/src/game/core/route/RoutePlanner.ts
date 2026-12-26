@@ -3,6 +3,7 @@ import {
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
+import { optionGatesOf } from "@impower/sparkdown/src/program/optionGatesOf";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import type { StartSetting } from "@impower/sparkdown/src/program/startingValueLiterals";
 import {
@@ -134,6 +135,8 @@ export class RoutePlanner {
   set startAddress(address) {
     this._startAddress = address;
   }
+
+  consoleOpen?: boolean;
 
   protected _simulateFlow?: string | null;
   get simulateFlow() {
@@ -287,6 +290,7 @@ export class RoutePlanner {
     this._simulation = undefined;
     this._simulationFailure = undefined;
     this.simulateFlow = undefined;
+    this.consoleOpen = undefined;
     this._previewRoute = undefined;
   }
 
@@ -319,8 +323,10 @@ export class RoutePlanner {
     if (held && held.root === root && held.pins === this._routePins) {
       return held.value;
     }
-    const value = pinnedOptionsOf(this._routePins, (uri, line) =>
-      root.optionAt(uri, line),
+    const value = pinnedOptionsOf(
+      this._routePins,
+      (uri, line) => root.optionAt(uri, line),
+      (option) => optionGatesOf(root, option),
     );
     this._pinnedOptions = { root, pins: this._routePins, value };
     return value;
@@ -581,6 +587,7 @@ export class RoutePlanner {
     }
     if (!resumed) {
       this._host.resetModules();
+      this.consoleOpen = undefined;
       this._runner.runtimeState = new RuntimeState();
       this._runner.jumpToFlow(route.from);
     }

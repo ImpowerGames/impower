@@ -34,10 +34,10 @@ sparkdown [0..48]
      │       │   │   ├─ LuauPropertyDefinition_begin [29..37]
      │       │   │   │   ├─ LuauPropertyDefinition_begin_c1 [29..31]
      │       │   │   │   │   └─ OptionalWhitespace [29..31]: "  "
-     │       │   │   │   ├─ LuauPropertyDefinition_begin_c3 [31..36]
+     │       │   │   │   ├─ LuauPropertyDefinition_begin_c5 [31..36]
      │       │   │   │   │   └─ LuauScopeModifier [31..36]: "store"
-     │       │   │   │   └─ LuauPropertyDefinition_begin_c4 [36..37]
-     │       │   │   │       └─ LuauPropertyDefinition_begin_c4 [36..37]
+     │       │   │   │   └─ LuauPropertyDefinition_begin_c6 [36..37]
+     │       │   │   │       └─ LuauPropertyDefinition_begin_c6 [36..37]
      │       │   │   │           └─ OptionalWhitespace [36..37]: " "
      │       │   │   ├─ LuauPropertyDefinition_content [37..46]
      │       │   │   │   └─ LuauVariableAssignment [37..46]

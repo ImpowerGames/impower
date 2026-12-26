@@ -2,7 +2,7 @@ import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/document
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower";
 import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph";
-import { ancestorMatching } from "@impower/sparkdown/src/compiler/syntax";
+import { ancestorMatching, innermostNodeAt } from "@impower/sparkdown/src/compiler/syntax";
 import { getLocalScope, insideConstScope } from "@impower/sparkdown/src/compiler/syntax";
 import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -35,7 +35,7 @@ const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<string, Def
       if (type === "const" || type === "var") {
         const name = read(cur.from, cur.to);
         if (!variables.has(name) && getLocalScope(tree, cur.from, read, false, "var") === undefined) {
-          const definition: SyntaxNode | null = ancestorMatching(tree.resolveInner(cur.from, 1), VARIABLE_DEFINITION_NAMES);
+          const definition: SyntaxNode | null = ancestorMatching(innermostNodeAt(tree, cur.from), VARIABLE_DEFINITION_NAMES);
           const modifier = definition ? getDescendent("LuauScopeModifier", definition) : null;
           if (definition && modifier && !insideConstScope(definition)) {
             variables.set(name, {

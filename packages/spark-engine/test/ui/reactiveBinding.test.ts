@@ -22,7 +22,7 @@ function findFirstBinding(sparkle: any): any {
     }
     return undefined;
   };
-  for (const screen of Object.values(sparkle?.views ?? {})) {
+  for (const screen of Object.values(sparkle?.layouts ?? {})) {
     const f = walk((screen as any).children);
     if (f) return f;
   }
@@ -32,19 +32,19 @@ function findFirstBinding(sparkle: any): any {
 describe("VmBindingRuntime.evaluate", () => {
   test("evaluates a hoisted {expr} binding to its live value", async () => {
     const h = createHarness(`store hp = 100
-view hud {
+layout hud {
   text "HP: {hp}"
 }
 `);
     await h.ready;
     const binding = findFirstBinding((h.game.program as any).sparkle);
-    expect(binding?.exprId).toMatch(/^__binding\$\w+__view_hud_\d+$/);
+    expect(binding?.exprId).toMatch(/^__binding\$\w+__layout_hud_\d+$/);
     const value = (h.game.module.ui as any).bindings.evaluate(binding);
     expect(value).toBe(100);
   });
 
   test("returns undefined for a binding the story never hoisted (HasFunction guard)", () => {
-    const h = createHarness(`view hud {
+    const h = createHarness(`layout hud {
   text "static"
 }
 `);

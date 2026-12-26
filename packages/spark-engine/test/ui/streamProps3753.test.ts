@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { SPEAKER_TARGETS } from "../../src/game/core/classes/presenters/InteractiveFictionPresenter";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
@@ -13,13 +14,13 @@ const ACTOR = `define character.RAFFLES {
 }
 `;
 
-const phone = (...streams: string[]) => `view phone {
+const phone = (...streams: string[]) => `layout phone {
   thread {
 ${streams.map((props) => `    stream ${props} {\n      template.dialogue.bubble { text }\n      template.phone { text }\n    }\n`).join("")}  }
 }
 `;
 
-const NOTE = `view note {
+const NOTE = `layout note {
   note { text }
 }
 `;
@@ -56,7 +57,7 @@ const pacing = (h: Harness): { auto: boolean; pause?: number } => {
 };
 
 const settingsOf = (h: Harness, layout = "phone") =>
-  viewStreams(h.game.program?.sparkle, layout).map(streamSettings);
+  layoutStreams(h.game.program?.sparkle, layout).map(streamSettings);
 
 async function load(source: string) {
   const h = createHarness(source, 0, { autoOpenAll: false });
@@ -109,8 +110,8 @@ describe("a stream takes its settings from its own props (I-3753)", () => {
       ),
     );
     expect(settingsOf(h)).toEqual([
-      { advance: "auto", pause: 0.6, replace: "run", carry: 2, stack: "bottom", clear: false },
-      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top", clear: false },
+      { advance: "auto", pause: 0.6, replace: "run", carry: 2, stack: "bottom" },
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top" },
     ]);
   });
 
@@ -137,8 +138,8 @@ ${story(phone(""), "RAFFLES: one\nRAFFLES: two")}`,
     const layouts = phone("#advance=fast #pause=soon #carry=1.5 #replace=never", "#advance={mode} #pause={gap}");
     const h = await load(`store mode = "click"\nstore gap = "1s"\n\n${story(layouts, "RAFFLES: one")}`);
     expect(settingsOf(h)).toEqual([
-      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top", clear: false },
-      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top", clear: false },
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top" },
+      { advance: "click", pause: 0.4, replace: undefined, carry: 0, stack: "top" },
     ]);
   });
 
@@ -203,7 +204,7 @@ ${story(phone(""), "RAFFLES: one\nRAFFLES: two")}`,
       return {
         stack: attribute(mount.element.id, "data-stream-stack"),
         above: mount.entries.map((view: any) =>
-          ui.collectNodes(view.group).some((root: any) => attribute(root.id, "data-stream-reserved") != null),
+          collectNodes(view.group).some((root: any) => attribute(root.id, "data-stream-reserved") != null),
         ),
       };
     };
@@ -268,7 +269,7 @@ describe("two streams in one layout that differ (I-3753)", () => {
     expect(shown(h)).toBe("two");
   });
 
-  const alternating = (dialogue: string, action: string) => `view phone {
+  const alternating = (dialogue: string, action: string) => `layout phone {
   stream ${dialogue} {
     template.dialogue { text }
   }
@@ -314,7 +315,7 @@ describe("two streams in one layout that differ (I-3753)", () => {
   test("an element beside them holds room for the lines the furthest-gathered one read", async () => {
     const h = await play(
       selfOpened(
-        `view phone {
+        `layout phone {
   handset {
     stream #advance=auto #replace=run {
       template.phone { text }
@@ -334,7 +335,7 @@ describe("two streams in one layout that differ (I-3753)", () => {
       ),
     );
     expect(shown(h)).toBe("one");
-    const held = [...(h.game.module.ui as any)._heldRoom.values()] as { signature: string }[];
+    const held = [...(h.game.module.ui as any).heldRooms._rooms.values()] as { signature: string }[];
     expect(held.map(({ signature }) => JSON.parse(signature).events.map((event: any) => event.text).join(""))).toEqual([
       "three",
     ]);
@@ -428,7 +429,7 @@ describe("where a run ends (I-3753)", () => {
   const numbered = (from: number, to: number, mark = "") =>
     Array.from({ length: to - from + 1 }, (_, i) => `RAFFLES: <speed=0>l${from + i}${mark}`).join("\n");
 
-  const apart = `view phone {
+  const apart = `layout phone {
   stream #advance=auto #pause=0.6s #replace=run {
     template.phone { text }
     template.dialogue { text }
@@ -494,7 +495,7 @@ end
     expect(entries(h, 0)).toEqual(["l101"]);
   });
 
-  const clickBesideAuto = `view phone {
+  const clickBesideAuto = `layout phone {
   stream #advance=click #replace=run {
     template.phone { text }
     template.dialogue { text }
@@ -544,7 +545,7 @@ end
   test("the lines read ahead in a save from before streams kept their own runs hold no room in any layout", async () => {
     const source = story(
       `${phone("#advance=auto")}
-view phon {
+layout phon {
   compose {
     dialogue.draft #variant=send { text }
   }
@@ -560,7 +561,7 @@ view phon {
     const loaded = await load(source);
     expect(loaded.game.load(JSON.stringify(data))).toBe(true);
     await loaded.game.module.ui.onRestore();
-    expect([...(loaded.game.module.ui as any)._heldRoom.values()]).toEqual([]);
+    expect([...(loaded.game.module.ui as any).heldRooms._rooms.values()]).toEqual([]);
     expect(positions(loaded)[0]).toBe(0);
   });
 

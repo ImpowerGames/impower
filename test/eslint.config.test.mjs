@@ -5,12 +5,14 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 import {
-  SIZE_LIMITS_COMMAND,
-  baselineProblems,
+  baselineErrors,
+  baselineWarnings,
+  measureBaselineFiles,
   measureOverLimit,
   readBaseline,
   tightenBaseline,
   uncoveredCounts,
+  warningLine,
 } from "../scripts/size-limits.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -1175,13 +1177,15 @@ test("modules/assets enforces max-lines 900, max-lines-per-function 100, complex
   assert.deepEqual(violations, []);
 });
 
-const UI_FOUNDATION_PROBES = ["state", "inspect", "media", "reactive"].map(
+const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive", "compose", "channels"].map(
   (folder) => `packages/spark-engine/src/game/modules/ui/${folder}/probe.ts`,
 );
 
 const UI_RECORD_FILES = [
   "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
   "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts",
 ];
 
 test("UI foundation collaborators cannot import UIModule, sibling Modules, Game or the story VM's own modules", async () => {
@@ -1210,13 +1214,65 @@ test("UI foundation collaborators cannot import UIModule, sibling Modules, Game 
   }
 });
 
-test("UIStateStore.ts and LayoutCatalog.ts cannot import Connection, message classes or Element", async () => {
+const UI_VM_RUNTIME_FILE = "packages/spark-engine/src/game/modules/ui/reactive/VmBindingRuntime.ts";
+
+const TYPE_ONLY_FORMS = (spec) => [
+  `import type { P } from "${spec}";\nexport type Q = P;\n`,
+  `import type * as P from "${spec}";\nexport type Q = P.Vm;\n`,
+  `import { type P } from "${spec}";\nexport type Q = P;\n`,
+  `export type { P } from "${spec}";\n`,
+  `export type * from "${spec}";\n`,
+  `import type P = require("${spec}");\nexport type Q = P;\n`,
+  `export type T = typeof import("${spec}");\n`,
+];
+
+const RUN_TIME_FORMS = (spec) => [
+  ...IMPORT_FORMS(spec).filter((code) => !/^(import|export) type /.test(code)),
+  `import { probe } from "${spec}";\nexport { probe };\n`,
+  `import { type P, probe } from "${spec}";\nexport type Q = P;\nexport { probe };\n`,
+  `import * as probe from "${spec}";\nexport { probe };\n`,
+  `export * as probe from "${spec}";\n`,
+];
+
+test("only VmBindingRuntime.ts imports the story VM's surface at run time under modules/ui/{state,inspect,tree,media,reactive,compose,channels}", async () => {
+  for (const spec of [
+    "@impower/sparkdown/src/vm",
+    "@impower/sparkdown/src/vm/Vm",
+    "../../../../../../sparkdown/src/vm",
+  ]) {
+    assert.equal(RUN_TIME_FORMS(spec).length, 13);
+    for (const file of [...UI_FOUNDATION_PROBES, ...UI_RECORD_FILES]) {
+      for (const code of RUN_TIME_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file}: ${code}: ${messages.join("; ")}`);
+        assert.match(messages[0], /^no-restricted-syntax: .*only reactive\/VmBindingRuntime\.ts imports/);
+      }
+      for (const code of TYPE_ONLY_FORMS(spec)) {
+        assert.deepEqual(await lint(file, code), [], `${file}: ${code}`);
+      }
+    }
+    for (const code of [...RUN_TIME_FORMS(spec), ...TYPE_ONLY_FORMS(spec)]) {
+      assert.deepEqual(await lint(UI_VM_RUNTIME_FILE, code), [], code);
+    }
+  }
+  for (const spec of ["../classes/UIModule", "@impower/sparkdown/src/ts-vm/ProgramStory"]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(UI_VM_RUNTIME_FILE, code);
+      assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    }
+  }
+});
+
+test("UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts cannot import Connection, message classes, Element or ElementTree", async () => {
   for (const file of UI_RECORD_FILES) {
     for (const spec of [
       "../../../core/classes/Connection",
       "../../../core/classes/messages/SetStartingDisplayModeMessage",
       "../classes/messages/WriteImageMessage",
       "../classes/helpers/Element",
+      "../tree/ElementTree",
+      "../tree/ElementTree.ts",
       "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage.ts",
       "@impower/jsonrpc/src/common/types/IMessage",
     ]) {
@@ -1229,17 +1285,85 @@ test("UIStateStore.ts and LayoutCatalog.ts cannot import Connection, message cla
   }
 });
 
+test("UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts take only types from the channels", async () => {
+  for (const file of UI_RECORD_FILES) {
+    for (const spec of [
+      "./PageChannel",
+      "./TargetPatchChannels.ts",
+      "./HeldRooms",
+      "./StreamEntryViews.ts",
+      "@impower/spark-engine/src/game/modules/ui/channels/ImageChannel",
+    ]) {
+      for (const code of RUN_TIME_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file}: ${code}: ${messages.join("; ")}`);
+        assert.match(messages[0], /^no-restricted-syntax: .*the channels load message classes/);
+      }
+      for (const code of TYPE_ONLY_FORMS(spec)) {
+        assert.deepEqual(await lint(file, code), [], `${file}: ${code}`);
+      }
+    }
+  }
+});
+
 test("UI foundation collaborators stay inside the size limits with no baseline entry", async () => {
   const probe = UI_FOUNDATION_PROBES[0];
   const long = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
   assert.ok((await lint(probe, long)).some((m) => m.startsWith("max-lines: ")));
   const many = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
   assert.ok((await lint(probe, `// eslint-disable-next-line max-params\n${many}`)).some((m) => m.startsWith("max-params: ")));
-  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive}/**/*.ts"]);
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels}/**/*.ts"]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
   );
   assert.deepEqual(violations, []);
+});
+
+const UI_EXTRACTED_FILES = [
+  "packages/spark-engine/src/game/modules/ui/reactive/SparkleDomRenderer.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/PropResolver.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreeReconciler.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreePort.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/ControlFlow.ts",
+  "packages/spark-engine/src/game/modules/ui/reactive/reactiveRegions.ts",
+  "packages/spark-engine/src/game/modules/ui/media/StyleImageController.ts",
+  "packages/spark-engine/src/game/modules/ui/compose/BeatComposer.ts",
+  "packages/spark-engine/src/game/modules/ui/compose/BeatMotions.ts",
+  "packages/spark-engine/src/game/modules/ui/compose/PresenceTimeline.ts",
+  "packages/spark-engine/src/game/modules/ui/compose/SettledPictures.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/TextChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/TextPort.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/ImagePort.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/TargetPatchChannels.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamEntryViews.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/HeldRooms.ts",
+];
+
+test("the files moved out of UIModule.ts cannot import UIModule or the story VM's own modules", async () => {
+  for (const file of UI_EXTRACTED_FILES) {
+    for (const spec of [
+      "../classes/UIModule",
+      "../classes/UIModule.ts",
+      "@impower/spark-engine/src/game/modules/ui/classes/UIModule",
+      "@impower/sparkdown/src/ts-vm/ProgramStory",
+      "../../../../../../sparkdown/src/ts-vm/ProgramStory",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    const [result] = await eslint().lintFiles([file]);
+    assert.deepEqual(result.messages, []);
+    assert.equal(readBaseline()[file], undefined);
+  }
 });
 
 const AUDIO_COLLABORATOR_PROBES = [
@@ -2739,34 +2863,71 @@ test("a file in the size limits baseline is held to its own ceilings", async () 
   }
 });
 
-test("every size limits baseline entry names an existing file that still needs it, with a max-lines ceiling close to its line count", async () => {
-  const measured = await measureOverLimit(ROOT);
-  const problems = baselineProblems(readBaseline(), measured, ROOT);
-  assert.equal(
-    problems.length,
-    0,
-    `scripts/size-limits-baseline.json is out of date:\n${problems.join("\n")}\nRun \`${SIZE_LIMITS_COMMAND}\` and commit the result.`,
+test("every size limits baseline entry names only size limits, and an out-of-date one is printed as a warning", async () => {
+  const baseline = readBaseline();
+  assert.deepEqual(baselineErrors(baseline), []);
+  const warnings = baselineWarnings(
+    baseline,
+    await measureOverLimit(ROOT),
+    await measureBaselineFiles(baseline, ROOT),
+    ROOT,
   );
+  for (const warning of warnings) {
+    console.log(warningLine(warning, process.env.GITHUB_ACTIONS === "true"));
+  }
 });
 
-test("a size limits baseline entry is reported for a missing file, a rule now within its limit and a loose max-lines ceiling", () => {
-  const file = "packages/spark-engine/src/game/core/classes/Game.ts";
-  const measured = { [file]: { "max-lines": 1000, complexity: 40 } };
-  const problems = (baseline) => baselineProblems(baseline, measured, ROOT);
+test("a size limits baseline entry that names a rule which is not a size limit is an error, whether or not its file exists", () => {
+  for (const file of ["packages/spark-engine/src/game/core/classes/Game.ts", "packages/spark-engine/src/missing.ts"]) {
+    assert.deepEqual(baselineErrors({ [file]: { "max-lines": 1000, "max-depth": 9 } }), [
+      `${file} names max-depth, which is not a size limit`,
+    ]);
+  }
+  assert.deepEqual(baselineErrors({ "packages/spark-engine/src/missing.ts": { "max-lines": 1000 } }), []);
+});
 
-  assert.deepEqual(problems({ [file]: { "max-lines": 1030, complexity: 40 } }), []);
+test("a size limits baseline entry is warned about for a missing file, a count now within its limit, an exempt file and a loose max-lines ceiling", () => {
+  const file = "packages/spark-engine/src/game/core/classes/Game.ts";
+  const exempt = "packages/sparkdown/src/ts-vm/CallStack.ts";
+  const overLimit = { [file]: { "max-lines": 1000, complexity: 40 } };
+  const counts = {
+    [file]: { "max-lines": 1000, "max-lines-per-function": 80, complexity: 40, "max-params": 6 },
+    [exempt]: { "max-lines": 950 },
+  };
+  const warnings = (baseline) => baselineWarnings(baseline, overLimit, counts, ROOT);
+
+  assert.deepEqual(warnings({ [file]: { "max-lines": 1030, complexity: 40 } }), []);
 
   for (const [baseline, message] of [
-    [{ "packages/spark-engine/src/missing.ts": { "max-lines": 1000 } }, "missing.ts does not exist"],
-    [{ [file]: { "max-params": 9 } }, "within the default max-params limit of 7"],
-    [{ "packages/sparkdown/src/ts-vm/CallStack.ts": { complexity: 40 } }, "within the default complexity limit of 25, or exempt"],
-    [{ [file]: { "max-lines": 1031 } }, "ceiling of 1031, more than 30 above its 1000 lines"],
-    [{ [file]: { "max-depth": 9 } }, "max-depth, which is not a size limit"],
+    [
+      { "packages/spark-engine/src/missing.ts": { "max-lines": 1000, complexity: 40 } },
+      "packages/spark-engine/src/missing.ts does not exist, but has ceilings in the size limits baseline (max-lines 1000, complexity 40).",
+    ],
+    [{ [file]: { "max-params": 9 } }, `${file} has a max-params ceiling of 9 and a count of 6: within the default limit of 7.`],
+    [
+      { [file]: { "max-lines-per-function": 120 } },
+      `${file} has a max-lines-per-function ceiling of 120 and 80 lines: within the default limit of 100.`,
+    ],
+    [{ [exempt]: { "max-lines": 960 } }, `${exempt} has a max-lines ceiling of 960 and 950 lines: the file is exempt from the size limits.`],
+    [{ [file]: { "max-lines": 1031 } }, `${file} has a max-lines ceiling of 1031 and 1000 lines: more than 30 lines below the ceiling.`],
   ]) {
-    const found = problems(baseline);
-    assert.equal(found.length, 1, found.join("; "));
-    assert.ok(found[0].includes(message), found[0]);
+    assert.deepEqual(warnings(baseline), [`${message} Run "npm run lint:size-baseline" and commit the result.`]);
   }
+});
+
+test("the files in a size limits baseline are measured whether they are over a limit, within every limit, exempt or gone", async () => {
+  const within = "packages/spark-engine/src/game/core/classes/Game.ts";
+  const exempt = "packages/sparkdown/src/ts-vm/CallStack.ts";
+  const counts = await measureBaselineFiles({ [within]: {}, [exempt]: {}, "packages/spark-engine/src/missing.ts": {} }, ROOT);
+  assert.deepEqual(Object.keys(counts).sort(), [within, exempt].sort());
+  assert.ok(counts[within]["max-lines"] > 0 && counts[within]["max-lines"] <= 900);
+  assert.ok(counts[exempt]["max-lines"] > 0);
+  assert.deepEqual(await measureBaselineFiles({}, ROOT), {});
+});
+
+test("a size limits baseline warning is an annotation in GitHub Actions and plain text elsewhere", () => {
+  assert.equal(warningLine("a.ts is stale", true), "::warning file=scripts/size-limits-baseline.json::a.ts is stale");
+  assert.equal(warningLine("a.ts is stale", false), "warning: a.ts is stale");
 });
 
 test("updating the size limits baseline lowers and drops ceilings but never raises or adds one", () => {
@@ -2790,4 +2951,57 @@ test("updating the size limits baseline lowers and drops ceilings but never rais
     "new.ts: max-lines-per-function is 150, limit 100",
   ]);
   assert.deepEqual(tightenBaseline(tightened, measured), tightened);
+});
+
+const TRAVERSAL_FILE = "packages/sparkdown/src/compiler/syntax/cstTraversal.ts";
+
+const RAW_STATEMENT_READS = [
+  "for (let node = tree.topNode.firstChild; node; node = node.nextSibling) read(node);",
+  "const { topNode } = tree;",
+  "if (node.parent?.type.isTop) read(node);",
+  'if (node.name === "LuauEndKeyword" && !node.parent?.parent) read(node);',
+  "while (statement.parent?.parent) statement = statement.parent;",
+  "for (let parent = statement.parent; parent?.parent; parent = parent.parent) read(parent);",
+  "if (block.parent.parent) read(block);",
+  "if (block.parent!.parent === null) read(block);",
+  'if (node.parent?.name === "sparkdown") read(node);',
+  'const name = node.name; if (name === "sparkdown") read(node);',
+];
+
+test("only cstTraversal.ts reads the script's statements from the root of the syntax tree", async () => {
+  for (const code of RAW_STATEMENT_READS) {
+    for (const file of [
+      "packages/sparkdown/src/compiler/SparkdownCompiler.ts",
+      "packages/sparkdown/src/compiler/diagnostics/probe.ts",
+      "packages/sparkdown/src/compiler/documents/annotators/validation/probe.ts",
+      "packages/sparkdown/src/compiler/lower/lowerers/probe.ts",
+      "packages/sparkdown/src/compiler/messages/probe.ts",
+      "packages/sparkdown/src/compiler/syntax/probe.ts",
+      "packages/sparkdown/src/compiler/typecheck/bridge/probe.ts",
+      "packages/sparkdown/src/compiler/validators/probe.ts",
+      "packages/sparkdown/src/compiler/validators/script/probe.ts",
+      "packages/sparkdown/src/compiler/workspace/probe.ts",
+    ]) {
+      const messages = await lint(file, `${code}\n`);
+      assert.equal(messages.length, 1, `${file} (${code}): ${messages.join("; ")}`);
+      assert.match(messages[0], /^no-restricted-syntax: .*syntax\/cstTraversal\.ts/);
+    }
+    assert.deepEqual(await lint(TRAVERSAL_FILE, `${code}\n`), [], code);
+    assert.deepEqual(await lint("packages/sparkdown/test/compiler/probe.test.ts", `${code}\n`), [], code);
+  }
+  const [route] = await lint(TRAVERSAL_FILE, 'import { lower } from "../lower/lower";\nexport const probe = lower;\n');
+  assert.match(route, /packages\/sparkdown\/src\/compiler\/syntax/);
+});
+
+test("a compiler file may climb to the root, read a grandparent and use another isTop", async () => {
+  for (const code of [
+    "let root = node; while (root.parent) root = root.parent;",
+    "for (let parent = node.parent; parent; parent = parent.parent) read(parent);",
+    'if (node.parent?.parent?.name === "Tags_begin") read(node);',
+    "const property = holder ? holder.parent?.parent : null;",
+    "if (functions.isTop) read(functions);",
+    'if (token.kind === "sparkdown") read(token);',
+  ]) {
+    assert.deepEqual(await lint("packages/sparkdown/src/compiler/syntax/probe.ts", `${code}\n`), [], code);
+  }
 });

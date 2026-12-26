@@ -1,3 +1,4 @@
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { storyTextRun } from "@impower/sparkdown/src/compiler/lower";
 import { characterNames } from "@impower/sparkdown/src/compiler/syntax";
@@ -84,7 +85,7 @@ const showsAsWritten = (name: string, slot: StoryTextSlot): boolean => {
   return run?.from === STORY_TEXT_NAME_START.length + slot.before.length && run.text === name;
 };
 
-const IGNORED_DECLARATIONS = new Set(["end", "param"]);
+const IGNORED_DECLARATIONS = new Set(["end", "param", "loop"]);
 
 const ASSET_TYPES = new Set(["image", "audio", "video", "font"]);
 
@@ -106,7 +107,7 @@ export const getRenameRefusal = (
   if (
     !hasDeclaration &&
     resolvedSymbolIds?.includes(`texteffect.${currentName}`) &&
-    program?.context?.["texteffect"]?.[currentName] !== undefined
+    getContextEntry(program?.context, "texteffect", currentName) !== undefined
   ) {
     return `${currentName} is a built-in texteffect and cannot be renamed.`;
   }
@@ -137,7 +138,7 @@ export const getRenameRefusal = (
     }
     const type = id.slice(0, dot);
     for (const each of [type, ...linkedTypes(program, type)]) {
-      if (program?.context?.[each]?.[newName] !== undefined) {
+      if (getContextEntry(program?.context, each, newName) !== undefined) {
         return taken;
       }
       if (ASSET_TYPES.has(each) && workspace.findFiles(newName, each).length) {

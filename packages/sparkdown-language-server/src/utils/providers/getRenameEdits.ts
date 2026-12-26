@@ -1,7 +1,7 @@
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type Reference } from "@impower/sparkdown/src/compiler/documents";
 import { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { CHARACTER_ALIAS_ID } from "@impower/sparkdown/src/compiler/syntax";
+import { CHARACTER_ALIAS_ID, innermostNodeAt } from "@impower/sparkdown/src/compiler/syntax";
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/story";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
@@ -81,7 +81,7 @@ const characterNameStoryTexts = (
     }
     const from = document.offsetAt(range.start);
     const to = document.offsetAt(range.end);
-    for (let node: SyntaxNode | null = tree.resolveInner(from, 1); node; node = node.parent) {
+    for (let node: SyntaxNode | null = innermostNodeAt(tree, from); node; node = node.parent) {
       if (node.name === "LuauStoryTextLiteral") {
         return [{ before: document.read(node.from, from), after: document.read(to, node.to) }];
       }
@@ -99,7 +99,7 @@ const anyInDefine = (
     if (!document || !tree) {
       return false;
     }
-    for (let node: SyntaxNode | null = tree.resolveInner(document.offsetAt(range.start), 1); node; node = node.parent) {
+    for (let node: SyntaxNode | null = innermostNodeAt(tree, document.offsetAt(range.start)); node; node = node.parent) {
       if (node.name === "LuauDefine") {
         return true;
       }
@@ -118,7 +118,7 @@ const anyInChoiceCue = (
       return false;
     }
     for (
-      let node: SyntaxNode | null = tree.resolveInner(document.offsetAt(range.start), 1);
+      let node: SyntaxNode | null = innermostNodeAt(tree, document.offsetAt(range.start));
       node;
       node = node.parent
     ) {

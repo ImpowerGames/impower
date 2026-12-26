@@ -170,7 +170,14 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
   });
 
   it("offers nothing in a key position inside another define kind's table", () => {
-    expect(labels("define config.interpreter {\n  directives = {\n    ti@1\n  }\n}\n")).toEqual([]);
+    expect(labels("define config.custom {\n  arpeggio = {\n    st@1\n  }\n}\n")).toEqual([]);
+    expect(labels("define config.interpreter {\n  arpeggio = {\n    st@1\n  }\n}\n")).toEqual([]);
+  });
+
+  it("offers a built-in setting's own settings, and no synth field, inside its table", () => {
+    const directives = ["action", "heading", "title", "transitional"];
+    expect(labels("define config.interpreter {\n  directives = {\n    ti@1\n  }\n}\n").sort()).toEqual(directives);
+    expect(labels("define config.interpreter {\n  directives = {\n    @1\n  }\n}\n").sort()).toEqual(directives);
   });
 
   it("describes no field a synth does not have", async () => {

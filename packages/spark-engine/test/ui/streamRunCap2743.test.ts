@@ -12,7 +12,7 @@ const story = (count: number, after?: string) => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto #pause=0 {
       template.dialogue.bubble { text }
@@ -169,7 +169,7 @@ const TWO_STREAMS = `define character.RAFFLES {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto #pause=0 { template.dialogue.bubble { text } }
     stream #advance=auto #pause=0 { template.action.memo { text } }
@@ -202,11 +202,11 @@ describe("a run that two open layouts receive (I-2743)", () => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread { stream #advance=auto #pause=0.6s { template.dialogue { text } } }
 }
 
-view log {
+layout log {
   thread { stream #advance=auto #pause=0.6s { template.dialogue { text } } }
 }
 
@@ -289,7 +289,7 @@ describe("a run across the streams of one layout (I-2743)", () => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   thread {
     stream #advance=auto #pause=0 { template.dialogue.bubble { text } }
   }

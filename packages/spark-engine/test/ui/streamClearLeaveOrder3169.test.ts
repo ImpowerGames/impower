@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
@@ -24,7 +25,7 @@ component incoming {
   end
 }
 
-view phone {
+layout phone {
   stream ${PROPS} { template.dialogue { incoming } }
   ${double ? `stream ${PROPS} { template.dialogue { incoming } }` : ""}
 }
@@ -62,12 +63,12 @@ const hides = (h: Harness) => h.heldPresence().filter((message) =>
 const roots = (h: Harness, index = 0): string[] => {
   const ui = uiOf(h);
   const mount = ui.streams._mounted.get(`phone/${index}`)?.[0];
-  return mount.entries.map((view: any) => ui.collectNodes(view.group)[0].id);
+  return mount.entries.map((view: any) => collectNodes(view.group)[0]!.id);
 };
 const bubbles = (h: Harness, index = 0): string[] => {
   const ui = uiOf(h);
   const mount = ui.streams._mounted.get(`phone/${index}`)?.[0];
-  return mount.entries.map((view: any) => ui.collectNodes(view.group)[0].children[0].id);
+  return mount.entries.map((view: any) => collectNodes(view.group)[0]!.children[0]!.id);
 };
 
 async function tick(h: Harness, deltaMS: number) {
@@ -140,9 +141,9 @@ async function lateRetirement(setup?: (h: Harness) => void) {
   const kept = bubbles(h).at(-1)!;
   const ui = uiOf(h);
   setup?.(h);
-  const endCompose = ui.endCompose.bind(ui);
+  const endCompose = ui.composer.end.bind(ui.composer);
   let swapped = false;
-  ui.endCompose = (...args: unknown[]) => {
+  ui.composer.end = (...args: unknown[]) => {
     if ((args[0] as { swap?: boolean } | undefined)?.swap && !swapped) {
       swapped = true;
       queueMicrotask(() => {
@@ -170,21 +171,20 @@ async function lateRetirement(setup?: (h: Harness) => void) {
 }
 
 
-test("the timed continuation stays held while a late hide from its own stream is pending", async () => {
+test("the timed continuation does not wait for the content of an `if` in its own entry that leaves late", async () => {
   const { h, kept } = await lateRetirement();
   h.releaseLayout();
   await flushMicrotasks(100);
   expect(destroys(h)).not.toContain(kept);
   const early = writes(h, "kept adds these words").filter((message) => !message.params.held);
-  h.releasePresence();
-  await flushMicrotasks(100);
+  expect(early.length).toBeGreaterThan(0);
+  expect(early.flatMap((message) => message.params.elements)).not.toContain(kept);
   for (let i = 0; i < 5; i++) {
     h.releasePresence();
     h.releaseLayout();
     await tick(h, 100);
   }
-  expect(destroys(h)).toContain(kept);
-  expect(early).toEqual([]);
+  expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
   const sent = wire(h.messages);
   const destroyed = sent.findIndex((message) => message.method === "ui/destroy" && message.params.element === kept);
   const live = sent.findIndex(
@@ -193,8 +193,8 @@ test("the timed continuation stays held while a late hide from its own stream is
       !message.params.held &&
       message.params.instructions.map((entry: any) => entry.text).join("") === "kept adds these words",
   );
-  expect(destroyed).toBeGreaterThan(-1);
-  expect(live).toBeGreaterThan(destroyed);
+  expect(live).toBeGreaterThan(-1);
+  expect(destroyed).toBeGreaterThan(live);
 });
 
 test.each(["click", "settle", "abandon"] as const)("a late retirement is destroyed exactly once after %s", async (action) => {
@@ -210,12 +210,12 @@ test.each(["click", "settle", "abandon"] as const)("a late retirement is destroy
   expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
 });
 
-test("a late hide the renderer never answers does not stall the line once it is settled", async () => {
+test("a late hide the renderer never answers does not stall the line, and a click ends it", async () => {
   const plays: { done: boolean }[] = [];
   const { h, kept } = await lateRetirement((h) => {
-    const ui = uiOf(h);
-    const playOut = ui.playOut.bind(ui);
-    ui.playOut = (line: unknown) => {
+    const { motions } = uiOf(h);
+    const playOut = motions.playOut.bind(motions);
+    motions.playOut = (line: unknown) => {
       const play = { done: false };
       plays.push(play);
       return playOut(line).finally(() => {
@@ -225,10 +225,11 @@ test("a late hide the renderer never answers does not stall the line once it is 
   });
   h.releaseLayout();
   await flushMicrotasks(100);
-  expect(plays.some((play) => !play.done)).toBe(true);
+  expect(plays.length).toBeGreaterThan(0);
+  expect(plays.every((play) => play.done)).toBe(true);
+  expect(destroys(h)).not.toContain(kept);
   await press(h);
   await flushMicrotasks(100);
-  expect(plays.every((play) => play.done)).toBe(true);
   expect(destroys(h).filter((id) => id === kept)).toHaveLength(1);
 });
 

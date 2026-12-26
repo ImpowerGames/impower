@@ -1,13 +1,17 @@
+import { ownEntry } from "@impower/spark-engine/src/game/core/utils/ownEntry";
 import { type PredictedBatch } from "@impower/spark-engine/src/game/modules/assets/pins/AssetPinCoordinator";
 import { resolvedAudioItems } from "@impower/spark-engine/src/game/modules/assets/resolve/AssetItemResolver";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { itemsByLine } from "@impower/spark-engine/src/game/modules/assets/utils/itemsByLine";
 import {
   loads,
+  showsText,
   shownIndex,
 } from "@impower/spark-engine/src/game/modules/assets/utils/loadingBeats";
+import { reachable } from "@impower/spark-engine/src/game/modules/assets/utils/pictureRuns";
 import {
   beatIndexIn,
+  lineScope,
   predictedBeats,
 } from "@impower/spark-engine/src/game/modules/assets/utils/predictedBeats";
 import { AudioAssetCatalog } from "@impower/spark-engine/src/game/modules/audio/catalog/AudioAssetCatalog";
@@ -93,12 +97,16 @@ export function planPreviewHint(
   const address = locator.addressAt(uri, line, { beat: "last" });
   const named =
     locator.locationOf(address) === undefined ? undefined : locator.sceneAt(address);
-  const entry = named === undefined ? undefined : sceneAssets[named];
+  const entry = named === undefined ? undefined : ownEntry(sceneAssets, named);
   const scene = entry && entry.kind !== "function" ? named : undefined;
   const beats = scene === undefined ? [] : entry!.beats;
   const shown = shownIndex(beats);
   const at = Math.max(0, beatIndexIn(beats, locator, address));
-  const beat = shown.lastIndexOf(shown[at]!);
+  const scope = lineScope(beats, at, locator, address);
+  const together = beats.flatMap((b, i) =>
+    shown[i] === shown[at] && (!scope || reachable(b.scope ?? [], scope)) ? [i] : [],
+  );
+  const beat = together.find((i) => i >= at && showsText(beats[i]!)) ?? together.at(-1) ?? -1;
   if (
     last &&
     last.version !== undefined &&
@@ -116,19 +124,26 @@ export function planPreviewHint(
       ? resolveAudioItems(program.context, chosen.flatMap((b) => b.audio ?? []))
       : []),
   ];
-  const together = beats.filter((b, i) => shown[i] === shown[at] && loads(b));
+  const shows = together.map((i) => beats[i]!).filter(loads);
   const before = beats.slice(0, beat + 1).findLast(loads);
   const ahead =
     scene === undefined
       ? { next: [], scene: [], successors: [] }
-      : predictedBeats(sceneAssets, scene, beat + 1, predictDistanceOf(program));
+      : predictedBeats(
+          sceneAssets,
+          scene,
+          beat + 1,
+          predictDistanceOf(program),
+          [],
+          beat === at ? scope : beats[beat]?.scope,
+        );
   const [next, inScene, successors] = itemsByLine(
     [ahead.next, ahead.scene, ahead.successors],
     itemsOf,
   );
   return {
     state: { uri, version: program.version, scene, beat, audio },
-    cursor: itemsOf(together.length > 0 || !before ? together : [before]),
+    cursor: itemsOf(shows.length > 0 || !before ? shows : [before]),
     predicted: {
       next: next!.items,
       scene: inScene!.items,

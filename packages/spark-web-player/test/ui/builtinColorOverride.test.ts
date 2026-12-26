@@ -40,7 +40,7 @@ function diagnose(src: string): string[] {
 function source(defines: string): string {
   return [
     defines,
-    "view main {",
+    "layout main {",
     "  column {",
     '    text "hello"',
     "  }",
@@ -81,7 +81,7 @@ describe("overriding a builtin config value", () => {
     );
     const ui = (h.game as any)?.context?.config?.ui;
     expect(ui?.screen_match_mode).toBe("expand");
-    expect(ui?.views_element_name).toBe("views");
+    expect(ui?.layouts_element_name).toBe("layouts");
     expect(ui?.styles_element_name).toBe("styles");
     expect(ui?.breakpoints?.md).toBe(1152);
   });
@@ -111,12 +111,17 @@ describe("overriding a builtin colour token", () => {
           `define color.brandy {\n  value = "rgb(7,8,9)"\n}\n`,
       ),
     );
-    expect(messages.some((m) => /Duplicate identifier/i.test(m))).toBe(true);
+    expect(messages).toContain(
+      "Redefinition of color `brandy`, previously defined at line 1. Use `override color.brandy { … }` to change it.",
+    );
   });
 
-  test("overriding a builtin reports no duplicate-identifier error", () => {
+  test("overriding a builtin with `define` warns and reports no duplicate-identifier error", () => {
     const messages = diagnose(
       source(`define color.slate80 {\n  value = "${OVERRIDE}"\n}\n`),
+    );
+    expect(messages).toContain(
+      "Redefinition of color `slate80`, previously defined in the built-in definitions. Use `override color.slate80 { … }` to change it.",
     );
     expect(messages.filter((m) => /Duplicate identifier/i.test(m))).toEqual([]);
   });

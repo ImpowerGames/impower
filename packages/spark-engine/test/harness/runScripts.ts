@@ -478,13 +478,13 @@ function slower()
   return seen
 end
 
-view dialogue {
+layout dialogue {
   stream.thread #advance={mode} #pause={gap} #replace={page} #carry={keep} #stack={side} {
     template.dialogue.bubble { text }
   }
 }
 
-view phone {
+layout phone {
   stream.log #advance=auto #pause={gap} {
     template.dialogue.bubble { text }
   }
@@ -540,7 +540,7 @@ function first()
   return seen
 end
 
-view dialogue {
+layout dialogue {
   stream.thread #advance={mode} {
     template.dialogue.bubble { text }
   }
@@ -604,7 +604,7 @@ function late()
   return seen
 end
 
-view phone {
+layout phone {
   stream.thread #advance=auto {
     template.dialogue.bubble #add={timing} #from={origin} { text }
   }

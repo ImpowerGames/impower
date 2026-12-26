@@ -18,7 +18,7 @@ function catalogOf(source: string, context: LayoutCatalogContext = {}) {
   };
 }
 
-const BOX = (mark = "") => `view room {
+const BOX = (mark = "") => `layout room {
   box {
     title${mark} { text }
     row {
@@ -47,27 +47,35 @@ describe("LayoutCatalog", () => {
   test("an edited program replaces every answer drawn from the first", () => {
     const { catalog, edit } = catalogOf(BOX(" #clear"));
     const before = catalog.rootOf("layout:room");
-    expect(catalog.indexedPlace("caption#1", [{ name: "room" }])).toBe(`${before}/0/1/1`);
+    expect(catalog.indexedPlace("caption#1", [{ path: ["room"] }])).toBe(`${before}/0/1/1`);
     edit(BOX());
     const after = catalog.rootOf("layout:room");
     expect(after).not.toBe(before);
     expect(catalog.markedPaths("title").filter((path) => path.startsWith(after!))).toEqual([]);
-    expect(catalog.indexedPlace("caption#1", [{ name: "room" }])).toBe(`${after}/0/1/1`);
-    expect(catalog.indexedPlace("caption#2", [{ name: "room" }])).toBeNull();
+    expect(catalog.indexedPlace("caption#1", [{ path: ["room"] }])).toBe(`${after}/0/1/1`);
+    expect(catalog.indexedPlace("caption#2", [{ path: ["room"] }])).toBeNull();
   });
 
   test("a layout whose element shares its name gets a root name of its own", () => {
-    const { catalog } = catalogOf(`view menu {
+    const { catalog } = catalogOf(`layout menu {
   menu { text "a" }
 }
-view plain {
+layout plain {
   text "b"
 }
 `);
-    expect(catalog.layoutRootName("menu")).toBe("viewmenu");
+    expect(catalog.layoutRootName("menu")).toBe("layoutmenu");
     expect(catalog.layoutRootName("plain")).toBe("plain");
     expect(catalog.layoutHolds("menu", ["menu"])).toBe(true);
     expect(catalog.layoutHolds("plain", ["menu"])).toBe(false);
+  });
+
+  test("a layout with a struct and no tree holds no element", () => {
+    const context = { layout: { menu: { $type: "layout", $name: "menu", menu: { text: "a" } } } };
+    const catalog = new LayoutCatalog({ sparkle: () => undefined, context: () => context });
+    catalog.rebuild();
+    expect(catalog.layoutHolds("menu", ["menu"])).toBe(false);
+    expect(catalog.layoutRootName("menu")).toBe("menu");
   });
 
   test("rescans styles for @showing and line conditions only when the styles change", () => {
@@ -102,10 +110,10 @@ view plain {
 screen window {
   frame { slot }
 }
-view room in window {
+layout room in window {
   mark()
 }
-view bare {
+layout bare {
   text "y"
 }
 `,

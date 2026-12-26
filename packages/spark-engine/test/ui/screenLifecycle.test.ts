@@ -7,14 +7,14 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `store hp = 100
-view main {
+layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "HP: {hp}"
 }
 
@@ -113,14 +113,14 @@ describe("screen lifecycle ([[open/close SCREEN]])", () => {
 
   test("the line's using, over, after and ease reach the enter animation", async () => {
     const h = createHarness(
-      `view main {
+      `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "static"
 }
 
@@ -150,14 +150,14 @@ end
 
   test("`wait` clause inflates the beat duration so advance blocks", async () => {
     const h = createHarness(
-      `view main {
+      `layout main {
   textbox {
     dialogue #clear {
       text
     }
   }
 }
-view hud {
+layout hud {
   text "static"
 }
 
@@ -198,7 +198,7 @@ end
 });
 
 const NAV_SOURCE = `store hp = 100
-view main {
+layout main {
   textbox {
     dialogue #clear {
       text
@@ -209,13 +209,13 @@ screen overlay {
 }
 screen menu {
 }
-view hud in overlay {
+layout hud in overlay {
   text "HP: {hp}"
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 
@@ -223,12 +223,12 @@ scene start
   [[open hud]]
   [[open pause]]
   Hello.
-  [[navigate menu to settings]]
+  [[open menu to settings]]
   Bye.
 end
 `;
 
-describe("screen navigation ([[navigate <container> to <screen>]])", () => {
+describe("opening a layout inside its screen ([[open <screen> to <layout>]])", () => {
   const drive = async (h: ReturnType<typeof createHarness>) => {
     const beat = h.nextBeat();
     if (beat) {
@@ -238,7 +238,7 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
     return beat;
   };
 
-  test("parses as control=navigate, container=<first>, name=<after `to`>", async () => {
+  test("parses as control=open, name=<first>, to=[<after `to`>]", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -248,9 +248,7 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
     h.reset();
     const navBeat = h.nextBeat();
     const ev = Object.values(navBeat!.layout ?? {})[0]?.[0] as any;
-    expect(ev?.control).toBe("navigate");
-    expect(ev?.screen).toBe("menu");
-    expect(ev?.name).toBe("settings");
+    expect(ev).toEqual({ control: "open", name: "menu", to: ["settings"] });
   });
 
   test("closes open screens in the container (except target), leaves others", async () => {
@@ -263,18 +261,18 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
     await drive(h);
     await drive(h);
     expect(ui._mountedLayouts.has("main")).toBe(true);
-    expect(ui._mountedLayouts.has("hud")).toBe(true);
-    expect(ui._mountedLayouts.has("pause")).toBe(true);
+    expect(ui._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui._mountedLayouts.has("menu/pause")).toBe(true);
 
     await drive(h);
-    expect(ui._mountedLayouts.has("settings")).toBe(true);
-    expect(ui._mountedLayouts.has("pause")).toBe(false);
-    expect(ui._mountedLayouts.has("hud")).toBe(true);
+    expect(ui._mountedLayouts.has("menu/settings")).toBe(true);
+    expect(ui._mountedLayouts.has("menu/pause")).toBe(false);
+    expect(ui._mountedLayouts.has("overlay/hud")).toBe(true);
     expect(ui._mountedLayouts.has("main")).toBe(true);
     expect(h.snapshotFiltered("ui/destroy").length).toBeGreaterThan(0);
   });
 
-  test("the mounted target records its container (for later navigates)", async () => {
+  test("the mounted target records its screen", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -283,47 +281,9 @@ describe("screen navigation ([[navigate <container> to <screen>]])", () => {
     await drive(h);
     await drive(h);
     await drive(h);
-    expect(ui._mountedLayouts.get("settings")?.screen).toBe("menu");
-    expect(ui._mountedLayouts.get("hud")?.screen).toBe("overlay");
-    expect(ui._mountedLayouts.get("main")?.screen).toBeUndefined();
-  });
-
-  test("incomplete `[[navigate <container>]]` (no `to`) is a runtime no-op", async () => {
-    const h = createHarness(
-      `view main {
-  textbox {
-    dialogue #clear {
-      text
-    }
-  }
-}
-view pause in menu {
-  text "Paused"
-}
-
-scene start
-  [[open pause]]
-  [[navigate menu]]
-  Hello.
-end
-`,
-      0,
-      { reactive: true, autoOpenAll: false },
-    );
-    await h.ready;
-    h.jumpToFlow("start");
-    const ui: any = h.game.module.ui;
-    await drive(h);
-    expect(ui._mountedLayouts.has("pause")).toBe(true);
-    h.reset();
-    const navBeat = h.nextBeat();
-    const ev = Object.values(navBeat!.layout ?? {})[0]?.[0] as any;
-    expect(ev?.control).toBe("navigate");
-    expect(ev?.screen).toBe("menu");
-    expect(ev?.name).toBe("");
-    await h.display(navBeat!, true);
-    await flushMicrotasks();
-    expect(ui._mountedLayouts.has("pause")).toBe(true);
+    expect(ui._mountedLayouts.get("menu/settings")?.path).toEqual(["menu", "settings"]);
+    expect(ui._mountedLayouts.get("overlay/hud")?.path).toEqual(["overlay", "hud"]);
+    expect(ui._mountedLayouts.get("main")?.path).toEqual(["main"]);
   });
 });
 
@@ -346,8 +306,8 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     await drive(h);
     await drive(h);
     expect(ui._state.layout).toEqual([
-      { name: "hud", screen: "overlay" },
-      { name: "pause", screen: "menu" },
+      { path: ["overlay", "hud"] },
+      { path: ["menu", "pause"] },
     ]);
   });
 
@@ -357,13 +317,13 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     h.jumpToFlow("start");
     const ui: any = h.game.module.ui;
     await drive(h);
-    expect(ui._state.layout).toEqual([{ name: "hud" }]);
+    expect(ui._state.layout).toEqual([{ path: ["hud"] }]);
     await drive(h);
     await drive(h);
     expect(ui._state.layout).toEqual([]);
   });
 
-  test("navigate leaves the set as the destination (closed source dropped)", async () => {
+  test("an open inside a screen leaves the opened layout in the set and drops the one it replaced", async () => {
     const h = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     h.jumpToFlow("start");
@@ -373,8 +333,8 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     await drive(h);
     await drive(h);
     expect(ui._state.layout).toEqual([
-      { name: "hud", screen: "overlay" },
-      { name: "settings", screen: "menu" },
+      { path: ["overlay", "hud"] },
+      { path: ["menu", "settings"] },
     ]);
   });
 
@@ -385,8 +345,8 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     await drive(h1);
     await drive(h1);
     const ui1: any = h1.game.module.ui;
-    expect(ui1._mountedLayouts.has("hud")).toBe(true);
-    expect(ui1._mountedLayouts.has("pause")).toBe(true);
+    expect(ui1._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui1._mountedLayouts.has("menu/pause")).toBe(true);
     const cp = h1.game.save();
     expect(typeof cp).toBe("string");
 
@@ -398,11 +358,11 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     await h2.ready;
     const ui2: any = h2.game.module.ui;
     expect(ui2._mountedLayouts.has("main")).toBe(true);
-    expect(ui2._mountedLayouts.has("hud")).toBe(true);
-    expect(ui2._mountedLayouts.has("pause")).toBe(true);
+    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/pause")).toBe(true);
   });
 
-  test("restore after navigate shows the destination, not the closed source", async () => {
+  test("restore after an open inside a screen shows the opened layout, not the one it replaced", async () => {
     const h1 = createHarness(NAV_SOURCE, 0, { reactive: true, autoOpenAll: false });
     await h1.ready;
     h1.jumpToFlow("start");
@@ -419,9 +379,9 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     });
     await h2.ready;
     const ui2: any = h2.game.module.ui;
-    expect(ui2._mountedLayouts.has("hud")).toBe(true);
-    expect(ui2._mountedLayouts.has("settings")).toBe(true);
-    expect(ui2._mountedLayouts.has("pause")).toBe(false);
+    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/settings")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/pause")).toBe(false);
   });
 
   test("UNCONNECTED route simulation records the open-set (real production scrub path)", async () => {
@@ -431,9 +391,9 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     g1.simulate();
     expect(g1.module.ui._reactive).toBe(false);
     expect(g1.module.ui._state.layout).toEqual([
-      { name: "hud", screen: "overlay" },
-      { name: "pause", screen: "menu" },
-      { name: "action", screen: "textbox", auto: true },
+      { path: ["overlay", "hud"] },
+      { path: ["menu", "pause"] },
+      { path: ["textbox", "action"], auto: true },
     ]);
     const cp = g1.save();
     expect(typeof cp).toBe("string");
@@ -444,12 +404,12 @@ describe("screen scrub/restore (reactive screens survive checkpoint restore)", (
     });
     await h2.ready;
     const ui2: any = h2.game.module.ui;
-    expect(ui2._mountedLayouts.has("hud")).toBe(true);
-    expect(ui2._mountedLayouts.has("pause")).toBe(true);
+    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/pause")).toBe(true);
     await h2.preview(27);
     await flushMicrotasks(10);
-    expect(ui2._mountedLayouts.has("hud")).toBe(true);
-    expect(ui2._mountedLayouts.has("settings")).toBe(true);
-    expect(ui2._mountedLayouts.has("pause")).toBe(false);
+    expect(ui2._mountedLayouts.has("overlay/hud")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/settings")).toBe(true);
+    expect(ui2._mountedLayouts.has("menu/pause")).toBe(false);
   });
 });

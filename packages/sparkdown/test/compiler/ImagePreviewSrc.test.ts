@@ -59,8 +59,8 @@ describe("image preview src resolution", () => {
     const program = compile(
       `define layeredimage.bg_danbys {
   assets = {
-    bg_danbys__base,
-    bg_danbys__prop,
+    image.bg_danbys__base,
+    image.bg_danbys__prop,
   }
 }
 `,
@@ -83,8 +83,8 @@ describe("image preview src resolution", () => {
     const program = compile(
       `define layeredimage.bg_shop {
   assets = {
-    base = bg_shop__base,
-    prop = bg_shop__prop,
+    base = image.bg_shop__base,
+    prop = image.bg_shop__prop,
   }
 }
 `,
@@ -110,12 +110,12 @@ describe("image preview src resolution", () => {
     const program = compile(
       `define layeredimage.bg_town {
   assets = {
-    bg_town__base,
+    image.bg_town__base,
   }
 }
 
 define filteredimage.bg_town_dim {
-  image = bg_town
+  image = layeredimage.bg_town
 }
 `,
       [assetFile("file://proj/a/bg_town__base.png")],
@@ -132,8 +132,8 @@ define filteredimage.bg_town_dim {
     const program = compile(
       `define layeredimage.bg_partial {
   assets = {
-    bg_missing_layer,
-    bg_partial__real,
+    image.bg_missing_layer,
+    image.bg_partial__real,
   }
 }
 `,
@@ -147,11 +147,11 @@ define filteredimage.bg_town_dim {
   it("terminates on a circular reference chain", () => {
     const program = compile(
       `define filteredimage.loop_a {
-  image = loop_b
+  image = filteredimage.loop_b
 }
 
 define filteredimage.loop_b {
-  image = loop_a
+  image = filteredimage.loop_a
 }
 `,
       [],
@@ -191,7 +191,7 @@ describe("image preview markup height", () => {
   it("states the height inline for a filtered image over a viewBox-only svg", () => {
     const program = compile(
       `define filteredimage.portrait_angry {
-  image = portrait
+  image = image.portrait
 }
 `,
       [assetFile("file://proj/a/portrait.svg", VIEWBOX_ONLY_SVG)],
@@ -212,8 +212,8 @@ describe("image preview markup height", () => {
     const program = compile(
       `define layeredimage.bg {
   assets = {
-    bg__base,
-    bg__prop,
+    image.bg__base,
+    image.bg__prop,
   }
 }
 `,

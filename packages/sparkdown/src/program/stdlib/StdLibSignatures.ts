@@ -53,10 +53,16 @@ export const STDLIB_METHOD_NAMES: ReadonlySet<string> = new Set(
   DEFINITION.methods,
 );
 
+export const STDLIB_ALIAS_NAMES: ReadonlySet<string> = new Set(
+  Object.entries(DEFINITION.inkAliases).flatMap(([receiver, aliases]) =>
+    Object.keys(aliases).map((method) => `${receiver}.${method}`),
+  ),
+);
+
 const STDLIB_NAMESPACES: ReadonlySet<string> = new Set(
   [...STDLIB_SIGNATURES.keys()].flatMap((name) => {
-    const dot = name.indexOf(".");
-    return dot > 0 ? [name.slice(0, dot)] : [];
+    const segments = name.split(".");
+    return segments.slice(1).map((_, i) => segments.slice(0, i + 1).join("."));
   }),
 );
 
@@ -76,8 +82,8 @@ export function isStdLibConstantName(name: string): boolean {
   return STDLIB_CONSTANT_NAMES.has(name);
 }
 
-export function isBuiltinMethod(name: string): boolean {
-  return STDLIB_METHOD_NAMES.has(name);
+export function builtinMethodNative(name: string): string | null {
+  return STDLIB_METHOD_NAMES.has(name) ? `${METHOD_PREFIX}${name}` : null;
 }
 
 export function isStateAwareStdLib(name: string): boolean {

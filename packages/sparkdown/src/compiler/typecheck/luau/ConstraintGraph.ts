@@ -123,6 +123,10 @@ export class ConstraintGraph {
     return this.findDependencyList(vertex).size > 0;
   }
 
+  dependenciesOf(vertex: ConstraintVertex): Iterable<ConstraintVertex> {
+    return this.dependencies.get(vertex) ?? [];
+  }
+
   private copyDependenciesToReachableTypes(
     originalVertex: ConstraintVertex | undefined,
     sourceDependencies: ConstraintList,

@@ -4,7 +4,7 @@ end
 scene main
   label again
   & n = n + 1
-  You have {n} .. plural(n)|one=apple|other=apples .. in the basket.
+  You have {n} .. plural(n)|one=>apple|other=>apples .. in the basket.
   if n < 3 then
     -> again
   end

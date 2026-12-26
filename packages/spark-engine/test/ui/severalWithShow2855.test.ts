@@ -91,7 +91,7 @@ describe("every `with` on a `show`, `hide` or bare picture line plays together (
   it("`using screenfade` beside a `with` plays its `screen` arm on the screen and the `with` on both pictures", async () => {
     const { instruction } = await played("show portrait hero using screenfade over 1s with shake over 2s");
     expect(instruction.targetAnimations).toEqual([
-      expect.objectContaining({ $name: "show" }),
+      expect.objectContaining({ releases: "opacity", keyframes: [] }),
       expect.objectContaining({ $name: "blackpulse", arm: "screen" }),
     ]);
     expect(names(instruction.content.enterAnimations)).toEqual([
@@ -108,7 +108,7 @@ describe("every `with` on a `show`, `hide` or bare picture line plays together (
     const { instruction } = await played(`show portrait hero with ${transition} over 1s with shake over 2s`);
     expect(names(instruction.content.enterAnimations).map((a) => a.name)).toEqual(["show", "shake"]);
     expect(names(instruction.content.previousHideAnimations).map((a) => a.name)).toEqual(["hide", "shake"]);
-    expect(instruction.targetAnimations.map((a: any) => [a.$name, a.arm])).toEqual([["show", undefined]]);
+    expect(instruction.targetAnimations.map((a: any) => [a.releases, a.keyframes, a.arm])).toEqual([["opacity", [], undefined]]);
   });
 
   it("a `show` of the layer's current picture plays every `with` on the layer", async () => {

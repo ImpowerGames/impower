@@ -11,7 +11,7 @@ portUpstreamFile("TypeInfer.test.cpp", [
     name: "tc_propagation",
     fixture: "Fixture",
     source: `local a = 7   local b = a`,
-    expect: [{ errors: 0 }, { type: "b", equals: "number" }],
+    expect: [{ errors: 0 }, { type: "b", equals: "number", kind: "PrimitiveType" }],
   },
   {
     name: "tc_error",
@@ -241,7 +241,7 @@ portUpstreamFile("TypeInfer.test.cpp", [
         local x4 = { left = f3("hi"), right = f3(5) }
         return x4
     `,
-    expect: [{ errors: 0 }],
+    expect: [{ errors: 0 }, { interfaceTypes: { atMost: 13 } }],
   },
   {
     name: "check_type_infer_recursion_count",
@@ -372,7 +372,7 @@ end
         local x =
         local a = 7
     `,
-    expect: [{ errors: "some" }, { type: "a", equals: "number" }],
+    expect: [{ errors: "some" }, { type: "a", equals: "number", kind: "PrimitiveType" }],
   },
   {
     name: "tc_after_error_recovery_no_assert",
@@ -469,6 +469,7 @@ end`,
     expect: [
       { errors: 1 },
       { error: 0, code: "TypeMismatch", fields: { wantedType: "number", givenType: "(boolean | number | string)?" } },
+      { diagnosticType: [0, "wantedType"], sameAs: { builtin: "number" } },
     ],
   },
   {
@@ -932,7 +933,7 @@ end
         local function foo(param: alias)
         end
     `,
-    expect: [],
+    expect: [{ argumentAnnotationAt: [2, 16], sameAs: { alias: "alias" } }],
   },
   {
     name: "bidirectional_checking_of_higher_order_function",
@@ -944,7 +945,7 @@ end
             local e: string = n -- error here.  n /: string
         end)
     `,
-    expect: [{ errors: 1 }, { error: 0, line: 4 }],
+    expect: [{ errors: 1 }, { error: 0, line: 4, endLine: 4 }],
   },
   {
     name: "it_is_ok_to_have_inconsistent_number_of_return_values_in_nonstrict",
@@ -1156,7 +1157,11 @@ end
             end
         end
     `,
-    expect: [{ errors: 3 }, { type: "f", kind: "FunctionType" }],
+    expect: [
+      { errors: 3 },
+      { type: "f", kind: "FunctionType" },
+      { type: "f", path: [{ argument: 0 }], upperBoundContributors: 2 },
+    ],
   },
   {
     name: "be_sure_to_use_active_txnlog_when_evaluating_a_variadic_overload",
@@ -1173,6 +1178,7 @@ end
   {
     name: "typeof_cannot_refine_builtin_alias",
     fixture: "Fixture",
+    setup: ["globalTableAlias"],
     source: `
         function foo(x)
             if typeof(x) == 'GlobalTable' then
@@ -1515,7 +1521,7 @@ end
   {
     name: "cyclic_unification_aborts_eventually",
     fixture: "BuiltinsFixture",
-    flags: { LuauInstantiateInSubtyping: true },
+    flags: { DebugLuauForceOldSolver: true, LuauInstantiateInSubtyping: true },
     limits: { LuauTypeInferTypePackLoopLimit: 100 },
     skip: { newSolver: "sets DebugLuauForceOldSolver, so upstream runs it on the old solver only" },
     source: `pcall(table.unpack({pcall}))`,
@@ -1756,7 +1762,14 @@ end
   {
     name: "self_bound_due_to_compound_assign",
     fixture: "Fixture",
-    skip: { notApplicable: "declares extern types, which a Luau host defines in C++ or a definition file; Sparkdown has neither" },
+    definitions: [
+      `
+        declare extern type Camera with
+            CameraType: string
+            CFrame: number
+        end
+    `,
+    ],
     source: `
         --!strict
         function MT_UPDATE(CAMERA: Camera, Enum: any, totalOffsets: number, focusToCFrame: number, magnitude: number)
@@ -1777,10 +1790,8 @@ end
   {
     name: "config_reader_example",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/ConfigReader",
-        source: `
+    moduleSources: {
+      "game/ConfigReader": `
         --!strict
         local ConfigReader = {}
         ConfigReader.Defaults = {}
@@ -1812,44 +1823,32 @@ end
 
         return ConfigReader
     `,
-        expect: [],
-      },
-      {
-        module: "game/Util",
-        source: `
+    },
+    module: "game/Util",
+    source: `
         --!strict
         local ConfigReader = require(script.Parent.ConfigReader)
         local _ = ConfigReader:read("foobar")()
     `,
-        expect: [{ errors: "some" }],
-      },
-    ],
+    expect: [{ errors: "some" }],
   },
   {
     name: "is_safe_integer_example",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/isInteger",
-        source: `
+    moduleSources: {
+      "game/isInteger": `
         --!strict
         return function(value)
             return type(value) == "number" and value ~= math.huge and value == math.floor(value)
         end
     `,
-        expect: [],
-      },
-      {
-        module: "game/MAX_SAFE_INTEGER",
-        source: `
+      "game/MAX_SAFE_INTEGER": `
         --!strict
         return 42
     `,
-        expect: [],
-      },
-      {
-        module: "game/Util",
-        source: `
+    },
+    module: "game/Util",
+    source: `
         --!strict
         local isInteger = require(script.Parent.isInteger)
         local MAX_SAFE_INTEGER = require(script.Parent.MAX_SAFE_INTEGER)
@@ -1857,9 +1856,7 @@ end
         	return isInteger(value) and math.abs(value) <= MAX_SAFE_INTEGER
         end
     `,
-        expect: [{ errors: 0 }],
-      },
-    ],
+    expect: [{ errors: 0 }],
   },
   {
     name: "type_remover_heap_use_after_free",
@@ -1993,7 +1990,6 @@ end then _._G else ...
     name: "standalone_constraint_solving_incomplete_is_hidden",
     fixture: "Fixture",
     flags: { DebugLuauMagicTypes: true, DebugLuauAlwaysShowConstraintSolvingIncomplete: false },
-    skip: { notApplicable: "uses the debug-only magic type _luau_force_constraint_solving_incomplete (DebugLuauMagicTypes), which forces an internal solver error" },
     source: `
         local function _f(_x: _luau_force_constraint_solving_incomplete) end
     `,
@@ -2003,7 +1999,6 @@ end then _._G else ...
     name: "non_standalone_constraint_solving_incomplete_is_hidden",
     fixture: "Fixture",
     flags: { DebugLuauMagicTypes: true },
-    skip: { notApplicable: "uses the debug-only magic type _luau_force_constraint_solving_incomplete (DebugLuauMagicTypes), which forces an internal solver error" },
     source: `
         local function _f(_x: _luau_force_constraint_solving_incomplete) end
         local x: number = true
@@ -2062,6 +2057,7 @@ do end
   {
     name: "txnlog_checks_for_occurrence_before_self_binding_a_type",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: true },
     skip: { disabledUpstream: true },
     source: `
         local any = nil :: any
@@ -2441,7 +2437,7 @@ export type t12 = {
   {
     name: "fuzzer_export_no_ice",
     fixture: "Fixture",
-    malformed: "`export local` exports a value, which Luau allows only for types",
+    malformed: "`export` stands inside a block, and Luau allows it only at the top level",
     source: `
         while true do
             export local _

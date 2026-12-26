@@ -1,4 +1,5 @@
 import { type GrammarSyntaxNode } from "../types/GrammarSyntaxNode";
+import { nextWithin } from "./nextWithin";
 
 export const getDescendentInsideParent = <
   N extends string,
@@ -15,7 +16,8 @@ export const getDescendentInsideParent = <
     const parent = stack.find((n) => n.name === parentName);
     if (parent) {
       const cur = parent?.node.cursor();
-      while (cur.from <= parent.to) {
+      let depth = 0;
+      do {
         if (
           typeof descendentTypeName === "string"
             ? descendentTypeName === cur.name
@@ -23,10 +25,8 @@ export const getDescendentInsideParent = <
         ) {
           return cur.node as GrammarSyntaxNode<N, T>;
         }
-        if (!cur?.next()) {
-          break;
-        }
-      }
+        depth = nextWithin(cur, depth);
+      } while (depth > 0);
     }
   }
   return undefined;

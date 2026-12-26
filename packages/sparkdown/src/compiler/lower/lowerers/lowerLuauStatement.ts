@@ -23,7 +23,9 @@ import {
   AstStatWhile,
 } from "../../typecheck/luau/Ast";
 import type { LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
+import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { CompiledBlock } from "../types";
+import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
@@ -31,8 +33,8 @@ import type { LowerContext } from "../context";
 import { stampStatement } from "../lower";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import {
-  documentText,
   nodeAfterAttributes,
+  nodeBeginsAt,
   offsetAt,
   readBlockAst,
   type LuauSource,
@@ -42,7 +44,7 @@ import {
   unwrapBlockContent,
   wrapInWeave,
 } from "../weave/blockWrappers";
-import { makeSource } from "../weave/debugMetadata";
+import { makeSource, placeReports } from "../weave/debugMetadata";
 import { validateStatementNode } from "../validation/validateAssignmentValue";
 import { armRunAlternator, soleLocalAlternators } from "../display/alternators";
 import { lowerExplicitStatement } from "./lowerExplicitStatement";
@@ -108,16 +110,13 @@ export function statementNodeAt(
     if (node !== undefined) return node;
   }
   const at = offsetAt(stat.location.begin, ctx);
-  const text = documentText(ctx);
-  const beginsHere = (node: SyntaxNode) =>
-    node.from <= at && text.slice(node.from, at).trim() === "";
   let found: SyntaxNode | null = null;
   for (
     let node: SyntaxNode | null = site.source.top.resolveInner(at, 1);
     node;
     node = node.parent
   ) {
-    if (names.has(node.name) && beginsHere(node)) found = node;
+    if (names.has(node.name) && nodeBeginsAt(node, at, ctx)) found = node;
     if (node === site.node) break;
   }
   return found;
@@ -176,7 +175,6 @@ export function readStatements(
 export function lowerLuauStatementNode(
   node: SyntaxNode,
   ctx: LowerContext,
-  report = true,
 ): CompiledBlock {
   const nodes = [node];
   if (node.name === "LuauRepeatLoop" || node.name === "LuauSparkdownRepeatLoop") {
@@ -185,14 +183,21 @@ export function lowerLuauStatementNode(
   }
   const reading = readBlockAst(nodes, ctx);
   if (!reading) return {};
-  if (report) reportReadingErrors(reading.source.errors, node, ctx, "string");
-  return lowerLuauStatementsAt(
-    node,
-    readStatements(node, reading.unit.statements, reading.source, ctx),
-    { node, source: reading.source },
-    ctx,
-  );
+  reportReadingErrors(reading.source.errors, node, ctx, "string");
+  return lowerReadStatements(node, reading.unit.statements, reading.source, ctx);
 }
+
+export function lowerReadStatements(
+  node: SyntaxNode,
+  statements: readonly LuauStatementSource[],
+  source: LuauSource,
+  ctx: LowerContext,
+): CompiledBlock {
+  return lowerLuauStatementsAt(node, readStatements(node, statements, source, ctx), { node, source }, ctx);
+}
+
+const isVariableDefinition = (stat: AstStat): stat is AstStatLocal | AstStatSparkdownStore =>
+  stat instanceof AstStatLocal || stat instanceof AstStatSparkdownStore;
 
 export function lowerLuauStatementsAt(
   node: SyntaxNode,
@@ -202,7 +207,14 @@ export function lowerLuauStatementsAt(
 ): CompiledBlock {
   validateStatements(node, statements, site, ctx);
   if (statements.length === 1) {
-    return lowerLuauStatement(statements[0]!.statement, site, ctx);
+    const { statement, nodes } = statements[0]!;
+    const block = lowerLuauStatement(statement, site, ctx);
+    const weave = block.content?.[0];
+    if (isVariableDefinition(statement) && weave instanceof Weave) {
+      const range = statementRange(statement, nodes, ctx);
+      placeReports(weave.content, range.from, range.to, ctx);
+    }
+    return block;
   }
   const content: ParsedObject[] = [];
   for (const { statement, nodes } of statements) {
@@ -264,7 +276,7 @@ function siblingNode(
   node: SyntaxNode,
   ref: { name: string; from: number },
 ): SyntaxNode | null {
-  for (let next = node.nextSibling; next; next = next.nextSibling) {
+  for (let next = nodeAfter(node); next; next = nodeAfter(next)) {
     if (next.from === ref.from && next.name === ref.name) return next;
     if (next.from > ref.from) break;
   }
@@ -281,7 +293,7 @@ export function lowerLuauStatement(
   if (stat instanceof AstStatSparkdownExplicit) {
     return lowerExplicitStatement(stat, site, ctx);
   }
-  if (stat instanceof AstStatLocal || stat instanceof AstStatSparkdownStore) {
+  if (isVariableDefinition(stat)) {
     return lowerVariableDefinition(stat, site, ctx);
   }
   if (stat instanceof AstStatAssign) return lowerAssignment(stat, site, ctx);

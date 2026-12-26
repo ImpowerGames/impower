@@ -8,8 +8,8 @@ scene start
   [[write pane mia with spin]]
   ((open music theme with echo))
   ((show music theme loop))
-  [[navigate main to menu with spin]]
-  [[navigate with main to menu]]
+  [[open main to menu with spin]]
+  [[open with main to menu]]
   [[show with backdrop mia + bunny]]
   [[mia	morph	talk]]
   [[nonexistent + none]]

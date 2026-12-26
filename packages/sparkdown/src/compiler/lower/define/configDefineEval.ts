@@ -1,8 +1,16 @@
+import { ownEntry } from "../../../program/startingValueLiterals";
+import type { DefineKeyword } from "../../types/definitionTypes";
 import { ErrorType } from "../../types/Error";
 import { lookupStdLibConstant } from "../../../program/stdlib/stdLibConstants";
+import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
+import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
+import { DefinitionReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionReference";
+import { isStdLibNamespaceName } from "../../../program/stdlib/StdLibSignatures";
 import { setStructField } from "../../../program/StructDefinition";
 import type { VariableLookup } from "../../syntax/contextEntries";
-import type { ConfigDefineKind } from "../../syntax/defineSyntax";
+import { type ConfigDefineKind, isPictureKind } from "../../syntax/defineSyntax";
+import { isKeyframePosition } from "../../syntax/keyframePositions";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
 import {
   MORPH_LITERAL_KEYS,
@@ -22,21 +30,31 @@ import {
   AstExprSparkdownInterpString,
   AstExprUnary,
   BinaryOp,
+  binaryOpToString,
   QuoteStyle,
   UnaryOp,
+  unaryOpToString,
 } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
 import { rangeOf } from "../luau/luauAst";
 import type { InkDiagnostic } from "../types";
-import { makeSource } from "../weave/debugMetadata";
-import { ConfigVariable } from "./defineScalars";
+import { reportStartupVarargs, varargsIn } from "../luau/startupVarargs";
+import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
+import { ConfigConstant, ConfigVariable, contextValueToExpression, definitionRead } from "./defineScalars";
+import { reportRepeatedFields } from "./repeatedFields";
+import {
+  mergeStyleField,
+  placeStyleField,
+  reportReorderedStyleBlocks,
+} from "./repeatedStyleBlocks";
 import {
   type HeaderEntry,
   KEYFRAMES_KEY,
   keyframesFromPositionKeys,
   type LooseEntry,
   newSource,
+  recordOffsetEntries,
   reportIgnoredFields,
   type SourceSpan,
   type StructSource,
@@ -48,21 +66,44 @@ export type ConfigValue =
       kind: "table";
       form: "block" | "table";
       fields: ConfigField[];
+      openKeys?: true;
       span: SourceSpan;
       open: number;
       close: number;
     };
 
 export type ConfigField =
-  | { kind: "field"; key: string; keySpan: SourceSpan; line: SourceSpan; value: ConfigValue }
-  | { kind: "item"; line: SourceSpan; value: ConfigValue }
-  | { kind: "pending"; key: string; keySpan: SourceSpan; line: SourceSpan };
+  | {
+      kind: "field";
+      key: string;
+      keySpan: SourceSpan;
+      keyInBrackets?: true;
+      declared?: SourceSpan;
+      modifiersFrom?: number;
+      typeTo?: number;
+      line: SourceSpan;
+      written?: string;
+      lineBelow?: number;
+      value: ConfigValue;
+    }
+  | { kind: "item"; line: SourceSpan; value: ConfigValue; misread?: true }
+  | {
+      kind: "pending";
+      key: string;
+      keySpan: SourceSpan;
+      keyInBrackets?: true;
+      declared?: SourceSpan;
+      modifiersFrom?: number;
+      typeTo?: number;
+      line: SourceSpan;
+    };
 
 export interface ConfigEvaluation {
   body: Record<string, unknown>;
   sources: WeakMap<object, StructSource>;
   issues: MorphIssue[];
   variables: string[];
+  values: ReadonlyMap<ConfigField, unknown>;
 }
 
 interface Evaluated {
@@ -88,10 +129,14 @@ interface EvaluateConfigContext {
   options: ScalarOptions;
   ctx: LowerContext;
   diagnostics: InkDiagnostic[] | undefined;
+  keyword: DefineKeyword;
   sources: WeakMap<object, StructSource>;
+  values: Map<ConfigField, unknown>;
 }
 
 const MATH = "math";
+
+const UNREADABLE_VALUE = "Initial value must be a number, string, boolean, or reference";
 
 export const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
   ["Infinity", Infinity],
@@ -101,9 +146,6 @@ export const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
 // value-level: an already-read string value, holding only a number
 export const NUMBER_TEXT = /^[-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?$/;
 
-// value-level: the already-read text of a keyframe key, naming its position
-const KEYFRAME_POSITION = /^(?:from|to|[-+]?(?:\d*[.])?\d+%)$/;
-
 export function evaluateConfigDefine(
   fields: ConfigField[],
   kind: ConfigDefineKind,
@@ -112,16 +154,19 @@ export function evaluateConfigDefine(
     variables = false,
     lookup,
     diagnostics,
+    keyword = "define",
     dropped,
   }: {
     variables?: boolean;
     lookup?: VariableLookup;
     diagnostics?: InkDiagnostic[];
+    keyword?: DefineKeyword;
     dropped?: ReadonlySet<ConfigField>;
   } = {},
 ): ConfigEvaluation {
   const sources = new WeakMap<object, StructSource>();
   const named: string[] = [];
+  const values = new Map<ConfigField, unknown>();
   const defaults = ctx.config?.builtinDefault?.(kind);
   const evaluated = evaluate(
     fields,
@@ -129,15 +174,21 @@ export function evaluateConfigDefine(
       options: { ...scalarOptions(kind), variables, lookup, named, dropped },
       ctx,
       diagnostics,
+      keyword,
       sources,
+      values,
     },
     "",
     defaults,
   );
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
+  if (diagnostics) {
+    if (kind === "style") reportReorderedStyleBlocks(fields, body, dropped, ctx, diagnostics);
+    else reportRepeatedFields(fields, kind, dropped, ctx, diagnostics);
+  }
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
-  return { body, sources, issues, variables: named };
+  return { body, sources, issues, variables: named, values };
 }
 
 export function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
@@ -209,7 +260,7 @@ function typedText(text: string, reading: ScalarReading, fallback: unknown): str
 
 function defaultAt(defaults: unknown, key: string): unknown {
   return typeof defaults === "object" && defaults !== null && !Array.isArray(defaults)
-    ? (defaults as Record<string, unknown>)[key]
+    ? ownEntry(defaults as Record<string, unknown>, key)
     : undefined;
 }
 
@@ -236,11 +287,20 @@ function readScalar(
     const number = constantNumber(expr);
     if (number !== null) return number;
   }
-  const path = pathNames(expr);
-  if (path?.length === 2 && (reading === "style" || path[0]!.name !== MATH)) {
-    return { $type: path[0]!.name, $name: path[1]!.name };
-  }
   return undefined;
+}
+
+const writtenPath = (names: readonly PathName[]): string => names.map(({ name }) => name).join(".");
+
+function libraryConstant(expr: AstExpr): string | number | boolean | undefined {
+  const names = pathNames(expr);
+  return names && names.length > 1 ? lookupStdLibConstant(writtenPath(names)) : undefined;
+}
+
+function libraryConstantsIn(expr: AstExpr): string[] {
+  if (libraryConstant(expr) !== undefined) return [writtenPath(pathNames(expr)!)];
+  if (expr instanceof AstExprBinary) return [...libraryConstantsIn(expr.left), ...libraryConstantsIn(expr.right)];
+  return expr instanceof AstExprGroup || expr instanceof AstExprUnary ? libraryConstantsIn(expr.expr) : [];
 }
 
 function isSignedNumberLiteral(expr: AstExpr): boolean {
@@ -253,26 +313,59 @@ function mathConstant(name: string): number | null {
   return typeof value === "number" ? value : null;
 }
 
-function variableLiteral(
-  name: PathName[],
+function readName(
+  names: PathName[],
+  expr: AstExpr,
   reading: ScalarReading,
-  options: ScalarOptions,
   fallback: unknown,
+  { options, ctx }: EvaluateConfigContext,
 ): unknown {
-  const value = options.lookup?.(name[0]!.name);
-  if (value === null || value === undefined) return undefined;
+  const written = writtenPath(names);
+  options.named?.push(written);
+  const reference = names.length === 2 ? { $type: names[0]!.name, $name: names[1]!.name } : undefined;
+  if (options.variables) {
+    if (reference && isPictureKind(reference.$type)) return reference;
+    const expression = definitionRead(lowerNamePath(names, expr.location, ctx));
+    const { from, to } = rangeOf(expr.location, ctx);
+    if (names.length > 1) expression.valueRange = buildDebugMetadata(from, to, ctx);
+    if (expression instanceof DefinitionReference && isStdLibNamespaceName(names[0]!.name)) {
+      expression.libraryRefusal = UNREADABLE_VALUE;
+    }
+    return new ConfigVariable(expression);
+  }
+  const value = options.lookup?.(written);
+  if (value === undefined) return reference;
+  if (value === null) return undefined;
   return typeof value === "string" ? typedText(value, reading, fallback) : value;
 }
 
-function variableName(expr: AstExpr, reading: ScalarReading) {
-  if (reading === "literal" || (reading === "typed" && constantNumber(expr) !== null)) return null;
-  const path = pathNames(expr);
-  return path?.length === 1 ? path : null;
+function constantExpression(expr: AstExpr, ctx: LowerContext): Expression {
+  if (libraryConstant(expr) !== undefined) return lowerNamePath(pathNames(expr)!, expr.location, ctx);
+  if (expr instanceof AstExprGroup) return constantExpression(expr.expr, ctx);
+  if (expr instanceof AstExprUnary) {
+    return UnaryExpression.WithInner(constantExpression(expr.expr, ctx), unaryOpToString(expr.op));
+  }
+  if (expr instanceof AstExprBinary) {
+    const [left, right] = [constantExpression(expr.left, ctx), constantExpression(expr.right, ctx)];
+    return new BinaryExpression(left, right, binaryOpToString(expr.op));
+  }
+  return contextValueToExpression(constantNumber(expr));
+}
+
+function readLibraryConstant(
+  expr: AstExpr,
+  value: string | number | boolean,
+  libraryNames: readonly string[],
+  { options, ctx }: EvaluateConfigContext,
+): { ok: true; value: unknown } | { ok: false; name: string } {
+  options.named?.push(...libraryNames);
+  if (options.variables) return { ok: true, value: new ConfigConstant(constantExpression(expr, ctx), value) };
+  const hidden = libraryNames.find((name) => options.lookup?.(name) === null);
+  return hidden === undefined ? { ok: true, value } : { ok: false, name: hidden };
 }
 
 function keyframeOffset(key: string): number | null {
-  // value-level: the already-read text of a keyframe key, naming its position
-  if (!KEYFRAME_POSITION.test(key)) return null;
+  if (!isKeyframePosition(key)) return null;
   if (key === "from") return 0;
   if (key === "to") return 1;
   return Number(key.slice(0, -1)) / 100;
@@ -283,12 +376,15 @@ function reportUnreadableConfigValue(
   evalCtx: EvaluateConfigContext,
 ): void {
   if (value.reported) return;
-  const message =
-    (pathNames(value.expr)?.length ?? 0) > 2
-      ? "Property cannot reference another property."
-      : "Initial value must be a number, string, boolean, or reference";
+  if (varargsIn(value.expr).length > 0) {
+    reportStartupVarargs(evalCtx.keyword, [value.expr], {
+      ...evalCtx.ctx,
+      diagnostics: evalCtx.diagnostics,
+    });
+    return;
+  }
   evalCtx.diagnostics?.push({
-    message,
+    message: UNREADABLE_VALUE,
     severity: ErrorType.Error,
     source: makeSource(value.span.from, value.span.to, evalCtx.ctx),
   });
@@ -299,17 +395,22 @@ function evaluateScalarConfigValue(
   reading: ScalarReading,
   fallback: unknown,
   evalCtx: EvaluateConfigContext,
-): { ok: true; value: unknown } | { ok: false } {
-  const { options, ctx } = evalCtx;
-  const name = variableName(value.expr, reading);
-  if (name) {
-    options.named?.push(name[0]!.name);
-    const known = options.variables
-      ? new ConfigVariable(lowerNamePath(name, value.expr.location, ctx))
-      : variableLiteral(name, reading, options, fallback);
-    return known !== undefined ? { ok: true, value: known } : { ok: false };
+): { ok: true; value: unknown } | { ok: false; name?: string } {
+  const { expr } = value;
+  if (reading !== "literal") {
+    const number = reading === "typed" ? constantNumber(expr) : null;
+    const constant = number ?? libraryConstant(expr);
+    const libraryNames = constant === undefined ? [] : libraryConstantsIn(expr);
+    if (constant !== undefined && libraryNames.length > 0) {
+      return readLibraryConstant(expr, constant, libraryNames, evalCtx);
+    }
+    const names = number === null ? pathNames(expr) : null;
+    if (names) {
+      const read = readName(names, expr, reading, fallback, evalCtx);
+      return read !== undefined ? { ok: true, value: read } : { ok: false, name: writtenPath(names) };
+    }
   }
-  const scalar = readScalar(value.expr, reading, ctx, fallback);
+  const scalar = readScalar(expr, reading, evalCtx.ctx, fallback);
   if (scalar === undefined) {
     reportUnreadableConfigValue(value, evalCtx);
     return { ok: false };
@@ -324,19 +425,24 @@ function evaluateItemField(
   literalItems: boolean,
   defaults: unknown,
   evalCtx: EvaluateConfigContext,
-): void {
+): boolean {
   if (field.value.kind === "table") {
     arr.push(evaluate(field.value.fields, evalCtx, "", defaultItem(defaults), field.line).value);
     source.items.push(field.line);
     source.itemValues.push(null);
-    return;
+    return true;
   }
   const reading = literalItems ? "literal" : evalCtx.options.reading;
   const resolved = evaluateScalarConfigValue(field.value, reading, defaultItem(defaults), evalCtx);
-  if (!resolved.ok) return;
+  if (!resolved.ok) {
+    const { name } = resolved;
+    if (name !== undefined) (source.unresolvedItems ??= []).push({ name, span: field.line });
+    return name !== undefined;
+  }
   arr.push(resolved.value);
   source.items.push(field.line);
   source.itemValues.push(field.value.span);
+  return true;
 }
 
 function evaluateNamedField(
@@ -366,7 +472,12 @@ function evaluateNamedField(
             evalCtx.sources,
           )
         : null;
-    setStructField(obj, key, keyed ?? sub.value);
+    if (evalCtx.options.reading === "style") {
+      mergeStyleField(obj, key, keyed ?? sub.value, evalCtx.sources);
+    } else {
+      setStructField(obj, key, keyed ?? sub.value);
+    }
+    evalCtx.values.set(field, keyed ?? sub.value);
     headers.push({
       key,
       node: line,
@@ -379,15 +490,20 @@ function evaluateNamedField(
     return;
   }
   const reading = evalCtx.options.literalKeys?.has(key) ? "literal" : evalCtx.options.reading;
-  const name = variableName(field.value.expr, reading);
   const resolved = evaluateScalarConfigValue(
     field.value,
     reading,
     defaultAt(defaults, key),
     evalCtx,
   );
-  if (!resolved.ok && !name) return;
-  if (resolved.ok) setStructField(obj, key, resolved.value);
+  if (!resolved.ok && resolved.name === undefined) return;
+  if (resolved.ok) {
+    const place = evalCtx.options.reading === "style" ? placeStyleField : setStructField;
+    place(obj, key, resolved.value);
+    evalCtx.values.set(field, resolved.value);
+  } else {
+    (source.unresolved ??= new Map()).set(key, resolved.name!);
+  }
   source.keys.set(key, keySpan);
   source.lines.set(key, line);
   source.values.set(key, field.value.span);
@@ -406,18 +522,24 @@ function evaluate(
   const loose: LooseEntry[] = [];
   const source = newSource(containerLine);
   const literalItems = evalCtx.options.literalListKeys?.has(containerKey) ?? false;
+  const keyed = fields.some((field) => field.kind !== "item");
   let arr: unknown[] | null = null;
   for (const field of fields) {
+    if (field.kind === "pending") (source.unread ??= []).push({ key: field.key, span: field.line });
     if (field.kind === "pending" || evalCtx.options.dropped?.has(field)) continue;
     if (field.kind === "item") {
-      arr = arr ?? [];
-      evaluateItemField(field, arr, source, literalItems, defaults, evalCtx);
+      if (field.misread) (source.unread ??= []).push({ span: field.line });
+      if (keyed && field.misread) continue;
+      const items: unknown[] = arr ?? [];
+      const listed = evaluateItemField(field, items, source, literalItems, defaults, evalCtx);
+      if (listed || !keyed) arr = items;
     } else {
       evaluateNamedField(field, { obj, headers, loose, source }, defaults, evalCtx);
     }
   }
   const value = arr ?? obj;
   const read = { value, headers, hasArrayItems: arr !== null, loose };
+  recordOffsetEntries(source, read);
   evalCtx.sources.set(value, source);
   reportIgnoredFields(containerKey, read, source, evalCtx.ctx, evalCtx.diagnostics);
   return read;

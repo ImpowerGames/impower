@@ -5,7 +5,7 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
 
 const SPOTS = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 
 define style.actor {
@@ -15,7 +15,7 @@ define style.actor {
   (@showing(action)) { left = "26%", filter = "brightness(55%)" }
 }
 
-view main {
+layout main {
   actor {
     dialogue {
       text

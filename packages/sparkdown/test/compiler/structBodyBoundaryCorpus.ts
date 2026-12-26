@@ -9,6 +9,7 @@ import {
 } from "../../src/compiler/syntax/braceBlocks";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize, type VsTokenDump } from "./vscodeGrammarSnapshot";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const CORPUS_DIRS = [
   "packages/sparkdown/test",
@@ -19,7 +20,7 @@ const CORPUS_DIRS = [
 const CORPUS_FILES = ["packages/sparkdown/src/compiler/builtins/builtins.sd"];
 
 const KEYWORDS: Record<string, string> = {
-  LuauView: "view",
+  LuauLayout: "layout",
   LuauComponent: "component",
   LuauScreen: "screen",
 };
@@ -79,7 +80,7 @@ export function bodyProbes(corpus: CorpusFile[]): BodyProbe[] {
   const probes: BodyProbe[] = [];
   for (const file of corpus) {
     const tree = parseSource(file.text);
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    for (const node of topLevelNodes(tree)) {
       if (!STRUCT_KEYWORD_BLOCK_NAMES.has(node.name)) continue;
       const range = bodyRange(node);
       if (!range) continue;

@@ -1,10 +1,10 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { NodeOf, SyntaxNodeLike, LinkedNode } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { ancestorMatching, findChildByName } from "./cstTraversal";
+import { ancestorMatching, findChildByName, nodeAfter, statementPlace } from "./cstTraversal";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { propertyKeyNode } from "./defineSyntax";
-import { isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
-import { soleVariableName } from "./luauTreeHelpers";
+import { endsItsLine, propertyAssignment, propertyKeyNode } from "./defineSyntax";
+import { ATTRIBUTES, isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
+import { endsLine, soleVariableName } from "./luauTreeHelpers";
 
 export const TOP_LEVEL_STATEMENT_MESSAGE =
   "statement must be inside a scene or branch; the top level holds declarations only";
@@ -12,7 +12,7 @@ export const TOP_LEVEL_STATEMENT_MESSAGE =
 const DECLARATIONS = nodeNameSet([
   "Run",
   "LuauDefine",
-  "LuauView",
+  "LuauLayout",
   "LuauScreen",
   "LuauComponent",
   "LuauExternalDeclaration",
@@ -27,7 +27,6 @@ const FUNCTIONS = nodeNameSet([
 
 export const EXPLICIT = nodeNameSet(["LuauSparkdownExplicitStatement"]);
 
-const ATTRIBUTES = nodeNameSet(["LuauAttribute", "LuauAttributeList"]);
 
 const SEPARATORS =nodeNameSet(["LuauSemicolonSeparator"]);
 
@@ -35,11 +34,8 @@ export const FLOWS = nodeNameSet(["Scene", "Branch"]);
 
 const STRUCTURE = nodeNameSet(["LuauEndKeyword", "Include", "FrontMatter"]);
 
-export function topLevelStatements(
-  nodes: readonly SyntaxNode[],
-  read: (from: number, to: number) => string,
-): Map<number, boolean> {
-  const found = new Map<number, boolean>();
+export function statementsOutsideFlows(nodes: readonly SyntaxNode[]): SyntaxNode[] {
+  const found: SyntaxNode[] = [];
   let depth = 0;
   for (const node of nodes) {
     if (FLOWS.has(node.name)) {
@@ -51,10 +47,32 @@ export function topLevelStatements(
       !STRUCTURE.has(node.name) &&
       !node.name.endsWith("Comment")
     ) {
-      found.set(node.from, declares(node, read));
+      found.push(node);
     }
   }
   return found;
+}
+
+export function topLevelStatements(
+  nodes: readonly SyntaxNode[],
+  read: (from: number, to: number) => string,
+): Map<number, boolean> {
+  return new Map(statementsOutsideFlows(nodes).map((node) => [node.from, declares(node, read)]));
+}
+
+export function insideFlow(topLevelNode: SyntaxNode): boolean {
+  const { nodes, index } = statementPlace(topLevelNode);
+  let depth = 0;
+  for (let i = index - 1; i >= 0; i--) {
+    const node = nodes[i]!;
+    if (node.name === "LuauEndKeyword") {
+      depth -= 1;
+    } else if (FLOWS.has(node.name)) {
+      depth += 1;
+      if (depth > 0) return true;
+    }
+  }
+  return false;
 }
 
 export function sceneStatementsAfterBranches(
@@ -84,13 +102,13 @@ export function sceneStatementsAfterBranches(
 }
 
 export function runnableTopLevelRuns(
-  top: SyntaxNode,
+  nodes: readonly SyntaxNode[],
   read: (from: number, to: number) => string,
 ): { from: number; to: number }[] {
   const runs: { from: number; to: number }[] = [];
   let run: { from: number; to: number } | undefined;
   let depth = 0;
-  for (let node = top.firstChild; node; node = node.nextSibling) {
+  for (const node of nodes) {
     if (FLOWS.has(node.name)) {
       depth += 1;
       run = undefined;
@@ -173,13 +191,25 @@ export const statementsOf = (content: SyntaxNode): SyntaxNode[] => {
   return statements;
 };
 
+export const unmarkedStatements = (node: SyntaxNode): SyntaxNode[] => {
+  if (EXPLICIT.has(node.name)) {
+    const content = childEndingWith(node, "_content");
+    return content ? statementsOf(content).flatMap(unmarkedStatements) : [];
+  }
+  if (node.name === "LuauFunctionAttributes") {
+    const definition = findWithin(node, "LuauFunctionDefinition");
+    return definition ? [definition] : [];
+  }
+  return [node];
+};
+
 const isTrivia = (node: SyntaxNode): boolean =>
   node.name.endsWith("Whitespace") || node.name.endsWith("Comment");
 
 const leadsToFunction = (attribute: SyntaxNode): boolean => {
-  let next = attribute.nextSibling;
+  let next = nodeAfter(attribute);
   while (next && (ATTRIBUTES.has(next.name) || isTrivia(next))) {
-    next = next.nextSibling;
+    next = nodeAfter(next);
   }
   return next !== null && FUNCTIONS.has(next.name);
 };
@@ -211,6 +241,14 @@ export const scopeOf = (
 };
 
 const VARIABLE_DECL_SITE = nodeNameSet(["LuauVariableAssignment_begin", "LuauDefineBlockAssignment_begin"]);
+const PROPERTY_NAMES = nodeNameSet(["LuauVariableName", "LuauDefineKeywordKey"]);
+const ASSIGNMENT_KEYS: Readonly<Record<string, readonly [part: string, key: string]>> = {
+  LuauBracketKeyAssignment: ["LuauBracketKeyAssignment_content", "LuauTableIndexDeclaration"],
+  LuauDefineBlockAssignment: ["LuauDefineBlockAssignment_begin", "LuauSparkleHyphenatedName"],
+  LuauHyphenatedKeyAssignment: ["LuauHyphenatedKeyAssignment_begin", "LuauSparkleHyphenatedName"],
+  LuauPropertyColonAssignment: ["LuauPropertyColonAssignment_begin", "LuauVariableName"],
+  LuauVariableAssignment: ["LuauVariableAssignment_begin", "LuauVariableName"],
+};
 const PROPERTY_DEFINITION = nodeNameSet(["LuauPropertyDefinition"]);
 const PARAMETER_OWNER = nodeNameSet(["LuauFunctionDefinition", "LuauFunctionTypeDeclaration"]);
 
@@ -223,9 +261,10 @@ export function isWhitespaceOrComment(node: SyntaxNodeLike): boolean {
 }
 
 const valuesOf = (property: LinkedNode): LinkedNode[] => {
-  const operation = getDescendent("LuauAssignmentOperation_content", property);
+  const operation = propertyAssignment(property);
+  const content = operation && findChildByName(operation, "LuauAssignmentOperation_content");
   const values: LinkedNode[] = [];
-  for (let child = operation?.firstChild ?? null; child; child = child.nextSibling) {
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (child.name !== "LuauAssignmentOperator" && !isWhitespaceOrComment(child)) values.push(child);
   }
   return values;
@@ -233,16 +272,30 @@ const valuesOf = (property: LinkedNode): LinkedNode[] => {
 
 export const assignmentValues = valuesOf as <N extends SyntaxNodeLike>(property: N) => NodeOf<N>[];
 
-export const propertyNameNode = ((property: LinkedNode): LinkedNode | null => {
+const keyOfAssignment = (assignment: LinkedNode): LinkedNode | null => {
+  const [part, key] = ASSIGNMENT_KEYS[assignment.name] ?? [];
+  const holder = part ? findChildByName(assignment, part) : null;
+  return (holder && key && findWithin(holder, key)) || null;
+};
+
+export const assignmentKeyNode = keyOfAssignment as NodeStep;
+
+const keyOfProperty = (property: LinkedNode): LinkedNode | null => {
+  const begin = findChildByName(property, "LuauPropertyDefinition_begin");
+  const key = (begin && findWithin(begin, "LuauDefineKeywordKey")) ?? propertyKeyNode(property);
+  if (key) return key;
   const content = findChildByName(property, "LuauPropertyDefinition_content");
-  if (content && findChildByName(content, "LuauBracketKeyAssignment")) return null;
-  const blockKey = propertyKeyNode(property);
-  if (blockKey && blockKey.name !== "LuauVariableName" && blockKey.name !== "LuauDefineKeywordKey") return null;
-  const ownBegin = findChildByName(property, "LuauPropertyDefinition_begin");
-  const keywordKey = ownBegin ? getDescendent("LuauDefineKeywordKey", ownBegin) : undefined;
-  if (keywordKey ?? blockKey) return keywordKey ?? blockKey;
-  const begin = getDescendent(["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"], property);
-  return getDescendent("LuauVariableName", begin ?? property) ?? null;
+  for (let child = content?.firstChild; child; child = child.nextSibling) {
+    if (Object.hasOwn(ASSIGNMENT_KEYS, child.name)) return keyOfAssignment(child);
+  }
+  return null;
+};
+
+export const writtenKeyNode = keyOfProperty as NodeStep;
+
+export const propertyNameNode = ((property: LinkedNode): LinkedNode | null => {
+  const key = keyOfProperty(property);
+  return key && PROPERTY_NAMES.has(key.name) ? key : null;
 }) as NodeStep;
 
 const listOf = (property: LinkedNode): ValueList<LinkedNode> => {
@@ -259,11 +312,15 @@ const listOf = (property: LinkedNode): ValueList<LinkedNode> => {
   const entries: LinkedNode[][] = [];
   let entry: LinkedNode[] = [];
   for (let child = container?.firstChild ?? null; child; child = child.nextSibling) {
-    if (child.name.endsWith("Separator") || (block && child.name === "Newline")) {
+    if (child.name.endsWith("Separator") || (block && endsLine(child))) {
       entries.push(entry);
       entry = [];
     } else if (!isWhitespaceOrComment(child) && child.name !== "Newline") {
       entry.push(child);
+      if (block && endsItsLine(child)) {
+        entries.push(entry);
+        entry = [];
+      }
     }
   }
   entries.push(entry);

@@ -8,7 +8,11 @@ import {
 } from "@impower/impower-ui/components";
 import workspaceSettings from "../../workspace/settings/WorkspaceSettings";
 import type { PreviewMode } from "../../workspace/settings/settingsSchema";
-import { ASPECT_RATIO_ROWS, PAGE_FILLS_PANE, sizeControl } from "./barState";
+import {
+  ASPECT_RATIO_ROWS,
+  PAGE_FILLS_PANE,
+} from "@impower/spark-web-player/src/components/PlayerBar/aspectRatioChoices";
+import { sizeControl } from "./barState";
 
 export function AspectRatioGroup({
   disabled,

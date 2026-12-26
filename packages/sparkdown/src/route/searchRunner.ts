@@ -135,4 +135,4 @@ export const followsNaturally = (
   root: ProgramRoot,
   pinned: PinnedOptions,
   site: ProgramAddress,
-): boolean => !pinned.sites.has(site) && root.functionAt(site);
+): boolean => !pinned.gates.has(site) && root.functionAt(site);

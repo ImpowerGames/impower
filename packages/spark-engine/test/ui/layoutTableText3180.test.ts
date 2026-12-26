@@ -7,7 +7,7 @@ const run = async (store: string, expr: string) => {
   const h = createHarness(
     `${store}
 
-view main {
+layout main {
   text "shown: {${expr}}"
 }
 
@@ -81,7 +81,7 @@ describe("a layout that interpolates a value shows the text a story line shows (
 end
 store hero = ${NAMED}
 
-view main {
+layout main {
   text "a" #aria_label={hero}
   text "b" #aria_label={greet}
 }
@@ -104,7 +104,7 @@ function rename()
   hero.name = "Bea"
 end
 
-view main {
+layout main {
   text "a" #aria_label={hero}
   button "Rename" @click=rename
 }
@@ -121,7 +121,7 @@ function rename()
   hero.name = "Bea"
 end
 
-view main {
+layout main {
   text "shown: {hero}"
   button "Rename" @click=rename
 }
@@ -139,7 +139,7 @@ function rename()
   hero.name = "Bea"
 end
 
-view form {
+layout form {
   dropdown #value={choice} {
     option "Hero: {hero}"
   }
@@ -176,7 +176,7 @@ function bump()
   end
 end
 
-view main {
+layout main {
   text "shown: {hero}"
   button "Bump" @click=bump
 }
@@ -207,7 +207,7 @@ view main {
     const h = createHarness(
       `store choice = ""
 
-view form {
+layout form {
   dropdown #value={choice} {
     option "{1 / 0}"
     option "{-0}"
@@ -237,7 +237,7 @@ function spoil()
   hero = setmetatable({}, { __tostring = function() return {} end })
 end
 
-view main {
+layout main {
   text "shown: {hero}"
   button "Spoil" @click=spoil
 }
@@ -258,7 +258,7 @@ function spoil()
   hero = setmetatable({}, { __tostring = function() return {} end })
 end
 
-view main {
+layout main {
   ${element}
   button "Spoil" @click=spoil
 }
@@ -284,7 +284,7 @@ end
     const h = createHarness(
       `store hero = {}
 
-view main {
+layout main {
   text "shown: {hero.a.b}"
 }
 `,

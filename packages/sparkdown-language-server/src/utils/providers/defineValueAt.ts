@@ -54,7 +54,7 @@ export const stringPartAt = (tree: Tree, offset: number) => stringPartNodeAt(tre
 
 export const insideString = (tree: Tree, offset: number) => stringPartAt(tree, offset) === "text";
 
-const holdsCode = (node: SyntaxNode): boolean => {
+export const holdsCode = (node: SyntaxNode): boolean => {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (CODE_IN_STRING_NODES.has(child.name) || holdsCode(child)) return true;
   }

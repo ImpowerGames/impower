@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Game } from "../../src/game/core/classes/Game";
 import type { Instructions } from "../../src/game/core/types/Instructions";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
@@ -14,7 +15,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -216,7 +217,7 @@ describe("a stream template with `#add=after` (I-3171)", () => {
       await tick(h, 50);
     }
     const kept = mountOf(h).entries[0];
-    const roots = ui(h).collectNodes(kept.group);
+    const roots = collectNodes(kept.group);
     expect(roots.every((root: any) => lastSent(h, root.id, "attributes", "data-carried") === "")).toBe(true);
   });
 
@@ -239,7 +240,7 @@ describe("a stream template with `#add=after` (I-3171)", () => {
         "could try picking it",
       ]);
       const children = (mountOf(h).element.children as any[]).map((child) => child.id);
-      const order = mountOf(h).entries.map((view: any) => children.indexOf(ui(h).collectNodes(view.group)[0].id));
+      const order = mountOf(h).entries.map((view: any) => children.indexOf(collectNodes(view.group)[0]!.id));
       expect(order).toEqual([...order].sort((a: number, b: number) => a - b));
     },
   );
@@ -312,7 +313,7 @@ MIA [receive]: three
   name = "MIA"
 }
 
-view phone {
+layout phone {
   stream.thread {
     template.dialogue.bubble { text }
   }
@@ -526,7 +527,7 @@ const liveWrites = (h: Harness, text: string) =>
 const rootIdsOf = (h: Harness, text: string): string[] => {
   const all = h.game.module.ui.streams.entries("phone");
   return mountOf(h).entries.flatMap((view: any, index: number) =>
-    all[index] && textOf(all[index]) === text ? ui(h).collectNodes(view.group).map((root: any) => root.id) : [],
+    all[index] && textOf(all[index]) === text ? collectNodes(view.group).map((root: any) => root.id) : [],
   );
 };
 
@@ -841,7 +842,7 @@ MIA [receive]: later
   name = "SAM"
 }
 
-view stage {
+layout stage {
   cast.actors {
     template.actor {
       dialogue #clear { text }
@@ -865,7 +866,7 @@ end
     const mount = ui(h).casts._mounted.get("stage/0")?.[0];
     const ids: string[] = [...mount.views.values()].flatMap((view: any) =>
       ui(h)
-        .entryTargets(ui(h).collectNodes(view.group), "dialogue")
+        .elementTree.entryTargets(collectNodes(view.group), "dialogue")
         .map((el: any) => el.id),
     );
     expect(ids.length).toBeGreaterThan(0);
@@ -1075,7 +1076,7 @@ MIA [receive]: three
   });
 
   test("a beat with no words is not part of a stream's run, so the line before it waits for a click", async () => {
-    const source = `view phone {
+    const source = `layout phone {
   stream.thread ${AUTO} {
     template.action.note { text }
   }
@@ -1204,7 +1205,7 @@ SAM [send]: Got it. >
     expect(destroyed(h, old[0]!)).toBe(false);
     expect(destroyed(h, kept[0]!)).toBe(false);
     expect(bubblePresence(h)).toEqual([]);
-    const latest = ui(h).collectNodes(mountOf(h).entries.at(-1).group)[0].id;
+    const latest = collectNodes(mountOf(h).entries.at(-1).group)[0]!.id;
     expect(lastSent(h, latest, "attributes", "data-latest")).toBe("");
     expect(lastSent(h, kept[0]!, "attributes", "data-latest")).toBe(null);
     expect(carried(h)).toEqual([]);
@@ -1240,7 +1241,7 @@ MIA [receive]: one
 SAM [send]: Got it. >
 [[close phone]] [[open speech]] MIA: Hello.
 `,
-        `${PHONE_HIDE}\nview speech {\n  speakername { text }\n  dialogue { text }\n}\n`,
+        `${PHONE_HIDE}\nlayout speech {\n  speakername { text }\n  dialogue { text }\n}\n`,
       ),
       "Got it.",
     );
@@ -1261,7 +1262,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   handset {
     stream.primary ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -1446,7 +1447,7 @@ define image.avatar {
   src = "avatar.png"
 }
 
-view phone {
+layout phone {
   handset {
     banner #clear { image }
     stream.thread ${AUTO} {
@@ -1473,11 +1474,11 @@ end
 `;
     const h = await startHeld(source, "Got it.");
     const banner = ui(h).findElements("banner")[0];
-    expect([...ui(h).contentsOf(banner)]).toEqual(["image"]);
+    expect([...ui(h).timeline.contentsOf(banner)]).toEqual(["image"]);
     await pressHeld(h);
     expect(h.game.ending).not.toBeNull();
     expect(drafted(h, banner.id)).not.toBe("none");
-    expect([...ui(h).contentsOf(banner)]).toEqual(["image"]);
+    expect([...ui(h).timeline.contentsOf(banner)]).toEqual(["image"]);
     expect(draftIds(h).every((id) => drafted(h, id) === "none")).toBe(true);
   });
 });
@@ -1502,7 +1503,7 @@ describe("the story's end clears like the next line, and a closing layout's draf
 MIA [receive]: one
 SAM [send]: Got it. >
 `,
-        `${MOVING}\nview narrator {\n  box {\n    dialogue { text }\n  }\n}\n`,
+        `${MOVING}\nlayout narrator {\n  box {\n    dialogue { text }\n  }\n}\n`,
       ),
       "Got it.",
     );
@@ -1526,7 +1527,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   handset {
     header {
       dialogue.last_received #variant=receive { text }
@@ -1633,7 +1634,7 @@ define image.avatar {
   src = "avatar.png"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread ${AUTO} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -1648,7 +1649,7 @@ view phone {
   }
 }
 
-view speech {
+layout speech {
   speakername { text }
   dialogue { text }
 }
@@ -1668,10 +1669,10 @@ end
 `;
     const h = await startHeld(source, "Got it.");
     const draft = ui(h).findElements("draft")[0];
-    expect([...ui(h).contentsOf(draft)].sort()).toEqual(["image", "text"]);
-    ui(h)._presence.set(draft, { presence: "show" });
+    expect([...ui(h).timeline.contentsOf(draft)].sort()).toEqual(["image", "text"]);
+    ui(h).timeline._presence.set(draft, { presence: "show" });
     ui(h).updateElement(draft, { attributes: { "data-presence": "initial" } });
-    ui(h).flushUIBatch();
+    ui(h).composer.flush();
     h.reset();
     await pressHeld(h);
     expect(lastSent(h, draft.id, "attributes", "data-presence")).toBe(null);
@@ -1740,7 +1741,7 @@ SAM [send]: Got it. >
 
   test.each([
     ["only `#clear` elements", MOVING],
-    ["an unmarked element of the same name in another layout", `${MOVING}\nview narrator {\n  box {\n    dialogue { text }\n  }\n}\n`],
+    ["an unmarked element of the same name in another layout", `${MOVING}\nlayout narrator {\n  box {\n    dialogue { text }\n  }\n}\n`],
   ])("a reconnect at the story's end keeps the reply joined once and the draft empty, with %s", async (_, styles) => {
     const h = await startHeld(
       script(
@@ -1847,7 +1848,7 @@ define config.ui {
   ending_transition = ""
 }
 
-view ending {
+layout ending {
   panel {
     text "The End"
   }

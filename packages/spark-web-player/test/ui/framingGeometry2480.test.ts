@@ -24,7 +24,7 @@ define image.WIDE_INLINE {
 }
 
 define layeredimage.STACK {
-  assets = { NARROW_INLINE, WIDE_INLINE }
+  assets = { image.NARROW_INLINE, image.WIDE_INLINE }
 }
 
 define framing.sofa {
@@ -33,7 +33,7 @@ define framing.sofa {
   zoom = 1.2
 }
 
-view main {
+layout main {
   stage {
     backdrop #clear {
       image

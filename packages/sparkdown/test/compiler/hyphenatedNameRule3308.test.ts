@@ -54,24 +54,26 @@ const POSITIONS: Record<string, [string, string]> = {
   LuauConfigHyphenatedKeyAssignment: ['define style.card {\n  text-color = "white"\n}', "text-color"],
   LuauDefineBlockAssignment: ["define character.hero {\n  my-block {\n    hp = 1\n  }\n}", "my-block"],
   LuauConfigDefineBlockAssignment: ["define style.card {\n  my-block {\n    opacity = 1\n  }\n}", "my-block"],
-  LuauSparkleElement: ["view hud {\n  my-box {}\n}", "my-box"],
-  LuauSparkleElementClass: ["view hud {\n  column .my-class {}\n}", "my-class"],
-  LuauSparklePropAttribute: ["view hud {\n  column #child-gap=16 {}\n}", "child-gap"],
-  LuauSparklePropParenAttribute: ["view hud {\n  column #child-gap=calc(16px) {}\n}", "child-gap"],
-  LuauSparklePropClosureAttribute: ["view hud {\n  column #child-gap={\n    16\n  } {}\n}", "child-gap"],
-  LuauSparkleEventAttribute: ["view hud {\n  button @on-click=go {}\n}", "on-click"],
-  LuauSparkleEventParenAttribute: ["view hud {\n  button @on-click=go() {}\n}", "on-click"],
-  LuauSparkleEventClosureAttribute: ["view hud {\n  button @on-click={\n    go()\n  } {}\n}", "on-click"],
+  LuauSparkleElement: ["layout hud {\n  my-box {}\n}", "my-box"],
+  LuauSparkleSlotElement: ["component card {\n  slot my-slot\n}", "my-slot"],
+  LuauSparkleElementClass: ["layout hud {\n  column .my-class {}\n}", "my-class"],
+  LuauSparklePropAttribute: ["layout hud {\n  column #child-gap=16 {}\n}", "child-gap"],
+  LuauSparklePropParenAttribute: ["layout hud {\n  column #child-gap=calc(16px) {}\n}", "child-gap"],
+  LuauSparklePropClosureAttribute: ["layout hud {\n  column #child-gap={\n    16\n  } {}\n}", "child-gap"],
+  LuauSparkleEventAttribute: ["layout hud {\n  button @on-click=go {}\n}", "on-click"],
+  LuauSparkleEventParenAttribute: ["layout hud {\n  button @on-click=go() {}\n}", "on-click"],
+  LuauSparkleEventClosureAttribute: ["layout hud {\n  button @on-click={\n    go()\n  } {}\n}", "on-click"],
 };
 
 const KINDS: Record<string, [template: string, plain: string, hyphen: string]> = {
-  LuauSparkleHyphenatedName: ["view hud {\n  column #NAME=16 {}\n}", "child-gap", "child-gap"],
-  StyleAttributeName: ["view hud {\n  column #NAME=16 {}\n}", "child_gap", "child-gap"],
-  EventAttributeName: ["view hud {\n  button @NAME=go {}\n}", "on_click", "on-click"],
+  LuauSparkleHyphenatedName: ["layout hud {\n  column #NAME=16 {}\n}", "child-gap", "child-gap"],
+  StyleAttributeName: ["layout hud {\n  column #NAME=16 {}\n}", "child_gap", "child-gap"],
+  EventAttributeName: ["layout hud {\n  button @NAME=go {}\n}", "on_click", "on-click"],
   SelectorStateName: ["define style.s {\n  (@NAME) { opacity = 1 }\n}", "my_state", "my-state"],
-  LuauSparkleClassName: ["view hud {\n  column .NAME {}\n}", "my_class", "my-class"],
-  LuauSparkleElementName: ["view hud {\n  NAME {}\n}", "my_box", "my-box"],
-  LuauSparkleEntryElementName: ["view hud {\n  NAME {}\n}", "cast", "cast-list"],
+  LuauSparkleClassName: ["layout hud {\n  column .NAME {}\n}", "my_class", "my-class"],
+  LuauSparkleElementName: ["layout hud {\n  NAME {}\n}", "my_box", "my-box"],
+  LuauSparkleEntryElementName: ["layout hud {\n  NAME {}\n}", "cast", "cast-list"],
+  LuauSparkleSlotName: ["component card {\n  slot NAME\n}", "my_slot", "my-slot"],
   CustomComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "my_el", "my-el"],
   BuiltinComponentName: ["define style.s {\n  (> NAME) { opacity = 1 }\n}", "text", "-text"],
 };
@@ -145,19 +147,19 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
       const program = compiler.compile({ textDocument: { uri: URI } }).program;
       return (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : (d.message as any).value));
     };
-    const dotlessBadState = compileMessages("define style {\n  (@bad_state) { opacity = 1 }\n}");
-    expect(dotlessBadState).toEqual(compileMessages("define style.card {\n  (@bad_state) { opacity = 1 }\n}"));
+    const dotlessBadState = compileMessages("override style {\n  (@bad_state) { opacity = 1 }\n}");
+    expect(dotlessBadState).toEqual(compileMessages("override style.card {\n  (@bad_state) { opacity = 1 }\n}"));
     expect(dotlessBadState.join("\n")).toContain("is not a known state");
-    const dotlessShowingPos = compileMessages("define style {\n  (> text @showing(a)) { opacity = 1 }\n}");
-    expect(dotlessShowingPos).toEqual(compileMessages("define style.card {\n  (> text @showing(a)) { opacity = 1 }\n}"));
+    const dotlessShowingPos = compileMessages("override style {\n  (> text @showing(a)) { opacity = 1 }\n}");
+    expect(dotlessShowingPos).toEqual(compileMessages("override style.card {\n  (> text @showing(a)) { opacity = 1 }\n}"));
     expect(dotlessShowingPos.length).toBeGreaterThan(0);
-    const dotlessThemeHint = compileMessages("define style {\n  (@theme(sepia)) { opacity = 1 }\n}").join("\n");
+    const dotlessThemeHint = compileMessages("override style {\n  (@theme(sepia)) { opacity = 1 }\n}").join("\n");
     expect(dotlessThemeHint).toContain('(@theme(dark)) { text_color = "slate90" }');
-    expect(compileMessages('define style {\n  (@theme(dark ")) { opacity = 1 }\n}')).toContain(
+    expect(compileMessages('override style {\n  (@theme(dark ")) { opacity = 1 }\n}')).toContain(
       "Missing ')' to close the selector's parameter list",
     );
 
-    const colorText = 'define style {\n  text_color = "white"\n}\n';
+    const colorText = 'override style {\n  text_color = "white"\n}\n';
     const colorDocs = new SparkdownDocumentRegistry(["colors"]);
     colorDocs.set({ textDocument: { uri: URI, text: colorText, languageId: "sparkdown", version: 1 } });
     const colorSpans: string[] = [];
@@ -168,7 +170,7 @@ describe("one rule reports a hyphen in every authored name (I-3308)", () => {
     }
     expect(colorSpans).toContain("white");
 
-    const refText = "define style {\n  text_color = color.white\n}\n";
+    const refText = "override style {\n  text_color = color.white\n}\n";
     const refDocs = new SparkdownDocumentRegistry(["semantics"]);
     refDocs.set({ textDocument: { uri: URI, text: refText, languageId: "sparkdown", version: 1 } });
     const refTokens: [string, string | undefined][] = [];

@@ -1,0 +1,83 @@
+override gadget.phone {
+  power = 2
+  size {
+    height = 9
+  }
+}
+
+override gadget { power = 3 }
+
+override style.button {
+  text_color = "#fff"
+}
+
+replace gadget.phone {
+  declare tone = "soft"
+}
+
+replace layout main {
+  column {
+    text "hello"
+  }
+}
+
+replace layout dialogue in textbox {
+  text
+}
+
+replace screen textbox {
+  slot
+}
+
+replace component card(title) {
+  text title
+}
+
+replace layout main as base
+
+replace component card(title) as tile
+
+replace layout { text "hello" }
+
+override gadget phone { power = 2 }
+
+override gadget { store power = 2 }
+
+override gadget { ... }
+
+override gadget { read power = 2 }
+
+override gadget { declare (tone) = "soft"; power = 2 }
+
+override gadget { cost(): number return 2 end }
+
+override gadget { cost():number return 2 end }
+
+override gadget { cost(); return 2 end }
+
+override animation { timing { duration = 2 } }
+
+override gadget. { power = 2 }
+
+override gadget.phone.size.deep {
+  width = 1
+}
+
+function swap(override, replace)
+  override = replace
+  replace(override)
+  return { override = 1, replace = 2 }
+end
+
+scene start
+  replace layout after layout with care
+  replace component hero a day
+  replace the well-known lamp
+  replace the lamp -- {care}
+  replace the {lamp} with care
+  replace the well-{care}
+  replace the {lamp()} and the {lamp() and care}
+  replace the {.5} and the {read == 1}
+  **Hold {replace or override}** and _{override and 1} now_
+  & replace = override
+end

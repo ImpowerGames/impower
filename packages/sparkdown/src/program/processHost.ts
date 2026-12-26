@@ -9,6 +9,7 @@ export const processHost: Host = {
   clock: () =>
     typeof performance !== "undefined" && performance.now ? performance.now() / 1000 : Date.now() / 1000,
   localOffset: (unixTime) => -new Date(unixTime * 1000).getTimezoneOffset() * 60,
+  toggleConsole: () => {},
   progress: () => {},
 };
 

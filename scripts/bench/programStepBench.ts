@@ -82,6 +82,7 @@ const QUIET_HOST: Host = {
   unixTime: () => 0,
   clock: () => 0,
   localOffset: () => 0,
+  toggleConsole: NOOP,
   progress: NOOP,
 };
 

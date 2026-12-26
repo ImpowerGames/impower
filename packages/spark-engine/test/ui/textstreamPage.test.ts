@@ -36,7 +36,7 @@ define character.JON {
 `;
 
 const OPEN_TEXTSTREAM = `define config.ui {
-  views_initial = { "textstream" }
+  layouts_initial = { "textstream" }
 }
 `;
 
@@ -44,7 +44,7 @@ const withColorScheme = (colorScheme: string) =>
   OPEN_TEXTSTREAM.replace(/\}\n$/, `  color_scheme = "${colorScheme}"\n}\n`);
 
 const OPEN_BOTH =`define config.ui {
-  views_initial = { "textbox", "textstream" }
+  layouts_initial = { "textbox", "textstream" }
 }
 `;
 
@@ -637,58 +637,6 @@ end
   });
 });
 
-describe.each(["system", "dark"])("both mount paths build the same page (#1990), ui.color_scheme %s (#2062)", (colorScheme) => {
-  const OPEN_TEXTSTREAM = withColorScheme(colorScheme);
-  test("the AST mount and the static fallback send the same messages for the textstream layout, and both mark its scroll root to follow the end", async () => {
-    const source = `${OPEN_TEXTSTREAM}
-scene start
-  Hello.
-end
-`;
-    const staticH = createHarness(source, 0, { staticFallback: true });
-    const astH = createHarness(source);
-    await Promise.all([staticH.ready, astH.ready]);
-    const page = (h: UIHarness) => {
-      const flat = h.snapshotFiltered("ui/") as any[];
-      const at = flat.findIndex(
-        (m) => m.method === "ui/create" && m.params?.name === "viewtextstream",
-      );
-      expect(at).toBeGreaterThanOrEqual(0);
-      const slice = flat.slice(at, at + 4);
-      const ids = new Map<string, string>();
-      const own = (id: string) => {
-        if (!ids.has(id)) {
-          ids.set(id, `page-${ids.size}`);
-        }
-        return ids.get(id)!;
-      };
-      return slice.map((m) => ({
-        ...m,
-        id: undefined,
-        params: {
-          ...m.params,
-          element: own(m.params.element),
-          parent: m.params.parent === slice[0].params.parent ? "root" : own(m.params.parent),
-        },
-      }));
-    };
-    expect(page(astH)).toEqual(page(staticH));
-    for (const h of [astH, staticH]) {
-      const flat = flattenMessages(h.messages);
-      const root = flat.find(
-        (m: any) => m.method === "ui/create" && m.params.name === "textstream paper ink",
-      );
-      const marked = flat.some(
-        (m: any) =>
-          (m.method === "ui/create" || m.method === "ui/update") &&
-          m.params.element === root?.params.element &&
-          m.params.attributes?.["data-follow"] === "end",
-      );
-      expect(marked).toBe(true);
-    }
-  });
-});
-
 describe("the page marks its scroller (#1990)", () => {
   const marked = (h: UIHarness) => {
     const flat = flattenMessages(h.messages);
@@ -707,10 +655,20 @@ describe("the page marks its scroller (#1990)", () => {
       .map((m: any) => names.get(m.params.element));
   };
 
+  test.each(["system", "dark"])("the builtin textstream layout marks its scroll root to follow the end, ui.color_scheme %s (#2062)", async (colorScheme) => {
+    const h = createHarness(`${withColorScheme(colorScheme)}
+scene start
+  Hello.
+end
+`);
+    await h.ready;
+    expect(marked(h)).toEqual(["textstream paper ink"]);
+  });
+
   test("a layout that wraps the column inside the textstream scroller marks the scroller, not the wrapper", async () => {
     const h = createHarness(
       `${OPEN_TEXTSTREAM}
-view textstream {
+layout textstream {
   textstream.paper.ink {
     wrapper {
       textstreamcolumn
@@ -730,7 +688,7 @@ end
   test("a textstream layout with no textstream element marks its root, which takes the name and its scroll style", async () => {
     const h = createHarness(
       `${OPEN_TEXTSTREAM}
-view textstream {
+layout textstream {
   reader {
     textstreamcolumn
   }
@@ -748,10 +706,10 @@ end
   test("a column in a layout of another name, with no textstream ancestor, marks the column's parent", async () => {
     const h = createHarness(
       `define config.ui {
-  views_initial = { "reader_page" }
+  layouts_initial = { "reader_page" }
 }
 
-view reader_page {
+layout reader_page {
   reader {
     textstreamcolumn
   }

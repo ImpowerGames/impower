@@ -241,12 +241,12 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
       "}",
       "",
       "define unit.hero {",
-      '  gear = { sword, label = "main" }',
-      "  slots = { [10] = sword }",
-      '  mixed = { ["1"] = "a", [1] = sword }',
-      '  marked = { ["\\xff"] = sword }',
-      '  tagged = { sword, note = "\\xfe" }',
-      "  only = { sword }",
+      '  gear = { unit.sword, label = "main" }',
+      "  slots = { [10] = unit.sword }",
+      '  mixed = { ["1"] = "a", [1] = unit.sword }',
+      '  marked = { ["\\xff"] = unit.sword }',
+      '  tagged = { unit.sword, note = "\\xfe" }',
+      "  only = { unit.sword }",
       "}",
       "",
       "scene start",
@@ -260,7 +260,7 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     const { program } = compileScript(text);
     expect(errorsOf(program)).toEqual([]);
     const root = program.chunks!;
-    const sword = ['Str "$type"', 'Str ""', 'Str "$name"', 'Str "sword"', "MakeTable 2"];
+    const sword = ['Str "$type"', 'Str "unit"', 'Str "$name"', 'Str "sword"', "MakeTable 2"];
     const ops = everyInstruction(root).join("\n");
     expect(ops).toContain(["Int 1", ...sword, 'Str "label"', 'Str "main"', "MakeTable 2"].join("\n"));
     expect(ops).toContain(["Int 10", ...sword, "MakeTable 1"].join("\n"));
@@ -273,7 +273,7 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
     expect(bytes).toContain("254");
     expect(bytes).not.toContain([0xc3, 0xbf].join(","));
     expect(bytes).not.toContain([0xc3, 0xbe].join(","));
-    const ref = { $type: "", $name: "sword" };
+    const ref = { $type: "unit", $name: "sword" };
     const hero = {
       gear: { "1": ref, label: "main" },
       slots: { "10": ref },

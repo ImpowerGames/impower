@@ -117,18 +117,18 @@ describe("a layered picture whose layer files differ in pixel size (#2630)", () 
   });
 
   test.each([
-    ["an overlay", "kit_base", "lid_look", "file:///proj/lid_file.png"],
-    ["the bottom layer", "base_look", "lid_file", "file:///proj/lid_file.png"],
+    ["an overlay", "image.kit_base", "filteredimage.lid_look", "file:///proj/lid_file.png"],
+    ["the bottom layer", "filteredimage.base_look", "image.lid_file", "file:///proj/lid_file.png"],
   ])("a layer drawn through a filteredimage is sized by its file: %s", (_which, base, lids, warnedUri) => {
     const compiler = new SparkdownCompiler();
     const text = `${BLINK}
 define filteredimage.base_look {
-  image = kit_base,
+  image = image.kit_base,
   attributes = {}
 }
 
 define filteredimage.lid_look {
-  image = lid_file,
+  image = image.lid_file,
   attributes = {}
 }
 

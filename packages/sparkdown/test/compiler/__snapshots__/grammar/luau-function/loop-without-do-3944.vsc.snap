@@ -1,0 +1,167 @@
+text.source.sparkdown [0..228]
+ ├─ meta.function.luau [0..14]
+ │   ├─ keyword.control.luau [0..8]: "function"
+ │   ├─ punctuation.whitespace.optional.sd [8..9]: " "
+ │   ├─ entity.name.function.luau [9..12]: "run"
+ │   └─ meta.parameter.luau [12..14]
+ │       ├─ punctuation.definition.template-expression.begin.sd [12..13]: "("
+ │       └─ punctuation.definition.template-expression.end.sd [13..14]: ")"
+ ├─ Newline [14..15]: "\n"
+ ├─ meta.function.luau [15..30]
+ │   └─ meta.function.body.luau [15..30]
+ │       └─ meta.embedded.block.luau [15..30]
+ │           ├─ punctuation.whitespace.optional.sd [15..17]: "  "
+ │           ├─ keyword.control.for.luau [17..20]: "for"
+ │           ├─ punctuation.whitespace.optional.sd [20..21]: " "
+ │           ├─ variable.other.readwrite.luau [21..22]: "k"
+ │           ├─ keyword.operator.comma.luau [22..23]: ","
+ │           ├─ punctuation.whitespace.optional.sd [23..24]: " "
+ │           ├─ variable.other.readwrite.luau [24..25]: "v"
+ │           ├─ punctuation.whitespace.required.sd [25..26]: " "
+ │           ├─ keyword.control.end.luau [26..28]: "in"
+ │           ├─ punctuation.whitespace.required.sd [28..29]: " "
+ │           └─ variable.other.readwrite.luau [29..30]: "t"
+ ├─ Newline [30..31]: "\n"
+ ├─ meta.function.luau [31..43]
+ │   └─ meta.function.body.luau [31..43]
+ │       └─ meta.embedded.block.luau [31..43]
+ │           ├─ punctuation.whitespace.required.sd [31..35]: "    "
+ │           ├─ support.function.luau [35..40]: "print"
+ │           └─ meta.parameter.luau [40..43]
+ │               ├─ punctuation.definition.template-expression.begin.sd [40..41]: "("
+ │               ├─ variable.other.readwrite.luau [41..42]: "k"
+ │               └─ punctuation.definition.template-expression.end.sd [42..43]: ")"
+ ├─ Newline [43..44]: "\n"
+ ├─ meta.function.luau [44..49]
+ │   └─ meta.function.body.luau [44..49]
+ │       └─ meta.embedded.block.luau [44..49]
+ │           ├─ punctuation.whitespace.optional.sd [44..46]: "  "
+ │           └─ keyword.control.end.luau [46..49]: "end"
+ ├─ Newline [49..50]: "\n"
+ ├─ meta.function.luau [50..62]
+ │   └─ meta.function.body.luau [50..62]
+ │       └─ meta.embedded.block.luau [50..62]
+ │           ├─ punctuation.whitespace.optional.sd [50..52]: "  "
+ │           ├─ keyword.control.while.luau [52..57]: "while"
+ │           ├─ punctuation.whitespace.optional.sd [57..58]: " "
+ │           └─ variable.other.readwrite.luau [58..62]: "cond"
+ ├─ Newline [62..63]: "\n"
+ ├─ meta.function.luau [63..76]
+ │   └─ meta.function.body.luau [63..76]
+ │       └─ meta.embedded.block.luau [63..76]
+ │           ├─ punctuation.whitespace.optional.sd [63..67]: "    "
+ │           ├─ keyword.control.if.luau [67..69]: "if"
+ │           ├─ punctuation.whitespace.optional.sd [69..70]: " "
+ │           ├─ variable.other.readwrite.luau [70..71]: "a"
+ │           ├─ punctuation.whitespace.optional.sd [71..72]: " "
+ │           └─ keyword.control.then.luau [72..76]: "then"
+ ├─ Newline [76..77]: "\n"
+ ├─ meta.function.luau [77..88]
+ │   └─ meta.function.body.luau [77..88]
+ │       └─ meta.embedded.block.luau [77..88]
+ │           ├─ punctuation.whitespace.optional.sd [77..83]: "      "
+ │           ├─ variable.other.readwrite.luau [83..84]: "x"
+ │           ├─ punctuation.whitespace.optional.sd [84..85]: " "
+ │           ├─ keyword.operator.assignment.luau [85..86]: "="
+ │           ├─ punctuation.whitespace.optional.sd [86..87]: " "
+ │           └─ constant.numeric.decimal.luau [87..88]: "1"
+ ├─ Newline [88..89]: "\n"
+ ├─ meta.function.luau [89..96]
+ │   └─ meta.function.body.luau [89..96]
+ │       └─ meta.embedded.block.luau [89..96]
+ │           ├─ punctuation.whitespace.optional.sd [89..93]: "    "
+ │           └─ keyword.control.end.luau [93..96]: "end"
+ ├─ Newline [96..97]: "\n"
+ ├─ meta.function.luau [97..102]
+ │   └─ meta.function.body.luau [97..102]
+ │       └─ meta.embedded.block.luau [97..102]
+ │           ├─ punctuation.whitespace.optional.sd [97..99]: "  "
+ │           └─ keyword.control.end.luau [99..102]: "end"
+ ├─ Newline [102..103]: "\n"
+ ├─ meta.function.luau [103..128]
+ │   └─ meta.function.body.luau [103..128]
+ │       └─ meta.embedded.block.luau [103..128]
+ │           ├─ punctuation.whitespace.optional.sd [103..105]: "  "
+ │           ├─ keyword.control.while.luau [105..110]: "while"
+ │           ├─ punctuation.whitespace.optional.sd [110..111]: " "
+ │           ├─ variable.other.readwrite.luau [111..115]: "cond"
+ │           ├─ punctuation.whitespace.extra.sd [115..116]: " "
+ │           ├─ support.function.luau [116..121]: "print"
+ │           ├─ meta.parameter.luau [121..124]
+ │           │   ├─ punctuation.definition.template-expression.begin.sd [121..122]: "("
+ │           │   ├─ constant.numeric.decimal.luau [122..123]: "1"
+ │           │   └─ punctuation.definition.template-expression.end.sd [123..124]: ")"
+ │           ├─ punctuation.whitespace.optional.sd [124..125]: " "
+ │           └─ keyword.control.end.luau [125..128]: "end"
+ ├─ Newline [128..129]: "\n"
+ ├─ meta.function.luau [129..168]
+ │   └─ meta.function.body.luau [129..168]
+ │       └─ meta.embedded.block.luau [129..168]
+ │           ├─ punctuation.whitespace.optional.sd [129..131]: "  "
+ │           ├─ keyword.control.while.luau [131..136]: "while"
+ │           ├─ punctuation.whitespace.optional.sd [136..137]: " "
+ │           ├─ variable.other.readwrite.luau [137..141]: "cond"
+ │           ├─ punctuation.whitespace.extra.sd [141..142]: " "
+ │           ├─ keyword.control.if.luau [142..144]: "if"
+ │           ├─ punctuation.whitespace.optional.sd [144..145]: " "
+ │           ├─ variable.other.readwrite.luau [145..146]: "a"
+ │           ├─ punctuation.whitespace.optional.sd [146..147]: " "
+ │           ├─ keyword.control.then.luau [147..151]: "then"
+ │           ├─ punctuation.whitespace.extra.sd [151..152]: " "
+ │           ├─ support.function.luau [152..157]: "print"
+ │           ├─ meta.parameter.luau [157..160]
+ │           │   ├─ punctuation.definition.template-expression.begin.sd [157..158]: "("
+ │           │   ├─ constant.numeric.decimal.luau [158..159]: "1"
+ │           │   └─ punctuation.definition.template-expression.end.sd [159..160]: ")"
+ │           ├─ punctuation.whitespace.optional.sd [160..161]: " "
+ │           ├─ keyword.control.end.luau [161..164]: "end"
+ │           ├─ punctuation.whitespace.optional.sd [164..165]: " "
+ │           └─ keyword.control.end.luau [165..168]: "end"
+ ├─ Newline [168..169]: "\n"
+ ├─ meta.function.luau [169..179]
+ │   └─ meta.function.body.luau [169..179]
+ │       └─ meta.embedded.block.luau [169..179]
+ │           ├─ punctuation.whitespace.optional.sd [169..171]: "  "
+ │           ├─ keyword.control.for.luau [171..174]: "for"
+ │           ├─ punctuation.whitespace.optional.sd [174..175]: " "
+ │           ├─ variable.other.readwrite.luau [175..176]: "k"
+ │           ├─ punctuation.whitespace.required.sd [176..177]: " "
+ │           └─ keyword.control.end.luau [177..179]: "in"
+ ├─ Newline [179..180]: "\n"
+ ├─ meta.function.luau [180..188]
+ │   └─ meta.function.body.luau [180..188]
+ │       └─ meta.embedded.block.luau [180..188]
+ │           ├─ punctuation.whitespace.extra.sd [180..184]: "    "
+ │           ├─ variable.other.readwrite.luau [184..185]: "t"
+ │           ├─ punctuation.whitespace.optional.sd [185..186]: " "
+ │           └─ keyword.control.do.luau [186..188]: "do"
+ ├─ Newline [188..189]: "\n"
+ ├─ meta.function.luau [189..201]
+ │   └─ meta.function.body.luau [189..201]
+ │       └─ meta.embedded.block.luau [189..201]
+ │           ├─ punctuation.whitespace.extra.sd [189..193]: "    "
+ │           ├─ support.function.luau [193..198]: "print"
+ │           └─ meta.parameter.luau [198..201]
+ │               ├─ punctuation.definition.template-expression.begin.sd [198..199]: "("
+ │               ├─ variable.other.readwrite.luau [199..200]: "k"
+ │               └─ punctuation.definition.template-expression.end.sd [200..201]: ")"
+ ├─ Newline [201..202]: "\n"
+ ├─ meta.function.luau [202..207]
+ │   └─ meta.function.body.luau [202..207]
+ │       └─ meta.embedded.block.luau [202..207]
+ │           ├─ punctuation.whitespace.optional.sd [202..204]: "  "
+ │           └─ keyword.control.end.luau [204..207]: "end"
+ ├─ Newline [207..208]: "\n"
+ ├─ meta.function.luau [208..211]
+ │   └─ meta.embedded.block.luau [208..211]
+ │       └─ keyword.control.end.luau [208..211]: "end"
+ ├─ Newline [211..212]: "\n"
+ ├─ storage.modifier.scope.luau [212..217]: "store"
+ ├─ punctuation.whitespace.optional.sd [217..218]: " "
+ ├─ meta.embedded.line.luau [218..227]
+ │   ├─ variable.other.readwrite.luau [218..223]: "after"
+ │   ├─ punctuation.whitespace.optional.sd [223..224]: " "
+ │   ├─ keyword.operator.assignment.luau [224..225]: "="
+ │   ├─ punctuation.whitespace.optional.sd [225..226]: " "
+ │   └─ constant.numeric.decimal.luau [226..227]: "1"
+ └─ Newline [227..228]: "\n"

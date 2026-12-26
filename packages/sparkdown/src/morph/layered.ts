@@ -1,5 +1,5 @@
 import { ATTRIBUTE_ROOT, type AttributeLayer } from "../attributes";
-import { resolveImageAttributes, resolveImageMember, resolveImageRoot } from "../compiler/syntax/imageResolution";
+import { resolveImageAttributes, resolveImageReference, resolveImageRoot } from "../compiler/syntax/imageResolution";
 import { resolveImageLayers } from "../compiler/syntax/imageResolution";
 import { parse, type Node } from "../txml/txml";
 import { readAlpha } from "./color";
@@ -82,7 +82,7 @@ function layeredMorphStack(context: Context | undefined, image: any): LayeredMor
   const fileOf = (layer: AttributeLayer): LayeredMorphFile | undefined | null => {
     const asset = own(image.assets ?? {}, layer.key);
     if (asset === undefined) return undefined;
-    const resolved = resolveImageLayers(context, resolveImageMember(context, asset, containing), new Set(containing));
+    const resolved = resolveImageLayers(context, resolveImageReference(context, asset), new Set(containing));
     if (resolved.length === 0) return undefined;
     if (resolved.length > 1) return null;
     const drawn = resolved[0]!;

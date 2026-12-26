@@ -1,4 +1,5 @@
 import { ConnectMessage } from "@impower/jsonrpc/src/common/classes/ConnectMessage";
+import { GameAspectRatioLockedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAspectRatioLockedMessage";
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
@@ -17,7 +18,6 @@ import {
   ApplyDefinitionEdit,
   AuditionDefinition,
   type AuditionDefinitionParams,
-  ChangePreviewAudioPreference,
   ConfigureDefinitionPreview,
   EditDefinitionInPreview,
   ShowingDefinitionInspector,
@@ -26,6 +26,10 @@ import {
   type DefinitionPreviewPoint,
   type TypedDefinitionPoint,
 } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import {
+  ChangePreviewSetting,
+  OpenPreviewSettings,
+} from "@impower/spark-editor-protocol/src/protocols/preview/PreviewSettingsMessages";
 import { DeleteSavesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/DeleteSavesMessage";
 import {
   DidChangeRouteTogglesMessage,
@@ -65,12 +69,21 @@ import { startingDisplayModeRequest } from "../utils/previewStartingMode";
 import { simulatedColorSchemeRequest } from "../utils/previewColorScheme";
 import {
   autoPlayBeatsRequest,
-  PLAY_AUDIO_SETTING,
+  FOLLOWS_CURSOR_SETTING,
   playAudioRequest,
   playBeatRequest,
 } from "../utils/previewBeatPlayback";
+import {
+  changePreviewSetting,
+  openPreviewSettings,
+  PLAY_INSPECTOR_AUDIO_SETTING,
+  previewSettingsNotification,
+} from "../utils/previewSettings";
 import { isSystemMotionReport } from "../utils/gamePreviewWebview";
+import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
+import { isConsoleMessage } from "@impower/spark-debug-adapter/src/utils/isConsoleMessage";
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
+import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { GameWorkerRestartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameWorkerRestartedMessage";
 import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
 import { GameExecutedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage";
@@ -95,6 +108,7 @@ import { getWorkspaceFiles } from "../utils/getWorkspaceFiles";
 import { SparkdownDebugManager } from "./SparkdownDebugManager";
 import { SparkdownPreviewSavesManager } from "./SparkdownPreviewSavesManager";
 import { setEditorSelections } from "../utils/authorSelection";
+import { SparkdownAspectRatioLockManager } from "./SparkdownAspectRatioLockManager";
 import { SparkdownRoutePinsManager } from "./SparkdownRoutePinsManager";
 import { SparkdownStartingValuesManager } from "./SparkdownStartingValuesManager";
 
@@ -163,6 +177,37 @@ export class SparkdownPreviewGamePanelManager {
     return this._connection;
   }
 
+  protected _messagesBeforeSession: NotificationMessage[] | undefined = [];
+
+  protected _sessionStarts = 0;
+
+  takeMessagesBeforeSession(): NotificationMessage[] {
+    const messages = this._messagesBeforeSession ?? [];
+    this._messagesBeforeSession = undefined;
+    return messages;
+  }
+
+  notifyEndedDebugSession() {
+    if (!this._gameRunning) {
+      this._messagesBeforeSession ??= [];
+    }
+  }
+
+  protected async startDebugSession() {
+    this._sessionStarts += 1;
+    const start = this._sessionStarts;
+    let started: boolean | undefined;
+    try {
+      started = await vscode.commands.executeCommand<boolean>(
+        "sparkdown.debugGame",
+      );
+    } finally {
+      if (!started && start === this._sessionStarts) {
+        this._messagesBeforeSession = this._gameRunning ? undefined : [];
+      }
+    }
+  }
+
   protected _viewType = "sparkdown-preview-game";
 
   protected _panelTitle = "Game Preview";
@@ -202,8 +247,8 @@ export class SparkdownPreviewGamePanelManager {
     const visible = panel.visible;
     panel.webview.postMessage(ConfigureDefinitionPreview.notification({
       visible,
-      followsCursor: game.get<boolean>("previewSynchronizedWithCursor") !== false,
-      playInspectorAudio: game.get<boolean>("previewPlayInspectorAudio") !== false,
+      followsCursor: game.get<boolean>(FOLLOWS_CURSOR_SETTING) !== false,
+      playInspectorAudio: game.get<boolean>(PLAY_INSPECTOR_AUDIO_SETTING) !== false,
       ...(caret ? { caret } : {}),
     }));
     if (visible && this._connected && !this._gameRunning) {
@@ -277,6 +322,14 @@ export class SparkdownPreviewGamePanelManager {
     this._panel?.webview.postMessage(startingDisplayModeRequest());
   }
 
+  protected sendAspectRatioLock() {
+    const request = SparkdownAspectRatioLockManager.instance.resizeRequest();
+    if (request) {
+      this._panel?.webview.postMessage(request);
+    }
+    return request != null;
+  }
+
   notifyChangedColorTheme() {
     this._panel?.webview.postMessage(simulatedColorSchemeRequest());
   }
@@ -292,6 +345,9 @@ export class SparkdownPreviewGamePanelManager {
       this._beatPlaybackSent.autoPlayBeats = request.params.enabled;
       this._panel?.webview.postMessage(request);
     }
+    this._panel?.webview.postMessage(
+      previewSettingsNotification(this._systemReducesMotion),
+    );
   }
 
   protected sendBeatPlayback() {
@@ -385,6 +441,7 @@ export class SparkdownPreviewGamePanelManager {
       this._connected = false;
       this._explicitDefinitions = [];
       this._gameRunning = false;
+      this._messagesBeforeSession = [];
       this._initializations += 1;
       this._onDidDisposePanel.fire();
     });
@@ -397,15 +454,18 @@ export class SparkdownPreviewGamePanelManager {
         await this.answerRequest(ApplyDefinitionEdit, message.id, () => this.applyDefinitionEdit(message.params));
         return;
       }
-      if (ChangePreviewAudioPreference.isNotification(message)) {
-        const { source, enabled } = message.params;
-        const key = source === "beat" ? PLAY_AUDIO_SETTING : "previewPlayInspectorAudio";
-        const config = vscode.workspace.getConfiguration("sparkdown.game");
-        const setting = config.inspect<boolean>(key);
-        const scope = setting?.workspaceValue === undefined
-          ? vscode.ConfigurationTarget.Global
-          : vscode.ConfigurationTarget.Workspace;
-        await config.update(key, enabled, scope);
+      if (ChangePreviewSetting.isNotification(message)) {
+        await changePreviewSetting(message.params);
+        return;
+      }
+      if (GameAspectRatioLockedMessage.type.isNotification(message)) {
+        await SparkdownAspectRatioLockManager.instance.change(
+          message.params.aspectRatio,
+        );
+        return;
+      }
+      if (OpenPreviewSettings.isNotification(message)) {
+        await openPreviewSettings();
         return;
       }
       if (ShowingDefinitionInspector.isNotification(message)) {
@@ -439,11 +499,15 @@ export class SparkdownPreviewGamePanelManager {
         this.sendStartingValues(SparkdownStartingValuesManager.instance.values);
         this.sendRoutePins(SparkdownRoutePinsManager.instance.pins);
         this.sendStartingDisplayMode();
+        const locked = this.sendAspectRatioLock();
         this.notifyChangedColorTheme();
         this._beatPlaybackSent = {};
         this.sendBeatPlayback();
         try {
-          await this.connectAndInitializeWebview(document, canvasHeight);
+          await this.connectAndInitializeWebview(
+            document,
+            locked ? undefined : canvasHeight,
+          );
         } catch (e) {
           const reason =
             e instanceof Error ? e.message : (e as any)?.message ?? String(e);
@@ -613,9 +677,17 @@ export class SparkdownPreviewGamePanelManager {
         this._explicitDefinitions = [];
         this.sendStartingDisplayMode();
         this.notifyChangedColorTheme();
-        if (!vscode.debug.activeDebugSession) {
-          vscode.commands.executeCommand("sparkdown.debugGame");
+        if (vscode.debug.activeDebugSession) {
+          this._messagesBeforeSession = undefined;
+        } else {
+          this.startDebugSession().catch(console.error);
         }
+      }
+      if (
+        GameToggledConsoleMessage.type.isNotification(message) &&
+        message.params.open
+      ) {
+        vscode.commands.executeCommand("workbench.debug.action.focusRepl");
       }
       if (
         GameExecutedMessage.type.isNotification(message) ||
@@ -631,6 +703,7 @@ export class SparkdownPreviewGamePanelManager {
       }
       if (GameExitedMessage.type.isNotification(message)) {
         this._gameRunning = false;
+        this._messagesBeforeSession ??= [];
         SparkdownDebugManager.instance?.setCanSkipForward(false);
       }
       if (GameWorkerRestartedMessage.type.isNotification(message)) {
@@ -661,7 +734,11 @@ export class SparkdownPreviewGamePanelManager {
         for (const listener of this._listeners) {
           listener(message);
         }
-        this._connection.receive(message);
+        if (this._messagesBeforeSession && isConsoleMessage(message)) {
+          this._messagesBeforeSession.push(message);
+        } else {
+          this._connection.receive(message);
+        }
       }
     });
   }
@@ -787,7 +864,7 @@ export class SparkdownPreviewGamePanelManager {
     this._lastSourceCaret = sourceCaret(document, editor.selection);
     if (this._connected && this._panel?.visible && !this._gameRunning &&
         vscode.workspace.getConfiguration("sparkdown.game", document.uri)
-          .get<boolean>("previewSynchronizedWithCursor") !== false) {
+          .get<boolean>(FOLLOWS_CURSOR_SETTING) !== false) {
       await this.notifySelectedEditor(document, editor.selection, true, editor);
     }
   }
@@ -856,6 +933,7 @@ export class SparkdownPreviewGamePanelManager {
       settings,
     });
     this.sendStartingDisplayMode();
+    this.sendAspectRatioLock();
     this.sendBeatPlayback();
     this.notifyDefinitionPreview();
   }

@@ -1,9 +1,13 @@
-import { DUPLICATE_NAME_CODE } from "../../../../../compiler/types/diagnosticTypes";
 import { Argument } from "../Argument";
 import { Choice } from "../Choice";
 import { Divert } from "../Divert/Divert";
 import { DivertTarget } from "../Divert/DivertTarget";
 import { FlowLevel } from "./FlowLevel";
+import {
+  earlierDefine,
+  reportDuplicateIdentifier,
+  type NamedDeclaration,
+} from "../DuplicateIdentifier";
 import { Gather } from "../Gather/Gather";
 import type { INamedContent } from "../../../../../compiler/types/INamedContent";
 // import { Knot } from '../Knot';
@@ -12,6 +16,7 @@ import { ReturnType } from "../ReturnType";
 import { MultiReturnType } from "../MultiReturnType";
 //import { Story } from '../Story';
 import { SymbolType } from "../SymbolType";
+import { overriddenBuiltinKey, rootOverrideKey } from "../Variable/OverrideKeys";
 import { VariableAssignment } from "../Variable/VariableAssignment";
 import { Weave } from "../Weave";
 import { ClosestFlowBase } from "./ClosestFlowBase";
@@ -328,6 +333,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
   public _authoredName: string | null = null;
   public variableDeclarations: Map<string, VariableAssignment> =
     FlowBase.declarationTable();
+  protected _firstDeclarations = new Map<string, NamedDeclaration>();
 
   /** A table of the flow's sub-flows by name, whose lookups a resolution of
    *  the program path records (`RecordingMap`). Going through it whole reads
@@ -358,6 +364,30 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     }
 
     return String(this.flowLevel);
+  }
+
+  public isHandler: boolean = false;
+
+  override get authoredKind(): string {
+    if (this.isFunction) {
+      return "function";
+    }
+    if (this.flowLevel === FlowLevel.Knot) {
+      return "scene";
+    }
+    return this.flowLevel === FlowLevel.Stitch ? "branch" : super.authoredKind;
+  }
+
+  get childFlows(): FlowBase[] {
+    return (this.content ?? []).filter((obj) => obj instanceof FlowBase);
+  }
+
+  get firstOfName(): FlowBase {
+    return (
+      asOrNull(this.parent, FlowBase)?.childFlows.find(
+        (flow) => flow.name === this.name,
+      ) ?? this
+    );
   }
 
   get name(): string | null {
@@ -614,6 +644,14 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     varName: string,
     fromNode: ParsedObject,
   ): boolean => {
+    resolutionTap()?.localScope(varName);
+    return this.HasLocalInScope(varName, fromNode);
+  };
+
+  public HasLocalInScope = (
+    varName: string,
+    fromNode: ParsedObject,
+  ): boolean => {
     recordRead(varName);
     const storyDecl = this.story.variableDeclarations.get(varName);
     if (storyDecl && !storyDecl.isNewTemporaryDeclaration) {
@@ -704,6 +742,10 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     const varName = varDecl.variableName;
     if (this.variableDeclarations.has(varName)) {
       const varab = this.variableDeclarations.get(varName)!;
+      const declared = (declaration: VariableAssignment) =>
+        (declaration.isConstantDeclaration &&
+          this.story.firstConstantNamed(varName)) ||
+        declaration;
 
       // Luau lets a `local` be declared again, in a nested block or in the
       // same one; the new binding shadows the old one from that point on.
@@ -716,18 +758,14 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         return;
       }
 
-      // Same-name defines of DIFFERENT engine types coexist — e.g.
-      // `define raffles as character` + `define raffles as synth`. They
-      // register as type-namespaced structs (context.character.raffles /
-      // context.synth.raffles, picked up via FindAll(StructDefinition)),
-      // not a single flat global, so this isn't a real collision. (Two
-      // defines of the SAME type, or a define vs a plain var, still error.)
-      // A ROOT define (`define image with …`) declares the type named after
-      // itself and carries no `structDefinition` (only typed `as T` defines
-      // do), so fall back to its own name as its type identity. This lets a
-      // builtin type (`image`) coexist with a same-named instance of another
-      // type (`style.image`, the style for image elements): the type keeps the
-      // flat global and the instance namespaces as `$style_image`.
+      // A root define (`define image { … }`) registers under its bare name,
+      // or under its `rootOverrideKey` when it overrides a builtin's, and a
+      // typed one (`define style.image { … }`) under `$<kind>_<name>`, so the
+      // two never share a key. Two defines of different kinds share
+      // one only when their kinds and names join to the same text, as
+      // `define a_b.c` and `define a.b_c` both give `$a_b_c`. They are
+      // different definitions, so both register. A root define carries no
+      // `structDefinition`, and its own name is its type identity.
       const newType =
         varDecl.structDefinition?.type?.name ??
         (varDecl.isDefineDeclaration ? varDecl.variableName : undefined);
@@ -741,31 +779,20 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         existingType &&
         newType !== existingType
       ) {
-        // The first define keeps the flat global slot (`raffles`); the
-        // second registers as a type-namespaced singleton instead of
-        // fighting for it — matching how `context` namespaces them
-        // (context.character.raffles / context.synth.raffles). Its runtime
-        // table is stored under a synthetic global key, but `__def(table,
-        // "raffles", "synth")` still registers it into the `synth` type
-        // table, so `synth.raffles` resolves. Critically it stays in
-        // `variableDeclarations`, so its `__def` expression IS generated
-        // (its `-> __def` divert gets a runtimeDivert) and ResolveReferences
-        // doesn't throw and abort the pass. The `$type_name` key can't
-        // collide with a script identifier (`$` is not legal in one).
+        // The first define keeps the shared key and the second registers
+        // under a longer one. Its `__def` still places its table in its own
+        // type's table, so `a.b_c` resolves. It stays in
+        // `variableDeclarations`, so its `__def` expression is generated
+        // and ResolveReferences does not throw and abort the pass. `$` is
+        // not legal in a script identifier, so no script name can collide.
         const qualifiedKey = `$${newType}_${varName}`;
-        const holder = this.variableDeclarations.get(qualifiedKey);
-        // The displaced root of a dual name (the prelude's `typewriter` root,
-        // displaced by its synth instance) is overridden like any other.
-        if (holder && this.AddRootOverride(qualifiedKey, holder, varDecl)) {
-          return;
-        }
-        if (!holder) {
+        if (!this.variableDeclarations.has(qualifiedKey)) {
           this.variableDeclarations.set(qualifiedKey, varDecl);
         }
         return;
       }
 
-      if (this.AddRootOverride(varName, varab, varDecl)) {
+      if (this.AddRootOverride(varab, varDecl)) {
         return;
       }
 
@@ -783,10 +810,9 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       // throws and ABORTS the resolve pass for the whole story (everything
       // after the prelude is left unresolved; a project with any choice then
       // fails serialization on a null `pathOnChoice`, with zero diagnostics).
-      // Same hazard the `$type_name` branch above documents. So the incumbent
-      // re-registers under a synthetic `$prelude_` key (`$` can't appear in a
-      // script identifier, and the `$type_name` convention is reserved for
-      // dual-TYPE names) immediately BEFORE the authored declaration: the
+      // Same hazard the shared-key branch above documents. So the incumbent
+      // re-registers under its own key (`overriddenBuiltinKey`)
+      // immediately BEFORE the authored declaration: the
       // prelude's `__def` runs first and the authored one re-registers over
       // it in place — the documented override semantic. The authored `__def`
       // fills its table from the builtin it replaces with every value the
@@ -806,7 +832,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         // generate, so it is simply dropped rather than re-registered.
         const incumbentIsMarker = !varab.expression && !varab.structDefinition;
         if (!incumbentIsMarker) {
-          const shadowKey = `$prelude_${varName}`;
+          const shadowKey = overriddenBuiltinKey(varName);
           if (!this.variableDeclarations.has(shadowKey)) {
             this.variableDeclarations.set(shadowKey, varab);
           }
@@ -815,55 +841,64 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         return;
       }
 
-      // A collision with a constant is already reported — with real source
-      // provenance — by `Story.CheckForNamingCollisions`, which the colliding
-      // declaration runs during ResolveReferences. The synthetic declaration
-      // minted per constant by `Story.RegisterConstantGlobals` carries no
-      // debugMetadata, so reporting here too would only add an
-      // indistinguishable duplicate pointing at a null location.
-      if (varab.isConstantDeclaration && !varDecl.isConstantDeclaration) {
-        varDecl.RefuseAsDuplicate();
+      if (varab.isConstantDeclaration && varDecl.isPreludeDeclaration) {
+        reportDuplicateIdentifier({
+          name: varName,
+          first: varDecl,
+          second: declared(varab),
+          raiser: this,
+        });
+        this.variableDeclarations.delete(varName);
+        this.variableDeclarations.set(varName, varDecl);
         return;
       }
 
       if (!varDecl.isPropertyDeclaration) {
-        let shownName = varDecl.structDefinition?.key;
-        if (!shownName && varDecl.isDefineDeclaration && varName.startsWith("$")) {
-          const sep = varName.indexOf("_", 1);
-          if (sep > 1 && sep < varName.length - 1) {
-            shownName = `${varName.slice(1, sep)}.${varName.slice(sep + 1)}`;
-          }
-        }
-        shownName = shownName || varName;
-        this.Error(
-          `Duplicate identifier \`${shownName}\`. A ${varab.typeName.toLowerCase()} named \`${shownName}\` already exists on ${
-            varab.identifier?.debugMetadata ?? varab.debugMetadata
-          }`,
-          varDecl.identifier!.debugMetadata,
-          false,
-          this,
-          { code: DUPLICATE_NAME_CODE },
+        const first: NamedDeclaration =
+          this._firstDeclarations.get(varName) ?? declared(varab);
+        this._firstDeclarations.set(
+          varName,
+          varab.isDefineDeclaration && varDecl.isDefineDeclaration
+            ? earlierDefine(first, varDecl)
+            : reportDuplicateIdentifier<NamedDeclaration, NamedDeclaration>({
+                name: varDecl.structDefinition?.key || varName,
+                first,
+                second: declared(varDecl),
+                raiser: this,
+              }),
         );
       }
 
-      varDecl.RefuseAsDuplicate();
+      this.RefuseDeclaration(varDecl);
       return;
     }
 
     this.variableDeclarations.set(varDecl.variableName, varDecl);
   };
 
-  /** Registers an authored ROOT define that overrides the prelude's root
-   *  define held under `key` (`define game { … }`, #454), and reports
-   *  whether it did; a second authored override of the same root is reported
-   *  as a duplicate. The prelude's root keeps its key and its place in the
-   *  init order, so the prelude's members register into its table as they
-   *  run; the authored root runs at its own place, after the globals its
-   *  initializer reads, under a synthetic `$override_` key, and its `__def`
-   *  merges it into the table that holds the type (`StdLib`'s
-   *  `mergeIntoRootTable`). */
+  protected RefuseDeclaration = (varDecl: VariableAssignment): void => {
+    varDecl.RefuseAsDuplicate();
+    if (varDecl.isRefusedStore) {
+      this.variableDeclarations.set(
+        `$refused_${this.variableDeclarations.size}`,
+        varDecl,
+      );
+    }
+  };
+
+  /** Registers an authored define that overrides `incumbent`, the prelude's
+   *  define of the same key, and reports whether it did. It does so for a
+   *  root define (`define game { … }`, #454) and for one of a config kind
+   *  (`define framing.left { … }`), neither of which carries a
+   *  `structDefinition`, and leaves every other define to the caller. A
+   *  second authored override of the same key is reported as a duplicate.
+   *
+   *  The prelude's root keeps its key and its place in the init order, so the
+   *  prelude's members register into its table as they run; the authored root
+   *  runs at its own place, after the globals its initializer reads, under
+   *  its `rootOverrideKey`, and its `__def` merges it into the table that
+   *  holds the type (`StdLib`'s `mergeIntoRootTable`). */
   protected AddRootOverride = (
-    key: string,
     incumbent: VariableAssignment,
     varDecl: VariableAssignment,
   ): boolean => {
@@ -877,32 +912,15 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     ) {
       return false;
     }
-    const overrideKey = `$override_${key}`;
+    const overrideKey = rootOverrideKey(varDecl.variableName);
     const earlier = this.variableDeclarations.get(overrideKey);
     if (earlier) {
-      this.Error(
-        `Duplicate identifier \`${varDecl.variableName}\`. A ${earlier.typeName.toLowerCase()} named \`${varDecl.variableName}\` already exists on ${earlier.debugMetadata}`,
-        varDecl.identifier!.debugMetadata,
-      );
+      earlierDefine(earlier, varDecl);
       varDecl.RefuseAsDuplicate();
       return true;
     }
     this.variableDeclarations.set(overrideKey, varDecl);
     return true;
-  };
-
-  public ResolveWeavePointNaming = (): void => {
-    // Find all weave points and organise them by name ready for
-    // diverting. Also detect naming collisions.
-    if (this._weave) {
-      this._weave.ResolveWeavePointNaming();
-    }
-
-    for (const [, value] of this._subFlowsByName) {
-      if (value.hasOwnProperty("ResolveWeavePointNaming")) {
-        value.ResolveWeavePointNaming();
-      }
-    }
   };
 
   /** The flow's checks of its own control flow (a function's diverts, choices
@@ -917,10 +935,10 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         obj.prepare();
         const name = obj.identifier?.name as string;
         const existing = children.get(name);
-        if (existing) {
-          this.ReportDuplicateChildFlow(obj, existing.debugMetadata);
-        }
-        children.set(name, obj);
+        children.set(
+          name,
+          existing ? this.ReportDuplicateChildFlow(obj, existing) : obj,
+        );
       } else if (obj) {
         obj.prepare();
       }
@@ -990,15 +1008,16 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
     );
   }
 
-  /** Reports a flow written under this one with the name of one before it,
-   *  whose position `existing` is. */
   public ReportDuplicateChildFlow(
     childFlow: FlowBase,
-    existing: DebugMetadata | null,
-  ): void {
-    const name = childFlow.identifier?.name as string;
-    const errorMsg = `Duplicate identifier \`${name}\`. ${this.GetType()} already contains flow named \`${name}\` on ${existing}`;
-    this.Error(errorMsg, childFlow?.identifier || childFlow);
+    existing: FlowBase,
+  ): FlowBase {
+    return reportDuplicateIdentifier({
+      name: childFlow.identifier?.name as string,
+      first: existing,
+      second: childFlow,
+      raiser: this,
+    });
   }
 
   public readonly ContentWithNameAtLevel = (
@@ -1101,21 +1120,6 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
           SymbolType.Arg,
           "argument",
         );
-      }
-
-      // Separately, check for duplicate arugment names, since they aren't Parsed.Objects,
-      // so have to be checked independently. The bare `_` is Luau's name for
-      // an unused parameter and may repeat (`function(_, _, value)`); any
-      // other name, one starting with `_` included, may not.
-      for (let ii = 0; ii < this.args.length; ii += 1) {
-        for (let jj = ii + 1; jj < this.args.length; jj += 1) {
-          const name = this.args[ii]!.identifier?.name;
-          if (name !== "_" && name == this.args[jj]!.identifier?.name) {
-            this.Error(
-              `Multiple arguments with the same name: \`${this.args[ii]!.identifier}\``,
-            );
-          }
-        }
       }
     }
 

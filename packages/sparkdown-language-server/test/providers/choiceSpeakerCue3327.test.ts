@@ -135,10 +135,8 @@ end
     "inner text": ["* BUNNY [send]: [Wait] @1", "* BUNNY [send]: [Wait] RA@1", "* BUNNY [send]: Pick [Wait] th@1"],
   };
 
-  const BLANK_CODE_POSITIONS = [
+  const AFTER_OPERAND_POSITIONS = [
     "* if (ready @1) Pick",
-    "* if (not @1) Pick",
-    "* if (ready or @1) Pick",
     "* (lbl) if (ready @1) BUNNY: Pick",
     "* Pick {ready @1}",
     "* BUNNY [send]: Pick {ready @1}",
@@ -146,8 +144,8 @@ end
     "* Pick [Wait] {ready @1}",
     "* Pick {{ready @1}}",
     "* Pick .. plural(ready @1) | a | b ..",
-    "* Pick <wait=ready @1>",
   ];
+  const OPERAND_POSITIONS = ["* if (not @1) Pick", "* if (ready or @1) Pick"];
 
   const BLOCKS = ["if ready then", "for i = 1, 1 do", "while ready do", "do"];
 
@@ -165,23 +163,39 @@ end
     result.items.map((i: any) => i.insertText ?? i.textEdit?.newText);
 
   describe.each(BLOCKS)("inside `%s`", (block) => {
+    const loopVariables = block.startsWith("for i ") ? ["i"] : [];
+
     test.each(Object.entries(CHOICE_POSITIONS))(
-      "completion at a choice option's %s offers what it offers at the scene's top level",
+      "completion at a choice option's %s offers what it offers at the scene's top level, and the loop's variable where it offers a local",
       (_position, lines) => {
         for (const line of lines) {
           const nested = complete(nestedScene(block, line), { program });
           const top = complete(topScene(line), { program });
-          expect(nested.labels, line).toEqual(top.labels);
-          expect(inserts(nested), line).toEqual(inserts(top));
+          const added = top.labels.includes("ready") ? loopVariables : [];
+          expect(nested.labels.filter((label) => loopVariables.includes(label)), line).toEqual(added);
+          expect(nested.labels.filter((label) => !loopVariables.includes(label)), line).toEqual(top.labels);
+          expect(inserts(nested).filter((text) => !loopVariables.includes(text)), line).toEqual(inserts(top));
         }
       },
     );
 
-    test("completion at a blank place in code inside a choice option offers the logical keywords", () => {
-      for (const line of BLANK_CODE_POSITIONS) {
-        expect(complete(nestedScene(block, line), { program }).labels, line).toEqual(
-          expect.arrayContaining(["and", "or", "not"]),
-        );
+    test("completion after an operand in code inside a choice option offers `and` and `or`", () => {
+      for (const line of AFTER_OPERAND_POSITIONS) {
+        expect(complete(nestedScene(block, line), { program }).labels, line).toEqual(["and", "or"]);
+      }
+    });
+
+    test("completion in a text command's value inside a choice option offers nothing", () => {
+      for (const line of ["* Pick <wait=ready @1>", "* Pick <wait=re@1>"]) {
+        expect(complete(nestedScene(block, line), { program }).labels, line).toEqual([]);
+      }
+    });
+
+    test("completion where code inside a choice option expects an operand offers `not` and the names in scope", () => {
+      for (const line of OPERAND_POSITIONS) {
+        const { labels } = complete(nestedScene(block, line), { program });
+        expect(labels, line).toEqual(expect.arrayContaining(["ready", "not"]));
+        expect(labels, line).not.toContain("and");
       }
     });
 

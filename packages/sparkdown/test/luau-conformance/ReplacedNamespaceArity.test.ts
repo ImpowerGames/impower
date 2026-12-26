@@ -53,19 +53,14 @@ describe("replaced namespace member receives every argument", () => {
     expect(ctx.story.ContinueMaximally()).toBe("Got nil/2.\n");
   });
 
-  test.for<[string, string, string]>([
-    ["more arguments than it takes", "Got {math.floor(2.5, 9)}.", "Got 2.\n"],
-    ["its own arguments", "Got {math.floor(2.5)}.", "Got 2.\n"],
-  ])("a member the replacement lacks, with %s", ([_, body, expected], context) => {
-    const { text, errors } = run(body, context);
-    expect(errors).toEqual([]);
-    expect(text).toBe(expected);
-  });
-
-  test("a member the replacement lacks, with no argument, raises", (context) => {
-    const { errors } = run("Got {math.floor()}.", context);
+  test.for<[string, string]>([
+    ["with more arguments than it takes", "Got {math.floor(2.5, 9)}."],
+    ["with its own arguments", "Got {math.floor(2.5)}."],
+    ["with no argument, raises", "Got {math.floor()}."],
+  ])("a member the replacement lacks, %s", ([_, body], context) => {
+    const { errors } = run(body, context);
     expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain("missing argument #1 to 'floor' (number expected)");
+    expect(errors[0]).toContain("attempt to call a nil value");
   });
 });
 

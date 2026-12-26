@@ -17,7 +17,7 @@ describe("reactive for (Phase 3 I4)", () => {
   test("mounts one item per element, binding the loop variable", async () => {
     const h = createHarness(
       `store items = {10, 20, 30}
-view bag {
+layout bag {
   for n in items do
     text "n={n}"
   end
@@ -35,7 +35,7 @@ view bag {
   test("iterates a table of tables with member access", async () => {
     const h = createHarness(
       `store items = { {name = "sword"}, {name = "shield"} }
-view bag {
+layout bag {
   for it in items do
     text "{it.name}"
   end
@@ -53,7 +53,7 @@ view bag {
   test("two-variable `for k, v` binds key + value", async () => {
     const h = createHarness(
       `store scores = { alice = 10, bob = 20 }
-view board {
+layout board {
   for name, pts in scores do
     text "{name}={pts}"
   end
@@ -73,7 +73,7 @@ view board {
 function reverse()
   items = { items[3], items[2], items[1] }
 end
-view bag {
+layout bag {
   for it in items do
     text "n={it.n}"
   end
@@ -98,7 +98,7 @@ store items = { {n = 1}, {n = 2}, {n = 3} }
 function nudge()
   tick = tick + 1
 end
-view bag {
+layout bag {
   for it in items do
     text "a{it.n}"
     text "b{it.n}"
@@ -123,7 +123,7 @@ view bag {
 function reverse()
   items = { items[3], items[2], items[1] }
 end
-view bag {
+layout bag {
   for it in items do
     text "a{it.n}"
     text "b{it.n}"
@@ -147,7 +147,7 @@ view bag {
 function bump()
   items[1].n = 99
 end
-view bag {
+layout bag {
   for it in items do
     text "n={it.n}"
   end
@@ -181,7 +181,7 @@ end
 function shrink()
   items = {10}
 end
-view bag {
+layout bag {
   for n in items do
     text "n={n}"
   end
@@ -209,7 +209,7 @@ view bag {
 function fill()
   items = {10}
 end
-view bag {
+layout bag {
   for n in items do
     text "n={n}"
   else
@@ -231,7 +231,7 @@ view bag {
 
   test("numeric `for i = 1, 3` mounts one row per counter value (D6)", async () => {
     const h = createHarness(
-      `view bag {
+      `layout bag {
   for i = 1, 3 do
     text "n={i}"
   end
@@ -248,7 +248,7 @@ view bag {
 
   test("numeric `for i = 0, 10, 5` honors the step", async () => {
     const h = createHarness(
-      `view bag {
+      `layout bag {
   for i = 0, 10, 5 do
     text "n={i}"
   end
@@ -270,7 +270,7 @@ view bag {
 function grow()
   count = count + 2
 end
-view bag {
+layout bag {
   for i = 1, count do
     text "n={i}"
   end

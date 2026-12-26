@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import { setStructField } from "../../../program/StructDefinition";
-import { firstDescendant } from "../../syntax/cstTraversal";
+import { findChildByName, firstDescendant } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import type { LowerContext } from "../context";
 import type { SourceSpan } from "../define/structSource";
@@ -118,8 +118,8 @@ function nodesOutsideAttributes(
   return ranges;
 }
 
-function classDots(node: SyntaxNode): TextEdit[] {
-  return nodesOutsideAttributes(node, CLASS_DOT_NAMES).map((r) => ({
+function wordBreaks(node: SyntaxNode, names: ReadonlySet<string>): TextEdit[] {
+  return nodesOutsideAttributes(node, names).map((r) => ({
     ...r,
     separator: true,
   }));
@@ -162,11 +162,11 @@ export function parseStructBody(
   return evaluate(entries, ctx);
 }
 
-const COMMENT_NAMES: ReadonlySet<string> = nodeNameSet([
+const TEXT_OUTSIDE_KEY_NAMES: ReadonlySet<string> = nodeNameSet([
   "LuauLineComment",
   "LuauBlockComment",
   "LuauDocLineComment",
-  "LuauStructBlockSlashComment",
+  "LuauSparkleStraySlash",
 ]);
 
 interface ElementSegment {
@@ -215,8 +215,8 @@ function elementSegments(entry: StructEntry): ElementSegment[] {
           to: node.to,
           edits: [
             ...attributeRanges(node),
-            ...nodesOutsideAttributes(node, COMMENT_NAMES),
-            ...classDots(node),
+            ...nodesOutsideAttributes(node, TEXT_OUTSIDE_KEY_NAMES),
+            ...wordBreaks(node, CLASS_DOT_NAMES),
           ],
           value: node,
         };
@@ -224,7 +224,9 @@ function elementSegments(entry: StructEntry): ElementSegment[] {
 
     const element = entry.shape;
     const { beginTo } = sparkleElementParts(element);
-    segments.push({ node: element, to: beginTo, edits: [], value: null });
+    const begin = findChildByName(element, "LuauSparkleElement_begin");
+    const comments = begin ? wordBreaks(begin, TEXT_OUTSIDE_KEY_NAMES) : [];
+    segments.push({ node: element, to: beginTo, edits: comments, value: null });
     for (const node of sparklePartNodes(element)) segments.push(part(node));
   for (const node of entry.continuations ?? []) segments.push(part(node));
   return segments;

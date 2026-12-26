@@ -1,0 +1,72 @@
+import { DUPLICATE_NAME_CODE } from "../../../../compiler/types/diagnosticTypes";
+import type { ParsedObject } from "./Object";
+
+export type NamedDeclaration = Pick<
+  ParsedObject,
+  "authoredKind" | "identifier" | "debugMetadata"
+> & { readonly isPreludeDeclaration?: boolean };
+
+const positionOf = (declaration: NamedDeclaration) =>
+  declaration.identifier?.debugMetadata ?? declaration.debugMetadata;
+
+export const duplicateIdentifierMessage = (name: string, kind: string, place: unknown): string =>
+  `Duplicate identifier \`${name}\`. A ${kind} named \`${name}\` already exists on ${place}`;
+
+const isWrittenBefore = (a: NamedDeclaration, b: NamedDeclaration): boolean => {
+  const from = positionOf(a);
+  const to = positionOf(b);
+  return (
+    !!from &&
+    !!to &&
+    from.filePath === to.filePath &&
+    (from.startLineNumber < to.startLineNumber ||
+      (from.startLineNumber === to.startLineNumber &&
+        from.startCharacterNumber < to.startCharacterNumber))
+  );
+};
+
+const inWrittenOrder = <A extends NamedDeclaration, B extends NamedDeclaration>(
+  first: A,
+  second: B,
+): [earlier: A | B, later: A | B] =>
+  !first.isPreludeDeclaration && (!!second.isPreludeDeclaration || isWrittenBefore(second, first))
+    ? [second, first]
+    : [first, second];
+
+const markReported = ({ identifier }: NamedDeclaration): void => {
+  if (identifier) identifier.alreadyHadError = true;
+};
+
+export function earlierDefine<A extends NamedDeclaration, B extends NamedDeclaration>(first: A, second: B): A | B {
+  const [earlier, later] = inWrittenOrder(first, second);
+  markReported(later);
+  return earlier;
+}
+
+export function reportDuplicateIdentifier<
+  A extends NamedDeclaration,
+  B extends NamedDeclaration,
+>({
+  name,
+  first,
+  second,
+  raiser,
+}: {
+  name: string;
+  first: A;
+  second: B;
+  raiser: ParsedObject;
+}): A | B {
+  const [earlier, later] = inWrittenOrder(first, second);
+  raiser.Error(
+    earlier.isPreludeDeclaration
+      ? `Duplicate identifier \`${name}\`. A builtin ${earlier.authoredKind} named \`${name}\` already exists`
+      : duplicateIdentifierMessage(name, earlier.authoredKind, positionOf(earlier)),
+    later.identifier?.debugMetadata ? later.identifier : later.debugMetadata,
+    false,
+    raiser,
+    { code: DUPLICATE_NAME_CODE },
+  );
+  markReported(later);
+  return earlier;
+}

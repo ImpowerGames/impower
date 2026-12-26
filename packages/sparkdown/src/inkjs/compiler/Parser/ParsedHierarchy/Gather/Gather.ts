@@ -34,6 +34,10 @@ export class Gather extends ParsedObject implements INamedContent, IWeavePoint {
     if (identifier) this.identifier = identifier;
   }
 
+  override get authoredKind(): string {
+    return "label";
+  }
+
   override get typeName(): string {
     return "Gather";
   }

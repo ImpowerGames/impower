@@ -28,19 +28,14 @@ interface Recorded {
   diagnostics: string[];
 }
 
-const unsupportedConstructOf = (message: string): string | null => {
+const unsupportedConstructOf = (message: string, construct?: string): string | null => {
   if (
     message === unsupportedConstructMessage(FUNCTION_DIVERT) ||
     message.startsWith("A function can't be diverted to: call `")
   ) {
     return "Divert";
   }
-  for (const construct of ["external", "list"]) {
-    if (message === unsupportedConstructMessage(construct)) {
-      return construct;
-    }
-  }
-  return /^This statement cannot be compiled: (.*)\.$/.exec(message)?.[1] ?? null;
+  return construct ?? null;
 };
 
 const recorded = (program: SparkProgram): Recorded => {
@@ -50,7 +45,7 @@ const recorded = (program: SparkProgram): Recorded => {
     .flatMap((uri) =>
       (program.diagnostics![uri] ?? []).flatMap((d) => {
         const message = typeof d.message === "string" ? d.message : d.message.value;
-        const construct = unsupportedConstructOf(message);
+        const construct = unsupportedConstructOf(message, d.construct);
         if (construct !== null) {
           fallback ??= construct;
           return [];

@@ -31,6 +31,7 @@ import {
   parseMorphSpread,
 } from "./morphSchema";
 import type { MorphBody, MorphIssue } from "./readMorphBody";
+import type { UnreadPath } from "./unreadFields";
 
 export type Span = { from: number; to: number };
 export type Where = "root" | "timing" | "replay" | "layer" | "keyframe" | "container" | "clip" | "paint";
@@ -43,6 +44,7 @@ export interface MorphDeclaration {
   effective: Record<string, unknown>;
   parentEffective: Record<string, unknown> | null;
   timingWritten: ReadonlySet<string>;
+  unread: readonly UnreadPath[];
   inheritedKeyframes?: { frames: readonly unknown[]; sources: WeakMap<object, StructSource> };
   keyframesFromUnwrittenParent?: true;
 }
@@ -58,6 +60,10 @@ export interface MorphValidationContext {
   valueSpan(obj: unknown, key: string): SourceSpan | undefined;
   lineSpan(obj: unknown): SourceSpan | undefined;
   writtenAsVariable(obj: unknown, key: string): boolean;
+  readonly posesUnread: boolean;
+  readonly startUnread: boolean;
+  unread(...path: string[]): boolean;
+  unreadIn(obj: unknown, ...keys: string[]): boolean;
   checkFields(obj: Record<string, unknown>, where: Where, ignore?: (key: string) => boolean): void;
   checkPolicy(obj: Record<string, unknown>): void;
   checkPartner(label: string, policy: Record<string, unknown>): void;
@@ -82,7 +88,7 @@ export const quoteValues = (list: readonly string[]): string => quoteList(list.m
 export const describeValue = (value: unknown): string =>
   typeof value === "string" ? `\`"${value}"\`` : `\`${JSON.stringify(value)}\``;
 
-export const HOME: Record<string, string> = {};
+export const HOME: Record<string, string> = Object.create(null);
 for (const f of MORPH_TIMING_FIELDS) HOME[f] = "in `timing { … }`";
 for (const f of MORPH_POLICY_FIELDS) HOME[f] = "at the morph root or under a label in `layers { … }`";
 for (const f of MORPH_LAYER_FIELDS) HOME[f] = "under a label in `layers { … }`";
@@ -133,7 +139,7 @@ export function keyframeStates(keyframes: unknown): Map<string, string[]> {
   for (const keyframe of keyframes) {
     if (!isRecord(keyframe)) continue;
     for (const [group, container] of Object.entries(keyframe)) {
-      if (!isRecord(container) || typeof container["state"] !== "string") continue;
+      if (group === "offset" || !isRecord(container) || typeof container["state"] !== "string") continue;
       const written = container["state"];
       const state = written.startsWith(`${group}.`) ? written.slice(group.length + 1) : written;
       const list = states.get(group) ?? [];
@@ -327,15 +333,15 @@ function paintColorProblem(field: string, value: unknown): string | null {
 const SPAN_PROBLEM = "`span` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `span = \"40%\"`.";
 const OPACITY_PROBLEM = "A `paints` entry's `opacity` is a number from 0 to 1 or a percentage from `\"0%\"` to `\"100%\"`, such as `opacity = 0`.";
 
-export function paintFormProblems(entry: Record<string, unknown>): { field: string; message: string }[] {
+export function paintFormProblems(entry: Record<string, unknown>, written: (field: string) => boolean): { field: string; message: string }[] {
   const problems: { field: string; message: string }[] = [];
-  if (!("state" in entry)) {
+  if (!written("state")) {
     problems.push({ field: "", message: "This `paints` entry needs a `state`: the pose its colour belongs to, written with its group, such as `state = \"eyes.closed\"`." });
   }
   if ("when" in entry && !parseMorphQualifiedState(entry["when"])) {
     problems.push({ field: "when", message: paintWhenProblem(entry["when"], new Map())! });
   }
-  if (!("fill" in entry) && !("stroke" in entry) && !("opacity" in entry)) {
+  if (!["fill", "stroke", "opacity"].some(written)) {
     problems.push({ field: "", message: "This `paints` entry needs a `fill` or `stroke` colour or an `opacity`, such as `fill = \"#c9c9c9\"` or `opacity = 0`." });
   }
   if ("opacity" in entry && parseMorphSpan(entry["opacity"]) === undefined) problems.push({ field: "opacity", message: OPACITY_PROBLEM });
@@ -347,15 +353,28 @@ export function paintFormProblems(entry: Record<string, unknown>): { field: stri
   return problems;
 }
 
+const SECONDS_TEXT = /^([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)\s*(ms|s)?$/i;
+
+function secondsIn(text: string): number | undefined {
+  const match = SECONDS_TEXT.exec(text.trim());
+  if (!match) return undefined;
+  const amount = Number(match[1]);
+  const seconds = match[2]?.toLowerCase() === "ms" ? Number((amount / 1000).toPrecision(15)) : amount;
+  return Number.isFinite(seconds) ? seconds : undefined;
+}
+
 function secondsProblem(field: string, value: unknown, positive: boolean): string | null {
   if (typeof value === "string") {
-    return `Timing values are numbers of seconds: write \`${field} = ${value.replace(/m?s$/, "")}\`${/ms$/.test(value) ? " (in seconds)" : ""}.`;
+    const seconds = secondsIn(value);
+    if (seconds === undefined) return "Timing values are numbers of seconds.";
+    const problem = secondsProblem(field, seconds, positive);
+    return problem ? `Timing values are numbers of seconds. ${problem}` : `Timing values are numbers of seconds: write \`${field} = ${seconds}\`.`;
   }
   if (typeof value !== "number" || !Number.isFinite(value)) return `\`${field}\` is a number of seconds.`;
   if (positive ? value <= 0 : value < 0) {
     return positive ? `\`${field}\` must be greater than 0.` : `\`${field}\` must not be negative.`;
   }
-  return null;
+  return positive && durationTooShort(value) ? MORPH_DURATION_MINIMUM_PROBLEM : null;
 }
 
 const REPLAY_POSITION_PROBLEM = (field: string, example: string) =>
@@ -455,7 +474,6 @@ export function checkTiming(timing: Record<string, unknown>, report: (field: str
         break;
       case "duration":
         seconds(field, value, true);
-        if (durationTooShort(value)) report(field, MORPH_DURATION_MINIMUM_PROBLEM);
         break;
       case "delay":
       case "iteration_delay_min":

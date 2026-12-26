@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { type SceneAssets } from "@impower/sparkdown/src/compiler/types";
@@ -75,6 +76,8 @@ export class AssetPinCoordinator {
 
   protected _predicted: string | undefined = "[]";
 
+  protected _linesShown = 0;
+
   protected _hinted: string | undefined;
 
   protected _hintAnswer: string | undefined;
@@ -149,7 +152,7 @@ export class AssetPinCoordinator {
     const listed: PredictedBatch[] = [
       ...batches,
       ...this._shownLoads.flatMap((name) => {
-        const entry = this._host.sceneAssets?.[name];
+        const entry = ownEntry(this._host.sceneAssets, name);
         return entry
           ? [{ items: this.sceneLoadItems(entry), priority: 2 as const }]
           : [];
@@ -164,7 +167,19 @@ export class AssetPinCoordinator {
     return JSON.stringify(this.listed(batches)) === this._predicted;
   }
 
-  predict(batches: readonly PredictedBatch[]): void {
+  countShownLine(): void {
+    this._linesShown += 1;
+  }
+
+  shownLines(entering = false): { linesShown?: number } {
+    if (this._host.previewing) {
+      return {};
+    }
+    const linesShown = this._linesShown + (entering ? 1 : 0);
+    return linesShown > 0 ? { linesShown } : {};
+  }
+
+  predict(batches: readonly PredictedBatch[], entering = false): void {
     const predicted = this.listed(batches);
     const list = JSON.stringify(predicted);
     if (this._host.destroyed || list === this._predicted) {
@@ -182,6 +197,7 @@ export class AssetPinCoordinator {
           replace: index === 0,
           ...(lines ? { lines } : {}),
           ...(index < predicted.length - 1 ? { more: true } : {}),
+          ...(index === 0 ? this.shownLines(entering) : {}),
         }),
       );
     });
@@ -376,7 +392,7 @@ export class AssetPinCoordinator {
     }
   }
 
-  prepareLayout(name: string): Promise<void> | undefined {
+  prepareLayout(name: string, showing = name): Promise<void> | undefined {
     if (this._host.silent || !name) {
       return undefined;
     }
@@ -384,31 +400,31 @@ export class AssetPinCoordinator {
     if (items.length === 0) {
       return undefined;
     }
-    this._layoutPins.add(name);
+    this._layoutPins.add(showing);
     return this.waitWithinUpdate(
       items,
-      `layout:${name}`,
-      `view "${name}" fonts`,
+      `layout:${showing}`,
+      `layout "${name}" fonts`,
     );
   }
 
-  releaseLayout(name: string): void {
-    if (this._layoutPins.delete(name)) {
-      this.release([`layout:${name}`], false);
+  releaseLayout(showing: string): void {
+    if (this._layoutPins.delete(showing)) {
+      this.release([`layout:${showing}`], false);
     }
   }
 
-  retireLayout(name: string): string | undefined {
-    if (!this._layoutPins.delete(name)) {
+  retireLayout(name: string, showing = name): string | undefined {
+    if (!this._layoutPins.delete(showing)) {
       return undefined;
     }
     this._retiredLayouts += 1;
-    const pin = `layout:${name}:retiring:${this._retiredLayouts}`;
+    const pin = `layout:${showing}:retiring:${this._retiredLayouts}`;
     this._retiringPins.add(pin);
     void this.request(this._resolver.resolveFontItems([name]), 0, pin).catch(
       () => {},
     );
-    this.release([`layout:${name}`], false);
+    this.release([`layout:${showing}`], false);
     return pin;
   }
 
@@ -566,7 +582,7 @@ export class AssetPinCoordinator {
         continue;
       }
       transition ??= load.using;
-      const entry = sceneAssets[name];
+      const entry = ownEntry(sceneAssets, name);
       const hasWorld = this._host.hasWorld(name);
       if (!entry && !hasWorld) {
         this.warnOnce(

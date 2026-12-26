@@ -23,10 +23,10 @@ const targetDiagnostics = (program: SparkProgram) =>
     }));
 
 const script = (element: string, write = "@clock: 12:00") => `define config.ui {
-  views_initial = { "textbox", "hud" }
+  layouts_initial = { "textbox", "hud" }
 }
 
-view hud {
+layout hud {
   ${element}
 }
 
@@ -37,7 +37,7 @@ scene start
 end
 `;
 
-describe("write lines to a target no view element is named after (#2552)", () => {
+describe("write lines to a target no layout element is named after (#2552)", () => {
   it("warns on the target of a write to a class-bearing text element", () => {
     const program = compile(script("text.clock"));
     const found = targetDiagnostics(program);

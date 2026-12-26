@@ -120,7 +120,7 @@ describe("two files the compiler names alike, with no @ or ~ files", () => {
     ]);
   });
 
-  it("is the file the compiler warns about, so the role and the Problems entry state one fact", () => {
+  it("is a file the compiler's warning on the reference names, so the role and the Problems entry state one fact", () => {
     const main = "file:///project/main.sd";
     const uriOf = (path: string) => `file:///project/${path}`;
     const compiler = new SparkdownCompiler();
@@ -131,10 +131,9 @@ describe("two files the compiler names alike, with no @ or ~ files", () => {
       ] as never,
     });
     const program = compiler.compile({ textDocument: { uri: main } }).program!;
-    const messages = (path: string) =>
-      (program.diagnostics?.[uriOf(path)] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
-    for (const path of PATHS) {
-      expect(messages(path).some((message) => message.startsWith("Asset name collision: `ava` (image)"))).toBe(true);
-    }
+    const warnings = (program.diagnostics?.[main] ?? []).filter((d) =>
+      (typeof d.message === "string" ? d.message : d.message.value).startsWith("Asset name collision: `ava` (image)"),
+    );
+    expect(warnings.map((d) => d.relatedInformation?.map((info) => info.location.uri))).toEqual([PATHS.map(uriOf)]);
   });
 });

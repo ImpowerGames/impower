@@ -5,6 +5,7 @@ import type { ThemeVariables } from "../../../sparkle-style-transformer/src/type
 import { getCssTokenValue } from "../utils/getCssTokenValue";
 import type AnimationHold from "./AnimationHold";
 import { getMilliseconds } from "../utils/getMilliseconds";
+import { keepAnimation } from "../utils/keepAnimation";
 
 export interface AnimationInstance {
   element: Element;
@@ -92,7 +93,7 @@ const persisted = new WeakMap<Element, Map<Animation, Set<string>>>();
 
 const moverProps = new WeakMap<Animation, Set<string>>();
 
-const setsProperties = (keyframes: Keyframe[]): boolean =>
+export const setsProperties = (keyframes: Keyframe[]): boolean =>
   keyframes.some((keyframe) =>
     Object.keys(keyframe).some((prop) => !KEYFRAME_TIMING.has(prop)),
   );
@@ -248,6 +249,12 @@ export default class AnimationPlayer {
     return instance;
   }
 
+  animationsOn(element: Element): Animation[] {
+    return this._instances
+      .filter((instance) => instance.element === element)
+      .map((instance) => instance.animation);
+  }
+
   remove(animation: Animation): void {
     this._instances = this._instances.filter(
       (instance) => instance.animation !== animation,
@@ -277,6 +284,7 @@ export default class AnimationPlayer {
           instance.animation.startTime = document.timeline.currentTime;
           instance.animation.play();
         }
+        keepAnimation(instance.animation);
         await (this._hold
           ? this._hold.add(instance.animation)
           : instance.animation.finished);

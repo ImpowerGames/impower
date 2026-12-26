@@ -46,6 +46,12 @@ const CHOICE_TEXT_RUNS: ReadonlySet<string> = nodeNameSet([
   "ChoiceInnerSpanText",
 ]);
 
+const DISPLAY_TEXT_RUNS: ReadonlySet<string> = nodeNameSet(["TextChunk"]);
+
+const BREAKS: ReadonlySet<string> = nodeNameSet(["Break"]);
+
+const UNCLOSED_SPAN_MARKS: ReadonlySet<string> = new Set(["*", "_", "^", "/", "-", "~", ":"]);
+
 const CHOICE_DOTS: ReadonlySet<string> = nodeNameSet(["ChoiceTextDots"]);
 
 const VALUE_MARKS: ReadonlySet<string> = nodeNameSet(["SpanOpenMark", "SpanCloseMark", "ChoiceSpanMarkText"]);
@@ -56,10 +62,17 @@ const isMark = (node: NodeView | null | undefined, mark: string): boolean =>
 const isSpace = (node: NodeView | null | undefined): boolean =>
   node?.name === "Space" || (node?.name === "Punctuation" && node.text().trim() === "");
 
+function beforeOpenMarks(node: NodeView | null): NodeView | null {
+  let at = node;
+  while (at?.name === "Punctuation" && UNCLOSED_SPAN_MARKS.has(at.text())) at = at.prevSibling;
+  return at;
+}
+
 function glueEndingAt(dot: NodeView | null): boolean {
   const first = dot?.prevSibling ?? null;
   if (!dot || !first || !isMark(dot, ".") || !isMark(first, ".")) return false;
-  return first.to === dot.from && (first.prevSibling === null || isSpace(first.prevSibling));
+  const before = beforeOpenMarks(first.prevSibling);
+  return first.to === dot.from && (before === null || isSpace(before));
 }
 
 function glueStartsAt(nodes: readonly NodeView[], at: number): boolean {
@@ -76,6 +89,7 @@ function skipSpaces(node: NodeView | null): NodeView | null {
 
 function textUnits(container: NodeView, nodes: NodeView[]): void {
   for (let child = container.firstChild; child; child = child.nextSibling) {
+    if (child.from === child.to) continue;
     if (TEXT_UNITS.has(child.name) || !child.firstChild) nodes.push(child);
     else textUnits(child, nodes);
   }
@@ -93,7 +107,22 @@ function textAfter(keyword: NodeView): NodeView[] {
   let run = keyword.parent;
   while (run && !CHOICE_TEXT_RUNS.has(run.name)) run = run.parent;
   if (run) take(run.nextSibling);
+  else takeAcrossArrows(keyword, nodes);
   return nodes;
+}
+
+function takeAcrossArrows(keyword: NodeView, nodes: NodeView[]): void {
+  const chunk = keyword.parent?.parent;
+  if (!chunk || !DISPLAY_TEXT_RUNS.has(chunk.name)) return;
+  let crossed = false;
+  for (let at = chunk.nextSibling; at; at = at.nextSibling) {
+    const last = nodes[nodes.length - 1];
+    const arrow = BREAKS.has(at.name) && isMark(last, "=") && last?.to === at.from;
+    if (!arrow && (!crossed || BREAKS.has(at.name))) return;
+    crossed = true;
+    if (DISPLAY_TEXT_RUNS.has(at.name)) textUnits(at, nodes);
+    else nodes.push(at);
+  }
 }
 
 const isValuePart = (node: NodeView): boolean =>

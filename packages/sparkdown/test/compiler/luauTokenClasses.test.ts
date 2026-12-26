@@ -8,9 +8,11 @@ import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { compileSource } from "./compileSnapshot";
-import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 import { loadOfficialLuau } from "./officialLuau";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 type Rule = { begin?: string; match?: string; patterns?: { include?: string }[] };
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<string, Rule>;
@@ -332,7 +334,7 @@ describe("a structural word is a name outside its shape (#984)", () => {
   });
 
   test.for(["queue -- note", "shuffle cycle --[[ note ]]"])("a block-form head %j with a comment after it still opens its block", (head, context) => {
-    const source = `function f()\n  ${head}\n    | print(1)\n    | print(2)\n  end\n  return 3\nend\nscene start\n  Value {f()}.\nend\n`;
+    const source = `function f()\n  ${head}\n    | display(1)\n    | display(2)\n  end\n  return 3\nend\nscene start\n  Value {f()}.\nend\n`;
     expect(run(source, context)).toMatchObject({ errors: [], output: expect.stringMatching(/^Value [12]3\.\n$/) });
     expect(stripAnsi(dumpTree(source))).toMatch(/─ LuauSequentialAlternatorLineStart \[/);
     expect(stripAnsi(dumpTree(source))).toMatch(/─ LuauAlternatorArms \[/);
@@ -347,7 +349,7 @@ describe("a structural word is a name outside its shape (#984)", () => {
     const tree = (source: string) => stripAnsi(dumpTree(source));
     expect(tree("scene A\n  y = -- note\n  Hello there.\nend\n")).toMatch(/─ ActionLineEnd \[/);
     expect(run("define cfg {\n  sameLine = if true then 10 else 0\n  nextLine =\n    if true then 10 else 0\n}\nscene start\n  Values {cfg.sameLine} {cfg.nextLine}.\nend\n", context)).toEqual({
-      errors: [],
+      errors: [REFUSED_VALUE, REFUSED_VALUE],
       warnings: [],
       output: "Values 10 10.\n",
     });
@@ -371,12 +373,12 @@ describe("a structural word is a name outside its shape (#984)", () => {
   test("each construct still opens in its shape", () => {
     const tree = (source: string) => stripAnsi(dumpTree(source));
     expect(tree('define style.button {\n  color = "red"\n}\n')).toMatch(/─ LuauDefine \[/);
-    expect(tree("Hi {match(x) | 1 = \"a\" | 2 = \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
-    expect(tree("Hi {match x|1 = \"a\"|2 = \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
+    expect(tree("Hi {match(x) | 1 => \"a\" | 2 => \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
+    expect(tree("Hi {match x|1 => \"a\"|2 => \"b\"}.\n")).toMatch(/─ LuauConditionalAlternatorBlock \[/);
     expect(tree("Hi {cycle \"a\" | \"b\" end}.\n")).toMatch(/─ LuauSequentialAlternatorBlock \[/);
     expect(tree("function f()\n  queue\n    | print(1)\n    | print(2)\n  end\nend\n")).toMatch(/─ LuauSequentialAlternatorLineStart \[/);
-    expect(tree("function f(n)\n  match n\n    | 1 = print(1)\n  end\nend\n")).toMatch(/─ LuauConditionalAlternatorLineStart \[/);
-    for (const source of ["Hi {match x|1 = \"a\"|2 = \"b\"}.\n", "Hi {cycle \"a\" | \"b\" end}.\n", "function f(n)\n  match n\n    | 1 = print(1)\n  end\nend\n"]) {
+    expect(tree("function f(n)\n  match n\n    | 1 => print(1)\n  end\nend\n")).toMatch(/─ LuauConditionalAlternatorLineStart \[/);
+    for (const source of ["Hi {match x|1 => \"a\"|2 => \"b\"}.\n", "Hi {cycle \"a\" | \"b\" end}.\n", "function f(n)\n  match n\n    | 1 => print(1)\n  end\nend\n"]) {
       expect(tree(source)).toMatch(/─ LuauAlternatorArms \[/);
     }
   });
@@ -462,11 +464,7 @@ describe("a narrative `=` that ends its line has no value (#1906)", () => {
   ])("a %s before an if line ends at its line", (_kind, source, at) => {
     expect(errorsOf(source)).toEqual([`${at} Expected identifier when parsing expression, got <eof>`]);
     const ifAt = source.lastIndexOf("\n", source.indexOf("if true")) + 1;
-    const top = stripAnsi(dumpTree(source))
-      .split("\n")
-      .map((line) => /^ [├└]─ (\S+) \[(\d+)\.\.(\d+)\]/.exec(line))
-      .filter((m) => m !== null)
-      .map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]) }));
+    const top = topLevelNodes(parseSource(source)).filter(({ from, to }) => from < to);
     expect(top.find((node) => node.from === ifAt)?.name).toBe("LuauSparkdownIfBlock");
     expect(top.filter((node) => node.from < ifAt && node.to > ifAt)).toEqual([]);
   });

@@ -533,9 +533,9 @@ export function morphRefsForStruct(
 
 function refMembers(channel: MorphProgramChannel, ref: MorphRef): MorphMember[] {
   return ref.morphs.flatMap((name) => {
-    const inline = ref.recipes?.[name];
-    const text = inline ?? channel.recipes[name] ?? "";
-    const entry = recipeEntry(text, channel.conditions?.[name]);
+    const inline = own(ref.recipes, name);
+    const text = inline ?? own(channel.recipes, name) ?? "";
+    const entry = recipeEntry(text, own(channel.conditions, name));
     return entry ? [{ recipe: entry.recipe, text, groups: entry.groups, ...(inline === undefined ? {} : { change: true as const }) }] : [];
   });
 }

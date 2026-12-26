@@ -23,7 +23,7 @@ define image.SHADOW {
   src = "https://example.com/shadow.png"
 }
 
-view main {
+layout main {
   stage {
     portrait #clear {
       image
@@ -134,7 +134,7 @@ describe("page messages", () => {
         src: "/file:/proj/fancy.ttf?v=1",
       } as File,
     ];
-    const source = `define style.hud {\n  font_family = "Fancy"\n}\n\nview hud {\n  stats {\n    text\n  }\n}\n\n${story("  Hi.")}`;
+    const source = `define style.hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  stats {\n    text\n  }\n}\n\n${story("  Hi.")}`;
     const restoreHud = async (supersede: boolean) => {
       const harness = createHarness(source, 0, {
         assets: fonts,
@@ -144,7 +144,7 @@ describe("page messages", () => {
       await harness.ready;
       const ui: any = harness.game.module.ui;
       expect(ui._mountedLayouts.has("hud")).toBe(false);
-      ui._state.layout = [{ name: "hud" }];
+      ui._state.layout = [{ path: ["hud"] }];
       const restoring = ui.onRestore();
       await flushMicrotasks(20);
       expect(harness.heldAssetLoadCount()).toBe(1);

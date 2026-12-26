@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
 import { chooseTemplate, templateSignature, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../../core/types/Instructions";
@@ -55,7 +56,7 @@ export const streamEntry = (
     entry.speaker = speaker.character;
   }
   const shown = Object.fromEntries(
-    Object.entries(extended ?? {}).filter(([target, count]) => count > 0 && text[target]),
+    Object.entries(extended ?? {}).filter(([target, count]) => count > 0 && ownEntry(text, target)),
   );
   if (Object.keys(shown).length > 0) {
     entry.shown = shown;

@@ -1,20 +1,43 @@
 import { ErrorType } from "../../types/Error";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { LowerContext } from "../context";
-import { ConfigVariable } from "../define/defineScalars";
+import { ValueCheck } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ValueCheck";
+import { DefinitionReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionReference";
+import { ConfigConstant, ConfigVariable } from "../define/defineScalars";
 import type { SourceSpan, StructSource } from "../define/structSource";
-import { makeSource } from "../weave/debugMetadata";
+import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
 
 const FRAMING_FIELDS: ReadonlySet<string> = new Set(["x", "y", "zoom"]);
 
 // value-level: the shape of one framing field's already-read value
 const PERCENTAGE = /^-?(?:\d+(?:[.]\d*)?|[.]\d+)%$/;
 
+function framingValueProblem(key: string, value: unknown): string | null {
+  if (key === "zoom") {
+    return typeof value === "number" && Number.isFinite(value) && value > 0
+      ? null
+      : "`zoom` should be a number above zero, where `1` is the picture's size on its layer\n> e.g. `zoom = 1.2`";
+  }
+  // value-level: the already-read value of the `x` or `y` field
+  return typeof value === "string" && PERCENTAGE.test(value)
+    ? null
+    : `\`${key}\` should be a percentage, where \`0%\` sets the picture's ${key === "x" ? "left" : "top"} edge on the layer's and \`100%\` its ${key === "x" ? "right" : "bottom"} edge\n> e.g. \`${key} = "60%"\``;
+}
+
+function readValueProblem(key: string, value: ConfigVariable): string | null {
+  if (value instanceof ConfigConstant) return value.isRead ? framingValueProblem(key, value.value) : null;
+  const { expression } = value;
+  return expression instanceof DefinitionReference && expression.namesDefinition
+    ? framingValueProblem(key, expression.definitionName)
+    : null;
+}
+
 export function validateFramingBody(
   body: Record<string, unknown>,
   source: StructSource | undefined,
   fallback: SourceSpan,
   ctx: LowerContext,
+  checks: ValueCheck[],
 ): InkDiagnostic[] {
   const diagnostics: InkDiagnostic[] = [];
   const report = (message: string, span: SourceSpan | undefined) => {
@@ -32,23 +55,11 @@ export function validateFramingBody(
         source?.keys.get(key),
       );
     } else if (value instanceof ConfigVariable) {
-      continue;
-    } else if (key === "zoom") {
-      if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-        report(
-          "`zoom` should be a number above zero, where `1` is the picture's size on its layer\n> e.g. `zoom = 1.2`",
-          source?.values.get(key),
-        );
-      }
-    } else if (
-      typeof value !== "string" ||
-      // value-level: the already-read value of the `x` or `y` field
-      !PERCENTAGE.test(value)
-    ) {
-      report(
-        `\`${key}\` should be a percentage, where \`0%\` sets the picture's ${key === "x" ? "left" : "top"} edge on the layer's and \`100%\` its ${key === "x" ? "right" : "bottom"} edge\n> e.g. \`${key} = "60%"\``,
-        source?.values.get(key),
-      );
+      const { from, to } = source?.values.get(key) ?? fallback;
+      checks.push(new ValueCheck(() => readValueProblem(key, value), buildDebugMetadata(from, to, ctx)));
+    } else {
+      const problem = framingValueProblem(key, value);
+      if (problem !== null) report(problem, source?.values.get(key));
     }
   }
   return diagnostics;

@@ -4,6 +4,7 @@ import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { afterEach, describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
+import { CompileOrder } from "@impower/sparkdown/src/workspace/classes/CompileOrder";
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 
 const MAIN = "file:///proj/main.sd";
@@ -32,11 +33,8 @@ function setup(files: { uri: string; text: string }[], markupMessageSupport: boo
     _programStates: new Map(),
     _entryPrograms: new Map(),
     _lastPublishedDiagnostics: new Map(),
-    _onNextCompiled: new Map(),
     _pendingChangeCompileUris: new Set(),
-    _compilesInFlight: 0,
-    _compilesStarted: new Set(),
-    _compileSettledWaiters: [],
+    _compiles: new CompileOrder(),
     _openDocuments: new Set(),
     _scriptFilePattern: /[.]sd$/,
     _clientCapabilities: { textDocument: { ...(codeAction ? { codeAction } : {}), diagnostic: { markupMessageSupport } } },

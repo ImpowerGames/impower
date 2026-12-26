@@ -4,6 +4,7 @@ import type { ImageState } from "../types/ImageState";
 import type { PageState } from "../types/PageState";
 import type { StreamAheadLine, StreamRunState, StreamState } from "../types/StreamState";
 import type { TextState } from "../types/TextState";
+import type { LoopItemsState } from "../utils/loopItems";
 
 export interface LineLabels {
   variant?: string;
@@ -12,13 +13,26 @@ export interface LineLabels {
 
 export interface LineText extends LineLabels {
   text: TextState[];
+  emptied?: string[];
 }
 
 export interface OpenLayout {
-  name: string;
-  screen?: string;
+  path: string[];
   auto?: true;
 }
+
+interface NamedLayout {
+  name: string;
+  auto?: true;
+}
+
+export interface NamedListDropped {
+  autos: string[];
+  screensClosed: string[];
+}
+
+const namedLayouts = (open: readonly (OpenLayout | NamedLayout)[] = []): NamedLayout[] =>
+  open.flatMap((entry) => ("path" in entry ? [] : [entry]));
 
 export interface StyleImageRecord {
   at?: string;
@@ -42,6 +56,7 @@ export interface UIState {
   textWritten?: Record<string, number>;
   textCleared?: Record<string, number>;
   pictureCleared?: string[];
+  loopItems?: LoopItemsState;
   image?: Record<string, ImageState[]>;
   styleImage?: Record<string, StyleImageRecord>;
   styleImageNames?: Record<string, StyleImageNameState>;
@@ -67,6 +82,7 @@ export type ContentStateKey =
   | "textWritten"
   | "textCleared"
   | "pictureCleared"
+  | "loopItems"
   | "image";
 
 export type ScreenState = Omit<UIState, ContentStateKey | "page"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
@@ -123,14 +139,15 @@ export function writeStyleImageRecords(state: UIState, records: StyleImageRecord
 }
 
 const screenStateOf = (state: UIState): ScreenState => {
-  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image, page, ...screen } = state;
+  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image, page, ...screen } =
+    state;
   const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
   return { ...screen, page: entries };
 };
 
 const contentRecordsOf = (state: UIState): ContentRecords => {
-  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
-  return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
+  const { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image } = state;
+  return { text, writtenTexts, lineText, line, textLine, textWritten, textCleared, pictureCleared, loopItems, image };
 };
 
 export class UIStateStore {
@@ -150,6 +167,29 @@ export class UIStateStore {
     const styleImage = { ...records };
     this.putBack(styleImage);
     return { ...this.state, styleImage };
+  }
+
+  recordOpen(layout: OpenLayout[] | undefined, screensClosed: string[]): void {
+    if (layout) {
+      this.state.layout = layout;
+    }
+    if (screensClosed.length > 0) {
+      this.state.screensClosed = screensClosed;
+    } else {
+      delete this.state.screensClosed;
+    }
+  }
+
+  loaded(): NamedListDropped | undefined {
+    this.forgetPassing();
+    const named = namedLayouts(this.state.layout);
+    if (named.length === 0) {
+      return undefined;
+    }
+    const screensClosed = this.state.screensClosed ?? [];
+    this.state.layout = [];
+    delete this.state.screensClosed;
+    return { autos: named.filter(({ auto }) => auto).map(({ name }) => name), screensClosed };
   }
 
   imageRecords(): ImageRecords {

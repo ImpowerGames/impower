@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import type { ComponentNode } from "@impower/sparkdown/src/compiler/types";
 import {
   identName,
@@ -53,7 +54,7 @@ export class LayoutFontSources {
       return;
     }
     this.names.add(tag);
-    const component = this._components[tag];
+    const component = ownEntry(this._components, tag);
     if (component && !this._expanded.has(tag)) {
       this._expanded.add(tag);
       this.visit(component.children);
@@ -90,7 +91,7 @@ export class FontReferences {
 
   names(): string[] {
     for (const name of [...this._referenced]) {
-      this.addFamily(this._fonts[name]?.font_family ?? "");
+      this.addFamily(ownEntry(this._fonts, name)?.font_family ?? "");
     }
     return [...this._referenced];
   }
@@ -149,7 +150,7 @@ export class FontReferences {
   }
 
   protected addNamed(name: string): boolean {
-    if (!this._fonts[name] || name.startsWith("$")) {
+    if (!ownEntry(this._fonts, name) || name.startsWith("$")) {
       return false;
     }
     this._referenced.add(name);

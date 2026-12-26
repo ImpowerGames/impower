@@ -15,7 +15,7 @@ define image.ui_action {
 `;
 
 const HIDDEN_PICTURE = `${PICTURES}
-view card {
+layout card {
   box {
     image
   }
@@ -44,13 +44,13 @@ end
 `;
 
 const SHOWING = `${PICTURES}
-view hud {
+layout hud {
   stats {
     text "HUD"
   }
 }
 
-view panel {
+layout panel {
   box {
     image
   }
@@ -86,7 +86,7 @@ function set_show(v)
   return ""
 end
 
-view panel {
+layout panel {
   if show_box then
     dialogue {
       text
@@ -157,7 +157,7 @@ describe("a preview moved from an earlier line matches a fresh one", () => {
     const fresh = await previewed(BRANCH, ["[[show backdrop]]"]);
     const moved = await previewed(BRANCH, ["HERO: Line one.", "[[show backdrop]]"]);
     expect(fresh.words).toContain("OFF");
-    expect(fresh.saved.layout?.map(({ name }) => name)).toContain("dialogue");
+    expect(fresh.saved.layout?.map(({ path }) => path.at(-1))).toContain("dialogue");
     expect(moved).toEqual(fresh);
   }, 120_000);
 });

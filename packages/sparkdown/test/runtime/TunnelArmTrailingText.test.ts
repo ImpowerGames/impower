@@ -27,36 +27,49 @@ const story = (context: RecordingContext, line: string) =>
 
 describe("text after a tunnel chain or an arm divert", () => {
   test.for([
-    ["-> a -> c > After", "-> a -> c", "In a.\nIn c.\n"],
-    ["-> a -> c // note", "-> a -> c", "In a.\nIn c.\n"],
-    ["-> a -> b -> > After", "-> a -> b ->", "In a.\nIn b.\n"],
-    ["-> a -> > After", "-> a ->", "In a.\n"],
-    ["A -> a -> c > y", "A -> a -> c", "A In a.\nIn c.\n"],
-    ["HERO: Go -> a -> c > y", "HERO: Go -> a -> c", "Go In a.\nIn c.\n"],
-    ["queue | -> c >end", "queue | -> c end", "In c.\n"],
+    ["-> a -> c > After", "-> a -> c", "In a.\nIn c.\n", "> After", "target"],
+    ["-> a -> c // note", "-> a -> c", "In a.\nIn c.\n", null, "target"],
+    ["-> a -> b -> > After", "-> a -> b ->", "In a.\nIn b.\n", "> After", "arrow"],
+    ["-> a -> > After", "-> a ->", "In a.\n", "> After", "arrow"],
+    ["A -> a -> c > y", "A -> a -> c", "A In a.\nIn c.\n", "> y", "target"],
+    ["HERO: Go -> a -> c > y", "HERO: Go -> a -> c", "Go In a.\nIn c.\n", "> y", "target"],
+    ["queue | -> c >end", "queue | -> c end", "In c.\n", ">", "target"],
     [
       "queue\n| -> a -> c > y\n| b\nend",
       "queue\n| -> a -> c\n| b\nend",
       "In a.\nIn c.\n",
+      "> y",
+      "target",
     ],
-    ["x .. queue|-> c > y|b .. z", "x .. queue|-> c|b .. z", "x In c.\n"],
+    ["x .. queue|-> c > y|b .. z", "x .. queue|-> c|b .. z", "x In c.\n", "> y", "target"],
     [
       "x .. queue|-> a -> c > y|b .. z",
       "x .. queue|-> a -> c|b .. z",
       "x In a.\nIn c.\n",
+      "> y",
+      "target",
     ],
-    ["queue | -> c > y | b end", "queue | -> c | b end", "In c.\n"],
-    ["queue | -> c > blend x | b end", "queue | -> c | b end", "In c.\n"],
+    ["queue | -> c > y | b end", "queue | -> c | b end", "In c.\n", "> y", "target"],
+    ["queue | -> c > blend x | b end", "queue | -> c | b end", "In c.\n", "> blend x", "target"],
     [
       "queue | -> a -> c > y | b end",
       "queue | -> a -> c | b end",
       "In a.\nIn c.\n",
+      "> y",
+      "target",
     ],
-  ] as const)("%j plays like %j", ([line, control, shown], context) => {
+    ["queue | -> c -- note | b end", "queue | -> c | b end", "In c.\n", null, "target"],
+    ["queue | -> c // note | b end", "queue | -> c | b end", "In c.\n", null, "target"],
+    ["queue | -> c /* note */ | b end", "queue | -> c | b end", "In c.\n", null, "target"],
+  ] as const)("%j plays like %j", ([line, control, shown, stray, after], context) => {
     const withText = story(context, line);
     const without = story(context, control);
-    expect(withText.errorMessages).toEqual([]);
-    expect(withText.errorMessages).toEqual(without.errorMessages);
+    expect(withText.errorMessages).toEqual(
+      stray === null
+        ? []
+        : [expect.stringContaining(`Unexpected \`${stray}\` after this divert's ${after}.`)],
+    );
+    expect(without.errorMessages).toEqual([]);
     expect(withText.warningMessages).toEqual(without.warningMessages);
     expect(withText.story.ContinueMaximally()).toBe(shown);
     expect(without.story.ContinueMaximally()).toBe(shown);

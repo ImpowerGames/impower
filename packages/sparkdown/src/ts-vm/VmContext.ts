@@ -2,6 +2,7 @@ import type { Host } from "../vm/Host";
 import type { VmCounts } from "../vm/VmRunning";
 import { PRNG } from "./PRNG";
 import { processHost } from "../program/processHost";
+import { silentHost } from "../program/silentHost";
 
 export const PROGRESS_STEPS = 1_024;
 export const DECLARATION_STEPS = 10_000_000;
@@ -21,7 +22,25 @@ export class VmContext {
 
   protected _nextPrintedId = 1;
 
-  constructor(readonly host: Host = processHost) {}
+  protected _host: Host;
+
+  constructor(host: Host = processHost) {
+    this._host = host;
+  }
+
+  get host(): Host {
+    return this._host;
+  }
+
+  silenced<R>(run: () => R): R {
+    const host = this._host;
+    this._host = silentHost(host);
+    try {
+      return run();
+    } finally {
+      this._host = host;
+    }
+  }
 
   get counts(): VmCounts {
     return { draws: this.draws, ambientReads: this.ambientReads };

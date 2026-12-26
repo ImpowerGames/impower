@@ -8,13 +8,17 @@ import {
   topLevelNodeCount,
   TreeIndex,
 } from "../diagnostics/passWork";
-import { topLevelNodes } from "../syntax/cstTraversal";
+import { ancestorMatching, topLevelNodes } from "../syntax/cstTraversal";
 import {
   sceneStatementsAfterBranches,
+  scopeOf,
   topLevelStatements,
 } from "../syntax/declarations";
-import { configDefineKind, headerKindNode } from "../syntax/defineSyntax";
+import { AMEND_KEYWORDS, amendKeywordNode, configKindOf } from "../syntax/amendSyntax";
+import { headerKindNode } from "../syntax/defineSyntax";
 import { KeywordIndex } from "../syntax/findKeywordNodes";
+import { LocalBindings } from "../syntax/localBinding";
+import { LOCAL_SCOPE_NODES } from "../syntax/localScopes";
 import { hasLuauExtension } from "../syntax/parser";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { frontMatterFields } from "../syntax/serialization";
@@ -40,9 +44,9 @@ const OTHER_LOOP_NODES = nodeNameSet([
   "LuauSparkdownExplicitLoop",
 ]);
 const FUNCTION_BODY_NODES = nodeNameSet(["LuauFunctionBody"]);
+const FUNCTION_DEFINITION_NODES = nodeNameSet(["LuauFunctionDefinition"]);
 const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
-  ["LuauView", "view"],
-  ["LuauView", "layout"],
+  ["LuauLayout", "layout"],
   ["LuauScreen", "screen"],
   ["LuauComponent", "component"],
 ];
@@ -50,9 +54,11 @@ const UI_DECLARATION_NODES = nodeNameSet(
   UI_DECLARATION_KEYWORDS.map(([name]) => name),
 );
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
+const FUNCTION_OR_DEFINE_NODES = new Set([...LOCAL_SCOPE_NODES.constScopes, ...DEFINE_NODES]);
 const UI_SPAN_KEYWORDS = [
   ...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword),
   "define",
+  ...AMEND_KEYWORDS,
 ];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
 
@@ -153,17 +159,44 @@ function isUiSpanNode(doc: SparkdownDocument, node: SyntaxNode): boolean {
   if (!DEFINE_NODES.has(node.name)) {
     return false;
   }
+  const read = (from: number, to: number) => doc.read(from, to);
   const header = getDescendent("LuauDefineNameAndInheritance", node);
-  const typeNode = headerKindNode(header);
-  const defineType = typeNode ? doc.read(typeNode.from, typeNode.to).trim() : "";
-  return (
-    UI_DEFINE_TYPES.has(defineType) ||
-    !!configDefineKind(node, (from, to) => doc.read(from, to))
+  const amends = amendKeywordNode(node) !== null;
+  const typeNode = headerKindNode(header) ?? (amends && header ? getDescendent("LuauDefineName", header) : undefined);
+  const defineType = typeNode ? read(typeNode.from, typeNode.to).trim() : "";
+  return UI_DEFINE_TYPES.has(defineType) || configKindOf(node, read) !== null;
+}
+
+function declaresGlobalFunction(
+  tree: Tree,
+  name: string,
+  nameFrom: number,
+  uri: string,
+  read: (from: number, to: number) => string,
+  bindings: LocalBindings,
+): boolean {
+  const definition: SyntaxNode | null = ancestorMatching(
+    tree.resolveInner(nameFrom, 1),
+    FUNCTION_DEFINITION_NODES,
+    Infinity,
   );
+  if (!definition) {
+    return true;
+  }
+  const scope = scopeOf(definition, read);
+  const around: SyntaxNode | null = ancestorMatching(definition, FUNCTION_OR_DEFINE_NODES, Infinity);
+  if (scope === "local" || around?.name === "LuauDefine") {
+    return false;
+  }
+  if (!around && !hasLuauExtension(uri)) {
+    return true;
+  }
+  return scope !== "const" && bindings.bindingAround(definition, name, nameFrom) === null;
 }
 
 function extractDeclarations(
   doc: SparkdownDocument,
+  tree: Tree,
   documents: SparkdownDocumentRegistry,
   uri: string,
   flowEnds: [headerLine: number, endLine: number][],
@@ -173,6 +206,7 @@ function extractDeclarations(
     flowEnds,
     sceneSpans,
     functionLocations: [],
+    globalFunctions: [],
     sceneLocations: [],
     branchLocations: [],
     labelLocations: [],
@@ -180,6 +214,8 @@ function extractDeclarations(
   };
   let path: { kind: "scene" | "branch" | "label"; name: string }[] = [];
   const cur = documents.annotations(uri).declarations.iter();
+  const read = (from: number, to: number) => doc.read(from, to);
+  const bindings = new LocalBindings(tree, read, documents.bodyDeclarations(uri));
   const pathName = () => path.map((part) => part.name).join(".");
   while (cur.value) {
     const type = cur.value.type;
@@ -193,6 +229,9 @@ function extractDeclarations(
     ];
     if (type === "function") {
       script.functionLocations.push([name, range]);
+      if (declaresGlobalFunction(tree, name, cur.from, uri, read, bindings)) {
+        script.globalFunctions.push(name);
+      }
     } else if (type === "end") {
       const closed = path.findLastIndex(
         (part) => part.kind === "scene" || part.kind === "branch",
@@ -409,7 +448,7 @@ export class ScriptDeclarationIndex {
     return this._scriptDeclarations.get(passWork, scriptUri, tree, () => {
       const flowEnds = this.flowEndsOf(documents, scriptUri);
       const sceneSpans = this.sceneSpansOf(documents, scriptUri, flowEnds);
-      return extractDeclarations(doc, documents, scriptUri, flowEnds, sceneSpans);
+      return extractDeclarations(doc, tree, documents, scriptUri, flowEnds, sceneSpans);
     });
   }
 

@@ -1,4 +1,4 @@
-text.source.sparkdown [0..105]
+text.source.sparkdown [0..107]
  ├─ storage.modifier.scope.luau [0..5]: "store"
  ├─ punctuation.whitespace.optional.sd [5..6]: " "
  ├─ meta.embedded.line.luau [6..27]
@@ -17,9 +17,9 @@ text.source.sparkdown [0..105]
  ├─ keyword.control.section.sd [34..39]: "start"
  ├─ Newline [39..40]: "\n"
  ├─ punctuation.whitespace.optional.sd [40..42]: "  "
- ├─ meta.template.expression.luau [42..100]
+ ├─ meta.template.expression.luau [42..102]
  │   ├─ punctuation.definition.template-expression.begin.sd [42..43]: "{"
- │   ├─ meta.embedded.line.luau [43..99]
+ │   ├─ meta.embedded.line.luau [43..101]
  │   │   ├─ keyword.control.luau [43..49]: "plural"
  │   │   ├─ punctuation.definition.template-expression.begin.sd [49..50]: "("
  │   │   ├─ variable.other.readwrite.luau [50..59]: "inventory"
@@ -30,23 +30,23 @@ text.source.sparkdown [0..105]
  │   │   ├─ keyword.operator.alternator.luau [67..68]: "|"
  │   │   ├─ punctuation.whitespace.optional.sd [68..69]: " "
  │   │   ├─ variable.other.readwrite.luau [69..72]: "one"
- │   │   ├─ keyword.operator.equal.luau [72..73]: "="
- │   │   ├─ string.quoted.double.luau [73..79]
- │   │   │   ├─ punctuation.definition.string.double.begin.sd [73..74]: "\""
- │   │   │   ├─ markup.raw.text.sd [74..78]: "coin"
- │   │   │   └─ punctuation.definition.string.double.end.sd [78..79]: "\""
- │   │   ├─ punctuation.whitespace.extra.sd [79..80]: " "
- │   │   ├─ keyword.operator.alternator.luau [80..81]: "|"
- │   │   ├─ punctuation.whitespace.optional.sd [81..82]: " "
- │   │   ├─ variable.other.readwrite.luau [82..87]: "other"
- │   │   ├─ keyword.operator.equal.luau [87..88]: "="
- │   │   ├─ string.quoted.double.luau [88..95]
- │   │   │   ├─ punctuation.definition.string.double.begin.sd [88..89]: "\""
- │   │   │   ├─ markup.raw.text.sd [89..94]: "coins"
- │   │   │   └─ punctuation.definition.string.double.end.sd [94..95]: "\""
- │   │   ├─ punctuation.whitespace.optional.sd [95..96]: " "
- │   │   └─ keyword.control.end.luau [96..99]: "end"
- │   └─ punctuation.definition.template-expression.end.sd [99..100]: "}"
- ├─ Newline [100..101]: "\n"
- ├─ keyword.control.end.luau [101..104]: "end"
- └─ Newline [104..105]: "\n"
+ │   │   ├─ keyword.operator.equal.luau [72..74]: "=>"
+ │   │   ├─ string.quoted.double.luau [74..80]
+ │   │   │   ├─ punctuation.definition.string.double.begin.sd [74..75]: "\""
+ │   │   │   ├─ markup.raw.text.sd [75..79]: "coin"
+ │   │   │   └─ punctuation.definition.string.double.end.sd [79..80]: "\""
+ │   │   ├─ punctuation.whitespace.extra.sd [80..81]: " "
+ │   │   ├─ keyword.operator.alternator.luau [81..82]: "|"
+ │   │   ├─ punctuation.whitespace.optional.sd [82..83]: " "
+ │   │   ├─ variable.other.readwrite.luau [83..88]: "other"
+ │   │   ├─ keyword.operator.equal.luau [88..90]: "=>"
+ │   │   ├─ string.quoted.double.luau [90..97]
+ │   │   │   ├─ punctuation.definition.string.double.begin.sd [90..91]: "\""
+ │   │   │   ├─ markup.raw.text.sd [91..96]: "coins"
+ │   │   │   └─ punctuation.definition.string.double.end.sd [96..97]: "\""
+ │   │   ├─ punctuation.whitespace.optional.sd [97..98]: " "
+ │   │   └─ keyword.control.end.luau [98..101]: "end"
+ │   └─ punctuation.definition.template-expression.end.sd [101..102]: "}"
+ ├─ Newline [102..103]: "\n"
+ ├─ keyword.control.end.luau [103..106]: "end"
+ └─ Newline [106..107]: "\n"

@@ -19,6 +19,8 @@ import {
   AstExprInstantiate,
   AstExprInterpString,
   AstExprLocal,
+  AstExprSparkdownConditionalAlternator,
+  AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprUnary,
@@ -62,6 +64,7 @@ import {
   type AstGenericType,
   type AstGenericTypePack,
   type AstTypeList,
+  type SparkdownArmFlow,
 } from "./Ast";
 import { collectOperands, containsSubscriptedDefinition, DefArena, getPhi, RefinementKeyArena, type DefId, type LuauSymbol, type RefinementKey } from "./Def";
 import type { Location } from "./Location";
@@ -91,10 +94,16 @@ export function doesCallError(call: AstExprCall): boolean {
   return false;
 }
 
+export function armFlowOf(node: AstStat): SparkdownArmFlow | undefined {
+  const expr = node instanceof AstStatExpr ? node.expr : undefined;
+  return expr instanceof AstExprSparkdownConditionalAlternator || expr instanceof AstExprSparkdownSequentialAlternator ? expr.armFlow : undefined;
+}
+
 export function hasBreak(node: AstStat): boolean {
   if (node instanceof AstStatBlock) return node.body.some(hasBreak);
   if (node instanceof AstStatBreak) return true;
   if (node instanceof AstStatIf) return hasBreak(node.thenbody) || (!!node.elsebody && hasBreak(node.elsebody));
+  if (node instanceof AstStatExpr) return !!armFlowOf(node)?.blocks.some(hasBreak);
   return false;
 }
 
@@ -114,7 +123,11 @@ export function getFallthrough(node: AstStat, alwaysTrue: (condition: AstExpr) =
     return node.elsebody ? getFallthrough(node.elsebody, alwaysTrue) : node;
   }
   if (node instanceof AstStatReturn) return undefined;
-  if (node instanceof AstStatExpr) return node.expr instanceof AstExprCall && doesCallError(node.expr) ? undefined : node;
+  if (node instanceof AstStatExpr) {
+    if (node.expr instanceof AstExprCall) return doesCallError(node.expr) ? undefined : node;
+    const flow = armFlowOf(node);
+    return flow?.alwaysRunsOne && flow.blocks.every((block) => !getFallthrough(block, alwaysTrue)) ? undefined : node;
+  }
   if (node instanceof AstStatWhile) return alwaysTrue(node.condition) && !hasBreak(node.body) ? undefined : node;
   if (node instanceof AstStatRepeat) {
     if (node.condition instanceof AstExprConstantBool && !node.condition.value && !hasBreak(node.body)) return undefined;

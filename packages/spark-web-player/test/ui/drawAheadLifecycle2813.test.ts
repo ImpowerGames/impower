@@ -571,7 +571,7 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.playback.drawnAheadBytes()).toBe(0);
   });
 
-  test("the room falling drops the drawing of the picture furthest ahead, and a nearer picture keeps its own", async () => {
+  test("the room falling drops the frames of a movement further on first, then the drawing of the picture furthest ahead", async () => {
     const t = await drawnWhole(30);
     const texts = () => t.requests.filter((request) => request.release.mock.calls.length === 0).map((request) => request.text);
     const before = texts();
@@ -579,7 +579,14 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     await t.pass();
     const gone = before.filter((text) => !texts().includes(text));
     expect(gone).toHaveLength(1);
-    expect(gone[0]).toContain('id="/b.svg"');
+    expect(gone[0]).not.toContain('id="/');
+    expect(t.counts.mounts).toBe(0);
+    const stills = 14;
+    t.state.room = stills * ONE - ONE / 2;
+    await t.pass();
+    expect(texts()).toHaveLength(stills - 1);
+    expect(texts().some((text) => text.includes('id="/b.svg"'))).toBe(false);
+    expect(texts().filter((text) => text.includes('id="/a'))).toHaveLength(12);
     expect(t.counts.mounts).toBe(0);
   });
 

@@ -1,3 +1,5 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
+import { writtenParam } from "@impower/sparkdown/src/compiler/syntax";
 import type { Binding } from "@impower/sparkdown/src/compiler/types";
 import type { CallRecord, Deps, HostFieldPath, ValueMap, Vm } from "@impower/sparkdown/src/vm";
 import { QuietReads } from "../utils/templatedScopes";
@@ -71,6 +73,10 @@ export class VmBindingRuntime {
     }
   }
 
+  protected _traps = false;
+
+  protected _spares?: () => boolean;
+
   passingNil<T>(work: () => T): T {
     const outer = this._passesNil;
     this._passesNil = true;
@@ -92,16 +98,27 @@ export class VmBindingRuntime {
     }
     const what = `Error evaluating \`${binding.source ?? exprId}\``;
     const params = binding.params ?? [];
-    const unset = params.find((name) => env?.[name] == null);
+    const unset = params.find((name) => ownEntry(env, name) == null);
     if (unset !== undefined && !this._passesNil) {
       if (this._port.vm().hasFunction(exprId)) {
-        this.fail(what, `\`${unset}\` has no value`);
+        this.fail(what, `\`${writtenParam(unset)}\` has no value`);
       }
       return undefined;
     }
-    const called = this.attempt(what, () =>
-      this._port.vm().callTracked(exprId, params.map((name) => argumentOf(env?.[name]))),
-    );
+    const call = (trapped: boolean) =>
+      this.attempt(what, () =>
+        this._port.vm().callTracked(exprId, params.map((name) => argumentOf(ownEntry(env, name))), { trapped }),
+      );
+    const spares = this._spares;
+    let called = call(this._traps || spares !== undefined);
+    if (spares && called && !called.ok && called.failure.kind === "raised") {
+      if (this.sparing(undefined, spares)) {
+        this.noteReads(called.failure.reads);
+        this.noteCall(called.failure);
+        return undefined;
+      }
+      called = call(this._traps);
+    }
     if (called?.ok) {
       this.noteReads(called.reads);
       this.noteCall(called);
@@ -183,6 +200,26 @@ export class VmBindingRuntime {
 
   quietly<T>(read: () => T): { value: T; failed: boolean } {
     return this._quiet.read(read);
+  }
+
+  trapped<T>(read: () => T): { value: T; failed: boolean } {
+    const outer = this._traps;
+    this._traps = true;
+    try {
+      return this.quietly(read);
+    } finally {
+      this._traps = outer;
+    }
+  }
+
+  sparing<T>(spares: (() => boolean) | undefined, read: () => T): T {
+    const outer = this._spares;
+    this._spares = spares;
+    try {
+      return read();
+    } finally {
+      this._spares = outer;
+    }
   }
 
   withoutChanges<T>(work: () => T): T {

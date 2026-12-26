@@ -10,7 +10,7 @@ define character.SAM {
   name = "SAM"
 }
 
-view phone {
+layout phone {
   stream.thread #advance=auto #pause=0.2s #replace=run {
     template.dialogue.bubble.incoming #variant=receive { text }
     template.dialogue.bubble.outgoing #variant=send #add=after { text }

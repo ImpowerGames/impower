@@ -353,7 +353,7 @@ describe("the writer", () => {
   });
 
   it("emits a match as its value duplicated for each arm's test", () => {
-    const [match] = code("match (x)\n| a = Ay.\n| b = Bee.\nend\n", 'store x = "b"\n');
+    const [match] = code("match (x)\n| a => Ay.\n| b => Bee.\nend\n", 'store x = "b"\n');
     expect(match!.slice(0, 7)).toEqual([
       "GetVar x",
       "Dup",
@@ -411,9 +411,11 @@ describe("the writer", () => {
       "Int 1",
       "SetVar __forStep$ flags 1",
     ]);
-    expect(forLoop!.code.slice(-8)).toEqual([
+    expect(forLoop!.code.slice(-10)).toEqual([
       "SetVar i flags 1",
+      "BeginScope",
       "EnterBlock 0",
+      "EndScope",
       "GetVar __forIdx$",
       "GetVar __forStep$",
       "Native +/2",
@@ -421,7 +423,7 @@ describe("the writer", () => {
       "Jump 14",
       "EndScope",
     ]);
-    expect(forLoop).toMatchObject({ blocks: 1, loop: true, passScope: false, resume: 62, break: 72, scopes: 1 });
+    expect(forLoop).toMatchObject({ blocks: 1, loop: true, passScope: true, resume: 66, break: 76, scopes: 2 });
     expect(forIn!.code).toContain("CallStd __adjust_iter/3");
     expect(forIn!.code).toContain("CallValue 2");
     expect(forIn!.code.filter((op) => op.startsWith("SetVar __forIn_"))).toEqual([
@@ -433,7 +435,7 @@ describe("the writer", () => {
       "SetVar __forIn_ctrl$",
       "SetVar __forIn_ctrl$",
     ]);
-    expect(forIn).toMatchObject({ blocks: 1, loop: true, passScope: false, scopes: 1 });
+    expect(forIn).toMatchObject({ blocks: 1, loop: true, passScope: true, scopes: 2 });
     expect(repeat!.code).toEqual([
       "BeginScope",
       "EnterBlock 0",
@@ -441,12 +443,14 @@ describe("the writer", () => {
       "Int 0",
       "Native <=/2",
       "Native not/1",
-      "JumpIfFalse 18 flags 2",
+      "JumpIfFalse 22 flags 2",
       "Newline",
+      "EndScope",
+      "BeginScope",
       "Jump 2",
       "EndScope",
     ]);
-    expect(repeat).toMatchObject({ blocks: 1, loop: true, resume: 4, break: 18, scopes: 1 });
+    expect(repeat).toMatchObject({ blocks: 1, loop: true, passScope: false, resume: 4, break: 22, scopes: 1 });
   });
 
   it("emits break and continue as Leave, after the scopes they close", () => {
@@ -466,9 +470,9 @@ describe("the writer", () => {
     const body = root.body(loop, 0)!.arrays.chunks;
     const ifBody = root.body(body[0]!, 0)!.arrays.chunks;
     const doBody = root.body(body[1]!, 0)!.arrays.chunks;
-    expect(instructionsOf(root, ifBody[0]!)).toEqual(["EndScope", "Leave continue"]);
+    expect(instructionsOf(root, ifBody[0]!)).toEqual(["EndScope", "EndScope", "Leave continue"]);
     expect(instructionsOf(root, body[1]!)).toEqual(["BeginScope", "EnterBlock 0", "EndScope"]);
-    expect(instructionsOf(root, doBody[0]!)).toEqual(["EndScope", "Leave"]);
+    expect(instructionsOf(root, doBody[0]!)).toEqual(["EndScope", "EndScope", "Leave"]);
   });
 });
 
@@ -599,7 +603,7 @@ describe("one instruction at a time", () => {
   });
 
   it("Dup pushes the top again, and Pop pops it", () => {
-    const steps = trace("match (x)\n| a = Ay.\n| b = Bee.\nend\n", 'store x = "b"\n');
+    const steps = trace("match (x)\n| a => Ay.\n| b => Bee.\nend\n", 'store x = "b"\n');
     const dup = around(steps, "Dup");
     expect([dup.before.stack, dup.after.stack]).toEqual([['"b"'], ['"b"', '"b"']]);
     const pop = around(steps, "Pop");
@@ -707,10 +711,10 @@ describe("a jump and a save inside a body", () => {
     const pass = root.addressAt(MAIN_URI, PASS_LINE)!;
     story.ChooseAddress(pass);
     expect(story.state.blockStack).toHaveLength(2);
-    expect(story.state.frame!.temporaryScopes).toHaveLength(4);
+    expect(story.state.frame!.temporaryScopes).toHaveLength(5);
     story.ChooseAddress(pass);
     expect(story.state.blockStack).toHaveLength(2);
-    expect(story.state.frame!.temporaryScopes).toHaveLength(4);
+    expect(story.state.frame!.temporaryScopes).toHaveLength(5);
   });
 
   it("restores a state saved inside nested bodies, with its temporaries by scope", () => {
@@ -725,7 +729,7 @@ describe("a jump and a save inside a body", () => {
     story.ChoosePathString("start");
     story.Continue();
     expect(story.state.blockStack).toHaveLength(2);
-    expect(scopeNames(story)).toEqual([[], ["a"], ["__forIdx$", "__forStop$", "__forStep$", "i", "d"], []]);
+    expect(scopeNames(story)).toEqual([[], ["a"], ["__forIdx$", "__forStop$", "__forStep$", "i"], ["d"], []]);
     const saved = story.state.toJson();
     const resumed = new ProgramStory(root);
     resumed.state.LoadJson(saved);
@@ -1045,13 +1049,13 @@ const SCRIPTS: Record<string, string> = {
   "a match with keyed and keyless arms": start(
     [
       "match (x)",
-      "| a = Ay.",
-      "| b = Bee.",
-      "| other = Else.",
+      "| a => Ay.",
+      "| b => Bee.",
+      "| other => Else.",
       "end",
       "match (n)",
-      "| 1 = Uno.",
-      "| 2 = Dos.",
+      "| 1 => Uno.",
+      "| 2 => Dos.",
       "end",
       "",
     ].join("\n"),
@@ -1090,7 +1094,7 @@ const SHOWS: Record<keyof typeof SCRIPTS, string[]> = {
   "tables and properties": ["Table 3 30 7 zed 2 1."],
   "globals of every kind": ["Globals 4 Ann 6 Hero."],
   "a generic for over a table": ["Item 1 5.", "Item 2 6.", "Total 3."],
-  "a match with keyed and keyless arms": ["Bee.", "1 = Uno."],
+  "a match with keyed and keyless arms": ["Bee.", "Dos."],
   "a scene with logic": ["Visit 1.", "Step 1.", "Step 2."],
 };
 
@@ -1140,7 +1144,7 @@ const CONSTRUCTS: Record<string, string> = {
   "a multiple assignment": start("local a, b = 1, 2\na, b = b, a\n"),
   "a compound assignment": start("local t = { p = { q = 1 } }\nt.p.q += 1\n"),
   "an `if` block": start("if true then\n  A.\nelseif false then\n  B.\nelse\n  C.\nend\n"),
-  "a match": start("match (x)\n| a = A.\n| other = B.\nend\n", "store x = 1\n"),
+  "a match": start("match (x)\n| a => A.\n| other => B.\nend\n", "store x = 1\n"),
   "a `while` loop": start("local n = 0\nwhile n < 2 do\n  n = n + 1\nend\n"),
   "a numeric `for` loop": start("for i = 1, 2 do\n  A {i}.\nend\n"),
   "a generic `for` loop": start("for k, v in { 1 } do\n  A {v}.\nend\n"),

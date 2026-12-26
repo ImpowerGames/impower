@@ -80,7 +80,7 @@ spark-web-player #viewport, spark-web-player #game { position: relative; width: 
 
 describe("builtin pointer-events inheritance", () => {
   test("display primitives, cutscenevideo, option, stroke, screen, and fileinput drop obsolete pointer-events rules", async () => {
-    const { h, css } = await renderHarness(`view main {
+    const { h, css } = await renderHarness(`layout main {
   text "Plain"
   stroke "Outline"
   image
@@ -112,7 +112,7 @@ describe("builtin pointer-events inheritance", () => {
   });
 
   test("labelled-input widget styles declare pointer-events: auto once at the root and rely on inheritance", async () => {
-    const { css } = await renderHarness(`view main {
+    const { css } = await renderHarness(`layout main {
   column {
     checkbox "C"
     input "I"
@@ -145,7 +145,7 @@ define style.hud_panel {
   right = "8px"
   width = "220px"
 }
-view hud {
+layout hud {
   column.hud_panel {
     text.plain_text "Plain"
     text.handled_text "Click" @click={ n = n + 1 }
@@ -245,7 +245,7 @@ store n = 50
 define style.locked {
   interactable = false
 }
-view main {
+layout main {
   column {
     checkbox.prop_lock_checkbox "PL" #interactable=false #tooltip="Tip" @change={ v = event.checked }
     checkbox.class_lock_checkbox.locked "CL" #tooltip="Tip" @change={ v = event.checked }

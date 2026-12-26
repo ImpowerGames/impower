@@ -793,6 +793,19 @@ export default class LayoutMotion {
     });
   }
 
+  leave(el: HTMLElement): void {
+    if (this._motions.has(el)) {
+      this.stop(el);
+      this.release();
+    }
+  }
+
+  scaleAround(el: HTMLElement): LayoutPoint | undefined {
+    const view = el.ownerDocument.defaultView;
+    const pass = newPass();
+    return view && this.alignedWithin(el.parentElement, pass, view) ? this.scaleOf(el.parentElement, pass, view) : undefined;
+  }
+
   settle(): void {
     this._frame?.();
     this._frame = undefined;

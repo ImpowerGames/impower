@@ -125,7 +125,7 @@ function parseContinuedBacktick(p: LuauParserState, inner: Token, string: { from
   const stringEnd = p.locationOf(string.to, string.to);
   let continued!: ContinuedString;
   let stray!: Token[];
-  p.withTokens(lexed, stringEnd, () => {
+  p.withTokens(lexed, stringEnd, string.to, () => {
     const value = parseLexedInterpString(p, p.locationOf(string.from, string.from), true);
     const ended = value instanceof AstExprInterpString;
     continued = ended ? { strings: value.strings, expressions: value.expressions, end: p.tokens[p.pos - 1]!.to } : { strings: [], expressions: [value] };
@@ -162,7 +162,7 @@ function interpolation(
   }
   let stray: Token[] | undefined;
   let continued: ContinuedString | undefined;
-  const expr = p.withTokens(body, end, () => {
+  const expr = p.withTokens(body, end, closed ? closers[0]!.from : node.to, () => {
     if (body.length === 0) return own(() => p.reportExprError(location, [], "Malformed interpolated string, expected expression inside '{}'"));
     const e = parseExpr(p);
     const inner = p.current();

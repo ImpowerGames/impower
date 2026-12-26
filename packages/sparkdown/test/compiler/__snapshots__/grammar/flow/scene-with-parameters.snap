@@ -1,178 +1,183 @@
 sparkdown [0..101]
- ├─ Scene [0..29]
- │   ├─ Scene_begin [0..6]
- │   │   ├─ Scene_begin_c1 0
- │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ Scene_begin_c2 [0..5]
- │   │   │   └─ SceneKeyword [0..5]: "scene"
- │   │   └─ Scene_begin_c3 [5..6]
- │   │       └─ RequiredWhitespace [5..6]: " "
- │   ├─ Scene_content [6..29]
- │   │   └─ SceneWithParametersDeclaration [6..29]
- │   │       ├─ SceneWithParametersDeclaration_begin [6..15]
- │   │       │   ├─ SceneWithParametersDeclaration_begin_c1 [6..15]
- │   │       │   │   └─ SceneDeclarationName [6..15]: "LoseTrust"
- │   │       │   └─ SceneWithParametersDeclaration_begin_c2 15
- │   │       ├─ SceneWithParametersDeclaration_content [15..29]
- │   │       │   └─ LuauFunctionParameters [15..29]
- │   │       │       ├─ LuauFunctionParameters_begin [15..16]
- │   │       │       │   └─ LuauFunctionParameters_begin_c1 [15..16]
- │   │       │       │       └─ PunctuationParenOpen [15..16]: "("
- │   │       │       ├─ LuauFunctionParameters_content [16..28]
- │   │       │       │   ├─ LuauFunctionParameter [16..17]: "c"
- │   │       │       │   └─ LuauTypeAnnotationOperation [17..28]
- │   │       │       │       ├─ LuauTypeAnnotationOperation_begin 17
- │   │       │       │       │   └─ LuauTypeAnnotationOperation_begin_c1 17
- │   │       │       │       ├─ LuauTypeAnnotationOperation_content [17..28]
- │   │       │       │       │   ├─ LuauTypeAnnotationOperator [17..19]
- │   │       │       │       │   │   ├─ LuauTypeAnnotationOperator_begin [17..19]
- │   │       │       │       │   │   │   ├─ LuauTypeAnnotationOperator_begin_c1 17
- │   │       │       │       │   │   │   │   └─ OptionalWhitespace 17
- │   │       │       │       │   │   │   ├─ LuauTypeAnnotationOperator_begin_c2 [17..18]: ":"
- │   │       │       │       │   │   │   └─ LuauTypeAnnotationOperator_begin_c3 [18..19]
- │   │       │       │       │   │   │       └─ OptionalWhitespace [18..19]: " "
- │   │       │       │       │   │   └─ LuauTypeAnnotationOperator_end 19
- │   │       │       │       │   └─ LuauTypeLiteral [19..28]
- │   │       │       │       │       ├─ LuauTypeLiteral_begin 19
- │   │       │       │       │       ├─ LuauTypeLiteral_content [19..28]
- │   │       │       │       │       │   └─ LuauNamedTypeReference [19..28]
- │   │       │       │       │       │       ├─ LuauNamedTypeReference_begin [19..28]
- │   │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [19..28]
- │   │       │       │       │       │       │   │   └─ LuauTypeName [19..28]
- │   │       │       │       │       │       │   │       ├─ LuauTypeName_c1 19
- │   │       │       │       │       │       │   │       ├─ LuauTypeName_c2 19
- │   │       │       │       │       │       │   │       ├─ LuauTypeName_c3 [19..28]: "companion"
- │   │       │       │       │       │       │   │       ├─ LuauTypeName_c4 28
- │   │       │       │       │       │       │   │       ├─ LuauTypeName_c5 28
- │   │       │       │       │       │       │   │       └─ LuauTypeName_c6 28
- │   │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 28
- │   │       │       │       │       │       │   └─ LuauNamedTypeReference_begin_c3 28
- │   │       │       │       │       │       └─ LuauNamedTypeReference_end 28
- │   │       │       │       │       └─ LuauTypeLiteral_end 28
- │   │       │       │       └─ LuauTypeAnnotationOperation_end 28
- │   │       │       └─ LuauFunctionParameters_end [28..29]
- │   │       │           └─ LuauFunctionParameters_end_c1 [28..29]
- │   │       │               └─ PunctuationParenClose [28..29]: ")"
- │   │       └─ SceneWithParametersDeclaration_end 29
- │   └─ Scene_end 29
- ├─ Newline [29..30]: "\n"
- ├─ LuauSparkdownIfBlock [30..97]
- │   ├─ LuauSparkdownIfBlock_begin [30..35]
- │   │   ├─ LuauSparkdownIfBlock_begin_c1 [30..32]
- │   │   │   └─ OptionalWhitespace [30..32]: "  "
- │   │   ├─ LuauSparkdownIfBlock_begin_c2 [32..34]
- │   │   │   └─ LuauIfKeyword [32..34]: "if"
- │   │   └─ LuauSparkdownIfBlock_begin_c3 [34..35]
- │   │       └─ LuauSparkdownIfBlock_begin_c3 [34..35]
- │   │           └─ OptionalWhitespace [34..35]: " "
- │   ├─ LuauSparkdownIfBlock_content [35..92]
- │   │   ├─ LuauSparkdownExplicitIfCondition [35..52]
- │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 35
- │   │   │   ├─ LuauSparkdownExplicitIfCondition_content [35..47]
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [35..43]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 35
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [35..42]
- │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPart [35..36]
- │   │   │   │   │   │   │   └─ LuauVariable [35..36]
- │   │   │   │   │   │   │       └─ LuauVariable_c1 [35..36]
- │   │   │   │   │   │   │           └─ LuauVariableName [35..36]: "c"
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [36..42]
- │   │   │   │   │   │       └─ LuauPropertyAccessor [36..42]
- │   │   │   │   │   │           ├─ LuauPropertyAccessor_c1 36
- │   │   │   │   │   │           ├─ LuauPropertyAccessor_c2 [36..37]
- │   │   │   │   │   │           │   └─ LuauAccessorOperator [36..37]: "."
- │   │   │   │   │   │           ├─ LuauPropertyAccessor_c3 37
- │   │   │   │   │   │           └─ LuauPropertyAccessor_c4 [37..42]
- │   │   │   │   │   │               └─ LuauPropertyName [37..42]: "trust"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [42..43]
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [42..43]
- │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [42..43]
- │   │   │   │   │               └─ OptionalWhitespace [42..43]: " "
- │   │   │   │   └─ LuauSparkdownExplicitCompareOperation [43..47]
- │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_begin 43
- │   │   │   │       │   └─ LuauSparkdownExplicitCompareOperation_begin_c1 43
- │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_content [43..47]
- │   │   │   │       │   ├─ LuauSparkdownExplicitCompareOperator [43..46]
- │   │   │   │       │   │   ├─ LuauSparkdownExplicitCompareOperator_begin [43..46]
- │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c1 43
- │   │   │   │       │   │   │   │   └─ OptionalWhitespace 43
- │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c2 [43..45]: "=="
- │   │   │   │       │   │   │   └─ LuauSparkdownExplicitCompareOperator_begin_c3 [45..46]
- │   │   │   │       │   │   │       └─ LuauSparkdownExplicitCompareOperator_begin_c3 [45..46]
- │   │   │   │       │   │   │           └─ OptionalWhitespace [45..46]: " "
- │   │   │   │       │   │   └─ LuauSparkdownExplicitCompareOperator_end 46
- │   │   │   │       │   └─ LuauNumericDecimal [46..47]
- │   │   │   │       │       ├─ LuauNumericDecimal_c1 [46..47]: "0"
- │   │   │   │       │       └─ LuauNumericDecimal_c2 47
- │   │   │   │       └─ LuauSparkdownExplicitCompareOperation_end 47
- │   │   │   └─ LuauSparkdownExplicitIfCondition_end [47..52]
- │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [47..48]
- │   │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [47..48]
- │   │   │       │       └─ OptionalWhitespace [47..48]: " "
- │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [48..52]
- │   │   │           └─ LuauThenKeyword [48..52]: "then"
- │   │   ├─ Newline [52..53]: "\n"
- │   │   ├─ ImplicitAction [53..91]
- │   │   │   ├─ ImplicitAction_begin [53..57]
- │   │   │   │   └─ ImplicitAction_begin_c1 [53..57]
- │   │   │   │       └─ OptionalWhitespace [53..57]: "    "
- │   │   │   ├─ ImplicitAction_content [57..91]
- │   │   │   │   └─ ActionLineEnd [57..91]
- │   │   │   │       ├─ ActionLineEnd_begin 57
- │   │   │   │       │   └─ ActionLineEnd_begin_c1 57
- │   │   │   │       │       └─ OptionalWhitespace 57
- │   │   │   │       ├─ ActionLineEnd_content [57..91]
- │   │   │   │       │   ├─ LuauInterpolatedStringExpression [57..65]
- │   │   │   │       │   │   ├─ LuauInterpolatedStringExpression_begin [57..58]
- │   │   │   │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [57..58]
- │   │   │   │       │   │   │       └─ PunctuationBraceOpen [57..58]: "{"
- │   │   │   │       │   │   ├─ LuauInterpolatedStringExpression_content [58..64]
- │   │   │   │       │   │   │   └─ LuauAccessPath [58..64]
- │   │   │   │       │   │   │       ├─ LuauAccessPath_begin 58
- │   │   │   │       │   │   │       ├─ LuauAccessPath_content [58..64]
- │   │   │   │       │   │   │       │   ├─ LuauAccessPart [58..59]
- │   │   │   │       │   │   │       │   │   └─ LuauVariable [58..59]
- │   │   │   │       │   │   │       │   │       └─ LuauVariable_c1 [58..59]
- │   │   │   │       │   │   │       │   │           └─ LuauVariableName [58..59]: "c"
- │   │   │   │       │   │   │       │   └─ LuauAccessPart [59..64]
- │   │   │   │       │   │   │       │       └─ LuauPropertyAccessor [59..64]
- │   │   │   │       │   │   │       │           ├─ LuauPropertyAccessor_c1 59
- │   │   │   │       │   │   │       │           ├─ LuauPropertyAccessor_c2 [59..60]
- │   │   │   │       │   │   │       │           │   └─ LuauAccessorOperator [59..60]: "."
- │   │   │   │       │   │   │       │           ├─ LuauPropertyAccessor_c3 60
- │   │   │   │       │   │   │       │           └─ LuauPropertyAccessor_c4 [60..64]
- │   │   │   │       │   │   │       │               └─ LuauPropertyName [60..64]: "name"
- │   │   │   │       │   │   │       └─ LuauAccessPath_end 64
- │   │   │   │       │   │   │           └─ LuauAccessPath_end_c1 64
- │   │   │   │       │   │   └─ LuauInterpolatedStringExpression_end [64..65]
- │   │   │   │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [64..65]
- │   │   │   │       │   │           └─ PunctuationBraceClose [64..65]: "}"
- │   │   │   │       │   └─ TextChunk [65..91]
- │   │   │   │       │       ├─ TextChunk_begin 65
- │   │   │   │       │       ├─ TextChunk_content [65..91]
- │   │   │   │       │       │   ├─ Space [65..66]: " "
- │   │   │   │       │       │   ├─ Word [66..71]: "doesn"
- │   │   │   │       │       │   ├─ Punctuation [71..72]: "'"
- │   │   │   │       │       │   ├─ Word [72..73]: "t"
- │   │   │   │       │       │   ├─ Space [73..74]: " "
- │   │   │   │       │       │   ├─ Word [74..79]: "trust"
- │   │   │   │       │       │   ├─ Space [79..80]: " "
- │   │   │   │       │       │   ├─ Word [80..83]: "you"
- │   │   │   │       │       │   ├─ Space [83..84]: " "
- │   │   │   │       │       │   ├─ Word [84..86]: "at"
- │   │   │   │       │       │   ├─ Space [86..87]: " "
- │   │   │   │       │       │   ├─ Word [87..90]: "all"
- │   │   │   │       │       │   └─ Punctuation [90..91]: "."
- │   │   │   │       │       └─ TextChunk_end 91
- │   │   │   │       └─ ActionLineEnd_end 91
- │   │   │   └─ ImplicitAction_end 91
- │   │   └─ Newline [91..92]: "\n"
- │   └─ LuauSparkdownIfBlock_end [92..97]
- │       ├─ LuauSparkdownIfBlock_end_c1 [92..94]
- │       │   └─ LuauSparkdownIfBlock_end_c1 [92..94]
- │       │       └─ OptionalWhitespace [92..94]: "  "
- │       ├─ LuauSparkdownIfBlock_end_c2 [94..97]
- │       │   └─ LuauEndKeyword [94..97]: "end"
- │       └─ LuauSparkdownIfBlock_end_c3 97
- ├─ Newline [97..98]: "\n"
- └─ LuauEndKeyword [98..101]: "end"
+ └─ SceneBlock [0..101]
+     ├─ SceneBlock_begin 0
+     ├─ SceneBlock_content [0..98]
+     │   ├─ Scene [0..29]
+     │   │   ├─ Scene_begin [0..6]
+     │   │   │   ├─ Scene_begin_c1 0
+     │   │   │   │   └─ OptionalWhitespace 0
+     │   │   │   ├─ Scene_begin_c2 [0..5]
+     │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+     │   │   │   └─ Scene_begin_c3 [5..6]
+     │   │   │       └─ RequiredWhitespace [5..6]: " "
+     │   │   ├─ Scene_content [6..29]
+     │   │   │   └─ SceneWithParametersDeclaration [6..29]
+     │   │   │       ├─ SceneWithParametersDeclaration_begin [6..15]
+     │   │   │       │   ├─ SceneWithParametersDeclaration_begin_c1 [6..15]
+     │   │   │       │   │   └─ SceneDeclarationName [6..15]: "LoseTrust"
+     │   │   │       │   └─ SceneWithParametersDeclaration_begin_c2 15
+     │   │   │       ├─ SceneWithParametersDeclaration_content [15..29]
+     │   │   │       │   └─ LuauFunctionParameters [15..29]
+     │   │   │       │       ├─ LuauFunctionParameters_begin [15..16]
+     │   │   │       │       │   └─ LuauFunctionParameters_begin_c1 [15..16]
+     │   │   │       │       │       └─ PunctuationParenOpen [15..16]: "("
+     │   │   │       │       ├─ LuauFunctionParameters_content [16..28]
+     │   │   │       │       │   ├─ LuauFunctionParameter [16..17]: "c"
+     │   │   │       │       │   └─ LuauTypeAnnotationOperation [17..28]
+     │   │   │       │       │       ├─ LuauTypeAnnotationOperation_begin 17
+     │   │   │       │       │       │   └─ LuauTypeAnnotationOperation_begin_c1 17
+     │   │   │       │       │       ├─ LuauTypeAnnotationOperation_content [17..28]
+     │   │   │       │       │       │   ├─ LuauTypeAnnotationOperator [17..19]
+     │   │   │       │       │       │   │   ├─ LuauTypeAnnotationOperator_begin [17..19]
+     │   │   │       │       │       │   │   │   ├─ LuauTypeAnnotationOperator_begin_c1 17
+     │   │   │       │       │       │   │   │   │   └─ OptionalWhitespace 17
+     │   │   │       │       │       │   │   │   ├─ LuauTypeAnnotationOperator_begin_c2 [17..18]: ":"
+     │   │   │       │       │       │   │   │   └─ LuauTypeAnnotationOperator_begin_c3 [18..19]
+     │   │   │       │       │       │   │   │       └─ OptionalWhitespace [18..19]: " "
+     │   │   │       │       │       │   │   └─ LuauTypeAnnotationOperator_end 19
+     │   │   │       │       │       │   └─ LuauTypeLiteral [19..28]
+     │   │   │       │       │       │       ├─ LuauTypeLiteral_begin 19
+     │   │   │       │       │       │       ├─ LuauTypeLiteral_content [19..28]
+     │   │   │       │       │       │       │   └─ LuauNamedTypeReference [19..28]
+     │   │   │       │       │       │       │       ├─ LuauNamedTypeReference_begin [19..28]
+     │   │   │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c1 [19..28]
+     │   │   │       │       │       │       │       │   │   └─ LuauTypeName [19..28]
+     │   │   │       │       │       │       │       │   │       ├─ LuauTypeName_c1 19
+     │   │   │       │       │       │       │       │   │       ├─ LuauTypeName_c2 19
+     │   │   │       │       │       │       │       │   │       ├─ LuauTypeName_c3 [19..28]: "companion"
+     │   │   │       │       │       │       │       │   │       ├─ LuauTypeName_c4 28
+     │   │   │       │       │       │       │       │   │       ├─ LuauTypeName_c5 28
+     │   │   │       │       │       │       │       │   │       └─ LuauTypeName_c6 28
+     │   │   │       │       │       │       │       │   ├─ LuauNamedTypeReference_begin_c2 28
+     │   │   │       │       │       │       │       │   └─ LuauNamedTypeReference_begin_c3 28
+     │   │   │       │       │       │       │       └─ LuauNamedTypeReference_end 28
+     │   │   │       │       │       │       └─ LuauTypeLiteral_end 28
+     │   │   │       │       │       └─ LuauTypeAnnotationOperation_end 28
+     │   │   │       │       └─ LuauFunctionParameters_end [28..29]
+     │   │   │       │           └─ LuauFunctionParameters_end_c1 [28..29]
+     │   │   │       │               └─ PunctuationParenClose [28..29]: ")"
+     │   │   │       └─ SceneWithParametersDeclaration_end 29
+     │   │   └─ Scene_end 29
+     │   ├─ Newline [29..30]: "\n"
+     │   ├─ LuauSparkdownIfBlock [30..97]
+     │   │   ├─ LuauSparkdownIfBlock_begin [30..35]
+     │   │   │   ├─ LuauSparkdownIfBlock_begin_c1 [30..32]
+     │   │   │   │   └─ OptionalWhitespace [30..32]: "  "
+     │   │   │   ├─ LuauSparkdownIfBlock_begin_c2 [32..34]
+     │   │   │   │   └─ LuauIfKeyword [32..34]: "if"
+     │   │   │   └─ LuauSparkdownIfBlock_begin_c3 [34..35]
+     │   │   │       └─ LuauSparkdownIfBlock_begin_c3 [34..35]
+     │   │   │           └─ OptionalWhitespace [34..35]: " "
+     │   │   ├─ LuauSparkdownIfBlock_content [35..92]
+     │   │   │   ├─ LuauSparkdownExplicitIfCondition [35..52]
+     │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_begin 35
+     │   │   │   │   ├─ LuauSparkdownExplicitIfCondition_content [35..47]
+     │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [35..43]
+     │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 35
+     │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [35..42]
+     │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPart [35..36]
+     │   │   │   │   │   │   │   │   └─ LuauVariable [35..36]
+     │   │   │   │   │   │   │   │       └─ LuauVariable_c1 [35..36]
+     │   │   │   │   │   │   │   │           └─ LuauVariableName [35..36]: "c"
+     │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [36..42]
+     │   │   │   │   │   │   │       └─ LuauPropertyAccessor [36..42]
+     │   │   │   │   │   │   │           ├─ LuauPropertyAccessor_c1 36
+     │   │   │   │   │   │   │           ├─ LuauPropertyAccessor_c2 [36..37]
+     │   │   │   │   │   │   │           │   └─ LuauAccessorOperator [36..37]: "."
+     │   │   │   │   │   │   │           ├─ LuauPropertyAccessor_c3 37
+     │   │   │   │   │   │   │           └─ LuauPropertyAccessor_c4 [37..42]
+     │   │   │   │   │   │   │               └─ LuauPropertyName [37..42]: "trust"
+     │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [42..43]
+     │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [42..43]
+     │   │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [42..43]
+     │   │   │   │   │   │               └─ OptionalWhitespace [42..43]: " "
+     │   │   │   │   │   └─ LuauSparkdownExplicitCompareOperation [43..47]
+     │   │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_begin 43
+     │   │   │   │   │       │   └─ LuauSparkdownExplicitCompareOperation_begin_c1 43
+     │   │   │   │   │       ├─ LuauSparkdownExplicitCompareOperation_content [43..47]
+     │   │   │   │   │       │   ├─ LuauSparkdownExplicitCompareOperator [43..46]
+     │   │   │   │   │       │   │   ├─ LuauSparkdownExplicitCompareOperator_begin [43..46]
+     │   │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c1 43
+     │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 43
+     │   │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitCompareOperator_begin_c2 [43..45]: "=="
+     │   │   │   │   │       │   │   │   └─ LuauSparkdownExplicitCompareOperator_begin_c3 [45..46]
+     │   │   │   │   │       │   │   │       └─ LuauSparkdownExplicitCompareOperator_begin_c3 [45..46]
+     │   │   │   │   │       │   │   │           └─ OptionalWhitespace [45..46]: " "
+     │   │   │   │   │       │   │   └─ LuauSparkdownExplicitCompareOperator_end 46
+     │   │   │   │   │       │   └─ LuauNumericDecimal [46..47]
+     │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [46..47]: "0"
+     │   │   │   │   │       │       └─ LuauNumericDecimal_c2 47
+     │   │   │   │   │       └─ LuauSparkdownExplicitCompareOperation_end 47
+     │   │   │   │   └─ LuauSparkdownExplicitIfCondition_end [47..52]
+     │   │   │   │       ├─ LuauSparkdownExplicitIfCondition_end_c1 [47..48]
+     │   │   │   │       │   └─ LuauSparkdownExplicitIfCondition_end_c1 [47..48]
+     │   │   │   │       │       └─ OptionalWhitespace [47..48]: " "
+     │   │   │   │       └─ LuauSparkdownExplicitIfCondition_end_c2 [48..52]
+     │   │   │   │           └─ LuauThenKeyword [48..52]: "then"
+     │   │   │   ├─ Newline [52..53]: "\n"
+     │   │   │   ├─ ImplicitAction [53..91]
+     │   │   │   │   ├─ ImplicitAction_begin [53..57]
+     │   │   │   │   │   └─ ImplicitAction_begin_c1 [53..57]
+     │   │   │   │   │       └─ OptionalWhitespace [53..57]: "    "
+     │   │   │   │   ├─ ImplicitAction_content [57..91]
+     │   │   │   │   │   └─ ActionLineEnd [57..91]
+     │   │   │   │   │       ├─ ActionLineEnd_begin 57
+     │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 57
+     │   │   │   │   │       │       └─ OptionalWhitespace 57
+     │   │   │   │   │       ├─ ActionLineEnd_content [57..91]
+     │   │   │   │   │       │   ├─ LuauInterpolatedStringExpression [57..65]
+     │   │   │   │   │       │   │   ├─ LuauInterpolatedStringExpression_begin [57..58]
+     │   │   │   │   │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [57..58]
+     │   │   │   │   │       │   │   │       └─ PunctuationBraceOpen [57..58]: "{"
+     │   │   │   │   │       │   │   ├─ LuauInterpolatedStringExpression_content [58..64]
+     │   │   │   │   │       │   │   │   └─ LuauAccessPath [58..64]
+     │   │   │   │   │       │   │   │       ├─ LuauAccessPath_begin 58
+     │   │   │   │   │       │   │   │       ├─ LuauAccessPath_content [58..64]
+     │   │   │   │   │       │   │   │       │   ├─ LuauAccessPart [58..59]
+     │   │   │   │   │       │   │   │       │   │   └─ LuauVariable [58..59]
+     │   │   │   │   │       │   │   │       │   │       └─ LuauVariable_c1 [58..59]
+     │   │   │   │   │       │   │   │       │   │           └─ LuauVariableName [58..59]: "c"
+     │   │   │   │   │       │   │   │       │   └─ LuauAccessPart [59..64]
+     │   │   │   │   │       │   │   │       │       └─ LuauPropertyAccessor [59..64]
+     │   │   │   │   │       │   │   │       │           ├─ LuauPropertyAccessor_c1 59
+     │   │   │   │   │       │   │   │       │           ├─ LuauPropertyAccessor_c2 [59..60]
+     │   │   │   │   │       │   │   │       │           │   └─ LuauAccessorOperator [59..60]: "."
+     │   │   │   │   │       │   │   │       │           ├─ LuauPropertyAccessor_c3 60
+     │   │   │   │   │       │   │   │       │           └─ LuauPropertyAccessor_c4 [60..64]
+     │   │   │   │   │       │   │   │       │               └─ LuauPropertyName [60..64]: "name"
+     │   │   │   │   │       │   │   │       └─ LuauAccessPath_end 64
+     │   │   │   │   │       │   │   │           └─ LuauAccessPath_end_c1 64
+     │   │   │   │   │       │   │   └─ LuauInterpolatedStringExpression_end [64..65]
+     │   │   │   │   │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [64..65]
+     │   │   │   │   │       │   │           └─ PunctuationBraceClose [64..65]: "}"
+     │   │   │   │   │       │   └─ TextChunk [65..91]
+     │   │   │   │   │       │       ├─ TextChunk_begin 65
+     │   │   │   │   │       │       ├─ TextChunk_content [65..91]
+     │   │   │   │   │       │       │   ├─ Space [65..66]: " "
+     │   │   │   │   │       │       │   ├─ Word [66..71]: "doesn"
+     │   │   │   │   │       │       │   ├─ Punctuation [71..72]: "'"
+     │   │   │   │   │       │       │   ├─ Word [72..73]: "t"
+     │   │   │   │   │       │       │   ├─ Space [73..74]: " "
+     │   │   │   │   │       │       │   ├─ Word [74..79]: "trust"
+     │   │   │   │   │       │       │   ├─ Space [79..80]: " "
+     │   │   │   │   │       │       │   ├─ Word [80..83]: "you"
+     │   │   │   │   │       │       │   ├─ Space [83..84]: " "
+     │   │   │   │   │       │       │   ├─ Word [84..86]: "at"
+     │   │   │   │   │       │       │   ├─ Space [86..87]: " "
+     │   │   │   │   │       │       │   ├─ Word [87..90]: "all"
+     │   │   │   │   │       │       │   └─ Punctuation [90..91]: "."
+     │   │   │   │   │       │       └─ TextChunk_end 91
+     │   │   │   │   │       └─ ActionLineEnd_end 91
+     │   │   │   │   └─ ImplicitAction_end 91
+     │   │   │   └─ Newline [91..92]: "\n"
+     │   │   └─ LuauSparkdownIfBlock_end [92..97]
+     │   │       ├─ LuauSparkdownIfBlock_end_c1 [92..94]
+     │   │       │   └─ LuauSparkdownIfBlock_end_c1 [92..94]
+     │   │       │       └─ OptionalWhitespace [92..94]: "  "
+     │   │       ├─ LuauSparkdownIfBlock_end_c2 [94..97]
+     │   │       │   └─ LuauEndKeyword [94..97]: "end"
+     │   │       └─ LuauSparkdownIfBlock_end_c3 97
+     │   └─ Newline [97..98]: "\n"
+     └─ SceneBlock_end [98..101]
+         └─ SceneBlock_end_c1 [98..101]
+             └─ LuauEndKeyword [98..101]: "end"

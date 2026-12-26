@@ -25,7 +25,7 @@ define character.O as companion {
 }
 
 define layeredimage.stack {
-  assets = { pan_right, O }
+  assets = { animation.pan_right, character.O }
 }
 
 
@@ -109,8 +109,8 @@ end
     expect(stack?.$name).toBe("stack");
     expect(Array.isArray(stack?.assets)).toBe(true);
     expect(stack.assets).toHaveLength(2);
-    expect(stack.assets[0]).toMatchObject({ $name: "pan_right" });
-    expect(stack.assets[1]).toMatchObject({ $name: "O" });
+    expect(stack.assets[0]).toEqual({ $type: "animation", $name: "pan_right" });
+    expect(stack.assets[1]).toEqual({ $type: "character", $name: "O" });
   });
 
   test("type-namespace tables (implicit parents) are not emitted as entries", async () => {
@@ -120,6 +120,26 @@ end
     expect(ctx[""]).toBeUndefined();
     expect(ctx["animation"]).not.toHaveProperty("animation");
     expect(ctx["character"]).not.toHaveProperty("character");
+  });
+
+  test("a style takes the fields it does not write from the style defaults", async () => {
+    const { harness, read } = defines(`store wide = 3
+
+define style {
+  text_color = "red"
+}
+
+define style.box {
+  width = wide
+}
+
+scene start
+  Hello.
+end
+`);
+    await harness.ready;
+    const ctx = buildDefinesContext(read());
+    expect(ctx["style"]?.["box"]).toMatchObject({ width: 3, text_color: "red" });
   });
 
   test("root type tables emit their own props as the type's $default", async () => {

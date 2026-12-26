@@ -4,9 +4,10 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { isOneLineStorySet } from "../../syntax/alternators";
-import { keywordBraceBody } from "../../syntax/braceBlocks";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
+import { endKeywordOf, findChildByName, nodePast, untilKeywordOf } from "../../syntax/cstTraversal";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
+import { BRACE_HEADERS, missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   BOUNDED_BLOCKS,
@@ -14,14 +15,12 @@ import {
   MISSING_UNTIL,
   REPEAT_LOOPS,
   asBlock,
-  endKeywordOf,
   missingEndMessage,
   openChain,
   skippable,
-  untilKeywordOf,
 } from "../../syntax/storyBlocks";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { UNCLOSED_BLOCK_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
@@ -50,6 +49,7 @@ function report(
   if (!line) return;
   diagnostics.push({
     message,
+    code: UNCLOSED_BLOCK_CODE,
     severity: ErrorType.Error,
     source: makeSource(line.from, line.to, ctx),
   });
@@ -61,6 +61,7 @@ const CLOSER_KEYWORDS = nodeNameSet([
   "LuauElseifKeyword",
   "LuauUntilKeyword",
   "LuauStrayCloser",
+  "LuauStrayEnd",
 ]);
 
 const STORY_BLOCKS = nodeNameSet([
@@ -70,12 +71,9 @@ const STORY_BLOCKS = nodeNameSet([
 ]);
 
 function nextAfter(node: SyntaxNode): SyntaxNode | null {
-  for (let at: SyntaxNode | null = node; at; at = at.parent) {
-    let next = at.nextSibling;
-    while (next && skippable(next)) next = next.nextSibling;
-    if (next) return next;
-  }
-  return null;
+  let next = nodePast(node);
+  while (next && skippable(next)) next = nodePast(next);
+  return next;
 }
 
 function firstToken(node: SyntaxNode): SyntaxNode | null {
@@ -265,21 +263,6 @@ export function holdsCheckedBlock(node: GrammarSyntaxNode<SparkdownNodeName>): b
   return false;
 }
 
-const BRACE_HEADERS: Readonly<Partial<Record<SparkdownNodeName, string>>> = {
-  LuauView: "NAME [in SCREEN] [as PARENT] {",
-  LuauScreen: "NAME {",
-  LuauComponent: "NAME[(PARAMETERS)] [as PARENT] {",
-};
-
-function skippedBefore(node: SyntaxNode, before: number): SyntaxNode | null {
-  for (let child = node.firstChild; child && child.from < before; child = child.nextSibling) {
-    if (child.type.isError && child.to > child.from) return child;
-    const inner = skippedBefore(child, before);
-    if (inner) return inner;
-  }
-  return null;
-}
-
 function structBodyInBracesMessage(keyword: string): string {
   return `${capitalizedArticle(keyword)} ${keyword} body goes in braces: \`${keyword} NAME { … }\`.`;
 }
@@ -300,8 +283,18 @@ export function validateBlockStructure(
     severity: ErrorType.Error,
     source: makeSource(headerLine.from, headerLine.to, ctx),
   });
+  const unnamedParent = parentWordWithoutName(node, headerLine.to, (from, to) => ctx.read(from, to));
+  if (unnamedParent) {
+    return [
+      {
+        message: missingParentMessage(node, keyword),
+        severity: ErrorType.Error,
+        source: makeSource(unnamedParent.from, unnamedParent.to, ctx),
+      },
+    ];
+  }
   const braceBody = keywordBraceBody(node);
-  const skipped = skippedBefore(node, Math.min(braceBody?.from ?? headerLine.to, headerLine.to));
+  const skipped = skippedHeaderToken(node, headerLine.to);
   const readable = skipped && lineTextSpan(node.from, skipped.from, ctx);
   if (readable) {
     return [

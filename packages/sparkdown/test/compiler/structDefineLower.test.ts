@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
 
 function ctxOf(source: string, type: string, name: string): any {
   const entries = compileSource(source);
   const e = entries.find((x) => x.block?.context?.[type]?.[name]);
-  return e?.block?.context?.[type]?.[name];
+  const struct = e?.block?.context?.[type]?.[name];
+  return struct && withReadValues(struct);
 }
 
 describe("animation/theme structural lowering", () => {
@@ -90,18 +92,18 @@ describe("animation/theme structural lowering", () => {
 describe("screen/component structural lowering (static context channel)", () => {
   test("static screen body excises inline `@event` / `#prop` attributes", () => {
     const struct = ctxOf(
-      `view hud {
+      `layout hud {
   column #gap=16 {
     button "Use" @click=use_item
     text "HP: {hp}" #color=red
   }
 }
 `,
-      "view",
+      "layout",
       "hud",
     );
     expect(struct).toEqual({
-      $type: "view",
+      $type: "layout",
       $name: "hud",
       $recursive: true,
       column: { button: "Use", text: "HP: {hp}" },

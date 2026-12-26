@@ -5,8 +5,9 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { parseOfficialTree } from "./officialAstTestUtils";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const URI = "inmemory:///main.sd";
 
@@ -48,11 +49,9 @@ const parserWarnings = (text: string): string[] => {
 };
 
 const topNodes = (text: string) =>
-  stripAnsi(dumpTree(text))
-    .split("\n")
-    .map((line) => /^ [├└]─ (\S+) \[(\d+)\.\.(\d+)\]/.exec(line))
-    .filter((m) => m !== null)
-    .map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]) }));
+  topLevelNodes(parseSource(text))
+    .filter(({ from, to }) => from < to)
+    .map(({ name, from, to }) => ({ name, from, to }));
 
 const nodesCrossing = (text: string, marker: string) => {
   const at = text.indexOf(marker);
@@ -211,11 +210,11 @@ describe("a block comment after a story declaration's keyword stays in the decla
 
 describe("a block comment after a story declaration's target is never story text (#1207)", () => {
   test.for<[string, string]>([
-    ["an untyped target", "local a --[[b]]print(1)"],
-    ["a space before the call", "local a --[[b]] print(1)"],
-    ["a typed target", "local a: number --[[b]]print(1)"],
-    ["a target list", "local a, b --[[c]]print(1)"],
-    ["a comment that spans lines", "local a --[[b\n]]print(1)"],
+    ["an untyped target", "local a --[[b]]display(1)"],
+    ["a space before the call", "local a --[[b]] display(1)"],
+    ["a typed target", "local a: number --[[b]]display(1)"],
+    ["a target list", "local a, b --[[c]]display(1)"],
+    ["a comment that spans lines", "local a --[[b\n]]display(1)"],
   ])("%s", ([_name, statement], context) => {
     const source = inScene(`${statement}\nAfter.\n`);
     const { errors, output } = run(source, context);
@@ -564,7 +563,7 @@ describe("the story statement rules", () => {
     "LuauAttributedFunctionValue",
     "LuauFunctionTypeDeclaration",
     "LuauDefine",
-    "LuauView",
+    "LuauLayout",
     "LuauScreen",
     "LuauComponent",
   ]);
@@ -589,11 +588,14 @@ describe("the story statement rules", () => {
       "LuauSparkdownExplicitIfCondition",
       "LuauSparkdownExplicitLoopCondition",
       "LuauSparkdownExplicitUntilCondition",
+      "LuauSparkdownIfCondition",
+      "LuauSparkdownLoopCondition",
+      "LuauSparkdownUntilCondition",
     ];
-    expect(repository["LuauSparkdownIfBlock"]!.patterns).toContainEqual({ include: "#LuauSparkdownExplicitIfCondition" });
-    expect(repository["LuauSparkdownForLoop"]!.patterns).toContainEqual({ include: "#LuauSparkdownExplicitLoopCondition" });
-    expect(repository["LuauSparkdownWhileLoop"]!.patterns).toContainEqual({ include: "#LuauSparkdownExplicitLoopCondition" });
-    expect(repository["LuauSparkdownControlBlock"]!.patterns).toContainEqual({ include: "#LuauSparkdownExplicitUntilCondition" });
+    expect(repository["LuauSparkdownIfBlock"]!.patterns).toContainEqual({ include: "#LuauSparkdownIfCondition" });
+    expect(repository["LuauSparkdownForLoop"]!.patterns).toContainEqual({ include: "#LuauSparkdownLoopCondition" });
+    expect(repository["LuauSparkdownWhileLoop"]!.patterns).toContainEqual({ include: "#LuauSparkdownLoopCondition" });
+    expect(repository["LuauSparkdownControlBlock"]!.patterns).toContainEqual({ include: "#LuauSparkdownUntilCondition" });
     for (const name of queue) reached.set(name, name);
     while (queue.length) {
       const name = queue.shift()!;

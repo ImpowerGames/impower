@@ -80,14 +80,14 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
   test("DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE, and DIRECTIVE_ILLEGAL_CHAR run standalone on NodeView", () => {
     const directiveOutcomes = runRuleStandalone(
       DIRECTIVE_SYNTAX,
-      "scene intro\n  ((show music theme))\n  [[stop portrait hero]]\n  [[navigate menu]]\n  [[play a b]]\n  [[:badfilter]]\n  [[show bg using fade using wipe]]\nend\n",
+      "scene intro\n  ((show music theme))\n  [[stop portrait hero]]\n  [[close menu to home]]\n  [[play a b]]\n  [[:badfilter]]\n  [[show bg using fade using wipe]]\nend\n",
     );
     expect(directiveOutcomes.every((o) => o.code === VALIDATION_CODE)).toBe(true);
     expect(directiveOutcomes.map((o) => o.message)).toEqual(
       expect.arrayContaining([
         expect.stringContaining("Unrecognized audio control"),
         expect.stringContaining("Unrecognized command"),
-        expect.stringContaining("Incomplete `navigate`"),
+        expect.stringContaining("`close` takes no `to`"),
         expect.stringContaining("`play` takes one video name"),
         expect.stringContaining("An image name can't start with `:`"),
         expect.stringContaining("A line takes one `using`"),
@@ -131,7 +131,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
   test("SPARKLE_PROP_SYNTAX and SPARKLE_TREE_SYNTAX validate Sparkle props, closures, elements, and blocks standalone", () => {
     const propSource = [
-      "view hud {",
+      "layout hud {",
       '  box @bogusevent=fn #bogusprop=1 #clear={x} #image_slice=-5 #items={',
       "  } {",
       '    text "<bogus>hi</bogus>"',
@@ -143,15 +143,15 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       expect.arrayContaining([
         expect.stringContaining("Unrecognized event `@bogusevent`"),
         expect.stringContaining("Unrecognized prop `#bogusprop`"),
-        expect.stringContaining("`#clear` takes no bound value"),
         expect.stringContaining("`image_slice` values cannot be negative"),
         expect.stringContaining("This prop's braces hold no expression"),
         expect.stringContaining("Unrecognized rich text tag `<bogus>`"),
       ]),
     );
+    expect(propOutcomes.filter((o) => o.message.includes("#clear"))).toEqual([]);
 
     const treeSource = [
-      "view hud {",
+      "layout hud {",
       "  dialogue clear",
       "  box = 1",
       "}",
@@ -163,7 +163,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     expect(treeOutcomes.map((o) => o.message)).toEqual(
       expect.arrayContaining([
         expect.stringContaining("`clear` here starts a second element named `clear`"),
-        expect.stringContaining("A line in a view, component or screen is an element or a control block"),
+        expect.stringContaining("A line in a layout, component or screen is an element or a control block"),
         "Expected '=' when parsing field, got ':'",
       ]),
     );
@@ -292,7 +292,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     expect(collectMessages()).toEqual([]);
   });
 
-  test("pre-context walkFrom < windowFrom reannotation drops stale beforeStart rule diagnostics via rederived()", () => {
+  test("an edit that enters a node again drops the diagnostic a rule had placed before that node's start", () => {
     let reportStale = true;
     const beforeStartRule: LocalSyntaxRule = {
       name: "selectorBeforeStartProbe",
@@ -343,7 +343,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       textDocument: { uri, version: 2 },
       contentChanges: [
         {
-          range: { start: { line: styleLineIndex + 4, character: 8 }, end: { line: styleLineIndex + 4, character: 9 } },
+          range: { start: { line: styleLineIndex + 3, character: 8 }, end: { line: styleLineIndex + 3, character: 9 } },
           text: "5",
         },
       ],

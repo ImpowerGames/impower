@@ -1,9 +1,14 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { SyntaxNode } from "@lezer/common";
+import { amendKeywordNode, isAmendKeyword } from "./amendSyntax";
+import { isTopLevelNode, statementPlace } from "./cstTraversal";
 import { isOwnKeywordDeclaration, OWN_KEYWORD_KINDS, ownKeywordNode } from "./defineSyntax";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
 import { EXPLICIT, FLOWS, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
 import { isExplicitRuleName } from "./ruleNames";
 import { nodeNameSet } from "./ruleNames";
+import { endsOptionBody } from "./alternators";
+import { asBlock, REPEAT_LOOPS } from "./storyBlocks";
 
 export const LOCAL_OUTSIDE_FLOW_MESSAGE =
   "local declaration must be inside a scene, branch or function; use store or const at the top level";
@@ -12,7 +17,7 @@ export const STORE_INSIDE_FLOW_MESSAGE =
   "store declaration must be at the top level; assign it here with & name = value instead";
 
 export const hoistedInsideFlowMessage = (keyword: string): string =>
-  keyword === "define" || OWN_KEYWORD_KINDS.has(keyword)
+  keyword === "define" || isAmendKeyword(keyword) || OWN_KEYWORD_KINDS.has(keyword)
     ? `${keyword} must be at the top level`
     : `${keyword} declaration must be at the top level`;
 
@@ -46,6 +51,8 @@ const defineKeyword = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): string | undefined => {
+  const amend = amendKeywordNode(node);
+  if (amend) return read(amend.from, amend.to);
   if (node.name === "LuauDefine") return "define";
   const keyword = ownKeywordNode(node);
   return keyword && read(keyword.from, keyword.to);
@@ -61,8 +68,62 @@ const FUNCTIONS = nodeNameSet([
   "LuauFunctionAttributes",
 ]);
 
+const FUNCTION_BODIES = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition"]);
+
+const DEFINES = nodeNameSet(["LuauDefine"]);
+
+const CHOOSE_BLOCKS = nodeNameSet(["LuauSparkdownChooseBlock"]);
+
+const ALTERNATOR_BLOCKS = nodeNameSet([
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+]);
+
+export const isFunctionBody = (name: string): boolean => FUNCTION_BODIES.has(name);
+
+const storyBlockLabel = (
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+): string | undefined => {
+  if (REPEAT_LOOPS.has(node.name)) return "repeat loop";
+  if (CHOOSE_BLOCKS.has(node.name)) return "choose block";
+  if (ALTERNATOR_BLOCKS.has(node.name)) {
+    const keyword = findWithin(node, "LuauControlKeyword");
+    return `${keyword ? read(keyword.from, keyword.to) : "alternator"} block`;
+  }
+  return asBlock(node)?.label.replaceAll("`", "");
+};
+
+const isInFlow = (statement: SyntaxNode): boolean => {
+  const { nodes, index } = statementPlace(statement);
+  let depth = 0;
+  for (let i = 0; i < index; i++) {
+    const { name } = nodes[i]!;
+    if (FLOWS.has(name)) depth += 1;
+    else if (name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
+  }
+  return depth > 0;
+};
+
+export function nestedDeclarationPosition(
+  declaration: SyntaxNode,
+  read: (from: number, to: number) => string,
+): string | undefined {
+  let block: string | undefined;
+  let inDefine = false;
+  let statement = declaration;
+  while (!isTopLevelNode(statement)) {
+    statement = statement.parent!;
+    if (isFunctionBody(statement.name)) return "function";
+    if (!block) {
+      inDefine = DEFINES.has(statement.name);
+      block = inDefine ? "define" : storyBlockLabel(statement, read);
+    }
+  }
+  return block && (inDefine || !isInFlow(statement)) ? block : undefined;
+}
+
 const CHOICES = nodeNameSet(["Choice"]);
-const THEN_CLAUSES = nodeNameSet(["LuauSparkdownChooseThenClause"]);
 
 const holdsStatements = (name: string): boolean =>
   name.startsWith("Luau") &&
@@ -111,10 +172,12 @@ function scanTopLevelMisplaced(
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (CHOICES.has(child.name)) {
       inChoice = true;
-    } else if (THEN_CLAUSES.has(child.name)) {
+      continue;
+    }
+    if (inChoice && endsOptionBody(child)) {
       inChoice = false;
-      scanTopLevelMisplaced(child, undefined, read, report);
-    } else if (!inChoice && holdsStatements(child.name)) {
+    }
+    if (!inChoice && holdsStatements(child.name)) {
       scanTopLevelMisplaced(child, undefined, read, report);
     }
   }

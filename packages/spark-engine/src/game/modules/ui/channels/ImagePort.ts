@@ -1,0 +1,21 @@
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { ImageInstruction } from "../../../core/types/Instruction";
+import type { Element } from "../classes/helpers/Element";
+import type { UIContext } from "../media/PictureResolver";
+import type { ElementState } from "../types/ElementState";
+
+export interface ImagePort {
+  context(): UIContext | undefined;
+  timedPicture(event: ImageInstruction): boolean;
+  showsMovieStill(): boolean;
+  placedElements(target: string, within?: (element: Element) => boolean): Element[];
+  picturePlace(target: string): string | null | undefined;
+  pictureEmptied(element: Element, emptied?: readonly string[]): boolean;
+  withoutEmptiedLive(target: string): Element[] | undefined;
+  holdsRoom(element: Element): boolean;
+  noteHidden(element: Element, hidden: boolean): void;
+  updateElementUncounted(element: Element, state: ElementState): void;
+  namesWriteElements(target: string, elements: Element[]): boolean;
+  emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;
+  settled<R>(method: string, answer: Promise<R>): Promise<R | undefined>;
+}

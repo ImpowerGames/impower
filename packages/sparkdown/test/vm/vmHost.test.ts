@@ -141,7 +141,7 @@ const CLOCK = script(
   "end",
   "",
   "function shout(text)",
-  "  log(text)",
+  "  print(text)",
   "end",
 );
 
@@ -218,7 +218,7 @@ describe("the host's clock, offset and log", () => {
     expect(zoned(-5 * 3600)).toMatchObject({ ok: true, values: ["19:00"], ambientReads: 1 });
   });
 
-  test("log writes to the host", () => {
+  test("print writes to the host", () => {
     const lines: string[] = [];
     const host = fixedHost({ log: (_level, text) => lines.push(text) });
     expect(vmOf(CLOCK, {}, host).vm.call("shout", ["heard"])).toMatchObject({ ok: true });
@@ -235,7 +235,7 @@ describe("the host's clock, offset and log", () => {
     const printed = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       const { vm } = vmOf(
-        script('store logged = log("init")', 'store info = { [os.date("%b")] = 1 }', "scene start", "  Hello.", "end"),
+        script('store logged = print("init")', 'store info = { [os.date("%b")] = 1 }', "scene start", "  Hello.", "end"),
         {},
         host,
       );
@@ -269,5 +269,66 @@ describe("the host's clock, offset and log", () => {
       vmOf(roll, {}, fixedHost({ unixTime: () => unixTime })).vm.call("roll", []);
     expect(rolled(5)).toEqual(rolled(5));
     expect(rolled(5)).not.toEqual(rolled(6_000));
+  });
+});
+
+const WARNED = script(
+  "scene start",
+  "  Hello.",
+  '  & warn("one")',
+  "  & check()",
+  '  & warn("four")',
+  "  Bye.",
+  "end",
+  "",
+  "function check()",
+  '  warn("two")',
+  '  print("a")',
+  '  print("b")',
+  '  warn("three")',
+  '  print("c")',
+  "end",
+);
+
+describe("the warnings a printed line carries", () => {
+  const listening = () => {
+    const logged: [string, string[]][] = [];
+    const host = fixedHost({
+      log: (_level, text, _at, warnedBefore) => {
+        logged.push([text, warnedBefore.map(({ message }) => message)]);
+      },
+    });
+    return { vm: vmOf(WARNED, {}, host).vm, logged };
+  };
+  const messages = (record: { diagnostics: readonly { message: string }[] }) =>
+    record.diagnostics.map(({ message }) => message);
+
+  test("are those a run raised since its last line, and its result lists them all", () => {
+    const { vm, logged } = listening();
+    vm.run();
+    const run = vm.run();
+    expect(logged).toEqual([
+      ["a", ["one", "two"]],
+      ["b", []],
+      ["c", ["three"]],
+    ]);
+    expect(messages(run)).toEqual(["one", "two", "three", "four"]);
+  });
+
+  test("start again with each operation", () => {
+    const { vm, logged } = listening();
+    const calls = [vm.call("check", []), vm.call("check", [])];
+    expect(logged).toEqual([
+      ["a", ["two"]],
+      ["b", []],
+      ["c", ["three"]],
+      ["a", ["two"]],
+      ["b", []],
+      ["c", ["three"]],
+    ]);
+    for (const called of calls) {
+      expect(called).toMatchObject({ ok: true });
+      expect(messages(called as never)).toEqual(["two", "three"]);
+    }
   });
 });

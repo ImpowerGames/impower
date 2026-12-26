@@ -168,7 +168,7 @@ describe("a declaration at the top level", () => {
         "define style.S {",
         "  color = 1",
         "}",
-        "view L {",
+        "layout L {",
         "}",
         "screen Sc {",
         "}",
@@ -242,6 +242,15 @@ describe("the scene named start", () => {
     });
     expect(found).toEqual([
       { uri: MAIN, line: 0, message: NO_START, text: "store x = 0" },
+    ]);
+  });
+
+  it("reports it on the first line that has text when blank lines come before it", () => {
+    const { program } = quiet(() =>
+      programCompiler({ [MAIN]: lines("", "  ", "  store x = 0", "scene other", "  Other.", "end") }).compile(MAIN),
+    );
+    expect((program.diagnostics?.[MAIN] ?? []).filter((d) => d.code === "no-start-scene").map((d) => d.range)).toEqual([
+      { start: { line: 2, character: 2 }, end: { line: 2, character: 13 } },
     ]);
   });
 

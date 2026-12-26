@@ -1,8 +1,13 @@
 import { NATIVE_FUNCTION_ARITIES, isNativeFunction } from "../../../../program/stdlib/nativeFunctions";
-import { VARIADIC_ARITY, isStateAwareStdLib } from "../../../../program/stdlib/StdLibSignatures";
+import {
+  VARIADIC_ARITY,
+  builtinMethodNative,
+  isStateAwareStdLib,
+} from "../../../../program/stdlib/StdLibSignatures";
 import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { Expression } from "./Expression/Expression";
+import { emitLibraryMember, emitMemberRead } from "./Expression/LibraryConstant";
 import { Path } from "./Path";
 import { Story } from "./Story";
 import { VariableReference } from "./Variable/VariableReference";
@@ -11,12 +16,17 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
 import {
   CALL_DISCARD,
+  CALL_METHOD,
   CALL_OPEN,
+  CALL_RECEIVER_LAST,
   COUNT_TURNS,
+  COUNT_VISITED,
   ConstValue,
   NATIVE_CALL_ARGS,
+  NATIVE_RECEIVER_LAST,
   Op,
 } from "../../../../program/ProgramInstructions";
+import { COUNT_WITHOUT_TARGET } from "../../../../compiler/story/unsupportedConstructMessage";
 import { displayLeavesLineOpen } from "../../../../program/displayCallFlags";
 import { resolveChild } from "./Object";
 
@@ -66,17 +76,9 @@ export class FunctionCall extends Expression {
     return this.name === "TURNS_SINCE";
   }
 
-  get isListRange(): boolean {
-    return this.name === "LIST_RANGE";
-  }
-
-  get isListRandom(): boolean {
-    return this.name === "LIST_RANDOM";
-  }
-
   /** Whether the call is of one of ink's LIST builtins. */
   get isListBuiltin(): boolean {
-    return this.isListRange || INK_LIST_BUILTINS.has(this.name);
+    return this.name === "LIST_RANGE" || INK_LIST_BUILTINS.has(this.name);
   }
 
   get isReadCount(): boolean {
@@ -100,6 +102,45 @@ export class FunctionCall extends Expression {
   }
 
   public shouldPopReturnedValue: boolean = false;
+
+  public builtinPath: readonly string[] | null = null;
+
+  get libraryPath(): readonly string[] | null {
+    return this.builtinPath && this.builtinPath.length > 1
+      ? this.builtinPath
+      : null;
+  }
+
+  get authoredName(): string {
+    return this.builtinPath?.join(".") ?? this.name;
+  }
+
+  public mayReadLocal: boolean = false;
+
+  public isColonCall: boolean = false;
+
+  public countsAnyVisit: boolean = false;
+
+  override get fillsRemainingPlaces(): boolean {
+    return true;
+  }
+
+  override get yieldsOneValue(): boolean {
+    return this.countsAnyVisit && !this._readsScriptValue;
+  }
+
+  private _readsScriptValue: boolean = false;
+
+  get readsScriptValue(): boolean {
+    return this._readsScriptValue;
+  }
+
+  get resolutionKey(): string | null {
+    if (this.isUserCall) {
+      return this._proxyDivert.callResolutionKey;
+    }
+    return this._readsScriptValue ? `call:${this.name}:value` : null;
+  }
 
   constructor(functionName: Identifier, args: Expression[]) {
     super();
@@ -153,19 +194,10 @@ export class FunctionCall extends Expression {
     let usingProxyDivert: boolean = false;
 
     if (this.isTurnsSince || this.isReadCount) {
-      const countTarget = this.TakeCountTarget();
-      if (!countTarget) {
-        return;
+      this.TakeCountTarget();
+      for (const arg of this.args) {
+        arg.PrepareIntoContainer();
       }
-      countTarget.PrepareIntoContainer();
-    } else if (this.isListRange) {
-      this.CheckListFunctionArity();
-      for (let ii = 0; ii < this.args.length; ii += 1) {
-        this.args[ii]!.PrepareIntoContainer();
-      }
-    } else if (this.isListRandom) {
-      this.CheckListFunctionArity();
-      this.args[0]!.PrepareIntoContainer();
     } else if (this.isListBuiltin) {
       for (const arg of this.args) {
         arg.PrepareIntoContainer();
@@ -193,43 +225,19 @@ export class FunctionCall extends Expression {
     }
   }
 
-  /** The target a read count or turns since counts, which preparation
-   *  checks and takes into the call's content: the call's one argument, a
-   *  divert target or a variable's reference. Any other arguments are
-   *  reported and the result is null, which ends the call's preparation. */
-  protected TakeCountTarget(): DivertTarget | VariableReference | null {
+  protected TakeCountTarget(): void {
     const divertTarget = asOrNull(this.args[0], DivertTarget);
     const variableDivertTarget = asOrNull(this.args[0], VariableReference);
 
-    if (
-      this.args.length !== 1 ||
-      (divertTarget === null && variableDivertTarget === null)
-    ) {
-      this.Error(
-        `The ${this.name}() function should take one argument: a divert target to the target knot, stitch, gather or choice you want to check. e.g. TURNS_SINCE(-> myKnot)`,
-      );
-      return null;
+    if (this.args.length !== 1) {
+      return;
     }
-
     if (divertTarget) {
       this._divertTargetToCount = divertTarget;
-      this.AddContentOnce(this._divertTargetToCount);
-      return divertTarget;
-    }
-    this._variableReferenceToCount = variableDivertTarget;
-    this.AddContentOnce(this._variableReferenceToCount!);
-    return variableDivertTarget;
-  }
-
-  /** The check of a LIST_RANGE's or a LIST_RANDOM's number of arguments,
-   *  which preparation makes. */
-  protected CheckListFunctionArity(): void {
-    if (this.isListRange && this.args.length !== 3) {
-      this.Error(
-        "LIST_RANGE should take 3 parameters - a list, a min and a max",
-      );
-    } else if (this.isListRandom && this.args.length !== 1) {
-      this.Error("LIST_RANDOM should take 1 parameter - a list");
+      this.AddContentOnce(divertTarget);
+    } else if (variableDivertTarget) {
+      this._variableReferenceToCount = variableDivertTarget;
+      this.AddContentOnce(variableDivertTarget);
     }
   }
 
@@ -266,7 +274,7 @@ export class FunctionCall extends Expression {
       // catches as a regular Luau error. Calls outside pcall fail
       // at runtime with the same error message, matching what Luau
       // does.
-      this.Error(msg, this, true);
+      this.Error(msg, this._proxyDivert.calledName, true);
     }
   }
 
@@ -290,12 +298,23 @@ export class FunctionCall extends Expression {
   // discarded. A read count or turns since is its target's symbol value, or
   // the variable that holds one, then `CountOf`.
   public override EmitExpression(emitter: ProgramEmitter): void {
+    if (this._readsScriptValue) {
+      emitter.recordResolution(this.resolutionKey!);
+      for (const arg of this.args) {
+        emitter.emitObject(arg);
+      }
+      this.emitScriptCall(emitter);
+      return;
+    }
     if (this.isTurnsSince || this.isReadCount) {
+      if (this.countsAnyVisit && this.shouldPopReturnedValue) {
+        return;
+      }
       if (this.args.length !== 1) {
-        emitter.unsupported(this.name);
+        emitter.unsupported(COUNT_WITHOUT_TARGET);
       }
       emitter.emitObject(this.args[0]!);
-      emitter.emit(Op.CountOf, 0, 0, this.isTurnsSince ? COUNT_TURNS : 0);
+      this.emitCount(emitter);
       if (this.shouldPopReturnedValue) {
         emitter.emit(Op.Pop);
       }
@@ -304,10 +323,45 @@ export class FunctionCall extends Expression {
     if (this.isListBuiltin) {
       emitter.unsupported("list");
     }
-    if (this.isStateAwareStdLib) {
+    if (this.isStateAwareStdLib || NATIVE_FUNCTION_ARITIES.has(this.name)) {
       for (const arg of this.args) {
         emitter.emitObject(arg);
       }
+      this.emitBuiltinCall(emitter);
+      return;
+    }
+    this._proxyDivert.EmitCall(emitter);
+    if (this.shouldPopReturnedValue) {
+      emitter.emit(Op.Pop);
+    }
+  }
+
+  private emitCount(emitter: ProgramEmitter): void {
+    const flags =
+      (this.isTurnsSince ? COUNT_TURNS : 0) |
+      (this.countsAnyVisit ? COUNT_VISITED : 0);
+    emitter.emit(Op.CountOf, 0, 0, flags);
+    if (this.countsAnyVisit) {
+      emitter.emit(Op.Int, 0);
+      emitter.emit(Op.Native, emitter.string(">"), 2);
+    }
+  }
+
+  private emitCountOfPassedArguments(emitter: ProgramEmitter): void {
+    if (this.args.length !== 1) {
+      for (let i = 0; i < this.args.length; i += 1) {
+        emitter.emit(Op.Pop);
+      }
+      emitter.emit(Op.Const, 0, ConstValue.Nil);
+    }
+    this.emitCount(emitter);
+    if (this.shouldPopReturnedValue) {
+      emitter.emit(Op.Pop);
+    }
+  }
+
+  private emitBuiltinCall(emitter: ProgramEmitter): void {
+    if (this.isStateAwareStdLib) {
       let flags = this.shouldPopReturnedValue ? CALL_DISCARD : 0;
       if (this.name === "display" && displayLeavesLineOpen(this.args)) {
         flags |= CALL_OPEN;
@@ -320,38 +374,91 @@ export class FunctionCall extends Expression {
       );
       return;
     }
-    const arity = NATIVE_FUNCTION_ARITIES.get(this.name);
-    if (arity !== undefined) {
-      for (const arg of this.args) {
-        emitter.emitObject(arg);
+    const arity = NATIVE_FUNCTION_ARITIES.get(this.name)!;
+    const callArgs = arity !== VARIADIC_ARITY && this.name.includes(".");
+    if (arity !== VARIADIC_ARITY && !callArgs) {
+      for (let i = this.args.length; i < arity; i += 1) {
+        emitter.emit(Op.Const, 0, ConstValue.Void);
       }
-      const callArgs = arity !== VARIADIC_ARITY && this.name.includes(".");
-      if (arity !== VARIADIC_ARITY && !callArgs) {
-        for (let i = this.args.length; i < arity; i += 1) {
-          emitter.emit(Op.Const, 0, ConstValue.Void);
-        }
-        for (let i = arity; i < this.args.length; i += 1) {
-          emitter.emit(Op.Pop);
-        }
-      }
-      emitter.emit(
-        Op.Native,
-        emitter.string(this.name),
-        this.args.length,
-        callArgs ? NATIVE_CALL_ARGS : 0,
-      );
-      if (this.shouldPopReturnedValue) {
+      for (let i = arity; i < this.args.length; i += 1) {
         emitter.emit(Op.Pop);
       }
-      return;
     }
-    this._proxyDivert.EmitCall(emitter);
+    emitter.emit(
+      Op.Native,
+      emitter.string(this.name),
+      this.args.length,
+      callArgs ? NATIVE_CALL_ARGS : 0,
+    );
     if (this.shouldPopReturnedValue) {
       emitter.emit(Op.Pop);
     }
   }
 
+  private emitMethodCall(emitter: ProgramEmitter): void {
+    const path = this.libraryPath!;
+    const method = path.at(-1)!;
+    const count = this.args.length + 1;
+    const native = builtinMethodNative(method);
+    if (native) {
+      emitter.emit(Op.Native, emitter.string(native), count, NATIVE_RECEIVER_LAST);
+    } else {
+      emitMemberRead(emitter, path);
+      emitter.emit(
+        Op.CallValue,
+        emitter.string(method),
+        count,
+        CALL_METHOD | CALL_RECEIVER_LAST,
+      );
+    }
+    if (this.shouldPopReturnedValue) {
+      emitter.emit(Op.Pop);
+    }
+  }
+
+  private emitScriptCall(emitter: ProgramEmitter): void {
+    const emitCall = () => {
+      emitter.emit(Op.CallValue, 0, this.args.length);
+      if (this.shouldPopReturnedValue) {
+        emitter.emit(Op.Pop);
+      }
+    };
+    const emitLibraryCall = () => {
+      if (this.isTurnsSince || this.isReadCount) {
+        this.emitCountOfPassedArguments(emitter);
+      } else {
+        emitter.emit(Op.GetVar, emitter.variable(this.name));
+        emitCall();
+      }
+    };
+    if (this.isColonCall) {
+      emitLibraryMember(emitter, this.libraryPath!.slice(0, -1), emitLibraryCall, () =>
+        this.emitMethodCall(emitter),
+      );
+    } else if (this.isTurnsSince || this.isReadCount) {
+      emitLibraryMember(emitter, this.libraryPath!, emitLibraryCall, emitCall);
+    } else if (this.libraryPath) {
+      emitLibraryMember(emitter, this.libraryPath, () =>
+        emitter.emit(Op.GetVar, emitter.variable(this.name)),
+      );
+      emitCall();
+    } else {
+      emitLibraryMember(emitter, [this.name], () => this.emitBuiltinCall(emitter), emitCall);
+    }
+  }
+
+  private mayReadScriptValue(story: Story): boolean {
+    if (this.mayReadLocal) {
+      return true;
+    }
+    if (this.libraryPath) {
+      return story.HidesLibrary(this.libraryPath[0]!);
+    }
+    return this.builtinPath !== null && story.MayAssignGlobally(this.name);
+  }
+
   public override ResolveWith(context: Story): void {
+    this._readsScriptValue = this.mayReadScriptValue(context);
     super.ResolveWith(context);
 
     // If we aren't using the proxy divert after all (e.g. if
@@ -369,15 +476,25 @@ export class FunctionCall extends Expression {
     if (
       !this.isTurnsSince &&
       !this.isReadCount &&
-      !this.isListRange &&
-      !this.isListRandom &&
       !this.isListBuiltin &&
       !this.isStateAwareStdLib &&
+      !this._readsScriptValue &&
       arity !== undefined
     ) {
       this.CheckNativeArity(arity, context);
     }
 
+    const countsSeveralTargets =
+      this.name === "count.turns" && this.args.length > 1;
+    if (
+      (this.isTurnsSince || this.isReadCount || countsSeveralTargets) &&
+      !this._readsScriptValue
+    ) {
+      this.CheckCountTarget();
+    }
+  }
+
+  protected CheckCountTarget(): void {
     if (this._divertTargetToCount) {
       const divert = this._divertTargetToCount.divert;
       if (!divert.isGenerated) {
@@ -388,7 +505,8 @@ export class FunctionCall extends Expression {
 
       if (attemptingTurnCountOfVariableTarget) {
         this.Error(
-          `When getting the TURNS_SINCE() of a variable target, remove the '->' - i.e. it should just be TURNS_SINCE(${divert.variableDivertName})`,
+          `\`${divert.variableDivertName}\` is a variable, so remove the \`->\` before it: \`${this.authoredName}(${divert.variableDivertName})\`.`,
+          this._divertTargetToCount.targetName,
         );
 
         return;
@@ -398,7 +516,8 @@ export class FunctionCall extends Expression {
       // nothing more.
       if (divert.targetContent === null) {
         this.Error(
-          `Failed to find target for TURNS_SINCE: \`${divert.target}\``,
+          `\`${this.authoredName}\` cannot find a scene, branch or label at \`${divert.target}\`.`,
+          this._divertTargetToCount.targetName,
         );
       }
     } else if (this._variableReferenceToCount) {
@@ -408,9 +527,15 @@ export class FunctionCall extends Expression {
 
       if (this._variableReferenceToCount.resolvedAs === "count") {
         this.Error(
-          `Should be \`${FunctionCall.name}(-> ${this._variableReferenceToCount.name})\`. Usage without \`->\` only makes sense for variable targets.`,
+          `Should be \`${this.authoredName}(-> ${this._variableReferenceToCount.name})\`. Only a variable that holds a scene, branch or label is written without \`->\`.`,
+          this._variableReferenceToCount.diagnosticSource,
         );
       }
+    } else {
+      this.Error(
+        `\`${this.authoredName}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${this.authoredName}(-> my_scene)\`.`,
+        this._proxyDivert.calledName,
+      );
     }
   }
 

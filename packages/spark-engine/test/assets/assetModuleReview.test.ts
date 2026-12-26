@@ -93,7 +93,7 @@ describe("AssetModule, after review", () => {
 
   it("tells the page to give up on what each gate waited out, at the limit the gate is set to", async () => {
     const h = createHarness(
-      `define config.assets {\n  beat_timeout = 3\n}\n\ndefine style.hud {\n  font_family = "Fancy"\n}\n\nview hud {\n  text "Score"\n}\n\nscene A\n  Hi.\nend\n`,
+      `define config.assets {\n  beat_timeout = 3\n}\n\ndefine style.hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  text "Score"\n}\n\nscene A\n  Hi.\nend\n`,
       0,
       { assets: ASSETS, beforeConnect: playing, holdAssets: true, autoOpenAll: false },
     );
@@ -234,9 +234,9 @@ describe("AssetModule, after review", () => {
         `define style.score_text {\n  font_family = "Fancy"\n}`,
         `define style.card_title {\n  font_family = "Fancy"\n}`,
         `component card {\n  card_title "Hi"\n}`,
-        `view hud {\n  score_text {\n    text "Score"\n  }\n}`,
-        `view deck {\n  card()\n}`,
-        `view badge {\n  text "Badge" #font_family="Fancy"\n}`,
+        `layout hud {\n  score_text {\n    text "Score"\n  }\n}`,
+        `layout deck {\n  card()\n}`,
+        `layout badge {\n  text "Badge" #font_family="Fancy"\n}`,
         `scene A\n  Hi.\nend`,
       ].join("\n\n") + "\n",
       0,

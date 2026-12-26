@@ -1,3 +1,5 @@
+import { setStructField } from "../../program/StructDefinition";
+import { ownEntry } from "../../program/startingValueLiterals";
 import {
   ATTRIBUTE_ROOT,
   evaluateAttributeVisibility,
@@ -124,7 +126,7 @@ export function groupHasState(
   group: string,
   state: string,
 ): boolean {
-  return (vocabulary.groups[group]?.options ?? []).includes(state);
+  return (ownEntry(vocabulary.groups, group)?.options ?? []).includes(state);
 }
 
 export function morphImages(context: ImageContext): {
@@ -239,7 +241,7 @@ export function poseSelection(
   for (const [group, state] of Object.entries(pose)) {
     const choices = lookChoices(vocabulary, selection, group, visible);
     if (choices.length > 0 && choices.every((choice) => choice === state)) continue;
-    posed[group] = state;
+    setStructField(posed, group, state);
   }
   return posed;
 }
@@ -267,7 +269,7 @@ export function bindVariant(
   }
   const problems: MorphVariantProblem[] = [];
   for (const [group, states] of requirements.groups) {
-    const isSwitch = !!vocabulary.groups[group]?.switch;
+    const isSwitch = !!ownEntry(vocabulary.groups, group)?.switch;
     for (const [, folder] of drawingFolders(vocabulary, visible, group)) {
       const options = folder.options[group]!;
       const missing = [...states].filter((state) => !options.includes(state) && !(isSwitch && state === "off"));
@@ -404,9 +406,9 @@ export function bindMorph(
   const wholeKey = requirementsKey(requirements);
   const excludeKey = conditionsKey(requirements);
   for (const image of images) {
-    const present = driven.filter((group) => image.vocabulary.groups[group]);
+    const present = driven.filter((group) => ownEntry(image.vocabulary.groups, group));
     if (driven.length > 0 && present.length === 0) continue;
-    const missingGroups = driven.filter((group) => !image.vocabulary.groups[group]);
+    const missingGroups = driven.filter((group) => !ownEntry(image.vocabulary.groups, group));
     const missingStates: { group: string; state: string }[] = [];
     for (const group of present) {
       for (const state of requirements.groups.get(group)!) {

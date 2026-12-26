@@ -1,3 +1,4 @@
+import { own } from "@impower/sparkdown/src/morph/own";
 import { isWritableImageName, stemOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { parseLayerName } from "@impower/sparkdown/src/attributes/parseLayerName";
 import { byRasterStackingTopFirst, rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
@@ -70,12 +71,12 @@ export const testerGroups = (stack: ImageStack, selection: VariantSelection): Te
   );
   const restingWithout = (name: string): string | undefined => {
     const { [name]: _own, ...others } = chosen;
-    return restingOptions(picture.vocabulary!, others)[name];
+    return own(restingOptions(picture.vocabulary!, others), name);
   };
   for (const group of picture.groups) {
-    const own = picture.vocabulary ? { ...group, default: restingWithout(group.name) } : group;
-    const resting = own.default ?? (group.switch ? "off" : AS_IS);
-    const options = choicesOf(own);
+    const offeredGroup = picture.vocabulary ? { ...group, default: restingWithout(group.name) } : group;
+    const resting = offeredGroup.default ?? (group.switch ? "off" : AS_IS);
+    const options = choicesOf(offeredGroup);
     if (options.length > 1) {
       offered.push({ key: group.name, label: group.name, options, default: resting, switch: group.switch });
     }

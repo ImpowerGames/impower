@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { getImageOwner, sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ChangeShare } from "@impower/sparkdown/src/morph/channel";
@@ -179,9 +180,9 @@ export class MorphCoordinator {
     this.deliver(ref);
     return ref.morphs.map((morph) => {
       const timing = this._pictures.morphTiming(morph);
-      const changed = ref.recipes?.[morph];
-      const motion = changed === undefined ? buildMorphMotion(this._port.context()?.morph?.[morph]?.keyframes) : undefined;
-      const recipe = changed ?? this._port.morphs()?.recipes[morph] ?? "";
+      const changed = ownEntry(ref.recipes, morph);
+      const motion = changed === undefined ? buildMorphMotion(ownEntry(this._port.context()?.morph, morph)?.keyframes) : undefined;
+      const recipe = changed ?? ownEntry(this._port.morphs()?.recipes, morph) ?? "";
       return {
         ref,
         morph,

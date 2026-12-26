@@ -59,7 +59,7 @@ const BRACE = [
   "define Hero {",
   "define character.companion {",
   "define character.Hero as Actor {",
-  "view sheet {",
+  "layout sheet {",
   "define style.list {",
   "component card(title) {",
   "screen hud {",

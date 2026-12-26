@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getCSSSelector } from "@impower/spark-dom/src/utils/getStyleContent";
+import { underMarks } from "./harness/rootMarks";
 import {
   isKnownSelectorState,
   KNOWN_SELECTOR_STATES,
@@ -44,9 +45,9 @@ const PLAIN_STANDARD_STATES = [
 
 const APPLIED: readonly [name: string, source: string, css: string][] = [
   ["theme", "@theme(dark)", ':where([data-color-scheme="dark"]) &'],
-  ["showing", "@showing(action)", ':where([data-showing~="action"]) &'],
-  ["variant", "@variant(shout)", ':where([data-line-variant="shout"]) &'],
-  ["speaker", "@speaker(bunny)", ':where([data-line-speaker="bunny"]) &'],
+  ["showing", "@showing(action)", underMarks('[data-showing~="action"]')],
+  ["variant", "@variant(shout)", underMarks('[data-line-variant="shout"]')],
+  ["speaker", "@speaker(bunny)", underMarks('[data-line-speaker="bunny"]')],
   ["hovered", "@hovered", ":hover"],
   ["focused", "@focused", ":focus"],
   ["pressed", "@pressed", ":active"],

@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
+import { nodeAfter, nodePast } from "../../syntax/cstTraversal";
 import {
   TRAILING_STATEMENT_NAMES,
   VARIABLE_DEFINITION_BEGIN_NAMES,
@@ -45,6 +46,7 @@ import {
   nextLuauToken,
   readLuauExpressionAfter,
 } from "../../typecheck/bridge/readLuauAst";
+import { storyRunOnStart } from "../../typecheck/bridge/luauStatementError";
 import type { LowerContext } from "../context";
 import { commaBeforeStatement, typeOperatorLineValue } from "../luau/lineContinuation";
 import { offsetAt, readExpressionAst } from "../luau/luauAst";
@@ -147,7 +149,7 @@ const SIBLING_BRIDGE: ReadonlySet<string> = nodeNameSet([
 ]);
 
 function siblingAssignmentOperation(node: SyntaxNode): SyntaxNode | null {
-  for (let next = node.nextSibling; next; next = next.nextSibling) {
+  for (let next = nodeAfter(node); next; next = nodeAfter(next)) {
     if (SIBLING_BRIDGE.has(next.name) || STORE_LINK_NAMES.has(next.name)) {
       continue;
     }
@@ -452,6 +454,12 @@ function findContinuationOp(continuation: readonly SyntaxNode[]): SyntaxNode | n
   return null;
 }
 
+function followsRunOn(declaration: SyntaxNode, comma: SyntaxNode, ctx: LowerContext): boolean {
+  const text = wholeDocument(declaration, (from, to) => ctx.read(from, to), ctx.documentText);
+  const runOn = storyRunOnStart(declaration, text, ctx.luauCache);
+  return runOn !== undefined && runOn <= comma.from;
+}
+
 function validateVariableDefinition(
   node: SyntaxNode,
   continuation: readonly SyntaxNode[],
@@ -483,7 +491,7 @@ function validateVariableDefinition(
     validateListComma(beforeStatement, true, ctx);
   } else if (lastContinued?.name === "LuauCommaSeparator") {
     validateListComma(lastContinued, true, ctx);
-  } else if (state.unresolvedComma && !valuesAfterComma) {
+  } else if (state.unresolvedComma && !valuesAfterComma && !followsRunOn(node, state.unresolvedComma, ctx)) {
     validateListComma(state.unresolvedComma, state.unresolvedAfterAssignment, ctx);
   }
   if (!state.lastTarget) return;
@@ -540,8 +548,7 @@ function nextTokenAfter(
       node = top.resolveInner(pos, 1);
       continue;
     }
-    while (node && !node.nextSibling) node = node.parent;
-    node = node?.nextSibling ?? null;
+    node = nodePast(node);
   }
   return null;
 }

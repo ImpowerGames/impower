@@ -1,8 +1,8 @@
 import { combineStructMap } from "../core/utils/combineStructMap";
-import { interpreterOptionalDefinitions } from "./interpreter/interpreterOptionalDefinitions";
+import { audioOptionalDefinitions } from "./audio/audioOptionalDefinitions";
 import { uiOptionalDefinitions } from "./ui/uiOptionalDefinitions";
 
 export const DEFAULT_OPTIONAL_DEFINITIONS = combineStructMap(
-  interpreterOptionalDefinitions(),
+  audioOptionalDefinitions(),
   uiOptionalDefinitions(),
 );

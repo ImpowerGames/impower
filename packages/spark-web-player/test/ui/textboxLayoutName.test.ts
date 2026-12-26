@@ -6,7 +6,7 @@ import {
 } from "./domTestHarness";
 
 function rootsOf(h: DOMHarness): Element[] {
-  const layouts = h.overlay.querySelector(".views");
+  const layouts = h.overlay.querySelector(".layouts");
   expect(layouts, h.overlay.innerHTML).not.toBeNull();
   return [...layouts!.children];
 }
@@ -25,7 +25,7 @@ async function opened(source: string, name: string): Promise<DOMHarness> {
   return h;
 }
 
-const HUD = `view hud {
+const HUD = `layout hud {
   hud {
     text "HP"
   }
@@ -58,19 +58,19 @@ describe("a layout and an element with the same name", () => {
 
   test("an author's self-named layout opens and closes by its name", async () => {
     const h = await opened(HUD, "hud");
-    expect(h.overlay.querySelector(".viewhud"), h.overlay.innerHTML).not.toBeNull();
+    expect(h.overlay.querySelector(".layouthud"), h.overlay.innerHTML).not.toBeNull();
     await h.game.module.ui.applyLayoutInstructions(
       [{ control: "close", name: "hud" }],
       true,
     );
     await flushMicrotasks(10);
-    expect(h.overlay.querySelector(".viewhud")).toBeNull();
+    expect(h.overlay.querySelector(".layouthud")).toBeNull();
     expect(h.overlay.querySelector(".hud")).toBeNull();
   });
 
   test("an author's self-named layout gives its name to the element, not the root", async () => {
     const h = await opened(HUD, "hud");
-    const root = h.overlay.querySelector<HTMLElement>(".viewhud");
+    const root = h.overlay.querySelector<HTMLElement>(".layouthud");
     expect(root, h.overlay.innerHTML).not.toBeNull();
     expect(root!.matches(".hud")).toBe(false);
     const element = root!.querySelector<HTMLElement>(":scope > .hud");
@@ -80,7 +80,7 @@ describe("a layout and an element with the same name", () => {
 
   test("a layout with no self-named element keeps its name on its root", async () => {
     const h = await opened(
-      `view panel {
+      `layout panel {
   box {
     text "Rope"
   }
@@ -88,9 +88,9 @@ describe("a layout and an element with the same name", () => {
 `,
       "panel",
     );
-    const root = h.overlay.querySelector<HTMLElement>(".views > .panel");
+    const root = h.overlay.querySelector<HTMLElement>(".layouts > .panel");
     expect(root, h.overlay.innerHTML).not.toBeNull();
-    expect(h.overlay.querySelector(".viewpanel")).toBeNull();
+    expect(h.overlay.querySelector(".layoutpanel")).toBeNull();
     expect(h.game.module.ui.findIds("panel")).toEqual([(root as any).__sdId]);
   });
 });

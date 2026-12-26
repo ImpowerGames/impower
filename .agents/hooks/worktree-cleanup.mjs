@@ -22,16 +22,30 @@ function hasAncestorMetadata(cwd) {
   }
   return false;
 }
-function git(cwd, args) {
+function runGit(cwd, args, timeout) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key) && !/^(?:LC_ALL|LANG|LANGUAGE)$/i.test(key)));
   Object.assign(env, { LC_ALL: "C", LANG: "C", LANGUAGE: "C" });
-  const r = spawnSync("git", args, { cwd, env, encoding: "utf8", windowsHide: true, timeout: 2000 });
+  const r = spawnSync("git", args, { cwd, env, encoding: "utf8", windowsHide: true, timeout });
   if (r.error || r.status !== 0) {
     const error = new Error(r.error?.message ?? r.stderr);
     error.outsideRepository = !r.error && r.status === 128 && /^fatal: not a git repository \(or any of the parent directories\): \.git\s*$/.test(r.stderr) && !hasAncestorMetadata(cwd);
     throw error;
   }
   return r.stdout.trim();
+}
+const gitBudgetMs = 40_000;
+function gitReader() {
+  const deadline = Date.now() + gitBudgetMs, answers = new Map();
+  return (cwd, args) => {
+    const key = JSON.stringify([cwd, args]);
+    if (!answers.has(key)) {
+      try { answers.set(key, { value: runGit(cwd, args, Math.max(1, deadline - Date.now())) }); }
+      catch (error) { answers.set(key, { error }); }
+    }
+    const answer = answers.get(key);
+    if (answer.error) throw answer.error;
+    return answer.value;
+  };
 }
 const under = (p, root) => { const r = path.relative(root, p); return r === "" || (r !== ".." && !r.startsWith(`..${path.sep}`) && !path.isAbsolute(r)); };
 const real = p => fs.realpathSync.native(p);
@@ -40,7 +54,7 @@ const volumeLessRooted = target => process.platform === "win32" && typeof target
 const hasParentComponent = target => target.split(process.platform === "win32" ? /[\/\\]/ : /\//).includes("..");
 const sourceCheckout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 function exists(p) { try { fs.lstatSync(p); return true; } catch (error) { if (error.code === "ENOENT") return false; throw error; } }
-function owned(tree) { return exists(path.join(git(tree, ["rev-parse", "--absolute-git-dir"]), "filer-owner.json")); }
+function owned(tree, git) { return exists(path.join(git(tree, ["rev-parse", "--absolute-git-dir"]), "filer-owner.json")); }
 function entrySpelling(candidate) {
   const rootLength = path.parse(candidate).root.length;
   const separator = process.platform === "win32" ? /[\/\\]/ : /\//;
@@ -543,7 +557,7 @@ function operations(command, shell, cwd, depth = 0, locationState = null) {
   found.hasLocation = hasLocation;
   return found;
 }
-function inspectAt(op) {
+function inspectAt(op, git) {
   if (op.kind === "remove") return `Direct git worktree remove is refused: it can follow dependency junctions. ${route}`;
   let roots, registryCwd = op.contextKnown ? op.registryCwd : op.cwd, fromRepository = true;
   const missingRoots = [];
@@ -554,7 +568,7 @@ function inspectAt(op) {
   }
   try {
     const top = real(git(registryCwd, ["rev-parse", "--show-toplevel"]));
-    if (fromRepository && owned(top)) return `Direct setup or cleanup in owned filing checkout ${top} is refused, including ambiguous targets. ${route}`;
+    if (fromRepository && owned(top, git)) return `Direct setup or cleanup in owned filing checkout ${top} is refused, including ambiguous targets. ${route}`;
     roots = git(registryCwd, ["worktree", "list", "--porcelain", "-z"]).split("\0").filter(line => line.startsWith("worktree ")).map(line => {
       const root = line.slice(9);
       try { return real(root); }
@@ -592,7 +606,7 @@ function inspectAt(op) {
       if (!reachesCheckout) continue;
       if (op.kind === "link-setup") return `Direct link setup touches registered checkout ${target}. ${route}`;
       if (id.traversals.length) { const link = id.traversals[0]; return `Linked cleanup/setup path refused: ${link.link} -> ${link.target}. ${route}`; }
-      const ownedRoot = containing.find(owned);
+      const ownedRoot = containing.find(tree => owned(tree, git));
       if (ownedRoot) return `Direct setup or cleanup targeting owned filing tree ${ownedRoot} is refused. ${route}`;
       if (process.platform === "win32" && op.targets.prefixes?.has(candidate) && containing.some(tree => path.relative(tree, id.physical) === "")) {
         return `An npm prefix (--prefix or -C) for dependency setup at registered checkout ${id.physical} is refused. Change to the worktree root before running npm.`;
@@ -604,20 +618,23 @@ function inspectAt(op) {
   }
   return null;
 }
-function inspect(op) {
+function inspect(op, git) {
   const candidates = targetCandidates(op.targets);
   const independentAbsolute = text => path.isAbsolute(text) && !volumeLessRooted(text);
   const relative = ["setup", "npm-setup", "link-setup"].includes(op.kind) || candidates.some(text => !independentAbsolute(text));
   for (const cwd of relative ? op.cwds : [op.cwd]) {
-    const reason = inspectAt({ ...op, cwd, locationError: relative ? op.locationError : null });
+    const reason = inspectAt({ ...op, cwd, locationError: relative ? op.locationError : null }, git);
     if (reason) return reason;
   }
   return null;
 }
 export function decide(command, shell, cwd = process.cwd()) {
+  return judge(command, shell, cwd, gitReader());
+}
+function judge(command, shell, cwd, git) {
   if (typeof command !== "string") return null;
   if (!["bash", "powershell"].includes(shell)) {
-    return decide(command, "bash", cwd) ?? decide(command, "powershell", cwd);
+    return judge(command, "bash", cwd, git) ?? judge(command, "powershell", cwd, git);
   }
   const ops = operations(command, shell, cwd);
   const refusal = (reason, op) => {
@@ -628,13 +645,13 @@ export function decide(command, shell, cwd = process.cwd()) {
     try {
       const top = real(git(cwd, ["rev-parse", "--show-toplevel"]));
       for (const op of ops) { op.contextKnown = true; op.registryCwd = cwd; }
-      if (owned(top)) return refusal(`Direct setup/cleanup from an owned filing context is refused, including changed or ambiguous locations. ${route}`);
+      if (owned(top, git)) return refusal(`Direct setup/cleanup from an owned filing context is refused, including changed or ambiguous locations. ${route}`);
     }
     catch (error) {
       if (!error.outsideRepository) return refusal(`Cleanup repository discovery cannot be checked: ${error.message}. ${route}`);
     }
   }
-  for (const op of ops) { const reason = inspect(op); if (reason) return refusal(reason, op); }
+  for (const op of ops) { const reason = inspect(op, git); if (reason) return refusal(reason, op); }
   return null;
 }
 export async function main() {

@@ -1,4 +1,5 @@
 import { MALFORMED_NUMBER } from "../../syntax/literals";
+import { OUTSIDE_VARARG_MESSAGE } from "../../types/diagnosticTypes";
 import {
   AstAttr,
   AstAttrType,
@@ -41,7 +42,6 @@ import {
   isConstantLiteral,
   isLiteralTable,
   numberValue,
-  sparkdownExpression,
 } from "./luauLexUtils";
 import {
   AT_NAME_RULE,
@@ -59,6 +59,7 @@ import {
   type Name,
   type Token,
 } from "./luauReadTypes";
+import { readSparkdownExpression } from "./readAlternatorArms";
 import { parseBlock } from "./readLuauStatements";
 import { parseInterpString, parseLexedInterpString, parseStoryText, parseString } from "./readLuauStrings";
 import {
@@ -70,7 +71,19 @@ import {
   parseVariadicArgumentTypePack,
 } from "./readLuauTypes";
 
-export function parseLoneExpression(p: LuauParserState): AstExpr {
+export const UNSEPARATED_ELEMENTS = "Expected ',' after table constructor element";
+
+export function parseLoneExpressionOrError(p: LuauParserState): AstExpr {
+  try {
+    return parseLoneExpression(p);
+  } catch (caught) {
+    const error = p.fatalError(caught);
+    p.errors.push(error);
+    return new AstExprError(error.location, [], p.errors.length - 1);
+  }
+}
+
+function parseLoneExpression(p: LuauParserState): AstExpr {
   const expr = parseExpr(p);
   if (p.current().kind !== "eof") p.report(p.rejected().location, `Expected the end of the expression, got ${describe(p.current())}`);
   return expr;
@@ -177,7 +190,7 @@ export function parseFunctionBody(
   const localsBegin = p.saveLocals();
   p.functionStack.push({ vararg, loopDepth: 0, luau: matchFunction.from < matchFunction.to || matchFunction.written === true });
   let self: AstLocal | undefined;
-  if (hasself) self = p.pushLocal({ name: { name: "self", location: start }, annotation: undefined, isConst: false });
+  if (hasself || matchFunction.method !== undefined) self = p.pushLocal({ name: { name: "self", location: start }, annotation: undefined, isConst: false });
   const vars = args.map((arg) => p.pushLocal(arg));
   const body = parseBlock(p, matchFunction);
   p.functionStack.pop();
@@ -197,7 +210,7 @@ export function parseFunctionBody(
     varargLocation,
     body,
     p.functionStack.length,
-    debugname,
+    matchFunction.method ?? debugname,
     typelist,
     varargAnnotation,
     argLocation,
@@ -319,11 +332,17 @@ export function parseNameExpr(p: LuauParserState, context?: string, malformed?: 
   const name = parseNameOpt(p, context, malformed);
   if (!name) return new AstExprError(p.current().location, [], p.errors.length - 1);
   const local = p.localMap.get(name.name);
-  if (local) {
-    if (local.functionDepth < p.typeFunctionDepth) return p.reportExprError(p.current().location, [], `Type function cannot reference outer local '${local.name}'`);
-    return new AstExprLocal(name.location, local, local.functionDepth !== p.functionStack.length - 1);
+  if (local && local.functionDepth < p.typeFunctionDepth) {
+    return p.reportExprError(p.current().location, [], `Type function cannot reference outer local '${local.name}'`);
   }
-  return new AstExprGlobal(name.location, name.name);
+  return resolvedName(p, name.name, name.location);
+}
+
+function resolvedName(p: LuauParserState, name: string, location: Location): AstExprLocal | AstExprGlobal {
+  const local = p.localMap.get(name);
+  return local
+    ? new AstExprLocal(location, local, local.functionDepth !== p.functionStack.length - 1)
+    : new AstExprGlobal(location, name);
 }
 
 function parsePrefixExpr(p: LuauParserState): AstExpr {
@@ -448,20 +467,26 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
   if (p.is("...")) {
     p.next();
     if (p.currentFunction().vararg) return new AstExprVarargs(start);
-    return p.reportExprError(start, [], "Cannot use '...' outside of a vararg function");
+    return p.reportExprError(start, [], OUTSIDE_VARARG_MESSAGE);
   }
   if (p.is("{")) return parseTableConstructor(p);
   if (p.is("if")) return parseIfElseExpr(p);
   if (token.kind === "sparkdown") {
     p.next();
     if (token.node?.name === STORY_TEXT_LITERAL) return parseStoryText(p, token);
-    return sparkdownExpression(token, p.visibleLocals());
+    return readSparkdownExpression(p, token);
   }
   if (token.kind === "flowArgument") {
     p.next();
     return new AstExprSparkdownFlowArgument(start);
   }
   return parsePrimaryExpr(p, false);
+}
+
+function newDefinition(p: LuauParserState, className: string, classLocation: Location, kindName: string, kindLocation?: Location): AstExpr {
+  if (!kindLocation) return resolvedName(p, className, classLocation);
+  const kind = resolvedName(p, kindName, kindLocation);
+  return new AstExprIndexName(Location.span(kindLocation, classLocation), kind, className, classLocation, kindLocation.end, ".");
 }
 
 function parseNew(p: LuauParserState): AstExpr {
@@ -472,9 +497,13 @@ function parseNew(p: LuauParserState): AstExpr {
   const className = classNode ? p.ctx.text.slice(classNode.from, classNode.to) : "";
   const kindNode = node ? findDescendant(node, "LuauNewKindName") : undefined;
   const kindName = kindNode ? p.ctx.text.slice(kindNode.from, kindNode.to) : "";
+  const locationOf = (name: { from: number; to: number }) =>
+    new Location(p.ctx.index.position(name.from), p.ctx.index.position(name.to));
   const classLocation = classNode
-    ? new Location(p.ctx.index.position(classNode.from), p.ctx.index.position(classNode.to))
+    ? locationOf(classNode)
     : new Location(token.location.end, token.location.end);
+  const kindLocation = kindNode ? locationOf(kindNode) : undefined;
+  const definition = className ? newDefinition(p, className, classLocation, kindName, kindLocation) : undefined;
   if (p.is("(")) {
     const matchParen = p.current();
     p.next();
@@ -482,9 +511,13 @@ function parseNew(p: LuauParserState): AstExpr {
     if (!p.is(")")) parseExprList(p, args);
     const end = p.current().location;
     p.expectMatchAndConsume(")", matchParen);
-    return new AstExprSparkdownNew(Location.span(token.location, end), className, classLocation, args, true, kindName);
+    return new AstExprSparkdownNew(Location.span(token.location, end), className, classLocation, args, true, kindName, kindLocation, definition);
   }
-  return new AstExprSparkdownNew(token.location, className, classLocation, [], false, kindName);
+  if (p.is("{") || p.current().kind === "string" || p.current().kind === "rawstring") {
+    const argument = p.is("{") ? parseTableConstructor(p) : parseString(p);
+    return new AstExprSparkdownNew(Location.span(token.location, argument.location), className, classLocation, [argument], true, kindName, kindLocation, definition);
+  }
+  return new AstExprSparkdownNew(token.location, className, classLocation, [], false, kindName, kindLocation, definition);
 }
 
 function parseFunctionArgs(p: LuauParserState, func: AstExpr, self: boolean): AstExpr {
@@ -530,12 +563,26 @@ function reportAmbiguousCallError(p: LuauParserState): void {
   );
 }
 
+function passStrayClosers(p: LuauParserState, report: () => void): boolean {
+  const from = p.pos;
+  while (p.current().strayInTable) {
+    const at = p.pos;
+    report();
+    if (p.pos === at) p.next();
+  }
+  return p.pos > from;
+}
+
 function parseTableConstructor(p: LuauParserState): AstExpr {
   const items: AstExprTableItem[] = [];
   const start = p.current().location;
   const matchBrace = p.current();
   p.expectAndConsume("{", "table literal");
   while (!p.is("}")) {
+    if (passStrayClosers(p, () => parseExpr(p))) {
+      if (p.is(",") || p.is(";")) p.next();
+      continue;
+    }
     const itemStart = p.current().location.begin;
     if (p.is("[")) {
       const matchBracket = p.current();
@@ -556,9 +603,10 @@ function parseTableConstructor(p: LuauParserState): AstExpr {
       const expr = parseExpr(p);
       items.push({ kind: TableItemKind.List, key: undefined, value: expr });
     }
+    passStrayClosers(p, () => p.expectMatchAndConsumeFail("}", matchBrace));
     if (p.is(",") || p.is(";")) p.next();
     else if ((p.is("[") || p.isName()) && p.current().location.begin.line > p.previousLocation().end.line && p.current().location.begin.column === itemStart.column) {
-      p.report(p.current().location, "Expected ',' after table constructor element");
+      p.report(p.current().location, UNSEPARATED_ELEMENTS);
     } else if (!p.is("}")) break;
   }
   let end = p.current().location;
@@ -641,7 +689,7 @@ function parseNumber(p: LuauParserState): AstExpr {
   p.next();
   let text = token.text;
   let last = token;
-  while ((p.current().kind === "name" || p.current().kind === "keyword" || p.current().kind === "number") && p.current().from === last.to) {
+  while ((p.current().kind === "name" || p.current().kind === "keyword" || p.current().kind === "number") && p.current().from === last.to && p.current().from < p.current().to) {
     last = p.current();
     text += last.text;
     p.next();

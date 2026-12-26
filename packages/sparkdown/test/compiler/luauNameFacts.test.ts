@@ -58,8 +58,8 @@ describe("shared AST name facts", () => {
   });
 
   test.each([
-    ["match", "function inspect() local match = print; return match(1) | a = 1 end end\n"],
-    ["match", "function inspect() local match = print; return match(\"a\") | a = 1 end end\n"],
+    ["match", "function inspect() local match = print; return match(1) | a => 1 end end\n"],
+    ["match", "function inspect() local match = print; return match(\"a\") | a => 1 end end\n"],
   ])("retains unrepresented %s keyword occurrences as uncertainty without inventing AST uses", (name, source) => {
     const value = script(source);
     const facts = names(value);
@@ -87,8 +87,8 @@ describe("shared AST name facts", () => {
   });
 
   test("cached uncertainty recombines changed and removed scripts without creating definite global uses", () => {
-    const first = script("function inspect() local match = print; return match(1) | a = 1 end end\n");
-    const second = script("function other() local match = print; return match(\"a\") | a = 1 end end\n");
+    const first = script("function inspect() local match = print; return match(1) | a => 1 end end\n");
+    const second = script("function other() local match = print; return match(\"a\") | a => 1 end end\n");
     const cached = names(first);
     expect(lint.collectLuauLints(first.tree, (from, to) => first.text.slice(from, to)).names.uncertainNames === cached.uncertainNames).toBe(true);
     const index = (lint as any).indexProgramNames;
@@ -176,7 +176,7 @@ describe("shared AST name facts", () => {
   });
 
   test("a Sparkle handler's const is a local declaration, not a global", () => {
-    const source = "store g = 0\nview form {\n  button \"Go\" @click={ const a = 1 g = a }\n}\nValue {g}.\n";
+    const source = "store g = 0\nlayout form {\n  button \"Go\" @click={ const a = 1 g = a }\n}\nValue {g}.\n";
     const facts = names(script(source));
     expect(facts.globals.filter((d: any) => d.name === "a")).toEqual([]); // not a node name
     const constant = facts.declarations.find((d: any) => d.name === "a"); // not a node name
@@ -186,7 +186,7 @@ describe("shared AST name facts", () => {
   });
 
   test("a Sparkle handler's const function keeps its local in the function facts", () => {
-    const source = "view form {\n  button \"Go\" @click={ const function x() return 1 end local y = x() }\n}\nGo.\n";
+    const source = "layout form {\n  button \"Go\" @click={ const function x() return 1 end local y = x() }\n}\nGo.\n";
     const facts = names(script(source));
     const declared = facts.declarations.find((d: any) => d.name === "x"); // not a node name
     const fn = facts.functions.find((f: any) => f.name === "x"); // not a node name
@@ -329,8 +329,8 @@ describe("shared AST name facts", () => {
     ["interpolation", "Hi {target()}.\n"],
     ["bare interpolation", "Hi {target}.\n"],
     ["call shorthand", "Hi {{target()}}.\n"],
-    ["Sparkle handler", "view main {\n button @click=target()\n}\n"],
-    ["Sparkle closure", "view main {\n button @click={ target() }\n}\n"],
+    ["Sparkle handler", "layout main {\n button @click=target()\n}\n"],
+    ["Sparkle closure", "layout main {\n button @click={ target() }\n}\n"],
   ])("indexes uses from %s across scripts", (_label, source) => {
     const definition = names(script("function target() end\n"));
     const use = names(script(source));
@@ -368,7 +368,7 @@ describe("shared AST name facts", () => {
   });
 
   test("handler uses stay outside authored functions while nested function values retain their enclosure", () => {
-    const facts = names(script("view main {\n button @click={ print(outside); local callback = function() print(inside) end }\n}\n"));
+    const facts = names(script("layout main {\n button @click={ print(outside); local callback = function() print(inside) end }\n}\n"));
     expect(facts.references.find((r: any) => r.name === "outside").enclosingFunction).toBeUndefined(); // not a node name
     expect(facts.references.find((r: any) => r.name === "inside").enclosingFunction).toBeDefined(); // not a node name
   });

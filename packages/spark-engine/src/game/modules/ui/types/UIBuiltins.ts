@@ -1,3 +1,5 @@
+import type { ColorSchemeSetting } from "../../../core/classes/messages/SetSimulatedColorSchemeMessage";
+import type { ScreenMatchMode } from "../classes/messages/SetThemeMessage";
 import type { Animation } from "./Animation";
 import type { Color } from "./Color";
 import type { Ease } from "./Ease";
@@ -15,14 +17,14 @@ import type { Transition } from "./Transition";
 
 export interface UIConfig {
   styles_element_name: string;
-  views_element_name: string;
-  views_initial: string[];
+  layouts_element_name: string;
+  layouts_initial: string[];
   breakpoints: Record<string, number>;
   scale_with_screen_size: boolean;
   reference_resolution: { width: number; height: number };
-  screen_match_mode: string;
+  screen_match_mode: ScreenMatchMode;
   match: number;
-  color_scheme: string;
+  color_scheme: ColorSchemeSetting;
   ending_transition: string;
 }
 
@@ -42,7 +44,7 @@ export interface UIBuiltins {
   component: Record<string, any>;
   theme: Record<string, any>;
   style: Record<string, Style>;
-  view: Record<string, any>;
+  layout: Record<string, any>;
   layer: Record<string, {}>;
   animation: Record<string, Animation>;
   morph: Record<string, Morph>;

@@ -9,6 +9,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
 const ASSETS = [
@@ -25,17 +26,17 @@ const story = (phone: string, lines: string, log = "#advance=auto #pause=0s") =>
   name = "RAFFLES"
 }
 
-view main {
+layout main {
   cast { template.actor { portrait #clear { image } } }
 }
 
-view phone {
+layout phone {
   stream ${phone} {
     template.dialogue.bubble { text }
   }
 }
 
-view log {
+layout log {
   stream ${log} {
     template.dialogue.line { text }
   }
@@ -353,7 +354,7 @@ describe("a mounted stream that missed two clears (I-2745)", () => {
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
   stream #carry=1 {
     template.dialogue.bubble { text }
   }
@@ -382,7 +383,7 @@ end
     (h.game.module.ui.streams as any)._mounted.get("phone/0")?.[0]?.entries ?? [];
 
   const ids = (h: Harness) =>
-    views(h).map((view) => (h.game.module.ui as any).collectNodes(view.group)[0]?.id as string);
+    views(h).map((view) => collectNodes(view.group)[0]?.id as string);
 
   const carriedMark = (h: Harness, id: string) => {
     let value: string | null | undefined;
@@ -442,7 +443,7 @@ end
     expect(written(h, "phone")).toEqual(["same*", "after", "last"]);
     const [carried] = ids(h);
     expect(carried).not.toBe(discarded);
-    const opacity = (views(h)[0] ? (h.game.module.ui as any).collectNodes(views(h)[0].group) : [])
+    const opacity = (views(h)[0] ? collectNodes(views(h)[0].group) : [])
       .flatMap((root: any) => [root, ...(h.game.module.ui as any).searchForAll(root, "dialogue")])
       .map((el: any) => styleOf(h, el.id, "opacity"))
       .filter((value: unknown) => value != null);

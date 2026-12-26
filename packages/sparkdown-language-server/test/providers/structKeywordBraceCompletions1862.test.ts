@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { InsertTextFormat } from "vscode-languageserver";
 import { completeAt } from "./braceCompletionHarness";
 
 const program = {
@@ -20,25 +19,19 @@ const program = {
 const labelsAt = (source: string) =>
   completeAt(source, program).map((item) => String(item.label));
 
-describe("provider · `{` completion on struct keyword headers", () => {
-  const HEADERS = [
-    "view title in menu |",
-    "view title in menu as base |",
-    "component card(title) |",
-    "component card(title) as box |",
-    "screen menu |",
-  ];
-  for (const header of HEADERS) {
-    test(`\`${header.replace("|", "")}\` offers \`{\``, () => {
-      const item = completeAt(`${header}\n`, program).find((i) => i.label === "{");
-      expect(item).toBeDefined();
-      expect(item!.insertText).toBe("{\n\t$0\n}");
-      expect(item!.insertTextFormat).toBe(InsertTextFormat.Snippet);
-    });
-  }
+describe("provider · completion on struct keyword headers", () => {
+  test.each([
+    ["layout title in menu |", ["as"]],
+    ["layout title in menu as base |", []],
+    ["component card(title) |", ["as"]],
+    ["component card(title) as box |", []],
+    ["screen menu |", []],
+  ])("`%s` offers %j", (header, offered) => {
+    expect(labelsAt(`${header}\n`)).toEqual(offered);
+  });
 
-  test("the parent after `as` is still offered rather than `{`", () => {
-    const labels = labelsAt("view title as |\n");
+  test("the parent position after `as` does not offer `{`", () => {
+    const labels = labelsAt("layout title as |\n");
     expect(labels).not.toContain("{");
   });
 

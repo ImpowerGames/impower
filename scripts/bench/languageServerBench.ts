@@ -9,6 +9,7 @@ import { DEFAULT_DESCRIPTION_DEFINITIONS } from "../../packages/spark-engine/src
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "../../packages/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { MAIN_URI, committedReplacements, loadProjectFiles, silenceConsole, stats } from "./benchProject";
+import { newTypeChecks, timeTypeCheck, typeCheckLines, type TypeCheckTimes } from "./typeCheckPhases";
 
 interface BenchConfig {
   project: string;
@@ -19,6 +20,7 @@ interface BenchConfig {
   samples: number;
   warmup: number;
   json?: string;
+  analysisWorker: string;
 }
 
 const config: BenchConfig = JSON.parse(process.argv[2] ?? "null");
@@ -104,8 +106,19 @@ async function main() {
     startFrom,
   } as any);
   const transport = new ProgramTransportEncoder();
+  const checks = newTypeChecks(config.analysisWorker);
+  const timeAfter = (program: SparkProgram, compile: { ms: number; end: number }, encoded?: () => void) =>
+    timeTypeCheck(checks, compiler.validation.typeCheckRequest(program), compile, {
+      label: "transport encode",
+      run: () => {
+        transport.encode(program);
+        encoded?.();
+      },
+    });
+  const coldStart = performance.now();
   const cold = compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any).program;
-  transport.encode(cold);
+  const coldEnd = performance.now();
+  const coldTypeCheck = await timeAfter(cold, { ms: coldEnd - coldStart, end: coldEnd });
   const coldDiagnostics = diagnosticsOf(cold).length;
   const coldWork = evaluatedWork(compiler.validationWorkStats);
   const fallback = compiler.lastProgramBuild?.unsupported?.construct ?? null;
@@ -125,16 +138,19 @@ async function main() {
     current = option;
     const program = compiler.compile({ textDocument: { uri: mainUri }, startFrom } as any).program;
     const t1 = performance.now();
-    transport.encode(program);
-    const t2 = performance.now();
-    const cpu = process.cpuUsage(cpu0);
+    let cpu = { user: 0, system: 0 };
+    const typeCheck = await timeAfter(program, { ms: t1 - t0, end: t1 }, () => {
+      cpu = process.cpuUsage(cpu0);
+    });
+    const encode = typeCheck.phases["transport encode"]!;
     const phases = takeMeasures();
     if (i < config.warmup) continue;
     samples.push({
       option,
-      wall: { compile: t1 - t0, "transport encode": t2 - t1, together: t2 - t0 },
+      wall: { compile: t1 - t0, "transport encode": encode, together: t1 - t0 + encode },
       cpu: { user: cpu.user / 1000, system: cpu.system / 1000, total: (cpu.user + cpu.system) / 1000 },
       phases,
+      typeCheck,
       passes: {
         initializerRuns: (compiler.chunkStore?.initializerRuns ?? 0) - runsBefore,
         emitted: compiler.chunkStore?.emittedLastBuild,
@@ -155,6 +171,7 @@ async function main() {
     warmup: config.warmup,
     samples: samples.length,
     diagnostics: coldDiagnostics,
+    coldTypeCheck,
     coldWork,
     compare: stats(samples.map((s) => s.compare.ms)),
     comparedReads: stats(samples.map((s) => s.compare.reads)),
@@ -180,11 +197,15 @@ function printReport(report: any) {
     `  ${label.padEnd(40)} ${s.min.toFixed(1).padStart(9)} ${s.median.toFixed(1).padStart(9)} ${s.max.toFixed(1).padStart(9)}`;
   const out = [
     `language server compile: ${report.file} line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
-    `${report.samples} samples after ${report.warmup} warm-up${report.fallback ? ` (the program was not built: ${report.fallback})` : ""}; ${report.diagnostics} diagnostics`,
+    `${report.samples} samples after ${report.warmup} warm-up${report.fallback ? ` (the program was not built: ${report.fallback})` : ""}; ${report.diagnostics} diagnostics besides the type warnings`,
     `work the first compile evaluated: ${JSON.stringify(report.coldWork)}`,
     "",
     `  ${"wall clock (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.wall).map(([k, s]: any) => row(k, s)),
+    "",
+    ...typeCheckLines("first compile, then its type check (ms)", "compile()", [report.coldTypeCheck]),
+    "",
+    ...typeCheckLines("each edit, then its type check (ms)", "updateDocument and compile()", report.perSample.map((s: { typeCheck: TypeCheckTimes }) => s.typeCheck)),
     "",
     `  ${"process CPU across together (ms)".padEnd(40)} ${"min".padStart(9)} ${"median".padStart(9)} ${"max".padStart(9)}`,
     ...Object.entries(report.cpu).map(([k, s]: any) => row(k, s)),

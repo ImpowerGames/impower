@@ -2,6 +2,7 @@ import type { IFileHandler } from "../../inkjs/compiler/IFileHandler";
 import { Choice } from "../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { ExternalDeclaration } from "../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ExternalDeclaration";
 import { Divert } from "../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
+import { Expression } from "../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { FlowBase } from "../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
 import { FunctionCall } from "../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Gather } from "../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
@@ -20,21 +21,22 @@ import type { StatementRecord } from "../../program/programFlows";
 import type { MemoCandidate } from "../../program/ProgramResolver";
 import { parsedChildren } from "../lower/weave/parsedChildren";
 import { DebugMetadata } from "../diagnostics/DebugMetadata";
-import type { SourceMetadata } from "../types/Error";
 import {
-  firstLineRange,
   isDecidedByProject,
   statementDiagnostics,
 } from "../diagnostics/loweringDiagnostics";
 import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
+import type { SparkleTrees } from "../types/sparkleTypes";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { BINDING_ID_PREFIX } from "../lower/sparkle/sparkleExpressions";
 import type { SparkdownCompilerState } from "../types/configTypes";
+import type { DefinitionLayerByName, WrittenValues } from "../types/definitionTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 import type { ChunkRecord, FlowRun, FlowRunCache } from "./FlowRunCache";
 import { rebasedSparkleSpans, rebaseSparkleSpans } from "./rebaseSparkleSpans";
+import { amendmentDeclarationIn, type PlacedAmendment } from "./placedAmendments";
 import { resolveRunWrapper } from "./runLuauResolution";
 import type { StatementMemoCoordinator } from "./StatementMemoCoordinator";
 import {
@@ -103,6 +105,7 @@ function ownIdentifiers(c: ParsedObject): Identifier[] {
     (c as any).identifier,
     (c as any).variableIdentifier,
     (c as any).unresolvedMember,
+    ...((c as any).capturedAt ?? []),
   ].filter(
     (id): id is Identifier => id instanceof Identifier && !!id.debugMetadata,
   );
@@ -141,6 +144,9 @@ function restampContent(
     if (c.debugMetadata) {
       restampMetadata(c.debugMetadata, lineNumberOffset, params);
     }
+    if (c instanceof Expression && c.valueRange) {
+      restampMetadata(c.valueRange, lineNumberOffset, params);
+    }
     for (const id of ownIdentifiers(c)) {
       restampMetadata(id.debugMetadata!, lineNumberOffset, params);
     }
@@ -150,6 +156,12 @@ function restampContent(
           restampMetadata(p.debugMetadata, lineNumberOffset, params);
         }
       }
+    }
+    if (c.reportRange) {
+      restampMetadata(c.reportRange, lineNumberOffset, params);
+    }
+    if (c instanceof Divert && c.writtenAt) {
+      restampMetadata(c.writtenAt, lineNumberOffset, params);
     }
     restampContent(parsedChildren(c), lineNumberOffset, params);
   }
@@ -321,39 +333,26 @@ function placeWeave(flow: Weave, params: PlaceBlockContentParams): void {
   }
 }
 
-function publishSparkleBlock(params: {
-  sparkle: NonNullable<CompiledBlock["sparkle"]>;
-  sparkleCollides: boolean;
-  lineNumberOffset: number;
-  recFrom: number;
-  commit: boolean;
-  sparkleSpanOffset: WeakMap<object, { line: number; from: number }>;
-  program: SparkProgram;
-}): void {
-  const {
-    sparkle,
-    sparkleCollides,
-    lineNumberOffset,
-    recFrom,
-    commit,
-    sparkleSpanOffset,
-    program,
-  } = params;
+function placedSparkleTrees(
+  sparkle: SparkleTrees,
+  recFrom: number,
+  lineNumberOffset: number,
+  { commit, sparkleSpanOffset }: Pick<ChunkPassContext, "commit" | "sparkleSpanOffset">,
+): SparkleTrees {
   const stamped = sparkleSpanOffset.get(sparkle) ?? { line: 0, from: 0 };
   const deltaLines = lineNumberOffset - stamped.line;
   const deltaFrom = recFrom - stamped.from;
-  let publishedSparkle = sparkle;
-  if (deltaLines !== 0 || deltaFrom !== 0) {
-    if (commit) {
-      rebaseSparkleSpans(sparkle, deltaLines, deltaFrom);
-      sparkleSpanOffset.set(sparkle, { line: lineNumberOffset, from: recFrom });
-    } else {
-      publishedSparkle = rebasedSparkleSpans(sparkle, deltaLines, deltaFrom);
-    }
-  }
-  for (const kind of ["views", "screens", "components"] as const) {
-    const trees = publishedSparkle[kind];
-    if (trees && !sparkleCollides) {
+  if (deltaLines === 0 && deltaFrom === 0) return sparkle;
+  if (!commit) return rebasedSparkleSpans(sparkle, deltaLines, deltaFrom);
+  rebaseSparkleSpans(sparkle, deltaLines, deltaFrom);
+  sparkleSpanOffset.set(sparkle, { line: lineNumberOffset, from: recFrom });
+  return sparkle;
+}
+
+function publishSparkleTrees(sparkle: SparkleTrees, program: SparkProgram): void {
+  for (const kind of ["layouts", "screens", "components"] as const) {
+    const trees = sparkle[kind];
+    if (trees) {
       program.sparkle ??= {};
       program.sparkle[kind] ??= {};
       Object.defineProperties(
@@ -385,23 +384,6 @@ export function autoTerminateFlow(flow: FlowBase): void {
   }
 }
 
-function firstLineSource(
-  document: SparkdownDocument,
-  uri: string,
-  fileName: string | null,
-  from: number,
-): SourceMetadata {
-  const { start, end } = firstLineRange(document, from);
-  return {
-    fileName,
-    filePath: uri,
-    startLineNumber: start.line + 1,
-    endLineNumber: end.line + 1,
-    startCharacterNumber: start.character + 1,
-    endCharacterNumber: end.character + 1,
-  };
-}
-
 function reportStatementDiagnostics(
   uri: string,
   document: SparkdownDocument | undefined,
@@ -416,6 +398,14 @@ function reportStatementDiagnostics(
   if (reported.length > 0) {
     ((program.diagnostics ??= {})[uri] ??= []).push(...reported);
   }
+}
+
+export interface StoryContributions {
+  readonly context: Record<string, any>[];
+  readonly definitionLayers: DefinitionLayerByName[];
+  readonly amendments: PlacedAmendment[];
+  readonly writtenValues: WrittenValues[];
+  readsField?: (path: readonly string[], at: number) => boolean;
 }
 
 export interface ChunkPassContext {
@@ -449,7 +439,7 @@ export interface ChunkPassContext {
   readonly memoBlocks: Set<CompiledBlock>;
   readonly memoCandidates: Map<ParsedObject, MemoCandidate>;
   readonly nextFlowRuns: Map<object, FlowRun>;
-  readonly contextContributions: Record<string, any>[];
+  readonly contributions: StoryContributions;
   readonly reuseSkipBlocks: Set<object>;
   readonly runsByFlow: Map<ParsedObject, FlowRun>;
   readonly flowRunsWork: ReturnType<PassWorkCounter["pass"]>;
@@ -638,12 +628,24 @@ function placeChunkContent(
   });
 }
 
+function contributeAmendment(ctx: ChunkPassContext, rec: ChunkRecord, lineNumberOffset: number): void {
+  const { amendment, content } = rec.block;
+  if (!amendment || ctx.injectingPrelude) return;
+  const { record, layers, sparkle } = amendment;
+  ctx.contributions.amendments.push({
+    record,
+    layers,
+    declaration: amendmentDeclarationIn(content),
+    sparkle: sparkle && placedSparkleTrees(sparkle, rec.from, lineNumberOffset, ctx),
+  });
+}
+
 export function processChunkRecord(
   ctx: ChunkPassContext,
   rec: ChunkRecord,
   chunkIdx: number,
 ): void {
-  const { context, sparkle, defaultDefinitions, hoistedKnots } = rec.block;
+  const { context, definitionLayers, writtenValues, sparkle, defaultDefinitions, hoistedKnots } = rec.block;
   const lineNumberOffset = ctx.document?.lineAt(rec.from) ?? 0;
   if (ctx.refused(rec)) {
     reportStatementDiagnostics(
@@ -659,15 +661,7 @@ export function processChunkRecord(
   const sparkleCollides =
     !!sparkle &&
     !ctx.injectingPrelude &&
-    recordSparkleDeclarations({
-      sparkle,
-      uri: ctx.uri,
-      rootUri: ctx.program.uri,
-      uriPathsAsWritten: ctx.uriPathsAsWritten,
-      state: ctx.state,
-      source: firstLineSource(ctx.document!, ctx.uri, ctx.fileName, rec.from),
-      onDiagnostic: ctx.onDiagnostic,
-    });
+    recordSparkleDeclarations(sparkle, ctx.uri, ctx.state);
   const compiledBlock = rec.block as object;
   recordBlockMetadata(ctx, compiledBlock, rec, lineNumberOffset);
   if (hoistedKnots) {
@@ -696,19 +690,19 @@ export function processChunkRecord(
     placeChunkContent(ctx, rec, chunkIdx, content, compiledBlock, lineNumberOffset);
   }
   if (context && !ctx.injectingPrelude && !sparkleCollides) {
-    ctx.contextContributions.push(context);
+    ctx.contributions.context.push(context);
+  }
+  if (writtenValues && !ctx.injectingPrelude) {
+    ctx.contributions.writtenValues.push(writtenValues);
+  }
+  if (definitionLayers && !ctx.injectingPrelude) {
+    ctx.contributions.definitionLayers.push(definitionLayers);
   }
   if (sparkle && !ctx.injectingPrelude) {
-    publishSparkleBlock({
-      sparkle,
-      sparkleCollides,
-      lineNumberOffset,
-      recFrom: rec.from,
-      commit: ctx.commit,
-      sparkleSpanOffset: ctx.sparkleSpanOffset,
-      program: ctx.program,
-    });
+    const placed = placedSparkleTrees(sparkle, rec.from, lineNumberOffset, ctx);
+    if (!sparkleCollides) publishSparkleTrees(placed, ctx.program);
   }
+  contributeAmendment(ctx, rec, lineNumberOffset);
   if (defaultDefinitions && !ctx.injectingPrelude) {
     for (const [type, struct] of Object.entries(defaultDefinitions)) {
       ctx.state.defaultDefinitions ??= {};

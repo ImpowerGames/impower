@@ -2,10 +2,12 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import {
   mapScope,
+  type AssetCollision,
   type Outcome,
   type OutcomeSpan,
   type SuppressionScope,
 } from "../types/diagnosticTypes";
+import type { DefinitionLayersByName, WrittenValue } from "../types/definitionTypes";
 
 export { mapScope, type Outcome, type OutcomeSpan, type SuppressionScope };
 
@@ -35,10 +37,17 @@ export interface ProjectInputs {
   definitions?: object;
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
+  files?: Readonly<Record<string, object>>;
+  definitionLayers?: DefinitionLayersByName;
+  definedEntries?: object;
+  builtinContext?: object;
+  readsField?: (path: readonly string[], at: number) => boolean;
+  writtenValues?: ReadonlyMap<string, readonly WrittenValue[]>;
   contextTypeOrder?: readonly string[];
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
   factKeys?: (validator: string) => ReadonlySet<string>;
   writtenMorphs?: ReadonlyMap<string, WrittenMorphInput>;
+  assetCollisions?: ReadonlyMap<string, readonly AssetCollision[]>;
 }
 
 export interface WrittenMorphInput {
@@ -62,6 +71,7 @@ export interface AnnotationItem<Value> {
   to: number;
   value: Value;
   written: string;
+  rootIsLocal?: boolean;
 }
 
 export interface NodeView extends SyntaxNodeLike {
@@ -72,12 +82,14 @@ export interface NodeView extends SyntaxNodeLike {
   readonly prevSibling: NodeView | null;
   children(): readonly NodeView[];
   text(): string;
+  inTree<Reading>(read: (node: SyntaxNodeLike, text: (from: number, to: number) => string) => Reading): Reading;
 }
 
 export interface ScriptFacts {
   uri: string;
   builtinNames: Pick<ReadonlySet<string>, "has">;
   builtinTypes: Pick<ReadonlySet<string>, "has">;
+  loweredTypes?: Pick<ReadonlySet<string>, "has">;
   luauCache?: LuauDocumentCache;
 }
 
@@ -120,12 +132,14 @@ export interface StatementValidator<Item, Fact = never> {
   name: string;
   items: ItemSource;
   suppresses?: readonly string[];
+  offsetFromRoot?(value: unknown): number | undefined;
   check(item: Item, read: ProjectReadView, emit: (key: string, fact: Fact) => void): Outcome[];
 }
 
 export interface FactPlace {
   uri: string;
   line: number;
+  path?: string;
 }
 
 export type GroupOutcome = Outcome & { fact: number };

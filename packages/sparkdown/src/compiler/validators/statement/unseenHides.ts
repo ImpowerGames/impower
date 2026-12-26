@@ -4,7 +4,7 @@ import { PICTURE_ELEMENT_NAME, sameTargetElement } from "../../syntax/styleSynta
 import { cueVariant } from "../../syntax/dialogue";
 import { directiveOwners, readSourceDirective } from "../../syntax/directives";
 import type { NodeView, Outcome, StatementValidator } from "../contracts";
-import { ELEMENT_LABEL } from "../tables/viewElements";
+import { ELEMENT_LABEL } from "../tables/layoutElements";
 import { viewReader } from "../viewReader";
 
 export const UNSEEN_HIDE_CODE = "unseen-hide";

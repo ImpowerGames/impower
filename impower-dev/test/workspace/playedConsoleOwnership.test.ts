@@ -14,7 +14,7 @@ const sourceFiles = (dir: string): string[] =>
     return /\.(ts|tsx|mts|js|mjs)$/.test(name) ? [path] : [];
   });
 
-it("imports the Played console model from consoleEntries and never the unrendered PlayerConsole component", () => {
+it("imports the Played console model from consoleEntries and never the standalone drawer's PlayerConsole component", () => {
   const componentImports = sourceFiles(srcDir)
     .filter((path) =>
       /from\s+["'][^"']*PlayerConsole\/PlayerConsole["']/.test(readFileSync(path, "utf8")),

@@ -22,7 +22,7 @@
 {"file":"main.sd","text":"scene start\n  chain | this is a '\\|' character | this isn't end\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:3","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"this is a '|' character\n"}],"tags":[],"display":[{"text":[{"kind":"text","text":"this is a '\\|' character"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:2:3","previous":"main.sd:2:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"this is a '|' character\n"}],"tags":[],"display":[{"text":[{"kind":"text","text":"this is a '\\|' character"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:2:3","previous":"main.sd:2:3","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:2:3","value":true}],"draws":0,"ambientReads":0}}
 {"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
 {"case":"hello-world","marks":{"area":"misc","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Misc.test.ts","test":"Misc (ported from inkjs) > hello world"}}}
 {"file":"main.sd","text":"scene start\n  Hello world\n  done\nend\n"}

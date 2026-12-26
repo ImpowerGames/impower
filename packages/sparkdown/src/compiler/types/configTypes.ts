@@ -1,6 +1,5 @@
 import type { File } from "./programTypes";
 import type { StartingValues } from "../../program/startingValueLiterals";
-import type { SourceMetadata } from "./Error";
 import type { StructDefinitionTable } from "../../program/StructDefinition";
 
 export interface SparkdownCompilerConfig {
@@ -45,7 +44,7 @@ export interface SparkdownCompilerState {
   produced?: boolean;
   structDefinitions?: StructDefinitionTable;
   projectScripts?: string[];
-  sparkleDeclaredAt?: Map<string, { uri: string; source: SourceMetadata }>;
+  sparkleDeclaredIn?: Map<string, string>;
   fileResolutionState?: {
     currentParentUri: string;
     runStack?: string[];

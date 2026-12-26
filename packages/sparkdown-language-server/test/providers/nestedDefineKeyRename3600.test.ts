@@ -81,7 +81,7 @@ define animation.pulse {
   (@hovered) { color = "red" }
   (.panel) { color = "blue" }
 }
-view hud {
+layout hud {
   column.panel { text "hi" }
 }
 `;
@@ -91,7 +91,7 @@ view hud {
     expect(spans(style, "hovered", 1, false)).toEqual(["1:hovered"]);
   });
 
-  test("a class rule key is keyed by the class name and links to the class in a view", () => {
+  test("a class rule key is keyed by the class name and links to the class in a layout", () => {
     expect(renameable(style, "panel")).not.toBeNull();
     expect(spans(style, "panel", 1, true)).toEqual(["2:panel", "5:panel"]);
   });

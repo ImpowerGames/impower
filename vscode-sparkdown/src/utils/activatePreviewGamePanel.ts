@@ -10,7 +10,7 @@ import { getEditor } from "./getEditor";
 import { getSparkdownPreviewConfig } from "./getSparkdownPreviewConfig";
 import { REPLAY_BEAT_COMMAND } from "./previewBeatPlayback";
 import { isAuthorSelectionChange } from "./authorSelection";
-import { setPreviewStartingMode } from "./previewStartingMode";
+import { changePreviewSetting } from "./previewSettings";
 
 const initializeEditCommand = Symbol();
 
@@ -49,11 +49,11 @@ export const activatePreviewGamePanel = async (
   }
   context.subscriptions.push(
     vscode.commands.registerCommand("sparkdown.game.playAsVisualNovel", () =>
-      setPreviewStartingMode("visualNovel"),
+      changePreviewSetting({ setting: "startingMode", value: "visualNovel" }),
     ),
     vscode.commands.registerCommand(
       "sparkdown.game.playAsInteractiveFiction",
-      () => setPreviewStartingMode("interactiveFiction"),
+      () => changePreviewSetting({ setting: "startingMode", value: "interactiveFiction" }),
     ),
     vscode.commands.registerCommand(REPLAY_BEAT_COMMAND, () =>
       SparkdownPreviewGamePanelManager.instance.replayBeat(),

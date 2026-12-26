@@ -1,3 +1,4 @@
+import { setOwnEntry } from "./ownEntry";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
   savedLocals,
@@ -16,7 +17,7 @@ const listedFrame = (root: ProgramRoot, frame: SavedFrame): ListedFrame => {
     scopes: frame.scopes.map((scope) => {
       const saved: SavedScope = {};
       for (const local of scope) {
-        saved[local.name] = local.value === undefined ? null : formatLiteral(local.value);
+        setOwnEntry(saved, local.name, local.value === undefined ? null : formatLiteral(local.value));
       }
       return saved;
     }),

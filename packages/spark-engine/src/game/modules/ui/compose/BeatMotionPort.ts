@@ -1,0 +1,35 @@
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { Element } from "../classes/helpers/Element";
+import type { BatchElementsParams } from "../classes/messages/BatchElementsMessage";
+import type { UIContext } from "../media/PictureResolver";
+import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
+import type { PlayedTimes } from "../utils/heldStart";
+import type { MessageWire } from "./ComposePort";
+import type { BeatWait, CompositionKind } from "./Composition";
+import type { Retirement } from "./Presence";
+
+export interface BeatMotionComposer {
+  startBeat(): number;
+  composingBeat(): BeatWait | undefined;
+  startWithLine(beat: BeatWait, motion: OwnedMotion): boolean;
+  registerBends(beat: BeatWait, phase: MotionPhase, composed: boolean): boolean;
+  begin(kind: CompositionKind, number: number): boolean;
+  whileRemoving(work: () => void): void;
+  afterSent(work: () => void): void;
+  end(options: { time: number; swap?: boolean; after?: string[] }): Promise<void>;
+  flush(): void;
+  sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void;
+}
+
+export interface BeatMotionPort {
+  readonly wire: Pick<MessageWire, "send" | "cancel">;
+  context(): UIContext | undefined;
+  storyLag(): number;
+  settledStoryLag(): number;
+  moving(): boolean;
+  transitionsLayout(): boolean;
+  retiring(): Iterable<Retirement>;
+  dropExits(drops: (element: Element) => boolean): void;
+  emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;
+  retimeWords(beat: BeatWait, played: PlayedTimes): void;
+}

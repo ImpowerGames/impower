@@ -6,7 +6,7 @@ import {
   type SnapshotNode,
 } from "./playerHarness";
 
-const OWN_LAYOUT = `view main {
+const OWN_LAYOUT = `layout main {
   textbox {
     dialogue {
       text "Says:"

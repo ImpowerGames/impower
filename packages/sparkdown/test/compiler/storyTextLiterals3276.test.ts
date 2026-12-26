@@ -1,19 +1,38 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/luau/Error";
+import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { shownText, storyTextOf } from "../../src/display/storyParts";
 import { captureProgramAssets } from "../../src/program/programSceneAssets";
 import { programSession } from "../program/programHarness";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 const URI = "inmemory:///main.sd";
 
-function compile(source: string): SparkProgram {
+function configured(files: Record<string, string>): SparkdownCompiler {
   const compiler = new SparkdownCompiler();
   compiler.configure({
-    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" }],
+    files: Object.entries(files).map(([uri, text]) => ({
+      uri,
+      type: "script",
+      name: uri.slice(uri.lastIndexOf("/") + 1, -3),
+      ext: "sd",
+      text,
+      version: 1,
+      languageId: "sparkdown",
+    })),
   });
-  return compiler.compile({ textDocument: { uri: URI } }).program;
+  return compiler;
+}
+
+function compile(source: string): SparkProgram {
+  return configured({ [URI]: source }).compile({ textDocument: { uri: URI } }).program;
+}
+
+async function typesIn(files: Record<string, string>): Promise<SparkDiagnostic[]> {
+  const { program } = await compileTyped(configured(files), URI);
+  return (program.diagnostics?.[URI] ?? []).filter((d) => TYPE_ERROR_KINDS.has(String(d.code)));
 }
 
 const messageOf = (d: { message: unknown }): string =>
@@ -27,11 +46,9 @@ const diagnosticsAt = (source: string, written: string) => {
     .map((d) => ({ message: messageOf(d), severity: d.severity, length: d.range.end.character - d.range.start.character }));
 };
 
-const typeErrors = (lines: string[]): string[] => {
+const typeErrors = async (lines: string[]): Promise<string[]> => {
   const source = ["---", "title: Types", "typecheck: strict", "---", "", ...lines, "scene start", "  Hi.", "end", ""].join("\n");
-  return (compile(source).diagnostics?.[URI] ?? [])
-    .filter((d) => TYPE_ERROR_KINDS.has(String(d.code)))
-    .map((d) => `${d.range.start.line - 5}: ${String(d.code)}`);
+  return (await typesIn({ [URI]: source })).map((d) => `${d.range.start.line - 5}: ${String(d.code)}`);
 };
 
 describe("a story-text literal's markup is checked as a story line's is (I-3276)", () => {
@@ -150,9 +167,9 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
 });
 
 describe("a story-text literal's type is StoryText (I-3276)", () => {
-  test("joining, measuring, comparing for equality and tostring check, and byte-level string functions and ordering do not", () => {
+  test("joining, measuring, comparing for equality and tostring check, and byte-level string functions and ordering do not", async () => {
     expect(
-      typeErrors([
+      await typeErrors([
         "local t = @`*a*`",
         'local joined = t .. "b" .. 1 .. @`c`',
         'local before = "b" .. t',
@@ -167,17 +184,20 @@ describe("a story-text literal's type is StoryText (I-3276)", () => {
     ).toEqual(["6: TypeMismatch", "7: UnknownProperty", "8: CannotCompareUnrelatedTypes", "9: TypeMismatch"]);
   });
 
-  test("table.concat over story text or with a story-text separator is StoryText, and over strings a string", () => {
+  test("table.concat over story text or with a story-text separator is StoryText, and over strings a string", async () => {
     expect(
-      typeErrors([
+      await typeErrors([
         'local bySeparator: StoryText = table.concat({"a", "b"}, @`*,*`)',
         "local list = {@`*a*`, @`*b*`}",
         'local ofList: StoryText = table.concat(list, ", ")',
         'local plain: string = table.concat({"a", "b"}, ",")',
         "local upper = string.upper(table.concat(list))",
         "local bad = table.concat(list, true)",
+        "local text: string = table.concat(list)",
+        "local count: number = table.concat(list)",
+        "local noList = table.concat(42)",
       ]),
-    ).toEqual(["4: TypeMismatch", "5: TypeMismatch"]);
+    ).toEqual(["4: TypeMismatch", "5: TypeMismatch", "6: TypeMismatch", "7: TypeMismatch", "8: TypeMismatch"]);
   });
 });
 
@@ -280,31 +300,24 @@ describe("a literal's directives are captured for the scene that shows it (I-327
 });
 
 describe("story text in round-2 edges (I-3276)", () => {
-  const strictErrors = (lines: string[]): string[] => {
-    const source = ["---", "title: Types", "typecheck: strict", "---", "", ...lines, "scene start", "  Hi.", "end", ""].join("\n");
-    return (compile(source).diagnostics?.[URI] ?? [])
-      .filter((d) => TYPE_ERROR_KINDS.has(String(d.code)))
-      .map((d) => `${d.range.start.line - 5}: ${String(d.code)}`);
-  };
-
-  test("table.concat over arguments a call returns is typed as table.concat is, without stopping the check", () => {
-    expect(() =>
-      strictErrors([
+  test("table.concat over arguments a call returns is typed as table.concat is, without stopping the check", async () => {
+    await expect(
+      typeErrors([
         "local function pair(): ({ StoryText }, StoryText)",
         "  return { @`a` }, @`,`",
         "end",
         "local joined = table.concat(pair())",
       ]),
-    ).not.toThrow();
+    ).resolves.toEqual(expect.any(Array));
   });
 
-  test("table.concat with a story-text separator still refuses what is no list", () => {
-    const errors = strictErrors(["local a = table.concat(42, @`,`)", 'local b = table.concat("hello", @`,`)']);
+  test("table.concat with a story-text separator still refuses what is no list", async () => {
+    const errors = await typeErrors(["local a = table.concat(42, @`,`)", 'local b = table.concat("hello", @`,`)']);
     expect([...new Set(errors)]).toEqual(["0: TypeMismatch", "1: TypeMismatch"]);
   });
 
-  test("table.concat whose separator may be story text may give a string", () => {
-    expect(strictErrors(["local sep: StoryText? = nil", 'local joined: StoryText = table.concat({ "a" }, sep)'])).toEqual([
+  test("table.concat whose separator may be story text may give a string", async () => {
+    expect(await typeErrors(["local sep: StoryText? = nil", 'local joined: StoryText = table.concat({ "a" }, sep)'])).toEqual([
       "1: TypeMismatch",
     ]);
   });
@@ -355,21 +368,8 @@ describe("story text in round-2 edges (I-3276)", () => {
 });
 
 describe("story text in round-3 edges (I-3276)", () => {
-  const errorsIn = (files: Record<string, string>) => {
-    const compiler = new SparkdownCompiler();
-    compiler.configure({
-      files: Object.entries(files).map(([uri, text]) => ({
-        uri,
-        type: "script",
-        name: uri.slice(uri.lastIndexOf("/") + 1, -3),
-        ext: "sd",
-        text,
-        version: 1,
-        languageId: "sparkdown",
-      })),
-    });
-    return compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? [];
-  };
+  const errorsIn = (files: Record<string, string>) =>
+    configured(files).compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? [];
   const syntaxErrors = (source: string) =>
     errorsIn({ [URI]: source })
       .filter((d) => d.severity === 1)
@@ -392,9 +392,9 @@ describe("story text in round-3 edges (I-3276)", () => {
     expect(syntaxErrors(source)).toEqual([error]);
   });
 
-  test("table.concat with a story-text separator joins an empty list or one typed any", () => {
+  test("table.concat with a story-text separator joins an empty list or one typed any", async () => {
     expect(
-      typeErrors([
+      await typeErrors([
         "local empty: StoryText = table.concat({}, @`*,*`)",
         'local items: any = { "a", "b" }',
         "local joined: StoryText = table.concat(items, @`*,*`)",
@@ -402,9 +402,9 @@ describe("story text in round-3 edges (I-3276)", () => {
     ).toEqual([]);
   });
 
-  test("table.concat with a story-text separator joins a local list, empty or built with table.insert, and still refuses a list of booleans", () => {
+  test("table.concat with a story-text separator joins a local list, empty or built with table.insert, and still refuses a list of booleans", async () => {
     expect(
-      typeErrors([
+      await typeErrors([
         "local function join(): StoryText",
         "  local empty = {}",
         "  local none: StoryText = table.concat(empty, @`,`)",
@@ -431,10 +431,10 @@ describe("story text in round-3 edges (I-3276)", () => {
     expect(errorsIn({ [URI]: source }).map(messageOf)).toContain("Story text is written @`...`, with its backtick right after the @");
   });
 
-  test("table.concat with a story-text separator joins a store list another script declares", () => {
+  test("table.concat with a story-text separator joins a store list another script declares", async () => {
     const main = ["---", "title: Types", "typecheck: strict", "---", "", "scene start", "  & local joined = table.concat(items, @`*,*`)", "  {joined}", "end", ""];
-    const errors = errorsIn({ [URI]: main.join("\n"), "inmemory:///defs.sd": 'store items = { "a", "b" }\n' });
-    expect(errors.filter((d) => TYPE_ERROR_KINDS.has(String(d.code))).map(messageOf)).toEqual([]);
+    const errors = await typesIn({ [URI]: main.join("\n"), "inmemory:///defs.sd": 'store items = { "a", "b" }\n' });
+    expect(errors.map(messageOf)).toEqual([]);
   });
 
   test.each([

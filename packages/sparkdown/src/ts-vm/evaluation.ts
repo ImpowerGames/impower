@@ -32,6 +32,7 @@ import {
   luauStringToBytes,
   luauTypeOf,
   lookupAnyStdLib,
+  readInheritedEntry,
   readMetatable,
   readTable,
   stepBuiltinIterator,
@@ -178,7 +179,8 @@ function indexThroughMetatable(
   if (depth > INDEX_DEPTH_LIMIT) return null;
   if (!(base instanceof ObjectValue)) return null;
   readTable(story, base);
-  const direct = base.value?.get(keyStr);
+  const direct =
+    depth > 0 ? readInheritedEntry(story, base, keyStr) : base.value?.get(keyStr);
   if (direct != null) return direct as AbstractValue;
   const indexFn = readMetamethod(story, base, "__index");
   if (indexFn == null) return null;
@@ -1263,8 +1265,12 @@ export function readVariable(story: any, name: string | null): InkObject {
         }
       }
       if (isStdLibNamespaceName(segs[0]!)) {
-        if (segs.length > 2) {
-          throw luauRuntimeError(luauIndexError("nil", segs[2]));
+        let known = 1;
+        while (isStdLibNamespaceName(segs.slice(0, known + 1).join(".")) && known < segs.length) {
+          known += 1;
+        }
+        if (segs.length > known + 1) {
+          throw luauRuntimeError(luauIndexError("nil", segs[known + 1]));
         }
       } else if (story.FlowValueNamed(segs[0]!)) {
         throw luauRuntimeError(luauIndexError("function", segs[1]));

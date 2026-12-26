@@ -22,13 +22,15 @@ export interface PictureTravel {
   timing: { delay: string; duration: string; easing: string };
 }
 
-export type LineAnimation = Animation & { arm?: string };
+export type LineAnimation = Animation & { arm?: string; releases?: "opacity"; hides?: true };
 
 export interface WriteImageInstruction {
   control: "show" | "hide" | "animate";
+  place?: "hold" | "take";
   framing?: PictureFraming;
   travel?: PictureTravel;
   targetAnimations?: LineAnimation[];
+  arrivals?: { element: string; id: number }[];
   content?: {
     background: string;
     imageNames: string;

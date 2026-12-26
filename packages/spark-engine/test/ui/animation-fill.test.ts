@@ -20,7 +20,7 @@ define animation.slow_pan {
   }
 }
 
-view main {
+layout main {
   stage {
     backdrop #clear {
       image

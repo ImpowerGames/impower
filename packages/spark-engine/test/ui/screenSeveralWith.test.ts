@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const MAIN = `view main {
+const MAIN = `layout main {
   textbox {
     dialogue #clear {
       text
@@ -40,10 +40,10 @@ const drive = async (h: ReturnType<typeof createHarness>, instant = false) => {
   return beat;
 };
 
-describe("several `with` clauses on open, close and navigate lines", () => {
+describe("several `with` clauses on open, close and open … to … lines", () => {
   test("open plays its `using` fadein and the shake together; close plays fadeout and shake, then removes", async () => {
     const h = createHarness(
-      `${MAIN}view inventory {
+      `${MAIN}layout inventory {
   text "Bag"
 }
 
@@ -83,21 +83,21 @@ end
     expect(ui._mountedLayouts.has("inventory")).toBe(false);
   });
 
-  test("navigate plays every entry on the layout that enters and the one that leaves", async () => {
+  test("open … to … plays every entry on the layout that enters and the one that leaves", async () => {
     const h = createHarness(
       `${MAIN}screen menu {
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 
 scene start
   [[open pause]]
   Hello.
-  [[navigate menu to settings using fade over 0.3s with shake over 0.5s]]
+  [[open menu to settings using fade over 0.3s with shake over 0.5s]]
   Bye.
 end
 `,
@@ -118,7 +118,7 @@ end
 
   test("two `with` entries both play, and wait holds for the longest one even when it comes first", async () => {
     const h = createHarness(
-      `${MAIN}view inventory {
+      `${MAIN}layout inventory {
   text "Bag"
 }
 
@@ -149,17 +149,17 @@ end
     const h = createHarness(
       `${MAIN}screen menu {
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 
 scene start
   [[open pause using fade over 0.3s after 0.1s]]
   Hello.
-  [[navigate menu to settings using fade over 0.4s]]
+  [[open menu to settings using fade over 0.4s]]
   Bye.
   [[close settings using fade over 0.2s]]
   End.
@@ -198,7 +198,7 @@ end
   (@show) { transition_duration = "280ms" }
   (@hide) { opacity = 0 }
 }
-view inventory {
+layout inventory {
   bag {
     text "Bag"
   }
@@ -218,8 +218,8 @@ end
     h.jumpToFlow("start");
     const ui: any = h.game.module.ui;
     ui.setMotion(true);
-    expect(ui.moving()).toBe(true);
-    expect(ui.looksOf({ layout: "inventory" })).toMatchObject({ show: true, hide: true });
+    expect(ui.timeline.moving()).toBe(true);
+    expect(ui.timeline.looksOf({ layout: "inventory" })).toMatchObject({ show: true, hide: true });
     h.reset();
     await drive(h);
     expect(animateCalls(h).map(played)).toEqual([

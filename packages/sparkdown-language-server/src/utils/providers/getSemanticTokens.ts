@@ -1,3 +1,4 @@
+import { own } from "@impower/sparkdown/src/morph/own";
 import { RangeCursor } from "@codemirror/state";
 import { SemanticInfo } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownAnnotation } from "@impower/sparkdown/src/compiler/documents";
@@ -73,19 +74,19 @@ export const getSemanticTokens = (
       const pathPart1 = text.split(".").slice(0, 1).join(".");
       const pathPart2 = text.split(".").slice(0, 2).join(".");
       const resolvesToBeat =
-        !!program?.sceneLocations?.[text] ||
-        !!program?.sceneLocations?.[pathPart1] ||
-        !!program?.sceneLocations?.[pathPart2] ||
-        !!program?.branchLocations?.[text] ||
-        !!program?.branchLocations?.[pathPart1] ||
-        !!program?.branchLocations?.[pathPart2] ||
-        !!program?.labelLocations?.[text] ||
-        !!program?.labelLocations?.[pathPart1] ||
-        !!program?.labelLocations?.[pathPart2];
+        !!own(program?.sceneLocations, text) ||
+        !!own(program?.sceneLocations, pathPart1) ||
+        !!own(program?.sceneLocations, pathPart2) ||
+        !!own(program?.branchLocations, text) ||
+        !!own(program?.branchLocations, pathPart1) ||
+        !!own(program?.branchLocations, pathPart2) ||
+        !!own(program?.labelLocations, text) ||
+        !!own(program?.labelLocations, pathPart1) ||
+        !!own(program?.labelLocations, pathPart2);
       const resolvesToFunction =
-        !!program?.functionLocations?.[text] ||
-        !!program?.functionLocations?.[pathPart1] ||
-        !!program?.functionLocations?.[pathPart2];
+        !!own(program?.functionLocations, text) ||
+        !!own(program?.functionLocations, pathPart1) ||
+        !!own(program?.functionLocations, pathPart2);
       if (resolvesToBeat || resolvesToFunction) {
         const resolvedType: string = resolvesToBeat ? "class" : "function";
         const start = document.positionAt(cur.from);

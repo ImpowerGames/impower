@@ -43,6 +43,7 @@ import type {
   DeclarationDiagnosticRecord,
   DiagnosticRecord,
   Files,
+  LoggedLine,
   MenuRecord,
   Plain,
   Position,
@@ -77,12 +78,16 @@ export const CORPUS_HOST: Host = {
   unixTime: () => 1_779_148_800,
   clock: () => 0,
   localOffset: () => 0,
+  toggleConsole: () => {},
   progress: () => {},
 };
+
+const LOGGING_STEPS: ReadonlySet<Step["op"]> = new Set(["run", "call", "callTracked", "textTracked"]);
 
 export class CasePlayer {
   protected _vm: Vm | null = null;
   protected _played = 0;
+  protected _logged: LoggedLine[] = [];
   protected readonly _saveNames = new Set<string>();
   protected readonly _saves = new Map<string, string>();
   protected readonly _snapshots = new Map<string, SnapshotId>();
@@ -106,6 +111,14 @@ export class CasePlayer {
   ) {}
 
   play(step: Step): StepRecord {
+    this._logged = [];
+    const record = this.perform(step);
+    return LOGGING_STEPS.has(step.op) && this._logged.length > 0
+      ? { ...record, logged: this._logged }
+      : record;
+  }
+
+  protected perform(step: Step): StepRecord {
     this._played += 1;
     switch (step.op) {
       case "createVm":
@@ -314,7 +327,7 @@ export class CasePlayer {
 
   protected callTracked(step: StepOf<"callTracked">): RecordOf<"callTracked"> {
     const name = this.refNamer(step.as);
-    const called = this.vm.callTracked(step.name, step.args.map(this.argument));
+    const called = this.vm.callTracked(step.name, step.args.map(this.argument), { trapped: step.trapped });
     if (called.ok) {
       const reads = this.deps(called.reads);
       return {
@@ -597,7 +610,11 @@ export class CasePlayer {
     if (this._vm) {
       throw new Error("A case creates its VM once, in its first step.");
     }
-    const created = this._createVm(this._program.packed, CORPUS_HOST, step.options);
+    const host: Host = {
+      ...CORPUS_HOST,
+      log: (_level, text, at) => this._logged.push({ text, address: this.placed(at) }),
+    };
+    const created = this._createVm(this._program.packed, host, step.options);
     if (!created.ok) {
       throw new Error(`The VM declined the case's packed program as ${created.failure.kind}: ${created.failure.message}`);
     }

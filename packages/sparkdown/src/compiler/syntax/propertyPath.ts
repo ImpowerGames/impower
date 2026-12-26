@@ -15,7 +15,7 @@ export const getProperty = <T>(
   const parts = propertyPath.split(".");
   for (const part of parts) {
     if (typeof cur === "object" && part) {
-      cur = cur[part];
+      cur = cur && Object.hasOwn(cur, part) ? cur[part] : undefined;
     }
   }
   return cur;

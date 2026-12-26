@@ -6,6 +6,7 @@ import { Story } from "../Story";
 import { SymbolType } from "../SymbolType";
 import { VariableReference } from "./VariableReference";
 import { Identifier } from "../Identifier";
+import type { DefinitionAmendment } from "../../../../../compiler/types/definitionTypes";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { StructDefinition } from "../Struct/StructDefinition";
 import { currentCompileEpoch } from "../CompileEpoch";
@@ -16,7 +17,6 @@ import {
   Op,
   SET_DECLARE,
   SET_INITIALIZE,
-  SET_ROOT_SLOTTED,
 } from "../../../../../program/ProgramInstructions";
 
 export class VariableAssignment extends ParsedObject {
@@ -67,25 +67,13 @@ export class VariableAssignment extends ParsedObject {
    *  (`ProgramResolver.decideWrites`), and kept while the statement is
    *  carried; null until decided (`Story.writesGlobal`). */
   public boundLocally: boolean | null = null;
-  /** For a `local` of the root frame's own scope whose name the document
-   *  declares there more than once, the slot that keeps its binding
-   *  (`rootSlotName`): the declaration stores the cell of the binding it makes
-   *  there, which a later declaration of the name closes on its value and
-   *  leaves to the code written between them (I-1374). */
-  public rootSlot: string | null = null;
-
-  /** Stores the cell of the binding the declaration just made in its slot
-   *  (`rootSlot`), when it has one. */
-  public EmitRootSlot(emitter: ProgramEmitter): void {
-    if (!this.rootSlot) return;
-    emitter.emit(Op.VarPtr, emitter.variable(this.variableName));
-    emitter.emit(Op.SetVar, emitter.variable(this.rootSlot), 0, SET_DECLARE);
-  }
   // True for a `define`'s VariableAssignment (a runtime type/instance
   // table). Lets ParsedHierarchy/Story identify the full set of
   // defined type names when computing IMPLICIT parent types
   // (`as character` where `character` is never `define`d).
   public isDefineDeclaration: boolean = false;
+  public readonly amends: DefinitionAmendment | null = null;
+  public holdsStoreTable: boolean = false;
   // True for the synthetic declaration minted per `const` so constants
   // participate in normal global initialization (see
   // `Story.RegisterConstantGlobals`). Constants used to be inlined into every
@@ -100,11 +88,6 @@ export class VariableAssignment extends ParsedObject {
    *  (an error). See {@link FlowBase.AddNewVariableDeclaration}. */
   public isPreludeDeclaration: boolean = false;
 
-  // The compile epoch (see CompileEpoch.ts) in which the story refused this
-  // global declaration because its name was already declared. A refused
-  // declaration is never prepared, so its contents have nothing to resolve
-  // against. Parsed nodes are reused across compiles, so the
-  // refusal holds only for the compile that made it.
   private _refusedEpoch: number = 0;
 
   public RefuseAsDuplicate(): void {
@@ -113,6 +96,15 @@ export class VariableAssignment extends ParsedObject {
 
   get isRefusedAsDuplicate(): boolean {
     return this._refusedEpoch === currentCompileEpoch();
+  }
+
+  get isRefusedStore(): boolean {
+    return (
+      this.isRefusedAsDuplicate &&
+      this.typeName === "var" &&
+      !this.isDefineDeclaration &&
+      !this.isPropertyDeclaration
+    );
   }
 
   override get typeName() {
@@ -134,6 +126,19 @@ export class VariableAssignment extends ParsedObject {
     return "variable assignment";
   }
 
+  override get authoredKind(): string {
+    if (this.isConstantDeclaration) {
+      return "const";
+    }
+    if (this.isDefineDeclaration || this.structDefinition !== null) {
+      return "define";
+    }
+    if (this.isNewTemporaryDeclaration) {
+      return "local";
+    }
+    return this.isGlobalDeclaration ? "store" : super.authoredKind;
+  }
+
   get isDeclaration(): boolean {
     return (
       this.isGlobalDeclaration ||
@@ -150,6 +155,7 @@ export class VariableAssignment extends ParsedObject {
     isTemporaryNewDeclaration,
     isDeclarationInitializer,
     isDefineDeclaration,
+    amends,
     structDef,
     variableIdentifier,
   }: {
@@ -164,6 +170,7 @@ export class VariableAssignment extends ParsedObject {
     readonly isTemporaryNewDeclaration?: boolean;
     readonly isDeclarationInitializer?: boolean;
     readonly isDefineDeclaration?: boolean;
+    readonly amends?: DefinitionAmendment;
     readonly structDef?: StructDefinition;
     readonly variableIdentifier: Identifier;
   }) {
@@ -171,6 +178,7 @@ export class VariableAssignment extends ParsedObject {
 
     this.identifier = variableIdentifier;
     this.isDefineDeclaration = Boolean(isDefineDeclaration);
+    this.amends = amends ?? null;
     this.isGlobalDeclaration = Boolean(isGlobalDeclaration);
     this.isPropertyDeclaration = Boolean(isPropertyDeclaration);
     this.isNewTemporaryDeclaration = Boolean(isTemporaryNewDeclaration);
@@ -231,10 +239,8 @@ export class VariableAssignment extends ParsedObject {
       emitter.variable(this.variableName),
       0,
       (this.isNewTemporaryDeclaration ? SET_DECLARE : 0) |
-        (this.isDeclarationInitializer ? SET_INITIALIZE : 0) |
-        (this.rootSlot ? SET_ROOT_SLOTTED : 0),
+        (this.isDeclarationInitializer ? SET_INITIALIZE : 0),
     );
-    this.EmitRootSlot(emitter);
   }
 
   /** How the assignment assigns its name, as a chunk records it: it declares
@@ -257,6 +263,11 @@ export class VariableAssignment extends ParsedObject {
    *  prepare again (`ResolutionTap.declare`), since every compile declares
    *  the story's names anew. */
   public readonly RegisterDeclaration = (): void => {
+    if (this.amends || this.isGlobalDeclaration) this.story.PlaceDeclaration(this);
+    if (this.amends) {
+      this.story.DeclareAmendment(this);
+      return;
+    }
     let newDeclScope: FlowBase | null | undefined = null;
     if (this.isGlobalDeclaration) {
       newDeclScope = this.story;
@@ -294,7 +305,7 @@ export class VariableAssignment extends ParsedObject {
     // Resolving a refused declaration's contents would read what preparation
     // never made (a `define`'s `__def` call throws on its unprepared divert)
     // and end resolution for the rest of the story.
-    if (!this.isRefusedAsDuplicate) {
+    if (!this.isRefusedAsDuplicate || this.isRefusedStore) {
       super.ResolveWith(context);
     }
 
@@ -314,7 +325,12 @@ export class VariableAssignment extends ParsedObject {
     // Initial var x = [intialValue] declaration, not re-assignment
     if (this.isGlobalDeclaration) {
       const variableReference = asOrNull(this.expression, VariableReference);
-      if (variableReference && !variableReference.isConstantReference) {
+      if (
+        variableReference &&
+        !variableReference.isConstantReference &&
+        !variableReference.readsVarargs &&
+        !variableReference.NamesFunction(context)
+      ) {
         this.Error(
           "A variable must be initialized to a number, string, boolean, constant, or divert target.",
           variableReference.diagnosticSource,

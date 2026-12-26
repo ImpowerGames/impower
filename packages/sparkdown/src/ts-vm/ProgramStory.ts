@@ -3,6 +3,7 @@ import { ControlCommand } from "./ControlCommand";
 import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { ErrorType } from "../compiler/types/Error";
 import type { RaisedError } from "./RaisedError";
+import type { BuiltinValues } from "./BuiltinValues";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
 import { InkObject } from "./Object";
@@ -19,6 +20,7 @@ import {
   luauTypeOf,
 } from "./StdLib";
 import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, readMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "./evaluation";
+import { authoredLocation } from "../program/runDocument";
 import { StepLimitExceeded } from "../program/StepLimitExceeded";
 import { StoryException, luauRuntimeError } from "./StoryException";
 import { StringBuilder } from "./StringBuilder";
@@ -48,6 +50,7 @@ import { CallStack } from "./CallStack";
 import type { StructDefinitionTable } from "../program/StructDefinition";
 import { Void } from "./Void";
 import { BinaryProgramReader } from "../program/BinaryProgramReader";
+import { overrunsOf } from "../program/declarationOverruns";
 import { declaresGlobal } from "../program/declaresGlobal";
 import {
   BEAT_WAITED,
@@ -84,6 +87,7 @@ import {
   CHOICE_START,
   DONE_HOLD,
   COUNT_TURNS,
+  COUNT_VISITED,
   ConstValue,
   JUMP_DECISION,
   JUMP_LUAU,
@@ -91,6 +95,7 @@ import {
   KEEP_OR,
   LEAVE_CONTINUE,
   NATIVE_CALL_ARGS,
+  NATIVE_RECEIVER_LAST,
   NUM_FLOAT,
   Op,
   RunKind,
@@ -108,6 +113,7 @@ import {
   opOf,
 } from "../program/ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "../program/ProgramRoot";
+import type { Diagnostic } from "../vm/Diagnostic";
 import {
   START_FLOW_NAME,
   SymbolKind,
@@ -162,6 +168,8 @@ import {
   type StoryPart,
 } from "../display/storyParts";
 import { DIRECTIVE_CLOSE, PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "./PartsValue";
+import { copyFields } from "./storyVm/storyValues";
+import type { ValueMap } from "../vm";
 
 const OPERATOR_NATIVES = new Set([
   NativeFunctionCall.Add,
@@ -190,6 +198,7 @@ const TEXT_BUILTINS = new Set([
   "plural.category",
   "__def",
   "__defs",
+  "__amend",
 ]);
 
 const entryBindings = (
@@ -340,6 +349,13 @@ const translateDecisions = (record: BeatRecord, root: ProgramRoot, from: Program
   record.decisions.push(...decisions);
 };
 
+interface ValueGuard {
+  readonly start: number;
+  readonly end: number;
+  readonly values: number;
+  readonly height: number;
+}
+
 interface SuspendedStep {
   depth: number;
   evalHeight: number;
@@ -418,9 +434,29 @@ export class ProgramStory {
   protected readonly _carriedTablePaths = new WeakSet<object>();
   protected _declarationsClean = false;
   protected _declarationRunning: number | null = null;
+
+  amendments: { readonly address: ProgramAddress; readonly fields: ValueMap }[] = [];
+
+  keepAmendment(table: ObjectValue): void {
+    if (this._declarationRunning === null) return;
+    const address = addressOf(this._declarationRunning, 0);
+    this.amendments.push({ address, fields: copyFields(table, () => true) });
+  }
+  protected _amendmentsRun = new Map<string, ObjectValue>();
+
+  runAmendment(table: ObjectValue): ObjectValue | undefined {
+    if (this._declarationRunning === null) return undefined;
+    const at = this.root.locationOf(addressOf(this._declarationRunning, 0));
+    const block = `${at?.startLine}:${at?.uri}`;
+    const earlier = this._amendmentsRun.get(block);
+    this._amendmentsRun.set(block, new ObjectValue(new Map(table.value!)));
+    return earlier;
+  }
   protected _declarationDepth = 0;
   protected _declarationGlobals = 0;
+  protected _declarationOffset = 0;
   protected _declarationDeclaresGlobals = false;
+  protected _valueGuards: ValueGuard[] = [];
 
   protected _state!: ProgramStoryState;
   protected _reader: BinaryProgramReader;
@@ -452,6 +488,7 @@ export class ProgramStory {
   protected _currentBeat: BeatRecord | null = null;
   protected _currentAtStep = -1;
   readonly reactiveDeps: boolean;
+  readonly builtins: BuiltinValues | null;
 
   constructor(
     readonly root: ProgramRoot,
@@ -463,10 +500,12 @@ export class ProgramStory {
       declarations?: CarriedDeclarations;
       reactiveDeps?: boolean;
       context?: VmContext;
+      builtins?: BuiltinValues | null;
     } = {},
   ) {
     this.context = options.context ?? new VmContext();
     this.reactiveDeps = options.reactiveDeps ?? false;
+    this.builtins = options.builtins ?? null;
     this._reader = new BinaryProgramReader(root);
     this.history = options.history ?? new BeatHistory(options.rewindBeats ?? 128);
     if (options.rewindBeats !== undefined) {
@@ -500,7 +539,9 @@ export class ProgramStory {
     if (!this._declarationsCarried) {
       return;
     }
-    const run = new ProgramStory(this.root, { context: this.context });
+    const run = this.context.silenced(
+      () => new ProgramStory(this.root, { context: this.context, builtins: this.builtins }),
+    );
     this._state.variablesState.AdoptDeclared(run.variablesState.Declared);
     this._declarationsCarried = false;
   }
@@ -998,6 +1039,10 @@ export class ProgramStory {
     return this._state.currentWarnings;
   }
 
+  warningsSinceLog(): Diagnostic[] {
+    return [];
+  }
+
   get hasError(): boolean {
     return this._state.hasError;
   }
@@ -1045,7 +1090,9 @@ export class ProgramStory {
       this._declarationsCarried = true;
       this._declarationsClean = true;
     } else {
+      variablesState.builtinGlobals = this.builtins?.copies() ?? null;
       this.runDeclarations();
+      variablesState.builtinGlobals = null;
       variablesState.SnapshotDefaultGlobals();
       this._declarationsCarried = false;
     }
@@ -1400,6 +1447,7 @@ export class ProgramStory {
     fnValue: AbstractValue,
     args: AbstractValue[],
     counted = true,
+    maxSteps = 100000,
   ): {
     ok: boolean;
     values: AbstractValue[];
@@ -1417,7 +1465,7 @@ export class ProgramStory {
           errorMessage: "pcall: variable pointer references unresolved variable",
         };
       }
-      return this.CallLuauFunctionProtected(resolved, args, counted);
+      return this.CallLuauFunctionProtected(resolved, args, counted, maxSteps);
     }
 
     const state = this._state;
@@ -1464,7 +1512,7 @@ export class ProgramStory {
           for (let i = 0; i < callArgs.length; i++) state.PopEvaluationStack();
           const callHandler = readMetamethod(this, fnValue, "__call");
           if (callHandler != null && !(callHandler instanceof NullValue)) {
-            return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args], this.countsMetamethods);
+            return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args], this.countsMetamethods, maxSteps);
           }
           return {
             ok: false,
@@ -1492,7 +1540,6 @@ export class ProgramStory {
       }
       this.EnterFunction(target, counted);
 
-      const MAX_STEPS = 100000;
       const firstStep = this.stepCount;
       while (
         state.callStack.elements.length > suspended.depth &&
@@ -1514,7 +1561,7 @@ export class ProgramStory {
           errs.length = savedErrorCount;
           break;
         }
-        if (this.stepCount - firstStep > MAX_STEPS) {
+        if (this.stepCount - firstStep > maxSteps) {
           trappedError =
             "pcall: callback exceeded step limit (possible infinite loop)";
           break;
@@ -1749,10 +1796,9 @@ export class ProgramStory {
     raisedAddress: number | null = null,
   ): void {
     if (
-      isWarning &&
       this._declarationRunning !== null &&
-      this._declarationDeclaresGlobals &&
-      !this.reportsDeclarationWarnings
+      (this._declarationDeclaresGlobals || this.onError === null) &&
+      !this.reportsDeclarationDiagnostics
     ) {
       return;
     }
@@ -1770,13 +1816,13 @@ export class ProgramStory {
       message = `RUNTIME ${kind}: ${message}`;
     }
     this._state.AddError(message, isWarning, raised);
-    if (!isWarning) {
+    if (!isWarning && this._declarationRunning === null) {
       this._state.ForceEnd();
       this.ending = "error";
     }
   }
 
-  protected runningAddress(): number | undefined {
+  runningAddress(): number | undefined {
     const running = this._running;
     const chunk = running?.sequence.arrays.chunks[running.entry];
     return running && chunk ? addressOf(chunkId(chunk), running.offset) : undefined;
@@ -2431,6 +2477,20 @@ export class ProgramStory {
           this._declarationGlobals = arg;
         }
         break;
+      case Op.GuardValue:
+        if (
+          this._declarationRunning !== null &&
+          state.callStack.elements.length <= this._declarationDepth
+        ) {
+          this._valueGuards.push({
+            start: position.offset - 2,
+            end: position.offset + arg,
+            values: auxOf(w0),
+            height: state.evaluationStack.length,
+          });
+          this.refuseOverrun(addressOf(chunkId(chunk), position.offset - 2));
+        }
+        break;
       case Op.Index: {
         const key = state.PopEvaluationStack();
         const base = state.PopEvaluationStack();
@@ -2477,6 +2537,9 @@ export class ProgramStory {
         const params = state.PopEvaluationStack(
           callArgs ? auxOf(w0) : func.numberOfParameters,
         );
+        if (flags & NATIVE_RECEIVER_LAST) {
+          params.unshift(params.pop()!);
+        }
         state.PushEvaluationStack(
           callNativeFunction(this, func, params, callArgs) as InkObject,
         );
@@ -2637,7 +2700,7 @@ export class ProgramStory {
         );
         break;
       case Op.CountOf:
-        this.countOf((flags & COUNT_TURNS) !== 0);
+        this.countOf(flags);
         break;
       case Op.VisitIndex:
         state.PushEvaluationStack(
@@ -3297,18 +3360,24 @@ export class ProgramStory {
     this.Error(message);
   }
 
-  protected countOf(turns: boolean): void {
+  protected countOf(flags: number): void {
     const state = this._state;
+    const turns = (flags & COUNT_TURNS) !== 0;
+    const call = turns
+      ? "count.turns"
+      : flags & COUNT_VISITED
+        ? "count.visited"
+        : "count.visits";
     const target = state.PopEvaluationStack();
     if (!(target instanceof SymbolValue)) {
       const note =
         target instanceof IntValue
-          ? ". Did you accidentally pass a read count ('knot_name') instead of a target ('-> knot_name')?"
+          ? " Did you pass a visit count ('my_scene') instead of the scene itself ('-> my_scene')?"
           : "";
+      const saw =
+        target instanceof StringValue ? `the string '${target}'` : `${target}`;
       this.Error(
-        "TURNS_SINCE / READ_COUNT expected a divert target (knot, stitch, label name), but saw " +
-          target +
-          note,
+        `'${call}' expected a scene, branch or label, but saw ${saw}.${note}`,
       );
     }
     const symbol = this.symbolIn(target.ref);
@@ -3319,10 +3388,7 @@ export class ProgramStory {
     } else {
       count = turns ? -1 : 0;
       this.Warning(
-        "Failed to find container for " +
-          (turns ? "TURNS_SINCE" : "READ_COUNT") +
-          " lookup at " +
-          target.ref.label,
+        `'${call}' cannot find a scene, branch or label at '${target.ref.label}'.`,
       );
     }
     state.PushEvaluationStack(new IntValue(count));
@@ -3355,6 +3421,8 @@ export class ProgramStory {
   protected runDeclarations(): void {
     const state = this._state;
     this._declarationsClean = false;
+    this.amendments = [];
+    this._amendmentsRun.clear();
     const pause = this.pauseBeforeEvaluatingConditions;
     this.pauseBeforeEvaluatingConditions = false;
     const onExecute = this.onExecute;
@@ -3371,16 +3439,19 @@ export class ProgramStory {
       this._declarationRunning = chunkId(chunk);
       this._declarationGlobals = 0;
       this._declarationDeclaresGlobals = declaresGlobal(chunk);
+      this._valueGuards = [];
       const at = this.root.position(chunkId(chunk));
       if (!at) {
-        state.position = null;
-        this.AddError(
+        throw new Error(
           `The program has no place for declaration chunk ${chunkId(chunk)}.`,
         );
-        break;
       }
-      state.position = { sequence: at.sequence, entry: at.entry, offset: 0 };
-      state.blockStack = [];
+      const resumeAt = (offset: number) => {
+        state.position = { sequence: at.sequence, entry: at.entry, offset };
+        state.blockStack = [];
+        this._declarationOffset = offset;
+      };
+      resumeAt(0);
       const finished = (): boolean => {
         const p = state.position;
         return (
@@ -3392,26 +3463,36 @@ export class ProgramStory {
         );
       };
       this.stepLimit = this.stepCount + DECLARATION_STEPS;
-      try {
-        while (!finished()) {
+      while (!finished()) {
+        const own = state.callStack.elements.length <= depth;
+        if (own) {
+          this._declarationOffset = state.position!.offset;
+        }
+        let failure: unknown;
+        try {
+          if (own && this._declarationOffset === 0) {
+            this.refuseOverrun(addressOf(chunkId(chunk), codeWords(chunk)));
+          }
           this.Step();
+          continue;
+        } catch (e) {
+          failure = e;
+          this.reportDeclarationFailure(e);
         }
-        this.declarationsRun += 1;
-      } catch (e) {
-        if (e instanceof StoryException) {
-          this.AddError(e.message, undefined, e.useEndLineNumber, e.raisedAddress);
-        } else if (e instanceof StepLimitExceeded) {
-          this.AddError(
-            "it ran for too long without finishing. Check it for a loop that never ends.",
+        const guard = this.leaveFailedValue(depth);
+        if (failure instanceof StepLimitExceeded) {
+          overrunsOf(this.root).set(
+            addressOf(chunkId(chunk), guard?.start ?? codeWords(chunk)),
+            this._declarationOffset,
           );
-        } else {
-          this.AddError(e instanceof Error ? e.message : String(e));
         }
-        break;
+        if (!guard) {
+          break;
+        }
+        resumeAt(guard.end);
+        this.stepLimit = this.stepCount + DECLARATION_STEPS;
       }
-      if (state.hasError) {
-        break;
-      }
+      this.declarationsRun += 1;
     }
     this.stepLimit = stepLimit;
     this._declarationRunning = null;
@@ -3423,11 +3504,53 @@ export class ProgramStory {
     state.blockStack = [];
     state.previousAddress = -1;
     state.evaluationStack.length = 0;
-    this._declarationsClean = !state.hasError && !state.hasWarning;
+    this._declarationsClean = !state.hasWarning;
     this.reportErrors();
   }
 
-  protected get reportsDeclarationWarnings(): boolean {
+  protected refuseOverrun(value: ProgramAddress): void {
+    const offset = overrunsOf(this.root).get(value);
+    if (offset !== undefined) {
+      this._declarationOffset = offset;
+      throw new StepLimitExceeded();
+    }
+  }
+
+  protected reportDeclarationFailure(e: unknown): void {
+    if (e instanceof StoryException) {
+      this.AddError(e.message, undefined, e.useEndLineNumber, e.raisedAddress);
+    } else if (e instanceof StepLimitExceeded) {
+      this.AddError(
+        "it ran for too long without finishing. Check it for a loop that never ends.",
+      );
+    } else {
+      this.AddError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  protected leaveFailedValue(depth: number): ValueGuard | undefined {
+    const state = this._state;
+    const offset = this._declarationOffset;
+    const guard = this._valueGuards.findLast(
+      ({ start, end }) => start <= offset && offset < end,
+    );
+    while (state.callStack.elements.length > depth) {
+      state.PopCallStack();
+    }
+    state.evaluationStack.length = guard?.height ?? 0;
+    for (let value = 0; value < (guard?.values ?? 0); value += 1) {
+      state.PushEvaluationStack(new NullValue());
+    }
+    while ((state.frame?.temporaryScopes.length ?? 0) > 1) {
+      state.frame!.PopScope(state.callStack.cellBarrier);
+    }
+    state.generatedChoices.length = 0;
+    state.DiscardLineEnd();
+    state.ResetOutput();
+    return guard;
+  }
+
+  protected get reportsDeclarationDiagnostics(): boolean {
     return false;
   }
 
@@ -3475,11 +3598,12 @@ export class ProgramStory {
       anchor === ANCHOR_STATEMENT
         ? this.root.lineOf(sequence, entry)
         : this.root.blockEndLine(sequence, entry, anchor);
-    return {
-      file: debugFileName(sequence.uri) ?? "",
+    const { uri, startLine, endLine } = authoredLocation({
+      uri: sequence.uri,
       startLine: base + lineRowField(chunk, row, 2),
       endLine: base + lineRowField(chunk, row, 4),
-    };
+    });
+    return { file: debugFileName(uri) ?? "", startLine, endLine };
   }
 
   protected _running: RunningInstruction | null = null;

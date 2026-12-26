@@ -9,7 +9,7 @@ import {
 
 const SOURCE = `store hp = 100
 
-view hud {
+layout hud {
   text "HP: {hp}"
 }
 

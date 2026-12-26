@@ -814,7 +814,7 @@ export async function main(argv, dependencies = {}) {
   const [command, target, ...rest] = argv;
   if (command === "recover-reservation") {
     if (target || rest.length) throw new Error("recover-reservation takes no arguments");
-    console.log(JSON.stringify({ status: "recovered", reservations: recoverReservations(dependencies) }));
+    console.log(JSON.stringify({ status: "recovered", ...recoverReservations(dependencies) }));
     return 0;
   }
   if (command === "flakes") {

@@ -1,3 +1,4 @@
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import {
   getImagePreviewMarkupComposited,
@@ -24,7 +25,7 @@ const synthesizeFilteredImage = (
   }
   const attributes = [...filtered.attributes];
   const name = [filtered.image, ...attributes].join(":");
-  const existing = context["filteredimage"]?.[name];
+  const existing = getContextEntry(context, "filteredimage", name);
   if (existing) {
     return { context, struct: existing };
   }
@@ -61,7 +62,7 @@ export const resolveCompletion = async (
   const context = synthesized ? synthesized.context : program?.context;
   const struct = synthesized
     ? synthesized.struct
-    : program?.context?.[data.type]?.[data.name];
+    : getContextEntry(program?.context, data.type, data.name);
   if (!struct) {
     return item;
   }

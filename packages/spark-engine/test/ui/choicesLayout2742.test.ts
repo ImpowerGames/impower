@@ -35,7 +35,7 @@ const findAll = (h: Harness, name: string): TreeElement[] => {
 };
 
 const mounted = (h: Harness): string[] =>
-  [...ui(h)._mountedLayouts.keys()].filter(
+  [...ui(h)._mountedLayouts.values()].map(({ name }) => name).filter(
     (name: string) => !["main", "loading", "ending"].includes(name),
   );
 
@@ -64,7 +64,7 @@ const written = (h: Harness): string[] =>
     .map((target) => shownText(h, target));
 
 const pressable = (h: Harness): string[] => {
-  const handlers = ui(h)._events.click ?? {};
+  const handlers = ui(h).elementTree._events.click ?? {};
   return (ui(h).findIds("choice") as string[]).filter((id) =>
     Object.hasOwn(handlers, id),
   );
@@ -147,7 +147,7 @@ ${QUESTION}`);
   });
 
   test("a captioned menu shows its options in an author's own choices layout", async () => {
-    const h = await play(`view choices {
+    const h = await play(`layout choices {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }
@@ -171,7 +171,7 @@ ${CAPTIONED}`);
   test("a pick leaves the option buttons on screen and written while choices plays its @hide", async () => {
     const h = createHarness(
       `${DEFS}
-view choices {
+layout choices {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }
@@ -468,7 +468,7 @@ end
   });
 
   test("a menu shown in a layout the author opened, which holds the option buttons, keeps choices closed", async () => {
-    const h = await play(`view picker {
+    const h = await play(`layout picker {
   choice.0 #clear { text }
   choice.1 #clear { text }
 }
@@ -484,7 +484,7 @@ ${MENU}`);
   });
 
   test("a project whose own main holds the option buttons keeps its menu there", async () => {
-    const h = await play(`view main {
+    const h = await play(`layout main {
   dialogue #clear { text }
   choice.0 #clear { text }
   choice.1 #clear { text }

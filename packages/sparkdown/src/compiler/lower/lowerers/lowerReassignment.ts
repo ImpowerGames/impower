@@ -8,11 +8,8 @@ import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHi
 import { StorePropertyAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/StorePropertyAssignment";
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
-import { type SyntaxNode } from "@lezer/common";
 import {
   AstExpr,
-  AstExprSparkdownConditionalAlternator,
-  AstExprSparkdownSequentialAlternator,
   AstStatAssign,
   AstStatCompoundAssign,
   AstStatExpr,
@@ -20,7 +17,11 @@ import {
 } from "../../typecheck/luau/Ast";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
-import { recordRebind } from "../expression/bindings";
+import {
+  dropRebindInClosures,
+  recordRebind,
+  recordRebindInClosures,
+} from "../expression/bindings";
 import {
   lowerCallArguments,
   lowerExpression,
@@ -31,6 +32,7 @@ import {
   storeTarget,
   targetIdentifier,
 } from "../luau/propertyTargetAssignment";
+import { isAlternatorExpr } from "../../typecheck/bridge/readLuauAst";
 import { lowerAlternatorValue } from "../display/alternators";
 import { offsetAt } from "../luau/luauAst";
 import { publishesConst, reassignedConstName, reportReassignedConst } from "../luau/publishesConst";
@@ -47,7 +49,9 @@ export function lowerAssignment(
     const value = stat.values[0];
     return lowerSingleAssignment(
       vars[0]!,
-      value ? lowerExpression(value, site.source, ctx) : null,
+      value
+        ? lowerAssignedValue(vars, () => lowerExpression(value, site.source, ctx), ctx)
+        : null,
       "=",
       site,
       ctx,
@@ -62,14 +66,37 @@ function reassignedConst(target: AstExpr, site: StatementSite, ctx: LowerContext
   return local && publishesConst(ctx) ? local : target;
 }
 
+function recordTargets(
+  targets: readonly AstExpr[],
+  record: (name: string, ctx: LowerContext) => void,
+  ctx: LowerContext,
+): void {
+  for (const target of targets) {
+    const name = targetIdentifier(target, ctx)?.name;
+    if (name) record(name, ctx);
+  }
+}
+
+function lowerAssignedValue<T>(
+  targets: readonly AstExpr[],
+  lower: () => T,
+  ctx: LowerContext,
+): T {
+  recordTargets(targets, recordRebindInClosures, ctx);
+  const lowered = lower();
+  recordTargets(targets, dropRebindInClosures, ctx);
+  return lowered;
+}
+
 export function lowerCompoundAssignment(
   stat: AstStatCompoundAssign,
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
+  const target = reassignedConst(stat.variable, site, ctx);
   return lowerSingleAssignment(
-    reassignedConst(stat.variable, site, ctx),
-    lowerExpression(stat.value, site.source, ctx),
+    target,
+    lowerAssignedValue([target], () => lowerExpression(stat.value, site.source, ctx), ctx),
     `${binaryOpToString(stat.op)}=`,
     site,
     ctx,
@@ -81,9 +108,8 @@ export function lowerCallStatement(
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
-  if (stat.expr instanceof AstExprSparkdownSequentialAlternator || stat.expr instanceof AstExprSparkdownConditionalAlternator) {
-    const node = stat.expr.source.node as SyntaxNode | undefined;
-    const alternator = node ? lowerAlternatorValue(node, ctx, true) : null;
+  if (isAlternatorExpr(stat.expr)) {
+    const alternator = lowerAlternatorValue(stat.expr, ctx, true);
     return alternator ? wrapInWeave([alternator]) : {};
   }
   const call = lowerExpression(stat.expr, site.source, ctx);
@@ -143,10 +169,15 @@ function lowerMultipleAssignment(
   site: StatementSite,
   ctx: LowerContext,
 ): CompiledBlock {
-  const expressions = lowerCallArguments(values, site.source, ctx);
+  const expressions = lowerAssignedValue(
+    vars,
+    () => lowerCallArguments(values, site.source, ctx),
+    ctx,
+  );
   if (expressions.length === 0) return {};
   const names = vars.map((target) => targetIdentifier(target, ctx));
   if (names.every((name) => name !== null)) {
+    recordTargets(vars, recordRebind, ctx);
     return wrapInWeave([
       new MultiVariableAssignment(names as Identifier[], expressions, false),
     ]);
@@ -164,12 +195,14 @@ function lowerMultipleAssignment(
     if (store) {
       const baseTemp = new Identifier(`__mt_base_${id}_${i}`);
       const keyTemp = new Identifier(`__mt_key_${id}_${i}`);
+      const baseTempDecl = new VariableAssignment({
+        variableIdentifier: baseTemp,
+        assignedExpression: store.base,
+        isTemporaryNewDeclaration: true,
+      });
+      baseTempDecl.holdsStoreTable = true;
       preStores.push(
-        new VariableAssignment({
-          variableIdentifier: baseTemp,
-          assignedExpression: store.base,
-          isTemporaryNewDeclaration: true,
-        }),
+        baseTempDecl,
         new VariableAssignment({
           variableIdentifier: keyTemp,
           assignedExpression: store.key,
@@ -196,5 +229,6 @@ function lowerMultipleAssignment(
       );
     }
   });
+  recordTargets(vars, recordRebind, ctx);
   return wrapInWeave([...preStores, tempDecl, ...writes]);
 }

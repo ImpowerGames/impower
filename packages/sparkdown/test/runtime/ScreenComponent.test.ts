@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 
 function compileUI(source: string): {
-  view: Record<string, any>;
+  layout: Record<string, any>;
   component: Record<string, any>;
   errors: string[];
 } {
@@ -35,7 +35,7 @@ function compileUI(source: string): {
   }
   const context = result.program.context ?? {};
   return {
-    view: context["view"] ?? {},
+    layout: context["layout"] ?? {},
     component: context["component"] ?? {},
     errors,
   };
@@ -43,7 +43,7 @@ function compileUI(source: string): {
 
 describe("screen · named-element tree", () => {
   test("nested elements + scalars + bare markers", () => {
-    const r = compileUI(`view main {
+    const r = compileUI(`layout main {
   stage {
     backdrop {
       image "black"
@@ -59,8 +59,8 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]).toEqual({
-      $type: "view",
+    expect(r.layout["main"]).toEqual({
+      $type: "layout",
       $name: "main",
       $recursive: true,
       stage: {
@@ -77,7 +77,7 @@ end
 
 describe("screen · classed element with content", () => {
   test("`text.h1 \"…\"` splits into key = tag + classes, value = content", () => {
-    const r = compileUI(`view main {
+    const r = compileUI(`layout main {
   column {
     text.h1 "Sparkle x Pico"
     text "plain"
@@ -88,8 +88,8 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]).toEqual({
-      $type: "view",
+    expect(r.layout["main"]).toEqual({
+      $type: "layout",
       $name: "main",
       $recursive: true,
       column: {
@@ -101,7 +101,7 @@ end
   });
 
   test("inline attributes are still excised from a classed content line", () => {
-    const r = compileUI(`view main {
+    const r = compileUI(`layout main {
   column {
     text.h1 #padding=8 "Titled"
     button.primary "Go" @click=noop
@@ -111,7 +111,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]!["column"]).toEqual({
+    expect(r.layout["main"]!["column"]).toEqual({
       "text h1": "Titled",
       "button primary": "Go",
     });
@@ -122,20 +122,20 @@ describe("screen · reactive content interpolation", () => {
   test("interpolated content compiles cleanly (binding evaluators hoisted)", () => {
     const r = compileUI(`store hp = 100
 store max_hp = 100
-view hud {
+layout hud {
   text "HP: {hp} / {max_hp + 0}"
 }
 scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["hud"]["text"]).toBe("HP: {hp} / {max_hp + 0}");
+    expect(r.layout["hud"]["text"]).toBe("HP: {hp} / {max_hp + 0}");
   });
 });
 
 describe("screen · adjacency content", () => {
   test("`tag \"content\"` puts its content in the context struct", () => {
-    const r = compileUI(`view main {
+    const r = compileUI(`layout main {
   stage {
     backdrop {
       image "black"
@@ -146,7 +146,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]["stage"]).toEqual({ backdrop: { image: "black" } });
+    expect(r.layout["main"]["stage"]).toEqual({ backdrop: { image: "black" } });
   });
 });
 
@@ -157,7 +157,7 @@ function use_item()
 end
 function take_damage(n)
 end
-view hud {
+layout hud {
   row {
     button "Use" @click=use_item
     button "Hit" @click=take_damage(10)
@@ -167,7 +167,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["hud"]["row"]).toEqual({
+    expect(r.layout["hud"]["row"]).toEqual({
       button: "Hit",
     });
   });
@@ -175,7 +175,7 @@ end
 
 describe("screen · classes", () => {
   test("classes stay in the static struct key; content is the value", () => {
-    const r = compileUI(`view main {
+    const r = compileUI(`layout main {
   stage {
     mask.shadow_1
     text.title "Inventory"
@@ -185,7 +185,7 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["main"]["stage"]).toEqual({
+    expect(r.layout["main"]["stage"]).toEqual({
       "mask shadow_1": {},
       "text title": "Inventory",
     });
@@ -196,7 +196,7 @@ describe("screen · control flow", () => {
   test("if/elseif/else compiles cleanly (condition evaluators hoisted)", () => {
     const r = compileUI(`store dead = false
 store hp = 100
-view hud {
+layout hud {
   if dead then
     text "over"
   elseif hp < 10 then
@@ -217,7 +217,7 @@ describe("screen · for loop", () => {
     const r = compileUI(`store inventory = {}
 function use_item()
 end
-view bag {
+layout bag {
   for item in inventory do
     button "Use" @click=use_item
   else
@@ -234,7 +234,7 @@ end
 describe("screen · match", () => {
   test("match/case/else compiles cleanly (matched expr hoisted)", () => {
     const r = compileUI(`store player_class = "knight"
-view sheet {
+layout sheet {
   match player_class do
   case "knight"
     text "Knight"
@@ -287,7 +287,7 @@ describe("screen · coexistence", () => {
     const r = compileUI(`define style.title {
   font_size = "lg"
 }
-view s {
+layout s {
   textbox {
     title {
       text
@@ -300,6 +300,6 @@ scene start
 end
 `);
     expect(r.errors).toEqual([]);
-    expect(r.view["s"]["textbox"]).toEqual({ title: { text: {} } });
+    expect(r.layout["s"]["textbox"]).toEqual({ title: { text: {} } });
   });
 });

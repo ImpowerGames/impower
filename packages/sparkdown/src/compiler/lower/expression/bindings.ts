@@ -4,11 +4,9 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { lookupGlobalStdLibBuiltin } from "../../../program/stdlib/StdLibSignatures";
 import type { LowerContext } from "../context";
 import { takesOffset } from "../memo/recordingContext";
-import {
-  answersDeclaration,
-  rootFlowAnswer,
-  type FunctionBinding,
-} from "../luau/functionBindings";
+import { resolveFunctionBinding, type FunctionBinding } from "../luau/functionBindings";
+import { bodyBindingPaths, bodyLocalAnswer, mayAnswerDeclaration } from "../luau/bodyLocalReads";
+import type { BindingPaths } from "../../typecheck/bridge/readLuauAst";
 import { currentStatement } from "../memo/statementShape";
 import { validateStdLibDeprecation } from "../luau/luauAst";
 
@@ -17,13 +15,19 @@ export function makeGlobalFunctionCall(
   args: Expression[],
   range?: { from: number; to: number },
   ctx?: LowerContext,
+  mayReadLocal = false,
 ): FunctionCall {
   const resolved = lookupGlobalStdLibBuiltin(name.name);
   if (!resolved) return new FunctionCall(name, args);
   if (range && ctx) {
     validateStdLibDeprecation(resolved, range, ctx);
   }
-  return new FunctionCall(new Identifier(resolved), args);
+  const builtin = new Identifier(resolved);
+  builtin.debugMetadata = name.debugMetadata;
+  const call = new FunctionCall(builtin, args);
+  call.builtinPath = [resolved];
+  call.mayReadLocal = mayReadLocal;
+  return call;
 }
 
 export function resolveCallableBinding(
@@ -33,8 +37,10 @@ export function resolveCallableBinding(
   const locals = ctx.declaredLocalsStack ?? [];
   const siblings = ctx.siblingSubFlowNamesStack ?? [];
   const depth = Math.max(locals.length, siblings.length);
+  const isBuiltin = lookupGlobalStdLibBuiltin(name) !== null;
   for (let i = depth - 1; i >= 0; i--) {
-    if (siblings[i]?.get(name) !== undefined) {
+    const rebind = isBuiltin ? undefined : siblings[i]?.get(name);
+    if (rebind && !(rebind.closuresOnly && i === siblings.length - 1)) {
       recordSiblingRead(ctx, `call:${name}=local`);
       return "local";
     }
@@ -43,17 +49,25 @@ export function resolveCallableBinding(
   return null;
 }
 
-export function localHidesStdLib(
+export function pathsHidingStdLib(
   name: string,
   ctx: LowerContext,
   at: number,
-): boolean {
+): BindingPaths {
   const locals = ctx.declaredLocalsStack ?? [];
   for (let i = locals.length - 1; i >= 0; i--) {
     const frame = locals[i]!;
-    if (frame.has(name) && localInScope(frame, name, at)) return true;
+    if (frame.has(name) && localInScope(frame, name, at)) return "every";
   }
-  return answersDeclaration(rootFlowAnswer(name, at, ctx));
+  return bodyBindingPaths(name, at, ctx);
+}
+
+export function readsLocalAt(name: string, ctx: LowerContext, at: number): boolean {
+  if (name === "self" && resolveFunctionBinding(name, at, ctx)) return true;
+  if (ctx.declaredLocalsStack?.some((frame) => frame.has(name) && localInScope(frame, name, at))) {
+    return true;
+  }
+  return mayAnswerDeclaration(bodyLocalAnswer(name, at, ctx));
 }
 
 export function isLocal(name: string, ctx: LowerContext): boolean {
@@ -111,6 +125,17 @@ export function recordCaptureRead(
   names: readonly string[],
 ): void {
   currentStatement(ctx)?.reads.other.push(`captures:${names.join(",")}`);
+}
+
+export function recordRebindInClosures(name: string, ctx: LowerContext): void {
+  const frame = ctx.siblingSubFlowNamesStack?.at(-1);
+  if (!frame || isLocal(name, ctx) || frame.has(name)) return;
+  frame.set(name, { rebound: true, closuresOnly: true });
+}
+
+export function dropRebindInClosures(name: string, ctx: LowerContext): void {
+  const frame = ctx.siblingSubFlowNamesStack?.at(-1);
+  if (frame?.get(name)?.closuresOnly) frame.delete(name);
 }
 
 export function recordRebind(name: string, ctx: LowerContext): void {

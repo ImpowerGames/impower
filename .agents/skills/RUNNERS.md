@@ -21,7 +21,7 @@ Before launching a local CLI reviewer, read [reviewer mappings](references/runne
 
 ## Delegation
 
-Read [writing routes](references/runner-writing.md) before coordinating or launching a writer, and [filing routes](references/runner-filing.md) before filing a ticket.
+[Name every launch's model](references/runner-writing.md#name-the-model-of-every-launch). Read [writing routes](references/runner-writing.md) before launching writers, [filing routes](references/runner-filing.md) before filing a ticket.
 
 ## Migration and recovery
 

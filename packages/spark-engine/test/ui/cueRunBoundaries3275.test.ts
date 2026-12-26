@@ -16,7 +16,7 @@ define image.picture {
 
 store mood = "softly"
 
-view main {
+layout main {
   illustration { image }
   speakername #clear { text }
   speakerparen #clear { text }

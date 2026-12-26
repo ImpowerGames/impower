@@ -100,7 +100,7 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
   });
 
   test.each([
-    ["view l in 2s {\n}\n", "0:0-0:6", "`view l`"],
+    ["layout l in 2s {\n}\n", "0:0-0:8", "`layout l`"],
     ["component c(t) junk {\n}\n", "0:0-0:14", "`component c(t)`"],
   ])("a struct header %j is reported on its readable part", (text, range, readable) => {
     const header = errorsOf(text).filter((e) => e.includes("cannot be read past"));

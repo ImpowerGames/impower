@@ -6,4 +6,5 @@ export interface PrefetchAssetsParams {
   replace?: boolean;
   lines?: number[];
   more?: boolean;
+  linesShown?: number;
 }

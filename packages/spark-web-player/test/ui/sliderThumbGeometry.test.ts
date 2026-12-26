@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SOURCE = `view main {
+const SOURCE = `layout main {
   slider #min=0 #max=100
 }
 `;

@@ -5,7 +5,7 @@ import {
   type DOMHarness,
 } from "./domTestHarness";
 
-const SOURCE = `view inventory {
+const SOURCE = `layout inventory {
   column.panel #child_gap=8 {
     text.action "Inventory"
     text "Rope"
@@ -62,7 +62,7 @@ describe("an author's element whose class names a builtin target", () => {
   });
 
   test("keeps its text in a layout that replaces `main` when the story writes a title", async () => {
-    const source = `view main {
+    const source = `layout main {
   column.panel {
     text.title "Inventory"
     text "Rope"

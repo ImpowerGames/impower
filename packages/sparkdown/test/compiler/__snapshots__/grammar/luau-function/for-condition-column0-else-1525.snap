@@ -90,7 +90,10 @@ sparkdown [0..47]
  │   │       │   │   │       │   └─ Newline [28..29]: "\n"
  │   │       │   │   │       └─ LuauForCondition_end 29
  │   │       │   │   └─ LuauForLoop_end 29
- │   │       │   ├─ LuauStrayCloser [29..33]: "else"
+ │   │       │   │       ├─ LuauForLoop_end_c1 29
+ │   │       │   │       └─ LuauForLoop_end_c2 29
+ │   │       │   ├─ LuauStrayCloser [29..33]
+ │   │       │   │   └─ LuauStrayCloser_c1 29
  │   │       │   ├─ LuauDoBlock [33..42]
  │   │       │   │   ├─ LuauDoBlock_begin [33..36]
  │   │       │   │   │   ├─ LuauDoBlock_begin_c1 [33..34]

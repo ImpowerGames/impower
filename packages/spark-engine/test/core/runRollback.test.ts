@@ -791,7 +791,7 @@ describe("the menu a roll leaves", () => {
     (h.game as any)._coordinator?.onUpdate({ deltaMS: 1000 });
     await flushMicrotasks(30);
     const clicks = () =>
-      Object.keys((h.game.module.ui as any)._events?.click ?? {}).length;
+      Object.keys((h.game.module.ui as any).elementTree._events?.click ?? {}).length;
     expect(choicesOf(h.game.vm)).toHaveLength(2);
     expect(clicks()).toBeGreaterThan(0);
     expect((await h.game.rollBack("beat")).moved).toBe(true);

@@ -31,6 +31,10 @@ const SURFACE = [
   '  speed = "fast"',
   "}",
   "",
+  "override config.pace {",
+  '  speed = 2',
+  "}",
+  "",
   "define layer.item as object {",
   "}",
   "",
@@ -42,7 +46,7 @@ const SURFACE = [
   "  text_align = sideways",
   "}",
   "",
-  "view tray {",
+  "layout tray {",
   "  column {",
   '    button "Go" @click=go_nowhere',
   "    clok",
@@ -55,7 +59,7 @@ const SURFACE = [
   "  (@showing(image)) { color = \"red\" }",
   "}",
   "",
-  "define view.board {",
+  "define layout.board {",
   "  panel = { text = 1 }",
   "}",
   "",
@@ -69,11 +73,11 @@ const SURFACE = [
   "}",
   "",
   "define filteredimage.loop_a {",
-  "  image = loop_b",
+  "  image = filteredimage.loop_b",
   "}",
   "",
   "define filteredimage.loop_b {",
-  "  image = loop_a",
+  "  image = filteredimage.loop_a",
   "}",
   "",
   "define animation.swell {",
@@ -89,6 +93,7 @@ const SURFACE = [
   "  [[hide tray with swell]]",
   "  [[hide hero]]",
   "  [[hide tray]]",
+  "  [[open tray to tray]]",
   "  STRANGER:",
   "    Hello.",
   "  RAFFLES:",
@@ -118,8 +123,12 @@ const fixtureCompile = () => {
       ? { uri: `${ROOT}${path}`, type: "image", name, ext, src: `/src/${path}`, data: text, version: 1 }
       : { uri: `${ROOT}${path}`, type: "script", name, ext, text, version: 1, languageId: "sparkdown" };
   });
+  const shared = ["one", "two"].map((folder) => {
+    const uri = `${ROOT}assets/${folder}/shared3387.png`;
+    return { uri, type: "image", name: "shared3387", ext: "png", src: uri, version: 1 };
+  });
   const compiler = new SparkdownCompiler();
-  compiler.configure({ files: files as never });
+  compiler.configure({ files: [...files, ...shared] as never });
   const program = quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program;
   return { compiler, program };
 };

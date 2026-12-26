@@ -81,7 +81,7 @@ text.source.sparkdown [0..249]
  ├─ meta.function.luau [91..112]
  │   └─ meta.function.body.luau [91..112]
  │       └─ meta.embedded.block.luau [91..112]
- │           ├─ punctuation.whitespace.required.sd [91..95]: "    "
+ │           ├─ punctuation.whitespace.extra.sd [91..95]: "    "
  │           ├─ variable.other.readwrite.luau [95..96]: "v"
  │           ├─ punctuation.whitespace.required.sd [96..97]: " "
  │           ├─ keyword.control.end.luau [97..99]: "in"

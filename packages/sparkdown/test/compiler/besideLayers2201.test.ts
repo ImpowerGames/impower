@@ -188,7 +188,7 @@ ${scene("[[nobody_party]]")}`;
 
   it("lets an explicit layeredimage of that name override the composed picture", () => {
     const text = `define layeredimage.ava {
-  assets = { office }
+  assets = { image.office }
 }
 
 ${scene("[[ava]]")}`;
@@ -207,9 +207,9 @@ ${scene("[[ava]]")}`;
     expect(drawn(program, "ava")).toEqual(["ava.png", "office.png"]);
   });
 
-  it("keeps a layeredimage define's bare member naming its own file as that file, with or without layer files", () => {
+  it("keeps a layeredimage define's `image.ava` member naming its own file as that file, with or without layer files", () => {
     const text = `define layeredimage.ava {
-  assets = { ava, office }
+  assets = { image.ava, image.office }
 }
 
 define filteredimage.poster {
@@ -330,19 +330,13 @@ describe("the problems a picture's layer files can have (#1039)", () => {
   });
 
   it("warns, naming both, for one thing stacked two ways: a file beside a folder stack of its name", () => {
-    expect(collisions(compile([`${P}/ava.png`, `${P}/ava/90 body.png`], scene("[[ava]]"))).sort()).toEqual([
-      "90 body.png: ava",
-      "ava.png: ava",
-    ]);
-    expect(collisions(compile([`${P}/ava.png`, `${P}/ava face.happy.png`, `${P}/ava/90 body.png`], scene("[[ava]]"))).sort()).toEqual([
-      "90 body.png: ava",
-      "ava.png: ava",
-    ]);
+    expect(collisions(compile([`${P}/ava.png`, `${P}/ava/90 body.png`], scene("[[ava]]"))).sort()).toEqual(["main.sd: ava"]);
+    expect(collisions(compile([`${P}/ava.png`, `${P}/ava face.happy.png`, `${P}/ava/90 body.png`], scene("[[ava]]"))).sort()).toEqual(["main.sd: ava"]);
   });
 
   it("still warns for a real duplicate in two folders", () => {
     const files = [`${ROOT}/assets/Images/Portraits/ava.png`, `${ROOT}/assets/Images/Backdrops/ava.png`];
-    expect(collisions(compile(files, scene("[[ava]]"))).sort()).toEqual(["ava.png: ava", "ava.png: ava"]);
+    expect(collisions(compile(files, scene("[[ava]]"))).sort()).toEqual(["main.sd: ava"]);
   });
 
   it("raises no collision for two options of one group", () => {

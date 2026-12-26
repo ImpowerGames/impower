@@ -14,6 +14,8 @@ import {
 import { resolveAnimationTargets } from "../../../../spark-dom/src/utils/resolveAnimationTargets";
 import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenValue";
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
+import { STYLE_SCOPE, styleScopeOf } from "../utils/styleScopes";
+import { leaveToNext, takeOver } from "../utils/takeOver";
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import {
@@ -29,6 +31,7 @@ import {
 import type { AnimationTiming } from "../../../../spark-engine/src/game/modules/ui/types/AnimationTiming";
 import type { TextEffect } from "@impower/sparkdown/src/compiler/types";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
+import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
 import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 import { BatchPage, findTargets } from "./BatchPage";
@@ -53,7 +56,8 @@ import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
-import { StyleImageMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import { StyleImageMessage, type StyleStanding } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
 import { MotionEndedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
@@ -106,6 +110,7 @@ import { readCssPictureName } from "../../../../sparkle-style-transformer/src/ut
 import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils/imageSlice";
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { answeredInBatch } from "../utils/answeredInBatch";
+import { layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
@@ -118,9 +123,14 @@ import { keyframeScale, keyframesScale } from "@impower/spark-engine/src/game/mo
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { DrawAhead } from "./DrawAhead";
+import { LeavingElements } from "./LeavingElements";
+import { PresenceRequests } from "./PresenceRequests";
+import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+
+type ContentTarget = { els: HTMLElement[]; property: string };
 
 type WriteDecision =
   | "skip"
@@ -488,7 +498,6 @@ function movesPicture(instruction: WriteImageInstruction): boolean {
   return Number(delay) > 0 || Number(duration) > 0;
 }
 
-const STYLE_SCOPE = "spark-web-player #game";
 const TEXT_EFFECT_SHEET_ID = "spark-texteffect-styles";
 
 const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
@@ -833,18 +842,43 @@ export default class UIManager extends Manager {
 
   protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
 
-  protected _presenting = 0;
-  protected _presence = new PresencePlayer(this._hold);
+  protected _styleBends = new StyleBends({
+    overlay: () => this.app.overlay ?? undefined,
+    element: (id) => this.peekElement(id) ?? undefined,
+    holder: (id) => {
+      const holder = this.peekElement(id);
+      return holder?.isConnected && this.styleImageHolderId(holder) !== undefined ? holder : undefined;
+    },
+    picture: (holder) => this.pictureNamed(holder),
+    sample: (holder) => this.sampleStyleImage(holder).picture,
+    applying: () => this._applying > 0,
+    draws: drawsPicture,
+    drawn: (instructions) => !this.morphs || !this.stageSlot() || instructions.every((each) => !drawsPicture(each) || this._prepared.has(each)),
+    discard: (instructions) => this.discardPrepared(instructions),
+    write: (target, instructions, elements) => this.writeImage(target, instructions, undefined, elements, undefined, false, true),
+    show: (holder) => this.showHolder(holder),
+    refit: () => this.refitAdopted(),
+    report: (params) => this.app.emit(StyleImageMessage.type.notification(params)),
+  });
+
+  protected _presence = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends);
 
   protected _heldAt?: number;
 
   protected _lag = 0;
 
-  protected _hiding = new Set<Element>();
+  protected _leaving = new LeavingElements({
+    overlay: () => this.app.overlay ?? undefined,
+    element: (id) => this.peekElement(id) ?? undefined,
+    motion: this._layoutMotion,
+  });
 
-  protected _hidden = new WeakSet<Element>();
-
-  protected _presenceTurn = new WeakMap<Element, Promise<void>>();
+  protected _presenceRequests = new PresenceRequests({
+    element: (id) => this.peekElement(id) ?? undefined,
+    presence: this._presence,
+    motion: this._layoutMotion,
+    leaving: this._leaving,
+  });
 
   protected _leaveCheck?: () => void;
 
@@ -937,7 +971,8 @@ export default class UIManager extends Manager {
       morphs.reportStill = (params) => this.app.emit(MorphStillMessage.type.notification(params));
       morphs.keepWhole = (srcs) => (this.app.assets?.cache ?? this.app.assetCache)?.keepWhole(srcs);
       morphs.placeholders = this.app.placeholders === true;
-      morphs.frameBudget = () => (this.app.assets?.cache ?? this.app.assetCache)?.predictionRoom ?? Infinity;
+      morphs.frameBudget = (distance) => (this.app.assets?.cache ?? this.app.assetCache)?.drawingRoom(distance) ?? Infinity;
+      morphs.onForecast = (change) => (this.app.assets?.cache ?? this.app.assetCache)?.followDrawings(morphs, change);
       morphs.residentPicture = (src) => {
         const cache = this.app.assets?.cache ?? this.app.assetCache;
         if (cache?.hasGivenUp(src)) {
@@ -1129,6 +1164,7 @@ export default class UIManager extends Manager {
       this.morphs?.releaseWithin(el);
       endTravelsWithin(el);
       this._presence.endWithin(el);
+      this._leaving.drop(el);
       el.remove();
     }
     this._staleIds.delete(id);
@@ -1247,7 +1283,7 @@ export default class UIManager extends Manager {
     this._styleImagesFrame = undefined;
   }
 
-  protected async answerStyleImages(elements: readonly string[]): Promise<Record<string, string>> {
+  protected async answerStyleImages(elements: readonly string[]): Promise<Record<string, StyleStanding>> {
     for (const id of elements) {
       this._styleImagesAsked.set(id, (this._styleImagesAsked.get(id) ?? 0) + 1);
     }
@@ -1277,12 +1313,16 @@ export default class UIManager extends Manager {
     return id;
   }
 
+  protected pictureNamed(holder: HTMLElement): string {
+    const view = holder.ownerDocument.defaultView;
+    return view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
+  }
+
   protected sampleStyleImage(
     holder: HTMLElement,
     sampled = this._styleImageSampled,
   ): { picture: string; last: string | undefined } {
-    const view = holder.ownerDocument.defaultView;
-    const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
+    const picture = this.pictureNamed(holder);
     const last = sampled.get(holder);
     sampled.set(holder, picture);
     return { picture, last };
@@ -1291,8 +1331,8 @@ export default class UIManager extends Manager {
   protected readStyleImages(
     asked?: ReadonlySet<string>,
     askedSampled = this._styleImageSampled,
-  ): Record<string, string> {
-    const values: Record<string, string> = {};
+  ): Record<string, StyleStanding> {
+    const values: Record<string, StyleStanding> = {};
     for (const holder of this._imageHolders) {
       const id = this.styleImageHolderId(holder);
       if (id === undefined || !holder.isConnected) {
@@ -1302,7 +1342,7 @@ export default class UIManager extends Manager {
         continue;
       }
       if (asked?.has(id)) {
-        values[id] = this.sampleStyleImage(holder, askedSampled).picture;
+        values[id] = { image: this.sampleStyleImage(holder, askedSampled).picture, stands: this._styleBends.standing(id) ?? "" };
         continue;
       }
       if (!asked && this._styleImagesAsked.has(id)) {
@@ -1317,10 +1357,15 @@ export default class UIManager extends Manager {
     return values;
   }
 
+  protected elementAppeared(element: HTMLElement) {
+    this.morphs?.restartIdleWithin(element);
+    this.reportArrivingStyleImages(element);
+  }
+
   protected reportArrivingStyleImages(arriving: HTMLElement) {
     for (const holder of this._imageHolders) {
       const id = this.styleImageHolderId(holder);
-      if (id === undefined || !holder.isConnected || !(arriving === holder || arriving.contains(holder))) {
+      if (id === undefined || !holder.isConnected || !arriving.contains(holder) || this._styleBends.choosing(holder)) {
         continue;
       }
       const { picture } = this.sampleStyleImage(holder);
@@ -1388,15 +1433,22 @@ export default class UIManager extends Manager {
       prepared.later?.release();
     }
     this.releasePins();
+    if (this.morphs) this.morphs.onForecast = undefined;
+    (this.app.assets?.cache ?? this.app.assetCache)?.forgetDrawings(this.morphs);
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
     this._presence.endAll();
-    this._hiding.clear();
+    this._styleBends.dispose();
+    this._leaving.removed.forEach((el) => this.removeElementById((el as any).__sdId));
+    this._leaving.clear();
+    leaveToNext(this._elements.values());
+    this._presenceRequests.hiding.clear();
     this._leaveCheck = undefined;
     this._leaveCut = false;
     this._unfired?.drop();
     this._hold.release();
+    this.morphs?.open(false);
     for (const id of Object.keys(this._listeners)) {
       this.removeListeners(id);
     }
@@ -1474,6 +1526,7 @@ export default class UIManager extends Manager {
   }
 
   protected followEnd(el: HTMLElement) {
+    this._followed.add(el);
     if ((el as any).__sdFollow) {
       return;
     }
@@ -1504,7 +1557,6 @@ export default class UIManager extends Manager {
       },
     };
     (el as any).__sdFollow = follow;
-    this._followed.add(el);
     const atEnd = () =>
       el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
     const view = el.ownerDocument.defaultView;
@@ -2309,7 +2361,7 @@ export default class UIManager extends Manager {
             changes.push([el, name, value == null ? null : String(value)]);
           }
         } else if (PresenceElementsMessage.type.isRequest(msg)) {
-          for (const effect of p.effects ?? []) {
+          for (const effect of msg.params.effects.filter(({ arrival }) => arrival == null)) {
             changes.push([this.peekElement(effect.element), PRESENCE_ATTRIBUTE, effect.presence]);
           }
         }
@@ -2639,7 +2691,7 @@ export default class UIManager extends Manager {
     const waiting = () =>
       after.flatMap((id) => {
         const el = this.peekElement(id);
-        return el && el.isConnected && !this._hidden.has(el) ? [el] : [];
+        return el && el.isConnected && !this._presenceRequests.hidden.has(el) ? [el] : [];
       });
     if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
       return undefined;
@@ -2655,7 +2707,7 @@ export default class UIManager extends Manager {
           ? 0
           : Math.max(
               0,
-              ...hiding.map((el) => (this._hiding.has(el) ? remainingMs(el, true) : Infinity)),
+              ...hiding.map((el) => (this._presenceRequests.hiding.has(el) ? remainingMs(el, true) : Infinity)),
               ...layout().map((el) => remainingMs(el, false)),
             );
         if (remaining > PREPARED_FRAME_MS && this.documentNow() < giveUp) {
@@ -2673,7 +2725,7 @@ export default class UIManager extends Manager {
     });
   }
   protected endLeave(): void {
-    for (const el of this._hiding) {
+    for (const el of this._presenceRequests.hiding) {
       this._presence.settle(el);
     }
     this._layoutMotion.settle();
@@ -2835,6 +2887,18 @@ export default class UIManager extends Manager {
     return staged.find((entry) => entry.base.startsWith(`${id}:`))?.group;
   }
 
+  protected discardPrepared(instructions: readonly WriteImageInstruction[]): void {
+    for (const instruction of instructions) {
+      for (const { layer, span } of this._prepared.get(instruction) ?? []) {
+        if (span.parentElement === this._stage) {
+          layer.dispose();
+          span.remove();
+        }
+      }
+      this._prepared.delete(instruction);
+    }
+  }
+
   protected refitAdopted(): void {
     const adopted = this._adopted;
     this._adopted = [];
@@ -2954,7 +3018,8 @@ export default class UIManager extends Manager {
       WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
-    const styled = settled.length > 0;
+    const bends = carriesStyleBends(ops);
+    const styled = settled.length > 0 || bends;
     const all = [...ops, ...waiting];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
@@ -2962,8 +3027,8 @@ export default class UIManager extends Manager {
     const notes = new Set<string>();
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
-    const stagePrepared = (write: RequestMessage<string, WriteImageParams>) => {
-      const { target, elements, instructions } = write.params;
+    const later = new Set<MorphLayer>();
+    const stagePrepared = ({ target, elements, instructions }: Pick<WriteImageParams, "target" | "elements" | "instructions">, waits = false) => {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const reach = this.pictureReach(target, instruction, instructions, page, all, elements);
@@ -2972,9 +3037,14 @@ export default class UIManager extends Manager {
           continue;
         }
         this._prepared.set(instruction, entries);
-        prepared.push(instruction);
+        if (!waits) {
+          prepared.push(instruction);
+        }
         for (const { layer } of entries) {
           pictures.set(layer, pictureKey(target, content));
+          if (waits) {
+            later.add(layer);
+          }
         }
       }
     };
@@ -2985,11 +3055,14 @@ export default class UIManager extends Manager {
       page?.apply(op);
       const write = plan.get(op) !== "same" ? writeOf(op) : undefined;
       if (write) {
-        stagePrepared(write);
+        stagePrepared(write.params);
       }
     }
     if (params.sweep) {
       page?.sweep();
+    }
+    for (const each of bends ? this._styleBends.drawnAhead(page, ops) : []) {
+      stagePrepared(each.write, each.later);
     }
     const staged = new Set<string>();
     const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
@@ -3022,11 +3095,11 @@ export default class UIManager extends Manager {
         stageWaiting(write);
       }
     }
-    if (styled) {
+    if (settled.length > 0) {
       for (const write of this.settledWritesFor(page, params)) {
         if (params.settled) {
           ops.push(write);
-          stagePrepared(write);
+          stagePrepared(write.params);
         } else {
           stageWaiting(write);
         }
@@ -3055,7 +3128,7 @@ export default class UIManager extends Manager {
         }
         for (const layer of layers) {
           const span = layer.span;
-          if (span.parentElement === stage) {
+          if (span.parentElement === stage && !later.has(layer)) {
             layer.dispose();
             span.remove();
           }
@@ -3110,77 +3183,11 @@ export default class UIManager extends Manager {
         }
       }
     }
-    const chosen = this.chooseSettledPictures(page, settled, settledHidden);
+    const chosen = this._styleBends.chooseSettled(page, settled, settledHidden);
     for (const write of chosen) {
       this._settledChoices.add(write);
     }
     return chosen;
-  }
-
-  protected hiddenWithin(el: Element | null, root: Element, view: Window): boolean {
-    for (let at: Element | null = el; at; at = at.parentElement) {
-      if (view.getComputedStyle(at).display === "none") {
-        return true;
-      }
-      if (at === root) {
-        break;
-      }
-    }
-    return false;
-  }
-
-  protected chooseSettledPictures(
-    page: BatchPage | undefined,
-    settled: readonly IMessage[],
-    settledHidden: ReadonlySet<string>,
-  ): RequestMessage<string, WriteImageParams>[] {
-    const overlay = this.app.overlay;
-    const parent = overlay?.parentElement;
-    const view = overlay?.ownerDocument.defaultView;
-    if (!page || !overlay || !parent || !view || settled.length === 0) {
-      return [];
-    }
-    const root = page.cloneRoot();
-    const probe = overlay.ownerDocument.createElement("div");
-    probe.setAttribute("aria-hidden", "true");
-    probe.setAttribute("inert", "");
-    probe.setAttribute("style", "position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden;");
-    probe.appendChild(root);
-    parent.appendChild(probe);
-    try {
-      const chosen: RequestMessage<string, WriteImageParams>[] = [];
-      const seen = new Set<string>();
-      for (const op of settled) {
-        if (!WriteImageMessage.type.isRequest(op as RequestMessage)) {
-          continue;
-        }
-        const write = op as RequestMessage<string, WriteImageParams>;
-        const id = write.params.elements?.[0];
-        const twin = id ? page.byId(id) : undefined;
-        if (!id || !twin || twin === root || !twin.isConnected || settledHidden.has(id) || this.hiddenWithin(twin.parentElement, root, view)) {
-          continue;
-        }
-        const active = readCssPictureName(view.getComputedStyle(twin).getPropertyValue("--image"));
-        if (!active) {
-          continue;
-        }
-        const instructions = write.params.instructions.filter(
-          (instruction) => drawsPicture(instruction) && instruction.content!.imageNames === active,
-        );
-        if (instructions.length === 0) {
-          continue;
-        }
-        const key = `${id}\0${active}`;
-        if (seen.has(key)) {
-          continue;
-        }
-        seen.add(key);
-        chosen.push({ ...write, params: { ...write.params, instructions } });
-      }
-      return chosen;
-    } finally {
-      probe.remove();
-    }
   }
 
   protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {
@@ -3425,6 +3432,17 @@ export default class UIManager extends Manager {
     return Math.max(now, view.performance.now());
   }
 
+  protected _inFrame = false;
+
+  protected inFrame(run: () => void) {
+    this._inFrame = true;
+    try {
+      run();
+    } finally {
+      this._inFrame = false;
+    }
+  }
+
   protected commitWhenDue(pending: PendingBatch) {
     const overlay = this.app.overlay as OverlayWithBatch | undefined;
     if (overlay?.__sdBatch !== pending || this._heldAt != null || pending.drawing || pending.leaving) {
@@ -3433,7 +3451,7 @@ export default class UIManager extends Manager {
     const view = overlay.ownerDocument.defaultView;
     const now = this.documentNow();
     if (view?.requestAnimationFrame && now < this.dueAt(pending, now)) {
-      view.requestAnimationFrame(() => pending.owner.commitWhenDue(pending));
+      view.requestAnimationFrame(() => pending.owner.inFrame(() => pending.owner.commitWhenDue(pending)));
       return;
     }
     this.flushPendingBatch();
@@ -3570,7 +3588,9 @@ export default class UIManager extends Manager {
   protected measureLayouts(params: BatchElementsParams, ops: IMessage[]) {
     const overlay = this.app.overlay;
     if (!overlay || params.time == null || params.settled) {
-      this._layoutMotion.settle();
+      if (params.settled || !keepsLayoutMotion(ops)) {
+        this._layoutMotion.settle();
+      }
       return undefined;
     }
     let written: string[] | undefined;
@@ -3585,10 +3605,11 @@ export default class UIManager extends Manager {
       }
       return styles;
     };
+    const origins = originIds(ops).map((id) => this.peekElement(id));
     return this._layoutMotion.measure(
       overlay,
       styling,
-      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el),
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el) || (this._leaving.has(el) && !origins.some((origin) => origin && el.contains(origin))),
       this.layoutChangesOf(params, ops, incoming),
     );
   }
@@ -3666,9 +3687,9 @@ export default class UIManager extends Manager {
         if (element?.parentElement) {
           insert(element.parentElement, p.before ? (peek(p.before) ?? null) : null);
         }
-      } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg)) {
-        for (const effect of p.effects ?? []) {
-          add(peek(effect.element));
+      } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg) || StyleBendsMessage.type.isRequest(msg)) {
+        for (const each of p.effects ?? p.choices ?? []) {
+          add(peek(each.element));
         }
       } else if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
         const shown = (op as NotificationMessage).params as ShowingParams;
@@ -3730,6 +3751,7 @@ export default class UIManager extends Manager {
     const gated = !before;
     if (gated) {
       this._hold.gate();
+      this.morphs?.gate();
     }
     let moves = false;
     this._applying += 1;
@@ -3775,6 +3797,7 @@ export default class UIManager extends Manager {
       if (settled()) {
         this._batchMarks.fired(params);
         this._hold.open();
+        this.morphs?.open(this._inFrame);
       }
     };
     const unfired = { fire, drop };
@@ -3799,7 +3822,7 @@ export default class UIManager extends Manager {
         view.requestAnimationFrame(frame);
         return;
       }
-      fireThenDrain();
+      this.inFrame(fireThenDrain);
     };
     timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
     view.requestAnimationFrame(frame);
@@ -3812,7 +3835,13 @@ export default class UIManager extends Manager {
   protected showSettledHolder(write: RequestMessage<string, WriteImageParams>): void {
     const id = write.params.elements?.[0];
     const holder = id ? this.peekElement(id) : undefined;
-    if (holder && holder.style.display === "none") {
+    if (holder) {
+      this.showHolder(holder);
+    }
+  }
+
+  protected showHolder(holder: HTMLElement): void {
+    if (holder.style.display === "none") {
       this.updateStyle(holder, { display: null });
     }
   }
@@ -3828,7 +3857,9 @@ export default class UIManager extends Manager {
 
   protected applyBatchOpsNow(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     this.showRedraws();
+    this._leaving.take(ops);
     const layouts = this.measureLayouts(params, ops);
+    this._leaving.pin();
     let revealed = this.revealStaged(params);
     for (const op of ops) {
       if (revealed && this.presentsWithin(op, revealed.roots)) {
@@ -3855,9 +3886,33 @@ export default class UIManager extends Manager {
     if (params.settled && this.app.overlay) {
       finishTransitions([this.app.overlay]);
     }
+    this._styleBends.run();
     this.refitAdopted();
     this.holdFollowedPlaces();
-    return this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
+    const starts = this.startsOf(ops, layouts);
+    this._leaving.exclude(layouts);
+    this._leaving.pinResized();
+    const moves = this._layoutMotion.play(layouts, starts);
+    this._leaving.follow();
+    return moves;
+  }
+
+  protected _lifting = false;
+
+  protected lifting<T>(ops: readonly IMessage[], apply: () => T): T {
+    if (this._applying > 0 || this._lifting) {
+      return apply();
+    }
+    this._lifting = true;
+    try {
+      this._leaving.take(ops);
+      this._leaving.pin();
+      const applied = apply();
+      this._leaving.follow();
+      return applied;
+    } finally {
+      this._lifting = false;
+    }
   }
 
   protected startsOf(
@@ -3875,7 +3930,7 @@ export default class UIManager extends Manager {
       if (!el) {
         continue;
       }
-      if (p.attributes?.[STREAM_ORIGIN_ATTRIBUTE] != null) {
+      if (marksOrigin(msg)) {
         this._originBoxes.set(el, boxes?.get(el) ?? null);
       }
       const origin = p.attributes?.[STREAM_FROM_ATTRIBUTE];
@@ -4041,7 +4096,7 @@ export default class UIManager extends Manager {
   }
 
   protected writeContent(el: HTMLElement, content: Parameters<typeof getElementContent>[0], breakpoints: Record<string, number>) {
-    el.textContent = getElementContent(content, { breakpoints, scope: STYLE_SCOPE, theme: this._theme });
+    el.textContent = getElementContent(content, { breakpoints, scope: styleScopeOf(content), theme: this._theme });
   }
 
   protected animating(el: Element): boolean {
@@ -4633,19 +4688,20 @@ export default class UIManager extends Manager {
         this._elements.set(id, el);
         this._staleIds.delete(id);
       }
-      if (
-        reused &&
-        el.hasAttribute(PRESENCE_ATTRIBUTE) &&
-        !(params.attributes && PRESENCE_ATTRIBUTE in params.attributes)
-      ) {
-        this._presence.settle(el);
-        el.removeAttribute(PRESENCE_ATTRIBUTE);
+      if (reused && !(params.attributes && PRESENCE_ATTRIBUTE in params.attributes)) {
+        this._presence.dropArrivals(el);
+        if (el.hasAttribute(PRESENCE_ATTRIBUTE)) {
+          this._presence.settle(el);
+          el.removeAttribute(PRESENCE_ATTRIBUTE);
+        }
       }
       if (reused) {
+        this._leaving.restore(el);
         for (const name of updatedOnly(el, params.attributes)) {
           applyAttribute(el, name, null);
         }
       }
+      takeOver(el, this);
       delete (el as any).__sdUpdatedAttrs;
       undoUpdatedStyle(el, params.style, (target, style) => this.updateStyle(target, style));
       const sig = createSignature(this._themeKey, params);
@@ -4692,9 +4748,6 @@ export default class UIManager extends Manager {
           }
           (el as any).__sdAttrs = written;
         }
-        if (el.getAttribute("data-follow") === "end") {
-          this.followEnd(el);
-        }
         (el as any).__sdCreate = sig;
       } else if ((el as any).__sdUpdatedContent && params.content) {
         this.morphs?.releaseWithin(el);
@@ -4703,6 +4756,9 @@ export default class UIManager extends Manager {
       }
       if (params.content) {
         delete (el as any).__sdUpdatedContent;
+      }
+      if (el.getAttribute("data-follow") === "end") {
+        this.followEnd(el);
       }
       const parent = this.getElement(params.parent);
       if (parent) {
@@ -4754,9 +4810,7 @@ export default class UIManager extends Manager {
           PRESENCE_ATTRIBUTE in params.attributes &&
           !deferred
         ) {
-          this._presenceTurn.delete(element);
-          this._hiding.delete(element);
-          this._hidden.delete(element);
+          this._presenceRequests.forget(element);
         }
         const settled =
           params.attributes && PRESENCE_ATTRIBUTE in params.attributes && !deferred
@@ -4857,7 +4911,7 @@ export default class UIManager extends Manager {
           }
         }
       }
-      await player.play();
+      await this.lifting([msg], () => player.play());
       for (const animation of played) {
         this.dropSettledAnimation(animation);
       }
@@ -4881,52 +4935,16 @@ export default class UIManager extends Manager {
         }),
       );
     }
+    if (StyleBendsMessage.type.isRequest(msg)) {
+      return StyleBendsMessage.type.result(await this._styleBends.bend(msg.params));
+    }
     if (StyleImagesMessage.type.isRequest(msg)) {
       return StyleImagesMessage.type.result(await this.answerStyleImages(msg.params.elements));
     }
     if (PresenceElementsMessage.type.isRequest(msg)) {
-      const played: string[] = [];
-      const motions: Promise<void>[] = [];
-      for (const effect of msg.params.effects) {
-        const element = effect.element ? this.getElement(effect.element) : undefined;
-        if (element?.isConnected) {
-          played.push(effect.element);
-          this._hidden.delete(element);
-          this._hiding.delete(element);
-          const presence = this._presence.play(
-            element,
-            effect.presence,
-            effect.presence === "show"
-              ? () => {
-                  this.morphs?.restartIdleWithin(element);
-                  this.reportArrivingStyleImages(element);
-                }
-              : undefined,
-          );
-          this._presenceTurn.set(element, presence);
-          if (effect.presence === "hide") {
-            this._hiding.add(element);
-            void presence.then(() => {
-              if (this._presenceTurn.get(element) === presence) {
-                this._hiding.delete(element);
-                this._hidden.add(element);
-              }
-            });
-          }
-          motions.push(
-            effect.presence === "hide"
-              ? presence.then(() => this._layoutMotion.finished(element))
-              : presence,
-          );
-        }
-      }
-      this._presenting += 1;
-      try {
-        await Promise.all(motions);
-      } finally {
-        this._presenting -= 1;
-      }
-      return PresenceElementsMessage.type.result(played);
+      return PresenceElementsMessage.type.result(
+        await this.lifting([msg], () => this._styleBends.present(msg.params, () => this._presenceRequests.play(msg.params.effects))),
+      );
     }
     if (PlayCutsceneMessage.type.isRequest(msg)) {
       await this.playCutscene(msg.params, (msg as StreamMessage).epoch);
@@ -4956,7 +4974,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this.busy() || this._presenting > 0,
+      () => this._heldAt != null || this.busy() || this._presenceRequests.playing,
       () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
@@ -4967,13 +4985,14 @@ export default class UIManager extends Manager {
       this._motion = { before: new WeakSet(this.playedAnimations()) };
       return;
     }
-    if (HALTS_DRAWING_AHEAD.has(msg.method)) {
+    const pauses = BatchElementsMessage.type.isNotification(msg) && isPlainBatch(msg.params) && !this._drawAhead.previewing;
+    if (HALTS_DRAWING_AHEAD.has(msg.method) && !pauses) {
       this._drawAhead.halt();
-    } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
+    } else if (pauses || INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
       this._drawAhead.interrupt();
     }
     if (DrawAheadMessage.type.isNotification(msg)) {
-      this._drawAhead.receive(msg.params.pictures);
+      this._drawAhead.receive(msg.params.pictures, msg.params.previewing, msg.params.linesShown);
       return;
     }
     this.endPreviewCutscene(msg);
@@ -5033,13 +5052,8 @@ export default class UIManager extends Manager {
       return;
     }
     if (BatchElementsMessage.type.isNotification(msg)) {
-      for (const inner of msg.params.messages as any[]) {
-        if (inner && typeof inner === "object" && "id" in inner) {
-          void this.onReceiveRequest(inner as RequestMessage);
-        } else {
-          this.onReceiveNotification(inner as NotificationMessage);
-        }
-      }
+      const ops = msg.params.messages as IMessage[];
+      this.lifting(ops, () => ops.forEach((inner) => this.applyBatchMessage(inner)));
       if (msg.params.settled && this._applying === 0 && this.app.overlay) {
         finishTransitions([this.app.overlay]);
       }
@@ -5962,7 +5976,7 @@ export default class UIManager extends Manager {
     this._clearing.clear();
   }
 
-  protected pictureTargets(targetEl: HTMLElement): { els: HTMLElement[]; property: string }[] {
+  protected pictureTargets(targetEl: HTMLElement): [ContentTarget, ContentTarget] {
     return [
       { els: this.getContentElements(targetEl, "image"), property: "background_image" },
       { els: this.getContentElements(targetEl, "mask"), property: "mask_image" },
@@ -5971,7 +5985,7 @@ export default class UIManager extends Manager {
 
   protected keptPictures(
     instruction: WriteImageInstruction,
-    contentTargets: { els: HTMLElement[]; property: string }[],
+    contentTargets: ContentTarget[],
   ): Map<HTMLElement, HTMLElement> | undefined {
     const content = instruction.content;
     if (
@@ -6081,6 +6095,8 @@ export default class UIManager extends Manager {
       (el as any).__sdImgRev = (el as any).__sdRev ?? 0;
     }
     const targetPlayers: AnimationPlayer[] = [];
+    const now = this.preciseNow(this.documentNow());
+    const step = { startTime, now, due: now + PREPARED_FRAME_MS, players: targetPlayers, presence: this._presence, settle: (own: globalThis.Animation) => this.dropSettledAnimation(own) };
     const enterEffects: ImageEffect[] = [];
     const exitEffects: ImageEffect[] = [];
     const toDestroy: HTMLElement[] = [];
@@ -6093,8 +6109,9 @@ export default class UIManager extends Manager {
     const applyStyle = this.applyStyle.bind(this);
 
     for (const targetEl of targetEls) {
-      const imageEls = this.getContentElements(targetEl, "image");
-      const maskEls = this.getContentElements(targetEl, "mask");
+      const contentTargets = this.pictureTargets(targetEl);
+      const [{ els: imageEls }, { els: maskEls }] = contentTargets;
+      const nextStep = layerSteps(targetEl, instructions, [...imageEls, ...maskEls], targetPlayers, () => new AnimationPlayer(this._theme, this._hold));
       if (instructions.length === 0) {
         for (const contentEl of [...imageEls, ...maskEls]) {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
@@ -6110,13 +6127,9 @@ export default class UIManager extends Manager {
         }
         continue;
       }
-      const contentTargets: { els: HTMLElement[]; property: string }[] = [
-        { els: imageEls, property: "background_image" },
-        { els: maskEls, property: "mask_image" },
-      ];
       for (const instruction of instructions) {
-        const after = new AnimationPlayer(this._theme, this._hold);
-        targetPlayers.push(after);
+        const written = nextStep(instruction);
+        const { player: after, pictures: pictureEls } = written;
         const together =
           instruction.control === "animate" ? new AnimationPlayer(this._theme, this._hold, after) : undefined;
         if (together) {
@@ -6136,16 +6149,13 @@ export default class UIManager extends Manager {
           for (const el of els) {
             this.addAnimationEffects(effects, el, [animation]);
           }
-          const created = effects.flatMap((e) => player.add(e));
+          const created = playLayerStep(targetEl, animation, effects, { ...step, player, arrivals: instruction.arrivals, written });
           if (player === after) {
             targetAnimations.push(...created);
           }
         }
         const content = instruction.content;
         if (!content) {
-          const pictureEls = [...imageEls, ...maskEls].flatMap((contentEl) =>
-            Array.from(contentEl.children) as HTMLElement[],
-          );
           const travel = instruction.travel;
           if (travel) {
             const timing = { ...travel.timing, fill: "backwards" as const };

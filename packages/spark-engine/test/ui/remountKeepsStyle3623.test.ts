@@ -10,12 +10,12 @@ import {
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 
 const SOURCE = `define config.ui {
-  views_initial = { main }
+  layouts_initial = { main }
 }
 
 store flag = true
 
-view main {
+layout main {
   title {
     text
   }
@@ -114,7 +114,7 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
 });
 
 const ENTRY_IF_SOURCE = `define config.ui {
-  views_initial = { main }
+  layouts_initial = { main }
 }
 
 define character.RAFFLES {
@@ -127,7 +127,7 @@ define character.BUNNY {
 
 store flag = true
 
-view main {
+layout main {
   thread {
     stream {
       template.dialogue.bubble {
@@ -148,7 +148,7 @@ end
 `;
 
 const STREAM_IF_SOURCE = `define config.ui {
-  views_initial = { main }
+  layouts_initial = { main }
 }
 
 define character.RAFFLES {
@@ -161,7 +161,7 @@ define character.BUNNY {
 
 store flag = true
 
-view main {
+layout main {
   thread {
     if flag then
       stream {

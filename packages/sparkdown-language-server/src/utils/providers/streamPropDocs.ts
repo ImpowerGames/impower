@@ -18,7 +18,7 @@ export const STREAM_PROP_DOCS: Readonly<Record<StreamPropName | "clear", string>
   stack:
     "`top`, the built-in value, fills the stream from its top. With `bottom`, each line arrives at the bottom of the stream and the entries before it move up.",
   clear:
-    "With `#clear`, the stream empties when the story shows a line it has no template for, and at a beat with no words. Without it, the stream keeps its entries until `[[clear NAME]]`, `[[close NAME]]` or a replace.",
+    "With `#clear`, the stream empties when the story shows a line it has no template for, and at a beat with no words. Without it, the stream keeps its entries until `[[clear NAME]]`, `[[close NAME]]` or a replace. A value in `{ }`, such as `#clear={flag}`, is read when that line shows: `true` empties the stream, and `false` or nil keeps its entries.",
 };
 
 export const STREAM_PROP_VALUE_DOCS: StreamPropValues = {

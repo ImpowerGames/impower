@@ -254,6 +254,7 @@ describe("rebinding a top-level function through _G with a dynamic key (I-1394)"
     ["rawset(_G, k, g)", "& rawset(_G, k, g)", "f is 2."],
     ["assert(rawset(_G, k, g))", "& assert(rawset(_G, k, g))", "f is 2."],
     ["_G.f = g", "& _G.f = g", "f is 2."],
+    ["through an alias of _G", "& local G = _G\n    & G.f = g", "f is 2."],
   ])("edits around a store %s in a memoized block keep the call through the global", (_name, store, expected) => {
     let text = [
       "function f() return 7 end",

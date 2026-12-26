@@ -54,6 +54,17 @@ export function findOwnDeclarationName<N extends SyntaxNodeLike>(fnDefNode: N): 
   return null;
 }
 
+const FUNCTIONS = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition", "LuauSparkleHandlerClosure"]);
+
+export function isInVarargFunction(node: SyntaxNodeLike): boolean {
+  let fn = node.parent;
+  while (fn && !FUNCTIONS.has(fn.name)) fn = fn.parent;
+  if (!fn || fn.name === "LuauSparkleHandlerClosure") return false;
+  const parameters = getDescendent("LuauFunctionParameters", fn as LinkedNode);
+  const content = parameters ? findChildByName(parameters, "LuauFunctionParameters_content") : null;
+  return !!content && !!findChildByName(content, "LuauVariadicParameter");
+}
+
 export function lineBreakValues<N extends SyntaxNodeLike>(lineBreak: N): NodeOf<N>[] {
   const content = findChildByName(lineBreak as unknown as LinkedNode, "LuauAssignmentLineBreak_content");
   const values: NodeOf<N>[] = [];
@@ -166,10 +177,15 @@ const SYNTAX_TRIVIA = new Set([
   "OptionalWhitespace",
   "ExtraWhitespace",
   "RequiredWhitespace",
+  "LuauLoopHeaderLineBreakWhitespace",
 ]);
 
 export function isCommentNode(node: { readonly name: string }): boolean {
   return node.name.includes("Comment");
+}
+
+export function endsLine(node: SyntaxNodeLike): boolean {
+  return node.name === "Newline" || (isCommentNode(node) && findFrom(node, (inner) => inner.name === "Newline") !== null);
 }
 
 export function isSyntaxTrivia(node: { readonly name: string }): boolean {

@@ -1,4 +1,5 @@
 import { scriptLintDiagnostics } from "../lint/scriptLints";
+import { unreadDefineLines } from "../lower/define/unreadDefineLines";
 import { topLevelStatements } from "../syntax/declarations";
 import { fastTierDiagnostics, NO_RULE_DIAGNOSTICS, type FastTierDiagnostics } from "../diagnostics/fastTierDiagnostics";
 import { loweringDiagnostics } from "../diagnostics/loweringDiagnostics";
@@ -84,14 +85,14 @@ export class FastTier {
         : luauSyntaxDiagnostics(uri, tree, document.read(0, document.length), luauCache),
       rules: isPrelude
         ? NO_RULE_DIAGNOSTICS
-        : this._scriptRules.diagnostics(document, tree, { uri, ...this._names, luauCache }),
-      lowering: hasLuauExtension(uri)
+        : this._scriptRules.diagnostics(document, tree, { uri, ...this._names, loweredTypes: this._lowering.builtinTypeNames, luauCache }),
+      lowering: isPrelude || hasLuauExtension(uri)
         ? []
         : loweringDiagnostics(uri, document, {
             compilations: annotations.compilations,
             topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
           }),
-      lints: scriptLintDiagnostics(uri, document, tree, undefined, luauCache),
+      lints: scriptLintDiagnostics(uri, document, tree, unreadDefineLines, undefined, luauCache),
     });
   }
 }

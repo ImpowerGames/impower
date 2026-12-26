@@ -5,7 +5,7 @@ const SOURCE = `define audio.theme {
   src = "https://example.com/theme.wav"
 }
 
-view main {
+layout main {
   textbox {
     dialogue #clear {
       text

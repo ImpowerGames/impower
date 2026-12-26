@@ -1,0 +1,16 @@
+type   Mood="calm"|"angry"
+
+define hero {
+name:string=""
+    nickname  :  string?=nil
+  mood:Mood   =   "calm"
+  words:"slow"|"fast"="slow"
+  sizes:{[string]:number}={small=1}
+  greet:(string)->string=nil
+  declare   hp:number=3
+  ["max hp"]:number=9
+  stats {
+  ...:number
+  strength=3
+  }
+}

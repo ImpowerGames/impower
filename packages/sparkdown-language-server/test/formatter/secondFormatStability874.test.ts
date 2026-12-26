@@ -260,7 +260,7 @@ end
 });
 
 test("text a prop's value cannot hold keeps its spaces", () => {
-  const source = `view overflow {
+  const source = `layout overflow {
   column {
     button @click=f(f(f(f(f(f(f(1))))))) { text "body" }
   }
@@ -270,7 +270,7 @@ test("text a prop's value cannot hold keeps its spaces", () => {
 });
 
 test("a Sparkle block's do is not joined to a for line above it", () => {
-  const source = `view l {
+  const source = `layout l {
   column {
     for i in bag
   }

@@ -1,0 +1,11 @@
+LuauSparkdownVariableDefinition 0-11
+Newline 11-12
+Scene 12-22
+Newline 22-23
+LuauSparkdownRepeatLoop 23-59
+LuauSparkdownExplicitUntilCondition 59-64
+Newline 64-65
+ImplicitAction 65-77
+Newline 77-78
+LuauEndKeyword 78-81
+Newline 81-82

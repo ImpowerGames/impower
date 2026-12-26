@@ -1,0 +1,70 @@
+function h()
+  local a = 1
+  local v: {}a = 9
+  local o: number?a = 9
+  local g: T<number>a = 9
+  local p: () -> ()a = 9
+  local s: "x"a = 9
+  local u: {} | {}a, o = 9, 8
+  type T<A> = {A}a = 9
+  type U = {}
+  | {}a = 9
+  type I = {}
+  & {}a = 9
+  type J = {}type K = number
+  local n: {}local m: {}function k() end
+  return a
+end
+function f(): {}
+| {}a = 9
+return {a = a}
+end
+function f2(): {}
+  | {}a = 9
+  return {a = a}
+end
+function f3(): {}a = 9
+  return {a = a}
+end
+function f4(): (number)a = 9
+  return a
+end
+function f5(): {}end
+function f6(): number?return 1 end
+function f7(): {}
+  | number?local z = 2
+  return z
+end
+function f8(): "x"do end end
+function f9(): T<
+  number
+>count = 2
+  local g: T<
+    number
+>count = 3
+end
+function b()
+  local k = function(): {}return {} end
+  local r: {}do local i = 1 end
+  local r2: number?for i = 1, 2 do local j = i end
+  local r3: {}while false do end
+  local r4: {}k().x = 1
+  local r5: {}? & {}r4, r3 = {}, {}
+  local r6: { a: {}, b: (n: number) -> number? }r4 = {}
+  local function m(p: {}, q: number?): {}return {} end
+  type Q = {}export type R = {}type S = {}
+end
+store count = 0
+scene start
+  & local v: {}count = 2
+  & local w: {} | number?count = 3
+  & local y: T<number>count += 1
+  local a1: {}h()
+  local a2: number?h() count = 5
+  local a3: "x"count = 6; h()
+  cycle
+  | local a4: (number)h()
+  | local a5: T<number>count += 1
+  end
+  The count is {count}.
+end

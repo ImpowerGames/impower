@@ -42,20 +42,25 @@ function endedGame(luau: string) {
   return game;
 }
 
-describe("an error ending inside a run file names the thread and frame by the file (I-3284)", () => {
+describe("an error ending inside a run file names the thread, frame and line by the file (I-3284, I-3890)", () => {
   test.each([
-    { variant: "a top-level error", luau: 'error("boom")\n' },
-    { variant: "a nil call", luau: "local x = nil\nx()\n" },
+    { variant: "a top-level error", luau: 'error("boom")\n', line: 0 },
+    { variant: "a nil call", luau: "local x = nil\nx()\n", line: 1 },
     {
       variant: "an error inside a declared function",
       luau: 'function f()\n  error("boom")\nend\nf()\n',
+      line: 1,
     },
-  ])("$variant", ({ luau }) => {
+  ])("$variant", ({ luau, line }) => {
     const game = endedGame(luau);
     expect(game.ending?.kind).toBe("error");
     const threads = game.getThreads();
     expect(threads.map((t) => t.name)).toEqual(["helper"]);
     const frames = game.getStackTrace(threads[0]!.id).stackFrames;
     expect(frames.map((f) => f.name)).toEqual(["helper"]);
+    for (const location of [game.ending?.location, frames[0]!.location]) {
+      expect(location?.uri).toBe(HELPER);
+      expect(location?.range.start.line).toBe(line);
+    }
   });
 });

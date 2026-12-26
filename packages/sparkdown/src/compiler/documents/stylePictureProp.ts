@@ -11,7 +11,8 @@ import {
 import { joinSparkleContinuations } from "../lower/sparkle/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts } from "../syntax/braceBlocks";
-import { configDefineKind, defineHeader } from "../syntax/defineSyntax";
+import { appliedConfigKind } from "../syntax/amendHeaders";
+import { defineHeader, defineWrittenKindNode } from "../syntax/defineSyntax";
 import { configDefineFields, readConfigDefine } from "../lower/define/configDefineReading";
 import { hashText } from "../../morph/hash";
 import {
@@ -91,7 +92,7 @@ export const readStylePictureProps = (
     const prop = readStylePictureProp(node, read);
     return prop ? [prop] : [];
   }
-  if (configDefineKind(node, read) !== "style") return [];
+  if (appliedConfigKind(node, read) !== "style") return [];
   const text = read(node.from, node.to);
   if (!PICTURE_WORD.test(text)) return [];
   const key = `${text.length}:${hashText(text)}`;
@@ -129,7 +130,7 @@ const readDefinePictureProps = (node: SyntaxNodeLike, read: (from: number, to: n
   const reading = readConfigDefine(node, read);
   if (!reading) return [];
   const header = defineHeader(node);
-  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  const nameNode = header && defineWrittenKindNode(node) ? getDescendent("LuauDefineName", header) : null;
   const styleName = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
   return configDefineFields(reading.fields, (key) => PICTURE_PROPS.has(getSparklePropertyName(key))).map(({ path, field }) => {
     const expr = field.value.kind === "scalar" ? field.value.expr : null;
@@ -191,12 +192,25 @@ export const readImageElementContent = (
   return pictureValue(read, node.from, node.to);
 };
 
-const SPARKLE_HOSTS = new Set(["LuauView", "LuauComponent", "LuauScreen"]);
+const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent", "LuauScreen"]);
 
-const continuedElement = (continuation: SyntaxNode, owners: ContinuationOwners): SyntaxNode | null => {
-  let host = continuation.parent;
+const sparkleHostBody = (node: SyntaxNode): SyntaxNode | null => {
+  let host = node.parent;
   while (host && !SPARKLE_HOSTS.has(host.name)) host = host.parent;
-  const body = host ? childNamed(host, `${host.name}_content`) : null;
+  return host ? childNamed(host, `${host.name}_content`) : null;
+};
+
+export const elementLines = (element: SyntaxNode): SyntaxNode[] => {
+  const body = sparkleHostBody(element);
+  const continuations = body ? joinSparkleContinuations(body).continuations.get(element.from) : undefined;
+  return [element, ...(continuations ?? [])];
+};
+
+export const continuedElement = (
+  continuation: SyntaxNode,
+  owners: ContinuationOwners = new Map(),
+): SyntaxNode | null => {
+  const body = sparkleHostBody(continuation);
   if (!body) return null;
   let byLine = owners.get(body.from);
   if (!byLine) {
@@ -277,7 +291,7 @@ const readDefineImageSliceProps = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): StyleImageSliceProp[] => {
-  if (configDefineKind(node, read) !== "style") return [];
+  if (appliedConfigKind(node, read) !== "style") return [];
   if (!SLICE_WORD.test(read(node.from, node.to))) return [];
   const reading = readConfigDefine(node, read);
   if (!reading) return [];

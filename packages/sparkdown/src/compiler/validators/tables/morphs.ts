@@ -1,4 +1,5 @@
-import { effectiveMorph, morphAncestorsThrough, type MorphLayer, type MorphLookups } from "../../morph/collectMorphDiagnostics";
+import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { effectiveMorph, morphAncestorsThrough, morphDefaults, type MorphLayer, type MorphLookups } from "../../morph/collectMorphDiagnostics";
 import type { DerivedTable, InputTable, ProjectReadView, WrittenMorphInput } from "../contracts";
 import { sameJson, sameStrings } from "../inputTables";
 
@@ -41,8 +42,12 @@ export const morphTables = (inherit: Inherit): MorphTables => {
     compute: (name, read) => {
       const written = read.get(WRITTEN_MORPH, name);
       if (!written) return undefined;
-      const base = read.entry("morph", "$default");
-      return effectiveMorph(isRecord(base) ? base : undefined, morphAncestors(read, name), written.own, inherit);
+      return effectiveMorph(
+        morphDefaults(read.entry("morph", KIND_DEFAULTS), read.get(WRITTEN_MORPH, KIND_DEFAULTS)?.own, inherit),
+        morphAncestors(read, name),
+        written.own,
+        inherit,
+      );
     },
     equal: sameJson,
   };

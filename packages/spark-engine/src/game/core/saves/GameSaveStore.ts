@@ -61,6 +61,7 @@ export interface SaveHost {
   readonly scene: string | null;
   readonly shown: ShownBeat | null;
   readonly simulatedFrom: string | null | undefined;
+  readonly consoleOpen: boolean | undefined;
   readonly ending: StoryEnding | null;
   readonly endingError: SavedError | null;
   readonly beatStartInterpreter: unknown;
@@ -75,7 +76,11 @@ export interface SaveHost {
   noteChoiceTaken(menu: readonly Choice[], index: number): void;
   reportDiagnostics(diagnostics: readonly Diagnostic[]): void;
   reportUnsavable(message: string): void;
-  restoreStory(ended: StoryEnding | null, simulatedFrom: string | null | undefined): void;
+  restoreStory(
+    ended: StoryEnding | null,
+    simulatedFrom: string | null | undefined,
+    consoleOpen: boolean | undefined,
+  ): void;
   log(message: unknown, severity: "error"): void;
 }
 
@@ -318,6 +323,7 @@ export class GameSaveStore {
       story,
       runtime,
       simulatedFrom: host.simulatedFrom,
+      consoleOpen: host.consoleOpen,
     };
     if (watchedCells.length > 0) {
       saveData.watchedCells = watchedCells;
@@ -355,6 +361,7 @@ export class GameSaveStore {
       return null;
     }
     delete saveData.simulatedFrom;
+    delete saveData.consoleOpen;
     const shown = host.shown;
     if (shown) {
       saveData.shown = shown.instructions;
@@ -402,7 +409,7 @@ export class GameSaveStore {
     } else {
       ui.untrackStyleReports();
     }
-    ui.keepThroughConnect(shown ? this._host.targetsKeptThroughMenu(shown) : []);
+    ui.keepThroughConnect(shown ? this._host.targetsKeptThroughMenu(shown) : [], shown?.clears);
     return true;
   }
 
@@ -513,6 +520,10 @@ export class GameSaveStore {
 
   protected restoreSavedStory(saveData: SaveData): void {
     this._savedErrorEnding = savedErrorEnding(saveData);
-    this._host.restoreStory(savedEnding(saveData), saveData.simulatedFrom);
+    this._host.restoreStory(
+      savedEnding(saveData),
+      saveData.simulatedFrom,
+      saveData.consoleOpen,
+    );
   }
 }

@@ -37,8 +37,8 @@ text_color = "red"
     expect(folds).toEqual(expect.arrayContaining([[1, 3], [4, 8], [5, 7]]));
   });
 
-  test("view element blocks fold the same way", () => {
-    const folds = foldsOf(`view hud {
+  test("layout element blocks fold the same way", () => {
+    const folds = foldsOf(`layout hud {
 column.panel {
 row.item {
 text "a"
@@ -100,7 +100,7 @@ describe("provider · folding struct keyword brace bodies", () => {
     text_color = "white"
   }
 }
-view hud in menu as base {
+layout hud in menu as base {
   column.panel {
     text "a"
   }

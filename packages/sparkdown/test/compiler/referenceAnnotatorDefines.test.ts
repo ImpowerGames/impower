@@ -115,7 +115,7 @@ hero: Hi.
   });
 
   test("screen: layer names emit layer ids + interdependent style ids", () => {
-    const refs = collectReferences(`view title_screen {
+    const refs = collectReferences(`layout title_screen {
   stage {
     backdrop {
       image = "bg"
@@ -124,18 +124,18 @@ hero: Hi.
 }
 `);
     const screenName = find(refs, "title_screen", "define_variable_name");
-    expect(screenName?.symbolIds).toContain("view.title_screen");
+    expect(screenName?.symbolIds).toContain("layout.title_screen");
 
     const backdrop = find(refs, "backdrop", "property");
     expect(backdrop?.symbolIds).toContain("layer.backdrop");
     expect(backdrop?.symbolIds).toContain(
-      "view.title_screen.stage.backdrop",
+      "layout.title_screen.stage.backdrop",
     );
     expect(backdrop?.interdependentIds).toContain("style.backdrop");
   });
 
   test("screen layer interdependency links to a same-named style block", () => {
-    const refs = collectReferences(`view s {
+    const refs = collectReferences(`layout s {
   backdrop {
     image = "bg"
   }
@@ -148,6 +148,16 @@ define style.backdrop {
     expect(layer?.interdependentIds).toContain("style.backdrop");
     const styleName = find(refs, "backdrop", "define_variable_name");
     expect(styleName?.symbolIds).toContain("style.backdrop");
+  });
+
+  test.each(["layout", "screen", "component"])("replace %s: a block inside it is a property of the named target", (kind) => {
+    const refs = collectReferences(`replace ${kind} hud {
+  backdrop {
+    image = "bg"
+  }
+}
+`);
+    expect(find(refs, "backdrop", "property")?.symbolIds).toContain(`${kind}.hud.backdrop`);
   });
 
   test("animation: $extends parent is a read-ref to the same type", () => {

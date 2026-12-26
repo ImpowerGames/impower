@@ -5,7 +5,7 @@ import { callInStory } from "../harness/gameUnderTest";
 import { type Deps } from "@impower/sparkdown/src/vm";
 
 function bindingAt(program: any, screen: string, childIndex: number): any {
-  const node = program.sparkle.views[screen].children[childIndex];
+  const node = program.sparkle.layouts[screen].children[childIndex];
   return node.content.find((p: any) => p.kind === "binding").binding;
 }
 
@@ -22,7 +22,7 @@ describe("reactive dependency primitive (Phase 4 I7)", () => {
     const h = createHarness(
       `store hp = 100
 store player = { hp = 50 }
-view hud {
+layout hud {
   text "{hp}"
   text "{player.hp}"
 }
@@ -44,7 +44,7 @@ view hud {
   test("a global write registers as a global change", async () => {
     const h = createHarness(
       `store hp = 100
-view hud {
+layout hud {
   text "{hp}"
 }
 `,
@@ -63,7 +63,7 @@ view hud {
 function hurt()
   player.hp = 10
 end
-view hud {
+layout hud {
   text "{player.hp}"
 }
 `,
@@ -87,7 +87,7 @@ view hud {
   test("dep tracking is enabled once reactive screens mount", async () => {
     const h = createHarness(
       `store hp = 100
-view hud {
+layout hud {
   text "{hp}"
 }
 `,

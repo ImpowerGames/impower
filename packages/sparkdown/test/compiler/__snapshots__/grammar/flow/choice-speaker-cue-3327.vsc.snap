@@ -417,7 +417,8 @@ text.source.sparkdown [0..1057]
  │   │   ├─ punctuation.whitespace.optional.sd [756..757]: " "
  │   │   └─ keyword.control.divert.path.sd [757..761]
  │   │       └─ keyword.control.divert.path.sd [757..761]: "next"
- │   └─ invalid.illegal.unknown-statement.sd [761..769]: "]: later"
+ │   ├─ invalid.illegal.unknown-statement.sd [761..762]: "]"
+ │   └─ invalid.illegal.unknown-statement.sd [762..769]: ": later"
  ├─ Newline [769..770]: "\n"
  ├─ entity.choice.sd [770..799]
  │   ├─ punctuation.whitespace.optional.sd [770..774]: "    "
@@ -495,7 +496,7 @@ text.source.sparkdown [0..1057]
  │   │   │   ├─ keyword.style.control.keyword.sd [877..881]: "wait"
  │   │   │   ├─ keyword.operator.assignment.sd [881..882]: "="
  │   │   │   ├─ meta.argument.sd [882..883]
- │   │   │   │   └─ constant.numeric.decimal.luau [882..883]: "1"
+ │   │   │   │   └─ constant.numeric.decimal.sd [882..883]: "1"
  │   │   │   └─ keyword.operator.expression.end.tag.sd [883..884]: ">"
  │   │   └─ markup.raw.text.sd [884..888]: "Wait"
  │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [888..889]: "]"

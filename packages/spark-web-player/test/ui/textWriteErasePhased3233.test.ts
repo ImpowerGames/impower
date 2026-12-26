@@ -10,7 +10,7 @@ define typewriter.location {
   letter_pause = 0.02
 }
 
-view hud {
+layout hud {
   location { text }
 }
 
@@ -31,7 +31,7 @@ define typewriter.location {
   letter_pause = 0.02
 }
 
-view hud {
+layout hud {
   location { text }
 }
 
@@ -49,7 +49,7 @@ define typewriter.location {
   letter_pause = 0
 }
 
-view hud {
+layout hud {
   location { text }
 }
 

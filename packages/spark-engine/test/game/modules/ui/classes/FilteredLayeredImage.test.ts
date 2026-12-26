@@ -18,7 +18,7 @@ const image = (name: string) => ({
   src: `/file:/local/assets/${name}.png?v=1`,
 });
 
-const ref = (name: string) => ({ $type: "", $name: name });
+const ref = (name: string, type = "image") => ({ $type: type, $name: name });
 
 const context = {
   image: {
@@ -39,7 +39,7 @@ const context = {
     p: {
       $type: "filteredimage",
       $name: "p",
-      image: ref("portrait"),
+      image: ref("portrait", "layeredimage"),
       attributes: [] as string[],
     },
   },
@@ -79,7 +79,7 @@ describe("filtered image over a layered root", () => {
 
   it("terminates when a layer points back at the filtered image", () => {
     const cyclic = structuredClone(context) as any;
-    cyclic.layeredimage.portrait.assets = { 0: ref("p") };
+    cyclic.layeredimage.portrait.assets = { 0: ref("p", "filteredimage") };
     const ui = new ProbeUIModule(cyclic);
     expect(() => ui.getImageSrcsByName("p")).not.toThrow();
   });
@@ -93,7 +93,7 @@ describe("filtered image over a layered root", () => {
       $name: "eyes",
       assets: { 0: ref("eyes__open"), 1: ref("eyes__brow") },
     };
-    nested.layeredimage.portrait.assets["eyes"] = ref("eyes");
+    nested.layeredimage.portrait.assets["eyes"] = ref("eyes", "layeredimage");
 
     expect(nested.filteredimage.p).toBeDefined();
     expect(new ProbeUIModule(nested).getImageSrcsByName("p")).toEqual([

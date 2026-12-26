@@ -16,10 +16,23 @@ import type { ProgramVmBackend } from "../program/ProgramVmBackend";
 import { answerLocateQueries } from "../compiler/workspace/programLocator";
 import { programSummary } from "../compiler/workspace/programSummary";
 import { ProgramTransportEncoder } from "../workspace/utils/programTransport";
+import { installTypeChecks, type TypeAnalysisOptions } from "./installTypeChecks";
 
 export interface SparkdownWorkerOptions {
   summarize?: boolean;
   vmBackend?: ProgramVmBackend;
+  typeAnalysis?: TypeAnalysisOptions;
+}
+
+function forgetMissing(
+  compiledPrograms: Map<string, SparkProgram>,
+  compiler: SparkdownCompiler,
+) {
+  for (const uri of [...compiledPrograms.keys()]) {
+    if (!compiler.documents.has(uri)) {
+      compiledPrograms.delete(uri);
+    }
+  }
 }
 
 export function installSparkdownWorker(
@@ -29,8 +42,10 @@ export function installSparkdownWorker(
   console.log("running sparkdown-compiler v1.0");
 
   const transport = new ProgramTransportEncoder();
+  const compiler = new SparkdownCompiler(options.vmBackend);
   const state = {
-    compiler: new SparkdownCompiler(options.vmBackend),
+    compiler,
+    typeChecks: options.typeAnalysis && installTypeChecks(connection, compiler, options.typeAnalysis),
     encodeProgram: (program: SparkProgram) => transport.encode(program),
   };
   let producedStory = false;
@@ -69,11 +84,7 @@ export function installSparkdownWorker(
       if (ConfigureCompilerMessage.type.is(message)) {
         connection.sendResponse(message, () => {
           const result = state.compiler.configure(message.params);
-          for (const uri of [...compiledPrograms.keys()]) {
-            if (!state.compiler.documents.has(uri)) {
-              compiledPrograms.delete(uri);
-            }
-          }
+          forgetMissing(compiledPrograms, compiler);
           return result;
         });
         return;
@@ -92,6 +103,7 @@ export function installSparkdownWorker(
       }
       if (RemoveCompilerFileMessage.type.is(message)) {
         compiledPrograms.delete(message.params.file.uri);
+        state.typeChecks?.forget(message.params.file.uri);
         connection.sendResponse(message, () =>
           state.compiler.removeFile(message.params),
         );
@@ -111,6 +123,7 @@ export function installSparkdownWorker(
           }
           return answer({
             ...result,
+            typeCheck: state.typeChecks?.begin(result.program),
             builtinGlobalNames: state.compiler.builtinGlobalNames(),
             builtinTypeNames: state.compiler.builtinTypeNames(),
           });

@@ -1,6 +1,7 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { configDefineKind, defineBody, type ConfigDefineKind } from "../../syntax/defineSyntax";
+import { configKindOf } from "../../syntax/amendSyntax";
+import { defineBody, type ConfigDefineKind } from "../../syntax/defineSyntax";
 import {
   AstExprConstantBool,
   AstExprConstantNil,
@@ -19,11 +20,13 @@ import {
   readConfigDefineFields,
   type ConfigDefineBody,
   type ConfigDefineReport,
+  type DefineFields,
+  readDefineFields,
 } from "./configDefineBody";
 import type { ConfigField, ConfigValue } from "./configDefineEval";
 import type { SourceSpan } from "./structSource";
 
-export type { ConfigField, ConfigValue };
+export type { ConfigField, ConfigValue, DefineFields };
 
 export interface ConfigDefineReading extends ConfigDefineBody {
   kind: ConfigDefineKind;
@@ -34,6 +37,7 @@ type Read = (from: number, to: number) => string;
 interface TreeReadings {
   context: LowerContext;
   readings: Map<number, ConfigDefineReading>;
+  fields: Map<number, DefineFields>;
   tree: Tree | undefined;
 }
 
@@ -48,11 +52,14 @@ function readingsOf(define: SyntaxNodeLike, read: Read): TreeReadings {
   const created = {
     context: createLowerContextFromSource(read(0, top.to)),
     readings: new Map<number, ConfigDefineReading>(),
+    fields: new Map<number, DefineFields>(),
     tree: tree ?? undefined,
   };
   if (tree) treeReadings.set(tree, created);
   return created;
 }
+
+export const defineReadingContext = (define: SyntaxNodeLike, read: Read): LowerContext => readingsOf(define, read).context;
 
 export function readConfigDefine(
   define: SyntaxNode,
@@ -67,7 +74,7 @@ export function readConfigDefine(
   read: Read,
 ): ConfigDefineReading | null {
   if (define.name !== "LuauDefine") return null;
-  const kind = configDefineKind(define, read);
+  const kind = configKindOf(define, read);
   if (!kind) return null;
   const { context, readings, tree } = readingsOf(define, read);
   const known = readings.get(define.from);
@@ -78,6 +85,19 @@ export function readConfigDefine(
   const reading = { ...body, content: defineBody(define) ? body.content : null, kind };
   readings.set(define.from, reading);
   return reading;
+}
+
+export function readDefine(define: SyntaxNodeLike, read: Read): DefineFields {
+  const reading = readConfigDefine(define, read);
+  if (reading) return reading;
+  const { context, fields } = readingsOf(define, read);
+  let known = fields.get(define.from);
+  if (!known) {
+    const body = readDefineFields(define, context);
+    known = { ...body, content: defineBody(define) ? body.content : null };
+    fields.set(define.from, known);
+  }
+  return known;
 }
 
 export interface ConfigDefineContainer {
@@ -98,8 +118,8 @@ export interface ConfigDefineValueAt {
   restTo: number;
 }
 
-export interface ConfigDefineCursor {
-  reading: ConfigDefineReading;
+export interface ConfigDefineCursor<Reading extends DefineFields = ConfigDefineReading> {
+  reading: Reading;
   path: string[];
   container: ConfigDefineContainer;
   entry: ConfigField | null;
@@ -134,7 +154,7 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
     return first === '"' || first === "'" ? scalarAt("", field.value, offset, read) : null;
   }
   // value-level: the text between a read key and the cursor
-  if (offset <= field.keySpan.to || !read(field.keySpan.to, offset).includes("=")) return null;
+  if (offset <= field.keySpan.to || !read(field.typeTo ?? field.keySpan.to, offset).includes("=")) return null;
   const value = writtenValue(field, read);
   if (!value || offset < value.span.from) {
     return {
@@ -191,6 +211,9 @@ function scalarAt(
   };
 }
 
+// value-level: the text between the last read entry and the cursor
+const BLOCK_COMMENT = /--\[(=*)\[[^]*?\]\1\]/g;
+
 // value-level: the text between a read key and the cursor
 const EMPTY_VALUE_LINE = /^[ \t]*=[ \t]*\r?\n/;
 
@@ -198,7 +221,8 @@ const continuesPastEmptyValue = (field: ConfigField, offset: number, read: Read)
   field.kind !== "item" &&
   !(field.kind === "field" && field.value.kind === "table") &&
   // value-level: the text between a read key and the cursor
-  EMPTY_VALUE_LINE.test(read(field.keySpan.to, offset));
+  (EMPTY_VALUE_LINE.test(read(field.typeTo ?? field.keySpan.to, offset)) ||
+    (field.kind === "field" && field.lineBelow !== undefined && offset >= field.lineBelow));
 
 // value-level: the source line holding the cursor
 const LINE_FIELD = /^([ \t,;]*)([\p{L}\p{N}_-]+)([ \t]*=[ \t]*)/u;
@@ -227,11 +251,11 @@ function fieldOnLine(offset: number, close: number, read: Read): ConfigField | n
   return { kind: "field", key: match[2]!, keySpan, line: { from: keyFrom, to: span.to }, value };
 }
 
-export function configDefineCursor(
-  reading: ConfigDefineReading,
+export function configDefineCursor<Reading extends DefineFields>(
+  reading: Reading,
   offset: number,
   read: Read,
-): ConfigDefineCursor | null {
+): ConfigDefineCursor<Reading> | null {
   const content = reading.content;
   if (!content || offset < content.from || offset > content.to) return null;
   let container: ConfigDefineContainer = {
@@ -307,7 +331,8 @@ export function configDefineCursor(
     for (const field of container.fields) {
       if (field.line.to < offset && field.line.to > entryFrom) entryFrom = field.line.to;
     }
-    const between = read(entryFrom, offset);
+    // value-level: the text between the last read entry and the cursor
+    const between = read(entryFrom, offset).replace(BLOCK_COMMENT, (comment) => " ".repeat(comment.length));
     // value-level: the text between the last read entry and the cursor
     const lineStart = between.lastIndexOf("\n") + 1;
     const rest = between.slice(lineStart);
@@ -332,7 +357,7 @@ export interface ConfigDefineKeyAt {
 }
 
 export function configDefineKeyAt(
-  cursor: ConfigDefineCursor,
+  cursor: ConfigDefineCursor<DefineFields>,
   offset: number,
   read: Read,
 ): ConfigDefineKeyAt | null {

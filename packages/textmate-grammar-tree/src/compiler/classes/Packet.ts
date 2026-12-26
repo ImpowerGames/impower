@@ -134,13 +134,10 @@ export class Packet {
       return { chunk: null, index: 0 };
     }
 
-    let index = result.index;
-    let chunk = this.chunks[index];
-
-    while (chunk) {
-      index = index - 1;
-      chunk = this.chunks[index];
-      if (chunk && chunk.isSplitPoint && chunk.from < editedFrom) {
+    const lastBefore = this.chunks[result.index]!.from < editedFrom ? result.index : result.index - 1;
+    for (let index = lastBefore; index >= 0; index--) {
+      const chunk = this.chunks[index]!;
+      if (chunk.isSplitPoint && chunk.from < editedFrom) {
         return { chunk, index };
       }
     }
@@ -181,18 +178,10 @@ export class Packet {
       throw new Error(`Tried to split packet on invalid index: ${index}`);
     }
 
-    let left: Packet;
-    let right: Packet;
-
-    if (this.chunks.length <= 1) {
-      left = new Packet(this.chunks.slice(0));
-      right = new Packet([]);
-    } else {
-      left = new Packet(this.chunks.slice(0, index));
-      right = new Packet(this.chunks.slice(index));
-    }
-
-    return { left, right };
+    return {
+      left: new Packet(this.chunks.slice(0, index)),
+      right: new Packet(this.chunks.slice(index)),
+    };
   }
 
   slide(

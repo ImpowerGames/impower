@@ -1,8 +1,8 @@
 import type { RunFile } from "../../program/ProgramRoot";
+import { RUN_QUERY, runDeclarationHead } from "../../program/runDocument";
 import {
   documentTag,
   projectPath,
-  RUN_QUERY,
   RUN_WRAPPER_SUFFIX,
 } from "../syntax/parser";
 
@@ -19,7 +19,7 @@ export function runWrapperText(wrapper: string, fileText: string): string {
 }
 
 export function runDeclarationText(wrapper: string, fileText: string): string {
-  return `\nfunction ${wrapper}()\n${fileText}${RUN_WRAPPER_SUFFIX}`;
+  return `${runDeclarationHead(wrapper)}${fileText}${RUN_WRAPPER_SUFFIX}`;
 }
 
 export function runWrapperUri(fileUri: string, wrapper: string): string {

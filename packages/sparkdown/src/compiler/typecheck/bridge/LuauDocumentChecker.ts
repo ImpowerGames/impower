@@ -1,46 +1,64 @@
 import type { Tree } from "@lezer/common";
-import type { AstStatBlock } from "../luau/Ast";
-import { LuauTypeError } from "../luau/Error";
-import { accumulateErrors, parseMode, type Frontend } from "../luau/Frontend";
-import type { Position } from "../luau/Location";
+import type { StoryStatements } from "../../../analysis-backend/contract";
+import type { AstStat, AstStatBlock } from "../luau/Ast";
+import type { Location, Position } from "../luau/Location";
+import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import { isLuauFile, runWrapperName } from "../../syntax/parser";
-import { Mode, type HotComment, type Module, type SourceModule } from "../luau/Module";
+import { Mode, type HotComment } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
-import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
-import type { Scope } from "../luau/Scope";
+import type { TreeNodeRef } from "./luauReadTypes";
+import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError, type ReadOptions } from "./readLuauAst";
 import { readSparkdownStatements } from "./SparkdownReading";
+import { declareStores } from "./storeDeclarations";
 
-export type TypecheckModeName = "strict" | "nonstrict" | "nocheck";
-
-export const TYPECHECK_MODE_NAMES: readonly TypecheckModeName[] = ["nonstrict", "strict", "nocheck"];
+const MODES: Record<TypecheckModeName, Mode> = {
+  nonstrict: Mode.Nonstrict,
+  strict: Mode.Strict,
+  nocheck: Mode.NoCheck,
+};
 
 export function modeFromName(name: string): Mode | undefined {
-  switch (name) {
-    case "strict":
-      return Mode.Strict;
-    case "nonstrict":
-      return Mode.Nonstrict;
-    case "nocheck":
-      return Mode.NoCheck;
-    default:
-      return undefined;
-  }
+  const known = TYPECHECK_MODE_NAMES.find((mode) => mode === name);
+  return known === undefined ? undefined : MODES[known];
 }
 
 export interface LuauUnit {
-  kind: "file" | "prelude" | "flow";
+  kind: "file" | "prelude" | "flow" | "definition" | "definitionFunction" | "definitionRead";
   root: AstStatBlock;
   errors: LuauSyntaxError[];
   hotcomments: HotComment[];
   lines: number[];
+  firstLine?: number;
+  header?: TreeNodeRef;
+  key: string;
+  tokenRanges: Location[];
+  markRanges: Location[];
+  reportedIn?: readonly Location[];
+  unreadTypes?: readonly Location[];
+  armRanges?: readonly Location[];
+  withArms?: LuauUnit;
+  story?: UnitStory;
+}
+
+export interface UnitStory {
+  statements: StoryStatements;
+  lines: number[];
   key: string;
 }
 
-export function documentPosition(unit: LuauUnit, position: Position): { line: number; character: number } {
+export interface DefinitionReads {
+  units: readonly LuauUnit[];
+  story: ReadonlyMap<AstStat, UnitStory>;
+}
+
+export const STORY_LINES = 1 << 24;
+
+export function documentPosition(unit: LuauUnit, position: Pick<Position, "line" | "column">): { line: number; character: number } {
   return { line: documentLine(unit, position.line), character: position.column };
 }
 
 export function documentLine(unit: LuauUnit, line: number): number {
+  if (line >= STORY_LINES) return unit.story?.lines[line - STORY_LINES] ?? 0;
   const index = Math.min(Math.max(line, 0), unit.lines.length - 1);
   return unit.lines[index] ?? 0;
 }
@@ -60,15 +78,19 @@ export { isLuauFile };
 
 function checkedUnit(read: LuauAstUnit): LuauUnit {
   if (read.kind === "block") throw new Error("A lowering block is not a document checking unit");
-  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "" };
+  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [], ...(read.header && { header: read.header }), ...(read.reportedIn && { reportedIn: read.reportedIn }), ...(read.unreadTypes && { unreadTypes: read.unreadTypes }), ...(read.armRanges && { armRanges: read.armRanges }), ...(read.withArms && { withArms: checkedUnit(read.withArms) }) };
 }
 
 export interface SparkdownUnits {
   prelude: LuauUnit;
   flows: LuauUnit[];
+  definitions: LuauUnit[];
+  definitionFunctions: LuauUnit[];
 }
 
 const documentUnits = new WeakMap<Tree, LuauAstUnits>();
+
+const LINTED_UNITS: ReadOptions = { unitLines: true, arms: "besideInFunctions" };
 
 export function readDocumentUnits(
   tree: Tree,
@@ -79,17 +101,29 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [] }
-      : readLuauUnits(tree, documentText, { unitLines: true }, cache);
-    for (const unit of [read.prelude, ...read.flows]) readSparkdownStatements(unit.root);
+      ? { prelude: readLuauFile(tree, documentText, LINTED_UNITS, cache), flows: [], definitions: [], definitionFunctions: [], flowRanges: [] }
+      : readLuauUnits(tree, documentText, LINTED_UNITS, cache);
+    for (const unit of [read.prelude, ...read.flows, ...read.definitions, ...read.definitionFunctions].flatMap((unit) => [unit, ...(unit.withArms ? [unit.withArms] : [])])) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;
 }
 
+const storeUnits = new WeakMap<LuauAstUnits, SparkdownUnits>();
+
 export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDocumentCache): SparkdownUnits {
   const read = readDocumentUnits(tree, documentText, false, cache);
-  return { prelude: checkedUnit(read.prelude), flows: read.flows.map(checkedUnit) };
+  let units = storeUnits.get(read);
+  if (!units) {
+    units = {
+      prelude: { ...checkedUnit(read.prelude), root: declareStores(read.prelude.root) },
+      flows: read.flows.map(checkedUnit),
+      definitions: read.definitions.map(checkedUnit),
+      definitionFunctions: read.definitionFunctions.map(checkedUnit),
+    };
+    storeUnits.set(read, units);
+  }
+  return units;
 }
 
 export function runFileUnit(
@@ -107,27 +141,9 @@ export function luauFileUnit(documentText: string, tree: Tree, cache?: LuauDocum
   return checkedUnit(readDocumentUnits(tree, documentText, true, cache).prelude);
 }
 
-export interface LuauUnitCheck {
-  unit: LuauUnit;
-  sourceModule: SourceModule;
-  module: Module;
-  errors: LuauTypeError[];
-  mode: Mode;
-}
+export type CheckingUnits = { file: LuauUnit } | SparkdownUnits;
 
-export function checkLuauUnit(frontend: Frontend, name: string, unit: LuauUnit, defaultMode: Mode, environmentScope?: Scope): LuauUnitCheck {
-  readSparkdownStatements(unit.root);
-  const hotcomments = unit.kind === "file" ? unit.hotcomments : [];
-  const sourceModule: SourceModule = {
-    name,
-    humanReadableName: name,
-    root: unit.root,
-    mode: parseMode(hotcomments),
-    hotcomments,
-    parseErrors: unit.errors.map((e) => new LuauTypeError(e.location, { kind: "SyntaxError", message: e.message }, name)),
-  };
-  const result = frontend.checkSourceModule(sourceModule, defaultMode, environmentScope);
-  const mode = sourceModule.mode ?? defaultMode;
-  const errors = accumulateErrors([...sourceModule.parseErrors, ...result.module.errors]);
-  return { unit, sourceModule, module: result.module, errors, mode };
+export function checkingUnits(uri: string, documentText: string, tree: Tree, cache?: LuauDocumentCache): CheckingUnits {
+  const file = isLuauFile(uri) ? luauFileUnit(documentText, tree, cache) : runFileUnit(uri, documentText, tree, cache);
+  return file ? { file } : sparkdownUnits(tree, documentText, cache);
 }

@@ -1,48 +1,53 @@
 sparkdown [0..29]
- ├─ Scene [0..11]
- │   ├─ Scene_begin [0..6]
- │   │   ├─ Scene_begin_c1 0
- │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ Scene_begin_c2 [0..5]
- │   │   │   └─ SceneKeyword [0..5]: "scene"
- │   │   └─ Scene_begin_c3 [5..6]
- │   │       └─ RequiredWhitespace [5..6]: " "
- │   ├─ Scene_content [6..11]
- │   │   └─ SceneWithoutParametersDeclaration [6..11]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
- │   │       │   └─ SceneDeclarationName [6..11]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 11
- │   └─ Scene_end 11
- ├─ Newline [11..12]: "\n"
- ├─ InlineWrite [12..24]
- │   ├─ InlineWrite_begin [12..20]
- │   │   ├─ InlineWrite_begin_c1 [12..14]
- │   │   │   └─ OptionalWhitespace [12..14]: "  "
- │   │   ├─ InlineWrite_begin_c2 [14..15]
- │   │   │   └─ WriteMark [14..15]: "@"
- │   │   ├─ InlineWrite_begin_c3 15
- │   │   │   └─ InlineWrite_begin_c3 15
- │   │   │       └─ OptionalWhitespace 15
- │   │   ├─ InlineWrite_begin_c4 [15..18]
- │   │   │   └─ WriteTarget [15..18]: "hud"
- │   │   ├─ InlineWrite_begin_c5 [18..19]
- │   │   │   └─ ColonSeparator [18..19]: ":"
- │   │   ├─ InlineWrite_begin_c6 [19..20]
- │   │   │   └─ RequiredWhitespace [19..20]: " "
- │   │   └─ InlineWrite_begin_c7 20
- │   ├─ InlineWrite_content [20..24]
- │   │   └─ LineEnd [20..24]
- │   │       ├─ LineEnd_begin 20
- │   │       │   └─ LineEnd_begin_c1 20
- │   │       │       └─ OptionalWhitespace 20
- │   │       ├─ LineEnd_content [20..24]
- │   │       │   └─ TextChunk [20..24]
- │   │       │       ├─ TextChunk_begin 20
- │   │       │       ├─ TextChunk_content [20..24]
- │   │       │       │   └─ Word [20..24]: "text"
- │   │       │       └─ TextChunk_end 24
- │   │       └─ LineEnd_end 24
- │   └─ InlineWrite_end 24
- ├─ Newline [24..25]: "\n"
- ├─ LuauEndKeyword [25..28]: "end"
+ ├─ SceneBlock [0..28]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..25]
+ │   │   ├─ Scene [0..11]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..11]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │   │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   │   │   └─ Scene_end 11
+ │   │   ├─ Newline [11..12]: "\n"
+ │   │   ├─ InlineWrite [12..24]
+ │   │   │   ├─ InlineWrite_begin [12..20]
+ │   │   │   │   ├─ InlineWrite_begin_c1 [12..14]
+ │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   │   │   ├─ InlineWrite_begin_c2 [14..15]
+ │   │   │   │   │   └─ WriteMark [14..15]: "@"
+ │   │   │   │   ├─ InlineWrite_begin_c3 15
+ │   │   │   │   │   └─ InlineWrite_begin_c3 15
+ │   │   │   │   │       └─ OptionalWhitespace 15
+ │   │   │   │   ├─ InlineWrite_begin_c4 [15..18]
+ │   │   │   │   │   └─ WriteTarget [15..18]: "hud"
+ │   │   │   │   ├─ InlineWrite_begin_c5 [18..19]
+ │   │   │   │   │   └─ ColonSeparator [18..19]: ":"
+ │   │   │   │   ├─ InlineWrite_begin_c6 [19..20]
+ │   │   │   │   │   └─ RequiredWhitespace [19..20]: " "
+ │   │   │   │   └─ InlineWrite_begin_c7 20
+ │   │   │   ├─ InlineWrite_content [20..24]
+ │   │   │   │   └─ LineEnd [20..24]
+ │   │   │   │       ├─ LineEnd_begin 20
+ │   │   │   │       │   └─ LineEnd_begin_c1 20
+ │   │   │   │       │       └─ OptionalWhitespace 20
+ │   │   │   │       ├─ LineEnd_content [20..24]
+ │   │   │   │       │   └─ TextChunk [20..24]
+ │   │   │   │       │       ├─ TextChunk_begin 20
+ │   │   │   │       │       ├─ TextChunk_content [20..24]
+ │   │   │   │       │       │   └─ Word [20..24]: "text"
+ │   │   │   │       │       └─ TextChunk_end 24
+ │   │   │   │       └─ LineEnd_end 24
+ │   │   │   └─ InlineWrite_end 24
+ │   │   └─ Newline [24..25]: "\n"
+ │   └─ SceneBlock_end [25..28]
+ │       └─ SceneBlock_end_c1 [25..28]
+ │           └─ LuauEndKeyword [25..28]: "end"
  └─ Newline [28..29]: "\n"

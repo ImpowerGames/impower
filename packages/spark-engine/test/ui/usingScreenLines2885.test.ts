@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
-const MAIN = `view main {
+const MAIN = `layout main {
   textbox {
     dialogue #clear {
       text
@@ -63,14 +63,14 @@ const start = async (source: string, motion = false) => {
   const ui: any = h.game.module.ui;
   if (motion) {
     ui.setMotion(true);
-    expect(ui.moving()).toBe(true);
+    expect(ui.timeline.moving()).toBe(true);
   }
   return { h, ui };
 };
 
-describe("`using` on `open`, `close` and `navigate` (I-2885)", () => {
+describe("`using` on `open`, `close` and `open … to …` (I-2885)", () => {
   test("`using` plays the transition timed by the line, and each `with` beside it", async () => {
-    const { h, ui } = await start(`${MAIN}view inventory {
+    const { h, ui } = await start(`${MAIN}layout inventory {
   text "Bag"
 }
 
@@ -97,7 +97,7 @@ end
   });
 
   test("a layout with no presence styles shows and hides by the built-in `show` and `hide` beside a `with`", async () => {
-    const { h } = await start(`${MAIN}view inventory {
+    const { h } = await start(`${MAIN}layout inventory {
   text "Bag"
 }
 
@@ -119,7 +119,7 @@ end
 
   test("on a styled layout a `with` plays beside the styled arrival and departure", async () => {
     const { h, ui } = await start(
-      `${MAIN}${STYLED}view panel {
+      `${MAIN}${STYLED}layout panel {
   bag {
     text "Bag"
   }
@@ -144,12 +144,12 @@ end
     expect(presences(h)).toEqual(["hide"]);
     expect(played(h)).toEqual([[{ name: "shake", duration: "300ms" }]]);
     expect(ui._mountedLayouts.has("panel")).toBe(false);
-    expect(ui._retiring.size).toBe(0);
+    expect(ui.timeline._retiring.size).toBe(0);
   });
 
   test("on a styled layout `using` takes the place of the styled arrival and departure", async () => {
     const { h } = await start(
-      `${MAIN}${STYLED}view panel {
+      `${MAIN}${STYLED}layout panel {
   bag {
     text "Bag"
   }
@@ -175,20 +175,20 @@ end
     expect(played(h).map((list) => list.map((a) => a.name))).toEqual([["fadeout"]]);
   });
 
-  test("`navigate … using fade` gives the leaving layout `fadeout` and the arriving layout `fadein`", async () => {
+  test("`open … to … using fade` gives the leaving layout `fadeout` and the arriving layout `fadein`", async () => {
     const { h } = await start(`${MAIN}screen menu {
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 
 scene start
   [[open pause]]
   Hello.
-  [[navigate menu to settings using fade]]
+  [[open menu to settings using fade]]
   Bye.
 end
 `);
@@ -203,7 +203,7 @@ end
   });
 
   test("`wait` holds for the `using` transition and every `with`", async () => {
-    const { h } = await start(`${MAIN}view inventory {
+    const { h } = await start(`${MAIN}layout inventory {
   text "Bag"
 }
 
@@ -212,7 +212,7 @@ scene start
 end
 `);
     expect(h.nextBeat()!.end).toBeCloseTo(0.9);
-    const later = await start(`${MAIN}view inventory {
+    const later = await start(`${MAIN}layout inventory {
   text "Bag"
 }
 
@@ -227,7 +227,7 @@ end
     "a styled layout that leaves with a `with` is removed only once its departure and its `with` have both ended (%s)",
     async (order) => {
       const h = createHarness(
-        `${MAIN}${STYLED}view panel {
+        `${MAIN}${STYLED}layout panel {
   bag {
     text "Bag"
   }
@@ -259,7 +259,7 @@ end
       }
       await flushMicrotasks(30);
       expect(destroyed()).toEqual([]);
-      expect(ui._retiring.size).toBe(1);
+      expect(ui.timeline._retiring.size).toBe(1);
       if (order === "presence first") {
         expect(h.releaseAnimations()).toBe(1);
       } else {
@@ -267,7 +267,7 @@ end
       }
       await flushMicrotasks(30);
       expect(destroyed()).toHaveLength(1);
-      expect(ui._retiring.size).toBe(0);
+      expect(ui.timeline._retiring.size).toBe(0);
     },
   );
 
@@ -277,7 +277,7 @@ end
   ])(
     "`%s … using screenfade over 2s` plays its half and its `screen` pulse, each stretched as on a picture line",
     async (verb, line, half) => {
-      const { h } = await start(`view main {
+      const { h } = await start(`layout main {
   textbox {
     dialogue #clear {
       text
@@ -287,7 +287,7 @@ end
     animation
   }
 }
-view inventory {
+layout inventory {
   text "Bag"
 }
 
@@ -319,7 +319,7 @@ end
   );
 
   test("a part whose layer is inside the layout the line opens does not play", async () => {
-    const { h, ui } = await start(`${MAIN}view inventory {
+    const { h, ui } = await start(`${MAIN}layout inventory {
   screen {
     animation
   }
@@ -344,7 +344,7 @@ end
   }
   slot
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
 
@@ -361,7 +361,7 @@ end
 
   test("without a composing line, a part whose layer is inside the closing layout does not play, and the layout leaves after its own half", async () => {
     const h = createHarness(
-      `${MAIN}view inventory {
+      `${MAIN}layout inventory {
   screen {
     animation
   }
@@ -396,10 +396,10 @@ end
   }
   slot
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 `,
@@ -410,7 +410,7 @@ view settings in menu {
     const ui: any = h.game.module.ui;
     await ui.openLayout("pause", undefined, true);
     await ui.openLayout("settings", undefined, true);
-    const frame = ui._mountedScreens.get("menu").element.id;
+    const frame = ui._mountedLayouts.frame("menu").element.id;
     h.reset();
     const closing = ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
     await flushMicrotasks(40);
@@ -421,7 +421,7 @@ view settings in menu {
     expect(sent(h, "ui/destroy").filter((m: any) => m.params?.element === frame)).toHaveLength(1);
   });
 
-  const SCREEN_MAIN = `view main {
+  const SCREEN_MAIN = `layout main {
   textbox {
     dialogue #clear {
       text
@@ -431,7 +431,7 @@ view settings in menu {
     animation
   }
 }
-view inventory {
+layout inventory {
   text "Bag"
 }
 `;
@@ -489,13 +489,13 @@ view inventory {
   }
   slot
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
-view inventory {
+layout inventory {
   text "Bag"
 }
 `;
@@ -533,13 +533,13 @@ view inventory {
     }
   });
 
-  const HUD = `${MAIN}view hud {
+  const HUD = `${MAIN}layout hud {
   screen {
     animation
   }
   text "HUD"
 }
-view inventory {
+layout inventory {
   text "Bag"
 }
 `;
@@ -571,7 +571,7 @@ view inventory {
   });
 
 
-  const TWO_LAYERS = `view main {
+  const TWO_LAYERS = `layout main {
   textbox {
     dialogue #clear {
       text
@@ -587,13 +587,13 @@ screen menu {
   }
   slot
 }
-view pause in menu {
+layout pause in menu {
   text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
-view inventory {
+layout inventory {
   text "Bag"
 }
 `;
@@ -628,7 +628,7 @@ view inventory {
     }
   });
 
-  test("`navigate` that only cancels a pending open into an open destination pulses main", async () => {
+  test("`open … to …` that only cancels a pending open beside the layout it names pulses main", async () => {
     const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
     const ui: any = h.game.module.ui;
@@ -640,7 +640,7 @@ view inventory {
       await flushMicrotasks(40);
       h.reset();
       await ui.applyLayoutInstructions(
-        [{ control: "navigate", name: "settings", screen: "menu", using: "screenfade", over: 2 }],
+        [{ control: "open", name: "menu", to: ["settings"], using: "screenfade", over: 2 }],
         false,
       );
       await flushMicrotasks(40);
@@ -687,7 +687,7 @@ view inventory {
   on_hide = animation.blackpulse
 }
 
-view inventory {
+layout inventory {
   text "Bag"
 }
 
@@ -698,8 +698,8 @@ end
     expect(h.nextBeat()!.end).toBeCloseTo(end);
   });
 
-  test("a late presence reply after motion is turned off does not release a styled departure before its `with` ends", async () => {
-    const h = createHarness(`${MAIN}${STYLED}view panel {
+  test("turning motion off removes a styled layout that is leaving with a `with` at once, and late replies remove nothing more", async () => {
+    const h = createHarness(`${MAIN}${STYLED}layout panel {
   bag {
     text "Bag"
   }
@@ -718,11 +718,11 @@ end
     await ui.closeLayout("panel", [{}, { with: "shake" }]);
     await flushMicrotasks(10);
     const destroyed = () => sent(h, "ui/destroy").filter((m: any) => m.params?.element === root);
+    expect(destroyed()).toEqual([]);
     ui.setMotion(false);
     await flushMicrotasks(30);
+    expect(destroyed()).toHaveLength(1);
     expect(h.releasePresence()).toBe(1);
-    await flushMicrotasks(30);
-    expect(destroyed()).toEqual([]);
     expect(h.releaseAnimations()).toBe(1);
     await flushMicrotasks(30);
     expect(destroyed()).toHaveLength(1);
@@ -759,7 +759,7 @@ end
     try {
       await flushMicrotasks(40);
       await ui.closeLayout("pause", undefined, true);
-      expect(ui._mountedScreens.has("menu")).toBe(true);
+      expect(ui._mountedLayouts.frame("menu") !== undefined).toBe(true);
       h.reset();
       await ui.applyLayoutInstructions([{ control: "close", name: "menu", using: "screenfade", over: 2 }], false);
       await flushMicrotasks(40);
@@ -771,34 +771,11 @@ end
     }
   });
 
-  test("an unscoped `navigate` that cancels the only pending open of a screen sends no part to that screen's frame", async () => {
-    const h = createHarness(TWO_LAYERS, 0, { reactive: true, autoOpenAll: false });
-    await h.ready;
-    const ui: any = h.game.module.ui;
-    await ui.openLayout("pause", undefined, true);
-    const { main } = layers(ui);
-    const fonts = holdFonts(h, "settings");
-    const opening = ui.openLayout("settings", undefined, true);
-    try {
-      await flushMicrotasks(40);
-      await ui.closeLayout("pause", undefined, true);
-      expect(ui._mountedScreens.has("menu")).toBe(true);
-      h.reset();
-      await ui.applyLayoutInstructions([{ control: "navigate", name: "inventory", using: "screenfade", over: 2 }], false);
-      await flushMicrotasks(40);
-      expect(effects(h).filter((a) => a.name === "blackpulse").map((a) => a.element)).toEqual([main]);
-    } finally {
-      fonts.release();
-      await opening;
-      fonts.restore();
-    }
-  });
-
-  test("a `navigate` with nothing to replace starts its parts with its font-delayed arrival, not before", async () => {
+  test("an `open … to …` with nothing to replace starts its parts with its font-delayed arrival, not before", async () => {
     const h = createHarness(
       `${SCREEN_MAIN}screen menu {
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 `,
@@ -810,15 +787,15 @@ view settings in menu {
     const [layer] = ui.findIds("screen");
     const fonts = holdFonts(h, "settings");
     h.reset();
-    const navigating = ui.applyLayoutInstructions(
-      [{ control: "navigate", name: "settings", screen: "menu", using: "screenfade", over: 2 }],
+    const opening = ui.applyLayoutInstructions(
+      [{ control: "open", name: "menu", to: ["settings"], using: "screenfade", over: 2 }],
       false,
     );
     try {
       await flushMicrotasks(40);
       expect(effects(h)).toEqual([]);
       fonts.release();
-      await navigating;
+      await opening;
       await flushMicrotasks(40);
       const sentTogether = effects(h);
       expect(sentTogether.map((a) => a.name).sort()).toEqual(["blackpulse", "waitin"]);
@@ -831,7 +808,7 @@ view settings in menu {
   });
 
   describe("a screen frame being taken away gets no part", () => {
-    const STYLED_MENU = `view main {
+    const STYLED_MENU = `layout main {
   textbox {
     dialogue #clear {
       text
@@ -851,15 +828,15 @@ screen menu {
   }
   slot
 }
-view pause in menu {
+layout pause in menu {
   panel {
     text "Paused"
   }
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
-view inventory {
+layout inventory {
   text "Bag"
 }
 `;
@@ -975,7 +952,7 @@ view inventory {
     });
   });
 
-  const NAVIGATE = (pauseScreen: boolean) => `view main {
+  const SWAP = (pauseScreen: boolean) => `layout main {
   textbox {
     dialogue #clear {
       text
@@ -984,16 +961,16 @@ view inventory {
 ${pauseScreen ? "" : "  screen {\n    animation\n  }\n"}}
 screen menu {
 }
-view pause in menu {
+layout pause in menu {
 ${pauseScreen ? "  screen {\n    animation\n  }\n" : ""}  text "Paused"
 }
-view settings in menu {
+layout settings in menu {
   text "Settings"
 }
 `;
 
-  const composedNavigate = async (pauseScreen: boolean) => {
-    const h = createHarness(NAVIGATE(pauseScreen), 0, {
+  const composedSwap = async (pauseScreen: boolean) => {
+    const h = createHarness(SWAP(pauseScreen), 0, {
       reactive: true,
       autoOpenAll: false,
       holdAnimations: true,
@@ -1014,7 +991,7 @@ view settings in menu {
     });
     ui.beginCompose();
     await ui.applyLayoutInstructions(
-      [{ control: "navigate", name: "settings", screen: "menu", using: "screenfade", over: 2 }],
+      [{ control: "open", name: "menu", to: ["settings"], using: "screenfade", over: 2 }],
       false,
     );
     await ui.endCompose();
@@ -1028,16 +1005,15 @@ view settings in menu {
     return { h, ui, screen, answer, lineEnded: () => lineEnded };
   };
 
-  test("`navigate … using screenfade` pulses main's screen from its departing half, and its arriving half does not wait for the pulse", async () => {
-    const { h, ui, screen, answer, lineEnded } = await composedNavigate(false);
+  test("`open … to … using screenfade` starts both halves with the pulse on main's screen, and the line holds until all three have ended", async () => {
+    const { h, ui, screen, answer, lineEnded } = await composedSwap(false);
     expect(effects(h).filter((a) => a.name === "blackpulse")).toEqual([
       expect.objectContaining({ element: screen, duration: "2s", arm: "screen" }),
     ]);
-    expect(effects(h).map((a) => a.name)).toContain("waitout");
-    expect(effects(h).map((a) => a.name)).not.toContain("waitin");
+    expect(effects(h).map((a) => a.name).sort()).toEqual(["blackpulse", "waitin", "waitout"]);
     answer("waitout");
     await flushMicrotasks(40);
-    expect(effects(h).map((a) => a.name)).toContain("waitin");
+    expect(lineEnded()).toBe(false);
     answer("waitin");
     await flushMicrotasks(40);
     expect(lineEnded()).toBe(false);
@@ -1047,12 +1023,10 @@ view settings in menu {
     ui.setMotion(false);
   });
 
-  test("`navigate … using screenfade` plays no part on a layer inside the departing layout, and its arriving half follows its departing half", async () => {
-    const { h, ui, answer } = await composedNavigate(true);
-    expect(effects(h).map((a) => a.name)).toEqual(["waitout"]);
-    answer("waitout");
-    await flushMicrotasks(40);
+  test("`open … to … using screenfade` plays no part on a layer inside the departing layout", async () => {
+    const { h, ui, answer } = await composedSwap(true);
     expect(effects(h).map((a) => a.name)).toEqual(["waitout", "waitin"]);
+    answer("waitout");
     answer("waitin");
     await flushMicrotasks(40);
     ui.setMotion(false);
@@ -1061,11 +1035,11 @@ view settings in menu {
   test.each([
     "[[open inventory using screenfade over 2s wait]]",
     "[[close inventory using screenfade over 2s wait]]",
-    "[[navigate menu to inventory using screenfade over 2s wait]]",
+    "[[open menu to inventory using screenfade over 2s wait]]",
   ])("`wait` on `%s` holds for the stretched pulse, 2s", async (line) => {
     const { h } = await start(`${MAIN}screen menu {
 }
-view inventory in menu {
+layout inventory in menu {
   text "Bag"
 }
 
@@ -1077,7 +1051,7 @@ end
   });
 
   test("`wait` holds for the longest part of a `using` transition", async () => {
-    const { h } = await start(`${MAIN}view inventory {
+    const { h } = await start(`${MAIN}layout inventory {
   text "Bag"
 }
 
@@ -1086,7 +1060,7 @@ scene start
 end
 `);
     expect(h.nextBeat()!.end).toBeCloseTo(2);
-    const declared = await start(`${MAIN}view inventory {
+    const declared = await start(`${MAIN}layout inventory {
   text "Bag"
 }
 
@@ -1098,7 +1072,7 @@ end
   });
 
   test("`wait` on a styled layout counts each `with`", async () => {
-    const { h } = await start(`${MAIN}${STYLED}view panel {
+    const { h } = await start(`${MAIN}${STYLED}layout panel {
   bag {
     text "Bag"
   }

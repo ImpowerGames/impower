@@ -1,16 +1,28 @@
 import type { RangeValue } from "@codemirror/state";
+import type { AmendMode } from "./definitionTypes";
 import type { ErrorType, SourceMetadata } from "./Error";
+
+export const OUTSIDE_VARARG_MESSAGE = "Cannot use '...' outside of a vararg function";
 
 export const LOWERING_CODE = "lowering";
 export const VALIDATION_CODE = "validation";
 export const SYNTAX_ERROR_CODE = "SyntaxError";
 export const STORE_VARARGS_CODE = "store-varargs";
+export const DEFINE_VARARGS_CODE = "define-varargs";
 export const UNCLOSED_BLOCK_CODE = "unclosed-block";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
+export const BUILTIN_TYPE_NAME_CODE = "builtin-type-name";
+export const BUILTIN_TYPE_CALL_CODE = "builtin-type-call";
 
 export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
 export const UNRESOLVED_PATH_CODE = "unresolved-path";
 export const KEYFRAMES_MIXED_CODE = "keyframes-mixed";
+export const UNKNOWN_PROPERTY_CODE = "unknown-property";
+export const REDUNDANT_DECLARE_CODE = "redundant-declare";
+export const REDEFINITION_CODE = "redefinition";
+export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
+export const IGNORED_STATEMENT_CODE = "ignored-statement";
+export const IGNORED_ANNOTATION_CODE = "ignored-annotation";
 export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
 
 export const TOP_LEVEL_STATEMENT_CODE = "top-level-statement";
@@ -25,14 +37,62 @@ export const PLACEMENT_CODES: ReadonlySet<string> = new Set([TOP_LEVEL_STATEMENT
 export const START_SCENE_CODES: ReadonlySet<string> = new Set([NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE]);
 
 export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
-  UNRESOLVED_VARIABLE_CODE,
   KEYFRAMES_MIXED_CODE,
   IGNORED_LIST_FIELD_CODE,
 ]);
 
+export interface UnknownPropertyData {
+  unknownProperty: { name: string; suggestion?: string; declareBefore?: string };
+  expect: string;
+}
+
+export const unknownPropertyOf = (data: unknown): UnknownPropertyData["unknownProperty"] | undefined => {
+  const found = (data as Partial<UnknownPropertyData> | null | undefined)?.unknownProperty;
+  return typeof found?.name === "string" ? found : undefined;
+};
+
+export interface OpenMarkInTableData {
+  openMarkInTable: { name: string };
+  expect: string;
+}
+
+export interface RedundantDeclareData {
+  redundantDeclare: { name: string };
+  expect: string;
+}
+
+export const redundantDeclareOf = (data: unknown): RedundantDeclareData["redundantDeclare"] | undefined => {
+  const found = (data as Partial<RedundantDeclareData> | null | undefined)?.redundantDeclare;
+  return typeof found?.name === "string" ? found : undefined;
+};
+
+export interface RedefinitionData {
+  redefinition: { write: AmendMode; before: string };
+  expect: string;
+}
+
+export const redefinitionOf = (data: unknown): RedefinitionData["redefinition"] | undefined => {
+  const found = (data as Partial<RedefinitionData> | null | undefined)?.redefinition;
+  return typeof found?.write === "string" && typeof found?.before === "string" ? found : undefined;
+};
+
+export function redefinitionEdit(
+  { write, before }: RedefinitionData["redefinition"],
+  text: string,
+  at: number,
+): { from: number; to: number; insert: string } | undefined {
+  const from = at - before.length;
+  return from >= 0 && text.startsWith(before, from) ? { from, to: at, insert: `${write} ` } : undefined;
+}
+
 export interface UnresolvedNameData {
   unresolved: string;
 }
+
+export const unresolvedVariable = (name: string): { message: string; detail: { code: string; data: UnresolvedNameData } } => ({
+  message: `Cannot find variable named \`${name}\``,
+  detail: { code: UNRESOLVED_VARIABLE_CODE, data: { unresolved: name } },
+});
 
 export const unresolvedNameOf = (data: unknown): string | undefined => {
   const name = (data as Partial<UnresolvedNameData> | null | undefined)?.unresolved;
@@ -58,11 +118,16 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "style-images",
   "morph-channel",
   "references",
+  "amend-targets",
   "define-kinds",
+  "definition-headers",
+  "definition-properties",
+  "definition-values",
   "picture-defines",
   "picture-references",
   "picture-vocabulary",
   "picture-cycles",
+  "redefinitions",
   "morph-clauses",
   "using-lines",
   "clear-animations",
@@ -70,20 +135,27 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "morphs",
   "write-targets",
   "showing-names",
+  "storyTags",
   "style-image-values",
+  "typewriter-effects",
   "at-rule-lists",
   "clear-targets",
-  "variant-views",
+  "open-paths",
+  "variant-layouts",
   "speaker-names",
   "entry-templates",
+  "component-uses",
+  "asset-collisions",
   "lints",
 ] as const;
 
 const PROJECT_ORIGINS_FROM_TYPES = [
+  "typecheck-mode",
   "types",
   "synth-fields",
   "unsupported-construct",
   "declaration-warnings",
+  "declaration-errors",
   "compile-throw",
 ] as const;
 
@@ -136,6 +208,13 @@ export interface DiagnosticRelatedInformation {
   message: string;
 }
 
+export interface AssetCollision {
+  type: string;
+  table: string;
+  name: string;
+  files: readonly { uri: string; path: string }[];
+}
+
 export type MarkupKind = "plaintext" | "markdown";
 
 export interface MarkupContent {
@@ -154,6 +233,7 @@ export interface SparkDiagnostic {
   relatedInformation?: DiagnosticRelatedInformation[];
   data?: any;
   origin?: DiagnosticOrigin;
+  construct?: string;
 }
 
 export interface OutcomeSpan {
@@ -182,6 +262,7 @@ export type Outcome =
       severity: DiagnosticSeverity;
       message: string | MarkupContent;
       supersedes?: readonly string[];
+      onlySuperseding?: true;
       suppressedBy?: readonly string[];
       suppressedAt?: SuppressionScope;
       relatedInformation?: DiagnosticRelatedInformation[];
@@ -271,4 +352,5 @@ export interface DeferredStoryDiagnostic {
     readonly endLine: number;
     readonly matchMessage?: string;
   };
+  readonly suppressIfErrorMeets?: boolean;
 }

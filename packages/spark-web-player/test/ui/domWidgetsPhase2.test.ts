@@ -5,7 +5,7 @@ describe("dom widgets · phase 2", () => {
   test("radio renders a real <input type=radio> whose checked follows state", async () => {
     const h = createDOMHarness(
       `store picked = true
-view form {
+layout form {
   radio #checked={picked} #name="plan"
 }
 `,
@@ -25,7 +25,7 @@ view form {
   test("switch is a checkbox carrying role=switch", async () => {
     const h = createDOMHarness(
       `store on = true
-view form {
+layout form {
   switch #checked={on}
 }
 `,
@@ -45,7 +45,7 @@ view form {
   test("textarea renders a real <textarea> whose value follows state", async () => {
     const h = createDOMHarness(
       `store notes = "Dear diary"
-view form {
+layout form {
   textarea #value={notes} #rows=4
 }
 `,
@@ -66,7 +66,7 @@ view form {
     const h = createDOMHarness(
       `store email = "a@b.co"
 store when = "2026-07-24"
-view form {
+layout form {
   input #type="email" #value={email}
   input #type="date" #value={when}
   input #type="password"
@@ -91,7 +91,7 @@ view form {
     const h = createDOMHarness(
       `store on = true
 store notes = "hi"
-view form {
+layout form {
   radio #checked={on}
   switch #checked={on}
   textarea #value={notes}

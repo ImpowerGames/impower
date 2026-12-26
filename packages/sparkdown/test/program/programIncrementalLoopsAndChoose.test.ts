@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coldSurface, cumulativeRun, quiet } from "./incrementalOracleHarness";
+import { compileScript, describeRoot, errorsOf, programSession } from "./programHarness";
 
 function loopsAndChooseScreenplay(): string {
   const loops = (pad: string, i: number): string[] => {
@@ -101,4 +102,46 @@ describe("the oracles over loops and `choose` blocks in long bodies, served from
       expect(served, "statements served from their memos").toBeGreaterThan(EDIT_COUNT * 10);
     });
   }, 600_000);
+});
+
+describe("an edit of a loop's kind around a `break` and a `continue` (I-4159)", () => {
+  const KINDS: Record<string, [open: string, close: string]> = {
+    while: ["while n < 9 do", "end -- loop"],
+    for: ["for i = 1, 9 do", "end -- loop"],
+    "for in": ["for i, v in {7, 8, 9} do", "end -- loop"],
+    repeat: ["repeat", "until n >= 9"],
+  };
+  const pairs = Object.keys(KINDS).flatMap((from) =>
+    Object.keys(KINDS).filter((to) => to !== from).map((to) => [from, to] as const),
+  );
+
+  it.each(pairs)("compiles a `%s` turned into a `%s` as a cold compile does", (from, to) => {
+    const [open, close] = KINDS[from]!;
+    const text = [
+      "store n = 0",
+      "scene start",
+      `  ${open}`,
+      "    & n = n + 1",
+      "    do",
+      "      local a = n",
+      "      if a == 2 then",
+      "        continue",
+      "      end",
+      "      if a == 4 then",
+      "        break",
+      "      end",
+      "    end",
+      "    Pass {n}.",
+      `  ${close}`,
+      "  After {n}.",
+      "end",
+      "",
+    ].join("\n");
+    const session = programSession(text);
+    session.edit(open, KINDS[to]![0]);
+    session.edit(close, KINDS[to]![1]);
+    expect(errorsOf(session.program)).toEqual([]);
+    const cold = quiet(() => compileScript(session.text).program);
+    expect(describeRoot(session.program.chunks!)).toEqual(describeRoot(cold.chunks!));
+  });
 });

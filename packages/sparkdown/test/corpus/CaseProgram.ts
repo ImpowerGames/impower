@@ -3,8 +3,8 @@ import { TOP_LEVEL_START, type ProgramAddress } from "../../src/compiler/types/p
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { loadProgram, loadProgramUpdate } from "../../src/program/loadProgram";
 import { packProgram, packProgramUpdate } from "../../src/program/packProgram";
-import { runDeclarationText } from "../../src/compiler/story/runWrapper";
-import { RUN_QUERY, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../src/compiler/syntax/parser";
+import { RUN_QUERY, runDeclarationHead } from "../../src/program/runDocument";
+import { runWrapperName } from "../../src/compiler/syntax/parser";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { positionAt } from "../textPositions";
 import { MAIN_FILE, TOP_LEVEL_POSITION, type Files, type Position } from "./caseFormat";
@@ -18,7 +18,7 @@ const PROJECT_URI = "inmemory:///";
 const uriOf = (path: string): string => `${PROJECT_URI}${path}`;
 
 const runPrefixLines = (wrapper: string): number =>
-  runDeclarationText(wrapper, "").slice(0, -RUN_WRAPPER_SUFFIX.length).split("\n").length - 1;
+  runDeclarationHead(wrapper).split("\n").length - 1;
 
 const fileOf = (uri: string): string => {
   if (!uri.startsWith(PROJECT_URI)) {

@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { sparkdownUnits } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import { AstExprBinary, AstExprLocal, AstStatRepeat, visitAst } from "../../src/compiler/typecheck/luau/Ast";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { withTypes } from "../typecheck/compiledTypes";
 
 const URI = "inmemory:///main.sd";
 
@@ -17,7 +18,7 @@ function read(text: string) {
   for (const unit of [units.prelude, ...units.flows]) {
     visitAst(unit.root, { visit(node) { if (node instanceof AstStatRepeat) repeats.push(node); return true; } });
   }
-  return { units, repeats, result };
+  return { compiler, units, repeats, result };
 }
 
 const unitErrors = (units: ReturnType<typeof read>["units"]) =>
@@ -70,9 +71,10 @@ describe("repeat conditions of the start scene remain in checking units (#1304)"
     expect(repeats.map((repeat) => (repeat.condition as AstExprLocal).local.name)).toEqual(["outer", "inner"]);
   });
 
-  test("checks a type error in the written until condition at its source line", () => {
-    const { result } = read("---\ntypecheck: strict\n---\nscene start\n  repeat local n: number = 1 until n + true > 3\n  Finished.\nend");
-    const diagnostics = result.program.diagnostics?.[URI] ?? [];
+  test("checks a type error in the written until condition at its source line", async () => {
+    const { compiler, result } = read("---\ntypecheck: strict\n---\nscene start\n  repeat local n: number = 1 until n + true > 3\n  Finished.\nend");
+    const { program } = await withTypes(compiler, result.program);
+    const diagnostics = program.diagnostics?.[URI] ?? [];
     expect(diagnostics.some((diagnostic) => diagnostic.range.start.line === 4 &&
       String(typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value).includes("boolean"))).toBe(true);
   });

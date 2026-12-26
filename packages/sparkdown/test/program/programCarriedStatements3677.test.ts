@@ -221,13 +221,13 @@ describe("an incremental compile skips statements carried unchanged", () => {
   it("still skips carried statements after a compile that failed before committing", () => {
     const s = session(story(3));
     const committed = s.store.current;
-    s.edit("store v1 = 1", "store v1 = missingFn()");
+    s.edit("store v1 = 1", "store v1 = LIST_COUNT(1)");
     expect(s.store.current === committed).toBe(true);
     expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
-    const { root, text } = s.preview("missingFn()", "7");
+    const { root, text } = s.preview("LIST_COUNT(1)", "7");
     expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
     expect(describeRoot(root)).toEqual(describeRoot(cold(text).chunks!));
-    s.edit("missingFn()", "8");
+    s.edit("LIST_COUNT(1)", "8");
     expect(s.store.current === committed).toBe(false);
     expect(s.store.passesLastBuild.carriedChecks).toBeLessThanOrEqual(CHECKED);
     expect(describeRoot(s.root)).toEqual(describeRoot(cold(s.text).chunks!));

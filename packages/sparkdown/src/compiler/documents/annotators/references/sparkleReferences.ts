@@ -10,6 +10,7 @@ import {
   sparklePartWords,
 } from "../../../syntax/braceBlocks";
 import { findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
+import { DEFINE_ASSET_TYPES } from "../../../syntax/defineSyntax";
 import { isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
@@ -21,7 +22,7 @@ import {
   type ContinuationOwners,
 } from "../../stylePictureProp";
 import type { Reference } from "../ReferenceAnnotator";
-import { DEFINE_ASSET_TYPES, type DefineTraversalState } from "./defineReferences";
+import type { DefineTraversalState } from "./defineReferences";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
@@ -32,11 +33,6 @@ const EVENT_ATTR_CONTENT = nodeNameSet([
   "LuauSparkleEventParenAttribute_content",
 ]);
 const EVENT_HANDLER_CLOSURE = nodeNameSet(["LuauSparkleHandlerClosure"]);
-const EVENT_HANDLER_NAME = nodeNameSet([
-  "LuauSparkleEventHandlerName",
-  "LuauFunctionName",
-  "LuauVariableName",
-]);
 
 function pushPropAssetPath(annotations: RefRange[], attribute: SyntaxNode, read: ReadText): void {
   const literal = getDescendent("InlinePropWordValue", attribute);
@@ -54,7 +50,7 @@ function pushPropAssetPath(annotations: RefRange[], attribute: SyntaxNode, read:
     SparkdownAnnotation.mark<Reference>({
       symbolIds: [`${type}.${name}`],
       kind: "read",
-      asset: { types: [type], name, typed: true },
+      asset: { types: [type], name },
     }).range(nameFrom, nameFrom + name.length),
   );
 }
@@ -112,15 +108,17 @@ export function collectEventHandlerReference(nodeRef: SparkdownSyntaxNodeRef, re
   const content = firstDescendant(nodeRef.node, EVENT_ATTR_CONTENT);
   const hasClosure = !!firstDescendant(nodeRef.node, EVENT_HANDLER_CLOSURE);
   if (!content || hasClosure) return null;
-  const raw = read(content.from, content.to).trim();
+  const written = read(content.from, content.to);
+  const raw = written.trim();
   const callee = raw.replace(/\s*\([\s\S]*\)\s*$/, "");
   if (!isLuauName(callee)) return null;
-  const nameNode = firstDescendant(content, EVENT_HANDLER_NAME) ?? content;
+  const from = content.from + written.indexOf(callee);
   return SparkdownAnnotation.mark<Reference>({
     usage: "handler",
+    ...(callee !== raw ? { called: true } : {}),
     symbolIds: [callee],
     kind: "read",
-  }).range(nameNode.from, nameNode.to);
+  }).range(from, from + callee.length);
 }
 
 function braceBlockPath(node: SyntaxNode, read: ReadText): string[] {
@@ -140,7 +138,7 @@ function pushClassWordReferences(
   words: SyntaxNode[],
   read: ReadText,
 ): void {
-  if (defineType !== "view" && defineType !== "component") return;
+  if (defineType !== "layout" && defineType !== "component") return;
   for (const word of words) {
     const wordText = read(word.from, word.to).trim();
     annotations.push(
@@ -159,10 +157,10 @@ export function collectSparkleStructureReferences(
 ): RefRange[] | undefined {
   if (state.inStructural && nodeRef.name === "LuauSparkleElement") {
     const references: RefRange[] = [];
-    const { name, words, call } = sparkleElementKeyParts(nodeRef.node);
+    const { name, slotName, words, call } = sparkleElementKeyParts(nodeRef.node);
     if (name && !call) {
       const nameText = read(name.from, name.to).trim();
-      const key = [name, ...words].map((n) => read(n.from, n.to).trim()).join(" ");
+      const key = [name, ...(slotName ? [slotName] : []), ...words].map((n) => read(n.from, n.to).trim()).join(" ");
       const path = [...braceBlockPath(nodeRef.node, read), key].join(".");
       references.push(
         SparkdownAnnotation.mark<Reference>({
@@ -182,7 +180,7 @@ export function collectSparkleStructureReferences(
     if (content) pushClassWordReferences(references, state.defineType, sparklePartWords(content), read);
     return references;
   }
-  if (nodeRef.name === "LuauViewScreenName") {
+  if (nodeRef.name === "LuauLayoutScreenName") {
     const name = read(nodeRef.from, nodeRef.to).trim();
     return [
       SparkdownAnnotation.mark<Reference>({

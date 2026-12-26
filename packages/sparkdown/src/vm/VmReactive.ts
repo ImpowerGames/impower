@@ -33,11 +33,16 @@ export type TrackedTextFailure =
   | TrackedCallRaised
   | { readonly kind: "staleArgument"; readonly index: number };
 
+export interface TrackedCallOptions {
+  readonly trapped?: boolean;
+}
+
 export interface VmReactive {
   trackChanges(tracking: Tracking): void;
   callTracked(
     name: string,
     args: readonly Argument[],
+    options?: TrackedCallOptions,
   ): TrackedCall | Failed<TrackedCallFailure>;
   textTracked(value: Argument): TrackedText | Failed<TrackedTextFailure>;
   takeChanges(): Deps;

@@ -48,13 +48,14 @@ export class Conditional extends ParsedObject {
         emitter.emitObject(this.initialCondition);
       }
     }
+    const place = emitter.alternatorPlace(this);
     const end: ProgramLabel = { offset: -1 };
     for (const branch of this.branches) {
-      branch.EmitBranch(emitter, end);
+      branch.EmitBranch(emitter, end, place);
     }
     // With no branch to take the value (a `match` with no arm, which the
     // lowering reports), it is popped as well. A switch-like conditional
-    // whose first branch is keyless (`match c | k | x = m end`) keeps it
+    // whose first branch is keyless (`match c | k | x => m end`) keeps it
     // too, where no branch took it.
     const first = this.branches[0];
     if (

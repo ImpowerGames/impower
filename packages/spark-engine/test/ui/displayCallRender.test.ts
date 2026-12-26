@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
 
-const SCREEN = `view main {
+const SCREEN = `layout main {
   action #clear {
     text
   }

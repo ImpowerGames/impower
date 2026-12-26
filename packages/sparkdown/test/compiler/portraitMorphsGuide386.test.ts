@@ -514,9 +514,9 @@ describe("the portraits made of image files section of the portrait morphs guide
   });
 
   test("an unkeyed list gives its layers no group, as the section says", () => {
-    expect(imageFilesSection()).toContain("A list without keys, such as `assets = { kit_base, kit_lids }`, gives its layers no names");
+    expect(imageFilesSection()).toContain("A list without keys, such as `assets = { image.kit_base, image.kit_lids }`, gives its layers no names");
     const blink = imageFilesExamples()[0]!.slice(imageFilesExamples()[0]!.indexOf("define morph.blink"), imageFilesExamples()[0]!.indexOf("define morph.talk"));
-    const program = compilePainted(`define layeredimage.kit {\n  assets = { kit_base, kit_lids }\n}\n\n${blink}\nscene start\n  [[kit]]\nend\n`);
+    const program = compilePainted(`define layeredimage.kit {\n  assets = { image.kit_base, image.kit_lids }\n}\n\n${blink}\nscene start\n  [[kit]]\nend\n`);
     expect(program.morphs?.variants["kit"]).toBeUndefined();
   });
 });

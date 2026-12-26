@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { holdsWords } from "../../../modules/ui/utils/streamTemplate";
 import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
@@ -32,7 +33,7 @@ export function writeBeatText(
           events,
           instant,
           time,
-          instant ? 0 : (instructions.extended?.[target] ?? 0),
+          instant ? 0 : (ownEntry(instructions.extended, target) ?? 0),
         ),
       ),
     ...writeBeatWrites(ui, instructions, instant, time),
@@ -118,7 +119,7 @@ export class VisualNovelPresenter implements Presenter {
       const textWritten = Object.keys(instructions.text ?? {});
       const written = [...textWritten, ...writePlan.writeTargets];
       const writtenEvents = (target: string) =>
-        writePlan.finalWriteEvents.get(target) ?? instructions.text?.[target];
+        writePlan.finalWriteEvents.get(target) ?? ownEntry(instructions.text, target);
       game.module.ui.text.change(
         "line clear",
         transientLayers.filter(

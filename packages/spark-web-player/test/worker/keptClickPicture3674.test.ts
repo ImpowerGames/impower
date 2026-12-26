@@ -20,7 +20,7 @@ const REPLAYED = ["illustration", "backdrop", "portrait", "card"].flatMap((targe
 );
 
 const replayed = (target: string, earlier: string) => `${IMAGES}
-view main {
+layout main {
   stage { ${target} { image } }
 ${TEXTBOX}
 }
@@ -37,7 +37,7 @@ end
 `;
 
 const STYLED = `${IMAGES}
-view panel {
+layout panel {
   box { image }
 }
 
@@ -45,7 +45,7 @@ define style.box {
   image = "BOX"
 }
 
-view main {
+layout main {
 ${TEXTBOX}
 }
 scene start
@@ -57,7 +57,7 @@ end
 `;
 
 const CARDED = `${IMAGES}
-view main {
+layout main {
   card {
     image "BG"
     text
@@ -76,7 +76,7 @@ end
 `;
 
 const EMPTIED = `${IMAGES}
-view main {
+layout main {
   card {
     image "BG"
     text

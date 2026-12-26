@@ -18,7 +18,7 @@ define image.WIDE {
 }
 
 define layeredimage.STACK {
-  assets = { NARROW, WIDE }
+  assets = { image.NARROW, image.WIDE }
 }
 
 define framing.sofa {
@@ -27,7 +27,7 @@ define framing.sofa {
   zoom = 1.2
 }
 
-view main {
+layout main {
   stage {
     backdrop #clear {
       image

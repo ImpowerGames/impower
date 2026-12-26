@@ -6,8 +6,8 @@ const ONE_LINE_ARMS = `scene start
   choose
     Prompt.
     match "b"
-      | a = * A
-      | b = * B
+      | a => * A
+      | b => * B
     end
     * Outer
   end
@@ -18,8 +18,8 @@ const NESTED_CHOOSE_ARM = `scene start
   choose
     Prompt.
     match "b"
-      | a = * A
-      | b =
+      | a => * A
+      | b =>
         do
           choose
             * Z
@@ -36,9 +36,9 @@ const BLOCK_ARMS = `scene start
   choose
     Prompt.
     match "b"
-      | a =
+      | a =>
         * A
-      | b =
+      | b =>
         * B
     end
     * Outer

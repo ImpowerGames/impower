@@ -3,7 +3,9 @@ import { VariableAssignment } from "./VariableAssignment";
 import type { InkObject } from "./Object";
 import { VmContext } from "./VmContext";
 import { stdLibMarkerMapName } from "./StdLibMarker";
+import { inheritedEntry, setOwnField } from "./typeFields";
 import { PartsValue } from "./PartsValue";
+import { silentHost } from "../program/silentHost";
 import { storyTextLiteral, storyTextOfLiteral } from "../program/storyTextLiterals";
 import {
   AbstractValue,
@@ -141,7 +143,7 @@ const scriptNameOf = (
 export const fieldOf = (table: ObjectValue, field: string): AbstractValue | undefined => {
   let current: ObjectValue | null = table;
   for (let guard = 0; current && guard < 64; guard++) {
-    const own = (current.value as Map<string, AbstractValue>).get(field);
+    const own = inheritedEntry(current, field);
     if (own !== undefined) {
       return own;
     }
@@ -185,13 +187,7 @@ const scriptUris = (root: ProgramRoot): string[] => {
 };
 
 const listingContext = (host: VmContext["host"]): VmContext =>
-  new VmContext({
-    log: () => {},
-    unixTime: () => host.unixTime(),
-    clock: () => host.clock(),
-    localOffset: (unixTime) => host.localOffset(unixTime),
-    progress: () => {},
-  });
+  new VmContext({ ...silentHost(host), progress: () => {} });
 
 const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
   const root = story.root;
@@ -294,13 +290,7 @@ export const writeStore = (story: ProgramStory, path: readonly string[], literal
     return;
   }
   const table = storeTable(story, path.slice(0, -1))!;
-  const map = table.value as Map<string, AbstractValue>;
-  variables.WriteBarrier(table);
-  if (value instanceof NullValue) {
-    map.delete(path.at(-1)!);
-  } else {
-    map.set(path.at(-1)!, value);
-  }
+  setOwnField(table, path.at(-1)!, value, (written) => variables.WriteBarrier(written));
 };
 
 export const applyStartPreset = (

@@ -3,12 +3,12 @@ import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/O
 import type { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import {
   ChunkStore,
-  type DeclarationWarning,
+  type DeclarationReport,
   type ProgramBuild,
   type UnsupportedConstructSite,
 } from "../../program/ChunkStore";
 import { programFlows, type StatementRecord } from "../../program/programFlows";
-import type { ProgramStoryTables } from "../../program/ProgramRoot";
+import type { ProgramRoot, ProgramStoryTables } from "../../program/ProgramRoot";
 import {
   captureProgramAssets,
   type CapturedProgramAssets,
@@ -26,11 +26,15 @@ import type { ScannedTexts } from "../syntax/scanAssetDirectives";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type {
   DefineBinding,
+  DefineSite,
   SceneAssetCapture,
   SparkProgram,
+  SynthAmendment,
 } from "../types/programTypes";
 import { runFileRecord } from "./runWrapper";
 import {
+  amendStyleVariables,
+  configNamesReadAtRunTime,
   defineVariablesOf,
   variableLiteralOf,
   type VariableFields,
@@ -44,7 +48,7 @@ const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 function bindingSiteOf(
   value: Story["variableDeclarations"] extends Map<string, infer V> ? V : never,
   program: SparkProgram,
-): { uri: string; line: number } | undefined {
+): DefineSite | undefined {
   const position =
     value.structDefinition?.name?.debugMetadata ??
     value.identifier?.debugMetadata;
@@ -57,6 +61,21 @@ function bindingSiteOf(
     return { uri: siteUri, line: position.startLineNumber - 1 };
   }
   return undefined;
+}
+
+function synthAmendmentsOf(parsedStory: Story, program: SparkProgram): SynthAmendment[] {
+  return parsedStory.amendments.flatMap((amendment) => {
+    const { amends } = amendment;
+    const site = amends?.type === SYNTH_TYPE ? bindingSiteOf(amendment, program) : undefined;
+    if (!amends || !site) return [];
+    return [{ name: amends.name, replaces: amends.mode === "replace", site }];
+  });
+}
+
+export function clearStoryBindings(program: SparkProgram): void {
+  delete program.defineBindings;
+  delete program.authoredDefaultSynth;
+  delete program.synthAmendments;
 }
 
 function extractStoryBindings(
@@ -72,6 +91,7 @@ function extractStoryBindings(
   for (const [key, value] of parsedStory.variableDeclarations) {
     const literal = variableLiteralOf(value);
     if (literal !== undefined) literals.set(key, literal);
+    for (const name of configNamesReadAtRunTime(value)) literals.set(name, null);
     const variables = defineVariablesOf(value);
     if (variables?.type === "style") {
       styleVariables.set(variables.name, variables.fields);
@@ -97,7 +117,14 @@ function extractStoryBindings(
       program.authoredDefaultSynth = site;
     }
   }
+  for (const amendment of parsedStory.amendments) {
+    const { amends } = amendment;
+    for (const name of configNamesReadAtRunTime(amendment)) literals.set(name, null);
+    if (amends?.type === "style") amendStyleVariables(styleVariables, amends);
+  }
+  const synthAmendments = synthAmendmentsOf(parsedStory, program);
   program.defineBindings = defineBindings;
+  if (synthAmendments.length > 0) program.synthAmendments = synthAmendments;
   return { variableLiterals: literals, styleVariables };
 }
 
@@ -117,6 +144,7 @@ export interface BuildChunksParams {
   readonly compilationIds: Set<object>;
   readonly chunkStoreChanges: Map<string, Array<[number, number]>>;
   readonly runFiles: ReadonlyMap<string, string>;
+  readonly builtins: ProgramRoot | undefined;
   readonly onCommitted: () => void;
   readonly onMaybeReseed: () => void;
 }
@@ -136,7 +164,7 @@ export class StoryChunkBuilder {
   protected _capturedSceneAssets?: CapturedProgramAssets;
   protected _lastCapturedSceneAssets?: CapturedProgramAssets;
   protected _scannedTexts: ScannedTexts = new Map();
-  protected _lastDeclarationWarnings: readonly DeclarationWarning[] = [];
+  protected _lastDeclarationReports: readonly DeclarationReport[] = [];
 
   lastProgramBuild?: ProgramBuild & {
     declarations: number;
@@ -146,8 +174,8 @@ export class StoryChunkBuilder {
 
   constructor(protected readonly _vmBackend: ProgramVmBackend) {}
 
-  get lastDeclarationWarnings(): readonly DeclarationWarning[] {
-    return this._lastDeclarationWarnings;
+  get lastDeclarationReports(): readonly DeclarationReport[] {
+    return this._lastDeclarationReports;
   }
 
   get chunkStore(): ChunkStore | undefined {
@@ -237,11 +265,12 @@ export class StoryChunkBuilder {
       compilationIds,
       chunkStoreChanges,
       runFiles,
+      builtins,
       onCommitted,
       onMaybeReseed,
     } = params;
     profile("start", profilerId, "program/chunks", uri);
-    this._lastDeclarationWarnings = [];
+    this._lastDeclarationReports = [];
     const lineCount = (scriptUri: string) => {
       const doc = documents.get(scriptUri);
       return doc ? doc.lineAt(doc.getText().length) + 1 : 0;
@@ -269,12 +298,13 @@ export class StoryChunkBuilder {
           lineCount,
           changed,
           runFiles: runFileRecord(runFiles, projectRootUri(uri), uriPathsAsWritten),
+          builtins,
         },
         commit && !flows.unsupported,
         { ...tables, luauEntry: hasLuauExtension(uri) },
       );
     } finally {
-      this._lastDeclarationWarnings = this._chunkStore.declarationWarningsLastBuild;
+      this._lastDeclarationReports = this._chunkStore.declarationReportsLastBuild;
     }
     if (commit && build.root && this._chunkStore.current === build.root) {
       this._chunkStoreBlocks = compilationIds;

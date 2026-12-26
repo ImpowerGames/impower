@@ -3,9 +3,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const FABLE = /fable/i;
-const MODEL_TEXT = /\bmodel["']?\s*[:=]\s*["'`]?[^\s"'`,}]*fable/i;
-const LAUNCH_ARG = /(?:--model|--writer-model)(?:\s+|\s*=\s*)["'`]?[^\s"'`,}]*fable/i;
-const NAME_A_MODEL = "Pass an explicit model (opus, sonnet or haiku) so the launch cannot inherit a Fable model";
+const UNNAMED = "names no model, so from a Fable session it would run on Fable by default";
+const FORK = "forks a Fable session, and a fork always keeps its model, so it would run on Fable by default. Start a fresh subagent or session instead";
+const RULE = "Name the model of every launch (Opus, Sonnet or Haiku), and name Fable only when the user asked for it.";
 
 function pinnedModel(type, projectDir) {
   if (typeof type !== "string" || !/^[\w.-]+$/.test(type)) return null;
@@ -29,33 +29,26 @@ export function launcherModel(transcriptPath) {
 export function decide(payload, { projectDir = process.env.CLAUDE_PROJECT_DIR ?? ".", parentModel } = {}) {
   const tool = payload?.tool_name ?? "";
   const input = payload?.tool_input ?? {};
-  const hit = (value) => typeof value === "string" && FABLE.test(value);
   const parentIsFable = () => FABLE.test(parentModel ?? launcherModel(payload?.transcript_path) ?? "");
   if (tool === "Agent" || tool === "Task") {
-    if (hit(input.model) || hit(input.subagent_type)) return "names a Fable model";
+    if (input.subagent_type === "fork" && parentIsFable()) return FORK;
     if (input.model) return null;
     const pinned = pinnedModel(input.subagent_type, projectDir);
-    if (pinned && pinned !== "inherit") return hit(pinned) ? "uses an agent definition pinned to Fable" : null;
-    return `names no model. ${NAME_A_MODEL}`;
+    return pinned && pinned !== "inherit" ? null : UNNAMED;
   }
-  if (/hand_off_to_session$/.test(tool)) return parentIsFable() ? "hands a Fable session's task to a fork, which keeps its model. Start a fresh session with an explicit model instead" : null;
+  if (/hand_off_to_session$/.test(tool)) return parentIsFable() ? FORK : null;
   if (/start_session$/.test(tool)) {
-    if (hit(input.model) || hit(input.preset)) return "names a Fable model";
     if (input.initiation === "offer") return null;
     if (input.proposal_id && !input.prompt) return null;
-    if (input.context === "fork")return parentIsFable() ? "forks a Fable session, and a fork always inherits its model. Start a fresh session with an explicit model instead" : null;
-    return input.model ? null : `names no model. ${NAME_A_MODEL}`;
+    if (input.context === "fork") return parentIsFable() ? FORK : null;
+    return input.model ? null : UNNAMED;
   }
-  if (/set_session_model$/.test(tool)) return hit(input.model) ? "names a Fable model" : null;
   if (tool === "Workflow") {
     const script = input.script ?? (input.scriptPath ? (() => { try { return fs.readFileSync(input.scriptPath, "utf8"); } catch { return ""; } })() : "");
-    if (MODEL_TEXT.test(script)) return "names a Fable model in the workflow script";
     const agents = (script.match(/\bagent\s*\(/g) ?? []).length;
     const models = (script.match(/\bmodel\s*:/g) ?? []).length;
-    if ((agents > models || /fork/.test(script)) && parentIsFable()) return `runs from a Fable session with workflow agents that name no model or fork. ${NAME_A_MODEL} on every agent() call`;
-    return null;
+    if ((agents > models || /fork/.test(script)) && parentIsFable()) return "has a workflow agent that names no model, or forks, so it would run on Fable by default. Pass a model on every agent() call";
   }
-  if ((tool === "Bash" || tool === "PowerShell") && LAUNCH_ARG.test(input.command ?? "")) return "names a Fable model argument";
   return null;
 }
 
@@ -64,7 +57,7 @@ export async function main() {
   for await (const chunk of process.stdin) raw += chunk;
   const reason = decide(JSON.parse(raw || "{}"));
   if (reason) {
-    process.stderr.write(`no-fable hook: this launch ${reason}. Agents may launch Opus and below only; never start a Fable subagent or session. A Fable writer runs only on a ticket the maintainer assigned it through orchestrate-issues init --ticket-writer.\n`);
+    process.stderr.write(`no-fable hook: this launch ${reason}. ${RULE}\n`);
     process.exitCode = 2;
   }
 }

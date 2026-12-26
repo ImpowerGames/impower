@@ -3,7 +3,7 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { callInStory } from "../harness/gameUnderTest";
 
-const LAYOUT = (props = "") => `view phone {
+const LAYOUT = (props = "") => `layout phone {
   handset {
     stream.thread ${props} {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -79,7 +79,7 @@ ${EXAMPLE.replace(
       }`,
 )}`;
 
-const PROTO = EXAMPLE.replace("view phone {", "view __proto__ {").replace("[[open phone]]", "[[open __proto__]]");
+const PROTO = EXAMPLE.replace("layout phone {", "layout __proto__ {").replace("[[open phone]]", "[[open __proto__]]");
 
 const SWAPPED = `store expanded = true
 
@@ -151,7 +151,7 @@ end
 ${EXAMPLE.replace("dialogue.draft #variant=send #clear {", "dialogue.draft #variant={side} #clear {")}`;
 
 const SCREENED = EXAMPLE.replace(
-  `view phone {
+  `layout phone {
   handset {`,
   `screen handset_screen {
   slot
@@ -163,7 +163,7 @@ const SCREENED = EXAMPLE.replace(
   }
 }
 
-view phone in handset_screen {
+layout phone in handset_screen {
   handset {`,
 ).replace(
   `    compose {
@@ -199,7 +199,7 @@ end
 
 const DUEL = EXCHANGE.replaceAll("[left]", "[west]").replaceAll("[right]", "[east]").replace(
   "scene start",
-  `view duel in textbox {
+  `layout duel in textbox {
   speakername.duel_name #variant=west { text }
   speakername.duel_name #variant=east { text }
   stream {
@@ -283,7 +283,7 @@ function look(h: Harness, id: string): Look {
   return lastSent(h, id, "attributes", "data-held-room") === "" ? "held" : "shown";
 }
 
-const heldRoom = (h: Harness): Map<any, any> => (h.game.module.ui as any)._heldRoom;
+const heldRoom = (h: Harness): Map<any, any> => (h.game.module.ui as any).heldRooms._rooms;
 
 async function tick(h: Harness, ms: number) {
   coordinator(h)?.onUpdate({ deltaMS: ms });
@@ -434,7 +434,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     }
     const draft = idOf(h, "dialogue draft");
     expect(look(h, draft)).toBe("held");
-    expect([...(h.game.module.ui as any)._heldRoom.keys()].map((el: any) => el.id)).toEqual([draft]);
+    expect([...(h.game.module.ui as any).heldRooms._rooms.keys()].map((el: any) => el.id)).toEqual([draft]);
   });
 
   test("a reactive remount elsewhere in the layout leaves the held element's words alone", async () => {
@@ -491,7 +491,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     expect(said(h)).toBe("slight problem");
-    expect((h.game.module.ui as any)._heldRoom.size).toBe(0);
+    expect((h.game.module.ui as any).heldRooms._rooms.size).toBe(0);
   });
 
   test("a reactive change of the held element's variant releases the room it no longer needs", async () => {
@@ -548,7 +548,7 @@ describe("an empty element beside a gathered stream (I-3168)", () => {
       (m) => m?.method === "ui/create" && m.params?.element === restored,
     );
     expect(sentSince(h, created, restored, "data-held-room", "")).toBe(false);
-    expect((h.game.module.ui as any)._heldRoom.size).toBe(0);
+    expect((h.game.module.ui as any).heldRooms._rooms.size).toBe(0);
     expect(written(h, restored).at(-1)?.text).toBe(REPLY);
   });
 

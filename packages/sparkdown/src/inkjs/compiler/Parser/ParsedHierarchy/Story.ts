@@ -5,13 +5,17 @@ import {
   RecordingSet,
   recordRead,
   resolutionTap,
-  tapResolution,
 } from "./ResolutionTap";
 import { ConstantDeclaration } from "./Declaration/ConstantDeclaration";
 import type { DiagnosticDetail, ErrorHandler } from "../../../../compiler/types/Error";
 import { ErrorType } from "../ErrorType";
 import { ExternalDeclaration } from "./Declaration/ExternalDeclaration";
+import {
+  reportDuplicateIdentifier,
+  type NamedDeclaration,
+} from "./DuplicateIdentifier";
 import { FlowBase } from "./Flow/FlowBase";
+import { Divert } from "./Divert/Divert";
 import { DivertTarget } from "./Divert/DivertTarget";
 import { FlowLevel } from "./Flow/FlowLevel";
 import { IncludedFile } from "./IncludedFile";
@@ -25,34 +29,68 @@ import { asOrNull } from "../../../../compiler/types/TypeAssertion";
 import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
-import { StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
+import { inSetupOrder } from "./Variable/SetupOrder";
+import { rootOverrideKey } from "./Variable/OverrideKeys";
+import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { VariableAssignment } from "./Variable/VariableAssignment";
 import { DebugMetadata } from "../../../../compiler/diagnostics/DebugMetadata";
 import { Stitch } from "./Stitch";
 import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";
+import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
-import { VariableReference } from "./Variable/VariableReference";
+import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
+import { defines } from "./Variable/definedFields";
+import {
+  type BuiltinDefinitions,
+  definitionHoldsField,
+  type DefinitionFacts,
+  isBuiltinDefinition,
+} from "./Variable/definitionFieldReads";
+import { ANY_FIELD, fieldKey } from "../../../../program/fieldWrites";
+import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
+import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
 
-/** The global a store through the globals table writes, which the runtime
- *  writes as that global itself: a store (`_G.f = v`, `_G[k] = v`,
- *  `StorePropertyAssignment.globalWrittenAt`) or a `rawset` call
- *  (`rawset(_G, k, v)`) into `_G`. The key's name when it is a string
- *  literal, `ANY_GLOBAL` for a key the compiler cannot name (I-1394), null
- *  for anything else. A call of `rawset` is taken for the builtin whatever
- *  the story binds to the name, which at worst sends calls through their
- *  globals that could have jumped. */
+const hasUndeclaredMembers = (kind: string): boolean => isFileAssetType(kind) || kind === "style";
+
+const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
+  obj instanceof VariableReference && obj.path.length === 1 && obj.name === name;
+
+const isGlobalsTable = (obj: ParsedObject | undefined): boolean =>
+  isReferenceTo(obj, "_G") || (obj instanceof FunctionCall && obj.name === "getfenv");
+
+const isOnlyIndexed = (table: ParsedObject): boolean => {
+  const holder = table.parent instanceof Divert ? table.parent.parent : table.parent;
+  if (holder instanceof IndexExpression || holder instanceof StorePropertyAssignment) {
+    return holder.baseExpression === table;
+  }
+  if (holder instanceof VariableAssignment) {
+    return holder.holdsStoreTable;
+  }
+  return (
+    holder instanceof FunctionCall &&
+    holder.args[0] === table &&
+    (holder.name === "rawget" || (holder.name === "rawset" && holder.shouldPopReturnedValue))
+  );
+};
+
 export const globalsTableWrite = (obj: ParsedObject): string | null => {
+  if (isGlobalsTable(obj)) {
+    return isOnlyIndexed(obj) ? null : ANY_GLOBAL;
+  }
+  if (isReferenceTo(obj, "getfenv")) {
+    return ANY_GLOBAL;
+  }
   if (obj instanceof StorePropertyAssignment) {
-    const target = obj.writtenTarget;
-    return StorePropertyAssignment.globalWrittenAt(
-      target?.base ?? obj.baseExpression,
-      target?.key ?? obj.keyExpression,
-    );
+    const { base, key } = obj.writtenTarget ?? {
+      base: obj.baseExpression,
+      key: obj.keyExpression,
+    };
+    return isGlobalsTable(base) ? StorePropertyAssignment.globalWrittenAt(key) : null;
   }
   if (obj instanceof FunctionCall && obj.name === "rawset") {
     const [table, key] = obj.args;
-    return StorePropertyAssignment.globalWrittenAt(table, key);
+    return key && isGlobalsTable(table) ? StorePropertyAssignment.globalWrittenAt(key) : null;
   }
   return null;
 };
@@ -90,6 +128,14 @@ const samePosition = (a: DebugMetadata, b: DebugMetadata): boolean =>
   a.startCharacterNumber === b.startCharacterNumber &&
   a.endLineNumber === b.endLineNumber &&
   a.endCharacterNumber === b.endCharacterNumber;
+
+const reportRangeOf = (raiser: ParsedObject): DebugMetadata | null => {
+  let owner: ParsedObject | null = raiser;
+  while (owner && !owner.reportRange && !owner.ownDebugMetadata) {
+    owner = owner.parent;
+  }
+  return owner?.reportRange ?? null;
+};
 
 // Whether the only position `source` has is that of a scene, branch or
 // function around it. A source stamped with its own position always keeps
@@ -207,6 +253,12 @@ export class Story extends FlowBase {
   public constants: Map<string, ConstantDeclaration> = new RecordingMap(
     () => "consts",
   );
+  protected _firstConstants: Map<string, ConstantDeclaration> =
+    new RecordingMap(() => "consts");
+  public firstConstantNamed(name: string): ConstantDeclaration | undefined {
+    return this._firstConstants.get(name);
+  }
+
   public externals: Map<string, ExternalDeclaration> = new RecordingMap(
     () => "externals",
   );
@@ -301,6 +353,87 @@ export class Story extends FlowBase {
       : this.globalWriteNames(undefined).has(name);
   }
 
+  public MayAssignGlobally(name: string): boolean {
+    return this.assignsGlobally(name) || this.assignsGlobally(ANY_GLOBAL);
+  }
+
+  public HidesLibrary(name: string): boolean {
+    return (
+      !!this.variableDeclarations.get(name)?.isGlobalDeclaration ||
+      this.DeclaresFunction(name) ||
+      this.MayAssignGlobally(name)
+    );
+  }
+
+  public ReadsGlobalField(name: string, field: string): boolean {
+    if (name === GLOBALS_TABLE_NAME) return true;
+    if (this.DeclaresDefinition(name, field)) return false;
+    const declaration = this.variableDeclarations.get(name);
+    if (declaration?.isDefineDeclaration || this.builtinGlobalNames.has(name)) {
+      const isWritten = this.WritesField(fieldKey(name, field));
+      const mayBeWritten = this.WritesField(fieldKey(name, ANY_FIELD));
+      return !hasUndeclaredMembers(name) && (isWritten || mayBeWritten);
+    }
+    return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
+  }
+
+  public ReadsFieldAlong([kind, name, ...fields]: readonly string[]): boolean {
+    const facts: DefinitionFacts = {
+      writes: (key) => this.WritesField(key),
+      declarationOf: (of, named) => this.DefinitionNamed(of, named),
+      builtins: this.builtinDefinitions,
+    };
+    if (this.DeclaresDefinition(kind!, name!) || isBuiltinDefinition(facts, kind!, name!)) {
+      return definitionHoldsField(facts, kind!, name!, fields);
+    }
+    if (this.variableDeclarations.get(kind!)?.isDefineDeclaration || this.builtinGlobalNames.has(kind!)) {
+      return !hasUndeclaredMembers(kind!) && definitionHoldsField(facts, "", kind!, [name!, ...fields]);
+    }
+    return this.ReadsGlobalField(kind!, name!);
+  }
+
+  public MayHoldField(path: readonly string[], at: number): boolean {
+    const mayBeWritten = path.slice(1, at + 1).some((field) => this.WritesField(fieldKey(ANY_FIELD, field)));
+    return this.ReadsFieldAlong(path) || mayBeWritten;
+  }
+
+  public builtinDefinitions: BuiltinDefinitions | undefined;
+
+  private DeclaresDefinition(kind: string, name: string): boolean {
+    return this.DefinitionNamed(kind, name) !== null;
+  }
+
+  private DefinitionNamed(kind: string, name: string): VariableAssignment | null {
+    const joined = `$${kind}_${name}`;
+    for (const key of [joined, `$${kind}_${joined}`, `$${joined}_${joined}`]) {
+      const declaration = this.variableDeclarations.get(key);
+      if (declaration && defines(declaration, kind, name)) return declaration;
+    }
+    return null;
+  }
+
+  private WritesField(key: string): boolean {
+    recordRead(key);
+    return this._writesField(key);
+  }
+
+  private _writesField: (key: string) => boolean = () => false;
+
+  private DeclaresFunction(name: string): boolean {
+    recordRead(name);
+    return !!this._subFlowsByName.get(name)?.isFunction;
+  }
+
+  private _declaresVariable: (name: string) => boolean = () => false;
+
+  private HidesLibraryFromConstants(name: string): boolean {
+    recordRead(name);
+    return (
+      !this.constants.has(name) &&
+      (this._declaresVariable(name) || this.DeclaresFunction(name))
+    );
+  }
+
   /** Whether the plain assignment `assignment` writes the global of its
    *  name: no `local` or parameter certainly binds it where it is written
    *  (`FlowBase.IsBoundLocallyAt`). The program path's resolver decides it
@@ -312,16 +445,17 @@ export class Story extends FlowBase {
     if (assignment.isDeclaration) {
       return false;
     }
-    const bound =
-      assignment.boundLocally ??
-      this.IsBoundLocallyAt(assignment.variableName, assignment, (flow) => {
-        const around = asOrNull(ClosestFlowBase(flow), FlowBase) ?? this;
-        return sitesNaming(
-          flow,
-          functionSitesUnder(around).get(flow.identifier?.name ?? "") ?? [],
-        );
-      });
-    return !bound;
+    return !(assignment.boundLocally ?? this.BindsLocally(assignment.variableName, assignment));
+  }
+
+  public BindsLocally(name: string, node: ParsedObject): boolean {
+    return this.IsBoundLocallyAt(name, node, (flow) => {
+      const around = asOrNull(ClosestFlowBase(flow), FlowBase) ?? this;
+      return sitesNaming(
+        flow,
+        functionSitesUnder(around).get(flow.identifier?.name ?? "") ?? [],
+      );
+    });
   }
 
   /** The global `obj` writes: a plain assignment's name where it writes the
@@ -467,12 +601,6 @@ export class Story extends FlowBase {
     this._globalAssignmentNames = null;
   }
 
-  /** Ends preparation and begins resolving references, once every global
-   *  and struct is declared. */
-  public BeginReferenceResolution(): void {
-    this._collisionIndex = null;
-  }
-
   /** The names of the constants the story registered as globals: a
    *  constant that failed validation has no initializer among the globals,
    *  so it is not a global at all. */
@@ -500,23 +628,31 @@ export class Story extends FlowBase {
     structDecls: readonly StructDefinition[],
     runtimeStructOf: (
       struct: StructDefinition,
-    ) => RuntimeStructDefinition = (struct) => struct.runtimeStructDefinition,
+    ) => RuntimeStructDefinition,
+    declaresVariable: (name: string) => boolean,
+    writesField: (key: string) => boolean,
   ): RuntimeStructDefinition[] {
+    this._declaresVariable = declaresVariable;
+    this._writesField = writesField;
     // Find all constants before main export begins, so that VariableReferences know
     // whether to generate a runtime variable reference or the literal value
     this.constants = new RecordingMap(() => "consts");
+    this._firstConstants = new RecordingMap(() => "consts");
     for (const constDecl of constDecls) {
-      // Check for duplicate definitions
-      const existingDefinition = this.constants.get(constDecl.constantName!);
-
-      if (existingDefinition) {
-        if (!existingDefinition.expression.Equals(constDecl.expression)) {
-          const errorMsg = `Cannot redeclare const \`${constDecl.constantName}\` with a different value. (It is already declared on ${existingDefinition.debugMetadata})`;
-          this.Error(errorMsg, constDecl, false);
-        }
-      }
-
-      this.constants.set(constDecl.constantName!, constDecl);
+      const name = constDecl.constantName!;
+      const existing = this._firstConstants.get(name);
+      this._firstConstants.set(
+        name,
+        existing
+          ? reportDuplicateIdentifier({
+              name,
+              first: existing,
+              second: constDecl,
+              raiser: this,
+            })
+          : constDecl,
+      );
+      this.constants.set(name, constDecl);
     }
 
     // Constants are ordinary runtime globals: each gets a synthetic
@@ -630,6 +766,30 @@ export class Story extends FlowBase {
     return implicitParentNames;
   }
 
+  public amendments: readonly VariableAssignment[] = [];
+  private _declaredAmendments = new Set<VariableAssignment>();
+  private _declarationPlaces = new Map<VariableAssignment, number>();
+
+  public DeclareAmendment(amendment: VariableAssignment): void {
+    this._declaredAmendments.add(amendment);
+  }
+
+  public PlaceDeclaration(declaration: VariableAssignment): void {
+    this._declarationPlaces.set(declaration, this._declarationPlaces.size);
+  }
+
+  public DeclaredGlobals(): Iterable<readonly [string, VariableAssignment]> {
+    return inSetupOrder(
+      this.variableDeclarations,
+      this.amendments.filter((amendment) => this._declaredAmendments.has(amendment)),
+      {
+        declaresVariable: (name) => this.variableDeclarations.has(name),
+        flowNamed: (name) => this._subFlowsByName.get(name),
+        placeOf: (declaration) => this._declarationPlaces.get(declaration),
+      },
+    );
+  }
+
   /** The story's globals in the order the story declared them (#705): each
    *  struct's runtime definition, and `prepare` called for each global with
    *  an initializer (`ProgramResolver.initialize`). */
@@ -661,7 +821,7 @@ export class Story extends FlowBase {
     initializer: (key: string, value: VariableAssignment) => void,
   ): void {
     // Global variables are those that are local to the story and marked as global
-    for (const [key, value] of this.variableDeclarations) {
+    for (const [key, value] of new Set(this.DeclaredGlobals())) {
       // Implicit parents are declaration-only (lazily minted by a
       // child's `__def` at runtime), as are the builtin markers of an
       // unseeded compile (DeclareBuiltinGlobals) — nothing to initialize
@@ -734,8 +894,12 @@ export class Story extends FlowBase {
 
   public readonly NonConstantInitializerRefs = (
     constDecl: ConstantDeclaration,
-  ): string[] =>
-    constDecl.referencedNames.filter((name) => !this.constants.has(name));
+  ): string[] => [
+    ...constDecl.referencedNames.filter((name) => !this.constants.has(name)),
+    ...constDecl.libraryPaths
+      .filter(([library]) => this.HidesLibraryFromConstants(library!))
+      .map((path) => path.join(".")),
+  ];
 
   protected readonly RegisterConstantGlobals = (): void => {
     const visited = new Set<string>();
@@ -768,7 +932,7 @@ export class Story extends FlowBase {
       // Emit every constant this one reads first, so its initializer sees a
       // value rather than nil. A self-reference is deliberately NOT filtered
       // out here — walking it is what lets `onStack` detect it.
-      const refs = constDecl.referencedNames;
+      const refs = constDecl.dependencies;
       for (const ref of refs) {
         if (this.constants.has(ref)) {
           visit(ref);
@@ -839,8 +1003,9 @@ export class Story extends FlowBase {
           ? source
           : null
         : (raiser ?? null);
-      const hidden = !!located && locatedOnlyByEnclosingFlow(located);
-      const reportedAt = sourcePosition ?? raiser?.debugMetadata;
+      const reportRange = located && reportRangeOf(located);
+      const hidden = !!located && !reportRange && locatedOnlyByEnclosingFlow(located);
+      const reportedAt = reportRange ?? sourcePosition ?? raiser?.debugMetadata;
       resolutionTap()?.diagnostic(
         raiser ?? null,
         message,
@@ -932,69 +1097,19 @@ export class Story extends FlowBase {
     }
   };
 
-  // The struct declarations by the names a declaration can collide with
-  // them under, built once the export has declared them all.
-  protected _collisionIndex: {
-    structs: Map<string, StructDefinition[]>;
-  } | null = null;
-
-  /** The program's structs indexed by name, which the naming collision check
-   *  looks a declaration's name up in instead of scanning every struct for
-   *  it: each struct under its key and, for a `$default`, under the name it
-   *  is the default of. Each name's entries are in the order the
-   *  declarations were registered, which is the order the scans they replace
-   *  reported collisions in. */
-  protected collisionIndex(): NonNullable<Story["_collisionIndex"]> {
-    if (!this._collisionIndex) {
-      // Built over every struct, whichever resolution asks first:
-      // what a resolution reads of it is the name it looks up
-      // (`CheckForNamingCollisions`).
-      const tap = tapResolution(null);
-      try {
-        this._collisionIndex = this.buildCollisionIndex();
-      } finally {
-        tapResolution(tap);
-      }
-    }
-    return this._collisionIndex;
+  protected authoredRootDefineNamed(
+    name: string | undefined,
+  ): VariableAssignment | null {
+    const declared = name
+      ? (this.variableDeclarations.get(rootOverrideKey(name)) ??
+        this.variableDeclarations.get(name))
+      : undefined;
+    return declared?.isDefineDeclaration &&
+      !declared.isPreludeDeclaration &&
+      declared.expression
+      ? declared
+      : null;
   }
-
-  protected buildCollisionIndex(): NonNullable<Story["_collisionIndex"]> {
-    {
-      const structs = new Map<string, StructDefinition[]>();
-      const add = <T>(map: Map<string, T[]>, name: string, entry: T) => {
-        const entries = map.get(name);
-        if (entries) {
-          entries.push(entry);
-        } else {
-          map.set(name, [entry]);
-        }
-      };
-      const DEFAULT = ".$default";
-      for (const [key, struct] of this._structDefs) {
-        add(structs, key, struct);
-        if (key.endsWith(DEFAULT)) {
-          add(structs, key.slice(0, -DEFAULT.length), struct);
-        }
-      }
-      return { structs };
-    }
-  }
-
-  public readonly NameConflictError = (
-    obj: ParsedObject,
-    identifier: Identifier,
-    newObj: ParsedObject | Identifier | DebugMetadata,
-  ): void => {
-    obj.Error(
-      `Duplicate identifier \`${
-        identifier.name
-      }\`. A ${obj.typeName.toLowerCase()} named \`${
-        identifier.name
-      }\` already exists on ${identifier.debugMetadata}`,
-      newObj,
-    );
-  };
 
   // Check given symbol type against everything that's of a higher priority in the ordered SymbolType enum (above).
   // When the given symbol type level is reached, we early-out / return.
@@ -1005,6 +1120,23 @@ export class Story extends FlowBase {
     typeNameOverride: string = "",
   ): void => {
     const typeNameToPrint: string = typeNameOverride || obj.typeName;
+    const declaration: NamedDeclaration =
+      symbolType === SymbolType.Arg
+        ? {
+            authoredKind: "parameter",
+            identifier,
+            debugMetadata: obj.debugMetadata,
+          }
+        : obj;
+    const collides = (first: NamedDeclaration, second: NamedDeclaration) =>
+      reportDuplicateIdentifier({
+        name: identifier.name,
+        first,
+        second,
+        raiser: obj,
+      });
+    const isTypeScoped =
+      obj instanceof StructDefinition && obj.isScopedToType;
     // Luau's keywords are reserved for Luau's names: a local, a parameter, a
     // global, a struct and a function. A scene, a branch, a choice or a
     // gather label is the story's own name, diverted to, which its
@@ -1070,79 +1202,21 @@ export class Story extends FlowBase {
     if (
       knotOrFunction &&
       knotOrFunction !== obj &&
+      !isTypeScoped &&
       symbolType !== SymbolType.Arg &&
       symbolType !== SymbolType.Temp
     ) {
-      if (obj instanceof Stitch && knotOrFunction.identifier) {
-        this.NameConflictError(
-          knotOrFunction,
-          knotOrFunction.identifier,
-          obj.identifier || obj,
-        );
-      } else {
-        this.NameConflictError(
-          obj,
-          identifier,
-          knotOrFunction?.identifier || knotOrFunction,
-        );
+      if (obj instanceof Stitch) {
+        collides(knotOrFunction.firstOfName, obj);
+      } else if (
+        !(obj instanceof FlowBase && obj.parent === knotOrFunction.parent)
+      ) {
+        collides(obj, knotOrFunction.firstOfName);
       }
-      return;
     }
 
     if (symbolType < SymbolType.Struct) {
       return;
-    }
-
-    // Found by the name through the index of the declarations by name
-    // (`collisionIndex`).
-    const index = this.collisionIndex();
-    recordRead(identifier?.name ?? "");
-
-    // Structs: those declared under the name, or under the name's default.
-    for (const value of index.structs.get(identifier?.name ?? "") ?? []) {
-      if (obj !== value && value.variableAssignment !== obj) {
-        // Same-name structs of DIFFERENT types are namespaced
-        // (context[type][name] — e.g. `define raffles as character` +
-        // `define raffles as synth`), so they don't conflict. Two of the
-        // SAME type still do.
-        // A ROOT define (`define image with …`) declares a type and carries
-        // no `structDefinition`/`type`, so fall back to its own name as its
-        // type identity — letting the builtin type `image` coexist with a
-        // same-named instance of another type (`style.image`).
-        const defType = (o: any): string | undefined =>
-          o?.type?.name ??
-          o?.structDefinition?.type?.name ??
-          (o?.isDefineDeclaration ? o?.variableName : undefined);
-        const objType = defType(obj);
-        const valType = value.type?.name ?? defType(value.variableAssignment);
-        if (objType && valType && objType !== valType) {
-          continue;
-        }
-        // A project OVERRIDING a builtin of the SAME type. The incumbent came
-        // from the source-injected builtins prelude, which exists to be
-        // overridden — so this is the intended `define slate80 as color` /
-        // `define ui as config` re-theme, not a collision. The struct registry
-        // is a SECOND collision check, independent of the declaration one in
-        // FlowBase.AddNewVariableDeclaration; both have to agree or an override
-        // still fails the compile. See SparkdownCompiler.applyBuiltinOverrides.
-        const fromPrelude = (o: any): boolean =>
-          Boolean(
-            o?.isPreludeDeclaration ??
-              o?.variableAssignment?.isPreludeDeclaration,
-          );
-        // Symmetric: `_structDefs` may hold either side as the incumbent
-        // depending on registration order, so compare provenance rather than
-        // assuming the builtin is the one already registered.
-        if (fromPrelude(value) !== fromPrelude(obj)) {
-          continue;
-        }
-        const refused = (o: any): boolean =>
-          Boolean(o?.isRefusedAsDuplicate ?? o?.variableAssignment?.isRefusedAsDuplicate);
-        if (refused(value) || refused(obj)) {
-          continue;
-        }
-        this.NameConflictError(obj, identifier, value.identifier || value);
-      }
     }
 
     // A parameter, or a local declared inside a flow, may shadow a global
@@ -1160,9 +1234,21 @@ export class Story extends FlowBase {
 
     // Global variable collision
     const constDecl =
-      (identifier?.name && this.constants.get(identifier.name)) || null;
-    if (constDecl && constDecl !== obj && !shadowsGlobal) {
-      this.NameConflictError(constDecl, constDecl.identifier!, identifier);
+      (identifier?.name && this.firstConstantNamed(identifier.name)) || null;
+    const earliest = this._firstDeclarations.get(identifier?.name ?? "");
+    const global =
+      constDecl && earliest && !earliest.isPreludeDeclaration
+        ? earliest
+        : constDecl;
+    if (
+      global &&
+      global !== obj &&
+      !(obj instanceof ConstantDeclaration) &&
+      !isTypeScoped &&
+      !declaration.isPreludeDeclaration &&
+      !shadowsGlobal
+    ) {
+      collides(global, declaration);
     }
 
     // Don't check for var->var conflicts because that's handled separately
@@ -1175,7 +1261,13 @@ export class Story extends FlowBase {
     const varDecl: VariableAssignment | null =
       (identifier?.name && this.variableDeclarations.get(identifier?.name)) ||
       null;
-    if (
+    const define =
+      symbolType === SymbolType.SubFlowAndWeave
+        ? this.authoredRootDefineNamed(identifier?.name)
+        : null;
+    if (define) {
+      collides(declaration, define);
+    } else if (
       varDecl &&
       varDecl !== obj &&
       varDecl.isGlobalDeclaration &&
@@ -1195,7 +1287,7 @@ export class Story extends FlowBase {
           ClosestFlowBase(varDecl) !== shadowingScope)
       )
     ) {
-      this.NameConflictError(obj, identifier, varDecl.identifier!);
+      collides(declaration, varDecl);
     }
 
     if (symbolType < SymbolType.SubFlowAndWeave) {
@@ -1214,11 +1306,7 @@ export class Story extends FlowBase {
       const path = new Path(identifier);
       const targetContent = path.ResolveFromContext(obj);
       if (targetContent && targetContent !== obj) {
-        this.NameConflictError(
-          obj,
-          identifier,
-          targetContent?.identifier || targetContent,
-        );
+        collides(obj, targetContent);
         return;
       }
     }

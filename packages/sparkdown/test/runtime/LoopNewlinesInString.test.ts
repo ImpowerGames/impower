@@ -44,8 +44,8 @@ end
 `;
 
 describe("loop newlines inside a function called from an interpolation", () => {
-  test("a print after the loop leaves the loop's newlines out of the displayed line", () => {
-    expect(run(loopThen(3, `  print("hi")\n`)).text).toBe("Spinning hi3.\n");
+  test("a display call after the loop leaves the loop's newlines out of the displayed line", () => {
+    expect(run(loopThen(3, `  display("hi")\n`)).text).toBe("Spinning hi3.\n");
   });
 
   test("newlines held inside the open string do not grow with the loop's passes", () => {
@@ -60,7 +60,7 @@ describe("loop newlines inside a function called from an interpolation", () => {
   local n = 0
   while n < ${passes} do
     n = n + 1
-    print(" ")
+    display(" ")
   end
   return n
 end
@@ -90,7 +90,7 @@ end
   });
 
   test("a loop that makes no pass is unaffected", () => {
-    expect(run(loopThen(0, `  print("hi")\n`)).text).toBe("Spinning hi0.\n");
+    expect(run(loopThen(0, `  display("hi")\n`)).text).toBe("Spinning hi0.\n");
   });
 
   const inner = (body: string) =>
@@ -127,7 +127,7 @@ end
   while n < 3 do
     n = n + 1
   end
-  print("hi")
+  display("hi")
   return n
 end
 

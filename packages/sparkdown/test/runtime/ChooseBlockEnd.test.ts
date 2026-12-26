@@ -195,7 +195,7 @@ scene start
     if true then
       choose
         Inner.
-        & print("Aside.")
+        & display("Aside.")
         * Inner choice
       end
     end

@@ -1,6 +1,6 @@
 import type { Tree, SyntaxNode } from "@lezer/common";
-import type { SyntaxNodeLike, LinkedNode, NodeOf } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { eachNodeTouching, findChildByName } from "./cstTraversal";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { eachNodeTouching, findChildByName, nodeAfter, untilKeywordOf } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { loopBodyBlock, isTrivia } from "./luauTreeHelpers";
@@ -38,10 +38,18 @@ export function lastLineEnd(text: string, to: number): number {
   return end;
 }
 
+export const isMarkedStatement = (node: SyntaxNodeLike): boolean => {
+  const begin = node.name === "LuauSparkdownExplicitStatement" && findChildByName(node, `${node.name}_begin`);
+  return !!begin && !!getDescendent("LuauExplicitStatementMark", begin);
+};
+
+const isUnmarkedStatement = (node: SyntaxNodeLike): boolean =>
+  STORY_STATEMENTS.has(node.name) && !isMarkedStatement(node);
+
 export function storyIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (n.name === "LuauFunctionBody") return enclosingUnclosedIslandEnd(n, text);
-    if (n.name === "LuauSparkdownExplicitStatement") return n.to;
+    if (isMarkedStatement(n)) return n.to;
     if (STORY_STATEMENTS.has(n.name)) return unclosedIslandEnd(n, text) ?? lastLineEnd(text, n.to);
     if (isStoryCondition(n)) return lastLineEnd(text, n.to);
     if (n.name === "LuauSparkdownExplicitUntilCondition" && isStoryUntilCondition(n)) return lastLineEnd(text, n.to);
@@ -51,7 +59,7 @@ export function storyIslandEnd(node: SyntaxNodeLike, text: string): number | und
 
 export function continuesPastLine(node: SyntaxNodeLike, text: string): boolean {
   const end = lastLineEnd(text, node.to);
-  for (let next = node.nextSibling; next && next.from < end; next = next.nextSibling) {
+  for (let next = nodeAfter(node); next && next.from < end; next = nodeAfter(next)) {
     if (lastLineEnd(text, next.to) > end) return true;
   }
   return false;
@@ -100,7 +108,7 @@ function unclosedOpener(island: SyntaxNodeLike): SyntaxNodeLike | null {
 }
 
 export function unclosedIslandEnd(node: SyntaxNodeLike, text: string): number | undefined {
-  if (node.name !== "LuauSparkdownVariableDefinition" && node.name !== "LuauSparkdownReassignment") return undefined;
+  if (!isUnmarkedStatement(node)) return undefined;
   if (!isStoryStatementIsland(node)) return undefined;
   const opener = unclosedOpener(node);
   return opener ? lastLineEnd(text, opener.to) : undefined;
@@ -122,7 +130,7 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNodeLike, text: string): 
   if (known !== undefined) return known ?? undefined;
   let end: number | undefined;
   for (let n: SyntaxNodeLike | null = parent; n && n.name.startsWith("Luau"); n = n.parent) {
-    if ((n.name === "LuauSparkdownVariableDefinition" || n.name === "LuauSparkdownReassignment") && isStoryStatementIsland(n)) {
+    if (isUnmarkedStatement(n) && isStoryStatementIsland(n)) {
       end = unclosedIslandEnd(n, text);
       break;
     }
@@ -132,16 +140,12 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNodeLike, text: string): 
 }
 
 const isCutIsland = (node: SyntaxNodeLike, text: string): boolean =>
-  (node.name === "LuauSparkdownVariableDefinition" || node.name === "LuauSparkdownReassignment") &&
-  unclosedIslandEnd(node, text) !== undefined;
+  isUnmarkedStatement(node) && unclosedIslandEnd(node, text) !== undefined;
 
 export function cutIslands(tree: Tree, text: string, from = 0, to = tree.length): { from: number; to: number }[] {
   const islands: { from: number; to: number }[] = [];
   eachNodeTouching(tree, from, to, (ref) => {
-    if (
-      (ref.name === "LuauSparkdownVariableDefinition" || ref.name === "LuauSparkdownReassignment") &&
-      isCutIsland(ref.node, text)
-    ) {
+    if (STORY_STATEMENTS.has(ref.name) && isCutIsland(ref.node, text)) {
       islands.push({ from: ref.from, to: ref.to });
     }
   });
@@ -176,7 +180,7 @@ export function isStoryHeaderOnlyLoop(node: SyntaxNodeLike): boolean {
 export function isStoryStatementIsland(node: SyntaxNodeLike): boolean {
   if (node.name === "LuauSparkdownExplicitUntilCondition") return isStoryUntilCondition(node);
   if (isHeaderOnlyLoop(node)) return !inMarkedStatementOrFunction(node);
-  if (node.name !== "LuauSparkdownVariableDefinition" && node.name !== "LuauSparkdownReassignment") return false;
+  if (!isUnmarkedStatement(node)) return false;
   for (let n = node.parent; n; n = n.parent) {
     if (n.name === "LuauFunctionBody" || STORY_STATEMENTS.has(n.name)) return false;
   }
@@ -245,17 +249,6 @@ export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
 export const skippable = (node: SyntaxNodeLike): boolean =>
   node.from === node.to || isTrivia(node) || node.name === "ERROR_INCOMPLETE";
 
-const closerOf = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
-  const endNode = findChildByName(node as unknown as LinkedNode, `${node.name}_end`);
-  if (!endNode || endNode.from === endNode.to) return null;
-  const keyword = getDescendent(name, endNode);
-  return keyword && keyword.to <= endNode.to ? (keyword as NodeOf<N>) : null;
-};
-
-export const untilKeywordOf = <N extends SyntaxNodeLike>(repeat: N): NodeOf<N> | null => closerOf(repeat, "LuauUntilKeyword");
-
-export const endKeywordOf = <N extends SyntaxNodeLike>(block: N): NodeOf<N> | null => closerOf(block, "LuauEndKeyword");
-
 export function openChain(root: SyntaxNodeLike): OpenBlock[] {
   const chain: OpenBlock[] = [];
   let node: SyntaxNodeLike | null = root;
@@ -284,6 +277,19 @@ const COMMENTS = nodeNameSet([
   "LuauLineComment",
   "LuauDocLineComment",
   "LuauBlockComment",
+]);
+
+export const BETWEEN_STATEMENTS: ReadonlySet<string> = nodeNameSet([
+  "Newline",
+  "Whitespace",
+  "ExtraWhitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "EndOfLine",
+  "Annotation",
+  "LuauComment",
+  "SparkdownLineComment",
+  "SparkdownBlockComment",
 ]);
 
 const OPTIONS = nodeNameSet(["Choice"]);
@@ -340,9 +346,7 @@ export const isExecutionGapLine = (
   return holdsOnlyComments(parsed, lineFrom, lineText, rest);
 };
 
-const CUE_INDENT = String.raw`\1\3`;
-
-const CUE_BAR = String.raw`\2`;
+const CUE_INDENT = String.raw`\1`;
 
 const MAX_END_PATTERNS = 64;
 
@@ -359,9 +363,7 @@ const endPatternFor = (cueIndent: string): RegExp => {
     throw new Error(`A cue indent is spaces and tabs, not ${JSON.stringify(cueIndent)}`);
   }
   const dialogueBlockEnd: string = GRAMMAR_DEFINITION.repository.BlockDialogue.end;
-  pattern = new RegExp(
-    dialogueBlockEnd.split(CUE_INDENT).join(cueIndent).split(CUE_BAR).join(""),
-  );
+  pattern = new RegExp(dialogueBlockEnd.split(CUE_INDENT).join(cueIndent));
   if (endPatterns.size >= MAX_END_PATTERNS) {
     const oldest = endPatterns.keys().next();
     if (!oldest.done) endPatterns.delete(oldest.value);

@@ -1,8 +1,9 @@
 import type { SparkProgram } from "../types/programTypes";
 import type { BodyNode, ElementNode } from "../types/sparkleTypes";
-import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./viewStreams";
-import { isStream, isTemplated, type TemplateCaller } from "./viewTree";
-import { controlFlowBodies, walkViewTree } from "./viewTree";
+import { addsAfter, droppedEntries, fromWord, templateKinds, templateKindsOf } from "./layoutStreams";
+import { isStream, isTemplated, type TemplateCaller } from "./layoutTree";
+import { controlFlowBodies, walkLayoutTree } from "./layoutTree";
+import { outerElements } from "./outerElements";
 import {
   readStreamProp,
   STREAM_PROP_NAMES,
@@ -82,21 +83,27 @@ export const refusedStreamProp = (name: StreamPropName, got: string | number): s
   `\`#${name}\` got \`${got}\`. It should be ${STREAM_PROP_TAKES[name]}. This stream ${STREAM_PROP_FALLBACK[name]}.`;
 
 export const CLEAR_VALUE =
-  "`#clear` should be written with no value, or as `#clear=true` or `#clear=false`; any other value is ignored\n> e.g. `#clear`";
+  "`#clear` should be written with no value, as `#clear=true` or `#clear=false`, or with a value in `{ }`, such as `#clear={flag}`; any other value is ignored\n> e.g. `#clear`";
 
 export const onlyOnStream = (key: string) => `\`#${key}\` only applies to a \`stream\`.`;
 
-export const fromNamesNothing = (view: string, word: string) =>
-  `No element in \`${view}\` has the name or class \`${word}\`.`;
+export const fromNamesNothing = (layout: string, word: string) =>
+  `No element in \`${layout}\` has the name or class \`${word}\`.`;
 
 export const refusedAdd = (got: string | number | boolean): string =>
   `\`#add\` got \`${got}\`. It should be \`after\`, where the entry is added when its line ends. This entry is added when its line starts.`;
 
-export const refusedFrom = (got: string | number | boolean, view: string, word: string | undefined): string => {
+export const refusedClear = (got: string): string =>
+  `\`#clear\` got ${got}. It should be \`true\` or \`false\`. This element keeps its content.`;
+
+export const UNREAD_CLEAR =
+  "`#clear` could not be read at this line, because its value raised an error. This element keeps its content.";
+
+export const refusedFrom = (got: string | number | boolean, layout: string, word: string | undefined): string => {
   const reason =
     word === undefined
       ? "It names the element the entry starts level with, by its name or one of its classes."
-      : fromNamesNothing(view, word);
+      : fromNamesNothing(layout, word);
   return `\`#from\` got \`${got}\`. ${reason} This entry arrives as any entry does.`;
 };
 
@@ -136,8 +143,8 @@ export const templateCallers = (sparkle: Sparkle | undefined): TemplateCallers =
   return (node) => {
     if (!callers) {
       const found = new Map<ElementNode, (TemplateCaller | undefined)[]>();
-      for (const view of Object.keys(sparkle?.views ?? {})) {
-        walkViewTree(sparkle, view, ({ node: seen, template }) => {
+      for (const layout of Object.keys(sparkle?.layouts ?? {})) {
+        walkLayoutTree(sparkle, layout, ({ node: seen, template }) => {
           if (template?.choice === seen) {
             let list = found.get(seen);
             if (!list) {
@@ -165,14 +172,31 @@ export interface TemplateRoot {
   children?: readonly BodyNode[];
 }
 
-const checkedPropProblems = (node: ElementNode): { key: string; message: string }[] => {
-  const problems = STREAM_PROP_NAMES.flatMap((key) => {
-    if (!isStream(node)) {
+interface PropProblem {
+  key: string;
+  message: string;
+}
+
+const streamPropProblems = (node: ElementNode, onStream: boolean): PropProblem[] =>
+  STREAM_PROP_NAMES.flatMap((key) => {
+    if (!onStream) {
       return streamPropOf(node, key) ? [{ key, message: onlyOnStream(key) }] : [];
     }
     const written = writtenStreamProp(node, key);
     return written === undefined || readStreamProp(key, written).valid ? [] : [{ key, message: STREAM_PROP_VALUES[key] }];
   });
+
+const placedStreamPropProblems = (node: ElementNode, components: NonNullable<TemplateProject["components"]>): PropProblem[] => {
+  if (isStream(node)) {
+    return [];
+  }
+  const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
+  const outer = component ? outerElements(component, components) : undefined;
+  return !outer || outer.reached.length > 0 ? streamPropProblems(node, outer?.reached.some(isStream) ?? false) : [];
+};
+
+const checkedPropProblems = (node: ElementNode): PropProblem[] => {
+  const problems = isStream(node) ? streamPropProblems(node, true) : [];
   const clear = Object.hasOwn(node.props ?? {}, "clear") ? node.props["clear"] : undefined;
   return clear?.kind === "literal" && typeof clear.value !== "boolean"
     ? [...problems, { key: "clear", message: CLEAR_VALUE }]
@@ -189,12 +213,12 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
     }
   };
   const checkedProps = (node: ElementNode) =>
-    checkedPropProblems(node).forEach(({ key, message }) => propWarning(node, key, message));
+    (project ? placedStreamPropProblems(node, components) : checkedPropProblems(node)).forEach(({ key, message }) =>
+      propWarning(node, key, message),
+    );
   const takesLine = (taken: ReadonlySet<string>) => [...taken].some((name) => project!.takesKind(name));
   const template = (node: ElementNode, owner: string) => {
-    if (!project) {
-      checkedProps(node);
-    }
+    checkedProps(node);
     if (owner === "stream" && project) {
       const taken = templateKindsOf(node, components);
       const takesThroughCallers = () => {
@@ -225,8 +249,8 @@ export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProj
     list(node.children, true);
   };
   const element = (node: ElementNode, inside: boolean) => {
+    checkedProps(node);
     if (!project) {
-      checkedProps(node);
       for (const key of STREAM_TEMPLATE_PROPS) {
         propWarning(node, key, onlyOnStreamTemplate(key));
       }

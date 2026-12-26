@@ -1,13 +1,28 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { ancestorMatching, findChildByName } from "./cstTraversal";
+import { ancestorMatching, childrenOf, findChildByName, firstEndingAtOrAfter, innermostNodeAt, isStatement, nodeBefore } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { EXPLICIT, VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, valueListAssignmentName } from "./declarations";
 import { isExplicitRuleName, luauNameAtStart } from "./ruleNames";
-import { getLocalScope, LOCAL_SCOPE_NODES, localModifiers } from "./localScopes";
-import { CHOOSE_BLOCKS, THEN_CLAUSES } from "./rootLocalParts";
-import { rootLocalsOf } from "./rootLocals";
+import { VALUE_EXPECTED_TOKENS } from "./luauTreeHelpers";
+import { getLocalScope, LOCAL_SCOPE_NODES, localModifiers, type LocalScope } from "./localScopes";
 
 type Read = (from: number, to: number) => string;
+
+export interface BodyDeclarations {
+  declarationOf(name: string, at: number): number | null;
+}
+
+interface DeclaredName {
+  node: SyntaxNode;
+  type: "var" | "function";
+  statementTo: number;
+}
+
+interface ScopedDeclaration {
+  from: number;
+  to: number;
+  scope: LocalScope;
+}
 
 const {
   functionLike,
@@ -21,8 +36,15 @@ const {
   eventParameters,
   rootNames,
 } = LOCAL_SCOPE_NODES;
-const FLOW_CONTAINERS = new Set([...CHOOSE_BLOCKS, ...THEN_CLAUSES, ...EXPLICIT]);
+const FLOW_CONTAINERS = new Set([
+  ...nodeNameSet(["LuauSparkdownChooseBlock", "LuauSparkdownChooseThenClause"]),
+  ...EXPLICIT,
+]);
 const FUNCTION_PARAMETER = nodeNameSet(["LuauFunctionParameter"]);
+const VALUE_EXPECTED_AFTER = new Set([...VALUE_EXPECTED_TOKENS, ".", ":", "::"]);
+const LOOP_VARIABLE_DEPTH = 8;
+
+export const LOOP_VARIABLE_NAMES = nodeNameSet(["LuauVariableName", "LuauStdLibConstants", "LuauStdLibGlobals"]);
 
 function isTrivia(node: SyntaxNode): boolean {
   return node.name.endsWith("Whitespace") || node.name.endsWith("Comment") || node.name === "Newline";
@@ -37,14 +59,14 @@ function significantChildren(node: SyntaxNode | null): SyntaxNode[] {
 }
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
-  let sibling = node.prevSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.prevSibling;
+  let sibling = nodeBefore(node);
+  while (sibling && isTrivia(sibling)) sibling = nodeBefore(sibling);
   return sibling;
 }
 
-function firstNamed(node: SyntaxNode | null, name: string): SyntaxNode | null {
+function firstNamed(node: SyntaxNode | null, name: string | ReadonlySet<string>): SyntaxNode | null {
   for (let child = node?.firstChild; child; child = child.nextSibling) {
-    if (child.name === name) return child;
+    if (typeof name === "string" ? child.name === name : name.has(child.name)) return child;
     const found = firstNamed(child, name);
     if (found) return found;
   }
@@ -82,28 +104,98 @@ function functionName(definition: SyntaxNode): SyntaxNode | null {
   return firstNamed(declaration, "LuauFunctionName");
 }
 
-function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables: SyntaxNode[] } | null {
-  const condition = significantChildren(loopContent).find((child) => forConditions.has(child.name));
-  if (!condition) return null;
-  const variables: SyntaxNode[] = [];
+function lastToken(node: SyntaxNode): SyntaxNode | null {
+  for (let child = node.lastChild; child; child = child.prevSibling) {
+    if (isTrivia(child) || child.from === child.to) continue;
+    const token = lastToken(child);
+    if (token) return token;
+  }
+  return node.firstChild ? null : node;
+}
+
+function bodyStartWithoutDo(condition: SyntaxNode, read: Read): number {
+  let before: SyntaxNode | null = null;
+  let inValues = false;
   for (const child of significantChildren(findChildByName(condition, `${condition.name}_content`))) {
-    if (child.name === "LuauCommaSeparator" || child.name.endsWith("TypeAnnotationOperation")) continue;
+    if (inValues && before && isExplicitRuleName(child.name, "LuauAccessPath")) {
+      const token = lastToken(before);
+      if (token && !VALUE_EXPECTED_AFTER.has(read(token.from, token.to).trim())) return child.from;
+    }
+    inValues ||= child.name === "LuauInKeyword" || isExplicitRuleName(child.name, "LuauAssignmentOperation");
+    before = child;
+  }
+  return condition.to;
+}
+
+function headerVariables(condition: SyntaxNode): { variables: SyntaxNode[]; closed: boolean } {
+  const variables: SyntaxNode[] = [];
+  let expectsVariable = true;
+  let separated = true;
+  for (const child of significantChildren(findChildByName(condition, `${condition.name}_content`))) {
+    if (child.name === "LuauCommaSeparator") {
+      expectsVariable = true;
+      continue;
+    }
+    if (child.name.endsWith("TypeAnnotationOperation")) continue;
     if (isExplicitRuleName(child.name, "LuauAccessPath")) {
-      const name = firstNamed(child, "LuauVariableName");
+      separated &&= expectsVariable;
+      expectsVariable = false;
+      const name = firstNamed(child, LOOP_VARIABLE_NAMES);
       if (name) variables.push(name);
       continue;
     }
-    return child.name === "LuauInKeyword" || isExplicitRuleName(child.name, "LuauAssignmentOperation")
-      ? { condition, variables }
-      : null;
+    const closed = child.name === "LuauInKeyword" || isExplicitRuleName(child.name, "LuauAssignmentOperation");
+    return { variables, closed: closed && separated };
   }
-  return null;
+  return { variables, closed: false };
 }
 
+function isForCondition(node: SyntaxNode): boolean {
+  if (!forConditions.has(node.name) || !node.parent || !forLoopContents.has(node.parent.name)) return false;
+  const loop = node.parent.parent;
+  return !!loop && !firstNamed(findChildByName(loop, `${loop.name}_begin`), "LuauWhileKeyword");
+}
+
+function loopHeader(loopContent: SyntaxNode): { condition: SyntaxNode; variables: SyntaxNode[] } | null {
+  const condition = significantChildren(loopContent).find(isForCondition);
+  if (!condition) return null;
+  const { variables, closed } = headerVariables(condition);
+  return closed ? { condition, variables } : null;
+}
+
+function loopConditionOf(name: SyntaxNode): SyntaxNode | null {
+  const condition: SyntaxNode | null = ancestorMatching(name, forConditions, LOOP_VARIABLE_DEPTH);
+  return condition && isForCondition(condition) ? condition : null;
+}
+
+export function isLoopVariable(name: SyntaxNode): boolean {
+  const condition = loopConditionOf(name);
+  return !!condition && headerVariables(condition).variables.some((variable) => variable.from === name.from);
+}
+
+export function getLoopVariableScope(name: SyntaxNode): LocalScope | null {
+  const loop = loopConditionOf(name)?.parent;
+  const header = loop && loopHeader(loop);
+  if (!header?.variables.some((variable) => variable.from === name.from)) return null;
+  let from: number | undefined;
+  for (let child = header.condition.nextSibling; child; child = child.nextSibling) {
+    if (forElses.has(child.name)) return from === undefined ? null : { from, to: child.from };
+    from ??= firstNamed(child, "LuauDoKeyword")?.to;
+  }
+  return from === undefined ? null : { from, to: loop!.to };
+}
+
+const covers = (scope: LocalScope, at: number): boolean => at > scope.from && at <= scope.to;
+
 export class LocalBindings {
+  private readonly declaredNames = new WeakMap<SyntaxNode, ReadonlyMap<string, readonly DeclaredName[]>>();
+  private readonly scopedDeclarations = new WeakMap<SyntaxNode, Map<string, readonly ScopedDeclaration[]>>();
+  private readonly repeatBodies = new WeakMap<SyntaxNode, SyntaxNode | null>();
+
   constructor(
     private readonly tree: Tree,
     private readonly read: Read,
+    private readonly bodies: BodyDeclarations,
   ) {}
 
   private text(node: SyntaxNode): string {
@@ -118,18 +210,52 @@ export class LocalBindings {
     return getLocalScope(this.tree, declaration.from, this.read, true, type, this.modifiers(declaration));
   }
 
-  private declarationIn(statement: SyntaxNode, name: string, at: number): SyntaxNode | null {
-    const scoped = (declaration: SyntaxNode, type: "var" | "function") => {
-      const scope = this.localScope(declaration, type);
-      return !!scope && at > scope.from && at <= scope.to;
-    };
-    if (VARIABLE_DEFINITION_NAMES.has(statement.name)) {
-      for (const variable of variableNames(statement).reverse()) {
-        if (this.text(variable) === name && scoped(variable, "var")) return variable;
+  private namesDeclaredIn(parent: SyntaxNode): ReadonlyMap<string, readonly DeclaredName[]> {
+    let names = this.declaredNames.get(parent);
+    if (!names) {
+      const found = new Map<string, DeclaredName[]>();
+      const add = (node: SyntaxNode, type: "var" | "function", statementTo: number) => {
+        const name = this.text(node);
+        const list = found.get(name);
+        if (list) list.push({ node, type, statementTo });
+        else found.set(name, [{ node, type, statementTo }]);
+      };
+      for (const statement of childrenOf(parent)) {
+        if (VARIABLE_DEFINITION_NAMES.has(statement.name)) {
+          for (const variable of variableNames(statement)) add(variable, "var", statement.to);
+        } else if (statement.name === "LuauFunctionDefinition") {
+          const declared = functionName(statement);
+          if (declared) add(declared, "function", statement.to);
+        }
       }
-    } else if (statement.name === "LuauFunctionDefinition") {
-      const declared = functionName(statement);
-      if (declared && this.text(declared) === name && scoped(declared, "function")) return declared;
+      names = found;
+      this.declaredNames.set(parent, names);
+    }
+    return names;
+  }
+
+  private declarationsOf(parent: SyntaxNode, name: string): readonly ScopedDeclaration[] {
+    let byName = this.scopedDeclarations.get(parent);
+    if (!byName) {
+      byName = new Map();
+      this.scopedDeclarations.set(parent, byName);
+    }
+    let declarations = byName.get(name);
+    if (!declarations) {
+      declarations = (this.namesDeclaredIn(parent).get(name) ?? []).flatMap(({ node, type, statementTo }) => {
+        const scope = this.localScope(node, type);
+        return scope ? [{ from: node.from, to: statementTo, scope }] : [];
+      });
+      byName.set(name, declarations);
+    }
+    return declarations;
+  }
+
+  private lastDeclaration(parent: SyntaxNode, name: string, at: number, before: number): number | null {
+    const declarations = this.declarationsOf(parent, name);
+    for (let i = firstEndingAtOrAfter(declarations, before + 1) - 1; i >= 0; i--) {
+      const { from, scope } = declarations[i]!;
+      if (covers(scope, at)) return from;
     }
     return null;
   }
@@ -165,26 +291,29 @@ export class LocalBindings {
     return undefined;
   }
 
+  private repeatBodyBefore(until: SyntaxNode): SyntaxNode | null {
+    let body = this.repeatBodies.get(until);
+    if (body === undefined) {
+      const repeat = significantBefore(until);
+      body = repeat && repeatLoops.has(repeat.name) ? findChildByName(repeat, `${repeat.name}_content`) : null;
+      this.repeatBodies.set(until, body);
+    }
+    return body;
+  }
+
   private repeatLoopBinding(child: SyntaxNode, name: string, at: number): number | null {
     if (!untilConditions.has(child.name)) return null;
-    const repeat = significantBefore(child);
-    if (!repeat || !repeatLoops.has(repeat.name)) return null;
-    const body = findChildByName(repeat, `${repeat.name}_content`);
-    for (let inner = body?.lastChild; inner; inner = inner.prevSibling) {
-      const local = this.declarationIn(inner, name, at);
-      if (local) return local.from;
-    }
-    return null;
+    const body = this.repeatBodyBefore(child);
+    return body && this.lastDeclaration(body, name, at, body.to);
   }
 
   private forLoopBinding(scope: SyntaxNode, child: SyntaxNode, name: string, at: number): number | null {
     if (!forLoopContents.has(scope.name)) return null;
     const header = loopHeader(scope);
-    for (const variable of header?.variables.reverse() ?? []) {
-      if (
-        variable.from === at ||
-        (child.from >= header!.condition.to && !forElses.has(child.name) && this.text(variable) === name)
-      ) {
+    if (!header) return null;
+    const inBody = !forElses.has(child.name) && at >= bodyStartWithoutDo(header.condition, this.read);
+    for (const variable of header.variables.reverse()) {
+      if (variable.from === at || (inBody && this.text(variable) === name)) {
         return variable.from;
       }
     }
@@ -199,9 +328,10 @@ export class LocalBindings {
       const parameter = this.parameterNamed(scope, name);
       if (parameter) return parameter.from;
     }
-    if (functionLike.has(scope.name)) {
-      const own = this.declarationIn(scope, name, at);
-      if (own) return own.from;
+    if (scope.name === "LuauFunctionDefinition") {
+      const own = functionName(scope);
+      const ownScope = own && this.text(own) === name ? this.localScope(own, "function") : null;
+      if (ownScope && covers(ownScope, at)) return own!.from;
     }
     return null;
   }
@@ -209,8 +339,8 @@ export class LocalBindings {
   private bindingInScope(scope: SyntaxNode, child: SyntaxNode, name: string, at: number): number | null {
     const repeatHit = this.repeatLoopBinding(child, name, at);
     if (repeatHit !== null) return repeatHit;
-    if (!scope.parent) {
-      return rootLocalsOf(this.tree, this.read).declarationOf(name, at);
+    if (isStatement(child)) {
+      return this.bodies.declarationOf(name, at);
     }
     const forHit = this.forLoopBinding(scope, child, name, at);
     if (forHit !== null) return forHit;
@@ -219,19 +349,16 @@ export class LocalBindings {
     if (FLOW_CONTAINERS.has(scope.name) || (scope.parent && FLOW_CONTAINERS.has(scope.parent.name))) {
       return null;
     }
-    for (let statement = child.prevSibling; statement; statement = statement.prevSibling) {
-      const local = this.declarationIn(statement, name, at);
-      if (local) return local.from;
-    }
-    return null;
+    return this.lastDeclaration(scope, name, at, child.from);
   }
 
   bindingOf(at: number): number | null {
-    let node: SyntaxNode | null = this.tree.resolveInner(at, 1);
+    let node: SyntaxNode | null = innermostNodeAt(this.tree, at);
     while (
       node &&
       node.from === at &&
       !rootNames.has(node.name) &&
+      node.name !== "LuauSelfKeyword" &&
       node.name !== "LuauFunctionParameter"
     ) {
       node = node.parent;
@@ -239,11 +366,14 @@ export class LocalBindings {
     if (!node || node.from !== at) return null;
     const own = this.ownDeclaration(node);
     if (own !== undefined) return own?.from ?? null;
-    const name = this.text(node);
-    for (let child: SyntaxNode = node, scope = node.parent; scope; child = scope, scope = scope.parent) {
+    return this.bindingAround(node, this.text(node), at);
+  }
+
+  bindingAround(node: SyntaxNode, name: string, at: number): number | null {
+    for (let child = node, scope = node.parent; scope; child = scope, scope = scope.parent) {
       const bound = this.bindingInScope(scope, child, name, at);
       if (bound !== null) return bound;
-      if (!scope.parent) return null;
+      if (isStatement(child)) return null;
     }
     return null;
   }

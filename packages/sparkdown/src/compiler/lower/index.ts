@@ -3,11 +3,14 @@ export {
   configDefineFields,
   configDefineKeyAt,
   readConfigDefine,
+  readDefine,
   type ConfigDefineCursor,
   type ConfigDefineFieldAt,
   type ConfigDefineValueAt,
   type ConfigField,
+  type DefineFields,
 } from "./define/configDefineReading";
+export { defineFieldStartAt, type DefineFieldStart } from "./define/defineFieldStart";
 export {
   constantNumber,
   GLOBAL_NUMBERS,
@@ -26,6 +29,7 @@ export {
   sparkleElementParts,
   sparklePartNodes,
 } from "./sparkle/sparkleBlockEntries";
+export { partClassNodes } from "./sparkle/sparkleExpressions";
 export {
   readStructBodyEntries,
   type StructEntry,

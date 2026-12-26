@@ -59,7 +59,7 @@ const actor = `define character.RAFFLES {
 `;
 const auto = (pause: string) => `#advance=auto #pause=${pause}`;
 const AUTO = auto("0.6s");
-const layout = (name: string, props = "", templates = "template.dialogue { text }") => `view ${name} {
+const layout = (name: string, props = "", templates = "template.dialogue { text }") => `layout ${name} {
   thread { stream ${props} { ${templates} } }
 }
 `;

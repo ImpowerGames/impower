@@ -98,7 +98,7 @@ describe("overwriting a builtin global across sparkdown's units and scripts (Bui
     "& if true then local math = {} end\n& math = {}\nReady.\n",
     "& for math = 1, 2 do end\n& math = {}\nReady.\n",
     "scene intro()\n  & do local math = {} end\n  & math = {}\nend\n",
-    "& math = {}\nview main {\n  button \"Check\" @click={ local math = {} }\n}\nReady.\n",
+    "& math = {}\nlayout main {\n  button \"Check\" @click={ local math = {} }\n}\nReady.\n",
   ])("a local in a nested top-level block or a handler does not silence another write: %s", (source) => {
     const ds = diagnoseDetailed(source).filter((d) => d.code === "BuiltinGlobalWrite");
     const lines = source.split("\n");
@@ -114,7 +114,7 @@ describe("overwriting a builtin global across sparkdown's units and scripts (Bui
   test("an uncertain occurrence of the name anywhere silences it, but creates no warning", () => {
     const write = { name: "math", kind: "assignment" as const, from: 0, to: 4, node: {} as never };
     const uncertain = { name: "math", from: 9, to: 13, reason: "grammar-keyword" as const };
-    const facts = (globals: typeof write[], uncertainNames: typeof uncertain[]) => ({ declarations: [], references: [], functions: [], globals, uncertainNames, functionStarts: new Map() });
+    const facts = (globals: typeof write[], uncertainNames: typeof uncertain[]) => ({ declarations: [], references: [], functions: [], globals, uncertainNames, functionStarts: new Map(), namesCallMetamethod: false });
     expect(lintBuiltinGlobalWrites(indexProgramNames([
       { uri: "a", names: facts([write], []) },
       { uri: "b", names: facts([], [uncertain]) },

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ErrorType } from "../../src/game/core/enums/ErrorType";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { coordinator, finishThenPress, tick, typed } from "./harness/reactiveDrivers";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
@@ -32,15 +33,15 @@ define character.MIA {
 
 const TEMPLATE = "template.dialogue.bubble { text }";
 
-const phone = (props: string, name = "phone") => `view ${name} {
+const phone = (props: string, name = "phone") => `layout ${name} {
   stream.thread ${props} {
     ${TEMPLATE}
   }
 }
 `;
 
-const story = (views: string, lines: string, opening = "[[open phone]]\n") => `${STORES}
-${views}
+const story = (layouts: string, lines: string, opening = "[[open phone]]\n") => `${STORES}
+${layouts}
 scene start
 ${`${opening}${lines.trim()}`
   .split("\n")
@@ -78,8 +79,7 @@ const stack = (h: Harness, name = "phone"): string => {
 
 const reserved = (h: Harness, name = "phone"): boolean[] =>
   mountOf(h, name).entries.map((view: any) =>
-    (h.game.module.ui as any)
-      .collectNodes(view.group)
+    collectNodes(view.group)
       .some((root: any) => root.attributes?.["data-stream-reserved"] != null ||
         (flattenMessages(h.messages) as any[])
           .filter((m) => m?.params?.element === root.id && "data-stream-reserved" in (m.params.attributes ?? {}))
@@ -381,7 +381,7 @@ describe("a stream keeps the way it stacks through a line it does not take (I-37
   });
 });
 
-describe("a view that opened by itself reads lines past a wait (I-3760)", () => {
+describe("a layout that opened by itself reads lines past a wait (I-3760)", () => {
   const inDialogue = (props: string, lines: string) => story(phone(props, "dialogue"), lines, "");
 
   test("each run keeps the settings the story had at its own last line", async () => {
@@ -418,16 +418,16 @@ describe("a view that opened by itself reads lines past a wait (I-3760)", () => 
 });
 
 describe("a stream inside a component reads a prop from the component's parameter (I-3760)", () => {
-  const views = `component thread(speed, turn) {
+  const layouts = `component thread(speed, turn) {
   stream #advance=auto #pause={speed} #replace={turn} { ${TEMPLATE} }
 }
-view phone {
+layout phone {
   thread(gap, page)
 }
 `;
 
   test("in play, after a step back or a load, and in the preview on a later line", async () => {
-    const source = story(views, 'MIA: one\nMIA: two >\ngap = "1.5s"\npage = "run"\nMIA: three\nMIA: four >\nMIA: five');
+    const source = story(layouts, 'MIA: one\nMIA: two >\ngap = "1.5s"\npage = "run"\nMIA: three\nMIA: four >\nMIA: five');
     const h = await start(source);
     expect(pacing(h)).toEqual({ auto: true, pause: 0.6 });
     await playTo(h, "three");
@@ -438,7 +438,7 @@ view phone {
 
   test("a button that changes the argument changes the lines that have not started", async () => {
     const source = story(
-      views.replace("thread(gap, page)", 'thread(gap, page)\n  button "Slow" @click=slow_down'),
+      layouts.replace("thread(gap, page)", 'thread(gap, page)\n  button "Slow" @click=slow_down'),
       "MIA: one\nMIA: two\nMIA: three",
     );
     const h = await start(source);
@@ -451,8 +451,8 @@ view phone {
 });
 
 test("a button that changes `#carry` changes a clear that waits behind the line on screen (I-3760)", async () => {
-  const views = phone("#advance=auto #carry={keep}").replace(/\}\n$/, '  button "Keep" @click=keep_two\n}\n');
-  const source = story(views, "MIA: one\nMIA: two\nMIA: three\n[[clear phone]]\nMIA: four >");
+  const layouts = phone("#advance=auto #carry={keep}").replace(/\}\n$/, '  button "Keep" @click=keep_two\n}\n');
+  const source = story(layouts, "MIA: one\nMIA: two\nMIA: three\n[[clear phone]]\nMIA: four >");
   expect(entries(await played(source, "four"))).toEqual(["four"]);
   const h = await start(source);
   h.emitEvent("click", h.observedElementIds()[0]!);
@@ -541,7 +541,7 @@ describe("a live value that is not valid is reported and the stream uses the bui
   test("each new value, and each stream, reports its own", async () => {
     const h = await start(
       story(
-        `view phone {
+        `layout phone {
   stream #pause={gap} { ${TEMPLATE} }
   stream #pause={gap} { ${TEMPLATE} }
 }
@@ -559,12 +559,12 @@ describe("a live value that is not valid is reported and the stream uses the bui
   });
 
   test("a clear reports nothing for a stream beside it whose `#carry` is written", async () => {
-    const views = `view phone {
+    const layouts = `layout phone {
   stream #carry="bad" { ${TEMPLATE} }
   stream #carry={keep} { ${TEMPLATE} }
 }
 `;
-    const h = createHarness(story(views, "MIA: one >\nkeep = 1\n[[clear phone]]\nMIA: two >"), 0, { autoOpenAll: false });
+    const h = createHarness(story(layouts, "MIA: one >\nkeep = 1\n[[clear phone]]\nMIA: two >"), 0, { autoOpenAll: false });
     await h.ready;
     h.game.context.system.previewing = undefined;
     h.game.start();

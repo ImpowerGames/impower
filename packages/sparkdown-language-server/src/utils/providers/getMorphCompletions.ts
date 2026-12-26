@@ -1,3 +1,4 @@
+import { own } from "@impower/sparkdown/src/morph/own";
 import { compiledAncestorThrough, contextMorphLookups } from "@impower/sparkdown/src/compiler/morph";
 import {
   groupHasState,
@@ -144,7 +145,7 @@ export function getMorphCompletions(
   const changeKeyframes = path[0] === "keyframes" && changeMorph();
   const candidates = changeKeyframes
     ? images
-    : images.filter((image) => [...driven].some((group) => image.vocabulary.groups[group]));
+    : images.filter((image) => [...driven].some((group) => own(image.vocabulary.groups, group)));
   const labelImages = candidates.length > 0 ? candidates : images;
 
   const conditionStates = () => {
@@ -181,8 +182,8 @@ export function getMorphCompletions(
   };
   const inPaint = path[0] === "paints";
   const docs = (name: string) => {
-    const scoped = path[0] === "paints" || path[0] === "clips" || path[0] === "replay" ? MORPH_FIELD_DOCS[`${path[0]}.${name}`] : undefined;
-    const doc = scoped ?? MORPH_FIELD_DOCS[name];
+    const scoped = path[0] === "paints" || path[0] === "clips" || path[0] === "replay" ? own(MORPH_FIELD_DOCS, `${path[0]}.${name}`) : undefined;
+    const doc = scoped ?? own(MORPH_FIELD_DOCS, name);
     return doc ? { kind: MarkupKind.Markdown, value: doc } : undefined;
   };
   const replaceRange = (length: number) => ({
@@ -220,7 +221,7 @@ export function getMorphCompletions(
       const dot = typed.lastIndexOf(".");
       const group = dot >= 0 ? typed.slice(0, dot) : container;
       const partial = dot >= 0 ? typed.slice(dot + 1) : typed;
-      const having = candidates.filter((image) => image.vocabulary.groups[group]);
+      const having = candidates.filter((image) => own(image.vocabulary.groups, group));
       const states = new Set(having.flatMap((image) => image.vocabulary.groups[group]!.options));
       const pool = changeKeyframes ? having : candidates;
       for (const state of states) {
@@ -308,7 +309,7 @@ export function getMorphCompletions(
       }
       return items;
     }
-    const choices = VALUE_CHOICES[key];
+    const choices = own(VALUE_CHOICES, key);
     if (choices) {
       for (const choice of choices) {
         add({

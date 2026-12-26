@@ -1,0 +1,34 @@
+Backport from Luau 0.750, commit d87dca357ec377579c12e68651356f7d08fbedfb
+(https://github.com/luau-lang/luau/commit/d87dca357ec377579c12e68651356f7d08fbedfb),
+to Luau 7d5f73364fdbbaa984fa545071630eba73cfea98: the change to
+saturateArguments behind LuauSaturateMissingPackWithSharedEmptyPack, unchanged.
+A type pack an alias is not given is the one shared empty pack, so an alias
+that refers to itself without its pack finds the expansion it is already in.
+
+Luau is distributed under the MIT License, in LICENSE.txt beside the built
+artifact. Delete this patch when the pinned commit is at Luau 0.750 or later.
+
+diff --git a/Analysis/src/ConstraintSolver.cpp b/Analysis/src/ConstraintSolver.cpp
+index e34db68..00dff18 100644
+--- a/Analysis/src/ConstraintSolver.cpp
++++ b/Analysis/src/ConstraintSolver.cpp
+@@ -54,6 +54,7 @@ LUAU_FASTFLAGVARIABLE(LuauRelaxConstraintOrderingForFunctionCheck)
+ LUAU_FASTFLAGVARIABLE(LuauBlockingTypeAliasExpansion)
+ LUAU_FASTFLAG(LuauIterableConstraintMutatesIterator)
+ LUAU_FASTFLAGVARIABLE(LuauTraverseScopeToFunction)
++LUAU_FASTFLAGVARIABLE(LuauSaturateMissingPackWithSharedEmptyPack)
+ 
+ namespace Luau
+ {
+@@ -227,7 +228,10 @@ std::pair<std::vector<TypeId>, std::vector<TypePackId>> saturateArguments(
+     // value of the empty packs.
+     if (extraTypes.empty() && saturatedPackArguments.size() + 1 == fn.typePackParams.size())
+     {
+-        saturatedPackArguments.push_back(arena->addTypePack({}));
++        if (FFlag::LuauSaturateMissingPackWithSharedEmptyPack)
++            saturatedPackArguments.push_back(builtinTypes->emptyTypePack);
++        else
++            saturatedPackArguments.push_back(arena->addTypePack({}));
+     }
+ 
+     // We need to have _something_ when we substitute the generic saturatedTypeArguments,

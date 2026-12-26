@@ -26,7 +26,7 @@ const TARGET_LINE = SOURCE.split("\n").findIndex((l) =>
 );
 
 function bufferedOps(game: any): number {
-  return (game.module.ui as any)._uiBatch.length;
+  return (game.module.ui as any).composer._uiBatch.length;
 }
 
 describe("a simulated route buffers no UI operation", { timeout: 30_000 }, () => {
@@ -242,7 +242,7 @@ end
   });
 
   test("a connected game sends nothing for a route that closes and reopens a layout", async () => {
-    const source = `view hud {
+    const source = `layout hud {
   text "HUD"
 }
 
@@ -269,13 +269,13 @@ end
     expect(flattenMessages(h.messages).map((m) => m.method)).toEqual([]);
     expect(
       JSON.parse(game.save() as string).modules.ui.layout?.map(
-        (l: any) => l.name,
+        (l: any) => l.path.at(-1),
       ),
     ).toContain("hud");
   });
 
   test("a connected game sends nothing for a route through an animated layout", async () => {
-    const source = `view hud {
+    const source = `layout hud {
   text "HUD"
 }
 
@@ -302,7 +302,7 @@ end
     expect(flattenMessages(h.messages).map((m) => m.method)).toEqual([]);
     expect(
       JSON.parse(game.save() as string).modules.ui.layout?.map(
-        (l: any) => l.name,
+        (l: any) => l.path.at(-1),
       ),
     ).toContain("hud");
   });

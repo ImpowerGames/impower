@@ -15,12 +15,13 @@ export interface CompiledWith {
   readonly clauses: Readonly<Record<string, ClauseValue>>;
 }
 
-export type DirectiveKind = "image" | "view" | "load" | "cutscene" | "audio" | "text";
+export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio" | "text";
 
 export interface CompiledDirective {
   readonly kind: DirectiveKind;
   readonly control?: string;
   readonly target?: string;
+  readonly to?: readonly string[];
   readonly assets: readonly string[];
   readonly clauses: Readonly<Record<string, ClauseValue>>;
   readonly with?: readonly CompiledWith[];

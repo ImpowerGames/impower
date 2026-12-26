@@ -17,7 +17,6 @@ const PARTS_WITHOUT_VALUE = new Set([
   "LuauComment",
   "LuauLineComment",
   "LuauBlockComment",
-  "LuauStructBlockSlashComment",
   "LuauSparkleElementClass",
   "LuauSparklePropAttribute",
   "LuauSparkleEventAttribute",
@@ -33,7 +32,6 @@ const TRIVIA_PARTS = new Set([
   "LuauComment",
   "LuauLineComment",
   "LuauBlockComment",
-  "LuauStructBlockSlashComment",
 ]);
 
 const parser = createSparkdownParser();
@@ -132,7 +130,7 @@ function eachElement(
 
 export function emptiedNames(text: string): Set<string> {
   const names = new Set<string>();
-  eachElement(text, ["LuauView", "LuauScreen"], (entry, key) => {
+  eachElement(text, ["LuauLayout", "LuauScreen"], (entry, key) => {
     if (key && entry.children?.some((child) => isEmptiedContent(child, text))) names.add(key);
   });
   return names;
@@ -140,7 +138,7 @@ export function emptiedNames(text: string): Set<string> {
 
 export function clearEdits(text: string, names: ReadonlySet<string> = emptiedNames(text)): Edit[] {
   const edits = new Map<number, Edit>();
-  eachElement(text, ["LuauView", "LuauScreen", "LuauComponent"], (entry, key) => {
+  eachElement(text, ["LuauLayout", "LuauScreen", "LuauComponent"], (entry, key) => {
     if (names.has(key) && !hasClearProp(entry, text)) {
       const edit = clearEdit(entry.shape);
       edits.set(edit.from, edit);
@@ -211,7 +209,7 @@ export function migrateMarkdownClearProp(source: string, shared: ReadonlySet<str
   return { text, migrated };
 }
 
-const BODY_HEADER = /(^|\n)[ \t]*(?:view|layout|screen|component)[ \t]+[A-Za-z_]/;
+const BODY_HEADER = /(^|\n)[ \t]*(?:layout|screen|component)[ \t]+[A-Za-z_]/;
 
 function maskedTemplate(
   typescript: typeof ts,

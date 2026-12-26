@@ -7,8 +7,6 @@ import {
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprLocal,
-  AstExprSparkdownConditionalAlternator,
-  AstExprSparkdownSequentialAlternator,
   AstLocal,
   AstStat,
   AstStatAssign,
@@ -41,7 +39,6 @@ import {
   describe,
   isEnoughValues,
   returnSuffixSpan,
-  sparkdownExpression,
   UnitLineIndex,
 } from "./luauLexUtils";
 import {
@@ -65,6 +62,7 @@ import {
   parseValue,
 } from "./readLuauExpressions";
 import { parseGenericTypeList, parseType } from "./readLuauTypes";
+import { isAlternatorExpr, readSparkdownExpression } from "./readAlternatorArms";
 
 export function readsAsParameterList(p: LuauParserState): boolean {
   const open = p.current();
@@ -76,12 +74,20 @@ export function readsAsParameterList(p: LuauParserState): boolean {
 }
 
 export function parseChunk(p: LuauParserState): AstStatBlock {
-  const result = parseBlock(p);
+  return parseWholeInput(p, parseBlock);
+}
+
+export function parseOpenChunk(p: LuauParserState): AstStatBlock {
+  return parseWholeInput(p, parseBlockNoScope);
+}
+
+function parseWholeInput(p: LuauParserState, parse: (p: LuauParserState) => AstStatBlock): AstStatBlock {
+  const result = parse(p);
   while (p.current().kind !== "eof") {
     p.report(p.rejected().location, `Expected <eof>, got ${describe(p.current())}`);
     p.pastChunkEnd = p.current().location;
     p.next();
-    const rest = parseBlock(p);
+    const rest = parse(p);
     appendAll(result.body, rest.body);
   }
   return result;
@@ -159,7 +165,7 @@ function checkStoryReturnSuffix(
     follower &&
     (p.is(closer, follower) || (begin.text === "then" && (p.is("else", follower) || p.is("elseif", follower))));
   if (follower && follower.kind !== "eof" && !closes) {
-    p.withTokens([follower], follower.location, () => {
+    p.withTokens([follower], follower.location, follower.to, () => {
       if (nested) p.expectMatchAndConsumeFail(closer, begin, "", "statement");
       else p.report(follower.location, `Expected <eof>, got ${describe(follower)}`, "statement");
     });
@@ -247,7 +253,7 @@ function parseBlockStatementStep(
       ? p.previousLocation().end.line
       : undefined;
   body.push(stat);
-  if (record) p.statements.push({ statement: stat, first, end: p.pos });
+  if (record) p.statements.push({ statement: stat, from: start.from, first, end: p.pos, errorsFrom: errorsBefore });
   state.repeatCondition = checkFinalStatementTrailing(p, stat, start, reportsBefore, block, begin, closer);
 }
 
@@ -310,14 +316,19 @@ function parseSpecialStat(p: LuauParserState, token: Token): AstStat | undefined
   if (p.isAttribute()) return parseAttributeStat(p);
   if (token.kind === "mark") return parseExplicit(p);
   if (token.kind === "store") {
-    if (!token.luauCodeStore || p.isName(p.lookahead()) || p.is("function", p.lookahead())) return parseStore(p);
+    if (opensStore(p)) return parseStore(p, []);
     p.tokens[p.pos] = { ...token, kind: "name" };
     return undefined;
   }
   if (token.kind === "choose") return parseChoose(p);
+  if (token.kind === "statement" || token.kind === "choice") {
+    p.bodyScopes()?.held(token);
+    p.next();
+    return new AstStatBlock(token.location, []);
+  }
   if (token.kind === "sparkdown" && token.node) {
-    const alternator = sparkdownExpression(token, p.visibleLocals());
-    if (alternator instanceof AstExprSparkdownSequentialAlternator || alternator instanceof AstExprSparkdownConditionalAlternator) {
+    const alternator = readSparkdownExpression(p, token);
+    if (isAlternatorExpr(alternator)) {
       p.next();
       return new AstStatExpr(alternator.location, alternator);
     }
@@ -328,13 +339,9 @@ function parseSpecialStat(p: LuauParserState, token: Token): AstStat | undefined
 function parseContextualIdentStat(p: LuauParserState, expr: AstExpr): AstStat | undefined {
   const ident = expr instanceof AstExprGlobal ? expr.name : expr instanceof AstExprLocal ? expr.local.name : undefined;
   if (ident === "type") return parseTypeAlias(p, expr.location, false);
-  if (ident === "export") {
-    const current = p.current();
-    if (p.is("local") || p.is("function") || (p.isName() && current.text === "const")) return parseExportValue(p, expr.location, []);
-    if (p.isName() && current.text === "type") {
-      p.next();
-      return parseTypeAlias(p, expr.location, true);
-    }
+  if (ident === "export" && p.isName() && p.current().text === "type") {
+    p.next();
+    return parseTypeAlias(p, expr.location, true);
   }
   if (ident === "continue") return parseContinue(p, expr.location);
   if (ident === "const") return parseLocal(p, expr.location, [], true);
@@ -379,13 +386,19 @@ function parseExplicit(p: LuauParserState): AstStat {
   return new AstStatSparkdownExplicit(Location.span(mark, statement.location), statement, mark);
 }
 
-function parseStore(p: LuauParserState): AstStat {
-  const start = p.current().location;
+function opensStore(p: LuauParserState): boolean {
+  const token = p.current();
+  return token.kind === "store" && (!token.luauCodeStore || p.isName(p.lookahead()) || p.is("function", p.lookahead()));
+}
+
+function parseStore(p: LuauParserState, attributes: AstAttr[]): AstStat {
+  const start = attributes[0]?.location ?? p.current().location;
   p.next();
   if (p.is("function")) {
-    const stat = parseFunctionStat(p, []) as AstStatFunction;
+    const stat = parseFunctionStat(p, attributes) as AstStatFunction;
     return new AstStatFunction(Location.span(start, stat.location), stat.name, stat.func);
   }
+  if (attributes.length !== 0) reportAttributedDeclaration(p);
   const names: Binding[] = [];
   let equalsSignLocation: Location | undefined;
   const values: AstExpr[] = [];
@@ -408,18 +421,25 @@ function parseStore(p: LuauParserState): AstStat {
 function parseChoose(p: LuauParserState): AstStat {
   const begin = p.current();
   p.next();
+  p.bodyScopes()?.chooseOpened();
   const body = parseBlockNoScope(p);
   let gather: AstStatBlock | undefined;
   let match = begin;
   if (p.current().kind === "chooseThen") {
     match = p.current();
+    p.bodyScopes()?.chooseThen(match);
     p.next();
     gather = parseBlockNoScope(p);
   }
+  p.bodyScopes()?.closed(p.current());
   const end = p.current().location;
   if (p.current().kind === "chooseEnd") p.next();
   else p.expectMatchAndConsumeFail("end", match);
   return new AstStatSparkdownChoose(Location.span(begin.location, end), body, gather);
+}
+
+function reportAttributedDeclaration(p: LuauParserState): AstStat {
+  return p.reportMissingAttributedFunction(`Expected 'function' after local declaration with attribute, but got ${describe(p.rejected())} instead`);
 }
 
 function parseAttributeStat(p: LuauParserState): AstStat {
@@ -428,74 +448,14 @@ function parseAttributeStat(p: LuauParserState): AstStat {
   const start = attributes[0]?.location ?? startLocation;
   if (p.is("function")) return parseFunctionStat(p, attributes);
   if (p.is("local")) return parseLocal(p, start, attributes, false);
-  if (p.isName() && p.current().text === "export") {
-    p.next();
-    return parseExportValue(p, start, attributes);
-  }
   if (p.isName() && p.current().text === "const") {
     p.next();
     return parseLocal(p, start, attributes, true);
   }
-  return p.reportStatError(
-    p.rejected().location,
-    [],
-    [],
-    `Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got ${describe(p.current())} instead`,
-    "attribute",
+  if (opensStore(p)) return parseStore(p, attributes);
+  return p.reportMissingAttributedFunction(
+    `Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got ${describe(p.rejected())} instead`,
   );
-}
-
-function parseExportValue(p: LuauParserState, start: Location, attributes: AstAttr[]): AstStat {
-  if (p.functionStack.length !== 1 || p.recursionCounter !== 1) p.report(start, "'export' may only be applied to top-level statements");
-  if (p.hasModuleReturn) p.report(start, "Exporting values is not compatible with top-level return (export/return conflict)");
-  const checkDuplicateExport = (name: string, location: Location): boolean => {
-    if (p.declaredExportBindings.has(name)) return false;
-    p.declaredExportBindings.set(name, location);
-    return true;
-  };
-  const exportLocalStat = (stat: AstStat, keywordLocation: Location): AstStat => {
-    if (stat instanceof AstStatLocal) {
-      stat.isExported = true;
-      for (const local of stat.vars) {
-        if (!checkDuplicateExport(local.name, local.location)) {
-          p.report(local.location, `Duplicate exported identifier '${local.name}'`);
-          continue;
-        }
-        local.isExported = true;
-      }
-      stat.keywordLocation = keywordLocation;
-    }
-    return stat;
-  };
-  if (attributes.length !== 0 && !p.is("function")) {
-    p.report(p.rejected().location, `Expected 'function' after export declaration with attribute, but got ${describe(p.current())} instead`, "attribute");
-  }
-  if (p.is("local")) {
-    const keywordLocation = p.current().location;
-    if (p.is("function", p.lookahead())) {
-      p.report(start, "'export' must be followed by an identifier or 'function'; try removing 'local'");
-      return parseLocal(p, start, [], true);
-    }
-    return exportLocalStat(parseLocal(p, start, [], false), keywordLocation);
-  }
-  if (p.is("function")) {
-    const funcStat = parseLocal(p, start, attributes, true);
-    if (!(funcStat instanceof AstStatLocalFunction)) return funcStat;
-    if (!checkDuplicateExport(funcStat.name.name, funcStat.name.location)) p.report(funcStat.name.location, `Duplicate exported identifier '${funcStat.name.name}'`);
-    funcStat.name.isExported = true;
-    funcStat.name.isConst = true;
-    return funcStat;
-  }
-  if (p.isName() && p.current().text === "const") {
-    const keywordLocation = p.current().location;
-    p.next();
-    if (p.is("function")) {
-      p.report(start, "'export' must be followed by an identifier or 'function'");
-      return parseLocal(p, start, [], true);
-    }
-    return exportLocalStat(parseLocal(p, start, [], true), keywordLocation);
-  }
-  return p.reportStatError(start, [], [], "'export' must be followed by an identifier or 'function'");
 }
 
 function parseIf(p: LuauParserState): AstStat {
@@ -540,11 +500,12 @@ function parseIf(p: LuauParserState): AstStat {
 }
 
 function parseWhile(p: LuauParserState): AstStat {
-  const start = p.current().location;
+  const keyword = p.current();
+  const start = keyword.location;
   p.next();
   const cond = parseExpr(p);
   const matchDo = p.current();
-  const hasDo = p.expectAndConsume("do", "while loop");
+  const hasDo = p.expectLoopDo("while loop", keyword);
   p.currentFunction().loopDepth++;
   const body = parseBlock(p, matchDo);
   p.currentFunction().loopDepth--;
@@ -578,27 +539,29 @@ function parseDo(p: LuauParserState): AstStat {
   const body = parseBlock(p, matchDo);
   body.location = new Location(start.begin, body.location.end);
   const endLocation = p.current().location;
-  body.hasEnd = p.expectMatchEndAndConsume("end", matchDo);
-  if (body.hasEnd) body.location = new Location(body.location.begin, endLocation.end);
+  const isEnded = p.expectMatchEndAndConsume("end", matchDo);
+  if (isEnded) body.location = new Location(body.location.begin, endLocation.end);
+  body.hasEnd = isEnded && !p.previousLocation().begin.equals(p.previousLocation().end);
   return body;
 }
 
 function parseBreak(p: LuauParserState): AstStat {
   const start = p.current().location;
   p.next();
-  if (p.currentFunction().loopDepth === 0) return p.reportStatError(start, [], [new AstStatBreak(start)], "break statement must be inside a loop");
+  if (p.isOutsideLoop()) return p.reportStatError(start, [], [new AstStatBreak(start)], "break statement must be inside a loop");
   return new AstStatBreak(start);
 }
 
 function parseContinue(p: LuauParserState, start: Location): AstStat {
-  if (p.currentFunction().loopDepth === 0) {
+  if (p.isOutsideLoop()) {
     return p.reportStatError(start, [], [new AstStatContinue(start)], "continue statement must be inside a loop");
   }
   return new AstStatContinue(start);
 }
 
 function parseFor(p: LuauParserState): AstStat {
-  const start = p.current().location;
+  const keyword = p.current();
+  const start = keyword.location;
   p.next();
   const varname = parseBinding(p);
   if (p.is("=")) {
@@ -612,7 +575,7 @@ function parseFor(p: LuauParserState): AstStat {
       step = parseExpr(p);
     }
     const matchDo = p.current();
-    const hasDo = p.expectAndConsume("do", "for loop");
+    const hasDo = p.expectLoopDo("for loop", keyword);
     const localsBegin = p.saveLocals();
     p.currentFunction().loopDepth++;
     const variable = p.pushLocal(varname);
@@ -633,7 +596,7 @@ function parseFor(p: LuauParserState): AstStat {
   const values: AstExpr[] = [];
   parseExprList(p, values);
   const matchDo = p.current();
-  const hasDo = p.expectAndConsume("do", "for loop");
+  const hasDo = p.expectLoopDo("for loop", keyword);
   const localsBegin = p.saveLocals();
   p.currentFunction().loopDepth++;
   const vars = names.map((name) => p.pushLocal(name));
@@ -713,7 +676,7 @@ function parseLocal(p: LuauParserState, start: Location, attributes: AstAttr[], 
     return new AstStatLocalFunction(new Location(start.begin, body.location.end), variable!, body, isConst);
   }
   if (attributes.length !== 0) {
-    return p.reportStatError(p.rejected().location, [], [], `Expected 'function' after local declaration with attribute, but got ${describe(p.current())} instead`, "attribute");
+    return reportAttributedDeclaration(p);
   }
   const names: Binding[] = [];
   parseBindingList(p, names, false, isConst, true);
@@ -762,10 +725,6 @@ function parseReturn(p: LuauParserState): AstStat {
   if (delimiter) {
     node.hasSemicolon = true;
     node.location = new Location(node.location.begin, delimiter.location.end);
-  }
-  if (p.functionStack.length === 1) {
-    if (p.declaredExportBindings.size !== 0) p.report(node.location, "Exporting values is not compatible with top-level return (export/return conflict)");
-    p.hasModuleReturn = true;
   }
   return node;
 }

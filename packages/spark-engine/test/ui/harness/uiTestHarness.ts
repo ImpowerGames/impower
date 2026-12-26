@@ -15,6 +15,7 @@ import {
 import { cloneMessage } from "../../harness/cloneMessage";
 import { gameUnderTest } from "../../harness/gameUnderTest";
 import { openEveryLayout } from "../../harness/openEveryLayout";
+import { listInSlots, type SlotLists } from "./slotLists";
 
 export const MAIN_URI = "inmemory:///main.sd";
 
@@ -132,7 +133,6 @@ export function createHarness(
   opts?: {
     reactive?: boolean;
     autoOpenAll?: boolean;
-    staticFallback?: boolean;
     loadCheckpoint?: string;
     beforeConnect?: (game: Game) => void;
     connect?: boolean;
@@ -146,15 +146,14 @@ export function createHarness(
     assets?: File[];
     scripts?: Record<string, string>;
     progress?: SystemConfiguration["progress"];
+    lists?: SlotLists;
   },
 ): UIHarness {
   const { program, errors } = compileUI(source, {
     assets: opts?.assets,
     scripts: opts?.scripts,
   });
-  if (opts?.staticFallback) {
-    delete (program as any).sparkle;
-  }
+  listInSlots(program, opts?.lists ?? {});
   const messages: any[] = [];
 
   const pendingTimers: Array<{ fn: Function; args: any[]; ms: number }> = [];
@@ -214,8 +213,11 @@ export function createHarness(
   const respond = (sent: any) => {
     const msg = cloneMessage(sent);
     messages.push(msg);
-    if ((msg?.method === "ui/batch" && msg?.params?.beat !== undefined) && Array.isArray(msg.params?.messages)) {
+    if (msg?.method === "ui/batch" && Array.isArray(msg.params?.messages)) {
       for (const inner of msg.params.messages) {
+        if (msg.params.beat === undefined && inner?.method !== "ui/presence") {
+          continue;
+        }
         if (inner?.method === "ui/presence" && "id" in inner) {
           if (opts?.holdPresence) {
             heldPresence.push(inner);
@@ -226,6 +228,13 @@ export function createHarness(
         if (inner?.method === "ui/layout" && "id" in inner) {
           if (holdsLayout(inner)) {
             heldLayout.push(inner);
+          } else {
+            reply(inner);
+          }
+        }
+        if (inner?.method === "ui/animate" && "id" in inner) {
+          if (opts?.holdAnimations) {
+            heldAnimations.push(inner);
           } else {
             reply(inner);
           }

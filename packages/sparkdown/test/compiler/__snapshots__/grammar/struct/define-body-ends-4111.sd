@@ -1,0 +1,52 @@
+define gadget.mine {
+  color = 1 end
+  end
+  power += 1
+  ["power"] -= 1
+  (power) ..= "a"
+  return
+  ring = 2
+  return -- why
+  print(1); ring = 3
+  print(":)", [[(]]); ring = 5
+  until true
+  a.b = 1; ring = 4
+  hover {
+    f()
+      print(1)
+    end
+    size = 1 end
+    replace { size = 1 end
+    }
+    end
+    size += 1
+    else
+    return
+    size = 2
+    color = new ring { size = 1 }
+    color = new ring{ size = 1 }
+  }
+}
+define style.mine {
+  hover {
+    end
+    return
+    width = 2
+  }
+  end
+  width *= 2
+}
+define gadget.open {
+  hover {
+    size = 1
+end
+store thing = new ring { size = 1 }
+  define gadget.indented {
+    size = 1
+    end
+    edge = 2
+  end
+store other = 1
+scene start
+  Hello.
+end

@@ -189,6 +189,10 @@ export class StatementMemoCoordinator {
         documents.get(uri)?.lineAt(place.from + offset) ?? record.line,
       columnAt: (offset) =>
         documents.get(uri)?.positionAt(place.from + offset).character ?? 0,
+      positionOf: (offset) => {
+        const at = documents.get(uri)?.positionAt(place.from + offset);
+        return { line: at?.line ?? record.line, column: at?.character ?? 0 };
+      },
       text: (a, b) => textOf(place.from + a, place.from + b),
       lineEnd: (at) => {
         const doc = documents.get(uri);

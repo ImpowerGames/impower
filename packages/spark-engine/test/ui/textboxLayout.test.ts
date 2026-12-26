@@ -11,10 +11,10 @@ import {
 } from "./harness/uiTestHarness";
 import { choiceTexts } from "@impower/sparkdown/test/vmReads";
 
-const UNSHOWN = "No open view shows this text. Open textbox or textstream.";
+const UNSHOWN = "No open layout shows this text. Open textbox or textstream.";
 
 const NO_INITIAL_LAYOUTS = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 `;
 
@@ -22,7 +22,7 @@ const OWN_MAIN = `define character.HERO {
   name = "HERO"
 }
 
-view main {
+layout main {
   textbox {
     speakerinfo {
       speakername #clear {
@@ -85,7 +85,7 @@ function lineOf(source: string, text: string): number {
 }
 
 function mounted(h: UIHarness): string[] {
-  return [...(h.game.module.ui as any)._mountedLayouts.keys()];
+  return [...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name);
 }
 
 async function previewAt(source: string, line: number, loadCheckpoint?: string) {
@@ -158,11 +158,11 @@ const FANCY_CHOICES = `define style.choices {
 `;
 
 const ACTION_FIRST = `define config.ui {
-  views_initial = { "textbox", "action" }
+  layouts_initial = { "textbox", "action" }
 }
 `;
 
-describe("the textbox layout and ui.views_initial", () => {
+describe("the textbox layout and ui.layouts_initial", () => {
   test("an [[open textbox]] in a played beat shows that beat's own line", async () => {
     const h = createHarness(
       `define character.HERO {
@@ -352,7 +352,7 @@ end
   src = "https://example.com/red.png"
 }
 
-view main {
+layout main {
   action #clear {
     text
   }
@@ -361,7 +361,7 @@ view main {
   }
 }
 
-view panel {
+layout panel {
   action #clear {
     text
   }
@@ -446,7 +446,7 @@ end
     ],
   ])("%s delivers the beat's line to the mounted element", async (_name, first, layout) => {
     const h = createHarness(
-      `view panel {
+      `layout panel {
   action #clear {
     text
   }
@@ -485,7 +485,7 @@ end
 
   test("replacing one of two elements with a target's name delivers the line to the replacement", async () => {
     const h = createHarness(
-      `view main {
+      `layout main {
   action #clear {
     text
   }
@@ -536,11 +536,11 @@ end
     }
   });
 
-  test("a font cancelled by a navigate does not hold back the destination's line", async () => {
+  test("a font cancelled by a close does not hold back the opened layout's line", async () => {
     const h = createHarness(
       `${FANCY_TEXTBOX}
 ${ACTION_FIRST}
-view panel {
+layout panel {
   action #clear {
     text
   }
@@ -563,7 +563,10 @@ end
     await displayLive(h, {
       end: 0,
       text: { action: [{ text: "Panel is ready." }] },
-      layout: { panel: [{ control: "navigate", name: "panel" }] },
+      layout: {
+        textbox: [{ control: "close", name: "textbox" }],
+        panel: [{ control: "open", name: "panel" }],
+      },
     });
     expect(h.heldAssetLoadCount()).toBeGreaterThan(0);
     expect(mounted(h)).toEqual(["main", "panel"]);
@@ -585,7 +588,7 @@ end
 
   test("redelivery does not record an untouched target's line a second time", async () => {
     const h = createHarness(
-      `view main {
+      `layout main {
   banner {
     text "Score: "
   }
@@ -615,18 +618,18 @@ end
     expect(state.action).toEqual([{ text: "Second." }]);
   });
 
-  test("a navigate cancels an initial textbox still waiting for its font", async () => {
+  test("a close cancels an initial textbox still waiting for its font", async () => {
     const h = createHarness(
       `${FANCY_TEXTBOX}
 ${ACTION_FIRST}
-view panel {
+layout panel {
   label {
     text "Menu"
   }
 }
 
 scene start
-  [[navigate to panel]]
+  [[close textbox]] [[open panel]]
   Unseen.
 end
 `,
@@ -691,22 +694,22 @@ end
     expect(calls).toBe(0);
   });
 
-  test("a navigate that closes the only text layout reports the unshown text", async () => {
+  test("an open inside a screen that closes the only text layout reports the unshown text", async () => {
     const h = createHarness(
       `define config.ui {
-  views_initial = { "page" }
+  layouts_initial = { "page" }
 }
 
 screen menu {
 }
 
-view page in menu {
+layout page in menu {
   action #clear {
     text
   }
 }
 
-view panel in menu {
+layout panel in menu {
   label {
     text "Menu"
   }
@@ -729,7 +732,7 @@ end
     new Coordinator(h.game, {
       end: 0,
       text: { action: [{ text: "Unseen." }] },
-      layout: { panel: [{ control: "navigate", screen: "menu", name: "panel" }] },
+      layout: { panel: [{ control: "open", name: "menu", to: ["panel"] }] },
     } as any);
     await flushMicrotasks(30);
     expect(h.game.module.ui.findIds("action")).toEqual([]);
@@ -768,7 +771,7 @@ end
     });
   });
 
-  test("with the default views_initial a dialogue line shows in the textbox layout", async () => {
+  test("with the default layouts_initial a dialogue line shows in the textbox layout", async () => {
     const { h, unshown } = await previewAt(
       `scene start\n  Hello there.\nend\n`,
       1,
@@ -778,7 +781,7 @@ end
     expect(unshown()).toBe(0);
   });
 
-  test("with views_initial = { } no text shows and the play log says so once", async () => {
+  test("with layouts_initial = { } no text shows and the play log says so once", async () => {
     const { h, unshown } = await previewAt(
       `${NO_INITIAL_LAYOUTS}\nscene start\n  First line.\n  Second line.\nend\n`,
       6,
@@ -826,12 +829,12 @@ end
     expect(initialLayouts(h.game)).toEqual(["main", "textbox"]);
   });
 
-  test("an overlay in views_initial opens beside textbox even when it holds a text element", async () => {
+  test("an overlay in layouts_initial opens beside textbox even when it holds a text element", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox", "inventory" }
+  layouts_initial = { "textbox", "inventory" }
 }
 
-view inventory {
+layout inventory {
   title {
     text "Inventory"
   }
@@ -846,13 +849,13 @@ end
     expect(mounted(h)).toEqual(["main", "inventory", "action"]);
   });
 
-  test("an overlay in views_initial opens beside a project's own main, and no built-in box opens", async () => {
+  test("an overlay in layouts_initial opens beside a project's own main, and no built-in box opens", async () => {
     const source = `define config.ui {
-  views_initial = { "textbox", "inventory" }
+  layouts_initial = { "textbox", "inventory" }
 }
 
 ${OWN_MAIN}
-view inventory {
+layout inventory {
   title {
     text "Inventory"
   }
@@ -904,7 +907,7 @@ end
   src = "https://example.com/bg.png"
 }
 
-view hud {
+layout hud {
   stats {
     text "HP"
   }
@@ -939,7 +942,7 @@ end
 
   test("a choice with no layout that can show it waits for a pick and the play log says so", async () => {
     const source = `${NO_INITIAL_LAYOUTS}
-view choices in textbox {
+layout choices in textbox {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }

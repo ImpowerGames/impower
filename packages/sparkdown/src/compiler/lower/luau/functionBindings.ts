@@ -4,7 +4,6 @@ import { type SyntaxNode } from "@lezer/common";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { documentTag } from "../../syntax/parser";
-import { ROOT_IN_BLOCK, ROOT_MAYBE, ROOT_NONE, ROOT_ONLY } from "../../syntax/rootLocals";
 import {
   AstExprFunction,
   AstStatBlock,
@@ -18,14 +17,53 @@ import {
   type AstNode,
   type AstStat,
 } from "../../typecheck/luau/Ast";
+import { ERROR_NAME, readLuauParameters } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
-import { alternatorScopesOf } from "../display/alternators";
-import { offsetAt } from "./luauAst";
+import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
+import { documentText, offsetAt } from "./luauAst";
+import { NilAdmission } from "./nilAdmission";
+import { makeSource } from "../weave/debugMetadata";
+import { ErrorType } from "../../types/Error";
 
-export const VARARGS_LOCAL_NAME = "__varargs$";
+const UNNAMED_BINDING = "_";
+
+export function bindingName(name: string): string {
+  return name === ERROR_NAME ? UNNAMED_BINDING : name;
+}
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;
+}
+
+const isHiddenByLaterParameter = (args: readonly Argument[], at: number): boolean =>
+  args.some((later, i) => i > at && later.identifier?.name === args[at]!.identifier?.name);
+
+export const bindingLastOfEachName = (args: readonly Argument[]): Argument[] =>
+  args.map((arg, at) => {
+    if (!isHiddenByLaterParameter(args, at)) return arg;
+    const hidden = new Argument(new Identifier(`__hidden_parameter$${at}`), false, false);
+    hidden.admitsNil = arg.admitsNil;
+    return hidden;
+  });
+
+export const parameterNodes = (header: SyntaxNode | null | undefined): SyntaxNode[] => {
+  const list = header && getDescendent("LuauFunctionParameters", header);
+  return list ? getDescendents("LuauFunctionParameter", list) : [];
+};
+
+export function reportRepeatedParameters(header: SyntaxNode | null | undefined, ctx: LowerContext): void {
+  const seen = new Set<string>();
+  for (const { from, to } of parameterNodes(header)) {
+    const name = ctx.read(from, to).trim();
+    if (seen.has(name) && name !== UNNAMED_BINDING) {
+      ctx.diagnostics?.push({
+        message: `Multiple arguments with the same name: \`${name}\``,
+        severity: ErrorType.Error,
+        source: makeSource(from, to, ctx),
+      });
+    }
+    seen.add(name);
+  }
 }
 
 export function lowerArguments(
@@ -37,75 +75,22 @@ export function lowerArguments(
     return [];
   }
   const args: Argument[] = [];
+  const annotations = new Map(
+    readLuauParameters(paramsNode, documentText(ctx), ctx.luauCache).map(
+      (param) => [offsetAt(param.location.begin, ctx), param.annotation],
+    ),
+  );
+  const nil = new NilAdmission(ctx, paramsNode.from);
   for (const node of getDescendents("LuauFunctionParameter", paramsNode)) {
     const name = ctx.read(node.from, node.to);
-    args.push(new Argument(new Identifier(name), false, false));
+    const arg = new Argument(new Identifier(name), false, false);
+    arg.admitsNil = nil.admitsNil(annotations.get(node.from));
+    args.push(arg);
   }
   if (getDescendent("LuauVariadicParameter", paramsNode)) {
     args.push(new Argument(new Identifier(VARARGS_LOCAL_NAME), false, false, true));
   }
   return args;
-}
-
-export function rootLocalAnswer(name: string, at: number, ctx: LowerContext): string {
-  const answer = ctx.rootLocals?.answer(name, at) ?? "";
-  ctx.recordRead?.({ kind: "rootLocal", value: `${name}=${answer}`, node: name, from: at });
-  return answer;
-}
-
-function rootLocalAnswerIgnoringBlocks(name: string, at: number, ctx: LowerContext): string {
-  const answer = ctx.rootLocals?.answerIgnoringBlocks(name, at) ?? "";
-  ctx.recordRead?.({ kind: "rootLocalIgnoringBlocks", value: `${name}=${answer}`, node: name, from: at });
-  return answer;
-}
-
-export function rootDeclarationAnswer(name: string, at: number, ctx: LowerContext): string {
-  const answer = ctx.rootLocals?.declared(name, at) ?? "";
-  ctx.recordRead?.({ kind: "rootDeclaration", value: `${name}=${answer}`, node: name, from: at });
-  return answer;
-}
-
-export function answersDeclaration(answer: string): boolean {
-  return answer !== "" && answer !== ROOT_NONE && answer !== ROOT_IN_BLOCK && answer !== ROOT_MAYBE;
-}
-
-export function mayAnswerDeclaration(answer: string): boolean {
-  return answer === ROOT_MAYBE || answersDeclaration(answer);
-}
-
-export function rootFlowAnswer(
-  name: string,
-  at: number,
-  ctx: LowerContext,
-  answer: string = rootLocalAnswer(name, at, ctx),
-): string {
-  return answer === ROOT_IN_BLOCK ? rootLocalAnswerIgnoringBlocks(name, at, ctx) : answer;
-}
-
-export function rootSlotName(name: string, answer: string, ctx: LowerContext): string | null {
-  if (!answersDeclaration(answer) || answer === ROOT_ONLY) return null;
-  return `${name}$${answer}$${documentTag(ctx.filePath)}`;
-}
-
-export function rootDeclarationSlot(name: string, at: number, ctx: LowerContext): string | null {
-  if (ctx.functionScopeStack?.length || ctx.scopeDepth) return null;
-  return rootSlotName(name, rootDeclarationAnswer(name, at, ctx), ctx);
-}
-
-export function markRootParameters(
-  header: SyntaxNode,
-  args: readonly Argument[],
-  ctx: LowerContext,
-): void {
-  const params = getDescendent("LuauFunctionParameters", header);
-  const nodes = params ? getDescendents("LuauFunctionParameter", params) : [];
-  nodes.forEach((node, i) => {
-    const arg = args[i];
-    const name = arg?.identifier?.name;
-    if (arg && name && !arg.isVararg) {
-      arg.rootSlot = rootDeclarationSlot(name, node.from, ctx);
-    }
-  });
 }
 
 export interface FunctionBinding {
@@ -173,16 +158,6 @@ export function functionBindings(
       visit: (node) => {
         if (node === stat) return true;
         if (node instanceof AstExprFunction) return false;
-        const scopes = alternatorScopesOf(node, ctx);
-        if (scopes) {
-          for (const scope of scopes) {
-            for (const part of scope.parts) {
-              if (part instanceof AstStatBlock) walkBlock(part, scope);
-              else nested(part);
-            }
-          }
-          return false;
-        }
         if (node instanceof AstStatBlock) {
           walkBlock(node, blockRange(node));
           return false;
