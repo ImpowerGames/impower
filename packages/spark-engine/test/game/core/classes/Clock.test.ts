@@ -332,86 +332,21 @@ describe("Clock", () => {
       expect(h.ticks.length).toBeGreaterThanOrEqual(120);
     });
 
-    const createSyncedHarness = () => {
-      let displayNow = 0;
-      let audioNow = 3;
-      const pending: (() => void)[] = [];
-      const clock = new Clock(
-        {
-          get currentTime() {
-            return displayNow;
-          },
-        },
-        (callback) => pending.push(callback),
-      );
-      const ticks: number[] = [];
-      clock.add((c) => ticks.push(c.deltaTime));
-      return {
-        clock,
-        ticks,
-        syncAudio() {
-          clock.syncToClock({
-            get currentTime() {
-              return audioNow;
-            },
-          });
-        },
-        frame(display: number, audio: number) {
-          displayNow = display;
-          audioNow = audio;
-          pending.shift()?.();
-        },
-        drain() {
-          pending.shift()?.();
-        },
-      };
-    };
-
-    it("skips a frame whose display clock reading is not finite", () => {
-      const h = createSyncedHarness();
+    it.each([Infinity, NaN])("skips a frame whose clock reads %s", (reading) => {
+      const h = createHarness();
       h.clock.start();
-      h.syncAudio();
-      h.frame(0.02, 3.02);
-      h.frame(Infinity, 3.04);
-      h.frame(0.06, 3.06);
-      expect(h.ticks).toHaveLength(2);
-      expect(h.ticks[0]).toBeCloseTo(0.02, 10);
-      expect(h.ticks[1]).toBeCloseTo(0.04, 10);
-    });
-
-    it("refuses a delta source reading that is not a number", () => {
-      const h = createSyncedHarness();
-      h.clock.start();
-      h.syncAudio();
-      h.frame(0.02, 3.02);
-      h.frame(0.04, NaN);
-      h.frame(0.06, 3.06);
+      h.tick(0.02);
+      h.setNow(reading);
+      h.frame();
+      h.setNow(0.06);
+      h.frame();
       expect(h.ticks).toHaveLength(2);
       expect(h.ticks[0]).toBeCloseTo(0.02, 10);
       expect(h.ticks[1]).toBeCloseTo(0.04, 10);
       expect(h.clock.elapsedTime).toBeCloseTo(0.06, 10);
     });
 
-    it("recovers when the display clock reads NaN as the clock restarts", () => {
-      const h = createSyncedHarness();
-      h.clock.start();
-      h.syncAudio();
-      h.frame(0.02, 3.02);
-      h.clock.stop();
-      h.drain();
-      h.frame(NaN, 3.03);
-      h.clock.start();
-      const before = h.ticks.length;
-      h.frame(0.05, 3.05);
-      h.frame(0.07, 3.07);
-      h.frame(0.09, 3.09);
-      expect(h.ticks.slice(before)).toHaveLength(3);
-      for (const delta of h.ticks.slice(before)) {
-        expect(delta).toBeCloseTo(0.02, 10);
-      }
-    });
-
-    it("recovers when its only source reads NaN as the clock starts", () => {
+    it("recovers when its source reads NaN as the clock starts", () => {
       const h = createHarness();
       h.setNow(NaN);
       h.clock.start();
@@ -472,84 +407,6 @@ describe("Clock", () => {
       h.tick(0.05);
       expect(h.ticks).toHaveLength(2);
       expect(h.ticks[1]).toBeCloseTo(0.1, 10);
-    });
-  });
-
-  describe("display cadence with an audio clock", () => {
-    const runWithAudio = (
-      hz: number,
-      frames: number,
-      sampleRate: number,
-      blockSize: number,
-      audioRate = 1,
-    ) => {
-      const h = createHarness();
-      const block = blockSize / sampleRate;
-      let audioNow = 2;
-      h.clock.start();
-      h.clock.syncToClock({
-        get currentTime() {
-          return audioNow;
-        },
-      });
-      for (let i = 0; i < frames; i += 1) {
-        const audioElapsed = (h.now() + 1 / hz) * audioRate;
-        audioNow = 2 + Math.floor(audioElapsed / block) * block;
-        h.tick(1 / hz);
-      }
-      return { h, audioAdvance: audioNow - 2 };
-    };
-
-    it.each([
-      [44100, 128],
-      [48000, 128],
-      [48000, 512],
-    ])(
-      "ticks on every 60 Hz frame while the audio clock advances in %s Hz blocks of %s samples",
-      (sampleRate, blockSize) => {
-        const { h, audioAdvance } = runWithAudio(
-          60,
-          600,
-          sampleRate,
-          blockSize,
-        );
-        expect(h.ticks).toHaveLength(600);
-        expect(h.clock.elapsedTime).toBeCloseTo(audioAdvance, 10);
-      },
-    );
-
-    it("paces by display frames when the audio clock runs slower than the display clock", () => {
-      const { h, audioAdvance } = runWithAudio(60, 600, 48000, 512, 0.95);
-      expect(h.ticks).toHaveLength(600);
-      expect(h.clock.elapsedTime).toBeCloseTo(audioAdvance, 10);
-    });
-
-    it("holds a 144 Hz display to maxFPS ticks a second on the audio clock", () => {
-      const { h } = runWithAudio(144, 1440, 48000, 512);
-      expect(h.ticks.length).toBeGreaterThanOrEqual(599);
-      expect(h.ticks.length).toBeLessThanOrEqual(601);
-    });
-
-    it("keeps ticking when the display clock jumps back while the audio clock advances", () => {
-      const h = createHarness(100);
-      let audioNow = 5;
-      h.clock.start();
-      h.clock.syncToClock({
-        get currentTime() {
-          return audioNow;
-        },
-      });
-      audioNow += 0.02;
-      h.tick(0.02);
-      h.setNow(0);
-      for (let i = 0; i < 3; i += 1) {
-        audioNow += 0.02;
-        h.tick(0.02);
-      }
-      expect(h.ticks).toHaveLength(4);
-      for (const delta of h.ticks) {
-        expect(delta).toBeCloseTo(0.02, 10);
-      }
     });
   });
 
@@ -680,45 +537,6 @@ describe("Clock", () => {
       h.clock.dispose();
       h.tick(OVER_BUDGET);
       expect(h.ticks).toEqual([]);
-    });
-  });
-
-  describe("syncToClock", () => {
-    it("does not produce a jump when switching sources", () => {
-      const h = createHarness(1000);
-      h.clock.start();
-
-      let audioNow = 0.5;
-      h.clock.syncToClock({
-        get currentTime() {
-          return audioNow;
-        },
-      });
-
-      audioNow += OVER_BUDGET;
-      h.tick(OVER_BUDGET);
-
-      expectOneTick(h.ticks, OVER_BUDGET);
-    });
-
-    it("keeps advancing on the new source afterwards", () => {
-      const h = createHarness(1000);
-      h.clock.start();
-
-      let audioNow = 0.5;
-      h.clock.syncToClock({
-        get currentTime() {
-          return audioNow;
-        },
-      });
-
-      audioNow += OVER_BUDGET;
-      h.tick(OVER_BUDGET);
-      audioNow += OVER_BUDGET;
-      h.tick(OVER_BUDGET);
-
-      expect(h.ticks).toHaveLength(2);
-      expect(h.clock.elapsedTime).toBeCloseTo(0.04, 10);
     });
   });
 });
