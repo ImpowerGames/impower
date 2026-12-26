@@ -46,7 +46,7 @@ const LISTS: [string, OpenLayout[]][] = [
 
 const stored = (h: Harness): unknown[] => [...(h.game.module.ui.state.layout ?? [])];
 
-const mounted = (h: Harness): string[] => [...(h.game.module.ui as any)._mountedLayouts.keys()].sort();
+const mounted = (h: Harness): string[] => [...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name).sort();
 
 const lineOf = (source: string, text: string) => source.split("\n").findIndex((line) => line.includes(text));
 

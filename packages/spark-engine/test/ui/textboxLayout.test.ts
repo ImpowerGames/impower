@@ -85,7 +85,7 @@ function lineOf(source: string, text: string): number {
 }
 
 function mounted(h: UIHarness): string[] {
-  return [...(h.game.module.ui as any)._mountedLayouts.keys()];
+  return [...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name);
 }
 
 async function previewAt(source: string, line: number, loadCheckpoint?: string) {

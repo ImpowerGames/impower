@@ -30,7 +30,7 @@ const SWAP = "[[open menu to settings]]";
 type Harness = ReturnType<typeof createHarness>;
 
 const showing = (h: Harness): string[] =>
-  [...(h.game.module.ui as any)._mountedLayouts.keys()].filter((name) => ["pause", "settings", "hud"].includes(name)).sort();
+  [...(h.game.module.ui as any)._mountedLayouts.values()].map(({ name }) => name).filter((name) => ["pause", "settings", "hud"].includes(name)).sort();
 
 const lineOf = (source: string, text: string) => source.split("\n").findIndex((line) => line.includes(text));
 
