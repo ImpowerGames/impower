@@ -95,6 +95,8 @@ export const UNREPRESENTED_FORMS: UnrepresentedForm[] = [{ form: /^\s*external(?
 
 const DIVERT_REASON = "a divert ends a story line of statements, and Luau has no such statement";
 
+const FLOW_END_REASON = "the line's last `end` closes the scene or branch around it, and Luau has no such block";
+
 export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
   {
     input: "sd/compiler/__snapshots__/grammar/display/story-line-look-alikes-1641.sd:31",
@@ -107,10 +109,8 @@ export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
     input: "sd/compiler/__snapshots__/grammar/boundary/inline-content-after-end.sd:2",
     reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
   },
-  {
-    input: "sd/compiler/__snapshots__/grammar/flow/scene-end-after-code-on-its-line.sd:2",
-    reason: "the second `end` of the line closes the scene around it, which Luau has no form for",
-  },
+  { input: "sd/compiler/__snapshots__/grammar/flow/scene-end-after-code-on-its-line.sd:2", reason: FLOW_END_REASON },
+  { input: "sd/compiler/__snapshots__/grammar/flow/scene-end-after-code-on-its-line.sd:5", reason: FLOW_END_REASON },
   {
     input: "sd/compiler/__snapshots__/grammar/names/at-behind-loop-end-2109.sd:23",
     reason: "an `&` line that is only `end` closes a loop opened on an earlier `&` line, so it is no statement on its own; Sparkdown reports the loop",
