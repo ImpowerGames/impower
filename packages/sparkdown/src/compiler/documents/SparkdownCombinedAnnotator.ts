@@ -7,7 +7,7 @@ import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import { ChangeDesc, ChangeSet, type ChangeSpec, Range, RangeSet, Text } from "@codemirror/state";
 import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import { type SyntaxNode, Tree } from "@lezer/common";
-import { nextSignificantToken } from "../lower/validation/validateAssignmentValue";
+import { nextLuauToken } from "../typecheck/bridge/readLuauAst";
 import { assignmentListName, VARIABLE_DEFINITION_CONTENT_NAMES } from "../syntax/declarations";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { DefineTypeNameIndex, type DefineTypeNameIndexSnapshot } from "./DefineTypeNameIndex";
@@ -582,11 +582,9 @@ export class SparkdownCombinedAnnotator {
     from: number,
     to: number | undefined,
   ): { from: number; to: number | undefined } {
-    const read = (a: number, b: number) =>
-      text.sliceString(a, Math.min(b, text.length));
     const document = () => documentString(text);
     type Line = ReturnType<Text["line"]>;
-    const isCode = (line: Line) => !this.holdsOnlyTrivia(tree, line, read, document);
+    const isCode = (line: Line) => !this.holdsOnlyTrivia(tree, line, document);
     const previousCode = (line: Line): Line | null => {
       for (let n = line.number - 1; n >= 1; n--) {
         const candidate = text.line(n);
@@ -618,7 +616,7 @@ export class SparkdownCombinedAnnotator {
     if (to == null) {
       return { from: windowFrom, to };
     }
-    const next = nextSignificantToken(tree.topNode, text.lineAt(to).to, read, document, undefined, this._luauCache);
+    const next = nextLuauToken(text.lineAt(to).to, document(), undefined, this._luauCache);
     if (!next) {
       return { from: windowFrom, to: text.length };
     }
@@ -645,7 +643,6 @@ export class SparkdownCombinedAnnotator {
   protected holdsOnlyTrivia(
     tree: Tree,
     line: { from: number; to: number; text: string },
-    read: (from: number, to: number) => string,
     document: () => string,
   ): boolean {
     const indent = line.text.length - line.text.trimStart().length;
@@ -659,7 +656,7 @@ export class SparkdownCombinedAnnotator {
     if (!comment) {
       return false;
     }
-    const next = nextSignificantToken(tree.topNode, comment.to, read, document, undefined, this._luauCache);
+    const next = nextLuauToken(comment.to, document(), undefined, this._luauCache);
     return next == null || next.from > line.to;
   }
 

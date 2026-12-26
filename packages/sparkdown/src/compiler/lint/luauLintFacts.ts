@@ -18,7 +18,7 @@ import {
 import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
-import { topLevelNodes } from "../syntax/cstTraversal";
+import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
 import { isLineContinuation, isSyntaxTrivia, lastSignificantLeaf } from "../syntax/luauTreeHelpers";
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
@@ -204,8 +204,7 @@ function expressionAround(node: SyntaxNode, text: string, lineOf: LineOf): Synta
     list = list.parent;
   }
   if (!list) return [part];
-  const children: SyntaxNode[] = [];
-  for (let child = list.firstChild; child; child = child.nextSibling) children.push(child);
+  const children = nodesBeside(part);
   const at = children.findIndex((child) => child.from === part.from && child.to === part.to && child.name === part.name);
   let first = at;
   let last = at;

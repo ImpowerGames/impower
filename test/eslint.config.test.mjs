@@ -2945,3 +2945,56 @@ test("updating the size limits baseline lowers and drops ceilings but never rais
   ]);
   assert.deepEqual(tightenBaseline(tightened, measured), tightened);
 });
+
+const TRAVERSAL_FILE = "packages/sparkdown/src/compiler/syntax/cstTraversal.ts";
+
+const RAW_STATEMENT_READS = [
+  "for (let node = tree.topNode.firstChild; node; node = node.nextSibling) read(node);",
+  "const { topNode } = tree;",
+  "if (node.parent?.type.isTop) read(node);",
+  'if (node.name === "LuauEndKeyword" && !node.parent?.parent) read(node);',
+  "while (statement.parent?.parent) statement = statement.parent;",
+  "for (let parent = statement.parent; parent?.parent; parent = parent.parent) read(parent);",
+  "if (block.parent.parent) read(block);",
+  "if (block.parent!.parent === null) read(block);",
+  'if (node.parent?.name === "sparkdown") read(node);',
+  'const name = node.name; if (name === "sparkdown") read(node);',
+];
+
+test("only cstTraversal.ts reads the script's statements from the root of the syntax tree", async () => {
+  for (const code of RAW_STATEMENT_READS) {
+    for (const file of [
+      "packages/sparkdown/src/compiler/SparkdownCompiler.ts",
+      "packages/sparkdown/src/compiler/diagnostics/probe.ts",
+      "packages/sparkdown/src/compiler/documents/annotators/validation/probe.ts",
+      "packages/sparkdown/src/compiler/lower/lowerers/probe.ts",
+      "packages/sparkdown/src/compiler/messages/probe.ts",
+      "packages/sparkdown/src/compiler/syntax/probe.ts",
+      "packages/sparkdown/src/compiler/typecheck/bridge/probe.ts",
+      "packages/sparkdown/src/compiler/validators/probe.ts",
+      "packages/sparkdown/src/compiler/validators/script/probe.ts",
+      "packages/sparkdown/src/compiler/workspace/probe.ts",
+    ]) {
+      const messages = await lint(file, `${code}\n`);
+      assert.equal(messages.length, 1, `${file} (${code}): ${messages.join("; ")}`);
+      assert.match(messages[0], /^no-restricted-syntax: .*syntax\/cstTraversal\.ts/);
+    }
+    assert.deepEqual(await lint(TRAVERSAL_FILE, `${code}\n`), [], code);
+    assert.deepEqual(await lint("packages/sparkdown/test/compiler/probe.test.ts", `${code}\n`), [], code);
+  }
+  const [route] = await lint(TRAVERSAL_FILE, 'import { lower } from "../lower/lower";\nexport const probe = lower;\n');
+  assert.match(route, /packages\/sparkdown\/src\/compiler\/syntax/);
+});
+
+test("a compiler file may climb to the root, read a grandparent and use another isTop", async () => {
+  for (const code of [
+    "let root = node; while (root.parent) root = root.parent;",
+    "for (let parent = node.parent; parent; parent = parent.parent) read(parent);",
+    'if (node.parent?.parent?.name === "Tags_begin") read(node);',
+    "const property = holder ? holder.parent?.parent : null;",
+    "if (functions.isTop) read(functions);",
+    'if (token.kind === "sparkdown") read(token);',
+  ]) {
+    assert.deepEqual(await lint("packages/sparkdown/src/compiler/syntax/probe.ts", `${code}\n`), [], code);
+  }
+});
