@@ -1,4 +1,5 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
+import type { StyleStanding } from "./StyleImageMessage";
 
 export type StyleImagesMethod = typeof StyleImagesMessage.method;
 
@@ -11,7 +12,7 @@ export class StyleImagesMessage {
   static readonly type = new MessageProtocolRequestType<
     StyleImagesMethod,
     StyleImagesParams,
-    Record<string, string>
+    Record<string, StyleStanding>
   >(StyleImagesMessage.method);
 }
 

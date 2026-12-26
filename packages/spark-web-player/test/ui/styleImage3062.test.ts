@@ -287,7 +287,7 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(frames.length).toBeGreaterThan(0);
     frames.splice(0).forEach((frame) => frame());
     const answered = await answering;
-    expect(answered).toEqual({ result: { [boxId]: "ui_box:shape.action" } });
+    expect(answered).toEqual({ result: { [boxId]: { image: "ui_box:shape.action", stands: "ui_box" } } });
     await read(h);
     expect(reports).toEqual([]);
   });
@@ -366,7 +366,7 @@ end
     }
   };
 
-  test("asks the player for the value, bends the box, and types the line once the player answers", async () => {
+  test("sends the player the pictures the box may bend to, records the one it plays, and types the line once the bend ends", async () => {
     const sent: any[] = [];
     const h = createDOMHarness(LIVE, 0, {
       files: FILES,
@@ -388,10 +388,14 @@ end
     const inner = (messages: any[]): any[] =>
       messages.flatMap((m) => (Array.isArray(m?.params?.messages) ? inner(m.params.messages) : [m]));
     const flat = inner(sent);
-    expect(flat.filter((m) => m?.method === "ui/style-images").map((m) => m.params.elements)).toEqual([[(element(h, "box") as any).__sdId]]);
-    const bend = flat.find((m) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.bends);
-    expect(bend?.params.instructions[0].content.imageNames).toBe("ui_box:shape.action");
-    expect(bend?.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    const id = (element(h, "box") as any).__sdId;
+    expect(flat.filter((m) => m?.method === "ui/style-images")).toEqual([]);
+    expect(flat.filter((m) => m?.method === "ui/write-image" && m.params.target === "box")).toEqual([]);
+    const choices = flat.filter((m) => m?.method === "ui/style-bends").flatMap((m) => m.params.choices);
+    expect(choices.map((choice) => choice.element)).toEqual([id]);
+    const write = choices[0].writes.find((each: any) => each.picture === "ui_box:shape.action");
+    expect(write.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    expect((h.game.module.ui as any)._state.styleImage[id].wrote).toBe("ui_box:shape.action");
     expect(h.overlay.querySelector(".action")?.textContent).toContain("The door opens.");
   });
 

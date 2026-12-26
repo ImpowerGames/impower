@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import { StylePicturePage, styleBendRequests, styleQuestions } from "./harness/stylePicturePage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
@@ -38,16 +39,9 @@ const live = (game: any) => {
   game.context.system.composeBeats = true;
 };
 
-const syncs = (h: UIHarness) => wire(h.messages).filter((m: any) => m?.method === "ui/style-images");
-
 const textWrites = (h: UIHarness, target: string) =>
   wire(h.messages).filter(
     (m: any) => m?.method === "ui/write-text" && m.params?.target === target && (m.params?.instructions?.length ?? 0) > 0,
-  );
-
-const imageBends = (h: UIHarness, target: string) =>
-  wire(h.messages).filter(
-    (m: any) => m?.method === "ui/write-image" && m.params?.target === target && m.params?.bends === true,
   );
 
 async function advanceBeat(
@@ -62,58 +56,21 @@ async function advanceBeat(
     throw new Error("the scene has no more beats");
   }
   const coordinator = new Coordinator(h.game, beat);
-  const answeredSyncs = new Set<unknown>();
-  const pendingBends: any[] = [];
+  const page = new StylePicturePage(h, () => options.styleAnswer);
   const tick = async (steps = 10) => {
     for (let i = 0; i < steps; i += 1) {
       await flushMicrotasks(20);
-      for (const request of syncs(h)) {
-        if ("id" in request && !answeredSyncs.has(request.id)) {
-          answeredSyncs.add(request.id);
-          h.game.connection.receive({
-            jsonrpc: "2.0",
-            id: request.id,
-            method: request.method,
-            result:
-              options.styleAnswer === undefined
-                ? {}
-                : Object.fromEntries(request.params.elements.map((id: string) => [id, options.styleAnswer])),
-          } as any);
-        }
-      }
-      if (!options.holdBend) {
-        for (const bend of imageBends(h, "box")) {
-          if ("id" in bend && !pendingBends.includes(bend.id)) {
-            pendingBends.push(bend.id);
-            h.game.connection.receive({
-              jsonrpc: "2.0",
-              id: bend.id,
-              method: bend.method,
-              result: bend.params.target,
-            } as any);
-          }
-        }
-      }
+      page.play(!options.holdBend);
       coordinator.onUpdate({ deltaMS: 100 } as Clock);
     }
     await flushMicrotasks(30);
   };
   await tick();
   const resolveBends = async () => {
-    for (const bend of imageBends(h, "box")) {
-      if ("id" in bend && !pendingBends.includes(bend.id)) {
-        pendingBends.push(bend.id);
-        h.game.connection.receive({
-          jsonrpc: "2.0",
-          id: bend.id,
-          method: bend.method,
-          result: bend.params.target,
-        } as any);
-      }
-    }
+    page.play();
     await tick(5);
   };
-  return { coordinator, resolveBends };
+  return { coordinator, resolveBends, page };
 }
 
 describe("text waits for style-image box morphs (#3744)", () => {
@@ -177,13 +134,14 @@ end
     await flushMicrotasks(20);
     h.reset();
 
-    const { resolveBends } = await advanceBeat(h, {
+    const { resolveBends, page } = await advanceBeat(h, {
       styleAnswer: "ui_box:rim.action:screen.on",
       holdBend: true,
     });
 
-    expect(syncs(h)).toHaveLength(1);
-    expect(imageBends(h, "box")).toHaveLength(1);
+    expect(styleQuestions(h)).toEqual([]);
+    expect(styleBendRequests(h.messages)).toHaveLength(1);
+    expect(page.bent).toHaveLength(1);
     const writesDuringMorph = textWrites(h, "display");
     expect(writesDuringMorph.length).toBeGreaterThan(0);
     expect(writesDuringMorph.every((m: any) => m.params.held === true)).toBe(true);
@@ -263,13 +221,14 @@ end
     await flushMicrotasks(20);
     h.reset();
 
-    const { resolveBends } = await advanceBeat(h, {
+    const { resolveBends, page } = await advanceBeat(h, {
       styleAnswer: "ui_box:rim.action:screen.on",
       holdBend: true,
     });
 
-    expect(syncs(h)).toHaveLength(1);
-    expect(imageBends(h, "box")).toHaveLength(1);
+    expect(styleQuestions(h)).toEqual([]);
+    expect(styleBendRequests(h.messages)).toHaveLength(1);
+    expect(page.bent).toHaveLength(1);
     expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
 
     await resolveBends();
@@ -359,13 +318,14 @@ end
       return origEndCompose(...args);
     };
 
-    const { resolveBends } = await advanceBeat(h, {
+    const { resolveBends, page } = await advanceBeat(h, {
       styleAnswer: "ui_box:rim.action:screen.on",
       holdBend: true,
     });
 
-    expect(syncs(h)).toHaveLength(1);
-    expect(imageBends(h, "box")).toHaveLength(1);
+    expect(styleQuestions(h)).toEqual([]);
+    expect(styleBendRequests(h.messages)).toHaveLength(1);
+    expect(page.bent).toHaveLength(1);
     expect(textWrites(h, "led").some((m: any) => !m.params.held)).toBe(false);
 
     await resolveBends();

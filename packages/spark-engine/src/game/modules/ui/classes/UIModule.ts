@@ -192,6 +192,8 @@ import {
 } from "./messages/ObserveElementMessage";
 import type { LayoutMotionMessageMap } from "./messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleImageMessageMap } from "./messages/StyleImageMessage";
+import { WriteImageMessage } from "./messages/WriteImageMessage";
+import { StyleBendsMessage, type StyleBendsMessageMap } from "./messages/StyleBendsMessage";
 import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
 import {
   MotionBeginMessage,
@@ -307,6 +309,7 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
   StyleImageMessageMap &
+  StyleBendsMessageMap &
   StyleImagesMessageMap &
   MotionBeginMessageMap &
   MotionEndedMessageMap &
@@ -452,6 +455,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
+    this.styleImages.bends.forget();
     const dropped = this.stateStore.loaded();
     this.morphs.advance();
     this.image.forgetCleared();
@@ -1385,7 +1389,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.stateStore.saved() as RecursiveReadonly<UIState>;
   }
 
-  readonly styleImages = new StyleImageController<BeatWait>(this.stateStore, this.elementTree, this.clears, {
+  readonly styleImages: StyleImageController<BeatWait> = new StyleImageController<BeatWait>(this.stateStore, this.elementTree, this.clears, {
     program: () => this._game.program,
     context: () => this.context,
     replaying: () => this._game.replaying,
@@ -1395,6 +1399,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     attached: (element) => this.attached(element),
     leaving: (element) => this.timeline.insideLeavingRoot(element),
     keepsLook: (element) => this.timeline.keepsLook(element),
+    moves: (element, presence) => this.timeline.moves(element, presence),
     ownsPresence: (bend, element) => this.timeline.ownsPresence(bend, element),
     pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
     showingClaims: (settled) => this.showingClaims(settled),
@@ -1402,10 +1407,36 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     noteBending: (elements) => this.composer.noteBending(elements),
     markHolder: (element, marks) =>
       this.updateElement(element, { attributes: { [STYLE_IMAGE_ATTRIBUTE]: marks ? "" : null } }),
+    notePictured: (element) => {
+      this.motions.supersedeBeatPictures([element]);
+      this.image.overwritten.add(element);
+      this.noteHidden(element, false);
+      this.timeline.contentsOf(element).add("image");
+      this.composer.noteContent("image", [element], false);
+      this.elementTree.noteEntryUpdate(element, { style: { display: null } });
+    },
+    empty: (element) => this.timeline.contentsOf(element).size === 0,
+    composing: () => this.composer.composing,
+    afterSent: (work) => this.composer.afterSent(work),
+    bend: (params, beat) => {
+      this.composer.flush();
+      const request = StyleBendsMessage.type.request(params);
+      return this.composer.composing ? this.emitSettled(request) : this.settled(request.method, this.composer.sendBend(request, beat));
+    },
     sample: (elements) => {
       this.composer.flush();
       return this.emitSettled(StyleImagesMessage.type.request({ elements }));
     },
+    scriptWaits: (element) =>
+      Boolean(
+        this.motions.beat?.held.some((message) => {
+          const request = message as RequestMessage<string, any>;
+          return (
+            WriteImageMessage.type.isRequest(request) &&
+            (request.params.elements?.includes(element.id) ?? this.findElements(request.params.target).includes(element))
+          );
+        }),
+      ),
   });
 
   protected readonly settledPictures = new SettledPictures(this.stateStore, this.styleImages, this.morphs, {
@@ -1459,7 +1490,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     },
   });
 
-  protected readonly timeline: PresenceTimeline = new PresenceTimeline(this.composer, this.motions, this.styleImages, this.elementTree, {
+  protected readonly timeline: PresenceTimeline = new PresenceTimeline(this.composer, this.motions, this.styleImages.bends, this.elementTree, {
     program: () => this._game.program,
     context: () => this.context,
     replaying: () => this._game.replaying,

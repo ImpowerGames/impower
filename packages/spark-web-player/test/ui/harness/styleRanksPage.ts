@@ -99,13 +99,18 @@ async function boot(source: string, css: string, width: number, height: number):
     undefined,
     () => performance.now(),
   );
-  const choose = player.ui.chooseSettledPictures.bind(player.ui);
-  player.ui.chooseSettledPictures = (...args: unknown[]) => {
-    const writes = choose(...args);
-    for (const write of writes) {
-      chosen.push(...write.params.instructions.map((instruction: any) => instruction.content.imageNames));
-    }
+  const bends = player.ui._styleBends;
+  const { chooseSettled, drawnAhead } = bends;
+  const note = (instructions: any[]) => chosen.push(...instructions.flatMap(({ content }) => content?.imageNames ?? []));
+  bends.chooseSettled = (...args: unknown[]) => {
+    const writes = chooseSettled.apply(bends, args);
+    writes.forEach((write: any) => note(write.params.instructions));
     return writes;
+  };
+  bends.drawnAhead = (...args: unknown[]) => {
+    const drawn = drawnAhead.apply(bends, args);
+    drawn.forEach(({ write }: any) => note(write.instructions));
+    return drawn;
   };
   await run(20);
 }

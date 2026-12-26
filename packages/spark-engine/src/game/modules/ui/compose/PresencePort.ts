@@ -16,6 +16,7 @@ export interface PresenceComposer {
   flush(): void;
   ask<R>(request: RequestMessage<string, unknown, R>): Promise<R>;
   sendAlone(work: () => void): void;
+  sendBend<R>(request: RequestMessage<string, unknown, R>, beat?: number): Promise<R>;
   sendRetired(names: boolean): void;
 }
 
