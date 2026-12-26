@@ -173,8 +173,8 @@ describe("types an annotation leaves to the defaults (I-411)", () => {
     ]);
   });
 
-  test("a definition without annotations gets no warning in any mode", async () => {
-    const wrong = define("greet = function(): string return 1 end", "hp = 1", "stats {", "  ...", '  str = "x"', "}");
+  test("the values of a definition without annotations get no warning in any mode", async () => {
+    const wrong = define("greet = function(): number return 1 end", "hp = 1", "stats {", "  ...", '  str = "x"', "}");
     for (const mode of ["strict", "nonstrict", "nocheck"]) {
       expect(await problems(`---\ntypecheck: ${mode}\n---\n${wrong}`)).toEqual([]);
     }

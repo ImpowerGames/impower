@@ -653,10 +653,14 @@ describe("the built-in types", () => {
   });
 
   test("optional properties are known", () => {
-    expect(problems("define character.mine {\n  color = color.red\n}\n")).toEqual([]);
     expect(problems("define color.mine {\n  value = \"#fff\"\n}\n")).toEqual([]);
     expect(problems("define synth.mine {\n  arpeggio {\n    steps {\n      {\n        level = 1\n      }\n    }\n  }\n}\n")).toEqual([]);
     expect(problems("define animation.mine {\n  keyframes {\n    {\n      offset = 0.5\n    }\n  }\n  timing {\n    end_delay = 1\n  }\n}\n")).toEqual([]);
+  });
+
+  test("a character's color is a property only where the script declares it (I-4322)", () => {
+    expect(problems("define character.mine {\n  color = \"red\"\n}\n")).toEqual([unknown("color", "character `mine`")]);
+    expect(problems("define character.mine {\n  declare color = \"red\"\n}\n")).toEqual([]);
   });
 
   test("a type marked `$recursive` is skipped", () => {

@@ -101,7 +101,7 @@ export function placeStory({ flows, definitions, flowRanges }: LuauAstUnits, { o
   const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
   const points: { offset: number; expr?: AstExpr; choice?: NameRange }[] = [
     ...choices.map((choice) => ({ offset: choice.to, choice })),
-    ...outside.flatMap(({ expr, statements, method }) => (statements || method || !readsMember(expr) ? [] : [{ offset: document.of(expr.location.begin), expr }])),
+    ...outside.flatMap(({ expr, statements, method, ignored }) => (statements || method || ignored || !readsMember(expr) ? [] : [{ offset: document.of(expr.location.begin), expr }])),
   ].sort((a, b) => a.offset - b.offset);
   const add = (unit: LuauAstUnit, statement: PlacedStatement) => {
     const others = placed.get(unit);

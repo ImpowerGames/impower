@@ -61,7 +61,13 @@ describe("a define body offers its type's fields (I-579)", () => {
   });
 
   test("offers a builtin type's fields", () => {
-    expect(labelsAt("define character.villain {\n  @1\n}\n")).toEqual(expect.arrayContaining(["name", "color"]));
+    expect(labelsAt("define character.villain {\n  @1\n}\n")).toEqual(expect.arrayContaining(["name", "avatar", "aliases"]));
+  });
+
+  test("offers no color for a character, which nothing would show (I-4322)", () => {
+    expect(labelsAt("define character.villain {\n  @1\n}\n")).not.toContain("color");
+    expect(labelsAt("define character.villain {\n  color = @1\n}\n")).not.toContain("red10");
+    expect(labelsAt("define style.card {\n  text_color = @1\n}\n")).toContain("red10");
   });
 
   test.each([

@@ -1,6 +1,6 @@
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { lintComments } from "../luau/Linter";
-import { type Location, Position } from "../luau/Location";
+import { Location, Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
@@ -46,6 +46,8 @@ function failureMessage({ kind, header, reportedIn }: LuauUnit, failure: string)
       return unchecked("The types in this file");
     case "definition":
       return unchecked(`The types in ${reportedIn && reportedIn.length > 1 ? "these definitions" : "this definition"}`);
+    case "definitionFunction":
+      return unchecked(`The types in ${reportedIn && reportedIn.length > 1 ? "these functions" : "this function"}`);
     case "definitionRead":
       return unchecked("The properties read here");
   }
@@ -60,6 +62,10 @@ function isWithin(spans: readonly Location[], line: number, column: number): boo
   return spans.some(({ begin, end }) => begin.le(at) && end.ge(at));
 }
 
+function documentSpan(unit: LuauUnit, { begin, end }: Location): Location {
+  return new Location(new Position(documentLine(unit, begin.line), begin.column), new Position(documentLine(unit, end.line), end.column));
+}
+
 function failurePlace(unit: LuauUnit, index: LineIndex): { from: number; to: number } {
   const own = unit.reportedIn?.[0];
   if (!own && unit.header) return unit.header;
@@ -71,8 +77,15 @@ function failurePlace(unit: LuauUnit, index: LineIndex): { from: number; to: num
 }
 
 export function withoutRepeatedFailures(failures: ReadonlyMap<LuauUnit, string>): ReadonlyMap<LuauUnit, string> {
-  const flows = new Set([...failures.keys()].flatMap(({ kind, header }) => (kind === "flow" && header ? [header.from] : [])));
-  return new Map([...failures].filter(([{ kind, header }]) => kind !== "definition" || !header || !flows.has(header.from)));
+  const failed = [...failures.keys()];
+  const flows = new Set(failed.flatMap(({ kind, header }) => (kind === "flow" && header ? [header.from] : [])));
+  const functions = failed.flatMap((unit) => (unit.kind === "definitionFunction" ? (unit.reportedIn ?? [unit.root.location]).map((span) => documentSpan(unit, span)) : []));
+  return new Map(
+    [...failures].filter(([unit]) => {
+      if (unit.kind === "definitionRead") return !isWithin(functions, unit.lines[0]!, unit.root.location.begin.column);
+      return (unit.kind !== "definition" && unit.kind !== "definitionFunction") || !unit.header || !flows.has(unit.header.from);
+    }),
+  );
 }
 
 export class DocumentDiagnostics {

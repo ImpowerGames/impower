@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { lintBuiltinNames, SparkdownCompiler } from "../src/compiler/SparkdownCompiler";
 import { collectLuauLints, indexProgramNames, lintGlobalsUsedAsLocals, LUAU_LINT_CODES } from "../src/compiler/lint/collectLuauLints";
-import { unassignedFieldKeys } from "../src/compiler/lower/define/unassignedFieldKeys";
+import { unreadDefineLines } from "../src/compiler/lower/define/unreadDefineLines";
 import { isLuauFile } from "../src/compiler/syntax/parser";
 import type { SparkDiagnostic } from "../src/compiler/types/diagnosticTypes";
 import { repositoryScripts } from "../test/corpus/repositoryScripts";
@@ -95,7 +95,7 @@ function moduleLevelGlobals(compiler: SparkdownCompiler, uri: string, script: Sc
   const doc = compiler.documents.get(uri);
   const tree = compiler.documents.tree(uri);
   if (!doc || !tree) return [];
-  const facts = collectLuauLints(tree, (from, to) => doc.read(from, to), { luauFile: isLuauFile(uri), fieldKeys: unassignedFieldKeys });
+  const facts = collectLuauLints(tree, (from, to) => doc.read(from, to), { luauFile: isLuauFile(uri), unreadLines: unreadDefineLines });
   const wrapper = [...facts.names.functionStarts].find(([fn, from]) => from === 0 && fn.debugname === "run")?.[0];
   const references = facts.names.references.map((reference) => {
     const enclosingFunctions = reference.enclosingFunctions.filter((fn) => fn !== wrapper);

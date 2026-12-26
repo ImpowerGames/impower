@@ -43,7 +43,11 @@ function luauStatements(stat: AstStat): AstStat[] {
   return [stat];
 }
 
+const statementsRead = new WeakSet<AstNode>();
+
 export function readSparkdownStatements(node: AstNode): void {
+  if (statementsRead.has(node)) return;
+  statementsRead.add(node);
   visitAst(node, {
     visit(n) {
       if (n instanceof AstStatBlock && n.body.some(isSparkdownNode)) n.body = n.body.flatMap(luauStatements);

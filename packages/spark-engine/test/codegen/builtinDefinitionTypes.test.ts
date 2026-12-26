@@ -47,7 +47,6 @@ const BUILTIN_LACKS = {
   "animation.timing.end_delay": LEFT_OUT,
   "animation.timing.iteration_start": LEFT_OUT,
   "animation.timing.playback_rate": LEFT_OUT,
-  "character.color": "nothing reads it, though the editor still suggests it",
   "color.value": "the built-in `color` sets nothing, and each named colour sets its own value",
   "graphic.src": LEFT_OUT,
   "inflection[string]": ANY_NAME,

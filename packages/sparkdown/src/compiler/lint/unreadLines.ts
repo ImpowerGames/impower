@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { FieldText } from "../syntax/unassignedFields";
+import type { UnreadLines } from "../syntax/unreadLines";
 import {
   type AstExpr,
   AstExprBinary,
@@ -9,9 +10,9 @@ import {
   AstExprTypeAssertion,
 } from "../typecheck/luau/Ast";
 
-export type FieldKeysReader = (defines: readonly SyntaxNode[], text: FieldText) => ReadonlySet<number>;
+export type UnreadLinesReader = (defines: readonly SyntaxNode[], text: FieldText) => UnreadLines;
 
-export const noFieldKeys: FieldKeysReader = () => new Set();
+export const noUnreadLines: UnreadLinesReader = () => ({ keys: [], ignored: [] });
 
 export function readsAfterFieldKey(expr: AstExpr): AstExpr[] {
   if (expr instanceof AstExprGlobal || expr instanceof AstExprLocal) return [];

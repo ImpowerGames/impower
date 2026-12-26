@@ -256,9 +256,9 @@ export function propertyValueCandidates<N extends SyntaxNodeLike>(
   return { opNode, valueNodes, candidates };
 }
 
-const BLOCK_CONTENT = "LuauDefineBlock_content";
+export const DEFINE_BLOCK_CONTENT = "LuauDefineBlock_content";
 
-const inBlockContent = (node: SyntaxNodeLike): boolean => node.parent?.name === BLOCK_CONTENT;
+const inBlockContent = (node: SyntaxNodeLike): boolean => node.parent?.name === DEFINE_BLOCK_CONTENT;
 
 export const isDefineLineStart = (node: SyntaxNodeLike): boolean => isDefineMemberContent(node.parent) || inBlockContent(node);
 
@@ -447,7 +447,7 @@ export function blockItemCandidates<N extends SyntaxNodeLike>(item: N): N[] {
 
 function blockExpressions(block: SyntaxNode): SyntaxNode[][] {
   const found: SyntaxNode[][] = [];
-  const content = findChildByName(block, BLOCK_CONTENT);
+  const content = findChildByName(block, DEFINE_BLOCK_CONTENT);
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (child.name === "LuauPropertyDefinition") found.push(...propertyExpressions(child));
     else if (child.name === "LuauDefineBlock") found.push(...blockExpressions(child));
@@ -577,7 +577,7 @@ function finishesReadLine(start: SyntaxNodeLike, read: (from: number, to: number
   let prev = start.prevSibling;
   while (prev && TRIVIA_BEFORE_STATEMENT.has(prev.name)) prev = prev.prevSibling;
   const content = start.parent;
-  if (content?.name === "LuauDefineBody_content" || content?.name === BLOCK_CONTENT) return true;
+  if (content?.name === "LuauDefineBody_content" || content?.name === DEFINE_BLOCK_CONTENT) return true;
   const define = content && isDefineMemberContent(content) ? defineOfMemberContent(content) : null;
   return !prev || !define || read(define.from, prev.from).includes("\n");
 }

@@ -26,6 +26,7 @@ import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
 import { CLEAR_TARGETS } from "./statement/clearTargets";
 import { DEFINE_KINDS } from "./statement/defineKinds";
 import { DEFINITION_PROPERTIES } from "./statement/definitionProperties";
+import { DEFINITION_VALUES } from "./statement/definitionValues";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_LOOK, PICTURE_LOOK_FINDINGS, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { UNREFERENCED_COLLISIONS } from "./project/assetCollisions";
@@ -110,6 +111,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   DEFINE_KINDS,
   DEFINITION_HEADERS,
   DEFINITION_PROPERTIES,
+  DEFINITION_VALUES,
   MORPH_CLAUSES,
   OPEN_PATHS,
   PICTURE_DEFINES,

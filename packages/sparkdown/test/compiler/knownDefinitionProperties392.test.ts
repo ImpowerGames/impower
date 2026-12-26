@@ -95,7 +95,7 @@ describe("the properties a definition can have", () => {
   });
 
   test("include the optional ones, and the style properties inside a keyframe at any position", () => {
-    expect(keys("character", "anyone")).toEqual(expect.arrayContaining(["name", "aliases", "color"]));
+    expect(keys("color", "anything")).toContain("value");
     expect(keys("animation", "anything", "timing")).toEqual(expect.arrayContaining(["duration", "playback_rate"]));
     for (const at of ["0", "from", "50%"]) {
       expect(keys("animation", "anything", "keyframes", at)).toEqual(expect.arrayContaining(["opacity", "offset"]));
@@ -125,7 +125,7 @@ describe("the value a property has before the definition sets it", () => {
   });
 
   test("is left as it was given, unlike what the checks keep", () => {
-    knownDefinitionProperties(view, "character", "anyone", []);
+    knownDefinitionProperties(view, "color", "anything", []);
     const given = Object.values(DEFAULT_OPTIONAL_DEFINITIONS).flatMap((type) => Object.values(type as object));
     expect(given.length).toBeGreaterThan(0);
     expect(given.filter((value) => typeof value === "object" && Object.isFrozen(value))).toEqual([]);

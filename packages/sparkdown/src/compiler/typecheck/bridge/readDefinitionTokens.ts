@@ -4,8 +4,11 @@ import { amendRejection } from "../../syntax/amendHeaders";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode } from "../../syntax/declarations";
 import {
+  configDefineBodyKind,
   defineMemberContent,
   endsPropertyValue,
+  isBlockStatement,
+  isDefineMethodCall,
   parenKeyText,
   propertyAnnotation,
   propertyAssignment,
@@ -20,10 +23,11 @@ import {
   untypedDefinitionKind,
   unvaluedAnnotation,
 } from "../../syntax/definitionAnnotations";
-import { containerValueNodes } from "../../syntax/luauTreeHelpers";
+import { containerValueNodes, findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
 import { Location } from "../luau/Location";
 import { LuauTokenizer } from "./LuauTokenizer";
-import { appendAll, isNeutral, readsNoValueToken, type LineIndex } from "./luauLexUtils";
+import { appendAll, findAll, isNeutral, readsNoValueToken, trimmedRange, type LineIndex } from "./luauLexUtils";
+import { isSparkdownExpression } from "./LuauUnitNodes";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import type { LuauSyntaxError, Token } from "./luauReadTypes";
 import { isWholeLuauType, readLuauExpression } from "./readLuauAst";
@@ -43,6 +47,12 @@ export interface DefinitionTokensRead {
   tokenizer: LuauTokenizer;
   isSelfContained: boolean;
   brokenTypes: readonly BrokenType[];
+  functionsBetween?: readonly LuauTokenizer[];
+}
+
+interface CheckedSpan {
+  from: number;
+  to: number;
 }
 
 export interface BrokenType {
@@ -67,6 +77,7 @@ class DefinitionTokens {
   private readonly out: LuauTokenizer;
   private isSelfContained = true;
   private readonly brokenTypes: BrokenType[] = [];
+  readonly checked: CheckedSpan[] = [];
 
   constructor(
     private readonly define: SyntaxNodeLike,
@@ -76,12 +87,26 @@ class DefinitionTokens {
   ) {
     this.out = new LuauTokenizer(text, index);
     this.out.source = 0;
+    this.out.readDefinition = (inner) => this.definition(inner);
   }
 
   read(): DefinitionTokensRead | undefined {
     this.level(defineMemberContent(this.define));
     if (this.out.tokens.length === 0) return undefined;
     return { tokenizer: this.out, isSelfContained: this.isSelfContained, brokenTypes: this.brokenTypes };
+  }
+
+  private definition(inner: SyntaxNodeLike): Token[] {
+    const { types, functions } = splitDefinition(inner, this.text, this.index, this.cache);
+    if (types) {
+      this.brokenTypes.push(...types.brokenTypes);
+      this.isSelfContained &&= types.isSelfContained;
+    }
+    const readInner = (define: SyntaxNodeLike) => this.definition(define);
+    return [
+      ...(types?.tokenizer.tokens ?? []),
+      ...functions.flatMap((found) => functionTokens(found, this.text, this.index, readInner).tokens),
+    ];
   }
 
   private level(level: SyntaxNodeLike | null): void {
@@ -104,14 +129,17 @@ class DefinitionTokens {
       this.typeAlone(own, property);
     } else if (annotation) {
       const mark = this.out.tokens.length;
+      const broken = this.brokenTypes.length;
       this.beginLocal(property, annotation);
       const read = block ? this.table(block) : this.assignedValue(property);
       if (read) {
         const { to } = this.out.tokens.at(-1)!;
+        this.checked.push({ from: property.from, to });
         this.out.synthetic("symbol", ";", to);
         this.out.synthetic("keyword", "end", to);
       } else {
         this.out.tokens.length = mark;
+        this.brokenTypes.length = broken;
         if (own) this.typeAlone(own);
       }
     }
@@ -271,12 +299,145 @@ export function holdsCheckedTypes(define: SyntaxNodeLike, text: string): boolean
   return definitionAnnotations(define, read).length > 0 && !untypedDefinitionKind(define, read) && !amendRejection(define, read);
 }
 
-export function readDefinitionTokens(
+export interface DefinitionRead {
+  types?: DefinitionTokensRead;
+  functions: LuauTokenizer[];
+  typesInFunctions: TypesInFunction[];
+}
+
+export interface TypesInFunction {
+  tokenizer: LuauTokenizer;
+  written: DefinitionTokensRead[];
+}
+
+function splitDefinition(
   define: SyntaxNodeLike,
   text: string,
   index: LineIndex,
   cache?: LuauDocumentCache,
-): DefinitionTokensRead | undefined {
-  if (!holdsCheckedTypes(define, text)) return undefined;
-  return new DefinitionTokens(define, text, index, cache).read();
+): { types?: DefinitionTokensRead; functions: DefinitionFunction[] } {
+  const typed = holdsCheckedTypes(define, text) ? new DefinitionTokens(define, text, index, cache) : undefined;
+  const types = typed?.read();
+  const isChecked = ({ from, to }: SyntaxNodeLike) => typed?.checked.some((span) => span.from <= from && to <= span.to);
+  return { ...(types && { types }), functions: functionsIn(define, text, index).filter(({ node }) => !isChecked(node)) };
+}
+
+export function readDefinition(define: SyntaxNodeLike, text: string, index: LineIndex, cache?: LuauDocumentCache): DefinitionRead {
+  const { types, functions } = splitDefinition(define, text, index, cache);
+  const typesInFunctions: TypesInFunction[] = [];
+  const tokenizers = functions.map((found) => {
+    let holdsDefinition = false;
+    const tokenizer = functionTokens(found, text, index, (inner) => {
+      holdsDefinition = true;
+      return functionTokensIn(inner, text, index, cache);
+    });
+    if (holdsDefinition) {
+      const written: DefinitionTokensRead[] = [];
+      const typedTokenizer = functionTokens(found, text, index, writeTypesTo(written, text, index, cache));
+      if (written.length > 0) typesInFunctions.push({ tokenizer: typedTokenizer, written });
+    }
+    return tokenizer;
+  });
+  return { ...(types && { types }), functions: tokenizers, typesInFunctions };
+}
+
+export const writeTypesTo =
+  (written: DefinitionTokensRead[], text: string, index: LineIndex, cache?: LuauDocumentCache) =>
+  (define: SyntaxNodeLike): Token[] => {
+    const { types, typesInFunctions } = readDefinition(define, text, index, cache);
+    if (types) written.push({ ...types, functionsBetween: typesInFunctions.map(({ tokenizer }) => tokenizer) });
+    for (const inner of typesInFunctions) written.push(...inner.written);
+    return [...(types?.tokenizer.tokens ?? []), ...typesInFunctions.flatMap(({ tokenizer }) => tokenizer.tokens)];
+  };
+
+interface DefinitionFunction {
+  node: SyntaxNodeLike;
+  name: SyntaxNodeLike | null;
+}
+
+const MAY_HOLD_FUNCTION = /\(|\bfunction\b/;
+
+function memberFunctionName(member: SyntaxNodeLike, index: LineIndex): SyntaxNodeLike | null {
+  if (member.name === "LuauMethodDefinition") {
+    return isDefineMethodCall(member, (offset) => index.lineAt(offset)) ? null : (getDescendent("LuauFunctionName", member) ?? null);
+  }
+  const declared = member.name === "LuauFunctionDefinition" ? findOwnDeclarationName(member) : null;
+  return (declared && getDescendent("LuauFunctionName", declared)) ?? null;
+}
+
+function functionsIn(define: SyntaxNodeLike, text: string, index: LineIndex): DefinitionFunction[] {
+  const read = (from: number, to: number) => text.slice(from, to);
+  if (!MAY_HOLD_FUNCTION.test(read(define.from, define.to)) || configDefineBodyKind(define, read) || amendRejection(define, read)) return [];
+  const found = new Map<number, DefinitionFunction>();
+  const collect = (node: SyntaxNodeLike): void => {
+    if (isSparkdownExpression(node)) return;
+    if (node.name === "LuauFunctionDefinition") {
+      found.set(node.from, { node, name: null });
+      return;
+    }
+    for (let child = node.firstChild; child; child = child.nextSibling) collect(child);
+  };
+  const level = (content: SyntaxNodeLike | null, isBlock: boolean): void => {
+    for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+      if (child.name === "LuauDefineBlock") {
+        level(blockLevel(child), true);
+      } else if (child.name === "LuauPropertyDefinition") {
+        const block = propertyBlock(child);
+        if (block) level(blockLevel(block), true);
+        else for (const node of [child, ...siblingValues(child.nextSibling, false)]) collect(node);
+      } else if (isBlock) {
+        if (!isBlockStatement(child)) collect(child);
+      } else {
+        const name = memberFunctionName(child, index);
+        if (name) found.set(child.from, { node: child, name });
+      }
+    }
+  };
+  level(defineMemberContent(define), false);
+  return [...found.values()];
+}
+
+export function holdsFunctions(define: SyntaxNodeLike, text: string, index: LineIndex): boolean {
+  return functionsIn(define, text, index).length > 0;
+}
+
+export function holdsTypesInFunctions(define: SyntaxNodeLike, text: string, index: LineIndex): boolean {
+  return functionsIn(define, text, index).some(({ node }) =>
+    findAll(node, "LuauDefine", true).some((inner) => holdsCheckedTypes(inner, text) || holdsTypesInFunctions(inner, text, index)),
+  );
+}
+
+function functionTokensIn(define: SyntaxNodeLike, text: string, index: LineIndex, cache?: LuauDocumentCache): Token[] {
+  const readInner = (inner: SyntaxNodeLike) => functionTokensIn(inner, text, index, cache);
+  const { functions } = splitDefinition(define, text, index, cache);
+  return functions.flatMap((found) => functionTokens(found, text, index, readInner).tokens);
+}
+
+function functionTokens(
+  { node, name }: DefinitionFunction,
+  text: string,
+  index: LineIndex,
+  readInner: (define: SyntaxNodeLike) => Token[],
+): LuauTokenizer {
+  const out = new LuauTokenizer(text, index);
+  out.source = 0;
+  out.readDefinition = readInner;
+  const [from, to] = trimmedRange(text, node.from, node.to);
+  const write = (at: number, ...tokens: [kind: "keyword" | "name" | "symbol", text: string][]) => {
+    for (const [kind, written] of tokens) out.synthetic(kind, written, at);
+  };
+  write(from, ["keyword", "do"]);
+  if (name) {
+    write(from, ["keyword", "local"], ["name", "self"], ["symbol", ":"], ["name", "any"], ["symbol", "="]);
+    write(from, ["keyword", "nil"], ["symbol", "::"], ["name", "any"], ["symbol", ";"]);
+  }
+  write(from, ["keyword", "local"], ["name", LOCAL_NAME], ["symbol", "="]);
+  out.read(node);
+  if (name) {
+    const at = out.tokens.findIndex((token) => token.to > token.from && token.from === name.from);
+    if (node.name === "LuauMethodDefinition") out.tokens[at] = { ...out.tokens[at]!, kind: "keyword", text: "function" };
+    else out.tokens.splice(at, 1);
+  }
+  write(to, ["symbol", ";"], ["keyword", "end"]);
+  return out;
 }
