@@ -30,6 +30,7 @@ import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
 import { heldObjectsOf } from "./programFlows";
 import { closureLayoutWords } from "./writtenOffsets";
+import { lineRowOf, placeOf, type LineRowPlace } from "./lineRow";
 import type {
   EmittedObject,
   ProgramEmitter,
@@ -83,7 +84,6 @@ import {
 } from "./ProgramSymbols";
 import {
   ADDRESS_OFFSETS,
-  ANCHOR_STATEMENT,
   BLOCK_CHOICE,
   BLOCK_FUNCTION,
   BLOCK_LOOP,
@@ -164,8 +164,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _closures: { at: number; words: number }[] = [];
   protected _firstLine = 0;
 
-  protected _source = "";
-  protected _sourceLines: string[] | undefined;
+  protected _place!: LineRowPlace;
   protected _blocks: readonly BlockInput[] = [];
   protected _lineEnd: ((line: number) => number) | undefined;
   protected _positionOf: StatementInput["positionOf"];
@@ -279,10 +278,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._unwritten = [];
     this._closures = [];
     this._firstLine = input.firstLine;
-    this._sourceLines = undefined;
-    this._source = input.source;
     this._blocks = input.blocks ?? [];
     this._lineEnd = input.lineEnd;
+    this._place = placeOf(input, () => input.source);
     this._positionOf = input.positionOf;
     this._blockStates = [];
     this._fixups = [];
@@ -1317,61 +1315,20 @@ export class BinaryProgramWriter implements ProgramEmitter {
     if (rows.length > 0 && rows[rows.length - LINE_ROW_WORDS] === offset) {
       rows.length -= LINE_ROW_WORDS;
     }
-    const start = range.startLineNumber - 1;
-    let anchor = ANCHOR_STATEMENT;
-    let base = this._firstLine;
-    this._blocks.forEach((block, k) => {
-      const end = block.firstLine + block.span;
-      if (end <= start && end >= base) {
-        anchor = k;
-        base = end;
-      }
-    });
-    let end = range.endLineNumber - 1;
-    let endColumn = Math.max(0, range.endCharacterNumber - 1);
-    if (endColumn === 0 && end > start) {
-      end -= 1;
-      if (this._lineEnd) {
-        endColumn = this._lineEnd(end);
-      } else if (this._blocks.length === 0) {
-        const lines = (this._sourceLines ??= this._source.split("\n"));
-        const text = lines[end - this._firstLine];
-        endColumn =
-          end === this._firstLine || text === undefined
-            ? 0
-            : text.replace(/\r$/, "").length;
-      } else {
-        endColumn = 0;
-      }
-    }
-    for (const block of this._blocks) {
-      const below = block.firstLine > start && block.firstLine <= end;
-      const fromFirstLine =
-        block.firstLine === start &&
-        block.firstLine + block.span - 1 > start &&
-        end > start;
-      if (below || fromFirstLine) {
-        end = below ? block.firstLine - 1 : start;
-        endColumn = this._lineEnd?.(end) ?? 0;
-        break;
-      }
-    }
-    const firstLine = start - base;
-    const lastLine = end - base;
-    const startColumn = Math.max(0, range.startCharacterNumber - 1);
+    const row = lineRowOf(range, this._place);
     if (rows.length > 0) {
       const last = rows.length - LINE_ROW_WORDS;
       if (
-        rows[last + 1] === anchor &&
-        rows[last + 2] === firstLine &&
-        rows[last + 3] === startColumn &&
-        rows[last + 4] === lastLine &&
-        rows[last + 5] === endColumn
+        rows[last + 1] === row[0] &&
+        rows[last + 2] === row[1] &&
+        rows[last + 3] === row[2] &&
+        rows[last + 4] === row[3] &&
+        rows[last + 5] === row[4]
       ) {
         return;
       }
     }
-    rows.push(offset, anchor, firstLine, startColumn, lastLine, endColumn);
+    rows.push(offset, ...row);
   }
 
   protected writtenOffset(offset: number): number {

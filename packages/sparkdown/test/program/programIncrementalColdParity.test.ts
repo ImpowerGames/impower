@@ -272,6 +272,17 @@ describe("#1613: a statement chunk's line table after an incremental edit", () =
   });
 });
 
+describe("I-4375: a call's row after a `)` closes the call on a later line", () => {
+  it.each([
+    ["a call", "r(\n=end", [1, 1]],
+    ["a call with a value on the later line", "r(\n1 =end", [1, 3]],
+    ["a call holding an open call", "r(1, g(\n=end", [1, 1]],
+  ])("ends where a cold compile ends it: %s", (_, call, end) => {
+    const { cold } = replay(`scene\nfunction end e=(function)${call}`, [insertAfter(call, ")")]);
+    expect(describeRoot(cold.chunks!).join("\n")).toContain(`rows [[0,-1,0,25,${end}]]`);
+  });
+});
+
 describe("#1628: a display line reading a label's name after an edit above it", () => {
   it("compiles {mid} after an incremental edit as a cold compile of the edited text does", () => {
     replay(
