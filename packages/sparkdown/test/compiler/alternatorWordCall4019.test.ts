@@ -118,10 +118,15 @@ const FOLLOWED_BY_IF: Place[] = [
   ["An if that touches the call", (c) => `  ${c}if s == 0 then s = 3 end`, 3],
   ["An if after a comment", (c) => `  ${c} --[[c]] if s == 0 then s = 3 end`, 3],
   ["An if after a declaration and comments", (c) => `  local v = ${c}--[[c]] --[=[ d ]=] if v then s = v end`, 3],
+  ["An if after an index that ends in two brackets", (c) => `  local k = { "name" } local v = ${c} and WORD("t")[k[1]] if v then s = v end`, 3],
+  ["An if after comments that hold brackets", (c) => `  local k = { 3 } s = ${c} + k[1] --[[ a[1] ]] --[=[ b]]c ]=] if s == 6 then s = 3 end`, 3],
+  ["An if after a long string that holds brackets", () => `  WORD[=[ a]]b ]=] if s == 0 then s = 3 end`, 3],
   ["A named function", (c) => `  ${c} function g() return 3 end s = g()`, 3],
 ];
 
 const FOLLOWED_IN_SCENES: Place[] = [
+  ["An index in a header on a code line", (c) => `  & if WORD[[t]]["name"] == ${c} then s = 2 end`, 2],
+  ["An index in a story header", (c) => `  if WORD"t"["name"] and WORD{ n = { 1 } }[1] then\n    & s = ${c}\n  end`, 3],
   ["A while on a code line", (c) => `  & local v = ${c} while s < v do s += 1 end`, 3],
   ["An if on a code line", (c) => `  & ${c} if s == 0 then s = 4 end`, 4],
   ["A block in an arm", (c) => `  cycle\n  | & ${c} do s = 4 end\n  | Other.\n  end`, 4],
@@ -140,6 +145,9 @@ const CONTINUED: Place[] = [
   "s == 9 or WORD(1)",
   "(WORD(1))",
   "WORD(WORD(1))",
+  'WORD[[t]]["name"]',
+  'WORD"t"["name"]',
+  "WORD[=[a]]b]=] == 4",
   "WORD(function() if true then return 1 end end)",
   "WORD(if s == 9 then false else 2)",
 ].map((condition, i) => [`Condition ${i}`, () => `  if ${condition} then s += 1 end\n  while ${condition} do\n    s += 1\n    if s > 2 then break end\n  end`, 3]);
@@ -199,9 +207,15 @@ describe("arms after the word still make an alternator (I-4019)", () => {
   });
 
   test("an `if` right after the word or an operator is the value matched", (context) => {
-    const heads = ["if s == 0 then 1 else 2", "--[[c]] if s == 0 then 1 else 2", "1 * --[[c]] if s == 0 then 1 else 2", "1 * if s == 0 then 1 else 2", "(if s == 0 then 1 else 2)", "WORD(1)"];
+    const heads = ["if s == 0 then 1 else 2", "--[[c]] if s == 0 then 1 else 2", "1 * --[[ a[1] ]] if s == 0 then 1 else 2", "1 * --[[c]] --[=[ d[1] ]=] if s == 0 then 1 else 2", "1 * if s == 0 then 1 else 2", "(if s == 0 then 1 else 2)", "WORD(1)"];
     const text = spell(`store s = 0\nfunction WORD(a) return a end\n${heads.map((head, i) => `function f${i}()\n  match ${head}\n    | 1 => return 5\n    | 2 => return 6\n  end\nend\n`).join("")}scene start\n${heads.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`, "cycle");
     expect(play(text, context)).toEqual({ errors: [], output: heads.map(() => "Value 5.\n").join("") });
+  });
+
+  test("a comment between the value and the arms may hold any word", (context) => {
+    const comments = ["--[[ a then ]]", "--[[ a ]=] then ]]", "--[[ a ]=] local ]]", "--[[ a ]=] if x ]]", "--[=[ a]] do ]=]"];
+    const text = `store s = 0\n${comments.map((comment, i) => `function f${i}()\n  match (s) ${comment} | 0 => return 5 | 1 => return 6 end\nend\nfunction g${i}()\n  match (s) ${comment}\n    | 0 => return 5\n    | 1 => return 6\n  end\nend\n`).join("")}scene start\n${comments.map((_, i) => `  Value {f${i}()} {g${i}()}.`).join("\n")}\nend\n`;
+    expect(play(text, context)).toEqual({ errors: [], output: comments.map(() => "Value 5 5.\n").join("") });
   });
 
   test("arms keep the blocks they hold", (context) => {
@@ -270,7 +284,7 @@ describe.each(["match", "queue"])("typing a call of `%s` in a header (I-4019)", 
   });
 
   test("both engines give the headers the same scopes", async () => {
-    const lines = ["  if WORD(1) then", "    s = 1", "  end", "  while not WORD{1} do s = 2 end", '  for i = 1, WORD"a" do s = 3 end', "  local v = WORD(1) if v then s = 4 end", "  while s < 1 and", "  WORD(1) do s = 5 end", "  match s then", "    | 1 => s = 6", "  end", "  for i = 1, 2 do WORD(i) break end", "  WORD(1)if s then s = 7 end", "  WORD[[a]] --[[c]] if s then s = 8 end"];
+    const lines = ["  if WORD(1) then", "    s = 1", "  end", "  while not WORD{1} do s = 2 end", '  for i = 1, WORD"a" do s = 3 end', "  local v = WORD(1) if v then s = 4 end", "  while s < 1 and", "  WORD(1) do s = 5 end", "  match s then", "    | 1 => s = 6", "  end", "  for i = 1, 2 do WORD(i) break end", "  WORD(1)if s then s = 7 end", "  WORD[[a]] --[[c]] if s then s = 8 end", "  if WORD[[a]][1] then s = 9 end", "  WORD(1) --[[ b[1] ]] --[=[ c]]d ]=] if s then s = 10 end"];
     const text = spell(`${HEAD}function f()\n${lines.join("\n")}\nend\nscene start\n  if WORD(1) then\n    Hi.\n  end\n  for i = 1, WORD(1) do\n    Ho.\n  end\nend\n`, word);
     const result = await compareEnginesFull(text);
     expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);
