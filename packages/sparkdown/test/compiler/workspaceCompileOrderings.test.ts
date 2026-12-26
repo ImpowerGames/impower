@@ -302,6 +302,120 @@ describe("compile orderings", () => {
     expect(workspace.program(MAIN)).toBe(program);
   });
 
+  it("does not wait on a compile of a deleted included script for the script created again", async () => {
+    const workspace = new OrderingWorkspace();
+    await open(workspace);
+    await workspace.createFile(DEPENDENCY);
+    await open(workspace, DEPENDENCY);
+    const prior = workspace.compile(DEPENDENCY, true);
+    await settle();
+    await workspace.deleteFile(DEPENDENCY);
+    await workspace.createFile(DEPENDENCY);
+    await open(workspace, DEPENDENCY);
+    const requested = workspace.compile(DEPENDENCY, false);
+    await settle();
+    expect(workspace.connection.compiles).toHaveLength(2);
+    const scripts = { [MAIN]: 1, [DEPENDENCY]: 1 };
+    workspace.connection.compiles[1]!.resolve(response(1, "created again", scripts));
+    const program = await requested;
+    expect(program).toBe(workspace.program(DEPENDENCY));
+    workspace.connection.compiles[0]!.resolve(response(1, "deleted", scripts));
+    expect(await prior).toBeUndefined();
+    expect(workspace.program(DEPENDENCY)).toBe(program);
+  });
+
+  it("settles callers waiting on the story when it fails and only a deleted script's compile still runs", async () => {
+    const workspace = new OrderingWorkspace();
+    await open(workspace);
+    await workspace.createFile(DEPENDENCY);
+    const deleted = workspace.compile(DEPENDENCY, true);
+    await settle();
+    await workspace.deleteFile(DEPENDENCY);
+    const failing = workspace.compile(MAIN, true).then(() => undefined, (error) => error);
+    let settled = false;
+    const waiter = workspace.compile(MAIN, false).finally(() => (settled = true));
+    await settle();
+    workspace.connection.compiles[1]!.reject(new Error("story analysis failed"));
+    expect(await failing).toBeInstanceOf(Error);
+    await settle();
+    expect(settled).toBe(true);
+    expect(await waiter).toBeUndefined();
+    workspace.connection.compiles[0]!.resolve(response(1, "deleted"));
+    expect(await deleted).toBeUndefined();
+  });
+
+  it("uses the story's answer when the compile asked for after it was of a script since deleted", async () => {
+    const workspace = new OrderingWorkspace();
+    await open(workspace);
+    await workspace.createFile(DEPENDENCY);
+    const story = workspace.compile(MAIN, true);
+    const deleted = workspace.compile(DEPENDENCY, true);
+    await settle();
+    await workspace.deleteFile(DEPENDENCY);
+    workspace.connection.compiles[0]!.resolve(response(1, "story"));
+    const program = await story;
+    expect(program).toBeDefined();
+    expect(workspace.program(MAIN)).toBe(program);
+    workspace.connection.compiles[1]!.resolve(response(1, "deleted"));
+    expect(await deleted).toBeUndefined();
+    expect(workspace.publications).toEqual([program]);
+  });
+
+  describe("when the story stops including a script", () => {
+    const included = async () => {
+      const workspace = new OrderingWorkspace();
+      await open(workspace);
+      await workspace.createFile(DEPENDENCY);
+      await open(workspace, DEPENDENCY);
+      const compiling = workspace.compile(MAIN, true);
+      await settle();
+      const scripts = { [MAIN]: 1, [DEPENDENCY]: 1 };
+      workspace.connection.compiles[0]!.resolve(response(1, "including", scripts));
+      const before = await compiling;
+      expect(workspace.program(DEPENDENCY)).toBe(before);
+      await edit(workspace);
+      return { workspace, before, scripts, compiles: workspace.connection.compiles };
+    };
+
+    it("compiles the script on its own for a caller the newer story overtook", async () => {
+      const { workspace, before, scripts, compiles } = await included();
+      const requested = workspace.compile(DEPENDENCY, false);
+      await settle();
+      const story = workspace.compile(MAIN, true);
+      await settle();
+      compiles[1]!.resolve(response(1, "old", scripts));
+      await settle();
+      compiles[2]!.resolve(response(2, "without"));
+      await story;
+      await settle();
+      expect(compiles).toHaveLength(4);
+      compiles[3]!.resolve(response(2, "without"));
+      await settle();
+      expect(compiles[4]?.uri).toBe(DEPENDENCY);
+      compiles[4]!.resolve(response(1, "standalone", { [DEPENDENCY]: 1 }, DEPENDENCY));
+      const program = await requested;
+      expect(program === before).toBe(false);
+      expect(program?.uri).toBe(DEPENDENCY);
+    });
+
+    it("keeps the script's standalone answer after a newer story without it", async () => {
+      const { workspace, compiles } = await included();
+      const standalone = workspace.compile(DEPENDENCY, true);
+      await settle();
+      const story = workspace.compile(MAIN, true);
+      await settle();
+      compiles[1]!.resolve(response(2, "without"));
+      await settle();
+      compiles[2]!.resolve(response(2, "without"));
+      await story;
+      expect(compiles[3]?.uri).toBe(DEPENDENCY);
+      compiles[3]!.resolve(response(1, "standalone", { [DEPENDENCY]: 1 }, DEPENDENCY));
+      const program = await standalone;
+      expect(program?.uri).toBe(DEPENDENCY);
+      expect(workspace.program(DEPENDENCY)).toBe(program);
+    });
+  });
+
   it("answers a caller waiting on an included script whose compile the root's compile overtook", async () => {
     const workspace = new OrderingWorkspace();
     await open(workspace);

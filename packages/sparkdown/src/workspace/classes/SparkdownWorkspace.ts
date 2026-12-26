@@ -1040,9 +1040,14 @@ export abstract class SparkdownWorkspace {
     return (
       this._compiles.overtaken(started) ||
       (document !== root &&
-        this._programStates.get(uri)?.program?.uri === root &&
-        this._compiles.acceptedAfter(root, since))
+        this.programAcceptedAfter(uri, since)?.uri === root)
     );
+  }
+
+  protected programAcceptedAfter(uri: string, order: number) {
+    const program = this._programStates.get(uri)?.program;
+    if (!program || !this._compiles.acceptedAfter(program.uri, order)) return undefined;
+    return this._programStates.get(program.uri)?.program === program ? program : undefined;
   }
 
   protected dropCompile(started: StartedCompile): Overtaken {
@@ -1066,11 +1071,8 @@ export abstract class SparkdownWorkspace {
   ): Promise<SparkProgram | undefined> {
     const root = this.getMainScriptUri(uri) ?? uri;
     for (;;) {
-      const program = this._programStates.get(uri)?.program;
-      if (program && this._compiles.acceptedAfter(program.uri, order)) {
-        return program;
-      }
-      if (!this._compiles.newerRunning(root, order)) return undefined;
+      const program = this.programAcceptedAfter(uri, order);
+      if (program || !this._compiles.newerRunning(root, order)) return program;
       await this._compiles.nextSettled();
     }
   }

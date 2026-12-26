@@ -100,7 +100,7 @@ export class CompileOrder {
 
   compilingVersion(uri: string): number | undefined {
     let newest: StartedCompile | undefined;
-    for (const compile of this.started) {
+    for (const compile of this.usable) {
       if (
         compile.uri === uri &&
         !this.outdated(compile) &&
@@ -163,6 +163,12 @@ export class CompileOrder {
     }
   }
 
+  private get usable(): StartedCompile[] {
+    return Array.from(this.started).filter(
+      ({ uri, removed }) => !removed.has(uri),
+    );
+  }
+
   private outdated({ document, order, removed }: StartedCompile): boolean {
     return this.acceptedAfter(document, order - 1) || removed.has(document);
   }
@@ -174,7 +180,7 @@ export class CompileOrder {
   }
 
   private some(matches: (compile: StartedCompile) => boolean): boolean {
-    return Array.from(this.started).some(matches);
+    return this.usable.some(matches);
   }
 
   private release(
