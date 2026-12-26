@@ -51,38 +51,32 @@ export class TextmateGrammarParse implements PartialParse {
     this.nodeSet = nodeSet;
     this.stoppedAt = null;
 
-    this.region = new TextmateParseRegion(input, ranges, fragments);
+    const newest = fragments.find(
+      (f) => f.tree.prop(cachedCompilerProp)?.grammar === grammar,
+    )?.tree;
 
-    if (fragments && this.region.edit) {
-      for (let idx = 0; idx < fragments.length; idx++) {
-        const f = fragments[idx]!;
-        const cachedCompiler = Object.values(
-          (f.tree as any).props as any[],
-        ).find((v) => v instanceof Compiler);
-        if (cachedCompiler && cachedCompiler.grammar === grammar) {
-          const stampedEpoch = (f.tree as any).__compilerEpoch;
-          if (
-            stampedEpoch !== undefined &&
-            stampedEpoch !== cachedCompiler.reuseEpoch
-          ) {
-            if (!cachedCompiler.canRollBackTo(stampedEpoch)) {
-              break;
-            }
-            cachedCompiler.rollback();
-          }
-          this.journal = cachedCompiler.beginParseJournal();
-          const restartFrom = cachedCompiler.reuse(
-            this.region.edit.from,
-            this.region.edit.to,
-            this.region.edit.offset,
-            lookaheadStart && ((pos) => lookaheadStart(input, pos)),
-          );
-          if (restartFrom != null) {
-            this.region.from = restartFrom;
-            this.compiler = cachedCompiler;
-          }
-          break;
-        }
+    this.region = new TextmateParseRegion(
+      input,
+      ranges,
+      fragments.filter((f) => f.tree === newest),
+    );
+
+    const cachedCompiler = newest?.prop(cachedCompilerProp);
+    if (
+      cachedCompiler &&
+      this.region.edit &&
+      this.returnToEpochOf(newest!, cachedCompiler)
+    ) {
+      this.journal = cachedCompiler.beginParseJournal();
+      const restartFrom = cachedCompiler.reuse(
+        this.region.edit.from,
+        this.region.edit.to,
+        this.region.edit.offset,
+        lookaheadStart && ((pos) => lookaheadStart(input, pos)),
+      );
+      if (restartFrom != null) {
+        this.region.from = restartFrom;
+        this.compiler = cachedCompiler;
       }
     }
 
@@ -113,8 +107,34 @@ export class TextmateGrammarParse implements PartialParse {
     this.tokenizer.emitSplitSignals = true;
   }
 
+  protected returnToEpochOf(tree: Tree, compiler: Compiler): boolean {
+    const epoch = (tree as { __compilerEpoch?: number }).__compilerEpoch;
+    if (epoch === undefined || epoch === compiler.reuseEpoch) {
+      return true;
+    }
+    if (!compiler.canRollBackTo(epoch)) {
+      return false;
+    }
+    compiler.rollback();
+    return true;
+  }
+
   get done() {
-    return this.parsedPos >= this.region.to && !this.tokenizer.hasOpenFrames;
+    return this.parsedPos >= this.region.to && this.canRest;
+  }
+
+  protected get canRest() {
+    return !this.tokenizer.hasOpenFrames || this.stoppedInOpenBlock;
+  }
+
+  protected get stoppedInOpenBlock() {
+    const pos = this.parsedPos;
+    return (
+      this.stoppedAt != null &&
+      pos > this.stoppedAt &&
+      pos < this.region.input.length &&
+      this.region.input.read(pos - 1, pos) === "\n"
+    );
   }
 
   stopAt(pos: number) {
@@ -126,7 +146,7 @@ export class TextmateGrammarParse implements PartialParse {
     if (
       this.stoppedAt &&
       this.parsedPos >= this.stoppedAt &&
-      !this.tokenizer.hasOpenFrames
+      this.canRest
     ) {
       return this.finish();
     }
@@ -151,9 +171,10 @@ export class TextmateGrammarParse implements PartialParse {
     if (this.journal) {
       this.journal.finished = true;
     }
-    const pending = this.tokenizer.flushPending();
-    if (pending) {
-      this.compiler.add(pending);
+    const leavesBlockOpen = this.tokenizer.hasOpenFrames;
+    this.flushPendingIntoCompiler();
+    if (leavesBlockOpen) {
+      this.compiler.markUnfinished();
     }
 
     const nodeSet = this.nodeSet;
@@ -245,8 +266,18 @@ export class TextmateGrammarParse implements PartialParse {
 
   protected lastStepFrom = -1;
 
-  protected aheadEndsInRegion(): boolean {
-    return (this.compiler.ahead?.last?.to ?? 0) <= this.region.to;
+  protected aheadFitsRegion(): boolean {
+    const last = this.compiler.ahead?.last;
+    if (!last) {
+      return true;
+    }
+    if (last.to > this.region.original.to) {
+      return false;
+    }
+    return (
+      !last.unfinished ||
+      (last.to >= this.region.to && last.to < this.region.input.length)
+    );
   }
 
   protected tryPureSplice(): boolean {
@@ -273,7 +304,7 @@ export class TextmateGrammarParse implements PartialParse {
       !first ||
       first.from !== pos ||
       !first.startsPure ||
-      !this.aheadEndsInRegion() ||
+      !this.aheadFitsRegion() ||
       pos === 0 ||
       this.region.input.read(pos - 1, pos) !== "\n"
     ) {
@@ -307,7 +338,7 @@ export class TextmateGrammarParse implements PartialParse {
     if (!first) {
       return false;
     }
-    if ((ahead.last?.to ?? 0) < this.region.to) {
+    if ((ahead.last?.to ?? 0) < this.region.to || !this.aheadFitsRegion()) {
       return false;
     }
     if (!this.tokenizer.hasOpenFrames || this.tokenizer.done) {
@@ -369,7 +400,7 @@ export class TextmateGrammarParse implements PartialParse {
   protected nextChunk() {
     while (
       this.parsedPos < this.region.to ||
-      (this.tokenizer.hasOpenFrames && !this.tokenizer.done)
+      (!this.canRest && !this.tokenizer.done)
     ) {
       if (this.tryImpureSplice() || this.tryPureSplice()) {
         return true;
@@ -446,7 +477,7 @@ export class TextmateGrammarParse implements PartialParse {
         if (
           this.parsedPos === this.compiler.ahead.first.from &&
           this.compiler.ahead.first.startsPure &&
-          this.aheadEndsInRegion()
+          this.aheadFitsRegion()
         ) {
           this.flushPendingIntoCompiler();
           this.compiler.append(this.compiler.ahead);
@@ -465,7 +496,7 @@ export class TextmateGrammarParse implements PartialParse {
             if (
               this.parsedPos === this.compiler.ahead.first?.from &&
               this.compiler.ahead.first.startsPure &&
-              this.aheadEndsInRegion()
+              this.aheadFitsRegion()
             ) {
               this.flushPendingIntoCompiler();
               this.compiler.append(this.compiler.ahead);
