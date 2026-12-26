@@ -341,16 +341,16 @@ describe("in Chromium, a line whose start the page tells late, badly or not at a
     const told = tell(played);
     expect(beeps(played), told).toHaveLength(1);
     expect(played.seen.at(-1)!.words, told).toBe(wholeOf(text));
-    return { ...played, told };
+    return { played, told };
   };
 
   test.each([
     ["a box that resizes", LONG],
     ["a box that keeps its size", SHORT],
   ])("beside %s its letters keep their start when the answer reaches the game late", async (_, text) => {
-    const played = await settles(text, { fault: { delay: 120 } });
+    const { played, told } = await settles(text, { fault: { delay: 120 } });
     const from = text === LONG ? resizedAt(played) : changed(played);
-    expect(typedAt(played) - from, played.told).toBeLessThanOrEqual(2);
+    expect(typedAt(played) - from, told).toBeLessThanOrEqual(2);
   }, 120_000);
 
   test.each([

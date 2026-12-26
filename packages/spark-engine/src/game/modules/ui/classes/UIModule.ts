@@ -17,29 +17,20 @@ import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage } from "./messages/MorphStillMessage";
-import { pageKey } from "../../../core/utils/pageKey";
-import type { StreamRun } from "../../../core/classes/presenters/streamRuns";
 import { endsLinesIn, layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
-import { aheadLine, firstNamed, holdsWords, knownAfter, lineLabelled, numberEntries, streamAt, streamEntry, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { holdsWords, streamKey } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { WaitingIndicator, type IndicatorMode } from "../utils/WaitingIndicator";
-import type { MotionPhase } from "../types/OwnedMotion";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import {
   DISPLAY_TARGET_ATTRIBUTE,
   DISPLAY_TARGETS,
   HANDLER_ATTRIBUTE,
-  HELD_ROOM_ATTRIBUTE,
-  PRESENCE_ATTRIBUTE,
-  STREAM_FROM_ATTRIBUTE,
-  STREAM_ORIGIN_ATTRIBUTE,
-  STREAM_RESERVED_ATTRIBUTE,
   STREAM_STACK_ATTRIBUTE,
   STYLE_IMAGE_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
-  ElementNode,
   ForNode,
   IfNode,
   MatchNode,
@@ -47,14 +38,8 @@ import type {
   TextEffect,
 } from "@impower/sparkdown/src/compiler/types";
 import {
-  addsAfter,
-  findTemplate,
-  fromWord,
-  type StreamSettings,
   layoutCasts,
-  layoutStreamCallers,
   layoutStreams,
-  type EntryPropOf,
   type TemplateCaller,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
@@ -93,13 +78,6 @@ import {
 } from "../utils/lineAnimations";
 import type { ElementContent } from "../types/ElementContent";
 import type { ElementState } from "../types/ElementState";
-import type {
-  StreamAheadLine,
-  StreamEntry,
-  StreamRestart,
-  StreamRunState,
-  StreamState,
-} from "../types/StreamState";
 import type { TextState } from "../types/TextState";
 import type { UIBuiltins } from "../types/UIBuiltins";
 import builtinBreakpoints from "../builtinBreakpoints.json";
@@ -109,7 +87,6 @@ import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords"
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { withLayoutRoots } from "../utils/layoutRoots";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
-import type { LineClock } from "../utils/lineClock";
 import { removedIn } from "../utils/togetherMotions";
 import { LayoutMounts } from "../navigation/LayoutMounts";
 import { LayoutNavigator } from "../navigation/LayoutNavigator";
@@ -127,7 +104,6 @@ import {
 } from "../navigation/openLayouts";
 import { LiveClears } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
-import type { Presented } from "../types/Presented";
 import type { ShownValues, StandingScreen } from "../types/StandingScreen";
 import { pictureShown } from "../utils/pictureSequence";
 import { LayoutCatalog, type NamesRead } from "../inspect/LayoutCatalog";
@@ -135,17 +111,13 @@ import { ElementTree, isWithin } from "../tree/ElementTree";
 import { ControlFlow } from "../reactive/ControlFlow";
 import { PropResolver } from "../reactive/PropResolver";
 import {
-  collectNodes,
-  makeScope,
   type MountedCast,
   type MountedStream,
   type ReactiveScope,
   type SlotMap,
-  type StreamEntryView,
 } from "../reactive/reactiveRegions";
 import { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
 import { SparkleDomRenderer } from "../reactive/SparkleDomRenderer";
-import type { ReactiveEnv } from "../reactive/storyValues";
 import { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import { MorphCoordinator } from "../media/MorphCoordinator";
 import { PictureResolver } from "../media/PictureResolver";
@@ -163,6 +135,10 @@ import { CastChannel } from "../channels/CastChannel";
 import { CastRecorder } from "../channels/CastRecorder";
 import { ImageChannel } from "../channels/ImageChannel";
 import { PAGE_COLUMN, PageChannel } from "../channels/PageChannel";
+import { HeldRooms } from "../channels/HeldRooms";
+import { StreamChannel } from "../channels/StreamChannel";
+import { StreamEntryViews } from "../channels/StreamEntryViews";
+import { StreamRecorder } from "../channels/StreamRecorder";
 import { AttributesChannel, StyleChannel } from "../channels/TargetPatchChannels";
 import { TextChannel } from "../channels/TextChannel";
 import { Element } from "./helpers/Element";
@@ -240,7 +216,6 @@ import {
   type WriteImageMessageMap,
 } from "./messages/WriteImageMessage";
 import {
-  WriteTextMessage,
   type WriteTextMessageMap,
 } from "./messages/WriteTextMessage";
 import { SpeechMessage, type SpeechMessageMap } from "./messages/SpeechMessage";
@@ -279,8 +254,6 @@ export type { StandingScreen } from "../types/StandingScreen";
 
 const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boolean =>
   a?.variant === b?.variant && a?.speaker === b?.speaker;
-
-const AVATAR_ELEMENT = "avatar";
 
 const CUTSCENE_MUSIC_FADE = 0.5;
 
@@ -923,9 +896,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.composer.flush();
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({ content: true }));
-    for (const room of this._heldRoom.values()) {
-      room.signature = "";
-    }
+    this.heldRooms.rewriteNext();
     this.bindings.takeChanges();
     this.timeline.forgetContents();
     await this.clearUnsaved(transient, emptySlots);
@@ -1012,7 +983,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._root = undefined;
     this.page.forget();
     this.streams.forget();
-    this._heldRoom.clear();
+    this.heldRooms.clear();
     this.casts.unmount();
     this._root = this.getOrCreateRootElement();
     this.elementTree.forgetListeners();
@@ -1249,10 +1220,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     envAt: (node, at) => this.streams.scopeEnv(node, at),
     stackOf: ({ layout, index }) => this._state.streams?.[streamKey(layout, index)]?.stack,
   });
-
-  protected attachedMount<M extends { element: Element }>(mounts: readonly M[] | undefined): M | undefined {
-    return mounts?.find((mount) => this.attached(mount.element));
-  }
 
   protected scopeMoved(layout: string): boolean {
     if (this._game.replaying || !this._mountedLayouts.has(layout)) {
@@ -2374,8 +2341,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected _heldRoom = new Map<Element, { target: string; signature: string }>();
-
   protected mountStream(
     parent: Element,
     node: StreamNode,
@@ -2450,10 +2415,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.casts.mounted(mounted);
     }
     return el;
-  }
-
-  protected entryTargets(roots: Element[], target: string, names?: NamesRead): Element[] {
-    return this.elementTree.entryTargets(roots, target, names);
   }
 
   protected listen(el: Element, event: keyof EventMap, respond: (event: Event) => void): void {
@@ -3371,1492 +3332,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.setEventListener(event, target, null);
   }
 
-  Streams = (($) => {
-    class Streams {
-      protected _mounted = new Map<string, MountedStream[]>();
-
-      protected _reveals = new Map<string, Presented>();
-
-      protected _typing = new Map<StreamEntryView, Presented>();
-
-      protected _typed = new WeakSet<Presented>();
-
-      get active(): boolean {
-        return this._mounted.size > 0;
-      }
-
-      setMountsAside(): () => void {
-        const mounted = this._mounted;
-        this._mounted = new Map();
-        return () => {
-          this._mounted = mounted;
-        };
-      }
-
-      typed(): void {
-        for (const [view, reveal] of this._typing) {
-          this._typed.add(reveal);
-          if (collectNodes(view.group).some((root) => $.attached(root))) {
-            this.mark(view, "data-typing", null);
-          }
-        }
-        this._typing.clear();
-      }
-
-      protected _presented?: Omit<Presented, "complete"> & { instant: boolean };
-
-      protected _beat?: StreamAheadLine;
-
-      protected _closing = new Map<string, StreamState>();
-
-      protected _loaded = false;
-
-      protected _resumed = false;
-
-      entries(layout: string, index = 0): readonly StreamEntry[] {
-        return $._state.streams?.[streamKey($.showingAt(layout), index)]?.entries ?? [];
-      }
-
-      runLines(layout: string, index = 0, turns = false): number {
-        const run = this.runOf(streamKey($.showingAt(layout), index));
-        return !run || run.ends || (turns && run.waited) ? 0 : run.lines;
-      }
-
-      protected runOf(key: string): StreamRunState | undefined {
-        return ownEntry($._state.streamRuns, key);
-      }
-
-      loaded(): void {
-        this._loaded = true;
-        this._reveals.clear();
-        this._closing.clear();
-        this._typing.clear();
-        this._beat = undefined;
-        for (const stream of Object.values($._state.streams ?? {})) {
-          numberEntries(stream);
-        }
-      }
-
-      started(): void {
-        this._resumed = this._loaded;
-        this._loaded = false;
-      }
-
-      shown(key: string): void {
-        const resumed = this._resumed;
-        this._resumed = false;
-        if (!resumed) {
-          return;
-        }
-        const beat = $.page.state.shown ?? 0;
-        for (const stream of Object.values($._state.streams ?? {})) {
-          if (stream.key === key && stream.beat === beat - 1) {
-            stream.beat = beat;
-          }
-        }
-      }
-
-      record(instructions: Instructions, run?: StreamRun): void {
-        this._presented = undefined;
-        const sparkle = $._game.program?.sparkle;
-        const events = Object.values(instructions.layout ?? {}).flat();
-        const beat = $.page.state.shown ?? 0;
-        const key = pageKey(instructions);
-        const states = $._state.streams ?? {};
-        const live: Record<string, StreamState> = {};
-        const runs = new Map<string, StreamRunState>();
-        const aheads = new Map<string, StreamAheadLine[]>();
-        const ending = new Map(
-          Object.entries(states).flatMap(([id, stream]): [string, StreamEntry][] =>
-            stream.after && stream.beat !== beat && !instructions.hold ? [[id, stream.after]] : [],
-          ),
-        );
-        const before = new Map([...ending.keys()].map((id) => [id, structuredClone(states[id]!)]));
-        this._beat = aheadLine(instructions);
-        const closing = $.showingsClosedBy(events);
-        for (const layout of $.showingsAfter(events)) {
-          const name = showingName(layout);
-          const clearedBy = events.filter((event) => event.control === LayoutVerb.clear && event.name === name);
-          const closed = closing.has(layout);
-          const lines = layoutStreams(sparkle, name).map((node, index) => {
-            const id = streamKey(layout, index);
-            const at = { layout, index };
-            const line = this.entryFor(node, instructions, at);
-            const pending = ending.get(id);
-            const joins = pending !== undefined && !this.continuesEntry(node, line, pending, at);
-            const { entryProps } = $.streamSettings;
-            const after = entryProps.startsAfter({
-              template: line && this.resolvedTemplate(node, line, at),
-              propOf: entryProps.propsAt(node, at, run?.lanes.get(id)?.gathering.reads ?? instructions),
-              known: knownAfter(states[id], states[id]?.beat === beat || Boolean(instructions.hold), key, (last) =>
-                this.continuesEntry(node, line, last, at),
-              ),
-            });
-            return { node, id, at, line, joins, adds: joins || (line !== undefined && !after), after };
-          });
-          const adds = lines.some((stream) => stream.adds);
-          const entered = lines.some((stream) => stream.line !== undefined);
-          const repeated =
-            Boolean(instructions.hold) || lines.some(({ id }) => states[id]?.beat === beat);
-          for (const { node, id, at, line, joins, after } of lines) {
-            const lane = run?.lanes.get(id);
-            const stream = states[id] ?? { entries: [], current: 0 };
-            const repeat = stream.beat === beat || Boolean(instructions.hold);
-            const previous = this.runOf(id);
-            const takes = line !== undefined || joins;
-            const empties =
-              !repeated && !takes && $.clears.stream(node, id) &&
-              stream.entries.length > (stream.reserved ?? 0) && endsLinesIn($._game, instructions, name);
-            const { stack, kept: keptStack, turns, clears, carry, run: counted } = $.streamSettings.turnOf(instructions, {
-              node, at, lane, previous, closed, clearedBy, takes, repeat, entered, adds, empties,
-            });
-            this.restack(id, stack);
-            const kept = repeated ? ownEntry($._state.streamAhead, id) : lane?.ahead.map(aheadLine);
-            if (kept && kept.length > 0) {
-              aheads.set(id, kept);
-            }
-            if (repeated) {
-              if (previous) {
-                runs.set(id, previous);
-              }
-            } else if (adds || entered) {
-              runs.set(id, counted);
-            }
-            const reserves = lane !== undefined && !(turns && !clears);
-            const endsAfter = (position: number, from: StreamEntry | undefined) => {
-              let last = position;
-              let entry = from;
-              while (lane && last + 1 < lane.ahead.length) {
-                const next = this.entryFor(node, lane.ahead[last + 1]!, at);
-                if (!this.continuesEntry(node, next, entry, at)) {
-                  break;
-                }
-                entry = next;
-                last += 1;
-              }
-              return !lane || last >= lane.ahead.length - 1;
-            };
-            const ahead = repeat
-              ? stream.entries.slice(stream.entries.length - (stream.reserved ?? 0))
-              : lane && reserves
-                ? lane.ahead.flatMap((next, position) => {
-                    const entry = this.entryFor(node, next, at);
-                    return entry &&
-                      !entry.shown &&
-                      (!endsAfter(position, entry) || !this.addsAfterAt(node, entry, at, lane.aheadReads[position]))
-                      ? [entry]
-                      : [];
-                  })
-                : [];
-            this.recordStream(
-              stream,
-              node,
-              instructions,
-              {
-                repeat,
-                carry,
-                closed,
-                holdsOwn: reserves && !endsAfter(-1, line),
-                after,
-                propOf: $.streamSettings.entryProps.propsAt(node, at, instructions),
-              },
-              ahead,
-              at,
-            );
-            stream.beat = beat;
-            stream.key = key;
-            if (keptStack) {
-              stream.stack = keptStack;
-            } else {
-              delete stream.stack;
-            }
-            live[id] = stream;
-          }
-        }
-        this._closing.clear();
-        for (const [id, stream] of before) {
-          if ((!live[id] || live[id].restart?.closed) && this.joinPending(stream, streamAt(id), instructions)) {
-            this._closing.set(id, stream);
-          }
-        }
-        if (Object.keys(live).length > 0) {
-          $._state.streams = live;
-        } else {
-          delete $._state.streams;
-        }
-        if (runs.size > 0) {
-          $._state.streamRuns = Object.fromEntries(runs);
-        } else {
-          delete $._state.streamRuns;
-        }
-        if (aheads.size > 0) {
-          $._state.streamAhead = Object.fromEntries(aheads);
-        } else {
-          delete $._state.streamAhead;
-        }
-      }
-
-      protected restack(id: string, stack: StreamSettings["stack"]): void {
-        const bottom = stack === "bottom";
-        for (const mount of this._mounted.get(id) ?? []) {
-          if (mount.bottom === bottom) {
-            continue;
-          }
-          mount.bottom = bottom;
-          $.updateElement(mount.element, { attributes: { [STREAM_STACK_ATTRIBUTE]: bottom ? "bottom" : null } });
-          for (const view of mount.entries) {
-            if (view.reserved) {
-              this.mark(view, STREAM_RESERVED_ATTRIBUTE, bottom ? "" : null);
-            }
-          }
-        }
-      }
-
-      protected recordStream(
-        stream: StreamState,
-        node: StreamNode,
-        instructions: Instructions,
-        options: { repeat: boolean; carry?: number; closed: boolean; holdsOwn: boolean; after: boolean; propOf: EntryPropOf },
-        ahead: StreamEntry[],
-        at: StreamAt,
-      ): void {
-        if (options.repeat && stream.ended) {
-          return;
-        }
-        delete stream.ended;
-        const started = stream.entries.slice(
-          0,
-          stream.entries.length - (stream.reserved ?? 0),
-        );
-        const line = this.entryFor(node, instructions, at);
-        const continues = (last: StreamEntry | undefined): boolean =>
-          this.continuesEntry(node, line, last, at);
-        const ended = options.repeat ? stream.joined : stream.after;
-        const carriedOn = !options.repeat && continues(ended) ? ended : undefined;
-        const joining = carriedOn ? undefined : ended;
-        const { after, repeat } = options;
-        const arriving = (entry: StreamEntry) =>
-          $.streamSettings.entryProps.arriving(entry, this.resolvedTemplate(node, entry, at), at, options.propOf);
-        const extendsLast = (entries: readonly StreamEntry[]): boolean =>
-          !after && !ended && continues(entries[entries.length - 1]);
-        const restart: StreamRestart | undefined = options.repeat
-          ? stream.restart
-          : options.closed
-            ? { carried: 0, closed: true }
-            : options.carry !== undefined
-              ? {
-                  carried: Math.min(
-                    extendsLast(started) ? Math.max(options.carry, 1) : options.carry,
-                    started.length,
-                  ),
-                }
-              : undefined;
-        const before = (
-          !options.repeat
-            ? started
-            : restart
-              ? (stream.absorbed ?? [])
-              : [...started.slice(0, stream.current), ...(stream.absorbed ?? [])]
-        ).filter((kept) => kept.id === undefined || kept.id !== joining?.id);
-        const extended = !restart?.closed && extendsLast(before) ? before[before.length - 1] : undefined;
-        const head = restart
-          ? before
-              .slice(before.length - restart.carried)
-              .map((kept): StreamEntry => ({ ...kept, carried: true }))
-          : before;
-        const joined = restart?.closed || !joining ? undefined : repeat ? joining : arriving(joining);
-        let next = stream.next ?? 0;
-        const id =
-          extended?.id ??
-          (options.repeat
-            ? after
-              ? stream.after?.id
-              : stream.entries[stream.current]?.id
-            : undefined) ??
-          carriedOn?.id ??
-          next;
-        if (line && !options.repeat && !extended && !carriedOn) {
-          next = id + 1;
-        }
-        const added = extended ?? (repeat && !after ? stream.entries[stream.current] : undefined);
-        const own: StreamEntry | undefined = line && {
-          ...line,
-          id,
-          ...(extended && (restart || extended.carried) ? { carried: true as const } : {}),
-          ...(added?.from ? { from: added.from } : {}),
-        };
-        const entry = own && !after && !added ? arriving(own) : own;
-        const reserved = options.repeat
-          ? ahead
-          : [
-              ...(after && entry && options.holdsOwn ? [entry] : []),
-              ...ahead.map((upcoming, index): StreamEntry => ({ ...upcoming, id: next + index })),
-            ];
-        if (restart && !options.repeat) {
-          stream.cleared = (stream.cleared ?? 0) + 1;
-        }
-        const keep = extended ? head.length - 1 : head.length;
-        const absorbed = restart ? before : before.slice(keep);
-        stream.entries = [
-          ...head.slice(0, keep),
-          ...(joined ? [joined] : []),
-          ...(entry && !after ? [entry] : []),
-          ...reserved,
-        ];
-        stream.current = keep + (joined ? 1 : 0);
-        stream.next = next;
-        if (restart) {
-          stream.restart = restart;
-        } else {
-          delete stream.restart;
-        }
-        if (reserved.length > 0) {
-          stream.reserved = reserved.length;
-        } else {
-          delete stream.reserved;
-        }
-        if (after && entry) {
-          stream.after = entry;
-        } else {
-          delete stream.after;
-        }
-        if (joined) {
-          stream.joined = joined;
-        } else {
-          delete stream.joined;
-        }
-        const keptIds = new Set(head.slice(0, keep).map((kept) => kept.id));
-        for (const key of Object.keys(stream.styles ?? {})) {
-          if (!keptIds.has(Number(key))) {
-            delete stream.styles![Number(key)];
-          }
-        }
-        if (absorbed.length > 0) {
-          stream.absorbed = absorbed;
-        } else {
-          delete stream.absorbed;
-        }
-      }
-
-      protected addsAfterAt(node: StreamNode, entry: StreamEntry, at: StreamAt, reads: Instructions | undefined): boolean {
-        return addsAfter(this.resolvedTemplate(node, entry, at), $.streamSettings.entryProps.propsAt(node, at, reads));
-      }
-
-      protected continuesEntry(
-        node: StreamNode,
-        line: StreamEntry | undefined,
-        last: StreamEntry | undefined,
-        at: StreamAt,
-      ): boolean {
-        return Boolean(
-          line?.shown &&
-            last &&
-            this.resolvedTemplate(node, last, at) === this.resolvedTemplate(node, line, at) &&
-            Object.keys(line.shown).every((target) => ownEntry(last.text, target)),
-        );
-      }
-
-      resolvedTemplate(node: StreamNode, entry: StreamEntry, at: StreamAt): ElementNode | undefined {
-        if (entry.templateKey === undefined) {
-          return node.templates[entry.template];
-        }
-        return (
-          findTemplate(node.templates, entry.template, entry.templateKey) ??
-          node.templates[
-            this.templateFor(
-              node,
-              {
-                text: entry.text,
-                ...(entry.variant ? { variant: entry.variant } : {}),
-                ...(entry.speaker ? { speaker: { character: entry.speaker } } : {}),
-              } as Instructions,
-              at,
-            )
-          ]
-        );
-      }
-
-      envOf(layout: string, template: ElementNode): ReactiveEnv {
-        const sparkle = $._game.program?.sparkle;
-        const nodes = layoutStreams(sparkle, showingName(layout));
-        const index = nodes.findIndex((node) => node.templates.includes(template));
-        return index < 0 ? {} : this.scopeEnv(nodes[index]!, { layout, index });
-      }
-
-      scopeEnv(node: StreamNode, at: StreamAt): ReactiveEnv {
-        return $.scopes.envOf(at.layout, node, $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope.env);
-      }
-
-      templateFor(node: StreamNode, instructions: Instructions, at: StreamAt): number {
-        const sparkle = $._game.program?.sparkle;
-        const scope = $.attachedMount(this._mounted.get(streamKey(at.layout, at.index)))?.scope;
-        let env: ReactiveEnv | undefined;
-        const envOf = () => (env ??= this.scopeEnv(node, at));
-        const caller = $.slotCaller(scope?.slots) ?? layoutStreamCallers(sparkle, showingName(at.layout))[at.index];
-        const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
-        return streamTemplate(node, instructions, {
-          labelOf: (child, key) => $.scopes.labelOf(at.layout, child, key, envOf),
-          ...(sparkle?.components ? { components: sparkle.components } : {}),
-          ...(caller ? { caller } : {}),
-          ...(cueParenTarget ? { cueParenTarget } : {}),
-        });
-      }
-
-      protected entryFor(
-        node: StreamNode,
-        instructions: Instructions,
-        at: StreamAt,
-      ): StreamEntry | undefined {
-        const text = Object.fromEntries(
-          Object.entries(instructions.text ?? {}).filter(
-            ([target]) => !target.startsWith("choice "),
-          ),
-        );
-        const cueParenTarget = $.context?.config?.["interpreter"]?.fallbacks?.text_cue;
-        if (!writesWords(text, cueParenTarget)) {
-          return undefined;
-        }
-        const template = $.scopes.forLine(instructions, () => this.templateFor(node, instructions, at));
-        if (template < 0) {
-          return undefined;
-        }
-        return streamEntry(node, template, instructions, text);
-      }
-
-      mounted(stream: MountedStream): void {
-        const mounts = (this._mounted.get(stream.key) ?? []).filter((m) =>
-          $.attached(m.element),
-        );
-        mounts.push(stream);
-        this._mounted.set(stream.key, mounts);
-        if (!$.context?.system?.simulating) {
-          this.render(stream, this._presented, 0);
-        }
-      }
-
-      forget(): void {
-        this._mounted.clear();
-        this._closing.clear();
-        this._typing.clear();
-      }
-
-      rewriteHeld(affected: (el: Element) => boolean): void {
-        for (const [el, room] of $._heldRoom) {
-          if (affected(el)) {
-            room.signature = "";
-          }
-        }
-        this.hold();
-      }
-
-      keepsRoom(el: Element): boolean {
-        return this.plannedRoom(el).has(el);
-      }
-
-      protected plannedRoom(settled?: Element) {
-        const plan = new Map<Element, { target: string; events: TextInstruction[] }>();
-        const sparkle = $._game.program?.sparkle;
-        for (const mounted of $._mountedLayouts.values()) {
-          const { key: layout, name, element: root } = mounted;
-          const ahead = layoutStreams(sparkle, name)
-            .map((_, index) => ownEntry($._state.streamAhead, streamKey(layout, index)) ?? [])
-            .reduce((longest, lines) => (lines.length > longest.length ? lines : longest), []);
-          if (ahead.length === 0 || !$.partTargetLive(root)) {
-            continue;
-          }
-          const hosts = hostsOf(mounted);
-          const owns = (el: Element) => {
-            const showing = $._mountedLayouts.around(el);
-            return showing !== undefined && hosts.includes(showing);
-          };
-          const claimed = new Set<Element>();
-          const lines = this._beat ? [this._beat, ...ahead] : ahead;
-          const first = lines.length - ahead.length;
-          for (const [index, { text, ...line }] of lines.entries()) {
-            for (const [target, events] of Object.entries(text)) {
-              if (target.startsWith("choice ")) {
-                continue;
-              }
-              for (const el of $.lineTargets(target, line)) {
-                if (claimed.has(el) || !owns(el)) {
-                  continue;
-                }
-                claimed.add(el);
-                if (
-                  index >= first &&
-                  $.timeline.contentsOf(el).size === 0 &&
-                  (el === settled || !$.timeline.losesContent(el))
-                ) {
-                  plan.set(el, { target, events });
-                }
-              }
-            }
-          }
-        }
-        return plan;
-      }
-
-      hold(settled?: Element): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        const plan = this.plannedRoom(settled);
-        const held = $._heldRoom;
-        for (const [el, room] of [...held]) {
-          const next = plan.get(el);
-          if (next && $.attached(el) && room.signature === JSON.stringify(next)) {
-            plan.delete(el);
-            continue;
-          }
-          held.delete(el);
-          if (!next && $.attached(el)) {
-            $.updateElement(el, {
-              ...($.timeline.contentsOf(el).size === 0 ? { style: { display: "none" } } : {}),
-              attributes: { text: null, [HELD_ROOM_ATTRIBUTE]: null },
-            });
-            $.composer.flush();
-            void $.emitSettled(
-              WriteTextMessage.type.request({
-                target: room.target,
-                instructions: [],
-                instant: true,
-                elements: [el.id],
-              }),
-            );
-          }
-        }
-        for (const [el, next] of plan) {
-          held.set(el, { target: next.target, signature: JSON.stringify(next) });
-          $.noteHidden(el, true);
-          $.updateElement(el, {
-            style: { display: null },
-            attributes: {
-              text: next.events.map((event) => event.text).join(""),
-              [HELD_ROOM_ATTRIBUTE]: "",
-              [PRESENCE_ATTRIBUTE]: null,
-            },
-          });
-          $.composer.flush();
-          void $.emitSettled(
-            WriteTextMessage.type.request({
-              target: next.target,
-              instructions: [],
-              instant: true,
-              elements: [el.id],
-            }),
-          );
-          const heldTextEffects = $.textEffectsFor(next.events);
-          void $.emitSettled(
-            WriteTextMessage.type.request({
-              target: next.target,
-              instructions: next.events,
-              ...(heldTextEffects ? { textEffects: heldTextEffects } : {}),
-              instant: false,
-              held: true,
-              elements: [el.id],
-            }),
-          );
-        }
-      }
-
-      waits(el: Element): boolean {
-        if (!$.insideStream(el)) {
-          return true;
-        }
-        for (const mounts of this._mounted.values()) {
-          for (const mount of mounts) {
-            const view = this.waiting(mount);
-            if (
-              view &&
-              collectNodes(view.group).some((root) => {
-                for (let node: Element | null = el; node; node = node.parent) {
-                  if (node === root) {
-                    return true;
-                  }
-                }
-                return false;
-              })
-            ) {
-              return true;
-            }
-          }
-        }
-        return false;
-      }
-
-      protected waiting(mount: MountedStream): StreamEntryView | undefined {
-        const stream = $._state.streams?.[mount.key];
-        if (!stream || stream.entries.length - (stream.reserved ?? 0) <= stream.current) {
-          return undefined;
-        }
-        return mount.entries[stream.current];
-      }
-
-      protected saveEntryMap(
-        field: "styles" | "attributes",
-        target: string,
-        values: Record<string, string | null> | null,
-        waiting: boolean,
-      ): void {
-        for (const stream of Object.values($._state.streams ?? {})) {
-          const waitingId = stream.entries[stream.current]?.id;
-          const ids = waiting
-            ? stream.entries.length - (stream.reserved ?? 0) > stream.current &&
-              waitingId !== undefined
-              ? [waitingId]
-              : []
-            : Object.keys(stream[field] ?? {})
-                .map(Number)
-                .filter((id) => ownEntry(stream[field]?.[id], target));
-          for (const id of ids) {
-            const map = (stream[field] ??= {});
-            const entries = (map[id] ??= {});
-            if (!values) {
-              delete entries[target];
-              continue;
-            }
-            const state = ownEntry(entries, target) ?? setOwnEntry(entries, target, {});
-            for (const [k, v] of Object.entries(values)) {
-              setOwnEntry(state, k, v ?? "");
-            }
-          }
-        }
-      }
-
-      entryKeys(field: "styles" | "attributes", target: string): Set<string> {
-        const keys = new Set<string>();
-        for (const stream of Object.values($._state.streams ?? {})) {
-          for (const entry of Object.values(stream[field] ?? {})) {
-            Object.keys(ownEntry(entry, target) ?? {}).forEach((key) => keys.add(key));
-          }
-        }
-        return keys;
-      }
-
-      saveEntryStyle(
-        target: string,
-        style: Record<string, string | null> | null,
-        waiting: boolean,
-      ): void {
-        this.saveEntryMap("styles", target, style, waiting);
-      }
-
-      saveEntryAttributes(
-        target: string,
-        attributes: Record<string, string | null> | null,
-        waiting: boolean,
-      ): void {
-        this.saveEntryMap("attributes", target, attributes, waiting);
-      }
-
-      protected applyEntryMap(
-        field: "styles" | "attributes",
-        mount: MountedStream,
-        view: StreamEntryView,
-        index: number,
-        within?: (element: Element) => boolean,
-      ): void {
-        const stream = $._state.streams?.[mount.key];
-        const id = stream?.entries[index]?.id;
-        const savedMap = id === undefined ? undefined : stream?.[field]?.[id];
-        if (!savedMap) {
-          return;
-        }
-        const roots = collectNodes(view.group);
-        for (const [target, saved] of Object.entries(savedMap)) {
-          const patch = Object.fromEntries(
-            Object.entries(saved).map(([k, v]) => [k, v || null]),
-          );
-          for (const root of roots) {
-            for (const el of root.isMatch(target)
-              ? [root, ...$.searchForAll(root, target)]
-              : $.searchForAll(root, target)) {
-              if (within && !within(el)) {
-                continue;
-              }
-              if (field === "styles") {
-                $.updateElement(el, { style: patch });
-              } else {
-                $.updateElementUncounted(el, { attributes: patch });
-              }
-            }
-          }
-        }
-      }
-
-      protected applyAttributes(
-        mount: MountedStream,
-        view: StreamEntryView,
-        index: number,
-        within?: (element: Element) => boolean,
-      ): void {
-        this.applyEntryMap("attributes", mount, view, index, within);
-      }
-
-      protected applyStyles(
-        mount: MountedStream,
-        view: StreamEntryView,
-        index: number,
-        within?: (element: Element) => boolean,
-      ): void {
-        this.applyEntryMap("styles", mount, view, index, within);
-      }
-
-      show(instant: boolean, time?: number): void {
-        this._presented = { instant, time, lag: $._game.settledStoryLag() };
-        this.sync(this._presented, undefined, !instant, true);
-        this.hold();
-        if (!$.context?.system?.simulating && this.ended()) {
-          this.clearEnded();
-        }
-      }
-
-      restore(): void {
-        this._closing.clear();
-        for (const [id, mounts] of this._mounted) {
-          const mount = $.attachedMount(mounts);
-          if (mount) {
-            this.restack(id, $.streamSettings.stackAtMount(mount.node, mount.at, mount.scope.env));
-          }
-        }
-        this._presented = { instant: true };
-        this.sync(this._presented, 0);
-        this.hold();
-      }
-
-      protected sync(
-        presented: { instant: boolean; time?: number; clock?: LineClock; lag?: number },
-        rewriteFrom?: number,
-        arriving = false,
-        fresh = false,
-      ): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        for (const [key, mounts] of [...this._mounted]) {
-          const live = mounts.filter((m) => $.attached(m.element));
-          if (live.length === 0) {
-            this._mounted.delete(key);
-            continue;
-          }
-          this._mounted.set(key, live);
-          for (const mount of live.filter((m) => $.partTargetLive(m.element))) {
-            this.render(mount, presented, rewriteFrom, arriving, fresh);
-          }
-        }
-      }
-
-      protected render(
-        mount: MountedStream,
-        presented?: { instant: boolean; time?: number; clock?: LineClock; lag?: number },
-        rewriteFrom?: number,
-        arriving = false,
-        fresh = false,
-        stream = $._state.streams?.[mount.key],
-      ): void {
-        if (mount.awaitingLeave) {
-          return;
-        }
-        const current = stream?.current ?? 0;
-        const entries = (stream?.entries ?? []).slice(
-          0,
-          presented ? undefined : current,
-        );
-        const instant = presented?.instant ?? true;
-        const { time, clock, lag } = presented ?? {};
-        const epoch = `${stream?.cleared ?? 0}:`;
-        const signatures = entries.map((entry) => this.signatureOf(stream, entry));
-        let kept = 0;
-        while (
-          kept < entries.length &&
-          kept < mount.rendered.length &&
-          mount.rendered[kept] === signatures[kept]
-        ) {
-          kept += 1;
-        }
-        const restarted = mount.rendered.some(
-          (signature) => !signature.startsWith(epoch),
-        );
-        let shown = restarted ? 0 : mount.entries.length;
-        if (restarted) {
-          const beat = $.composer.composingBeat();
-          const carried = this.carryOver(mount, entries, signatures, beat);
-          if (beat && carried.waits) {
-            const origins =
-              arriving && !instant && $.timeline.moving()
-                ? this.holdOrigins(mount, entries.slice(0, entries.length - (presented ? (stream?.reserved ?? 0) : 0)))
-                : new Set<Element>();
-            this.enterAfterLeave(beat, mount, (settled) => {
-              const shownNow = settled ? { instant: true } : (this._presented ?? presented);
-              const growing = mount.growing?.reused ? mount.growing.index : undefined;
-              mount.growing = undefined;
-              if (growing !== undefined) {
-                this.continueInPlace(mount, growing, shownNow, fresh);
-              }
-              this.render(mount, shownNow, rewriteFrom, arriving && !settled, fresh);
-              this.unmarkAfterCompose(origins, STREAM_ORIGIN_ATTRIBUTE);
-            });
-            return;
-          }
-          ({ kept, shown } = carried);
-          if (carried.continues !== undefined) {
-            this.continueInPlace(mount, carried.continues, presented, fresh);
-          }
-        } else {
-          for (let i = mount.entries.length - 1; i >= kept; i -= 1) {
-            $.reconciler.destroyGroup(mount.entries[i]!.group);
-          }
-        }
-        mount.entries.length = kept;
-        mount.rendered.length = kept;
-        const started = entries.length - (presented ? (stream?.reserved ?? 0) : 0);
-        const joined = stream?.joined?.id;
-        const joins = (i: number) =>
-          joined !== undefined &&
-          entries[i]?.id === joined &&
-          !instant &&
-          arriving &&
-          $.timeline.moving() &&
-          $.timeline.styled("show", [mount.element]);
-        for (let i = 0; i < Math.min(kept, started); i += 1) {
-          const view = mount.entries[i]!;
-          if (!view.reserved) {
-            continue;
-          }
-          view.reserved = false;
-          if (mount.bottom) {
-            this.mark(view, STREAM_RESERVED_ATTRIBUTE, null);
-          }
-          const travels =
-            !instant && arriving && $.timeline.moving() && (entries[i]!.id === joined || i >= current) && this.travel(mount, view, entries[i]!);
-          if (joins(i)) {
-            this.write(mount, i, entries[i]!, { complete: true });
-            this.arriveView(view, travels ? "leave" : "move");
-            continue;
-          }
-          this.showReserved(view);
-          if (instant) {
-            if (i < (rewriteFrom ?? current)) {
-              this.write(mount, i, entries[i]!, { complete: true });
-            }
-            continue;
-          }
-          const atOnce = i < current;
-          this.write(
-            mount,
-            i,
-            entries[i]!,
-            atOnce ? { complete: true } : { complete: false, time },
-          );
-          if (!atOnce && arriving && $.timeline.moving() && $.timeline.styled("show", [mount.element])) {
-            this.arriveView(view, travels ? "leave" : "arrive");
-          }
-        }
-        if (instant) {
-          for (let i = rewriteFrom ?? current; i < Math.min(kept, started); i += 1) {
-            this.write(mount, i, entries[i]!, { complete: true });
-            this.applyStyles(mount, mount.entries[i]!, i);
-            this.applyAttributes(mount, mount.entries[i]!, i);
-          }
-        }
-        for (let i = kept; i < entries.length; i += 1) {
-          const entry = entries[i]!;
-          const view = this.build(mount, entry);
-          mount.entries.push(view);
-          mount.rendered.push(signatures[i]!);
-          if (i < started) {
-            this.restate(view, null);
-          }
-          this.applyStyles(mount, view, i);
-          this.applyAttributes(mount, view, i);
-          if (entry.carried) {
-            this.mark(view, "data-carried", "");
-          }
-          if (i >= started) {
-            view.reserved = true;
-            this.restate(view, "hidden", mount.bottom);
-            this.write(mount, i, entry, { complete: false, held: true });
-            continue;
-          }
-          const reveal = this._reveals.get(this.revealKey(mount, i));
-          const shownBefore = reveal ? reveal.complete : !presented || i < current;
-          const atOnce = Boolean(presented?.instant) || shownBefore;
-          this.write(
-            mount,
-            i,
-            entry,
-            atOnce
-              ? { complete: true }
-              : (reveal ?? { complete: false, time, clock, lag }),
-            undefined,
-            fresh && (!reveal || (reveal.time === time && reveal.lag === lag)),
-          );
-          const travels =
-            arriving && i >= shown && $.timeline.moving() && ((!instant && entry.id === joined) || !atOnce) && this.travel(mount, view, entry);
-          if (i >= shown && joins(i)) {
-            this.arriveView(view, travels ? "leave" : "move");
-          } else if (
-            !atOnce &&
-            arriving &&
-            i >= shown &&
-            $.timeline.moving() &&
-            $.timeline.styled("show", [mount.element])
-          ) {
-            this.arriveView(view, travels ? "leave" : "arrive");
-          }
-        }
-        const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
-        for (const key of this._reveals.keys()) {
-          if (key.startsWith(`${mount.key}\n`) && !live.has(key)) {
-            this._reveals.delete(key);
-          }
-        }
-        const latest = mount.entries[Math.min(mount.entries.length, started) - 1];
-        if (latest !== mount.latest) {
-          if (mount.latest && mount.entries.includes(mount.latest)) {
-            this.mark(mount.latest, "data-latest", null);
-          }
-          if (latest) {
-            this.mark(latest, "data-latest", "");
-          }
-          mount.latest = latest;
-        }
-        mount.entries.forEach((view, index) => {
-          const speaker = entries[index]?.speaker;
-          const repeated = Boolean(speaker) && entries[index - 1]?.speaker === speaker;
-          if (repeated !== Boolean(view.repeated)) {
-            view.repeated = repeated;
-            this.mark(view, "data-speaker-repeated", repeated ? "" : null);
-          }
-        });
-      }
-
-      protected signatureOf(stream: StreamState | undefined, entry: StreamEntry): string {
-        const { carried: _carried, from: _from, ...shown } = entry;
-        return `${stream?.cleared ?? 0}:${shown.id}:${JSON.stringify(shown)}`;
-      }
-
-      protected carryOver(
-        mount: MountedStream,
-        entries: readonly StreamEntry[],
-        signatures: readonly string[],
-        beat?: BeatWait,
-      ): { kept: number; shown: number; waits: boolean; continues?: number } {
-        const leading = entries.findIndex((entry) => !entry.carried);
-        const count = leading < 0 ? entries.length : leading;
-        const idOf = (signature: string) => signature.split(":", 2)[1];
-        const content = (signature: string) =>
-          signature.slice(signature.indexOf(":", signature.indexOf(":") + 1) + 1);
-        const viewOf = new Map(mount.rendered.map((signature, index) => [idOf(signature), index]));
-        const found = signatures.slice(0, count).map((signature) => viewOf.get(idOf(signature)));
-        const keeps = new Set(
-          found.every((index): index is number => index !== undefined) ? found : [],
-        );
-        const views = [...keeps].map((index) => mount.entries[index]!);
-        const previous = [...keeps].map((index) => mount.rendered[index]!);
-        let leaving = false;
-        for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-          if (!keeps.has(i) && $.reconciler.removeGroup(mount.entries[i]!.group, true).length > 0) {
-            leaving = true;
-          }
-        }
-        const waits = leaving && beat !== undefined;
-        mount.entries.splice(0, mount.entries.length, ...views);
-        mount.rendered.splice(0, mount.rendered.length, ...signatures.slice(0, views.length));
-        const extended = views.length - 1;
-        const grows = extended >= 0 && content(signatures[extended]!) !== content(previous[extended]!);
-        const before = grows ? (JSON.parse(content(previous[extended]!)) as StreamEntry) : undefined;
-        const reused =
-          before !== undefined &&
-          before.speaker === entries[extended]!.speaker &&
-          before.variant === entries[extended]!.variant;
-        if (waits) {
-          if (before) {
-            mount.growing = { index: extended, shown: before, reused };
-            if (!reused) {
-              const signature = signatures[extended]!;
-              mount.rendered[extended] = signature.slice(0, signature.indexOf(":") + 1);
-            }
-          }
-          return { kept: views.length, shown: 0, waits };
-        }
-        for (const view of views) {
-          this.mark(view, "data-carried", "");
-        }
-        if (reused) {
-          return { kept: views.length, shown: 0, waits, continues: extended };
-        }
-        if (grows) {
-          $.reconciler.destroyGroup(views[extended]!.group);
-          return { kept: extended, shown: extended + 1, waits };
-        }
-        return { kept: views.length, shown: 0, waits };
-      }
-
-      protected continueInPlace(
-        mount: MountedStream,
-        index: number,
-        presented: { instant: boolean; time?: number; clock?: LineClock; lag?: number } | undefined,
-        fresh: boolean,
-      ): void {
-        const entry = $._state.streams?.[mount.key]?.entries[index];
-        const view = mount.entries[index];
-        if (!entry || !view) {
-          return;
-        }
-        this.write(
-          mount,
-          index,
-          entry,
-          presented?.instant ?? true
-            ? { complete: true }
-            : { complete: false, time: presented?.time, clock: presented?.clock, lag: presented?.lag },
-          undefined,
-          fresh,
-        );
-        this.applyStyles(mount, view, index);
-        this.applyAttributes(mount, view, index);
-      }
-
-      protected enterAfterLeave(
-        beat: BeatWait,
-        mount: MountedStream,
-        resume: (settled: boolean) => void,
-      ): void {
-        mount.awaitingLeave = true;
-        let entered = false;
-        const enter = (settled: boolean) => {
-          if (entered) {
-            return;
-          }
-          entered = true;
-          mount.awaitingLeave = false;
-          if (!$.attached(mount.element)) {
-            return;
-          }
-          if (!settled) {
-            $.composer.adopt(beat);
-          }
-          const entries = $._state.streams?.[mount.key]?.entries ?? [];
-          mount.entries.forEach((view, index) => {
-            if (entries[index]?.carried) {
-              this.mark(view, "data-carried", "");
-            }
-          });
-          resume(settled);
-        };
-        $.motions.own(beat, {
-          phase: "leave",
-          removes: true,
-          resumes: true,
-          ahead: true,
-          start: () => ($.motions.leavesEnded(beat, new Set(), false) ?? Promise.resolve()).then(() => new Set<Element>()),
-          finish: () => enter(false),
-          settle: () => enter(true),
-        });
-      }
-
-      remounted(
-        replaced: (el: Element) => boolean,
-        rebuilt: (el: Element) => boolean,
-        holdsRebuilt: (el: Element) => boolean,
-      ): void {
-        for (const mounts of this._mounted.values()) {
-          for (const mount of mounts) {
-            if (replaced(mount.element)) {
-              continue;
-            }
-            const restore = holdsRebuilt(mount.element);
-            const stream = $._state.streams?.[mount.key];
-            const entries = stream?.entries ?? [];
-            mount.entries.forEach((view, index) => {
-              const shown =
-                mount.awaitingLeave && mount.growing?.index === index ? mount.growing.shown : undefined;
-              const entry = shown ?? entries[index];
-              if (!entry || (!shown && mount.rendered[index] !== this.signatureOf(stream, entry))) {
-                return;
-              }
-              if (restore) {
-                this.applyStyles(mount, view, index, rebuilt);
-                this.applyAttributes(mount, view, index, rebuilt);
-              }
-              const reveal = (!shown && this._reveals.get(this.revealKey(mount, index))) || {
-                complete: true,
-              };
-              if (this.write(mount, index, entry, reveal, replaced)) {
-                if (view === mount.latest) {
-                  this.mark(view, "data-latest", "");
-                }
-                if (mount.awaitingLeave ? view.carried : entry.carried) {
-                  this.mark(view, "data-carried", "");
-                }
-                if (view.repeated) {
-                  this.mark(view, "data-speaker-repeated", "");
-                }
-                if (this._typing.has(view)) {
-                  this.mark(view, "data-typing", "");
-                }
-              }
-            });
-          }
-        }
-      }
-
-      protected arriveView(view: StreamEntryView, phase: MotionPhase = "arrive"): void {
-        const roots = collectNodes(view.group);
-        for (const root of roots) {
-          $.updateElement(root, { attributes: $.timeline.presenceMark(root, true) });
-        }
-        const joins = phase === "move";
-        $.motions.stage(roots);
-        const beat = $.composer.composingBeat();
-        if (!beat) {
-          if (joins) {
-            this.unhide(view);
-          }
-          void $.timeline.present(roots, "show", undefined, null);
-          return;
-        }
-        $.motions.own(beat, {
-          phase,
-          ahead: true,
-          start: () => {
-            if (joins) {
-              this.unhide(view);
-            }
-            return $.timeline.present(collectNodes(view.group), "show", undefined, null, beat);
-          },
-          finish: () => {},
-          settle: () => {
-            if (joins) {
-              this.unhide(view);
-            }
-            for (const root of collectNodes(view.group)) {
-              $.updateElement(root, { attributes: { [PRESENCE_ATTRIBUTE]: null } });
-            }
-          },
-        });
-      }
-
-      protected travel(mount: MountedStream, view: StreamEntryView, entry: StreamEntry): boolean {
-        const own = new Set(collectNodes(view.group));
-        const origin = this.originOf(mount, entry, own);
-        if (!origin) {
-          return false;
-        }
-        for (const el of own) {
-          $.updateElement(el, { style: { visibility: null }, attributes: { [STREAM_FROM_ATTRIBUTE]: origin.id } });
-        }
-        this.unmarkAfterCompose(own, STREAM_FROM_ATTRIBUTE);
-        return true;
-      }
-
-      protected holdOrigins(mount: MountedStream, entries: readonly StreamEntry[]): Set<Element> {
-        const origins = new Set(
-          entries.flatMap((entry) => (entry.carried ? [] : [this.originOf(mount, entry, new Set())])).filter(
-            (origin): origin is Element => origin !== undefined,
-          ),
-        );
-        for (const origin of origins) {
-          $.updateElement(origin, { attributes: { [STREAM_ORIGIN_ATTRIBUTE]: "" } });
-        }
-        return origins;
-      }
-
-      protected unmarkAfterCompose(elements: ReadonlySet<Element>, attribute: string): void {
-        $.afterCompose(() =>
-          $.motions.afterLeave(() => {
-            for (const el of elements) {
-              if ($.attached(el)) {
-                $.updateElement(el, { attributes: { [attribute]: null } });
-              }
-            }
-          }),
-        );
-      }
-
-      protected originOf(mount: MountedStream, entry: StreamEntry, own: ReadonlySet<Element>): Element | undefined {
-        const word = entry.from ?? fromWord(this.resolvedTemplate(mount.node, entry, mount.at));
-        const root = $._mountedLayouts.get(mount.at.layout)?.element;
-        return word && root ? firstNamed(root, word, own) : undefined;
-      }
-
-      protected joinPending(stream: StreamState, at: StreamAt, reads?: Instructions): boolean {
-        const node = layoutStreams($._game.program?.sparkle, showingName(at.layout))[at.index];
-        if (!stream.after || !node) {
-          return false;
-        }
-        this.recordStream(
-          stream,
-          node,
-          {} as Instructions,
-          {
-            repeat: false,
-            closed: false,
-            holdsOwn: false,
-            after: false,
-            propOf: $.streamSettings.entryProps.propsAt(node, at, reads),
-          },
-          [],
-          at,
-        );
-        stream.ended = true;
-        return true;
-      }
-
-      end(): void {
-        const joined = Object.entries($._state.streams ?? {}).filter(([id, stream]) =>
-          this.joinPending(stream, streamAt(id)),
-        );
-        if ($.context?.system?.simulating || !this.ended()) {
-          return;
-        }
-        $.composer.composeDisplay(() => {
-          this.clearEnded();
-          for (const [id, stream] of joined) {
-            this.joinNow(id, stream);
-          }
-        });
-      }
-
-      protected ended(): boolean {
-        return Object.values($._state.streams ?? {}).some((stream) => stream.ended);
-      }
-
-      protected clearEnded(): void {
-        $.clears.end();
-        void $.text.change("line clear", $.getTransientTargets());
-        this.finishLeaves(this.outsideStreams());
-      }
-
-      joinBeforeClose(layout: string, instant: boolean): Promise<unknown> | undefined {
-        const joined = [...this._closing].filter(([key]) => streamAt(key).layout === layout);
-        for (const [key] of joined) {
-          this._closing.delete(key);
-        }
-        const root = $._mountedLayouts.get(layout)?.element;
-        if (instant || joined.length === 0 || !root || $.context?.system?.simulating) {
-          return undefined;
-        }
-        const outside = this.outsideStreams();
-        const within = (el: Element) => isWithin(el, root) && outside(el);
-        this.finishLeaves(within);
-        for (const target of $.getTransientTargets()) {
-          $.text.empty(target, within);
-        }
-        let travels = false;
-        for (const [key, stream] of joined) {
-          this.joinNow(key, stream);
-          travels = this.travelJoined(key, stream) || travels;
-        }
-        if (!travels) {
-          return undefined;
-        }
-        return $.motions.moveLayout();
-      }
-
-      protected travelJoined(key: string, stream: StreamState): boolean {
-        const entry = stream.joined;
-        if (!entry || !$.composer.composingBeat() || !$.timeline.moving()) {
-          return false;
-        }
-        let travels = false;
-        for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
-          const index = mount.rendered.findIndex((signature) => Number(signature.split(":", 2)[1]) === entry.id);
-          const view = index < 0 ? undefined : mount.entries[index];
-          travels = (view !== undefined && this.travel(mount, view, entry)) || travels;
-        }
-        return travels;
-      }
-
-      protected joinNow(key: string, stream: StreamState): void {
-        const kept = new Set(stream.entries.map((entry) => entry.id));
-        for (const mount of (this._mounted.get(key) ?? []).filter((m) => $.attached(m.element))) {
-          for (let i = mount.entries.length - 1; i >= 0; i -= 1) {
-            if (!kept.has(Number(mount.rendered[i]?.split(":", 2)[1]))) {
-              $.reconciler.destroyGroup(mount.entries[i]!.group);
-              mount.entries.splice(i, 1);
-              mount.rendered.splice(i, 1);
-            }
-          }
-          this.render(mount, { instant: true }, undefined, false, false, stream);
-        }
-      }
-
-      protected outsideStreams(): (el: Element) => boolean {
-        const mounts = [...this._mounted.values()].flat().map((mount) => mount.element);
-        return (el) => !mounts.some((mount) => isWithin(el, mount));
-      }
-
-      protected finishLeaves(within: (el: Element) => boolean): void {
-        $.timeline.finishLeaves("text", within);
-      }
-
-      retime(from: number, clock: LineClock): void {
-        for (const reveal of [...this._reveals.values(), this._presented]) {
-          if (reveal?.time === from) {
-            reveal.time = clock.line;
-            reveal.clock = clock;
-            reveal.lag = $._game.settledStoryLag();
-          }
-        }
-      }
-
-      protected revealKey(mount: MountedStream, index: number): string {
-        return `${mount.key}\n${index}\n${mount.rendered[index]}`;
-      }
-
-      protected restate(
-        view: StreamEntryView,
-        visibility: "hidden" | null,
-        reserved = false,
-      ): void {
-        for (const root of collectNodes(view.group)) {
-          $.updateElement(root, {
-            style: { visibility },
-            attributes: reserved
-              ? { "data-latest": null, [STREAM_RESERVED_ATTRIBUTE]: "" }
-              : { "data-latest": null },
-          });
-        }
-      }
-
-      protected unhide(view: StreamEntryView): void {
-        for (const root of collectNodes(view.group)) {
-          $.updateElement(root, { style: { visibility: null } });
-        }
-      }
-
-      protected showReserved(view: StreamEntryView): void {
-        const show = () => this.unhide(view);
-        const beat = $.composer.composingBeat();
-        if (!beat) {
-          show();
-          return;
-        }
-        $.motions.own(beat, {
-          phase: "arrive",
-          start: () => {
-            show();
-            return Promise.resolve();
-          },
-          finish: () => {},
-          settle: show,
-        });
-      }
-
-      protected mark(
-        view: StreamEntryView,
-        attribute:
-          | "data-latest"
-          | "data-carried"
-          | "data-typing"
-          | "data-speaker-repeated"
-          | typeof STREAM_RESERVED_ATTRIBUTE,
-        value: string | null,
-      ): void {
-        if (attribute === "data-carried") {
-          view.carried = value !== null;
-        }
-        for (const root of collectNodes(view.group)) {
-          $.updateElement(root, { attributes: { [attribute]: value } });
-        }
-      }
-
-      protected writeAvatar(
-        view: StreamEntryView,
-        roots: Element[],
-        entry: StreamEntry,
-        replaced?: (el: Element) => boolean,
-      ): void {
-        const character = entry.speaker
-          ? (getContextEntry($.context, "character", entry.speaker) as { avatar?: unknown } | undefined)
-          : undefined;
-        const named = character?.avatar;
-        const avatar =
-          typeof named === "string"
-            ? named
-            : named != null && typeof named === "object" && "$name" in named && typeof named.$name === "string"
-              ? named.$name
-              : "";
-        const elements = roots.flatMap((root) =>
-          root.isMatch(AVATAR_ELEMENT)
-            ? [root, ...$.searchForAll(root, AVATAR_ELEMENT)]
-            : $.searchForAll(root, AVATAR_ELEMENT),
-        );
-        const stale = replaced ? elements.filter(replaced) : view.avatar === avatar ? [] : elements;
-        view.avatar = avatar;
-        for (const el of stale) {
-          void $.image.writeStyle(AVATAR_ELEMENT, el, avatar || undefined, [], true, false);
-        }
-      }
-
-      protected build(mount: MountedStream, entry: StreamEntry): StreamEntryView {
-        const scope = makeScope(mount.scope.env, {
-          slots: mount.scope.slots,
-          base: mount.scope.base,
-          place: { outer: mount.scope.place, entry: true },
-          labels: { parent: mount.element, entry },
-        });
-        const template = this.resolvedTemplate(mount.node, entry, mount.at);
-        const group = template
-          ? $.reconciler.mountChildren(mount.element, [lineLabelled(template, entry)], scope, null)
-          : [];
-        const view: StreamEntryView = { group, scope };
-        return view;
-      }
-
-      protected write(
-        mount: MountedStream,
-        index: number,
-        entry: StreamEntry,
-        reveal: Presented,
-        replaced?: (el: Element) => boolean,
-        fresh = false,
-      ): boolean {
-        this._reveals.set(this.revealKey(mount, index), reveal);
-        const instant = reveal.complete;
-        const roots = collectNodes(mount.entries[index]!.group);
-        let wrote = false;
-        for (const [target, events] of Object.entries(entry.text)) {
-          const elements = $.entryTargets(roots, target);
-          const first = elements[0];
-          if (!first || (replaced && !elements.some(replaced))) {
-            continue;
-          }
-          for (const el of elements) {
-            $.timeline.contentsOf(el).add("text");
-          }
-          wrote = true;
-          void $.text.writeElements(
-            first.id,
-            elements,
-            events,
-            instant,
-            $.motions.resumeTime(reveal, fresh),
-            instant ? 0 : (ownEntry(entry.shown, target) ?? 0),
-            false,
-            reveal.held === true,
-            reveal.clock,
-          );
-        }
-        const view = mount.entries[index]!;
-        this.writeAvatar(view, roots, entry, replaced);
-        const typing = wrote && !instant && reveal.held !== true && !this._typed.has(reveal);
-        if (typing !== this._typing.has(view)) {
-          if (typing) {
-            this._typing.set(view, reveal);
-          } else {
-            this._typing.delete(view);
-          }
-          this.mark(view, "data-typing", typing ? "" : null);
-        }
-        return wrote;
-      }
-    }
-    return Streams;
-  })(this);
-
   readonly text: TextChannel = new TextChannel(
     this.stateStore,
     this.elementTree,
@@ -4872,8 +3347,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       lineHeld: (target, line, unmarked) => this.lineHeld(target, line, unmarked),
       keepLineText: (target, keep) => this.keepLineText(target, keep),
       replaceLineText: (target) => this.replaceLineText(target),
-      holdsRoom: (element) => this._heldRoom.has(element),
-      releaseRoom: (element) => this._heldRoom.delete(element),
+      holdsRoom: (element) => this.heldRooms.holds(element),
+      releaseRoom: (element) => this.heldRooms.release(element),
       holdRooms: (settled) => this.streams.hold(settled),
       noteHidden: (element, hidden) => this.noteHidden(element, hidden),
       updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
@@ -4893,8 +3368,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     destroyElement: (element) => this.destroyElement(element),
     markHandler: (element) => this.markHandler(element),
   });
-
-  streams = new this.Streams();
 
   readonly image: ImageChannel = new ImageChannel(
     {
@@ -4917,12 +3390,88 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       picturePlace: (target) => this.picturePlace(target),
       pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
       withoutEmptiedLive: (target) => this.withoutEmptiedLive(target),
-      holdsRoom: (element) => this._heldRoom.has(element),
+      holdsRoom: (element) => this.heldRooms.holds(element),
       noteHidden: (element, hidden) => this.noteHidden(element, hidden),
       updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
       namesWriteElements: (target, elements) => this.namesWriteElements(target, elements),
       emitSettled: (request) => this.emitSettled(request),
       settled: (method, answer) => this.settled(method, answer),
+    },
+  );
+
+  protected readonly streamRecorder: StreamRecorder = new StreamRecorder(
+    this.stateStore,
+    this.page,
+    this.clears,
+    this.scopes,
+    this.streamSettings,
+    {
+      sparkle: () => this._game.program?.sparkle,
+      context: () => this.context,
+      mountedEnv: (key) => this.streams.mountedScope(key)?.env,
+      mountedCaller: (key) => this.slotCaller(this.streams.mountedScope(key)?.slots),
+      showingAt: (layout) => this.showingAt(layout),
+      showingsAfter: (events) => this.showingsAfter(events),
+      showingsClosedBy: (events) => this.showingsClosedBy(events),
+      endsLinesIn: (instructions, layout) => endsLinesIn(this._game, instructions, layout),
+    },
+  );
+
+  protected readonly heldRooms: HeldRooms = new HeldRooms(
+    {
+      recorder: this.streamRecorder,
+      layouts: this._mountedLayouts,
+      tree: this.elementTree,
+      timeline: this.timeline,
+      composer: this.composer,
+    },
+    {
+      simulating: () => Boolean(this.context?.system?.simulating),
+      partTargetLive: (element) => this.partTargetLive(element),
+      noteHidden: (element, hidden) => this.noteHidden(element, hidden),
+      updateElement: (element, state) => this.updateElement(element, state),
+      textEffectsFor: (instructions) => this.textEffectsFor(instructions),
+      emitSettled: (request) => this.emitSettled(request),
+    },
+  );
+
+  protected readonly streamViews: StreamEntryViews = new StreamEntryViews(
+    {
+      recorder: this.streamRecorder,
+      layouts: this._mountedLayouts,
+      tree: this.elementTree,
+      reconciler: this.reconciler,
+      timeline: this.timeline,
+      motions: this.motions,
+      composer: this.composer,
+      image: this.image,
+    },
+    {
+      updateElement: (element, state) => this.updateElement(element, state),
+      updateElementUncounted: (element, state) => this.updateElementUncounted(element, state),
+    },
+  );
+
+  readonly streams: StreamChannel = new StreamChannel(
+    {
+      recorder: this.streamRecorder,
+      views: this.streamViews,
+      rooms: this.heldRooms,
+      layouts: this._mountedLayouts,
+      tree: this.elementTree,
+      reconciler: this.reconciler,
+      timeline: this.timeline,
+      motions: this.motions,
+      composer: this.composer,
+      clears: this.clears,
+      settings: this.streamSettings,
+      text: this.text,
+    },
+    {
+      simulating: () => Boolean(this.context?.system?.simulating),
+      storyLag: () => this._game.settledStoryLag(),
+      partTargetLive: (element) => this.partTargetLive(element),
+      updateElement: (element, state) => this.updateElement(element, state),
     },
   );
 
