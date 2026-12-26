@@ -111,6 +111,17 @@ const FOLLOWED: Place[] = [
   ["A while after a declaration and a comment", (c) => `  local v = ${c} --[[c]] while s < v do s += 1 end`, 3],
 ];
 
+const FOLLOWED_BY_NAMES: Place[] = [
+  ["An assignment", (c) => `  ${c} s = 4`, 4],
+  ["An assignment to two names", (c) => `  local t local v = ${c} s, t = v, 1`, 3],
+  ["An assignment in an arm", (c) => `  match s | 0 => ${c} s = 4 | other => s = 9 end`, 4],
+  ["An assignment after a declaration in an arm", (c) => `  queue | local v = ${c} s += v | s = 9 end`, 3],
+  ["A field's assignment in arm lines", (c) => `  local t = {}\n  match s\n    | 0 =>\n      ${c} t.x = 4\n      s = t.x\n    | other => s = 9\n  end`, 4],
+  ["Declarations in an arm", (c) => `  match s | 0 => ${c} type T = number ${c} const v = 4 ${c} const function g() return v end ${c} @native local function h() return g() end s = h() | other => s = 9 end`, 4],
+  ["A call in an arm", (c) => `  local function set(v) s = v end\n  match s | 0 => ${c} set(5) end`, 5],
+  ["A call with a string in an arm", (c) => `  local function set(v) s = #v end\n  match s | 0 => ${c} --[[c]] set"abcd" end`, 4],
+];
+
 const FOLLOWED_BY_IF: Place[] = [
   ["An if", (c) => `  ${c} if s == 0 then s = 3 end`, 3],
   ["An if after a declaration", (c) => `  local v = ${c} if v then s = v end`, 3],
@@ -183,6 +194,7 @@ const GROUPS: [name: string, source: (call: string) => string, output: string, c
   ["in a function's headers", (c) => functions(FUNCTION_HEADERS, c), shown(FUNCTION_HEADERS), CALLS],
   ["in a scene's headers", (c) => scenes(SCENE_HEADERS, c), shown(SCENE_HEADERS), CALLS],
   ["before a statement on its line", (c) => functions(FOLLOWED, c), shown(FOLLOWED), CALLS],
+  ["before a statement that begins with a name", (c) => functions(FOLLOWED_BY_NAMES, c), shown(FOLLOWED_BY_NAMES), CALLS],
   ["before an `if` statement on its line", (c) => functions(FOLLOWED_BY_IF, c), shown(FOLLOWED_BY_IF), CALLS],
   ["before an `if` statement, after a value that ends in a mark", (c) => `type Box<T> = T\n${functions(VALUE_ENDS, c).replaceAll("()\n  local s", "(...)\n  local s")}`, shown(VALUE_ENDS), CALLS],
   ["before a statement on a scene's code line", (c) => scenes(FOLLOWED_IN_SCENES, c), shown(FOLLOWED_IN_SCENES), CALLS],
@@ -236,6 +248,14 @@ describe("arms after the word still make an alternator (I-4019)", () => {
     const text = `store s = 0\n${operators.map((operator, i) => `function f${i}()\n  match 3 ${operator} --[[c]] --[=[ d ]=] if s == 0 then 1 else 2\n    | none => return 5\n    | other => return 6\n  end\nend\n`).join("")}scene start\n${operators.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
     expect(tree(text).match(ARMS)).toHaveLength(operators.length);
     expect(play(text, context)).toEqual({ errors: [], output: operators.map(() => "Value 6.\n").join("") });
+  });
+
+  test("the word after a `|` that touches a nested alternator's `end` begins the first arm", (context) => {
+    const head = "match match(0) | 0 => 1 | other => 2 end";
+    const arms = ["s = 3", "s, t = 3, 4", "set(3)", "set'abc'", "if s == 0 then s = 3 end", "while s < 3 do s += 1 end", "for i = 1, 3 do s = i end", "repeat s += 1 until s > 2", "local v = 3 s = v", "do s = 3 end", "return 3"];
+    const bodies = arms.flatMap((arm) => [...(arm.startsWith("return") ? [] : [`${head}| 1 => ${arm} | other => s = 9 end`]), `${head}|1 => ${arm}\n    | other => s = 9\n  end`, `${head}| other => ${arm} end s += 0`]);
+    const text = `store s = 0\n${bodies.map((body, i) => `function f${i}()\n  local s = 0\n  local t\n  local function set(v) s = if v == 3 then v else #v end\n  ${body}\n  return s\nend\n`).join("")}scene start\n${bodies.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    expect(play(text, context)).toEqual({ errors: [], output: bodies.map(() => "Value 3.\n").join("") });
   });
 
   test("a comment between the value and the arms may hold any word", (context) => {
