@@ -148,9 +148,13 @@ describe("a function that ends in an alternator", () => {
     expect(found.map(({ code, message, range }) => ({ code, message, range }))).toEqual([{
       code: "ImplicitReturn",
       message: implicit("", 2).replace(/^ ImplicitReturn: /, ""),
-      range: { start: { line: 2, character: 2 }, end: { line: 5, character: 5 } },
+      range: { start: { line: 5, character: 2 }, end: { line: 5, character: 5 } },
     }]);
-    expect(reported(inFunction(body), "ImplicitReturn")).toEqual([implicit("1:2-5", 3)]);
+    expect(reported(inFunction(body), "ImplicitReturn")).toEqual([implicit("4:2-5", 3)]);
+  });
+
+  test("an alternator on one line that falls through is reported whole", () => {
+    expect(reported(inFunction("queue | return 1 | return 2 end"))).toEqual([implicit("1:2-33", 2)]);
   });
 
   test("an arm that raises an error leaves", () => {
@@ -158,7 +162,7 @@ describe("a function that ends in an alternator", () => {
   });
 
   test("an arm that does not return falls through", () => {
-    expect(reported(inFunction("match x\n| 1 => return 1\n| other => display(2)\nend"))).toEqual([implicit("1:2-5", 3)]);
+    expect(reported(inFunction("match x\n| 1 => return 1\n| other => display(2)\nend"))).toEqual([implicit("4:2-5", 3)]);
   });
 
   test("an arm's `break` leaves the loop around the alternator", () => {

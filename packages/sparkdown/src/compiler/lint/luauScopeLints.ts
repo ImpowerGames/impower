@@ -147,7 +147,7 @@ export function lintImplicitReturns(fn: AstExprFunction, offsets: Offsets, out: 
     if (!valueReturn || !end) return true;
     const range = offsets.range(end.location);
     const { begin, end: last } = end.location;
-    if (!(end instanceof AstStatExpr || end instanceof AstStatAssign || end instanceof AstStatLocal) && begin.line !== last.line) {
+    if (!((end instanceof AstStatExpr && !armFlowOf(end)) || end instanceof AstStatAssign || end instanceof AstStatLocal) && begin.line !== last.line) {
       range.from = range.to - Math.min(3, last.column);
     }
     const name = node.debugname ? ` '${node.debugname}'` : "";
