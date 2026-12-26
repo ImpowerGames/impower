@@ -741,15 +741,20 @@ variables:
   # at the end of a line that holds the word and a name or number
   # (`match n then`), which are never parts of one value.
   LUAU_CANDIDATE_STRAY_KEYWORD: (?:{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{WS}}*[|]|(?<=^{{WS}}*{{LUAU_ALTERNATOR_WORDS_BEHIND}}{{WS}}+[a-zA-Z0-9_.]+{{WS}}+){{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
-  # lookaround: `LuauBlockBody` reads an `if` or a named `function` after a
-  # complete value as the next statement; after an operator or the alternator's
-  # word, `LuauTernaryExpression` reads the `if`. The comments between, which
-  # `LuauBlockComment` reads, are stepped over; a `]` whose `[` opens one ends
-  # no value.
-  LUAU_STATEMENT_AFTER_CANDIDATE: (?<={{LUAU_COMPLETE_VALUE_BEHIND}}{{LUAU_TRIVIA_ON_LINE_BEHIND}})(?<!{{LUAU_VALUE_EXPECTED_BEHIND}}{{LUAU_TRIVIA_ON_LINE_BEHIND}})(?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_NAME_START}}{{LUAU_IF_OR_NAMED_FUNCTION}})
-  LUAU_COMPLETE_VALUE_BEHIND: (?:{{LUAU_HEADER_VALUE_END}}|(?:^|[^-\[\r\n])\[[^\r\n]*\])
-  LUAU_VALUE_EXPECTED_BEHIND: (?:[-+*/%^<>=~.#]|{{LUAU_NAME_START_BEHIND}}{{LUAU_VALUE_EXPECTED_WORDS_BEHIND}})
+  # lookaround: `LuauBlockBody` reads an `if` or a named `function` after the
+  # candidate's value as the next statement. `LuauTernaryExpression` reads the
+  # `if` where a value is still to come: after the alternator's word, or after
+  # an operator whose own rule ended at a comment, which `LuauBlockComment`
+  # reads; an operator's operand is otherwise read inside the operator's rule.
+  # A line that begins inside brackets does not show whether they hold a
+  # comment, so their closer counts as one.
+  LUAU_STATEMENT_AFTER_CANDIDATE: (?<!{{LUAU_VALUE_EXPECTED_BEHIND}}{{LUAU_TRIVIA_ON_LINE_BEHIND}})(?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_NAME_START}}{{LUAU_IF_OR_NAMED_FUNCTION}})
+  LUAU_VALUE_EXPECTED_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}{{LUAU_VALUE_EXPECTED_WORDS_BEHIND}}|{{LUAU_OPERATOR_BEFORE_COMMENT_BEHIND}}|^[^\[\r\n]*\]=*\])
   LUAU_VALUE_EXPECTED_WORDS_BEHIND: (?:{{LUAU_HEADER_VALUE_EXPECTED_KEYWORDS}}|{{LUAU_ALTERNATOR_WORDS_BEHIND}})
+  # A `>` or `/` that touches what stands before it may close a type or a
+  # regex, which are complete.
+  LUAU_OPERATOR_BEFORE_COMMENT_BEHIND: (?:{{LUAU_OPERATOR_END_BEHIND}}{{WS}}*{{LUAU_LEVEL_BLOCK_COMMENT_BEHIND}})
+  LUAU_OPERATOR_END_BEHIND: (?:[-+*%^<=~#]|[^.]\.\.|{{WS}}[/>])
   LUAU_IF_OR_NAMED_FUNCTION: (?:if{{LUAU_NAME_END}}|function{{WS}}+{{LUAU_IDENTIFIER}})
   # lookaround: as for `LUAU_CANDIDATE_CLOSER`, whose owners read the word. A
   # block comment before the word is theirs too, since `LuauBlockComment` takes
