@@ -56,14 +56,16 @@ describe("the root elements", () => {
 
   test("the styles' element is made once under the root", () => {
     const { roots, taken } = rootsOf();
-    const styles = roots.getOrCreateRootStyleElement();
-    expect(roots.getOrCreateRootStyleElement()).toBe(styles);
-    expect(taken().slice(1)).toEqual([["create", "e", { name: "styles" }]]);
+    roots.constructStyles({});
+    roots.constructStyles({});
+    const underRoot = taken().filter(([, parent]) => parent === "e");
+    expect(underRoot).toEqual([["create", "e", { name: "styles" }]]);
   });
 
   test("without a configured name each request makes a new element, and nothing is revealed", () => {
     const { roots, now, taken } = rootsOf({});
-    expect(roots.getOrCreateRootStyleElement()).not.toBe(roots.getOrCreateRootStyleElement());
+    roots.constructStyles({});
+    expect(taken().filter(([, parent]) => parent === "e")).toEqual(Array(3).fill(["create", "e", { name: undefined }]));
     expect(roots.getOrCreateRootLayoutElement()).not.toBe(roots.getOrCreateRootLayoutElement());
     taken();
     roots.reveal();

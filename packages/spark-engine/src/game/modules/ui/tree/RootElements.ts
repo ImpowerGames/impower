@@ -34,7 +34,7 @@ export class RootElements {
     return this._elements.createElement(null, { style });
   }
 
-  getOrCreateRootStyleElement(): Element {
+  protected getOrCreateRootStyleElement(): Element {
     const root = this.getOrCreateRootElement();
     const target = this._port.context().config?.ui.styles_element_name;
     const existingElement = target ? root.findChild(target) : undefined;
