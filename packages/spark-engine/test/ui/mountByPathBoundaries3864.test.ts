@@ -3,7 +3,7 @@ import type { LayoutInstruction } from "../../src/game/core/types/Instruction";
 import { drawnElements } from "./harness/drawnElements";
 import { close, connected, elementOf, frames, hidden, keys, lines, next, open, scene, start, ui, waitingFor, type Harness } from "./harness/showings";
 import { storyWays } from "./harness/storyWays";
-import { flushMicrotasks } from "./harness/uiTestHarness";
+import { compileUI, flushMicrotasks } from "./harness/uiTestHarness";
 
 const MENU = `screen menu {
   panel { slot }
@@ -123,6 +123,90 @@ ${scene("Hi.")}`;
     expect(h.releaseAnimations()).toBeGreaterThan(0);
     await closing;
     expect(ui(h).findElementById(id)).toBeUndefined();
+  });
+});
+
+describe("a built-in display in a screen with no block of its own (I-3864)", () => {
+  const shown = async (display: string, more = "") =>
+    connected(`${more}${display}${scene("Hi.")}`, {
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+      },
+    });
+
+  const HUB = `layout hub {
+  text "Hub"
+}
+`;
+
+  const LOADING = `replace layout loading in hub {
+  text "Loading"
+}
+`;
+
+  const mounted = (h: Harness): string[] =>
+    ["main", "loading", "ending", "hub"].filter((name) => ui(h)._mountedLayouts.has(name));
+
+  test.each([
+    ["", ""],
+    [", beside a layout of the screen's name", HUB],
+  ])("shows and leaves again as the loading display%s", async (_, more) => {
+    const h = await shown(LOADING, more);
+    ui(h).beginLoading();
+    await flushMicrotasks(20);
+    expect(mounted(h)).toEqual(["main", "loading"]);
+    const ended = ui(h).endLoading();
+    await flushMicrotasks(20);
+    h.flushTimers();
+    await ended;
+    expect(mounted(h)).toEqual(["main"]);
+  });
+
+  test("shows and leaves again as the ending display", async () => {
+    const h = await shown(`replace layout ending in hub {
+  text "The End"
+}
+`);
+    await ui(h).openLayout("ending", undefined, true);
+    expect(mounted(h)).toEqual(["main", "ending"]);
+    await ui(h).closeLayout("ending", undefined, true);
+    expect(mounted(h)).toEqual(["main"]);
+  });
+
+  test("shows as the main display without a layout of the screen's name", async () => {
+    const h = await shown(`replace layout main in hub {
+  text "Main"
+}
+`, HUB);
+    expect(mounted(h)).toEqual(["main"]);
+  });
+
+  test("stays away when it is closed while it waits on its fonts", async () => {
+    const h = await shown(LOADING);
+    const ready = waitingFor(h, "loading");
+    ui(h).beginLoading();
+    await flushMicrotasks(10);
+    expect(ui(h).navigator.waiting).toBe(true);
+    await ui(h).closeLayout("loading", undefined, true);
+    await ready("loading");
+    expect(mounted(h)).toEqual(["main"]);
+  });
+});
+
+describe("a layout that an edit removes while it waits on its fonts (I-3864)", () => {
+  test("is not opened, and the open ends without an error", async () => {
+    const h = await connected(MENU + PAUSE + scene("Hi."));
+    const released = vi.spyOn(h.game.module.assets!, "releaseLayout");
+    const ready = waitingFor(h, "pause");
+    const opening = ui(h).applyLayoutInstructions([open("pause")], true);
+    await flushMicrotasks(5);
+    const { program, errors } = compileUI(MENU + scene("Hi."));
+    expect(errors).toEqual([]);
+    h.game.updateProgram(program as never);
+    await ready("pause");
+    await expect(opening).resolves.toBeUndefined();
+    expect([keys(h), frames(h)]).toEqual([[], []]);
+    expect(released.mock.calls).toEqual([["menu/pause"]]);
   });
 });
 

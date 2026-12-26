@@ -1079,7 +1079,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (this._building) {
           this.bindings.watch();
         }
-        this.hideUnwrittenTargets(this.mounts.mount(path).find(({ frame }) => !frame)!.element);
+        const [root] = this.mounts.mount(path).filter(({ frame }) => !frame);
+        if (root) {
+          this.hideUnwrittenTargets(root.element);
+        }
         if (this._building) {
           this.noteBuildWrites();
         }

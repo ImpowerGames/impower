@@ -210,7 +210,7 @@ export class LayoutNavigator {
     if (leaf === "loading" && (system.previewing || system.simulating)) {
       return;
     }
-    const arriving = this._mounts.drawn(path).filter(({ key }) => !this.shown(this._mounted.get(key)));
+    const arriving = this.arriving(path);
     if (arriving.length === 0) {
       return;
     }
@@ -226,7 +226,10 @@ export class LayoutNavigator {
       if (!this._pending.has(wait)) {
         return;
       }
-      if (wait.cancelled || this.showsPath(path) || this._port.superseded(wait.epoch) || (leaf === "loading" && !this._port.loading())) {
+      if (this.arriving(path).length === 0) {
+        this.cancel([wait]);
+      }
+      if (wait.cancelled || this._port.superseded(wait.epoch) || (leaf === "loading" && !this._port.loading())) {
         wait.done();
         this.abandon(wait, arriving);
         return;
@@ -475,6 +478,10 @@ export class LayoutNavigator {
     }
     const replaced = this.replacedBy(step);
     return { closing: replaced.closing, changes: !opensInside(e) || changed(replaced) || !this.showsPath(path) };
+  }
+
+  protected arriving(path: LayoutPath): ShownLayout[] {
+    return this._mounts.drawn(path).filter(({ key }) => !this.shown(this._mounted.get(key)));
   }
 
   protected showsPath(path: LayoutPath | undefined): boolean {

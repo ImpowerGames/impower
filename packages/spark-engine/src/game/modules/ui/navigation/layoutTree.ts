@@ -16,6 +16,7 @@ export interface ShownLayout {
 }
 
 interface TreeIndex {
+  screens: ReadonlySet<string>;
   lists: ReadonlyMap<string, readonly string[]>;
   joined: ReadonlyMap<string, readonly string[]>;
   parents: ReadonlyMap<string, readonly string[]>;
@@ -42,7 +43,9 @@ const indexOf = (sparkle: NonNullable<Sparkle>): TreeIndex => {
   const joined = new Map<string, string[]>();
   const parents = new Map<string, string[]>();
   const joins = (name: string, parent: string) => parents.set(name, [...(parents.get(name) ?? []), parent]);
-  const layouts = Object.entries(sparkle.layouts ?? {}).filter(([name, layout]) => layout && !MANAGED_LAYOUTS.has(name));
+  const all = Object.entries(sparkle.layouts ?? {}).filter(([, layout]) => layout);
+  const screens = new Set([...Object.keys(sparkle.screens ?? {}), ...all.flatMap(([, { screen }]) => screen ?? [])]);
+  const layouts = all.filter(([name]) => !MANAGED_LAYOUTS.has(name));
   for (const [name, { screen }] of layouts) {
     if (screen) {
       joined.set(screen, [...(joined.get(screen) ?? []), name]);
@@ -58,10 +61,10 @@ const indexOf = (sparkle: NonNullable<Sparkle>): TreeIndex => {
       listed.filter((entry) => !parents.get(entry)?.includes(name)).forEach((entry) => joins(entry, name));
     }
   }
-  return { lists, joined, parents, paths: new Map() };
+  return { screens, lists, joined, parents, paths: new Map() };
 };
 
-const EMPTY: TreeIndex = { lists: new Map(), joined: new Map(), parents: new Map(), paths: new Map() };
+const EMPTY: TreeIndex = { screens: new Set(), lists: new Map(), joined: new Map(), parents: new Map(), paths: new Map() };
 
 const indexes = new WeakMap<object, TreeIndex>();
 
@@ -224,7 +227,7 @@ export class LayoutTree {
   }
 
   protected framesLayouts(name: string): boolean {
-    return this.index.joined.has(name) || Boolean(name && ownEntry(this._sparkle()?.screens, name));
+    return this.index.screens.has(name);
   }
 
   protected leafPath(path: LayoutPath): string[] | undefined {
