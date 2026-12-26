@@ -252,7 +252,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
       motion.finish();
     }
   };
-  return { channel, views, state, set, clearTo, now, tree, layout, draft, mount, took, wrote, sets, leaving, leave, owned, run, sent, held: story.held };
+  return { channel, views, streams, state, set, clearTo, now, tree, layout, draft, mount, took, wrote, sets, leaving, leave, owned, run, sent, held: story.held };
 }
 
 const carry = (entry: StreamEntry): StreamEntry => ({ ...entry, carried: true });
@@ -385,8 +385,14 @@ describe("what a stream draws", () => {
     ]);
     t.channel.record({} as Instructions);
     expect(t.took()).toEqual([]);
+    t.set({ entries: [...t.state.entries, entryOf(2, "three")], current: 1, reserved: 1 });
+    t.channel.show(false);
+    expect(t.sets("data-stream-reserved")).toEqual([[two!.id, null], [mount.element.children[2]!.id, ""]]);
     t.channel.restore();
     expect(t.sets("data-stream-stack")).toEqual([[mount.element.id, null]]);
+    t.set({ entries: t.state.entries, current: 2 });
+    t.channel.show(false);
+    expect(t.sets("data-stream-reserved")).toEqual([]);
   });
 
   test("a saved look is put on an entry's elements, and an empty value takes it off", () => {
@@ -657,8 +663,21 @@ describe("elements that were replaced", () => {
     t.took();
     t.channel.remounted((el) => el.name === "dialogue", () => false, () => false);
     expect(t.took("text")).toEqual([["text", expect.any(String), "one", "timed", "60,55,7,false", 0]]);
+    t.streams.set("tablet/0", { entries: [entryOf(0, "one")], current: 0 });
+    t.mount("tablet/0");
+    expect(t.took("text")).toEqual([["text", expect.any(String), "one", "timed", "60,,7,false", 0]]);
+  });
+
+  test("an entry a rewind took back starts with the beat that adds it again", () => {
+    const t = streamOf({ entries: [entryOf(0, "one"), entryOf(1, "two")], current: 1 });
     t.mount();
-    expect(t.took("text")).toEqual([["text", expect.any(String), "one", "timed", "60,55,7,false", 0]]);
+    t.channel.show(false, 5);
+    t.set({ entries: [entryOf(0, "one")], current: 0 });
+    t.channel.restore();
+    t.took();
+    t.set({ entries: [entryOf(0, "one"), entryOf(1, "two")], current: 1 });
+    t.channel.show(false, 9);
+    expect(t.took("text")).toEqual([["text", expect.any(String), "two", "timed", "9,,0,true", 0]]);
   });
 });
 
