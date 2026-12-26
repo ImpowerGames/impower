@@ -611,12 +611,11 @@ export class StyleImageController<B extends LineBeat> {
     const reports = this._styleReports;
     const durable = () => this._store.saved().styleImage?.[element.id];
     const before = reports ? JSON.stringify(durable()) : undefined;
-    if (asked) {
-      this.bends.choose(asked.bend, element, params);
-    } else if (!this.bends.queue(element, params.image)) {
+    const counts = !asked || this.bends.choose(asked.bend, element, params);
+    if (!asked && !this.bends.queue(element, params.image)) {
       void this.applyStyleImage(element, params.image, false, false, this._port.beat()?.number);
     }
-    if (params.presence !== "show" && !asked?.bend.presence) {
+    if (counts && params.presence !== "show" && !asked?.bend.presence) {
       this._reportedStylePictures.set(element.id, params.image);
       this._reportedStyleConditions = this.styleConditionTruth();
     }
@@ -656,7 +655,9 @@ export class StyleImageController<B extends LineBeat> {
     const before = this.shownOn(element);
     const writes = this.changesStyleImage(element, picture, first);
     if (!writes) {
-      record.wrote ??= picture;
+      if (!transient) {
+        record.wrote ??= picture;
+      }
       record.shows ??= structuredClone(before);
       return undefined;
     }
@@ -666,6 +667,10 @@ export class StyleImageController<B extends LineBeat> {
   }
 
   notePlayed(element: Element, picture: string, transient: boolean, held: ImageState[] | undefined): void {
+    const kept = this.heldRecord(element);
+    if (transient && kept && kept.shows !== held) {
+      return;
+    }
     const record = this.openedRecord(element, transient);
     if (record.held && record.shows !== held) {
       record.wrote = picture;
@@ -677,15 +682,18 @@ export class StyleImageController<B extends LineBeat> {
   }
 
   noteStart(element: Element, picture: string): void {
-    if (this._styleImageSeen.has(element) && this.pictureIn(this.shownOn(element)) === picture) {
+    if (this.heldRecord(element) || (this._styleImageSeen.has(element) && this.pictureIn(this.shownOn(element)) === picture)) {
       return;
     }
     const record = this.openedRecord(element, true);
-    if (!record.held) {
-      record.shows = [showOf(picture)];
-      record.due = true;
-      this._port.notePictured(element);
-    }
+    record.shows = [showOf(picture)];
+    record.due = true;
+    this._port.notePictured(element);
+  }
+
+  heldRecord(element: Element): StyleImageRecord | undefined {
+    const record = this.recordOf(element);
+    return record?.held && !this.heldPictureGone(element, record) ? record : undefined;
   }
 
   recordOf(element: Element): StyleImageRecord | undefined {

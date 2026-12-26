@@ -475,6 +475,7 @@ describe("in Chromium, a style that depends on what only the page knows ends on 
     );
     await played(`${source}${LINES}`, async (probe) => {
       const frames: BendSample[][] = await probe("advance", ".box", ".frame", 900);
+      expect(reads(frames[0]![0], "speech"), told(frames)).toBe(true);
       expect(widths(frames), told(frames)).toBeGreaterThan(5);
       await expectEnds(probe, frames, "action");
     });

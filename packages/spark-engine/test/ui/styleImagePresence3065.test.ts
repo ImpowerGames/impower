@@ -799,6 +799,28 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(effects().slice(hidden).filter((e: any) => e.presence === "show")).toEqual([]);
   });
 
+  test.each([
+    ["played", false],
+    ["could not play", true],
+  ])("a script picture written before the page reports the `@show` picture it %s stays when the arrival ends", async (_, unplayed) => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    p.holdReports();
+    await ui.openLayout("badge");
+    await flushMicrotasks(20);
+    void ui.image.write("tag", [{ control: "show", assets: ["ui_box:shape.wide"] }] as any, true);
+    await flushMicrotasks(20);
+    expect(shown(writesTo(p, "tag").at(-1))).toBe("ui_box:shape.wide");
+    const before = writesTo(p, "tag").length;
+    expect(p.releaseReports(unplayed)).toHaveLength(1);
+    await p.releasePresence();
+    await p.pump();
+    expect(writesTo(p, "tag").slice(before).map(shown)).toEqual([]);
+    const [tag] = (ui as any).findIds("tag") as string[];
+    expect((ui as any)._state.styleImage?.[tag!]).toMatchObject({ held: true, wrote: "ui_box" });
+  });
+
   test("an arrival settled and then replaced by a script picture leaves that picture alone when its report comes", async () => {
     const p = await player();
     const ui = p.h.game.module.ui;

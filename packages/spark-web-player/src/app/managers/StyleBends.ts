@@ -90,7 +90,7 @@ export const carriesStyleBends = (ops: readonly IMessage[]): boolean =>
     return StyleBendsMessage.type.isRequest(request) || (PresenceElementsMessage.type.isRequest(request) && request.params.bend !== undefined);
   });
 
-export const bendsOnly = (ops: readonly IMessage[]): boolean =>
+export const keepsLayoutMotion = (ops: readonly IMessage[]): boolean =>
   ops.length > 0 &&
   ops.every((op) => {
     const request = requestOf(op);

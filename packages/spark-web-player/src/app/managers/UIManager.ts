@@ -125,7 +125,7 @@ import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engin
 import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
-import { bendsOnly, carriesStyleBends, StyleBends } from "./StyleBends";
+import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
@@ -3588,7 +3588,7 @@ export default class UIManager extends Manager {
   protected measureLayouts(params: BatchElementsParams, ops: IMessage[]) {
     const overlay = this.app.overlay;
     if (!overlay || params.time == null || params.settled) {
-      if (params.settled || !bendsOnly(ops)) {
+      if (params.settled || !keepsLayoutMotion(ops)) {
         this._layoutMotion.settle();
       }
       return undefined;

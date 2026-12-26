@@ -20,8 +20,6 @@ export const styleBendRequests = (messages: any[]): any[] =>
 export const styleBendsOf = (request: any): { bend: number; choices: any[] } =>
   request.method === "ui/style-bends" ? request.params : request.params.bend;
 
-export const picturesOffered = (choice: any): string[] => choice.writes.map((write: any) => write.picture);
-
 export function chooseStylePictures(
   h: UIHarness,
   request: any,

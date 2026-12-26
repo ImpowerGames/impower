@@ -296,6 +296,158 @@ describe("a bend another one interrupts", () => {
   });
 });
 
+describe("an arrival whose element a newer line bends", () => {
+  const arriving = (presence: "initial" | "show" = "initial") => {
+    const t = controllerOf({ box: { presence: [presence], variant: ["left"] } });
+    const box = t.holder("box");
+    t.styles.noteStyleConditions();
+    const arrival = t.styles.bends.presence([box], "show", () => false)!;
+    t.now.presence = arrival;
+    t.styles.bends.carried(arrival, () => false);
+    const line = () => {
+      t.store.state.line = { variant: "left" };
+      t.styles.noteStyleConditions();
+      return t.bend(2);
+    };
+    const report = (picture: string, bend?: number, played = true) =>
+      t.styles.receiveStyleImage({ element: box.id, image: picture, ...(bend === undefined ? {} : { bend, ...(played ? { played } : {}) }) });
+    const record = () => t.store.state.styleImage?.[box.id];
+    return { ...t, box, arrival, line, report, record };
+  };
+
+  test.each([
+    ["is settled", true],
+    ["still runs", false],
+  ])("keeps the line's picture when the arrival %s and its report comes late", async (_, settles) => {
+    const t = arriving();
+    if (settles) {
+      t.styles.bends.settlePresence(t.arrival);
+    }
+    const { params } = t.line();
+    t.report("lefty", params.bend);
+    const before = structuredClone(t.record());
+    t.report("calm", t.arrival.id);
+    t.report("calm", t.arrival.id, false);
+    await t.answered();
+    expect(before).toMatchObject({ wrote: "lefty" });
+    expect(t.record()).toEqual(before);
+    expect(t.store.saved().styleImage?.[t.box.id]).toMatchObject({ wrote: "lefty" });
+    expect(t.writes).toEqual([]);
+  });
+
+  test("keeps the line's picture when the page answers the settled arrival's question late", async () => {
+    const t = arriving();
+    t.styles.bends.settlePresence(t.arrival);
+    const { params } = t.line();
+    t.report("lefty", params.bend);
+    t.samples[0]!.answer({ [t.box.id]: "calm" });
+    await t.answered();
+    expect(t.record()).toMatchObject({ wrote: "lefty" });
+    expect(t.writes).toEqual([]);
+  });
+
+  test("bends to a picture the page names on its own after the line's, while the arrival's question is open", async () => {
+    const t = arriving();
+    t.styles.bends.settlePresence(t.arrival);
+    const { params } = t.line();
+    t.report("lefty", params.bend);
+    t.report("hovered");
+    expect(t.writes).toMatchObject([{ picture: "hovered", from: "lefty", bends: true }]);
+    t.samples[0]!.answer({ [t.box.id]: "calm" });
+    await t.answered();
+    expect(t.record()).toMatchObject({ wrote: "hovered" });
+    expect(t.writes).toHaveLength(1);
+  });
+
+  test("draws the settled picture once an arrival with an `@show` picture ends, also after the line's own", async () => {
+    const t = arriving("show");
+    const { params } = t.line();
+    t.report("faint", params.bend);
+    t.report("faint", t.arrival.id);
+    const ended = t.styles.bends.ended(t.arrival);
+    await t.answered();
+    t.samples[0]!.answer({ [t.box.id]: "lefty" });
+    await t.answered();
+    expect(t.writes).toMatchObject([{ picture: "lefty", from: "faint", bends: true }]);
+    t.writes[0]!.finish();
+    await ended;
+  });
+
+  test.each([
+    ["played", true],
+    ["could not play", false],
+  ])("leaves a script's picture alone when an `@show` picture the page %s is reported after it", async (_, played) => {
+    const t = arriving("show");
+    t.styles.holdStyleImageElements([t.box], [{ control: "show", assets: ["written"], speaker: "" }]);
+    t.report("faint", t.arrival.id, played);
+    expect(t.store.saved().styleImage?.[t.box.id]).toMatchObject({ held: true });
+    void t.styles.bends.ended(t.arrival);
+    await t.answered();
+    t.samples[0]!.answer({ [t.box.id]: "calm" });
+    await t.answered();
+    expect(t.record()).toMatchObject({ held: true, wrote: "calm", shows: [{ assets: ["written"] }] });
+    expect(t.writes).toEqual([]);
+  });
+});
+
+test.each([
+  ["played", true],
+  ["could not play", false],
+])("a script's picture written after a line's pictures were sent stays when the page %s the line's", async (_, played) => {
+  const t = controllerOf({ box: { variant: ["left"] } });
+  const box = t.holder("box");
+  t.report(box, "calm");
+  t.styles.noteStyleConditions();
+  t.store.state.line = { variant: "left" };
+  t.styles.noteStyleConditions();
+  const { params, motion } = t.bend(1);
+  t.styles.holdStyleImageElements([box], [{ control: "show", assets: ["written"], speaker: "" }]);
+  const before = t.writes.length;
+  t.styles.receiveStyleImage({ element: box.id, image: "lefty", bend: params.bend, ...(played ? { played } : {}) });
+  motion.settle();
+  await t.answered();
+  expect(t.writes).toHaveLength(before);
+  expect(t.restored).toEqual([]);
+  expect(t.store.state.styleImage?.[box.id]).toMatchObject({ held: true, wrote: "lefty", shows: [{ assets: ["written"] }] });
+});
+
+test("a report for a line that a newer line replaced is not carried into the preview", () => {
+  const t = controllerOf({ box: { variant: ["left", "right"] } });
+  const box = t.holder("box");
+  t.report(box, "calm");
+  t.styles.noteStyleConditions();
+  const [first, second] = ["left", "right"].map((variant, i) => {
+    t.store.state.line = { variant };
+    t.styles.noteStyleConditions();
+    return t.bend(i + 1).params.bend;
+  });
+  t.styles.receiveStyleImage({ element: box.id, image: "righty", bend: second, played: true });
+  t.styles.receiveStyleImage({ element: box.id, image: "lefty", bend: first, played: true });
+  t.styles.carryReportedStyleImages();
+  delete t.store.state.styleImage![box.id];
+  const before = t.writes.length;
+  t.styles.replayCarriedStylePictures({}, () => {});
+  expect(t.writes.slice(before).map(({ picture }) => picture)).toEqual(["righty"]);
+});
+
+test("a line that settles after the next line's pictures were sent does not draw its own again", async () => {
+  const t = controllerOf({ box: { variant: ["left", "right"] } });
+  const box = t.holder("box");
+  t.report(box, "calm");
+  t.styles.noteStyleConditions();
+  const turn = (number: number, variant: string) => {
+    t.store.state.line = { variant };
+    t.styles.noteStyleConditions();
+    return t.bend(number);
+  };
+  const first = turn(1, "left");
+  t.styles.receiveStyleImage({ element: box.id, image: "lefty", bend: first.params.bend, played: true });
+  turn(2, "right");
+  first.motion.settle();
+  await t.answered();
+  expect(t.restored).toEqual([]);
+});
+
 describe("a checkpoint in the middle of a bend", () => {
   const STYLES = { box: { variant: ["left"], presence: ["initial" as const, "show" as const] } };
 
