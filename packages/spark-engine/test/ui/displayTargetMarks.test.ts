@@ -65,5 +65,9 @@ describe("the display-target marks", () => {
     tree.root = undefined;
     marks.noteChanged(box);
     expect(marked()).toEqual([]);
+    tree.root = root;
+    const search = vi.spyOn(tree, "displayTargetElements");
+    expect(marked()).toEqual([]);
+    expect(search).not.toHaveBeenCalled();
   });
 });

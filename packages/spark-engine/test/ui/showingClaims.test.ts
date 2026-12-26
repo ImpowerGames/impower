@@ -52,29 +52,32 @@ function showingOf() {
 
 describe("what is hidden and what holds content", () => {
   test("is kept for each element", () => {
-    const { claims, root, add } = showingOf();
+    const { claims, root, add, held } = showingOf();
     const box = add(root, "box");
+    add(root, "panel");
     expect(claims.isHidden(box)).toBe(false);
     claims.noteHidden(box, true);
     expect(claims.isHidden(box)).toBe(true);
     claims.noteHidden(box, false);
     expect(claims.isHidden(box)).toBe(false);
+    expect(held()).toEqual([]);
     claims.noteContent(box, true);
-    expect(claims.holdsContent(box)).toBe(true);
+    expect(held()).toEqual(["box"]);
     claims.noteContent(box, false);
-    expect(claims.holdsContent(box)).toBe(false);
+    expect(held()).toEqual([]);
   });
 
   test("follows the text an element is given, and no other change", () => {
-    const { claims, root } = showingOf();
-    claims.noteElementShowing(root, { content: { text: "Hi" } });
-    expect(claims.holdsContent(root)).toBe(true);
-    claims.noteElementShowing(root, undefined);
-    claims.noteElementShowing(root, { style: { opacity: "1" } });
-    claims.noteElementShowing(root, { content: { styles: {} } });
-    expect(claims.holdsContent(root)).toBe(true);
-    claims.noteElementShowing(root, { content: { text: "" } });
-    expect(claims.holdsContent(root)).toBe(false);
+    const { claims, root, add, held } = showingOf();
+    const box = add(root, "box");
+    claims.noteElementShowing(box, { content: { text: "Hi" } });
+    expect(held()).toEqual(["box"]);
+    claims.noteElementShowing(box, undefined);
+    claims.noteElementShowing(box, { style: { opacity: "1" } });
+    claims.noteElementShowing(box, { content: { styles: {} } });
+    expect(held()).toEqual(["box"]);
+    claims.noteElementShowing(box, { content: { text: "" } });
+    expect(held()).toEqual([]);
   });
 });
 

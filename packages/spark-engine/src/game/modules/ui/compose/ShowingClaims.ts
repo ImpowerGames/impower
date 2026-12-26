@@ -50,10 +50,6 @@ export class ShowingClaims {
     }
   }
 
-  holdsContent(element: Element): boolean {
-    return this._content.has(element);
-  }
-
   noteContent(element: Element, holds: boolean): void {
     if (holds) {
       this._content.add(element);
