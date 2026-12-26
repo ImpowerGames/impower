@@ -67,7 +67,7 @@ export class WordWaits {
     if (texts.some((text) => this.waitsForPage(text))) {
       return this.request(beat, texts);
     }
-    beat.held = beat.turns ? beat.held.filter((message) => !texts.includes(message)) : later;
+    beat.held = beat.turns || beat.entersInTurn ? beat.held.filter((message) => !texts.includes(message)) : [];
     return undefined;
   }
 

@@ -1,4 +1,4 @@
-import { mayResizeBox } from "../../../core/utils/boxSizeStyles";
+import { mayResizeBox, namesTransition } from "../../../core/utils/boxSizeStyles";
 import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { PRESENCE_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
@@ -164,8 +164,9 @@ export class PresenceTimeline {
     if (!style) {
       return;
     }
+    const named = namesTransition(style);
     for (const [key, value] of Object.entries(style)) {
-      this._inlineResize ||= mayResizeBox(key, value);
+      this._inlineResize ||= mayResizeBox(key, value, named);
       if (
         key.includes("transition") &&
         typeof value === "string" &&

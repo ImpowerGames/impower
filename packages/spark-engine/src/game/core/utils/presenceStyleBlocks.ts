@@ -1,4 +1,4 @@
-import { mayResizeBox, resizesBox } from "./boxSizeStyles";
+import { mayResizeBox, namesTransition, resizesBox, timesTransition } from "./boxSizeStyles";
 import { ownEntry } from "./ownEntry";
 import { walkLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
@@ -33,17 +33,25 @@ const scopeLooksCache = new WeakMap<object, WeakMap<object, Map<string, Presence
 
 const looksOfStyle = (style: unknown): PresenceLooks => {
   const looks: PresenceLooks = { ...NO_LOOKS };
-  const visit = (value: unknown, presence = false) => {
+  let timesPresence = false;
+  let sizesPresence = false;
+  const visit = (value: unknown, presence = false, within = false) => {
     if (value == null || typeof value !== "object") {
       return;
     }
+    const named = within || namesTransition(value);
     for (const [key, inner] of Object.entries(value)) {
       if (typeof inner === "string" && key.includes("transition") && NAMES_LAYOUT.test(inner)) {
         looks.layout = true;
       }
-      const resizes = mayResizeBox(key, inner);
-      looks.resize ||= resizes;
-      looks.arrivalResize ||= presence && (resizes || resizesBox(key));
+      const resizes = mayResizeBox(key, inner, named);
+      if (presence && timesTransition(key)) {
+        timesPresence ||= resizes;
+      } else {
+        looks.resize ||= resizes;
+        looks.arrivalResize ||= presence && resizes;
+      }
+      sizesPresence ||= presence && resizesBox(key);
       if (inner == null || typeof inner !== "object") {
         continue;
       }
@@ -52,10 +60,12 @@ const looksOfStyle = (style: unknown): PresenceLooks => {
           looks[motion] = true;
         }
       }
-      visit(inner, presence || PRESENCE_BLOCKS.show.test(key) || PRESENCE_BLOCKS.hide.test(key));
+      visit(inner, presence || PRESENCE_BLOCKS.show.test(key) || PRESENCE_BLOCKS.hide.test(key), named);
     }
   };
   visit(style);
+  looks.resize ||= timesPresence && sizesPresence;
+  looks.arrivalResize ||= sizesPresence;
   return looks;
 };
 

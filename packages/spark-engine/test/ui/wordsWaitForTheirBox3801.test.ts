@@ -194,6 +194,17 @@ describe("a rule that may change a box's size (I-3801)", () => {
     expect(mayResizeBox(key, value)).toBe(resizes);
   });
 
+  test.each([
+    ["a size", '(@initial) { width = "80px" }', ["resize"]],
+    ["no size", "(@initial) { opacity = 0 }", []],
+  ])("a box that takes its time to arrive from %s: %s waits for %j", async (_, initial, waits) => {
+    const source = SOURCE({ lines: "SAM: Hello there." }).replace('transition = "layout 300ms"', `width = "200px"
+  ${initial}
+  (@show) { transition_duration = "0.3s" }`);
+    const { h } = await started(source);
+    expect(asked(h).map((text) => text.waits)).toEqual(waits);
+  });
+
   test("a box whose only transition setting is how long it takes holds the words until the page answers", async () => {
     const source = SOURCE({ lines: "SAM: Hello there." }).replace('transition = "layout 300ms"', 'width = "200px"\n  transition_duration = "0.3s"');
     const { h } = await started(source);
@@ -466,6 +477,47 @@ end
     h.releasePresence();
     await until(story, () => shown(story) === "Three.");
     expect(clock.now - from).toBeGreaterThanOrEqual(800);
+  });
+
+  test("keeps what the line writes and shows part-way through at its distance from the words", async () => {
+    const lines = "SAM: Two. (write note Later.) [[show portrait HERO]] And more.";
+    const source = THREAD("letter_pause = 0.02")
+      .replace("SAM: Two.", lines)
+      .replace("layout phone {", `define image.HERO {
+  src = "https://example.com/hero.png"
+}
+
+layout phone {
+  note { text }
+  portrait { image }`);
+    const story = await ready(source, undefined, undefined, true);
+    const { h, clock } = story;
+    h.game.start();
+    await flushMicrotasks(20);
+    for (let i = 0; i < 400 && !shown(story).startsWith("Two."); i += 1) {
+      h.releaseLayout();
+      h.releaseWords();
+      await step(story, 10);
+    }
+    await until(story, () => h.heldLayout().length > 0);
+    await step(story, 700);
+    const notes = () =>
+      wire(h.messages)
+        .filter((m: any) => m?.method === "ui/write-text" && m.params.target === "note" && !m.params.held && m.params.instructions.length > 0)
+        .map(({ params }: any) => params.time + (params.instructions[0].after ?? 0) * 1000);
+    expect(notes()).toEqual([]);
+    expect(imageTimes(h)).toEqual([]);
+    h.releaseLayout();
+    await flushMicrotasks(20);
+    h.releaseWords({ resize: 300 });
+    await flushMicrotasks(20);
+    const words = clock.now + BEAT_LEAD_MS + 300;
+    expect(h.startedTexts().filter(({ text }) => text.startsWith("Two.")).map(({ at }) => at)).toEqual([words]);
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0]).toBeGreaterThan(words + 50);
+    expect(notes()[0]).toBeLessThan(words + 1_000);
+    expect(imageTimes(h)).toHaveLength(1);
+    expect(imageTimes(h)[0]).toBeGreaterThanOrEqual(notes()[0]!);
   });
 
   test("that shows all at once does not let the line move on before the entry has shown", async () => {

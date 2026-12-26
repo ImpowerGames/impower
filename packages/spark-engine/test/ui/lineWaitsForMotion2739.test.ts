@@ -687,6 +687,7 @@ define style.bubble {
     h.releaseLayout();
     await flushMicrotasks(40);
     expect(bubbles()).toHaveLength(1);
+    h.releaseWords();
     expect(typing().map(({ text }) => text)).toEqual(["doors locked"]);
   });
 });

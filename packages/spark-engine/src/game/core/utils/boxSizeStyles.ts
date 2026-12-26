@@ -21,14 +21,20 @@ const transitionResizes = (part: string): boolean => {
   return property === "all" || property === "layout" || resizesBox(property);
 };
 
-export const mayResizeBox = (key: string, value: unknown): boolean => {
+export const timesTransition = (key: string): boolean => /^transition[-_]duration$/.test(key);
+
+const NAMES_PROPERTIES = /^transition(?:[-_]property)?$/;
+
+export const namesTransition = (style: object): boolean => Object.keys(style).some((key) => NAMES_PROPERTIES.test(key));
+
+export const mayResizeBox = (key: string, value: unknown, named = false): boolean => {
   if (typeof value !== "string" || value.trim().toLowerCase() === "none") {
     return false;
   }
-  if (/^transition[-_]duration$/.test(key)) {
-    return /[1-9]/.test(value);
+  if (timesTransition(key)) {
+    return !named && /[1-9]/.test(value);
   }
-  return /^transition(?:[-_]property)?$/.test(key)
+  return NAMES_PROPERTIES.test(key)
     ? withoutArguments(value).split(",").some(transitionResizes)
     : /^animation(?:[-_]name)?$/.test(key);
 };
