@@ -17,6 +17,7 @@ import {
 } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
+import { LineIndex } from "../typecheck/bridge/luauReadTypes";
 import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import { topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMemberContent, isDefineMethodCall, propertyExpressions } from "../syntax/defineSyntax";
@@ -59,9 +60,14 @@ export interface OutsideReading {
   shorthandCall?: boolean;
 }
 
+export interface DisplayedExpression extends NameRange {
+  expr: AstExpr;
+  line: number;
+}
+
 export interface DocumentLintFacts {
   outside: OutsideReading[];
-  displayed: AstExpr[];
+  displayed: DisplayedExpression[];
   defines: SyntaxNode[];
   defineValues: AstExpr[];
   narrativeIfs: Set<number>;
@@ -311,15 +317,29 @@ function isInStory(node: SyntaxNode): boolean {
   return true;
 }
 
-function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): AstExpr[] {
-  return nodes.flatMap((node) => {
+function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): DisplayedExpression[] {
+  const lines = cache.lineIndex(text);
+  const kept = new Map<string, (AstExpr | null)[]>();
+  const found = nodes.flatMap((node) => {
     const content = node.name === DISPLAYED && isInStory(node) ? node.getChild(`${DISPLAYED}_content`) : null;
     if (!content) return [];
-    const parts: SyntaxNode[] = [];
-    for (let child = content.firstChild; child; child = child.nextSibling) parts.push(child);
-    const { expr, errors } = readLuauExpression(parts, text, cache);
-    return errors.length === 0 && parts.length > 0 ? [expr] : [];
+    const line = lines.lineAt(content.from);
+    const starts = lines.starts.slice(line, lines.lineAt(content.to) + 1);
+    const key = `${content.from - starts[0]!} ${text.slice(content.from, content.to)}`;
+    let same = kept.get(key);
+    if (!same) kept.set(key, (same = []));
+    let expr = cache.displayed.get(key)?.[same.length];
+    if (expr === undefined) {
+      const parts: SyntaxNode[] = [];
+      for (let child = content.firstChild; child; child = child.nextSibling) parts.push(child);
+      const read = readLuauExpression(parts, text, cache, undefined, new LineIndex(text, starts));
+      expr = read.errors.length === 0 && parts.length > 0 ? read.expr : null;
+    }
+    same.push(expr);
+    return expr ? [{ expr, line, ...new Offsets(starts, undefined).range(expr.location) }] : [];
   });
+  cache.displayed = kept;
+  return found;
 }
 
 function definePropertyValues(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): AstExpr[] {

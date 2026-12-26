@@ -240,7 +240,7 @@ describe("the names among the completions (I-4050)", () => {
       const read = await readAfterCompletions(edited);
       const { checkedUnits, ...fresh } = await readFresh(edited);
       expect(read).toEqual({ checkedUnits: 1, ...fresh });
-      expect(checkedUnits).toBe(2);
+      expect(checkedUnits).toBe(3);
       expect(fresh.warnings).toEqual(["Expected this to be 'string', but got 'number'"]);
       return fresh.type;
     };

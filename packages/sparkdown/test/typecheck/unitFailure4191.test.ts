@@ -89,17 +89,17 @@ describe("an internal error of the type checker (I-4191)", () => {
     edit(compiler, 4, `  local deeper = ${nested(160)}`);
     const again = await check(checks, compiler);
     expect(shown(again)).toEqual([failed, mistakeAt(7)]);
-    expect(counts(again)).toEqual({ checkedUnits: 1, reusedUnits: 2 });
+    expect(counts(again)).toEqual({ checkedUnits: 1, reusedUnits: 3 });
 
     edit(compiler, 7, "  local n: number = 1");
     const elsewhere = await check(checks, compiler);
     expect(shown(elsewhere)).toEqual([failed]);
-    expect(counts(elsewhere)).toEqual({ checkedUnits: 1, reusedUnits: 2 });
+    expect(counts(elsewhere)).toEqual({ checkedUnits: 1, reusedUnits: 3 });
 
     edit(compiler, 4, `  ${MISTAKE}`);
     const repaired = await check(checks, compiler);
     expect(shown(repaired)).toEqual([mistakeAt(4)]);
-    expect(counts(repaired)).toEqual({ checkedUnits: 1, reusedUnits: 2 });
+    expect(counts(repaired)).toEqual({ checkedUnits: 1, reusedUnits: 3 });
     expect(await checks.typeAt(at(4, 4, 8))).toMatchObject({ status: "ok", type: "number" });
     expect(held.started).toBe(1);
     expect(held.count("reset")).toBe(0);
@@ -146,17 +146,17 @@ describe("an internal error of the type checker (I-4191)", () => {
     const failed = [`3:0-3:17 TypecheckUnavailable: ${FILE_FAILED}`];
     const broken = await check(checks, compiler);
     expect(shown(broken)).toEqual(failed);
-    expect(counts(broken)).toEqual({ checkedUnits: 1, reusedUnits: 0 });
+    expect(counts(broken)).toEqual({ checkedUnits: 1, reusedUnits: 1 });
 
     edit(compiler, 11, `  local m: number = "x"`);
     const edited = await check(checks, compiler);
     expect(shown(edited)).toEqual(failed);
-    expect(counts(edited)).toEqual({ checkedUnits: 0, reusedUnits: 1 });
+    expect(counts(edited)).toEqual({ checkedUnits: 0, reusedUnits: 2 });
 
     edit(compiler, 4, "  local deep = 1");
     const repaired = await check(checks, compiler);
     expect(shown(repaired)).toEqual(good);
-    expect(counts(repaired)).toEqual({ checkedUnits: 3, reusedUnits: 0 });
+    expect(counts(repaired)).toEqual({ checkedUnits: 3, reusedUnits: 1 });
     expect(held.started).toBe(1);
     expect(held.count("reset")).toBe(0);
   }, LIMIT);

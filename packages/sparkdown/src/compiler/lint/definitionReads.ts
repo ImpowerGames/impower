@@ -8,7 +8,7 @@ import type { FieldKeysReader } from "./fieldKeyReads";
 import { getDocumentLintFacts } from "./luauLintFacts";
 import { Offsets } from "./luauLintSupport";
 import { statementsUnit } from "./statementsUnit";
-import { placeStory, unitStory, type PlacedStatement } from "./storyStatements";
+import { isWithin, placeStory, unitStory, type PlacedStatement } from "./storyStatements";
 
 const placedStory = new WeakMap<Tree, ReadonlyMap<LuauAstUnit, readonly PlacedStatement[]>>();
 
@@ -36,14 +36,14 @@ export function readDefinitionReads(
     story.set(root.body.at(-1)!, unitStory(read, text, offsets));
     for (const statement of read) if ("expr" in statement) inFlows.add(statement.expr);
   }
-  const shownRanges = facts.displayed.flatMap((expr) => (inFlows.has(expr) ? [offsets.range(expr.location)] : []));
+  const shownInFlows = facts.displayed.filter(({ expr }) => inFlows.has(expr));
   const units = facts.outside.flatMap(({ expr }): LuauUnit[] => {
     if (inFlows.has(expr)) return [];
     const types = globalsIn(expr).filter(({ name }) => isType(name));
     if (types.length === 0) return [];
     if (types.some(({ location }) => facts.uncertainGlobalUses.has(offsets.of(location.begin)))) return [];
     const { from, to } = offsets.range(expr.location);
-    if (shownRanges.some((shown) => shown.from <= from && to <= shown.to)) return [];
+    if (isWithin(shownInFlows, { from, to })) return [];
     return [statementsUnit("definitionRead", [new AstStatExpr(expr.location, expr)], [`${expr.location.begin.column}`, text.slice(from, to)])];
   });
   return { units, story };

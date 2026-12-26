@@ -52,7 +52,7 @@ describe("a define property's value is checked against the property it is assign
   name = 5
 }
 `);
-    expect(problems(program)).toContainEqual({ message: "Expected this to be 'string', but got 'number'", line: 5, character: 9 });
+    expect(problems(program)).toContainEqual({ message: "Expected this to be 'StoryText | string', but got 'number'", line: 5, character: 9 });
   });
 
   test("a value of the property's own type reports nothing", async () => {
@@ -134,7 +134,7 @@ ${padding}
     } as never);
     const edited = (await compileTyped(compiler, URI)).program;
     const fresh = await compile(after);
-    expect(problems(fresh)).toContainEqual({ message: "Expected this to be 'string', but got 'number'", line: 53, character: 9 });
+    expect(problems(fresh)).toContainEqual({ message: "Expected this to be 'StoryText | string', but got 'number'", line: 53, character: 9 });
     expect(problems(edited)).toEqual(problems(fresh));
     expect(colorTexts(edited, after)).toEqual(["color.crimson"]);
   });

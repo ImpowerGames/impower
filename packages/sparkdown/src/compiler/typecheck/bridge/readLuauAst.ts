@@ -193,8 +193,8 @@ export function readLuauExpression(
   documentText: string,
   cache?: LuauDocumentCache,
   visible?: VisibleLocals,
+  index: LineIndex = lineIndexFor(documentText, cache),
 ): { expr: AstExpr; errors: LuauSyntaxError[] } {
-  const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
   const list: readonly SyntaxNodeLike[] = Array.isArray(nodes) ? nodes : [nodes as SyntaxNodeLike];
   for (const node of list) tokenizer.read(node);
