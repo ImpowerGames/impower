@@ -8,6 +8,7 @@ import type { Instructions } from "@impower/spark-engine/src/game/core/types/Ins
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { cloneMessage } from "@impower/spark-engine/test/harness/cloneMessage";
 import { openEveryLayout } from "@impower/spark-engine/test/harness/openEveryLayout";
+import { listInSlots, type SlotLists } from "@impower/spark-engine/test/ui/harness/slotLists";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { AssetCache, type ImageTarget } from "../../src/app/assets/AssetCache";
 import { AudioClock } from "../../src/app/AudioClock";
@@ -250,10 +251,16 @@ export function createDOMHarness(
     loadCheckpoint?: string;
     afterEachMessage?: (message: any) => void;
     files?: Record<string, unknown>[];
+    lists?: SlotLists;
   },
 ): DOMHarness {
   const files = opts?.files;
-  const program = compile(source, files);
+  const compiled = (text: string) => {
+    const made = compile(text, files);
+    listInSlots(made, opts?.lists ?? {});
+    return made;
+  };
+  const program = compiled(source);
   const { overlay, restore } = installJSDOM();
 
   const pendingTimers: Array<{ fn: Function; args: any[] }> = [];
@@ -326,7 +333,7 @@ export function createDOMHarness(
       return game.preview(MAIN_URI, line);
     },
     async rerender(newSource: string, line = startLine, opts) {
-      const newProgram = compile(newSource, files);
+      const newProgram = compiled(newSource);
       game = makeGame(newProgram);
       router = makeRouter();
       ui.onDispose();
@@ -344,7 +351,7 @@ export function createDOMHarness(
       await flushMicrotasks(10);
     },
     async edit(newSource: string, line = startLine) {
-      const newProgram = compile(newSource, files);
+      const newProgram = compiled(newSource);
       game.updateProgram(newProgram);
       const address = game.locator.addressAt(MAIN_URI, line, { beat: "last" });
       const checkpoint =

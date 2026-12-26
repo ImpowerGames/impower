@@ -129,6 +129,7 @@ export interface MatchNode {
 export interface SlotNode {
   kind: "slot";
   name?: string;
+  entries?: string[];
 }
 
 export interface FillNode {

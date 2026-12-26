@@ -262,6 +262,28 @@ describe("adding and removing `local` at each place of a story alternator's arm 
     expect(differences(around(alternator(KINDS[0]!, LINES, ["Other {a}.", assigns(7)])))).toEqual([]);
   }, 120_000);
 
+  test.each(["done", "fin"])("with `%s` under an option", (end) => {
+    const held = [assigns(0), "+ Held {a}", `  ${end}`, "+ More {a}", `  ${assigns(1)}`, "  Took {a}.", `  ${end}`];
+    const session = programSession(scriptOf(inMenu(alternator(KINDS[0]!, held, SECOND))));
+    const local = (place: number): [string, string] => [assigns(place), `& local a = 1${place}`];
+    const under = (...lines: string[]) => textOf(["+ Held {a}", ...indented(lines, 8)]);
+    const edits: [before: string, after: string][] = [
+      local(0),
+      [under(end), under(`${end}x`)],
+      [under(`${end}x`), under("Went {a}.", end)],
+      [under("Went {a}.", end), under(end)],
+      local(1),
+    ];
+    const back = edits.map(([before, after]): [string, string] => [after, before]).reverse();
+    for (const [before, after] of [...edits, ...back]) {
+      session.edit(before, after);
+      const cold = compileScript(session.text).program;
+      expect(programListing(session.program.chunks!), after).toEqual(programListing(cold.chunks!));
+      expect(session.program.diagnostics).toEqual(cold.diagnostics);
+      for (const picks of [[0], [1]]) expect(played(session.program, picks)).toEqual(played(cold, picks));
+    }
+  });
+
   test("in a function", () => {
     const text = textOf(["function f()", "  local a = 5", "  cycle", "  |", "    a = 10", "    print(a)", "  | print(a)", "  end", "  return a", "end", "scene start", "  Got {f()}.", "end"]);
     const session = programSession(text);
