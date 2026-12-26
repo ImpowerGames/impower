@@ -51,13 +51,19 @@ const project = (start: string) => {
       .flat()
       .map((d) => d.message.value ?? d.message)
       .sort();
-  const pathTablesOf = () =>
+  const keysOf = (table: string) =>
     compiler.validationRunner.evaluations
-      .filter((evaluation) => evaluationName(evaluation) === "layoutPaths")
+      .filter((evaluation) => evaluationName(evaluation) === table)
       .map((evaluation) => (evaluation as { key: string }).key)
       .sort();
   return {
-    compile: () => ({ reports: reports(compile().program), recomputed: pathTablesOf() }),
+    compile: () => ({
+      reports: reports(compile().program),
+      recomputed: keysOf("layoutPaths"),
+      pathsTo: keysOf("layoutPathsTo"),
+      lists: keysOf("layoutList"),
+      directives: keysOf("open-paths").length,
+    }),
     edit(find: string, replace: string) {
       const at = text.indexOf(find);
       expect(at, find).toBeGreaterThanOrEqual(0);
@@ -89,15 +95,35 @@ describe("the path table of a layout is computed again only when what it lists c
       opensAt("audio", "settings", "menu to settings to audio"),
       opensAt("messages", "phone", "phone to messages"),
     ]);
-    const { reports, recomputed } = story.edit("slot { audio | controls }", "slot { controls }");
+    const { recomputed, pathsTo } = story.edit("slot { audio | controls }", "slot { audio }");
     expect(recomputed).toEqual(["menu", "pause", "settings"]);
-    expect(reports).toEqual([opensAt("messages", "phone", "phone to messages")]);
+    expect(pathsTo).toEqual(["audio"]);
+    expect(story.edit("slot { audio }", "slot { controls }").reports).toEqual([
+      opensAt("messages", "phone", "phone to messages"),
+    ]);
   });
 
   test("an edit to an outer list recomputes that layout alone", () => {
     const story = project(PROJECT);
     story.compile();
-    expect(story.edit("slot { messages }", "slot { messages | home }").recomputed).toEqual(["phone"]);
+    const { recomputed, pathsTo } = story.edit("slot { messages }", "slot { messages | home }");
+    expect(recomputed).toEqual(["phone"]);
+    expect(pathsTo).toEqual(["messages"]);
+  });
+
+  test("a layout that nothing lists, added, renamed or taken out, recomputes no other list or path and checks no directive again", () => {
+    const story = project(PROJECT);
+    story.compile();
+    const popup = 'layout popup {\n  text "Hi"\n}\n\n';
+    for (const [find, replace, own] of [
+      ["scene start", `${popup}scene start`, ["popup"]],
+      ["layout popup", "layout toast", ["toast"]],
+      [popup.replace("popup", "toast"), "", []],
+    ] as const) {
+      const { recomputed, pathsTo, lists, directives } = story.edit(find, replace);
+      expect([recomputed, pathsTo, lists]).toEqual([[], [], own]);
+      expect(directives).toBe(0);
+    }
   });
 
   test.each([

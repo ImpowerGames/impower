@@ -4,11 +4,10 @@ import {
   layoutsReached,
   listCycle,
   listedLayouts,
-  type LayoutLists,
 } from "../../syntax/slotLists";
 import type { BodyNode } from "../../types/sparkleTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { sameJson, sameStrings, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE } from "../inputTables";
+import { sameJson, sameStrings, SPARKLE_DECLARED, SPARKLE_ORDER, SPARKLE_TREE } from "../inputTables";
 
 type LayoutPaths = readonly (readonly string[])[];
 
@@ -18,7 +17,7 @@ const treeOf = (layout: string, read: ProjectReadView) =>
 export const LAYOUT_LIST: DerivedTable<string, readonly string[]> = {
   name: "layoutList",
   compute: (layout, read) =>
-    listedLayouts(layout, treeOf(layout, read)?.children, (name) => read.get(SPARKLE_NAMES, "layouts").includes(name)),
+    listedLayouts(layout, treeOf(layout, read)?.children, (name) => read.get(SPARKLE_DECLARED, ["layouts", name])),
   equal: sameStrings,
 };
 
@@ -44,24 +43,22 @@ export const LAYOUT_PATHS: DerivedTable<string, LayoutPaths> = {
   equal: sameJson,
 };
 
-const tableLists = (read: ProjectReadView): LayoutLists => ({
-  order: read.get(SPARKLE_ORDER, "layouts").filter((name) => !name.startsWith("$")),
-  listOf: (layout) => read.get(LAYOUT_LIST, layout),
-  reachedFrom: (layout) => read.get(LAYOUTS_REACHED, layout),
-  pathsBelow: (layout) => read.get(LAYOUT_PATHS, layout),
-  screenOf: (layout) => read.get(LAYOUT_SCREEN, layout),
-});
-
-export const LAYOUT_PATHS_TO: DerivedTable<string, LayoutPaths> = {
-  name: "layoutPathsTo",
-  compute: (name, read) => layoutPathsTo(name, tableLists(read)),
-  equal: sameJson,
-};
-
 export const LAYOUTS_LISTING: DerivedTable<string, readonly string[]> = {
   name: "layoutsListing",
   compute: (name, read) => read.get(SPARKLE_ORDER, "layouts").filter((layout) => read.get(LAYOUT_LIST, layout).includes(name)),
   equal: sameStrings,
+};
+
+export const LAYOUT_PATHS_TO: DerivedTable<string, LayoutPaths> = {
+  name: "layoutPathsTo",
+  compute: (name, read) =>
+    layoutPathsTo(name, {
+      listing: (layout) => read.get(LAYOUTS_LISTING, layout),
+      reachedFrom: (layout) => read.get(LAYOUTS_REACHED, layout),
+      pathsBelow: (layout) => read.get(LAYOUT_PATHS, layout),
+      screenOf: (layout) => read.get(LAYOUT_SCREEN, layout),
+    }),
+  equal: sameJson,
 };
 
 export const LAYOUTS_SHOWN_WITH: DerivedTable<string, readonly string[]> = {

@@ -262,9 +262,24 @@ describe("what a list reports (I-3865)", () => {
     expect(slotsOf(story("  slot { home }\n  slot { settings }"))).toEqual([{ kind: "slot", entries: ["home"] }, { kind: "slot" }]);
   });
 
-  test("a list with no closing brace is reported once, and the layouts after it still compile", () => {
+  test("a list with no closing brace takes the layout's, so the layout is reported as left open", () => {
     const text = `layout menu {\n  slot { home | settings\n}\n\n${LAYOUTS}\nscene start\n  Hello.\nend\n`;
-    expect(reports(text).filter((report) => report.startsWith("error"))).toHaveLength(1);
+    expect(slotsOf(text)).toEqual([{ kind: "slot", entries: ["home", "settings"] }]);
+    expect(Object.keys(compile(text).sparkle.layouts).filter((name) => ["menu", "home", "settings"].includes(name))).toEqual(["menu"]);
+    expect(reports(text)).toEqual([
+      expect.stringMatching(/^error layout menu \{: This layout is missing its closing `\}`/),
+      "warning home: Cannot find layout named `home`",
+      "warning settings: Cannot find layout named `settings`",
+    ]);
+  });
+
+  test.each([
+    ["component", component('  slot\n  { text "x" }'), "A `slot` takes a name and nothing else, as in `slot footer`"],
+    ["component, after a line of parts", component('  slot\n  .big { text "x" }'), "A `slot` takes a name and nothing else, as in `slot footer`"],
+    ["screen", story("  slot { home }", 'screen box {\n  slot\n  { text "x" }\n}\n'), "A `slot` takes a name and nothing else, as in `slot footer`"],
+    ["layout", story('  slot\n  { text "x" }'), `A \`slot\` in a layout takes its list and nothing else, ${EXAMPLE.replace("as", "as in")}`],
+  ])("a block on the line after a `slot` is reported as ignored in a %s", (_, text, takes) => {
+    expect(reports(text)).toContain(`warning { text "x" }: ${takes}, so this block is ignored.`);
   });
 });
 

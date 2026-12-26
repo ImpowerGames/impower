@@ -108,7 +108,7 @@ export const holdsLayouts = (program: SparkProgram | undefined, outer: string): 
 
 export const opensByPath = (program: SparkProgram | undefined, layout: string): boolean => {
   const lists = layoutListsOf(program);
-  return lists.order.some((outer) => lists.listOf(outer).includes(layout)) && layoutPathsTo(layout, lists).length > 0;
+  return lists.listing(layout).length > 0 && layoutPathsTo(layout, lists).length > 0;
 };
 
 export const pathStepCompletions = (program: SparkProgram | undefined, outer: string): CompletionItem[] => {
@@ -129,8 +129,13 @@ export const pathStepCompletions = (program: SparkProgram | undefined, outer: st
 const parses = ({ list, layout }: SlotList): boolean => {
   const body = keywordBraceBody(layout);
   return (
-    !!body && blockIsClosed(body) && blockIsClosed(list) && !getDescendent("LuauSparkleSlotListUnknown", list)
+    !!body && blockIsClosed(body) && blockIsClosed(list) && !getDescendent(["LuauSparkleSlotListStraySeparator", "LuauSparkleSlotListUnknown"], list)
   );
+};
+
+const listOfElement = (element: SyntaxNode): SyntaxNode | null => {
+  const content = findChildByName(element, "LuauSparkleElement_content");
+  return content && findChildByName(content, "LuauSparkleSlotList");
 };
 
 const slotListHovered = (tree: Tree, offset: number): { list: SyntaxNode; word: SyntaxNode } | undefined => {
@@ -142,7 +147,7 @@ const slotListHovered = (tree: Tree, offset: number): { list: SyntaxNode; word: 
   const list =
     word.name === "LuauSparkleSlotLayoutName"
       ? slotListAround(word)
-      : getDescendent("LuauSparkleSlotList", ancestorNamed(word, ["LuauSparkleElement"])!);
+      : listOfElement(ancestorNamed(word, ["LuauSparkleElement"])!);
   return list ? { list, word } : undefined;
 };
 

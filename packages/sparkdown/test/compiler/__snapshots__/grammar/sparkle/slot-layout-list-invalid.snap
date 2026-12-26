@@ -42,12 +42,12 @@ sparkdown [0..182]
  │   │       │   │   │       │   ├─ LuauSparkleSlotListEntry [23..27]
  │   │       │   │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [23..27]
  │   │       │   │   │       │   │       └─ LuauSparkleSlotLayoutName [23..27]: "home"
- │   │       │   │   │       │   ├─ LuauSparkleSlotListUnknown [27..28]: ","
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListStraySeparator [27..28]: ","
  │   │       │   │   │       │   ├─ Whitespace [28..29]: " "
  │   │       │   │   │       │   ├─ LuauSparkleSlotListEntry [29..37]
  │   │       │   │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [29..37]
  │   │       │   │   │       │   │       └─ LuauSparkleSlotLayoutName [29..37]: "settings"
- │   │       │   │   │       │   ├─ LuauSparkleSlotListUnknown [37..38]: ";"
+ │   │       │   │   │       │   ├─ LuauSparkleSlotListStraySeparator [37..38]: ";"
  │   │       │   │   │       │   ├─ Whitespace [38..39]: " "
  │   │       │   │   │       │   ├─ LuauSparkleSlotListEntry [39..44]
  │   │       │   │   │       │   │   └─ LuauSparkleSlotListEntry_c1 [39..44]

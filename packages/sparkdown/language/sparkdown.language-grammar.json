@@ -18232,6 +18232,9 @@
           "include": "#LuauSparkleSlotListEntry"
         },
         {
+          "include": "#LuauSparkleSlotListStraySeparator"
+        },
+        {
           "include": "#LuauSparkleSlotListUnknown"
         }
       ],
@@ -18271,10 +18274,15 @@
       "name": "entity.name.type.layout.slot.sd",
       "match": "(.+)"
     },
+    "LuauSparkleSlotListStraySeparator": {
+      "tag": "invalid",
+      "name": "invalid.illegal.sparkle-slot-list.sd",
+      "match": "([,;])"
+    },
     "LuauSparkleSlotListUnknown": {
       "tag": "invalid",
       "name": "invalid.illegal.sparkle-slot-list.sd",
-      "match": "((?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))|[,;{]|[^\\s;{},\"|]+)"
+      "match": "((?:\"(?:\\\\.|[^\"\\\\\\n])*(?:\"|$))|[{]|[^\\s;{},\"|]+)"
     },
     "LuauSparkleBlockUnknown": {
       "tag": "invalid",

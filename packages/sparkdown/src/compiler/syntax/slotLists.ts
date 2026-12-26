@@ -14,6 +14,7 @@ export type LayoutPathsOf = (layout: string) => readonly (readonly string[])[];
 export interface LayoutLists {
   order: readonly string[];
   listOf: LayoutNamesOf;
+  listing: LayoutNamesOf;
   reachedFrom: LayoutNamesOf;
   pathsBelow: LayoutPathsOf;
   screenOf: (layout: string) => string | undefined;
@@ -83,20 +84,24 @@ export const layoutPathsBelow = (
     ...lists.pathsBelow(entry).map((path) => [layout, ...path]),
   ]);
 
-const pathStarts = (lists: LayoutLists): string[][] => {
-  const inner = new Set(lists.order.flatMap((layout) => soundEntries(layout, lists)));
-  return lists.order
+type PathLists = Pick<LayoutLists, "listing" | "reachedFrom" | "pathsBelow" | "screenOf">;
+
+const pathStarts = (name: string, { listing, reachedFrom, screenOf }: PathLists): string[][] => {
+  const above = new Set([name]);
+  for (const at of above) listing(at).forEach((outer) => above.add(outer));
+  return [...above]
     .filter((layout) => !MANAGED_LAYOUTS.has(layout))
     .flatMap((layout) => {
-      const screen = lists.screenOf(layout);
-      return screen ? [[screen, layout]] : inner.has(layout) ? [] : [[layout]];
+      const screen = screenOf(layout);
+      const inner = listing(layout).some((outer) => outer !== layout && !reachedFrom(layout).includes(outer));
+      return screen ? [[screen, layout]] : inner ? [] : [[layout]];
     });
 };
 
-export const layoutPathsTo = (name: string, lists: LayoutLists): string[][] => {
-  const place = new Map(lists.order.map((layout, index) => [layout, index]));
-  const placeAt = (path: readonly string[], back: number) => place.get(path[path.length - 1 - back] ?? "") ?? -1;
-  return pathStarts(lists)
+export const layoutPathsTo = (name: string, lists: PathLists): string[][] => {
+  const placeAt = (path: readonly string[], back: number) =>
+    lists.listing(path[path.length - back]!).indexOf(path[path.length - 1 - back] ?? "");
+  return pathStarts(name, lists)
     .flatMap((start) => [start, ...lists.pathsBelow(start.at(-1)!).map((path) => [...start.slice(0, -1), ...path])])
     .filter((path) => path.length > 1 && path.at(-1) === name)
     .sort((a, b) => {
@@ -120,14 +125,17 @@ export const layoutListsOf = (program: SparkProgram | undefined): LayoutLists =>
   const layouts = program?.sparkle?.layouts ?? {};
   const known = programLists.get(layouts);
   if (known) return known;
+  const order = Object.keys(layouts).filter((name) => !name.startsWith("$"));
   const listOf = memoized((layout) =>
     listedLayouts(layout, ownEntry(layouts, layout)?.children, (name) => ownEntry(layouts, name) !== undefined),
   );
+  const listing = memoized((layout) => order.filter((outer) => listOf(outer).includes(layout)));
   const reachedFrom = memoized((layout) => layoutsReached(listOf, layout));
   const pathsBelow: LayoutPathsOf = memoized((layout) => layoutPathsBelow(layout, { listOf, reachedFrom, pathsBelow }));
   const lists: LayoutLists = {
-    order: Object.keys(layouts).filter((name) => !name.startsWith("$")),
+    order,
     listOf,
+    listing,
     reachedFrom,
     pathsBelow,
     screenOf: (layout) => ownEntry(layouts, layout)?.screen,

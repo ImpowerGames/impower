@@ -90,12 +90,8 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
   const { name, slotName, args, block, list } = sparkleElementParts(node);
   const tag = name ? ctx.read(name.from, name.to).trim() : "";
   const parts = [...sparklePartNodes(node), ...continuationPartNodes(node.from, ctx)];
-  const blockContent = block
-    ? sparkleBlockContent(block)
-    : (() => {
-        const later = ctx.sparkleJoins?.blocks.get(node.from);
-        return later ? sparkleBlockContent(later) : null;
-      })();
+  const written = block ?? ctx.sparkleJoins?.blocks.get(node.from);
+  const blockContent = written ? sparkleBlockContent(written) : null;
   const buildBlockEntries = () => {
     const owner = ctx.sparkleTemplateOwner;
     ctx.sparkleTemplateOwner = TEMPLATED_TAGS.has(tag) ? tag : undefined;
@@ -105,13 +101,16 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
       ctx.sparkleTemplateOwner = owner;
     }
   };
-  if (tag === "slot" || tag === "fill") {
-    const takes = tag === "slot" && ctx.sparkleSlots?.kind === "layout" ? LAYOUT_SLOT_TAKES : SLOT_HEAD_TAKES[tag];
+  const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
+  if (tag === "slot") {
+    const takes = ctx.sparkleSlots?.kind === "layout" ? LAYOUT_SLOT_TAKES : SLOT_HEAD_TAKES.slot;
     reportSlotHeadParts(takes, args, parts, ctx);
-    const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
-    return tag === "slot"
-      ? { kind: "slot", ...named, ...readSlotList({ word: name!, name: slotName, list }, ctx) }
-      : { kind: "fill", ...named, children: buildBlockEntries() };
+    if (written) warnAt(written.from, written.to, `${takes}, so this block is ignored.`, ctx);
+    return { kind: "slot", ...named, ...readSlotList({ word: name!, name: slotName, list }, ctx) };
+  }
+  if (tag === "fill") {
+    reportSlotHeadParts(SLOT_HEAD_TAKES.fill, args, parts, ctx);
+    return { kind: "fill", ...named, children: buildBlockEntries() };
   }
   const read = readParts(parts, ctx);
   if (TEMPLATED_TAGS.has(tag)) {

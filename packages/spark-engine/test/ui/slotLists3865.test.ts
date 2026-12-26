@@ -197,3 +197,23 @@ describe("one layout in the lists of two layouts (I-3865)", { timeout: 300_000 }
     await everyWay(CARDS, text, { open, streams: lines as Record<string, string[]> });
   });
 });
+
+describe("where a layout can write its `slot` (I-3865)", { timeout: 300_000 }, () => {
+  const AROUND = "  panel {\n    header { text \"My Game\" }\n    slot { home | settings }\n  }";
+  const FRAME = "component frame {\n  box { slot body }\n}\n\n";
+
+  test.each([
+    ["in the `fill` of a component", "  frame {\n    fill body {\n      slot { home | settings }\n    }\n  }"],
+    ["in an `if`", "  if true then\n    slot { home | settings }\n  end"],
+  ])("%s", async (_, body) => {
+    const source = `${FRAME}${MENU.replace(AROUND, body)}`;
+    expect(source).toContain(body);
+    await everyWay(source, "Default again.", { open: HOME, streams: {} });
+    const h = await playTo(source, "Path again.");
+    expect(read(h).open).toEqual(CONTROLS);
+    const inside = elementOf(h, "menu/settings");
+    await advance(h, "Turned again.");
+    expect(read(h).open).toEqual(HOME);
+    expect(ui(h).findElementById(inside.id)).toBeUndefined();
+  });
+});

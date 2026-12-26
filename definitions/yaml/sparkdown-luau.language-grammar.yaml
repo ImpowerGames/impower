@@ -3067,6 +3067,7 @@ repository:
       - { include: "#Newline" }
       - { include: "#LuauSparkleSlotListBar" }
       - { include: "#LuauSparkleSlotListEntry" }
+      - { include: "#LuauSparkleSlotListStraySeparator" }
       - { include: "#LuauSparkleSlotListUnknown" }
     end: ([}])|(?={{SPARKLE_BLOCK_BAIL}})
     endCaptures:
@@ -3092,10 +3093,15 @@ repository:
     name: entity.name.type.layout.slot.sd
     match: (.+)
 
+  LuauSparkleSlotListStraySeparator:
+    tag: invalid
+    name: invalid.illegal.sparkle-slot-list.sd
+    match: ([,;])
+
   LuauSparkleSlotListUnknown:
     tag: invalid
     name: invalid.illegal.sparkle-slot-list.sd
-    match: ({{STRUCT_BLOCK_QUOTED}}|[,;{]|[^\s;{},"|]+)
+    match: ({{STRUCT_BLOCK_QUOTED}}|[{]|[^\s;{},"|]+)
 
   LuauSparkleBlockUnknown:
     tag: invalid

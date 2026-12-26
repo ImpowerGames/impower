@@ -37,8 +37,6 @@ const EMPTY_BAR = "This `|` has no layout after it: write a layout's name there,
 
 const LAYOUT_NAMES = nodeNameSet(["LuauSparkleSlotLayoutName"]);
 
-const INSTEAD_OF_BAR: ReadonlySet<string> = new Set([",", ";"]);
-
 const report = (
   { from, to }: { from: number; to: number },
   message: string,
@@ -69,9 +67,8 @@ function readEntries(list: SyntaxNode, ctx: LowerContext): { empty: boolean; nam
       apart = false;
       const name = firstDescendant(child, LAYOUT_NAMES);
       if (name) names.push(name);
-    } else if (child.name === "LuauSparkleSlotListUnknown") {
-      const separates = INSTEAD_OF_BAR.has(ctx.read(child.from, child.to));
-      if (separates) report(child, MISSING_BAR, ctx);
+    } else if (child.name === "LuauSparkleSlotListStraySeparator" || child.name === "LuauSparkleSlotListUnknown") {
+      if (child.name === "LuauSparkleSlotListStraySeparator") report(child, MISSING_BAR, ctx);
       else report(child, "Invalid syntax", ctx, ErrorType.Error);
       bar = undefined;
       apart = true;

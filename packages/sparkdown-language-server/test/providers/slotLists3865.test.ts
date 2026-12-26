@@ -189,6 +189,9 @@ describe("the hover on a slot's list (I-3865)", { timeout: 60_000 }, () => {
 
   test("shows nothing about a list while the block does not parse, and in a component the hover is the one it had", async () => {
     const about = async (text: string, needle = "slot") => (await hoverAt(text, needle))?.value ?? "";
+    const filled = story("component card {\n  slot body\n}\n\nlayout menu {\n  card {\n    fill body {\n      slot { home | settings }\n    }\n  }\n}");
+    expect(await about(filled, "fill body")).toBe("");
+    expect(await about(filled, "slot { home")).toContain("`home` is the default");
     expect(await about(`layout menu {\n  slot { home | settings\n}\n\n${PAGES}`)).not.toContain("listed here");
     expect(await about(story("layout menu {\n  slot { home, settings }\n}"))).not.toContain("listed here");
     expect(await about(story("component card {\n  slot { home | settings }\n}"))).toBe(await about(story("component card {\n  slot\n}")));
