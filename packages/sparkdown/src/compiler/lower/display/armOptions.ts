@@ -24,6 +24,10 @@ export class ArmOptions {
 
   protected option: ArmOption | null = null;
 
+  protected inBlock = false;
+
+  protected inOption = false;
+
   constructor(
     arms: SyntaxNode,
     protected readonly ctx: LowerContext,
@@ -31,8 +35,9 @@ export class ArmOptions {
     this.raises = holdsMenuOption(arms) && ctx.inChoosePreamble === true;
   }
 
-  startArm(): void {
-    this.option = null;
+  startArm(inBlock: boolean): void {
+    this.inBlock = inBlock;
+    this.leaveOption();
   }
 
   leavesBody(part: readonly SyntaxNode[]): boolean {
@@ -46,19 +51,26 @@ export class ArmOptions {
     }
     const first = part[0]!;
     const isOption = first.name === "Choice";
-    if (this.leavesBody(part)) this.option = null;
-    this.ctx.inChoosePreamble = !this.option && !isOption;
+    if (this.leavesBody(part)) this.leaveOption();
+    this.ctx.inChoosePreamble = !this.inOption && !isOption;
     if (this.option) {
       this.lowerInBody(part, this.option, lowerInto);
       return;
     }
     const before = arm.body.length;
     lowerInto(arm);
-    if (isOption) this.option = this.open(first, arm.body.slice(before));
+    if (!isOption) return;
+    if (!this.inBlock) this.option = this.open(first, arm.body.slice(before));
+    this.inOption = this.inBlock || this.option !== null;
   }
 
   finish(): void {
     if (this.raises) this.ctx.inChoosePreamble = true;
+  }
+
+  protected leaveOption(): void {
+    this.option = null;
+    this.inOption = false;
   }
 
   protected open(node: SyntaxNode, raised: readonly ParsedObject[]): ArmOption | null {

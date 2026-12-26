@@ -61,7 +61,7 @@ export const insideConstScope = (node: { parent?: unknown } | undefined): boolea
 export const localModifiers = (node: { parent?: unknown } | undefined): ReadonlySet<string> =>
   insideConstScope(node) ? LOCAL_OR_CONST : LOCAL_ONLY;
 
-const LUAU_BLOCKS = nodeNameSet([
+export const LUAU_BLOCKS = nodeNameSet([
   "LuauFunctionBody",
   "LuauFunctionDefinition",
   "LuauMethodDefinition",

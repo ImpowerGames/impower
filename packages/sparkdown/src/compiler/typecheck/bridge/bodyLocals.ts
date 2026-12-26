@@ -21,7 +21,7 @@ interface Range {
   to: number;
 }
 
-type Place = "flow" | "block" | "arm";
+type Place = "flow" | "block";
 
 interface Declaration {
   name: string;
@@ -34,7 +34,6 @@ interface Declaration {
   hidden: readonly Range[];
   certainTo: number;
   boundTo: number;
-  callsTo: number;
 }
 
 interface Reach {
@@ -44,7 +43,6 @@ interface Reach {
   hidden: readonly Range[];
   certainTo: number;
   boundTo: number;
-  callsTo: number;
   pending: readonly Range[];
 }
 
@@ -57,7 +55,6 @@ const FLOW_REACH: Reach = {
   hidden: [],
   certainTo: EVERYWHERE,
   boundTo: EVERYWHERE,
-  callsTo: EVERYWHERE,
   pending: [],
 };
 
@@ -168,7 +165,6 @@ export class BodyLocals {
     const around = this.flowsAround(at);
     let paths: BindingPaths = "none";
     for (const declared of list) {
-      if (at - this.startOf(declared.slot) >= declared.declaration.callsTo) continue;
       if (!this.visibleAt(declared, at, around)) continue;
       if (this.boundOnEveryPath(declared, at, around)) return "every";
       paths = "some";
@@ -182,7 +178,7 @@ export class BodyLocals {
     const around = this.flowsAround(at);
     for (let i = list.length - 1; i >= 0; i--) {
       const declared = list[i]!;
-      if (declared.declaration.place !== "arm" && this.visibleAt(declared, at, around)) return this.positionOf(declared);
+      if (this.visibleAt(declared, at, around)) return this.positionOf(declared);
     }
     return null;
   }
@@ -364,7 +360,7 @@ function declarationsOf(part: Part): readonly Declaration[] {
 function declare(
   local: { name: string; at: number; visibleFrom: number },
   origin: number,
-  { place, to, throughCondition, hidden, certainTo, boundTo, callsTo }: Reach,
+  { place, to, throughCondition, hidden, certainTo, boundTo }: Reach,
   found: Declaration[],
   parameter = false,
 ): void {
@@ -379,7 +375,6 @@ function declare(
     hidden,
     certainTo,
     boundTo,
-    callsTo,
   });
 }
 
@@ -408,11 +403,6 @@ function collect(
         const to = (entry.awaitsCondition ? conditionTo : undefined) ?? origin + entry.to;
         const throughCondition = entry.awaitsCondition && beforeNextSlot;
         collect(entry.entries, origin, { ...FLOW_REACH, place: "block", to, throughCondition }, found, false);
-        return;
-      }
-      case "arms": {
-        const callsTo = reach.place === "flow" ? origin + entry.to : reach.callsTo;
-        collect(entry.entries, origin, { ...reach, place: "arm", certainTo: -1, boundTo: -1, callsTo }, found, false);
         return;
       }
       case "choose":

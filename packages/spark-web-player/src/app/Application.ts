@@ -13,10 +13,11 @@ import {
   WebGLRenderer,
 } from "pixi.js";
 import "pixi.js/unsafe-eval";
-import { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
+import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { EventMessage } from "../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { AudioClockMessage } from "../../../spark-engine/src/game/modules/audio/classes/messages/AudioClockMessage";
 import { AudioClock } from "./AudioClock";
+import { createFrameClock } from "./frameClock";
 import type { IApplication } from "./IApplication";
 import { type AssetCache } from "./assets/AssetCache";
 import { Manager } from "./Manager";
@@ -75,14 +76,7 @@ export class Application implements IApplication {
 
   protected _placeholders: boolean;
 
-  protected _clock = new Clock(
-    {
-      get currentTime() {
-        return performance.now() / 1000;
-      },
-    },
-    (callback: () => void) => window.requestAnimationFrame(callback),
-  );
+  protected _clock = createFrameClock();
   get clock() {
     return this._clock;
   }
@@ -268,8 +262,6 @@ export class Application implements IApplication {
       this._audioContext = sharedAudioContext;
       if (this._audioContext.state !== "running") {
         this._audioContext = undefined;
-      } else {
-        this._clock.syncToClock(this._audioContext);
       }
       this.watchAudioContext(sharedAudioContext);
     }
@@ -377,7 +369,6 @@ export class Application implements IApplication {
         return;
       }
       this._audioContext = audioContext;
-      this._clock.syncToClock(audioContext);
       if (this._audioClockSentAt != null) {
         this.sendAudioClock();
       }
