@@ -3,7 +3,7 @@ import type { NodeOf, SyntaxNodeLike, LinkedNode } from "@impower/textmate-gramm
 import { ancestorMatching, findChildByName, nodeAfter, statementPlace } from "./cstTraversal";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { endsItsLine, propertyAssignment, propertyKeyNode } from "./defineSyntax";
-import { isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
+import { ATTRIBUTES, isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
 import { endsLine, soleVariableName } from "./luauTreeHelpers";
 
 export const TOP_LEVEL_STATEMENT_MESSAGE =
@@ -27,7 +27,6 @@ const FUNCTIONS = nodeNameSet([
 
 export const EXPLICIT = nodeNameSet(["LuauSparkdownExplicitStatement"]);
 
-const ATTRIBUTES = nodeNameSet(["LuauAttribute", "LuauAttributeList"]);
 
 const SEPARATORS =nodeNameSet(["LuauSemicolonSeparator"]);
 

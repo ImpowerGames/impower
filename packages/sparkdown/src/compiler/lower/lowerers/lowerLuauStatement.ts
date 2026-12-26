@@ -175,7 +175,6 @@ export function readStatements(
 export function lowerLuauStatementNode(
   node: SyntaxNode,
   ctx: LowerContext,
-  report = true,
 ): CompiledBlock {
   const nodes = [node];
   if (node.name === "LuauRepeatLoop" || node.name === "LuauSparkdownRepeatLoop") {
@@ -184,13 +183,17 @@ export function lowerLuauStatementNode(
   }
   const reading = readBlockAst(nodes, ctx);
   if (!reading) return {};
-  if (report) reportReadingErrors(reading.source.errors, node, ctx, "string");
-  return lowerLuauStatementsAt(
-    node,
-    readStatements(node, reading.unit.statements, reading.source, ctx),
-    { node, source: reading.source },
-    ctx,
-  );
+  reportReadingErrors(reading.source.errors, node, ctx, "string");
+  return lowerReadStatements(node, reading.unit.statements, reading.source, ctx);
+}
+
+export function lowerReadStatements(
+  node: SyntaxNode,
+  statements: readonly LuauStatementSource[],
+  source: LuauSource,
+  ctx: LowerContext,
+): CompiledBlock {
+  return lowerLuauStatementsAt(node, readStatements(node, statements, source, ctx), { node, source }, ctx);
 }
 
 const isVariableDefinition = (stat: AstStat): stat is AstStatLocal | AstStatSparkdownStore =>
