@@ -27,6 +27,7 @@ import {
   NATIVE_RECEIVER_LAST,
   Op,
 } from "../../../../program/ProgramInstructions";
+import { COUNT_WITHOUT_TARGET } from "../../../../compiler/story/unsupportedConstructMessage";
 import { displayLeavesLineOpen } from "../../../../program/displayCallFlags";
 import { resolveChild } from "./Object";
 
@@ -339,7 +340,7 @@ export class FunctionCall extends Expression {
         return;
       }
       if (this.args.length !== 1) {
-        emitter.unsupported(this.authoredName);
+        emitter.unsupported(COUNT_WITHOUT_TARGET);
       }
       emitter.emitObject(this.args[0]!);
       this.emitCount(emitter);

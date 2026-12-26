@@ -240,6 +240,7 @@ export interface SparkDiagnostic {
   relatedInformation?: DiagnosticRelatedInformation[];
   data?: any;
   origin?: DiagnosticOrigin;
+  construct?: string;
 }
 
 export interface OutcomeSpan {

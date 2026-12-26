@@ -11,6 +11,7 @@ import { VariablePointerExpression } from "../../../inkjs/compiler/Parser/Parsed
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
 import { recordFunctionReads } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
+import { CapturePlace } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/capturedNames";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { ErrorType } from "../../types/Error";
 import { makeSource } from "../weave/debugMetadata";
@@ -79,7 +80,7 @@ import {
   type LuauSource,
 } from "../luau/luauAst";
 import { followsLineEndingComma } from "../luau/lineContinuation";
-import { identifierAt, statementSource } from "../weave/debugMetadata";
+import { buildDebugMetadata, statementSource } from "../weave/debugMetadata";
 import {
   closeFunctionBody,
   openFunctionBody,
@@ -382,9 +383,9 @@ function recordFreeLocalRead(
   recordFreeReadAt(state, local.name, at, true);
 }
 
-export type CapturePlaces = Map<string, Identifier[]>;
+export type CapturePlaces = Map<string, CapturePlace[]>;
 
-export function addCapturePlaces(places: CapturePlaces, name: string, at: readonly Identifier[]): void {
+export function addCapturePlaces(places: CapturePlaces, name: string, at: readonly CapturePlace[]): void {
   const known = places.get(name);
   if (known) known.push(...at);
   else places.set(name, [...at]);
@@ -418,6 +419,7 @@ function capturePlaces(
 ): void {
   const written = new Set<AstNode>();
   const holdsWritten = new Set<AstNode>();
+  const called = new Set<AstNode>();
   const read = (from: number, to: number) => ctx.read(from, to);
   const isCheckedAt = (at: number): boolean =>
     !ctx.outsideStatements && isCheckedLuau(node.resolveInner(at, 1), read, { inDefinitionFunctions: true });
@@ -426,12 +428,17 @@ function capturePlaces(
       const root = indexedRoot(target);
       (root === target ? written : holdsWritten).add(root);
     }
+    if (inner instanceof AstExprCall) called.add(inner.func);
     const made = inner instanceof AstExprSparkdownNew ? inner.definitionName : undefined;
     const name = made ?? inner;
     if (name instanceof AstExprGlobal && names.has(name.name) && !written.has(name)) {
       const range = rangeOf(name.location, ctx);
       if (range.from < node.from || range.to > node.to) return true;
-      if (made || holdsWritten.has(name) || !isCheckedAt(range.from)) addCapturePlaces(places, name.name, [identifierAt(range, ctx)]);
+      const isTypeChecked = !made && !holdsWritten.has(name) && isCheckedAt(range.from);
+      const place = new CapturePlace(name.name, called.has(name), isTypeChecked);
+      if (isTypeChecked && !place.isCallee) return true;
+      place.debugMetadata = buildDebugMetadata(range.from, range.to, ctx);
+      addCapturePlaces(places, name.name, [place]);
     }
     return true;
   });

@@ -25,7 +25,7 @@ end
     const errors = diagnoseDetailed(source).filter((d) => d.severity === 1);
     expect(errors.map((d) => [d.message, d.range])).toEqual([
       [
-        "next must be called as a function: ~ next()",
+        "A function can't be diverted to: call `next` instead, as `& next()` on a line of its own or `{next()}` in a line.",
         { start: { line: 1, character: 5 }, end: { line: 1, character: 9 } },
       ],
     ]);

@@ -596,18 +596,18 @@ function lowerCall(
       args,
     );
   }
+  const called = new Identifier(name);
+  const { from, to } = rangeOf(func.location, ctx);
+  called.debugMetadata = buildDebugMetadata(from, to, ctx);
   const functionCall = makeGlobalFunctionCall(
-    new Identifier(name),
+    called,
     args,
     rangeOf(call.location, ctx),
     ctx,
     callPaths === "some",
   );
   functionCall.proxyDivert.argumentsMalformed = call.malformed;
-  if (ctx.outsideStatements) {
-    const { from, to } = rangeOf(func.location, ctx);
-    functionCall.proxyDivert.uncheckedCalleeAt = buildDebugMetadata(from, to, ctx);
-  }
+  functionCall.proxyDivert.checksCallee = !!ctx.outsideStatements;
   return functionCall;
 }
 
@@ -792,15 +792,13 @@ function coerceFunctionCallShorthand(
         );
       }
       const functionCall = makeGlobalFunctionCall(
-        new Identifier(nameStr),
+        path[0],
         [],
         range,
         ctx,
         callPaths === "some",
       );
-      if (ctx.outsideStatements) {
-        functionCall.proxyDivert.uncheckedCalleeAt = path[0].debugMetadata;
-      }
+      functionCall.proxyDivert.checksCallee = !!ctx.outsideStatements;
       return functionCall;
     }
     return new CallValueExpression(expr, []);

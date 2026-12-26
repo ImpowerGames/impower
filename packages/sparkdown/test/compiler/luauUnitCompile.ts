@@ -17,8 +17,7 @@ export const NOT_SYNTAX_IN_STORY: RegExp[] = [
   /^target not found: /,
   /^Could not find /,
   /^A choice with the same label name /,
-  / must be called as a function: /,
-  / hasn't been marked as a function, but it's being called as one\./,
+  /^`\w+` is a (?:scene|branch|label), (?:not a function|which takes no arguments)/,
   /^Functions may not contain diverts, /,
 ];
 
