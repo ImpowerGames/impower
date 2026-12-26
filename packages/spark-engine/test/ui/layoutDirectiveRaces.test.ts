@@ -78,8 +78,8 @@ end
     h.reset();
     await drive(h, false);
 
-    expect(ui._mountedLayouts.has("menu")).toBe(true);
-    expect(ui._mountedLayouts.has("hud")).toBe(false);
+    expect(ui._mountedLayouts.has("box/menu")).toBe(true);
+    expect(ui._mountedLayouts.has("box/hud")).toBe(false);
     expect(ui._mountedLayouts.has("main")).toBe(true);
   });
 });

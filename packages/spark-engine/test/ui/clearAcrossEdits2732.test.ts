@@ -81,7 +81,7 @@ const EDITS: [string, (k: Kind) => string, ("marked" | "kept")[]][] = [
 ];
 
 const inLayout = (path: string | undefined, name: string) =>
-  !!path && (path.startsWith(`layout:${name}@`) || path.startsWith(`layout:${name}/`));
+  !!path?.startsWith(`layout:${name}@`);
 
 async function settle(h: UIHarness) {
   for (let i = 0; i < 5; i += 1) {

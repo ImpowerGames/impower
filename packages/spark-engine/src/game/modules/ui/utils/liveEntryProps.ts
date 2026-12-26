@@ -13,6 +13,7 @@ import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/ty
 import type { Instructions } from "../../../core/types/Instructions";
 import type { StreamEntry } from "../types/StreamState";
 import type { StreamSettingsReads } from "./liveStreamSettings";
+import { showingName } from "../navigation/layoutPaths";
 import type { RefusedProps } from "./refusedProps";
 import type { StreamAt } from "./streamTemplate";
 
@@ -54,7 +55,8 @@ export class LiveEntryProps {
     return after;
   }
 
-  arriving(entry: StreamEntry, template: ElementNode | undefined, { layout }: StreamAt, propOf: EntryPropOf): StreamEntry {
+  arriving(entry: StreamEntry, template: ElementNode | undefined, at: StreamAt, propOf: EntryPropOf): StreamEntry {
+    const layout = showingName(at.layout);
     const { from: _from, ...added } = entry;
     const got = template && liveEntryProps(template).includes("from") ? propOf(template, "from") : undefined;
     if (!template || got === undefined) {
