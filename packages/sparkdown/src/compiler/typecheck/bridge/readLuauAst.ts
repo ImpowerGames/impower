@@ -16,6 +16,7 @@ import {
 import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
+import { LUAU_SCOPE_MODIFIERS } from "./LuauUnitNodes";
 import {
   AheadTokenizer,
   firstTokenFrom,
@@ -320,7 +321,7 @@ export function readLuauMethod(
   const tokenizer = new LuauTokenizer(documentText, index);
   const name = findDescendant(node, "LuauFunctionName");
   const parameters = findDescendant(node, "LuauFunctionParameters");
-  tokenizer.synthetic("keyword", "function", parameters?.from ?? name?.to ?? node.from, true);
+  if (node.name === "LuauMethodDefinition") tokenizer.synthetic("keyword", "function", parameters?.from ?? name?.to ?? node.from, true);
   const readWithoutName = (around: SyntaxNodeLike): void =>
     tokenizer.readChildren(around, (child) => {
       if (!name || child.to <= name.from || child.from >= name.to) return false;
@@ -328,6 +329,10 @@ export function readLuauMethod(
       return true;
     });
   readWithoutName(node);
+  const { tokens } = tokenizer;
+  const at = tokens.findIndex(({ kind, text }) => kind === "keyword" && text === "function");
+  if (at >= 0) tokens[at]!.method = name ? documentText.slice(name.from, name.to) : "";
+  if (at > 0 && LUAU_SCOPE_MODIFIERS.has(tokens[at - 1]!.text)) tokens.splice(at - 1, 1);
   return parseLoneTokens(tokenizer, documentText, index, options);
 }
 
