@@ -292,7 +292,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     expect(collectMessages()).toEqual([]);
   });
 
-  test("pre-context walkFrom < windowFrom reannotation drops stale beforeStart rule diagnostics via rederived()", () => {
+  test("an edit that enters a node again drops the diagnostic a rule had placed before that node's start", () => {
     let reportStale = true;
     const beforeStartRule: LocalSyntaxRule = {
       name: "selectorBeforeStartProbe",
@@ -343,7 +343,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
       textDocument: { uri, version: 2 },
       contentChanges: [
         {
-          range: { start: { line: styleLineIndex + 4, character: 8 }, end: { line: styleLineIndex + 4, character: 9 } },
+          range: { start: { line: styleLineIndex + 3, character: 8 }, end: { line: styleLineIndex + 3, character: 9 } },
           text: "5",
         },
       ],

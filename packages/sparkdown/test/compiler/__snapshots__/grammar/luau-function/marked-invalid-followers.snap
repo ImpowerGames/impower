@@ -1,165 +1,170 @@
 sparkdown [0..99]
- ├─ Scene [0..11]
- │   ├─ Scene_begin [0..6]
- │   │   ├─ Scene_begin_c1 0
- │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ Scene_begin_c2 [0..5]
- │   │   │   └─ SceneKeyword [0..5]: "scene"
- │   │   └─ Scene_begin_c3 [5..6]
- │   │       └─ RequiredWhitespace [5..6]: " "
- │   ├─ Scene_content [6..11]
- │   │   └─ SceneWithoutParametersDeclaration [6..11]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
- │   │       │   └─ SceneDeclarationName [6..11]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 11
- │   └─ Scene_end 11
- ├─ Newline [11..12]: "\n"
- ├─ LuauSparkdownExplicitStatement [12..27]
- │   ├─ LuauSparkdownExplicitStatement_begin [12..16]
- │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [12..14]
- │   │   │   └─ OptionalWhitespace [12..14]: "  "
- │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [14..15]
- │   │   │   └─ LuauExplicitStatementMark [14..15]: "&"
- │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [15..16]
- │   │       └─ RequiredWhitespace [15..16]: " "
- │   ├─ LuauSparkdownExplicitStatement_content [16..27]
- │   │   ├─ LuauSparkdownExplicitAccessPath [16..24]
- │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 16
- │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [16..24]
- │   │   │   │   └─ LuauSparkdownExplicitAccessPart [16..24]
- │   │   │   │       └─ LuauSparkdownExplicitFunctionCall [16..24]
- │   │   │   │           ├─ LuauSparkdownExplicitFunctionCall_begin [16..21]
- │   │   │   │           │   ├─ LuauSparkdownExplicitFunctionCall_begin_c1 [16..21]
- │   │   │   │           │   │   └─ LuauStdLibFunctions [16..21]: "print"
- │   │   │   │           │   └─ LuauSparkdownExplicitFunctionCall_begin_c2 21
- │   │   │   │           ├─ LuauSparkdownExplicitFunctionCall_content [21..24]
- │   │   │   │           │   └─ LuauFunctionCallParameters [21..24]
- │   │   │   │           │       ├─ LuauFunctionCallParameters_begin [21..22]
- │   │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [21..22]
- │   │   │   │           │       │       └─ PunctuationParenOpen [21..22]: "("
- │   │   │   │           │       ├─ LuauFunctionCallParameters_content [22..23]
- │   │   │   │           │       │   └─ LuauNumericDecimal [22..23]
- │   │   │   │           │       │       ├─ LuauNumericDecimal_c1 [22..23]: "1"
- │   │   │   │           │       │       └─ LuauNumericDecimal_c2 23
- │   │   │   │           │       └─ LuauFunctionCallParameters_end [23..24]
- │   │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [23..24]
- │   │   │   │           │               └─ PunctuationParenClose [23..24]: ")"
- │   │   │   │           └─ LuauSparkdownExplicitFunctionCall_end 24
- │   │   │   └─ LuauSparkdownExplicitAccessPath_end 24
- │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 24
- │   │   ├─ LuauSemicolonSeparator [24..26]
- │   │   │   ├─ LuauSemicolonSeparator_c1 24
- │   │   │   ├─ LuauSemicolonSeparator_c2 [24..25]: ";"
- │   │   │   └─ LuauSemicolonSeparator_c3 [25..26]
- │   │   │       └─ LuauSemicolonSeparator_c3 [25..26]
- │   │   │           └─ OptionalWhitespace [25..26]: " "
- │   │   └─ LuauInvalidStatementOperator [26..27]: ")"
- │   └─ LuauSparkdownExplicitStatement_end 27
- ├─ Newline [27..28]: "\n"
- ├─ ImplicitAction [28..49]
- │   ├─ ImplicitAction_begin [28..30]
- │   │   └─ ImplicitAction_begin_c1 [28..30]
- │   │       └─ OptionalWhitespace [28..30]: "  "
- │   ├─ ImplicitAction_content [30..49]
- │   │   └─ ActionLineEnd [30..49]
- │   │       ├─ ActionLineEnd_begin 30
- │   │       │   └─ ActionLineEnd_begin_c1 30
- │   │       │       └─ OptionalWhitespace 30
- │   │       ├─ ActionLineEnd_content [30..49]
- │   │       │   └─ TextChunk [30..49]
- │   │       │       ├─ TextChunk_begin 30
- │   │       │       ├─ TextChunk_content [30..49]
- │   │       │       │   ├─ Word [30..33]: "The"
- │   │       │       │   ├─ Space [33..34]: " "
- │   │       │       │   ├─ Word [34..38]: "path"
- │   │       │       │   ├─ Space [38..39]: " "
- │   │       │       │   ├─ Word [39..48]: "continues"
- │   │       │       │   └─ Punctuation [48..49]: "."
- │   │       │       └─ TextChunk_end 49
- │   │       └─ ActionLineEnd_end 49
- │   └─ ImplicitAction_end 49
- ├─ Newline [49..50]: "\n"
- ├─ LuauSparkdownExplicitStatement [50..72]
- │   ├─ LuauSparkdownExplicitStatement_begin [50..54]
- │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [50..52]
- │   │   │   └─ OptionalWhitespace [50..52]: "  "
- │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [52..53]
- │   │   │   └─ LuauExplicitStatementMark [52..53]: "&"
- │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [53..54]
- │   │       └─ RequiredWhitespace [53..54]: " "
- │   ├─ LuauSparkdownExplicitStatement_content [54..72]
- │   │   └─ LuauSparkdownExplicitDoBlock [54..72]
- │   │       ├─ LuauSparkdownExplicitDoBlock_begin [54..57]
- │   │       │   ├─ LuauSparkdownExplicitDoBlock_begin_c1 54
- │   │       │   │   └─ OptionalWhitespace 54
- │   │       │   ├─ LuauSparkdownExplicitDoBlock_begin_c2 [54..56]
- │   │       │   │   └─ LuauDoKeyword [54..56]: "do"
- │   │       │   └─ LuauSparkdownExplicitDoBlock_begin_c3 [56..57]
- │   │       │       └─ LuauSparkdownExplicitDoBlock_begin_c3 [56..57]
- │   │       │           └─ OptionalWhitespace [56..57]: " "
- │   │       ├─ LuauSparkdownExplicitDoBlock_content [57..68]
- │   │       │   ├─ LuauSparkdownExplicitAccessPath [57..65]
- │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 57
- │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_content [57..65]
- │   │       │   │   │   └─ LuauSparkdownExplicitAccessPart [57..65]
- │   │       │   │   │       └─ LuauSparkdownExplicitFunctionCall [57..65]
- │   │       │   │   │           ├─ LuauSparkdownExplicitFunctionCall_begin [57..62]
- │   │       │   │   │           │   ├─ LuauSparkdownExplicitFunctionCall_begin_c1 [57..62]
- │   │       │   │   │           │   │   └─ LuauStdLibFunctions [57..62]: "print"
- │   │       │   │   │           │   └─ LuauSparkdownExplicitFunctionCall_begin_c2 62
- │   │       │   │   │           ├─ LuauSparkdownExplicitFunctionCall_content [62..65]
- │   │       │   │   │           │   └─ LuauFunctionCallParameters [62..65]
- │   │       │   │   │           │       ├─ LuauFunctionCallParameters_begin [62..63]
- │   │       │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [62..63]
- │   │       │   │   │           │       │       └─ PunctuationParenOpen [62..63]: "("
- │   │       │   │   │           │       ├─ LuauFunctionCallParameters_content [63..64]
- │   │       │   │   │           │       │   └─ LuauNumericDecimal [63..64]
- │   │       │   │   │           │       │       ├─ LuauNumericDecimal_c1 [63..64]: "1"
- │   │       │   │   │           │       │       └─ LuauNumericDecimal_c2 64
- │   │       │   │   │           │       └─ LuauFunctionCallParameters_end [64..65]
- │   │       │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [64..65]
- │   │       │   │   │           │               └─ PunctuationParenClose [64..65]: ")"
- │   │       │   │   │           └─ LuauSparkdownExplicitFunctionCall_end 65
- │   │       │   │   └─ LuauSparkdownExplicitAccessPath_end 65
- │   │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 65
- │   │       │   ├─ LuauSemicolonSeparator [65..67]
- │   │       │   │   ├─ LuauSemicolonSeparator_c1 65
- │   │       │   │   ├─ LuauSemicolonSeparator_c2 [65..66]: ";"
- │   │       │   │   └─ LuauSemicolonSeparator_c3 [66..67]
- │   │       │   │       └─ LuauSemicolonSeparator_c3 [66..67]
- │   │       │   │           └─ OptionalWhitespace [66..67]: " "
- │   │       │   └─ LuauInvalidStatementOperator [67..68]: "]"
- │   │       └─ LuauSparkdownExplicitDoBlock_end [68..72]
- │   │           ├─ LuauSparkdownExplicitDoBlock_end_c1 [68..69]
- │   │           │   └─ LuauSparkdownExplicitDoBlock_end_c1 [68..69]
- │   │           │       └─ OptionalWhitespace [68..69]: " "
- │   │           ├─ LuauSparkdownExplicitDoBlock_end_c2 [69..72]
- │   │           │   └─ LuauEndKeyword [69..72]: "end"
- │   │           └─ LuauSparkdownExplicitDoBlock_end_c3 72
- │   └─ LuauSparkdownExplicitStatement_end 72
- ├─ Newline [72..73]: "\n"
- ├─ ImplicitAction [73..94]
- │   ├─ ImplicitAction_begin [73..75]
- │   │   └─ ImplicitAction_begin_c1 [73..75]
- │   │       └─ OptionalWhitespace [73..75]: "  "
- │   ├─ ImplicitAction_content [75..94]
- │   │   └─ ActionLineEnd [75..94]
- │   │       ├─ ActionLineEnd_begin 75
- │   │       │   └─ ActionLineEnd_begin_c1 75
- │   │       │       └─ OptionalWhitespace 75
- │   │       ├─ ActionLineEnd_content [75..94]
- │   │       │   └─ TextChunk [75..94]
- │   │       │       ├─ TextChunk_begin 75
- │   │       │       ├─ TextChunk_content [75..94]
- │   │       │       │   ├─ Word [75..78]: "The"
- │   │       │       │   ├─ Space [78..79]: " "
- │   │       │       │   ├─ Word [79..83]: "path"
- │   │       │       │   ├─ Space [83..84]: " "
- │   │       │       │   ├─ Word [84..93]: "continues"
- │   │       │       │   └─ Punctuation [93..94]: "."
- │   │       │       └─ TextChunk_end 94
- │   │       └─ ActionLineEnd_end 94
- │   └─ ImplicitAction_end 94
- ├─ Newline [94..95]: "\n"
- ├─ LuauEndKeyword [95..98]: "end"
+ ├─ SceneBlock [0..98]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..95]
+ │   │   ├─ Scene [0..11]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..11]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │   │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   │   │   └─ Scene_end 11
+ │   │   ├─ Newline [11..12]: "\n"
+ │   │   ├─ LuauSparkdownExplicitStatement [12..27]
+ │   │   │   ├─ LuauSparkdownExplicitStatement_begin [12..16]
+ │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [12..14]
+ │   │   │   │   │   └─ OptionalWhitespace [12..14]: "  "
+ │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [14..15]
+ │   │   │   │   │   └─ LuauExplicitStatementMark [14..15]: "&"
+ │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [15..16]
+ │   │   │   │       └─ RequiredWhitespace [15..16]: " "
+ │   │   │   ├─ LuauSparkdownExplicitStatement_content [16..27]
+ │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [16..24]
+ │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 16
+ │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [16..24]
+ │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [16..24]
+ │   │   │   │   │   │       └─ LuauSparkdownExplicitFunctionCall [16..24]
+ │   │   │   │   │   │           ├─ LuauSparkdownExplicitFunctionCall_begin [16..21]
+ │   │   │   │   │   │           │   ├─ LuauSparkdownExplicitFunctionCall_begin_c1 [16..21]
+ │   │   │   │   │   │           │   │   └─ LuauStdLibFunctions [16..21]: "print"
+ │   │   │   │   │   │           │   └─ LuauSparkdownExplicitFunctionCall_begin_c2 21
+ │   │   │   │   │   │           ├─ LuauSparkdownExplicitFunctionCall_content [21..24]
+ │   │   │   │   │   │           │   └─ LuauFunctionCallParameters [21..24]
+ │   │   │   │   │   │           │       ├─ LuauFunctionCallParameters_begin [21..22]
+ │   │   │   │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [21..22]
+ │   │   │   │   │   │           │       │       └─ PunctuationParenOpen [21..22]: "("
+ │   │   │   │   │   │           │       ├─ LuauFunctionCallParameters_content [22..23]
+ │   │   │   │   │   │           │       │   └─ LuauNumericDecimal [22..23]
+ │   │   │   │   │   │           │       │       ├─ LuauNumericDecimal_c1 [22..23]: "1"
+ │   │   │   │   │   │           │       │       └─ LuauNumericDecimal_c2 23
+ │   │   │   │   │   │           │       └─ LuauFunctionCallParameters_end [23..24]
+ │   │   │   │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [23..24]
+ │   │   │   │   │   │           │               └─ PunctuationParenClose [23..24]: ")"
+ │   │   │   │   │   │           └─ LuauSparkdownExplicitFunctionCall_end 24
+ │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end 24
+ │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 24
+ │   │   │   │   ├─ LuauSemicolonSeparator [24..26]
+ │   │   │   │   │   ├─ LuauSemicolonSeparator_c1 24
+ │   │   │   │   │   ├─ LuauSemicolonSeparator_c2 [24..25]: ";"
+ │   │   │   │   │   └─ LuauSemicolonSeparator_c3 [25..26]
+ │   │   │   │   │       └─ LuauSemicolonSeparator_c3 [25..26]
+ │   │   │   │   │           └─ OptionalWhitespace [25..26]: " "
+ │   │   │   │   └─ LuauInvalidStatementOperator [26..27]: ")"
+ │   │   │   └─ LuauSparkdownExplicitStatement_end 27
+ │   │   ├─ Newline [27..28]: "\n"
+ │   │   ├─ ImplicitAction [28..49]
+ │   │   │   ├─ ImplicitAction_begin [28..30]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [28..30]
+ │   │   │   │       └─ OptionalWhitespace [28..30]: "  "
+ │   │   │   ├─ ImplicitAction_content [30..49]
+ │   │   │   │   └─ ActionLineEnd [30..49]
+ │   │   │   │       ├─ ActionLineEnd_begin 30
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 30
+ │   │   │   │       │       └─ OptionalWhitespace 30
+ │   │   │   │       ├─ ActionLineEnd_content [30..49]
+ │   │   │   │       │   └─ TextChunk [30..49]
+ │   │   │   │       │       ├─ TextChunk_begin 30
+ │   │   │   │       │       ├─ TextChunk_content [30..49]
+ │   │   │   │       │       │   ├─ Word [30..33]: "The"
+ │   │   │   │       │       │   ├─ Space [33..34]: " "
+ │   │   │   │       │       │   ├─ Word [34..38]: "path"
+ │   │   │   │       │       │   ├─ Space [38..39]: " "
+ │   │   │   │       │       │   ├─ Word [39..48]: "continues"
+ │   │   │   │       │       │   └─ Punctuation [48..49]: "."
+ │   │   │   │       │       └─ TextChunk_end 49
+ │   │   │   │       └─ ActionLineEnd_end 49
+ │   │   │   └─ ImplicitAction_end 49
+ │   │   ├─ Newline [49..50]: "\n"
+ │   │   ├─ LuauSparkdownExplicitStatement [50..72]
+ │   │   │   ├─ LuauSparkdownExplicitStatement_begin [50..54]
+ │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [50..52]
+ │   │   │   │   │   └─ OptionalWhitespace [50..52]: "  "
+ │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [52..53]
+ │   │   │   │   │   └─ LuauExplicitStatementMark [52..53]: "&"
+ │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [53..54]
+ │   │   │   │       └─ RequiredWhitespace [53..54]: " "
+ │   │   │   ├─ LuauSparkdownExplicitStatement_content [54..72]
+ │   │   │   │   └─ LuauSparkdownExplicitDoBlock [54..72]
+ │   │   │   │       ├─ LuauSparkdownExplicitDoBlock_begin [54..57]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitDoBlock_begin_c1 54
+ │   │   │   │       │   │   └─ OptionalWhitespace 54
+ │   │   │   │       │   ├─ LuauSparkdownExplicitDoBlock_begin_c2 [54..56]
+ │   │   │   │       │   │   └─ LuauDoKeyword [54..56]: "do"
+ │   │   │   │       │   └─ LuauSparkdownExplicitDoBlock_begin_c3 [56..57]
+ │   │   │   │       │       └─ LuauSparkdownExplicitDoBlock_begin_c3 [56..57]
+ │   │   │   │       │           └─ OptionalWhitespace [56..57]: " "
+ │   │   │   │       ├─ LuauSparkdownExplicitDoBlock_content [57..68]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitAccessPath [57..65]
+ │   │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 57
+ │   │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_content [57..65]
+ │   │   │   │       │   │   │   └─ LuauSparkdownExplicitAccessPart [57..65]
+ │   │   │   │       │   │   │       └─ LuauSparkdownExplicitFunctionCall [57..65]
+ │   │   │   │       │   │   │           ├─ LuauSparkdownExplicitFunctionCall_begin [57..62]
+ │   │   │   │       │   │   │           │   ├─ LuauSparkdownExplicitFunctionCall_begin_c1 [57..62]
+ │   │   │   │       │   │   │           │   │   └─ LuauStdLibFunctions [57..62]: "print"
+ │   │   │   │       │   │   │           │   └─ LuauSparkdownExplicitFunctionCall_begin_c2 62
+ │   │   │   │       │   │   │           ├─ LuauSparkdownExplicitFunctionCall_content [62..65]
+ │   │   │   │       │   │   │           │   └─ LuauFunctionCallParameters [62..65]
+ │   │   │   │       │   │   │           │       ├─ LuauFunctionCallParameters_begin [62..63]
+ │   │   │   │       │   │   │           │       │   └─ LuauFunctionCallParameters_begin_c1 [62..63]
+ │   │   │   │       │   │   │           │       │       └─ PunctuationParenOpen [62..63]: "("
+ │   │   │   │       │   │   │           │       ├─ LuauFunctionCallParameters_content [63..64]
+ │   │   │   │       │   │   │           │       │   └─ LuauNumericDecimal [63..64]
+ │   │   │   │       │   │   │           │       │       ├─ LuauNumericDecimal_c1 [63..64]: "1"
+ │   │   │   │       │   │   │           │       │       └─ LuauNumericDecimal_c2 64
+ │   │   │   │       │   │   │           │       └─ LuauFunctionCallParameters_end [64..65]
+ │   │   │   │       │   │   │           │           └─ LuauFunctionCallParameters_end_c1 [64..65]
+ │   │   │   │       │   │   │           │               └─ PunctuationParenClose [64..65]: ")"
+ │   │   │   │       │   │   │           └─ LuauSparkdownExplicitFunctionCall_end 65
+ │   │   │   │       │   │   └─ LuauSparkdownExplicitAccessPath_end 65
+ │   │   │   │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 65
+ │   │   │   │       │   ├─ LuauSemicolonSeparator [65..67]
+ │   │   │   │       │   │   ├─ LuauSemicolonSeparator_c1 65
+ │   │   │   │       │   │   ├─ LuauSemicolonSeparator_c2 [65..66]: ";"
+ │   │   │   │       │   │   └─ LuauSemicolonSeparator_c3 [66..67]
+ │   │   │   │       │   │       └─ LuauSemicolonSeparator_c3 [66..67]
+ │   │   │   │       │   │           └─ OptionalWhitespace [66..67]: " "
+ │   │   │   │       │   └─ LuauInvalidStatementOperator [67..68]: "]"
+ │   │   │   │       └─ LuauSparkdownExplicitDoBlock_end [68..72]
+ │   │   │   │           ├─ LuauSparkdownExplicitDoBlock_end_c1 [68..69]
+ │   │   │   │           │   └─ LuauSparkdownExplicitDoBlock_end_c1 [68..69]
+ │   │   │   │           │       └─ OptionalWhitespace [68..69]: " "
+ │   │   │   │           ├─ LuauSparkdownExplicitDoBlock_end_c2 [69..72]
+ │   │   │   │           │   └─ LuauEndKeyword [69..72]: "end"
+ │   │   │   │           └─ LuauSparkdownExplicitDoBlock_end_c3 72
+ │   │   │   └─ LuauSparkdownExplicitStatement_end 72
+ │   │   ├─ Newline [72..73]: "\n"
+ │   │   ├─ ImplicitAction [73..94]
+ │   │   │   ├─ ImplicitAction_begin [73..75]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [73..75]
+ │   │   │   │       └─ OptionalWhitespace [73..75]: "  "
+ │   │   │   ├─ ImplicitAction_content [75..94]
+ │   │   │   │   └─ ActionLineEnd [75..94]
+ │   │   │   │       ├─ ActionLineEnd_begin 75
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 75
+ │   │   │   │       │       └─ OptionalWhitespace 75
+ │   │   │   │       ├─ ActionLineEnd_content [75..94]
+ │   │   │   │       │   └─ TextChunk [75..94]
+ │   │   │   │       │       ├─ TextChunk_begin 75
+ │   │   │   │       │       ├─ TextChunk_content [75..94]
+ │   │   │   │       │       │   ├─ Word [75..78]: "The"
+ │   │   │   │       │       │   ├─ Space [78..79]: " "
+ │   │   │   │       │       │   ├─ Word [79..83]: "path"
+ │   │   │   │       │       │   ├─ Space [83..84]: " "
+ │   │   │   │       │       │   ├─ Word [84..93]: "continues"
+ │   │   │   │       │       │   └─ Punctuation [93..94]: "."
+ │   │   │   │       │       └─ TextChunk_end 94
+ │   │   │   │       └─ ActionLineEnd_end 94
+ │   │   │   └─ ImplicitAction_end 94
+ │   │   └─ Newline [94..95]: "\n"
+ │   └─ SceneBlock_end [95..98]
+ │       └─ SceneBlock_end_c1 [95..98]
+ │           └─ LuauEndKeyword [95..98]: "end"
  └─ Newline [98..99]: "\n"

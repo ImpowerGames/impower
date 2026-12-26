@@ -1,0 +1,143 @@
+sparkdown [0..105]
+ ├─ SceneBlock [0..95]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..92]
+ │   │   ├─ Scene [0..20]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..20]
+ │   │   │   │   └─ SceneWithParametersDeclaration [6..20]
+ │   │   │   │       ├─ SceneWithParametersDeclaration_begin [6..13]
+ │   │   │   │       │   ├─ SceneWithParametersDeclaration_begin_c1 [6..13]
+ │   │   │   │       │   │   └─ SceneDeclarationName [6..13]: "kitchen"
+ │   │   │   │       │   └─ SceneWithParametersDeclaration_begin_c2 13
+ │   │   │   │       ├─ SceneWithParametersDeclaration_content [13..20]
+ │   │   │   │       │   └─ LuauFunctionParameters [13..20]
+ │   │   │   │       │       ├─ LuauFunctionParameters_begin [13..14]
+ │   │   │   │       │       │   └─ LuauFunctionParameters_begin_c1 [13..14]
+ │   │   │   │       │       │       └─ PunctuationParenOpen [13..14]: "("
+ │   │   │   │       │       ├─ LuauFunctionParameters_content [14..19]
+ │   │   │   │       │       │   └─ LuauFunctionParameter [14..19]: "guest"
+ │   │   │   │       │       └─ LuauFunctionParameters_end [19..20]
+ │   │   │   │       │           └─ LuauFunctionParameters_end_c1 [19..20]
+ │   │   │   │       │               └─ PunctuationParenClose [19..20]: ")"
+ │   │   │   │       └─ SceneWithParametersDeclaration_end 20
+ │   │   │   └─ Scene_end 20
+ │   │   ├─ Newline [20..21]: "\n"
+ │   │   ├─ ImplicitAction [21..37]
+ │   │   │   ├─ ImplicitAction_begin [21..23]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [21..23]
+ │   │   │   │       └─ OptionalWhitespace [21..23]: "  "
+ │   │   │   ├─ ImplicitAction_content [23..37]
+ │   │   │   │   └─ ActionLineEnd [23..37]
+ │   │   │   │       ├─ ActionLineEnd_begin 23
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 23
+ │   │   │   │       │       └─ OptionalWhitespace 23
+ │   │   │   │       ├─ ActionLineEnd_content [23..37]
+ │   │   │   │       │   └─ TextChunk [23..37]
+ │   │   │   │       │       ├─ TextChunk_begin 23
+ │   │   │   │       │       ├─ TextChunk_content [23..37]
+ │   │   │   │       │       │   ├─ Word [23..30]: "Morning"
+ │   │   │   │       │       │   ├─ Space [30..31]: " "
+ │   │   │   │       │       │   ├─ Word [31..36]: "light"
+ │   │   │   │       │       │   └─ Punctuation [36..37]: "."
+ │   │   │   │       │       └─ TextChunk_end 37
+ │   │   │   │       └─ ActionLineEnd_end 37
+ │   │   │   └─ ImplicitAction_end 37
+ │   │   ├─ Newline [37..38]: "\n"
+ │   │   ├─ BranchBlock [38..78]
+ │   │   │   ├─ BranchBlock_begin 38
+ │   │   │   ├─ BranchBlock_content [38..75]
+ │   │   │   │   ├─ Branch [38..50]
+ │   │   │   │   │   ├─ Branch_begin [38..47]
+ │   │   │   │   │   │   ├─ Branch_begin_c1 [38..40]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [38..40]: "  "
+ │   │   │   │   │   │   ├─ Branch_begin_c2 [40..46]
+ │   │   │   │   │   │   │   └─ BranchKeyword [40..46]: "branch"
+ │   │   │   │   │   │   └─ Branch_begin_c3 [46..47]
+ │   │   │   │   │   │       └─ RequiredWhitespace [46..47]: " "
+ │   │   │   │   │   ├─ Branch_content [47..50]
+ │   │   │   │   │   │   └─ BranchWithoutParametersDeclaration [47..50]
+ │   │   │   │   │   │       ├─ BranchWithoutParametersDeclaration_c1 [47..50]
+ │   │   │   │   │   │       │   └─ BranchDeclarationName [47..50]: "tea"
+ │   │   │   │   │   │       └─ BranchWithoutParametersDeclaration_c2 50
+ │   │   │   │   │   └─ Branch_end 50
+ │   │   │   │   ├─ Newline [50..51]: "\n"
+ │   │   │   │   ├─ ImplicitAction [51..72]
+ │   │   │   │   │   ├─ ImplicitAction_begin [51..55]
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [51..55]
+ │   │   │   │   │   │       └─ OptionalWhitespace [51..55]: "    "
+ │   │   │   │   │   ├─ ImplicitAction_content [55..72]
+ │   │   │   │   │   │   └─ ActionLineEnd [55..72]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 55
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 55
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 55
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [55..72]
+ │   │   │   │   │   │       │   └─ TextChunk [55..72]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 55
+ │   │   │   │   │   │       │       ├─ TextChunk_content [55..72]
+ │   │   │   │   │   │       │       │   ├─ Word [55..58]: "The"
+ │   │   │   │   │   │       │       │   ├─ Space [58..59]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [59..65]: "kettle"
+ │   │   │   │   │   │       │       │   ├─ Space [65..66]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [66..71]: "sings"
+ │   │   │   │   │   │       │       │   └─ Punctuation [71..72]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 72
+ │   │   │   │   │   │       └─ ActionLineEnd_end 72
+ │   │   │   │   │   └─ ImplicitAction_end 72
+ │   │   │   │   ├─ Newline [72..73]: "\n"
+ │   │   │   │   └─ Whitespace [73..75]: "  "
+ │   │   │   └─ BranchBlock_end [75..78]
+ │   │   │       └─ BranchBlock_end_c1 [75..78]
+ │   │   │           └─ LuauEndKeyword [75..78]: "end"
+ │   │   ├─ Newline [78..79]: "\n"
+ │   │   ├─ Divert [79..91]
+ │   │   │   ├─ Divert_begin [79..83]
+ │   │   │   │   ├─ Divert_begin_c1 [79..81]
+ │   │   │   │   │   └─ OptionalWhitespace [79..81]: "  "
+ │   │   │   │   └─ Divert_begin_c2 [81..83]
+ │   │   │   │       └─ DivertMark [81..83]: "->"
+ │   │   │   ├─ Divert_content [83..91]
+ │   │   │   │   └─ DivertTarget [83..91]
+ │   │   │   │       ├─ DivertTarget_begin [83..84]
+ │   │   │   │       │   └─ DivertTarget_begin_c1 [83..84]
+ │   │   │   │       │       └─ DivertTarget_begin_c1 [83..84]
+ │   │   │   │       │           └─ OptionalWhitespace [83..84]: " "
+ │   │   │   │       ├─ DivertTarget_content [84..91]
+ │   │   │   │       │   └─ DivertPath [84..91]
+ │   │   │   │       │       ├─ DivertPath_begin 84
+ │   │   │   │       │       ├─ DivertPath_content [84..91]
+ │   │   │   │       │       │   └─ DivertPart [84..91]
+ │   │   │   │       │       │       └─ DivertPartName [84..91]: "hallway"
+ │   │   │   │       │       └─ DivertPath_end 91
+ │   │   │   │       └─ DivertTarget_end 91
+ │   │   │   └─ Divert_end 91
+ │   │   └─ Newline [91..92]: "\n"
+ │   └─ SceneBlock_end [92..95]
+ │       └─ SceneBlock_end_c1 [92..95]
+ │           └─ LuauEndKeyword [92..95]: "end"
+ ├─ Newline [95..96]: "\n"
+ ├─ ImplicitAction [96..104]
+ │   ├─ ImplicitAction_begin 96
+ │   │   └─ ImplicitAction_begin_c1 96
+ │   │       └─ OptionalWhitespace 96
+ │   ├─ ImplicitAction_content [96..104]
+ │   │   └─ ActionLineEnd [96..104]
+ │   │       ├─ ActionLineEnd_begin 96
+ │   │       │   └─ ActionLineEnd_begin_c1 96
+ │   │       │       └─ OptionalWhitespace 96
+ │   │       ├─ ActionLineEnd_content [96..104]
+ │   │       │   └─ TextChunk [96..104]
+ │   │       │       ├─ TextChunk_begin 96
+ │   │       │       ├─ TextChunk_content [96..104]
+ │   │       │       │   ├─ Word [96..103]: "Outside"
+ │   │       │       │   └─ Punctuation [103..104]: "."
+ │   │       │       └─ TextChunk_end 104
+ │   │       └─ ActionLineEnd_end 104
+ │   └─ ImplicitAction_end 104
+ └─ Newline [104..105]: "\n"

@@ -134,13 +134,10 @@ export class Packet {
       return { chunk: null, index: 0 };
     }
 
-    let index = result.index;
-    let chunk = this.chunks[index];
-
-    while (chunk) {
-      index = index - 1;
-      chunk = this.chunks[index];
-      if (chunk && chunk.isSplitPoint && chunk.from < editedFrom) {
+    const lastBefore = this.chunks[result.index]!.from < editedFrom ? result.index : result.index - 1;
+    for (let index = lastBefore; index >= 0; index--) {
+      const chunk = this.chunks[index]!;
+      if (chunk.isSplitPoint && chunk.from < editedFrom) {
         return { chunk, index };
       }
     }

@@ -3,6 +3,7 @@ import { testCompiler } from "../engineUnderTest";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 function diagnostics(text: string) {
   const uri = "inmemory:///bounded.sd";
@@ -80,7 +81,7 @@ describe("unfinished bounded headers yield scene and branch ownership", () => {
     const source = `${prefix}\nreturn to the village\nscene Next\nAfter.\nend\n`;
     const tree = parseSource(source);
     expect(treeScopeStackAt(tree, source.indexOf("return to"))).not.toContain("string.display.text.chunk.sd");
-    expect(tree.topNode.getChildren("Scene").map((scene) => scene.from)).toEqual([source.indexOf("scene Next")]);
+    expect(topLevelNodes(tree).filter(({ name }) => name === "Scene").map((scene) => scene.from)).toEqual([source.indexOf("scene Next")]);
     expect(treeScopeStackAt(tree, source.indexOf("After"))).toContain("string.display.text.chunk.sd");
     expect((await compareEnginesFull(source)).divergences).toEqual([]);
   });

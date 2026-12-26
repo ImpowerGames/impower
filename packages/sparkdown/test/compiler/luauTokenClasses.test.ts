@@ -8,7 +8,8 @@ import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { compileSource } from "./compileSnapshot";
-import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 import { loadOfficialLuau } from "./officialLuau";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
 import { REFUSED_VALUE } from "./valueRefusals";
@@ -463,11 +464,7 @@ describe("a narrative `=` that ends its line has no value (#1906)", () => {
   ])("a %s before an if line ends at its line", (_kind, source, at) => {
     expect(errorsOf(source)).toEqual([`${at} Expected identifier when parsing expression, got <eof>`]);
     const ifAt = source.lastIndexOf("\n", source.indexOf("if true")) + 1;
-    const top = stripAnsi(dumpTree(source))
-      .split("\n")
-      .map((line) => /^ [├└]─ (\S+) \[(\d+)\.\.(\d+)\]/.exec(line))
-      .filter((m) => m !== null)
-      .map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]) }));
+    const top = topLevelNodes(parseSource(source)).filter(({ from, to }) => from < to);
     expect(top.find((node) => node.from === ifAt)?.name).toBe("LuauSparkdownIfBlock");
     expect(top.filter((node) => node.from < ifAt && node.to > ifAt)).toEqual([]);
   });
