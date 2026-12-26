@@ -109,6 +109,7 @@ export interface MaterializeContributions {
     readonly layers?: DefinitionLayerByName;
   }[];
   readonly writtenValues: readonly WrittenValues[];
+  readonly readsField?: (path: readonly string[], at: number) => boolean;
 }
 
 export interface MaterializePlan {
@@ -470,6 +471,7 @@ export class ProgramMaterializer<
         definitionLayers: program.definitionLayers,
         definedEntries,
         builtinContext: this._host.builtinContext(),
+        readsField: plan.contributions.readsField,
         writtenValues: writtenValuesByTarget(plan.contributions.writtenValues, plan.variableLiterals),
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,

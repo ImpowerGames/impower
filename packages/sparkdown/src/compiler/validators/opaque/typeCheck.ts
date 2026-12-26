@@ -5,7 +5,7 @@ import { profile } from "../../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { readDefinitionReads } from "../../lint/definitionReads";
 import { scriptLints } from "../../lint/scriptLints";
-import { unassignedFieldKeys } from "../../lower/define/unassignedFieldKeys";
+import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
 import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
 import type { DefinitionShapes } from "../../typecheck/bridge/definitionShapes";
@@ -41,6 +41,7 @@ export interface TypeCheckHost {
 export interface UnresolvedRead {
   name: string;
   range: Range;
+  isDefinitionValue: boolean;
 }
 
 export interface TypeCheckRequest {
@@ -68,7 +69,7 @@ function assignedGlobals(host: TypeCheckHost, scripts: readonly string[]): strin
     const doc = host.documents.get(uri);
     const tree = host.documents.tree(uri);
     if (!doc || !tree) return [];
-    return scriptLints(uri, doc, tree, unassignedFieldKeys, undefined, host.documents.luauCacheFor(uri)).names.globals.map(({ name }) => name);
+    return scriptLints(uri, doc, tree, unreadDefineLines, undefined, host.documents.luauCacheFor(uri)).names.globals.map(({ name }) => name);
   });
 }
 
@@ -147,7 +148,7 @@ function unresolvedReads(
       typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code)
         ? unresolvedNameOf(d.data)
         : undefined;
-    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range });
+    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isDefinitionValue: d.origin === "definition-values" });
   }
   return unresolved;
 }
@@ -177,7 +178,7 @@ function documentInput(
     cache,
     ...(mode === "nocheck"
       ? {}
-      : { definitionReads: readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, unassignedFieldKeys, cache) }),
+      : { definitionReads: readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, unreadDefineLines, cache) }),
   };
 }
 
@@ -190,11 +191,11 @@ function typeDiagnosticsOf(
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
     .filter(
-      ({ unknownGlobal, start }) =>
-        unknownGlobal === undefined ||
+      ({ unknownGlobal, undeclared, start }) =>
         !unresolved.some(
-          ({ name, range }) =>
-            name === unknownGlobal && rangeContains(range, start),
+          ({ name, range, isDefinitionValue }) =>
+            (name === unknownGlobal || (isDefinitionValue && name === undeclared?.type)) &&
+            rangeContains(range, start),
         ),
     )
     .flatMap(({ start, end, code, message, undeclared }): SparkDiagnostic[] => {

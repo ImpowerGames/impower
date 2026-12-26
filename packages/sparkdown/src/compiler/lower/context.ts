@@ -2,6 +2,7 @@ import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { BodyLocals } from "../typecheck/bridge/readLuauAst";
 import type { InkDiagnostic } from "../types/diagnosticTypes";
+import type { UnreadLines } from "../syntax/unreadLines";
 import type { DeclarationKind, FileDeclarations } from "./luau/fileDeclarations";
 import type { FunctionBinding } from "./luau/functionBindings";
 import type { StatementMemoSession } from "./memo/StatementMemoSession";
@@ -18,6 +19,7 @@ export interface LoweringRead {
 
 export interface LowerContext {
   recordRead?: (read: LoweringRead) => void;
+  unreadLines?: UnreadLines;
   read: (from: number, to: number) => string;
   documentText?: () => string;
   luauCache?: LuauDocumentCache;
@@ -36,6 +38,7 @@ export interface LowerContext {
   sparkleJoins?: SparkleJoins;
   stampExpressionSpans?: boolean;
   placesValues?: boolean;
+  outsideStatements?: boolean;
   functionScopeStack?: ParsedObject[][];
   diagnostics?: InkDiagnostic[];
   loopStack?: {

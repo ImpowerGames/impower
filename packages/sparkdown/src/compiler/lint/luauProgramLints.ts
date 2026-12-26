@@ -32,7 +32,7 @@ export function lintGlobalShadows(
     if (!global || BUILTIN_GLOBALS.has(name) || builtins.has(name) || program.uncertainNames.has(name)) return first;
     if (scripts.some((script) => script.outermostLocals.has(name))) return first;
     for (const reference of [...global.reads, ...global.writes]) {
-      if (uncertain.get(reference.uri)?.has(reference.from)) continue;
+      if (reference.ignored || uncertain.get(reference.uri)?.has(reference.from)) continue;
       const own = first.own.get(reference.uri);
       if (!own || reference.from < own.from) first.own.set(reference.uri, { uri: reference.uri, from: reference.from });
       const key = normalizedUri(reference.uri);
