@@ -1,3 +1,4 @@
+import { LABEL_CLASH, unsupportedConstructMessage } from "../../src/compiler/story/unsupportedConstructMessage";
 import { describe, expect, it } from "vitest";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
@@ -408,7 +409,7 @@ describe("a `do` block holding `function inner()` inserted above twins (#1933)",
 });
 
 describe("a name two definitions share (#1934)", () => {
-  const CLASH = "a label named as another";
+  const CLASH = unsupportedConstructMessage(LABEL_CLASH);
   const after = (text: string, line: string) => text.indexOf(line) + line.length;
   const expectSameClash = ({ incremental, cold }: ReturnType<typeof editOnce>) => {
     expect(cold.diagnostics.some((d) => d.includes(CLASH))).toBe(true);
