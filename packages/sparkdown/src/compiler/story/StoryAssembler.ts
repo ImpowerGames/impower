@@ -494,6 +494,11 @@ export class StoryAssembler {
     profile("end", this._profilerId, "scopeDefineInstances", uri);
   }
 
+  protected get declaresPreludeGlobals(): boolean {
+    const { useBuiltinsPrelude, seedBuiltinsIntoStory } = this._workspace.config;
+    return useBuiltinsPrelude !== false && !seedBuiltinsIntoStory;
+  }
+
   protected resolveAndCheckStory(
     parsedStory: Story,
     uri: string,
@@ -513,9 +518,7 @@ export class StoryAssembler {
     this._memos.dropNumberedMemos(ctx.memoCandidates, (obj) =>
       this._syntheticNames.isSynthFree(obj),
     );
-    const usePreludeGlobals =
-      this._workspace.config.useBuiltinsPrelude !== false &&
-      !this._workspace.config.seedBuiltinsIntoStory;
+    const usePreludeGlobals = this.declaresPreludeGlobals;
     if (usePreludeGlobals) {
       parsedStory.DeclareBuiltinGlobals(this._prelude.globalNames());
     }
@@ -614,6 +617,7 @@ export class StoryAssembler {
         compilationIds: ctx.compilationIds,
         chunkStoreChanges: ctx.chunkStoreChanges,
         runFiles: state.fileResolutionState?.runFiles ?? new Map(),
+        builtins: this.declaresPreludeGlobals ? this._prelude.compiled().root : undefined,
         onCommitted: () => {
           this._memos.completeMemos(
             this._programResolver,

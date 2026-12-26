@@ -345,9 +345,20 @@ export class VariablesState extends VariablesStateAccessor<
     return val.exists ? val.result : null;
   }
 
+  public builtinGlobals: ((name: string) => InkObject | undefined) | null = null;
+
+  private heldGlobal(name: string | null): InkObject | undefined {
+    if (name === null) return undefined;
+    const held = this._globalVariables.get(name);
+    if (held !== undefined || this.builtinGlobals === null) return held;
+    const builtin = this.builtinGlobals(name);
+    if (builtin !== undefined) this._globalVariables.set(name, builtin);
+    return builtin;
+  }
+
   public GetGlobalVariableValue(name: string): InkObject | null {
-    const current = tryGetValueFromMap(this._globalVariables, name, null);
-    if (current.exists) return current.result;
+    const current = this.heldGlobal(name);
+    if (current !== undefined) return current;
     if (this._defaultGlobalVariables !== null) {
       const dflt = tryGetValueFromMap(this._defaultGlobalVariables, name, null);
       if (dflt.exists) return dflt.result;
@@ -362,7 +373,7 @@ export class VariablesState extends VariablesStateAccessor<
 
   public GlobalVariableExistsWithName(name: string) {
     return (
-      this._globalVariables.has(name) ||
+      this.heldGlobal(name) !== undefined ||
       (this._defaultGlobalVariables !== null &&
         this._defaultGlobalVariables.has(name))
     );
@@ -385,11 +396,11 @@ export class VariablesState extends VariablesStateAccessor<
     if (varValue != null) return varValue;
 
     if (contextIndex == 0 || contextIndex == -1) {
-      let variableValue = tryGetValueFromMap(this._globalVariables, name, null);
-      if (variableValue.exists) return variableValue.result;
+      const held = this.heldGlobal(name);
+      if (held !== undefined) return held;
 
       if (this._defaultGlobalVariables !== null) {
-        variableValue = tryGetValueFromMap(
+        const variableValue = tryGetValueFromMap(
           this._defaultGlobalVariables,
           name,
           null,
