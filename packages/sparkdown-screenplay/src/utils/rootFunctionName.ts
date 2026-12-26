@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import { parentInStatement } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "../../../textmate-grammar-tree/src/tree/utils/getDescendent";
 
 const ROOT_FUNCTION_WRAPPERS = new Set([
@@ -13,17 +14,15 @@ export const isRootFunctionName = (
   read: (from: number, to: number) => string,
 ): boolean => {
   const definition = node.parent?.parent;
-  let container = definition?.parent;
-  while (container && ROOT_FUNCTION_WRAPPERS.has(container.name)) {
-    container = container.parent;
-  }
   if (
     node.name !== "LuauFunctionDeclarationName" ||
     node.parent?.name !== "LuauFunctionDefinition_content" ||
-    definition?.name !== "LuauFunctionDefinition" ||
-    container?.name !== "sparkdown"
+    definition?.name !== "LuauFunctionDefinition"
   ) {
     return false;
+  }
+  for (let around = parentInStatement(definition); around; around = parentInStatement(around)) {
+    if (!ROOT_FUNCTION_WRAPPERS.has(around.name)) return false;
   }
   const begin = definition.getChild("LuauFunctionDefinition_begin");
   const modifier = begin && getDescendent("LuauScopeModifier", begin);

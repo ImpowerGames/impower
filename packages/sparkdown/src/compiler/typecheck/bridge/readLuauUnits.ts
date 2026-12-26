@@ -1,6 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName, isTopLevelNode } from "../../syntax/cstTraversal";
+import { findChildByName, isTopLevelNode, nodeAfter, topLevelNodes } from "../../syntax/cstTraversal";
 import { scopeOf } from "../../syntax/declarations";
 import { RUN_WRAPPER_SUFFIX } from "../../syntax/parser";
 import { isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
@@ -456,7 +456,8 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
     else preludeNodes.push(node);
     last = { from: node.from, flow };
   };
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  const statements = topLevelNodes(tree);
+  for (const [i, node] of statements.entries()) {
     if (FLOW_HEADERS.has(node.name)) {
       openFlowHeader(node, open, flows, tree, documentText, index);
     } else if (node.name === "LuauEndKeyword") {
@@ -468,7 +469,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
       add(node, undefined);
     } else if (LUAU_STATEMENTS.has(node.name) || node.name === "LuauFunctionDefinition") {
       add(node, open[open.length - 1]);
-    } else if (node.name === STATEMENT_SEPARATOR && last && last.from === node.prevSibling?.from) {
+    } else if (node.name === STATEMENT_SEPARATOR && last && last.from === statements[i - 1]?.from) {
       add(node, last.flow);
     }
   }
@@ -707,12 +708,23 @@ function declareBranchParameters(tokenizer: LuauTokenizer, header: SyntaxNodeLik
   });
 }
 
-function readBodyStatements(tokenizer: LuauTokenizer, nodes: TreeNodeRef[], parent: SyntaxNodeLike): void {
-  let at = parent.from;
-  for (let child = parent.firstChild; child; child = child.nextSibling) {
+function readBody(tokenizer: LuauTokenizer, nodes: TreeNodeRef[], body: SyntaxNodeLike): void {
+  const children: SyntaxNodeLike[] = [];
+  for (let child = body.firstChild; child; child = child.nextSibling) children.push(child);
+  readBodyStatements(tokenizer, nodes, children, body);
+}
+
+function readBodyStatements(
+  tokenizer: LuauTokenizer,
+  nodes: TreeNodeRef[],
+  statements: readonly SyntaxNodeLike[],
+  span: { from: number; to: number },
+): void {
+  let at = span.from;
+  for (const child of statements) {
     if (child.from > at) tokenizer.lex(at, child.from);
     if (WRAPPER.test(child.name)) {
-      readBodyStatements(tokenizer, nodes, child);
+      readBody(tokenizer, nodes, child);
     } else {
       tokenizer.source = nodes.length;
       nodes.push(ref(child));
@@ -721,30 +733,27 @@ function readBodyStatements(tokenizer: LuauTokenizer, nodes: TreeNodeRef[], pare
     }
     at = Math.max(at, child.to);
   }
-  if (parent.to > at) tokenizer.lex(at, parent.to);
+  if (span.to > at) tokenizer.lex(at, span.to);
 }
 
 export function readLuauRunFile(tree: Tree, documentText: string, options: ReadOptions = {}, cache?: LuauDocumentCache): LuauAstUnit | undefined {
   const index = lineIndexFor(documentText, cache);
-  let wrapper: SyntaxNodeLike | null = null;
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name === "LuauFunctionDefinition") {
-      wrapper = node;
-      break;
-    }
-  }
+  const statements = topLevelNodes(tree);
+  const wrapperAt = statements.findIndex((node) => node.name === "LuauFunctionDefinition");
+  const wrapper = statements[wrapperAt];
   const wrapped = wrapper && findChildByName(wrapper, "LuauFunctionDefinition_content");
   const body = wrapped && findChildByName(wrapped, "LuauFunctionBody");
   if (!wrapper || !body) return undefined;
   const tokenizer = new LuauTokenizer(documentText, index);
   tokenizer.luauThroughout = true;
   const nodes: TreeNodeRef[] = [];
-  readBodyStatements(tokenizer, nodes, body);
+  readBody(tokenizer, nodes, body);
   const fileEnd = documentText.endsWith(RUN_WRAPPER_SUFFIX) ? documentText.length - RUN_WRAPPER_SUFFIX.length : undefined;
   if (fileEnd !== undefined && wrapper.to < fileEnd) {
     tokenizer.lex(body.to, wrapper.to);
     let at = wrapper.to;
-    for (let node = wrapper.nextSibling; node && node.from < fileEnd; node = node.nextSibling) {
+    for (const node of statements.slice(wrapperAt + 1)) {
+      if (node.from >= fileEnd) break;
       if (node.from > at) tokenizer.lex(at, node.from);
       tokenizer.source = nodes.length;
       nodes.push(ref(node));
@@ -767,7 +776,7 @@ export function readLuauFile(tree: Tree, documentText: string, options: ReadOpti
   const tokenizer = new LuauTokenizer(documentText, lineIndexFor(documentText, cache));
   tokenizer.luauThroughout = true;
   const nodes: TreeNodeRef[] = [];
-  readBodyStatements(tokenizer, nodes, tree.topNode);
+  readBodyStatements(tokenizer, nodes, topLevelNodes(tree), { from: 0, to: tree.length });
   return readUnit("file", tokenizer, nodes, 1, new Position(0, 0), options, documentText.length);
 }
 
@@ -835,7 +844,7 @@ export function readLuauStatementCandidate(
     root = parent;
   }
   const statements = [root];
-  for (let next = root.nextSibling; next && statements.at(-1)!.to < to; next = next.nextSibling) statements.push(next);
+  for (let next = nodeAfter(root); next && statements.at(-1)!.to < to; next = nodeAfter(next)) statements.push(next);
   if (from < node.from || from > node.to || to < from || to > Math.min(statements.at(-1)!.to, documentText.length)) {
     throw new Error("Statement diagnostic span lies outside its document tree");
   }

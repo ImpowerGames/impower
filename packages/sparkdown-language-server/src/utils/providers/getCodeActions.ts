@@ -15,6 +15,7 @@ import {
 import {
   TOP_LEVEL_STATEMENT_MESSAGE,
   runnableTopLevelRuns,
+  topLevelNodes,
 } from "@impower/sparkdown/src/compiler/syntax";
 import {
   STORE_INSIDE_FLOW_MESSAGE,
@@ -69,7 +70,7 @@ const QUICK_FIXES = new Map<
   (
     document: TextDocument,
     diagnostic: ActionableDiagnostic,
-    startSceneMissingIn?: SyntaxNode,
+    startSceneMissingIn?: Tree,
   ) => CodeAction[]
 >([
   [
@@ -121,7 +122,7 @@ const QUICK_FIXES = new Map<
 export const getCodeActions = (
   document: TextDocument | undefined,
   diagnostics: readonly ActionableDiagnostic[],
-  startSceneMissingIn?: SyntaxNode,
+  startSceneMissingIn?: Tree,
   projectRoot?: string,
   tree?: Tree | null,
 ): CodeAction[] => {
@@ -164,7 +165,7 @@ export const getCodeActions = (
 const reportedFixes = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
-  startSceneMissingIn?: SyntaxNode,
+  startSceneMissingIn?: Tree,
   projectRoot?: string,
 ): CodeAction[] => {
   const property = propertyFixes(document, diagnostic);
@@ -294,7 +295,7 @@ const redefinitionFixes = (
 export const getDiagnosticActions = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
-  startSceneMissingIn?: SyntaxNode,
+  startSceneMissingIn?: Tree,
   projectRoot?: string,
   tree?: Tree | null,
 ): DiagnosticAction[] =>
@@ -469,12 +470,12 @@ const removeNote = (
 
 const wrapInStartScene = (
   document: TextDocument,
-  top: SyntaxNode,
+  tree: Tree,
   diagnostic: ActionableDiagnostic,
 ): TextEdit | undefined => {
   const text = document.getText();
   const at = document.offsetAt(diagnostic.range.start);
-  const run = runnableTopLevelRuns(top, (from, to) => text.slice(from, to)).find(
+  const run = runnableTopLevelRuns(topLevelNodes(tree), (from, to) => text.slice(from, to)).find(
     ({ from, to }) => from <= at && at < to,
   );
   if (!run) {
@@ -487,7 +488,7 @@ const wrapInStartScene = (
   const lines = text.split(/\r?\n/);
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const literal = (line: number) =>
-    startsInsideString(top, document.offsetAt({ line, character: 0 }));
+    startsInsideString(tree, document.offsetAt({ line, character: 0 }));
   const indent = indentOf(lines, literal);
   const body = lines
     .slice(first, last + 1)
@@ -503,9 +504,9 @@ const wrapInStartScene = (
   };
 };
 
-const startsInsideString = (top: SyntaxNode, at: number): boolean => {
+const startsInsideString = (tree: Tree, at: number): boolean => {
   for (
-    let node: SyntaxNode | null = top.resolveInner(at, 1);
+    let node: SyntaxNode | null = tree.resolveInner(at, 1);
     node;
     node = node.parent
   ) {

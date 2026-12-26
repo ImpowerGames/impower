@@ -1,3 +1,4 @@
+import { nodeBefore, statementHolding } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -10,10 +11,9 @@ export const getParentSectionPath = (
     kind: "scene" | "branch";
     name: string;
   }[] = [];
-  let topLevelNode = stack.at(-2)?.prevSibling as
-    | GrammarSyntaxNode<SparkdownNodeName>
-    | null
-    | undefined;
+  const innermost = stack[0];
+  const statement = innermost && statementHolding(innermost);
+  let topLevelNode = statement && nodeBefore(statement);
   let unmatchedEnds = 0;
   let passedBranch = false;
   while (topLevelNode) {
@@ -47,9 +47,7 @@ export const getParentSectionPath = (
         });
       }
     }
-    topLevelNode = topLevelNode.prevSibling as
-      | GrammarSyntaxNode<SparkdownNodeName>
-      | null;
+    topLevelNode = nodeBefore(topLevelNode);
   }
   return parentPathParts.map((p) => p.name);
 };

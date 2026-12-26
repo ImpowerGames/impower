@@ -61,7 +61,18 @@ export interface AlternatorStatements extends AlternatorReading {
 
 export type AlternatorPart = AlternatorValue | AlternatorStatements;
 
+export class AlternatorArmBlock extends AstStatBlock {
+  constructor(
+    location: Location,
+    body: AstStat[],
+    readonly bar: Position,
+  ) {
+    super(location, body);
+  }
+}
+
 export interface AlternatorArm extends SparkdownAlternatorArm {
+  block: AlternatorArmBlock;
   nodes: AlternatorPart["nodes"];
   parts: readonly AlternatorPart[];
 }

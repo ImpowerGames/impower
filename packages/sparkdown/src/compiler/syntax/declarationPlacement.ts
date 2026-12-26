@@ -1,5 +1,7 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { SyntaxNode } from "@lezer/common";
 import { amendKeywordNode, isAmendKeyword } from "./amendSyntax";
+import { isTopLevelNode, statementPlace } from "./cstTraversal";
 import { isOwnKeywordDeclaration, OWN_KEYWORD_KINDS, ownKeywordNode } from "./defineSyntax";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
 import { EXPLICIT, FLOWS, TOP_LEVEL_STATEMENT_MESSAGE, childEndingWith, findWithin, scopeOf, VARIABLE_DEFINITION_NAMES, ownAssignmentOperation } from "./declarations";
@@ -91,30 +93,31 @@ const storyBlockLabel = (
   return asBlock(node)?.label.replaceAll("`", "");
 };
 
-const isInFlow = (statement: SyntaxNodeLike): boolean => {
+const isInFlow = (statement: SyntaxNode): boolean => {
+  const { nodes, index } = statementPlace(statement);
   let depth = 0;
-  let node = statement.parent?.firstChild ?? null;
-  for (; node && node.from < statement.from; node = node.nextSibling) {
-    if (FLOWS.has(node.name)) depth += 1;
-    else if (node.name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
+  for (let i = 0; i < index; i++) {
+    const { name } = nodes[i]!;
+    if (FLOWS.has(name)) depth += 1;
+    else if (name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
   }
   return depth > 0;
 };
 
 export function nestedDeclarationPosition(
-  declaration: SyntaxNodeLike,
+  declaration: SyntaxNode,
   read: (from: number, to: number) => string,
 ): string | undefined {
   let block: string | undefined;
   let inDefine = false;
   let statement = declaration;
-  for (let node = declaration.parent; node; node = node.parent) {
-    if (isFunctionBody(node.name)) return "function";
+  while (!isTopLevelNode(statement)) {
+    statement = statement.parent!;
+    if (isFunctionBody(statement.name)) return "function";
     if (!block) {
-      inDefine = DEFINES.has(node.name);
-      block = inDefine ? "define" : storyBlockLabel(node, read);
+      inDefine = DEFINES.has(statement.name);
+      block = inDefine ? "define" : storyBlockLabel(statement, read);
     }
-    if (node.parent) statement = node;
   }
   return block && (inDefine || !isInFlow(statement)) ? block : undefined;
 }

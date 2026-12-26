@@ -1,11 +1,12 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { LuauSyntaxDiagnostic } from "../../types/diagnosticTypes";
+import { statementHolding } from "../../syntax/cstTraversal";
 import { cutIslands } from "../../syntax/storyBlocks";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { checkingUnits, documentPosition, type LuauUnit } from "./LuauDocumentChecker";
 import { LuauDocumentCache } from "./luauDocumentCache";
 import { luauOffsetPosition, luauPositionOffset, type LuauSyntaxError } from "./readLuauAst";
-import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
+import { isCheckedLuau, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 import { inDocumentLines, reportsAt } from "./unitDiagnostics";
 
@@ -51,9 +52,8 @@ export function luauSyntaxDiagnostics(
   };
   const read = (from: number, to: number) => text.slice(from, to);
   const topLevelAt = (position: { line: number; character: number }) => {
-    let node = tree.resolveInner(offsetOf(position), 1);
-    while (node.parent?.parent) node = node.parent;
-    return node.from;
+    const node = tree.resolveInner(offsetOf(position), 1);
+    return (statementHolding(node) ?? node).from;
   };
   const inFunction = (position: { line: number; character: number }) =>
     luauReadingReportsAllAt(tree.resolveInner(offsetOf(position), -1), read);
@@ -96,7 +96,7 @@ export function luauSyntaxDiagnostics(
         if (!storeIndependent && inStoryStore(start)) continue;
         if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
         const owned = storeIndependent || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
-        if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;
+        if (!owned && !isCheckedLuau(tree.resolveInner(offsetOf(start), 1), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
       if (reported.has(key)) continue;
