@@ -2,6 +2,7 @@ import {
   acceptCompletion,
   autocompletion,
   CompletionContext,
+  completionStatus,
   currentCompletions,
   startCompletion,
   type Completion,
@@ -14,7 +15,7 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/docum
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type * as lsp from "vscode-languageserver-protocol";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { completionChanges, completionPreview, serverCompletionSource, type CompletionPreviewEvent } from "../src/completion";
+import { completionChanges, completionPreview, serverCompletions, serverCompletionSource, type CompletionPreviewEvent } from "../src/completion";
 import { LSPPlugin } from "../src/plugin";
 import { convertToChangeEvents } from "../src/pos";
 import { getDocumentVersion, versioning } from "../src/version";
@@ -182,5 +183,86 @@ describe("completions that carry types in the web editor (I-596)", () => {
     const items = [{ label: "name" }];
     expect((await offered("n", { isIncomplete: true, items })).result.validFor).toBeUndefined();
     expect((await offered("n", { isIncomplete: false, items })).result.validFor).toBeDefined();
+  });
+});
+
+describe("asking again once the types are checked (I-596)", () => {
+  const EMPTY: lsp.CompletionList = { isIncomplete: true, items: [] };
+  const LISTED: lsp.CompletionList = { isIncomplete: true, items: [{ label: "first" }, { label: "second" }] };
+
+  function typing(...answers: lsp.CompletionList[]) {
+    const view = editing("s", EMPTY, serverCompletions({ override: true }).editorExtension);
+    const asked: lsp.CompletionContext[] = [];
+    const { client, ...plugin } = LSPPlugin.get(view) as any;
+    vi.spyOn(LSPPlugin, "get").mockReturnValue({
+      ...plugin,
+      client: {
+        ...client,
+        request: async (_method: string, { context }: lsp.CompletionParams) => {
+          asked.push(context!);
+          return answers[asked.length - 1] ?? EMPTY;
+        },
+      },
+    });
+    view.focus();
+    expect(view.hasFocus).toBe(true);
+    view.dispatch({ changes: { from: 1, insert: "." }, selection: { anchor: 2 }, userEvent: "input.type" });
+    const checked = () =>
+      serverCompletions().notificationListeners?.["$/sparkdown/didCheckTypes"]?.(
+        { workspace: { getFile: () => ({ getView: () => view }) } } as any,
+        { uri: URI },
+        "serverToClient",
+      );
+    const labels = () => currentCompletions(view.state).map(({ label }) => label);
+    const settled = () => vi.waitFor(() => expect(completionStatus(view.state)).not.toBe("pending"));
+    return { view, asked, checked, labels, settled };
+  }
+
+  const rest = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+  test("an empty answer without types is asked for once more, as the same request, and its list opens", async () => {
+    const { asked, checked, labels, settled } = typing(EMPTY, LISTED);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    await settled();
+    expect(labels()).toEqual([]);
+    checked();
+    await vi.waitFor(() => expect(labels()).toEqual(["first", "second"]));
+    expect(asked).toEqual([{ triggerKind: 2, triggerCharacter: "." }, { triggerKind: 2, triggerCharacter: "." }]);
+  });
+
+  test("it is asked for once: a second empty answer asks no more and shows no notice", async () => {
+    const { view, asked, checked, settled } = typing(EMPTY, EMPTY, LISTED);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    await settled();
+    checked();
+    await vi.waitFor(() => expect(asked).toHaveLength(2));
+    await settled();
+    checked();
+    await rest();
+    expect(asked).toHaveLength(2);
+    expect(view.dom.querySelector(".cm-tooltip")).toBeNull();
+  });
+
+  test("an open list stays as it is", async () => {
+    const { asked, checked, labels } = typing(LISTED, { isIncomplete: false, items: [{ label: "third" }] });
+    await vi.waitFor(() => expect(labels()).toEqual(["first", "second"]));
+    checked();
+    await rest();
+    expect(asked).toHaveLength(1);
+    expect(labels()).toEqual(["first", "second"]);
+  });
+
+  test.each<[string, (view: EditorView) => void]>([
+    ["the text changed", (view) => view.dispatch({ changes: { from: 0, insert: "a" } })],
+    ["the cursor moved", (view) => view.dispatch({ selection: { anchor: 0 } })],
+    ["the editor lost the focus", (view) => view.contentDOM.blur()],
+  ])("nothing is asked when %s", async (_name, act) => {
+    const { view, asked, checked, settled } = typing(EMPTY, LISTED);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    await settled();
+    act(view);
+    checked();
+    await rest();
+    expect(asked).toHaveLength(1);
   });
 });

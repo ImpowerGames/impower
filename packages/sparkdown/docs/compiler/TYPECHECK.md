@@ -104,7 +104,7 @@ A check starts once the compile's answer is posted and the messages already wait
 
 - `ok`: the entries, and what the place takes (a statement, an expression, a type, a property, ...).
 - `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or it is in a `define`, `override` or `replace`, in a type as well as in a value, or no document of the program is type checked.
-- `outdated`: the version asked about is not the current one, or its check did not end within the wait (`COMPLETION_WAIT_MS`).
+- `outdated`: the version asked about is not the current one, or its check did not end within the wait (`COMPLETION_WAIT_MS`). The language server's workspace gives this answer without a wait until the first check of the program has ended, so that the list opens at once while a script loads. It sends `$/sparkdown/didCheckTypes` when the current text of a document that got this answer is checked, and the web editor then asks once more if the answer was empty, the text and the cursor are the same and no list is open.
 - `unavailable`: the types could not be checked.
 
 The entries hold what the checker knows: the unit's locals, the document's own functions, stores and type aliases with their types, and Luau's globals. A name that the checker reads as `any` (a define, a scene, a name of another file) is not among them.

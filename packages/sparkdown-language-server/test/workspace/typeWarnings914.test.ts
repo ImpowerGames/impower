@@ -28,7 +28,10 @@ class TypedWorkspace extends TestWorkspace {
 
   readonly published: { uri: string; version?: number; diagnostics: { message: string; range: { start: { line: number } } }[] }[] = [];
 
+  readonly announced: string[] = [];
+
   override async sendNotification(method: string, params: any): Promise<void> {
+    if (method === "$/sparkdown/didCheckTypes") this.announced.push(params.uri);
     if (method === "textDocument/publishDiagnostics") this.published?.push(structuredClone(params));
   }
 
@@ -227,6 +230,39 @@ describe("the checker's completions through the workspace (I-4050)", () => {
     expect(await offered(workspace)).toBe("outdated");
     held.release();
     await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
+  }, LIMIT);
+
+  it("answers without a wait until a check has ended, and then announces the checked text once (I-596)", async () => {
+    held.hold("check-units");
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    const atOnce = () => Promise.race([offered(workspace), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+    expect(await atOnce()).toBe("outdated");
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(1), WAIT);
+    expect(await atOnce()).toBe("outdated");
+    expect(workspace.announced).toEqual([]);
+    held.release();
+    await vi.waitFor(() => expect(workspace.announced).toEqual([MAIN]), WAIT);
+    expect(await offered(workspace)).toEqual(["size"]);
+    await type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
+  }, LIMIT);
+
+  it("announces the edited text, not the text before it, when a list went out without types (I-596)", async () => {
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["size"]), WAIT);
+    await vi.waitFor(() => expect(workspace.warnings()).toBeDefined(), WAIT);
+    workspace.announced.length = 0;
+    held.hold("check-units");
+    await type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    await compiled(workspace, 2);
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(2), WAIT);
+    expect(await offered(workspace)).toBe("outdated");
+    await type(workspace, 3, 4, "length", MAIN, [18, 22]);
+    expect(workspace.announced).toEqual([]);
+    held.release();
+    await vi.waitFor(() => expect(workspace.announced).toEqual([MAIN]), WAIT);
+    expect(await offered(workspace)).toEqual(["length"]);
+    expect(workspace.announced).toEqual([MAIN]);
   }, LIMIT);
 
   it("says that it is outdated while the edited text waits for its compile", async () => {

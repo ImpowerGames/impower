@@ -120,6 +120,8 @@ interface ClosedScript {
 
 const LUAU_DOCUMENT_DELAY = 300;
 
+const DID_CHECK_TYPES = "$/sparkdown/didCheckTypes";
+
 const RAISED_ORIGINS: ReadonlySet<string> = new Set(["declaration-errors", "declaration-warnings", "compile-throw"]);
 
 interface MorphConsumer {
@@ -172,8 +174,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._typeWarnings ??= new ProgramTypeWarnings((program) => this.programSources.get(program)));
   }
 
+  protected readonly checkedPrograms = new Set<string>();
+
+  protected readonly listedWithoutTypes = new Set<string>();
+
   protected override onCompilerRestarted(compiler: MessageConnection) {
     this.typeWarnings.clear();
+    this.checkedPrograms.clear();
     this.listenToCompiler(compiler);
   }
 
@@ -190,10 +197,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected publishCheckedTypes(checked: CheckedTypesParams) {
+    this.checkedPrograms.add(checked.program);
     const settled = this.typeWarnings.settle(checked);
     if (!settled) {
       return;
     }
+    this.announceCheckedTypes(settled.program);
     const { program, uris } = settled;
     const open = this.luauDocumentDiagnostics.get(program.uri);
     if (open?.program === program) {
@@ -213,10 +222,35 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   async completionsAt(uri: string, position: Position, { maxLength }: { maxLength?: number } = {}): Promise<CompletionsAtResult> {
-    const answer = this.askTypes(uri, (target) =>
-      this._compilerChannelConnection.sendRequest(CompletionsAtMessage, { ...target, position, maxLength }),
-    );
-    return (await withinLimit(answer, COMPLETION_WAIT_MS)) ?? { status: "outdated" };
+    const answer = this.holdsCheckedTypes(uri)
+      ? await withinLimit(
+          this.askTypes(uri, (target) =>
+            this._compilerChannelConnection.sendRequest(CompletionsAtMessage, { ...target, position, maxLength }),
+          ),
+          COMPLETION_WAIT_MS,
+        )
+      : undefined;
+    if (answer && answer.status !== "outdated") {
+      return answer;
+    }
+    this.listedWithoutTypes.add(uri);
+    return { status: "outdated" };
+  }
+
+  protected holdsCheckedTypes(uri: string): boolean {
+    return this.checkedPrograms.has(uri) || this.checkedPrograms.has(this.compileEntryFor(uri));
+  }
+
+  protected announceCheckedTypes(program: SparkProgram) {
+    for (const uri of this.listedWithoutTypes) {
+      const version = this._documentVersions.get(uri);
+      if (version === undefined || program.scripts?.[uri] === version) {
+        this.listedWithoutTypes.delete(uri);
+        if (version !== undefined) {
+          this.sendNotification(DID_CHECK_TYPES, { uri });
+        }
+      }
+    }
   }
 
   protected async askTypes<T extends object>(
@@ -1796,6 +1830,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._morphBakeBatches?.delete(file.uri);
     this._documents.remove({ textDocument: { uri: file.uri } });
     this.typeWarnings.forget(file.uri);
+    this.checkedPrograms.delete(file.uri);
     this.closeFastTier(file.uri);
     this.closedScripts.delete(file.uri);
     this._lastFormattedText.delete(file.uri);

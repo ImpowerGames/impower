@@ -118,7 +118,7 @@ export const getValidFor = (triggerCharacters: string[] | undefined) => {
 
 export const getServerCompletionContext = (
   triggerCharacters: string[] | undefined,
-  context: CompletionContext,
+  context: Pick<CompletionContext, "state" | "pos" | "explicit">,
 ): lsp.CompletionContext | null => {
   const line = context.state.doc.lineAt(context.pos);
   let triggerKind: lsp.CompletionTriggerKind =
@@ -187,7 +187,49 @@ export function serverCompletions(
       },
     },
     editorExtension,
+    notificationListeners: {
+      "$/sparkdown/didCheckTypes": (
+        client,
+        { uri }: lsp.TextDocumentIdentifier,
+      ): boolean => {
+        const view = client.workspace.getFile(uri)?.getView();
+        if (view) {
+          askAgain(view);
+        }
+        return true;
+      },
+    },
   };
+}
+
+interface EmptyAnswer {
+  doc: Text;
+  pos: number;
+  askedAgain: boolean;
+}
+
+const emptyAnswers = new WeakMap<EditorView, EmptyAnswer>();
+
+const isAt = ({ doc, pos }: EmptyAnswer, state: EditorState) =>
+  state.doc === doc &&
+  state.selection.main.empty &&
+  state.selection.main.head === pos;
+
+function askAgain(view: EditorView) {
+  const answer = emptyAnswers.get(view);
+  if (!answer || answer.askedAgain) {
+    return;
+  }
+  if (
+    view.hasFocus &&
+    isAt(answer, view.state) &&
+    completionStatus(view.state) === null
+  ) {
+    answer.askedAgain = true;
+    startCompletion(view);
+  } else {
+    emptyAnswers.delete(view);
+  }
 }
 
 function getCompletions(
@@ -221,17 +263,25 @@ export const serverCompletionSource: CompletionSource = (context) => {
   if (!plugin) return null;
   const triggerCharacters =
     plugin.client.serverCapabilities?.completionProvider?.triggerCharacters;
-  const serverContext = getServerCompletionContext(triggerCharacters, context);
+  const { state, pos, view } = context;
+  const earlier = view && emptyAnswers.get(view);
+  const isSecond = !!earlier?.askedAgain && isAt(earlier, state);
+  const explicit = context.explicit && !isSecond;
+  const serverContext = getServerCompletionContext(triggerCharacters, {
+    state,
+    pos,
+    explicit,
+  });
   if (!serverContext) {
     return null;
   }
   const validFor = getValidFor(triggerCharacters);
   const active = context.matchBefore(validFor);
-  const { state, pos } = context;
+  if (view) {
+    emptyAnswers.delete(view);
+  }
   const answered =
-    context.explicit && context.view
-      ? trackExplicitRequest(context.view, pos)
-      : () => {};
+    explicit && view ? trackExplicitRequest(view, pos) : () => {};
   return getCompletions(plugin, pos, serverContext, context).then(
     (result) => {
       answered();
@@ -253,6 +303,9 @@ export const serverCompletionSource: CompletionSource = (context) => {
         return 0;
       });
       if (items.length === 0) {
+        if (isIncomplete && view && !context.explicit) {
+          emptyAnswers.set(view, { doc: state.doc, pos, askedAgain: false });
+        }
         return null;
       }
       const ranges = items.map((item) =>
