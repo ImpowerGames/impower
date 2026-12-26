@@ -156,6 +156,11 @@ const VALUE_ENDS: Place[] = [
   ":: Box<number> --[[c]] --[=[ d]]e ]=]",
   ":: Box< number > --[[c]] --[=[ d ]=]",
   "or @/a / --[[c]] --[=[ d ]=]",
+  "or @/a\\/b/ --[[c]]",
+  "or @/\"/ --[[c]]",
+  "+ s --[[ > ]] --[[c]]",
+  ":: Box<Box<Box<Box<number>>>> --[[c]] --[=[ d ]=]",
+  ":: (number) | Box<number> --[[c]] --[=[ d ]=]",
   ":: () -> number",
   ":: 'a' | nil",
   "or ...",
@@ -268,6 +273,34 @@ describe("arms after the word still make an alternator (I-4019)", () => {
     expect(errorsOf(text)).toEqual([]);
     expect(tree(text).match(ARMS)).toHaveLength(heads.length);
     expect(play(text, context)).toEqual({ errors: [], output: heads.map(() => "Value 6.\n").join("") });
+  });
+
+  test("a value still to come after a comment is the head's, whatever the text around it looks like", (context) => {
+    const heads: [string, number][] = [
+      ['#":: a<b" > --[[c]] --[=[ d ]=] if s == 0 then 1 else 2', 6],
+      ['#":: a<b" > --[[c]] --[=[ d ]=] g(1)', 6],
+      ["4 --[[ :: a<b ]] > --[[c]] --[=[ d ]=] if s == 0 then 1 else 2", 6],
+      ["4 --[[ @/a ]] / --[[c]] if s == 0 then 1 else 2", 6],
+      ["4 --[[ @/a ]] / --[[c]] --[=[ d ]=] g(1)", 6],
+      ["s :: Box<number> --[[c]] + --[[d]] --[[e]] if s == 0 then 1 else 2", 5],
+      ["not --[[ > ]] --[[\n c ]] g(1)", 6],
+      ["1 * --[[c]] --[[\n t[1] ]] --[[d]] if s == 0 then 1 else 2", 5],
+      ["--[[\n t[1] ]] if s == 0 then 1 else 2", 5],
+      ["--[[c]] --[==[\n [=[ ]==] g(1)", 5],
+      ["t . --[[c]] g(1)", 5],
+      ["t . --[[ > ]] --[[ :: ]] g(1)", 5],
+      ["s + 1 :: --[[c]] --[[d]] typeof(s)", 5],
+    ];
+    const text = `store s = 0\ntype Box<T> = T\nfunction g(a) return a end\n${heads.map(([head], i) => `function f${i}()\n  local t = { g = g }\n  match ${head}\n    | 1 => return 5\n    | other => return 6\n  end\nend\n`).join("")}scene start\n${heads.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    expect(errorsOf(text)).toEqual([]);
+    expect(tree(text).match(ARMS)).toHaveLength(heads.length);
+    expect(play(text, context)).toEqual({ errors: [], output: heads.map(([, value]) => `Value ${value}.\n`).join("") });
+  });
+
+  test("a comment after a value operator leaves the operand with it", (context) => {
+    const operands = ["if s == 0 then 2 else 3", "g(2)", "--[=[ d ]=] if s == 0 then 2 else 3", "--[=[ d ]=] g(2)", "--[=[ d\n ]=] --[[e]] if s == 0 then 2 else 3"];
+    const text = `store s = 0\nfunction g(a) return a end\n${operands.map((operand, i) => `function f${i}()\n  local v = 3 - --[[c]] ${operand}\n  match s\n    | 0 =>\n      v += 1 * --[[c]] ${operand}\n    | other => v = 9\n  end\n  return v\nend\n`).join("")}scene start\n${operands.filter((operand) => !operand.includes("\n")).map((operand) => `  Shown {3 - --[[c]] ${operand}}.\n  & s = 5 - --[[c]] ${operand}\n  Set {s}.\n  & s = 0`).join("\n")}\n${operands.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    expect(play(text, context)).toEqual({ errors: [], output: "Shown 1.\nSet 3.\n".repeat(4) + "Value 3.\n".repeat(5) });
   });
 
   test("a comment alone in the first arm after a touching `|` stays in the arm", (context) => {
