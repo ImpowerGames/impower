@@ -1,3 +1,4 @@
+import { RangeSet } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 import type { SparkdownAnnotators } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
@@ -14,6 +15,7 @@ const ANNOTATE: (keyof SparkdownAnnotators)[] = [
   "links",
   "lenses",
   "references",
+  "semantics",
   "validations",
   "implicits",
 ];
@@ -113,6 +115,32 @@ function randomFrom(seed: number) {
   };
 }
 
+function annotationsReadBy(scenes: number, find: string, insert: string): number {
+  const padding = (name: string) =>
+    Array.from({ length: scenes }, (_, i) => `scene ${name}_${i}\nmara:\n  Line ${i}.\nend\n`).join("\n");
+  const text = `${padding("before")}\n${SCRIPT}\n${padding("after")}`;
+  const registry = open(text);
+  const { update } = RangeSet.prototype;
+  let read = 0;
+  RangeSet.prototype.update = function (spec) {
+    const { filter } = spec;
+    if (!filter) return update.call(this, spec);
+    return update.call(this, {
+      ...spec,
+      filter: (...args) => {
+        read++;
+        return filter(...args);
+      },
+    });
+  };
+  try {
+    replace(registry, text, find, insert);
+  } finally {
+    RangeSet.prototype.update = update;
+  }
+  return read;
+}
+
 describe("an annotation placed away from the node that emitted it (I-1814)", () => {
   it("is replaced when its property is read again under a renamed define", () => {
     const incremental = open(SCRIPT);
@@ -157,6 +185,16 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     expect(after).toHaveLength(1);
     expect(after[0]).toContain("calls lastly");
     expect(snapshot(incremental, ["validations"])).toEqual(snapshot(open(text, ["validations"], config), ["validations"]));
+  });
+
+  it.each([
+    ["types a letter", "Another line", "Another linen"],
+    ["joins two lines at the top level", "}\n\ndefine typewriter.slow", "} define typewriter.slow"],
+    ["deletes across the start of an unindented line", '"]]\nmara:', '"]]ra:'],
+  ])("reads as many annotations in a long script as in a short one when an edit %s", (_name, find, insert) => {
+    const short = annotationsReadBy(10, find, insert);
+    expect(short).toBeGreaterThan(0);
+    expect(annotationsReadBy(100, find, insert)).toBe(short);
   });
 
   it.each([1, 2, 50])(

@@ -23,6 +23,7 @@ export function recordSources<T extends SparkdownAnnotation>(
     const { from, to, value } = marks[i]!;
     if (from !== node.from || to !== node.to) {
       value.offNode = true;
+      value.mapMode = MapMode.Simple;
       sources.push(new AnnotationSource(value).range(node.from, node.to));
     }
   }

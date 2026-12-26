@@ -97,27 +97,25 @@ export abstract class SparkdownAnnotator<
       sort: true,
     });
     const addedOutside = new Set<number>();
-    let filterFrom = walkFrom;
-    let filterTo = walkTo;
     for (const { from } of marks) {
-      if (from >= walkFrom && from <= walkTo) continue;
-      addedOutside.add(from);
-      filterFrom = Math.min(filterFrom, from);
-      filterTo = Math.max(filterTo, from);
+      if (from < walkFrom || from > walkTo) addedOutside.add(from);
     }
     const sharingPlace: Range<AnnotationType>[] = [];
-    let survivors = this.current.update({
-      filterFrom,
-      filterTo,
-      filter: (from, to, value) => {
-        if (value.offNode ? replaced.delete(value) : to >= walkFrom && from <= walkTo) return false;
-        if (addedOutside.has(from) || (from >= walkFrom && from <= walkTo)) {
+    let survivors = this.current;
+    const clearPlace = (filterFrom: number, filterTo: number) => {
+      survivors = survivors.update({
+        filterFrom,
+        filterTo,
+        filter: (from, to, value) => {
+          if (value.offNode ? replaced.delete(value) : to >= walkFrom && from <= walkTo) return false;
+          if (from < filterFrom || from > filterTo) return true;
           sharingPlace.push(value.range(from, to) as Range<AnnotationType>);
           return false;
-        }
-        return true;
-      },
-    });
+        },
+      });
+    };
+    clearPlace(walkFrom, walkTo);
+    for (const from of addedOutside) clearPlace(from, from);
     if (replaced.size > 0) {
       survivors = survivors.update({ filter: (_from, _to, value) => !replaced.has(value) });
     }
