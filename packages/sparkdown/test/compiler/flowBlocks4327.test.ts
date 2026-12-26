@@ -17,6 +17,7 @@ import {
   statementStartingAt,
   topLevelNodes,
 } from "../../src/compiler/syntax/cstTraversal";
+import { optionBodyEnd } from "../../src/compiler/syntax/alternators";
 import { parseSource } from "./grammarSnapshot";
 
 const read = (text: string) => {
@@ -100,5 +101,18 @@ describe("the nodes of the block itself", () => {
       if (from < to) expect(statementStartingAt(tree, from, name)?.to, name).toBe(to);
     }
     expect(statementStartingAt(tree, NESTED.indexOf("scene"), "SceneBlock")).toBeNull();
+  });
+});
+
+describe("the body of an option that stands in no menu", () => {
+  test.each([
+    ["the `end` of its scene", "scene start\n  + [First]\n  Took it.\nend\nHello.\n", "end\nHello."],
+    ["the `end` of its branch", "scene start\n  branch side\n    + [First]\n    Took it.\n  end\n  Later.\nend\n", "end\n  Later."],
+    ["the next scene, where its own has no `end`", "scene start\n  + [First]\n  Took it.\nscene next\n  Hello.\nend\n", "scene next"],
+  ])("goes no further than %s", (_what, text, next) => {
+    const option = topLevelNodes(parseSource(text)).find(({ name }) => name === "Choice")!;
+    const body = text.slice(option.to, optionBodyEnd(option));
+    expect(body.trim()).toBe("Took it.");
+    expect(text.slice(option.to + body.length).trimStart().startsWith(next)).toBe(true);
   });
 });
