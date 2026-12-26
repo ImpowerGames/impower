@@ -1,0 +1,52 @@
+# story-text.sd
+LuauSparkdownVariableDefinition 0-49
+Newline 49-50
+LuauSparkdownVariableDefinition 50-143
+Newline 143-144
+LuauSparkdownVariableDefinition 144-211
+Newline 211-212
+LuauSparkdownVariableDefinition 212-248
+Newline 248-249
+LuauSparkdownVariableDefinition 249-272
+Newline 272-273
+Newline 273-274
+Scene 274-285
+Newline 285-286
+ImplicitAction 286-312
+Newline 312-313
+LuauSparkdownExplicitStatement 313-355
+Newline 355-356
+LuauEndKeyword 356-359
+Newline 359-360
+
+# table-array-like.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-32
+Newline 32-33
+LuauEndKeyword 33-36
+
+# table-keyed.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-37
+Newline 37-38
+LuauEndKeyword 38-41
+
+# table-method-colon.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownVariableDefinition 12-36
+Newline 36-37
+LuauSparkdownVariableDefinition 37-64
+Newline 64-65
+LuauSparkdownVariableDefinition 65-108
+Newline 108-109
+LuauEndKeyword 109-112
+Newline 112-113
+
+# table-with-string-keys.sd
+LuauSparkdownVariableDefinition 0-68
+
+# type-context-table-with-indexer.sd
+LuauFunctionDefinition 0-77

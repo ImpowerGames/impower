@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { NodeOf, SyntaxNodeLike, LinkedNode } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { ancestorMatching, findChildByName } from "./cstTraversal";
+import { ancestorMatching, findChildByName, nodeAfter, statementPlace } from "./cstTraversal";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { endsItsLine, propertyAssignment, propertyKeyNode } from "./defineSyntax";
 import { isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
@@ -62,8 +62,10 @@ export function topLevelStatements(
 }
 
 export function insideFlow(topLevelNode: SyntaxNode): boolean {
+  const { nodes, index } = statementPlace(topLevelNode);
   let depth = 0;
-  for (let node = topLevelNode.prevSibling; node; node = node.prevSibling) {
+  for (let i = index - 1; i >= 0; i--) {
+    const node = nodes[i]!;
     if (node.name === "LuauEndKeyword") {
       depth -= 1;
     } else if (FLOWS.has(node.name)) {
@@ -101,13 +103,13 @@ export function sceneStatementsAfterBranches(
 }
 
 export function runnableTopLevelRuns(
-  top: SyntaxNode,
+  nodes: readonly SyntaxNode[],
   read: (from: number, to: number) => string,
 ): { from: number; to: number }[] {
   const runs: { from: number; to: number }[] = [];
   let run: { from: number; to: number } | undefined;
   let depth = 0;
-  for (let node = top.firstChild; node; node = node.nextSibling) {
+  for (const node of nodes) {
     if (FLOWS.has(node.name)) {
       depth += 1;
       run = undefined;
@@ -206,9 +208,9 @@ const isTrivia = (node: SyntaxNode): boolean =>
   node.name.endsWith("Whitespace") || node.name.endsWith("Comment");
 
 const leadsToFunction = (attribute: SyntaxNode): boolean => {
-  let next = attribute.nextSibling;
+  let next = nodeAfter(attribute);
   while (next && (ATTRIBUTES.has(next.name) || isTrivia(next))) {
-    next = next.nextSibling;
+    next = nodeAfter(next);
   }
   return next !== null && FUNCTIONS.has(next.name);
 };

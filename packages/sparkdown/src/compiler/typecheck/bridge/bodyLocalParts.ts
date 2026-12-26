@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import { firstEndingAtOrAfter } from "../../syntax/cstTraversal";
 import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { LUAU_STATEMENTS } from "./LuauUnitNodes";
@@ -55,11 +56,11 @@ export function readParts(nodes: readonly SyntaxNode[], text: string, index: Lin
 }
 
 export function rereadParts(
-  top: SyntaxNode,
+  nodes: readonly SyntaxNode[],
   text: string,
   index: LineIndex,
   window: ReparsedWindow,
-  before: { top: SyntaxNode; parts: readonly PlacedPart[] },
+  before: { nodes: readonly SyntaxNode[]; parts: readonly PlacedPart[] },
 ): PlacedPart[] {
   const reader = new PartReader(text, index, window);
   const parts: PlacedPart[] = [];
@@ -72,10 +73,11 @@ export function rereadParts(
       parts.push(placed);
     }
   }
-  for (let child = top.childAfter(window.from - 1); child; child = child.nextSibling) {
+  for (let i = firstEndingAtOrAfter(nodes, window.from); i < nodes.length; i++) {
+    const child = nodes[i]!;
     if (child.from > window.to) {
       const was = child.from - window.shift;
-      if (childStartingAt(before.top, was, child.name)?.to === child.to - window.shift) {
+      if (nodeStartingAt(before.nodes, was, child.name)?.to === child.to - window.shift) {
         for (const { at, part } of before.parts) {
           if (at >= was) parts.push({ at: at + window.shift, part });
         }
@@ -183,7 +185,7 @@ export function placeParts(entries: readonly ScopeEntry<Part>[], origin: number,
   }
 }
 
-function childStartingAt(container: SyntaxNode, from: number, name: string): SyntaxNode | null {
-  const child = container.childAfter(from);
-  return child && child.from === from && child.name === name ? child : null;
+function nodeStartingAt(nodes: readonly SyntaxNode[], from: number, name: string): SyntaxNode | null {
+  const node = nodes[firstEndingAtOrAfter(nodes, from + 1)];
+  return node && node.from === from && node.name === name ? node : null;
 }

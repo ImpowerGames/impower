@@ -1,0 +1,40 @@
+# cycle-as-access-path.sd
+LuauSparkdownVariableDefinition 0-30
+Newline 30-31
+
+# identifier-containing-reserved-word.sd
+LuauFunctionDefinition 0-90
+
+# inline-glued-plural-access-not-alternator.sd
+Scene 0-11
+Newline 11-12
+ImplicitAction 12-40
+Newline 40-41
+LuauEndKeyword 41-44
+Newline 44-45
+
+# match-as-access-path.sd
+LuauSparkdownVariableDefinition 0-23
+Newline 23-24
+
+# match-as-name-rejected.sd
+LuauFunctionDefinition 0-40
+
+# plural-as-access-path.sd
+LuauSparkdownVariableDefinition 0-35
+Newline 35-36
+
+# plural-as-function-name.sd
+LuauFunctionDefinition 0-41
+
+# plural-with-whitespace-before-accessor.sd
+LuauSparkdownVariableDefinition 0-36
+Newline 36-37
+
+# queue-as-access-path.sd
+LuauSparkdownVariableDefinition 0-24
+Newline 24-25
+
+# shuffle-as-access-path.sd
+LuauSparkdownVariableDefinition 0-24
+Newline 24-25

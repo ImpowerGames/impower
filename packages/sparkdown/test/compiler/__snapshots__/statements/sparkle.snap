@@ -1,0 +1,178 @@
+# column-0-body-lines.sd
+LuauLayout 0-150
+Newline 150-151
+LuauComponent 151-231
+Newline 231-232
+
+# component-keyword-brace.sd
+LuauComponent 0-105
+Newline 105-106
+Newline 106-107
+LuauComponent 107-143
+Newline 143-144
+Newline 144-145
+LuauComponent 145-164
+Newline 164-165
+
+# component-params-and-call.sd
+LuauComponent 0-86
+Newline 86-87
+Newline 87-88
+LuauComponent 88-169
+Newline 169-170
+Newline 170-171
+LuauLayout 171-329
+Newline 329-330
+
+# element-string-single-quote-escape.sd
+LuauLayout 0-55
+Newline 55-56
+
+# layout-adjacency-content.sd
+LuauLayout 0-163
+Newline 163-164
+
+# layout-bare-prop.sd
+LuauLayout 0-127
+Newline 127-128
+
+# layout-brace-blocks.sd
+LuauComponent 0-95
+Newline 95-96
+Newline 96-97
+LuauLayout 97-1421
+Newline 1421-1422
+Newline 1422-1423
+LuauLayout 1423-2595
+Newline 2595-2596
+
+# layout-brace-control.sd
+LuauLayout 0-551
+Newline 551-552
+
+# layout-brace-invalid.sd
+LuauLayout 0-408
+Newline 408-409
+Newline 409-410
+LuauLayout 410-726
+Newline 726-727
+Newline 727-728
+LuauLayout 728-869
+Newline 869-870
+Newline 870-871
+LuauLayout 871-902
+Newline 902-903
+
+# layout-classes.sd
+LuauLayout 0-160
+Newline 160-161
+
+# layout-condition-missing-operand.sd
+LuauLayout 0-180
+Newline 180-181
+
+# layout-content-call-shorthand.sd
+LuauLayout 0-132
+Newline 132-133
+
+# layout-content-interpolation.sd
+LuauLayout 0-146
+Newline 146-147
+
+# layout-continuation.sd
+LuauLayout 0-722
+Newline 722-723
+Newline 723-724
+LuauComponent 724-839
+Newline 839-840
+
+# layout-custom-property-prop.sd
+LuauLayout 0-108
+Newline 108-109
+
+# layout-declaration.sd
+LuauLayout 0-26
+Newline 26-27
+Newline 27-28
+LuauLayout 28-63
+Newline 63-64
+Newline 64-65
+LuauLayout 65-101
+Newline 101-102
+Newline 102-103
+LuauLayout 103-154
+Newline 154-155
+
+# layout-dotted-classes.sd
+LuauLayout 0-173
+Newline 173-174
+Newline 174-175
+LuauDefine 175-322
+Newline 322-323
+
+# layout-event-closures.sd
+LuauLayout 0-225
+Newline 225-226
+
+# layout-events.sd
+LuauLayout 0-117
+Newline 117-118
+
+# layout-for.sd
+LuauLayout 0-160
+Newline 160-161
+
+# layout-if.sd
+LuauLayout 0-185
+Newline 185-186
+
+# layout-keyword-brace.sd
+LuauLayout 0-228
+Newline 228-229
+Newline 229-230
+LuauLayout 230-257
+Newline 257-258
+Newline 258-259
+LuauLayout 259-274
+Newline 274-275
+
+# layout-keyword-named-entries.sd
+LuauLayout 0-178
+Newline 178-179
+
+# layout-match.sd
+LuauLayout 0-139
+Newline 139-140
+
+# layout-multiline-closure.sd
+LuauLayout 0-1051
+Newline 1051-1052
+Newline 1052-1053
+LuauLayout 1053-1087
+Newline 1087-1088
+
+# layout-one-line-parts-after-content.sd
+LuauLayout 0-65
+Newline 65-66
+
+# layout-props.sd
+LuauLayout 0-195
+Newline 195-196
+
+# layout-stray-slash.sd
+LuauLayout 0-565
+Newline 565-566
+
+# layout-tree-assign-lines.sd
+LuauLayout 0-716
+Newline 716-717
+Newline 717-718
+LuauComponent 718-793
+Newline 793-794
+Newline 794-795
+LuauScreen 795-873
+Newline 873-874
+
+# prop-interp.sd
+LuauLayout 0-43
+Newline 43-44

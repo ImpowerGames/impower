@@ -1,0 +1,381 @@
+# animation-brace-keyframes.sd
+LuauDefine 0-199
+Newline 199-200
+Newline 200-201
+LuauDefine 201-337
+Newline 337-338
+
+# animation-keyword-brace.sd
+LuauDefine 0-195
+Newline 195-196
+Newline 196-197
+LuauDefine 197-222
+Newline 222-223
+
+# colon-field.sd
+LuauLayout 0-44
+Newline 44-45
+Newline 45-46
+LuauDefine 46-125
+Newline 125-126
+
+# column-0-brace-lines.sd
+LuauDefine 0-98
+Newline 98-99
+LuauDefine 99-161
+Newline 161-162
+LuauScreen 162-180
+Newline 180-181
+
+# config-kinds-3630.sd
+LuauDefine 0-33
+Newline 33-34
+LuauDefine 34-71
+Newline 71-72
+LuauDefine 72-115
+Newline 115-116
+LuauDefine 116-153
+Newline 153-154
+LuauDefine 154-191
+Newline 191-192
+LuauDefine 192-231
+Newline 231-232
+LuauDefine 232-271
+Newline 271-272
+
+# config-value-colour-3630.sd
+LuauDefine 0-117
+Newline 117-118
+
+# config-value-function-3630.sd
+LuauDefine 0-113
+Newline 113-114
+
+# config-value-number-3630.sd
+LuauDefine 0-61
+Newline 61-62
+
+# config-value-plain-3630.sd
+LuauDefine 0-89
+Newline 89-90
+LuauDefine 90-189
+Newline 189-190
+LuauSparkdownVariableDefinition 190-213
+Newline 213-214
+
+# config-value-table-3630.sd
+LuauDefine 0-160
+Newline 160-161
+LuauDefine 161-209
+Newline 209-210
+LuauDefine 210-264
+Newline 264-265
+
+# config-value-unit-3630.sd
+LuauDefine 0-62
+Newline 62-63
+LuauDefine 63-118
+Newline 118-119
+
+# define-animation-values-3303.sd
+LuauDefine 0-204
+Newline 204-205
+
+# define-annotations-411.sd
+LuauDataTypeDeclaration 0-29
+LuauDataTypeDeclaration 29-67
+LuauDefine 67-426
+Newline 426-427
+
+# define-body-ends-4111.sd
+LuauDefine 0-430
+Newline 430-431
+LuauDefine 431-518
+Newline 518-519
+LuauDefine 519-563
+LuauEndKeyword 563-566
+Newline 566-567
+LuauSparkdownVariableDefinition 567-602
+Newline 602-603
+LuauDefine 603-664
+Whitespace 664-666
+LuauEndKeyword 666-669
+Newline 669-670
+LuauSparkdownVariableDefinition 670-685
+Newline 685-686
+Scene 686-697
+Newline 697-698
+ImplicitAction 698-706
+Newline 706-707
+LuauEndKeyword 707-710
+Newline 710-711
+
+# define-declare-as-name-392.sd
+LuauDefine 0-125
+Newline 125-126
+Newline 126-127
+LuauFunctionDefinition 127-196
+Newline 196-197
+
+# define-declare-open-392.sd
+LuauDefine 0-43
+Newline 43-44
+Newline 44-45
+LuauDefine 45-196
+Newline 196-197
+
+# define-framing-values-3303.sd
+LuauDefine 0-58
+Newline 58-59
+
+# define-function-key.sd
+LuauDefine 0-134
+Newline 134-135
+
+# define-morph-values-3303.sd
+LuauDefine 0-250
+Newline 250-251
+
+# define-stray-closers-4141.sd
+LuauDefine 0-384
+Newline 384-385
+LuauDefine 385-507
+Newline 507-508
+Scene 508-519
+Newline 519-520
+ImplicitAction 520-528
+Newline 528-529
+LuauEndKeyword 529-532
+Newline 532-533
+
+# define-style-values-3303.sd
+LuauDefine 0-309
+Newline 309-310
+
+# define-theme-values-3303.sd
+LuauDefine 0-91
+Newline 91-92
+
+# keyword-brace-next-line.sd
+LuauLayout 0-39
+Newline 39-40
+Newline 40-41
+LuauDefine 41-80
+Newline 80-81
+Newline 81-82
+LuauDefine 82-119
+Newline 119-120
+
+# keyword-brace-unclosed.sd
+LuauDefine 0-111
+Scene 111-122
+Newline 122-123
+ImplicitAction 123-128
+Newline 128-129
+LuauEndKeyword 129-132
+Newline 132-133
+Newline 133-134
+LuauLayout 134-172
+Branch 172-183
+Newline 183-184
+ImplicitAction 184-190
+Newline 190-191
+LuauEndKeyword 191-194
+Newline 194-195
+Newline 195-196
+LuauDefine 196-302
+
+# morph-brace-lists.sd
+LuauDefine 0-257
+Newline 257-258
+
+# morph-keyword-brace.sd
+LuauDefine 0-265
+Newline 265-266
+Newline 266-267
+LuauDefine 267-287
+Newline 287-288
+
+# nested-block-statements-3966.sd
+LuauDefine 0-376
+Newline 376-377
+LuauDefine 377-477
+Newline 477-478
+Scene 478-489
+Newline 489-490
+ImplicitAction 490-498
+Newline 498-499
+LuauEndKeyword 499-502
+Newline 502-503
+
+# override-replace-396.sd
+LuauDefine 0-65
+Newline 65-66
+Newline 66-67
+LuauDefine 67-96
+Newline 96-97
+Newline 97-98
+LuauDefine 98-145
+Newline 145-146
+Newline 146-147
+LuauDefine 147-195
+Newline 195-196
+Newline 196-197
+LuauLayout 197-252
+Newline 252-253
+Newline 253-254
+LuauLayout 254-299
+Newline 299-300
+Newline 300-301
+LuauScreen 301-334
+Newline 334-335
+Newline 335-336
+LuauComponent 336-382
+Newline 382-383
+Newline 383-384
+LuauLayout 384-413
+LuauComponent 413-452
+LuauDefine 452-483
+Newline 483-484
+Newline 484-485
+LuauDefine 485-520
+Newline 520-521
+Newline 521-522
+LuauDefine 522-557
+Newline 557-558
+Newline 558-559
+LuauDefine 559-582
+Newline 582-583
+Newline 583-584
+LuauDefine 584-618
+Newline 618-619
+Newline 619-620
+LuauDefine 620-674
+Newline 674-675
+Newline 675-676
+LuauDefine 676-723
+Newline 723-724
+Newline 724-725
+LuauDefine 725-771
+Newline 771-772
+Newline 772-773
+LuauDefine 773-813
+Newline 813-814
+Newline 814-815
+LuauDefine 815-861
+Newline 861-862
+Newline 862-863
+LuauDefine 863-893
+Newline 893-894
+Newline 894-895
+LuauDefine 895-942
+Newline 942-943
+Newline 943-944
+LuauFunctionDefinition 944-1060
+Newline 1060-1061
+Newline 1061-1062
+Scene 1062-1073
+Newline 1073-1074
+ImplicitAction 1074-1113
+Newline 1113-1114
+ImplicitAction 1114-1144
+Newline 1144-1145
+ImplicitAction 1145-1174
+Newline 1174-1175
+ImplicitAction 1175-1203
+Newline 1203-1204
+LuauDefine 1204-1224
+ImplicitAction 1224-1234
+Newline 1234-1235
+LuauDefine 1235-1260
+Newline 1260-1261
+LuauDefine 1261-1283
+ImplicitAction 1283-1309
+Newline 1309-1310
+LuauDefine 1310-1328
+ImplicitAction 1328-1348
+Newline 1348-1349
+ImplicitAction 1349-1408
+Newline 1408-1409
+LuauSparkdownExplicitStatement 1409-1431
+Newline 1431-1432
+LuauEndKeyword 1432-1435
+Newline 1435-1436
+
+# return-before-brace-3919.sd
+LuauDefine 0-43
+Newline 43-44
+LuauDefine 44-74
+Newline 74-75
+LuauDefine 75-121
+Newline 121-122
+Scene 122-133
+Newline 133-134
+ImplicitAction 134-142
+Newline 142-143
+LuauEndKeyword 143-146
+Newline 146-147
+
+# screen-keyword-brace.sd
+LuauScreen 0-14
+Newline 14-15
+Newline 15-16
+LuauScreen 16-30
+Newline 30-31
+Newline 31-32
+LuauScreen 32-96
+Newline 96-97
+
+# style-at-rule-state-2785.sd
+LuauDefine 0-734
+Newline 734-735
+
+# style-attribute-selector-block-2795.sd
+LuauDefine 0-201
+Newline 201-202
+
+# style-brace-blocks.sd
+LuauDefine 0-379
+Newline 379-380
+
+# style-keyword-brace.sd
+LuauDefine 0-175
+Newline 175-176
+Newline 176-177
+LuauDefine 177-235
+Newline 235-236
+Newline 236-237
+LuauDefine 237-258
+Newline 258-259
+
+# style-nested-pseudo-class-2120.sd
+LuauDefine 0-216
+Newline 216-217
+LuauDefine 217-369
+Newline 369-370
+
+# style-object-headers.sd
+LuauDefine 0-133
+Newline 133-134
+
+# style-raw-css-selector-2556.sd
+LuauDefine 0-498
+Newline 498-499
+
+# style-scalar-props.sd
+LuauDefine 0-69
+Newline 69-70
+
+# style-selector-function-arguments-2502.sd
+LuauDefine 0-687
+Newline 687-688
+
+# theme-keyword-brace.sd
+LuauDefine 0-118
+Newline 118-119
+Newline 119-120
+LuauDefine 120-170
+Newline 170-171
+Newline 171-172
+LuauDefine 172-192
+Newline 192-193

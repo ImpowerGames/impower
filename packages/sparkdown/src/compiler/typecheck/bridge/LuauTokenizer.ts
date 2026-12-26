@@ -1,5 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, nodeBefore } from "../../syntax/cstTraversal";
 import { containsUnreadToken, isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR, UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   continuesPastLine,
@@ -58,8 +58,8 @@ import {
 } from "./luauReadTypes";
 
 function followsAlternator(separator: SyntaxNodeLike): boolean {
-  let before = separator.prevSibling;
-  while (before && NEUTRAL.test(before.name)) before = before.prevSibling;
+  let before = nodeBefore(separator);
+  while (before && NEUTRAL.test(before.name)) before = nodeBefore(before);
   return before !== null && STORY_ALTERNATORS.has(before.name);
 }
 

@@ -1,0 +1,27 @@
+# comparison-chain.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-37
+Newline 37-38
+LuauEndKeyword 38-41
+
+# left-assoc-subtraction.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-29
+Newline 29-30
+LuauEndKeyword 30-33
+
+# logical-precedence.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-36
+Newline 36-37
+LuauEndKeyword 37-40
+
+# mixed-precedence.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-29
+Newline 29-30
+LuauEndKeyword 30-33

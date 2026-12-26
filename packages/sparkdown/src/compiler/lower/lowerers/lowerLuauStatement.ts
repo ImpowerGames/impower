@@ -25,6 +25,7 @@ import {
 import type { LuauStatementSource } from "../../typecheck/bridge/readLuauAst";
 import { Weave } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { CompiledBlock } from "../types";
+import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { REASSIGNMENT_NAMES } from "../../syntax/ruleNames";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
@@ -272,7 +273,7 @@ function siblingNode(
   node: SyntaxNode,
   ref: { name: string; from: number },
 ): SyntaxNode | null {
-  for (let next = node.nextSibling; next; next = next.nextSibling) {
+  for (let next = nodeAfter(node); next; next = nodeAfter(next)) {
     if (next.from === ref.from && next.name === ref.name) return next;
     if (next.from > ref.from) break;
   }

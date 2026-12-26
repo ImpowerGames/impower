@@ -3,6 +3,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { evaluatedIn } from "../diagnostics/passWork";
 import type { SparkdownAnnotation } from "../documents/SparkdownAnnotation";
 import { TreeNodeView } from "../documents/TreeNodeView";
+import { topLevelNodes } from "../syntax/cstTraversal";
 import { LocalBindings } from "../syntax/localBinding";
 import { bodyDeclarationsOf } from "../typecheck/bridge/bodyLocals";
 import type { PassWork, Range } from "../types/diagnosticTypes";
@@ -262,8 +263,8 @@ export function walkAnnotations(params: WalkAnnotationsParams): void {
     items.set(item.mark, entry);
     return entry;
   };
-  for (let node = tree.topNode.firstChild; ; node = node.nextSibling) {
-    for (const item of collect(node ? node.from : Number.POSITIVE_INFINITY)) {
+  const evaluateBefore = (end: number) => {
+    for (const item of collect(end)) {
       const kept = items.get(item.mark);
       const entry = itemEntry(item, item.from);
       if (entry === kept) work.reused += 1;
@@ -271,7 +272,9 @@ export function walkAnnotations(params: WalkAnnotationsParams): void {
       place(entry.outcomes, item.from);
       collectItem(entry, item.from);
     }
-    if (!node) break;
+  };
+  for (const node of topLevelNodes(tree)) {
+    evaluateBefore(node.from);
     const found = collect(node.to);
     if (found.length === 0) continue;
     evaluateStatementAnnotations({
@@ -282,6 +285,7 @@ export function walkAnnotations(params: WalkAnnotationsParams): void {
       collectItem,
     });
   }
+  evaluateBefore(Number.POSITIVE_INFINITY);
 }
 
 export interface NodeValidatorState {
@@ -303,7 +307,7 @@ export function walkNodes(params: {
 }): void {
   const { session, states, uri, document, tree, callbacks } = params;
   const read = (from: number, to: number) => document.read(from, to);
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(tree)) {
     const key = statementIdentity(node, read);
     const length = node.to - node.from;
     const rebuilt: {

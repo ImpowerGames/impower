@@ -1,0 +1,20 @@
+# backslash-line-continuation.sd
+LuauSparkdownVariableDefinition 0-32
+Newline 32-33
+LuauSparkdownVariableDefinition 33-64
+Newline 64-65
+LuauSparkdownVariableDefinition 65-76
+Newline 76-77
+
+# interpolated-call-shorthand.sd
+LuauSparkdownVariableDefinition 0-25
+Newline 25-26
+LuauSparkdownVariableDefinition 26-56
+Newline 56-57
+
+# interpolated-with-access.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-55
+Newline 55-56
+LuauEndKeyword 56-59

@@ -1,0 +1,50 @@
+# display-load-and-glue.sd
+Scene 0-11
+Newline 11-12
+ImplicitAction 12-25
+Newline 25-26
+InlineAction 26-41
+Newline 41-42
+InlineAction 42-58
+Newline 58-59
+ImplicitAction 59-72
+Newline 72-73
+ImplicitAction 73-90
+Newline 90-91
+InlineDialogue 91-110
+Newline 110-111
+ImplicitAction 111-136
+Newline 136-137
+ImplicitAction 137-165
+Newline 165-166
+BlockAction 166-189
+LuauEndKeyword 189-192
+Newline 192-193
+
+# prop-kinds-and-handler.sd
+LuauLayout 0-99
+Newline 99-100
+
+# run-paths.sd
+Run 0-24
+Newline 24-25
+Run 25-44
+Newline 44-45
+Run 45-62
+Newline 62-63
+Run 63-94
+Newline 94-95
+Run 95-121
+Newline 121-122
+
+# struct-comments.sd
+LuauDefine 0-109
+Newline 109-110
+
+# tag-references.sd
+Scene 0-11
+Newline 11-12
+Tags 12-82
+Newline 82-83
+LuauEndKeyword 83-86
+Newline 86-87

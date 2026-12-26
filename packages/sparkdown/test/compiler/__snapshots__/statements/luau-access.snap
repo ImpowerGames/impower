@@ -1,0 +1,86 @@
+# bracket-index.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-44
+Newline 44-45
+LuauEndKeyword 45-48
+
+# call-then-property.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-26
+Newline 26-27
+LuauEndKeyword 27-30
+
+# chained-3-method-calls.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-33
+Newline 33-34
+LuauEndKeyword 34-37
+Newline 37-38
+
+# chained-property.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-37
+Newline 37-38
+LuauEndKeyword 38-41
+
+# chained-with-args.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-31
+Newline 31-32
+LuauEndKeyword 32-35
+Newline 35-36
+
+# compound-assignment-on-path.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-36
+Newline 36-37
+LuauEndKeyword 37-40
+
+# function-call-with-method.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-32
+Newline 32-33
+LuauEndKeyword 33-36
+
+# indexer-line-continuation.sd
+LuauFunctionDefinition 0-162
+Newline 162-163
+
+# indexer.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-29
+Newline 29-30
+LuauEndKeyword 30-33
+
+# leading-dot-continuation.sd
+LuauFunctionDefinition 0-184
+Newline 184-185
+
+# method-call.sd
+Scene 0-11
+Newline 11-12
+LuauSparkdownExplicitStatement 12-38
+Newline 38-39
+LuauEndKeyword 39-42
+
+# minus-line-continuation.sd
+LuauFunctionDefinition 0-135
+Newline 135-136
+
+# name-starting-with-end.sd
+LuauFunctionDefinition 0-134
+Newline 134-135
+Scene 135-146
+Newline 146-147
+LuauSparkdownExplicitStatement 147-166
+Newline 166-167
+LuauEndKeyword 167-170
+Newline 170-171

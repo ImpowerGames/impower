@@ -188,8 +188,58 @@ export const innermostNodeAt = (tree: Tree, offset: number): SyntaxNode => {
   }
 };
 
-export const isTopLevelNode = (node: SyntaxNodeLike): boolean =>
-  node.parent === null || (node.parent as Partial<SyntaxNode>).type?.isTop === true;
+export const isStatement = (node: SyntaxNodeLike): boolean =>
+  (node.parent as Partial<SyntaxNode> | null)?.type?.isTop === true;
+
+export const isTopLevelNode = (node: SyntaxNodeLike): boolean => node.parent === null || isStatement(node);
+
+export const parentInStatement = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null =>
+  isTopLevelNode(node) ? null : (node.parent as NodeOf<N>);
+
+export const statementHolding = (node: SyntaxNode): SyntaxNode | null => {
+  let at = node;
+  while (!isTopLevelNode(at)) at = at.parent!;
+  return at.parent ? at : null;
+};
+
+const treeOf = (node: SyntaxNode): Tree => {
+  let root = node;
+  while (root.parent) root = root.parent;
+  return root.tree!;
+};
+
+export const statementPlace = (statement: SyntaxNode): { nodes: readonly SyntaxNode[]; index: number } => {
+  const nodes = topLevelNodes(treeOf(statement));
+  const { name, from, to } = statement;
+  for (let index = firstEndingAtOrAfter(nodes, to); nodes[index]?.to === to; index++) {
+    if (nodes[index]!.from === from && nodes[index]!.name === name) return { nodes, index };
+  }
+  throw new Error(`${name} at ${from}:${to} is not a statement of its script`);
+};
+
+const neighbour = (statement: SyntaxNode, step: -1 | 1): SyntaxNode | null => {
+  const { nodes, index } = statementPlace(statement);
+  return nodes[index + step] ?? null;
+};
+
+export const nodeAfter = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null =>
+  (isStatement(node) ? neighbour(node as unknown as SyntaxNode, 1) : node.nextSibling) as NodeOf<N> | null;
+
+export const nodeBefore = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null =>
+  (isStatement(node) ? neighbour(node as unknown as SyntaxNode, -1) : node.prevSibling) as NodeOf<N> | null;
+
+export function nodePast<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
+  for (let at: SyntaxNodeLike | null = node; at; at = parentInStatement(at)) {
+    const next = nodeAfter(at);
+    if (next) return next as NodeOf<N>;
+  }
+  return null;
+}
+
+export const nodesBeside = (node: SyntaxNode): readonly SyntaxNode[] => {
+  if (isStatement(node)) return topLevelNodes(treeOf(node));
+  return node.parent ? childrenOf(node.parent) : [node];
+};
 
 export const readSkipping = (
   node: SyntaxNode,
