@@ -1,11 +1,11 @@
-import type { BodyNode, SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { listedLayouts, MANAGED_LAYOUTS } from "@impower/sparkdown/src/compiler/syntax";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { ownEntry } from "../../../core/utils/ownEntry";
-import { bodyChildLists } from "../utils/bodyChildren";
 import { leafOf, pathKey, pathStartsWith, samePath, topOf, type LayoutPath } from "./layoutPaths";
 
 type Sparkle = SparkProgram["sparkle"];
 
-export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set(["main", "loading", "ending"]);
+export { MANAGED_LAYOUTS };
 
 export interface ShownLayout {
   path: string[];
@@ -25,19 +25,6 @@ interface TreeIndex {
 
 const NONE: readonly string[] = [];
 
-const listedIn = (nodes: readonly BodyNode[] | undefined): readonly string[] => {
-  for (const node of nodes ?? []) {
-    const listed =
-      node.kind === "slot"
-        ? (node.entries ?? NONE)
-        : (bodyChildLists(node).map(([, children]) => listedIn(children)).find(({ length }) => length > 0) ?? NONE);
-    if (listed.length > 0) {
-      return listed;
-    }
-  }
-  return NONE;
-};
-
 const indexOf = (sparkle: NonNullable<Sparkle>): TreeIndex => {
   const lists = new Map<string, readonly string[]>();
   const joined = new Map<string, string[]>();
@@ -53,9 +40,7 @@ const indexOf = (sparkle: NonNullable<Sparkle>): TreeIndex => {
     }
   }
   for (const [name, { children }] of layouts) {
-    const listed = [...new Set(listedIn(children))].filter(
-      (entry) => !MANAGED_LAYOUTS.has(entry) && ownEntry(sparkle.layouts, entry),
-    );
+    const listed = listedLayouts(name, children, (entry) => Boolean(ownEntry(sparkle.layouts, entry)));
     if (listed.length > 0) {
       lists.set(name, listed);
       listed.filter((entry) => !parents.get(entry)?.includes(name)).forEach((entry) => joins(entry, name));

@@ -16,7 +16,6 @@ import {
   type Harness,
   type HarnessOptions,
 } from "./harness/showings";
-import { listInSlots, type SlotLists } from "./harness/slotLists";
 import { compileUI, flushMicrotasks } from "./harness/uiTestHarness";
 
 const PLAYING: HarnessOptions = {
@@ -59,7 +58,7 @@ const PAUSE = `layout pause in menu {
 `;
 
 const PHONE = `layout phone {
-  handset { slot }
+  handset { slot { chat } }
 }
 `;
 
@@ -76,10 +75,9 @@ const drawn = (h: Harness, element: any): boolean => ui(h).findElementById(eleme
 
 const frameOf = (h: Harness): any => ui(h)._mountedLayouts.frame("menu").element;
 
-const edited = (h: Harness, source: string, lists: SlotLists = {}): void => {
+const edited = (h: Harness, source: string): void => {
   const { program, errors } = compileUI(source);
   expect(errors).toEqual([]);
-  listInSlots(program, lists);
   h.game.updateProgram(program as never);
 };
 
@@ -174,7 +172,7 @@ describe("fonts are held only for layouts that are open or on their way", () => 
     ["before", true],
     ["after", false],
   ])("an edit takes the inner layout of a waiting pair away, mounted %s its fonts", async (_, early) => {
-    const h = await connected(FEED + PHONE + CHAT + scene("Hi."), { ...PLAYING, lists: { phone: ["chat"] } });
+    const h = await connected(FEED + PHONE + CHAT + scene("Hi."), PLAYING);
     const { ready, pins } = pinned(h, "chat");
     if (early) {
       ui(h).premountOpened([open("phone", "chat")]);
@@ -185,7 +183,7 @@ describe("fonts are held only for layouts that are open or on their way", () => 
     await flushMicrotasks(5);
     expect(pins()).toEqual(["phone", "phone/chat"]);
 
-    edited(h, FEED + PHONE + scene("Hi."));
+    edited(h, FEED + PHONE.replace("slot { chat }", "slot") + scene("Hi."));
     await ready("chat");
     await opening;
     expect([keys(h), pins()]).toEqual([["phone"], ["phone"]]);
@@ -287,13 +285,12 @@ ${scene("Hi.")}`);
     edited(
       h,
       `${FEED}${SCREEN}${SETTINGS}layout shell {
-  box { slot }
+  box { slot { pause } }
 }
 layout pause {
   feed("mia")
 }
 ${scene("One.", "[[open pause]] Two.", "Three.", "[[close pause]] Four.")}`,
-      { shell: ["pause"] },
     );
     await ready("pause");
     expect(pins()).toEqual(["shell", "shell/pause"]);
@@ -403,14 +400,14 @@ ${story}`);
 
   test("an edit takes a layout out of the slot a step back is filling", async () => {
     const story = scene("One.", "[[open phone to chat]] Two.", "Three.", "[[close phone]] Four.");
-    const h = await start(FEED + PHONE + CHAT + story, { lists: { phone: ["chat"] } });
+    const h = await start(FEED + PHONE + CHAT + story);
     for (let line = 0; line < 3; line += 1) {
       await next(h);
     }
     const { ready, pins } = pinned(h, "chat");
     const back = h.game.rollBack("beat");
     await flushMicrotasks(20);
-    edited(h, FEED + PHONE + CHAT + story);
+    edited(h, FEED + PHONE.replace("slot { chat }", "slot") + CHAT + story);
     await ready("chat");
     await back;
     expect(keys(h)).toEqual(["phone"]);

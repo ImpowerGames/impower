@@ -3,6 +3,7 @@ import { layoutStreams } from "../../syntax/layoutStreams";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 import { SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./layoutElements";
+import { LAYOUT_LIST, LAYOUT_SCREEN, LAYOUTS_REACHED, LAYOUTS_SHOWN_WITH } from "./slotLists";
 
 type Sparkle = NonNullable<Parameters<typeof layoutStreams>[0]>;
 type Components = NonNullable<Sparkle["components"]>;
@@ -25,13 +26,18 @@ export const REACHED_COMPONENTS: DerivedTable<readonly [SparkleKind, string], re
   equal: sameStrings,
 };
 
-const componentsOf = (kind: SparkleKind, name: string, read: ProjectReadView): Components =>
+const componentsOf = (kind: SparkleKind, names: readonly string[], read: ProjectReadView): Components =>
   Object.fromEntries(
-    read.get(REACHED_COMPONENTS, [kind, name]).map((tag) => [tag, read.get(SPARKLE_TREE, ["components", tag])]),
+    names
+      .flatMap((name) => read.get(REACHED_COMPONENTS, [kind, name]))
+      .map((tag) => [tag, read.get(SPARKLE_TREE, ["components", tag])]),
   ) as Components;
 
-const holderKey = ({ words, parent, index, holds, inline, branch }: ImageHolderEntry, at: ReadonlyMap<ImageHolderEntry, number>) =>
-  JSON.stringify([words, parent ? at.get(parent) : null, index, holds, inline ?? null, branch]);
+const holderKey = (
+  { words, parent, index, holds, inline, branch }: ImageHolderEntry,
+  at: ReadonlyMap<ImageHolderEntry, number>,
+): string =>
+  JSON.stringify([words, parent ? (at.get(parent) ?? holderKey(parent, at)) : null, index, holds, inline ?? null, branch]);
 
 const sameHolders = (a: readonly ImageHolderEntry[], b: readonly ImageHolderEntry[]): boolean => {
   if (a.length !== b.length) return false;
@@ -43,7 +49,13 @@ const sameHolders = (a: readonly ImageHolderEntry[], b: readonly ImageHolderEntr
 export const IMAGE_HOLDERS: DerivedTable<readonly [SparkleKind, string], readonly ImageHolderEntry[]> = {
   name: "imageHolders",
   compute: ([kind, name], read) =>
-    imageHoldersIn(kind, name, read.get(SPARKLE_TREE, [kind, name]), componentsOf(kind, name, read)),
+    imageHoldersIn(
+      kind,
+      name,
+      read.get(SPARKLE_TREE, [kind, name]),
+      componentsOf(kind, kind === "layouts" ? [name, ...read.get(LAYOUTS_REACHED, name)] : [name], read),
+      (layout) => read.get(SPARKLE_TREE, ["layouts", layout]),
+    ),
   equal: sameHolders,
 };
 
@@ -58,10 +70,10 @@ export const SUBJECT_HOLDS_IMAGE: DerivedTable<string, boolean | undefined> = {
 
 export const LAYOUTS_SHOWN_IN: DerivedTable<string, readonly string[]> = {
   name: "layoutsShownIn",
-  compute: (name, read) =>
-    read
-      .get(SPARKLE_NAMES, "layouts")
-      .filter((layout) => (read.get(SPARKLE_TREE, ["layouts", layout]) as { screen?: string } | undefined)?.screen === name),
+  compute: (name, read) => [
+    ...read.get(LAYOUT_LIST, name),
+    ...read.get(SPARKLE_NAMES, "layouts").filter((layout) => read.get(LAYOUT_SCREEN, layout) === name),
+  ],
   equal: sameStrings,
 };
 
@@ -71,7 +83,7 @@ export const CLEARS_NO_STREAM: DerivedTable<string, boolean> = {
     if (name.startsWith("$")) return false;
     if (!read.get(SPARKLE_NAMES, "layouts").includes(name)) return read.get(SPARKLE_NAMES, "screens").includes(name);
     const layouts = { [name]: read.get(SPARKLE_TREE, ["layouts", name]) } as Sparkle["layouts"];
-    return layoutStreams({ layouts, components: componentsOf("layouts", name, read) } as Sparkle, name).length === 0;
+    return layoutStreams({ layouts, components: componentsOf("layouts", [name], read) } as Sparkle, name).length === 0;
   },
 };
 
@@ -120,6 +132,9 @@ const layoutTreeHoldsElement = (
   );
 };
 
+const shownLayoutsHold = (layoutName: string, element: string, read: ProjectReadView): boolean =>
+  read.get(LAYOUTS_SHOWN_WITH, layoutName).some((name) => layoutTreeHoldsElement(name, element, read, true));
+
 export const LINE_LAYOUT_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: string, element: string], boolean> = {
   name: "lineLayoutHoldsElement",
   compute: ([lineTarget, element], read) => {
@@ -136,16 +151,16 @@ export const LINE_LAYOUT_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: strin
         typeof initial === "string" &&
         initial &&
         !screens.includes(initial) &&
-        layoutTreeHoldsElement(initial, element, read, true)
+        shownLayoutsHold(initial, element, read)
       ) {
         return true;
       }
     }
-    if (layoutTreeHoldsElement(lineTarget, element, read, true)) return true;
+    if (shownLayoutsHold(lineTarget, element, read)) return true;
     for (const layoutName of read.get(SPARKLE_NAMES, "layouts")) {
       if (
         layoutTreeHoldsElement(layoutName, lineTarget, read, false) &&
-        layoutTreeHoldsElement(layoutName, element, read, true)
+        shownLayoutsHold(layoutName, element, read)
       ) {
         return true;
       }

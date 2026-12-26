@@ -43,6 +43,7 @@ import { getClearPropHover } from "./clearPropHelp";
 import { getCustomPropertyHover } from "./customPropertyHelp";
 import { getStyleImageHover } from "./styleImageHelp";
 import { getKindLayoutHover } from "./kindLayoutHelp";
+import { getSlotListHover } from "./slotListHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
@@ -570,6 +571,10 @@ export const getHover = async (
     const builtinElementHover = getBuiltinElementHover(document, tree, position, program);
     if (builtinElementHover) {
       return builtinElementHover;
+    }
+    const slotListHover = getSlotListHover(document, tree, position, program);
+    if (slotListHover) {
+      return slotListHover;
     }
     const screenKeywordHover = getScreenKeywordHover(document, tree, position);
     if (screenKeywordHover) {
