@@ -212,6 +212,8 @@ const withBlanksAfterComments = (block: BlockScript): BlockScript => ({
   ...block,
   written: {
     "with blanks after each block comment": (level) => block.formatted(level).replace(/[*][/]$/gm, "$&  "),
+    "with a non-breaking space after each block comment": (level) =>
+      block.formatted(level).replace(/[*][/]$/gm, "$&\u00a0"),
   },
 });
 

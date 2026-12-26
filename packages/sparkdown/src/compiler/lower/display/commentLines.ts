@@ -18,7 +18,7 @@ export function pastCommentLine(
     }
     const char = ctx.read(nextPos, nextPos + 1);
     if (char === "\n") return { nextIndex, nextPos: nextPos + 1 };
-    if (char !== " " && char !== "\t") return undefined;
+    if (char.trim()) return undefined;
     nextPos++;
   }
   return { nextIndex, nextPos };
