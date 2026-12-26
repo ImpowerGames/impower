@@ -800,7 +800,7 @@ async function observe(tree: Tree, alt: boolean): Promise<Observed> {
   return {
     shown,
     held: LINES.map((line) =>
-      ui(h).layoutHoldsLine("phone", line.kind, { variant: line.variant, speaker: line.speaker }),
+      ui(h).showingHoldsLine("phone", line.kind, { variant: line.variant, speaker: line.speaker }),
     ),
     claimed: LINES.map((line) =>
       line.variant ? variantLayouts(sparkle, line.kind, line.variant).includes("phone") : false,
@@ -866,7 +866,7 @@ end
     expect(h.errors).toEqual([]);
     const before = callInStory(h.game, "getCalls");
     routeLine(h.game, { text: { dialogue: [{ text: "hello" }] } } as any);
-    expect(ui(h).layoutHoldsLine("main", "dialogue", {})).toBe(true);
+    expect(ui(h).showingHoldsLine("main", "dialogue", {})).toBe(true);
     expect(callInStory(h.game, "getCalls")).toBe(before);
   });
 
@@ -895,7 +895,7 @@ end
     await h.ready;
     expect(h.errors).toEqual([]);
     const before = h.game.runtimeErrorsReported;
-    expect(ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive" })).toBe(true);
+    expect(ui(h).showingHoldsLine("phone", "dialogue", { variant: "receive" })).toBe(true);
     expect(h.game.runtimeErrorsReported).toBe(before);
   });
 });
@@ -932,7 +932,7 @@ end
       descendants(mounted.element).map((el: any) => el.id),
     );
     expect(writtenTo(h, "one").some((id) => open.includes(id))).toBe(true);
-    expect(ui(h).layoutHoldsLine("phone", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
-    expect(ui(h).layoutHoldsLine("radio", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
+    expect(ui(h).showingHoldsLine("phone", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
+    expect(ui(h).showingHoldsLine("radio", "dialogue", { variant: "receive", speaker: "bunny" })).toBe(true);
   });
 });

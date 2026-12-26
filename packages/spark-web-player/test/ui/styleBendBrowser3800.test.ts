@@ -43,21 +43,21 @@ const MORPH = (seconds: number) => `define morph.box_shape {
 `;
 
 const FRAME = (box: string, bend = 0.3, frame = "") => `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 

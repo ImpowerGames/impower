@@ -11,7 +11,7 @@ An element is on screen while it has content: text a line wrote into it, or a pi
 How long content lasts is up to [`#clear`](./Structure.md#clear-content-that-lasts-one-line):
 
 ```sparkdown
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
@@ -96,18 +96,18 @@ The easing of the last two overshoots and settles, so the box bounces a little a
 A line goes to every open layout that holds its kind, and when none does, the layout named after the kind opens by itself and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). A screen's body holds the elements its layouts share, and `slot` says where the open layout goes ([The text box's shared elements](./Layouts.md#the-text-boxs-shared-elements)):
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | transitional | exchange }
   }
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-replace layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
@@ -167,7 +167,7 @@ layout phone {
 Two speakers trade lines in one box, each on their own side. Start with a layout that holds dialogue limited to `left` and `right`, inside the `textbox` screen so it shares the frame:
 
 ```sparkdown
-replace layout exchange in textbox {
+replace layout exchange {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }

@@ -4,25 +4,25 @@ import { coordinator, press, release, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
 const SOURCE = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define character.ada {
   name = "ADA"
 }
 
-screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | phone }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout phone in textbox {
+layout phone {
   thread {
     stream #advance=auto {
       template.dialogue.bubble #variant=receive { text }

@@ -158,7 +158,7 @@ const FANCY_CHOICES = `define style.choices {
 `;
 
 const ACTION_FIRST = `define config.ui {
-  layouts_initial = { "textbox", "action" }
+  layouts_initial = { "action" }
 }
 `;
 
@@ -831,7 +831,7 @@ end
 
   test("an overlay in layouts_initial opens beside textbox even when it holds a text element", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox", "inventory" }
+  layouts_initial = { "inventory" }
 }
 
 layout inventory {
@@ -851,7 +851,7 @@ end
 
   test("an overlay in layouts_initial opens beside a project's own main, and no built-in box opens", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox", "inventory" }
+  layouts_initial = { "inventory" }
 }
 
 ${OWN_MAIN}
@@ -942,7 +942,7 @@ end
 
   test("a choice with no layout that can show it waits for a pick and the play log says so", async () => {
     const source = `${NO_INITIAL_LAYOUTS}
-layout choices in textbox {
+layout choices {
   choices {
     choice.0 #clear { text }
     choice.1 #clear { text }

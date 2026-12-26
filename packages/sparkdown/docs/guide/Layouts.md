@@ -38,20 +38,20 @@ A layout holds a kind only where the element is sure to be on screen when the li
 A line goes to the elements its variant and speaker let in. Among those, an element named exactly after the kind, such as `dialogue`, takes the line ahead of one that only carries the kind as a class, such as `bubble.dialogue`, in every open layout. So `dialogue #variant=send` beside `bubble.dialogue #variant=receive` sends a `[receive]` line to the bubble, because the plain `dialogue` lets in only `send` lines. A layout whose element only carries the kind as a class still counts as holding the line when another open layout has an element named exactly after the kind that lets the line in; the line then shows in that other layout. Which of the two takes the line depends on what else is open, and counting the layout as holding it never leaves the line with nowhere to show.
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
   continuemark
 }
 
-replace layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   speakerparen #clear { text }
   dialogue { text }
 }
 
-replace layout action in textbox {
+replace layout action {
   action { text }
 }
 
@@ -120,7 +120,7 @@ A project whose own open layout holds the option buttons, such as its own `main`
 
 ```sparkdown
 override config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 ```
 
@@ -194,19 +194,19 @@ Every state draws `rim`, `frame` and `paper`, so any change of state pairs those
 #### The screen and the style
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | display | phone }
     continuemark { image }
   }
 }
 
-layout display in textbox {
+layout display {
   display #clear { text }
 }
 
-layout phone in textbox {
+layout phone {
   thread {
     stream #advance=auto {
       template.dialogue.bubble.incoming #variant=receive { text }
@@ -653,15 +653,15 @@ A layout's root element is named after the layout, so `override style.menu { …
 
 ### The text box's shared elements
 
-The built-in `textbox` that the text layouts share is declared with the `screen` keyword: `screen textbox { … }` holds the shared elements, `slot` in it says where the open layout goes and takes no list, and each text layout joins it with `in textbox`, as `replace layout dialogue in textbox { … }` does. A text or picture part in a screen's own body follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in a screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout." A screen's root is named after the screen in the same way, with the prefix `screen` when its body holds an element of its name.
+The built-in `textbox` that the text layouts share is declared with the `screen` keyword: `replace layout textbox { … }` holds the shared elements, `slot` in it says where the open layout goes and takes no list, and each text layout joins it with `in textbox`, as `replace layout dialogue { … }` does. A text or picture part in a screen's own body follows [`#clear`](./Structure.md#clear-content-that-lasts-one-line) as a layout's does. A [stream](./Streams.md) or a cast belongs in a layout: one written in a screen's body shows nothing, and the editor warns "A stream belongs in a layout." or "A cast belongs in a layout." A screen's root is named after the screen in the same way, with the prefix `screen` when its body holds an element of its name.
 
 The shared elements can hold a picture that changes with the kind of line showing. This text box is drawn as one layered picture, `ui_box`, and its style chooses the picture's shape for an action line:
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 

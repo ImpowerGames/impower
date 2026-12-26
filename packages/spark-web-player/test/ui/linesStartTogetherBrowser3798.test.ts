@@ -44,11 +44,11 @@ layout main {
   }
 }
 
-screen textbox {
-  frame { slot }
+replace layout textbox {
+  frame { slot { dialogue | action | title | heading | transitional | exchange } }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   dialogue #clear { text }
 }
 

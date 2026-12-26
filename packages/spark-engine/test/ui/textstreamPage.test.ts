@@ -44,7 +44,7 @@ const withColorScheme = (colorScheme: string) =>
   OPEN_TEXTSTREAM.replace(/\}\n$/, `  color_scheme = "${colorScheme}"\n}\n`);
 
 const OPEN_BOTH =`define config.ui {
-  layouts_initial = { "textbox", "textstream" }
+  layouts_initial = { "textstream" }
 }
 `;
 

@@ -259,7 +259,7 @@ export class LayoutNavigator {
       this._port.toggle(name, false);
       return;
     }
-    this.cancel([...this._pending].filter(({ path }) => leafOf(this._tree.unitOf(path)) === name));
+    this.cancel([...this._pending].filter(({ path }) => this._tree.unitName(path) === name));
     this.finishAtOnce(this.leavingNamed(name), move);
     await Promise.all(this.unitsNamed(name).map((showing) => this.close(showing, move)));
   }
@@ -323,7 +323,7 @@ export class LayoutNavigator {
     const past = this.untilPast();
     const segments: LayoutStep[][] = [[]];
     for (const step of steps) {
-      if (opensInside(step.e)) {
+      if (opensInside(step.e) && !step.e.auto) {
         segments.push([step], []);
       } else {
         segments[segments.length - 1]!.push(step);
@@ -334,7 +334,7 @@ export class LayoutNavigator {
         return;
       }
       const [first] = segment;
-      if (first && opensInside(first.e)) {
+      if (first && opensInside(first.e) && !first.e.auto) {
         await this.take(first, instant);
       } else if (first) {
         await this.takeTogether(segment, instant, past);
@@ -414,7 +414,7 @@ export class LayoutNavigator {
       this.cancel(pending);
       await Promise.all([
         ...closing.map((showing) => this.close(showing, move)),
-        ...(path ? [this.open(path, inside ? { ...move, routed: false } : move)] : []),
+        ...(path ? [this.open(path, move)] : []),
       ]);
     });
   }
@@ -493,7 +493,7 @@ export class LayoutNavigator {
         ? this.inFrameOf(e.name)
         : {
             closing: this.unitsNamed(e.name).filter((showing) => this.shown(showing)),
-            pending: [...this._pending].filter((open) => leafOf(this._tree.unitOf(open.path)) === e.name),
+            pending: [...this._pending].filter((open) => this._tree.unitName(open.path) === e.name),
           };
       return { closing: leaving.closing, changes: changed(leaving) };
     }

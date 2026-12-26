@@ -76,7 +76,7 @@ async function advanceBeat(
 describe("text waits for style-image box morphs (#3744)", () => {
   test("instant-reveal text (letter_pause = 0) is held until the style-image box morph finishes", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define typewriter.display {
@@ -91,11 +91,11 @@ define morph.box_screen_on {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
     textboxcontent {
-      slot
+      slot { dialogue | action | title | heading | transitional | exchange }
       action #clear { text }
       display #clear { text }
     }
@@ -159,7 +159,7 @@ define character.HERO {
 }
 
 define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define morph.box_screen_on {
@@ -170,16 +170,16 @@ define morph.box_screen_on {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
     textboxcontent {
-      slot
+      slot { dialogue | action | title | heading | transitional | exchange | led }
     }
   }
 }
 
-layout led in textbox {
+layout led {
   led #clear { text }
   stream {
     template.item #variant={mode} {
@@ -238,7 +238,7 @@ end
 
   test("an incoming style-image report during compose does not consume the beat's box condition diff before endCompose()", async () => {
     const source = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define typewriter.led {
@@ -253,12 +253,12 @@ define morph.box_screen_on {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
     badge { image }
     textboxcontent {
-      slot
+      slot { dialogue | action | title | heading | transitional | exchange }
       action #clear { text }
       led #clear { text }
     }

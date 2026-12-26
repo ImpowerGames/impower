@@ -598,10 +598,10 @@ A background is drawn still, and takes no options. To choose a layered picture's
 `image` sets the picture an element shows in its `image`, the same place where a script line's `[[show box ui_box:shape.action]]` shows one. The element needs an `image` inside it.
 
 ```sparkdown
-replace screen textbox {
+replace layout textbox {
   frame {
     box { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 

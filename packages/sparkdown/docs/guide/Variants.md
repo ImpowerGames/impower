@@ -68,7 +68,7 @@ If a layout you opened already holds the line's kind, the labelled line goes the
 The built-in exchange looks plain: the lines sit on two sides, older lines are dimmed, each name is on its own side, and nothing moves. It is written like any layout, so `replace layout exchange` puts your own in its place:
 
 ```sparkdown
-replace layout exchange in textbox {
+replace layout exchange {
   exchangenames {
     speakername.exchangename #variant=left { stroke; text }
     speakername.exchangename #variant=right { stroke; text }
@@ -85,7 +85,7 @@ Its lines are a stream that advances by itself ([Streams](./Streams.md#a-stream-
 To show each speaker's name above every line they say instead of in one row, put the name in the line's template, beside a `dialogue` element that holds the words:
 
 ```sparkdown
-replace layout exchange in textbox {
+replace layout exchange {
   stream.exchangelines #advance=auto {
     template.exchangeline #variant=left {
       speakername { stroke; text }

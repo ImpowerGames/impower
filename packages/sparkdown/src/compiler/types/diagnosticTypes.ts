@@ -152,6 +152,8 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "clear-targets",
   "open-paths",
   "slot-cycles",
+  "slot-kinds",
+  "initial-layouts",
   "variant-layouts",
   "speaker-names",
   "entry-templates",

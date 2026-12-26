@@ -15,7 +15,7 @@ const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
 const source = ({ before = "", carried = "  ((play music chime loop))", final = "" } = {}) => `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define character.jo {
@@ -42,19 +42,19 @@ define layeredaudio.duo {
   assets = { audio.chime, audio.bell }
 }
 
-screen textbox {
+replace layout textbox {
   panel {
     illustration { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | handset }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout handset in textbox {
+layout handset {
   thread {
     stream #advance=auto {
       template.dialogue.bubble #variant=message { text }

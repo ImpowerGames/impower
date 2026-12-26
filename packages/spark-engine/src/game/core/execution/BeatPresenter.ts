@@ -10,9 +10,8 @@ import {
 } from "../classes/presenters/streamRuns";
 import {
   closeMenuAtEnd,
+  closingAutos,
   initialLayouts,
-  MENU_LAYOUT,
-  menuLeavesWithItsLayout,
   openInitialLayouts,
   type GameStage,
 } from "../classes/presenters/textLayouts";
@@ -492,17 +491,8 @@ export class BeatPresenter {
     const before = initialLayouts(stage, shownMode);
     const after = initialLayouts(stage, mode);
     const open = ui.openedLayoutsAfter([]);
-    const closedScreens = ui.screensClosedAfter([]);
-    const isOpen = (name: string) =>
-      open.includes(name) ||
-      (ui.isScreen(name) && !closedScreens.includes(name));
-    const closing = before.filter((name) => !after.includes(name));
-    if (closing.some((name) => !isOpen(name))) {
-      return false;
-    }
-    const opening = after.filter(
-      (name) => !before.includes(name) && !isOpen(name),
-    );
+    const closing = before.filter((name) => !after.includes(name) && open.includes(name));
+    const opening = after.filter((name) => !before.includes(name) && !open.includes(name));
     if (closing.length === 0 && opening.length === 0) {
       return false;
     }
@@ -510,16 +500,7 @@ export class BeatPresenter {
       ui.applyLayoutInstructions(
         [
           ...closing.map((name) => ({ control: "close" as const, name })),
-          ...(opening.includes(TEXTSTREAM_LAYOUT) &&
-          menuLeavesWithItsLayout(stage)
-            ? [
-                {
-                  control: "close" as const,
-                  name: MENU_LAYOUT,
-                  auto: true as const,
-                },
-              ]
-            : []),
+          ...(opening.includes(TEXTSTREAM_LAYOUT) ? closingAutos(stage) : []),
           ...opening.map((name) => ({ control: "open" as const, name })),
         ],
         true,

@@ -18,7 +18,7 @@ const HUD = `layout hud {
 `;
 
 const WITH_HUD = `define config.ui {
-  layouts_initial = { "textbox", "hud" }
+  layouts_initial = { "hud" }
 }
 `;
 
@@ -41,7 +41,7 @@ end
 `;
 
 const WITH_BOTH = `define config.ui {
-  layouts_initial = { "textbox", "textstream" }
+  layouts_initial = { "textstream" }
 }
 `;
 

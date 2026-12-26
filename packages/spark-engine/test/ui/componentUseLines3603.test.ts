@@ -477,7 +477,7 @@ layout phone {
          She waits.`,
       ).replace("store flag = true", `store flag = ${flag}`);
     const read = (h: Harness) => ({
-      holds: ["receive", "send"].filter((variant) => h.game.module.ui.layoutHoldsLine("phone", "dialogue", { variant })),
+      holds: ["receive", "send"].filter((variant) => h.game.module.ui.showingHoldsLine("phone", "dialogue", { variant })),
       open: layoutsOpen(h).toSorted(),
     });
     const showing = await everyWay(source(true), "hello", "She waits.", read);

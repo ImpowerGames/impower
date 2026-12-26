@@ -45,8 +45,8 @@ describe("a header with no parent name after `as` (I-4039, I-3107)", () => {
     ["layout hud as{", "0:11-0:13", "layout"],
     ["layout hud as --[[later]] {", "0:11-0:13", "layout"],
     ["layout hud as\n{", "0:11-0:13", "layout"],
-    ["layout hud in textbox as {", "0:22-0:24", "layout"],
-    ["layout hud as in textbox {", "0:11-0:13", "layout"],
+    ["layout hud in menu as {", "0:19-0:21", "layout"],
+    ["layout hud as in menu {", "0:11-0:13", "layout"],
     ["component chip as {", "0:15-0:17", "component"],
     ["component chip(title) as {", "0:22-0:24", "component"],
   ] as const)("%j says that the name is missing, on `as`", (header, range, kind) => {
@@ -70,8 +70,8 @@ describe("a header with no parent name after `as` (I-4039, I-3107)", () => {
     expect(reports("screen menu as {\n}")).toEqual([
       expect.stringMatching(/^1 0:0-0:11 This screen header cannot be read past `screen menu`\. A screen header is `screen NAME \{`/),
     ]);
-    expect(reports("replace screen textbox as {\n}")).toEqual([
-      "2 0:0-0:22 This `replace` header cannot be read past `replace screen textbox`. Write `replace screen textbox { … }`, with its body inside the braces.",
+    expect(reports("replace screen menu as {\n}")).toEqual([
+      "2 0:0-0:19 This `replace` header cannot be read past `replace screen menu`. Write `replace screen menu { … }`, with its body inside the braces.",
     ]);
   });
 

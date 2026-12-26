@@ -32,7 +32,7 @@ define config {
 define config.ui {
   declare styles_element_name = "styles"
   declare layouts_element_name = "layouts"
-  declare layouts_initial = { "textbox" }
+  declare layouts_initial = { }
   declare breakpoints {
     ...: number
     xs = 600
@@ -1524,10 +1524,6 @@ define style.stage {
   z_index = -2
   display = "flex"
   flex_direction = "column"
-}
-
-define style.screentextbox {
-  z_index = -1
 }
 
 define style.layoutdialogue {
@@ -3612,11 +3608,13 @@ layout main {
   }
 }
 
-screen textbox {
+layout textbox {
   textbox {
     textboxbackground
     textboxcontent {
-      slot
+      slot {
+        dialogue | action | title | heading | transitional | exchange
+      }
     }
     continuemark {
       text "▼"
@@ -3624,7 +3622,7 @@ screen textbox {
   }
 }
 
-layout dialogue in textbox {
+layout dialogue {
   speakerinfo {
     speakername #clear {
       stroke
@@ -3641,35 +3639,35 @@ layout dialogue in textbox {
   }
 }
 
-layout action in textbox {
+layout action {
   action #clear {
     stroke
     text
   }
 }
 
-layout title in textbox {
+layout title {
   title #clear {
     stroke
     text
   }
 }
 
-layout heading in textbox {
+layout heading {
   heading #clear {
     stroke
     text
   }
 }
 
-layout transitional in textbox {
+layout transitional {
   transitional #clear {
     stroke
     text
   }
 }
 
-layout exchange in textbox {
+layout exchange {
   exchangenames {
     speakername.exchangename #variant=left {
       stroke

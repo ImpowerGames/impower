@@ -93,7 +93,6 @@ import { pathKey, samePath, showingName, type LayoutPath } from "../navigation/l
 import { MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import { hostsOf, MountedLayouts } from "../navigation/MountedLayouts";
 import {
-  autoNames,
   keysClosedBy,
   openKeys,
   openLayoutsAfter,
@@ -417,7 +416,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override async onLoad() {
     this.styleImages.forgetCarriedStyleImages();
     this.styleImages.bends.forget();
-    const dropped = this.stateStore.loaded();
+    const autos = this.stateStore.loaded();
     this.morphs.advance();
     this.image.forgetCleared();
     this.page.loaded();
@@ -425,8 +424,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
     this.scopes.loaded();
     this.clears.loaded();
-    if (dropped) {
-      this.recordOpen(layoutsOpenByThemselves(this._game, dropped));
+    if (autos) {
+      this.recordOpen(layoutsOpenByThemselves(this._game, autos));
     }
   }
 
@@ -2521,13 +2520,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     names: string[],
     settle: boolean,
     mode: StartingDisplayMode,
-    screensClosed: string[],
   ): void {
     this._state.layout ??= [];
     this._state.displayMode = mode;
-    if (screensClosed.length > 0) {
-      this._state.screensClosed = screensClosed;
-    }
     const closed = names.filter(
       (name) =>
         !this.isScreen(name) &&
@@ -2544,20 +2539,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  layoutHoldsLine(layoutName: string, element: string, line: LineLabels): boolean {
-    const sparkle = this._game.program?.sparkle;
-    return sparkle?.layouts
-      ? this.showingsOf(layoutName).some((showing) =>
-          holdsLine(
-            sparkle,
-            layoutName,
-            element,
-            line,
-            (node) => this.scopes.branchOf(showing, node, () => this.mountedBranch(showing, node)),
-            (template, key) => this.scopes.labelOf(showing, template, key, () => this.streams.envOf(showing, template)),
-          ),
-        )
-      : this.layoutHolds(layoutName, [element], true);
+  showingHoldsLine(showing: string, element: string, line: LineLabels): boolean {
+    return holdsLine(
+      this._game.program?.sparkle,
+      showingName(showing),
+      element,
+      line,
+      (node) => this.scopes.branchOf(showing, node, () => this.mountedBranch(showing, node)),
+      (template, key) => this.scopes.labelOf(showing, template, key, () => this.streams.envOf(showing, template)),
+    );
   }
 
   layoutClaimsLine(layoutName: string, element: string, line: LineLabels): boolean {
@@ -2849,8 +2839,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return screensClosedAfter(this._state.screensClosed, instructions, this.catalog.tree) ?? [];
   }
 
-  autoLayoutsAfter(instructions: LayoutInstruction[]): string[] {
-    return autoNames(this.layoutsAfter(instructions), this.catalog.tree);
+  openLayoutsAfter(instructions: readonly LayoutInstruction[]): readonly OpenLayout[] {
+    return [{ path: ["main"] }, ...(this.layoutsAfter(instructions) ?? [])];
   }
 
   openedLayoutsAfter(instructions: LayoutInstruction[]): string[] {

@@ -163,7 +163,7 @@ describe("the engine records each open layout by its path (I-3863)", () => {
 
 describe("a save that lists its open layouts by name (I-3863)", () => {
   const STORY = `define config.ui {
-  layouts_initial = { "textbox", "hud" }
+  layouts_initial = { "hud" }
 }
 
 ${INTERFACE}

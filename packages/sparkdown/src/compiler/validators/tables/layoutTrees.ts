@@ -151,6 +151,7 @@ export const LINE_LAYOUT_HOLDS_ELEMENT: DerivedTable<readonly [lineTarget: strin
         typeof initial === "string" &&
         initial &&
         !screens.includes(initial) &&
+        !read.get(LAYOUTS_REACHED, initial).includes(lineTarget) &&
         shownLayoutsHold(initial, element, read)
       ) {
         return true;

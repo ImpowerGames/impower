@@ -65,13 +65,13 @@ layout main {
   }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | hud }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakerinfo {
     pip.pip_raffles { text "♠" }
     speakername #clear { text }
@@ -79,11 +79,11 @@ layout dialogue in textbox {
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 
-layout hud in textbox {
+layout hud {
   stats #clear { text }
 }
 

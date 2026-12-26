@@ -2,10 +2,12 @@ import type { Game } from "../../src/game/core/classes/Game";
 import {
   holdsPresentedText,
   MENU_LAYOUT,
-  TEXTBOX_SCREEN,
+  TEXTBOX_LAYOUT,
 } from "../../src/game/core/classes/presenters/textLayouts";
 
 const CHAT_LAYOUT = "chat";
+
+const LINE_LAYOUTS = ["dialogue", "action", "title", "heading", "transitional", "exchange"];
 
 export function openEveryLayout(game: Game): void {
   const ui = game.module.ui as any;
@@ -15,13 +17,14 @@ export function openEveryLayout(game: Game): void {
       return construct(...names);
     }
     const layouts = game.program?.sparkle?.layouts ?? {};
-    const ownText =
-      holdsPresentedText(game, "main") || Boolean(layouts[TEXTBOX_SCREEN]);
+    const textInMain = holdsPresentedText(game, "main");
+    const ownText = textInMain || ui.layoutHolds(TEXTBOX_LAYOUT, ["dialogue"]);
     const ownMenu = game.module.ui.layoutHolds("main", ["choice"]);
     return construct(
       ...Object.keys(layouts).filter(
         (name) =>
-          !(ownText && layouts[name]?.screen === TEXTBOX_SCREEN) &&
+          !(textInMain && name === TEXTBOX_LAYOUT) &&
+          !(ownText && LINE_LAYOUTS.includes(name)) &&
           !(ownMenu && name === MENU_LAYOUT) &&
           name !== CHAT_LAYOUT,
       ),

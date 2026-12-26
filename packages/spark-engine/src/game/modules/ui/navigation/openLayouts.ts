@@ -3,15 +3,13 @@ import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { RecursiveReadonly } from "../../../core/types/RecursiveReadonly";
 import type { OpenLayout } from "../state/UIStateStore";
 import { opensInside } from "../utils/openPath";
-import { isInside, leafOf, pathStartsWith, samePath, type LayoutPath } from "./layoutPaths";
+import { isInside, pathStartsWith, samePath, type LayoutPath } from "./layoutPaths";
 import type { LayoutTree } from "./layoutTree";
 
 type OpenEntry = RecursiveReadonly<OpenLayout>;
 
 const inScreen = (path: LayoutPath, screen: string, tree: LayoutTree): boolean =>
   tree.inFrame(path) && isInside(path, [screen]);
-
-const closableName = ({ path }: OpenEntry, tree: LayoutTree): string => leafOf(tree.unitOf(path));
 
 export const openKeys = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] => [
   ...new Set((open ?? []).flatMap(({ path }) => tree.keysOf(path))),
@@ -22,9 +20,6 @@ export const openNames = (open: readonly OpenEntry[] | undefined, tree: LayoutTr
     (open ?? []).flatMap(({ path }) => tree.showings(path).flatMap(({ name, frame }) => (frame ? [] : [name]))),
   ),
 ];
-
-export const autoNames = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] =>
-  (open ?? []).filter(({ auto }) => auto).map((entry) => closableName(entry, tree));
 
 export const askedPath = (e: LayoutInstruction, tree: LayoutTree): string[] | undefined =>
   tree.opened(e.name, opensInside(e) ? e.to : undefined);
@@ -60,7 +55,7 @@ export const nextOpenLayouts = (
     case LayoutVerb.close:
       return tree.isScreen(e.name)
         ? open?.filter(({ path }) => !inScreen(path, e.name, tree))
-        : open?.filter((entry) => closableName(entry, tree) !== e.name);
+        : open?.filter(({ path }) => tree.unitName(path) !== e.name);
     case LayoutVerb.open: {
       const asked = askedPath(e, tree);
       const kept = tradesScreen(e, tree)

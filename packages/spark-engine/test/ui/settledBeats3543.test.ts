@@ -14,18 +14,18 @@ const SOURCE = `scene start
 end
 `;
 
-const LEAVING = `screen textbox {
+const LEAVING = `replace layout textbox {
   frame {
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout action in textbox {
+replace layout action {
   action #clear { text }
 }
 

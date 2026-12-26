@@ -18,11 +18,11 @@ const source = (blocks: string) => `define config.ui {
   layouts_initial = { }
 }
 
-screen textbox {
+replace layout textbox {
   textbox {
     box { image }
     textboxcontent {
-      slot
+      slot { dialogue | action | title | heading | transitional | exchange | talk }
     }
   }
 }
@@ -32,7 +32,7 @@ define style.box {
 ${blocks}
 }
 
-layout talk in textbox {
+layout talk {
   dialogue #clear { text }
 }
 

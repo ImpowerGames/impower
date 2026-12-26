@@ -4,7 +4,7 @@ import { click, coordinator, firstBubble, release, startHeld, updateGame } from 
 import { wire } from "./harness/wireMessages";
 
 const PICTURES = `define config.ui {
-  layouts_initial = { "textbox" }
+  layouts_initial = { }
 }
 
 define character.jo {
@@ -24,19 +24,19 @@ define image.hover_picture {
 }
 `;
 
-const TEXTBOX = `screen textbox {
+const TEXTBOX = `replace layout textbox {
   panel {
     illustration { image }
-    slot
+    slot { dialogue | action | title | heading | transitional | exchange | handset }
   }
 }
 
-layout dialogue in textbox {
+replace layout dialogue {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-layout handset in textbox {
+layout handset {
   thread {
     stream #advance=auto {
       template.dialogue.bubble #variant=message { text }
