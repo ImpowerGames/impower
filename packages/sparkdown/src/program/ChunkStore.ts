@@ -3561,7 +3561,6 @@ const rowsOf = (statement: StatementSource): (LineRow | null)[] => {
   return [
     statement.range,
     ...statement.objects
-      .slice(1)
       .filter((obj) => !exclude?.has(obj))
       .map((obj) => obj.ownDebugMetadata),
   ].map((range) => range && lineRowOf(range, place));

@@ -162,7 +162,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _layout: string[] = [];
   protected _unwritten: number[] = [];
   protected _closures: { at: number; words: number }[] = [];
-  protected _firstLine = 0;
 
   protected _place!: LineRowPlace;
   protected _blocks: readonly BlockInput[] = [];
@@ -277,7 +276,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._layout = [];
     this._unwritten = [];
     this._closures = [];
-    this._firstLine = input.firstLine;
     this._blocks = input.blocks ?? [];
     this._lineEnd = input.lineEnd;
     this._place = placeOf(input, () => input.source);
