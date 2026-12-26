@@ -1,5 +1,6 @@
-import { ensureSyntaxTree, syntaxTree, syntaxTreeAvailable } from "@codemirror/language";
+import { ensureSyntaxTree, language, syntaxTree, syntaxTreeAvailable } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
+import type { Tree } from "@lezer/common";
 import { vscodeLanguage } from "@impower/codemirror-vscode-language/src";
 import {
   SPARKDOWN_EMBEDDED_LANGUAGES,
@@ -45,9 +46,9 @@ const createState = (doc: string) =>
     ],
   });
 
-const shape = (state: EditorState) => {
+const shape = (tree: Tree) => {
   const nodes: string[] = [];
-  ensureSyntaxTree(state, state.doc.length, Number.MAX_SAFE_INTEGER)!.iterate({
+  tree.iterate({
     enter: (node) => {
       nodes.push(`${node.name} ${node.from} ${node.to}`);
     },
@@ -91,6 +92,8 @@ describe.each(Object.keys(BLOCKS))("a document that is %s (I-2051)", (name) => {
     const edited = state.update({ changes: { from: at, insert: " " } }).state;
     expect(advances).toBeLessThan(2 * TICKS_PER_BUDGET);
     expect(syntaxTree(edited).length).toBeLessThan(doc.length / 4);
-    expect(shape(edited)).toBe(shape(createState(edited.doc.toString())));
+    const finished = ensureSyntaxTree(edited, edited.doc.length, Number.MAX_SAFE_INTEGER)!;
+    const cold = edited.facet(language)!.parser.parse(edited.doc.toString());
+    expect(shape(finished)).toBe(shape(cold));
   });
 });
