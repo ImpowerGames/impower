@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { compileTyped } from "./compiledTypes";
+import { compileTyped, newTypeChecks } from "./compiledTypes";
 import { inScene, ITEM, reports, SCENE, shown, STRICT, withoutUnused, wrong } from "./typeReports";
-import { compilerOf, lines, MAIN } from "./undeclaredPropertyReports";
+import { compilerOf, edit, lines, MAIN, OTHER, textOf } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
 
@@ -18,7 +18,7 @@ describe("a warning about a definition's value is at that value (I-412)", { time
 
   test("whatever the order of the values and of `...: Type`", async () => {
     expect(await placesOf(open('strength = "weak"', "...: string"))).toEqual(["8:15-8:21", "9:9-9:15"]);
-    expect(await placesOf(open('strength = "weak"', "...: string", 'agility = "fast"'))).toEqual(["8:15-8:21", "9:9-9:15", "10:14-10:20"]);
+    expect(await placesOf(open('strength = "weak"', "...: string", 'agility = "fast"'))).toEqual(["8:15-8:21", "9:9-9:15"]);
     expect(await placesOf(open("...: string", 'strength = "weak"'))).toEqual(["8:9-8:15", "9:15-9:21"]);
   });
 
@@ -113,6 +113,73 @@ describe("story text where a definition holds text (I-412)", { timeout: LIMIT },
 
   test("a script may write it too", async () => {
     expect(await reports(item('name = "x"') + inScene("& item.a.name = greeting"))).toEqual([]);
+  });
+});
+
+describe("a value is held to one type (I-412)", { timeout: LIMIT }, () => {
+  const kind = lines("define hero {", "  stats {", "    ...: number", "    strength = 3", "  }", "  timing {", "    duration = 1", "  }", "}");
+  const hero = (...body: string[]) => reports(kind + lines("define hero.bob {", ...body.map((line) => `  ${line}`), "}") + SCENE);
+
+  test("the type on the property, or on the block around it, before the kind's", async () => {
+    const typed = await hero('timing: { duration: string } = { duration = "slow" }');
+    expect(typed).toEqual(["{ duration: string }: Expected this to be"]);
+    expect(await hero('timing: { duration: number } = { duration = "slow" }')).toEqual([wrong('"slow"', "number", "string")]);
+  });
+
+  test("the block's own `...: Type` for a name that the kind does not have, and the kind's type for one it has", async () => {
+    const stats = (...body: string[]) => hero("stats {", ...body.map((line) => `  ${line}`), "}");
+    expect(await stats("...: boolean", 'agility = "fast"')).toEqual([wrong('"fast"', "boolean", "string"), wrong("boolean", "number", "boolean")]);
+    expect(await stats("...: boolean", 'strength = "weak"')).toEqual([wrong("boolean", "number", "boolean"), wrong('"weak"', "number", "string")]);
+    expect(await stats("...: boolean", "strength = 5")).toEqual([wrong("boolean", "number", "boolean")]);
+  });
+
+  test("a store's string for a whole block is one mistake, in the words of a written string", async () => {
+    const stores = lines('store word = "long"', "store amount = 5");
+    const timing = (value: string) => kind + lines("define hero.bob {", `  timing = ${value}`, "}") + SCENE;
+    for (const [value, found] of [["word", "string"], ["amount", "number"]] as const) {
+      expect(await reports(stores + timing(value))).toEqual([wrong(value, "hero.timing", found)]);
+      expect(await reports(timing(value), { [OTHER]: stores })).toEqual([wrong(value, "hero.timing", found)]);
+    }
+    expect(await reports(timing('"long"'))).toEqual([wrong('"long"', "hero.timing", "string")]);
+  });
+});
+
+describe("a store of another file is a definition's value at every level (I-412)", { timeout: LIMIT }, () => {
+  const stores = lines('store word = "long"', "store amount = 5", "store text = @`Blade`", "store yes = true", "store later = nil");
+  const kind = lines("define item {", '  name = "x"', "  size = 1", '  tags = { "a" }', "  points = { 1 }", "  label {", '    text = "x"', "    width = 1", "  }", "  extra {", "    ...: number", "  }", "}");
+  const item = (...body: string[]) => kind + lines("define item.a {", ...body.map((line) => `  ${line}`), "}") + SCENE;
+  const MISTAKES: [string, string[], string[]][] = [
+    ["a property", ["name = amount", "size = text"], [wrong("amount", "string", "number"), wrong("text", "number", "StoryText")]],
+    ["a list", ["tags = { text, word, amount }", "points = { text, yes, amount }"], [wrong("amount", "string", "number"), wrong("text", "number", "StoryText"), wrong("yes", "number", "boolean")]],
+    ["a block", ["label {", "  text = amount", "  width = text", "}"], [wrong("amount", "string", "number"), wrong("text", "number", "StoryText")]],
+    ["an open block", ["extra {", "  more = word", "  less = amount", "}"], [wrong("word", "number", "string")]],
+    ["a block with a written type", ["label: { text: string, width: number } = { text = word, width = word }"], [wrong("word", "number", "string")]],
+  ];
+
+  test.each(MISTAKES)("in %s", async (_, body, expected) => {
+    expect(await reports(item(...body), { [OTHER]: stores })).toEqual(expected);
+  });
+
+  test("with a value that fits, and with one that has no type yet", async () => {
+    const fitting = item("name = text", "size = later", "tags = { text, word }", "label {", "  text = text", "  width = amount", "}");
+    expect(await reports(fitting, { [OTHER]: stores })).toEqual([]);
+  });
+
+  test("an edit of the store is seen where it is used", async () => {
+    const compiler = compilerOf({ [MAIN]: item("label {", "  width = amount", "}"), [OTHER]: stores });
+    const checks = newTypeChecks();
+    const found = async () => withoutUnused((await compileTyped(compiler, MAIN, checks)).program.diagnostics?.[MAIN]).map((diagnostic) => shown(textOf(compiler, MAIN), diagnostic));
+    expect(await found()).toEqual([]);
+    edit(compiler, OTHER, "amount = 5", 'amount = "x"');
+    expect(await found()).toEqual([wrong("amount", "number", "string")]);
+  });
+});
+
+describe("a list that an override declares (I-412)", { timeout: LIMIT }, () => {
+  test("gives its items' properties their types", async () => {
+    const declares = ITEM + lines("override item.sword {", "  declare steps = { { x = 1 }, { x = true, y = 1 } }", "  declare turns = { { x = 1 } }", "}");
+    const steps = declares + lines("override item.sword {", '  steps = { { x = "bad" }, { x = false } }', '  turns = { { x = "bad" }, { x = 2 } }', "}") + SCENE;
+    expect(await reports(steps)).toEqual([wrong('"bad"', "boolean | number", "string"), wrong('"bad"', "number", "string")]);
   });
 });
 

@@ -507,9 +507,12 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
     ["a call to a function nothing declares, in a choice", inScene("choose", "  * Take {missing(1)}", "    Taken.", "end"), ["missing"]],
     ["a name nothing declares, as a value", lines("define item.a {", "  sharpness = missing", "}") + SCENE, ["missing"]],
     ["a missing library function, in a line", inScene('The {string.uper("x")}.'), ["string.uper"]],
-    ["a call without an argument it needs, in a line", lines("function half(n: number)", "  return n / 2", "end") + inScene("The {half()}."), ["  The {half()}."]],
-    ["a call with an argument it does not take", lines("function one()", "  return 1", "end") + inScene("& print(one(2))"), ["  & print(one(2))"]],
-    ["a library call without an argument it needs, in a line", inScene("The {math.abs()}."), ["  The {math.abs()}."]],
+    ["a call without an argument it needs, in a line", lines("function half(n: number)", "  return n / 2", "end") + inScene("The {half()}."), ["half"]],
+    ["a call with an argument it does not take", lines("function one()", "  return 1", "end") + inScene("& print(one(2))"), ["one"]],
+    ["a library call without an argument it needs, in a line", inScene("The {math.abs()}."), ["math.abs"]],
+    ["a call with a wrong number of arguments, in a choice", lines("function half(n: number)", "  return n / 2", "end") + inScene("choose", "  * Take {half()}", "    Taken.", "end"), ["half"]],
+    ["a call with a wrong number of arguments, in a condition", lines("function half(n: number)", "  return n / 2", "end") + inScene("if half() then", "  A coin.", "end"), ["half"]],
+    ["a call in the arguments of a scene", lines("function half(n: number)", "  return n / 2", "end") + inScene("-> room(half())") + lines("scene room(a: number)", "  Hi {a}.", "end"), ["half"]],
     ["a type checking mode there is none of", lines("override config.typecheck {", '  mode = "loose"', "}") + SCENE, ['"loose"']],
     ["a value a framing cannot hold", lines("define framing.low {", "  y = -2", "}") + SCENE, ["-2"]],
   ])("%s", async (_, text, places) => {
@@ -518,6 +521,30 @@ describe("no mistake is reported twice (I-412)", { timeout: LIMIT }, () => {
       const { program } = await compileTyped(compilerOf({ [MAIN]: source }), MAIN);
       expect(withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => written(source, diagnostic))).toEqual(places);
     }
+  });
+
+  test("each form of a call or a divert with a wrong number of arguments", async () => {
+    const functions = lines("function half(n: number)", "  return n / 2", "end", "store tools = { cut = half }", "scene room(a: number)", "  Hi {a}.", "end");
+    const FORMS: [call: string, strict: string, byDefault?: string][] = [
+      ["& half(1, 2)", "half", "half"],
+      ["& half()", "half", "half"],
+      ["& print((half)())", "(half)"],
+      ["& tools.cut()", "tools.cut"],
+      ["& tools:cut(1)", "tools"],
+      ['& string.rep("a")', "string.rep", 'string.rep("a")'],
+      ['& ("a"):rep()', '("a"):rep', '("a"):rep()'],
+      ['& ("a"):upper(1, 2)', '("a"):upper', '("a"):upper(1, 2)'],
+      ["-> room(1, 2)", "-> room(1, 2)", "-> room(1, 2)"],
+      ["-> room", "-> room", "-> room"],
+    ];
+    const places = async (text: string) => withoutUnused((await compileTyped(compilerOf({ [MAIN]: text }), MAIN)).program.diagnostics?.[MAIN]).map((diagnostic) => written(text, diagnostic));
+    const found: typeof FORMS = [];
+    for (const [call] of FORMS) {
+      const text = functions + inScene(call);
+      const [strict, byDefault] = [await places(STRICT + text), await places(text)];
+      found.push([call, strict.join(" and "), ...(byDefault.length > 0 ? ([byDefault.join(" and ")] as const) : ([] as const))]);
+    }
+    expect(found).toEqual(FORMS);
   });
 });
 
