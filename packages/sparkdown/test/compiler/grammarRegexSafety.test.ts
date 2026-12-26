@@ -253,10 +253,7 @@ describe("a line of open, nested or unmatched marks is read in time linear in it
     "%s in %s, in the tree parser, grows less than eightfold from 4,000 characters to 16,000",
     async (_what, _where, line) => {
       const result = await growth(parseSource, line);
-      expect(
-        result.ok,
-        `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-      ).toBe(true);
+      expect(result.ok, result.summary).toBe(true);
     },
   );
 
@@ -264,10 +261,7 @@ describe("a line of open, nested or unmatched marks is read in time linear in it
     "%s in %s, in vscode-textmate, grows less than eightfold from 4,000 characters to 16,000",
     async (_what, _where, line) => {
       const result = await growth(tokenize, line);
-      expect(
-        result.ok,
-        `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-      ).toBe(true);
+      expect(result.ok, result.summary).toBe(true);
     },
   );
 });
@@ -298,10 +292,7 @@ describe("a run of comments in a block that opens after other text is read in ti
     "%s, in the tree parser, grow less than eightfold from 4,000 characters to 16,000",
     async (_what, before, after) => {
       const result = await growth(parseSource, block("| GUIDE:", before, after));
-      expect(
-        result.ok,
-        `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-      ).toBe(true);
+      expect(result.ok, result.summary).toBe(true);
     },
   );
 
@@ -316,10 +307,7 @@ describe("a run of comments in a block that opens after other text is read in ti
         () => tokenize(midLine),
         { maxRatio: 2, slackMs: 40 },
       );
-      expect(
-        result.ok,
-        `fastest of each: on its own line ${result.fastest.short.toFixed(1)}ms, after other text ${result.fastest.long.toFixed(1)}ms`,
-      ).toBe(true);
+      expect(result.ok, result.summary).toBe(true);
     },
   );
 });
@@ -327,20 +315,14 @@ describe("a run of comments in a block that opens after other text is read in ti
 describe("a run of one mark is read in time linear in its length (#2196)", () => {
   test.each(LONG_RUNS)("%s in %s, in the tree parser, grows less than eightfold from 4,000 marks to 16,000", async (_mark, _where, line) => {
     const result = await growth(parseSource, line);
-    expect(
-      result.ok,
-      `fastest of each: 4,000 marks took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-    ).toBe(true);
+    expect(result.ok, result.summary).toBe(true);
   });
 
   test.each(LONG_RUNS.filter(([mark]) => mark !== "_"))(
     "%s in %s, in vscode-textmate, grows less than eightfold from 4,000 marks to 16,000",
     async (_mark, _where, line) => {
       const result = await growth(tokenize, line);
-      expect(
-        result.ok,
-        `fastest of each: 4,000 marks took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-      ).toBe(true);
+      expect(result.ok, result.summary).toBe(true);
     },
   );
 
@@ -398,19 +380,13 @@ describe("a choice text rule that reads a code span whole searches a long line i
       re.lastIndex = 0;
       return re.exec(text);
     }, line);
-    expect(
-      result.ok,
-      `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-    ).toBe(true);
+    expect(result.ok, result.summary).toBe(true);
   });
 
   test.each(CHOICE_TEXT_CASES)("%s, %s, as vscode-textmate runs it, grows less than eightfold from 4,000 characters to 16,000", async (_what, rule, line) => {
     const search = await onigScanner(rulePattern(rule));
     const result = await ruleGrowth(search, line);
-    expect(
-      result.ok,
-      `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-    ).toBe(true);
+    expect(result.ok, result.summary).toBe(true);
   });
 });
 

@@ -38,17 +38,11 @@ describe("a choice option's cue is looked for in time linear in the line's lengt
 
   test.each(CUE_TEXTS)("%s, matched against ChoiceCue, grows less than eightfold from 4,000 characters to 16,000", async (_what, text) => {
     const result = await growth((input) => cue.exec(input), "BUNNY: Hi", text);
-    expect(
-      result.ok,
-      `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-    ).toBe(true);
+    expect(result.ok, result.summary).toBe(true);
   });
 
   test.each(CUE_TEXTS)("%s, in vscode-textmate, grows less than eightfold from 4,000 characters to 16,000", async (_what, text) => {
     const result = await growth(tokenize, option("BUNNY [send]: Pick the lock"), (n) => option(text(n)));
-    expect(
-      result.ok,
-      `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
-    ).toBe(true);
+    expect(result.ok, result.summary).toBe(true);
   });
 });

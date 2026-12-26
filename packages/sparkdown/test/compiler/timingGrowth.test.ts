@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { evaluateGrowthPairs, measureGrowth, type GrowthPair } from "./timingGrowth";
+import { measureGrowth, voteOnSample } from "./timingGrowth";
 
 const LIMITS = { maxRatio: 8, slackMs: 40 };
 
-const machine = (slowdownAt: (time: number) => number) => {
+type Slowdown = (time: number) => number;
+
+const machine = (slowdownAt: Slowdown) => {
   let clock = 0;
   return {
     now: () => clock,
@@ -15,61 +17,55 @@ const machine = (slowdownAt: (time: number) => number) => {
   };
 };
 
-const measureOn = (slowdownAt: (time: number) => number, short: number, long: number) => {
+const measureOn = (slowdownAt: Slowdown, short: number, long: number) => {
   const { now, work } = machine(slowdownAt);
   return measureGrowth(work(short), work(long), { ...LIMITS, shortRuns: 4, now });
 };
 
-const LOADS: [what: string, slowdownAt: (phase: number) => (time: number) => number][] = [
+const bursts =
+  (quiet: number, busy: number, slowdown: number) =>
+  (phase: number): Slowdown =>
+  (time) =>
+    (time + (phase * (quiet + busy)) / 20) % (quiet + busy) < quiet ? 1 : slowdown;
+
+const LOADS: [what: string, slowdownAt: (phase: number) => Slowdown][] = [
   ["a quiet machine", () => () => 1],
   ["a machine slowed throughout", () => () => 5],
-  ["short bursts of load", (phase) => (time) => ((time + phase * 10) % 100 < 50 ? 1 : 4)],
-  ["long bursts of load with quiet gaps", (phase) => (time) => ((time + phase * 250) % 2500 < 1100 ? 1 : 4)],
-  ["heavy bursts of load that leave room for a short read", (phase) => (time) => ((time + phase * 160) % 1600 < 600 ? 1 : 6)],
+  ["load that starts partway", (phase) => (time) => (time < 100 + phase * 450 ? 1 : 2.5)],
+  ["heavy load that starts partway", (phase) => (time) => (time < 100 + phase * 450 ? 1 : 6)],
+  ["load that stops partway", (phase) => (time) => (time < 100 + phase * 1100 ? 2.5 : 1)],
+  ["heavy load that stops partway", (phase) => (time) => (time < 100 + phase * 2600 ? 6 : 1)],
+  ["short bursts of load", bursts(50, 50, 4)],
+  ["long bursts of load with quiet gaps", bursts(1100, 1400, 4)],
+  ["heavy bursts of load that leave room for a short read", bursts(600, 1000, 6)],
+  ["bursts of load that keep step with the reads", bursts(600, 300, 6)],
 ];
 
-const PHASES = Array.from({ length: 10 }, (_, phase) => phase);
+const PHASES = Array.from({ length: 20 }, (_, phase) => phase);
 
 describe("growth comparison", () => {
-  test("passes linear growth when load slows four of five long samples", () => {
-    const pairs: GrowthPair[] = [
-      { short: 130, long: 1300 },
-      { short: 131, long: 1288 },
-      { short: 132, long: 520 },
-      { short: 130, long: 1350 },
-      { short: 133, long: 1290 },
-    ];
-    const result = evaluateGrowthPairs(pairs, 8, 40);
-    expect(result.ok).toBe(true);
-    expect(result.fastest).toEqual({ short: 130, long: 520 });
-  });
-
-  test("fails quadratic growth when load slows four of five short samples", () => {
-    const pairs: GrowthPair[] = [
-      { short: 400, long: 2080 },
-      { short: 390, long: 2100 },
-      { short: 130, long: 2090 },
-      { short: 410, long: 2085 },
-      { short: 395, long: 2095 },
-    ];
-    expect(evaluateGrowthPairs(pairs, 8, 40).ok).toBe(false);
+  test("judges a long run by the short runs on both sides of it", () => {
+    expect(voteOnSample({ before: 130, long: 520, after: 130 }, 8, 40)).toBe("within");
+    expect(voteOnSample({ before: 130, long: 2080, after: 130 }, 8, 40)).toBe("crossed");
+    expect(voteOnSample({ before: 130, long: 1300, after: 325 }, 8, 40)).toBe("undecided");
+    expect(voteOnSample({ before: 325, long: 2080, after: 130 }, 8, 40)).toBe("undecided");
   });
 
   test.each(LOADS)("passes linear growth on %s", async (_what, slowdownAt) => {
     for (const phase of PHASES) {
       const result = await measureOn(slowdownAt(phase), 130, 520);
-      expect(result.ok, `phase ${phase}: ${JSON.stringify(result.pairs)}`).toBe(true);
+      expect(result.ok, `phase ${phase}: ${result.summary}`).toBe(true);
     }
   });
 
   test.each(LOADS)("fails quadratic growth on %s", async (_what, slowdownAt) => {
     for (const phase of PHASES) {
       const result = await measureOn(slowdownAt(phase), 130, 2080);
-      expect(result.ok, `phase ${phase}: ${JSON.stringify(result.pairs)}`).toBe(false);
+      expect(result.ok, `phase ${phase}: ${result.summary}`).toBe(false);
     }
   });
 
-  test("alternates which side runs first and times the short side over the runs it is given", async () => {
+  test("runs the short side between the long runs and times it over the runs it is given", async () => {
     const order: string[] = [];
     let clock = 0;
     const result = await measureGrowth(
@@ -83,28 +79,35 @@ describe("growth comparison", () => {
       },
       { ...LIMITS, shortRuns: 2, now: () => clock },
     );
-    expect(order).toEqual(["short", "short", "long", "long", "short", "short", "short", "short", "long"]);
-    expect(result.fastest).toEqual({ short: 2, long: 8 });
+    expect(order).toEqual(["short", "short", "long", "short", "short", "long", "short", "short", "long", "short", "short"]);
+    expect(result.samples).toEqual(Array(3).fill({ before: 2, long: 8, after: 2 }));
     expect(result.ok).toBe(true);
   });
 
-  test("takes more pairs while the bound is crossed, up to the most allowed", async () => {
-    const longTimes = [900, 900, 900, 900, 520];
-    let clock = 0;
-    let taken = 0;
-    const short = () => {
-      clock += 100;
+  test("samples until one verdict leads by three, and fails when neither does", async () => {
+    const measureLong = async (longTimes: number[]) => {
+      let clock = 0;
+      let taken = 0;
+      return measureGrowth(
+        () => {
+          clock += 100;
+        },
+        () => {
+          clock += longTimes[taken++ % longTimes.length]!;
+        },
+        { ...LIMITS, now: () => clock },
+      );
     };
-    const recovered = await measureGrowth(short, () => {
-      clock += longTimes[taken++]!;
-    }, { ...LIMITS, now: () => clock });
+    const recovered = await measureLong([1600, 400, 400, 400, 400]);
+    expect(recovered.votes).toEqual(["crossed", "within", "within", "within", "within"]);
     expect(recovered.ok).toBe(true);
-    expect(recovered.pairs).toHaveLength(5);
 
-    const crossed = await measureGrowth(short, () => {
-      clock += 1600;
-    }, { ...LIMITS, now: () => clock });
-    expect(crossed.ok).toBe(false);
-    expect(crossed.pairs).toHaveLength(10);
+    const slow = await measureLong([1600]);
+    expect(slow.votes).toEqual(["crossed", "crossed", "crossed"]);
+    expect(slow.ok).toBe(false);
+
+    const split = await measureLong([1600, 400]);
+    expect(split.votes).toHaveLength(15);
+    expect(split.ok).toBe(false);
   });
 });

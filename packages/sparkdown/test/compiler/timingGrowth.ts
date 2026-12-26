@@ -1,17 +1,20 @@
-const MIN_PAIRS = 3;
+const LEAD = 3;
 
-const MAX_PAIRS = 10;
+const MAX_SAMPLES = 15;
 
-export interface GrowthPair {
-  short: number;
+export interface GrowthSample {
+  before: number;
   long: number;
+  after: number;
 }
+
+export type GrowthVote = "within" | "crossed" | "undecided";
 
 export interface GrowthEvaluation {
   ok: boolean;
-  fastest: GrowthPair;
-  pairs: GrowthPair[];
-  excess: number;
+  samples: GrowthSample[];
+  votes: GrowthVote[];
+  summary: string;
 }
 
 export interface MeasureGrowthOptions {
@@ -21,50 +24,64 @@ export interface MeasureGrowthOptions {
   now?: () => number;
 }
 
-export function evaluateGrowthPairs(
-  pairs: readonly GrowthPair[],
+export function voteOnSample(
+  { before, long, after }: GrowthSample,
   maxRatio: number,
   slackMs = 0,
-): GrowthEvaluation {
-  if (pairs.length === 0) {
-    throw new Error("evaluateGrowthPairs requires at least one pair");
+): GrowthVote {
+  if (long < maxRatio * Math.min(before, after) + slackMs) {
+    return "within";
   }
-  const fastest = {
-    short: Math.min(...pairs.map((pair) => pair.short)),
-    long: Math.min(...pairs.map((pair) => pair.long)),
-  };
-  const excess = fastest.long - (maxRatio * fastest.short + slackMs);
-  return { ok: excess < 0, fastest, pairs: [...pairs], excess };
+  if (long >= maxRatio * Math.max(before, after) + slackMs) {
+    return "crossed";
+  }
+  return "undecided";
 }
+
+const describeSample = ({ before, long, after }: GrowthSample, vote: GrowthVote) =>
+  `${long.toFixed(1)}ms between ${before.toFixed(1)}ms and ${after.toFixed(1)}ms (${vote})`;
 
 export async function measureGrowth(
   runShort: () => unknown,
   runLong: () => unknown,
   options: MeasureGrowthOptions,
 ): Promise<GrowthEvaluation> {
-  const shortRuns = options.shortRuns ?? 1;
-  const now = options.now ?? (() => performance.now());
-  const timed = async (run: () => unknown, runs: number) => {
-    const start = now();
+  const { shortRuns = 1, maxRatio, slackMs = 0, now = () => performance.now() } = options;
+  const repeat = async (run: () => unknown, runs: number) => {
     for (let i = 0; i < runs; i++) {
       await run();
     }
+  };
+  const timed = async (run: () => unknown, runs: number) => {
+    const start = now();
+    await repeat(run, runs);
     return (now() - start) / runs;
   };
-  const pairs: GrowthPair[] = [];
+  const samples: GrowthSample[] = [];
+  const votes: GrowthVote[] = [];
+  let within = 0;
+  let crossed = 0;
+  let before = await timed(runShort, shortRuns);
   while (true) {
-    if (pairs.length % 2 === 0) {
-      const short = await timed(runShort, shortRuns);
-      const long = await timed(runLong, 1);
-      pairs.push({ short, long });
-    } else {
-      const long = await timed(runLong, 1);
-      const short = await timed(runShort, shortRuns);
-      pairs.push({ short, long });
-    }
-    const evaluation = evaluateGrowthPairs(pairs, options.maxRatio, options.slackMs ?? 0);
-    if (pairs.length >= MAX_PAIRS || (evaluation.ok && pairs.length >= MIN_PAIRS)) {
-      return evaluation;
+    const long = await timed(runLong, 1);
+    const after = await timed(runShort, shortRuns);
+    const sample = { before, long, after };
+    const vote = voteOnSample(sample, maxRatio, slackMs);
+    samples.push(sample);
+    votes.push(vote);
+    if (vote === "within") within++;
+    if (vote === "crossed") crossed++;
+    if (Math.abs(within - crossed) >= LEAD || samples.length >= MAX_SAMPLES) break;
+    before = after;
+    if (crossed > 0) {
+      await repeat(runShort, crossed);
+      before = await timed(runShort, shortRuns);
     }
   }
+  return {
+    ok: within > crossed,
+    samples,
+    votes,
+    summary: `${crossed} of ${samples.length} long runs crossed ${maxRatio} times the short runs around them: ${samples.map((sample, i) => describeSample(sample, votes[i]!)).join(", ")}`,
+  };
 }
