@@ -32,6 +32,19 @@ describe("start_after in a typewriter (I-3801)", () => {
     expect(compile(text).found).toEqual([{ message: WARNING, severity: 2, line }]);
   });
 
+  test.each(['""', "0"])("warns about %s", (value) => {
+    expect(compile(`define typewriter.left {\n  start_after = ${value}\n}\n`).found).toContainEqual({ message: WARNING, severity: 2, line: 1 });
+  });
+
+  test("says nothing about a constant that holds one of its values", () => {
+    expect(compile('const MODE = "motion"\n\ndefine typewriter.left {\n  start_after = MODE\n}\n').found).toEqual([]);
+  });
+
+  test("reports a value without its quotes once, as the unknown variable it reads as", () => {
+    const { found } = compile("define typewriter.left {\n  start_after = motion\n}\n");
+    expect(found).toEqual([expect.objectContaining({ message: expect.stringContaining("Cannot find variable named"), line: 1 })]);
+  });
+
   test("the same field of another kind is left alone", () => {
     expect(compile('define gauge {\n  start_after = "later"\n}\n').found).toEqual([]);
   });

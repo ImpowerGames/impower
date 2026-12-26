@@ -68,6 +68,10 @@ describe("start_after in a typewriter (I-3801)", () => {
     expect(await hoverAt('define typewriter.left { letter_pause = 0, start_after = "motion" }\n', '"motion"')).toContain("nothing in its box is moving");
   });
 
+  it.each(["motion", '"motion', `"motion'`])("does not describe %s, which is not a whole quoted value", async (value) => {
+    expect(await hoverAt(`define typewriter.left {\n  start_after = ${value}\n}\n`, "motion")).not.toContain("nothing in its box is moving");
+  });
+
   it("says nothing about a value the field does not take, or the same field of another kind", async () => {
     expect(await hoverAt(script("later"), '"later"')).toBe("");
     expect(await hoverAt('define animation.left {\n  start_after = "motion"\n}\n', '"motion"')).not.toContain("nothing in its box");

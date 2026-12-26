@@ -26,7 +26,8 @@ export const getStartAfterHover = (document: SparkdownDocument, tree: Tree, posi
     return { contents: { kind: MarkupKind.Markdown, value: fieldDocumentation }, range: document.range(key.from, key.to) };
   }
   const { value } = cursor;
-  const written = value?.key === START_AFTER ? read(value.from, value.to).replace(/^["']|["']$/g, "") : undefined;
+  const quoted = value?.key === START_AFTER && value.quote !== null && value.closed && !value.compound;
+  const written = quoted ? read(value.from + 1, value.to - 1) : undefined;
   return value && isStartAfterValue(written)
     ? {
         contents: { kind: MarkupKind.Markdown, value: `**\`${START_AFTER} = "${written}"\`**\n\n${START_AFTER_VALUES[written]}` },

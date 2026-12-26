@@ -132,6 +132,11 @@ const imageTimes = (h: UIHarness) =>
     .map((m: any) => m.params.time + Number.parseFloat(m.params.instructions[0].content?.enterAnimations[0].timing.delay ?? "0") * 1000);
 
 describe("what a line's text waits for (I-3801)", () => {
+  test("typed text whose value is a constant waits for what the constant says", async () => {
+    const { h } = await started(`const MODE = "motion"\n\n${SOURCE({ typewriter: "start_after = MODE", lines: "SAM: Hello there." })}`);
+    expect(asked(h).map((text) => text.waits)).toEqual(["motion"]);
+  });
+
   test.each([
     ["typed text", "", ["resize"]],
     ["typed text", 'start_after = "resize"', ["resize"]],
