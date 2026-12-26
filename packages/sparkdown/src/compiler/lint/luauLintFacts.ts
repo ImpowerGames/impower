@@ -379,13 +379,24 @@ function choiceRanges(nodes: SyntaxNode[]): NameRange[] {
   return [...choices.values()].sort((a, b) => a.from - b.from);
 }
 
-function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
-  const flows: { from: number; to: number; names: Set<string> }[] = [];
-  const open: { from: number; to: number; names: Set<string> }[] = [];
+interface FlowRange extends NameRange {
+  names: Set<string>;
+}
+
+interface Flows {
+  withParameters: FlowRange[];
+  startAt: (offset: number) => number | undefined;
+}
+
+function readFlows(tree: Tree, text: string, starts: Set<number>): Flows {
+  const flows: FlowRange[] = [];
+  const open: FlowRange[] = [];
+  const turns: { at: number; flow: number | undefined }[] = [];
   for (const node of topLevelNodes(tree)) {
     if (node.name === "LuauEndKeyword") {
       const closed = open.pop();
       if (closed) closed.to = node.to;
+      turns.push({ at: node.to, flow: open[open.length - 1]?.from });
       continue;
     }
     if (!FLOW_HEADERS.has(node.name)) continue;
@@ -397,12 +408,23 @@ function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: 
       return false;
     });
     open.push(flow);
+    turns.push({ at: flow.from, flow: flow.from });
     if (flow.names.size) flows.push(flow);
   }
-  return flows;
+  const startAt = (offset: number) => {
+    let lo = 0;
+    let hi = turns.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (turns[mid]!.at <= offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return turns[lo - 1]?.flow;
+  };
+  return { withParameters: flows, startAt };
 }
 
-function resolveOuterLocals(names: LuauNameFacts, flows: { from: number; to: number; names: Set<string> }[]): Set<number> {
+function resolveOuterLocals(names: LuauNameFacts, flows: Flows): Set<number> {
   const found = new Set<number>();
   const declarations = new Map<string, LuauNameFacts["declarations"]>();
   for (const declaration of names.declarations) {
@@ -413,9 +435,17 @@ function resolveOuterLocals(names: LuauNameFacts, flows: { from: number; to: num
   for (const reference of names.references) {
     const { name, from, reading, local } = reference;
     if (local || !reading) continue;
-    const reached = (declarations.get(name) ?? []).filter((d) => d.from <= from && from <= (d.scopeTo ?? Infinity) && !(reading.from <= d.from && d.from <= reading.to));
-    if (reached.length > 0 || flows.some((flow) => flow.from <= from && from < flow.to && flow.names.has(name))) found.add(from);
-    if (reading.nested && reached.length > 0) reference.local = reached.reduce((inner, d) => (d.from > inner.from ? d : inner)).local;
+    const declared = declarations.get(name)?.filter((d) => d.from <= from && !(reading.from <= d.from && d.from <= reading.to)) ?? [];
+    const flow = declared.length > 0 ? flows.startAt(reading.from) : undefined;
+    const inScope = declared.filter((d) => from <= (d.scopeTo ?? Infinity) || (d.unitWide && d.flow === flow));
+    if (!reading.nested) {
+      if (inScope.length > 0 || flows.withParameters.some((range) => range.from <= from && from < range.to && range.names.has(name))) found.add(from);
+      continue;
+    }
+    const reached = inScope.filter((d) => d.flow === flow);
+    if (reached.length === 0) continue;
+    found.add(from);
+    reference.local = reached.reduce((inner, d) => (d.from >= inner.from ? d : inner)).local;
   }
   return found;
 }
@@ -522,15 +552,19 @@ export function getDocumentLintFacts(
   const unread = unreadLines(definesWithLooseCode(nodes, lineOf), { read: (from, to) => text.slice(from, to), lineOf });
   const arms = readStoryArms(nodes.filter(({ name }) => OPTION_HOLDERS.has(name)), tree, text, cache);
   const outside = placeUnreadLines(expressionsOutsideUnits(nodes, text, [...allUnits, ...arms], cache, lineOf), unread, documentOffsets);
+  const parameterStarts = new Set<number>();
+  const flows = readFlows(tree, text, parameterStarts);
   const roots: NameRoot[] = allUnits.map((unit) => ({
     root: unit.root,
     offsets: new Offsets(starts, unit.lines),
+    flow: unit.header?.from,
     syntheticFunction: unit.kind === "flow" && unit.root.body[0] instanceof AstStatLocalFunction ? unit.root.body[0] : undefined,
   }));
   roots.push(
     ...arms.map(({ block, lines }) => {
       const offsets = new Offsets(starts, lines);
-      return { root: block, offsets, reading: { ...offsets.range(block.location), nested: true } };
+      const range = offsets.range(block.location);
+      return { root: block, offsets, reading: { ...range, nested: true }, flow: flows.startAt(range.from) };
     }),
     ...outside.map(({ expr, statements, shorthandCall, ignored }) => ({
       root: statements && expr instanceof AstExprFunction ? expr.body : shorthandCall ? new AstExprSparkdownCallShorthand(expr.location, expr) : expr,
@@ -544,8 +578,6 @@ export function getDocumentLintFacts(
   names.uncertainNames = uncertainNames(nodes, text, names);
   const { errorLines, misreadStatements } = collectErrorLinesAndMisreads([...allUnits, ...arms], units.definitions, outside, starts, text);
   errorLines.push(...unvaluedPropertyLines(nodes, text));
-  const parameterStarts = new Set<number>();
-  const flows = flowParameters(tree, text, parameterStarts);
   const ofOuterLocals = resolveOuterLocals(names, flows);
   names.globals = names.globals.filter(({ from }) => !ofOuterLocals.has(from));
   names.functions = names.functions.filter(({ from }) => !ofOuterLocals.has(from));

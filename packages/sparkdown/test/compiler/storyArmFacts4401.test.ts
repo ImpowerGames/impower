@@ -47,8 +47,8 @@ const PLACES: Record<string, Place> = {
   "an arm in a branch": (body) => `${BRANCH(QUEUE(body))}\nend`,
 };
 
-const SHADOW = "function shadow()\n  local own = 2\n  return own\nend\n\n";
-const CALL = "Last {shadow()}.";
+const SHADOW = "function hides()\n  local own = 2\n  return own\nend\n\n";
+const CALL = "Last {hides()}.";
 const TOTAL = "function f()\n  total = 1\n  return total\nend\n\n";
 const shadows = (line: string) => `LocalShadow own [local own = 2] Variable 'own' shadows a global variable used at [${line}]`;
 const usedInF = "GlobalUsedAsLocal total [total = 1] Global 'total' is only used in the enclosing function 'f'; consider changing it to local";
@@ -97,6 +97,16 @@ describe("a name in an arm of a scene's alternator counts as one in an `if`", ()
     test.each(Object.entries(CASES))("%s", (_name, found) => {
       expect(byText(scriptOf(found, place))).toEqual(found.expected);
     });
+  });
+
+  test.each(Object.entries(CASES))("%s, in a scene that has no `end` yet", (_name, found) => {
+    const lines = found.before ? `${found.before}\n` : "";
+    for (const place of [IF, QUEUE, MATCH]) {
+      const body = lines + place(found.body);
+      const script = `store hp = 1\n${functionsOf(found.body)}scene start\n${indented(body)}\n`;
+      expect(byText(script)).toEqual(found.expected.filter((lint) => !(found.before === "& local total = 1" && lint === usedInF)));
+      expect(byText(`${script}\nscene later\n  Hi.\nend\n`)).toEqual(byText(script));
+    }
   });
 
   test.each(Object.entries(CASES).filter(([, { before }]) => before))("%s, declared in a block around the arm", (_name, found) => {
