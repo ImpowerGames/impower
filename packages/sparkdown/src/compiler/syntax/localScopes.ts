@@ -4,7 +4,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
 import type { SparkdownNodeName } from "../types/documentTypes";
 import { ALTERNATOR_CANDIDATES, opensAlternator } from "./alternators";
-import { ancestorMatching, childrenOf, firstEndingAtOrAfter, innermostNodeAt, topLevelNodes } from "./cstTraversal";
+import { ancestorMatching, childrenOf, firstEndingAtOrAfter, innermostNodeAt, isTopLevelNode, nodeAfter, topLevelNodes } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { isExplicitRuleName } from "./ruleNames";
 import { TRAILING_STATEMENT_NAMES } from "./declarations";
@@ -192,7 +192,7 @@ const localScopeStart = (
   let start = !valueLineBreak && text.slice(trimmed.length).includes("\n")
     ? definition.from + trimmed.length
     : definition.to;
-  for (let next = definition.nextSibling; next; next = next.nextSibling) {
+  for (let next = nodeAfter(definition); next; next = nodeAfter(next)) {
     if (next.name === "LuauTypeOperatorLineContinuation") {
       const lineText = read(next.from, next.to);
       const lineTrimmed = lineText.trimEnd();
@@ -230,13 +230,13 @@ const localScopeEnd = (
     ) {
       break;
     }
-    if (block.parent?.parent) to ??= nextBranchStart(block.parent, block.to);
+    if (!isTopLevelNode(block)) to ??= nextBranchStart(block.parent!, block.to);
   }
   if (!block) return getSectionEnd(tree, definition);
   if (REPEAT_LOOPS.has(block.name)) {
-    let after = block.nextSibling;
+    let after = nodeAfter(block);
     while (after && (after.name === "Newline" || after.name.endsWith("Whitespace"))) {
-      after = after.nextSibling;
+      after = nodeAfter(after);
     }
     if (after && isExplicitRuleName(after.name, "LuauUntilCondition")) {
       to = after.to;

@@ -1,5 +1,5 @@
 import type { Tree } from "@lezer/common";
-import { AstExprFunction, AstStatIf, type AstLocal, type AstNode } from "../typecheck/luau/Ast";
+import { AstExprFunction, AstStatBlock, AstStatIf, type AstLocal, type AstNode } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
 import { readDocumentUnits } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
@@ -75,15 +75,16 @@ interface ScriptLintRun {
 
 function lintFunctionsIn(run: ScriptLintRun, functions: AstExprFunction[], offsets: Offsets, errors: readonly { location: Location }[]): void {
   for (const fn of functions) {
-    const broken = errors.some((error) => fn.location.overlaps(error.location));
+    const isBroken = () => [...errors, ...run.arms.errorsAt(offsets)].some((error) => fn.location.overlaps(error.location));
     const linted: LintedFunction = { fn, tree: run.tree, text: run.text, offsets, arms: run.arms };
-    lintUnusedLocals(linted, run.out, broken, run.members.filter((member) => member.expr !== fn));
+    lintUnusedLocals(linted, run.out, isBroken, run.members.filter((member) => member.expr !== fn));
     lintLocalShadows(linted, run.out, run.globalShadows, run.published);
     if (typeOnlyFunctions.has(fn)) continue;
+    const broken = isBroken();
     lintPlaceholderReads(linted, run.out);
     lintUninitializedLocals(linted, run.out, broken);
-    lintUnreachable(fn, offsets, run.out);
-    if (!broken) lintImplicitReturns(fn, offsets, run.out);
+    lintUnreachable(fn, offsets, run.out, run.arms);
+    if (!broken) lintImplicitReturns(fn, offsets, run.out, run.arms);
   }
 }
 
@@ -99,9 +100,16 @@ function lintStatementExpressions(
   lintForRanges(node, offsets, run.out);
   lintExpressionPrecedence(node, offsets, run.out, errors);
   lintIntegerParsing(node, run.text, offsets, run.out, errors);
-  lintUnbalancedAssignments(node, run.text, offsets, run.out, run.unsure);
   lintTableLiterals(node, offsets, run.out, errors);
   lintStdlibCalls(node, run.text, offsets, run.out, errors, localNames);
+}
+
+function lintStatements(run: ScriptLintRun, root: AstNode, offsets: Offsets, unitErrors: readonly { location: Location }[], plainNamesCovered?: AstStatBlock): void {
+  const errors = [...unitErrors, ...run.arms.errorsAt(offsets)];
+  lintStatementLayout(root, offsets, run.out, errors, run.sameLines, run.arms);
+  lintDuplicateFunctions(root, offsets, run.out, errors, run.facts.names.uncertainNames, run.arms, plainNamesCovered);
+  lintDuplicateLocals(root, offsets, run.out, errors, run.published, run.flowParameter, run.arms);
+  lintUnbalancedAssignments(root, run.text, offsets, run.out, run.unsure, run.arms);
 }
 
 export function collectLuauLints(
@@ -116,6 +124,7 @@ export function collectLuauLints(
   const facts = getDocumentLintFacts(tree, text, starts, units, docCache, unreadLines);
   const declaredLocals = new Set(facts.names.declarations.map((d) => d.local));
   const documentOffsets = new Offsets(starts, undefined);
+  const arms = new AlternatorArms();
   const run: ScriptLintRun = {
     tree,
     text,
@@ -123,33 +132,33 @@ export function collectLuauLints(
     out: [],
     sameLines: new Set(),
     globalShadows: [],
-    published: (local) => local.isConst && !declaredLocals.has(local),
+    published: (local) => local.isConst && !declaredLocals.has(local) && !arms.locals.has(local),
     flowParameter: (offsets, local) => facts.parameterStarts.has(offsets.of(local.location.begin)),
     unsure: (range) => [...facts.errorLines, ...facts.misreadStatements].some((at) => range.from < at.to && at.from < range.to),
     members: [
       ...facts.outside.filter((reading) => reading.method).map(({ expr }) => ({ expr, offsets: documentOffsets, method: true })),
       ...facts.defineValues.map((expr) => ({ expr, offsets: documentOffsets, method: false })),
     ],
-    arms: new AlternatorArms(),
+    arms,
   };
   for (const unit of [units.prelude, ...units.flows]) {
     const offsets = new Offsets(starts, unit.lines);
     const narrative = (stat: AstStatIf) => facts.narrativeIfs.has(offsets.of(stat.location.begin));
     lintFunctionsIn(run, definedFunctions(unit), offsets, unit.errors);
-    lintStatementLayout(unit.root, offsets, run.out, unit.errors, run.sameLines);
-    lintDuplicateFunctions(unit.root, offsets, run.out, unit.errors, facts.names.uncertainNames, unit === units.prelude ? unit.root : undefined);
-    lintDuplicateLocals(unit.root, offsets, run.out, unit.errors, run.published, run.flowParameter);
+    lintStatements(run, unit.root, offsets, unit.errors, unit === units.prelude ? unit.root : undefined);
     for (const source of unit.statements) lintStatementExpressions(run, source.statement, offsets, unit.errors, narrative);
   }
   const localNames = new Set(facts.names.declarations.map((d) => d.name));
   for (const { expr, statements, errors, ignored } of facts.outside) {
     if (ignored) continue;
-    const functions: AstExprFunction[] = [];
-    completeFunctions(statements && expr instanceof AstExprFunction ? expr.body : expr, functions);
-    lintFunctionsIn(run, functions, documentOffsets, errors);
-    lintStatementLayout(expr, documentOffsets, run.out, errors, run.sameLines);
-    lintDuplicateFunctions(expr, documentOffsets, run.out, errors, facts.names.uncertainNames);
-    lintDuplicateLocals(expr, documentOffsets, run.out, errors, run.published, run.flowParameter);
+    const read = statements && expr instanceof AstExprFunction ? expr.body : expr;
+    const first = read instanceof AstStatBlock ? read.body[0] ?? read : read;
+    if (!run.arms.isLintedAt(documentOffsets.of(first.location.begin))) {
+      const functions: AstExprFunction[] = [];
+      completeFunctions(read, functions);
+      lintFunctionsIn(run, functions, documentOffsets, errors);
+      lintStatements(run, expr, documentOffsets, errors);
+    }
     lintStatementExpressions(run, expr, documentOffsets, errors, undefined, localNames);
   }
   const order = (a: NameRange, b: NameRange) => a.from - b.from || a.to - b.to;

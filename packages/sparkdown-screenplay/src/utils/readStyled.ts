@@ -5,7 +5,7 @@ import {
   spanTags,
   writePartRange,
 } from "@impower/sparkdown/src/compiler/lower";
-import { isControlledTextDirective } from "@impower/sparkdown/src/compiler/syntax";
+import { isControlledTextDirective, statementsFrom } from "@impower/sparkdown/src/compiler/syntax";
 import { appendPart, compileTag, type CompiledTag, type PrintedPart, type StoryPart } from "../../../sparkdown/src/display/storyParts";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { isPrintedTag } from "./styleText";
@@ -64,8 +64,12 @@ export const withTagsRestored = (reading: StyledReading, before: readonly OpenTa
 
 const LINE_ENDS = new Set(["Break", "Carry", "Chain"]);
 
+function* childrenAfter(node: SyntaxNode, at: number): Generator<SyntaxNode, void> {
+  for (let child = node.childAfter(at); child; child = child.nextSibling) yield child;
+}
+
 const walkOpenTags = (
-  root: SyntaxNode,
+  nodes: Iterable<SyntaxNode>,
   range: { from: number; to: number },
   read: (from: number, to: number) => string,
   opaque: (node: SyntaxNode) => boolean,
@@ -73,8 +77,9 @@ const walkOpenTags = (
 ): OpenTag[] => {
   let open: OpenTag[] = [];
   let beforeSuppression: OpenTag[] | undefined;
-  const visit = (parent: SyntaxNode) => {
-    for (let child = parent.childAfter(range.from); child && child.from < range.to; child = child.nextSibling) {
+  const visit = (children: Iterable<SyntaxNode>) => {
+    for (const child of children) {
+      if (child.from >= range.to) break;
       const inside = child.from >= range.from;
       if (child.name === "TextCommand") {
         if (inside && child.to <= range.to) open = applyTag(open, read(child.from + 1, child.to - 1));
@@ -94,11 +99,11 @@ const walkOpenTags = (
       }
       const span = inside ? spanTags(child, { read }) : undefined;
       if (span) open = applyTag(open, span.open);
-      visit(child);
+      visit(childrenAfter(child, range.from));
       if (span && child.to <= range.to) open = applyTag(open, span.close);
     }
   };
-  visit(root);
+  visit(nodes);
   return open;
 };
 
@@ -108,7 +113,7 @@ export const openTagsBefore = (
   at: number,
   read: (from: number, to: number) => string,
   opaque: (node: SyntaxNode) => boolean,
-): OpenTag[] => walkOpenTags(tree.topNode, { from: lineStart, to: at }, read, opaque);
+): OpenTag[] => walkOpenTags(statementsFrom(tree, lineStart + 1), { from: lineStart, to: at }, read, opaque);
 
 const suppressionRestores = (
   node: SyntaxNode,
@@ -117,7 +122,7 @@ const suppressionRestores = (
   hidden: (child: SyntaxNode) => boolean,
 ): PartCode[] => {
   const restores: PartCode[] = [];
-  walkOpenTags(node, range, read, hidden, (at, open, before) => {
+  walkOpenTags(childrenAfter(node, range.from), range, read, hidden, (at, open, before) => {
     for (const part of restoringParts(open, before)) restores.push({ at, part, closes: true, depth: -1 });
   });
   return restores;

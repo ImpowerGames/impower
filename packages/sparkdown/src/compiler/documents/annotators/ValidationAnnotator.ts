@@ -1,6 +1,7 @@
 import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
+import { isTopLevelNode } from "../../syntax/cstTraversal";
 import { configDefineBodyKindAround } from "../../syntax/defineSyntax";
 import { NO_NAMES, type NameSet } from "../../syntax/ruleNames";
 import { cutIslands } from "../../syntax/storyBlocks";
@@ -240,8 +241,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const node = nodeRef.node;
     let statement: SyntaxNode = node;
     let depth = 0;
-    while (statement.parent?.parent) {
-      statement = statement.parent;
+    while (!isTopLevelNode(statement)) {
+      statement = statement.parent!;
       depth += 1;
     }
     if (!statement.parent) return;

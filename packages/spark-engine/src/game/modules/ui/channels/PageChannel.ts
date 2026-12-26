@@ -7,12 +7,10 @@ import type { BeatMotions } from "../compose/BeatMotions";
 import type { UIState, UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
-import { PAGE_ENTRY_KINDS, type PageEntry, type PageRecord, type PageState } from "../types/PageState";
+import { PAGE_ENTRY_KINDS, PAGE_SCROLLER, type PageEntry, type PageRecord, type PageState } from "../types/PageState";
 import type { TextChannel } from "./TextChannel";
 
 export const PAGE_COLUMN = "textstreamcolumn";
-
-export const PAGE_SCROLLER = "textstream";
 
 export interface PagePort {
   simulating(): boolean;

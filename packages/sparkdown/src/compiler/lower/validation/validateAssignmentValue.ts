@@ -1,6 +1,7 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
+import { nodeAfter, nodePast } from "../../syntax/cstTraversal";
 import {
   TRAILING_STATEMENT_NAMES,
   VARIABLE_DEFINITION_BEGIN_NAMES,
@@ -148,7 +149,7 @@ const SIBLING_BRIDGE: ReadonlySet<string> = nodeNameSet([
 ]);
 
 function siblingAssignmentOperation(node: SyntaxNode): SyntaxNode | null {
-  for (let next = node.nextSibling; next; next = next.nextSibling) {
+  for (let next = nodeAfter(node); next; next = nodeAfter(next)) {
     if (SIBLING_BRIDGE.has(next.name) || STORE_LINK_NAMES.has(next.name)) {
       continue;
     }
@@ -547,8 +548,7 @@ function nextTokenAfter(
       node = top.resolveInner(pos, 1);
       continue;
     }
-    while (node && !node.nextSibling) node = node.parent;
-    node = node?.nextSibling ?? null;
+    node = nodePast(node);
   }
   return null;
 }

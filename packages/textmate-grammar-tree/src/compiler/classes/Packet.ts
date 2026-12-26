@@ -181,18 +181,10 @@ export class Packet {
       throw new Error(`Tried to split packet on invalid index: ${index}`);
     }
 
-    let left: Packet;
-    let right: Packet;
-
-    if (this.chunks.length <= 1) {
-      left = new Packet(this.chunks.slice(0));
-      right = new Packet([]);
-    } else {
-      left = new Packet(this.chunks.slice(0, index));
-      right = new Packet(this.chunks.slice(index));
-    }
-
-    return { left, right };
+    return {
+      left: new Packet(this.chunks.slice(0, index)),
+      right: new Packet(this.chunks.slice(index)),
+    };
   }
 
   slide(

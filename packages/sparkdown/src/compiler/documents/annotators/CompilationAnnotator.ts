@@ -27,7 +27,7 @@ import type {
 } from "../../lower/types";
 import { validateBlockEnds } from "../../lower/validation/validateBlockEnds";
 import { onlyDeclares } from "../../lower/weave/storyWeave";
-import { topLevelNodes } from "../../syntax/cstTraversal";
+import { isStatement, topLevelNodes } from "../../syntax/cstTraversal";
 import { nestedDeclarationPosition } from "../../syntax/declarationPlacement";
 import {
   scopeOf,
@@ -333,7 +333,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<CompiledBlock>>[] {
     if (
-      nodeRef.node.parent?.type.isTop &&
+      isStatement(nodeRef.node) &&
       nodeRef.name !== "Newline" &&
       nodeRef.name !== "Whitespace" &&
       nodeRef.name !== "ExtraWhitespace" &&

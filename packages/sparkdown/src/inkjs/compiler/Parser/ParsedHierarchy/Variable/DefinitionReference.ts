@@ -1,4 +1,4 @@
-import { hasTypedValueCheck } from "../../../../../compiler/syntax/defineSyntax";
+import { hasTypedValueCheck, OWN_KEYWORD_KINDS } from "../../../../../compiler/syntax/defineSyntax";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import { ConstValue, Op } from "../../../../../program/ProgramInstructions";
@@ -87,6 +87,8 @@ export class DefinitionReference extends VariableReference {
   }
 
   protected override get reportsUnresolvedPath(): boolean {
-    return this.warnsOfUnknownName && !this._isPlaceholder && !!this.identifier?.debugMetadata && !hasTypedValueCheck(this.definitionName.$type);
+    const { $type } = this.definitionName;
+    const isCheckedElsewhere = hasTypedValueCheck($type) || OWN_KEYWORD_KINDS.has($type);
+    return this.warnsOfUnknownName && !this._isPlaceholder && !!this.identifier?.debugMetadata && !isCheckedElsewhere;
   }
 }

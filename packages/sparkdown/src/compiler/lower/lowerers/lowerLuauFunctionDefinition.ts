@@ -40,6 +40,7 @@ import {
   parameterNames,
   capturedGlobals,
   type BodyLocalRead,
+  type CapturePlaces,
   unlistedNames,
 } from "../expression/lowerFunction";
 import { lowerStoreBase } from "../luau/propertyTargetAssignment";
@@ -119,7 +120,8 @@ function lowerNestedNamedFunction(
 ): CompiledBlock {
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
   const bodyLocalReads: BodyLocalRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads });
+  const places: CapturePlaces = new Map();
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads, places });
 
   const selfName = identifier.name ?? "";
   const isSelfReferential =
@@ -144,6 +146,7 @@ function lowerNestedNamedFunction(
       bodyLocalReads.filter(({ name }) => !isSelfReferential || name !== selfName),
       ctx,
     ),
+    places,
   );
 
   if (!isLocal) {
@@ -192,7 +195,8 @@ function lowerPropertyTargetFunctionDefinition(
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
 
   const bodyLocalReads: BodyLocalRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads }).filter(
+  const places: CapturePlaces = new Map();
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads, places }).filter(
     (n) => !(isColonForm && n === "self"),
   );
   recordCaptureRead(ctx, upvals);
@@ -216,6 +220,7 @@ function lowerPropertyTargetFunctionDefinition(
     upvals,
     userArity,
     capturedGlobals(bodyLocalReads, ctx),
+    places,
   );
   if (isCutShort(name, func)) {
     const global = globalNameOf(name.expr, ctx);

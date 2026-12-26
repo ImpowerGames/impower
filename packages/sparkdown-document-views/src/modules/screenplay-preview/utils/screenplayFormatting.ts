@@ -4,7 +4,7 @@ import { Extension, Facet, Range, RangeSet, StateField } from "@codemirror/state
 import { Decoration, DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { VSCodeLanguageSupport } from "@impower/codemirror-vscode-language/src";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { cueVariant } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, isStatement, nodeAfter, nodeBefore } from "@impower/sparkdown/src/compiler/syntax";
 import { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import type { ScreenplayConfig } from "../../../../../sparkdown-screenplay/src/types/ScreenplayConfig";
 import type { ScreenplayTokenType } from "../../../../../sparkdown-screenplay/src/types/ScreenplayTokenType";
@@ -613,11 +613,11 @@ export const decorate = (
 
   const lineParts = (line: Line, node: SyntaxNode) => {
     let first = node;
-    while (first.prevSibling && first.prevSibling.to > line.from) {
-      first = first.prevSibling;
+    for (let before = nodeBefore(node); before && before.to > line.from; before = nodeBefore(before)) {
+      first = before;
     }
     const parts: SyntaxNode[] = [];
-    for (let part: SyntaxNode | null = first; part && part.from < line.to; part = part.nextSibling) {
+    for (let part: SyntaxNode | null = first; part && part.from < line.to; part = nodeAfter(part)) {
       parts.push(part);
     }
     return parts;
@@ -627,7 +627,7 @@ export const decorate = (
     const parts = lineParts(line, node);
     const prints = parts.map((part) => printsOnLine(part, line));
     const isHiddenPart = (part: SyntaxNode, index: number) =>
-      !prints[index] && printsAsBlankLine(part.name, part.parent?.name);
+      !prints[index] && printsAsBlankLine(part);
     const firstText = prints.indexOf(true);
     const hiddenParts = parts.filter(isHiddenPart);
     if (firstText < 0 && hiddenParts.length < 2) return false;
@@ -868,7 +868,7 @@ export const decorate = (
         return false;
       } else if (
         name === "Branch" &&
-        nodeRef.node.parent?.name === "sparkdown" &&
+        isStatement(nodeRef.node) &&
         nameIn(from, blockEnd(nodeRef))
       ) {
         decorations.push(

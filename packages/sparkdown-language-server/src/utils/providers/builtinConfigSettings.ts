@@ -1,6 +1,6 @@
 import { BUILTINS_PRELUDE_SOURCE } from "@impower/sparkdown/src/compiler/builtins";
 import { type ConfigField, readDefine } from "@impower/sparkdown/src/compiler/lower";
-import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
+import { sharedSparkdownParser, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 
 export interface BuiltinSetting {
   text: string;
@@ -35,7 +35,7 @@ const settingsOf = (
 const readSettings = (define: string): BuiltinSettings => {
   const source = `${define}\n`;
   const read = (from: number, to: number) => source.slice(from, to);
-  const node = sharedSparkdownParser().parse(source).topNode.getChild("LuauDefine");
+  const node = topLevelNodes(sharedSparkdownParser().parse(source)).find(({ name }) => name === "LuauDefine");
   return node ? settingsOf(readDefine(node, read).fields, read).settings : new Map();
 };
 

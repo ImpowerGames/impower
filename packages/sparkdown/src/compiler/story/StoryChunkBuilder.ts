@@ -8,7 +8,7 @@ import {
   type UnsupportedConstructSite,
 } from "../../program/ChunkStore";
 import { programFlows, type StatementRecord } from "../../program/programFlows";
-import type { ProgramStoryTables } from "../../program/ProgramRoot";
+import type { ProgramRoot, ProgramStoryTables } from "../../program/ProgramRoot";
 import {
   captureProgramAssets,
   type CapturedProgramAssets,
@@ -144,6 +144,7 @@ export interface BuildChunksParams {
   readonly compilationIds: Set<object>;
   readonly chunkStoreChanges: Map<string, Array<[number, number]>>;
   readonly runFiles: ReadonlyMap<string, string>;
+  readonly builtins: ProgramRoot | undefined;
   readonly onCommitted: () => void;
   readonly onMaybeReseed: () => void;
 }
@@ -264,6 +265,7 @@ export class StoryChunkBuilder {
       compilationIds,
       chunkStoreChanges,
       runFiles,
+      builtins,
       onCommitted,
       onMaybeReseed,
     } = params;
@@ -296,6 +298,7 @@ export class StoryChunkBuilder {
           lineCount,
           changed,
           runFiles: runFileRecord(runFiles, projectRootUri(uri), uriPathsAsWritten),
+          builtins,
         },
         commit && !flows.unsupported,
         { ...tables, luauEntry: hasLuauExtension(uri) },

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { TextInstruction } from "../../src/game/core/types/Instruction";
-import { PAGE_COLUMN, PAGE_SCROLLER, PageChannel } from "../../src/game/modules/ui/channels/PageChannel";
+import { PAGE_COLUMN, PageChannel } from "../../src/game/modules/ui/channels/PageChannel";
 import { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { UIStateStore } from "../../src/game/modules/ui/state/UIStateStore";
-import type { PageEntry } from "../../src/game/modules/ui/types/PageState";
+import { PAGE_SCROLLER, type PageEntry } from "../../src/game/modules/ui/types/PageState";
 
 const says = (text: string, more: Partial<TextInstruction> = {}): TextInstruction => ({ control: "show", text, ...more }) as TextInstruction;
 

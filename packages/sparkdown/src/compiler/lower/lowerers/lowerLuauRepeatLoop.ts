@@ -9,7 +9,7 @@ import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Ga
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import type { CompiledBlock } from "../types";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, nodeAfter } from "../../syntax/cstTraversal";
 import { AstStatRepeat } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerPlacedExpression } from "../expression/lowerExpression";
@@ -138,6 +138,6 @@ export function lowerLuauRepeatLoop(
 
 export function findNextUntilSibling(repeatNode: SyntaxNode): SyntaxNode | null {
   if (!untilKeywordOf(repeatNode)) return null;
-  const next = repeatNode.nextSibling;
+  const next = nodeAfter(repeatNode);
   return next && isExplicitRuleName(next.name, "LuauUntilCondition") ? next : null;
 }

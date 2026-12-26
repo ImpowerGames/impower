@@ -12,6 +12,7 @@ import {
   isDefineMemberContent,
   propertyKeyEnd,
   propertyKeyNode,
+  statementHolding,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { SyntaxNode, Tree } from "@lezer/common";
@@ -280,13 +281,11 @@ export const getSymbol = (
   );
 
   const textSymbol = leftStack[0] || rightStack[0];
-  if (textSymbol?.name !== "sparkdown") {
-    if (textSymbol) {
-      const textSymbolRange = document.range(textSymbol.from, textSymbol.to);
-      const name = document.read(textSymbol.from, textSymbol.to);
-      if (name.trim()) {
-        return { symbol: textSymbol, nameRange: textSymbolRange };
-      }
+  if (textSymbol && statementHolding(textSymbol)) {
+    const textSymbolRange = document.range(textSymbol.from, textSymbol.to);
+    const name = document.read(textSymbol.from, textSymbol.to);
+    if (name.trim()) {
+      return { symbol: textSymbol, nameRange: textSymbolRange };
     }
   }
   return {};

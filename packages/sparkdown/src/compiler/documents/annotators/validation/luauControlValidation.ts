@@ -2,7 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { isIfStatement } from "../../../syntax/defineSyntax";
 import { isLineContinuation } from "../../../syntax/luauTreeHelpers";
 import { authoredIslandEnd, nextSignificantToken, typeCheckerReportsMissingValue } from "../../../lower/validation/validateAssignmentValue";
-import { ancestorMatching, firstDescendant } from "../../../syntax/cstTraversal";
+import { ancestorMatching, firstDescendant, nodeAfter } from "../../../syntax/cstTraversal";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../../syntax/ruleNames";
 import { isStoryCondition } from "../../../syntax/storyBlocks";
 import { isReadLuau, loweredExpressionOf, storyStoreOf } from "../../../typecheck/bridge/LuauUnitNodes";
@@ -294,8 +294,8 @@ export function validateLuauControlFlow(host: LuauValidationHost, nodeRef: Spark
     const until = end ? firstDescendant(end, LUAU_UNTIL_KEYWORD) : null;
     if (until) {
       const at = host.text?.lineAt(until.to).to ?? until.to;
-      let next = nodeRef.node.nextSibling;
-      while (next && next.from === next.to) next = next.nextSibling;
+      let next = nodeAfter(nodeRef.node);
+      while (next && next.from === next.to) next = nodeAfter(next);
       if (next?.name !== "LuauSparkdownExplicitUntilCondition" || next.from > at) {
         host.error(`${MISSING_EXPRESSION}, got <eof>`, at, lineBreakEnd(host, at));
       }

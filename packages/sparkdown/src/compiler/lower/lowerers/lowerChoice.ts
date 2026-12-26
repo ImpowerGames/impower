@@ -1,5 +1,6 @@
 import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../diagnostics/compilerDiagnostics";
 import { identifierAt, statementSource } from "../weave/debugMetadata";
+import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   type ChoiceText,
@@ -562,9 +563,9 @@ const CHOICE_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
 ]);
 
 function nextSignificantSiblingIsTerminator(choiceNode: SyntaxNode): boolean {
-  let cur = choiceNode.nextSibling;
+  let cur = nodeAfter(choiceNode);
   while (cur && CHOICE_BODY_SKIP.has(cur.name)) {
-    cur = cur.nextSibling;
+    cur = nodeAfter(cur);
   }
   return cur?.name === "DoneStatement" || cur?.name === "FinStatement";
 }

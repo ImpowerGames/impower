@@ -1,4 +1,5 @@
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
+import { nodeAfter } from "../../syntax/cstTraversal";
 import { AuthorWarning } from "../../../inkjs/compiler/Parser/ParsedHierarchy/AuthorWarning";
 import { Choice } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import type { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ContentList";
@@ -105,7 +106,7 @@ export const namesOf = (node: SparkdownNode, to: number): string => {
   for (
     let at: SparkdownNode | null = node;
     at && at.from < to;
-    at = at.nextSibling as SparkdownNode | null
+    at = nodeAfter(at) as SparkdownNode | null
   ) {
     const children: string[] = [];
     for (

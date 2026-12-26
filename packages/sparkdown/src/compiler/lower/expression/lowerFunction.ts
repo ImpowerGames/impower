@@ -18,9 +18,15 @@ import {
   AstExprCall,
   AstExprFunction,
   AstExprGlobal,
+  AstExprGroup,
+  AstExprIndexExpr,
+  AstExprIndexName,
   AstExprLocal,
   AstExprSparkdownNew,
+  AstExprTypeAssertion,
+  AstStatAssign,
   AstStatBlock,
+  AstStatCompoundAssign,
   AstStatFor,
   AstStatForIn,
   AstStatFunction,
@@ -31,6 +37,7 @@ import {
   AstType,
   AstTypePack,
   visitAst,
+  type AstExpr,
   type AstLocal,
   type AstNode,
 } from "../../typecheck/luau/Ast";
@@ -55,7 +62,7 @@ import { reportErasedConstErrors } from "../luau/publishesConst";
 import { Location, Position } from "../../typecheck/luau/Location";
 import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
 import { syntaxErrorEnd } from "../../typecheck/bridge/syntaxErrorRange";
-import { isReadLuau, storyStoreOf } from "../../typecheck/bridge/LuauUnitNodes";
+import { isCheckedLuau, isReadLuau, storyStoreOf } from "../../typecheck/bridge/LuauUnitNodes";
 import type { LowerContext, SiblingSubFlowInfo } from "../context";
 import { lowerStatements } from "../lower";
 import { definePropertyReads } from "../define/defineLocals";
@@ -72,7 +79,7 @@ import {
   type LuauSource,
 } from "../luau/luauAst";
 import { followsLineEndingComma } from "../luau/lineContinuation";
-import { statementSource } from "../weave/debugMetadata";
+import { identifierAt, statementSource } from "../weave/debugMetadata";
 import {
   closeFunctionBody,
   openFunctionBody,
@@ -375,6 +382,61 @@ function recordFreeLocalRead(
   recordFreeReadAt(state, local.name, at, true);
 }
 
+export type CapturePlaces = Map<string, Identifier[]>;
+
+export function addCapturePlaces(places: CapturePlaces, name: string, at: readonly Identifier[]): void {
+  const known = places.get(name);
+  if (known) known.push(...at);
+  else places.set(name, [...at]);
+}
+
+function writtenTargets(node: AstNode): readonly AstExpr[] {
+  if (node instanceof AstStatAssign || node instanceof AstStatSparkdownStore) return node.vars;
+  if (node instanceof AstStatCompoundAssign) return [node.variable];
+  return node instanceof AstStatFunction ? [node.name] : [];
+}
+
+function indexedRoot(target: AstExpr): AstExpr {
+  let root = target;
+  while (
+    root instanceof AstExprIndexName ||
+    root instanceof AstExprIndexExpr ||
+    root instanceof AstExprGroup ||
+    root instanceof AstExprTypeAssertion
+  ) {
+    root = root.expr;
+  }
+  return root;
+}
+
+function capturePlaces(
+  body: AstStatBlock,
+  names: ReadonlySet<string>,
+  node: SyntaxNode,
+  ctx: LowerContext,
+  places: CapturePlaces,
+): void {
+  const written = new Set<AstNode>();
+  const holdsWritten = new Set<AstNode>();
+  const read = (from: number, to: number) => ctx.read(from, to);
+  const isCheckedAt = (at: number): boolean =>
+    !ctx.outsideStatements && isCheckedLuau(node.resolveInner(at, 1), read, { inDefinitionFunctions: true });
+  walk(body, (inner) => {
+    for (const target of writtenTargets(inner)) {
+      const root = indexedRoot(target);
+      (root === target ? written : holdsWritten).add(root);
+    }
+    const made = inner instanceof AstExprSparkdownNew ? inner.definitionName : undefined;
+    const name = made ?? inner;
+    if (name instanceof AstExprGlobal && names.has(name.name) && !written.has(name)) {
+      const range = rangeOf(name.location, ctx);
+      if (range.from < node.from || range.to > node.to) return true;
+      if (made || holdsWritten.has(name) || !isCheckedAt(range.from)) addCapturePlaces(places, name.name, [identifierAt(range, ctx)]);
+    }
+    return true;
+  });
+}
+
 export function freeVariables(
   params: readonly string[],
   body: AstStatBlock | null,
@@ -383,12 +445,14 @@ export function freeVariables(
     bodyLocalReads,
     node,
     defineReads,
+    places,
     outsideFunction = false,
     unscoped = false,
   }: {
     bodyLocalReads?: BodyLocalRead[];
     node?: SyntaxNode | null;
     defineReads?: string[];
+    places?: CapturePlaces;
     outsideFunction?: boolean;
     unscoped?: boolean;
   } = {},
@@ -441,17 +505,22 @@ export function freeVariables(
     return true;
   };
   walk(body, readNames);
+  if (places && node && free.length > 0) capturePlaces(body, new Set(free), node, ctx, places);
   if (node) {
     const defines = outermostDefines(node);
     if (defines.length > 0) {
       const bindsAt = definesBindings(body, ctx);
       state.into = defineReads ?? free;
       for (const define of defines) {
-        for (const name of defineMethodReads(define, ctx)) {
-          if (!bindsAt(name, define.from)) recordFreeReadAt(state, name, define.from);
+        for (const [name, at] of defineMethodReads(define, ctx)) {
+          if (bindsAt(name, define.from)) continue;
+          recordFreeReadAt(state, name, define.from);
+          if (places) addCapturePlaces(places, name, at);
         }
-        for (const name of definePropertyReads(define, ctx)) {
-          if (!bindsAt(name, define.from) && (unscoped || readsLocalAt(name, ctx, define.from))) {
+        for (const [name, at] of definePropertyReads(define, ctx)) {
+          if (bindsAt(name, define.from)) continue;
+          if (places) addCapturePlaces(places, name, at);
+          if (unscoped || readsLocalAt(name, ctx, define.from)) {
             recordFreeReadAt(state, name, define.from);
           }
         }
@@ -561,6 +630,7 @@ export function buildClosureExpression(
   upvals: string[],
   userArity: number,
   globals?: ReadonlySet<string>,
+  places?: CapturePlaces,
 ): Expression {
   const fnDivert = new DivertTarget(
     new Divert([new Identifier(synthName)]),
@@ -568,7 +638,7 @@ export function buildClosureExpression(
   );
   return new ClosureExpression(
     fnDivert,
-    upvals.map((name) => new VariablePointerExpression(name, globals?.has(name))),
+    upvals.map((name) => new VariablePointerExpression(name, globals?.has(name), places?.get(name))),
     userArity,
   );
 }
@@ -756,7 +826,8 @@ export function lowerFunctionExpression(
 
   const synthName = `__anon_fn_${syntheticId(node.from, ctx)}`;
   const bodyLocalReads: BodyLocalRead[] = [];
-  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads });
+  const places: CapturePlaces = new Map();
+  const upvals = freeVariables(parameterNames(func), func.body, ctx, { node, bodyLocalReads, places });
   recordCaptureRead(ctx, upvals);
   const userArity = func.args.length;
 
@@ -783,5 +854,6 @@ export function lowerFunctionExpression(
     upvals,
     userArity,
     capturedGlobals(bodyLocalReads, ctx),
+    places,
   );
 }

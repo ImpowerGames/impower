@@ -6,13 +6,13 @@ import {
   type AstAttr,
   type AstExprBinary,
   type AstExprCall,
-  type AstExprConstantBool,
+  AstExprConstantBool,
   type AstExprConstantNumber,
   type AstExprConstantString,
   type AstExprError,
   type AstExprFunction,
   AstExprGlobal,
-  type AstExprGroup,
+  AstExprGroup,
   type AstExprIfElse,
   type AstExprIndexExpr,
   type AstExprIndexName,
@@ -27,24 +27,25 @@ import {
   type AstLocal,
   type AstNode,
   type AstStatAssign,
-  type AstStatBlock,
+  AstStatBlock,
+  AstStatBreak,
   type AstStatCompoundAssign,
   type AstStatDeclareExternType,
   type AstStatDeclareFunction,
   type AstStatDeclareGlobal,
   type AstStatError,
-  type AstStatExpr,
+  AstStatExpr,
   type AstStatFor,
   type AstStatForIn,
   type AstStatFunction,
-  type AstStatIf,
+  AstStatIf,
   type AstStatLocal,
   type AstStatLocalFunction,
   type AstStatRepeat,
   type AstStatReturn,
   type AstStatTypeAlias,
   type AstStatTypeFunction,
-  type AstStatWhile,
+  AstStatWhile,
   type AstTableIndexer,
   type AstTypeError,
   type AstTypeFunction,
@@ -64,7 +65,8 @@ import {
 } from "../compiler/typecheck/luau/Ast";
 import type { ForgottenLocals, StoryRead, StoryStatements } from "./contract";
 import { sparkdownValue, type SparkdownValue } from "../compiler/typecheck/luau/AstUtils";
-import type { Location, Position } from "../compiler/typecheck/luau/Location";
+import { armFlowOf, getFallthrough, hasBreak } from "../compiler/typecheck/luau/DataFlowGraph";
+import { Location, type Position } from "../compiler/typecheck/luau/Location";
 
 export const UNIT_AST_FORMAT = 2;
 
@@ -179,6 +181,17 @@ class ByteWriter {
   written(): Uint8Array {
     return this.bytes.subarray(0, this.length);
   }
+}
+
+function luauFlowOfArms(stat: AstStatExpr): AstStat | undefined {
+  if (!armFlowOf(stat)) return undefined;
+  const end = new Location(stat.location.end, stat.location.end);
+  const value = new AstExprGroup(stat.expr.location, stat.expr);
+  if (!getFallthrough(stat)) {
+    return new AstStatWhile(stat.location, new AstExprConstantBool(end, true), new AstStatBlock(stat.location, [new AstStatExpr(stat.location, value)]), true, end);
+  }
+  if (hasBreak(stat)) return new AstStatIf(stat.location, value, new AstStatBlock(end, [new AstStatBreak(end)]), undefined, end, undefined);
+  return undefined;
 }
 
 class UnitAstEncoder {
@@ -331,6 +344,11 @@ class UnitAstEncoder {
     const local = node instanceof AstExprGlobal ? this.storyRead?.locals.get(node.name) : undefined;
     if (local) {
       this.node(new AstExprLocal(node.location, local, false));
+      return;
+    }
+    const flow = node instanceof AstStatExpr ? luauFlowOfArms(node) : undefined;
+    if (flow) {
+      this.node(flow);
       return;
     }
     const tag = TAG_NUMBERS.get(node.kind);

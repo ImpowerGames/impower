@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { COMMENT, isOneLineStorySet, opensAlternator, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
+import { COMMENT, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, statementsFrom, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
@@ -102,8 +102,10 @@ const storyStatementBefore = (tree: Tree, offset: number, lineFrom: number, read
   if (!node) return undefined;
   const gap = read(node.from, node.to);
   if (gap.trim() || gap.includes("\n")) return undefined;
-  let before = node.prevSibling;
-  for (let up = node.parent; !before && up?.from === node.from; up = up.parent) before = up.prevSibling;
+  let before = nodeBefore(node);
+  for (let up = parentInStatement(node); !before && up?.from === node.from; up = parentInStatement(up)) {
+    before = nodeBefore(up);
+  }
   if (!before) return undefined;
   const to = Math.max(node.to, offset);
   if (STORY_ASSIGNMENT_NODE.test(before.name)) return { from: before.from, to, kind: "story" };
@@ -292,7 +294,7 @@ const surroundingBlockIsOpen = (tree: Tree, offset: number, read: Read): boolean
   if (stack.some((node) => STORY_CLOSED_BY_END_NODE.test(node.name) && unclosed(node.node))) return true;
   let open = 0;
   let passed = false;
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of statementsFrom(tree, 0)) {
     if (node.name === "Scene") {
       if (passed) break;
       open = 1;

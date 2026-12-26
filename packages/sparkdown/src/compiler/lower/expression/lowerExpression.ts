@@ -768,7 +768,7 @@ function lowerNew(
   ]);
 }
 
-function withoutCasts(expr: AstExpr): AstExpr {
+export function withoutCasts(expr: AstExpr): AstExpr {
   return expr instanceof AstExprTypeAssertion ? withoutCasts(expr.expr) : expr;
 }
 

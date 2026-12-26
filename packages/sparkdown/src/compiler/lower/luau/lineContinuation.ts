@@ -1,5 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
+import { nodeAfter, nodeBefore, parentInStatement } from "../../syntax/cstTraversal";
 import {
   TRAILING_STATEMENT_NAMES,
   VARIABLE_DEFINITION_NAMES,
@@ -130,7 +131,7 @@ export function startsWithReturnTypeMembers(
 export function typeOperatorLineValue(node: SyntaxNode): SyntaxNode | null {
   if (!endsInTypeAnnotation(node)) return null;
   let value: SyntaxNode | null = null;
-  for (let scan = node.nextSibling; scan; scan = scan.nextSibling) {
+  for (let scan = nodeAfter(node); scan; scan = nodeAfter(scan)) {
     if (SKIPPABLE.has(scan.name)) continue;
     if (scan.name !== "LuauTypeOperatorLineContinuation") break;
     for (let part = firstContentChild(scan); part; part = part.nextSibling) {
@@ -159,8 +160,8 @@ function endsInTypeAnnotation(node: SyntaxNode): boolean {
 }
 
 export function hasTypeOperatorLineOwner(line: SyntaxNode): boolean {
-  let prev = line.prevSibling;
-  while (prev && SKIPPABLE.has(prev.name)) prev = prev.prevSibling;
+  let prev = nodeBefore(line);
+  while (prev && SKIPPABLE.has(prev.name)) prev = nodeBefore(prev);
   if (!prev) {
     const body = line.parent?.name === "LuauFunctionBody_content" ? line.parent.parent : null;
     for (let n = body?.prevSibling ?? null; n; n = n.prevSibling) {
@@ -268,8 +269,8 @@ function previousTokenText(node: SyntaxNode, ctx: LowerContext): string | null {
 }
 
 function previousTokenLeaf(node: SyntaxNode, ctx: LowerContext): SyntaxNode | null {
-  for (let n: SyntaxNode | null = node; n; n = n.parent) {
-    for (let s = n.prevSibling; s; s = s.prevSibling) {
+  for (let n: SyntaxNode | null = node; n; n = parentInStatement(n)) {
+    for (let s = nodeBefore(n); s; s = nodeBefore(s)) {
       const leaf = lastTokenLeaf(s, ctx);
       if (leaf) return leaf;
     }

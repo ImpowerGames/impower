@@ -33,7 +33,7 @@ import { MORPH_CLAUSE_DOC, MORPH_LITERAL_KEYS, morphKey } from "@impower/sparkdo
 import { ASSET_TYPES } from "@impower/sparkdown/src/compiler/syntax";
 import { PRESENCE_STATES } from "@impower/sparkdown/src/compiler/syntax";
 import { resolveImageReference, typedImageTypes } from "@impower/sparkdown/src/compiler/syntax";
-import { sortFilteredName } from "@impower/sparkdown/src/compiler/syntax";
+import { sortFilteredName, statementHolding } from "@impower/sparkdown/src/compiler/syntax";
 import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
 import { MORPH_PICK_NONE } from "@impower/sparkdown/src/morph/types";
 import { keywordOfValue } from "@impower/sparkdown/src/compiler/syntax";
@@ -4020,7 +4020,7 @@ const completionsAt = (
     return undefined;
   }
 
-  const rootLevelNode = leftStack.at(-2);
+  const rootLevelNode = statementHolding(leftStack[0]);
 
   if (rootLevelNode && stringPartAt(tree, documentCursorOffset) !== "text") {
     if (leftStack.some((n) => STORY_BLOCK_NODES.has(n.name)) || rootLevelNode.name === "ImplicitAction") {

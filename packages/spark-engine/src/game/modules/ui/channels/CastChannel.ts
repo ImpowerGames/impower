@@ -1,0 +1,350 @@
+import type { ImageInstruction } from "../../../core/types/Instruction";
+import type { Instructions } from "../../../core/types/Instructions";
+import { ownEntry } from "../../../core/utils/ownEntry";
+import type { Element } from "../classes/helpers/Element";
+import type { BeatMotions } from "../compose/BeatMotions";
+import type { BeatWait } from "../compose/Composition";
+import type { PresenceTimeline } from "../compose/PresenceTimeline";
+import type { PicturePlace } from "../media/pictureChanges";
+import type { StyleImageController } from "../media/StyleImageController";
+import { collectNodes, makeScope, type CastEntryView, type MountedCast } from "../reactive/reactiveRegions";
+import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
+import type { ElementTree } from "../tree/ElementTree";
+import type { CastEntry, CastState } from "../types/CastState";
+import type { ElementState } from "../types/ElementState";
+import type { LiveClears } from "../utils/liveClears";
+import type { ScopeEnv } from "../utils/templatedScopes";
+import type { CastRecorder, CastWrite } from "./CastRecorder";
+import type { ImageChannel } from "./ImageChannel";
+import type { TextChannel } from "./TextChannel";
+
+export interface CastParts {
+  readonly recorder: CastRecorder;
+  readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
+  readonly reconciler: Pick<ReactiveTreeReconciler, "mountChildren" | "removeGroup">;
+  readonly timeline: Pick<PresenceTimeline, "arrive" | "moving" | "styled">;
+  readonly motions: Pick<BeatMotions, "wordsTime">;
+  readonly clears: Pick<LiveClears, "emptiedCast">;
+  readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
+  readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
+  readonly text: Pick<TextChannel, "writeElements">;
+}
+
+export interface CastPort {
+  simulating(): boolean;
+  updateElement(element: Element, state: ElementState): void;
+}
+
+export class CastChannel {
+  protected _mounted = new Map<string, MountedCast[]>();
+
+  protected _pending = new Map<string, CastWrite>();
+
+  constructor(
+    protected readonly _parts: CastParts,
+    protected readonly _port: CastPort,
+  ) {}
+
+  get active(): boolean {
+    return this._mounted.size > 0;
+  }
+
+  setMountsAside(): () => void {
+    const mounted = this._mounted;
+    this._mounted = new Map();
+    return () => {
+      this._mounted = mounted;
+    };
+  }
+
+  mountedEnv(key: string): ScopeEnv | undefined {
+    return this._mounted.get(key)?.find((mount) => this._parts.tree.attached(mount.element))?.scope.env;
+  }
+
+  entries(layout: string, index = 0): readonly CastEntry[] {
+    return this._parts.recorder.entries(layout, index);
+  }
+
+  standing(target: string, asset: string): PicturePlace[] {
+    const { recorder, image, tree } = this._parts;
+    const owner = recorder.ownerOf(asset);
+    const places = this.live().flatMap(({ node, key }): PicturePlace[] => {
+      const entry = recorder.cast(key)?.entries.find(({ speaker }) => speaker === owner);
+      const holds = recorder.holds(recorder.templateOf(node, entry ?? { speaker: owner }, key), target);
+      return holds ? [{ key, owner, shown: image.shownIn(ownEntry(entry?.image, target) ?? []) }] : [];
+    });
+    const plain = places.length === 0 || tree.writeCandidates(target, "all").length > 0;
+    return plain ? [...places, { key: "", owner: "", shown: image.shown(target) }] : places;
+  }
+
+  pictureNames(): string[] {
+    return this._parts.recorder.pictureNames();
+  }
+
+  forget(): void {
+    this._pending.clear();
+  }
+
+  unmount(): void {
+    this._mounted.clear();
+    this._pending.clear();
+  }
+
+  loaded(): void {
+    this._parts.recorder.loaded();
+  }
+
+  started(): void {
+    this._parts.recorder.started();
+  }
+
+  shown(key: string): void {
+    this._parts.recorder.shown(key);
+  }
+
+  record(instructions: Instructions): void {
+    const writes = this._parts.recorder.record(instructions);
+    if (this._port.simulating()) {
+      return;
+    }
+    for (const write of writes) {
+      this._pending.set(`${write.key}|${write.id}|${write.kind}|${write.target}`, write);
+    }
+  }
+
+  mounted(mount: MountedCast): void {
+    const mounts = (this._mounted.get(mount.key) ?? []).filter((m) => this._parts.tree.attached(m.element));
+    mounts.push(mount);
+    this._mounted.set(mount.key, mounts);
+    if (!this._port.simulating()) {
+      this.render(mount, true);
+    }
+  }
+
+  show(instant: boolean, time?: number): void {
+    const pending = this.takePending();
+    if (this._port.simulating()) {
+      return;
+    }
+    for (const mount of this.live()) {
+      this.render(mount, instant, time, pending);
+    }
+  }
+
+  showText(): void {
+    const pending = this.takePending();
+    if (this._port.simulating()) {
+      return;
+    }
+    for (const mount of this.live()) {
+      for (const entry of this._parts.recorder.cast(mount.key)?.entries ?? []) {
+        const view = mount.views.get(entry.id);
+        if (view) {
+          const writes = pending.filter((write) => write.key === mount.key && write.id === entry.id);
+          this.sync(view, entry, writes, true, undefined, false, ["text"]);
+        }
+      }
+    }
+  }
+
+  restore(): void {
+    this._pending.clear();
+    if (this._port.simulating()) {
+      return;
+    }
+    for (const mount of this.live()) {
+      this.render(mount, true, undefined, [], true);
+    }
+  }
+
+  rewrite(mount: MountedCast, id: number, view: CastEntryView): void {
+    const cast = this._parts.recorder.cast(mount.key);
+    const entry = cast?.entries.find((e) => e.id === id);
+    if (entry) {
+      this.mark(view, entry, cast);
+      this.sync(view, entry, [], true, undefined, true);
+    }
+  }
+
+  protected takePending(): CastWrite[] {
+    const pending = [...this._pending.values()];
+    this._pending.clear();
+    return pending;
+  }
+
+  protected live(): MountedCast[] {
+    const all: MountedCast[] = [];
+    for (const [key, mounts] of [...this._mounted]) {
+      const live = mounts.filter((m) => this._parts.tree.attached(m.element));
+      if (live.length === 0) {
+        this._mounted.delete(key);
+        continue;
+      }
+      this._mounted.set(key, live);
+      all.push(...live);
+    }
+    return all;
+  }
+
+  protected render(
+    mount: MountedCast,
+    instant: boolean,
+    time?: number,
+    pending: CastWrite[] = [],
+    rewrite = false,
+  ): void {
+    const { recorder, reconciler, timeline } = this._parts;
+    const cast = recorder.cast(mount.key);
+    const entries = cast?.entries ?? [];
+    const ids = new Set(entries.map((entry) => entry.id));
+    for (const [id, view] of [...mount.views]) {
+      if (!ids.has(id)) {
+        reconciler.removeGroup(view.group);
+        mount.views.delete(id);
+      }
+    }
+    for (const entry of entries) {
+      let view = mount.views.get(entry.id);
+      const built = !view;
+      if (!view) {
+        view = this.build(mount, entry);
+        mount.views.set(entry.id, view);
+      }
+      this.mark(view, entry, cast);
+      this.sync(
+        view,
+        entry,
+        pending.filter((write) => write.key === mount.key && write.id === entry.id),
+        instant,
+        time,
+        rewrite,
+      );
+      if (built && !instant && timeline.moving() && timeline.styled("show", [mount.element])) {
+        timeline.arrive(collectNodes(view.group));
+      }
+    }
+  }
+
+  protected build(mount: MountedCast, entry: CastEntry): CastEntryView {
+    const { slots, base, place: outer } = mount.scope;
+    const scope = makeScope(mount.scope.env, { slots, base, place: { outer, entry: true } });
+    const template = this._parts.recorder.templateOf(mount.node, entry, mount.key);
+    const group = template ? this._parts.reconciler.mountChildren(mount.element, [template], scope, null) : [];
+    return { group, scope, written: new Map(), marks: "" };
+  }
+
+  protected mark(view: CastEntryView, entry: CastEntry, cast: CastState | undefined): void {
+    const attributes = {
+      "data-speaker": entry.speaker,
+      "data-variant": entry.variant ?? null,
+      "data-latest": cast?.latest === entry.speaker ? "" : null,
+    };
+    const roots = collectNodes(view.group);
+    const marks = `${JSON.stringify(attributes)}|${roots.map((root) => root.id).join(" ")}`;
+    if (view.marks === marks) {
+      return;
+    }
+    view.marks = marks;
+    for (const root of roots) {
+      this._port.updateElement(root, { attributes });
+    }
+  }
+
+  protected sync(
+    view: CastEntryView,
+    entry: CastEntry,
+    writes: CastWrite[],
+    instant: boolean,
+    time?: number,
+    force = false,
+    kinds: readonly CastWrite["kind"][] = ["image", "text"],
+  ): void {
+    const signature = (key: string, held: unknown) =>
+      `${JSON.stringify(held)}${entry.emptied?.includes(key) ? "|emptied" : ""}${entry.places?.[key]?.join() ?? ""}`;
+    const now = new Set<string>();
+    for (const write of writes.filter((queued) => kinds.includes(queued.kind))) {
+      const key = `${write.kind}|${write.target}`;
+      now.add(key);
+      const held = ownEntry<unknown>(entry[write.kind], write.target);
+      this.apply(view, entry, write, instant, time, write.kind === "image" ? ((held as ImageInstruction[] | undefined) ?? null) : undefined);
+      if (held) {
+        view.written.set(key, signature(key, held));
+      } else {
+        view.written.delete(key);
+      }
+    }
+    for (const kind of kinds) {
+      for (const [target, held] of Object.entries(entry[kind] ?? {})) {
+        const key = `${kind}|${target}`;
+        if (now.has(key)) {
+          continue;
+        }
+        now.add(key);
+        if (!force && view.written.get(key) === signature(key, held)) {
+          continue;
+        }
+        if (entry.emptied?.includes(key) || entry.places?.[key]) {
+          this.apply(view, entry, { id: entry.id, kind, target, [kind]: held, only: "unmarked" }, true);
+          this.apply(view, entry, { id: entry.id, kind, target, [kind]: null, only: "marked" }, true);
+        } else {
+          this.apply(view, entry, { id: entry.id, kind, target, [kind]: held }, true);
+        }
+        view.written.set(key, signature(key, held));
+      }
+    }
+    for (const key of [...view.written.keys()]) {
+      const [kind, target] = key.split("|") as [CastWrite["kind"], string];
+      if (!now.has(key) && kinds.includes(kind)) {
+        this.apply(view, entry, { id: entry.id, kind, target, [kind]: null }, true);
+        view.written.delete(key);
+      }
+    }
+  }
+
+  protected apply(
+    view: CastEntryView,
+    entry: CastEntry,
+    write: Omit<CastWrite, "key">,
+    instant: boolean,
+    time?: number,
+    holds?: ImageInstruction[] | null,
+  ): void {
+    const { tree, clears, styleImages, image, text, motions } = this._parts;
+    const elements = tree
+      .entryTargets(collectNodes(view.group), write.target, "all")
+      .filter(
+        (el) => !write.only || clears.emptiedCast(entry, `${write.kind}|${write.target}`, el) === (write.only === "marked"),
+      );
+    const first = elements[0];
+    if (!first) {
+      return;
+    }
+    if (write.kind === "image") {
+      if (holds !== undefined) {
+        if (write.image && !write.image.some((e) => e.assets?.length || e.control === "hide")) {
+          styleImages.followStyleImageElements(elements, write.image);
+        } else {
+          styleImages.holdStyleImageElements(elements, holds);
+        }
+      }
+      void image.writeTo(
+        write.target,
+        elements,
+        write.image ?? null,
+        instant,
+        time,
+        write.view,
+        write.exits,
+      );
+      return;
+    }
+    void text.writeElements(
+      first.id,
+      elements,
+      write.text ?? null,
+      instant,
+      motions.wordsTime(time, write.target),
+      instant ? 0 : (write.shown ?? 0),
+    );
+  }
+}

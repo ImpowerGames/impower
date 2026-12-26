@@ -1,5 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { eachNodeTouching } from "../../../syntax/cstTraversal";
+import { eachNodeTouching, parentInStatement } from "../../../syntax/cstTraversal";
 import { isDefineMemberContent } from "../../../syntax/defineSyntax";
 import { containsUnreadToken, nodeNameSet, UNREAD_TOKENS } from "../../../syntax/ruleNames";
 import { closureReadingErrors } from "../../../typecheck/bridge/closureReading";
@@ -57,7 +57,7 @@ function bodyStatementOf(node: SyntaxNode | null): SyntaxNode | null {
 
 function outermostStatementOf(statement: SyntaxNode): SyntaxNode {
   let top = statement;
-  for (let parent = statement.parent; parent?.parent; parent = parent.parent) {
+  for (let parent = parentInStatement(statement); parent; parent = parentInStatement(parent)) {
     if (MEMBER_CONTENT.has(parent.name)) break;
     if (!parent.name.startsWith("Luau") || parent.name.startsWith("LuauSparkdown") || SPARKDOWN_ONLY.has(parent.name)) break;
     top = parent;

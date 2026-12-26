@@ -105,6 +105,7 @@ function ownIdentifiers(c: ParsedObject): Identifier[] {
     (c as any).identifier,
     (c as any).variableIdentifier,
     (c as any).unresolvedMember,
+    ...((c as any).capturedAt ?? []),
   ].filter(
     (id): id is Identifier => id instanceof Identifier && !!id.debugMetadata,
   );

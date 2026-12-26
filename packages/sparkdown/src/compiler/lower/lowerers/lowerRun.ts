@@ -1,4 +1,5 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { isStatement } from "../../syntax/cstTraversal";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { RunCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/RunCall";
 import type { SourceMetadata } from "../../types/Error";
@@ -65,5 +66,5 @@ export function lowerRun(
     source,
     line,
   };
-  return nodeRef.node.parent?.type.isTop ? { run } : { content: [new RunCall(run)] };
+  return isStatement(nodeRef.node) ? { run } : { content: [new RunCall(run)] };
 }

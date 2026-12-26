@@ -11,6 +11,7 @@ import {
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
   quoteScriptString,
+  statementsFrom,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { isChangeMorph, MORPH_EXCLUDED_TIMING } from "@impower/sparkdown/src/compiler/morph";
@@ -27,7 +28,8 @@ const HEADER = new RegExp(
 
 const isTopLevelLine = (tree: Tree, lineFrom: number): boolean => {
   let depth = 0;
-  for (let node = tree.topNode.firstChild; node && node.from < lineFrom; node = node.nextSibling) {
+  for (const node of statementsFrom(tree, 0)) {
+    if (node.from >= lineFrom) break;
     if (node.to > lineFrom && !node.name.endsWith("Whitespace")) return false;
     if (FLOWS.has(node.name)) depth += 1;
     else if (node.name === "LuauEndKeyword") depth = Math.max(0, depth - 1);
