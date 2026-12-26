@@ -45,10 +45,12 @@ describe.each([...OWN_KEYWORD_KINDS])("a definition value that names a %s (I-434
     expect(messagesOf([`define tool { declare c = ${kind}.shop }`, shop])).toEqual([]);
   });
 
-  test("offers the close name as a quick fix", () => {
-    const { diagnostics } = compiled([shop, `define tool { declare c = ${kind}.shpo }`]);
-    const data = Object.values(diagnostics ?? {}).flat().map((diagnostic) => diagnostic.data);
-    expect(data).toEqual([expect.objectContaining({ closeMatch: expect.objectContaining({ match: `${kind}.shop` }) })]);
+  test.each(["", " :: any"])("offers the close name as a quick fix on the name alone%s", (cast) => {
+    const line = `define tool { declare c = { a = ${kind}.shpo${cast} } }`;
+    const { diagnostics } = compiled([shop, line]);
+    const found = Object.values(diagnostics ?? {}).flat().map(({ data, range }) => [data, line.slice(range.start.character, range.end.character)]);
+    const closeMatch = expect.objectContaining({ match: `${kind}.shop` });
+    expect(found).toEqual([[expect.objectContaining({ closeMatch }), `${kind}.shpo`]]);
   });
 
   test("warns about a longer path only when its first name is unknown", () => {

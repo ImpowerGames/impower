@@ -1,8 +1,9 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
 import { closeMatchDataOf, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
-import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
-import { pathNames } from "../../lower/expression/lowerExpression";
+import { type ConfigField, defineReadingContext, readDefine } from "../../lower/define/configDefineReading";
+import { pathNames, withoutCasts } from "../../lower/expression/lowerExpression";
+import { rangeOf, topOf } from "../../lower/luau/luauAst";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { hasTypedValueCheck, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
 import { LocalBindings } from "../../syntax/localBinding";
@@ -46,9 +47,7 @@ function closestPaths(read: ProjectReadView, path: readonly string[]): string[] 
 }
 
 function readsLocal(define: SyntaxNodeLike, text: (from: number, to: number) => string, at: number): boolean {
-  let top = define;
-  while (top.parent) top = top.parent;
-  const { tree } = top as Partial<SyntaxNode>;
+  const { tree } = topOf(define) as Partial<SyntaxNode>;
   return !!tree && new LocalBindings(tree, text, bodyDeclarationsOf(tree, () => text(0, tree.length))).bindingOf(at) !== null;
 }
 
@@ -61,9 +60,10 @@ export const DEFINITION_VALUES: StatementValidator<NodeView> = {
         if (field.kind === "pending") return [];
         const { value } = field;
         if (value.kind === "table") return value.fields.flatMap(check);
-        const path = pathNames(value.expr)?.map(({ name }) => name) ?? [];
+        const expr = withoutCasts(value.expr);
+        const path = pathNames(expr)?.map(({ name }) => name) ?? [];
         const closest = closestPaths(read, path);
-        const { from, to } = value.span;
+        const { from, to } = rangeOf(expr.location, defineReadingContext(define, text));
         if (!closest || readsLocal(define, text, from)) return [];
         const unresolved = path.join(".");
         const problem = `Cannot find item or path named \`${unresolved}\``;
