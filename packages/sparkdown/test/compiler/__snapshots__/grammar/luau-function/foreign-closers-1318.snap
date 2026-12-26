@@ -1879,68 +1879,73 @@ sparkdown [0..883]
  │       ├─ LuauFunctionDefinition_end_c3 847
  │       └─ LuauFunctionDefinition_end_c5 847
  ├─ Newline [847..848]: "\n"
- ├─ Scene [848..859]
- │   ├─ Scene_begin [848..854]
- │   │   ├─ Scene_begin_c1 848
- │   │   │   └─ OptionalWhitespace 848
- │   │   ├─ Scene_begin_c2 [848..853]
- │   │   │   └─ SceneKeyword [848..853]: "scene"
- │   │   └─ Scene_begin_c3 [853..854]
- │   │       └─ RequiredWhitespace [853..854]: " "
- │   ├─ Scene_content [854..859]
- │   │   └─ SceneWithoutParametersDeclaration [854..859]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [854..859]
- │   │       │   └─ SceneDeclarationName [854..859]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 859
- │   └─ Scene_end 859
- ├─ Newline [859..860]: "\n"
- ├─ ImplicitAction [860..878]
- │   ├─ ImplicitAction_begin [860..862]
- │   │   └─ ImplicitAction_begin_c1 [860..862]
- │   │       └─ OptionalWhitespace [860..862]: "  "
- │   ├─ ImplicitAction_content [862..878]
- │   │   └─ ActionLineEnd [862..878]
- │   │       ├─ ActionLineEnd_begin 862
- │   │       │   └─ ActionLineEnd_begin_c1 862
- │   │       │       └─ OptionalWhitespace 862
- │   │       ├─ ActionLineEnd_content [862..878]
- │   │       │   └─ TextChunk [862..878]
- │   │       │       ├─ TextChunk_begin 862
- │   │       │       ├─ TextChunk_content [862..878]
- │   │       │       │   ├─ Word [862..867]: "After"
- │   │       │       │   ├─ Space [867..868]: " "
- │   │       │       │   ├─ LuauInterpolatedStringExpression [868..877]
- │   │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [868..869]
- │   │       │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [868..869]
- │   │       │       │   │   │       └─ PunctuationBraceOpen [868..869]: "{"
- │   │       │       │   │   ├─ LuauInterpolatedStringExpression_content [869..876]
- │   │       │       │   │   │   └─ LuauAccessPath [869..876]
- │   │       │       │   │   │       ├─ LuauAccessPath_begin 869
- │   │       │       │   │   │       ├─ LuauAccessPath_content [869..876]
- │   │       │       │   │   │       │   └─ LuauAccessPart [869..876]
- │   │       │       │   │   │       │       └─ LuauFunctionCall [869..876]
- │   │       │       │   │   │       │           ├─ LuauFunctionCall_begin [869..874]
- │   │       │       │   │   │       │           │   ├─ LuauFunctionCall_begin_c1 [869..874]
- │   │       │       │   │   │       │           │   │   └─ LuauFunctionName [869..874]: "paren"
- │   │       │       │   │   │       │           │   └─ LuauFunctionCall_begin_c2 874
- │   │       │       │   │   │       │           ├─ LuauFunctionCall_content [874..876]
- │   │       │       │   │   │       │           │   └─ LuauFunctionCallParameters [874..876]
- │   │       │       │   │   │       │           │       ├─ LuauFunctionCallParameters_begin [874..875]
- │   │       │       │   │   │       │           │       │   └─ LuauFunctionCallParameters_begin_c1 [874..875]
- │   │       │       │   │   │       │           │       │       └─ PunctuationParenOpen [874..875]: "("
- │   │       │       │   │   │       │           │       └─ LuauFunctionCallParameters_end [875..876]
- │   │       │       │   │   │       │           │           └─ LuauFunctionCallParameters_end_c1 [875..876]
- │   │       │       │   │   │       │           │               └─ PunctuationParenClose [875..876]: ")"
- │   │       │       │   │   │       │           └─ LuauFunctionCall_end 876
- │   │       │       │   │   │       └─ LuauAccessPath_end 876
- │   │       │       │   │   │           └─ LuauAccessPath_end_c1 876
- │   │       │       │   │   └─ LuauInterpolatedStringExpression_end [876..877]
- │   │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [876..877]
- │   │       │       │   │           └─ PunctuationBraceClose [876..877]: "}"
- │   │       │       │   └─ Punctuation [877..878]: "."
- │   │       │       └─ TextChunk_end 878
- │   │       └─ ActionLineEnd_end 878
- │   └─ ImplicitAction_end 878
- ├─ Newline [878..879]: "\n"
- ├─ LuauEndKeyword [879..882]: "end"
+ ├─ SceneBlock [848..882]
+ │   ├─ SceneBlock_begin 848
+ │   ├─ SceneBlock_content [848..879]
+ │   │   ├─ Scene [848..859]
+ │   │   │   ├─ Scene_begin [848..854]
+ │   │   │   │   ├─ Scene_begin_c1 848
+ │   │   │   │   │   └─ OptionalWhitespace 848
+ │   │   │   │   ├─ Scene_begin_c2 [848..853]
+ │   │   │   │   │   └─ SceneKeyword [848..853]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [853..854]
+ │   │   │   │       └─ RequiredWhitespace [853..854]: " "
+ │   │   │   ├─ Scene_content [854..859]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [854..859]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [854..859]
+ │   │   │   │       │   └─ SceneDeclarationName [854..859]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 859
+ │   │   │   └─ Scene_end 859
+ │   │   ├─ Newline [859..860]: "\n"
+ │   │   ├─ ImplicitAction [860..878]
+ │   │   │   ├─ ImplicitAction_begin [860..862]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [860..862]
+ │   │   │   │       └─ OptionalWhitespace [860..862]: "  "
+ │   │   │   ├─ ImplicitAction_content [862..878]
+ │   │   │   │   └─ ActionLineEnd [862..878]
+ │   │   │   │       ├─ ActionLineEnd_begin 862
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 862
+ │   │   │   │       │       └─ OptionalWhitespace 862
+ │   │   │   │       ├─ ActionLineEnd_content [862..878]
+ │   │   │   │       │   └─ TextChunk [862..878]
+ │   │   │   │       │       ├─ TextChunk_begin 862
+ │   │   │   │       │       ├─ TextChunk_content [862..878]
+ │   │   │   │       │       │   ├─ Word [862..867]: "After"
+ │   │   │   │       │       │   ├─ Space [867..868]: " "
+ │   │   │   │       │       │   ├─ LuauInterpolatedStringExpression [868..877]
+ │   │   │   │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [868..869]
+ │   │   │   │       │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [868..869]
+ │   │   │   │       │       │   │   │       └─ PunctuationBraceOpen [868..869]: "{"
+ │   │   │   │       │       │   │   ├─ LuauInterpolatedStringExpression_content [869..876]
+ │   │   │   │       │       │   │   │   └─ LuauAccessPath [869..876]
+ │   │   │   │       │       │   │   │       ├─ LuauAccessPath_begin 869
+ │   │   │   │       │       │   │   │       ├─ LuauAccessPath_content [869..876]
+ │   │   │   │       │       │   │   │       │   └─ LuauAccessPart [869..876]
+ │   │   │   │       │       │   │   │       │       └─ LuauFunctionCall [869..876]
+ │   │   │   │       │       │   │   │       │           ├─ LuauFunctionCall_begin [869..874]
+ │   │   │   │       │       │   │   │       │           │   ├─ LuauFunctionCall_begin_c1 [869..874]
+ │   │   │   │       │       │   │   │       │           │   │   └─ LuauFunctionName [869..874]: "paren"
+ │   │   │   │       │       │   │   │       │           │   └─ LuauFunctionCall_begin_c2 874
+ │   │   │   │       │       │   │   │       │           ├─ LuauFunctionCall_content [874..876]
+ │   │   │   │       │       │   │   │       │           │   └─ LuauFunctionCallParameters [874..876]
+ │   │   │   │       │       │   │   │       │           │       ├─ LuauFunctionCallParameters_begin [874..875]
+ │   │   │   │       │       │   │   │       │           │       │   └─ LuauFunctionCallParameters_begin_c1 [874..875]
+ │   │   │   │       │       │   │   │       │           │       │       └─ PunctuationParenOpen [874..875]: "("
+ │   │   │   │       │       │   │   │       │           │       └─ LuauFunctionCallParameters_end [875..876]
+ │   │   │   │       │       │   │   │       │           │           └─ LuauFunctionCallParameters_end_c1 [875..876]
+ │   │   │   │       │       │   │   │       │           │               └─ PunctuationParenClose [875..876]: ")"
+ │   │   │   │       │       │   │   │       │           └─ LuauFunctionCall_end 876
+ │   │   │   │       │       │   │   │       └─ LuauAccessPath_end 876
+ │   │   │   │       │       │   │   │           └─ LuauAccessPath_end_c1 876
+ │   │   │   │       │       │   │   └─ LuauInterpolatedStringExpression_end [876..877]
+ │   │   │   │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [876..877]
+ │   │   │   │       │       │   │           └─ PunctuationBraceClose [876..877]: "}"
+ │   │   │   │       │       │   └─ Punctuation [877..878]: "."
+ │   │   │   │       │       └─ TextChunk_end 878
+ │   │   │   │       └─ ActionLineEnd_end 878
+ │   │   │   └─ ImplicitAction_end 878
+ │   │   └─ Newline [878..879]: "\n"
+ │   └─ SceneBlock_end [879..882]
+ │       └─ SceneBlock_end_c1 [879..882]
+ │           └─ LuauEndKeyword [879..882]: "end"
  └─ Newline [882..883]: "\n"

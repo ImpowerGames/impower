@@ -5,8 +5,9 @@ import { SparkdownDocumentRegistry } from "../../src/compiler/documents/Sparkdow
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { dumpTree, stripAnsi } from "./grammarSnapshot";
+import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { parseOfficialTree } from "./officialAstTestUtils";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const URI = "inmemory:///main.sd";
 
@@ -48,11 +49,9 @@ const parserWarnings = (text: string): string[] => {
 };
 
 const topNodes = (text: string) =>
-  stripAnsi(dumpTree(text))
-    .split("\n")
-    .map((line) => /^ [├└]─ (\S+) \[(\d+)\.\.(\d+)\]/.exec(line))
-    .filter((m) => m !== null)
-    .map((m) => ({ name: m[1], from: Number(m[2]), to: Number(m[3]) }));
+  topLevelNodes(parseSource(text))
+    .filter(({ from, to }) => from < to)
+    .map(({ name, from, to }) => ({ name, from, to }));
 
 const nodesCrossing = (text: string, marker: string) => {
   const at = text.indexOf(marker);
