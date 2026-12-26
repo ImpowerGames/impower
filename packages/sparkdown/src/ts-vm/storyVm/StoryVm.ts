@@ -5,6 +5,7 @@ import { luauToString } from "../StdLib";
 import { StepLimitExceeded } from "../../program/StepLimitExceeded";
 import { StoryException } from "../StoryException";
 import { VmContext } from "../VmContext";
+import { BuiltinValues } from "../BuiltinValues";
 import {
   type AbstractValue,
   NullValue,
@@ -282,6 +283,7 @@ const constructStory = (
   root: ProgramRoot,
   context: VmContext,
   options: VmOptions,
+  builtins: BuiltinValues | null,
   carried: Pick<SurfaceStory, "snapshots" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
   decisions: DecisionScript | null,
@@ -296,6 +298,7 @@ const constructStory = (
       rewindBeats: options.rewindBeats ?? DEFAULT_REWIND_BEATS,
       saveHistory: options.saveHistory ?? DEFAULT_SAVE_HISTORY,
       context,
+      builtins,
       ...(carried ? { snapshots: carried.snapshots, history: carried.history } : {}),
       ...(declarations ? { declarations } : {}),
     },
@@ -317,15 +320,23 @@ export interface StoryVmCreated extends VmCreated {
   readonly vm: StoryVm;
 }
 
+const storyVmOver = (
+  root: ProgramRoot,
+  host: Host,
+  options: VmOptions,
+  builtins: BuiltinValues | null,
+): StoryVmCreated => {
+  const context = new VmContext(host);
+  const { story, usedRandom, ...declared } = constructStory(root, context, options, builtins, null, null, null);
+  return { ok: true, vm: new StoryVm(story, context, options, usedRandom), ...declared };
+};
+
 export const createStoryVm = (
   root: ProgramRoot,
   host: Host,
   options: VmOptions = {},
-): StoryVmCreated => {
-  const context = new VmContext(host);
-  const { story, usedRandom, ...declared } = constructStory(root, context, options, null, null, null);
-  return { ok: true, vm: new StoryVm(story, context, options, usedRandom), ...declared };
-};
+  builtins?: ProgramRoot,
+): StoryVmCreated => storyVmOver(root, host, options, builtins ? BuiltinValues.of(builtins) : null);
 
 export const createPackedStoryVm: CreateVm = (program, host, options) => {
   const read = readPacked(() => loadProgram(program));
@@ -397,6 +408,7 @@ export class StoryVm implements Vm {
       root,
       this._context,
       this._options,
+      previous.builtins,
       previous,
       declarations,
       this._decisions,
@@ -418,7 +430,7 @@ export class StoryVm implements Vm {
   }
 
   sibling(host: Host, options?: VmOptions): StoryVmCreated {
-    return this.operate(() => createStoryVm(this._story.root, host, options ?? this._options));
+    return this.operate(() => storyVmOver(this._story.root, host, options ?? this._options, this._story.builtins));
   }
 
   reset(seed?: number): Declared {
