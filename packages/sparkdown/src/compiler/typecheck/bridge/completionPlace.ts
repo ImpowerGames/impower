@@ -95,7 +95,7 @@ export function completionPlace(
   const offset = start + column;
   const node: SyntaxNodeLike = tree.resolveInner(offset, -1);
   if (isInComment(node, text, offset) || isInUnreadExpression(node, text, offset)) return undefined;
-  const places = units.filter(({ kind }) => kind !== "definition").map((unit) => tokensAround(unit, index, offset));
+  const places = units.filter(({ kind }) => kind !== "definition" && kind !== "definitionFunction").map((unit) => tokensAround(unit, index, offset));
   const place = places.find(({ unit }) => unit.kind === "file") ?? latest(places);
   if (!place) return undefined;
   const { unit, before, after } = place;
