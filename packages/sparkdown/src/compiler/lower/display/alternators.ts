@@ -95,7 +95,7 @@ import {
   topOf,
   type LuauSource,
 } from "../luau/luauAst";
-import { bodyOfBlock, lowerEvaluatorStatement, openBody, type BodyShape } from "../memo/statementShape";
+import { bodyOfBlock, lowerEvaluatorStatement, openBody, recordArmBlock, type BodyShape } from "../memo/statementShape";
 import type { CompiledBlock } from "../types";
 import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../weave/blockWrappers";
 import { makeSource, statementSource } from "../weave/debugMetadata";
@@ -359,6 +359,7 @@ function openArmBlock(separator: SyntaxNode, ctx: LowerContext): ArmBlock | null
     declaresLocal ||= isArmStatement(node) && declaresOutsideBlocks(node);
     end = node;
   }
+  recordArmBlock(ctx, declaresLocal);
   if (!declaresLocal) return null;
   ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
   return { body: openBody(ctx, separator.from, separator.to, end.to) };

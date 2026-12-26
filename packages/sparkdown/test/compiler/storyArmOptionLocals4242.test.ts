@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { textOf } from "../luau-conformance/flowBodies";
 import { compileScript, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
-import { run } from "../program/programScopes";
+import { play, run, silence } from "../program/programScopes";
 import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
 
@@ -141,5 +142,134 @@ describe("an option in a story alternator's arm that declares a local (I-4242)",
     session.edit(after, before);
     agrees();
     expect(session.text).toBe(text);
+  });
+});
+
+describe("adding and removing `local` at each place of a story alternator's arm (I-4242)", () => {
+  const PLACES = [0, 1, 2, 3, 4, 5, 6, 7];
+  const assigns = (place: number) => `& a = 1${place}`;
+  const FORMS: [name: string, off: (place: number) => string, on: (place: number) => string][] = [
+    ["`local`", assigns, (place) => `& local a = 1${place}`],
+    ["`local function`", assigns, (place) => `& local function g${place}() return 1 end`],
+  ];
+
+  const FIRST = [
+    assigns(0),
+    "+ Held {a}",
+    `  ${assigns(1)}`,
+    "  if a > 0 then",
+    `    ${assigns(2)}`,
+    "    Nested {a}.",
+    "  end",
+    "  cycle",
+    "  |",
+    `    ${assigns(3)}`,
+    "    Turned {a}.",
+    "  end",
+    "  Picked {a}.",
+    "if a > 0 then",
+    "  + Inner {a}",
+    `    ${assigns(4)}`,
+    "    Inner {a}.",
+    "end",
+    "+ More {a}",
+    `  ${assigns(5)}`,
+    "  choose",
+    "    + Deep {a}",
+    `      ${assigns(6)}`,
+    "      Deep {a}.",
+    "  end",
+    "  Took {a}.",
+  ];
+  const SECOND = ["+ Other {a}", `  ${assigns(7)}`, "  Other {a}."];
+  const LINES = FIRST.filter((line) => !line.includes("+ ") && line.trim() !== "choose");
+
+  const KINDS: [name: string, head: string, first: string, second: string][] = [
+    ["match", "match 1", "| 1 =>", "| other =>"],
+    ["cycle", "cycle", "|", "|"],
+    ["queue", "queue", "|", "|"],
+  ];
+
+  const HOLDERS: [name: string, around: Around][] = [
+    ["an `if`", IF],
+    ["an `else`", (lines) => ["if false then", "  Never.", "else", ...indented(lines), "end"]],
+    ["a `do` block", (lines) => ["do", ...indented(lines), "end"]],
+    ["a `for` loop", (lines) => ["for i = 1, 1 do", ...indented(lines), "end"]],
+    ["a `while` loop", (lines) => ["& local once = true", "while once do", "  & once = false", ...indented(lines), "end"]],
+    ["a `repeat` loop", (lines) => ["repeat", ...indented(lines), "until true"]],
+    ["another arm", (lines) => ["cycle", "|", ...indented(lines), "| Aside.", "end"]],
+    ["another arm that declares a local", (lines) => ["cycle", "|", "  & local z = 1", ...indented(lines), "| Aside.", "end"]],
+    ["the body of an option", (lines) => ["choose", "  + Outer {a}", ...indented(lines, 4), "end"]],
+    ["the lines after a label", (lines) => ["label here", ...lines]],
+  ];
+
+  const inMenu = (lines: readonly string[]) => ["choose", ...indented(lines), "  + Last {a}", "    Last {a}.", "end"];
+
+  const scriptOf = (body: readonly string[]) => textOf(["store a = 5", "scene start", ...indented([...body, "After {a}."]), "end"]);
+
+  const played = (program: ReturnType<typeof compileScript>["program"], picks: number[]) =>
+    program.chunks && silence(() => play(new ProgramStory(program.chunks!), picks));
+
+  const differences = (body: readonly string[], thorough = false) => {
+    const session = programSession(scriptOf(body));
+    const found: string[] = [];
+    const agrees = (edit: string) => {
+      const cold = compileScript(session.text).program;
+      const listed = (program: typeof cold) => (program.chunks ? programListing(program.chunks) : []);
+      expect(listed(cold).length, edit).toBeGreaterThan(0);
+      if (JSON.stringify(listed(session.program)) !== JSON.stringify(listed(cold))) found.push(`${edit}: program`);
+      if (JSON.stringify(session.program.diagnostics) !== JSON.stringify(cold.diagnostics)) found.push(`${edit}: diagnostics`);
+      for (const picks of thorough ? [[0, 0], [1, 0], [2, 0]] : []) {
+        if (JSON.stringify(played(session.program, picks)) !== JSON.stringify(played(cold, picks))) found.push(`${edit}: play ${picks[0]}`);
+      }
+    };
+    const edit = (name: string, before: string, after: string) => {
+      session.edit(before, after);
+      agrees(name);
+    };
+    const places = PLACES.filter((place) => session.text.includes(assigns(place)));
+    for (const [form, off, on] of thorough ? FORMS : FORMS.slice(0, 1)) {
+      for (const place of places) {
+        edit(`${form} alone at ${place} added`, off(place), on(place));
+        edit(`${form} alone at ${place} removed`, on(place), off(place));
+      }
+    }
+    if (!thorough) return found;
+    const [, off, on] = FORMS[0]!;
+    for (const place of places) session.edit(off(place), on(place));
+    for (const place of places) {
+      edit(`one of many at ${place} removed`, on(place), off(place));
+      edit(`one of many at ${place} added`, off(place), on(place));
+    }
+    return found;
+  };
+
+  const alternator = ([, head, first, second]: (typeof KINDS)[number], held: readonly string[], other: readonly string[]) => [head, first, ...indented(held), second, ...indented(other), "end"];
+
+  test.each(KINDS)("of a `%s`, with what plays", (...kind) => {
+    expect(differences(inMenu(alternator(kind, FIRST, SECOND)), true)).toEqual([]);
+  }, 120_000);
+
+  test.each(HOLDERS)("with options, in %s in a `choose`", (_name, around) => {
+    expect(differences(inMenu(around(alternator(KINDS[0]!, FIRST, SECOND))))).toEqual([]);
+  }, 120_000);
+
+  test.each(HOLDERS)("with options, in a `choose` in %s", (_name, around) => {
+    expect(differences(around(inMenu(alternator(KINDS[0]!, FIRST, SECOND))))).toEqual([]);
+  }, 120_000);
+
+  test.each([["a scene", (lines: readonly string[]) => [...lines]] as [string, Around], ...HOLDERS])("without options, in %s", (_name, around) => {
+    expect(differences(around(alternator(KINDS[0]!, LINES, ["Other {a}.", assigns(7)])))).toEqual([]);
+  }, 120_000);
+
+  test("in a function", () => {
+    const text = textOf(["function f()", "  local a = 5", "  cycle", "  |", "    a = 10", "    print(a)", "  | print(a)", "  end", "  return a", "end", "scene start", "  Got {f()}.", "end"]);
+    const session = programSession(text);
+    for (const [before, after] of [["    a = 10", "    local a = 10"], ["    local a = 10", "    a = 10"]] as const) {
+      session.edit(before, after);
+      const cold = compileScript(session.text).program;
+      expect(programListing(session.program.chunks!)).toEqual(programListing(cold.chunks!));
+      expect(played(session.program, [])).toEqual(played(cold, []));
+    }
   });
 });
