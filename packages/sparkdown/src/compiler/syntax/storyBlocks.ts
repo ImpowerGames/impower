@@ -289,6 +289,19 @@ const COMMENTS = nodeNameSet([
   "LuauBlockComment",
 ]);
 
+export const BETWEEN_STATEMENTS: ReadonlySet<string> = nodeNameSet([
+  "Newline",
+  "Whitespace",
+  "ExtraWhitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "EndOfLine",
+  "Annotation",
+  "LuauComment",
+  "SparkdownLineComment",
+  "SparkdownBlockComment",
+]);
+
 const OPTIONS = nodeNameSet(["Choice"]);
 
 const isOptionAt = (tree: Tree, pos: number): boolean => {

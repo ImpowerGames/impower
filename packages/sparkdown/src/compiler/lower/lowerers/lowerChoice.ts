@@ -3,6 +3,7 @@ import { identifierAt, statementSource } from "../weave/debugMetadata";
 import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
+  BETWEEN_STATEMENTS,
   type ChoiceText,
   choiceTextMarkerKind,
   choiceTextMarkers,
@@ -552,22 +553,9 @@ function collectTrailingWhitespace(
 }
 
 
-const CHOICE_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
-  "Newline",
-  "Whitespace",
-  "ExtraWhitespace",
-  "OptionalWhitespace",
-  "RequiredWhitespace",
-  "EndOfLine",
-  "LuauComment",
-  "SparkdownLineComment",
-  "SparkdownBlockComment",
-  "Annotation",
-]);
-
 function nextSignificantSiblingIsTerminator(choiceNode: SyntaxNode): boolean {
   let cur = nodeAfter(choiceNode);
-  while (cur && CHOICE_BODY_SKIP.has(cur.name)) {
+  while (cur && BETWEEN_STATEMENTS.has(cur.name)) {
     cur = nodeAfter(cur);
   }
   return cur?.name === "DoneStatement" || cur?.name === "FinStatement";
