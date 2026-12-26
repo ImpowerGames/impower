@@ -20,6 +20,8 @@ const GAPS: [string, string][] = [
   ["directly under it", ""],
   ["after a blank line", "\n"],
   ["after thirty blank lines", "\n".repeat(30)],
+  ["after a line comment", "      // note\n"],
+  ["after a block comment", "      /* note */\n"],
 ];
 
 const EDITS: [string, string][] = [
@@ -28,6 +30,22 @@ const EDITS: [string, string][] = [
   ["fin", "finx"],
   ["finx", "fin"],
 ];
+
+const COMMENTS = ["// note", "/* note */"];
+
+describe.each(COMMENTS)("%s compiles as a blank line does", (comment) => {
+  test.each(["done", "fin"])("between an option and %s", (end) => {
+    const compiled = (line: string) =>
+      fieldSig(compileScript(script("+ Go", line, end)).program);
+    expect(divergedFields(compiled(`      ${comment}\n`), compiled("\n"))).toEqual([]);
+  });
+
+  test.each(["done", "fin"])("after %s", (end) => {
+    const compiled = (line: string) =>
+      fieldSig(compileScript(`scene start\n  Hello.\n  ${end}\n${line}end\n`).program);
+    expect(divergedFields(compiled(`  ${comment}\n`), compiled("\n"))).toEqual([]);
+  });
+});
 
 describe("an edit of the line under an option compiles as a fresh compile does", () => {
   describe.each(OPTIONS)("%s", (option) => {

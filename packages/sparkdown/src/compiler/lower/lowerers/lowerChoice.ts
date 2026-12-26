@@ -560,6 +560,8 @@ const CHOICE_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "RequiredWhitespace",
   "EndOfLine",
   "LuauComment",
+  "SparkdownLineComment",
+  "SparkdownBlockComment",
   "Annotation",
 ]);
 
