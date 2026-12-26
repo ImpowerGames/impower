@@ -8,6 +8,7 @@ import {
   assetCommandOf,
   type AssetReferenceKind,
 } from "@impower/sparkdown/src/attributes/assetReference";
+import { armLevelsUnder, endsOptionBody } from "@impower/sparkdown/src/compiler/syntax";
 import { LSPPlugin } from "./plugin";
 
 export const INSERT_CONSTRUCTS = [
@@ -89,7 +90,6 @@ const STEP = "  ";
 
 const PARSE_BUDGET_MS = 50;
 
-const CHOOSE_CONTENT = "LuauSparkdownChooseBlock_content";
 const CHOICE = "Choice";
 const THEN_CLAUSE = "LuauSparkdownChooseThenClause";
 const THEN_CONTENT = "LuauSparkdownChooseThenClause_content";
@@ -278,12 +278,12 @@ function treeBodiesAt(lines: SourceLine[], tree: Tree, index: number): Body[] {
           () => false,
         ),
       });
-    } else if (node.name === CHOOSE_CONTENT) {
+    } else if (node.parent) {
       let choice: SyntaxNode | null = null;
       for (let child = node.firstChild; child; child = child.nextSibling) {
         if (lineIndexAt(lines, child.from) > index) break;
         if (child.name === CHOICE) choice = child;
-        if (child.name === THEN_CLAUSE) choice = null;
+        else if (choice && endsOptionBody(child)) choice = null;
       }
       if (choice) {
         bodies.push({
@@ -293,8 +293,7 @@ function treeBodiesAt(lines: SourceLine[], tree: Tree, index: number): Body[] {
           statements: childStatements(
             lines,
             choice.nextSibling,
-            (sibling) =>
-              sibling.name === CHOICE || sibling.name === THEN_CLAUSE,
+            endsOptionBody,
           ),
         });
       }
@@ -513,6 +512,12 @@ function settleCue(
   return { mode, line, indent };
 }
 
+function levelsUnderBar(tree: Tree, { from, indent }: SourceLine): number {
+  let node: SyntaxNode | null = tree.resolveInner(from + indent.length, 1);
+  while (node && node.name !== "LuauAlternatorSeparator") node = node.parent;
+  return node ? armLevelsUnder(node) : 0;
+}
+
 function planStoryBlock(
   source: string,
   lines: SourceLine[],
@@ -526,7 +531,8 @@ function planStoryBlock(
     ACCEPTED_BY[construct].includes(candidate.kind),
   );
   if (!body) return null;
-  const indent = lines[body.headerLine]!.indent + STEP;
+  const header = lines[body.headerLine]!;
+  const indent = header.indent + STEP.repeat(1 + levelsUnderBar(structure.tree, header));
   let placement: Placement;
   if (index === body.headerLine) {
     placement = { mode: "after", line: index, indent };

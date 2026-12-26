@@ -98,7 +98,7 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads }: Analys
     const story = definitionReads?.story.get(unit.root.body.at(-1)!);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
-  return { units: [read.prelude, ...read.flows.map(withStory), ...read.definitions.map(withStory), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
+  return { units: [read.prelude, ...[...read.flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {

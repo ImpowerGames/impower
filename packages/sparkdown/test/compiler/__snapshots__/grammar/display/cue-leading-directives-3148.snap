@@ -193,9 +193,9 @@ sparkdown [0..329]
  ├─ Newline [88..89]: "\n"
  ├─ BlockDialogue [89..127]
  │   ├─ BlockDialogue_begin [89..115]
- │   │   ├─ BlockDialogue_begin_c3 [89..91]
+ │   │   ├─ BlockDialogue_begin_c1 [89..91]
  │   │   │   └─ OptionalWhitespace [89..91]: "  "
- │   │   ├─ BlockDialogue_begin_c4 [91..114]
+ │   │   ├─ BlockDialogue_begin_c2 [91..114]
  │   │   │   └─ DialogueCharacter [91..114]
  │   │   │       ├─ DialogueCharacter_c1 91
  │   │   │       ├─ DialogueCharacter_c2 [91..103]
@@ -248,9 +248,9 @@ sparkdown [0..329]
  │   │   │       ├─ DialogueCharacter_c11 114
  │   │   │       ├─ DialogueCharacter_c12 114
  │   │   │       └─ DialogueCharacter_c13 114
- │   │   ├─ BlockDialogue_begin_c5 [114..115]
+ │   │   ├─ BlockDialogue_begin_c3 [114..115]
  │   │   │   └─ ColonSeparator [114..115]: ":"
- │   │   └─ BlockDialogue_begin_c6 115
+ │   │   └─ BlockDialogue_begin_c4 115
  │   ├─ BlockDialogue_content [115..127]
  │   │   ├─ Newline [115..116]: "\n"
  │   │   ├─ BlockLineContinue [116..126]

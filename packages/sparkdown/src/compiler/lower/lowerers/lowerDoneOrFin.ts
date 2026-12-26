@@ -1,3 +1,4 @@
+import { holdsMenuOption } from "../../syntax/alternators";
 import { nodeAfter } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { type SyntaxNode } from "@lezer/common";
@@ -47,7 +48,7 @@ function findUnreachableRange(
   let first: SyntaxNode | null = null;
   let last: SyntaxNode | null = null;
   while (cur) {
-    if (REACHABLE_AGAIN_AT.has(cur.name)) break;
+    if (REACHABLE_AGAIN_AT.has(cur.name) || holdsMenuOption(cur)) break;
     if (!IGNORABLE_SIBLINGS.has(cur.name)) {
       if (!first) first = cur;
       last = cur;

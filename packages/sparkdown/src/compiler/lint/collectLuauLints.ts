@@ -11,6 +11,7 @@ import {
   completeFunctions,
   definedFunctions,
   Offsets,
+  readToEnd,
   typeOnlyFunctions,
   type GlobalShadowCandidate,
   type LuauLint,
@@ -38,6 +39,7 @@ import {
   type LintedFunction,
   lintUnusedLocals,
 } from "./luauScopeLints";
+import { readStoryArms } from "./storyArms";
 
 export { indexProgramNames } from "./luauNames";
 export {
@@ -149,11 +151,30 @@ export function collectLuauLints(
     for (const source of unit.statements) lintStatementExpressions(run, source.statement, offsets, unit.errors, narrative);
   }
   const localNames = new Set(facts.names.declarations.map((d) => d.name));
+  for (const { block, errors } of readStoryArms(tree, text, docCache)) {
+    const offsets = new Offsets(starts, undefined);
+    const inArm: ScriptLintRun = {
+      ...run,
+      unsure: (range) => block.body.some((stat) => {
+        const at = offsets.range(stat.location);
+        return range.from < at.to && at.from < range.to && !readToEnd(stat);
+      }),
+    };
+    const functions: AstExprFunction[] = [];
+    completeFunctions(block, functions);
+    arms.addStoryArm(block, functions, offsets, errors);
+    lintFunctionsIn(inArm, functions, offsets, []);
+    lintStatements(inArm, block, offsets, []);
+    const narrative = (stat: AstStatIf) => facts.narrativeIfs.has(offsets.of(stat.location.begin));
+    lintStatementExpressions(inArm, block, offsets, errors, narrative, localNames);
+  }
   for (const { expr, statements, errors, ignored } of facts.outside) {
     if (ignored) continue;
     const read = statements && expr instanceof AstExprFunction ? expr.body : expr;
     const first = read instanceof AstStatBlock ? read.body[0] ?? read : read;
-    if (!run.arms.isLintedAt(documentOffsets.of(first.location.begin))) {
+    const start = documentOffsets.of(first.location.begin);
+    if (arms.isInStoryArm(start)) continue;
+    if (!arms.isLintedAt(start)) {
       const functions: AstExprFunction[] = [];
       completeFunctions(read, functions);
       lintFunctionsIn(run, functions, documentOffsets, errors);

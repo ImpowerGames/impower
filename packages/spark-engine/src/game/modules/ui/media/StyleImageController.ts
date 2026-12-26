@@ -11,8 +11,7 @@ import {
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { Element } from "../classes/helpers/Element";
-import type { PresenceMotion } from "../classes/messages/PresenceElementsMessage";
-import type { StyleImageParams } from "../classes/messages/StyleImageMessage";
+import type { StyleBendReport, StyleImageParams } from "../classes/messages/StyleImageMessage";
 import type { StyleImageRecord, StyleImageRecords, UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ImageState } from "../types/ImageState";
@@ -29,7 +28,8 @@ import {
   targetIndex,
   type StyleImageSubject,
 } from "../utils/styleSubjects";
-import type { LineBeat, PresenceBlock, StyleBend, StyleImagePort } from "./StyleImagePort";
+import { StyleBends } from "./StyleBends";
+import type { LineBeat, PresenceBlock, StyleImagePort } from "./StyleImagePort";
 import { stylePictureChanges, type StylePictureChange } from "./pictureChanges";
 
 export class StyleImageController<B extends LineBeat> {
@@ -45,7 +45,7 @@ export class StyleImageController<B extends LineBeat> {
 
   protected _carriedStyleConditions?: Record<string, boolean>;
 
-  protected _bends = new Set<StyleBend<B>>();
+  readonly bends: StyleBends<B>;
 
   protected _styleReports?: Map<string, StyleImageRecord | undefined>;
 
@@ -54,12 +54,14 @@ export class StyleImageController<B extends LineBeat> {
     protected readonly _tree: ElementTree,
     protected readonly _clears: Pick<LiveClears, "refilledElement">,
     protected readonly _port: StyleImagePort<B>,
-  ) {}
+  ) {
+    this.bends = new StyleBends(this, _port);
+  }
 
   connected(): void {
     this._styleImageSeen = new WeakSet();
     this._styleImageRestored = new WeakSet();
-    this._bends.clear();
+    this.bends.forget();
   }
 
   trackStyleReports(): void {
@@ -187,7 +189,7 @@ export class StyleImageController<B extends LineBeat> {
     return this._tree.root ? this.styleImageElementsIn([this._tree.root]) : [];
   }
 
-  protected styleImageElementsIn(roots: readonly Element[]): Element[] {
+  styleImageElementsIn(roots: readonly Element[]): Element[] {
     const found: Element[] = [];
     if (!this._port.program()?.styleImages) {
       return found;
@@ -206,19 +208,19 @@ export class StyleImageController<B extends LineBeat> {
     return found;
   }
 
-  protected _stylePictureSubjects?: { styles: unknown; subjects: { subject: StyleSubject; pictures: string[] }[] };
+  protected _stylePictureSubjects = new Map<PresenceBlock | undefined, { styles: unknown; subjects: { subject: StyleSubject; pictures: string[] }[] }>();
 
-  protected stylePictureSubjects(): { subject: StyleSubject; pictures: string[] }[] {
+  protected stylePictureSubjects(presence?: PresenceBlock): { subject: StyleSubject; pictures: string[] }[] {
     const styles = this._port.context()?.style as Record<string, unknown> | undefined;
-    const cached = this._stylePictureSubjects;
+    const cached = this._stylePictureSubjects.get(presence);
     if (cached && cached.styles === styles) {
       return cached.subjects;
     }
-    const subjects = Object.entries(collectStylePictures(styles)).map(([key, pictures]) => ({
+    const subjects = Object.entries(collectStylePictures(styles, presence)).map(([key, pictures]) => ({
       subject: parseStyleSubject(key),
       pictures,
     }));
-    this._stylePictureSubjects = { styles, subjects };
+    this._stylePictureSubjects.set(presence, { styles, subjects });
     return subjects;
   }
 
@@ -273,26 +275,23 @@ export class StyleImageController<B extends LineBeat> {
 
   protected styleImageRecord(element: Element): StyleImageRecord {
     const records = (this._store.state.styleImage ??= {});
-    let record = records[element.id];
-    if (!record) {
-      record = records[element.id] = {};
-      const name = styleImageTarget(element);
-      const named = ownEntry(this._store.state.styleImageNames, name);
-      const reaching = Object.entries(named?.holds ?? {}).filter(([key]) =>
-        this._tree.textElements(key === "*" ? name : `${name}#${key}`).includes(element),
-      );
-      if (reaching.length > 0) {
-        const tested = new Set(this.styleImagesOf(element).flatMap((conditions) => styleConditionKeys(conditions)));
-        const kept = reaching.some(([, changed]) => !changed.some((condition) => tested.has(condition)));
-        if (kept && !this._port.pictureEmptied(element)) {
-          record.held = true;
-        } else {
-          record.due = true;
-        }
-      }
-    }
+    const record = (records[element.id] ??= this.firstRecord(element));
     this.placeStyleImageRecord(element, record);
     return record;
+  }
+
+  protected firstRecord(element: Element): StyleImageRecord {
+    const name = styleImageTarget(element);
+    const named = ownEntry(this._store.state.styleImageNames, name);
+    const reaching = Object.entries(named?.holds ?? {}).filter(([key]) =>
+      this._tree.textElements(key === "*" ? name : `${name}#${key}`).includes(element),
+    );
+    if (reaching.length === 0) {
+      return {};
+    }
+    const tested = new Set(this.styleImagesOf(element).flatMap((conditions) => styleConditionKeys(conditions)));
+    const kept = reaching.some(([, changed]) => !changed.some((condition) => tested.has(condition)));
+    return kept && !this._port.pictureEmptied(element) ? { held: true } : { due: true };
   }
 
   adoptStyleImageRecords(): void {
@@ -351,6 +350,7 @@ export class StyleImageController<B extends LineBeat> {
       list.some((conditions) => styleConditionKeys(conditions).some((key) => changed.has(key)));
     const affected = this.styleImageElements().filter((element) => tests(this.styleImagesOf(element)));
     for (const element of affected) {
+      this.bends.forgetNamed(element);
       const record = this._store.state.styleImage?.[element.id];
       if (record?.held) {
         delete record.held;
@@ -397,6 +397,9 @@ export class StyleImageController<B extends LineBeat> {
         record.held = true;
         delete record.due;
         record.shows = structuredClone(state ?? []);
+        if (this.bends.unsure(element)) {
+          record.wrote = this.bends.named(element);
+        }
       }
     }
   }
@@ -505,9 +508,9 @@ export class StyleImageController<B extends LineBeat> {
     }
   }
 
-  stylePicturesOf(element: Element): Set<string> {
+  stylePicturesOf(element: Element, presence?: PresenceBlock): Set<string> {
     return new Set(
-      this.stylePictureSubjects().flatMap(({ subject, pictures }) => (matchesElement(subject, element) ? pictures : [])),
+      this.stylePictureSubjects(presence).flatMap(({ subject, pictures }) => (matchesElement(subject, element) ? pictures : [])),
     );
   }
 
@@ -563,14 +566,18 @@ export class StyleImageController<B extends LineBeat> {
       return;
     }
     for (const element of new Set(targets.flatMap((target) => this._tree.clearReach(target, "marked", this._store.state.line)))) {
+      const record = this._store.state.styleImage?.[element.id];
+      if (record?.held && record.wrote === undefined) {
+        delete record.held;
+        record.due = true;
+      }
       if (
         !this.holdsStyleImage(element) ||
         this.showsOwnStylePicture(element) ||
-        [...this._bends].some((bend) => bend.elements.has(element))
+        this.bends.awaits(element)
       ) {
         continue;
       }
-      const record = this._store.state.styleImage?.[element.id];
       const picture = drawnPicture(record?.wrote);
       if (!record || !picture) {
         continue;
@@ -596,57 +603,27 @@ export class StyleImageController<B extends LineBeat> {
     }
   }
 
-  receiveStyleImage(params: StyleImageParams): void {
+  receiveStyleImage(params: StyleImageParams | StyleBendReport): void {
     const element = this._tree.findElementById(params.element);
-    if (!element || !this.holdsStyleImage(element) || this._port.leaving(element)) {
-      return;
-    }
     const reports = this._styleReports;
-    const durable = () => this._store.saved().styleImage?.[element.id];
+    const durable = () => (element ? this._store.saved().styleImage?.[element.id] : undefined);
     const before = reports ? JSON.stringify(durable()) : undefined;
-    this.applyReceivedStyleImage(element, params);
-    if (params.presence !== "show") {
-      this._reportedStylePictures.set(element.id, params.image);
-      this._reportedStyleConditions = this.styleConditionTruth();
+    if ("bend" in params) {
+      this.bends.receive(params);
+    } else if (element && this.holdsStyleImage(element) && !this._port.leaving(element)) {
+      if (!this.bends.waits(element)) {
+        if (params.presence !== "show") {
+          this.noteReported(element, params.image);
+        }
+        void this.applyStyleImage(element, params.image, false, false, this._port.beat()?.number);
+      }
     }
-    if (reports) {
+    if (reports && element) {
       const after = durable();
       if (JSON.stringify(after) !== before) {
         reports.set(element.id, structuredClone(after));
       }
     }
-  }
-
-  protected applyReceivedStyleImage(element: Element, params: StyleImageParams): void {
-    if (params.presence === "show" && this.receiveShowingImage(element, params.image)) {
-      return;
-    }
-    for (const bend of this._bends) {
-      if (bend.elements.has(element)) {
-        bend.queued.set(element, params.image);
-        return;
-      }
-    }
-    void this.applyStyleImage(element, params.image, false, false, this._port.beat()?.number);
-  }
-
-  protected receiveShowingImage(element: Element, picture: string): boolean {
-    for (const bend of this._bends) {
-      const showing = bend.showing;
-      if (!showing?.elements.delete(element)) {
-        continue;
-      }
-      if (bend.settled || !this._port.ownsPresence(bend, element)) {
-        return true;
-      }
-      const settled = !this.presenceImages(element).has("initial") || this.bendOver(bend);
-      const written = this.applyStyleImage(element, picture, settled, true, bend.number ?? bend.beat?.number);
-      if (written) {
-        showing.writes.push(written);
-      }
-      return true;
-    }
-    return false;
   }
 
   protected heldPictureGone(element: Element, record: StyleImageRecord): boolean {
@@ -658,28 +635,15 @@ export class StyleImageController<B extends LineBeat> {
     return !ownEntry(this._store.state.image, target) && !(index >= 0 && ownEntry(this._store.state.image, `${target}#${index}`));
   }
 
-  protected applyStyleImage(
+  applyStyleImage(
     element: Element,
     picture: string,
     settled = false,
     transient = false,
     beat?: number,
   ): Promise<void> | undefined {
-    if (!transient) {
-      this._store.keepPassing(element.id);
-    } else {
-      this._store.markPassing(element.id);
-    }
-    this.noteStyleConditions();
     const first = !this._styleImageSeen.has(element);
-    this._styleImageSeen.add(element);
-    const appeared = first && !this._styleImageRestored.has(element);
-    const target = styleImageTarget(element);
-    const record = this.styleImageRecord(element);
-    if (record.held && this.heldPictureGone(element, record)) {
-      delete record.held;
-      record.due = true;
-    }
+    const record = this.openedRecord(element, transient);
     if (!transient && record.passing) {
       delete record.passing;
       if (record.held) {
@@ -687,17 +651,111 @@ export class StyleImageController<B extends LineBeat> {
         return undefined;
       }
     }
-    const drawn = drawnPicture(picture);
-    const before = record.shows ?? this.nameShownOn(element);
-    const writes =
-      first && !record.held
-        ? Boolean(record.due) || appeared || (drawn ?? "") !== this.pictureIn(before)
-        : this.changesStyleImage(record, picture);
+    const before = this.shownOn(element);
+    const writes = this.changesStyleImage(element, picture, first);
     if (!writes) {
-      record.wrote ??= picture;
+      if (!transient) {
+        record.wrote ??= picture;
+      }
       record.shows ??= structuredClone(before);
       return undefined;
     }
+    const drawn = this.recordStyleImage(element, record, picture, transient);
+    const instant = first || settled || !this._port.moving();
+    const written = this._port.image().writeStyle(styleImageTarget(element), element, drawn, before, instant, !instant, false, beat);
+    this.bends.wrote(element, picture);
+    return written;
+  }
+
+  noteReported(element: Element, picture: string): void {
+    this._reportedStylePictures.set(element.id, picture);
+    this._reportedStyleConditions = this.styleConditionTruth();
+    this.bends.noteNamed(element, picture);
+  }
+
+  notePlayed(element: Element, picture: string, transient: boolean): void {
+    const record = this.openedRecord(element, transient);
+    const emptied = !picture && this.pictureIn(this.shownOn(element)) !== "";
+    delete record.passing;
+    this.recordStyleImage(element, record, picture, transient);
+    if (picture) {
+      this._port.notePictured(element);
+    } else if (emptied) {
+      this.redrawStyleImageHolder(element, []);
+    }
+  }
+
+  noteStands(element: Element, picture: string, leaves = false): void {
+    if (!picture && this._port.empty(element)) {
+      const record = this.recordOf(element);
+      if (record && !record.held && !leaves) {
+        record.due = true;
+      }
+      return;
+    }
+    const known = Boolean(this.heldRecord(element)) || this._styleImageSeen.has(element);
+    if ((known || !picture) && this.pictureIn(this.shownOn(element)) === picture) {
+      return;
+    }
+    const record = this.openedRecord(element, true);
+    delete record.held;
+    record.shows = picture ? [showOf(picture)] : [];
+    record.due = true;
+    if (picture && !leaves) {
+      this._port.notePictured(element);
+    }
+  }
+
+  scriptKeeps(element: Element, picture: string): boolean {
+    const held = this.heldRecord(element);
+    return held !== undefined && (Boolean(held.passing) || held.wrote === undefined || held.wrote === picture);
+  }
+
+  keepScript(element: Element, picture: string, stands?: string): void {
+    const record = this.openedRecord(element, false);
+    delete record.passing;
+    record.wrote = picture;
+    const shows = this.pictureIn(record.shows);
+    if (stands === undefined || !record.shows || shows === stands || this._port.scriptWaits(element)) {
+      return;
+    }
+    if (stands) {
+      this._port.notePictured(element);
+    }
+    this.redrawStyleImageHolder(element, record.shows);
+  }
+
+  heldRecord(element: Element): StyleImageRecord | undefined {
+    const record = this.recordOf(element);
+    return record?.held && !this.heldPictureGone(element, record) ? record : undefined;
+  }
+
+  recordOf(element: Element): StyleImageRecord | undefined {
+    return this._store.state.styleImage?.[element.id];
+  }
+
+  shownOn(element: Element): ImageState[] {
+    return this.recordOf(element)?.shows ?? this.nameShownOn(element);
+  }
+
+  protected openedRecord(element: Element, transient: boolean): StyleImageRecord {
+    if (transient) {
+      this._store.markPassing(element.id);
+    } else {
+      this._store.keepPassing(element.id);
+    }
+    this.noteStyleConditions();
+    this._styleImageSeen.add(element);
+    const record = this.styleImageRecord(element);
+    if (record.held && this.heldPictureGone(element, record)) {
+      delete record.held;
+      record.due = true;
+    }
+    return record;
+  }
+
+  protected recordStyleImage(element: Element, record: StyleImageRecord, picture: string, transient: boolean): string | undefined {
+    const drawn = drawnPicture(picture);
     delete record.held;
     delete record.due;
     record.wrote = picture;
@@ -709,12 +767,20 @@ export class StyleImageController<B extends LineBeat> {
     if (transient) {
       record.passing = true;
     }
-    const instant = first || settled || !this._port.moving();
-    return this._port.image().writeStyle(target, element, drawn, before, instant, !instant, false, beat);
+    return drawn;
   }
 
-  protected changesStyleImage(record: StyleImageRecord, picture: string): boolean {
-    return record.held ? record.wrote !== undefined && picture !== record.wrote : Boolean(record.due) || picture !== record.wrote;
+  changesStyleImage(element: Element, picture: string, first = !this._styleImageSeen.has(element)): boolean {
+    const record = this.recordOf(element) ?? this.firstRecord(element);
+    const gone = Boolean(record.held) && this.heldPictureGone(element, record);
+    const held = Boolean(record.held) && !gone;
+    if (held) {
+      return record.wrote !== undefined && picture !== record.wrote;
+    }
+    const due = gone || Boolean(record.due);
+    return first
+      ? due || !this._styleImageRestored.has(element) || (drawnPicture(picture) ?? "") !== this.pictureIn(this.shownOn(element))
+      : due || picture !== record.wrote;
   }
 
   protected _keptLooks: Element[] = [];
@@ -736,98 +802,19 @@ export class StyleImageController<B extends LineBeat> {
     if (!beat || bending.length === 0 || !this._port.moving()) {
       return false;
     }
-    const fresh = bending.filter(
-      (element) => ![...this._bends].some((b) => b.beat === beat && b.elements.has(element)),
-    );
+    const fresh = bending.filter((element) => !this.bends.awaits(element, beat));
     if (fresh.length === 0) {
       return false;
     }
-    this.ownStyleBend(beat, fresh, phase);
+    this.bends.own(beat, fresh, phase);
     return true;
-  }
-
-  protected ownStyleBend(beat: B, elements: Element[], phase: MotionPhase): void {
-    const bend: StyleBend<B> = { beat, elements: new Set(elements), queued: new Map(), pending: new Map(), settled: false };
-    this._bends.add(bend);
-    this._port.own(beat, {
-      phase,
-      start: () => this.sampleStyleBend(bend),
-      finish: () => {
-        this._bends.delete(bend);
-      },
-      settle: () => this.settleStyleBend(bend),
-    });
-  }
-
-  sampleStyleBend(
-    bend: StyleBend<B>,
-    release = true,
-    instant: (element: Element) => boolean = () => false,
-    elements: readonly Element[] = [...bend.elements],
-  ): Promise<string[]> {
-    const askedSettled = bend.settled;
-    return this._port
-      .sample(elements.map((element) => element.id))
-      .then((values) => this.endStyleBend(bend, values ?? {}, release, instant, elements, askedSettled));
-  }
-
-  protected settleStyleBend(bend: StyleBend<B>): void {
-    bend.settled = true;
-    this._bends.delete(bend);
-    for (const [element, picture] of bend.pending) {
-      this.writeStyleImageNow(element, picture);
-    }
-    bend.pending.clear();
   }
 
   presenceImages(element: Element): Set<PresenceBlock> {
     return new Set(this.styleImagesOf(element).flatMap((conditions) => conditions.presence ?? []));
   }
 
-  presenceBend(elements: readonly Element[], presence: PresenceMotion): StyleBend<B> | undefined {
-    const blocks: PresenceBlock[] = presence === "show" ? ["initial", "show"] : ["hide"];
-    const holders = new Set(
-      this.styleImageElementsIn(elements).filter((element) => {
-        const images = this.presenceImages(element);
-        return blocks.some((block) => images.has(block));
-      }),
-    );
-    if (holders.size === 0) {
-      return undefined;
-    }
-    const bend: StyleBend<B> = {
-      elements: holders,
-      queued: new Map(),
-      pending: new Map(),
-      settled: false,
-      presence: true,
-      ...(presence === "hide"
-        ? {
-            leaving: new Map(
-              [...holders].flatMap((holder) => {
-                const record = this._store.state.styleImage?.[holder.id];
-                return record ? [[holder, record] as const] : [];
-              }),
-            ),
-          }
-        : {}),
-    };
-    this._bends.add(bend);
-    return bend;
-  }
-
-  settlePresenceBend(bend: StyleBend<B>): void {
-    if (bend.settled) {
-      return;
-    }
-    this.settleStyleBend(bend);
-    if (!bend.leaving) {
-      this._bends.add(bend);
-      void this.sampleStyleBend(bend);
-    }
-  }
-
-  protected writeStyleImageNow(element: Element, picture: string): void {
+  writeStyleImageNow(element: Element, picture: string): void {
     const record = this._store.state.styleImage?.[element.id];
     if (!drawnPicture(picture) || !record?.shows || record.held || record.wrote !== picture) {
       return;
@@ -835,73 +822,19 @@ export class StyleImageController<B extends LineBeat> {
     void this._port.image().restoreOn(styleImageTarget(element), element, record.shows);
   }
 
-  protected bendOver(bend: StyleBend<B>): boolean {
-    return bend.settled || (bend.beat !== undefined && this._port.beat() !== bend.beat);
-  }
-
-  protected bendReaches(bend: StyleBend<B>, element: Element, asked: boolean): boolean {
-    if (!bend.leaving && !this._port.attached(element)) {
-      return false;
-    }
-    return !bend.presence || (bend.settled ? asked : this._port.ownsPresence(bend, element));
-  }
-
-  protected async endStyleBend(
-    bend: StyleBend<B>,
-    values: Record<string, string>,
-    release = true,
-    instant: (element: Element) => boolean = () => false,
-    elements: Iterable<Element> = bend.elements,
-    askedSettled = bend.settled,
-  ): Promise<string[]> {
-    if (release) {
-      this._bends.delete(bend);
-    }
-    const beat = bend.number ?? bend.beat?.number;
-    const writes: Promise<string>[] = [];
-    for (const element of elements) {
-      const answered = Object.hasOwn(values, element.id);
-      const picture = answered ? values[element.id] : bend.queued.get(element);
-      if (answered) {
-        bend.queued.delete(element);
-        if (!bend.presence) {
-          this._reportedStylePictures.set(element.id, values[element.id]!);
-          this._reportedStyleConditions = this.styleConditionTruth();
-        }
-      }
-      if (picture === undefined || !this.bendReaches(bend, element, release && askedSettled)) {
-        continue;
-      }
-      const settled = instant(element) || this.bendOver(bend);
-      if (bend.leaving) {
-        const departed = bend.settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element), beat);
-        if (departed) {
-          writes.push(departed.then(() => element.id));
-        }
-        continue;
-      }
-      const written = this.applyStyleImage(element, picture, settled, instant(element), beat);
-      if (written) {
-        if (!settled) {
-          bend.pending.set(element, picture);
-        }
-        writes.push(written.then(() => element.id));
-      }
-    }
-    const done = await Promise.all(writes);
-    bend.pending.clear();
-    return done;
-  }
-
-  protected bendDeparture(element: Element, picture: string, record: StyleImageRecord | undefined, beat?: number): Promise<void> | undefined {
-    const drawn = drawnPicture(picture);
+  departsFrom(element: Element): ImageState[] {
+    const record = this.recordOf(element);
     const last = (record?.shows ?? this.nameShownOn(element)).findLast((e) => e.control === "show" && e.assets?.length);
     const wrote = drawnPicture(record?.wrote);
-    const before: ImageState[] = last ? [last] : wrote ? [showOf(wrote)] : [];
-    if (!drawn || !this._port.moving() || this.pictureIn(before) === drawn) {
+    return last ? [last] : wrote ? [showOf(wrote)] : [];
+  }
+
+  departStyleImage(element: Element, picture: string, stands: string, beat?: number): Promise<void> | undefined {
+    const drawn = drawnPicture(picture);
+    if (!drawn || !this._port.moving() || stands === drawn) {
       return undefined;
     }
-    return this._port.image().writeStyle(styleImageTarget(element), element, drawn, before, false, true, true, beat);
+    return this._port.image().writeStyle(styleImageTarget(element), element, drawn, stands ? [showOf(stands)] : [], false, true, true, beat);
   }
 
   noteRestoredStyleImages(): void {

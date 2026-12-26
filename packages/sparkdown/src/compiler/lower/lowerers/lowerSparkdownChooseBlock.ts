@@ -34,7 +34,7 @@ type ChooseOptions = ReturnType<typeof chooseOptions>;
 interface ChooseLoopState {
   depth: number;
   options: ChooseOptions;
-  bodyHoldsOption: (body: BodyShape) => boolean;
+  spanHoldsOption: (span: { from: number; to: number }) => boolean;
   weaveContent: ParsedObject[];
   diagnostics: InkDiagnostic[];
   thenClause: SyntaxNode | null;
@@ -52,7 +52,7 @@ function appendChoiceNode(
   state.sawChoice = true;
   state.currentChoice = null;
   state.currentBody = undefined;
-  (ctx as MutableCtx).inChoosePreamble = false;
+  ctx.inChoosePreamble = false;
   const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
   if (block?.diagnostics) state.diagnostics.push(...block.diagnostics);
   for (const obj of block?.content ?? []) {
@@ -76,7 +76,7 @@ function appendChoiceNode(
     ctx,
     child.from,
     child.to,
-    optionBodyEnd(state.options, child),
+    optionBodyEnd(child),
   );
   if (state.currentBody) recordChoiceBody(state.currentChoice, state.currentBody);
 }
@@ -86,7 +86,7 @@ function lowerChooseChildStatement(
   state: ChooseLoopState,
   ctx: LowerContext,
 ): void {
-  (ctx as MutableCtx).inChoosePreamble = state.currentChoice === null;
+  ctx.inChoosePreamble = state.currentChoice === null;
   const shape = state.currentBody ? openStatement(ctx, child) : undefined;
   const items: ParsedObject[] = [];
   try {
@@ -117,7 +117,7 @@ function lowerChooseChildStatement(
       inlineChoiceBranches(
         ctx,
         items,
-        state.bodyHoldsOption,
+        state.spanHoldsOption,
         (obj) => obj instanceof Choice,
         (obj) => obj instanceof Gather,
       );
@@ -168,9 +168,9 @@ export function lowerSparkdownChooseBlock(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const depth = ((ctx as MutableCtx).chooseDepth ?? 0) + 1;
-  (ctx as MutableCtx).chooseDepth = depth;
-  const inPreamble = (ctx as MutableCtx).inChoosePreamble === true;
+  const depth = (ctx.chooseDepth ?? 0) + 1;
+  ctx.chooseDepth = depth;
+  const inPreamble = ctx.inChoosePreamble === true;
   recordChooseContext(ctx, `${depth}:${inPreamble}`);
 
   const content = findChildByName(nodeRef.node, "LuauSparkdownChooseBlock_content");
@@ -179,11 +179,8 @@ export function lowerSparkdownChooseBlock(
   const state: ChooseLoopState = {
     depth,
     options,
-    bodyHoldsOption: (body) =>
-      holdsOption(options, {
-        from: body.headStart + base,
-        to: body.nextStart + base,
-      }),
+    spanHoldsOption: ({ from, to }) =>
+      holdsOption(options, { from: from + base, to: to + base }),
     weaveContent: [],
     diagnostics: [],
     thenClause: null,
@@ -208,6 +205,10 @@ export function lowerSparkdownChooseBlock(
       appendChoiceNode(child, state, ctx);
       continue;
     }
+    if (state.currentChoice && holdsOption(state.options, child)) {
+      state.currentChoice = null;
+      state.currentBody = undefined;
+    }
     if (state.currentChoice && state.currentBody && ctx.statementMemo) {
       const carried: ParsedObject[] = [];
       const count = ctx.statementMemo.carry(
@@ -215,7 +216,8 @@ export function lowerSparkdownChooseBlock(
         i,
         (at) =>
           children[at]!.name !== "Choice" &&
-          children[at]!.name !== "LuauSparkdownChooseThenClause",
+          children[at]!.name !== "LuauSparkdownChooseThenClause" &&
+          !holdsOption(state.options, children[at]!),
         ctx,
         state.currentBody,
         carried,
@@ -229,10 +231,10 @@ export function lowerSparkdownChooseBlock(
     lowerChooseChildStatement(child, state, ctx);
   }
 
-  (ctx as MutableCtx).inChoosePreamble = false;
+  ctx.inChoosePreamble = false;
   attachChooseGather(nodeRef, content, state, inPreamble, ctx);
-  (ctx as MutableCtx).chooseDepth = depth - 1;
-  (ctx as MutableCtx).inChoosePreamble = inPreamble;
+  ctx.chooseDepth = depth - 1;
+  ctx.inChoosePreamble = inPreamble;
 
   const weave = new Weave(state.weaveContent, depth);
   weave.isChooseBlock = !inPreamble;
@@ -240,11 +242,6 @@ export function lowerSparkdownChooseBlock(
   const block = wrapInWeave([weave]);
   if (state.diagnostics.length > 0) block.diagnostics = state.diagnostics;
   return block;
-}
-
-interface MutableCtx {
-  chooseDepth?: number;
-  inChoosePreamble?: boolean;
 }
 
 function markCaption(items: ParsedObject[]): void {

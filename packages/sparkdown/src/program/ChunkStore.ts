@@ -70,6 +70,7 @@ import {
 } from "./ProgramRoot";
 import { identityOf, StatementWatch } from "./StatementWatch";
 import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
+import { sameNumbers, TwinLikeness, unlikeness, type AlignmentNesting } from "./TwinLikeness";
 import {
   anonymousSymbol,
   parentScene,
@@ -564,11 +565,13 @@ export class ChunkStore {
       owner: (statement: StatementSource) => owners.get(statement),
       oldLine: (chunk: ProgramChunk) =>
         previous ? this.oldLineOf(previous, chunk) : -1,
-      oldShape: (chunk: ProgramChunk) =>
+      oldBodies: (chunk: ProgramChunk) =>
         Array.from(
           { length: previous ? blockCount(chunk) : 0 },
-          (_, k) => previous!.body(chunk, k)?.arrays.chunks.length ?? 0,
+          (_, k) => previous!.body(chunk, k)?.arrays.chunks ?? [],
         ),
+      oldSyntax: (chunk: ProgramChunk) => this._info.get(chunk)?.syntax,
+      placed: (block: object) => this._byBlock.get(block) ?? this._byDeclaration.get(block),
     };
     const window =
       program.changed && previous
@@ -1782,17 +1785,25 @@ export class ChunkStore {
     }
     const chunkAt = (entry: number) => build.chunkOf.get(list[entry]!);
     const lineAt = (entry: number) => list[entry]!.firstLine - firstLine;
-    const same = (entry: number, oldEntry: number, delta: number) =>
-      chunkAt(entry) === old.chunks[oldEntry] &&
-      lineAt(entry) === old.lineStarts[oldEntry]! + delta;
-    if (head > 0 && !(same(0, 0, 0) && same(head - 1, head - 1, 0))) {
+    const same = (from: number, oldFrom: number, length: number, delta: number) => {
+      for (let i = 0; i < length; i += 1) {
+        if (
+          lineAt(from + i) !== old.lineStarts[oldFrom + i]! + delta ||
+          chunkAt(from + i) !== old.chunks[oldFrom + i]
+        ) {
+          return false;
+        }
+      }
+      return true;
+    };
+    if (!same(0, 0, head, 0)) {
       return undefined;
     }
     let delta = 0;
     if (tail > 0) {
       const oldFrom = oldCount - tail;
       delta = lineAt(count - tail) - old.lineStarts[oldFrom]!;
-      if (!(same(count - tail, oldFrom, delta) && same(count - 1, oldCount - 1, delta))) {
+      if (!same(count - tail, oldFrom, tail, delta)) {
         return undefined;
       }
     }
@@ -2354,10 +2365,7 @@ export class ChunkStore {
     statements: readonly StatementSource[],
     kept: readonly (ProgramChunk | undefined)[],
     previous: ProgramRoot,
-    nesting: {
-      owner(statement: StatementSource): StatementSource | undefined;
-      oldLine(chunk: ProgramChunk): number;
-    },
+    nesting: Omit<AlignmentNesting, "oldOwner">,
     reused: readonly (ProgramChunk | undefined)[],
     checked: { used: Set<ProgramChunk>; inherit: Map<StatementSource, ProgramChunk> },
   ): void {
@@ -2583,12 +2591,7 @@ export class ChunkStore {
     statements: readonly StatementSource[],
     old: readonly ProgramChunk[],
     kept: readonly (ProgramChunk | undefined)[],
-    nesting?: {
-      owner(statement: StatementSource): StatementSource | undefined;
-      oldOwner(chunk: ProgramChunk): ProgramChunk | undefined;
-      oldLine?(chunk: ProgramChunk): number;
-      oldShape?(chunk: ProgramChunk): number[];
-    },
+    nesting?: AlignmentNesting,
   ): (ProgramChunk | undefined)[] {
     const used = this._used;
     const oldEntry = new Map<ProgramChunk, number>();
@@ -2734,6 +2737,7 @@ export class ChunkStore {
         return outer;
       };
     };
+    const likeness = nesting && new TwinLikeness(statements, old, kept, nesting);
     const outermostNew = outermostOf(statements, nesting?.owner);
     const outermostOld = outermostOf(old, nesting?.oldOwner);
     const matchTwins = (
@@ -2743,7 +2747,7 @@ export class ChunkStore {
     ): Set<number> => {
       const paired = new Set<number>();
       const oldLine = nesting?.oldLine;
-      if (!oldLine) {
+      if (!likeness || !oldLine) {
         return paired;
       }
       const alike = new Map<string, { news: number[]; olds: number[] }>();
@@ -2802,7 +2806,7 @@ export class ChunkStore {
             bodied: (statement.bodies?.length ?? 0) > 0,
             alternating: writesAlternators(statement),
             choosing: raisesChoices(statement),
-            shape: (statement.bodies ?? []).map((body) => body.statements.length),
+            look: likeness.ofNew(statement),
           };
         });
         const chunks = group.olds.map((o) => {
@@ -2814,7 +2818,7 @@ export class ChunkStore {
             bodied: blockCount(chunk) > 0,
             alternating: info.alternators.length > 0,
             choosing: info.choices.length > 0,
-            shape: nesting?.oldShape?.(chunk) ?? [],
+            look: likeness.ofOld(chunk),
           };
         });
         const pairs = pairInOrder(n, m, (s, l) => {
@@ -2831,7 +2835,7 @@ export class ChunkStore {
           const moved = twin.line - chunk.line;
           return (
             Math.min(Math.abs(moved - above), Math.abs(moved - below)) +
-            (sameNumbers(twin.shape, chunk.shape) ? 0 : misshapen)
+            misshapen * unlikeness(twin.look, chunk.look)
           );
         });
         for (const [s, l] of pairs) {
@@ -3308,9 +3312,6 @@ export class ChunkStore {
     return this._info.get(chunk)?.defines;
   }
 }
-
-const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
-  a.length === b.length && a.every((n, i) => n === b[i]);
 
 const TWIN_SLACK = 16;
 const TWIN_CELLS = 1 << 20;

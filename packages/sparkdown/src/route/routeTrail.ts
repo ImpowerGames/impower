@@ -114,12 +114,11 @@ const firstPinMet = (
         offers.set(source, (offers.get(source) ?? 0) + 1);
       }
     } else if (
-      pinned.sites.has(decision.site) &&
-      pinsNextOffer(
-        pinned,
-        String(decision.site),
-        offers.get(String(decision.site)) ?? 0,
-      )
+      pinned.gates
+        .get(decision.site)
+        ?.some(({ source }) =>
+          pinsNextOffer(pinned, source, offers.get(source) ?? 0),
+        )
     ) {
       return i;
     }
