@@ -68,6 +68,7 @@ import {
   type ProgramStoryTables,
   type RunFile,
 } from "./ProgramRoot";
+import { lineRowOf, placeOf, type LineRow } from "./lineRow";
 import { identityOf, StatementWatch } from "./StatementWatch";
 import { alignParts, recordChunkParts, type HandedOn } from "./chunkParts";
 import { sameNumbers, TwinLikeness, unlikeness, type AlignmentNesting } from "./TwinLikeness";
@@ -307,6 +308,7 @@ export interface BodyHandOff {
 interface ChunkInfo {
   syntax: string;
   reads: string;
+  rows: readonly (LineRow | null)[];
   emitReads: readonly string[];
   resolutions: readonly string[];
   globals?: string;
@@ -1620,6 +1622,7 @@ export class ChunkStore {
     this._info.set(chunk, {
       syntax: statement.syntax(),
       reads: statement.reads,
+      rows: rowsOf(statement),
       emitReads: emitted.reads,
       resolutions: emitted.resolutions,
       facts: emitted.facts,
@@ -3204,6 +3207,7 @@ export class ChunkStore {
         hoistedOf(statement),
         this.placementOf(statement),
         paramsOf(statement),
+        rowsOf(statement),
         compilerNamedTexts(statement.objects, exclude),
         resolutionsOf([...statement.objects, ...hoistedLocals(statement)], exclude),
         (statement.bodies ?? []).map((body) => [!!body.fn, body.headLines]),
@@ -3233,6 +3237,7 @@ export class ChunkStore {
         info.hoisted,
         info.placement,
         info.params,
+        info.rows,
         info.emitReads,
         info.resolutions,
         blocks,
@@ -3546,6 +3551,20 @@ const entryFunctions = (statement: StatementSource): ParsedObject[] => [
   ...(statement.bodies ?? []).flatMap((body) => (body.fn ? [body.fn] : [])),
   ...statement.objects.filter((obj) => obj instanceof FlowBase),
 ];
+
+const rowsOf = (statement: StatementSource): (LineRow | null)[] => {
+  const exclude = bodyObjects(statement);
+  const place = placeOf(
+    { firstLine: statement.firstLine, blocks: statement.bodies, lineEnd: statement.lineEnd },
+    statement.source,
+  );
+  return [
+    statement.range,
+    ...statement.objects
+      .filter((obj) => !exclude?.has(obj))
+      .map((obj) => obj.ownDebugMetadata),
+  ].map((range) => range && lineRowOf(range, place));
+};
 
 const hoistedOf = (statement: StatementSource): string =>
   entryFunctions(statement)
