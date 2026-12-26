@@ -61,7 +61,7 @@ export interface AlternatorStatements extends AlternatorReading {
 
 export type AlternatorPart = AlternatorValue | AlternatorStatements;
 
-export class AlternatorArmBlock extends AstStatBlock {
+export class ArmBlock extends AstStatBlock {
   constructor(
     location: Location,
     body: AstStat[],
@@ -70,6 +70,8 @@ export class AlternatorArmBlock extends AstStatBlock {
     super(location, body);
   }
 }
+
+export class AlternatorArmBlock extends ArmBlock {}
 
 export interface AlternatorArm extends SparkdownAlternatorArm {
   block: AlternatorArmBlock;
@@ -105,6 +107,7 @@ export interface ReadOptions {
   arms?: ArmReading;
   eofOnNextLine?: boolean;
   targetName?: string;
+  isArm?: boolean;
 }
 
 export interface LuauAstUnits {

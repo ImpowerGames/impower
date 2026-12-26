@@ -177,7 +177,7 @@ export function isReadInOption(node: SyntaxNodeLike, read: (from: number, to: nu
   return false;
 }
 
-const OPTION_HOLDERS = new Set(["LuauSparkdownSequentialAlternatorBlock_content", "LuauSparkdownAlternatorArmLines_content"]);
+export const OPTION_HOLDERS: ReadonlySet<string> = new Set(["LuauSparkdownSequentialAlternatorBlock_content", "LuauSparkdownAlternatorArmLines_content"]);
 
 function followsSeparator(node: SyntaxNodeLike): boolean {
   let before = node.prevSibling;
