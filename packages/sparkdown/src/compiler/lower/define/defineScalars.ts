@@ -21,7 +21,7 @@ import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { ContextVariable, ResolvedContextValue, UNREAD_VALUE } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { OWN_KEYWORD_KINDS, propertyValueCandidates } from "../../syntax/defineSyntax";
+import { propertyValueCandidates } from "../../syntax/defineSyntax";
 import { unvaluedAnnotation } from "../../syntax/definitionAnnotations";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
@@ -193,9 +193,6 @@ export const nameExpression = (name: string, bytes?: Uint8Array): StringExpressi
 
 const isBareWord = (expr: VariableReference): boolean => expr.path.length === 1 && !expr.readsVarargs;
 
-const isTreeFieldRead = (expr: VariableReference): boolean =>
-  expr.path.length > 2 && readsOneOf(expr, OWN_KEYWORD_KINDS);
-
 const isDottedPair = (expr: VariableReference): boolean => expr.path.length === 2;
 
 function contextKey(key: ObjectExpressionKey): string | null {
@@ -205,7 +202,7 @@ function contextKey(key: ObjectExpressionKey): string | null {
 }
 
 function holdsStructRef(expr: Expression | null): boolean {
-  if (expr instanceof VariableReference) return isDottedPair(expr) || isTreeFieldRead(expr);
+  if (expr instanceof VariableReference) return isDottedPair(expr);
   return (
     expr instanceof ObjectExpression &&
     expr.entries.some((entry) => holdsStructRef(entry.value))
@@ -214,13 +211,6 @@ function holdsStructRef(expr: Expression | null): boolean {
 
 const definitionReference = (expr: VariableReference, isPlaceholder = false): DefinitionReference | null =>
   isDottedPair(expr) ? new DefinitionReference(expr.pathIdentifiers, isPlaceholder) : null;
-
-function treeFieldRead(expr: VariableReference): VariableReference | null {
-  if (!isTreeFieldRead(expr)) return null;
-  const read = new VariableReference(expr.pathIdentifiers);
-  read.warnsOfUnknownName = false;
-  return read;
-}
 
 export function definitionRead(expr: Expression): Expression {
   if (!(expr instanceof VariableReference) || isBareWord(expr)) return expr;
@@ -310,8 +300,9 @@ function copyWithStructRefs(
     return parts ? new PartsExpression(pieceObjects(parts)) : null;
   }
   if (expr instanceof VariableReference) {
-    if (isBareWord(expr) || readsOneOf(expr, variables)) return new VariableReference(expr.pathIdentifiers);
-    return definitionReference(expr) ?? treeFieldRead(expr);
+    return isBareWord(expr) || readsOneOf(expr, variables)
+      ? new VariableReference(expr.pathIdentifiers)
+      : definitionReference(expr);
   }
   return expr instanceof ObjectExpression && expr.entries.length === 0
     ? new ObjectExpression([], expr.spreadsLast)

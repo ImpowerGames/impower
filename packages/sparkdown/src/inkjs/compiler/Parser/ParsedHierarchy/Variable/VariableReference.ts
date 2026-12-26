@@ -84,8 +84,6 @@ export class VariableReference extends Expression {
 
   public mayBeUndefined = false;
 
-  public warnsOfUnknownName = true;
-
   // Whether the reference was prepared since its last `ResetRuntime`.
   private _preparedReference = false;
   get isReferencePrepared(): boolean {
@@ -204,7 +202,7 @@ export class VariableReference extends Expression {
   }
 
   protected get reportsUnresolvedPath(): boolean {
-    return this.warnsOfUnknownName;
+    return true;
   }
 
   private IsDeclaredBase(name: string, context: Story): boolean {

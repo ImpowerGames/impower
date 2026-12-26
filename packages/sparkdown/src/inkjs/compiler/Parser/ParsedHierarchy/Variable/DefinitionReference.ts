@@ -18,6 +18,8 @@ export class DefinitionReference extends VariableReference {
   private readonly _table: ObjectExpression;
   private _namesDefinition = true;
 
+  public warnsOfUnknownName = true;
+
   public libraryRefusal: string | null = null;
 
   public isPublishedOnly = false;
@@ -87,6 +89,6 @@ export class DefinitionReference extends VariableReference {
   protected override get reportsUnresolvedPath(): boolean {
     const { $type } = this.definitionName;
     const isCheckedElsewhere = hasTypedValueCheck($type) || OWN_KEYWORD_KINDS.has($type);
-    return super.reportsUnresolvedPath && !this._isPlaceholder && !!this.identifier?.debugMetadata && !isCheckedElsewhere;
+    return this.warnsOfUnknownName && !this._isPlaceholder && !!this.identifier?.debugMetadata && !isCheckedElsewhere;
   }
 }

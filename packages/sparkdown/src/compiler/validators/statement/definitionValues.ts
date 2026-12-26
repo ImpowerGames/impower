@@ -27,7 +27,9 @@ function closestPaths(read: ProjectReadView, path: readonly string[]): string[] 
   if (!kind || !name) return undefined;
   const closest = (at: number, names: readonly string[]) => closeMatches(path[at]!, names).map((match) => path.with(at, match).join("."));
   if (OWN_KEYWORD_KINDS.has(kind)) {
-    return isDefined(read, kind, name) || read.get(READ_FIELD, [path, 1]) ? undefined : closest(1, read.names(kind));
+    if (read.get(READ_FIELD, [path, 1])) return undefined;
+    if (path.length > 2) return [];
+    return isDefined(read, kind, name) ? undefined : closest(1, read.names(kind));
   }
   if (!isDefinitionKind(read, kind) || hasUnlistedNames(read, kind) || isCheckedElsewhere(read, path)) return undefined;
   const owned = isDefined(read, kind, name);

@@ -53,17 +53,20 @@ describe.each([...OWN_KEYWORD_KINDS])("a definition value that names a %s (I-434
     expect(found).toEqual([[expect.objectContaining({ closeMatch }), `${kind}.shpo`]]);
   });
 
-  test("warns about a longer path only when its first name is unknown", () => {
-    const warnings = (value: string) => warningsOf(compiled([shop, inTable(value)]));
-    expect(warnings(`${kind}.shop.title`)).toEqual([]);
-    expect(warnings(`${kind}.shpo.title`)).toEqual([[1, missing(`${kind}.shpo.title`, `${kind}.shop.title`)]]);
+  test.each(["shop.title", "shpo.title"])("warns about the longer path `%s` in a table without a suggestion", (rest) => {
+    const path = `${kind}.${rest}`;
+    const lines = [shop, inTable(path)];
+    expect(messagesOf(lines)).toEqual([
+      [1, expect.stringContaining("attempt to index nil")],
+      [1, missing(path)],
+    ]);
+    expect(messagesOf(lines, false)).toHaveLength(2);
   });
 
-  test("keeps one error for a longer path, which cannot be read", () => {
+  test("keeps one error for a longer path written directly", () => {
     const messages = (line: string) => messagesOf([shop, line]);
     expect(messages(`define tool { declare c = ${kind}.shop.title }`)).toEqual([[1, missing(`${kind}.shop.title`)]]);
     expect(messages(`define tool { declare c = ${kind}.shpo.title }`)).toEqual([[1, missing(`${kind}.shpo.title`)]]);
-    expect(messages(inTable(`${kind}.shop.title`))).toEqual([[1, expect.stringContaining("attempt to index nil")]]);
   });
 
   test("keeps the one error of a property that holds a number", () => {
