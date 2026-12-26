@@ -858,8 +858,13 @@ export class Divert extends ParsedObject {
         place: this.callPlace(),
         takesArguments: !!flow?.hasParameters,
       }),
-      this.pathIdentifiers?.[0] ?? this,
+      this.calledName,
     );
+  }
+
+  get calledName(): ParsedObject | Identifier {
+    const name = this.pathIdentifiers?.[0];
+    return name?.debugMetadata ? name : this;
   }
 
   private callPlace(): FlowCallPlace {
@@ -1066,7 +1071,13 @@ export class Divert extends ParsedObject {
     }
 
     if (this.isFunctionCall) {
-      super.Error(`Function call ${message}`, source, isWarning, this, detail);
+      super.Error(
+        `Function call ${message}`,
+        this.calledName,
+        isWarning,
+        this,
+        detail,
+      );
     } else {
       super.Error(
         `Divert ${message}`,

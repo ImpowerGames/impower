@@ -979,6 +979,16 @@ describe("the checker's completions through the workspace (I-4050)", () => {
         expect(await asked).toEqual({ status: "outdated" });
       }, LIMIT);
 
+      it("compiles a Luau file once more for a question that comes while its older text is compiled", async () => {
+        const workspace = await open({ [TOOLS]: LUAU }, TOOLS);
+        await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+        const finish = await compiling(workspace, () => (workspace as any).compileLuauDocument(TOOLS));
+        await type(workspace, 2, 1, "name", TOOLS, [16, 20]);
+        const asked = quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 6 }));
+        await finish();
+        expect(await asked).toMatchObject({ status: "ok" });
+      }, LIMIT);
+
       it("answers a question about a Luau file while letters keep coming", async () => {
         const workspace = await open({ [TOOLS]: LUAU }, TOOLS);
         await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
@@ -1025,12 +1035,36 @@ describe("the checker's completions through the workspace (I-4050)", () => {
         expect(requests.mock.calls.filter(([type]) => (type as unknown) === CompileProgramMessage.type)).toEqual([]);
       }, LIMIT);
 
+      it("does not compile the outer `main.sd` for a script whose nearer one is being created", async () => {
+        const workspace = await open({ [MAIN]: typed("size"), [NESTED_SECOND]: typed("count", "second") }, NESTED_SECOND);
+        await lists(workspace, NESTED_SECOND, ["count"]);
+        const compiles = vi.spyOn(workspace as any, "compileDocument");
+        const created = restore(workspace, NESTED_MAIN, typed("size", "part"));
+        expect(await listed(workspace, NESTED_SECOND)).toBe("outdated");
+        expect(compiles).not.toHaveBeenCalled();
+        await created;
+      }, LIMIT);
+
       it("keeps the list without types when the compile behind it fails", async () => {
         const workspace = await open({ [MAIN]: typed("size") });
         await lists(workspace, MAIN, ["size"]);
         await type(workspace, 2, 4, "name", MAIN, [18, 22]);
         vi.spyOn(workspace.page, "sendRequest").mockRejectedValue(new Error("gone"));
         expect(await listed(workspace, MAIN)).toBe("outdated");
+      }, LIMIT);
+
+      it.each(["compile", "compileChange"])("does not compile a script that is deleted while another reader of the Luau file is compiled (%s)", async (method) => {
+        const third = "file:///project/third.sd";
+        const workspace = await open({ [SECOND]: reads("second"), [third]: reads("third"), [TOOLS]: LUAU }, SECOND);
+        await readBy(workspace, SECOND, TOOLS);
+        await openToo(workspace, third, reads("third"));
+        await readBy(workspace, third, TOOLS);
+        await type(workspace, 2, 1, "name", TOOLS, [16, 20]);
+        const compiles = vi.spyOn(workspace as any, "compileDocument");
+        const finish = await compiling(workspace, () => (workspace as any)[method](TOOLS, true));
+        await quietly(() => workspace.deleteFile(third));
+        await finish();
+        expect(compiles).not.toHaveBeenCalledWith(third);
       }, LIMIT);
 
       it("compiles a Luau file and a `main.sd` that are edited together", async () => {

@@ -216,6 +216,11 @@ const type = (workspace: TestWorkspace, uri = MAIN, changedAt?: number) => {
   return version;
 };
 
+const deleteFile = (workspace: TestWorkspace, uri: string) => {
+  (workspace as any).markProjectLoaded();
+  return workspace.deleteFile(uri);
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
   versions.clear();
@@ -419,6 +424,77 @@ describe("keystroke compiles", () => {
     expect(workspace.compiles[1]!.version).toBe(latest);
   });
 
+  it("go on after a run reaches a script a forced compile already holds and the script is typed again", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace, MAIN);
+    await open(workspace, LOOSE);
+    type(workspace, MAIN);
+    type(workspace, LOOSE);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(workspace.running.map((c) => c.uri)).toEqual([MAIN]);
+    void workspace.compile(LOOSE, true);
+    await vi.advanceTimersByTimeAsync(0);
+    workspace.compiles[0]!.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    const latest = type(workspace, LOOSE);
+    workspace.compiles[1]!.answer();
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect(workspace.compiles.map((c) => c.uri)).toEqual([MAIN, LOOSE, LOOSE]);
+    expect(workspace.compiles[2]!.version).toBe(latest);
+  });
+
+  it("compile an included script's edit that a forced compile of its root began before", async () => {
+    const workspace = new TestWorkspace();
+    for (const uri of [LOOSE, LIBRARY, PARENT]) {
+      await open(workspace, uri);
+    }
+    const first = workspace.compile(LIBRARY, true);
+    await vi.advanceTimersByTimeAsync(0);
+    while (workspace.running.length) {
+      workspace.running[0]!.answer();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    await first;
+    const before = workspace.compiles.length;
+    type(workspace, LOOSE);
+    type(workspace, LIBRARY);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    void workspace.compile(LIBRARY, true);
+    await vi.advanceTimersByTimeAsync(0);
+    const latest = type(workspace, PARENT);
+    for (let i = 0; i < 8; i++) {
+      workspace.running[0]?.answer();
+      await vi.advanceTimersByTimeAsync(DELAY * 4);
+    }
+    const compiles = workspace.compiles.slice(before).filter((c) => c.uri === LIBRARY);
+    expect(compiles.map((c) => c.scripts[PARENT])).toContain(latest);
+    expect(workspace.program(LIBRARY)?.scripts[PARENT]).toBe(latest);
+    expect(workspace.running).toEqual([]);
+  });
+
+  it("compile the latest text after its forced compile failed while an older one still ran", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace, MAIN);
+    await open(workspace, LOOSE);
+    type(workspace, MAIN);
+    type(workspace, LOOSE);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    const older = workspace.compile(LOOSE, true);
+    const latest = type(workspace, LOOSE);
+    const failing = workspace.compile(LOOSE, true).then(() => undefined, (e) => e);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workspace.compiles.map((c) => c.uri)).toEqual([MAIN, LOOSE, LOOSE]);
+    workspace.compiles[2]!.fail(new Error("compile failed"));
+    expect(await failing).toBeInstanceOf(Error);
+    workspace.compiles[0]!.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    workspace.compiles[1]!.answer();
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    await older;
+    expect(workspace.compiles).toHaveLength(4);
+    expect(workspace.compiles[3]!.version).toBe(latest);
+  });
+
   it("compile the latest text on the new worker when it restarts while one waits", async () => {
     const workspace = new TestWorkspace();
     await open(workspace);
@@ -472,22 +548,31 @@ describe("keystroke compiles", () => {
     expect((await waiting)?.uri).toBe(MAIN);
   });
 
-  it("follow a key typed while they wait for a requested compile of its script", async () => {
+  it.each(["queued", "running"])("settle a request that waits for a %s compile of a script that is deleted", async (state) => {
     const workspace = new TestWorkspace();
     await open(workspace, LOOSE);
-    await open(workspace);
     type(workspace, LOOSE);
-    type(workspace);
-    await vi.advanceTimersByTimeAsync(DELAY);
-    void workspace.compile(MAIN, true);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(workspace.compiles.map(({ uri }) => uri)).toEqual([LOOSE, MAIN]);
-    workspace.compiles[0]!.answer();
-    await vi.advanceTimersByTimeAsync(0);
-    const version = type(workspace);
-    workspace.compiles[1]!.answer();
+    if (state === "running") await vi.advanceTimersByTimeAsync(DELAY);
+    const settled = vi.fn();
+    void workspace.compile(LOOSE, false).then(settled);
+    await deleteFile(workspace, LOOSE);
     await vi.advanceTimersByTimeAsync(DELAY * 3);
-    expect(workspace.compiles[2]).toMatchObject({ uri: MAIN, version });
+    workspace.compiles[0]?.answer();
+    await vi.advanceTimersByTimeAsync(DELAY * 3);
+    expect(settled).toHaveBeenCalledWith(undefined);
+    expect(workspace.compiles).toHaveLength(state === "running" ? 1 : 0);
+  });
+
+  it("give the new program to a request that waits while its script is deleted and created again", async () => {
+    const workspace = new TestWorkspace();
+    workspace.answerCompiles = true;
+    await open(workspace, LOOSE);
+    type(workspace, LOOSE);
+    const waiting = workspace.compile(LOOSE, false);
+    await deleteFile(workspace, LOOSE);
+    await open(workspace, LOOSE);
+    await vi.advanceTimersByTimeAsync(DELAY * 3);
+    expect((await waiting)?.uri).toBe(LOOSE);
   });
 });
 

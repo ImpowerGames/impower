@@ -9,12 +9,14 @@ import {
 } from "@lezer/common";
 import { Compiler, type CompilerJournal } from "../../compiler/classes/Compiler";
 import { FlatBufferCursor } from "../../compiler/classes/FlatBufferCursor";
+import { type Packet } from "../../compiler/classes/Packet";
 import { type IReusedRecords } from "../../compiler/types/IReusedRecords";
 import { runRecords } from "../../compiler/utils/runRecords";
 import { NodeID } from "../../core/enums/NodeID";
 import { Grammar } from "../../grammar/classes/Grammar";
 import { ResumableTokenizer } from "../../grammar/classes/ResumableTokenizer";
 import { cachedCompilerProp } from "../props/cachedCompilerProp";
+import { recordTextAfter } from "../utils/textAfter";
 import { TextmateParseRegion } from "./TextmateParseRegion";
 
 export class TextmateGrammarParse implements PartialParse {
@@ -72,10 +74,15 @@ export class TextmateGrammarParse implements PartialParse {
         this.region.edit.from,
         this.region.edit.to,
         this.region.edit.offset,
+        this.region.edit.keepsEnd,
         lookaheadStart && ((pos) => lookaheadStart(input, pos)),
       );
       if (restartFrom != null) {
         this.region.from = restartFrom;
+        this.region.noteReadTo(this.region.edit.from);
+        if (restartFrom >= this.region.to) {
+          this.region.noteEndKept();
+        }
         this.compiler = cachedCompiler;
       }
     }
@@ -209,6 +216,7 @@ export class TextmateGrammarParse implements PartialParse {
       props[(cachedCompilerProp as any).id] = this.compiler;
       (tree as any).props = props;
       (tree as any).__compilerEpoch = this.compiler.reuseEpoch;
+      recordTextAfter(tree, this.region.input, to, this.region.readTo);
 
       return tree;
     }
@@ -264,6 +272,11 @@ export class TextmateGrammarParse implements PartialParse {
     }
   }
 
+  protected appendAhead(ahead: Packet) {
+    this.compiler.append(ahead);
+    this.region.noteEndKept();
+  }
+
   protected lastStepFrom = -1;
 
   protected aheadFitsRegion(): boolean {
@@ -311,7 +324,7 @@ export class TextmateGrammarParse implements PartialParse {
       return false;
     }
     this.flushPendingIntoCompiler();
-    this.compiler.append(this.compiler.ahead!);
+    this.appendAhead(this.compiler.ahead!);
     this.compiler.ahead = undefined;
     this.advanceTokenizerTo(this.compiler.packet.last!.to);
     this.parsedPos = this.compiler.packet.last!.to;
@@ -383,7 +396,7 @@ export class TextmateGrammarParse implements PartialParse {
     const frameGroupSizes = this.tokenizer.frameGroupSizes();
     this.compiler.packet.clearScheduledSplit();
     const startIndex = this.compiler.packet.chunks.length;
-    this.compiler.append(ahead);
+    this.appendAhead(ahead);
     this.compiler.spliceFixup(
       startIndex,
       deltas,
@@ -480,7 +493,7 @@ export class TextmateGrammarParse implements PartialParse {
           this.aheadFitsRegion()
         ) {
           this.flushPendingIntoCompiler();
-          this.compiler.append(this.compiler.ahead);
+          this.appendAhead(this.compiler.ahead);
           this.advanceTokenizerTo(this.compiler.packet.last!.to);
           this.parsedPos = this.compiler.packet.last!.to;
           return true;
@@ -499,7 +512,7 @@ export class TextmateGrammarParse implements PartialParse {
               this.aheadFitsRegion()
             ) {
               this.flushPendingIntoCompiler();
-              this.compiler.append(this.compiler.ahead);
+              this.appendAhead(this.compiler.ahead);
               this.advanceTokenizerTo(this.compiler.packet.last!.to);
               this.parsedPos = this.compiler.packet.last!.to;
               return true;

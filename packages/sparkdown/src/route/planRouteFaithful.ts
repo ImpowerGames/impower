@@ -100,6 +100,8 @@ const makeStartNode = (
     forced: 0,
     left: 0,
     metPins: [],
+    gatedPins: [],
+    passedPins: [],
     route: nextRouteId(),
     work: -1,
   };
@@ -116,6 +118,8 @@ const makeResumeNode = (resumeFrom: RouteResumePoint): SearchNode => ({
   forced: 0,
   left: 0,
   metPins: [],
+  gatedPins: [],
+  passedPins: [],
   route: nextRouteId(),
   work:
     resumeFrom.charge === undefined || resumeFrom.charge.work < 0
@@ -274,12 +278,13 @@ const drainLevelQueue = (loop: FaithfulLoopState): void => {
       states.drop(node.state);
       continue;
     }
-    if (loop.pinAware && node.left > loop.tier) {
-      const bucket = loop.waiting.get(node.left);
+    const tier = node.left + node.passedPins.length;
+    if (loop.pinAware && tier > loop.tier) {
+      const bucket = loop.waiting.get(tier);
       if (bucket) {
         bucket.push(node);
       } else {
-        loop.waiting.set(node.left, [node]);
+        loop.waiting.set(tier, [node]);
       }
       continue;
     }

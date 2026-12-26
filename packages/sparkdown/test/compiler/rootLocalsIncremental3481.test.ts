@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { readParts } from "../../src/compiler/typecheck/bridge/bodyLocalParts";
-import { BodyLocals, bodyLocalsOf, LOCAL_BY_NAME, LOCAL_MAYBE } from "../../src/compiler/typecheck/bridge/bodyLocals";
+import { BodyLocals, bodyLocalsOf, LOCAL_BY_NAME, LOCAL_MAYBE, LOCAL_OUT_OF_SCOPE } from "../../src/compiler/typecheck/bridge/bodyLocals";
 import { LineIndex } from "../../src/compiler/typecheck/bridge/luauLexUtils";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 import { compileScript, programSession } from "../program/programHarness";
@@ -141,6 +141,7 @@ scene street
         The first pick ends here.
       + Second pick.
         & local second = 4
+        The second pick starts here.
         do
           + Third pick.
             & local third = 5
@@ -340,6 +341,54 @@ const RUN_EDITS: [label: string, find: string, insert: string][] = [
   ["a removed `end` of a block inside a run", "      The fifth run closes here.\n    end\n", "      The fifth run closes here.\n"],
 ];
 
+const PICKED_IN_ARMS: [name: string, head: string, first: string, later: string][] = [
+  ["queue", "queue", "|", "|"],
+  ["cycle", "cycle", "|", "|"],
+  ["chain", "chain", "|", "|"],
+  ["shuffle", "shuffle", "|", "|"],
+  ["match", "match trust", "| 0 =>", "| other =>"],
+  ["plural", "plural trust", "| one =>", "| other =>"],
+];
+
+const pickedInArms = (head: string, first: string, later: string) => `store trust = 0
+
+scene street
+  choose
+    ${head}
+      ${first}
+        & local offered = 1
+        + First pick.
+          & local first = 2
+          The first pick ends here.
+        + Second pick.
+          & local second = 3
+          The second pick ends here.
+        if trust > 1 then
+          + Third pick.
+            & local third = 4
+            The third pick ends here.
+        end
+      ${later}
+        + Fourth pick.
+          & local fourth = 5
+          The fourth pick ends here.
+    end
+    + Last pick.
+      The last pick ends here.
+  end
+  The street empties.
+end
+`;
+
+const PICKED_EDITS: [label: string, find: string, insert: string][] = [
+  ["a line of a choice in an arm", "The first pick ends here", "It ends"],
+  ["a removed choice in an arm", "        + Second pick.\n", ""],
+  ["the first choice of an arm removed", "        + First pick.\n", ""],
+  ["an added choice in an arm", "          The first pick ends here.\n", "        + Wait.\n          The first pick ends here.\n"],
+  ["a removed `end` of an alternator around choices", "          The fourth pick ends here.\n    end\n", "          The fourth pick ends here.\n"],
+  ["a removed head of an alternator around choices", "    cycle\n", ""],
+];
+
 const GATED_EDITS: [label: string, find: string, insert: string][] = [
   ["a line of a choice in a block", "The first pick ends here", "It ends"],
   ["a line above the choices of a block", "The gate opens here", "It opens"],
@@ -378,6 +427,44 @@ describe("the locals table after an edit (I-3481)", () => {
     undo();
     expect(editor.text).toBe(SCRIPT);
     expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
+  it("is carried over edits that give a block in a menu options and take them away again", () => {
+    const editor = new Editor(
+      `scene street
+  choose
+    & local before = 1
+    * Stay.
+      & local stayed = 2
+    if before > 0 then
+      You look at the horses.
+    end
+    cycle
+      | It rains.
+      | It pours.
+    end
+    & local between = 3
+    choose
+      * Wait.
+        & local waited = 4
+    end
+    * Leave.
+      & local left = 5
+  end
+end
+`,
+    );
+    for (const [find, insert] of [
+      ["You look at the horses.", "* Buy a horse."],
+      ["| It pours.", "| * Buy a mule."],
+    ] as const) {
+      const undo = editor.edit(find, insert);
+      expect(editor.difference(unread), insert).toBe("");
+      undo();
+      expect(editor.difference(unread), find).toBe("");
+      editor.edit(find, insert);
+      expect(editor.difference(unread), insert).toBe("");
+    }
   }, 120_000);
 
   it.each(RUN_EDITS)("is carried over %s and back, in blocks of unchanged lines (I-1468)", (_, find, insert) => {
@@ -434,15 +521,37 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(seenAt("picked")).toEqual(["The first pick", "The street"]);
   });
 
-  it("ends the local of a choice in a block at the next choice (I-1468)", () => {
+  it("ends the local of a choice in a block at the next choice, or at a block that holds one (I-1468, I-4054)", () => {
     const table = new Editor(GATED).table();
-    const lines = ["The gate opens", "First pick", "The first pick", "Second pick", "The third pick", "Fourth pick", "The second pick", "Last pick", "The street empties"];
+    const lines = ["The gate opens", "First pick", "The first pick", "Second pick", "The second pick starts", "The third pick", "Fourth pick", "The second pick ends", "Last pick", "The street empties"];
     const seenAt = (name: string) => lines.filter((line) => table.answer(name, GATED.indexOf(line)) === LOCAL_BY_NAME);
-    expect(seenAt("shared")).toEqual(["First pick", "The first pick", "Second pick", "The third pick", "Fourth pick", "The second pick"]);
+    expect(seenAt("shared")).toEqual(["First pick", "The first pick", "Second pick", "The second pick starts", "The third pick", "Fourth pick", "The second pick ends"]);
     expect(seenAt("first")).toEqual(["The first pick"]);
-    expect(seenAt("second")).toEqual(["The third pick", "Fourth pick", "The second pick"]);
+    expect(seenAt("second")).toEqual(["The second pick starts"]);
     expect(seenAt("third")).toEqual(["The third pick"]);
     expect(seenAt("last")).toEqual([]);
+  });
+
+  it.each(PICKED_IN_ARMS)("ends the local of a choice in an arm of a %s at the next choice or arm (I-4054)", (_, ...alternator) => {
+    const text = pickedInArms(...alternator);
+    const table = new Editor(text).table();
+    const lines = ["First pick", "The first pick", "Second pick", "The second pick", "Third pick", "The third pick", "Fourth pick", "The fourth pick", "Last pick", "The last pick"];
+    const seenAt = (name: string) => lines.filter((line) => table.answer(name, text.indexOf(line)) !== LOCAL_OUT_OF_SCOPE);
+    expect(seenAt("offered")).toEqual(expect.arrayContaining(lines.slice(0, 6)));
+    expect(seenAt("first")).toEqual(["The first pick"]);
+    expect(seenAt("second")).toEqual(["The second pick"]);
+    expect(seenAt("third")).toEqual(["The third pick"]);
+    expect(seenAt("fourth")).toEqual(["The fourth pick"]);
+  });
+
+  it.each(PICKED_EDITS)("is carried over %s and back, around choices in arms (I-4054)", (_, find, insert) => {
+    const text = pickedInArms("cycle", "|", "|");
+    const editor = new Editor(text);
+    const undo = editor.edit(find, insert);
+    expect(editor.difference(unread)).toBe("");
+    undo();
+    expect(editor.text).toBe(text);
+    expect(editor.difference(unread)).toBe("");
   });
 
   it("is carried over an edit above statements the converter did not reach (I-1468)", () => {
@@ -494,6 +603,7 @@ scene s
     ...[7, 8, 9].map((seed) => [seed, "blocks of unchanged lines", RUNS] as const),
     ...[10, 11].map((seed) => [seed, "choices in blocks", GATED] as const),
     ...[12, 13].map((seed) => [seed, "alternators in blocks", ARMS] as const),
+    ...[14, 15].map((seed) => [seed, "choices in arms", pickedInArms("cycle", "|", "|")] as const),
   ])("answers alike through random edits and undos, seed %i in %s", (seed, _, script) => {
     let state = Math.imul(seed, 0x9e3779b1);
     const random = (below: number) => {

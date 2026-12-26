@@ -1,6 +1,6 @@
 import type { Tree, SyntaxNode } from "@lezer/common";
-import type { SyntaxNodeLike, LinkedNode, NodeOf } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { eachNodeTouching, findChildByName, nodeAfter } from "./cstTraversal";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { eachNodeTouching, findChildByName, nodeAfter, untilKeywordOf } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { loopBodyBlock, isTrivia } from "./luauTreeHelpers";
@@ -249,16 +249,6 @@ export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
 export const skippable = (node: SyntaxNodeLike): boolean =>
   node.from === node.to || isTrivia(node) || node.name === "ERROR_INCOMPLETE";
 
-const closerOf = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
-  const endNode = findChildByName(node as unknown as LinkedNode, `${node.name}_end`);
-  if (!endNode || endNode.from === endNode.to) return null;
-  return (getDescendent(name, endNode) as NodeOf<N> | undefined) ?? null;
-};
-
-export const untilKeywordOf = <N extends SyntaxNodeLike>(repeat: N): NodeOf<N> | null => closerOf(repeat, "LuauUntilKeyword");
-
-export const endKeywordOf = <N extends SyntaxNodeLike>(block: N): NodeOf<N> | null => closerOf(block, "LuauEndKeyword");
-
 export function openChain(root: SyntaxNodeLike): OpenBlock[] {
   const chain: OpenBlock[] = [];
   let node: SyntaxNodeLike | null = root;
@@ -287,6 +277,19 @@ const COMMENTS = nodeNameSet([
   "LuauLineComment",
   "LuauDocLineComment",
   "LuauBlockComment",
+]);
+
+export const BETWEEN_STATEMENTS: ReadonlySet<string> = nodeNameSet([
+  "Newline",
+  "Whitespace",
+  "ExtraWhitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "EndOfLine",
+  "Annotation",
+  "LuauComment",
+  "SparkdownLineComment",
+  "SparkdownBlockComment",
 ]);
 
 const OPTIONS = nodeNameSet(["Choice"]);
@@ -343,9 +346,7 @@ export const isExecutionGapLine = (
   return holdsOnlyComments(parsed, lineFrom, lineText, rest);
 };
 
-const CUE_INDENT = String.raw`\1\3`;
-
-const CUE_BAR = String.raw`\2`;
+const CUE_INDENT = String.raw`\1`;
 
 const MAX_END_PATTERNS = 64;
 
@@ -362,9 +363,7 @@ const endPatternFor = (cueIndent: string): RegExp => {
     throw new Error(`A cue indent is spaces and tabs, not ${JSON.stringify(cueIndent)}`);
   }
   const dialogueBlockEnd: string = GRAMMAR_DEFINITION.repository.BlockDialogue.end;
-  pattern = new RegExp(
-    dialogueBlockEnd.split(CUE_INDENT).join(cueIndent).split(CUE_BAR).join(""),
-  );
+  pattern = new RegExp(dialogueBlockEnd.split(CUE_INDENT).join(cueIndent));
   if (endPatterns.size >= MAX_END_PATTERNS) {
     const oldest = endPatterns.keys().next();
     if (!oldest.done) endPatterns.delete(oldest.value);

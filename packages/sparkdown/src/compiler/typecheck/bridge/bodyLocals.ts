@@ -1,9 +1,9 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import { type BodyDeclarations, LocalBindings } from "../../syntax/localBinding";
 import { LOOPS, REPEAT_LOOPS } from "../../syntax/storyBlocks";
+import { changedSpan } from "../../syntax/treeEdits";
 import { placeParts, readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import type { ChooseEntry, ScopeEntry } from "./statementScopes";
@@ -121,16 +121,16 @@ export function carryBodyLocals(
   cache?: LuauDocumentCache,
 ): void {
   const table = before && tables.get(before);
-  const reparsed = after.prop(cachedCompilerProp);
-  if (!table || reparsed?.reparsedFrom == null) return;
+  const span = changedSpan(after);
+  if (!table || !span) return;
   const text = documentText();
   const parts = rereadParts(
     after,
     text,
     lineIndexFor(text, cache),
     {
-      from: Math.min(reparsed.reparsedFrom, edit.fromA),
-      to: Math.max(reparsed.reparsedTo ?? EVERYWHERE, edit.toB),
+      from: Math.min(span.from, edit.fromA),
+      to: Math.max(span.to ?? EVERYWHERE, edit.toB),
       shift: edit.toB - edit.toA,
     },
     { tree: before, parts: table.parts },
@@ -424,7 +424,6 @@ function collect(
 
 function collectChoose(entry: ChooseEntry<Part>, origin: number, reach: Reach, found: Declaration[]): void {
   const to = origin + entry.to;
-  const choices = entry.choices.map((choice) => origin + choice);
   const choicesEnd = entry.thenAt === undefined ? to : origin + entry.thenAt;
   const deferred: Reach = {
     ...reach,
@@ -433,15 +432,20 @@ function collectChoose(entry: ChooseEntry<Part>, origin: number, reach: Reach, f
     boundTo: reach.pending.length > 0 ? Math.min(reach.boundTo, to) : reach.boundTo,
     pending: [],
   };
-  entry.bodies.forEach((body, passed) => {
-    const next = choices[passed];
-    if (passed === 0) {
-      const pending = next === undefined ? reach.pending : [...reach.pending, { from: next, to: choicesEnd }];
-      collect(body, origin, { ...reach, pending }, found, false);
+  const collectBeforeOption = (body: readonly ScopeEntry<Part>[], next: number | undefined) => {
+    const pending = next === undefined ? reach.pending : [...reach.pending, { from: next, to: choicesEnd }];
+    collect(body, origin, { ...reach, pending }, found, false);
+  };
+  const boundAt = (body: number) => (entry.bodies[body] ? origin + entry.bodies[body].at : undefined);
+  collectBeforeOption(entry.preamble, boundAt(0));
+  entry.bodies.forEach(({ isOption, entries }, i) => {
+    const next = boundAt(i + 1);
+    if (!isOption) {
+      collectBeforeOption(entries, next);
       return;
     }
     collect(
-      body,
+      entries,
       origin,
       {
         ...deferred,

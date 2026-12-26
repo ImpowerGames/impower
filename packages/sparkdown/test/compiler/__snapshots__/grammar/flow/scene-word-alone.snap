@@ -1,0 +1,119 @@
+sparkdown [0..93]
+ ├─ SceneBlock [0..26]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..23]
+ │   │   ├─ Scene [0..5]
+ │   │   │   ├─ Scene_begin [0..5]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 5
+ │   │   │   └─ Scene_end 5
+ │   │   ├─ Newline [5..6]: "\n"
+ │   │   ├─ ImplicitAction [6..22]
+ │   │   │   ├─ ImplicitAction_begin [6..8]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [6..8]
+ │   │   │   │       └─ OptionalWhitespace [6..8]: "  "
+ │   │   │   ├─ ImplicitAction_content [8..22]
+ │   │   │   │   └─ ActionLineEnd [8..22]
+ │   │   │   │       ├─ ActionLineEnd_begin 8
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 8
+ │   │   │   │       │       └─ OptionalWhitespace 8
+ │   │   │   │       ├─ ActionLineEnd_content [8..22]
+ │   │   │   │       │   └─ TextChunk [8..22]
+ │   │   │   │       │       ├─ TextChunk_begin 8
+ │   │   │   │       │       ├─ TextChunk_content [8..22]
+ │   │   │   │       │       │   ├─ Word [8..15]: "Morning"
+ │   │   │   │       │       │   ├─ Space [15..16]: " "
+ │   │   │   │       │       │   ├─ Word [16..21]: "light"
+ │   │   │   │       │       │   └─ Punctuation [21..22]: "."
+ │   │   │   │       │       └─ TextChunk_end 22
+ │   │   │   │       └─ ActionLineEnd_end 22
+ │   │   │   └─ ImplicitAction_end 22
+ │   │   └─ Newline [22..23]: "\n"
+ │   └─ SceneBlock_end [23..26]
+ │       └─ SceneBlock_end_c1 [23..26]
+ │           └─ LuauEndKeyword [23..26]: "end"
+ ├─ Newline [26..27]: "\n"
+ ├─ SceneBlock [27..92]
+ │   ├─ SceneBlock_begin 27
+ │   ├─ SceneBlock_content [27..89]
+ │   │   ├─ Scene [27..40]
+ │   │   │   ├─ Scene_begin [27..33]
+ │   │   │   │   ├─ Scene_begin_c1 27
+ │   │   │   │   │   └─ OptionalWhitespace 27
+ │   │   │   │   ├─ Scene_begin_c2 [27..32]
+ │   │   │   │   │   └─ SceneKeyword [27..32]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [32..33]
+ │   │   │   │       └─ RequiredWhitespace [32..33]: " "
+ │   │   │   ├─ Scene_content [33..40]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [33..40]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [33..40]
+ │   │   │   │       │   └─ SceneDeclarationName [33..40]: "kitchen"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 40
+ │   │   │   └─ Scene_end 40
+ │   │   ├─ Newline [40..41]: "\n"
+ │   │   ├─ ImplicitAction [41..51]
+ │   │   │   ├─ ImplicitAction_begin [41..43]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [41..43]
+ │   │   │   │       └─ OptionalWhitespace [41..43]: "  "
+ │   │   │   ├─ ImplicitAction_content [43..51]
+ │   │   │   │   └─ ActionLineEnd [43..51]
+ │   │   │   │       ├─ ActionLineEnd_begin 43
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 43
+ │   │   │   │       │       └─ OptionalWhitespace 43
+ │   │   │   │       ├─ ActionLineEnd_content [43..51]
+ │   │   │   │       │   └─ TextChunk [43..51]
+ │   │   │   │       │       ├─ TextChunk_begin 43
+ │   │   │   │       │       ├─ TextChunk_content [43..51]
+ │   │   │   │       │       │   ├─ Word [43..50]: "Evening"
+ │   │   │   │       │       │   └─ Punctuation [50..51]: "."
+ │   │   │   │       │       └─ TextChunk_end 51
+ │   │   │   │       └─ ActionLineEnd_end 51
+ │   │   │   └─ ImplicitAction_end 51
+ │   │   ├─ Newline [51..52]: "\n"
+ │   │   ├─ BranchBlock [52..88]
+ │   │   │   ├─ BranchBlock_begin 52
+ │   │   │   ├─ BranchBlock_content [52..85]
+ │   │   │   │   ├─ Branch [52..60]
+ │   │   │   │   │   ├─ Branch_begin [52..60]
+ │   │   │   │   │   │   ├─ Branch_begin_c1 [52..54]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [52..54]: "  "
+ │   │   │   │   │   │   ├─ Branch_begin_c2 [54..60]
+ │   │   │   │   │   │   │   └─ BranchKeyword [54..60]: "branch"
+ │   │   │   │   │   │   └─ Branch_begin_c3 60
+ │   │   │   │   │   └─ Branch_end 60
+ │   │   │   │   ├─ Newline [60..61]: "\n"
+ │   │   │   │   ├─ ImplicitAction [61..82]
+ │   │   │   │   │   ├─ ImplicitAction_begin [61..65]
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [61..65]
+ │   │   │   │   │   │       └─ OptionalWhitespace [61..65]: "    "
+ │   │   │   │   │   ├─ ImplicitAction_content [65..82]
+ │   │   │   │   │   │   └─ ActionLineEnd [65..82]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 65
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 65
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 65
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [65..82]
+ │   │   │   │   │   │       │   └─ TextChunk [65..82]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 65
+ │   │   │   │   │   │       │       ├─ TextChunk_content [65..82]
+ │   │   │   │   │   │       │       │   ├─ Word [65..68]: "The"
+ │   │   │   │   │   │       │       │   ├─ Space [68..69]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [69..75]: "kettle"
+ │   │   │   │   │   │       │       │   ├─ Space [75..76]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [76..81]: "sings"
+ │   │   │   │   │   │       │       │   └─ Punctuation [81..82]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 82
+ │   │   │   │   │   │       └─ ActionLineEnd_end 82
+ │   │   │   │   │   └─ ImplicitAction_end 82
+ │   │   │   │   ├─ Newline [82..83]: "\n"
+ │   │   │   │   └─ Whitespace [83..85]: "  "
+ │   │   │   └─ BranchBlock_end [85..88]
+ │   │   │       └─ BranchBlock_end_c1 [85..88]
+ │   │   │           └─ LuauEndKeyword [85..88]: "end"
+ │   │   └─ Newline [88..89]: "\n"
+ │   └─ SceneBlock_end [89..92]
+ │       └─ SceneBlock_end_c1 [89..92]
+ │           └─ LuauEndKeyword [89..92]: "end"
+ └─ Newline [92..93]: "\n"

@@ -138,7 +138,7 @@ describe("a screen's own elements stay while any of its layouts is open", () => 
       expect(findAll(h, "panel")).toEqual([]);
       expect(findAll(h, "header")).toEqual([]);
       expect(findAll(h, "settings")).toEqual([]);
-      expect((h.game.module.ui as any)._mountedLayouts.has("settings")).toBe(
+      expect((h.game.module.ui as any)._mountedLayouts.has("menu/settings")).toBe(
         false,
       );
     });
@@ -216,7 +216,7 @@ layout options in menu {
     expect(only(h, "home").parent?.name).toBe("right_panel");
     expect(only(h, "home_page").parent?.name).toBe("home");
 
-    await ui(h).openInside("menu", "options", undefined, true);
+    await ui(h).applyLayoutInstructions([{ control: "open", name: "menu", to: ["options"] }], true);
     expect(findAll(h, "home")).toEqual([]);
     expect(only(h, "options").parent?.name).toBe("right_panel");
   });
@@ -293,7 +293,7 @@ layout elsewhere { other_page }
     expect(findAll(h, "options")).toEqual([]);
     only(h, "other_page");
     expect(findAll(h, "shared_heading")).toEqual([]);
-    expect(ui(h)._mountedScreens.size).toBe(0);
+    expect(ui(h)._mountedLayouts.frames().length).toBe(0);
   });
 
   test("opening a screen's layout loads a font only the screen's elements use", async () => {

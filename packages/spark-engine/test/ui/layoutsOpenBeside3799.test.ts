@@ -191,9 +191,9 @@ const finish = async (h: UIHarness, presence: "show" | "hide") => {
   }
 };
 
-const layoutRoot = (h: UIHarness, name: string) => (h.game.module.ui as any)._mountedLayouts.get(name)?.element.id as string;
+const layoutRoot = (h: UIHarness, name: string) => (h.game.module.ui as any)._mountedLayouts.named(name)[0]?.element.id as string;
 
-const screenRoot = (h: UIHarness, name: string) => (h.game.module.ui as any)._mountedScreens.get(name)?.element.id as string;
+const screenRoot = (h: UIHarness, name: string) => (h.game.module.ui as any)._mountedLayouts.frame(name)?.element.id as string;
 
 const retiring = (h: UIHarness) => (h.game.module.ui as any).timeline._retiring.size as number;
 

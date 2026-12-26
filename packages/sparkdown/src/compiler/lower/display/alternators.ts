@@ -98,6 +98,7 @@ import type { CompiledBlock } from "../types";
 import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../weave/blockWrappers";
 import { makeSource, statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";
+import { ArmOptions } from "./armOptions";
 import { buildDisplayCall, separateTags } from "./displayCall";
 import { appendPiece, readStoryParts, type PartPiece } from "./displaySpans";
 import { PartObject, pieceObjects } from "./partObjects";
@@ -346,25 +347,33 @@ function storyArmsIn(content: SyntaxNode | null, ctx: LowerContext, needsNames: 
   let current: AlternatorArm | null = null;
   let armNodes: SyntaxNode[] = [];
   let statements: SyntaxNode[] = [];
-  const reportArm = () => {
-    reportArmReading(armNodes, ctx, false);
+  const reportStatements = () => {
     const unnamed = needsNames && current?.key === null;
     if (statements[0] && !unnamed) reportReadingErrors(readStoryStatementsAst(statements, ctx)?.source.errors ?? [], statements[0], ctx, "option");
-    armNodes = [];
     statements = [];
   };
+  const reportArm = () => {
+    reportArmReading(armNodes, ctx, false);
+    reportStatements();
+    armNodes = [];
+  };
+  const options = new ArmOptions(content, ctx);
+
   for (const part of armElements(content)) {
     const first = part[0]!;
     if (first.name === "LuauAlternatorSeparator") {
       reportArm();
+      options.startArm();
       current = { key: readArmKey(first, ctx), body: [], from: first.from, to: first.to };
       arms.push(current);
     } else if (current) {
       if (!isTrivia(first)) current.to = part[part.length - 1]!.to;
-      lowerArmElement(part, current, armNodes, ctx);
+      if (options.leavesBody(part)) reportStatements();
+      options.lower(part, current, (arm) => lowerArmElement(part, arm, armNodes, ctx));
       statements.push(...part.filter((node) => readsAsArmStatement(node, statements[statements.length - 1], ctx)));
     }
   }
+  options.finish();
   reportArm();
   return arms;
 }

@@ -527,6 +527,7 @@ export class Compiler {
     editedFrom: number,
     editedTo: number,
     editedOffset: number,
+    keepsEnd: boolean,
     lookaheadStart?: (editedFrom: number) => number,
   ) {
     this.reparsedTo = undefined;
@@ -538,6 +539,7 @@ export class Compiler {
     const { compiled, reused } = this;
     const packetEnd = this.packet.last?.to ?? 0;
     if (
+      keepsEnd &&
       editedOffset === 0 &&
       editedFrom === editedTo &&
       packetEnd === editedFrom &&

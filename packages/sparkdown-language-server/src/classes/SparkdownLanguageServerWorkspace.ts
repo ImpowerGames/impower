@@ -6,6 +6,7 @@ import {
 import {
   CompileProgramMessage,
   CompileProgramParams,
+  type CompileProgramResult,
 } from "@impower/sparkdown/src/compiler/messages";
 import {
   SparkdownDocumentContentChangeEvent,
@@ -174,6 +175,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._typeWarnings ??= new ProgramTypeWarnings((program) => this.programSources.get(program)));
   }
 
+  private readonly compiledSince = new WeakMap<CompileProgramResult, number>();
+
   private _checkedPrograms?: Map<string, { lastCheckMs: number }>;
 
   protected get checkedPrograms(): Map<string, { lastCheckMs: number }> {
@@ -264,9 +267,19 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return { entry, isCurrent: this.typesProgram(entry) !== undefined };
   }
 
+  protected override standaloneRootsFor(uri: string): string[] {
+    return super.standaloneRootsFor(uri).filter((root) => !this.belongsToMain(root));
+  }
+
+  protected belongsToMain(uri: string): boolean {
+    const main = this.getMainScriptUri(uri);
+    const program = main && this._programStates.get(main)?.program;
+    return main !== undefined && main !== uri && (!program || Object.hasOwn(program.scripts, uri));
+  }
+
   protected typesProgram(entry: string): SparkProgram | undefined {
     const program = isLuauFile(entry) ? this.luauDocumentDiagnostics.get(entry)?.program : this.program(entry);
-    return program?.uri === entry && this.programCurrent(program) ? program : undefined;
+    return program && this.programCurrent(program) ? program : undefined;
   }
 
   protected override programCurrent(program: SparkProgram): boolean {
@@ -1458,10 +1471,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected override async compileDocument(uri: string) {
     const since = performance.now();
     const result = await super.compileDocument(uri);
-    this.typeWarnings.expect(result.program, result.typeCheck, since);
+    this.compiledSince.set(result, since);
+    return result;
+  }
+
+  protected override onAcceptedCompile(result: CompileProgramResult) {
+    this.typeWarnings.expect(result.program, result.typeCheck, this.compiledSince.get(result)!);
     this.useBuiltinGlobalNames(result.builtinGlobalNames);
     this.useBuiltinTypeNames(result.builtinTypeNames);
-    return result;
   }
 
   protected useBuiltinTypes(builtins: object | undefined) {
@@ -1992,22 +2009,39 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return { kind: "unchanged", resultId };
   }
 
-  override async compile(uri: string, force: boolean, ...waitsForEdits: [boolean?]): Promise<SparkProgram | undefined> {
+  private luauEntries(uri: string): Map<string, boolean> {
+    const entries = new Map<string, boolean>();
+    const version = this._documentVersions.get(uri);
+    for (const state of this._programStates.values()) {
+      const read = state.program?.scripts?.[uri];
+      if (read !== undefined) {
+        entries.set(state.program!.uri, read !== version);
+      }
+    }
+    if (entries.size === 0) {
+      const mainUri = this.getMainScriptUri(uri);
+      if (mainUri) {
+        entries.set(mainUri, false);
+      }
+    }
+    return entries;
+  }
+
+  protected override async compileChange(uri: string): Promise<void> {
+    if (!hasLuauExtension(uri)) {
+      return super.compileChange(uri);
+    }
+    for (const [entry, stale] of this.luauEntries(uri)) {
+      const waits = this._pendingChangeCompileUris.has(entry) || this.compilingLatestOf(entry);
+      await super.compile(entry, stale || waits);
+    }
+  }
+
+  override async compile(uri: string, force: boolean): Promise<SparkProgram | undefined> {
     if (hasLuauExtension(uri)) {
-      const entries = new Map<string, boolean>();
-      const version = this._documentVersions.get(uri);
-      for (const entry of this.standaloneRootsFor(uri)) {
-        entries.set(entry, this.program(entry)?.scripts[uri] !== version);
-      }
-      if (entries.size === 0) {
-        const mainUri = this.getMainScriptUri(uri);
-        if (mainUri) {
-          entries.set(mainUri, false);
-        }
-      }
       let compiled: SparkProgram | undefined;
-      for (const [entry, stale] of entries) {
-        compiled = await super.compile(entry, force || stale, ...waitsForEdits);
+      for (const [entry, stale] of this.luauEntries(uri)) {
+        compiled = await super.compile(entry, force || stale);
       }
       return compiled;
     }
@@ -2015,7 +2049,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       const mainUri = this.getMainScriptUri(uri);
       return mainUri ? this.program(mainUri) : undefined;
     }
-    return super.compile(uri, force, ...waitsForEdits);
+    return super.compile(uri, force);
   }
 
   public listen(): Disposable {

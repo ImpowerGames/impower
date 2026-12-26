@@ -108,7 +108,7 @@ class SequenceWorkspace extends TestWorkspace {
   protected override _mirrorDocumentTexts = true;
 
   protected override get typeAnalysis() {
-    return { backend: SequenceWorkspace.held.backend, checkDeadlineMs: 60_000, queryWaitMs: 60_000, maxPrograms: 4 };
+    return { backend: SequenceWorkspace.held.backend, checkDeadlineMs: 60_000, queryWaitMs: 60_000, maxPrograms: FILES.length };
   }
 
   readonly slow = new Set<string>();
@@ -234,8 +234,8 @@ class SequenceWorkspace extends TestWorkspace {
     const checks = [...inner.typeWarnings.pending].flatMap(([uri, { program }]) => (inner.programCurrent(program) ? [uri] : []));
     return Object.entries({
       requests: this.sending,
-      [`compiles of ${[...inner._compilesStarted].map(({ root }: { root: string }) => short(root))}`]: inner._compilesInFlight,
-      [`edits of ${[...inner._pendingChangeCompileUris].map(short)}, waited for ${[...inner._onNextCompiled.keys()].map(short)}`]:
+      [`compiles of ${[...inner._compiles.started].map(({ root }: { root: string }) => short(root))}`]: inner._compiles.running,
+      [`edits of ${[...inner._pendingChangeCompileUris].map(short)}, waited for ${[...inner._compiles.waiting.keys()].map(short)}`]:
         inner._pendingChangeCompileUris.size,
       files: inner._fileUpdatesByUri.size,
       [`checks of ${checks.map(short)}`]: checks.length,

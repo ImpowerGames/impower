@@ -13,6 +13,7 @@ import { ObserveElementMessage } from "../classes/messages/ObserveElementMessage
 import { PresenceElementsMessage } from "../classes/messages/PresenceElementsMessage";
 import { ShowingMessage } from "../classes/messages/ShowingMessage";
 import { SpeechMessage } from "../classes/messages/SpeechMessage";
+import { StyleBendsMessage, type StyleBendsParams } from "../classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../classes/messages/StyleImagesMessage";
 import { UnobserveElementMessage } from "../classes/messages/UnobserveElementMessage";
 import { UpdateElementMessage } from "../classes/messages/UpdateElementMessage";
@@ -668,9 +669,24 @@ export class BeatComposer {
 
   protected settledPictures(c: Composition, settling: BeatWait | undefined, styled: readonly Element[]): IMessage[] {
     if (settling) {
-      return this._pictures.afterBeat(settling, c.bending ?? []);
+      const carried = this.carriedBends(c);
+      return this._pictures.afterBeat(settling, (c.bending ?? []).filter((element) => !carried.has(element.id)));
     }
     return styled.length > 0 ? this._pictures.now(styled) : [];
+  }
+
+  protected carriedBends(c: Composition): Set<string> {
+    return new Set(
+      c.messages.flatMap((message) => {
+        const request = message as RequestMessage<string, any>;
+        const bends: StyleBendsParams | undefined = StyleBendsMessage.type.isRequest(request)
+          ? request.params
+          : PresenceElementsMessage.type.isRequest(request)
+            ? request.params.bend
+            : undefined;
+        return bends?.choices.map(({ element }) => element) ?? [];
+      }),
+    );
   }
 
   protected settledStyleElements(c: Composition): Element[] {
@@ -800,6 +816,7 @@ export class BeatComposer {
       AnimateElementsMessage.type.isRequest(request as any) ||
       PresenceElementsMessage.type.isRequest(request as any) ||
       LayoutMotionMessage.type.isRequest(request as any) ||
+      StyleBendsMessage.type.isRequest(request as any) ||
       StyleImagesMessage.type.isRequest(request as any)
     ) {
       c.messages.push(structuredClone(msg));

@@ -576,80 +576,90 @@ sparkdown [0..306]
  │   │           └─ LuauDefineBody_end_c1 236
  │   └─ LuauDefine_end 236
  │       └─ LuauDefine_end_c1 236
- ├─ Scene [236..247]
- │   ├─ Scene_begin [236..242]
- │   │   ├─ Scene_begin_c1 236
- │   │   │   └─ OptionalWhitespace 236
- │   │   ├─ Scene_begin_c2 [236..241]
- │   │   │   └─ SceneKeyword [236..241]: "scene"
- │   │   └─ Scene_begin_c3 [241..242]
- │   │       └─ RequiredWhitespace [241..242]: " "
- │   ├─ Scene_content [242..247]
- │   │   └─ SceneWithoutParametersDeclaration [242..247]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [242..247]
- │   │       │   └─ SceneDeclarationName [242..247]: "Start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 247
- │   └─ Scene_end 247
- ├─ Newline [247..248]: "\n"
- ├─ ImplicitAction [248..263]
- │   ├─ ImplicitAction_begin [248..250]
- │   │   └─ ImplicitAction_begin_c1 [248..250]
- │   │       └─ OptionalWhitespace [248..250]: "  "
- │   ├─ ImplicitAction_content [250..263]
- │   │   └─ ActionLineEnd [250..263]
- │   │       ├─ ActionLineEnd_begin 250
- │   │       │   └─ ActionLineEnd_begin_c1 250
- │   │       │       └─ OptionalWhitespace 250
- │   │       ├─ ActionLineEnd_content [250..263]
- │   │       │   └─ TextChunk [250..263]
- │   │       │       ├─ TextChunk_begin 250
- │   │       │       ├─ TextChunk_content [250..263]
- │   │       │       │   ├─ Word [250..254]: "Real"
- │   │       │       │   ├─ Space [254..255]: " "
- │   │       │       │   ├─ Word [255..262]: "content"
- │   │       │       │   └─ Punctuation [262..263]: "."
- │   │       │       └─ TextChunk_end 263
- │   │       └─ ActionLineEnd_end 263
- │   └─ ImplicitAction_end 263
- ├─ Newline [263..264]: "\n"
- ├─ Branch [264..277]
- │   ├─ Branch_begin [264..273]
- │   │   ├─ Branch_begin_c1 [264..266]
- │   │   │   └─ OptionalWhitespace [264..266]: "  "
- │   │   ├─ Branch_begin_c2 [266..272]
- │   │   │   └─ BranchKeyword [266..272]: "branch"
- │   │   └─ Branch_begin_c3 [272..273]
- │   │       └─ RequiredWhitespace [272..273]: " "
- │   ├─ Branch_content [273..277]
- │   │   └─ BranchWithoutParametersDeclaration [273..277]
- │   │       ├─ BranchWithoutParametersDeclaration_c1 [273..277]
- │   │       │   └─ BranchDeclarationName [273..277]: "Next"
- │   │       └─ BranchWithoutParametersDeclaration_c2 277
- │   └─ Branch_end 277
- ├─ Newline [277..278]: "\n"
- ├─ ImplicitAction [278..295]
- │   ├─ ImplicitAction_begin [278..282]
- │   │   └─ ImplicitAction_begin_c1 [278..282]
- │   │       └─ OptionalWhitespace [278..282]: "    "
- │   ├─ ImplicitAction_content [282..295]
- │   │   └─ ActionLineEnd [282..295]
- │   │       ├─ ActionLineEnd_begin 282
- │   │       │   └─ ActionLineEnd_begin_c1 282
- │   │       │       └─ OptionalWhitespace 282
- │   │       ├─ ActionLineEnd_content [282..295]
- │   │       │   └─ TextChunk [282..295]
- │   │       │       ├─ TextChunk_begin 282
- │   │       │       ├─ TextChunk_content [282..295]
- │   │       │       │   ├─ Word [282..286]: "More"
- │   │       │       │   ├─ Space [286..287]: " "
- │   │       │       │   ├─ Word [287..294]: "content"
- │   │       │       │   └─ Punctuation [294..295]: "."
- │   │       │       └─ TextChunk_end 295
- │   │       └─ ActionLineEnd_end 295
- │   └─ ImplicitAction_end 295
- ├─ Newline [295..296]: "\n"
- ├─ Whitespace [296..298]: "  "
- ├─ LuauEndKeyword [298..301]: "end"
- ├─ Newline [301..302]: "\n"
- ├─ LuauEndKeyword [302..305]: "end"
+ ├─ SceneBlock [236..305]
+ │   ├─ SceneBlock_begin 236
+ │   ├─ SceneBlock_content [236..302]
+ │   │   ├─ Scene [236..247]
+ │   │   │   ├─ Scene_begin [236..242]
+ │   │   │   │   ├─ Scene_begin_c1 236
+ │   │   │   │   │   └─ OptionalWhitespace 236
+ │   │   │   │   ├─ Scene_begin_c2 [236..241]
+ │   │   │   │   │   └─ SceneKeyword [236..241]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [241..242]
+ │   │   │   │       └─ RequiredWhitespace [241..242]: " "
+ │   │   │   ├─ Scene_content [242..247]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [242..247]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [242..247]
+ │   │   │   │       │   └─ SceneDeclarationName [242..247]: "Start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 247
+ │   │   │   └─ Scene_end 247
+ │   │   ├─ Newline [247..248]: "\n"
+ │   │   ├─ ImplicitAction [248..263]
+ │   │   │   ├─ ImplicitAction_begin [248..250]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [248..250]
+ │   │   │   │       └─ OptionalWhitespace [248..250]: "  "
+ │   │   │   ├─ ImplicitAction_content [250..263]
+ │   │   │   │   └─ ActionLineEnd [250..263]
+ │   │   │   │       ├─ ActionLineEnd_begin 250
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 250
+ │   │   │   │       │       └─ OptionalWhitespace 250
+ │   │   │   │       ├─ ActionLineEnd_content [250..263]
+ │   │   │   │       │   └─ TextChunk [250..263]
+ │   │   │   │       │       ├─ TextChunk_begin 250
+ │   │   │   │       │       ├─ TextChunk_content [250..263]
+ │   │   │   │       │       │   ├─ Word [250..254]: "Real"
+ │   │   │   │       │       │   ├─ Space [254..255]: " "
+ │   │   │   │       │       │   ├─ Word [255..262]: "content"
+ │   │   │   │       │       │   └─ Punctuation [262..263]: "."
+ │   │   │   │       │       └─ TextChunk_end 263
+ │   │   │   │       └─ ActionLineEnd_end 263
+ │   │   │   └─ ImplicitAction_end 263
+ │   │   ├─ Newline [263..264]: "\n"
+ │   │   ├─ BranchBlock [264..301]
+ │   │   │   ├─ BranchBlock_begin 264
+ │   │   │   ├─ BranchBlock_content [264..298]
+ │   │   │   │   ├─ Branch [264..277]
+ │   │   │   │   │   ├─ Branch_begin [264..273]
+ │   │   │   │   │   │   ├─ Branch_begin_c1 [264..266]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [264..266]: "  "
+ │   │   │   │   │   │   ├─ Branch_begin_c2 [266..272]
+ │   │   │   │   │   │   │   └─ BranchKeyword [266..272]: "branch"
+ │   │   │   │   │   │   └─ Branch_begin_c3 [272..273]
+ │   │   │   │   │   │       └─ RequiredWhitespace [272..273]: " "
+ │   │   │   │   │   ├─ Branch_content [273..277]
+ │   │   │   │   │   │   └─ BranchWithoutParametersDeclaration [273..277]
+ │   │   │   │   │   │       ├─ BranchWithoutParametersDeclaration_c1 [273..277]
+ │   │   │   │   │   │       │   └─ BranchDeclarationName [273..277]: "Next"
+ │   │   │   │   │   │       └─ BranchWithoutParametersDeclaration_c2 277
+ │   │   │   │   │   └─ Branch_end 277
+ │   │   │   │   ├─ Newline [277..278]: "\n"
+ │   │   │   │   ├─ ImplicitAction [278..295]
+ │   │   │   │   │   ├─ ImplicitAction_begin [278..282]
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [278..282]
+ │   │   │   │   │   │       └─ OptionalWhitespace [278..282]: "    "
+ │   │   │   │   │   ├─ ImplicitAction_content [282..295]
+ │   │   │   │   │   │   └─ ActionLineEnd [282..295]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 282
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 282
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 282
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [282..295]
+ │   │   │   │   │   │       │   └─ TextChunk [282..295]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 282
+ │   │   │   │   │   │       │       ├─ TextChunk_content [282..295]
+ │   │   │   │   │   │       │       │   ├─ Word [282..286]: "More"
+ │   │   │   │   │   │       │       │   ├─ Space [286..287]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [287..294]: "content"
+ │   │   │   │   │   │       │       │   └─ Punctuation [294..295]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 295
+ │   │   │   │   │   │       └─ ActionLineEnd_end 295
+ │   │   │   │   │   └─ ImplicitAction_end 295
+ │   │   │   │   ├─ Newline [295..296]: "\n"
+ │   │   │   │   └─ Whitespace [296..298]: "  "
+ │   │   │   └─ BranchBlock_end [298..301]
+ │   │   │       └─ BranchBlock_end_c1 [298..301]
+ │   │   │           └─ LuauEndKeyword [298..301]: "end"
+ │   │   └─ Newline [301..302]: "\n"
+ │   └─ SceneBlock_end [302..305]
+ │       └─ SceneBlock_end_c1 [302..305]
+ │           └─ LuauEndKeyword [302..305]: "end"
  └─ Newline [305..306]: "\n"

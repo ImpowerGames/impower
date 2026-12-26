@@ -1,4 +1,5 @@
-import { type Input, TreeFragment } from "@lezer/common";
+import type { Input, TreeFragment } from "@lezer/common";
+import { unchangedTextAfter } from "../utils/textAfter";
 
 const ENDS_WITH_NEWLINE_REGEX = /(\r\n|\r|\n)$/;
 
@@ -17,11 +18,16 @@ export class TextmateParseRegion {
     from: number;
     to: number;
     offset: number;
+    keepsEnd: boolean;
   };
 
   declare input: Input;
 
   declare ranges: { from: number; to: number }[];
+
+  readTo = 0;
+
+  protected keptReadTo = 0;
 
   constructor(
     input: Input,
@@ -35,45 +41,29 @@ export class TextmateParseRegion {
     this.ranges = ranges;
 
     if (fragments?.length) {
-      let from: number, to: number, offset: number;
-
-      if (fragments.length === 1) {
-        const fragment = fragments[0]!;
-        if (
-          fragment.offset === 0 &&
-          !fragment.openStart &&
-          fragment.openEnd &&
-          fragment.from === 0 &&
-          fragment.to >= input.length
-        ) {
-          from = input.length;
-          to = input.length;
-          offset = 0;
-        } else {
-          from = fragment.openStart ? this.from : fragment.to;
-          to = fragment.openStart ? fragment.from : this.to;
-          offset = -fragment.offset;
-        }
-      } else {
-        const reversed = [...fragments].reverse();
-        const first =
-          reversed.find((f) => !f.openStart && f.openEnd) || fragments[0]!;
-        const last =
-          fragments.find((f) => f.openStart && !f.openEnd) || reversed[0]!;
-
-        from = first.openStart && first.openEnd ? first.from : first.to;
-        to = last.openStart && last.openEnd ? last.to : last.from;
-        offset = -last.offset;
-
-        if (from > to) {
-          from = this.to;
-          to = this.to;
-          offset = 0;
-        }
-      }
-
-      this.edit = { from, to, offset };
+      const first = fragments[0]!;
+      const last = fragments[fragments.length - 1]!;
+      const keepsStart = first.offset === 0 && first.from <= this.from;
+      const from = keepsStart ? first.to : this.from;
+      const keptReadTo =
+        last.to + last.offset >= last.tree.length
+          ? unchangedTextAfter(last.tree, input, last.to)
+          : null;
+      const keepsEnd = keptReadTo !== null;
+      this.edit =
+        keepsEnd && !(keepsStart && first === last)
+          ? { from, to: last.from, offset: -last.offset, keepsEnd }
+          : { from, to: this.to, offset: 0, keepsEnd };
+      this.keptReadTo = keptReadTo ?? 0;
     }
+  }
+
+  noteReadTo(pos: number) {
+    this.readTo = Math.max(this.readTo, pos);
+  }
+
+  noteEndKept() {
+    this.noteReadTo(this.keptReadTo);
   }
 
   get length() {
@@ -157,6 +147,7 @@ export class TextmateParseRegion {
       str += chunk;
       pos += chunk.length;
     }
+    this.noteReadTo(str.endsWith("\r") ? Math.min(pos + 1, this.input.length) : pos);
     return str;
   }
 

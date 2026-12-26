@@ -48,7 +48,7 @@ import { wrapInWeave } from "../weave/blockWrappers";
 import { answersDeclaration, bodyLocalAnswer } from "../luau/bodyLocalReads";
 import { offsetAt } from "../luau/luauAst";
 import { reportReassignedConst } from "../luau/publishesConst";
-import { syntheticId } from "../luau/functionBindings";
+import { bindingLastOfEachName, syntheticId } from "../luau/functionBindings";
 import { statementNodeAt, type StatementSite } from "./lowerLuauStatement";
 
 const FUNCTION_NODES = nodeNameSet(["LuauFunctionDefinition"]);
@@ -92,7 +92,7 @@ export function lowerLuauFunctionDefinition(
 
   if (stat instanceof AstStatLocalFunction && stat.name.name === ERROR_NAME) return {};
 
-  const args = functionArguments(func, ctx);
+  const args = bindingLastOfEachName(functionArguments(func, ctx));
   const { hoisted, body, nested, close } = lowerFunctionBody(func, node, ctx);
   const knot = new Knot(identifier, [], args, true);
   close(knot);

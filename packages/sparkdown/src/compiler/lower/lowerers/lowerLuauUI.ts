@@ -12,6 +12,7 @@ import { validateSparkleBlocks } from "../validation/validateSparkleStructure";
 import { validateBlockStructure } from "../validation/validateBlockEnds";
 import { makeSource } from "../weave/debugMetadata";
 import { ErrorType } from "../../types/Error";
+import { parameterNodes, reportRepeatedParameters } from "../luau/functionBindings";
 import { entryTemplateWarnings, type TemplateRoot } from "../../syntax/entryTemplates";
 import { propSpan } from "../../syntax/styleSyntax";
 import {
@@ -19,27 +20,6 @@ import {
   type LayoutNode,
   type ScreenNode,
 } from "../../types/sparkleTypes";
-
-function collectFunctionParameterNames(
-  node: SparkdownSyntaxNodeRef["node"],
-  ctx: LowerContext,
-): string[] {
-  const names: string[] = [];
-  const walk = (n: SyntaxNode) => {
-    let c = n.firstChild;
-    while (c) {
-      if (c.name === "LuauFunctionParameter") {
-        const text = ctx.read(c.from, c.to).trim();
-        if (text) names.push(text);
-      } else {
-        walk(c);
-      }
-      c = c.nextSibling;
-    }
-  };
-  walk(node);
-  return names;
-}
 
 const sparkleOwnerOf = (node: SyntaxNode, kind: string, name: string, ctx: LowerContext): string => {
   const mode = amendModeOf(node, (from, to) => ctx.read(from, to));
@@ -95,8 +75,14 @@ export function lowerLuauUI(
     ? ctx.read(screenNode.from, screenNode.to).trim()
     : "";
 
-  const params =
-    uiType === "component" ? collectFunctionParameterNames(nodeRef.node, ctx) : [];
+  const header =
+    uiType === "component"
+      ? getDescendent("LuauComponentNameAndInheritance", nodeRef.node)
+      : undefined;
+  const params = parameterNodes(header)
+    .map(({ from, to }) => ctx.read(from, to).trim())
+    .filter(Boolean);
+  reportRepeatedParameters(header, ctx);
 
   const contentNode = findChildByName(
     nodeRef.node,

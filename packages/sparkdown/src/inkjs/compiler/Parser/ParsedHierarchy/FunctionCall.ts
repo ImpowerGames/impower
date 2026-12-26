@@ -76,17 +76,9 @@ export class FunctionCall extends Expression {
     return this.name === "TURNS_SINCE";
   }
 
-  get isListRange(): boolean {
-    return this.name === "LIST_RANGE";
-  }
-
-  get isListRandom(): boolean {
-    return this.name === "LIST_RANDOM";
-  }
-
   /** Whether the call is of one of ink's LIST builtins. */
   get isListBuiltin(): boolean {
-    return this.isListRange || INK_LIST_BUILTINS.has(this.name);
+    return this.name === "LIST_RANGE" || INK_LIST_BUILTINS.has(this.name);
   }
 
   get isReadCount(): boolean {
@@ -206,14 +198,6 @@ export class FunctionCall extends Expression {
       for (const arg of this.args) {
         arg.PrepareIntoContainer();
       }
-    } else if (this.isListRange) {
-      this.CheckListFunctionArity();
-      for (let ii = 0; ii < this.args.length; ii += 1) {
-        this.args[ii]!.PrepareIntoContainer();
-      }
-    } else if (this.isListRandom) {
-      this.CheckListFunctionArity();
-      this.args[0]!.PrepareIntoContainer();
     } else if (this.isListBuiltin) {
       for (const arg of this.args) {
         arg.PrepareIntoContainer();
@@ -257,18 +241,6 @@ export class FunctionCall extends Expression {
     }
   }
 
-  /** The check of a LIST_RANGE's or a LIST_RANDOM's number of arguments,
-   *  which preparation makes. */
-  protected CheckListFunctionArity(): void {
-    if (this.isListRange && this.args.length !== 3) {
-      this.Error(
-        "LIST_RANGE should take 3 parameters - a list, a min and a max",
-      );
-    } else if (this.isListRandom && this.args.length !== 1) {
-      this.Error("LIST_RANDOM should take 1 parameter - a list");
-    }
-  }
-
   /** The check of a native call's number of arguments, which resolution
    *  makes. */
   protected CheckNativeArity(
@@ -302,7 +274,7 @@ export class FunctionCall extends Expression {
       // catches as a regular Luau error. Calls outside pcall fail
       // at runtime with the same error message, matching what Luau
       // does.
-      this.Error(msg, this, true);
+      this.Error(msg, this._proxyDivert.calledName, true);
     }
   }
 
@@ -504,8 +476,6 @@ export class FunctionCall extends Expression {
     if (
       !this.isTurnsSince &&
       !this.isReadCount &&
-      !this.isListRange &&
-      !this.isListRandom &&
       !this.isListBuiltin &&
       !this.isStateAwareStdLib &&
       !this._readsScriptValue &&
@@ -536,6 +506,7 @@ export class FunctionCall extends Expression {
       if (attemptingTurnCountOfVariableTarget) {
         this.Error(
           `\`${divert.variableDivertName}\` is a variable, so remove the \`->\` before it: \`${this.authoredName}(${divert.variableDivertName})\`.`,
+          this._divertTargetToCount.targetName,
         );
 
         return;
@@ -546,6 +517,7 @@ export class FunctionCall extends Expression {
       if (divert.targetContent === null) {
         this.Error(
           `\`${this.authoredName}\` cannot find a scene, branch or label at \`${divert.target}\`.`,
+          this._divertTargetToCount.targetName,
         );
       }
     } else if (this._variableReferenceToCount) {
@@ -556,11 +528,13 @@ export class FunctionCall extends Expression {
       if (this._variableReferenceToCount.resolvedAs === "count") {
         this.Error(
           `Should be \`${this.authoredName}(-> ${this._variableReferenceToCount.name})\`. Only a variable that holds a scene, branch or label is written without \`->\`.`,
+          this._variableReferenceToCount.diagnosticSource,
         );
       }
     } else {
       this.Error(
         `\`${this.authoredName}\` takes the scene, branch or label to check, written with \`->\` before its name, as in \`${this.authoredName}(-> my_scene)\`.`,
+        this._proxyDivert.calledName,
       );
     }
   }
