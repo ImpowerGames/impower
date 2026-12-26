@@ -79,6 +79,23 @@ describe("a line that a definition ignores is not read as running code (I-4306)"
     expect(problems(compilerOf(text)).filter((problem) => problem.includes("cannot be called"))).toEqual(expected);
   });
 
+  describe.each(["hero", "character.hero", "style.mine"])("nor are the arms of an alternator on it, in `%s`", (head) => {
+    const calls = (...lines: string[]) => problems(compilerOf(define(head, ...lines))).filter((problem) => problem.includes("cannot be called"));
+
+    test.each([
+      ['return queue | color("red") | 2 end'],
+      ['queue | color("red") | color "blue" end'],
+      ['1 + queue | color("red") | 2 end'],
+      ['a.b = queue | color("red") | 2 end'],
+      ["queue", '  | color("red")', "  | 2", "end"],
+    ])("%s", (...lines) => {
+      const at = lines.length + 1;
+      expect(calls(...lines)).toEqual([]);
+      expect(calls(...lines, "function paint()", '  return queue | color("red") | 2 end', "end")).toEqual([refused("color", `${at + 1}:19-${at + 1}:24`)]);
+      expect(calls(...lines, 'x = queue | color("red") | 2 end')).toEqual([refused("color", `${at}:14-${at}:19`)]);
+    });
+  });
+
   test.each(["mood(helper())", 'mood "a" .. helper()', "return helper()"])("and a function it names is used: %s", (line) => {
     const text = `function helper()\n  return 1\nend\n${define("hero", line)}`;
     expect(problems(compilerOf(text)).filter((problem) => problem.includes("never used"))).toEqual([]);

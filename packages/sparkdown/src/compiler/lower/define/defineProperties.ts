@@ -322,13 +322,14 @@ export function reportUnreadLine(
     if (holdsStatement && structureErrors.length === 0) reportIgnoredStatement(child, beforeSeparator(child, last), ctx);
     return last;
   }
-  ctx.unreadLines?.ignored.push(line);
   ctx.diagnostics?.push({
     message: NOT_A_FIELD,
     severity: ErrorType.Error,
     source: makeSource(line.from, line.to, ctx),
   });
-  return skipSiblingThrough(child, line.to);
+  const last = skipSiblingThrough(child, line.to);
+  ctx.unreadLines?.ignored.push({ from: child.from, to: last.to });
+  return last;
 }
 
 export const fieldTextOf = (ctx: LowerContext): FieldText => ({

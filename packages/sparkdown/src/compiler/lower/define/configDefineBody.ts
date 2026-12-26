@@ -425,9 +425,10 @@ function readIgnoredMember<N extends SyntaxNodeLike>(
   if (!reader.storesValues && !UNREAD_TOKENS.has(child.name) && child.name !== "LuauStrayCloser") {
     const line = lineTextSpan(child.from, contentTo, ctx);
     if (line) {
-      ctx.unreadLines?.ignored.push(line);
       reports?.at(NOT_A_FIELD, line.from, line.to);
-      return untilConditionAfter(skipSiblingThrough(child, line.to));
+      const last = untilConditionAfter(skipSiblingThrough(child, line.to));
+      ctx.unreadLines?.ignored.push({ from: child.from, to: last.to });
+      return last;
     }
   }
   return child;
