@@ -32,7 +32,7 @@ import { LANGUAGE_NAME } from "../../types/documentTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
-import { annotationLookup, annotationsIn, type BuiltinTypes } from "./definitionAnnotationTypes";
+import { annotationsIn, type BuiltinTypes, declaredValuesIn, writtenTypes } from "./definitionAnnotationTypes";
 import { readDefinitionValues } from "./definitionValueTypes";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
@@ -308,11 +308,14 @@ export function checkTypes(
       builtinContext: host.inputs?.builtinContext,
     },
     assigned,
-    annotationLookup([
+    writtenTypes([
       ...userScripts.flatMap((scriptUri) => {
         const doc = host.documents.get(scriptUri);
         const tree = host.documents.tree(scriptUri);
-        return doc && tree ? [{ uri: scriptUri, annotations: annotationsIn(tree, doc.read(0, doc.length), host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache()) }] : [];
+        if (!doc || !tree) return [];
+        const text = doc.read(0, doc.length);
+        const cache = host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache();
+        return [{ uri: scriptUri, annotations: annotationsIn(tree, text, cache), declared: declaredValuesIn(tree, text, cache) }];
       }),
       ...(builtins ? [{ uri: host.preludeUri, annotations: builtins.annotations }] : []),
     ]),

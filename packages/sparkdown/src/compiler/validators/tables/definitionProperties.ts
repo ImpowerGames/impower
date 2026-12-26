@@ -10,7 +10,7 @@ import type { DefinitionLayer, DefinitionShape } from "../../types/definitionTyp
 import type { File } from "../../types/programTypes";
 import type { DerivedTable, ProjectReadView } from "../contracts";
 import { EXPECTED_SELECTOR_TYPES, SCHEMA_SCALAR_TYPES } from "./declarationExpectations";
-import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson } from "../inputTables";
+import { CONFIGURED_DEFINITIONS, DEFINED_ENTRY, DEFINITION_LAYERS, PROGRAM_FILE, sameJson, WRITTEN_VALUES } from "../inputTables";
 
 export interface PropertyOwner {
   type: string;
@@ -227,9 +227,18 @@ const SCALAR_TYPE = /^[nsbt]$/;
 
 export type AnnotationOf = (type: string, name: string, path: readonly string[], amended: boolean) => string | undefined;
 
-export interface PropertyTypes {
-  read: ProjectReadView;
+export interface DeclaredValue {
+  text: string;
+  type: string | undefined;
+}
+
+export interface WrittenTypes {
   annotationOf: AnnotationOf;
+  declaredValue(type: string, name: string, path: readonly string[]): DeclaredValue | undefined;
+}
+
+export interface PropertyTypes extends WrittenTypes {
+  read: ProjectReadView;
   found: Map<string, string>;
 }
 
@@ -278,16 +287,28 @@ const openTypeOf = ({ annotationOf }: PropertyTypes, type: string, marks: readon
 const holdsFor = (open: OpenType | undefined, property: KnownProperty | undefined): open is OpenType =>
   open !== undefined && (!property || (property.openMarks ?? 0) > open.mark);
 
+const hasOwnTypes = (read: ProjectReadView, type: string, name: string): boolean =>
+  read.entry(type, `$schema:${name}`) !== undefined ||
+  read.entry(type, `$optional:${name}`) !== undefined ||
+  read.get(CONFIGURED_DEFINITIONS, "optionals")?.[type]?.[`$optional:${name}`] !== undefined;
+
+const typeDeclaredAt = ({ read, declaredValue }: PropertyTypes, type: string, name: string, path: readonly string[]): string | undefined => {
+  const declared = declaredValue(type, name, path);
+  if (!declared) return undefined;
+  const value = read.get(WRITTEN_VALUES, [type, name]).find(({ key, written }) => key === path.join(".") && written === declared.text)?.value;
+  return value === undefined || value === null ? (declared.type ?? ANY_TYPE) : typeOfValue(value);
+};
+
 const propertyType = (types: PropertyTypes, type: string, name: string, property: KnownProperty, path: readonly string[], nested: boolean, open: OpenType | undefined): string => {
   const openType = holdsFor(open, property) ? open.written : "";
-  const place = [type, property.owner.name ?? KIND_DEFAULTS, property.amended ? "amended" : "", nested ? "nested" : "", openType, ...path].join(NEXT_TYPE);
+  const place = [type, property.owner.name ?? KIND_DEFAULTS, hasOwnTypes(types.read, type, name) ? name : "", property.amended ? "amended" : "", nested ? "nested" : "", openType, ...path].join(NEXT_TYPE);
   let found = types.found.get(place);
   if (found === undefined) types.found.set(place, (found = typeWritten(types, type, name, property, path, nested, openType)));
   return found;
 };
 
 const typeWritten = (
-  { read, annotationOf }: PropertyTypes,
+  types: PropertyTypes,
   type: string,
   name: string,
   { owner, amended = false }: KnownProperty,
@@ -295,6 +316,7 @@ const typeWritten = (
   nested: boolean,
   openType: string,
 ): string => {
+  const { read, annotationOf } = types;
   const declaredIn = owner.name ?? KIND_DEFAULTS;
   const annotation = annotationOf(type, declaredIn, path, amended);
   if (annotation !== undefined) return `a${annotation}`;
@@ -303,7 +325,8 @@ const typeWritten = (
   let declared = valuesAt(written, path);
   const optional = declared.length === 0 && owner.name === undefined;
   if (optional) declared = optionalValues(read, type, name).map((value) => valuesAt(value, path)).find((values) => values.length > 0) ?? [];
-  if (declared.length === 0) return "";
+  const typeDeclared = amended && !nested ? typeDeclaredAt(types, type, declaredIn, path) : undefined;
+  if (declared.length === 0 && !typeDeclared) return "";
   const at = [type, name, path.join(".")] as const;
   const others = [
     ...(read.get(SCHEMA_SCALAR_TYPES, at) ?? []).flatMap((scalar) => SCALAR_CODES[scalar] ?? []),
@@ -311,9 +334,9 @@ const typeWritten = (
     ...(isTime(type, path) ? [SCALAR_CODES["number"]!, SCALAR_CODES["string"]!] : []),
   ];
   if (nested) return others.some((other) => other !== ANY_TYPE) ? ANY_TYPE : "";
-  const types = [...new Set([...declared.map(typeOfValue), ...others])];
-  if (types.includes(ANY_TYPE)) return "";
-  return [...types.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
+  const found = [...new Set([...(typeDeclared ? [typeDeclared] : declared.map(typeOfValue)), ...others])];
+  if (found.includes(ANY_TYPE)) return "";
+  return [...found.sort(), ...(optional ? ["?"] : [])].join(NEXT_TYPE);
 };
 
 const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Layer[], type: string, name: string, path: readonly string[]): void => {

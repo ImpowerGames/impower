@@ -11,7 +11,6 @@ import type { ProjectReadView } from "../contracts";
 import { finishedProgramView, type LiveInputs } from "../programView";
 import { oneOf, ownerText } from "../statement/definitionProperties";
 import {
-  type AnnotationOf,
   definitionTypeShape,
   type ExpectedType,
   expectedType,
@@ -19,6 +18,7 @@ import {
   knownDefinitionProperties,
   knownProperty,
   suggestedProperty,
+  type WrittenTypes,
 } from "../tables/definitionProperties";
 import { type AssignedValueType, WRITTEN_VALUE_TYPE } from "../tables/declarationExpectations";
 
@@ -34,10 +34,10 @@ export function programDefinitions(
   program: SparkProgram,
   inputs: LiveInputs,
   assignedGlobals: readonly string[],
-  annotationOf: AnnotationOf,
+  written: WrittenTypes,
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
-  const types = { read: view, annotationOf, found: new Map<string, string>() };
+  const types = { read: view, ...written, found: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>
