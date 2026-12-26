@@ -19,6 +19,7 @@ namespace {
 
 constexpr const char* kItem = "0";
 constexpr const char* kDefaults = "$default";
+constexpr const char* kOpen = "...";
 constexpr char kNextType = '\x01';
 constexpr char kNextPart = '\x02';
 
@@ -33,6 +34,11 @@ struct ShapeReader {
     std::istringstream lines;
     std::set<std::string>& documents;
 
+    std::string typeIn(const std::string& written) {
+        for (const std::string& part : split(written, kNextType))
+            if (part[0] == 'a') documents.insert(part.substr(1, part.find(kNextPart) - 1));
+        return written;
+    }
     std::unique_ptr<ShapeLevel> inner() { return std::make_unique<ShapeLevel>(level()); }
     ShapeLevel level() {
         ShapeLevel read;
@@ -41,11 +47,7 @@ struct ShapeReader {
             if (line.empty()) throw std::runtime_error("Empty definition shape line");
             std::string key = line.substr(1);
             switch (line[0]) {
-            case 'T':
-                type = key;
-                for (const std::string& part : split(type, kNextType))
-                    if (part[0] == 'a') documents.insert(part.substr(1, part.find(kNextPart) - 1));
-                break;
+            case 'T': type = typeIn(key); break;
             case 'P': read.leaves[key] = std::exchange(type, {}); break;
             case 'N': {
                 std::string written = std::exchange(type, {});
@@ -55,7 +57,10 @@ struct ShapeReader {
             case 'K': read.keyed = true; [[fallthrough]];
             case 'I': read.items = inner(); break;
             case 'D': read.made = inner(); break;
-            case 'O': read.open = true; break;
+            case 'O':
+                read.open = true;
+                if (!key.empty()) read.openType = typeIn(key);
+                break;
             case 'E': return read;
             default: throw std::runtime_error("Unknown definition shape line");
             }
@@ -65,7 +70,7 @@ struct ShapeReader {
 };
 
 bool sameShape(const ShapeLevel& left, const ShapeLevel& right) {
-    if (left.type != right.type || left.leaves != right.leaves || left.keyed != right.keyed || left.open != right.open || !left.items != !right.items || left.inner.size() != right.inner.size()) return false;
+    if (left.type != right.type || left.leaves != right.leaves || left.keyed != right.keyed || left.open != right.open || left.openType != right.openType || !left.items != !right.items || left.inner.size() != right.inner.size()) return false;
     if (left.items && !sameShape(*left.items, *right.items)) return false;
     return std::equal(left.inner.begin(), left.inner.end(), right.inner.begin(), [](const auto& a, const auto& b) { return a.first == b.first && sameShape(a.second, b.second); });
 }
@@ -179,8 +184,11 @@ struct TableBuilder {
                 return found.emplace(pathWith(kNextPart), given(inner)).second;
             });
         };
-        for (const auto& [key, type] : level.leaves)
-            within(key, [&, &type = type] { return found.emplace(pathWith(kNextPart), typed(type, Use::Value)).second; });
+        auto addType = [&](const std::string& key, const std::string& type) {
+            within(key, [&] { return found.emplace(pathWith(kNextPart), typed(type, Use::Value)).second; });
+        };
+        for (const auto& [key, type] : level.leaves) addType(key, type);
+        if (!level.openType.empty()) addType(kOpen, level.openType);
         for (const auto& [key, inner] : level.inner) addLevel(key, inner);
         if (level.items) addLevel(kItem, *level.items);
     }
@@ -211,7 +219,7 @@ struct TableBuilder {
         if (level.items) item = within(kItem, [&] { return tableOf(*level.items, isTyped); });
         if (item && level.open) table.indexer = TableIndexer{any, any};
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
-        else if (level.open) table.indexer = TableIndexer{builtins.stringType, any};
+        else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
         if (isTyped) table.name = name();
         TypeId type = tables.arena.addType(std::move(table));
         tables.levels.emplace(type, at);

@@ -5,7 +5,7 @@ import { defineHeader, defineKindNode } from "../syntax/defineSyntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { typedDefines } from "../typecheck/bridge/annotationTypes";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
-import type { AnnotationOf } from "../validators/tables/definitionProperties";
+import { type AnnotationOf, ITEM, OPEN_KEY } from "../validators/tables/definitionProperties";
 import { definitionReading } from "./definitionReadings";
 
 type Read = (from: number, to: number) => string;
@@ -43,7 +43,7 @@ export function annotationsIn(tree: Tree, text: string, cache: LuauDocumentCache
     const readFields = (fields: readonly ConfigField[], path: readonly string[]) => {
       for (const field of fields) {
         if (field.kind === "pending") continue;
-        const at = [...path, field.kind === "field" ? field.key : "0"];
+        const at = [...path, field.kind === "field" ? field.key : ITEM];
         const annotation = reading.annotations.get(field);
         const place = placeOf(target.type, target.name, at, amended);
         if (annotation && !annotations.has(place)) annotations.set(place, annotation.text);
@@ -51,6 +51,10 @@ export function annotationsIn(tree: Tree, text: string, cache: LuauDocumentCache
       }
     };
     readFields(reading.fields, []);
+    for (const { level, text } of reading.openAnnotations) {
+      const place = placeOf(target.type, target.name, [...level, OPEN_KEY], amended);
+      if (!annotations.has(place)) annotations.set(place, text);
+    }
   }
   annotationsRead.set(tree, (found = annotations));
   return found;

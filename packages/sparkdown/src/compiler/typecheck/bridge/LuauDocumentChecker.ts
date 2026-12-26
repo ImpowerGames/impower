@@ -36,6 +36,7 @@ export interface LuauUnit {
   markRanges: Location[];
   reportedIn?: readonly Location[];
   unreadTypes?: readonly Location[];
+  messages?: ReadonlyMap<string, string>;
   story?: UnitStory;
 }
 

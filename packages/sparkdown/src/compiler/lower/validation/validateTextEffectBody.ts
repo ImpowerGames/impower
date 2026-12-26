@@ -1,3 +1,4 @@
+import { takesTimeMessage } from "../../diagnostics/messageFormatting";
 import { ErrorType } from "../../types/Error";
 import { readAlpha, readColor } from "../../syntax/color";
 import { isSafeCssEasing } from "../../syntax/contextEntries";
@@ -327,7 +328,7 @@ function validateTimingField(
   if (key === "delay") {
     const parsed = parseTimeSeconds(value, true);
     if (parsed === undefined) {
-      return "`delay` takes a time in seconds or `ms`/`s` (e.g. `delay = 0`).";
+      return takesTimeMessage(key, "0");
     }
     timing[key] = parsed;
     return undefined;

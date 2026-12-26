@@ -1,5 +1,6 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { rangesMeet } from "../diagnostics/compilerDiagnostics";
+import { takesTimeMessage } from "../diagnostics/messageFormatting";
 import type { ConfigField, ConfigValue } from "../lower/define/configDefineReading";
 import { listedKeyframes } from "../lower/define/definitionShape";
 import { timeValue } from "../../display/storyParts";
@@ -9,6 +10,7 @@ import { configDefineBodyKind } from "../syntax/defineSyntax";
 import { globalsIn } from "../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
+import { messagePlace } from "../typecheck/bridge/unitDiagnostics";
 import {
   AstExprConstantBool,
   AstExprConstantNil,
@@ -43,7 +45,7 @@ import type { Range } from "../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type { ProgramDefinitions } from "../validators/opaque/undeclaredProperties";
 import type { AssignedValueType } from "../validators/tables/declarationExpectations";
-import type { ExpectedType } from "../validators/tables/definitionProperties";
+import { type ExpectedType, isTime, ITEM, OPEN_KEY } from "../validators/tables/definitionProperties";
 import { type DefinedTarget, definedTarget } from "./definitionAnnotationTypes";
 import { definitionReading, type PlacedReading } from "./definitionReadings";
 import { getDocumentLintFacts } from "./luauLintFacts";
@@ -52,7 +54,6 @@ import { statementsUnit } from "./statementsUnit";
 const VALUE_TYPES = "\u0001value";
 const NEXT_PART = "\u0002";
 const NEXT_TYPE = "\u0001";
-const ITEM = "0";
 const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
 
 const SCALAR_NAMES: Readonly<Record<string, string>> = { n: "number", s: "string", b: "boolean", t: "StoryText" };
@@ -78,10 +79,6 @@ function textOf(expr: AstExpr): string | undefined {
   if (expr instanceof AstExprGroup) return textOf(expr.expr);
   return expr instanceof AstExprConstantString ? expr.value : undefined;
 }
-
-const TIMES: Readonly<Record<string, readonly string[]>> = { animation: ["timing.delay", "timing.duration", "timing.end_delay"] };
-
-const isTime = (type: string, path: readonly string[]): boolean => Object.hasOwn(TIMES, type) && TIMES[type]!.includes(path.join("."));
 
 const readsAsTime = (text: string): boolean => timeValue(text) !== undefined || text.includes("(");
 
@@ -179,6 +176,7 @@ function withoutBody(expr: AstExpr): AstExpr {
 interface CheckedValue {
   statement: AstStat;
   key: string;
+  message: string | undefined;
 }
 
 class DefinitionValues {
@@ -206,11 +204,17 @@ class DefinitionValues {
 
   unit(): LuauUnit[] {
     if (this.isRefusedSynth()) return [];
+    for (const { level, type } of this.reading.openAnnotations) {
+      const expected = type && this.expected([...level, OPEN_KEY]);
+      if (expected) this.typeFits(type, expected);
+    }
     this.fields(this.reading.fields, []);
     if (this.found.length === 0) return [];
     const { line } = this.found[0]!.statement.location.begin;
     const keys = this.found.map(({ statement: { location }, key }) => `${location.begin.line - line}:${location.begin.column} ${key}`);
-    return [statementsUnit("definitionValue", this.found.map(({ statement }) => statement), [this.target.type, ...keys], this.reading.movedBy.lines)];
+    const messages = new Map(this.found.flatMap(({ statement: { location }, message }): [string, string][] => (message ? [[messagePlace({ ...location.begin, line: location.begin.line - line }), message]] : [])));
+    const unit = statementsUnit("definitionValue", this.found.map(({ statement }) => statement), [this.target.type, ...keys], this.reading.movedBy.lines);
+    return [messages.size > 0 ? { ...unit, messages } : unit];
   }
 
   private isRefusedSynth(): boolean {
@@ -248,6 +252,10 @@ class DefinitionValues {
   private annotation(field: ConfigField & { kind: "field" }, expected: ExpectedType): void {
     const type = this.reading.annotations.get(field)?.type;
     if (!type || (field.value.kind === "scalar" && isMistakenFor(field.value.expr, type) && isKnownToFit(field.value.expr, expected, this.readsNumbers))) return;
+    this.typeFits(type, expected);
+  }
+
+  private typeFits(type: AstType, expected: ExpectedType): void {
     this.check(valueOfType(type.location, type), expected, `type ${this.textAt(type.location)}`);
   }
 
@@ -268,7 +276,10 @@ class DefinitionValues {
     const range = { start: { line: begin.line + lines, character: begin.column }, end: { line: end.line + lines, character: end.column } };
     if (this.errors.some((error) => rangesMeet(error, range))) return;
     const written = this.textAt(expr.location);
-    if (time !== undefined) return this.add(expr, typeNamed("number"), `number = ${written}`);
+    if (time !== undefined) {
+      const key = path.at(-1)!;
+      return this.add(expr, typeNamed("number"), `${key}: time = ${written}`, takesTimeMessage(key, "0.5"));
+    }
     const elsewhere = this.typeOfValue(expr, path, written);
     if (elsewhere) this.check(valueOfType(expr.location, typeNamed(elsewhere)), expected, `${elsewhere} ${written}`);
     else this.check(withoutBody(expr), expected, written);
@@ -322,10 +333,10 @@ class DefinitionValues {
     this.add(value, typeAt(this.target.type, expected), `${pathText(expected)} = ${written}`);
   }
 
-  private add(value: AstExpr, type: AstType, key: string): void {
+  private add(value: AstExpr, type: AstType, key: string, message?: string): void {
     const { location } = value;
     const local = new AstLocal("_", new Location(location.begin, location.begin), undefined, 0, 0, type);
-    this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), key });
+    this.found.push({ statement: new AstStatLocal(location, [local], [value], undefined), key, message });
   }
 }
 

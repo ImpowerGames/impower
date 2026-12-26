@@ -75,7 +75,7 @@ override item.sword {
 The editor underlines `"very"` and `"slow"`, each with the warning "Expected this to be 'number', but got 'string'". The values of a `define`, an `override` and a `replace` are all checked in this way.
 
 - A property whose first value is `nil` takes any value, until you [write its type](#types-in-a-definition).
-- A property of a built-in kind takes what the game reads there: an animation's `duration` can be `1.5`, `"750ms"` or `"2s"`, but not `"fast"`, and its `fill` can be `"both"` or `"none"`, but not `"sideways"`.
+- A property of a built-in kind takes what the game reads there: in the `timing { … }` block of an animation, `duration` can be `1.5`, `"750ms"` or `"2s"`, but not `"fast"`, and `fill` can be `"both"` or `"none"`, but not `"sideways"`.
 - A property that you add with `declare` has the type of the value you add it with.
 - A block or a table such as `timing { duration = 2 }` changes only what it names, so you can leave out the rest. A list takes the place of the kind's list, so where the kind writes a type for it, such as `points: { Point }`, each table in your list needs every field that `Point` requires.
 
@@ -102,11 +102,11 @@ define hero {
 - `string?` is a string or nothing, and `"calm" | "angry"` is one of those two words.
 - `type Mood = …` gives a type a name. Write it at the top of the script and use it in any definition there.
 - Write a property's type on one line. If it is too long for that, give it a name with `type` first.
-- `...: number` lets any property be added to `stats`, and says each one is a number.
+- `...: number` lets any property be added to `stats`, and says each one is a number. This holds for `define hero.bob { stats { agility = 5 } }`, for an `override` and for `hero.bob.stats.agility = 5` in a script too.
 
 A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". A property without a type has the type of its value. The types change nothing in the story: the definition holds the same values with or without them.
 
-An `override` or `replace` block takes types in the same way. A definition inside a function is checked too, and its types and values can name the function's parameters, locals and types. So is one inside a scene or a branch: write the types it uses at the top of the script.
+An `override` or `replace` block takes types in the same way. A definition inside a function is checked too, and its types and values can name the function's parameters, locals and types. A definition inside a scene or a branch is an error: write it at the top of the script.
 
 A property needs a value as well as a type: `hp: number` on its own is an error, and the editor shows how to write it.
 

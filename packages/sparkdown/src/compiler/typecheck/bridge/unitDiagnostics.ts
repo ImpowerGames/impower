@@ -77,6 +77,8 @@ export function withoutRepeatedFailures(failures: ReadonlyMap<LuauUnit, string>)
   return new Map([...failures].filter(([{ kind, header }]) => kind !== "definition" || !header || !flows.has(header.from)));
 }
 
+export const messagePlace = ({ line, column }: Pick<Position, "line" | "column">): string => `${line}:${column}`;
+
 export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
   private readonly reported = new Set<string>();
@@ -87,7 +89,7 @@ export class DocumentDiagnostics {
       start: documentPosition(unit, begin),
       end: documentPosition(unit, end),
       code,
-      message: inDocumentLines(unit, message),
+      message: unit.messages?.get(messagePlace(begin)) ?? inDocumentLines(unit, message),
       ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
       ...(undeclared === undefined ? {} : { undeclared }),
     };

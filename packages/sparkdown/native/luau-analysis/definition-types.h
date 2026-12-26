@@ -33,6 +33,7 @@ struct ShapeLevel {
     std::unique_ptr<ShapeLevel> made;
     bool keyed = false;
     bool open = false;
+    std::string openType;
 };
 
 struct DefinitionTables {

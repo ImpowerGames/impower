@@ -33,6 +33,8 @@ const reports = async (text: string, files: Record<string, string> = {}, uri = M
 
 const wrong = (value: string, expected: string, found: string) => `${value}: Expected this to be '${expected}', but got '${found}'`;
 
+const notATime = (value: string, key: string) => `${value}: \`${key}\` takes a time in seconds or \`ms\`/\`s\` (e.g. \`${key} = 0.5\`).`;
+
 const inScene = (...body: string[]) => lines("scene start", ...body.map((line) => `  ${line}`), "end");
 
 const contextOf = async (text: string) => (await compileTyped(compilerOf({ [MAIN]: text }), MAIN)).program.context as Record<string, Record<string, Record<string, unknown>>>;
@@ -44,7 +46,7 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
       lines("define item {", "  sharpness = 1", "}", "define item.sword {", "  sharpness = 2", "}", "define animation.fade {", '  timing = { duration = "fast" }', "}") +
       inScene("& local sword = new item()", '& sword.sharpness = "very"', "& local edge: string = item.sword.sharpness", "The blade has {sword.sharpnes} edges.");
     expect((await reports(text)).sort()).toEqual([
-      wrong('"fast"', "number", "string"),
+      notATime('"fast"', "duration"),
       wrong('"very"', "number", "string"),
       wrong("item.sword.sharpness", "string", "number"),
       "sharpnes: Key `sharpnes` not found in table `item`. Did you mean `sharpness`?",
@@ -115,7 +117,14 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     expect(await types(text('"200ms"', '"infinite"'))).toEqual([]);
     expect(await types(text('"0.2s"', "3"))).toEqual([]);
     expect(await types(lines("define morph.a {", '  timing { iterations = "infinite" }', "}") + SCENE)).toEqual([]);
-    expect(await types(lines("define animation.a {", '  timing { delay = "slow" }', "}") + SCENE)).toEqual([wrong('"slow"', "number", "string")]);
+    expect(await reports(STRICT + lines("define animation.a {", "}") + inScene('& animation.a.timing.end_delay = "200ms"', '& animation.a.timing.duration = "200ms"'))).toEqual([]);
+    const notTimes = lines("define animation.a {", '  timing { delay = "slow", duration = "1.5 s", end_delay = true }', "}", "define texteffect.c {", '  timing { delay = "slow" }', "}");
+    expect((await reports(notTimes + SCENE)).sort()).toEqual([
+      notATime('"1.5 s"', "duration"),
+      notATime('"slow"', "delay"),
+      `severity 1 ${notATime('"slow"', "delay").replace("0.5", "0")}`,
+      wrong("true", "(number | string)?", "boolean"),
+    ]);
   });
 
   test("a value of a built-in kind is held to the type the built-in definitions write", async () => {
@@ -204,14 +213,87 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     ]);
   });
 
-  test("`declare` adds a typed property and `...: Type` types the ones that are not named", async () => {
-    const text =
-      STRICT +
-      ITEM +
-      lines("define item.bow {", '  declare string_type = "gut"', "}", "define bag {", "  ...: number", "  size = 1", "}", "define bag.big {", "  coins = 3", "}") +
-      inFunction("local text: number = item.bow.string_type", 'item.bow.string_type = "silk"', "print(bag.big.coins)") +
-      SCENE;
+  test("`declare` adds a property with the type of its value", async () => {
+    const text = STRICT + ITEM + lines("define item.bow {", '  declare string_type = "gut"', "}") + inFunction("local text: number = item.bow.string_type", 'item.bow.string_type = "silk"') + SCENE;
     expect(await reports(text)).toEqual([wrong("item.bow.string_type", "number", "string")]);
+  });
+
+  const HERO = lines("define hero {", '  name = ""', "  stats {", "    ...: number", "    strength = 3", "  }", "}");
+
+  test("`...: Type` types each property that is added to its level, in definitions and in script code", async () => {
+    const values = lines(
+      "define hero.bob {",
+      '  stats { strength = "weak", agility = "fast", luck = 4 }',
+      "}",
+      "override hero.bob {",
+      '  stats { dexterity = "clumsy", wit = 5 }',
+      "}",
+      "replace hero.bob {",
+      '  stats { nerve = "steel", wit = 6 }',
+      "}",
+      "define hero.ann as bob {",
+      '  stats { charm = "some", luck = 2 }',
+      "}",
+    );
+    const inDefinitions = ['"weak"', '"fast"', '"clumsy"', '"steel"', '"some"'].map((value) => wrong(value, "number", "string"));
+    expect(await reports(HERO + values + SCENE)).toEqual(inDefinitions);
+    const code = inScene(
+      '& hero.bob.stats.agility = "quick"',
+      "& hero.bob.stats.courage = 3",
+      "& local h = new hero.bob()",
+      '& h.stats.grace = "none"',
+      "& h.stats.grace = 2",
+      "& local label: string = h.stats.luck",
+      "& local points: number = h.stats.luck",
+      "Bob has {math.abs(hero.bob.stats.luck)}.",
+    );
+    const bob = lines("define hero.bob {", "  stats { luck = 4 }", "}");
+    expect(await reports(STRICT + HERO + bob + code)).toEqual([wrong('"quick"', "number?", "string"), wrong('"none"', "number?", "string"), wrong("h.stats.luck", "string", "number")]);
+  });
+
+  test("`...: Type` types the properties of a kind, blocks among them, and those of the tables in a list", async () => {
+    const bag = lines("type Slot = { count: number, note: string? }", "define bag {", "  ...: Slot", "}", "define bag.big {", "  coins { count = 3 }", '  gems { count = "many" }', "  rocks = 5", "}");
+    expect(await reports(bag + SCENE)).toEqual([wrong('"many"', "number", "string"), wrong("5", "Slot", "number")]);
+    const either = lines("define shelf {", "  slots {", "    ...: number | string", "    first = 1", "  }", "}", "define shelf.low {", '  slots { first = "a", second = true }', "}");
+    expect(await reports(either + SCENE)).toEqual([wrong("true", "number | string", "boolean")]);
+    const listed = lines("define path {", "  steps {", "    {", "      ...: number", "      x = 1", "    }", "  }", "}", "define path.up {", "  steps {", "    {", '      y = "far"', "      z = 2", "    }", "  }", "}");
+    expect(await reports(listed + SCENE)).toEqual([wrong('"far"', "number", "string")]);
+  });
+
+  test("an open level without a type stays free, and a named property of a typed one keeps its own type", async () => {
+    const values = (label: string) => lines("define bag.big {", `  slots { label = ${label}, coins = 3, gems = true, note = "x" }`, "}");
+    const code = inScene('& bag.big.slots.coins = "none"', "& bag.big.slots.label = true");
+    const free = lines("define bag {", "  slots {", "    ...", '    label = ""', "  }", "}");
+    expect(await reports(STRICT + free + values('"a"') + code)).toEqual([wrong("true", "StoryText | string", "boolean")]);
+    const typed = lines("define bag {", "  slots {", "    ...: number", '    label: string = ""', "  }", "}");
+    expect((await reports(typed + values('"a"') + SCENE)).sort()).toEqual([wrong('"x"', "number", "string"), wrong("true", "number", "boolean")]);
+    expect((await reports(typed + values("5") + SCENE)).sort()).toEqual([wrong('"x"', "number", "string"), wrong("5", "string", "number"), wrong("true", "number", "boolean")]);
+  });
+
+  test("a type a definition gives `...` is checked against the one its kind gives", async () => {
+    const bob = lines("define hero.bob {", "  stats {", "    ...: string", "  }", "}");
+    expect(await reports(HERO + bob + SCENE)).toEqual([wrong("string", "number", "string")]);
+    expect(await reports(HERO + bob.replace("string", "number") + SCENE)).toEqual([]);
+    expect(await reports(HERO + bob.replace("...: string", "...") + SCENE)).toEqual([]);
+  });
+
+  test("what a project adds to an open level of the built-ins has its type", async () => {
+    const text = lines("override config.ui {", '  breakpoints { huge = 2000, tiny = "x" }', "}", "override config.interpreter {", '  directives { shout = "!", odd = 3 }', "}");
+    expect(await reports(text + SCENE)).toEqual([wrong('"x"', "number", "string"), wrong("3", "string", "number")]);
+  });
+
+  test("an edit of `...: Type` in one file changes the warnings of another", async () => {
+    const compiler = compilerOf({ [MAIN]: lines("define hero.bob {", "  stats { agility = 5 }", "}") + SCENE, [OTHER]: HERO });
+    const checks = newTypeChecks();
+    const step = async () => {
+      const { program } = await compileTyped(compiler, MAIN, checks);
+      return withoutUnused(program.diagnostics?.[MAIN]).map((diagnostic) => shown(textOf(compiler, MAIN), diagnostic));
+    };
+    expect(await step()).toEqual([]);
+    edit(compiler, OTHER, "...: number", "...: string");
+    expect(await step()).toEqual([wrong("5", "string", "number")]);
+    edit(compiler, OTHER, "...: string", "...");
+    expect(await step()).toEqual([]);
   });
 
   test("a script with no mistake gets no warning, and what the built-ins write is accepted", async () => {
@@ -268,8 +350,9 @@ describe("`override` and `replace` are held to their target's types (I-412)", { 
   test("a property an `override` adds has the type it is given there, and `...: Type` types the rest", async () => {
     const added = lines("override item {", "  declare weight: number = 2", "}", "define item.axe {", '  weight = "heavy"', "}");
     expect(await reports(ITEM + added + SCENE)).toEqual([wrong('"heavy"', "number", "string")]);
-    const open = lines("define bag {", "  ...", "  size = 1", "}", "override bag {", "  ...: number", '  coins = "none"', "}");
-    expect(await reports(open + SCENE)).toEqual([wrong('"none"', "number", "string")]);
+    const open = lines("define bag {", "  ...", "  size = 1", "}", "override bag {", "  ...: string", "  coins = 5", "}");
+    const later = lines("define bag.big {", "  size = 2", "  gems = 3", '  keys = "two"', "}", "override bag.big {", "  rings = 4", "}");
+    expect(await reports(open + later + SCENE)).toEqual(["5", "3", "4"].map((value) => wrong(value, "string", "number")));
   });
 });
 
