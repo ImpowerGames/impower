@@ -161,6 +161,34 @@ describe("an internal error of the type checker (I-4191)", () => {
     expect(held.count("reset")).toBe(0);
   }, LIMIT);
 
+  it("in the functions of a file leaves no first value of a store behind (I-4264)", async () => {
+    const { held, checks, compiler } = start([
+      "store gold = 5",
+      "store bag = { hp = 1 }",
+      ...func("broken", "local deep = 1"),
+      ...scene("start", "gold = false", "gold = 7", "bag.mp = 1"),
+    ]);
+    const mismatch = (range: string, expected: string, got: string) => `${range} TypeMismatch: Expected this to be '${expected}', but got '${got}'`;
+    expect(shown(await check(checks, compiler))).toEqual([mismatch("9:9-9:14", "number", "boolean")]);
+
+    edit(compiler, 6, `  ${TOO_DEEP}`);
+    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:14 TypecheckUnavailable: ${FILE_FAILED}`]);
+
+    edit(compiler, 3, "store gold = true");
+    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:17 TypecheckUnavailable: ${FILE_FAILED}`]);
+
+    edit(compiler, 6, "  local deep = 1");
+    const repaired = [mismatch("10:9-10:10", "boolean", "number")];
+    expect(shown(await check(checks, compiler))).toEqual(repaired);
+
+    edit(compiler, 11, `  ${TOO_DEEP}`);
+    expect(shown(await check(checks, compiler))).toEqual([`8:0-8:11 TypecheckUnavailable: ${SCENE_FAILED}`]);
+
+    edit(compiler, 11, "  bag.mp = 1");
+    expect(shown(await check(checks, compiler))).toEqual(repaired);
+    expect(held.count("reset")).toBe(0);
+  }, LIMIT);
+
   it("in one file leaves the scenes of another checked", async () => {
     const other = "inmemory:///other.sd";
     const { checks } = start([]);

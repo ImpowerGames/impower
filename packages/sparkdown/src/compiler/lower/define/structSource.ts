@@ -21,6 +21,7 @@ export interface StructSource {
   mixed?: { span: SourceSpan; headers: { key: string; span: SourceSpan }[]; reported?: true };
   ignored?: SourceSpan[];
   offsets?: OffsetEntry[];
+  unresolved?: Map<string, string>;
   unresolvedItems?: { name: string; span: SourceSpan }[];
   unread?: { key?: string; span: SourceSpan }[];
   keys: Map<string, SourceSpan>;

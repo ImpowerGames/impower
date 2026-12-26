@@ -1,3 +1,5 @@
+type TypecheckMode = "nonstrict" | "strict" | "nocheck"
+
 define metadata {
   title = ""
   credit = ""
@@ -17,7 +19,7 @@ define metadata {
   cc = ""
   bl = ""
   br = ""
-  typecheck = ""
+  typecheck: TypecheckMode | "" = ""
 }
 
 define world {
@@ -32,7 +34,7 @@ define config.ui {
   declare layouts_element_name = "layouts"
   declare layouts_initial = { "textbox" }
   declare breakpoints {
-    ...
+    ...: number
     xs = 600
     sm = 960
     md = 1152
@@ -41,22 +43,22 @@ define config.ui {
   }
   declare scale_with_screen_size = true
   declare reference_resolution = { width = 1920, height = 1080 }
-  declare screen_match_mode = "match"
+  declare screen_match_mode: "match" | "expand" | "shrink" = "match"
   declare match = 1
-  declare color_scheme = "system"
+  declare color_scheme: "system" | "light" | "dark" = "system"
   declare ending_transition = "fade"
 }
 
 define config.interpreter {
   declare directives {
-    ...
+    ...: string
     title = "^"
     heading = "$"
     transitional = "%"
     action = ""
   }
   declare fallbacks {
-    ...
+    ...: string
     layer = "portrait"
     channel = "sound"
     text = "parenthetical"
@@ -65,7 +67,7 @@ define config.interpreter {
 }
 
 define config.typecheck {
-  declare mode = "nonstrict"
+  declare mode: TypecheckMode = "nonstrict"
 }
 
 define config.movie {
@@ -99,13 +101,15 @@ define video {
   src = ""
 }
 
+type Picture = image | layeredimage | filteredimage
+
 define layeredimage {
-  assets = { image.none }
+  assets: { Picture } | { [string]: Picture } = { image.none }
 }
 
 define filteredimage {
-  image = image.none
-  attributes = {}
+  image: Picture = image.none
+  attributes: { string } = {}
 }
 
 define color {
@@ -3836,9 +3840,33 @@ define framing.bottomright {
   y = "100%"
 }
 
+type PlayIterations = number | "infinite"
+
+type PlayFill = "none" | "forwards" | "backwards" | "both" | "auto"
+
+type PlayDirection = "normal" | "reverse" | "alternate" | "alternate-reverse"
+
+type TextEffectKeyframe = {
+  offset: number?,
+  easing: string?,
+  translate: (number | string)?,
+  rotate: (number | string)?,
+  scale: (number | string)?,
+  opacity: number?,
+  color: string?,
+}
+
 define texteffect {
-  keyframes = {}
-  timing = { delay = 0, duration = 0, easing = "ease", iterations = 1, fill = "both", direction = "normal", stagger_delay = 0 }
+  keyframes: { TextEffectKeyframe } = {}
+  timing {
+    delay: number | string = 0
+    duration: number | string = 0
+    easing = "ease"
+    iterations: PlayIterations = 1
+    fill: PlayFill = "both"
+    direction: PlayDirection = "normal"
+    stagger_delay: number | string = 0
+  }
 }
 
 define texteffect.wavy {
@@ -3975,10 +4003,23 @@ define texteffect.pop {
   }
 }
 
+type AnimationKeyframe = {
+  offset: (number | string)?,
+  composite: ("replace" | "add" | "accumulate" | "auto")?,
+  [string]: any,
+}
+
 define animation {
   target = layer.self
-  keyframes = {}
-  timing = { delay = 0, duration = 0, easing = "ease", iterations = 1, fill = "both", direction = "normal" }
+  keyframes: { AnimationKeyframe } = {}
+  timing {
+    delay: number | string = 0
+    duration: number | string = 0
+    easing = "ease"
+    iterations: PlayIterations = 1
+    fill: PlayFill = "both"
+    direction: PlayDirection = "normal"
+  }
 }
 
 define animation.show {
@@ -4701,20 +4742,72 @@ define animation.whitepulse {
   }
 }
 
+type MorphBlend = "morph" | "fade" | "cut" | "scale"
+
+type MorphFallback = "fade" | "cut" | "scale"
+
+type MorphLayer = {
+  blend: MorphBlend?,
+  method: ("match" | "bend" | "trace")?,
+  fallback: MorphFallback?,
+  depth: string?,
+  spread: (number | string)?,
+  partner: (string | { string })?,
+}
+
+type MorphPose = {
+  state: string?,
+  translate: (number | string)?,
+  rotate: (number | string)?,
+  scale: (number | string)?,
+  transform: string?,
+  transform_origin: (number | string)?,
+  opacity: (number | string)?,
+}
+
+type MorphKeyframe = {
+  offset: number?,
+  [string]: MorphPose,
+}
+
+type MorphClip = {
+  between: { string },
+  targets: { string },
+  spread: (number | string)?,
+}
+
+type MorphPaint = {
+  targets: { string },
+  state: string,
+  when: string?,
+  fill: string?,
+  stroke: string?,
+  opacity: (number | string)?,
+  span: (number | string)?,
+}
+
 define morph {
-  blend = "morph"
-  fallback = "fade"
+  blend: MorphBlend = "morph"
+  fallback: MorphFallback = "fade"
   depth = "rest"
-  layers = {}
-  keyframes = {}
-  clips = {}
-  paints = {}
-  timing = { trigger = "appear", delay = 0, duration = 0.25, easing = "ease-out", frame_rate = 60, iterations = 1, direction = "normal" }
+  layers: { [string]: MorphLayer } = {}
+  keyframes: { MorphKeyframe } = {}
+  clips: { MorphClip } = {}
+  paints: { MorphPaint } = {}
+  timing {
+    trigger: "appear" | "speech" | "change" = "appear"
+    delay = 0
+    duration = 0.25
+    easing = "ease-out"
+    frame_rate = 60
+    iterations: PlayIterations = 1
+    direction: PlayDirection = "normal"
+  }
 }
 
 define transition {
-  on_hide = animation.hide
-  on_show = animation.show
+  on_hide: string | animation = animation.hide
+  on_show: string | animation = animation.show
 }
 
 define transition.fade {
@@ -4737,15 +4830,24 @@ define transition.screenflash {
 define font {
   src = ""
   font_family = ""
-  font_weight = "normal"
+  font_weight: number | string = "normal"
   font_style = "normal"
   font_stretch = "normal"
-  font_display = "block"
+  font_display: "auto" | "block" | "swap" | "fallback" | "optional" = "block"
   unicode_range = "U+0-10FFFF"
 }
 
+type ShadowLayer = {
+  x: number?,
+  y: number?,
+  blur: number?,
+  spread: number?,
+  color: string?,
+  opacity: number?,
+}
+
 define shadow {
-  layers = { { x = 0, y = 1, blur = 3, spread = 0, color = "black", opacity = 0.3 }, { x = 0, y = 4, blur = 8, spread = 3, color = "black", opacity = 0.15 } }
+  layers: { ShadowLayer } = { { x = 0, y = 1, blur = 3, spread = 0, color = "black", opacity = 0.3 }, { x = 0, y = 4, blur = 8, spread = 3, color = "black", opacity = 0.15 } }
 }
 
 define shadow.xs {
@@ -4769,8 +4871,8 @@ define shadow.xl {
 }
 
 define ease {
-  method = "cubic-bezier"
-  parameters = { 0.2, 0, 0, 1 }
+  method: "cubic-bezier" | "linear" | "steps" = "cubic-bezier"
+  parameters: { number | string } = { 0.2, 0, 0, 1 }
 }
 
 define ease.none {
@@ -4918,17 +5020,36 @@ define ease.inoutback {
   parameters = { 0.68, -0.6, 0.32, 1.6 }
 }
 
+type GradientStop = {
+  color: string?,
+  opacity: number?,
+  position: (number | string)?,
+}
+
 define gradient {
-  type = "linear"
+  type: "linear" | "radial" = "linear"
   angle = 180
-  stops = { { color = "white", opacity = 1, position = 0.5 }, { color = "white", opacity = 0, position = 1 } }
+  stops: { GradientStop } = { { color = "white", opacity = 1, position = 0.5 }, { color = "white", opacity = 0, position = 1 } }
+}
+
+type GraphicShape = {
+  path: string?,
+  frames: { string }?,
+  fps: number?,
+  fill_color: string?,
+  fill_opacity: number?,
+  stroke_color: string?,
+  stroke_opacity: number?,
+  stroke_weight: number?,
+  stroke_join: ("round" | "miter" | "bevel" | "arcs")?,
+  stroke_cap: ("round" | "square" | "butt")?,
 }
 
 define graphic {
   width = 32
   height = 32
   tiling = { on = false, zoom = 1, angle = 0 }
-  shapes = { { path = "M 0 0 L 64 0 L 64 64 L 0 64 L 0 0", fill_color = "none", fill_opacity = 1, stroke_color = "none", stroke_opacity = 1, stroke_weight = 1, stroke_join = "miter", stroke_cap = "round" } }
+  shapes: { GraphicShape } = { { path = "M 0 0 L 64 0 L 64 64 L 0 64 L 0 0", fill_color = "none", fill_opacity = 1, stroke_color = "none", stroke_opacity = 1, stroke_weight = 1, stroke_join = "miter", stroke_cap = "round" } }
 }
 
 define audio {
@@ -4942,27 +5063,68 @@ define audio {
 }
 
 define layeredaudio {
-  assets = { audio.none }
+  assets: { string | audio | synth } = { audio.none }
   cues = { 0 }
   loop_start = 0
   loop_end = 0
 }
 
+type Waveform = "sine" | "triangle" | "sawtooth" | "square" | "tangent" | "jitter" | "brownnoise" | "pinknoise" | "whitenoise"
+
+type Modulator = {
+  on: boolean,
+  order: number?,
+  rate: number,
+  rate_ramp: number,
+  strength: number,
+  strength_ramp: number,
+  shape: Waveform,
+}
+
+type EnvelopePoint = {
+  time: number,
+  level: number,
+}
+
+type ArpeggioStep = {
+  tone: number?,
+  level: number?,
+  phase: number?,
+  shape: Waveform?,
+}
+
 define synth {
   ["$link"] = { image = {}, audio = {}, character = {}, typewriter = {}, inflection = {}, prosody = {} }
-  shape = "triangle"
+  shape: Waveform = "triangle"
   phase = 0
   volume = 0.5
-  envelope = { offset = 0, attack = 0.007, decay = 0.003, sustain = 0.035, release = 0.01, level = 0.5, points = {} }
+  envelope {
+    offset = 0
+    attack = 0.007
+    decay = 0.003
+    sustain = 0.035
+    release = 0.01
+    level = 0.5
+    points: { EnvelopePoint } = {}
+  }
   bandpass = { on = false, frequency = 1600, q = 1 }
   pitch = { frequency = 440, frequency_ramp = 0, frequency_torque = 0, frequency_jerk = 0 }
-  vibrato = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
+  vibrato: Modulator = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   harmonics = { on = false, count = 4, count_ramp = 0, falloff = 0.5, falloff_ramp = 0 }
   fm = { on = false, ratio = 1, ratio_ramp = 0, strength = 0.5, strength_ramp = 0 }
-  arpeggio = { on = false, rate = 50, rate_ramp = 0, max_octaves = 1, max_notes = 160, glide = 0, direction = "up", steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } } }
-  tremolo = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
-  ring = { on = false, rate = 1620, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
-  wahwah = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
+  arpeggio {
+    on = false
+    rate = 50
+    rate_ramp = 0
+    max_octaves = 1
+    max_notes = 160
+    glide = 0
+    direction: "up" | "down" | "down-up" | "up-down" = "up"
+    steps: { ArpeggioStep } = { { tone = 0 }, { tone = 4 }, { tone = 7 } }
+  }
+  tremolo: Modulator = { on = false, rate = 10, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
+  ring: Modulator = { on = false, rate = 1620, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
+  wahwah: Modulator = { on = false, rate = 5, rate_ramp = 0, strength = 0.5, strength_ramp = 0, shape = "sine" }
   distortion = { on = false, edge = 0.5, edge_ramp = 0, grit = 0.5, grit_ramp = 0 }
   bitcrush = { on = false, crush = 0.5, crush_ramp = 0, skip = 0.5, skip_ramp = 0 }
   delay = { on = false, length = 0.15, strength = 0.5, feedback = 0.75 }
@@ -5066,9 +5228,9 @@ define mixer.movie {
 }
 
 define channel {
-  mixer = mixer.none
+  mixer: string | mixer = mixer.none
   loop = false
-  play_behavior = "replace"
+  play_behavior: "replace" | "stack" = "replace"
 }
 
 define channel.music {
@@ -5280,9 +5442,9 @@ define typewriter.portrait {
 
 define character {
   ["$link"] = { image = {}, audio = {}, synth = {}, typewriter = {}, inflection = {}, prosody = {} }
-  name = ""
-  avatar = ""
-  aliases = {}
+  name: string | StoryText = ""
+  avatar: string | Picture = ""
+  aliases: { string } = {}
 }
 
 define prosody {

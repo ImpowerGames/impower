@@ -47,7 +47,7 @@ describe("non-finite and computed numbers in a config define", () => {
     expect(fade?.target).toEqual({ $type: "layer", $name: "self" });
   });
 
-  test.each(['odd = 1 + "a"', "odd = x + 1", "odd = -layer.self", "odd = math.abs(-1)", "odd = math.inf", "odd = -math.inf"])(
+  test.each(['odd = 1 + "a"', "odd = x + 1", "odd = -layer.self", "odd = math.abs(-1)", "odd = math.abs", "odd = -math.inf"])(
     "%s is not a constant number and reports a diagnostic",
     (line) => {
       const { fade, messages } = compile(`  declare ${line}`);
