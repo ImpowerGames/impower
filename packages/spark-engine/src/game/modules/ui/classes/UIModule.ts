@@ -456,7 +456,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.timeline.reset();
     this.elementTree.forgetListeners();
     this._mountedLayouts.clear();
-    this.navigator.forgetPremounts();
+    this.navigator.forgetOpens("all");
     this.scopes.reset();
     this.morphs.advance();
     this.image.forgetCleared();
@@ -1060,6 +1060,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override async onRestore() {
     this._layoutsAfterBeat = undefined;
     const epoch = this._game.connection.epoch;
+    this.navigator.dropAhead();
     if (this._state.layout && this._reactive) {
       let remounted = false;
       for (const { path, auto } of this.openLayouts() ?? []) {
@@ -1503,6 +1504,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     sparkle: () => this._game.program?.sparkle,
     layoutsElement: () => this.getOrCreateRootLayoutElement(),
     createElement: (parent, state, before) => this.createElement(parent, state, before),
+    updateElement: (element, state) => this.updateElement(element, state),
     destroyElement: (element) => this.destroyElement(element),
     hideUnwritten: (root) => this.hideUnwrittenTargets(root),
     rewriteRemounted: (roots) => this.rewriteRemounted(roots),
@@ -2334,7 +2336,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   constructLayoutsFromAst(...structNames: string[]): void {
     this._mountedLayouts.clear();
-    this.navigator.forgetPremounts();
+    this.navigator.forgetOpens("superseded");
     const layouts = this._game.program?.sparkle?.layouts;
     if (!layouts) {
       return;

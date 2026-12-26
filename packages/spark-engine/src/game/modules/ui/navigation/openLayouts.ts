@@ -127,12 +127,11 @@ export const keysClosedBy = (
     const before = next;
     next = nextOpenLayouts(before, e, tree);
     if (next !== before) {
-      const after = next ?? [];
-      const stays = new Set(openKeys(after, tree));
-      const turned = tree.showsSeveral(e.name)
-        ? before?.filter(({ path }) => after.some((other) => tree.sameUnit(other.path, path)))
-        : before;
-      openKeys(turned, tree)
+      const stays = new Set(openKeys(next, tree));
+      if (tree.showsSeveral(e.name)) {
+        before?.forEach(({ path }) => stays.add(tree.keyOf(tree.unitOf(path))));
+      }
+      openKeys(before, tree)
         .filter((key) => !stays.has(key))
         .forEach((key) => closed.add(key));
     }

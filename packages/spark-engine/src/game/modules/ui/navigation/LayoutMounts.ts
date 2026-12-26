@@ -16,6 +16,7 @@ export interface LayoutMountPort {
   sparkle(): SparkProgram["sparkle"];
   layoutsElement(): Element;
   createElement(parent: Element, state: ElementState, before: Element | null): Element;
+  updateElement(element: Element, state: ElementState): void;
   destroyElement(element: Element): void;
   hideUnwritten(root: Element): void;
   rewriteRemounted(roots: Element[]): void;
@@ -88,6 +89,9 @@ export class LayoutMounts {
       this.leaveSlot(child);
       const [top] = this.remount(inside, host);
       if (top) {
+        if (top.ahead && !host.ahead) {
+          this._port.updateElement(top.element, { style: { visibility: "hidden" } });
+        }
         this._port.hideUnwritten(top.element);
         this._port.rewriteRemounted([top.element]);
       }
@@ -104,6 +108,9 @@ export class LayoutMounts {
       }
       const { path, key, root, name, frame } = showing;
       const again = this.construct({ path, key, root, name, frame }, parent);
+      if (showing.ahead) {
+        again.ahead = true;
+      }
       renewed.set(showing, again);
       return [again];
     });

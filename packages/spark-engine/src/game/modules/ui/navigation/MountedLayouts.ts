@@ -13,6 +13,7 @@ export interface MountedLayout extends ShownLayout {
   parent?: MountedLayout;
   slot?: SlotRegion;
   hosts?: SlotHosts;
+  ahead?: true;
 }
 
 export const hostsOf = (showing: MountedLayout): MountedLayout[] => [
@@ -49,6 +50,10 @@ export class MountedLayouts {
 
   frames(): MountedLayout[] {
     return [...this._showings.values()].filter(({ frame }) => frame);
+  }
+
+  ahead(): MountedLayout[] {
+    return [...this._showings.values()].filter(({ ahead }) => ahead);
   }
 
   frame(name: string): MountedLayout | undefined {

@@ -1,64 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import type { LayoutInstruction } from "../../src/game/core/types/Instruction";
 import { drawnElements } from "./harness/drawnElements";
-import { clickToContinue, typed } from "./harness/reactiveDrivers";
-import type { SlotLists } from "./harness/slotLists";
+import { close, connected, elementOf, frames, hidden, keys, lines, next, open, scene, start, ui, waitingFor, type Harness } from "./harness/showings";
 import { storyWays } from "./harness/storyWays";
-import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
-import { wire } from "./harness/wireMessages";
-
-type Harness = ReturnType<typeof createHarness>;
-
-const ui = (h: Harness): any => h.game.module.ui;
-
-const open = (name: string, ...to: string[]): LayoutInstruction => ({
-  control: "open",
-  name,
-  ...(to.length > 0 ? { to } : {}),
-});
-
-const close = (name: string): LayoutInstruction => ({ control: "close", name });
-
-const keys = (h: Harness): string[] =>
-  [...ui(h)._mountedLayouts.keys()].filter((key) => key !== "main" && !key.startsWith("textbox")).sort();
-
-const frames = (h: Harness): string[] => ui(h)._mountedLayouts.frames().map(({ name }: any) => name);
-
-const elementOf = (h: Harness, key: string): any => ui(h)._mountedLayouts.get(key)?.element;
-
-const lines = (h: Harness, key: string): string[] =>
-  (ui(h).state.streams?.[key]?.entries ?? []).map((entry: any) => entry.text.dialogue.map(({ text }: any) => text).join(""));
-
-const hidden = (h: Harness, element: any): boolean => {
-  let visibility: unknown;
-  for (const { method, params } of wire(h.messages) as any[]) {
-    if ((method === "ui/create" || method === "ui/update") && params.element === element.id && "visibility" in (params.style ?? {})) {
-      visibility = params.style.visibility;
-    }
-  }
-  return visibility === "hidden";
-};
-
-const connected = async (source: string, lists?: SlotLists, beforeConnect?: (game: any) => void) => {
-  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, lists, beforeConnect });
-  await h.ready;
-  expect(h.errors).toEqual([]);
-  return h;
-};
-
-const start = async (source: string, lists?: SlotLists) => {
-  const h = await connected(source, lists);
-  h.game.context.system.previewing = undefined;
-  h.game.start();
-  await flushMicrotasks(20);
-  await typed(h);
-  return h;
-};
-
-const next = async (h: Harness) => {
-  await clickToContinue(h);
-  await typed(h);
-};
+import { flushMicrotasks } from "./harness/uiTestHarness";
 
 const MENU = `screen menu {
   panel { slot }
@@ -73,11 +18,6 @@ const PAUSE = `layout pause in menu {
 const OWN = `layout menu {
   text "Own"
 }
-`;
-
-const scene = (...text: string[]) => `scene start
-${text.map((line) => `  ${line}`).join("\n")}
-end
 `;
 
 describe("a layout that has the name of a screen (I-3864)", () => {
@@ -122,7 +62,7 @@ describe("a checkpoint that names a layout the script no longer has (I-3864)", (
     [" and a layout has the screen's name", OWN],
   ])("restores the rest when it was in a screen%s", async (_, more) => {
     const saved = (await start(MENU + PAUSE + scene("[[open pause]] Hello."))).game.save();
-    const h = await connected(MENU + more + scene("Hello."), undefined, (game) => game.load(saved));
+    const h = await connected(MENU + more + scene("Hello."), { beforeConnect: (game) => game.load(saved) });
     expect(keys(h)).toEqual([]);
     expect(frames(h)).toEqual(["textbox"]);
     expect([...ui(h)._mountedLayouts.keys()]).toEqual(["main", "textbox/action"]);
@@ -151,7 +91,7 @@ ${scene(
   "MIA: Two.",
   "[[open menu to settings to keys]] [[open menu to settings to sound]] MIA: Three.",
 )}`,
-      { settings: ["sound", "keys"] },
+      { lists: { settings: ["sound", "keys"] } },
     );
     await next(h);
     expect(lines(h, "menu/settings/sound/0")).toEqual(["One.", "Two."]);
@@ -208,17 +148,7 @@ layout map {
 }
 ${scene("One.")}`;
 
-const LISTS = { phone: ["chat", "map"] };
-
-const waitingFor = (h: Harness, ...names: string[]) => {
-  const ready = new Map<string, () => void>();
-  const fonts = new Map(names.map((name) => [name, new Promise<void>((resolve) => ready.set(name, resolve))]));
-  vi.spyOn(h.game.module.assets!, "prepareLayout").mockImplementation((name) => fonts.get(name));
-  return async (name: string) => {
-    ready.get(name)!();
-    await flushMicrotasks(20);
-  };
-};
+const LISTS = { lists: { phone: ["chat", "map"] } };
 
 describe("a layout made ready before its line opens it (I-3864)", () => {
   const opening = async (h: Harness, ...instructions: LayoutInstruction[]) => {

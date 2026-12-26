@@ -34,7 +34,7 @@ type NavigatorContext = AnimationContext & { readonly system: { previewing?: unk
 export interface LayoutNavigatorPort {
   context(): NavigatorContext;
   sparkle(): SparkProgram["sparkle"];
-  assets(): Pick<AssetModule, "prepareLayout" | "releaseLayout" | "retireLayout"> | undefined;
+  assets(): Pick<AssetModule, "prepareLayout" | "releaseLayout" | "releaseRetiredLayout" | "retireLayout"> | undefined;
   replaying(): boolean;
   reactive(): boolean;
   loading(): boolean;
@@ -64,6 +64,7 @@ export interface LayoutMove {
 
 interface PendingOpen {
   path: LayoutPath;
+  epoch: number;
   cancelled: boolean;
   cancel: () => void;
   abandoned: Promise<void>;
@@ -84,8 +85,6 @@ const code = (word: string) => "`" + word + "`";
 
 export class LayoutNavigator {
   protected readonly _pending = new Set<PendingOpen>();
-
-  protected readonly _unshown = new Set<MountedLayout>();
 
   protected readonly _frameHolds = new Map<string, number>();
 
@@ -118,15 +117,26 @@ export class LayoutNavigator {
   }
 
   get hiddenRoots(): Set<Element> {
-    return new Set([...this._unshown].filter(({ parent }) => !parent || !this._unshown.has(parent)).map(({ element }) => element));
+    return new Set(this.aheadTops().map(({ element }) => element));
   }
 
   shown(showing: MountedLayout | undefined): showing is MountedLayout {
-    return showing !== undefined && !this._unshown.has(showing);
+    return showing !== undefined && !showing.ahead;
   }
 
-  forgetPremounts(): void {
-    this._unshown.clear();
+  forgetOpens(which: "all" | "superseded"): LayoutPath[] {
+    const forgotten = [...this._pending].filter(({ epoch }) => which === "all" || this._port.superseded(epoch));
+    this.cancel(forgotten);
+    forgotten.forEach(({ done }) => done());
+    return forgotten.map(({ path }) => path);
+  }
+
+  dropAhead(): void {
+    const forgotten = this.forgetOpens("superseded");
+    this.aheadTops().forEach((showing) => this.discard(showing));
+    const wanted = this.wantedKeys();
+    this.releaseUnmounted(forgotten.flatMap((path) => this._mounts.drawn(path)).filter(({ key }) => !wanted.has(key)));
+    forgotten.flatMap((path) => this.frameIn(path)).forEach((frame) => this.releaseIdleFrame(frame));
   }
 
   settled(): Promise<void> | null {
@@ -155,10 +165,12 @@ export class LayoutNavigator {
       const layouts = mounted.filter(({ frame }) => !frame);
       this._port.hideUnwritten(layouts[0]!.element);
       const [top] = mounted;
-      if (!top!.parent || this.shown(top!.parent)) {
+      if (!top!.parent?.ahead) {
         this._port.updateElement(top!.element, { style: { visibility: "hidden" } });
       }
-      mounted.forEach((showing) => this._unshown.add(showing));
+      mounted.forEach((showing) => {
+        showing.ahead = true;
+      });
       layouts.forEach((showing) => this._port.scopesMounted(showing.key));
     }
   }
@@ -187,14 +199,16 @@ export class LayoutNavigator {
     const fonts = this.prepare(arriving);
     const wait = fonts && this.beginWait(path);
     if (wait) {
-      const epoch = this._port.epoch();
       try {
         await Promise.race([fonts, wait.abandoned]);
       } catch (error) {
         wait.done();
         throw error;
       }
-      if (wait.cancelled || this.showsPath(path) || this._port.superseded(epoch) || (leaf === "loading" && !this._port.loading())) {
+      if (!this._pending.has(wait)) {
+        return;
+      }
+      if (wait.cancelled || this.showsPath(path) || this._port.superseded(wait.epoch) || (leaf === "loading" && !this._port.loading())) {
         wait.done();
         this.abandon(wait, arriving);
         return;
@@ -509,6 +523,7 @@ export class LayoutNavigator {
     });
     const wait: PendingOpen = {
       path,
+      epoch: this._port.epoch(),
       cancelled: false,
       cancel,
       abandoned,
@@ -530,41 +545,55 @@ export class LayoutNavigator {
   }
 
   protected abandon({ path, cancelled }: PendingOpen, arriving: readonly ShownLayout[]): void {
-    const wanted = new Set(
-      [...this._pending].flatMap((open) => this._tree.showings(open.path).map(({ key }) => key)),
-    );
+    const wanted = this.wantedKeys();
     const unwanted = arriving.filter(({ key }) => !wanted.has(key));
     const keys = new Set(unwanted.map(({ key }) => key));
     const dropped = unwanted
       .flatMap(({ key }) => this._mounted.get(key) ?? [])
-      .find((showing) => this._unshown.has(showing) && this._mounted.within(showing).every(({ key }) => keys.has(key)));
+      .find((showing) => showing.ahead && this._mounted.within(showing).every(({ key }) => keys.has(key)));
     if (dropped) {
-      const inside = this._mounted.within(dropped);
-      this._mounts.leaveSlot(dropped);
-      this._mounted.delete(...inside);
-      inside.forEach((showing) => this._unshown.delete(showing));
-      this._port.destroyElement(dropped.element);
+      this.discard(dropped);
     }
     if (cancelled) {
-      unwanted
-        .filter(({ key, frame }) => !frame && !this._mounted.has(key))
-        .forEach(({ key }) => this._port.assets()?.releaseLayout(key));
+      this.releaseUnmounted(unwanted);
     }
     this.frameIn(path).forEach((frame) => this.releaseIdleFrame(frame));
+  }
+
+  protected wantedKeys(): Set<string> {
+    return new Set([...this._pending].flatMap(({ path }) => this._tree.showings(path).map(({ key }) => key)));
+  }
+
+  protected releaseUnmounted(showings: readonly ShownLayout[]): void {
+    showings
+      .filter(({ key, frame }) => !frame && !this._mounted.has(key))
+      .forEach(({ key }) => this._port.assets()?.releaseLayout(key));
+  }
+
+  protected aheadTops(): MountedLayout[] {
+    return this._mounted.ahead().filter(({ parent }) => !parent?.ahead);
+  }
+
+  protected discard(showing: MountedLayout): void {
+    this._mounts.leaveSlot(showing);
+    this._mounted.delete(...this._mounted.within(showing));
+    this._port.destroyElement(showing.element);
   }
 
   protected revealAhead(path: LayoutPath): MountedLayout[] {
     const ahead = this._mounts
       .drawn(path)
       .flatMap(({ key }) => this._mounted.get(key) ?? [])
-      .filter((showing) => this._unshown.has(showing));
+      .filter((showing) => showing.ahead);
     const [top] = ahead;
     if (top) {
       this._port.updateElementUncounted(top.element, { style: { visibility: null } });
-      ahead.forEach((showing) => this._unshown.delete(showing));
+      ahead.forEach((showing) => {
+        delete showing.ahead;
+      });
       ahead
         .flatMap((showing) => this._mounted.children(showing))
-        .filter((child) => this._unshown.has(child))
+        .filter((child) => child.ahead)
         .forEach(({ element }) => this._port.updateElementUncounted(element, { style: { visibility: "hidden" } }));
     }
     return ahead;
@@ -659,7 +688,6 @@ export class LayoutNavigator {
     }
     const { timeline, styleImages, composer } = this._stage;
     const inside = this._mounted.within(showing);
-    inside.forEach((layout) => this._unshown.delete(layout));
     const frame = showing.parent?.frame ? showing.parent : undefined;
     const leaving = frame && !this.held(frame, showing) ? frame : undefined;
     if (leaving) {
@@ -676,21 +704,29 @@ export class LayoutNavigator {
     const exit = routed ? [] : layoutAnimations(this._port.context(), "exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
     const assets = this._port.assets();
-    if (travel || styled || (effects.length && !instant && composer.composing)) {
+    const stays = frame && !leaving ? [frame.name] : [];
+    const plays = effects.length > 0 && !instant;
+    if (!travel && !styled && !plays) {
+      this._port.destroyElement(element);
       this._mounted.delete(...inside);
-      const pins = inside.flatMap(({ name, key }) => assets?.retireLayout(name, key) ?? []);
+      inside.forEach(({ key }) => assets?.releaseLayout(key));
+      stays.forEach((name) => this.releaseIdleFrame(name));
+      return;
+    }
+    this._mounted.delete(...inside);
+    const pins = inside.flatMap(({ name, key }) => assets?.retireLayout(name, key) ?? []);
+    if (travel || styled || composer.composing) {
       timeline.retireLayout(element, { pins, styled, effects, ...(travel ? { after: travel } : {}) });
       return;
     }
-    if (effects.length && !instant) {
+    const epoch = this._port.epoch();
+    await this.holdingFrames(stays, async () => {
       await timeline.animateElements(effects);
-    }
-    this._port.destroyElement(element);
-    this._mounted.delete(...inside);
-    inside.forEach(({ key }) => assets?.releaseLayout(key));
-    if (frame && !leaving) {
-      this.releaseIdleFrame(frame.name);
-    }
+      if (!this._port.superseded(epoch)) {
+        this._port.destroyElement(element);
+      }
+      pins.forEach((pin) => assets?.releaseRetiredLayout(pin));
+    });
   }
 
   protected notifyMounted(name: string): void {
@@ -718,7 +754,6 @@ export class LayoutNavigator {
     const frame = this._mounted.frame(name);
     if (frame && !this.held(frame)) {
       this._mounted.delete(frame);
-      this._unshown.delete(frame);
       this._port.destroyElement(frame.element);
     }
   }

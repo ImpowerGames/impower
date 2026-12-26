@@ -24,7 +24,7 @@ interface TreeIndex {
 
 const NONE: readonly string[] = [];
 
-export const listedIn = (nodes: readonly BodyNode[] | undefined): readonly string[] => {
+const listedIn = (nodes: readonly BodyNode[] | undefined): readonly string[] => {
   for (const node of nodes ?? []) {
     const listed =
       node.kind === "slot"
