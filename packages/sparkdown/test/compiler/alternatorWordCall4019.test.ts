@@ -129,6 +129,8 @@ const VALUE_ENDS: Place[] = [
   ":: number? --[[c]]",
   ":: Box<number>",
   ":: Box<number> --[[c]] --[=[ d]]e ]=]",
+  ":: Box< number > --[[c]] --[=[ d ]=]",
+  "or @/a / --[[c]] --[=[ d ]=]",
   ":: () -> number",
   ":: 'a' | nil",
   "or ...",
@@ -227,6 +229,13 @@ describe("arms after the word still make an alternator (I-4019)", () => {
     const heads = ["if s == 0 then 1 else 2", "--[[c]] if s == 0 then 1 else 2", "1 * --[[ a[1] ]] if s == 0 then 1 else 2", "1 * --[[c]] --[=[ d[1] ]=] if s == 0 then 1 else 2", "1 / --[[c]] --[=[ d ]=] if s == 0 then 1 else 2", "--[[\n  c ]] if s == 0 then 1 else 2", "1 * if s == 0 then 1 else 2", "(if s == 0 then 1 else 2)", "WORD(1)"];
     const text = spell(`store s = 0\nfunction WORD(a) return a end\n${heads.map((head, i) => `function f${i}()\n  match ${head}\n    | 1 => return 5\n    | 2 => return 6\n  end\nend\n`).join("")}scene start\n${heads.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`, "cycle");
     expect(play(text, context)).toEqual({ errors: [], output: heads.map(() => "Value 5.\n").join("") });
+  });
+
+  test("an `if` that is an operator's operand is one after two comments too", (context) => {
+    const operators = ["+", "-", "*", "/", "//", "%", "^", "..", "==", "~=", "<", "<=", ">", ">=", "and", "or"];
+    const text = `store s = 0\n${operators.map((operator, i) => `function f${i}()\n  match 3 ${operator} --[[c]] --[=[ d ]=] if s == 0 then 1 else 2\n    | none => return 5\n    | other => return 6\n  end\nend\n`).join("")}scene start\n${operators.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    expect(tree(text).match(ARMS)).toHaveLength(operators.length);
+    expect(play(text, context)).toEqual({ errors: [], output: operators.map(() => "Value 6.\n").join("") });
   });
 
   test("a comment between the value and the arms may hold any word", (context) => {
