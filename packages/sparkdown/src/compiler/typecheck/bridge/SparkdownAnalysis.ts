@@ -76,7 +76,6 @@ interface ReadDocument {
 interface PlacedUnit {
   name: string;
   version: number;
-  key: string;
   mode: TypecheckModeName;
   prelude: string | undefined;
   unit: LuauUnit;
@@ -99,7 +98,7 @@ export function unitsToCheck({ uri, text, tree, cache, definitionReads }: Analys
     const story = definitionReads?.story.get(unit.root.body.at(-1)!);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
-  return { units: [read.prelude, ...read.flows.map(withStory), ...read.definitions.map(withStory), ...(definitionReads?.units ?? [])], isFile: false };
+  return { units: [read.prelude, ...read.flows.map(withStory), ...read.definitions.map(withStory), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
 }
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
@@ -136,16 +135,19 @@ function readDocument(input: AnalysisDocumentInput): ReadDocument {
 const checkedUnits = (read: readonly ReadDocument[]): LuauUnit[] =>
   read.flatMap(({ input, units }) => units.filter((unit) => unitMode(unit, input.mode) !== "nocheck"));
 
-const unitIdentity = (unit: LuauUnit): string => `${unit.kind}\u0000${unit.key}`;
+const SEES_PRELUDE: ReadonlySet<LuauUnit["kind"]> = new Set(["flow", "definition", "definitionFunction"]);
 
 function takeMatches(units: readonly LuauUnit[], before: readonly PlacedUnit[]): (PlacedUnit | undefined)[] {
-  const byIdentity = new Map<string, PlacedUnit[]>();
+  const byKind = new Map<LuauUnit["kind"], Map<string, PlacedUnit[]>>();
   for (const placed of before) {
-    const same = byIdentity.get(placed.key);
+    const { kind, key } = placed.unit;
+    let byKey = byKind.get(kind);
+    if (!byKey) byKind.set(kind, (byKey = new Map()));
+    const same = byKey.get(key);
     if (same) same.push(placed);
-    else byIdentity.set(placed.key, [placed]);
+    else byKey.set(key, [placed]);
   }
-  const matches = units.map((unit) => byIdentity.get(unitIdentity(unit))?.shift());
+  const matches = units.map(({ kind, key }) => byKind.get(kind)?.get(key)?.shift());
   const taken = new Set(matches);
   const rest = before.filter((placed) => !taken.has(placed));
   return units.map((unit, index) => {
@@ -234,15 +236,13 @@ export class SparkdownAnalysis {
     let prelude: string | undefined;
     const units = document.units.map((unit, index): PlacedUnit => {
       const match = matches[index];
-      const key = unitIdentity(unit);
-      const changed = match?.key !== key;
+      const changed = match?.unit.key !== unit.key;
       const name = match?.name ?? `unit:${this.nextUnit++}`;
       const placed: PlacedUnit = {
         name,
         version: changed ? (match?.version ?? 0) + 1 : match.version,
-        key,
         mode: unitMode(unit, mode),
-        prelude: unit.kind === "flow" || unit.kind === "definition" ? prelude : undefined,
+        prelude: SEES_PRELUDE.has(unit.kind) ? prelude : undefined,
         unit,
       };
       const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }), onlyDefinitions: unit.kind === "definitionRead" };
