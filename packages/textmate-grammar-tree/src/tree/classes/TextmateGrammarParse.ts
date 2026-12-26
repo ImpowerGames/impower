@@ -80,6 +80,9 @@ export class TextmateGrammarParse implements PartialParse {
       if (restartFrom != null) {
         this.region.from = restartFrom;
         this.region.noteReadTo(this.region.edit.from);
+        if (restartFrom >= this.region.to) {
+          this.region.noteEndKept();
+        }
         this.compiler = cachedCompiler;
       }
     }

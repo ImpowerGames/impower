@@ -13,6 +13,8 @@ interface Parsed {
 const LINE = "Hello there, friend.\n";
 const LONG = "A longer line of narration, long enough to pass the next line.\n";
 const SOURCE = LINE.repeat(40);
+const MIXED =
+  "scene a(\n  x,\n)\n  @BOB\n  Hello {x} there.\n  * One -> b\n  - Two\nend\n^: Title\n[[show portrait bunny]]\n";
 
 const lineStart = (line: number) => LINE.length * (line - 1);
 
@@ -28,8 +30,13 @@ const lineByLine = (text: string): Input => ({
   },
 });
 
-function parseTo(text: string, fragments: readonly TreeFragment[], stopAt = text.length): Parsed {
-  const parse = getParser().startParse(lineByLine(text), fragments);
+function parseTo(
+  text: string,
+  fragments: readonly TreeFragment[],
+  stopAt = text.length,
+  rangeTo = text.length,
+): Parsed {
+  const parse = getParser().startParse(lineByLine(text), fragments, [{ from: 0, to: rangeTo }]);
   if (stopAt < text.length) {
     parse.stopAt(stopAt);
   }
@@ -155,11 +162,20 @@ describe("one edit that changes several places (I-4366)", () => {
   });
 
   test("a script cut off where a stopped read ended reads as a cold parse of what is left", () => {
-    const source = "scene a(\n  x,\n)\n  @BOB\n  Hello {x} there.\n  * One -> b\n  - Two\nend\n^: Title\n[[show portrait bunny]]\n";
-    for (let stop = 1; stop < source.length; stop++) {
-      const stopped = parseTo(source.padStart(source.length + 130, "-- a\n"), [], 130 + stop);
+    for (let stop = 1; stop < MIXED.length; stop++) {
+      const stopped = parseTo(MIXED.padStart(MIXED.length + 130, "-- a\n"), [], 130 + stop);
       const end = stopped.tree.length;
       expectCold(read(change(stopped, [{ from: end, to: stopped.text.length, insert: "" }])));
+    }
+  });
+
+  test("a script cut off where a stopped read ended, after another read of just that much, reads as a cold parse of what is left", () => {
+    for (let stop = 1; stop < MIXED.length; stop++) {
+      const stopped = parseTo(MIXED.padStart(MIXED.length + 130, "-- a\n"), [], 130 + stop);
+      const end = stopped.tree.length;
+      const again = parseTo(stopped.text, stopped.fragments, undefined, end);
+      const fragments = TreeFragment.addTree(again.tree, [], true);
+      expectCold(read(change({ ...again, fragments }, [{ from: end, to: stopped.text.length, insert: "" }])));
     }
   });
 
