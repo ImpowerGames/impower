@@ -62,8 +62,7 @@ export const DEFINITION_VALUES: StatementValidator<NodeView> = {
             severity: DiagnosticSeverity.Warning,
             message: match ? `${problem}. Did you mean ${oneOf(closest)}?` : problem,
             data: { unresolved, ...(match ? closeMatchDataOf(text(from, to), match, others) : {}) },
-            supersedes: [REFERENCE_CODES.propertyType],
-            suppressedBy: [UNRESOLVED_PATH_CODE],
+            suppressedBy: [UNRESOLVED_PATH_CODE, REFERENCE_CODES.propertyType],
           },
         ];
       };

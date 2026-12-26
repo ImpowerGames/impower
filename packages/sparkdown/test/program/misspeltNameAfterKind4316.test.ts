@@ -25,10 +25,9 @@ const WARES = [
 const PLACES: [place: string, before: string[], write: (value: string) => string][] = [
   ["a kind's own block", [], (value) => `define tool { declare c = ${value} }`],
   ["a definition", ["define tool { }"], (value) => `define tool.saw { declare c = ${value} }`],
-  ["a property that holds a number", ["define tool { c = 1 }"], (value) => `define tool.saw { c = ${value} }`],
-  ["an override of a kind", ["define tool { c = 1 }"], (value) => `override tool { c = ${value} }`],
-  ["an override", ["define tool { }", "define tool.saw { declare c = 1 }"], (value) => `override tool.saw { c = ${value} }`],
-  ["a replace", ["define tool { }", "define tool.saw { declare c = 1 }"], (value) => `replace tool.saw { c = ${value} }`],
+  ["an override of a kind", ["define tool { c: any = 1 }"], (value) => `override tool { c = ${value} }`],
+  ["an override", ["define tool { }", "define tool.saw { declare c: any = 1 }"], (value) => `override tool.saw { c = ${value} }`],
+  ["a replace", ["define tool { }", "define tool.saw { declare c: any = 1 }"], (value) => `replace tool.saw { c = ${value} }`],
   ["a table", [], (value) => `define tool { declare c = { a = ${value} } }`],
   ["a list", [], (value) => `define tool { declare c = { ${value} } }`],
   ["a nested block", [], (value) => `define tool { declare c { a = ${value} } }`],
@@ -53,6 +52,11 @@ describe("a misspelt name after one of the script's own kinds (I-4316)", () => {
   ])("reports `%s` in a table", (value, matches) => {
     const lines = [...WARES, `define tool { declare c = { a = ${value} } }`];
     expect(messagesOf(lines)).toEqual([[WARES.length, missing(value, ...matches)]]);
+  });
+
+  test("keeps the one error of a property that holds a number", () => {
+    const lines = [...WARES, "define tool { c = 1 }", "define tool.saw { c = ware.prcie }"];
+    expect(messagesOf(lines)).toEqual([[4, "Cannot assign 'object' to 'number' property"]]);
   });
 
   test("offers every name that is as close", () => {

@@ -514,7 +514,8 @@ export class StoryAssembler {
       this._syntheticNames.isSynthFree(obj),
     );
     const usesPrelude = this._workspace.config.useBuiltinsPrelude !== false;
-    if (usesPrelude && !this._workspace.config.seedBuiltinsIntoStory) {
+    const usePreludeGlobals = usesPrelude && !this._workspace.config.seedBuiltinsIntoStory;
+    if (usePreludeGlobals) {
       parsedStory.DeclareBuiltinGlobals(this._prelude.globalNames());
     }
     if (usesPrelude) parsedStory.builtinDefinitions = this._prelude.compiled().context;
