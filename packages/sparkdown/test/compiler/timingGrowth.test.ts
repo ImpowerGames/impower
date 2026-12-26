@@ -65,6 +65,23 @@ describe("growth comparison", () => {
     }
   });
 
+  test("fails when every long run is undecided", async () => {
+    let clock = 0;
+    let shorts = 0;
+    const result = await measureGrowth(
+      () => {
+        clock += shorts++ % 2 === 0 ? 100 : 300;
+      },
+      () => {
+        clock += 1600;
+      },
+      { ...LIMITS, now: () => clock },
+    );
+    expect(new Set(result.votes)).toEqual(new Set(["undecided"]));
+    expect(result.votes).toHaveLength(15);
+    expect(result.ok).toBe(false);
+  });
+
   test("runs the short side between the long runs and times it over the runs it is given", async () => {
     const order: string[] = [];
     let clock = 0;
@@ -84,7 +101,7 @@ describe("growth comparison", () => {
     expect(result.ok).toBe(true);
   });
 
-  test("samples until one verdict leads by three, and fails when neither does", async () => {
+  test("samples until one verdict leads by three, or goes with the one ahead after 15 long runs", async () => {
     const measureLong = async (longTimes: number[]) => {
       let clock = 0;
       let taken = 0;
@@ -106,8 +123,12 @@ describe("growth comparison", () => {
     expect(slow.votes).toEqual(["crossed", "crossed", "crossed"]);
     expect(slow.ok).toBe(false);
 
-    const split = await measureLong([1600, 400]);
-    expect(split.votes).toHaveLength(15);
-    expect(split.ok).toBe(false);
+    const mostlyCrossed = await measureLong([1600, 400]);
+    expect(mostlyCrossed.votes).toHaveLength(15);
+    expect(mostlyCrossed.ok).toBe(false);
+
+    const mostlyWithin = await measureLong([400, 1600]);
+    expect(mostlyWithin.votes).toHaveLength(15);
+    expect(mostlyWithin.ok).toBe(true);
   });
 });
