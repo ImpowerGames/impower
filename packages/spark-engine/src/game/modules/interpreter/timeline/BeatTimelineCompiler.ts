@@ -17,7 +17,7 @@ import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions, LineOpening } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import type { Typewriter } from "../types/Typewriter";
-import { orderLineStart } from "../utils/lineStart";
+import { holdOpenings, orderLineStart } from "../utils/lineStart";
 import { stressPhrases } from "../utils/stressPhrases";
 
 const VOICING_CONTROLS: ReadonlySet<string> = new Set(["play", "start", "queue"]);
@@ -58,6 +58,7 @@ export class BeatTimelineCompiler {
     this.applyPunctuationAndProsody(allPhrases, options);
 
     const state = this.createTimelineState(uuids, target, options);
+    let reached = false;
     for (const phrase of allPhrases) {
       const phraseTarget = phrase.target || "";
       const isWrite = Boolean(phrase.writeDirective);
@@ -69,11 +70,12 @@ export class BeatTimelineCompiler {
       );
       const fadeDuration = typewriter?.fade_duration ?? 0;
       let startsWrite = Boolean(phrase.writeStart);
+      if (phrase.writeOpens) reached = state.opening.over;
       for (const chunk of phrase.chunks ?? []) {
         if (chunk.shown) this.settleShownChunk(chunk);
         if (chunk.text != null) {
           if (isWrite) {
-            this.emitWriteText(state, phraseTarget, chunk, typewriter, startsWrite);
+            this.emitWriteText(state, phraseTarget, chunk, typewriter, startsWrite, reached);
             startsWrite = false;
           } else {
             this.emitTextAndSpeech(state, phraseTarget, chunk, typewriter, isUnvoiced);
@@ -134,12 +136,12 @@ export class BeatTimelineCompiler {
     state: TimelineState,
     chunk: Chunk,
     typewriter: Typewriter | undefined,
-    time = state.time,
   ): TextInstruction {
     const fadeDuration = typewriter?.fade_duration ?? 0;
     const letterPause = typewriter?.letter_pause ?? 0;
     const event: TextInstruction = { control: "show", text: chunk.text! };
-    if (time) event.after = time;
+    this.placeText(state, event);
+    if (typewriter?.start_after) event.start_after = typewriter.start_after;
     if (fadeDuration && !chunk.shown) event.over = fadeDuration;
     if (chunk.centered) {
       event.style ??= {};
@@ -159,16 +161,23 @@ export class BeatTimelineCompiler {
     return event;
   }
 
+  protected placeText(state: TimelineState, event: TextInstruction): void {
+    const time = state.hold + state.time;
+    if (time) event.after = time;
+    if (state.hold > 0) event.wordsAfter = state.hold;
+  }
+
   protected emitWriteText(
     state: TimelineState,
     target: string,
     chunk: Chunk,
     typewriter: Typewriter | undefined,
     replace: boolean,
+    reached: boolean,
   ): void {
     if (chunk.text == null) return;
-    const event = this.buildTextEvent(state, chunk, typewriter, state.hold + state.time);
-    if (state.hold > 0) event.wordsAfter = state.hold;
+    const event = this.buildTextEvent(state, chunk, typewriter);
+    if (reached) event.reached = true;
     if (replace) event.replace = true;
     state.result.writes ??= {};
     ownList(state.result.writes, target);
@@ -208,9 +217,8 @@ export class BeatTimelineCompiler {
   ): void {
     if (chunk.tag === "text" && chunk.control === "erase") {
       const event: TextInstruction = { control: "erase", text: "" };
-      const time = state.hold + state.time;
-      if (time) event.after = time;
-      if (state.hold > 0) event.wordsAfter = state.hold;
+      this.placeText(state, event);
+      if (state.opening.over) event.reached = true;
       state.result.writes ??= {};
       ownList(state.result.writes, target);
       state.result.writes[target]!.push(event);
@@ -249,7 +257,10 @@ export class BeatTimelineCompiler {
       };
     }
     state.result.end = state.time;
-    if (state.hold > 0) state.result.wordsAfter = state.hold;
+    if (state.hold > 0) {
+      state.result.wordsAfter = state.hold;
+      holdOpenings(state.result);
+    }
     orderLineStart(state.result);
     if (!state.result.imageOrder?.some((target) => this._contextView.hasCharacter(target))) {
       delete state.result.imageOrder;

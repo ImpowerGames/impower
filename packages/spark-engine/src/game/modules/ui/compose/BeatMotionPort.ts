@@ -1,9 +1,11 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { Element } from "../classes/helpers/Element";
 import type { BatchElementsParams } from "../classes/messages/BatchElementsMessage";
+import type { WaitingText } from "../classes/messages/StartWordsMessage";
 import type { UIContext } from "../media/PictureResolver";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
-import type { PlayedTimes } from "../utils/heldStart";
+import type { LineClock } from "../utils/lineClock";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait, CompositionKind } from "./Composition";
 import type { Retirement } from "./Presence";
@@ -17,6 +19,7 @@ export interface BeatMotionComposer {
   whileRemoving(work: () => void): void;
   afterSent(work: () => void): void;
   end(options: { time: number; swap?: boolean; after?: string[] }): Promise<void>;
+  waitingText(write: IMessage): WaitingText | undefined;
   flush(): void;
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void;
 }
@@ -31,5 +34,5 @@ export interface BeatMotionPort {
   retiring(): Iterable<Retirement>;
   dropExits(drops: (element: Element) => boolean): void;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;
-  retimeWords(beat: BeatWait, played: PlayedTimes): void;
+  retimeWords(time: number, clock: LineClock): void;
 }

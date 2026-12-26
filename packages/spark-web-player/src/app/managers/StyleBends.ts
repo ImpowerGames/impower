@@ -12,8 +12,8 @@ import type { StyleBendReport } from "../../../../spark-engine/src/game/modules/
 import { WriteImageMessage, type WriteImageInstruction, type WriteImageParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
+import { probed } from "../utils/probed";
 
-const PROBE_STYLE = "position:absolute;inset:0;visibility:hidden;pointer-events:none;overflow:hidden;";
 
 type Effect = PresenceElementsParams["effects"][number];
 
@@ -259,24 +259,7 @@ export class StyleBends implements PresenceTurns {
   }
 
   protected probed<T>(page: HiddenPage | undefined, read: (root: HTMLElement, view: Window) => T[]): T[] {
-    const overlay = this._host.overlay();
-    const parent = overlay?.parentElement;
-    const view = overlay?.ownerDocument.defaultView;
-    if (!page || !overlay || !parent || !view) {
-      return [];
-    }
-    const root = page.cloneRoot();
-    const probe = overlay.ownerDocument.createElement("div");
-    probe.setAttribute("aria-hidden", "true");
-    probe.setAttribute("inert", "");
-    probe.setAttribute("style", PROBE_STYLE);
-    probe.appendChild(root);
-    parent.appendChild(probe);
-    try {
-      return read(root, view);
-    } finally {
-      probe.remove();
-    }
+    return probed(this._host.overlay(), page, read) ?? [];
   }
 
   protected readPresence(

@@ -185,7 +185,7 @@ MIA [receive]: three >
     expect(liveWrites(h, "three")).toEqual([]);
 
     await settleHeld(h);
-    expect(liveWrites(h, "three").length).toBeGreaterThan(0);
+    expect(h.startedTexts().map(({ text }) => text)).toContain("three");
     expect(entries(h)).toEqual(["two", "reply", "three"]);
   });
 

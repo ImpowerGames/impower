@@ -100,6 +100,7 @@ const open = async (source: string, initial: string[] = []) => {
     holdPresence: true,
     holdAnimations: true,
     holdLayout: true,
+    holdWords: true,
     beforeConnect: (game: Game) => {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
@@ -191,6 +192,9 @@ const finish = async (h: UIHarness, presence: "show" | "hide") => {
   }
 };
 
+const arriving = (h: UIHarness) =>
+  h.heldPresence().some((request) => request.params.effects.some((effect: any) => effect.presence === "show"));
+
 const layoutRoot = (h: UIHarness, name: string) => (h.game.module.ui as any)._mountedLayouts.get(name)?.element.id as string;
 
 const screenRoot = (h: UIHarness, name: string) => (h.game.module.ui as any)._mountedScreens.get(name)?.element.id as string;
@@ -200,7 +204,7 @@ const retiring = (h: UIHarness) => (h.game.module.ui as any).timeline._retiring.
 const narrationAfterSpeech = async () => {
   const h = await open(BOX);
   await play(h, { text: { said: letters("One.") } });
-  while (h.releasePresence() + h.releaseLayout() > 0) {
+  while (h.releasePresence() + h.releaseLayout() + h.releaseWords() > 0) {
     await flushMicrotasks(40);
   }
   const speech = layoutRoot(h, "speech");
@@ -241,18 +245,17 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     expect(hidden).toEqual([]);
   });
 
-  test("the layout that leaves is removed when its own motion ends, and the words wait only for what arrives and moves", async () => {
+  test("the layout that leaves is removed when its own motion ends, and the words wait only for their box", async () => {
     const { h, speech, line } = await narrationAfterSpeech();
     const coordinator = await play(h, line);
     await finish(h, "hide");
     expect(destroyed(h)).toEqual([speech]);
-    expect(typed(h)).toEqual([]);
-    h.releaseLayout();
+    expect(h.startedTexts()).toEqual([]);
+    h.releaseWords();
     await flushMicrotasks(40);
-    expect(typed(h)).toEqual([]);
-    await finish(h, "show");
     await tick(coordinator, 1);
-    expect(typed(h)).toHaveLength(1);
+    expect(h.startedTexts("told")).toHaveLength(1);
+    expect(arriving(h)).toBe(true);
   });
 
   test("a layout that mounts after its fonts load comes with its words and the box's motion in one batch, and the words wait for the box", async () => {
@@ -275,11 +278,11 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
       expect(wire([first]).filter((m: any) => m?.method === "ui/write-text" && m.params.held)).toHaveLength(1);
       await finish(h, "show");
       await tick(coordinator, 1);
-      expect(typed(h)).toEqual([]);
-      h.releaseLayout();
+      expect(h.startedTexts()).toEqual([]);
+      h.releaseWords();
       await flushMicrotasks(40);
       await tick(coordinator, 1);
-      expect(typed(h)).toHaveLength(1);
+      expect(h.startedTexts("told")).toHaveLength(1);
     } finally {
       release();
       prepare.mockRestore();
@@ -289,18 +292,17 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
   test("the words start while the old layout still leaves, and one click during the typing removes it", async () => {
     const { h, speech, line } = await narrationAfterSpeech();
     const coordinator = await play(h, line);
-    h.releaseLayout();
+    h.releaseWords();
     await flushMicrotasks(40);
-    await finish(h, "show");
     await tick(coordinator, 1);
-    expect(typed(h)).toHaveLength(1);
+    expect(h.startedTexts("told")).toHaveLength(1);
     expect(destroyed(h)).toEqual([]);
     await click(coordinator);
     expect(destroyed(h)).toEqual([speech]);
     expect(retiring(h)).toBe(0);
   });
 
-  test("the sounds of a line whose words all show at once wait for what arrives and moves, not for the layout that leaves", async () => {
+  test("the sounds of a line whose words all show at once start with the line, while its layouts change", async () => {
     const { h, line } = await narrationAfterSpeech();
     const audio = h.game.module.audio as any;
     const sounds: number[] = [];
@@ -309,19 +311,15 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
     audio.triggerAll = (_ids: number[], time: number) => {
       sounds.push(time);
     };
-    const coordinator = await play(h, {
+    await play(h, {
       ...line,
       end: 0,
       text: { told: [{ text: "Two." }] },
       audio: { sound: [{ control: "play", assets: ["beep"] }] },
     });
-    expect(typed(h)).toHaveLength(1);
-    expect(sounds).toEqual([]);
-    h.releaseLayout();
-    await flushMicrotasks(40);
-    expect(sounds).toEqual([]);
-    await finish(h, "show");
-    await tick(coordinator, 1);
+    expect(h.heldWords()).toEqual([]);
+    expect(arriving(h)).toBe(true);
+    expect(sounds).toEqual(h.startedTexts("told").map(({ at }) => at));
     expect(sounds).toHaveLength(1);
     expect(retiring(h)).toBe(1);
   });
@@ -426,7 +424,7 @@ describe("a layout opens beside the one it replaces (#3799)", () => {
       const pause = layoutRoot(h, "pause");
       h.reset();
       const coordinator = await play(h, {
-        end: 1,
+        end: 2,
         text: { said: letters("Now for the settings.") },
         layout: { menu: [{ control: "open", name: "menu", to: ["settings"], ...twoSeconds }] },
       });

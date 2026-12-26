@@ -141,7 +141,7 @@ describe("the text page", () => {
     t.beat("2", action("Two"));
     t.page.show(false, 100);
     t.now.lag = 7;
-    t.page.retime(100, 300);
+    t.page.retime(100, { line: 300, words: 300 });
     t.now.column = undefined;
     t.page.mounted();
     t.now.column = new Element(null, "again", "div", PAGE_COLUMN);

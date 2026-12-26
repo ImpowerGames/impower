@@ -5,6 +5,10 @@ import { ValueCheck } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { DefinitionReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionReference";
 import { ConfigConstant, ConfigVariable } from "../define/defineScalars";
 import type { SourceSpan, StructSource } from "../define/structSource";
+import { UNREAD_VALUE } from "../../syntax/contextEntries";
+import { isStartAfterValue, START_AFTER } from "../../syntax/startAfter";
+import { rangeOf } from "../luau/luauAst";
+import { type DefineProperty, propertyContextValue } from "../define/defineScalars";
 import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
 
 const FRAMING_FIELDS: ReadonlySet<string> = new Set(["x", "y", "zoom"]);
@@ -30,6 +34,20 @@ function readValueProblem(key: string, value: ConfigVariable): string | null {
   return expression instanceof DefinitionReference && expression.namesDefinition
     ? framingValueProblem(key, expression.definitionName)
     : null;
+}
+
+export function validateTypewriterBody(properties: readonly DefineProperty[], ctx: LowerContext): void {
+  for (const prop of properties) {
+    const value = !prop.key && prop.name === START_AFTER ? propertyContextValue(prop, ctx) : undefined;
+    if (value === undefined || value === UNREAD_VALUE || isStartAfterValue(value)) continue;
+    const { from, to } = prop.value ? rangeOf(prop.value.expr.location, ctx) : prop.node;
+    ctx.diagnostics?.push({
+      message:
+        "`start_after` should be `resize`, where the text waits for its box to have its size, `motion`, where it waits until nothing in its box is moving, or `nothing`, where it starts with the line",
+      severity: ErrorType.Warning,
+      source: makeSource(from, to, ctx),
+    });
+  }
 }
 
 export function validateFramingBody(

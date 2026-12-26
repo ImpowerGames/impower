@@ -86,10 +86,7 @@ const pictures = (messages: any[], target: string) =>
       shows: m.params.instructions.map((i: any) => i.content?.imageNames ?? i.control),
     }));
 
-const words = (messages: any[], target: string) =>
-  wire(messages)
-    .filter((m: any) => m?.method === "ui/write-text" && m.params.target === target && !m.params.held && m.params.instructions.length > 0)
-    .map((m: any) => m.params.time + (m.params.instructions[0].after ?? 0) * 1000);
+const words = (h: UIHarness, target: string) => h.startedTexts(target).map(({ at }) => at);
 
 const BEFORE = "  [[show backdrop mia]] [[show portrait dusk]]\n  MIA: Before.\n\n";
 
@@ -131,6 +128,7 @@ async function story(body: string, { before = BEFORE, still = false, arrives = t
     reactive: true,
     autoOpenAll: false,
     holdPresence: true,
+    holdWords: true,
     beforeConnect: (game: Game) => {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
@@ -152,6 +150,7 @@ async function story(body: string, { before = BEFORE, still = false, arrives = t
     clock.now += after;
     for (let i = 0; i < 4; i += 1) {
       h.releasePresence();
+      h.releaseWords({ resize: after });
       await flushMicrotasks(40);
     }
   };
@@ -186,39 +185,40 @@ async function story(body: string, { before = BEFORE, still = false, arrives = t
 const inShownBox = (body: string) => story(body, { before: BEFORE_IN_THE_SAME_BOX, arrives: false });
 
 describe("a picture written before a line's first word and first pause starts with the line (I-3797)", () => {
-  test("a new background changes in the line's first batch while the text box still arrives, and the words wait for the box", async () => {
+  test("a new background changes in the line's first batch while the text box still resizes, and the words wait for the box", async () => {
     const { h, clock, play, settle } = await story("  [[show backdrop dusk]]\n  The sky darkens.");
     const { at } = await play();
     const [first] = batches(h);
     expect(first.params.time).toBe(at);
     expect(pictures([first], "backdrop")).toEqual([{ time: at, shows: ["dusk"] }]);
     expect(first.params.waitsForPictures).toBeUndefined();
-    expect(words(h.messages, "action")).toEqual([]);
+    expect(words(h, "action")).toEqual([]);
     await settle(400);
-    expect(words(h.messages, "action")).toEqual([clock.now + LEAD]);
+    expect(words(h, "action")).toEqual([clock.now + LEAD]);
     expect(pictures(h.messages, "backdrop")).toHaveLength(1);
   });
 
   test("a fade that says to wait holds the words 2 s from the line's start when nothing else moves", async () => {
-    const { h, play } = await inShownBox("  [[show backdrop dawn over 2s wait]] It is morning.");
+    const { h, play, settle } = await inShownBox("  [[show backdrop dawn over 2s wait]] It is morning.");
     const { at } = await play();
     expect(h.heldPresence()).toEqual([]);
     expect(pictures(h.messages, "backdrop")).toEqual([{ time: at, shows: ["dawn"] }]);
-    expect(words(h.messages, "action")).toEqual([at + 2000]);
+    await settle();
+    expect(words(h, "action")).toEqual([at + 2000]);
   });
 
   test.each([
     [400, 2000],
     [3000, 3000],
-  ])("with a box that takes %i ms to arrive, the same line's words start %i ms after the line", async (arrival, start) => {
+  ])("with a box that takes %i ms to settle, the same line's words start %i ms after the line", async (arrival, start) => {
     const { h, play, settle } = await story("  [[show backdrop dawn over 2s wait]] It is morning.");
     const { at } = await play();
     expect(pictures([batches(h)[0]], "backdrop")).toEqual([{ time: at, shows: ["dawn"] }]);
     await settle(arrival);
-    expect(words(h.messages, "action")).toEqual([at + start]);
+    expect(words(h, "action")).toEqual([at + start]);
   });
 
-  test("a waiting fade on a row of its own starts at the click and holds the story, and the next line then starts with its own motion", async () => {
+  test("a waiting fade on a row of its own starts at the click and holds the story, and the next line then waits for its own box", async () => {
     const { h, clock, advances, play, settle } = await story("  [[show backdrop dawn over 2s wait]]\n  It is morning.");
     const row = await play();
     expect(row.beat.text).toBeUndefined();
@@ -228,9 +228,9 @@ describe("a picture written before a line's first word and first pause starts wi
     expect(advances[0]).toBe(row.at - LEAD + 2000);
     const line = await play();
     expect(h.heldPresence().length).toBeGreaterThan(0);
-    expect(words(h.messages, "action")).toEqual([]);
+    expect(words(h, "action")).toEqual([]);
     await settle(400);
-    expect(words(h.messages, "action")).toEqual([clock.now + LEAD]);
+    expect(words(h, "action")).toEqual([clock.now + LEAD]);
     expect(line.at).toBe(row.at + 2100);
   });
 
@@ -266,50 +266,43 @@ describe("a picture written before a line's first word and first pause starts wi
     const { h, play, settle } = await story("  MIA: [[show backdrop dawn over 2s wait]] Hello.", { before: BEFORE_IN_THE_SAME_BOX });
     const { at } = await play();
     await settle(400);
-    expect(words(h.messages, "speakername")).toEqual([at]);
-    expect(words(h.messages, "dialogue")).toEqual([at + 2000]);
+    expect(words(h, "speakername")).toEqual([at]);
+    expect(words(h, "dialogue")).toEqual([at + 2000]);
   });
 
   test.each([
     [400, 2000],
     [3000, 3000],
-  ])("with a box that takes %i ms to arrive, a name that changes in place starts when the motion ends, and the words %i ms after the line", async (arrival, start) => {
-    const { h, clock, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] Hello.", {
+  ])("with a box that takes %i ms to settle, a name that changes in place starts with the line, and the words %i ms after it", async (arrival, start) => {
+    const { h, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] Hello.", {
       before: "  [[show backdrop mia]]\n  SAM: Before.\n\n",
       defines: `${PANEL_ARRIVES}define typewriter.speakername {\n  letter_pause = 0\n  fade_duration = 0.5\n}\n`,
     });
     const { at } = await play();
     expect(h.heldPresence().length).toBeGreaterThan(0);
     await settle(arrival);
-    expect(words(h.messages, "speakername").at(-1)).toBe(clock.now + LEAD);
-    expect(words(h.messages, "dialogue").at(-1)).toBe(at + start);
+    expect(words(h, "speakername")).toEqual([at]);
+    expect(words(h, "dialogue").at(-1)).toBe(at + start);
   });
 
-  test.each([
-    [400, 2000],
-    [3000, 3000],
-  ])("with a box that takes %i ms to arrive, text written elsewhere before a waiting picture starts when the motion ends, and one after it %i ms after the line", async (arrival, start) => {
+  test.each([400, 3000])("with a box that takes %i ms to settle, text written elsewhere starts with the line before a waiting picture and 2000 ms later after it", async (settles) => {
+    const { h, play, settle } = await story("  (write location Beach)\n  [[show backdrop dawn over 2s wait]] (write caption Noon) It is morning.", {
+      before: BEFORE.replace("MIA: Before.", "MIA: Before. (write location Home) (write caption Dawn)"),
+      notes: true,
+    });
+    const { at } = await play();
+    await settle(settles);
+    expect(words(h, "location")).toEqual([at]);
+    expect(words(h, "caption")).toEqual([at + 2000]);
+  });
+
+  test.each([400, 3000])("with a box that takes %i ms to settle, text written elsewhere and drawn again keeps its start before and after a waiting picture's 2000 ms", async (settles) => {
     const { h, clock, play, settle } = await story("  (write location Beach)\n  [[show backdrop dawn over 2s wait]] (write caption Noon) It is morning.", {
       before: BEFORE.replace("MIA: Before.", "MIA: Before. (write location Home) (write caption Dawn)"),
       notes: true,
     });
     const { at } = await play();
-    await settle(arrival);
-    expect(words(h.messages, "location").at(-1)).toBe(clock.now + LEAD);
-    expect(words(h.messages, "caption").at(-1)).toBe(at + start);
-  });
-
-  test.each([
-    [400, 2000],
-    [3000, 3000],
-  ])("with a box that takes %i ms to arrive, text written elsewhere and drawn again keeps its start before and after a waiting picture's %i ms", async (arrival, start) => {
-    const { h, clock, play, settle } = await story("  (write location Beach)\n  [[show backdrop dawn over 2s wait]] (write caption Noon) It is morning.", {
-      before: BEFORE.replace("MIA: Before.", "MIA: Before. (write location Home) (write caption Dawn)"),
-      notes: true,
-    });
-    const { at } = await play();
-    await settle(arrival);
-    const line = clock.now + LEAD;
+    await settle(settles);
     clock.now += 100;
     const ui = h.game.module.ui;
     const from = h.messages.length;
@@ -318,16 +311,16 @@ describe("a picture written before a line's first word and first pause starts wi
     const starts = wire(h.messages.slice(from))
       .filter((m: any) => m?.method === "ui/write-text")
       .flatMap((m: any) => m.params.instructions.map((i: any) => ({ text: i.text, at: Math.round(m.params.time + (i.after ?? 0) * 1000) })));
-    expect(starts).toContainEqual({ text: expect.stringMatching(/^B/), at: line });
-    expect(starts).toContainEqual({ text: expect.stringMatching(/^N/), at: at + start });
+    expect(starts).toContainEqual({ text: expect.stringMatching(/^B/), at });
+    expect(starts).toContainEqual({ text: expect.stringMatching(/^N/), at: at + 2000 });
   });
 
   test.each([
-    ["a pause inside text written before the wait", "  (write location <wait=0.5>Beach)\n  [[show backdrop dawn over 0.5s wait]] It is morning.", "location", "Beach", 500, 0],
-    ["a later write to the speaker's name", "  [[show backdrop dawn over 2s wait]] (write speakername Alice) It is morning.", "speakername", "Alice", 0, 2000],
-    ["text written between two waiting pictures", "  [[show backdrop dawn over 1s wait]] (write location Beach) [[show portrait mia over 1s wait]] It is morning.", "location", "Beach", 0, 1000],
-  ])("%s starts on its own clock, whatever the box takes to arrive, and again when it is drawn again", async (_, line, target, text, pause, hold) => {
-    for (const arrival of [400, 3000]) {
+    ["a pause inside text written before the wait", "  (write location <wait=0.5>Beach)\n  [[show backdrop dawn over 0.5s wait]] It is morning.", "location", "Beach", (box: number) => box + 500],
+    ["a later write to the speaker's name", "  [[show backdrop dawn over 2s wait]] (write speakername Alice) It is morning.", "speakername", "Alice", () => 2000],
+    ["text written between two waiting pictures", "  [[show backdrop dawn over 1s wait]] (write location Beach) [[show portrait mia over 1s wait]] It is morning.", "location", "Beach", () => 1000],
+  ])("%s starts on its own clock, whatever the box takes to settle, and again when it is drawn again", async (_, line, target, text, after) => {
+    for (const settles of [400, 3000]) {
       const { h, clock, play, settle } = await story(line, {
         before: BEFORE.replace("MIA: Before.", "MIA: Before. (write location Home) (write caption Dawn)"),
         notes: true,
@@ -336,9 +329,9 @@ describe("a picture written before a line's first word and first pause starts wi
         .filter((m: any) => m?.method === "ui/write-text")
         .flatMap((m: any) => m.params.instructions.map((i: any) => ({ text: i.text, at: Math.round(m.params.time + (i.after ?? 0) * 1000) })));
       const { at } = await play();
-      await settle(arrival);
-      const start = { text, at: Math.max(clock.now + LEAD, at + hold) + pause };
-      expect(starts(h.messages)).toContainEqual(start);
+      await settle(settles);
+      const start = { text, at: at + after(settles) };
+      expect(h.startedTexts(target)).toEqual([expect.objectContaining(start)]);
       clock.now += 100;
       const from = h.messages.length;
       await h.game.module.ui.text.restore(target);
@@ -347,8 +340,8 @@ describe("a picture written before a line's first word and first pause starts wi
     }
   });
 
-  test("a speaker's name shows when the motion ends though the line writes over it after a waiting picture", async () => {
-    const { h, clock, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] (write speakername Alice) Hello.", {
+  test("a speaker's name shows with the line though the line writes over it after a waiting picture", async () => {
+    const { h, play, settle } = await story("  MIA: [[open panel]] [[show backdrop dawn over 2s wait]] (write speakername Alice) Hello.", {
       before: "  [[show backdrop mia]]\n  SAM: Before.\n\n",
       defines: PANEL_ARRIVES,
     });
@@ -358,7 +351,7 @@ describe("a picture written before a line's first word and first pause starts wi
     const events = wire(h.messages)
       .filter((m: any) => m?.method === "ui/write-text")
       .flatMap((m: any) => m.params.instructions.map((i: any) => ({ text: i.text, at: Math.round(m.params.time + (i.after ?? 0) * 1000) })));
-    expect(events).toContainEqual({ text: "MIA", at: clock.now + LEAD });
+    expect(events).toContainEqual({ text: "MIA", at });
     expect(events).toContainEqual({ text: "Alice", at: at + 2000 });
   });
 
@@ -369,20 +362,18 @@ describe("a picture written before a line's first word and first pause starts wi
     });
     const { at } = await play();
     await settle(400);
-    const named = clock.now + LEAD;
     const drawn = (messages: unknown[]) => wire(messages)
       .filter((m: any) => m?.method === "ui/write-text" && m.params.instructions.length > 0)
-      .map((m: any) => ({ text: m.params.instructions.map((i: any) => i.text).join(""), time: m.params.time }));
-    const first = drawn(h.messages);
-    expect(first).toContainEqual({ text: "MIA", time: named });
-    expect(first).toContainEqual({ text: "Hello.", time: at + 2000 });
+      .map(({ params: { instructions, time } }: any) => ({ text: instructions.map((i: any) => i.text).join(""), time: time + (instructions[0].after ?? 0) * 1000 }));
+    expect(words(h, "speakername")).toEqual([at]);
+    expect(words(h, "dialogue")).toEqual([at + 2000]);
     clock.now += 100;
     const from = h.messages.length;
     callInStory(h.game, "toggle");
     h.game.module.ui.refreshLayouts();
     await flushMicrotasks(30);
     const again = drawn(h.messages.slice(from));
-    expect(again).toContainEqual({ text: "MIA", time: named });
+    expect(again).toContainEqual({ text: "MIA", time: at });
     expect(again).toContainEqual({ text: "Hello.", time: at + 2000 });
   });
 
@@ -390,7 +381,7 @@ describe("a picture written before a line's first word and first pause starts wi
     ["a picture after a word", "It grows. [[show backdrop dusk]]", ["dusk"]],
     ["a picture after a pause", "<wait=1>[[show backdrop dusk]] It grows.", ["dusk"]],
     ["an `[[animate]]` before the words", "[[animate backdrop with shake]] It grows.", ["animate"]],
-  ])("%s waits for the line's motion and is counted from the start of the words", async (_, text, shows) => {
+  ])("%s waits for the line's box and is counted from the start of the words", async (_, text, shows) => {
     const { h, clock, play, settle } = await story(`  ${text}`);
     const { beat } = await play();
     expect(beat.image!["backdrop"]![0]!.startsWithLine).toBeUndefined();
@@ -403,7 +394,7 @@ describe("a picture written before a line's first word and first pause starts wi
     ["an `open`", "[[open panel using fade over 2s wait]] [[show backdrop dusk]] You look inside."],
     ["a sound", "[[play ding wait]] [[show backdrop dusk]] It rings."],
     ["an `[[animate]]`", "[[animate portrait with shake wait]] [[show backdrop dusk]] It shakes."],
-  ])("a picture after %s that says to wait is held until the line's motion has ended", async (_, text) => {
+  ])("a picture after %s that says to wait is held until the words start", async (_, text) => {
     const { h, clock, play, settle } = await story(`  ${text}`);
     const { beat } = await play();
     const [picture] = beat.image!["backdrop"]!;
@@ -483,7 +474,7 @@ describe("a picture written before a line's first word and first pause starts wi
     const { h, play } = await story("  [[show backdrop dawn over 2s wait]] It is morning.", { still: true });
     const { at } = await play();
     expect(pictures(h.messages, "backdrop")).toEqual([{ time: at, shows: ["dawn"] }]);
-    expect(words(h.messages, "action")).toEqual([at + 2000]);
+    expect(words(h, "action")).toEqual([at + 2000]);
   });
 
   test("the batch that empties the box for a speaker's next line shows the new pose (I-3817)", async () => {

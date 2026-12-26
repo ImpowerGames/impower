@@ -36,4 +36,7 @@ export interface ComposePort {
   beatSent(beat: BeatWait, waits: boolean): void;
   stand(standing: StandingScreen): void;
   locate(source: ScriptLocation): DocumentLocation;
+  mayResize(elements: readonly Element[]): boolean;
+  turnsWords(): boolean;
+  removedIds(): ReadonlySet<string>;
 }

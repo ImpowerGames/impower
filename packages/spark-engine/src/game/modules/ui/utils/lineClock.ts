@@ -1,0 +1,76 @@
+import type { TextInstruction } from "../../../core/types/Instruction";
+import type { WordStarts, WordsWait } from "../classes/messages/StartWordsMessage";
+
+export interface LineClock extends WordStarts {
+  words: number;
+}
+
+interface PlannedTimes {
+  time: number;
+  hold: number;
+}
+
+interface HeldParams {
+  time?: unknown;
+  instructions?: TextInstruction[];
+}
+
+export interface PlacedText {
+  time: number;
+  instructions: TextInstruction[];
+  together: boolean;
+}
+
+const holdOf = (event: TextInstruction | undefined): number => (event?.wordsAfter ?? 0) * 1000;
+
+const opening = (events: readonly TextInstruction[]): TextInstruction[] =>
+  events.filter((event) => !event.reached);
+
+export const openingHold = (events: readonly TextInstruction[]): number => holdOf(opening(events)[0]);
+
+export const wordsWait = (
+  events: readonly TextInstruction[],
+  effectEnds: (event: TextInstruction) => boolean,
+): WordsWait | undefined => {
+  const opens = opening(events).filter((event) => event.control !== "erase");
+  if (opens.length === 0) {
+    return undefined;
+  }
+  const chosen = opens[0]!.start_after;
+  if (chosen === "resize" || chosen === "motion") {
+    return chosen;
+  }
+  const types = opens.some((event) => (event.after ?? 0) * 1000 > holdOf(event) || effectEnds(event));
+  return types && chosen !== "nothing" ? "resize" : undefined;
+};
+
+const lagOf = (event: TextInstruction, clock: LineClock, waits: WordsWait | undefined): number => {
+  const start = event.reached ? clock.words : waits ? (clock[waits] ?? clock.line) : clock.line;
+  return Math.max(0, start - clock.line - holdOf(event));
+};
+
+export const placeText = (
+  events: TextInstruction[],
+  clock: LineClock,
+  waits: WordsWait | undefined,
+  line = clock.line,
+  shown = 0,
+): PlacedText => {
+  const lag = events[shown] ? lagOf(events[shown], clock, waits) : 0;
+  let together = true;
+  const instructions = events.map((event, i) => {
+    const later = i < shown ? 0 : lagOf(event, clock, waits) - lag;
+    if (later === 0) {
+      return event;
+    }
+    together = false;
+    return { ...event, after: (event.after ?? 0) + later / 1000 };
+  });
+  return { time: line + lag, instructions, together };
+};
+
+export const placeAfterWords = (params: HeldParams | undefined, planned: PlannedTimes, clock: LineClock): void => {
+  if (typeof params?.time === "number") {
+    params.time += clock.words - planned.time - planned.hold;
+  }
+};

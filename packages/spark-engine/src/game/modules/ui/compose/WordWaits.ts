@@ -1,0 +1,89 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import { resizesBox } from "../../../core/utils/boxSizeStyles";
+import type { Element } from "../classes/helpers/Element";
+import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
+import { StartWordsMessage, type WaitingText, type WordStarts } from "../classes/messages/StartWordsMessage";
+import { removesInTurn } from "../utils/togetherMotions";
+import type { BeatWait, Composition } from "./Composition";
+
+export interface WordWaitsPort {
+  mayResize(elements: readonly Element[]): boolean;
+  turnsWords(): boolean;
+  removedIds(): ReadonlySet<string>;
+  expect<R>(request: RequestMessage): Promise<R>;
+}
+
+interface HeldText {
+  text: WaitingText;
+  elements: readonly Element[];
+}
+
+export class WordWaits {
+  protected _texts = new WeakMap<IMessage, HeldText>();
+
+  protected _animatesSize = false;
+
+  constructor(protected readonly _port: WordWaitsPort) {}
+
+  note(write: IMessage, elements: readonly Element[], text: Omit<WaitingText, "elements">): void {
+    this._texts.set(write, { text: { ...text, elements: elements.map(({ id }) => id) }, elements });
+  }
+
+  captured(sent: IMessage, message: IMessage): void {
+    const held = this._texts.get(sent);
+    if (held) {
+      this._texts.set(message, held);
+    }
+  }
+
+  textOf(write: IMessage): WaitingText | undefined {
+    return this._texts.get(write)?.text;
+  }
+
+  noteSent(message: IMessage): void {
+    const request = message as RequestMessage<string, any>;
+    this._animatesSize ||=
+      AnimateElementsMessage.type.isRequest(request) &&
+      request.params.effects.some(({ animations }) =>
+        animations.some(({ keyframes }) => (keyframes ?? []).some((frame) => Object.keys(frame).some(resizesBox))),
+      );
+  }
+
+  askWith(c: Composition, beat: BeatWait): RequestMessage | undefined {
+    if (beat.waitsForMotion) {
+      return undefined;
+    }
+    const texts = c.messages.filter((message) => beat.held.includes(message) && this._texts.has(message));
+    if (c.beat !== beat) {
+      return texts.length > 0 ? this.request(beat, texts, beat.time) : undefined;
+    }
+    beat.turns = beat.motions.some(removesInTurn) && this._port.turnsWords();
+    if (texts.some((text) => this.waitsForPage(text))) {
+      return this.request(beat, texts);
+    }
+    beat.held = beat.turns ? beat.held.filter((message) => !texts.includes(message)) : [];
+    return undefined;
+  }
+
+  protected request(beat: BeatWait, texts: readonly IMessage[], line?: number): RequestMessage {
+    const removed = this._port.removedIds();
+    const request = StartWordsMessage.type.request({
+      texts: texts.map((message) => {
+        const text = this.textOf(message)!;
+        return { ...text, elements: text.elements.filter((id) => !removed.has(id)) };
+      }),
+      ...(line !== undefined ? { line } : {}),
+    });
+    beat.asks.push({
+      writes: texts,
+      answer: this._port.expect<WordStarts>(request).catch(() => undefined),
+    });
+    return request;
+  }
+
+  protected waitsForPage(write: IMessage): boolean {
+    const { text, elements } = this._texts.get(write)!;
+    return text.waits === "motion" || this._animatesSize || this._port.mayResize(elements);
+  }
+}

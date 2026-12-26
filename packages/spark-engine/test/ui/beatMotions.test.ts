@@ -1,7 +1,9 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { describe, expect, test } from "vitest";
 import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { BEAT_LEAD_MS } from "../../src/game/core/utils/sharedClock";
+import type { WaitingText, WordStarts } from "../../src/game/modules/ui/classes/messages/StartWordsMessage";
 import { WriteImageMessage } from "../../src/game/modules/ui/classes/messages/WriteImageMessage";
 import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
 import { BeatMotions } from "../../src/game/modules/ui/compose/BeatMotions";
@@ -35,9 +37,10 @@ function motionsOf() {
   const log: string[] = [];
   const sent: { params: any; beat: number }[] = [];
   const afterSent: (() => void)[] = [];
+  const waiting = new Map<IMessage, WaitingText>();
   let serial = 0;
   const context = {
-    config: { interpreter: { fallbacks: { text_cue: "speakername" } } },
+
     system: {
       get composeBeats() {
         return now.composeBeats;
@@ -64,6 +67,7 @@ function motionsOf() {
         log.push(`end ${JSON.stringify(options)}`);
       },
       flush: () => {},
+      waitingText: (write) => waiting.get(write),
       sendBatch: (params, beat) => sent.push({ params, beat }),
     },
     { attached: (element) => !now.gone.has(element) },
@@ -83,12 +87,12 @@ function motionsOf() {
         log.push(`${request.method} ${request.params.settle ? "settle" : (request.params.elements ?? "")}`.trim());
         return undefined;
       },
-      retimeWords: (beat, { time, line, words }) => log.push(`words of ${beat.number}: ${time} ${line} ${words}`),
+      retimeWords: (time, { line, words }) => log.push(`words: ${time} ${line} ${words}`),
     },
   );
   const elements: Record<string, Element> = { a: elementOf("a"), b: elementOf("b") };
-  const beatOf = (time = 1000, wordsAfter?: number) => {
-    const words = motions.beginBeat(time, undefined, wordsAfter);
+  const beatOf = (time = 1000, wordsAfter?: number, waitsForMotion = true) => {
+    const words = motions.beginBeat(time, undefined, wordsAfter, waitsForMotion);
     let at: number | null | undefined;
     void words?.then((value) => {
       at = value;
@@ -127,7 +131,7 @@ function motionsOf() {
     motions.beatSent(beat, beat.motions.length > 0);
     await answered();
   };
-  return { motions, now, log, sent, afterSent, elements, beatOf, motion, play, said: () => log.splice(0) };
+  return { motions, now, log, sent, waiting, afterSent, elements, beatOf, motion, play, said: () => log.splice(0) };
 }
 
 describe("the motions of a line", () => {
@@ -148,7 +152,7 @@ describe("the motions of a line", () => {
     expect([typesAt(), beat.arriving]).toEqual([undefined, true]);
     await arrive.end();
     expect(typesAt()).toBe(LED);
-    expect(t.said()).toEqual(["finish arrive", `words of 1: 1000 ${LED} ${LED}`]);
+    expect(t.said()).toEqual(["finish arrive", `words: 1000 1000 ${LED}`]);
     expect(t.motions.beat).toBeUndefined();
   });
 
@@ -173,7 +177,7 @@ describe("the motions of a line", () => {
     await t.play(beat);
     await arrive.end();
     expect(typesAt()).toBe(LED);
-    expect(t.said()).toEqual(["finish arrive", `words of 1: 1000 ${LED} ${LED}`]);
+    expect(t.said()).toEqual(["finish arrive", `words: 1000 1000 ${LED}`]);
     await leave.end();
     expect(t.said()).toEqual(["finish leave"]);
   });
@@ -270,18 +274,19 @@ describe("the motions of a line", () => {
     const { beat, typesAt } = t.beatOf(1000, 9);
     const move = t.motion("move", "move");
     t.motions.own(beat, move.owned);
-    expect([t.motions.wordsTime(1000), t.motions.wordsTime(1000, "speakername"), t.motions.wordsTime(2000)]).toEqual([10000, 1000, 2000]);
+    expect([t.motions.wordsTime(1000), t.motions.wordsTime(2000)]).toEqual([10000, 2000]);
     await t.play(beat);
     await move.end();
     expect(typesAt()).toBe(10000);
-    expect(t.said()).toEqual(["start move", "finish move", `words of 1: 1000 ${LED} 10000`]);
+    expect(t.said()).toEqual(["start move", "finish move", `words: 1000 1000 10000`]);
   });
 
   test("a write that waited for the motions goes out with the words, without what is being removed", async () => {
     const t = motionsOf();
     const { beat } = t.beatOf();
-    const held = WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: false, time: 1000, elements: ["a", "b"] });
+    const held = WriteTextMessage.type.request({ target: "dialogue", instructions: [{ control: "show", text: "Hi" }], instant: false, time: 1000, elements: ["a", "b"] });
     beat.held.push(held);
+    t.waiting.set(held, { elements: ["a", "b"], waits: "resize", until: ["a", "b"] });
     t.now.retiring = [{ element: t.elements["a"]!, held: new Set(), epoch: 1, root: undefined }];
     const move = t.motion("move", "move");
     t.motions.own(beat, move.owned);
@@ -290,6 +295,96 @@ describe("the motions of a line", () => {
     expect(t.sent.map(({ params, beat }) => [beat, params.time, params.messages.map((m: any) => [m.params.time, m.params.elements])])).toEqual([
       [1, LED, [[LED, ["b"]]]],
     ]);
+  });
+});
+
+describe("a line whose words wait for their box", () => {
+  const typed = (elements: string[], more: object = {}) =>
+    WriteTextMessage.type.request({
+      target: "dialogue",
+      instructions: [{ control: "show", text: "H" }, { control: "show", text: "i", after: 0.05 }],
+      instant: false,
+      time: 1000,
+      elements,
+      ...more,
+    });
+
+  const asking = (hold = 0) => {
+    const t = motionsOf();
+    const { beat, typesAt } = t.beatOf(1000, hold, false);
+    const write = typed(["a"]);
+    t.waiting.set(write, { elements: ["a"], waits: "resize", until: ["a"], ...(hold > 0 ? { hold: hold * 1000 } : {}) });
+    const picture = WriteImageMessage.type.request({ target: "portrait", instructions: [], instant: false, time: 1000 + hold * 1000 });
+    beat.held.push(write, picture);
+    let answer!: (starts: WordStarts | undefined) => void;
+    beat.asks.push({ writes: [write], answer: new Promise((resolve) => (answer = resolve)) });
+    const arrive = t.motion("arrive", "arrive", { together: true });
+    t.motions.own(beat, arrive.owned);
+    return { ...t, beat, typesAt, write, arrive, answer: async (starts: WordStarts | undefined) => {
+      answer(starts);
+      await answered();
+    } };
+  };
+
+  test("the page's answer starts the line's clock while a picture still arrives, and what waited is counted from it", async () => {
+    const t = asking();
+    await t.play(t.beat);
+    expect(t.typesAt()).toBeUndefined();
+    await t.answer({ line: 1010, resize: 1210 });
+    expect(t.typesAt()).toBe(1210);
+    expect(t.motions.wordsTime(1000)).toBe(1210);
+    expect(t.said()).toEqual(["start arrive", "words: 1000 1010 1210"]);
+    expect(t.sent.map(({ params }) => params.messages.map((m: any) => [m.method, m.params.time]))).toEqual([[["ui/write-image", 1210]]]);
+    expect(t.motions.beat).toBe(t.beat);
+    await t.arrive.end();
+    expect(t.motions.beat).toBeUndefined();
+    expect(t.said()).toEqual(["finish arrive"]);
+  });
+
+  test("a waiting picture's end counts when it comes after the box has settled", async () => {
+    const t = asking(2);
+    await t.play(t.beat);
+    await t.answer({ line: 1010, resize: 1210 });
+    expect(t.typesAt()).toBe(3010);
+    expect(t.sent.map(({ params }) => params.messages.map((m: any) => m.params.time))).toEqual([[3010]]);
+  });
+
+  test("with no answer the words start at once, and are sent to the page to start", async () => {
+    const t = asking();
+    await t.play(t.beat);
+    await t.answer(undefined);
+    expect(t.typesAt()).toBe(LED);
+    expect(t.sent.map(({ params }) => params.messages.map((m: any) => [m.method, m.params.time]))).toEqual([
+      [["ui/write-text", LED], ["ui/write-image", LED]],
+    ]);
+  });
+
+  test.each(["settled", "followed by the next line"])("an answer that comes once the line was %s starts nothing", async (how) => {
+    const t = asking();
+    await t.play(t.beat);
+    if (how === "settled") {
+      t.motions.settleBeat();
+    } else {
+      t.beatOf(2000);
+    }
+    t.said();
+    await t.answer({ line: 1010, resize: 1210 });
+    expect(t.typesAt()).toBeNull();
+    expect(t.sent).toEqual([]);
+    expect(t.said()).toEqual([]);
+    expect(t.motions.wordsTime(2000)).toBe(2000);
+  });
+
+  test("with nothing to ask the page, the words start with the line while a picture arrives", async () => {
+    const t = motionsOf();
+    const { beat, typesAt } = t.beatOf(1000, undefined, false);
+    const arrive = t.motion("arrive", "arrive");
+    t.motions.own(beat, arrive.owned);
+    await t.play(beat);
+    expect(typesAt()).toBe(1000);
+    expect(t.said()).toEqual(["start arrive"]);
+    t.motions.settleBeat();
+    expect(t.said()).toEqual(["settle arrive"]);
   });
 });
 
@@ -451,7 +546,7 @@ test("a time that is played again moves with what the story has waited since", (
   expect(t.motions.replayTime({ time: 1000, lag: 100 })).toBe(1200);
   expect(t.motions.replayTime({})).toBeUndefined();
   expect(t.motions.resumeTime({ time: 1000, lag: 100 }, true)).toBe(1000);
-  expect(t.motions.resumeTime({ time: 1000, cueTime: 700, lag: 100 }, false, "speakername")).toBe(900);
+  expect(t.motions.resumeTime({ time: 1000, lag: 100 }, false)).toBe(1200);
 });
 
 test("an element is staged only while its line is being composed", () => {

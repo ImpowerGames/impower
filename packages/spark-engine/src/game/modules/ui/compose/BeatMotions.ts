@@ -1,14 +1,16 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { SUPERSEDED } from "../../../core/classes/Connection";
-import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Element } from "../classes/helpers/Element";
 import { EndLeaveMessage } from "../classes/messages/EndLeaveMessage";
 import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
+import type { WordStarts } from "../classes/messages/StartWordsMessage";
 import type { WriteImageParams } from "../classes/messages/WriteImageMessage";
+import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { ElementTree } from "../tree/ElementTree";
 import type { MotionPhase, OwnedMotion } from "../types/OwnedMotion";
-import { startHeld } from "../utils/heldStart";
+import { placeAfterWords, placeText, type LineClock } from "../utils/lineClock";
 import { begin, endingAlone, leavesInTurn, removesInTurn, sparing, swapsAfterLeave } from "../utils/togetherMotions";
 import type { BeatMotionComposer, BeatMotionPort } from "./BeatMotionPort";
 import type { BeatWait } from "./Composition";
@@ -28,7 +30,7 @@ const moved = (result: unknown): boolean =>
 export class BeatMotions {
   protected _beat?: BeatWait;
 
-  protected _lineClock?: { time: number; hold: number };
+  protected _lineClock?: { time: number; words: number };
 
   protected _settlingMotion = false;
 
@@ -54,10 +56,15 @@ export class BeatMotions {
     return this._collectingBeatPictures;
   }
 
-  beginBeat(time: number, number = this._composer.startBeat(), wordsAfter = 0, holdsForClosing = false): Promise<number | null> | undefined {
+  beginBeat(
+    time: number,
+    number = this._composer.startBeat(),
+    wordsAfter = 0,
+    waitsForMotion = false,
+  ): Promise<number | null> | undefined {
     this.abandonBeat();
     const hold = wordsAfter * 1000;
-    this._lineClock = { time, hold };
+    this._lineClock = { time, words: time + hold };
     this._beatPictures = [];
     this._collectingBeatPictures = true;
     if (!this._port.context()?.system?.composeBeats || !this._port.moving()) {
@@ -73,7 +80,8 @@ export class BeatMotions {
         hold,
         lag: this._port.settledStoryLag(),
         number,
-        holdsForClosing,
+        waitsForMotion,
+        asks: [],
         held: [],
         motions: [],
         settling,
@@ -87,19 +95,17 @@ export class BeatMotions {
     this._collectingBeatPictures = false;
     const beat = this._beat;
     if (beat && !beat.composition) {
-      this.startWords(beat, beat.time + beat.hold);
+      this.startWithLine(beat);
     }
   }
 
-  wordsTime<T extends number | undefined>(time: T, target = ""): T | number {
+  wordsTime<T extends number | undefined>(time: T): T | number {
     const clock = this._lineClock;
-    return time != null && time === clock?.time && !this.isCueText(target) ? time + clock.hold : time;
+    return time != null && time === clock?.time ? clock.words : time;
   }
 
-  resumeTime(presented: { time?: number; cueTime?: number; lag?: number }, fresh: boolean, target = ""): number | undefined {
-    const cue = this.isCueText(target) ? presented.cueTime : undefined;
-    const time = cue ?? this.wordsTime(presented.time, target);
-    return fresh ? time : this.replayTime({ time, lag: presented.lag });
+  resumeTime(presented: { time?: number; lag?: number }, fresh: boolean): number | undefined {
+    return fresh ? presented.time : this.replayTime(presented);
   }
 
   replayTime(presented: { time?: number; lag?: number }): number | undefined {
@@ -121,7 +127,7 @@ export class BeatMotions {
     if (waits) {
       void this.playOut(beat);
     } else {
-      this.startWords(beat, beat.time + beat.hold);
+      this.startWithLine(beat);
     }
   }
 
@@ -209,7 +215,7 @@ export class BeatMotions {
     if (beat && this._beat === beat) {
       this.whileSettling(() => {
         beat.settle();
-        this.endBeat(beat, null);
+        this.endBeat(beat);
         for (const motion of beat.motions) {
           motion.settle();
         }
@@ -257,22 +263,29 @@ export class BeatMotions {
     }
   }
 
-  protected isCueText(target = ""): boolean {
-    return isSpeakerTarget(target, this._port.context()?.config?.["interpreter"]?.fallbacks?.text_cue);
+  protected startWithLine(beat: BeatWait): void {
+    this.startWords(beat, { line: beat.time, words: beat.time + beat.hold });
+    this.closeWait(beat);
   }
 
-  protected startWords(beat: BeatWait, time: number, line = time - beat.hold): void {
-    if (time !== beat.time) {
-      this._port.retimeWords(beat, { time: this.replayTime(beat)!, line, words: time });
+  protected startWords(beat: BeatWait, clock: LineClock): void {
+    beat.started = true;
+    this._lineClock = { time: beat.time, words: clock.words };
+    if (clock.line !== beat.time || Math.max(clock.resize ?? 0, clock.motion ?? 0) > clock.line) {
+      this._port.retimeWords(beat.time, clock);
     }
-    this.endBeat(beat, time);
+    beat.resolve(clock.words);
   }
 
-  protected endBeat(beat: BeatWait, time: number | null): void {
+  protected closeWait(beat: BeatWait): void {
     if (this._beat === beat) {
       this._beat = undefined;
     }
-    beat.resolve(time);
+  }
+
+  protected endBeat(beat: BeatWait): void {
+    this.closeWait(beat);
+    beat.resolve(null);
   }
 
   protected ownLayoutMotion(beat: BeatWait, phase: MotionPhase): void {
@@ -300,7 +313,7 @@ export class BeatMotions {
   }
 
   protected closingHeldFor(beat: BeatWait): Promise<unknown>[] {
-    return beat.holdsForClosing
+    return beat.waitsForMotion
       ? beat.motions.flatMap(({ closes, started }) => (closes && started ? [started] : []))
       : [];
   }
@@ -313,7 +326,7 @@ export class BeatMotions {
 
   protected abandonBeat(beat = this._beat): void {
     if (beat && this._beat === beat) {
-      this.endBeat(beat, null);
+      this.endBeat(beat);
       for (const motion of beat.motions) {
         if (motion.started) {
           void motion.started.then(() => motion.finish());
@@ -342,6 +355,7 @@ export class BeatMotions {
 
   protected async playOut(beat: BeatWait): Promise<void> {
     let anyMoved = false;
+    let words = beat.waitsForMotion || beat.turns ? undefined : this.openWords(beat);
     const left = new Set<OwnedMotion>();
     const play = async (phase: MotionPhase) => {
       const due = this.startPhase(beat, phase);
@@ -365,9 +379,15 @@ export class BeatMotions {
     };
     const removes = beat.motions.some(removesInTurn);
     const swaps = swapsAfterLeave(beat.motions);
+    const compose = (swap: boolean) => {
+      const turned = this.composeRemovals(beat, swap);
+      if (beat.turns) {
+        words = this.openWords(beat, turned);
+      }
+    };
     if (swaps) {
       beat.swapping = true;
-      this.composeRemovals(beat, true);
+      compose(true);
     }
     if (!(await play("leave"))) {
       return;
@@ -375,7 +395,7 @@ export class BeatMotions {
     beat.leavePlayed = true;
     this.runAfterLeave(beat);
     if (removes && !swaps) {
-      this.composeRemovals(beat, false);
+      compose(false);
     }
     if ((removes || beat.motions.some((m) => m.phase === "move")) && !(await play("move"))) {
       return;
@@ -407,24 +427,77 @@ export class BeatMotions {
       }
       anyMoved = anyMoved || (results ?? []).some(moved);
     }
-    this.releaseHeld(beat, anyMoved ? this.leadTime() : beat.time);
+    if (beat.waitsForMotion) {
+      this.releaseHeld(beat, this.clockFrom(beat, [], anyMoved ? this.leadTime() : beat.time));
+    }
+    await words;
+    this.closeWait(beat);
   }
 
-  protected releaseHeld(beat: BeatWait, time: number): void {
-    const planned = this.replayTime(beat)!;
-    const words = beat.hold > 0 ? Math.max(time, planned + beat.hold) : time;
-    startHeld(beat.held, beat, { time: planned, line: time, words });
-    this.startWords(beat, words, beat.hold > 0 ? time : words);
-    if (beat.held.length > 0) {
-      this._composer.sendBatch({ messages: sparing(beat.held, this._port.retiring()), time }, beat.number);
+  protected async openWords(beat: BeatWait, turned?: Promise<unknown>): Promise<void> {
+    if (!turned && beat.asks.length === 0 && beat.held.length === 0) {
+      this.startWords(beat, { line: beat.time, words: beat.time + beat.hold });
+      return;
     }
+    await turned;
+    const { asks } = beat;
+    let answers: (WordStarts | undefined)[];
+    do {
+      answers = await Promise.all(asks.map(({ answer }) => answer));
+    } while (answers.length < asks.length);
+    if (this._beat !== beat || beat.started) {
+      this.dropHeld(beat);
+      return;
+    }
+    const typing = new Set(asks.flatMap(({ writes }, i) => (answers[i] ? writes : [])));
+    const late = asks.length === 0 || answers.includes(undefined) ? this.leadTime() : undefined;
+    this.releaseHeld(beat, this.clockFrom(beat, answers, late), typing);
+  }
+
+  protected clockFrom(beat: BeatWait, answers: readonly (WordStarts | undefined)[], late?: number): LineClock {
+    const planned = this.replayTime(beat)!;
+    const line = answers[0]?.line ?? planned;
+    const latest = (wait: "resize" | "motion") => {
+      const starts = [late, ...answers.map((answer) => answer?.[wait])].filter((start) => start !== undefined);
+      return starts.length > 0 ? { [wait]: Math.max(...starts) } : {};
+    };
+    const starts: Omit<LineClock, "line" | "words"> = { ...latest("resize"), ...latest("motion") };
+    return { ...starts, line, words: Math.max(line + beat.hold, ...Object.values(starts)) };
+  }
+
+  protected releaseHeld(beat: BeatWait, clock: LineClock, typing: ReadonlySet<IMessage> = new Set()): void {
+    const released = beat.held.splice(0).filter((message) => this.placed(message, beat, clock, typing.has(message)));
+    this.startWords(beat, clock);
+    if (released.length > 0) {
+      const time = Math.min(clock.words, ...released.map((message) => (message as { params?: { time?: number } }).params?.time ?? clock.words));
+      this._composer.sendBatch({ messages: sparing(released, this._port.retiring()), time }, beat.number);
+    }
+  }
+
+  protected placed(message: IMessage, beat: BeatWait, clock: LineClock, typing: boolean): boolean {
+    const request = message as RequestMessage<string, any>;
+    if (!WriteTextMessage.type.isRequest(request)) {
+      placeAfterWords(request.params, beat, clock);
+      return true;
+    }
+    const params: WriteTextParams = request.params;
+    const { time, instructions, together } = placeText(
+      params.instructions,
+      clock,
+      this._composer.waitingText(message)?.waits,
+      clock.line,
+      params.shown,
+    );
+    params.time = time;
+    params.instructions = instructions;
+    return !typing || !together;
   }
 
   protected leadTime(): number {
     return this._port.context()!.system.now() + BEAT_LEAD_MS;
   }
 
-  protected composeRemovals(beat: BeatWait, swap: boolean): void {
+  protected composeRemovals(beat: BeatWait, swap: boolean): Promise<void> | undefined {
     const after = this.leaveHidden(beat).map((el) => el.id);
     const composed = this._composer.begin("beat", beat.number);
     this._composer.whileRemoving(() => {
@@ -452,11 +525,11 @@ export class BeatMotions {
         }
       });
     }
-    if (composed) {
-      void this._composer.end({
-        time: this.leadTime(),
-        ...(swap ? { swap, after } : {}),
-      });
-    }
+    return composed
+      ? this._composer.end({
+          time: this.leadTime(),
+          ...(swap ? { swap, after } : {}),
+        })
+      : undefined;
   }
 }

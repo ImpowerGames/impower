@@ -105,6 +105,7 @@ async function startHeld(script: string, until: string) {
     autoOpenAll: false,
     holdPresence: true,
     holdLayout: true,
+    holdWords: true,
     beforeConnect(game) {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
@@ -116,6 +117,7 @@ async function startHeld(script: string, until: string) {
   for (let i = 0; i < 200 && !(shown(h) === until && coordinator(h)._finishedExecution); i += 1) {
     h.releasePresence();
     h.releaseLayout();
+    h.releaseWords();
     await tick(h, 100, 20);
   }
   expect(shown(h)).toBe(until);
@@ -135,10 +137,11 @@ async function pressHeld(h: Harness) {
   }
 }
 
-async function settleHeld(h: Harness) {
+async function settleHeld(h: Harness, resize = 0) {
   for (let i = 0; i < 10; i += 1) {
     h.releasePresence();
     h.releaseLayout();
+    h.releaseWords({ resize });
     await flushMicrotasks(100);
     await tick(h, 100, 20);
   }
@@ -167,8 +170,7 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
 
     await settleHeld(h);
     expect(entries(h)).toEqual(["reply", "three"]);
-    const live = sent(h).filter((m) => m?.method === "ui/write-text" && !m.params?.held && !m.params?.instant);
-    expect(writesOf(live, "three").length).toBeGreaterThan(0);
+    expect(h.startedTexts().map(({ text }) => text)).toContain("three");
   });
 
   test("with `#carry=1` the swap removes only the entries that leave and keeps the carried one in place", async () => {
@@ -208,8 +210,7 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
     expect(writesOf(sent(h), "three").filter((m) => m.params?.instant === true)).toEqual([]);
     await settleHeld(h);
     expect(shown(h)).toBe("three");
-    const live = sent(h).filter((m) => m?.method === "ui/write-text" && !m.params?.held && !m.params?.instant);
-    expect(writesOf(live, "three").length).toBeGreaterThan(0);
+    expect(h.startedTexts().map(({ text }) => text)).toContain("three");
     expect(entries(h)).toEqual(["reply", "three"]);
   });
 
@@ -225,11 +226,10 @@ describe("a send into a `#replace=run` stream sends the next page to the player 
     expect(held.length).toBeGreaterThan(0);
     const clicked = held[0].params.time as number;
     clock += 220;
-    await settleHeld(h);
-    const live = sent(h).filter((m) => m?.method === "ui/write-text" && !m.params?.held && !m.params?.instant);
-    const typing = writesOf(live, "three");
+    await settleHeld(h, 220);
+    const typing = h.startedTexts().filter(({ text }) => text === "three");
     expect(typing.length).toBeGreaterThan(0);
-    expect(typing[0].params.time).toBeGreaterThan(clicked);
+    expect(typing[0]!.at).toBeGreaterThan(clicked);
   });
 
   test("a click before the swap is on its way to the player sends the end of the leave after the swap", async () => {

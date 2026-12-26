@@ -82,6 +82,7 @@ async function firstLineOfRun(): Promise<Harness> {
     autoOpenAll: false,
     holdPresence: true,
     holdLayout: true,
+    holdWords: true,
     beforeConnect: (game) => {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
@@ -93,6 +94,7 @@ async function firstLineOfRun(): Promise<Harness> {
   await flushMicrotasks(10);
   for (let i = 0; i < 100 && !coordinator(h)?._finishedExecution; i += 1) {
     await release(h);
+    h.releaseWords();
     await tick(h, 100, 10);
   }
   expect(said(h)).toContain("hello");
@@ -123,7 +125,7 @@ const WHOLE = [
 ];
 
 describe("one click during the first line of a gathered stream run (I-3066)", () => {
-  test("while the line waits for the motion it caused shows the first line whole with the rest", async () => {
+  test("while the line's words wait for the thread shows the first line whole with the rest", async () => {
     const h = await firstLineOfRun();
     expect(h.heldLayout().length).toBeGreaterThan(0);
     const [held] = bubbleWrites(h);
@@ -140,13 +142,13 @@ describe("one click during the first line of a gathered stream run (I-3066)", ()
 
   test("while the line is typing shows the first line whole with the rest", async () => {
     const h = await firstLineOfRun();
-    for (let i = 0; i < 10 && !bubbles(h)[0]; i += 1) {
-      await release(h);
-      await tick(h, 10, 10);
-    }
+    await release(h);
+    h.releaseWords();
+    await tick(h, 10, 10);
     expect(said(h)).toContain("one");
     expect(coordinator(h)._finishedExecution).toBe(false);
-    expect(bubbles(h)[0]).toEqual({ text: "one", instant: false });
+    expect(h.startedTexts().at(-1)?.text).toBe("one");
+    expect(bubbles(h)[0]).toBeUndefined();
 
     await press(h, 10);
     await settleRun(h);

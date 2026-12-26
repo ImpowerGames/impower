@@ -333,14 +333,6 @@ end
   const swapOps = (h: Harness) =>
     h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true).flatMap((m: any) => wire(m.params.messages));
 
-  const typedWrites = (h: Harness, text: string) =>
-    wire(h.messages).filter(
-      (m: any) =>
-        m?.method === "ui/write-text" &&
-        !m.params.held &&
-        m.params.instructions.map((i: any) => i.text).join("") === text,
-    );
-
   const line = (text: string, extra: Record<string, unknown> = {}) => ({
     text: {
       speakername: [{ text: "RAFFLES" }],
@@ -363,16 +355,18 @@ end
     for (let i = 0; i < 4; i += 1) {
       h.releasePresence();
       h.releaseLayout();
+      h.releaseWords();
       await flushMicrotasks(30);
     }
   }
 
-  test("the swap sent at the click removes the leaving entry and moves the carried one; the next line's entry shows after the move ends and types after that", async () => {
+  test("the swap sent at the click removes the leaving entry and moves the carried one; the next line's entry shows after the move ends and types once the thread has settled", async () => {
     const h = createHarness(SOURCE, 0, {
       reactive: true,
       autoOpenAll: false,
       holdPresence: true,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: (game: Game) => {
         game.context.system.previewing = undefined;
         game.context.system.composeBeats = true;
@@ -393,7 +387,7 @@ end
     );
     expect(motions(h)).toEqual([{ element: one, presence: "hide" }]);
     expect(views(h).map((view) => rootIds(view)[0])[0]).toBe(two);
-    expect(typedWrites(h, "three")).toEqual([]);
+    expect(h.startedTexts()).toEqual([]);
     const swap = swapOps(h);
     expect(swap.filter((m: any) => m?.method === "ui/destroy").map((m: any) => m.params.element)).toEqual([one]);
     expect(swap.some((m: any) => m?.method === "ui/layout")).toBe(true);
@@ -412,15 +406,16 @@ end
       { element: one, presence: "hide" },
       { element: three, presence: "show" },
     ]);
-    expect(typedWrites(h, "three")).toEqual([]);
+    expect(h.startedTexts()).toEqual([]);
 
     h.releasePresence();
+    h.releaseWords();
     await flushMicrotasks(40);
     for (let i = 0; i < 3; i += 1) {
       (c as any)._onTick?.(100);
       await flushMicrotasks(10);
     }
-    expect(typedWrites(h, "three")).toHaveLength(1);
+    expect(h.startedTexts().map(({ text }) => text)).toEqual(["three"]);
   });
 });
 

@@ -118,6 +118,8 @@ import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords"
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { layoutRoot, withLayoutRoots } from "../utils/layoutRoots";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
+import type { LineClock } from "../utils/lineClock";
+import { removedIn } from "../utils/togetherMotions";
 import { openedName, opensInside } from "../utils/openPath";
 import { leafOf, samePath } from "../navigation/layoutPaths";
 import { layoutTreeOf } from "../navigation/layoutTree";
@@ -191,6 +193,7 @@ import {
   type ObserveElementMessageMap,
 } from "./messages/ObserveElementMessage";
 import type { LayoutMotionMessageMap } from "./messages/LayoutMotionMessage";
+import type { StartWordsMessageMap } from "./messages/StartWordsMessage";
 import { StyleImageMessage, type StyleImageMessageMap } from "./messages/StyleImageMessage";
 import { WriteImageMessage } from "./messages/WriteImageMessage";
 import { StyleBendsMessage, type StyleBendsMessageMap } from "./messages/StyleBendsMessage";
@@ -308,6 +311,7 @@ export type UIMessageMap = AnimateElementsMessageMap &
   PlayCutsceneMessageMap &
   PresenceElementsMessageMap &
   LayoutMotionMessageMap &
+  StartWordsMessageMap &
   StyleImageMessageMap &
   StyleBendsMessageMap &
   StyleImagesMessageMap &
@@ -1470,6 +1474,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     beatSent: (beat, waits) => this.motions.beatSent(beat, waits),
     stand: (standing) => this.stand(standing),
     locate: (source) => this._game.getDocumentLocation(source),
+    mayResize: (elements) => this.timeline.mayResize(elements),
+    removedIds: () => removedIn(this.timeline.retiring),
+    turnsWords: () =>
+      Object.values(this._state.streams ?? {}).some(
+        ({ beat, current, entries }) => beat === (this._state.page?.shown ?? 0) && entries.length > current,
+      ),
   });
 
   protected readonly motions: BeatMotions = new BeatMotions(this.composer, this.elementTree, {
@@ -1482,11 +1492,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     retiring: () => this.timeline.retiring,
     dropExits: (drops) => this.timeline.dropExits(drops),
     emitSettled: (request) => this.emitSettled(request),
-    retimeWords: ({ time, hold }, played) => {
-      this.text.retime(time + hold, played.words);
-      this.text.retime(time, played.line, played);
-      this.streams.retime(time, played.words, played.line);
-      this.page.retime(time, played.words);
+    retimeWords: (time, clock) => {
+      this.text.retime(time, clock);
+      this.streams.retime(time, clock);
+      this.page.retime(time, clock);
     },
   });
 
@@ -2005,16 +2014,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.timeline.still;
   }
 
-  beginBeat(time: number, number?: number, wordsAfter?: number, holdsForClosing?: boolean): Promise<number | null> | undefined {
-    return this.motions.beginBeat(time, number, wordsAfter, holdsForClosing);
+  beginBeat(...beat: Parameters<BeatMotions["beginBeat"]>): Promise<number | null> | undefined {
+    return this.motions.beginBeat(...beat);
   }
 
   closeBeat(): void {
     this.motions.closeBeat();
   }
 
-  wordsTime<T extends number | undefined>(time: T, target = ""): T | number {
-    return this.motions.wordsTime(time, target);
+  wordsTime<T extends number | undefined>(time: T): T | number {
+    return this.motions.wordsTime(time);
   }
 
   joinBeat(): void {
@@ -5367,11 +5376,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         $.timeline.finishLeaves("text", within);
       }
 
-      retime(from: number, to: number, cueTime = to): void {
+      retime(from: number, clock: LineClock): void {
         for (const reveal of [...this._reveals.values(), this._presented]) {
           if (reveal?.time === from) {
-            reveal.time = to;
-            reveal.cueTime = cueTime;
+            reveal.time = clock.line;
+            reveal.clock = clock;
             reveal.lag = $._game.settledStoryLag();
           }
         }
@@ -5508,10 +5517,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             elements,
             events,
             instant,
-            $.motions.resumeTime(reveal, fresh, target),
+            $.motions.resumeTime(reveal, fresh),
             instant ? 0 : (ownEntry(entry.shown, target) ?? 0),
             false,
             reveal.held === true,
+            reveal.clock,
           );
         }
         const view = mount.entries[index]!;
@@ -5622,7 +5632,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       tree: this.elementTree,
       reconciler: this.reconciler,
       timeline: this.timeline,
-      motions: this.motions,
       clears: this.clears,
       styleImages: this.styleImages,
       image: this.image,

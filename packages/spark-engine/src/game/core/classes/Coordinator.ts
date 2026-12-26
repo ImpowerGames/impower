@@ -19,7 +19,7 @@ import {
 import type { PresentOptions, Presenter } from "./presenters/Presenter";
 import { StagePresenter } from "./presenters/StagePresenter";
 import {
-  holdsForClosing,
+  waitsForMotion,
   layoutEvents,
   openInitialLayouts,
   presentsText,
@@ -718,7 +718,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, holdsForClosing(instructions));
+      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, waitsForMotion(instructions));
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }

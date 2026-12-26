@@ -1,3 +1,4 @@
+import { mayResizeBox } from "../../../core/utils/boxSizeStyles";
 import { presenceLooks, type PresenceLooks, type PresenceScope } from "../../../core/utils/presenceStyleBlocks";
 import { PRESENCE_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
@@ -51,6 +52,8 @@ export class PresenceTimeline {
 
   protected _inlineLayout = false;
 
+  protected _inlineResize = false;
+
   protected _contents = new WeakMap<Element, Set<ContentKind>>();
 
   protected _presence = new PresenceRecords<Element, PresenceRecord>();
@@ -72,7 +75,7 @@ export class PresenceTimeline {
   constructor(
     protected readonly _composer: PresenceComposer,
     protected readonly _motions: Pick<BeatMotions, "leaveHidden" | "own" | "settleBeat" | "settling" | "whileSettling">,
-    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "askSoon" | "carried" | "ended" | "owned" | "presence" | "settlePresence">,
+    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "askSoon" | "carried" | "ended" | "moving" | "owned" | "presence" | "settlePresence">,
     protected readonly _tree: Pick<ElementTree, "attached" | "findElements" | "inside" | "root" | "screenEdits">,
     protected readonly _port: PresencePort,
   ) {}
@@ -123,6 +126,7 @@ export class PresenceTimeline {
     this.settleRetired();
     this._exits.clear();
     this._inlineLayout = false;
+    this._inlineResize = false;
   }
 
   forget(): void {
@@ -159,19 +163,37 @@ export class PresenceTimeline {
   noteLayoutStyle(
     style: Record<string, unknown> | null | undefined,
   ): void {
-    if (this._inlineLayout || !style) {
+    if (!style) {
       return;
     }
     for (const [key, value] of Object.entries(style)) {
+      this._inlineResize ||= mayResizeBox(key, value);
       if (
         key.includes("transition") &&
         typeof value === "string" &&
         namesLayout(value)
       ) {
         this._inlineLayout = true;
-        return;
       }
     }
+  }
+
+  mayResize(elements: readonly Element[]): boolean {
+    return (
+      this._inlineResize ||
+      this._styleBends.moving ||
+      elements.some((element) => this.looksOf(this.presenceScope(element)).resize)
+    );
+  }
+
+  boxEnd(element: Element): Element {
+    let end = element;
+    for (let node: Element | null = element; node; node = node.parent) {
+      if (this.isRoot(node)) {
+        end = node;
+      }
+    }
+    return end;
   }
 
   transitionsLayout(): boolean {

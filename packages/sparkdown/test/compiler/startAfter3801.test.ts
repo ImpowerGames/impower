@@ -1,0 +1,38 @@
+import { describe, expect, test } from "vitest";
+import { programCompiler } from "../program/programHarness";
+
+const MAIN = "inmemory:///main.sd";
+
+const OPTIONALS = { typewriter: { $optional: { $type: "typewriter", $name: "$optional", start_after: "resize" } } };
+
+const WARNING =
+  "`start_after` should be `resize`, where the text waits for its box to have its size, `motion`, where it waits until nothing in its box is moving, or `nothing`, where it starts with the line";
+
+const compile = (text: string) => {
+  const { program } = programCompiler({ [MAIN]: `${text}\nscene start\n  Hello.\nend\n` }, { definitions: { optionals: OPTIONALS } }).compile(MAIN);
+  const found = Object.values(program.diagnostics ?? {})
+    .flat()
+    .map(({ message, severity, range }) => ({ message: typeof message === "string" ? message : message.value, severity, line: range.start.line }));
+  return { program, found };
+};
+
+describe("start_after in a typewriter (I-3801)", () => {
+  test.each(["resize", "motion", "nothing"])("takes %s and keeps it", (value) => {
+    const { program, found } = compile(`define typewriter.left {\n  start_after = "${value}"\n}\n`);
+    expect(found).toEqual([]);
+    expect(program.context?.["typewriter"]?.["left"]).toMatchObject({ start_after: value });
+  });
+
+  test.each([
+    ["define typewriter.left {\n  start_after = \"later\"\n}\n", 1],
+    ["define typewriter.left { letter_pause = 0, start_after = \"later\" }\n", 0],
+    ["override typewriter.dialogue {\n  start_after = \"Motion\"\n}\n", 1],
+    ["override typewriter {\n  start_after = \"later\"\n}\n", 1],
+  ])("warns about another value in %j", (text, line) => {
+    expect(compile(text).found).toEqual([{ message: WARNING, severity: 2, line }]);
+  });
+
+  test("the same field of another kind is left alone", () => {
+    expect(compile('define gauge {\n  start_after = "later"\n}\n').found).toEqual([]);
+  });
+});

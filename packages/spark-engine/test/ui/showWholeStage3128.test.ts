@@ -24,6 +24,7 @@ async function finishLine(h: Harness) {
   for (let i = 0; i < 80 && !coordinator(h)?._finishedExecution; i++) {
     h.releasePresence();
     h.releaseLayout();
+    h.releaseWords();
     await flushMicrotasks(20);
     await update(h, 100);
   }
@@ -156,6 +157,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
         autoOpenAll: false,
         holdPresence: true,
         holdLayout: true,
+        holdWords: true,
         beforeConnect: (game) => {
           game.context.system.previewing = undefined;
           game.context.system.composeBeats = true;
@@ -260,6 +262,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
       reactive: true,
       autoOpenAll: false,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
         game.context.system.composeBeats = true;
@@ -379,6 +382,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
       reactive: true,
       autoOpenAll: false,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
         game.context.system.composeBeats = true;
@@ -498,6 +502,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
       reactive: true,
       autoOpenAll: false,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
         game.context.system.composeBeats = true;
@@ -535,6 +540,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
       autoOpenAll: false,
       holdPresence: true,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
         game.context.system.composeBeats = true;
@@ -577,6 +583,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
       reactive: true,
       autoOpenAll: false,
       holdLayout: true,
+      holdWords: true,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
         game.context.system.composeBeats = true;

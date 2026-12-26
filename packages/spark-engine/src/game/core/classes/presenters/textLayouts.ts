@@ -140,7 +140,7 @@ export function presentsText(instructions: Instructions): boolean {
   );
 }
 
-export function holdsForClosing(instructions: Instructions): boolean {
+export function waitsForMotion(instructions: Instructions): boolean {
   return !showsText(instructions) || layoutEvents(instructions).some((event) => event.wait);
 }
 

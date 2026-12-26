@@ -45,7 +45,13 @@ scene start
 end
 `;
 
-const WITH_PANEL = `${SOURCE.replace("layouts_initial = { }", 'layouts_initial = { "main", "panel" }')}
+const RESIZES = `${SOURCE}
+define style.main {
+  transition = "layout 0.2s"
+}
+`;
+
+const WITH_PANEL = `${RESIZES.replace("layouts_initial = { }", 'layouts_initial = { "main", "panel" }')}
 layout panel {
   note { text "Note" }
 }
@@ -54,10 +60,6 @@ define style.panel {
   opacity = 1
   (@initial) { opacity = 0 }
   (@hide) { opacity = 0 }
-}
-
-define style.main {
-  transition = "layout 0.2s"
 }
 `;
 
@@ -87,7 +89,7 @@ async function tick(coordinator: Coordinator<Game>, times = 10) {
 }
 
 async function scene(source = SOURCE) {
-  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, holdPresence: true, holdLayout: true, beforeConnect: playing });
+  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, holdPresence: true, holdLayout: true, holdWords: true, beforeConnect: playing });
   await h.ready;
   const clock = { now: 0 };
   h.game.context.system.now = () => clock.now;
@@ -102,6 +104,7 @@ async function scene(source = SOURCE) {
   clock.now = 300;
   h.releasePresence();
   h.releaseLayout();
+  h.releaseWords();
   await flushMicrotasks(40);
   await tick(action, 1);
   h.reset();
@@ -163,7 +166,7 @@ const heldTextWrites = (messages: any[], target: string) =>
 
 describe("a beat whose pictures wait for its motion tells the player about them in its first batch (#3546)", () => {
   test("the batch that changes the box carries the beat's held picture writes, and the batch that shows them later sends the same writes", async () => {
-    const { h, clock } = await scene();
+    const { h, clock } = await scene(RESIZES);
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
     await tick(coordinator);
 
@@ -177,6 +180,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
 
     clock.now = 600;
     h.releasePresence();
+    h.releaseWords();
     await flushMicrotasks(40);
     await tick(coordinator, 1);
     clock.now = 900;
@@ -234,7 +238,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
   });
 
   test("a beat shown settled after a waiting beat carries its own beat number", async () => {
-    const { h } = await scene();
+    const { h } = await scene(RESIZES);
     const waiting = new Coordinator(h.game, { end: 0, text: { dialogue: typed("One.") }, image: newPicture } as any);
     await tick(waiting);
     const [first] = batches(h);
@@ -248,7 +252,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
   });
 
   test("a batch composed at the story's end, after a waiting beat, carries a beat number of its own", async () => {
-    const { h } = await scene();
+    const { h } = await scene(RESIZES);
     const waiting = new Coordinator(h.game, { end: 0, text: { dialogue: typed("One.") }, image: newPicture } as any);
     await tick(waiting);
     const [first] = batches(h);
@@ -303,6 +307,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     await h.game.module.ui.onRestore();
     clock.now = 600;
     h.releasePresence();
+    h.releaseWords();
     await flushMicrotasks(40);
     h.releaseLayout();
     await flushMicrotasks(40);
@@ -317,7 +322,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
   });
 
   test("a preview-played beat keeps its own number on every batch after the preview's own reset", async () => {
-    const { h, clock } = await scene();
+    const { h, clock } = await scene(RESIZES);
     h.game.context.system.previewing = true;
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any, { played: () => {} });
     await tick(coordinator);
@@ -326,6 +331,7 @@ describe("a beat whose pictures wait for its motion tells the player about them 
     h.game.module.ui.onPreview();
     clock.now = 600;
     h.releasePresence();
+    h.releaseWords();
     await flushMicrotasks(40);
     await tick(coordinator, 1);
     clock.now = 900;

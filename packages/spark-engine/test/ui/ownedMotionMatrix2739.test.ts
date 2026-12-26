@@ -80,7 +80,9 @@ scene start
 end
 `;
 
-const INLINE = SOURCE.replace(/define style\.action \{[^}]*\}/, "").replace(
+const STILL_BOX = SOURCE.replace(/define style\.action \{[^}]*\}/, "");
+
+const INLINE = STILL_BOX.replace(
   "  action #clear {",
   "  action #clear #transition_property=layout #transition_duration=0.5s {",
 );
@@ -144,6 +146,9 @@ const typedWrites = (h: UIHarness, words: string) =>
       m.params.instructions.map((i: any) => i.text).join("") === words,
   );
 
+const started = (h: UIHarness, words: string) =>
+  h.startedTexts().filter(({ text }) => text === words);
+
 const instantWrites = (h: UIHarness, words: string) =>
   wire(h.messages).filter(
     (m: any) =>
@@ -191,7 +196,7 @@ interface Scene {
 
 async function scene(
   holdLayout: boolean,
-  source = SOURCE,
+  source = holdLayout ? SOURCE : STILL_BOX,
   menuOpen = false,
 ): Promise<Scene> {
   const h = createHarness(source, 0, {
@@ -199,6 +204,7 @@ async function scene(
     autoOpenAll: false,
     holdPresence: true,
     holdLayout,
+    holdWords: true,
     holdAnimations: true,
     beforeConnect: playing,
   });
@@ -229,6 +235,7 @@ async function scene(
   await tick(prior);
   h.releasePresence();
   h.releaseLayout();
+  h.releaseWords();
   await flushMicrotasks(40);
   await tick(prior, 2);
   const ids = {
@@ -254,7 +261,6 @@ const answerAnimations = (h: UIHarness) => {
 
 interface Kind {
   name: string;
-  departs?: true;
   holdLayout: boolean;
   source?: string;
   menuOpen?: boolean;
@@ -292,7 +298,6 @@ const kinds: Kind[] = [
   },
   {
     name: "a layout's styled departure",
-    departs: true,
     holdLayout: false,
     menuOpen: true,
     words: "Leaving.",
@@ -353,6 +358,7 @@ const kinds: Kind[] = [
     },
     release: (s) => {
       s.h.releaseLayout([s.ids.action]);
+      s.h.releaseWords({ resize: MOTION_END });
     },
     final: () => {},
   },
@@ -371,6 +377,7 @@ const kinds: Kind[] = [
     },
     release: (s) => {
       s.h.releaseLayout([s.ids.action]);
+      s.h.releaseWords({ resize: MOTION_END });
     },
     final: () => {},
     settled: (s) => {
@@ -401,7 +408,6 @@ const kinds: Kind[] = [
   },
   {
     name: "a with beside a styled departure",
-    departs: true,
     holdLayout: false,
     menuOpen: true,
     words: "Closing.",
@@ -430,7 +436,6 @@ const kinds: Kind[] = [
   },
   {
     name: "a retiring layout departure",
-    departs: true,
     holdLayout: false,
     menuOpen: true,
     words: "Closing.",
@@ -455,6 +460,8 @@ const kinds: Kind[] = [
     },
   },
 ];
+
+const startsWithLine = (kind: Kind) => !kind.holdLayout;
 
 const menuOf = (h: UIHarness): string => animateRequests(h)[0]?.params.effects[0]?.element;
 
@@ -482,16 +489,10 @@ const endings: Ending[] = [
     },
     check: (s, kind) => {
       kind.final(s);
-      const [write] = typedWrites(s.h, kind.words);
-      const [animate] = shakes(s.h);
-      if (kind.departs) {
-        expect(s.sounds).toEqual([LEAD]);
-        expect([write?.params.time, animate?.params.time]).toEqual([LEAD, LEAD]);
-      } else {
-        expect(write?.params.time).toBeGreaterThanOrEqual(MOTION_END);
-        expect(s.sounds).toEqual([MOTION_END + LEAD]);
-        expect(animate?.params.time).toBeGreaterThanOrEqual(MOTION_END);
-      }
+      const start = startsWithLine(kind) ? LEAD : MOTION_END + LEAD;
+      expect(started(s.h, kind.words).map(({ at }) => at)).toEqual([start]);
+      expect(s.sounds).toEqual([start]);
+      expect(shakes(s.h).map((m: any) => m.params.time)).toEqual([start]);
       expect((s.h.game.module.ui as any).motions._beat).toBeUndefined();
     },
   },
@@ -510,7 +511,7 @@ const endings: Ending[] = [
     check: (s, kind) => {
       expect((s.h.game.module.ui as any).motions._beat).toBeUndefined();
       expect(instantWrites(s.h, kind.words)).toHaveLength(1);
-      expect(s.sounds).toEqual([kind.departs ? LEAD : 100 + LEAD]);
+      expect(s.sounds).toEqual([startsWithLine(kind) ? LEAD : 100 + LEAD]);
       if (kind.name === "an arrival") {
         expect(markOf(s.h, s.ids.caption)).toBeNull();
       }
@@ -535,11 +536,12 @@ const endings: Ending[] = [
       kind.release(s);
       s.h.releasePresence();
       s.h.releaseLayout();
+      s.h.releaseWords();
       answerAnimations(s.h);
       await flushMicrotasks(60);
     },
     check: (s, kind) => {
-      expect(typedWrites(s.h, kind.words)).toHaveLength(kind.departs ? 1 : 0);
+      expect(started(s.h, kind.words)).toHaveLength(startsWithLine(kind) ? 1 : 0);
       kind.final(s);
     },
   },
@@ -555,7 +557,7 @@ const endings: Ending[] = [
     },
     check: (s, kind) => {
       expect((s.h.game.module.ui as any).motions._beat).toBeUndefined();
-      expect(typedWrites(s.h, kind.words)).toHaveLength(kind.departs ? 1 : 0);
+      expect(started(s.h, kind.words)).toHaveLength(startsWithLine(kind) ? 1 : 0);
       expect(instantWrites(s.h, kind.words).length).toBeGreaterThan(0);
       if (kind.name === "an arrival") {
         expect(markOf(s.h, s.ids.caption)).toBeNull();
@@ -576,8 +578,8 @@ const endings: Ending[] = [
     },
     check: (s, kind) => {
       expect((s.h.game.module.ui as any).motions._beat).toBeUndefined();
-      expect(typedWrites(s.h, kind.words)).toHaveLength(kind.departs ? 1 : 0);
-      expect(s.sounds).toEqual(kind.departs ? [LEAD] : []);
+      expect(typedWrites(s.h, kind.words)).toHaveLength(startsWithLine(kind) ? 1 : 0);
+      expect(s.sounds).toEqual(startsWithLine(kind) ? [LEAD] : []);
       if (kind.name === "a layout move") {
         expect(layoutSettles(s.h)).toHaveLength(1);
       }
@@ -597,8 +599,8 @@ describe("every kind of motion a line owns, with every way its wait ends (#2739)
         } as any);
         await tick(coordinator);
         kind.pending(s);
-        const begun = kind.departs ? 1 : 0;
-        expect(typedWrites(s.h, kind.words)).toHaveLength(begun);
+        const begun = startsWithLine(kind) ? 1 : 0;
+        expect(started(s.h, kind.words)).toHaveLength(begun);
         expect(shakes(s.h)).toHaveLength(begun);
         expect(s.sounds).toHaveLength(begun);
         await ending.run(s, coordinator, kind);
@@ -609,7 +611,7 @@ describe("every kind of motion a line owns, with every way its wait ends (#2739)
 });
 
 describe("a line orders its departures, its moves and its arrivals (#2739)", () => {
-  test("starts a closed layout's departure, an opened one's arrival and the moves with the rest of the line, and the words wait for the moves and the arrivals", async () => {
+  test("starts a closed layout's departure, an opened one's arrival and the moves with the rest of the line, and the words wait for their box", async () => {
     const s = await scene(true, SOURCE, true);
     const menu = (s.h.game.module.ui as any)._mountedLayouts.get("menu").element.id;
     const presenceRequests = () =>
@@ -645,13 +647,14 @@ describe("a line orders its departures, its moves and its arrivals (#2739)", () 
     expect(displayOf(s.h, s.ids.dialogue)).toBe("none");
     expect(destroyedIn(s.h, menu)).toHaveLength(1);
     expect(layoutRequests()).toHaveLength(1);
-    expect(typedWrites(s.h, words)).toEqual([]);
+    expect(started(s.h, words)).toEqual([]);
 
     s.clock.now = 900;
     s.h.releaseLayout([s.ids.action]);
+    s.h.releaseWords({ resize: 900 });
     await flushMicrotasks(60);
     await tick(coordinator, 2);
-    expect(typedWrites(s.h, words)[0]?.params.time).toBeGreaterThanOrEqual(900);
+    expect(started(s.h, words).map(({ at }) => at)).toEqual([900 + LEAD]);
     expect(s.sounds).toEqual([900 + LEAD]);
   });
 });
@@ -673,7 +676,7 @@ describe("the gaps round 4 named, exercised (#2739)", () => {
       await tick(coordinator, 1);
       expect(coordinator.shouldContinue()).toBe(0);
     }
-    expect(typedWrites(s.h, words)).toEqual([]);
+    expect(started(s.h, words)).toEqual([]);
     expect(s.sounds).toEqual([]);
     coordinator.onMessage({
       jsonrpc: "2.0",
@@ -702,6 +705,7 @@ end
       reactive: true,
       autoOpenAll: false,
       holdPresence: true,
+      holdWords: true,
       beforeConnect: playing,
     });
     await h.ready;
@@ -718,17 +722,19 @@ end
     await drive();
     for (let i = 0; i < 12 && text() !== "First words from the dialogue."; i += 1) {
       h.releasePresence();
+      h.releaseWords();
       h.game.clickedToContinue();
       await drive();
     }
     expect(text()).toBe("First words from the dialogue.");
     h.releasePresence();
+    h.releaseWords();
     await drive();
     const save = h.game.saveHere();
     h.game.clickedToContinue();
     await drive();
     expect(text()).toBe("Then a line of action arrives.");
-    expect(h.heldPresence()).not.toEqual([]);
+    expect(h.heldWords()).not.toEqual([]);
     expect((h.game.module.ui as any).motions._beat).toBeDefined();
     return { h, drive, text, save };
   };
@@ -737,6 +743,7 @@ end
     expect((r.h.game.module.ui as any).motions._beat).toBeUndefined();
     r.h.reset();
     r.h.releasePresence();
+    r.h.releaseWords();
     await r.drive();
     expect(typedWrites(r.h, "Then a line of action arrives.")).toEqual([]);
     const initial = wire(r.h.messages).filter(

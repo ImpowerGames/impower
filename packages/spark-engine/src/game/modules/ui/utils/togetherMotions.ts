@@ -77,8 +77,13 @@ interface Node {
 
 const idsWithin = ({ id, children }: Node): string[] => [id, ...children.flatMap(idsWithin)];
 
-export const sparing = (messages: readonly IMessage[], retiring: Iterable<{ element: Node; swaps?: boolean }>): IMessage[] => {
-  const removed = new Set([...retiring].filter((r) => departsTogether({ retiring: r })).flatMap(({ element }) => idsWithin(element)));
+type Retiring = Iterable<{ element: Node; swaps?: boolean }>;
+
+export const removedIn = (retiring: Retiring): Set<string> =>
+  new Set([...retiring].filter((r) => departsTogether({ retiring: r })).flatMap(({ element }) => idsWithin(element)));
+
+export const sparing = (messages: readonly IMessage[], retiring: Retiring): IMessage[] => {
+  const removed = removedIn(retiring);
   return messages.map((message) => {
     const { params } = message as { params?: { elements?: readonly string[] } };
     return params?.elements?.some((id) => removed.has(id))

@@ -13,13 +13,13 @@ import type { ElementTree } from "../tree/ElementTree";
 import type { PresentedText } from "../types/Presented";
 import { TEXT_REASONS, type TextClearReason, type TextReason, type TextWriteReason } from "../types/TextReason";
 import type { TextState } from "../types/TextState";
-import { placeWritten, type PlayedTimes } from "../utils/heldStart";
+import { openingHold, placeText, wordsWait, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import { sameClasses } from "../utils/parseRichText";
 import { holdsWords } from "../utils/streamTemplate";
 import type { TextPort } from "./TextPort";
 
-type WriteTiming = [time?: number, shown?: number, subset?: boolean, held?: boolean];
+type WriteTiming = [time?: number, shown?: number, subset?: boolean, held?: boolean, clock?: LineClock];
 
 interface WritePlan {
   finalEvents: TextInstruction[] | null;
@@ -35,6 +35,7 @@ interface WrittenText {
   shown: number;
   subset: boolean;
   held: boolean;
+  clock?: LineClock;
 }
 
 const writePlan = (sequence: TextInstruction[] | null, instant: boolean): WritePlan => {
@@ -73,6 +74,7 @@ export class TextChannel {
     protected readonly _timeline: Pick<
       PresenceTimeline,
       | "arrives"
+      | "boxEnd"
       | "contentsOf"
       | "insideLeavingRoot"
       | "leaves"
@@ -81,8 +83,8 @@ export class TextChannel {
       | "present"
       | "settleMark"
     >,
-    protected readonly _motions: Pick<BeatMotions, "beat" | "replayTime" | "wordsTime">,
-    protected readonly _composer: Pick<BeatComposer, "flush" | "knownEmpty" | "noteContent" | "onBeat">,
+    protected readonly _motions: Pick<BeatMotions, "replayTime">,
+    protected readonly _composer: Pick<BeatComposer, "flush" | "knownEmpty" | "noteContent" | "noteWaiting" | "onBeat">,
     protected readonly _port: TextPort,
   ) {}
 
@@ -132,7 +134,6 @@ export class TextChannel {
         finalPhase?.kind === "write" ? finalPhase.events : sequence!;
       const presentedShown =
         reason === "text write" && clearsPrior ? 0 : shown;
-      time = reason === "text write" ? time : this._motions.wordsTime(time, targets);
       this.#present(targets, savedSequence, instant, time, presentedShown);
       this.#save(targets, savedSequence);
       if (reason === "text write") {
@@ -247,11 +248,11 @@ export class TextChannel {
     });
   }
 
-  retime(from: number, to: number, played?: PlayedTimes) {
+  retime(from: number, clock: LineClock) {
     for (const presented of this.#presented.values()) {
       if (presented.time === from) {
-        presented.time = to;
-        if (played) placeWritten(presented, played);
+        presented.time = clock.line;
+        presented.clock = clock;
         presented.lag = this._port.storyLag();
       }
     }
@@ -371,6 +372,8 @@ export class TextChannel {
             this._motions.replayTime(presented),
             presented.shown,
             subset,
+            false,
+            presented.clock,
           )
         : this.writeElements(target, open, presented?.sequence ?? state ?? null, true, undefined, 0, subset);
     if (limited.length === 0) {
@@ -393,6 +396,8 @@ export class TextChannel {
               this._motions.replayTime(presented!),
               typed.length - presented!.current.length + presented!.currentShown,
               true,
+              false,
+              presented!.clock,
             )
           : this.writeElements(target, [el], this._port.textFor(target, el) ?? null, true, undefined, 0, true);
       }),
@@ -436,7 +441,7 @@ export class TextChannel {
     targetEls: Element[],
     sequence: TextInstruction[] | null,
     instant: boolean,
-    ...[time, shown = 0, subset = false, held = false]: WriteTiming
+    ...[time, shown = 0, subset = false, held = false, clock]: WriteTiming
   ) {
     const plan = writePlan(sequence, instant);
     if (!sequence) {
@@ -469,10 +474,9 @@ export class TextChannel {
       void this._timeline.present(arriving, "show");
     }
     await this.#send(
-      { target, instant, time, shown, subset: subset || leaving.length > 0, held },
+      { target, instant, time, shown, subset: subset || leaving.length > 0, held, ...(clock ? { clock } : {}) },
       plan.emittedSequence,
       writing,
-      arriving,
     );
   }
 
@@ -540,54 +544,54 @@ export class TextChannel {
   }
 
   #send(
-    { target, instant, time, shown, subset, held }: WrittenText,
+    { target, instant, time, shown, subset, held, clock }: WrittenText,
     emittedSequence: TextInstruction[],
     writing: Element[],
-    arriving: Element[],
   ): Promise<unknown> {
     const textEffects = this._port.textEffectsFor(emittedSequence);
+    const words = instant ? [] : emittedSequence.slice(shown);
+    const waits = wordsWait(words, (event) => this.#effectEnds(event, textEffects));
+    const placed =
+      clock && !instant && time != null
+        ? placeText(emittedSequence, clock, waits, time, shown)
+        : { time, instructions: emittedSequence };
+    const write = WriteTextMessage.type.request({
+      target,
+      instructions: placed.instructions,
+      ...(textEffects ? { textEffects } : {}),
+      instant,
+      ...(placed.time != null ? { time: placed.time } : {}),
+      ...(shown > 0 ? { shown } : {}),
+      ...(held ? { held } : {}),
+      ...(subset || this._port.namesWriteElements(target, writing)
+        ? { elements: writing.map((el) => el.id) }
+        : {}),
+    });
+    const waiting = !clock && !held;
+    if (waiting && waits) {
+      const hold = openingHold(words);
+      this._composer.noteWaiting(write, writing, {
+        waits,
+        until: [...new Set(writing.map((el) => this._timeline.boxEnd(el).id))],
+        ...(hold > 0 ? { hold } : {}),
+      });
+    }
     return this._port.emitSettled(
-      this._composer.onBeat(
-        WriteTextMessage.type.request({
-          target,
-          instructions: emittedSequence,
-          ...(textEffects ? { textEffects } : {}),
-          instant,
-          ...(time != null ? { time } : {}),
-          ...(shown > 0 ? { shown } : {}),
-          ...(held ? { held } : {}),
-          ...(subset || this._port.namesWriteElements(target, writing)
-            ? { elements: writing.map((el) => el.id) }
-            : {}),
-        }),
-        !instant &&
-          Boolean(
-            this.#takesTime(emittedSequence.slice(shown), time, textEffects) ||
-              (writing.some((el) => !arriving.includes(el)) &&
-                emittedSequence.slice(shown).some((e) => Boolean(e.text))),
-          ),
-      ),
+      this._composer.onBeat(write, waiting && (waits !== undefined || words.some((event) => event.reached))),
     );
   }
 
-  #takesTime(
-    events: TextInstruction[],
-    time: number | undefined,
-    textEffects: Record<string, TextEffect> | undefined,
-  ): boolean {
-    return events.some(
-      (e) =>
-        (e.after ?? 0) > 0 ||
-        (time ?? 0) > (this._motions.beat?.time ?? Infinity) ||
-        e.effects?.some((entry) => {
-          const fx = ownEntry(textEffects, entry.name);
-          return (
-            fx != null &&
-            fx.timing?.iterations !== "infinite" &&
-            (fx.timing?.iterations == null ||
-              Number.isFinite(fx.timing.iterations))
-          );
-        }),
+  #effectEnds(event: TextInstruction, textEffects: Record<string, TextEffect> | undefined): boolean {
+    return Boolean(
+      event.effects?.some((entry) => {
+        const fx = ownEntry(textEffects, entry.name);
+        return (
+          fx != null &&
+          fx.timing?.iterations !== "infinite" &&
+          (fx.timing?.iterations == null ||
+            Number.isFinite(fx.timing.iterations))
+        );
+      }),
     );
   }
 

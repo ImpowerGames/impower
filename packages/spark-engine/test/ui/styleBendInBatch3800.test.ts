@@ -201,6 +201,7 @@ async function player(source = SOURCE) {
     autoOpenAll: false,
     holdPresence: true,
     holdLayout: true,
+    holdWords: true,
     beforeConnect: (game) => {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
@@ -230,6 +231,9 @@ async function player(source = SOURCE) {
         } else if (request.method === "ui/layout") {
           answer(request, []);
         }
+      }
+      if (!requestsIn(h.messages, "ui/style-bends").some((request) => !answered.has(request.id))) {
+        h.releaseWords();
       }
       coordinator?.onUpdate({ deltaMS: 100 } as Clock);
     }
@@ -337,6 +341,25 @@ describe("the batch that changes what a style may choose carries the writes for 
     await p.pump();
     expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
     expect(requestsIn(p.h.messages, "ui/write-image").filter((m) => m.params.target === "box")).toEqual([]);
+  });
+
+  test("a line that starts while the last line's box still bends sends the pictures to bend to from where that one goes", async () => {
+    const p = await player();
+    const box = await shownFirst(p);
+    await p.line();
+    const [running] = bendsIn(p.h.messages);
+    p.report({ element: box, image: ACTION, stands: ACTION, drew: true, bend: running!.message.params.bend });
+    p.h.releaseWords();
+    await p.pump();
+
+    await p.line();
+    const [next] = bendsIn(p.h.messages);
+    const back = next!.choices[0]!.writes.filter((write) => write.picture === SPEECH);
+    expect(back.map(({ from }) => from ?? ACTION)).toContain(ACTION);
+    p.report({ element: box, image: SPEECH, stands: SPEECH, drew: true, bend: next!.message.params.bend });
+    p.answer(running!.message, []);
+    await p.pump();
+    expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
   });
 
   test("a line whose picture the page could not play draws it over the one the page says it stands on", async () => {
