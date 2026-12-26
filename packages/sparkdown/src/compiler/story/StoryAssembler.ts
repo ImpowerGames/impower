@@ -15,7 +15,7 @@ import type { ProgramTable } from "../../program/ProgramTable";
 import { watchStatements, type StatementWatch } from "../../program/StatementWatch";
 import type { DebugMetadata } from "../diagnostics/DebugMetadata";
 import type { SourceMetadata } from "../types/Error";
-import type { PreludeProvider } from "../builtins/preludeTypes";
+import { unseededPrelude, type PreludeProvider } from "../builtins/preludeTypes";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
 import { FLOW_RUNS, type PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
@@ -513,11 +513,9 @@ export class StoryAssembler {
     this._memos.dropNumberedMemos(ctx.memoCandidates, (obj) =>
       this._syntheticNames.isSynthFree(obj),
     );
-    const usePreludeGlobals =
-      this._workspace.config.useBuiltinsPrelude !== false &&
-      !this._workspace.config.seedBuiltinsIntoStory;
-    if (usePreludeGlobals) {
-      parsedStory.DeclareBuiltinGlobals(this._prelude.globalNames());
+    const prelude = unseededPrelude(this._workspace.config, this._prelude);
+    if (prelude) {
+      parsedStory.DeclareBuiltinGlobals(prelude.globalNames());
     }
     if (this._workspace.config.useBuiltinsPrelude !== false) parsedStory.builtinDefinitions = this._prelude.compiled().context;
     profile("start", this._profilerId, "program/resolve", uri);
@@ -549,6 +547,7 @@ export class StoryAssembler {
         ),
     );
     profile("end", this._profilerId, "program/resolve", uri);
+    ctx.contributions.readsField = (path, at) => parsedStory.MayHoldField(path, at);
     const stale = this._programResolver.staleMemosLastResolve;
     if (stale.length > 0) {
       throw new StatementMemoRetry(
@@ -574,10 +573,10 @@ export class StoryAssembler {
       );
     }
     enter("builtin-global-collisions");
-    if (usePreludeGlobals) {
+    if (prelude) {
       reportBuiltinGlobalCollisions(
         parsedStory,
-        this._prelude.globalNames(),
+        prelude.globalNames(),
         program,
         uri,
       );
@@ -615,6 +614,7 @@ export class StoryAssembler {
         compilationIds: ctx.compilationIds,
         chunkStoreChanges: ctx.chunkStoreChanges,
         runFiles: state.fileResolutionState?.runFiles ?? new Map(),
+        builtins: unseededPrelude(this._workspace.config, this._prelude)?.compiled().root,
         onCommitted: () => {
           this._memos.completeMemos(
             this._programResolver,

@@ -33,7 +33,7 @@ export function checkLuauUnit(frontend: Frontend, name: string, unit: LuauUnit, 
     hotcomments,
     parseErrors: unit.errors.map((e) => new LuauTypeError(e.location, { kind: "SyntaxError", message: e.message }, name)),
   };
-  const assigned = unit.kind === "flow" || unit.kind === "definition" ? assignedGlobals(unit.root) : [];
+  const assigned = unit.kind === "flow" || unit.kind === "definition" || unit.kind === "definitionFunction" ? assignedGlobals(unit.root) : [];
   const result = frontend.checkSourceModule(sourceModule, defaultMode, environmentScope, {}, (_name, scope) => {
     for (const name of assigned) {
       const known = environmentScope?.bindings.get(name);
@@ -139,6 +139,9 @@ export class SparkdownTypechecker {
     const exports = prelude.exports!;
     for (const flow of units.flows) {
       report(this.checkUnit(uri, flow, mode, exports.scope, `prelude ${exports.id}`, false), flow);
+    }
+    for (const body of units.definitionFunctions) {
+      report(this.checkUnit(uri, body, mode, exports.scope, `prelude ${exports.id}`, false), body);
     }
     const definitionMode = mode === Mode.NoCheck ? mode : Mode.Strict;
     for (const definition of units.definitions) {

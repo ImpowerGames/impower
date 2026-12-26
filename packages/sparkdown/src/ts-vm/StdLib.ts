@@ -1983,6 +1983,17 @@ const structuralChildren = new WeakMap<ObjectValue, ObjectValue[]>();
 
 const structuralStoreCopies = new WeakMap<ObjectValue, string[]>();
 
+export function copyStructuralLinks(
+  from: ObjectValue,
+  to: ObjectValue,
+  copyOf: (table: ObjectValue) => ObjectValue,
+): void {
+  const children = structuralChildren.get(from);
+  if (children) structuralChildren.set(to, children.map(copyOf));
+  const copied = structuralStoreCopies.get(from);
+  if (copied) structuralStoreCopies.set(to, [...copied]);
+}
+
 function chainReaches(start: ObjectValue, target: ObjectValue): boolean {
   const seen = new Set<ObjectValue>();
   let cur: ObjectValue | null = start;

@@ -160,7 +160,8 @@ test("a value of the wrong type is still reported as one", () => {
 });
 
 test("a kind's defaults hold every value that is not an expression to evaluate", () => {
-  const program = compiled(`define gadget {
+  const program = compiled(`define character.narrator { }
+define gadget {
   number = -2.5
   text = "tall"
   tick = \`tall\`
