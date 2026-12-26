@@ -35,10 +35,7 @@ sparkdown [0..402]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [25..27]
  │   │   │   │   │   │   │   └─ ChoiceMark [25..27]: "+ "
  │   │   │   │   │   │   ├─ Choice_begin_c3 27
- │   │   │   │   │   │   ├─ Choice_begin_c4 27
- │   │   │   │   │   │   ├─ Choice_begin_c5 27
- │   │   │   │   │   │   ├─ Choice_begin_c6 27
- │   │   │   │   │   │   └─ Choice_begin_c7 27
+ │   │   │   │   │   │   └─ Choice_begin_c4 27
  │   │   │   │   │   ├─ Choice_content [27..49]
  │   │   │   │   │   │   └─ ChoiceStartText [27..49]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 27
@@ -77,10 +74,7 @@ sparkdown [0..402]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [65..67]
  │   │   │   │   │   │   │   └─ ChoiceMark [65..67]: "+ "
  │   │   │   │   │   │   ├─ Choice_begin_c3 67
- │   │   │   │   │   │   ├─ Choice_begin_c4 67
- │   │   │   │   │   │   ├─ Choice_begin_c5 67
- │   │   │   │   │   │   ├─ Choice_begin_c6 67
- │   │   │   │   │   │   └─ Choice_begin_c7 67
+ │   │   │   │   │   │   └─ Choice_begin_c4 67
  │   │   │   │   │   ├─ Choice_content [67..88]
  │   │   │   │   │   │   └─ ChoiceStartText [67..88]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 67
@@ -119,10 +113,7 @@ sparkdown [0..402]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [104..106]
  │   │   │   │   │   │   │   └─ ChoiceMark [104..106]: "+ "
  │   │   │   │   │   │   ├─ Choice_begin_c3 106
- │   │   │   │   │   │   ├─ Choice_begin_c4 106
- │   │   │   │   │   │   ├─ Choice_begin_c5 106
- │   │   │   │   │   │   ├─ Choice_begin_c6 106
- │   │   │   │   │   │   └─ Choice_begin_c7 106
+ │   │   │   │   │   │   └─ Choice_begin_c4 106
  │   │   │   │   │   ├─ Choice_content [106..125]
  │   │   │   │   │   │   └─ ChoiceStartText [106..125]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 106
@@ -153,10 +144,7 @@ sparkdown [0..402]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [141..143]
  │   │   │   │   │   │   │   └─ ChoiceMark [141..143]: "+ "
  │   │   │   │   │   │   ├─ Choice_begin_c3 143
- │   │   │   │   │   │   ├─ Choice_begin_c4 143
- │   │   │   │   │   │   ├─ Choice_begin_c5 143
- │   │   │   │   │   │   ├─ Choice_begin_c6 143
- │   │   │   │   │   │   └─ Choice_begin_c7 143
+ │   │   │   │   │   │   └─ Choice_begin_c4 143
  │   │   │   │   │   ├─ Choice_content [143..156]
  │   │   │   │   │   │   └─ ChoiceStartText [143..156]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 143
@@ -187,10 +175,7 @@ sparkdown [0..402]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [172..174]
  │   │   │   │   │   │   │   └─ ChoiceMark [172..174]: "+ "
  │   │   │   │   │   │   ├─ Choice_begin_c3 174
- │   │   │   │   │   │   ├─ Choice_begin_c4 174
- │   │   │   │   │   │   ├─ Choice_begin_c5 174
- │   │   │   │   │   │   ├─ Choice_begin_c6 174
- │   │   │   │   │   │   └─ Choice_begin_c7 174
+ │   │   │   │   │   │   └─ Choice_begin_c4 174
  │   │   │   │   │   ├─ Choice_content [174..224]
  │   │   │   │   │   │   └─ ChoiceSuppression [174..224]
  │   │   │   │   │   │       ├─ ChoiceSuppression_begin [174..175]
@@ -246,10 +231,7 @@ sparkdown [0..402]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [240..242]
  │   │   │   │   │   │   │   └─ ChoiceMark [240..242]: "+ "
  │   │   │   │   │   │   ├─ Choice_begin_c3 242
- │   │   │   │   │   │   ├─ Choice_begin_c4 242
- │   │   │   │   │   │   ├─ Choice_begin_c5 242
- │   │   │   │   │   │   ├─ Choice_begin_c6 242
- │   │   │   │   │   │   └─ Choice_begin_c7 242
+ │   │   │   │   │   │   └─ Choice_begin_c4 242
  │   │   │   │   │   ├─ Choice_content [242..262]
  │   │   │   │   │   │   ├─ ChoiceStartText [242..245]
  │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 242
@@ -302,10 +284,7 @@ sparkdown [0..402]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [278..280]
  │   │   │   │   │   │   │   └─ ChoiceMark [278..280]: "+ "
  │   │   │   │   │   │   ├─ Choice_begin_c3 280
- │   │   │   │   │   │   ├─ Choice_begin_c4 280
- │   │   │   │   │   │   ├─ Choice_begin_c5 280
- │   │   │   │   │   │   ├─ Choice_begin_c6 280
- │   │   │   │   │   │   └─ Choice_begin_c7 280
+ │   │   │   │   │   │   └─ Choice_begin_c4 280
  │   │   │   │   │   ├─ Choice_content [280..314]
  │   │   │   │   │   │   └─ ChoiceStartText [280..314]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 280
@@ -356,10 +335,7 @@ sparkdown [0..402]
  │   │   │   │   │   │   ├─ Choice_begin_c2 [330..332]
  │   │   │   │   │   │   │   └─ ChoiceMark [330..332]: "+ "
  │   │   │   │   │   │   ├─ Choice_begin_c3 332
- │   │   │   │   │   │   ├─ Choice_begin_c4 332
- │   │   │   │   │   │   ├─ Choice_begin_c5 332
- │   │   │   │   │   │   ├─ Choice_begin_c6 332
- │   │   │   │   │   │   └─ Choice_begin_c7 332
+ │   │   │   │   │   │   └─ Choice_begin_c4 332
  │   │   │   │   │   ├─ Choice_content [332..358]
  │   │   │   │   │   │   └─ ChoiceStartText [332..358]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 332

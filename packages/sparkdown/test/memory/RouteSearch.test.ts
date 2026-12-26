@@ -62,7 +62,7 @@ describe("a route search", () => {
   test("pauses before a condition with no verdict, with its natural value", (context) => {
     const story = memoryStory(ROUNDS, context);
     const paused = story.perform({ op: "run", options: PAUSING });
-    expect(paused.stop).toMatchObject({ kind: "decision", on: "jump", value: true, raised: [] });
+    expect(paused.stop).toMatchObject({ kind: "decision", value: true, raised: [] });
     expect(paused.standing.status).toBe("paused");
     expect(paused.conditions).toEqual([]);
     const again = story.perform({ op: "run", options: PAUSING });

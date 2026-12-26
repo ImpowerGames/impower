@@ -99,17 +99,14 @@ import type {
   WriteSummary,
 } from "../../vm";
 import {
-  HEADER_WORDS,
   addressOf,
   chunkId,
   chunkOfAddress,
   codeWords,
   isInstructionOffset,
   offsetOfAddress,
-  type ProgramChunk,
 } from "../../program/ProgramChunk";
 import { programSnapshotDigest, type ProgramSnapshot } from "../ProgramSnapshots";
-import { Op, opOf } from "../../program/ProgramInstructions";
 import type { ProgramRoot } from "../../program/ProgramRoot";
 import { loadProgram, loadProgramUpdate } from "../../program/loadProgram";
 import { readPacked } from "./readPacked";
@@ -1704,13 +1701,9 @@ export class StoryVm implements Vm {
 
   protected decisionStop(site: ProgramAddress): Stop {
     const story = this._story;
-    const at = story.root.position(chunkOfAddress(site));
-    const chunk: ProgramChunk | undefined = at?.sequence.arrays.chunks[at.entry];
-    const word = chunk?.[HEADER_WORDS + offsetOfAddress(site)];
     return {
       kind: "decision",
       site,
-      on: word !== undefined && opOf(word) === Op.Choice ? "choice" : "jump",
       value: story.pausedConditionValue,
       raised: story.state.generatedChoices.map((choice) => Number(choice.sourcePath)),
     };

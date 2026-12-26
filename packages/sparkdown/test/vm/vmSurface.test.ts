@@ -926,7 +926,6 @@ const INVENTORY: Record<string, readonly string[]> = {
     "endsTunnelAtBase",
     "tunnelEndedAt",
     "startsAwayFromStoryStart",
-    "pausedJumpValue",
     "loadProgramSnapshot",
     "loadSaveValues",
     "editedSave",

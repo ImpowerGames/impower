@@ -84,7 +84,6 @@ export type Stop =
   | {
       readonly kind: "decision";
       readonly site: ProgramAddress;
-      readonly on: "jump" | "choice";
       readonly value: boolean | null;
       readonly raised: readonly ProgramAddress[];
     }

@@ -6,7 +6,9 @@ scene main
     * opt
       text
       choose
-        * if false impossible
+        if false then
+          * impossible
+        end
         *
           done
       end

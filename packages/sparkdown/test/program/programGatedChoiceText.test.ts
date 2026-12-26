@@ -24,7 +24,7 @@ describe.each([true, false])("choice text with collapseWhitespace %s", (collapse
   it("gives a gated option the same text as an ungated one", (context) => {
     expect(
       choiceTexts(
-        "    * if key [Show the key.]\n      Shown.\n    * [Wait.]\n      Waited.",
+        "    if key then\n      * [Show the key.]\n        Shown.\n    end\n    * [Wait.]\n      Waited.",
         collapse,
         context,
       ),
@@ -34,7 +34,7 @@ describe.each([true, false])("choice text with collapseWhitespace %s", (collapse
   it("keeps the inner space of a gated option with start text", (context) => {
     expect(
       choiceTexts(
-        "    * if key Show [the key.]\n      Shown.\n    * Show [the lock.]\n      Waited.",
+        "    if key then\n      * Show [the key.]\n        Shown.\n    end\n    * Show [the lock.]\n      Waited.",
         collapse,
         context,
       ),
@@ -43,9 +43,9 @@ describe.each([true, false])("choice text with collapseWhitespace %s", (collapse
 
   it("echoes a chosen gated option without a leading space", (context) => {
     compileScript(
-      script("    * if key Show the key.\n      Shown.\n    * Wait.\n      Waited."),
+      script("    if key then\n      * Show the key.\n        Shown.\n    end\n    * Wait.\n      Waited."),
     );
-    const story = recordedScript(script("    * if key Show the key.\n      Shown.\n    * Wait.\n      Waited."), context);
+    const story = recordedScript(script("    if key then\n      * Show the key.\n        Shown.\n    end\n    * Wait.\n      Waited."), context);
     story.collapseWhitespace = collapse;
     story.processEscapes = false;
     const run = storyRun(story, [0]);
@@ -60,7 +60,7 @@ describe.each([true, false])("choice text with collapseWhitespace %s", (collapse
   it("gives an unbracketed gated option the same text as an ungated one", (context) => {
     expect(
       choiceTexts(
-        "    * if key Show the key.\n      Shown.\n    * Wait.\n      Waited.",
+        "    if key then\n      * Show the key.\n        Shown.\n    end\n    * Wait.\n      Waited.",
         collapse,
         context,
       ),
