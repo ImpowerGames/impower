@@ -1,12 +1,17 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { amendRejection } from "../../syntax/amendHeaders";
+import { amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { blockLevel, levelOpenAnnotations, propertyBlock } from "../../syntax/definitionAnnotations";
-import { defineMemberContent, propertyAnnotation } from "../../syntax/defineSyntax";
+import { configDefineBodyKind, defineHeader, defineKindNode, defineMemberContent, propertyAnnotation } from "../../syntax/defineSyntax";
 import { annotationText } from "../../typecheck/bridge/annotationTypes";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { readLuauType } from "../../typecheck/bridge/readLuauAst";
 import type { AstType } from "../../typecheck/luau/Ast";
 import { ITEM, OPEN_KEY } from "../tables/definitionProperties";
+
+type Read = (from: number, to: number) => string;
 
 export interface WrittenAnnotation {
   type: AstType | undefined;
@@ -17,7 +22,19 @@ export interface OpenAnnotation extends WrittenAnnotation {
   level: readonly string[];
 }
 
-export interface DefinitionReading {
+export interface DefinedTarget {
+  type: string;
+  name: string;
+}
+
+interface DefinitionHeader {
+  target: DefinedTarget | undefined;
+  amends: boolean;
+  isRefused: boolean;
+  readsNumbers: boolean;
+}
+
+export interface DefinitionReading extends DefinitionHeader {
   fields: readonly ConfigField[];
   annotations: ReadonlyMap<ConfigField, WrittenAnnotation>;
   openAnnotations: readonly OpenAnnotation[];
@@ -44,6 +61,22 @@ function readingsFor(tree: Tree, cache: LuauDocumentCache): KeptReadings {
   keptReadings.set(cache, kept);
   return kept;
 }
+
+function definedTarget(define: SyntaxNode, read: Read): DefinedTarget | undefined {
+  const header = defineHeader(define);
+  const written = header && getDescendent("LuauDefineName", header);
+  if (!written) return undefined;
+  const name = read(written.from, written.to).trim();
+  const kind = defineKindNode(define);
+  return kind ? { type: read(kind.from, kind.to).trim(), name } : { type: name, name: KIND_DEFAULTS };
+}
+
+const readHeader = (define: SyntaxNode, read: Read): DefinitionHeader => ({
+  target: definedTarget(define, read),
+  amends: amendModeOf(define, read) !== undefined,
+  isRefused: amendRejection(define, read) !== undefined,
+  readsNumbers: configDefineBodyKind(define, read) !== null,
+});
 
 function nodeAt(tree: Tree, offset: number, name: string): SyntaxNode | null {
   let node: SyntaxNode | null = tree.resolveInner(offset, 1);
@@ -88,8 +121,9 @@ export function definitionReading(define: SyntaxNode, tree: Tree, text: string, 
   const { before, read } = readingsFor(tree, cache);
   let reading = read.get(key) ?? before.get(key);
   if (!reading) {
-    const { fields } = readDefine(define, (from, to) => text.slice(from, to));
-    reading = { fields, ...readAnnotations(define, fields, tree, text, cache), from: define.from, line };
+    const read: Read = (from, to) => text.slice(from, to);
+    const { fields } = readDefine(define, read);
+    reading = { ...readHeader(define, read), fields, ...readAnnotations(define, fields, tree, text, cache), from: define.from, line };
   }
   read.set(key, reading);
   return { ...reading, movedBy: { offset: define.from - reading.from, lines: line - reading.line } };

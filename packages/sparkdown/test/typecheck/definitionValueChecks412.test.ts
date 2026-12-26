@@ -57,6 +57,16 @@ describe("a table in a list is held to the type of the list's items (I-412)", { 
     expect(await reports(grid('rows = { { "x" } }', "words = { {}, { 1 } }"))).toEqual([wrong('"x"', "number", "string"), wrong("{}", "string", "{  }"), wrong("{ 1 }", "string", "{any}")]);
   });
 
+  test("a list of tables takes neither a string nor a number, and an item is named as a script reaches it", async () => {
+    const quest = lines("define quest {", '  steps = { { text = "a", inner = { n = 1 } } }', "}");
+    const steps = (value: string) => quest + lines("define quest.a {", `  steps = { ${value} }`, "}") + SCENE;
+    expect(await reports(steps('"go"'))).toEqual([wrong('"go"', "quest.steps[1]", "string")]);
+    expect(await reports(steps("5"))).toEqual([wrong("5", "quest.steps[1]", "number")]);
+    expect(await reports(steps('{ text = "b" }, { inner = "x" }, { inner = 5 }'))).toEqual([wrong('"x"', "quest.steps[1].inner", "string"), wrong("5", "quest.steps[1].inner", "number")]);
+    expect(await reports(steps('{ text = "b" }, { inner = { n = 2 } }'))).toEqual([]);
+    expect(await reports(STRICT + quest + lines("define quest.a {}") + inScene("& quest.a.steps[1].inner = 5"))).toEqual([wrong("5", "quest.steps[1].inner", "number")]);
+  });
+
   test("a block takes neither a number nor a string", async () => {
     const block = (value: string) => ITEM + lines("define item.a {", `  timing = ${value}`, "}") + SCENE;
     expect(await reports(block("5"))).toEqual([wrong("5", "item.timing", "number")]);

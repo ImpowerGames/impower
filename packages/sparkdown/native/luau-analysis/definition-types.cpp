@@ -93,12 +93,16 @@ struct TableBuilder {
         at.path.pop_back();
         return type;
     }
-    std::string pathWith(char separator) const {
+    std::string pathInside() const {
         std::string text;
-        for (std::size_t i = 1; i < at.path.size(); ++i) text += (i > 1 ? std::string(1, separator) : "") + at.path[i];
+        for (std::size_t i = 1; i < at.path.size(); ++i) text += (i > 1 ? std::string(1, kNextPart) : "") + at.path[i];
         return text;
     }
-    std::string name() const { return at.path.size() < 2 ? at.type : at.type + "." + pathWith('.'); }
+    std::string name() const {
+        std::string text = at.type;
+        for (std::size_t i = 1; i < at.path.size(); ++i) text += at.path[i] == kItem ? "[1]" : "." + at.path[i];
+        return text;
+    }
 
     TypeId add(TableType table, const std::string& name) {
         table.state = TableState::Sealed;
@@ -181,11 +185,11 @@ struct TableBuilder {
         auto addLevel = [&](const std::string& key, const ShapeLevel& inner) {
             within(key, [&] {
                 if (inner.type.empty()) addValues(inner, found);
-                return found.emplace(pathWith(kNextPart), given(inner)).second;
+                return found.emplace(pathInside(), given(inner)).second;
             });
         };
         auto addType = [&](const std::string& key, const std::string& type) {
-            within(key, [&] { return found.emplace(pathWith(kNextPart), typed(type, Use::Value)).second; });
+            within(key, [&] { return found.emplace(pathInside(), typed(type, Use::Value)).second; });
         };
         for (const auto& [key, type] : level.leaves) addType(key, type);
         if (!level.openType.empty()) addType(kOpen, level.openType);
@@ -201,7 +205,7 @@ struct TableBuilder {
 
     TypeId writeOf(const std::string& key) {
         return within(key, [&] {
-            auto found = writes.find(pathWith(kNextPart));
+            auto found = writes.find(pathInside());
             return found == writes.end() ? builtins.anyType : found->second;
         });
     }

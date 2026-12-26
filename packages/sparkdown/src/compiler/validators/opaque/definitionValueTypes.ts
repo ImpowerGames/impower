@@ -1,13 +1,11 @@
-import type { SyntaxNode, Tree } from "@lezer/common";
+import type { Tree } from "@lezer/common";
 import { rangesMeet } from "../../diagnostics/compilerDiagnostics";
 import { takesTimeMessage, wantsBlockMessage } from "../../diagnostics/messageFormatting";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { timeValue } from "../../../display/storyParts";
-import { amendRejection } from "../../syntax/amendHeaders";
-import { amendModeOf, KIND_DEFAULTS } from "../../syntax/amendSyntax";
+import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isStatement } from "../../syntax/cstTraversal";
-import { configDefineBodyKind } from "../../syntax/defineSyntax";
 import { globalsIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
@@ -45,8 +43,8 @@ import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { ProgramDefinitions } from "./undeclaredProperties";
 import type { AssignedValueType } from "../tables/declarationExpectations";
 import { type ExpectedType, isTime, ITEM, OPEN_KEY } from "../tables/definitionProperties";
-import { type DefinedTarget, definedTarget, literalType } from "./definitionAnnotationTypes";
-import { definitionReading, type PlacedReading } from "./definitionReadings";
+import { literalType } from "./definitionAnnotationTypes";
+import { type DefinedTarget, definitionReading, type PlacedReading } from "./definitionReadings";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
 import { inOrder, statementsUnit } from "../../lint/statementsUnit";
 
@@ -199,21 +197,13 @@ interface CheckedDocument {
 
 class DefinitionValues {
   private readonly found: CheckedValue[] = [];
-  private readonly readsNumbers: boolean;
-  private readonly amends: boolean;
-  private readonly isTopLevel: boolean;
 
   constructor(
     private readonly reading: PlacedReading,
-    define: SyntaxNode,
     private readonly target: DefinedTarget,
     private readonly document: CheckedDocument,
-  ) {
-    const read = (from: number, to: number) => document.text.slice(from, to);
-    this.readsNumbers = configDefineBodyKind(define, read) !== null;
-    this.amends = amendModeOf(define, read) !== undefined;
-    this.isTopLevel = isStatement(define);
-  }
+    private readonly isTopLevel: boolean,
+  ) {}
 
   unit(): LuauUnit[] {
     if (this.isRefusedSynth()) return [];
@@ -260,13 +250,13 @@ class DefinitionValues {
   private expected(path: readonly string[]): ExpectedType | undefined {
     const { type, name } = this.target;
     const expected = this.document.definitions.expectedType(type, name, path);
-    const isOwn = expected?.declaredIn === name && expected.amended === this.amends && !isWrittenElsewhere(expected, this.document.uri);
+    const isOwn = expected?.declaredIn === name && expected.amended === this.reading.amends && !isWrittenElsewhere(expected, this.document.uri);
     return isOwn && this.declares(expected.path) ? undefined : expected;
   }
 
   private declares(path: readonly string[]): boolean {
     if (path.at(-1) === OPEN_KEY) return this.reading.openAnnotations.some(({ level }) => level.join(NEXT_PART) === path.slice(0, -1).join(NEXT_PART));
-    if (this.target.name === KIND_DEFAULTS && !this.amends) return true;
+    if (this.target.name === KIND_DEFAULTS && !this.reading.amends) return true;
     let { fields } = this.reading;
     for (const depth of path.keys()) {
       const at = path.slice(0, depth + 1);
@@ -282,7 +272,7 @@ class DefinitionValues {
 
   private annotation(field: ConfigField & { kind: "field" }, expected: ExpectedType): void {
     const type = this.reading.annotations.get(field)?.type;
-    if (!type || (field.value.kind === "scalar" && isMistakenFor(field.value.expr, type) && isKnownToFit(field.value.expr, expected, this.readsNumbers))) return;
+    if (!type || (field.value.kind === "scalar" && isMistakenFor(field.value.expr, type) && isKnownToFit(field.value.expr, expected, this.reading.readsNumbers))) return;
     this.typeFits(type, expected);
   }
 
@@ -300,7 +290,7 @@ class DefinitionValues {
 
   private value(expr: AstExpr, expected: ExpectedType, path: readonly string[]): void {
     const time = isTime(this.target.type, path) ? textOf(expr) : undefined;
-    if (time === undefined ? isKnownToFit(expr, expected, this.readsNumbers) : readsAsTime(time)) return;
+    if (time === undefined ? isKnownToFit(expr, expected, this.reading.readsNumbers) : readsAsTime(time)) return;
     if (!this.isTopLevel && globalsIn(expr).some(({ name }) => !this.document.definitions.isType(name))) return;
     const { begin, end } = expr.location;
     const { lines } = this.reading.movedBy;
@@ -314,7 +304,7 @@ class DefinitionValues {
     const elsewhere = this.typeOfValue(expr, path, written);
     if (elsewhere) return this.check(valueOfType(expr.location, typeNamed(elsewhere)), expected, `${elsewhere} ${written}`);
     if (expected.written === "" && literalType(expr) === "s") {
-      const block = [this.target.type, ...expected.path].join(".");
+      const block = expected.path.reduce((name, key) => (key === ITEM ? `${name}[1]` : `${name}.${key}`), this.target.type);
       return this.add(expr, typeNamed("number"), `${block} = ${written}`, wantsBlockMessage(block));
     }
     const place = typeAt(this.target.type, expected);
@@ -354,7 +344,7 @@ class DefinitionValues {
     if (global === undefined || this.document.ownGlobals.has(global) || this.document.definitions.isType(global)) return undefined;
     const assigned = this.assigned(path, written);
     if (!assigned || !SCALARS.has(assigned.typeOf)) return undefined;
-    return this.readsNumbers && assigned.holdsNumber ? "number" : assigned.typeOf;
+    return this.reading.readsNumbers && assigned.holdsNumber ? "number" : assigned.typeOf;
   }
 
   private assigned(path: readonly string[], written: string): AssignedValueType | undefined {
@@ -386,13 +376,13 @@ export function readDefinitionValues(
   errors: readonly Range[],
   cache: LuauDocumentCache = new LuauDocumentCache(),
 ): LuauUnit[] {
-  const read = (from: number, to: number) => text.slice(from, to);
   const units = readDocumentUnits(tree, text, false, cache);
   const { defines } = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, units, cache);
   const document = { uri, text, definitions, errors, ownGlobals: globalsSetIn(units.prelude.root), cache };
   return defines.flatMap((define) => {
-    const target = definedTarget(define, read);
-    if (!target || !definitions.isType(target.type) || amendRejection(define, read)) return [];
-    return new DefinitionValues(definitionReading(define, tree, text, cache), define, target, document).unit();
+    const reading = definitionReading(define, tree, text, cache);
+    const { target, isRefused } = reading;
+    if (!target || isRefused || !definitions.isType(target.type)) return [];
+    return new DefinitionValues(reading, target, document, isStatement(define)).unit();
   });
 }
