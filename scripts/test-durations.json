@@ -20,6 +20,7 @@
     "test/build/themePrePaint.test.ts": 1.4,
     "test/build/themeVariables.test.ts": 1.2,
     "test/build/touchActionScope.test.ts": 1,
+    "test/build/typeCheckOrderBrowser.test.ts": 50,
     "test/build/typeCheckerLoadBrowser.test.ts": 25,
     "test/build/typeFaces.test.ts": 0.9,
     "test/components/addPanel.test.ts": 3.7,

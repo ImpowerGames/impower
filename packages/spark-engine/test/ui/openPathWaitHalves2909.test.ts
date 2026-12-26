@@ -120,7 +120,7 @@ end
 
 describe("in play, a screen line's `wait` holds until the motion it plays has ended (I-2909)", () => {
   test.each([
-    ["[[open menu to settings using fade over 2s wait]]", ["pause"], 4000],
+    ["[[open menu to settings using fade over 2s wait]]", ["pause"], 2000],
     ["[[open menu to settings using fade over 2s wait]]", [], 2000],
     ["[[open panel using fade over 2s wait]]", ["pause"], 2000],
     ["[[close pause using fade over 2s wait]]", ["pause"], 2000],
@@ -163,12 +163,12 @@ describe("in play, a screen line's `wait` holds until the motion it plays has en
     expect(continuedAt!).toBeLessThanOrEqual(ended + 300);
   });
 
-  test("the departing half plays and ends before the arriving half starts", async () => {
+  test("the departing half and the arriving half start together", async () => {
     const { played } = await play("[[open menu to settings using fade over 2s wait]]", ["pause"]);
     expect(played.map((p) => p.names)).toEqual([["fadeout"], ["fadein"]]);
     const [departing, arriving] = played;
-    expect(departing!.answeredAt).toBeGreaterThanOrEqual(2000);
-    expect(arriving!.sentAt).toBeGreaterThanOrEqual(departing!.answeredAt!);
+    expect(arriving!.sentAt).toBe(departing!.sentAt);
+    expect(arriving!.answeredAt).toBe(departing!.answeredAt);
     expect(arriving!.answeredAt).toBeGreaterThanOrEqual(arriving!.sentAt + 2000);
   });
 
@@ -217,13 +217,33 @@ end
     expect(ui.findIds("note")).toEqual([]);
   });
 
+  test.each([
+    ["[[close pause using fade over 2s wait]] Hello.", ["pause"]],
+    ["[[close menu using fade over 2s wait]] Hello.", ["pause"]],
+    ["[[open panel using fade over 0.5s wait]] [[close pause using fade over 2s]] Hello.", ["pause"]],
+  ] as const)("the words of `%s` start when the layout that closes has left", async (line, shown) => {
+    const { motionEndedAt, firstLetterAt } = await play(line, [...shown], 70);
+    expect(motionEndedAt).toBeGreaterThanOrEqual(2000);
+    expect(firstLetterAt).not.toBeNull();
+    expect(firstLetterAt!).toBeGreaterThanOrEqual(motionEndedAt);
+    expect(firstLetterAt!).toBeLessThanOrEqual(motionEndedAt + 300);
+  });
+
+  test("without `wait`, words beside a layout that closes start at once", async () => {
+    const { motionEndedAt, firstLetterAt } = await play("[[close pause using fade over 2s]] Hello.", ["pause"], 70, true, true);
+    expect(motionEndedAt).toBeGreaterThanOrEqual(2000);
+    expect(firstLetterAt).not.toBeNull();
+    expect(firstLetterAt!).toBeLessThanOrEqual(300);
+  });
+
   test("text after an `open … to … wait` starts typing when the switch has ended", async () => {
     const { motionEndedAt, firstLetterAt } = await play(
       "[[open menu to settings using fade over 2s wait]] Hello.",
       ["pause"],
       70,
     );
-    expect(motionEndedAt).toBeGreaterThanOrEqual(4000);
+    expect(motionEndedAt).toBeGreaterThanOrEqual(2000);
+    expect(motionEndedAt).toBeLessThanOrEqual(2000 + 4 * STEP);
     expect(firstLetterAt).not.toBeNull();
     expect(firstLetterAt!).toBeGreaterThanOrEqual(motionEndedAt);
     expect(firstLetterAt!).toBeLessThanOrEqual(motionEndedAt + 300);

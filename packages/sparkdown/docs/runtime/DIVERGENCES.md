@@ -412,6 +412,8 @@ several names (`x, y = 1, 2`). Declarations work without
 `const` at a script's top level, and `local` in a scene, a branch or a
 choice's body.
 
+A line that begins with a declaration or an assignment is Luau to its end, so `local n = 5; local q = 1; bump()` declares both names and makes the call. A call that begins the line, or that follows a block's `end` on a line begun by neither, is display text without an `&`; after an `end`, a `;` before the call works too (`do n = 1 end; bump()`). A `;` in a line that begins as text is part of the text. A divert may end a line of statements: `gold = gold - 1 -> shop` pays and goes to `shop`. Nothing may follow the divert on its line, a block's `end` included.
+
 ### `store` declaration keyword
 
 Sparkdown adds `store` alongside Luau's `local`. `store` declares a
@@ -599,6 +601,7 @@ define gadget.phone {
   declaration in a definition file; here it is read only before a property of a
   `define` body or block, in front of `store`, `const` and the other modifiers. A
   property, a method or a value named `declare` keeps its name.
+- `...: Type` gives the type of the values of the level it opens.
 - `...` on its own opens the level it is written in, so any property may be added
   there. A `...` in a function's parameters or body is Luau's vararg.
 

@@ -127,6 +127,8 @@ describe("a call of a name nothing declares, on a code line", { timeout: LIMIT }
     expect(await found(scene("& local x = queue|{nowhere()}|2", "It is {x}."))).toEqual([missing("1:21")]);
     const value = scene("& local x = (", "  queue", "  | local y = nowhere()", "    y", "  | if nowhere() then nowhere() end", "    repeat nowhere() until nowhere() 2", "  end", ")", "{x}");
     expect(await found(value)).toEqual([missing("3:16"), missing("5:9"), missing("5:24"), missing("6:13"), missing("6:29")]);
+    const head = scene("& local x = plural(nowhere())|one=>nowhere()|other=>2", "{x}");
+    expect(await found(head)).toEqual([missing("1:21"), missing("1:37")]);
     const inFunction = lines("function f()", "  queue", "  | nowhere()", "  | local y = nowhere()", "  end", "end") + scene("& f()");
     expect(await found(inFunction)).toEqual([missing("2:4"), missing("3:14")]);
   });

@@ -22,6 +22,7 @@ export const REDUNDANT_DECLARE_CODE = "redundant-declare";
 export const REDEFINITION_CODE = "redefinition";
 export const OPEN_MARK_IN_TABLE_CODE = "open-mark-in-table";
 export const IGNORED_STATEMENT_CODE = "ignored-statement";
+export const IGNORED_ANNOTATION_CODE = "ignored-annotation";
 export const IGNORED_LIST_FIELD_CODE = "ignored-list-field";
 
 export const TOP_LEVEL_STATEMENT_CODE = "top-level-statement";

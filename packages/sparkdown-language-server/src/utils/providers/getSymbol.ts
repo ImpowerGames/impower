@@ -10,6 +10,7 @@ import {
   defineKindNode,
   inPlainDefineKey,
   isDefineMemberContent,
+  propertyKeyEnd,
   propertyKeyNode,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -55,7 +56,11 @@ const findCharacterNameValue = (
   const propertyDefinition = stack.find(
     (n) => n.name === "LuauPropertyDefinition",
   );
-  if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
+  if (
+    !propertyDefinition ||
+    !isDefineMemberContent(propertyDefinition.node.parent) ||
+    contentNode.from < propertyKeyEnd(propertyDefinition.node)
+  ) {
     return undefined;
   }
   const keyNode = propertyKeyNode(propertyDefinition.node);
@@ -144,7 +149,11 @@ const findTypewriterEffectValue = (
   const propertyDefinition = stack.find(
     (n) => n.name === "LuauPropertyDefinition",
   );
-  if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
+  if (
+    !propertyDefinition ||
+    !isDefineMemberContent(propertyDefinition.node.parent) ||
+    contentNode.from < propertyKeyEnd(propertyDefinition.node)
+  ) {
     return undefined;
   }
   if (propertyKeyNode(propertyDefinition.node)) {
@@ -232,6 +241,7 @@ export const getSymbol = (
         n.name === "LuauSparkleElementName" ||
         n.name === "LuauSparkleEntryElementName" ||
         n.name === "LuauSparkleClassName" ||
+        n.name === "LuauSparkleSlotName" ||
         n.name === "ComponentName" ||
         n.name === "PropertyName" ||
         n.name === "SelectorPropertyNamePart" ||
@@ -254,7 +264,7 @@ export const getSymbol = (
         const nameRange = document.range(symbol.from + start, symbol.from + end);
         return { symbol, nameRange, canRename: true };
       }
-      return { symbol, nameRange: symbolRange, canRename: true };
+      return { symbol, nameRange: symbolRange, canRename: symbol.name !== "LuauSparkleSlotName" };
     }
   }
 

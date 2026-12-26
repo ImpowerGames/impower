@@ -2,6 +2,7 @@ import type { Tree } from "@lezer/common";
 import type {
   AnalysisCompletionsResult,
   AnalysisOutcome,
+  AnalysisProgramNames,
   AnalysisProject,
   AnalysisQueryResult,
   AnalysisRequest,
@@ -25,7 +26,7 @@ import { completionPlace } from "./completionPlace";
 import { readDefinitionShapes, type DefinitionShapes } from "./definitionShapes";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { readSparkdownStatements } from "./SparkdownReading";
-import { DocumentDiagnostics, type TypecheckDiagnostic } from "./unitDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic, withoutRepeatedFailures } from "./unitDiagnostics";
 
 export interface AnalysisDocumentInput {
   uri: string;
@@ -94,14 +95,15 @@ const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 export function unitsToCheck({ uri, text, tree, cache, definitionReads }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
   const read = checkingUnits(uri, text, tree, cache);
   if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
-  const flows = read.flows.map((unit): LuauUnit => {
+  const withStory = (unit: LuauUnit): LuauUnit => {
     const story = definitionReads?.story.get(unit.root.body.at(-1)!);
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
-  });
-  return { units: [read.prelude, ...flows, ...(definitionReads?.units ?? [])], isFile: false };
+  };
+  return { units: [read.prelude, ...read.flows.map(withStory), ...read.definitions.map(withStory), ...(definitionReads?.units ?? [])], isFile: false };
 }
 
 function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
+  if (unit.kind === "definition") return documentMode === "nocheck" ? documentMode : "strict";
   switch (unit.kind === "file" ? parseMode(unit.hotcomments) : undefined) {
     case Mode.Strict:
       return "strict";
@@ -175,9 +177,12 @@ export class SparkdownAnalysis {
     programNames: Iterable<string>,
     request?: AnalysisRequest,
     definitions?: DefinitionShapes,
+    definitionNames: Iterable<string> = [],
   ): Promise<SparkdownAnalysisResult> {
     const ticket = ++this.requested;
-    const names = [...new Set(programNames)].sort();
+    const values = new Set(programNames);
+    const onlyTypes = new Set([...definitionNames].filter((name) => !values.has(name)));
+    const names: AnalysisProgramNames = { values: [...values].sort(), onlyTypes: [...onlyTypes].sort() };
     const reading = performance.now();
     const read = documents.map(readDocument);
     const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions) : new Map<string, string>();
@@ -215,7 +220,7 @@ export class SparkdownAnalysis {
     stats.checkedUnits = checked.checkedUnits;
     stats.reusedUnits = checked.reusedUnits;
     stats.parsedModules = checked.parsedModules;
-    for (const { name, diagnostics, undeclared } of checked.units) this.found.set(name, { diagnostics, undeclared });
+    for (const { name, version, ...found } of checked.units) this.found.set(name, found);
     return undefined;
   }
 
@@ -237,7 +242,7 @@ export class SparkdownAnalysis {
         version: changed ? (match?.version ?? 0) + 1 : match.version,
         key,
         mode: unitMode(unit, mode),
-        prelude: unit.kind === "flow" ? prelude : undefined,
+        prelude: unit.kind === "flow" || unit.kind === "definition" ? prelude : undefined,
         unit,
       };
       const context = { name, mode: placed.mode, ...(placed.prelude === undefined ? {} : { prelude: placed.prelude }), onlyDefinitions: unit.kind === "definitionRead" };
@@ -251,7 +256,7 @@ export class SparkdownAnalysis {
 
   private async update(
     read: readonly ReadDocument[],
-    names: string[],
+    names: AnalysisProgramNames,
     shapes: ReadonlyMap<string, string>,
     stats: AnalysisStats,
     request?: AnalysisRequest,
@@ -262,7 +267,7 @@ export class SparkdownAnalysis {
     if (documents.size !== read.length) throw new Error("Duplicate analysis document");
     const kept = new Set([...documents.values()].flatMap((document) => document.units.map(({ name }) => name)));
     const removeUnits = [...this.documents.values()].flatMap((document) => document.units.map(({ name }) => name)).filter((name) => !kept.has(name));
-    const namesKey = names.join("\n");
+    const namesKey = JSON.stringify(names);
     const programNames = namesKey === this.programNames ? undefined : names;
     const definitionShapes = Object.fromEntries([
       ...[...this.shapes.keys()].filter((type) => !shapes.has(type)).map((type) => [type, ""]),
@@ -289,8 +294,19 @@ export class SparkdownAnalysis {
   private publish(document: PlacedDocument): AnalyzedDocument {
     const published = new DocumentDiagnostics();
     const prelude = document.units[0];
+    const { text, cache } = document.input;
+    const failures = withoutRepeatedFailures(
+      new Map(
+        document.units.flatMap(({ name, unit, mode }) => {
+          const failure = this.found.get(name)?.unchecked?.failure;
+          return failure === undefined || mode === "nocheck" ? [] : [[unit, failure] as const];
+        }),
+      ),
+    );
     for (const { name, unit } of document.units) {
       const { diagnostics, undeclared } = this.found.get(name) ?? { diagnostics: [], undeclared: [] };
+      const failure = failures.get(unit);
+      if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
       for (const { range, kind, message, unknownGlobal } of diagnostics) {
         published.add(unit, {
           begin: range.start,
@@ -309,6 +325,10 @@ export class SparkdownAnalysis {
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);
     return { uri: document.uri, version: document.version, diagnostics: published.diagnostics };
+  }
+
+  private hasTypes({ name }: PlacedUnit): boolean {
+    return !this.found.get(name)?.unchecked;
   }
 
   private checkedDocument(uri: string, version: number): PlacedDocument {
@@ -334,6 +354,7 @@ export class SparkdownAnalysis {
           return afterBegin && (line < end.line || (line === end.line && position.character < end.column));
         });
         if (!token) continue;
+        if (!this.hasTypes(placed)) return undefined;
         const found = await this.project.queryUnitType(placed.name, placed.version, { line, column: position.character }, maxLength, request);
         const at = ({ line, column }: { line: number; column: number }) => ({ line: documentLine(placed.unit, line), character: column });
         return { ...found, range: { start: at(token.begin), end: at(token.end) } };
@@ -354,7 +375,8 @@ export class SparkdownAnalysis {
       const index = lineIndexFor(input.text, input.cache);
       const place = completionPlace(input.text, input.tree, index, units.map(({ unit }) => unit), position);
       const placed = place && units.find(({ unit }) => unit === place.unit);
-      return placed && this.project.queryUnitCompletions(placed.name, placed.version, place.cursor, maxLength, request);
+      if (!placed || !this.hasTypes(placed)) return undefined;
+      return this.project.queryUnitCompletions(placed.name, placed.version, place.cursor, maxLength, request);
     });
   }
 

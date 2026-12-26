@@ -1,7 +1,7 @@
 import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { findChildByName } from "./cstTraversal";
-import { readsDefineStatement } from "./defineSyntax";
+import { defineBody, defineMemberContent, readsDefineStatement } from "./defineSyntax";
 import { isLineContinuation, isSyntaxTrivia } from "./luauTreeHelpers";
 import { nodeNameSet } from "./ruleNames";
 
@@ -211,6 +211,19 @@ export function bodyFieldWithoutAssignment<N extends SyntaxNodeLike>(
 ): UnassignedField<N> | null {
   const field = splitField(start, text, config) ?? (config ? unassignedField(start, text) : stringCallField(start, text, false));
   return field && readsDefineStatement(start, text.read) ? field : null;
+}
+
+export function bodyFieldsWithoutAssignment(define: SyntaxNodeLike, text: FieldText): UnassignedField<SyntaxNodeLike>[] {
+  const found: UnassignedField<SyntaxNodeLike>[] = [];
+  const bracedBody = defineBody(define) !== null;
+  for (let child = defineMemberContent(define)?.firstChild ?? null; child; child = child.nextSibling) {
+    if (isGap(child) || (!bracedBody && text.lineOf(child.from) === text.lineOf(define.from))) continue;
+    const field = bodyFieldWithoutAssignment(child, text, false);
+    if (!field) continue;
+    found.push(field);
+    child = field.last;
+  }
+  return found;
 }
 
 export function blockFieldWithoutAssignment<N extends SyntaxNodeLike>(

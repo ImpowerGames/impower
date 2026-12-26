@@ -433,7 +433,7 @@ export class AstExprError extends AstExpr {
 
 export abstract class AstStat extends AstNode {
   hasSemicolon = false;
-  hasExplicitMark = false;
+  explicitMark?: Location;
 }
 
 export class AstStatBlock extends AstStat {
@@ -937,12 +937,18 @@ export class AstExprSparkdownStoryText extends AstExpr {
   }
 }
 
+export interface SparkdownAlternatorArm {
+  body: AstStatBlock;
+  value: AstExpr | undefined;
+}
+
 export class AstExprSparkdownConditionalAlternator extends AstExpr {
   readonly kind = "SparkdownConditionalAlternator";
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public condition?: { expr: AstExpr },
+    public arms: readonly SparkdownAlternatorArm[] = [],
   ) {
     super(location);
   }
@@ -953,7 +959,7 @@ export class AstExprSparkdownSequentialAlternator extends AstExpr {
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public arms: readonly SparkdownAlternatorArm[] = [],
   ) {
     super(location);
   }
@@ -1008,11 +1014,10 @@ export class AstExprSparkdownFlowArgument extends AstExpr {
 
 export class AstStatSparkdownExplicit extends AstStat {
   readonly kind = "SparkdownExplicit";
-  override hasExplicitMark = true;
   constructor(
     location: Location,
     public statement: AstStat,
-    public markLocation: Location,
+    public override explicitMark: Location,
   ) {
     super(location);
   }
@@ -1202,6 +1207,12 @@ export function visitAst(node: AstNode, v: AstVisitor): void {
   } else if (node instanceof AstExprSparkdownCallShorthand) visitAst(node.expr, v);
   else if (node instanceof AstExprSparkdownInterpString || node instanceof AstExprSparkdownStoryText) {
     for (const e of node.expressions) visitAst(e, v);
+  } else if (node instanceof AstExprSparkdownConditionalAlternator || node instanceof AstExprSparkdownSequentialAlternator) {
+    if (node instanceof AstExprSparkdownConditionalAlternator && node.condition) visitAst(node.condition.expr, v);
+    for (const arm of node.arms) {
+      visitAst(arm.body, v);
+      if (arm.value) visitAst(arm.value, v);
+    }
   } else if (node instanceof AstStatSparkdownExplicit) visitAst(node.statement, v);
   else if (node instanceof AstStatSparkdownStore) {
     for (const e of node.vars) visitAst(e, v);

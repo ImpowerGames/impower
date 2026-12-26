@@ -1,15 +1,16 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { containsUnreadToken, isExplicitRuleName, luauNameAtStart, UNREAD_TOKENS } from "../../syntax/ruleNames";
+import { containsUnreadToken, isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR, UNREAD_TOKENS } from "../../syntax/ruleNames";
 import {
   continuesPastLine,
   enclosingUnclosedIslandEnd,
+  isMarkedStatement,
   isStoryHeaderOnlyLoop,
   isStoryStatementIsland,
   lastLineEnd,
   unclosedIslandEnd,
 } from "../../syntax/storyBlocks";
-import { Location } from "../luau/Location";
+import { Location, type Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import {
   breaksAcrossLine,
@@ -20,6 +21,7 @@ import {
   LUAU_SCOPE_MODIFIERS,
   NEUTRAL,
   SPARKDOWN_ONLY,
+  STORY_ALTERNATORS,
 } from "./LuauUnitNodes";
 import {
   byteString,
@@ -55,6 +57,12 @@ import {
   type TokenKind,
 } from "./luauReadTypes";
 
+function followsAlternator(separator: SyntaxNodeLike): boolean {
+  let before = separator.prevSibling;
+  while (before && NEUTRAL.test(before.name)) before = before.prevSibling;
+  return before !== null && STORY_ALTERNATORS.has(before.name);
+}
+
 export class LuauTokenizer {
   readonly tokens: Token[] = [];
   readonly returnSourceLines: Location[] = [];
@@ -65,6 +73,7 @@ export class LuauTokenizer {
   luauThroughout = false;
   hyphenatedNamesWhole = false;
   wholePastCut?: { token: Token; cut: number };
+  readDefinition?: (define: SyntaxNodeLike) => readonly Token[];
   private closedBefore?: { at: number; owned: ReadonlySet<string> };
   private headerOnlyLoopEnd?: number;
   protected lexedTo = -1;
@@ -182,6 +191,21 @@ export class LuauTokenizer {
     if (this.readSparkdownNode(node, from, to)) return;
     if (this.readLuauLeafOrStructure(node, from, to)) return;
     this.readChildren(node);
+  }
+
+  readOwn(_statement: SyntaxNodeLike, own: readonly SyntaxNodeLike[]): void {
+    for (const node of own) this.read(node);
+  }
+
+  inputEnd(index: LineIndex): Position | undefined {
+    const last = this.tokens[this.tokens.length - 1];
+    if (last && this.wholePastCut?.token === last) return index.position(this.wholePastCut.cut);
+    let retained: Position | undefined;
+    for (const { to } of this.returnTriviaSpans) {
+      const end = index.position(to);
+      if (!retained || end.gt(retained)) retained = end;
+    }
+    return retained && (!last || retained.gt(last.location.end)) ? retained : undefined;
   }
 
   private readSpecialOrEmpty(node: SyntaxNodeLike): boolean {
@@ -328,7 +352,8 @@ export class LuauTokenizer {
       this.push("mark", from, to);
       return true;
     }
-    if (name === "LuauSparkdownExplicitStatement") {
+    if (name === STATEMENT_SEPARATOR && followsAlternator(node)) return true;
+    if (isMarkedStatement(node)) {
       this.readExplicitStatement(node);
       return true;
     }
@@ -380,7 +405,15 @@ export class LuauTokenizer {
   private readLuauLeafOrStructure(node: SyntaxNodeLike, from: number, to: number): boolean {
     const name = node.name;
     if (endsStatementBefore(name, this.tokens[this.tokens.length - 1]?.text)) this.statementBreak(from, to);
-    if (SPARKDOWN_ONLY.has(name)) return true;
+    if (SPARKDOWN_ONLY.has(name)) {
+      if (name === "LuauDefine" && this.readDefinition) {
+        for (const token of this.readDefinition(node)) {
+          token.source = this.source;
+          this.tokens.push(token);
+        }
+      }
+      return true;
+    }
     if (name === "LuauScopeModifier") {
       this.readLuauScopeModifier(node, from, to);
       return true;

@@ -2,7 +2,7 @@ import { Expression } from "./Expression";
 import { ParsedObject } from "../Object";
 import { Text } from "../Text";
 import { StringExpression } from "./StringExpression";
-import type { VariableReference } from "../Variable/VariableReference";
+import type { ValueCheck } from "./ValueCheck";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op, TABLE_SPREAD } from "../../../../../program/ProgramInstructions";
 
@@ -17,7 +17,7 @@ export class ObjectExpressionEntry {
 
 export class ObjectExpression extends Expression {
   private _entries: ObjectExpressionEntry[];
-  private _checkedReferences: VariableReference[] = [];
+  private _checks: ValueCheck[] = [];
 
   private _holdsProperties = false;
 
@@ -62,14 +62,14 @@ export class ObjectExpression extends Expression {
     return this._entries;
   }
 
-  get checkedReferences(): readonly VariableReference[] {
-    return this._checkedReferences;
+  get checks(): readonly ValueCheck[] {
+    return this._checks;
   }
 
-  public readonly addCheckedReferences = (references: readonly VariableReference[]): void => {
-    for (const reference of references) {
-      this._checkedReferences.push(reference);
-      this.AddContent(reference);
+  public readonly addChecks = (checks: readonly ValueCheck[]): void => {
+    for (const check of checks) {
+      this._checks.push(check);
+      this.AddContent(check);
     }
   };
 
@@ -102,7 +102,10 @@ export class ObjectExpression extends Expression {
   }
 
   public override EmitExpression(emitter: ProgramEmitter): void {
+    let emitted = 0;
     for (const entry of this._entries) {
+      if (entry.value.isOmittedFrom(emitter)) continue;
+      emitted += 1;
       if (this._holdsProperties && entry.key instanceof Expression && entry.key.canFail) {
         emitter.emitGuarded(2, () => this.emitEntry(entry, emitter));
       } else {
@@ -111,7 +114,7 @@ export class ObjectExpression extends Expression {
     }
     emitter.emit(
       Op.MakeTable,
-      this._entries.length,
+      emitted,
       0,
       this.spreadsLast ? TABLE_SPREAD : 0,
     );

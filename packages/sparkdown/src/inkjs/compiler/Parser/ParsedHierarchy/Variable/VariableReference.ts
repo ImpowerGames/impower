@@ -201,6 +201,10 @@ export class VariableReference extends Expression {
     }
   }
 
+  protected get reportsUnresolvedPath(): boolean {
+    return true;
+  }
+
   private IsDeclaredBase(name: string, context: Story): boolean {
     if (name === GLOBALS_TABLE_NAME) return true;
     const struct = context.ResolveStruct(name);
@@ -265,6 +269,7 @@ export class VariableReference extends Expression {
     path: string[],
     source: ParsedObject | Identifier,
   ): void {
+    if (!this.reportsUnresolvedPath) return;
     const pathStr = path.join(".");
 
     // `math.pi()`: a call through a registered stdlib constant. The path
@@ -284,9 +289,13 @@ export class VariableReference extends Expression {
     // back to `NullValue` for property reads (`_G.bar`,
     // `unknown.field`, ...). The diagnostic still surfaces in the
     // IDE as a probable typo / forgotten declaration.
-    this.Error(`Cannot find item or path named \`${pathStr}\``, source, true, this, {
+    this.ReportMissingPath(pathStr, source, true);
+  }
+
+  protected ReportMissingPath(path: string, source: ParsedObject | Identifier, isWarning: boolean): void {
+    this.Error(`Cannot find item or path named \`${path}\``, source, isWarning, this, {
       code: UNRESOLVED_PATH_CODE,
-      data: { unresolved: pathStr },
+      data: { unresolved: path },
     });
   }
 

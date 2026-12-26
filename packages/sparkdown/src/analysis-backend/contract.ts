@@ -32,6 +32,7 @@ export interface StoryRead { at: number; expr: AstExpr; locals: ReadonlyMap<stri
 export interface ForgottenLocals { at: number; forgotten: readonly AstLocal[] }
 export type StoryStatements = ReadonlyMap<AstStatBlock, readonly (StoryRead | ForgottenLocals)[]>;
 export interface AnalysisUnit extends AnalysisUnitContext { version: number; source: string; root: AstStatBlock; firstLine?: number; story?: StoryStatements }
+export interface AnalysisProgramNames { values: readonly string[]; onlyTypes: readonly string[] }
 export interface AnalysisUpdate {
   projectVersion: number;
   documents?: AnalysisDocument[];
@@ -42,7 +43,7 @@ export interface AnalysisUpdate {
   units?: AnalysisUnit[];
   unitContexts?: AnalysisUnitContext[];
   removeUnits?: string[];
-  programNames?: string[];
+  programNames?: AnalysisProgramNames;
   definitionShapes?: Readonly<Record<string, string>>;
 }
 export interface AnalysisTiming {
@@ -73,7 +74,13 @@ export interface AnalysisCheckResult extends AnalysisOutcome {
   documents: AnalysisHandle[];
   checkedModules: number;
 }
-export interface AnalysisUnitDiagnostics { name: string; version: number; diagnostics: AnalysisDiagnostic[]; undeclared: AnalysisUndeclaredProperty[] }
+export interface AnalysisUnitDiagnostics {
+  name: string;
+  version: number;
+  diagnostics: AnalysisDiagnostic[];
+  undeclared: AnalysisUndeclaredProperty[];
+  unchecked?: { failure?: string };
+}
 export interface AnalysisUnitsResult extends AnalysisOutcome {
   units: AnalysisUnitDiagnostics[];
   checkedUnits: number;

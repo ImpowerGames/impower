@@ -23,6 +23,7 @@ import {
   readLuauMethod,
   readLuauPlainValue,
   readLuauStatements,
+  readLuauStoryStatements,
   type LuauAstUnit,
   type LuauSyntaxError,
 } from "../../typecheck/bridge/readLuauAst";
@@ -34,6 +35,8 @@ export interface LuauSource<N extends SyntaxNodeLike = SyntaxNode> {
   top: N;
   errors: readonly LuauSyntaxError[];
 }
+
+const READ_ARMS = { arms: "children" } as const;
 
 export function documentText(ctx: LowerContext): string {
   const text = ctx.documentText?.();
@@ -75,7 +78,7 @@ export function rangeOf(
   return { from: offsetAt(location.begin, ctx), to: offsetAt(location.end, ctx) };
 }
 
-function topOf<N extends SyntaxNodeLike>(node: N): N {
+export function topOf<N extends SyntaxNodeLike>(node: N): N {
   let top: SyntaxNodeLike = node;
   while (top.parent) top = top.parent;
   return top as N;
@@ -92,15 +95,16 @@ export function readExpressionAst<N extends SyntaxNodeLike>(
 ): { expr: AstExpr; source: LuauSource<N> } | null {
   const first = nodes[0];
   if (!first) return null;
-  const { expr, errors } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache);
+  const { expr, errors } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache, READ_ARMS);
   reportNestedAlternators(expr, ctx);
   return {
     expr,
-    source: {
-      top: topOf(first),
-      errors: end === undefined ? errors : endingAt(errors, end, ctx),
-    },
+    source: { top: topOf(first), errors: endingAt(errors, end, ctx) },
   };
+}
+
+export function readAlternatorAst(node: SyntaxNode, ctx: LowerContext): AstExpr {
+  return readLuauExpression(node, documentText(ctx), ctx.luauCache, READ_ARMS).expr;
 }
 
 export function readPlainValueAst<N extends SyntaxNodeLike>(
@@ -114,11 +118,12 @@ export function readPlainValueAst<N extends SyntaxNodeLike>(
 // value-level: a reading error's message, naming the token it found
 const GOT_EOF = /got <eof>(?=;|$)/;
 
-function endingAt(
+export function endingAt(
   errors: readonly LuauSyntaxError[],
-  end: number,
+  end: number | undefined,
   ctx: LowerContext,
 ): readonly LuauSyntaxError[] {
+  if (end === undefined) return errors;
   const text = documentText(ctx);
   const token = nextLuauToken(end, text, text.length, ctx.luauCache);
   if (!token || token.from !== end) return errors;
@@ -147,9 +152,21 @@ export function readBlockAst(
 ): { unit: LuauAstUnit; source: LuauSource } | null {
   const first = nodes[0];
   if (!first) return null;
-  const unit = readLuauBlock(nodes, documentText(ctx), afterType, {}, ctx.luauCache);
+  const unit = readLuauBlock(nodes, documentText(ctx), afterType, READ_ARMS, ctx.luauCache);
   reportNestedAlternators(unit.root, ctx);
   return { unit, source: { top: topOf(first), errors: unit.errors } };
+}
+
+export function readStoryStatementsAst(
+  nodes: readonly SyntaxNode[],
+  ctx: LowerContext,
+): { unit: LuauAstUnit; source: LuauSource } | null {
+  const first = nodes[0];
+  if (!first) return null;
+  const top = topOf(first);
+  const unit = readLuauStoryStatements(nodes, top, documentText(ctx), ctx.luauCache);
+  reportNestedAlternators(unit.root, ctx);
+  return { unit, source: { top, errors: unit.errors } };
 }
 
 export function methodSyntaxErrors(
@@ -170,7 +187,7 @@ export function closureBodyAst(
   content: SyntaxNode,
   ctx: LowerContext,
 ): AstStatBlock | null {
-  const { expr } = readLuauStatements([content], documentText(ctx), ctx.luauCache);
+  const { expr } = readLuauStatements([content], documentText(ctx), ctx.luauCache, READ_ARMS);
   reportNestedAlternators(expr, ctx);
   return expr instanceof AstExprFunction ? expr.body : null;
 }

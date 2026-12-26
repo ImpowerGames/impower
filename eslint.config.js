@@ -511,7 +511,7 @@ const AUDIO_REVERSE_SYNTAX = importFormSyntax(
 );
 
 const UI_FOUNDATION_FILES = [
-  "packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose}/**",
+  "packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels}/**",
 ];
 
 const UI_RECORD_FILES = [
@@ -521,7 +521,7 @@ const UI_RECORD_FILES = [
 
 const UI_FOUNDATION_SYNTAX = importFormSyntax(
   "/(^|[\\\\/])(UIModule|AssetModule|AudioModule|InterpreterModule|WorldModule|CoreModule|DEFAULT_MODULES|Coordinator|Game|Module)(\\.[cm]?[jt]s)?$|(^|[\\\\/])sparkdown[\\\\/]src[\\\\/](ts-vm|program)([\\\\/]|$)/",
-  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
+  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
 );
 
 const UI_VM_RUNTIME_FILES = [
@@ -544,7 +544,7 @@ const UI_VM_TYPES_ONLY_SYNTAX = [
 ].map((selector) => ({
   selector,
   message:
-    "Under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose} only reactive/VmBindingRuntime.ts imports @impower/sparkdown/src/vm at run time: take its types with `import type`, and reach the story VM through VmBindingRuntime.",
+    "Under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels} only reactive/VmBindingRuntime.ts imports @impower/sparkdown/src/vm at run time: take its types with `import type`, and reach the story VM through VmBindingRuntime.",
 }));
 
 const UI_RECORD_SYNTAX = importFormSyntax(

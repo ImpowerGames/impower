@@ -12,6 +12,16 @@ namespace SparkdownAnalysis {
 
 bool namesUnfinishedType(const std::string& text);
 
+struct UnitCounts {
+    std::size_t checked = 0;
+    std::size_t skipped = 0;
+};
+
+struct ProgramNames {
+    std::set<std::string> values;
+    std::set<std::string> onlyTypes;
+};
+
 struct Unit {
     std::shared_ptr<Luau::SourceModule> source;
     DefinitionReading reading;
@@ -27,6 +37,9 @@ struct Unit {
     std::shared_ptr<UnitExports> exports;
     Luau::ModulePtr exported;
     bool stale = true;
+    std::optional<std::string> failure;
+
+    void forgetCheck();
 };
 
 class Units {
@@ -36,17 +49,17 @@ public:
     void setSource(const std::string& name, UnitAst ast);
     void setContext(const std::string& name, Luau::Mode mode, const std::string& prelude, bool onlyDefinitions);
     void remove(const std::string& name) { units.erase(name); }
-    void setProgramNames(std::set<std::string> names);
+    void setProgramNames(ProgramNames names);
     void setDefinitionShape(const std::string& type, const std::string& shape);
     void forgetChecks();
 
-    std::size_t check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
+    UnitCounts check(Luau::Frontend& frontend, const SparkdownTypes& types, double seconds, const Report& report);
     const Unit& checked(const std::string& name) const;
     std::size_t size() const { return units.size(); }
 
 private:
     std::map<std::string, Unit> units;
-    std::set<std::string> programNames;
+    ProgramNames programNames;
     DefinitionTypes definitions;
     Luau::ScopePtr programScope;
     std::size_t nextSerial = 0;

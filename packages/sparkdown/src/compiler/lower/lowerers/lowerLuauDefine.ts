@@ -34,6 +34,7 @@ import {
 } from "../../syntax/defineSyntax";
 import { findOwnDeclarationName, isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { bodyFieldWithoutAssignment } from "../../syntax/unassignedFields";
+import { AstExprConstantNil } from "../../typecheck/luau/Ast";
 import { DUPLICATE_NAME_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { WrittenValue } from "../../types/definitionTypes";
 import type { SourceMetadata } from "../../types/Error";
@@ -52,6 +53,8 @@ import {
   reportStoryTextDirectives,
   reportUnassignedBodyField,
   reportUnreadLine,
+  reportAfterOpenMark,
+  reportUnvaluedProperty,
 } from "../define/defineProperties";
 import {
   BLOCK_SEPARATORS,
@@ -59,6 +62,7 @@ import {
   type DefineProperty,
   fieldEndLine,
   isMapTable,
+  lacksValueAfterColon,
   nameExpression,
   propertyContextValue,
   propertyExpression,
@@ -107,15 +111,18 @@ function collectDefineMembers(
       openLine = null;
     } else if (child.name === OPEN_MARK) {
       if (openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
-      openLine = ctx.lineNumber(child.to);
+      child = reportAfterOpenMark(child, ctx);
+      openLine = fieldEndLine(child, ctx);
       child = child.nextSibling;
       continue;
     } else if (child.name === "LuauPropertyDefinition") {
-      if (body && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
+      if (body && openLine === ctx.lineNumber(child.from) && !lacksValueAfterColon(child)) {
+        reportUnseparated(child, ctx);
+      }
       const read = readDefineProperty(child, hasName, inBody(child), ctx, structureErrors);
       if (read.property) properties.push(read.property);
       if (read.end !== null) child = skipSiblingThrough(child, read.end);
-      openLine = fieldEndLine(child.from, Math.max(read.end ?? child.to, child.to), ctx);
+      openLine = fieldEndLine(child, ctx);
       child = child.nextSibling;
       continue;
     } else if (!isTrivia(child)) {
@@ -134,6 +141,7 @@ function readDefineProperty(
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
 ): { property: DefineProperty | null; end: number | null } {
+  if (reports && reportUnvaluedProperty(child, ctx)) return { property: null, end: null };
   const valuesOf = propertyValuesOf(child, ctx);
   const compound = compoundOperator(child, (from, to) => ctx.read(from, to));
   if (compound) {
@@ -219,7 +227,7 @@ function splitLineProperties(
   for (const [index, prop] of properties.entries()) {
     const locals = localsOf[index]!;
     if (!isOnLine(prop, index)) {
-      initial.push(prop);
+      initial.push({ ...prop, expr: propertyExpression(prop, ctx) });
       continue;
     }
     for (const name of locals) read.add(name);
@@ -251,7 +259,7 @@ function buildDefineEntries(
     entries.push(
       new ObjectExpressionEntry(
         prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
-        propertyExpression(prop, ctx),
+        prop.expr,
       ),
     );
   }
@@ -372,6 +380,7 @@ function reportRepeatedKeys(properties: readonly DefineProperty[], ctx: LowerCon
 function reportInitialValues(
   definitions: readonly StructPropertyDefinition[],
   named: readonly DefineProperty[],
+  acceptsNil: boolean,
   ctx: LowerContext,
 ): void {
   const seen = new Set<string>();
@@ -380,6 +389,7 @@ function reportInitialValues(
     const { from, to } = value ? rangeOf(value.expr.location, ctx) : node;
     if (seen.has(name)) return;
     seen.add(name);
+    if (acceptsNil && value?.expr instanceof AstExprConstantNil) return;
     definition.GetValue((message) => {
       ctx.diagnostics?.push({ message, severity: ErrorType.Error, source: makeSource(from, to, ctx) });
     });
@@ -396,7 +406,8 @@ function propertyDefinitions(
     const readsVarargs = !!value && varargsIn(value.expr).length > 0;
     return new StructPropertyDefinition(new Identifier(name), readsVarargs ? null : expr);
   });
-  if (!kind || amendKeywordNode(node)) reportInitialValues(definitions, named, ctx);
+  const amends = !!amendKeywordNode(node);
+  if (!kind || amends) reportInitialValues(definitions, named, !amends, ctx);
   return definitions;
 }
 

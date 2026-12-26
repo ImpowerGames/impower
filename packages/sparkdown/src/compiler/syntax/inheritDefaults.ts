@@ -1,5 +1,6 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { setStructField } from "../../program/StructDefinition";
+import { ResolvedContextValue } from "./contextEntries";
 
 export const isStructMap = (value: unknown): value is Record<string, any> =>
   value != null && typeof value === "object" && !Array.isArray(value);
@@ -7,7 +8,7 @@ export const isStructMap = (value: unknown): value is Record<string, any> =>
 export function writtenKeys(struct: Record<string, unknown>): Record<string, unknown> {
   const keys: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(struct)) {
-    if (!key.startsWith("$")) setStructField(keys, key, isStructMap(value) ? writtenKeys(value) : true);
+    if (!key.startsWith("$")) setStructField(keys, key, isStructMap(value) && !(value instanceof ResolvedContextValue) ? writtenKeys(value) : true);
   }
   return keys;
 }

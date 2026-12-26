@@ -1,3 +1,5 @@
+import type { ColorSchemeSetting } from "../../../core/classes/messages/SetSimulatedColorSchemeMessage";
+import type { ScreenMatchMode } from "../classes/messages/SetThemeMessage";
 import type { Animation } from "./Animation";
 import type { Color } from "./Color";
 import type { Ease } from "./Ease";
@@ -20,9 +22,9 @@ export interface UIConfig {
   breakpoints: Record<string, number>;
   scale_with_screen_size: boolean;
   reference_resolution: { width: number; height: number };
-  screen_match_mode: string;
+  screen_match_mode: ScreenMatchMode;
   match: number;
-  color_scheme: string;
+  color_scheme: ColorSchemeSetting;
   ending_transition: string;
 }
 

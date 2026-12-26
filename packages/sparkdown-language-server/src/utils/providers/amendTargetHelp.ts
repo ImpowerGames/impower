@@ -7,11 +7,14 @@ import {
   isTreeEntry,
   KIND_DEFAULTS,
   luauKeyText,
+  luauNumberText,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
+  quoteScriptString,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { isChangeMorph, MORPH_EXCLUDED_TIMING } from "@impower/sparkdown/src/compiler/morph";
+import { type SparkdownNodeName, type SparkProgram, type TextEffectKeyframe } from "@impower/sparkdown/src/compiler/types";
 import { definitionKinds, finishedProgramView, isDefinitionKind } from "@impower/sparkdown/src/compiler/validators";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -80,10 +83,14 @@ const SHOWN_PROPERTIES = 20;
 const fieldsOf = (value: unknown): [string, unknown][] =>
   Object.entries(value ?? {}).filter(([key]) => !key.startsWith("$"));
 
+const PATTERN_TEXT = /^[/](?:\\.|[^/\\\r\n])+[/][dgimsuvy]*$/;
+
+const MORPH_LISTS: ReadonlySet<string> = new Set(["keyframes", "clips", "paints"]);
+
 const valueText = (value: unknown): string => {
-  if (value === null || typeof value !== "object") {
-    return typeof value === "string" ? JSON.stringify(value) : String(value);
-  }
+  if (typeof value === "string") return quoteScriptString(value);
+  if (typeof value === "number") return luauNumberText(value);
+  if (value === null || typeof value !== "object") return String(value);
   const { $type, $name } = value as { $type?: unknown; $name?: unknown };
   if (typeof $type === "string" && typeof $name === "string" && Object.keys(value).length === 2) return `${$type}.${$name}`;
   const parts = Array.isArray(value)
@@ -92,8 +99,44 @@ const valueText = (value: unknown): string => {
   return parts.length > 0 ? `{ ${parts.join(", ")} }` : "{}";
 };
 
+const writtenKeyframe = ({ translate, rotate, scale, color, ...rest }: TextEffectKeyframe): Record<string, unknown> => ({
+  ...rest,
+  ...(translate && { translate: `${translate.x.value}${translate.x.unit} ${translate.y.value}${translate.y.unit}` }),
+  ...(rotate !== undefined && { rotate: `${rotate}deg` }),
+  ...(scale && { scale: scale.join(" ") }),
+  ...(color && { color: `rgba(${color.join(", ")})` }),
+});
+
+const appliedTiming = (timing: unknown): unknown => {
+  const { trigger } = (timing ?? {}) as { trigger?: unknown };
+  const excluded = trigger === "speech" || trigger === "change" ? MORPH_EXCLUDED_TIMING[trigger] : undefined;
+  return excluded ? Object.fromEntries(fieldsOf(timing).filter(([key]) => !Object.hasOwn(excluded, key))) : timing;
+};
+
+const changeKeyframes = (keyframes: { offset?: number }[]): Record<string, unknown> =>
+  Object.fromEntries(keyframes.map(({ offset, ...poses }) => [offset === 0 ? "from" : "to", poses]));
+
+const morphPropertyText = (morph: unknown, key: string, value: unknown): string | undefined => {
+  if (key === "timing") return valueText(appliedTiming(value));
+  if (MORPH_LISTS.has(key) && fieldsOf(value).length === 0) return undefined;
+  return valueText(key === "keyframes" && Array.isArray(value) && isChangeMorph(morph) ? changeKeyframes(value) : value);
+};
+
+const propertyText = (kind: string, entry: unknown, key: string, value: unknown): string | undefined => {
+  if (kind === "morph") return morphPropertyText(entry, key, value);
+  if (kind === "typewriter" && typeof value === "string" && PATTERN_TEXT.test(value)) return `@${value}`;
+  if (kind === "texteffect" && key === "keyframes" && Array.isArray(value)) return valueText(value.map(writtenKeyframe));
+  return valueText(value);
+};
+
 const currentValues = (target: string, entry: unknown, runtime: Record<string, string> = {}): string[] => {
-  const known = new Map(fieldsOf(entry).map(([key, value]) => [key, `${luauKeyText(key)} = ${valueText(value)}`]));
+  const kind = target.split(".")[0]!;
+  const known = new Map(
+    fieldsOf(entry).flatMap(([key, value]): [string, string][] => {
+      const text = propertyText(kind, entry, key, value);
+      return text === undefined ? [] : [[key, `${luauKeyText(key)} = ${text}`]];
+    }),
+  );
   const fields = [
     ...Object.entries(runtime).flatMap(([key, line]) => (known.has(key) ? [] : [line])),
     ...[...known].map(([key, line]) => (Object.hasOwn(runtime, key) ? runtime[key] : line)),

@@ -2,8 +2,8 @@ import type { SyntaxNode } from "@lezer/common";
 import type { NodeOf, SyntaxNodeLike, LinkedNode } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { ancestorMatching, findChildByName } from "./cstTraversal";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { endsItsLine, propertyKeyNode } from "./defineSyntax";
-import { isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
+import { endsItsLine, propertyAssignment, propertyKeyNode } from "./defineSyntax";
+import { ATTRIBUTES, isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
 import { endsLine, soleVariableName } from "./luauTreeHelpers";
 
 export const TOP_LEVEL_STATEMENT_MESSAGE =
@@ -27,7 +27,6 @@ const FUNCTIONS = nodeNameSet([
 
 export const EXPLICIT = nodeNameSet(["LuauSparkdownExplicitStatement"]);
 
-const ATTRIBUTES = nodeNameSet(["LuauAttribute", "LuauAttributeList"]);
 
 const SEPARATORS =nodeNameSet(["LuauSemicolonSeparator"]);
 
@@ -260,9 +259,10 @@ export function isWhitespaceOrComment(node: SyntaxNodeLike): boolean {
 }
 
 const valuesOf = (property: LinkedNode): LinkedNode[] => {
-  const operation = getDescendent("LuauAssignmentOperation_content", property);
+  const operation = propertyAssignment(property);
+  const content = operation && findChildByName(operation, "LuauAssignmentOperation_content");
   const values: LinkedNode[] = [];
-  for (let child = operation?.firstChild ?? null; child; child = child.nextSibling) {
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (child.name !== "LuauAssignmentOperator" && !isWhitespaceOrComment(child)) values.push(child);
   }
   return values;

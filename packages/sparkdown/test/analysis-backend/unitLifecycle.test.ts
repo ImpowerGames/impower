@@ -169,12 +169,12 @@ describe("results belong to the version they were asked for", () => {
     await expect(update(2, { unitContexts: [{ name: "prelude", mode: "strict", prelude: "flow0" }] })).rejects.toThrow("has a prelude of its own");
     const unread = new AstStatBlock(units[0]!.root.location, [new AstStatSparkdownStore(units[0]!.root.location, [], [], [], undefined)]);
     await expect(update(2, { units: [{ ...units[0]!, version: 2, root: unread }] })).rejects.toThrow("Unsupported unit AST node");
-    await expect(update(2, { programNames: ["one\ntwo"] })).rejects.toThrow("Invalid program name");
+    await expect(update(2, { programNames: { values: ["one\ntwo"], onlyTypes: [] } })).rejects.toThrow("Invalid program name");
     await expect(update(2, { definitionShapes: { "one\ntwo": "E\n" } })).rejects.toThrow("Invalid program name");
     await expect(update(2, { definitionShapes: { one: "P\0\nE\n" } })).rejects.toThrow("Invalid definition shape");
     await expect(update(2, { removeUnits: [""] })).rejects.toThrow("Invalid unit name");
     expect(await query()).toMatchObject({ status: "ok", type: "number" });
-    expect(await update(2, { programNames: ["someone"] })).toMatchObject({ status: "ok" });
+    expect(await update(2, { programNames: { values: ["someone"], onlyTypes: [] } })).toMatchObject({ status: "ok" });
     await expect(query()).rejects.toThrow("Stale or unchecked analysis unit");
     expect(await project.checkUnits(DEADLINE)).toMatchObject({ units: [], checkedUnits: 0, reusedUnits: 3 });
     expect(await query()).toMatchObject({ status: "ok", type: "number" });

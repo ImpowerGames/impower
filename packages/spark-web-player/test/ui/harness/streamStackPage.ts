@@ -1,5 +1,5 @@
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
-import { bootPlayer, flush, uiScale } from "./playerBoot";
+import { bootPlayer, type BootedPlayer, flush, uiScale } from "./playerBoot";
 import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 interface Rect {
@@ -38,6 +38,7 @@ interface Sample {
 
 let game: any;
 let ui: any;
+let router: BootedPlayer["router"];
 
 const coordinator = () => game?._coordinator;
 
@@ -73,7 +74,7 @@ async function start(source: string, css: string, frame: string, replace = false
     ui = booted;
     watchMotion();
   };
-  ({ game, ui } = await bootPlayer(
+  ({ game, ui, router } = await bootPlayer(
     source,
     css,
     frame,
@@ -81,7 +82,7 @@ async function start(source: string, css: string, frame: string, replace = false
     undefined,
     undefined,
     undefined,
-    replace ? { game, ui } : undefined,
+    replace ? { game, ui, router } : undefined,
   ));
   for (let i = 0; i < 10 && !shown(); i += 1) {
     await tick(0);

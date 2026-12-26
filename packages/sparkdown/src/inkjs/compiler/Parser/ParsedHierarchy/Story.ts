@@ -39,7 +39,19 @@ import { RESERVED } from "../../../../compiler/typecheck/bridge/LuauUnitNodes";
 import { ClosureExpression } from "./Expression/ClosureExpression";
 import { IndexExpression } from "./Expression/IndexExpression";
 import { ObjectExpression } from "./Expression/ObjectExpression";
-import { VariableReference } from "./Variable/VariableReference";
+import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
+import { defines } from "./Variable/definedFields";
+import {
+  type BuiltinDefinitions,
+  definitionHoldsField,
+  type DefinitionFacts,
+  isBuiltinDefinition,
+} from "./Variable/definitionFieldReads";
+import { ANY_FIELD, fieldKey } from "../../../../program/fieldWrites";
+import { isStdLibNamespaceName } from "../../../../program/stdlib/StdLibSignatures";
+import { isFileAssetType } from "../../../../compiler/diagnostics/messageFormatting";
+
+const hasUndeclaredMembers = (kind: string): boolean => isFileAssetType(kind) || kind === "style";
 
 const isReferenceTo = (obj: ParsedObject | undefined, name: string): boolean =>
   obj instanceof VariableReference && obj.path.length === 1 && obj.name === name;
@@ -353,6 +365,55 @@ export class Story extends FlowBase {
     );
   }
 
+  public ReadsGlobalField(name: string, field: string): boolean {
+    if (name === GLOBALS_TABLE_NAME) return true;
+    if (this.DeclaresDefinition(name, field)) return false;
+    const declaration = this.variableDeclarations.get(name);
+    if (declaration?.isDefineDeclaration || this.builtinGlobalNames.has(name)) {
+      const isWritten = this.WritesField(fieldKey(name, field));
+      const mayBeWritten = this.WritesField(fieldKey(name, ANY_FIELD));
+      return !hasUndeclaredMembers(name) && (isWritten || mayBeWritten);
+    }
+    return !!declaration?.isGlobalDeclaration || isStdLibNamespaceName(name) || this.assignsGlobally(name);
+  }
+
+  public ReadsFieldAlong([kind, name, ...fields]: readonly string[]): boolean {
+    const facts: DefinitionFacts = {
+      writes: (key) => this.WritesField(key),
+      declarationOf: (of, named) => this.DefinitionNamed(of, named),
+      builtins: this.builtinDefinitions,
+    };
+    if (this.DeclaresDefinition(kind!, name!) || isBuiltinDefinition(facts, kind!, name!)) {
+      return definitionHoldsField(facts, kind!, name!, fields);
+    }
+    if (this.variableDeclarations.get(kind!)?.isDefineDeclaration || this.builtinGlobalNames.has(kind!)) {
+      return !hasUndeclaredMembers(kind!) && definitionHoldsField(facts, "", kind!, [name!, ...fields]);
+    }
+    return this.ReadsGlobalField(kind!, name!);
+  }
+
+  public builtinDefinitions: BuiltinDefinitions | undefined;
+
+  private DeclaresDefinition(kind: string, name: string): boolean {
+    return this.DefinitionNamed(kind, name) !== null;
+  }
+
+  private DefinitionNamed(kind: string, name: string): VariableAssignment | null {
+    const joined = `$${kind}_${name}`;
+    for (const key of [joined, `$${kind}_${joined}`, `$${joined}_${joined}`]) {
+      const declaration = this.variableDeclarations.get(key);
+      if (declaration && defines(declaration, kind, name)) return declaration;
+    }
+    return null;
+  }
+
+  private WritesField(key: string): boolean {
+    recordRead(key);
+    return this._writesField(key);
+  }
+
+  private _writesField: (key: string) => boolean = () => false;
+
   private DeclaresFunction(name: string): boolean {
     recordRead(name);
     return !!this._subFlowsByName.get(name)?.isFunction;
@@ -379,16 +440,17 @@ export class Story extends FlowBase {
     if (assignment.isDeclaration) {
       return false;
     }
-    const bound =
-      assignment.boundLocally ??
-      this.IsBoundLocallyAt(assignment.variableName, assignment, (flow) => {
-        const around = asOrNull(ClosestFlowBase(flow), FlowBase) ?? this;
-        return sitesNaming(
-          flow,
-          functionSitesUnder(around).get(flow.identifier?.name ?? "") ?? [],
-        );
-      });
-    return !bound;
+    return !(assignment.boundLocally ?? this.BindsLocally(assignment.variableName, assignment));
+  }
+
+  public BindsLocally(name: string, node: ParsedObject): boolean {
+    return this.IsBoundLocallyAt(name, node, (flow) => {
+      const around = asOrNull(ClosestFlowBase(flow), FlowBase) ?? this;
+      return sitesNaming(
+        flow,
+        functionSitesUnder(around).get(flow.identifier?.name ?? "") ?? [],
+      );
+    });
   }
 
   /** The global `obj` writes: a plain assignment's name where it writes the
@@ -563,8 +625,10 @@ export class Story extends FlowBase {
       struct: StructDefinition,
     ) => RuntimeStructDefinition,
     declaresVariable: (name: string) => boolean,
+    writesField: (key: string) => boolean,
   ): RuntimeStructDefinition[] {
     this._declaresVariable = declaresVariable;
+    this._writesField = writesField;
     // Find all constants before main export begins, so that VariableReferences know
     // whether to generate a runtime variable reference or the literal value
     this.constants = new RecordingMap(() => "consts");
@@ -699,9 +763,14 @@ export class Story extends FlowBase {
 
   public amendments: readonly VariableAssignment[] = [];
   private _declaredAmendments = new Set<VariableAssignment>();
+  private _declarationPlaces = new Map<VariableAssignment, number>();
 
   public DeclareAmendment(amendment: VariableAssignment): void {
     this._declaredAmendments.add(amendment);
+  }
+
+  public PlaceDeclaration(declaration: VariableAssignment): void {
+    this._declarationPlaces.set(declaration, this._declarationPlaces.size);
   }
 
   public DeclaredGlobals(): Iterable<readonly [string, VariableAssignment]> {
@@ -711,6 +780,7 @@ export class Story extends FlowBase {
       {
         declaresVariable: (name) => this.variableDeclarations.has(name),
         flowNamed: (name) => this._subFlowsByName.get(name),
+        placeOf: (declaration) => this._declarationPlaces.get(declaration),
       },
     );
   }
@@ -746,7 +816,7 @@ export class Story extends FlowBase {
     initializer: (key: string, value: VariableAssignment) => void,
   ): void {
     // Global variables are those that are local to the story and marked as global
-    for (const [key, value] of this.DeclaredGlobals()) {
+    for (const [key, value] of new Set(this.DeclaredGlobals())) {
       // Implicit parents are declaration-only (lazily minted by a
       // child's `__def` at runtime), as are the builtin markers of an
       // unseeded compile (DeclareBuiltinGlobals) — nothing to initialize

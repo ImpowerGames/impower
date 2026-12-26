@@ -9,9 +9,10 @@ import {
   AstTypePack,
   visitAst,
   type AstNode,
+  type AstVisitor,
 } from "../typecheck/luau/Ast";
 import type { Location, Position } from "../typecheck/luau/Location";
-import type { LuauAstUnit } from "../typecheck/bridge/readLuauAst";
+import { armsBeside, isAlternatorExpr, type AlternatorPart, type AstExprAlternator, type LuauAstUnit } from "../typecheck/bridge/readLuauAst";
 import { LUAU_NAME_SOURCE } from "../syntax/ruleNames";
 import type { LuauNameFacts, NameRange, NameRoot } from "./luauNames";
 
@@ -97,6 +98,67 @@ export class Offsets {
 
   range(location: Location): { from: number; to: number } {
     return { from: this.of(location.begin), to: this.of(location.end) };
+  }
+}
+
+export interface LintPlace {
+  offsets: Offsets;
+  inArm: boolean;
+  reported: boolean;
+}
+
+export interface AlternatorScope {
+  from: number;
+  to: number;
+  written: readonly AstNode[];
+}
+
+function scopeOf(parts: readonly AlternatorPart[]): AlternatorScope[] {
+  const first = parts[0]?.nodes[0];
+  const last = parts.at(-1)?.nodes.at(-1);
+  if (!first || !last) return [];
+  const written = parts.flatMap((part): AstNode[] => (part.kind === "value" ? [part.expr] : part.statements.map(({ statement }) => statement)));
+  return [{ from: first.from, to: last.to, written }];
+}
+
+export class AlternatorArms {
+  readonly localUses = new Set<number>();
+  private readonly scopes = new Map<AstExprAlternator, AlternatorScope[]>();
+
+  of(alternator: AstExprAlternator, offsets: Offsets): readonly AlternatorScope[] {
+    const known = this.scopes.get(alternator);
+    if (known) return known;
+    const { condition, arms = [] } = armsBeside(alternator) ?? {};
+    const scopes = [condition ? [condition] : [], ...arms.map((arm) => arm.parts)].flatMap(scopeOf);
+    this.scopes.set(alternator, scopes);
+    const visit = (node: AstNode) => {
+      if (node instanceof AstExprLocal) this.localUses.add(offsets.of(node.location.begin));
+      return true;
+    };
+    for (const scope of scopes) for (const part of scope.written) visitAst(part, { visit });
+    return scopes;
+  }
+
+  walk(root: AstNode, offsets: Offsets, enterAt: (place: LintPlace, walk: (node: AstNode) => void) => (node: AstNode) => boolean): void {
+    const visitorAt = (place: LintPlace): AstVisitor => {
+      const enter = enterAt(place, (node) => visitAst(node, visitor));
+      const visitor: AstVisitor = {
+        visit: (node) => {
+          if (place.inArm && place.reported && node instanceof AstExprFunction && readToEnd(node)) {
+            visitAst(node, visitorAt({ ...place, reported: false }));
+            return false;
+          }
+          const entered = enter(node);
+          if (entered && isAlternatorExpr(node)) {
+            const within = visitorAt({ ...place, inArm: true });
+            for (const scope of this.of(node, place.offsets)) for (const part of scope.written) visitAst(part, within);
+          }
+          return entered;
+        },
+      };
+      return visitor;
+    };
+    visitAst(root, visitorAt({ offsets, inArm: false, reported: true }));
   }
 }
 

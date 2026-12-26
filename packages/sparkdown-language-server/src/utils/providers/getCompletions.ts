@@ -21,7 +21,7 @@ import { getProperty } from "@impower/sparkdown/src/compiler/syntax";
 import { layoutNames, showingNames } from "@impower/sparkdown/src/compiler/syntax";
 import { picturedCharacters } from "@impower/sparkdown/src/compiler/validators";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
-import { isLuauFile, nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
+import { isLuauFile, nodeNameSet, propertyValueCandidates } from "@impower/sparkdown/src/compiler/syntax";
 import { luauFileName } from "@impower/sparkdown/src/compiler/syntax";
 import { projectLuauFiles } from "@impower/sparkdown/src/compiler/workspace";
 import {
@@ -133,6 +133,7 @@ import {
   typedOpenMark,
   writtenKeysAt,
 } from "./declaredPropertyHelp";
+import { definitionTypeCompletions } from "./definitionTypeCompletions";
 import { amendTargetCompletions } from "./amendTargetHelp";
 import { getTypeDescription, isStructContainer, structPropertyCompletion } from "./structPropertyCompletion";
 import {
@@ -371,7 +372,7 @@ const defineEntryPlace = (
   read: (from: number, to: number) => string,
 ): DefineEntryPlace => {
   const field = container.fields.findLast(({ line }) => line.from < Math.min(line.to, entryFrom));
-  const valueFrom = !field ? container.open : field.kind === "item" ? field.line.from : field.keySpan.to;
+  const valueFrom = !field ? container.open : field.kind === "item" ? field.line.from : (field.typeTo ?? field.keySpan.to);
   const valueTo = field ? valueFrom + read(valueFrom, Math.min(field.line.to, entryFrom)).trimEnd().length : valueFrom;
   const table = field && field.kind !== "pending" && field.value.kind === "table" ? field.value : undefined;
   const kind = field && field.kind !== "pending" ? field.value.kind : undefined;
@@ -1522,8 +1523,6 @@ const addStructPropertyNameContextCompletions = (
 
 const SPARKLE_BODY_TYPES = new Set(["screen", "layout", "component"]);
 
-const PLACEMENT_ELEMENTS: ReadonlySet<string> = new Set(["slot", "fill"]);
-
 const elementNamesBesideCursor = (
   declaration: SyntaxNode,
   cursorOffset: number,
@@ -1538,7 +1537,7 @@ const elementNamesBesideCursor = (
       names.push(read(node.from, node.to).trim());
     }
   });
-  return names.filter((name) => !PLACEMENT_ELEMENTS.has(name));
+  return names;
 };
 
 const addSparkleBodyCompletions = (
@@ -2680,12 +2679,13 @@ const completionsAt = (
   );
   const attributeTable = leftStack.find((node) => isExplicitRuleName(node.name, "LuauTable"));
   const attributeProperty = leftStack.find((node) => node.name === "LuauPropertyDefinition");
+  const attributeValue = attributeProperty && propertyValueCandidates(attributeProperty.node).opNode;
   const attributeDefine = getDefineContext(leftStack, read);
   if (program?.context && quotedAttribute && attributeTable && attributeProperty &&
       attributeDefine?.type === "filteredimage" &&
       leftStack.filter((node) => isExplicitRuleName(node.name, "LuauTable")).length === 1 &&
       getNodeText(getDescendent("LuauVariableName", attributeProperty)) === "attributes" &&
-      getDescendent("LuauTable", attributeProperty)?.from === attributeTable.from) {
+      attributeValue && getDescendent("LuauTable", attributeValue)?.from === attributeTable.from) {
     const content = attributeTable.getChild("LuauTable_content");
     const entries: SyntaxNode[] = [];
     let literalList = !!content;
@@ -2723,7 +2723,7 @@ const completionsAt = (
   if (program?.context && quotedAttribute && attributeProperty &&
       attributeDefine?.type === "character" &&
       getNodeText(getDescendent("LuauVariableName", attributeProperty)) === "avatar" &&
-      getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], attributeProperty)?.from === quotedAttribute.from) {
+      attributeValue && getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], attributeValue)?.from === quotedAttribute.from) {
     const open = getDescendent(["PunctuationStringDoubleQuoteOpen", "PunctuationStringSingleQuoteOpen"], quotedAttribute);
     const close = getDescendent(["PunctuationStringDoubleQuoteClose", "PunctuationStringSingleQuoteClose"], quotedAttribute);
     if (open && documentCursorOffset >= open.to && (!close || documentCursorOffset <= close.from) &&
@@ -2996,6 +2996,16 @@ const completionsAt = (
   );
   if (textDirectiveCompletions) {
     return textDirectiveCompletions;
+  }
+
+  const typedDefine = leftStack.find((n) => n.name === "LuauDefine");
+  const types =
+    typedDefine && !isInDefineMethod(leftStack)
+      ? definitionTypeCompletions(document, tree, typedDefine.node, documentCursorOffset)
+      : undefined;
+  if (types) {
+    for (const item of types) completions.set(item.label, item);
+    return buildCompletions();
   }
 
   if (leftStack.some((n) => n.type.name === "ImageCommand")) {

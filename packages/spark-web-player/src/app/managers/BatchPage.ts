@@ -1,6 +1,7 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
 import { BeginReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
 import { CreateElementMessage, type CreateElementParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { DestroyElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
@@ -14,6 +15,7 @@ import { UpdateElementMessage, type UpdateElementParams } from "../../../../spar
 import { COLOR_SCHEME_ATTRIBUTE } from "../../../../spark-dom/src/utils/getStyleContent";
 import { LEAVING_ATTRIBUTE, REMOVED } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { liftsOf } from "../utils/liftsOf";
 import { copyLeaving, stampLeaving, unstampLeaving } from "../utils/leavingStamp";
 import { copyUpdatedStyle, noteUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 
@@ -77,6 +79,7 @@ const reshapes = (op: IMessage): boolean => {
     DestroyElementMessage.type.isRequest(msg) ||
     MoveElementMessage.type.isRequest(msg) ||
     PresenceElementsMessage.type.isRequest(msg) ||
+    liftsOf(op).length > 0 ||
     SetThemeMessage.type.isRequest(msg) ||
     BeginReconcileMessage.type.isNotification(op as NotificationMessage) ||
     SweepReconcileMessage.type.isNotification(op as NotificationMessage)
@@ -192,6 +195,8 @@ export class BatchPage {
     for (const op of ops) {
       if (PresenceElementsMessage.type.isRequest(op as RequestMessage)) {
         this.replayPresence(copy, (op as RequestMessage<string, PresenceElementsParams>).params.effects);
+      } else if (AnimateElementsMessage.type.isRequest(op as RequestMessage)) {
+        this.replayPresence(copy, liftsOf(op).map(({ element, removed }) => ({ element, presence: "hide", lifts: true, removed })));
       } else {
         this.replay(copy, op);
       }

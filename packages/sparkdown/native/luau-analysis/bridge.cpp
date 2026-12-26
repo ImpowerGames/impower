@@ -373,12 +373,15 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_unit_remove(const char* name) {
         return std::string("{\"status\":\"ok\"}");
     });
 }
-EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* lines) {
+EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* values, const char* onlyTypes) {
     return guard([&] {
-        std::set<std::string> names;
-        std::istringstream input(lines);
-        for (std::string name; std::getline(input, name);) if (!name.empty()) names.insert(name);
-        get().units.setProgramNames(std::move(names));
+        auto namesIn = [](const char* lines) {
+            std::set<std::string> names;
+            std::istringstream input(lines);
+            for (std::string name; std::getline(input, name);) if (!name.empty()) names.insert(name);
+            return names;
+        };
+        get().units.setProgramNames({namesIn(values), namesIn(onlyTypes)});
         return std::string("{\"status\":\"ok\"}");
     });
 }
@@ -396,10 +399,16 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
         bool outOfMemory = false;
         std::string lists;
         double start = emscripten_get_now();
-        size_t count = p.units.check(*p.frontend, *p.sparkdownTypes, seconds, [&](const std::string& name, const SparkdownAnalysis::Unit& unit) {
-            const Luau::Module& module = *unit.module;
+        auto counts = p.units.check(*p.frontend, *p.sparkdownTypes, seconds, [&](const std::string& name, const SparkdownAnalysis::Unit& unit) {
             double encodingStart = emscripten_get_now();
             if (!lists.empty()) lists += ',';
+            if (!unit.module) {
+                lists += "{\"unit\":" + quote(name) + ",\"diagnostics\":[],\"undeclared\":[],\"unchecked\":{"
+                    + (unit.failure ? "\"failure\":" + quote(*unit.failure) : std::string()) + "}}";
+                encodingMs += emscripten_get_now() - encodingStart;
+                return;
+            }
+            const Luau::Module& module = *unit.module;
             lists += "{\"unit\":" + quote(name) + ",\"diagnostics\":[";
             bool first = true;
             for (const auto& e : module.errors) { if (!first) lists += ','; first = false; lists += diagnostic(e); }
@@ -411,8 +420,8 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_check_units(double seconds) {
             encodingMs += emscripten_get_now() - encodingStart;
         });
         double totalMs = emscripten_get_now() - start;
-        std::string json = std::string("{\"status\":\"") + (outOfMemory ? "error" : "ok") + "\",\"units\":[" + lists + "],\"checkedUnits\":" + std::to_string(count)
-            + ",\"reusedUnits\":" + std::to_string(p.units.size() - count) + ",\"parsedModules\":" + std::to_string(p.frontend->stats.files - parsed)
+        std::string json = std::string("{\"status\":\"") + (outOfMemory ? "error" : "ok") + "\",\"units\":[" + lists + "],\"checkedUnits\":" + std::to_string(counts.checked)
+            + ",\"reusedUnits\":" + std::to_string(p.units.size() - counts.checked - counts.skipped) + ",\"parsedModules\":" + std::to_string(p.frontend->stats.files - parsed)
             + ",\"nativeCheckingMs\":" + std::to_string(totalMs - encodingMs) + ",\"nativeEncodingMs\":" + std::to_string(encodingMs) + "}";
         if (outOfMemory) project.reset();
         return json;
