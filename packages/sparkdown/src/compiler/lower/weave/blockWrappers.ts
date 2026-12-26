@@ -21,7 +21,7 @@ export function wrapInScope(body: ParsedObject[]): ParsedObject[] {
   ];
 }
 
-export function endPassScope(): ParsedObject[] {
+export function nextPassScope(): ParsedObject[] {
   return [
     new Wrap({ kind: "endScope" }),
     new Wrap({ kind: "beginScope" }),

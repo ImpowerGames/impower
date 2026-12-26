@@ -33,7 +33,6 @@ export type ScopeEntry<P> =
   | { kind: "local"; name: string; at: number; visibleFrom: number }
   | BlockEntry<P>
   | ChooseEntry<P>
-  | { kind: "arms"; to: number; entries: ScopeEntry<P>[] }
   | { kind: "statement"; at: number; part: P; to?: number };
 
 interface Span {
@@ -352,9 +351,15 @@ export function readStoryArmScopes<P>(
   partOf: (node: SyntaxNodeLike) => P,
   labels: number[],
 ): ScopeEntry<P>[] {
-  const entries: ScopeEntry<P>[] = [];
+  const arms: BlockEntry<P>[] = [];
+  let entries: ScopeEntry<P>[] = [];
+  const endArm = (at: number): void => {
+    if (entries.length > 0) arms.push({ kind: "block", to: at - from, awaitsCondition: false, entries });
+    entries = [];
+  };
   const readWithin = (node: SyntaxNodeLike): void => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.name === "LuauAlternatorSeparator") endArm(child.from);
       if (holdsLabel(child)) labels.push(child.from - from);
       if (STORY_ALTERNATORS.has(child.name)) entries.push(...readStoryArmScopes(child, from, text, partOf, labels));
       else if (isOwnStatement(child, text) || isAlternator(child)) entries.push({ kind: "statement", at: child.from - from, part: partOf(child) });
@@ -363,8 +368,8 @@ export function readStoryArmScopes<P>(
     }
   };
   readWithin(alternator);
-  if (entries.length === 0) return entries;
-  return [{ kind: "arms", to: alternator.to - from, entries }];
+  endArm(alternator.to);
+  return arms;
 }
 
 export function readStatementScopes<P>(
