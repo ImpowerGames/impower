@@ -119,6 +119,7 @@ const FOLLOWED_BY_NAMES: Place[] = [
   ["A field's assignment in arm lines", (c) => `  local t = {}\n  match s\n    | 0 =>\n      ${c} t.x = 4\n      s = t.x\n    | other => s = 9\n  end`, 4],
   ["Declarations in an arm", (c) => `  match s | 0 => ${c} type T = number ${c} const v = 4 ${c} const function g() return v end ${c} @native local function h() return g() end s = h() | other => s = 9 end`, 4],
   ["A call in an arm", (c) => `  local function set(v) s = v end\n  match s | 0 => ${c} set(5) end`, 5],
+  ["A call with types in an arm", (c) => `  local function set(v) s = v end\n  match s | 0 => ${c} set<<number>>(5) end`, 5],
   ["A call with a string in an arm", (c) => `  local function set(v) s = #v end\n  match s | 0 => ${c} --[[c]] set"abcd" end`, 4],
 ];
 
@@ -133,6 +134,19 @@ const FOLLOWED_BY_IF: Place[] = [
   ["An if after comments that hold brackets", (c) => `  local k = { 3 } s = ${c} + k[1] --[[ a[1] ]] --[=[ b]]c ]=] if s == 6 then s = 3 end`, 3],
   ["An if after a long string that holds brackets", () => `  WORD[=[ a]]b ]=] if s == 0 then s = 3 end`, 3],
   ["A named function", (c) => `  ${c} function g() return 3 end s = g()`, 3],
+];
+
+const FOLLOWED_BY_CONTINUE: Place[] = [
+  ["A continue", (c) => `  for i = 1, 3 do if i == 2 then ${c} continue end s += i end`, 4],
+  ["A continue on its own lines", (c) => `  for i = 1, 3 do\n    if i == 2 then\n      ${c} continue\n    end\n    s += i\n  end`, 4],
+  ["A continue after a comment", (c) => `  for i = 1, 3 do if i == 2 then ${c} --[[c]] continue end s += i end`, 4],
+  ["A continue after a declaration", (c) => `  for i = 1, 3 do if i == 2 then local v = ${c} continue end s += i end`, 4],
+  ["A continue in an arm", (c) => `  for i = 1, 3 do match i | 2 => ${c} continue | other => s += i end end`, 4],
+  ["A variable named continue", (c) => `  local continue = 1 ${c} continue = 5 s = continue`, 5],
+  ["A variable named continue in an arm", (c) => `  local continue = 1\n  match s | 0 => ${c} continue = 5 s = continue | other => s = 9 end`, 5],
+  ["A function named continue", (c) => `  local function continue(v) s = v end\n  ${c} continue(2)`, 2],
+  ["A function named continue in an arm", (c) => `  local function continue(v) s = v end\n  match s | 0 => ${c} continue(2) | other => s = 9 end`, 2],
+  ["A field of continue in an arm", (c) => `  local continue = {}\n  match s | 0 => ${c} continue.x = 5 s = continue.x | other => s = 9 end`, 5],
 ];
 
 const VALUE_ENDS: Place[] = [
@@ -158,6 +172,7 @@ const FOLLOWED_IN_SCENES: Place[] = [
   ["An index in a story header", (c) => `  if WORD"t"["name"] and WORD{ n = { 1 } }[1] then\n    & s = ${c}\n  end`, 3],
   ["A while on a code line", (c) => `  & local v = ${c} while s < v do s += 1 end`, 3],
   ["An if on a code line", (c) => `  & ${c} if s == 0 then s = 4 end`, 4],
+  ["A continue on a code line", (c) => `  & for i = 1, 3 do if i == 2 then ${c} continue end s += i end`, 4],
   ["A block in an arm", (c) => `  cycle\n  | & ${c} do s = 4 end\n  | Other.\n  end`, 4],
 ];
 
@@ -195,6 +210,7 @@ const GROUPS: [name: string, source: (call: string) => string, output: string, c
   ["in a scene's headers", (c) => scenes(SCENE_HEADERS, c), shown(SCENE_HEADERS), CALLS],
   ["before a statement on its line", (c) => functions(FOLLOWED, c), shown(FOLLOWED), CALLS],
   ["before a statement that begins with a name", (c) => functions(FOLLOWED_BY_NAMES, c), shown(FOLLOWED_BY_NAMES), CALLS],
+  ["before a `continue`, or a name spelled so", (c) => functions(FOLLOWED_BY_CONTINUE, c), shown(FOLLOWED_BY_CONTINUE), CALLS],
   ["before an `if` statement on its line", (c) => functions(FOLLOWED_BY_IF, c), shown(FOLLOWED_BY_IF), CALLS],
   ["before an `if` statement, after a value that ends in a mark", (c) => `type Box<T> = T\n${functions(VALUE_ENDS, c).replaceAll("()\n  local s", "(...)\n  local s")}`, shown(VALUE_ENDS), CALLS],
   ["before a statement on a scene's code line", (c) => scenes(FOLLOWED_IN_SCENES, c), shown(FOLLOWED_IN_SCENES), CALLS],
