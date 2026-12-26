@@ -194,6 +194,10 @@ export abstract class SparkdownAnnotator<
     }
     const emittedBy = new Map(sources.map((source) => [source.value.annotation, sourceNode(source)]));
     const keptBy = this.emittingNodesOf(kept);
+    const goesBefore = (a: Range<AnnotationType>, b: Range<AnnotationType>) => Number(emitsBefore(keptBy(a), keptBy(b)));
+    for (const queue of waiting.values()) {
+      if (queue.length > 1) queue.sort((a, b) => goesBefore(b, a) - goesBefore(a, b));
+    }
     const ordered: Range<AnnotationType>[] = [];
     for (const mark of marks) {
       const queue = waiting.get(mark.from);

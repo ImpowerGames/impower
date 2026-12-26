@@ -483,6 +483,51 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     expect(snapshot(incremental)).toEqual(snapshot(open(text)));
   });
 
+  it.each([
+    ["beside one reported again there", ["A", "mid", "B"]],
+    ["with none reported again there", ["A", "B"]],
+  ])("keeps the order of its nodes when a deletion brings marks to one offset, %s", (_name, order) => {
+    const pads = (name: string) => Array.from({ length: 15 }, (_, i) => `  local ${name}_${i} = ${i}`);
+    const cut = "  local cut_me = 999\n";
+    const script = ["function long()", "  local first = 1", ...pads("top"), `${cut}${pads("bot")[0]}`, ...pads("bot").slice(1), "  local last = 2", "end", ""].join("\n");
+    const cutFrom = script.indexOf(cut);
+    let cutTo = cutFrom + cut.length;
+    const rule: LocalSyntaxRule = {
+      name: "deletionOrderProbe",
+      nodes: ["LuauVariableName"],
+      check(node) {
+        const reports: Record<string, [message: string, from: number, to: number]> = {
+          first: ["cover", 0, cutTo],
+          top_0: ["A", cutFrom, cutFrom],
+          bot_0: ["mid", cutFrom, cutFrom],
+          last: ["B", cutTo, cutTo],
+        };
+        const report = reports[node.text()];
+        if (!report || (report[0] === "mid" && !order.includes("mid"))) return [];
+        const [message, from, to] = report;
+        return [{ kind: "diagnostic", from, to, code: "DELETION_ORDER_PROBE", severity: DiagnosticSeverity.Warning, message }];
+      },
+    };
+    const config = { validations: { rules: [rule] } };
+    const incremental = open(script, ["validations"], config);
+    cutTo = cutFrom;
+    const text = replace(incremental, script, cut, "");
+    const found = snapshot(incremental, ["validations"]);
+    expect(found.map((entry) => /"message":"(\w+)"/.exec(entry)?.[1])).toEqual(["cover", ...order]);
+    expect(found).toEqual(snapshot(open(text, ["validations"], config), ["validations"]));
+  });
+
+  it("has the order it had before an edit that was tried and undone", () => {
+    const outer: ProbeNode = { from: 50, to: 100 };
+    const annotator = new ProbeAnnotator();
+    annotator.replaceAll(emissions(0, ["outer", 10, outer], ["inner", 10, { from: 50, to: 50, parent: outer }]));
+    const before = annotator.snapshot();
+    annotator.replaceEmittedWithin(45, 55, emissions(45, ["inner", 10, { from: 50, to: 50 }]));
+    annotator.restore(before);
+    annotator.replaceEmittedWithin(60, 70, emissions(60, ["outer again", 10, outer]));
+    expect(typesOf(annotator)).toEqual(["outer again", "inner"]);
+  });
+
   it("keeps its place among the marks at its offset when its node is walked again and theirs are not", () => {
     const script = `${"The rain falls. ".repeat(6)}The end.\nfunction f(a)\n  local c = a..\nend\n`;
     const incremental = open(script);

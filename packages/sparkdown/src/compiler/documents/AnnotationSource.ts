@@ -8,6 +8,7 @@ export class AnnotationSource extends RangeValue {
 
   constructor(
     readonly annotation: SparkdownAnnotation,
+    readonly startDepth: number,
     readonly onLeave = false,
   ) {
     super();
@@ -44,11 +45,12 @@ export function recordSources<T extends SparkdownAnnotation>(
   const startDepth = node.from === node.to || node.from < walkFrom ? startDepthOf(node) : 0;
   for (let i = first; i < marks.length; i++) {
     const { from, to, value } = marks[i]!;
-    value.startDepth = startDepth;
-    if (from !== node.from || to !== node.to) {
+    if (from === node.from && to === node.to) {
+      value.startDepth = startDepth;
+    } else {
       value.offNode = true;
       value.mapMode = MapMode.Simple;
-      sources.push(new AnnotationSource(value, onLeave).range(node.from, node.to));
+      sources.push(new AnnotationSource(value, startDepth, onLeave).range(node.from, node.to));
     }
   }
 }
@@ -60,7 +62,7 @@ export function ownNode({ from, to, value }: Placed<SparkdownAnnotation>): Emitt
 }
 
 export function sourceNode({ from, to, value }: Placed<AnnotationSource>): EmittingNode {
-  return { from, to, startDepth: value.annotation.startDepth, onLeave: value.onLeave };
+  return { from, to, startDepth: value.startDepth, onLeave: value.onLeave };
 }
 
 export function emitsBefore(kept: EmittingNode, added: EmittingNode): boolean {
@@ -87,14 +89,15 @@ export function keepUnchanged<T extends SparkdownAnnotation>(
     if (index < 0) return mark;
     const [same] = candidates!.splice(index, 1);
     keptFor.set(mark.value, same!.value);
-    same!.value.startDepth = mark.value.startDepth;
     return same!;
   });
   return {
     marks: kept,
     sources: sources.map((source) => {
       const same = keptFor.get(source.value.annotation);
-      return same ? new AnnotationSource(same, source.value.onLeave).range(source.from, source.to) : source;
+      if (!same) return source;
+      const { startDepth, onLeave } = source.value;
+      return new AnnotationSource(same, startDepth, onLeave).range(source.from, source.to);
     }),
   };
 }
