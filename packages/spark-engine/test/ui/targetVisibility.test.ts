@@ -190,13 +190,21 @@ describe("the mark that waits for the player", () => {
     expect(taken()).toEqual([["play", "show", mark.id]]);
     now.moving = false;
     now.canMove = true;
-    now.style = { continuemark: { transition: "opacity 0.3s", "$presence=hide": { opacity: "0" } } };
-    visibility.setWaitingIndicator("continuemark", "initial");
-    expect(taken().map(([kind]) => kind)).not.toContain("play");
+    now.style = { continuemark: { transition: "opacity 0.3s", "@hide": { opacity: "0" } } };
+    visibility.setWaitingIndicator("continuemark", "initial", false, true);
+    expect(taken().slice(-3)).toEqual([
+      ["uncounted", mark.id, display(null)],
+      ["with line"],
+      ["play", "hide", mark.id],
+    ]);
+    await Promise.resolve();
+    expect(taken()).toEqual([["uncounted", mark.id, { attributes: { "data-presence": "initial" } }]]);
     visibility.setWaitingIndicator("continuemark", "show", false, true);
     taken();
     afterLine();
     expect(taken()).toEqual([["play", "show", mark.id]]);
+    visibility.setWaitingIndicator("continuemark", "initial");
+    expect(taken().map(([kind]) => kind)).not.toContain("play");
   });
 
   test("does not play for an element that left the screen before the line was sent", () => {

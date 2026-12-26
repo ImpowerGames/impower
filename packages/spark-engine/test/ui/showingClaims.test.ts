@@ -147,10 +147,11 @@ describe("the names of the elements that hold something", () => {
     add(portrait, "image");
     const row = add(root, "row");
     claims.noteContent(row, true);
+    claims.noteContent(add(root, "note"), true);
     now.exiting = [portrait];
     now.leaving.add(row);
-    expect(held()).toEqual(["image", "portrait", "row"]);
-    expect(held(true)).toEqual([]);
+    expect(held()).toEqual(["image", "note", "portrait", "row"]);
+    expect(held(true)).toEqual(["note"]);
   });
 });
 
