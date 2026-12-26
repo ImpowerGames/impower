@@ -817,7 +817,7 @@ describe("block statements an edit reorders", () => {
           this._info.set(chunk, {
             syntax,
             reads: "[]",
-            ownRow: null,
+            rows: [null],
             emitReads: [],
             resolutions: [],
             parts: [],
@@ -900,7 +900,7 @@ describe("block statements an edit reorders", () => {
         this._info.set(chunk, {
           syntax,
           reads: "[]",
-          ownRow: null,
+          rows: [null],
           emitReads: [],
           resolutions: [],
           parts: [],

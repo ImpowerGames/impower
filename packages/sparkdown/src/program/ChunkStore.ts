@@ -308,7 +308,7 @@ export interface BodyHandOff {
 interface ChunkInfo {
   syntax: string;
   reads: string;
-  ownRow: LineRow | null;
+  rows: readonly (LineRow | null)[];
   emitReads: readonly string[];
   resolutions: readonly string[];
   globals?: string;
@@ -1622,7 +1622,7 @@ export class ChunkStore {
     this._info.set(chunk, {
       syntax: statement.syntax(),
       reads: statement.reads,
-      ownRow: ownRowOf(statement),
+      rows: rowsOf(statement),
       emitReads: emitted.reads,
       resolutions: emitted.resolutions,
       facts: emitted.facts,
@@ -3207,7 +3207,7 @@ export class ChunkStore {
         hoistedOf(statement),
         this.placementOf(statement),
         paramsOf(statement),
-        ownRowOf(statement),
+        rowsOf(statement),
         compilerNamedTexts(statement.objects, exclude),
         resolutionsOf([...statement.objects, ...hoistedLocals(statement)], exclude),
         (statement.bodies ?? []).map((body) => [!!body.fn, body.headLines]),
@@ -3237,7 +3237,7 @@ export class ChunkStore {
         info.hoisted,
         info.placement,
         info.params,
-        info.ownRow,
+        info.rows,
         info.emitReads,
         info.resolutions,
         blocks,
@@ -3552,15 +3552,16 @@ const entryFunctions = (statement: StatementSource): ParsedObject[] => [
   ...statement.objects.filter((obj) => obj instanceof FlowBase),
 ];
 
-const ownRowOf = (statement: StatementSource): LineRow | null =>
-  statement.range &&
-  lineRowOf(
-    statement.range,
-    placeOf(
-      { firstLine: statement.firstLine, blocks: statement.bodies, lineEnd: statement.lineEnd },
-      statement.source,
-    ),
+const rowsOf = (statement: StatementSource): (LineRow | null)[] => {
+  const place = placeOf(
+    { firstLine: statement.firstLine, blocks: statement.bodies, lineEnd: statement.lineEnd },
+    statement.source,
   );
+  return [
+    statement.range,
+    ...statement.objects.slice(1).map((obj) => obj.ownDebugMetadata),
+  ].map((range) => range && lineRowOf(range, place));
+};
 
 const hoistedOf = (statement: StatementSource): string =>
   entryFunctions(statement)
