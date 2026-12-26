@@ -166,6 +166,24 @@ export function braceBodyKey(
   return null;
 }
 
+const CLOSURE_VALUES: Readonly<Record<string, string>> = {
+  LuauSparkleEventClosureAttribute: "LuauSparkleHandlerClosure",
+  LuauSparklePropClosureAttribute: "LuauSparklePropClosure",
+};
+
+export const isSparkleClosureAttribute = (name: string): boolean => Object.hasOwn(CLOSURE_VALUES, name);
+
+export function sparkleClosureAttributeEnd(attribute: SyntaxNode): number {
+  const inner = findChildByName(attribute, `${attribute.name}_content`);
+  const value = CLOSURE_VALUES[attribute.name];
+  const closure = inner && value ? findChildByName(inner, value) : null;
+  return closure?.to ?? attribute.to;
+}
+
+const LAYOUT_CODE = /Closure(?!Attribute)|Interpolat|CallArguments/;
+
+export const isLayoutCode = (name: string): boolean => LAYOUT_CODE.test(name);
+
 export interface BraceBlockPath {
   path: string[];
   body: SyntaxNode;

@@ -1,7 +1,7 @@
 import { continuedElement, type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { sparkleElementParts } from "@impower/sparkdown/src/compiler/lower";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements } from "@impower/sparkdown/src/compiler/syntax";
+import { isStream, notOnCastTemplate, onlyOnStreamTemplate, outerElements, sparkleClosureAttributeEnd } from "@impower/sparkdown/src/compiler/syntax";
 import { ADD_AFTER, TEMPLATE_TAG } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -153,7 +153,7 @@ export const streamTemplatePropHover = (
         : onlyOnStreamTemplate(prop);
   return {
     contents: { kind: MarkupKind.Markdown, value },
-    range: document.range(attribute.from, attribute.to),
+    range: document.range(attribute.from, sparkleClosureAttributeEnd(attribute)),
   };
 };
 

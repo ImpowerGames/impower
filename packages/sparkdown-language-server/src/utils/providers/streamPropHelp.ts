@@ -1,5 +1,5 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { onlyOnStream, STREAM_PROP_NAMES } from "@impower/sparkdown/src/compiler/syntax";
+import { onlyOnStream, sparkleClosureAttributeEnd, STREAM_PROP_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { type SparkdownNodeName, type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -30,7 +30,8 @@ export const getStreamPropHover = (
   if (!prop) {
     return null;
   }
-  const assigned = document.read(nameNode.to, attribute.to);
+  const attributeTo = sparkleClosureAttributeEnd(attribute);
+  const assigned = document.read(nameNode.to, attributeTo);
   const [, lead = "", value = ""] = WRITTEN_VALUE.exec(assigned) ?? [];
   const valueFrom = nameNode.to + lead.length;
   const onValue = value !== "" && offset >= valueFrom;
@@ -40,7 +41,7 @@ export const getStreamPropHover = (
   if (addPropPlace(stack, (from, to) => document.read(from, to), program) !== "stream") {
     return {
       contents: { kind: MarkupKind.Markdown, value: onlyOnStream(prop) },
-      range: document.range(attribute.from, attribute.to),
+      range: document.range(attribute.from, attributeTo),
     };
   }
   const valueDocs: Readonly<Record<string, string>> =
@@ -53,6 +54,6 @@ export const getStreamPropHover = (
   }
   return {
     contents: { kind: MarkupKind.Markdown, value: STREAM_PROP_DOCS[prop] },
-    range: document.range(attribute.from, attribute.to),
+    range: document.range(attribute.from, attributeTo),
   };
 };

@@ -2471,7 +2471,7 @@ repository:
           - { include: "#LuauSparkleElementPart" }
 
   LuauSparkleEventClosureAttribute:
-    begin: ([@])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*){{SPARKLE_OPEN_BRACED_AHEAD}}
+    begin: ([@])([^\s=;{}"'(),]*)({{WS}}*)([=])({{WS}}*)(?!{{SPARKLE_LINE_HANDLER}}){{SPARKLE_OPEN_BRACED_AHEAD}}
     beginCaptures:
       1:
         patterns:

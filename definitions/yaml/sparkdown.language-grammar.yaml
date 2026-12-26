@@ -1291,55 +1291,39 @@ variables:
   SPARKLE_BACKTICKED: (?:`(?:\\.|[^`\\{\n]|{{SPARKLE_BACKTICK_INTERPOLATION}})*(?:`|$))
   SPARKLE_LONG_BRACKET: (?:[\[][\[](?:[^\]\n]|[\]](?![\]]))*(?:[\]][\]]|$)|[\[][=]{1}[\[](?:[^\]\n]|[\]](?![=]{1}[\]]))*(?:[\]][=]{1}[\]]|$)|[\[][=]{2}[\[](?:[^\]\n]|[\]](?![=]{2}[\]]))*(?:[\]][=]{2}[\]]|$)|[\[][=]{3}[\[](?:[^\]\n]|[\]](?![=]{3}[\]]))*(?:[\]][=]{3}[\]]|$)|[\[][=]{4}[\[](?:[^\]\n]|[\]](?![=]{4}[\]]))*(?:[\]][=]{4}[\]]|$)|[\[][=]{5}[\[](?:[^\]\n]|[\]](?![=]{5}[\]]))*(?:[\]][=]{5}[\]]|$)|[\[][=]{6}[\[](?:[^\]\n]|[\]](?![=]{6}[\]]))*(?:[\]][=]{6}[\]]|$)|[\[][=]{7}[\[](?:[^\]\n]|[\]](?![=]{7}[\]]))*(?:[\]][=]{7}[\]]|$)|[\[][=]{8,}[\[][^\n]*$)
   SPARKLE_LUAU_COMMENT: (?:[-][-](?:{{SPARKLE_LONG_BRACKET}}|(?![\[][=]*[\[])[^\n]*$))
-  SPARKLE_CODE_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE_RUN}}|{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^{}()"'`\n\[-]|[-](?![-])|[\[](?![=]*[\[]))
-  SPARKLE_BRACED_PART: (?:{{SPARKLE_CODE_TOKEN}}|[()])
-  SPARKLE_BRACED_9: (?:[{][^\n]*$)
-  SPARKLE_BRACED_8: (?:[{](?:{{SPARKLE_BRACED_9}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_7: (?:[{](?:{{SPARKLE_BRACED_8}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_6: (?:[{](?:{{SPARKLE_BRACED_7}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_5: (?:[{](?:{{SPARKLE_BRACED_6}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_4: (?:[{](?:{{SPARKLE_BRACED_5}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_3: (?:[{](?:{{SPARKLE_BRACED_4}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED_2: (?:[{](?:{{SPARKLE_BRACED_3}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
-  SPARKLE_BRACED: (?:[{](?:{{SPARKLE_BRACED_2}}|{{SPARKLE_BRACED_PART}})*(?:[}]|$))
   SPARKLE_CLOSED_LONG_BRACKET: (?:[\[][\[](?:[^\]\n]|[\]](?![\]]))*[\]][\]]|[\[][=]{1}[\[](?:[^\]\n]|[\]](?![=]{1}[\]]))*[\]][=]{1}[\]]|[\[][=]{2}[\[](?:[^\]\n]|[\]](?![=]{2}[\]]))*[\]][=]{2}[\]]|[\[][=]{3}[\[](?:[^\]\n]|[\]](?![=]{3}[\]]))*[\]][=]{3}[\]]|[\[][=]{4}[\[](?:[^\]\n]|[\]](?![=]{4}[\]]))*[\]][=]{4}[\]]|[\[][=]{5}[\[](?:[^\]\n]|[\]](?![=]{5}[\]]))*[\]][=]{5}[\]]|[\[][=]{6}[\[](?:[^\]\n]|[\]](?![=]{6}[\]]))*[\]][=]{6}[\]]|[\[][=]{7}[\[](?:[^\]\n]|[\]](?![=]{7}[\]]))*[\]][=]{7}[\]])
   SPARKLE_OPEN_CODE_TOKEN: (?:"(?:\\.|[^"\\\n])*"|{{SPARKLE_SQUOTED}}|`(?:\\.|[^`\\{\n]|{{SPARKLE_BACKTICK_INTERPOLATION}})*`|(?:[-][-])?{{SPARKLE_CLOSED_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^{}"'`\n\[-]|[-](?![-])|[\[](?![=]*[\[]))
-  SPARKLE_OPEN_BRACED_8: (?:[{](?:{{SPARKLE_BRACED_9}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_7: (?:[{](?:{{SPARKLE_OPEN_BRACED_8}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_6: (?:[{](?:{{SPARKLE_OPEN_BRACED_7}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_5: (?:[{](?:{{SPARKLE_OPEN_BRACED_6}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_4: (?:[{](?:{{SPARKLE_OPEN_BRACED_5}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_3: (?:[{](?:{{SPARKLE_OPEN_BRACED_4}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED_2: (?:[{](?:{{SPARKLE_OPEN_BRACED_3}}|{{SPARKLE_OPEN_CODE_TOKEN}})*(?:[}]|$))
-  SPARKLE_OPEN_BRACED: (?:[{](?:{{SPARKLE_OPEN_BRACED_2}}|{{SPARKLE_OPEN_CODE_TOKEN}})*$)
+  SPARKLE_FLAT_TOKEN: (?:[{}]|{{SPARKLE_OPEN_CODE_TOKEN}})
+  SPARKLE_QUOTES_CLOSE: (?:{{SPARKLE_OPEN_CODE_TOKEN}}*(?=[}])|{{SPARKLE_FLAT_TOKEN}}*$)
+  SPARKLE_OPEN_QUOTE_VALUE: (?:[{][^\r\n]*)
+  SPARKLE_LINE_HANDLER: (?:[{](?:{{SPARKLE_OPEN_CODE_TOKEN}}|[{]{{SPARKLE_OPEN_CODE_TOKEN}}*[}])*[}])
   SPARKLE_PROP_RUN_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE_RUN}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^(){}"'`\s\[]|[\[])
   SPARKLE_PROP_NAME: (?:[#][^\s=;{}"'(),]*(?![^\s=;{}"'(),]))
   SPARKLE_EVENT_NAME: (?:[@][^\s=;{}"'(),]*(?![^\s=;{}"'(),]))
   SPARKLE_ATTR_NO_VALUE: (?:(?={{WS}}*(?:$|[;}]|[,](?:[\s;}]|$))))
-  SPARKLE_VALUE_END: (?![^\s;}",]|[,](?![\s;}]|$))
+  SPARKLE_VALUE_END: (?![^\s;{}",]|[,](?![\s;}]|$))
   SPARKLE_ENTRY_COMMA: (?:[,](?:{{WS}}|$|[;}]))
   SPARKLE_NO_PART_AFTER_WS: (?:{{WS}}|[;{}=]|{{SPARKLE_ENTRY_COMMA}}|$)
   # lookaround: LuauSparkleElementBlock, LuauSparkleElementAssign, LuauSparkleElementStrayEqual and the element's end own the whitespace before a block, a stray `=` or an entry's end; a paren attribute takes the whitespace after its value only before another part, as the head's whitespace token does.
   _SPARKLE_PAREN_ATTR_END_: (?:({{WS}}+)(?!{{SPARKLE_NO_PART_AFTER_WS}})|(?=[;}"]|{{SPARKLE_ENTRY_COMMA}}|$)|(?={{WS}}+{{SPARKLE_NO_PART_AFTER_WS}}))
-  SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$)|{{SPARKLE_BRACED}})+{{SPARKLE_VALUE_END}})
-  SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$)|{{SPARKLE_BRACED}})+{{SPARKLE_VALUE_END}})
-  SPARKLE_ATTR_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}})
-  SPARKLE_EVENT_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_EVENT_UNQUOTED_VALUE}})
-  SPARKLE_OPEN_ATTR: (?:(?:{{SPARKLE_PROP_NAME}}|{{SPARKLE_EVENT_NAME}}){{WS}}*[=]{{WS}}*{{SPARKLE_OPEN_BRACED}})
-  # lookaround: LuauSparkleEventClosureAttribute and LuauSparklePropClosureAttribute own a value whose braces the scan cannot close on its line; LuauSparkleElementParts must leave it to them.
+  SPARKLE_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|{{SPARKLE_LONG_BRACKET}}|[^\s;{}"(,`\[]|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
+  SPARKLE_EVENT_UNQUOTED_VALUE: (?:(?!{{SPARKLE_SQUOTED}})(?:{{SPARKLE_BACKTICKED}}|(?:[-][-])?{{SPARKLE_LONG_BRACKET}}|[-][-](?![\[][=]*[\[])[^\n]*$|[^\s;{}"(,`\[-]|[-](?![-])|[\[](?![=]*[\[])|[,](?![\s;}]|$))+{{SPARKLE_VALUE_END}})
+  SPARKLE_ATTR_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_UNQUOTED_VALUE}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
+  SPARKLE_EVENT_VALUE: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_EVENT_UNQUOTED_VALUE}}|{{SPARKLE_LINE_HANDLER}}|{{SPARKLE_OPEN_QUOTE_VALUE}})
+  SPARKLE_OPEN_ATTR: (?:(?:{{SPARKLE_PROP_NAME}}{{WS}}*[=]{{WS}}*|{{SPARKLE_EVENT_NAME}}{{WS}}*[=]{{WS}}*(?!{{SPARKLE_LINE_HANDLER}}))[{]{{SPARKLE_QUOTES_CLOSE}})
+  # lookaround: LuauSparkleEventClosureAttribute and LuauSparklePropClosureAttribute own every value that starts with `{` and whose quotes close, but for a handler that SPARKLE_LINE_HANDLER reads whole; LuauSparkleElementParts must leave it to them.
   # Reordering cannot do it: the head is one match that starts at the
   # whitespace before the attribute, ahead of the closure rule's start, so it
   # wins whatever the patterns order. It is a capture with no end for a parent
-  # to carry, and a positive closed-on-the-line variable would repeat the
-  # eight-level brace chain without its line-end and ninth-level arms.
-  SPARKLE_NOT_OPEN_BRACED: (?!{{SPARKLE_OPEN_BRACED}})
-  # lookaround: LuauSparkleElementParts owns an attribute whose braces close on its line; a closure attribute opens only where it declines.
+  # to carry.
+  SPARKLE_NOT_OPEN_BRACED: (?![{]{{SPARKLE_QUOTES_CLOSE}})
+  # lookaround: LuauSparkleElementParts owns a braced value with an open quote, which ends with its line; a closure attribute opens only where it declines.
   # The closure rules come first in the element's and the continuation's
   # patterns, so where both start at the same `@` or `#` (right after the
   # element's name, or at a continuation line's start) the closure rule would
-  # otherwise take a closed value too. The begin cannot consume the brace,
+  # otherwise take that value too. The begin cannot consume the brace,
   # which LuauSparkleHandlerClosure and LuauSparklePropClosure open.
-  SPARKLE_OPEN_BRACED_AHEAD: (?={{SPARKLE_OPEN_BRACED}})
+  SPARKLE_OPEN_BRACED_AHEAD: (?=[{]{{SPARKLE_QUOTES_CLOSE}})
   # lookaround: LuauSparkleElementParts reads the parts after a closure's brace; a closure attribute ends only where an element's head would, before the next closure attribute, or at SPARKLE_BLOCK_BAIL.
   # The parent element cannot read those parts: its end, `(?<=[}])`, closes
   # it after any `}`, and only this scope knows the brace was a closure's
@@ -1347,8 +1331,8 @@ variables:
   # head's terminators or a stray `=` after a non-blank, or before the next
   # open attribute, which the element then reads with its own closure rule;
   # the element reads that `=` as its own part.
-  SPARKLE_CLOSURE_ATTR_END: (?:(?<![=\s])(?={{WS}}*(?:[;{},=]|$))|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
-  SPARKLE_ATTR: (?:{{SPARKLE_PROP_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=]))|{{SPARKLE_EVENT_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=])))
+  SPARKLE_CLOSURE_ATTR_END: (?:(?<![=\s])(?={{WS}}*(?:[;{},:=]|$))|(?={{WS}}*{{SPARKLE_ELEMENT_NAME}})|(?={{SPARKLE_OPEN_ATTR}})|(?={{SPARKLE_BLOCK_BAIL}}))
+  SPARKLE_ATTR: (?:{{SPARKLE_PROP_NAME}}(?:{{WS}}*[=](?:{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}}|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=]))|{{SPARKLE_EVENT_NAME}}(?:{{WS}}*[=](?:{{WS}}*(?:{{SPARKLE_LINE_HANDLER}}|{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_EVENT_VALUE}})|{{SPARKLE_ATTR_NO_VALUE}})|(?!{{WS}}*[=])))
   # lookaround: LuauComment reads the `--` that ends this text; a single hyphen is part of it.
   SPARKLE_STRAY_SLASH_TEXT: (?:[^\s{}-]|[-](?![-]))
   SPARKLE_STRAY_SLASH_BRACES: (?:[{](?:[^{}\n]|[{][^{}\n]*[}])*[}])

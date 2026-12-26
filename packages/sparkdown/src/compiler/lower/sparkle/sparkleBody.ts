@@ -5,6 +5,7 @@ import { firstDescendant } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
 import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
 import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
+import { sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import type {
@@ -20,7 +21,6 @@ import { makeSource } from "../weave/debugMetadata";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
-  sparkleClosureAttributeEnd,
   sparkleElementParts,
   sparklePartNodes,
 } from "./sparkleBlockEntries";

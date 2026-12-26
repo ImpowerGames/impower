@@ -8,6 +8,7 @@ import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { documentTag } from "../../syntax/parser";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
+import { sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { STREAM_CHECKED_PROPS } from "../../syntax/streamProps";
 import { locateProp } from "../../syntax/styleSyntax";
 import { closureReadingErrors } from "../../typecheck/bridge/closureReading";
@@ -287,7 +288,7 @@ function readEvents(lineNode: SyntaxNode, ctx: LowerContext): EventBinding[] {
     const event = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!event) continue;
     const add = (handler: EventBinding["handler"]) =>
-      events.push(locateProp({ event, handler }, bindingSpan(attr.from, attr.to, ctx)));
+      events.push(locateProp({ event, handler }, bindingSpan(attr.from, sparkleClosureAttributeEnd(attr), ctx)));
     const closureNode = firstDescendant(attr, EVENT_CLOSURE);
     if (closureNode) {
       add({ kind: "closure", binding: lowerHandlerClosure(closureNode, ctx, ["event"]) });
@@ -377,6 +378,7 @@ const PROP_ATTR = nodeNameSet([
   "LuauSparklePropParenAttribute",
 ]);
 const PROP_CLOSURE = nodeNameSet(["LuauSparklePropClosure"]);
+const UNREAD_CODE = nodeNameSet(["LuauStrayCloser", "LuauUnreadCharacter"]);
 const PROP_OVERFLOW = nodeNameSet(["LuauSparklePropParenOverflow", "LuauSparklePropRunOverflow"]);
 const PROP_ASSIGN = nodeNameSet(["EqualOperator"]);
 const PROP_INTERP = nodeNameSet([
@@ -414,24 +416,25 @@ function readProps(lineNode: SyntaxNode, ctx: LowerContext): Record<string, Prop
     if (!name) continue;
     const value = readProp(attr, ctx) ?? (STREAM_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
     if (value) {
-      setStructField(props, name, locateProp(value, bindingSpan(attr.from, attr.to, ctx)));
+      setStructField(props, name, locateProp(value, bindingSpan(attr.from, sparkleClosureAttributeEnd(attr), ctx)));
     }
   }
   return props;
 }
 
 function emptyValue(attr: SyntaxNode): PropValue | undefined {
-  return attr.name === "LuauSparklePropAttribute" ? { kind: "literal", value: "" } : undefined;
+  return attr.name === "LuauSparklePropParenAttribute" ? undefined : { kind: "literal", value: "" };
 }
 
 function readProp(attr: SyntaxNode, ctx: LowerContext): PropValue | undefined {
   const closure = firstDescendant(attr, PROP_CLOSURE);
   if (closure) {
     if (!propClosureHoldsExpression(closure)) return undefined;
-    const spansLines = ctx.lineNumber(closure.from) !== ctx.lineNumber(closure.to);
+    const readToItsEnd =
+      ctx.lineNumber(closure.from) !== ctx.lineNumber(closure.to) || !!firstDescendant(closure, UNREAD_CODE);
     return {
       kind: "binding",
-      binding: lowerBinding(closure, ctx, [], spansLines ? "expression" : "string"),
+      binding: lowerBinding(closure, ctx, [], readToItsEnd ? "expression" : "string"),
     };
   }
   const contentStr = firstDescendant(attr, INTERP_CONTENT_NODES);

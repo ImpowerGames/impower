@@ -27,6 +27,7 @@ import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
   "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
   "LuauDefine",
 ]);
 
@@ -153,12 +154,13 @@ export const readStylePictureProp = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): StylePictureProp | undefined => {
-  if (node.name === "LuauSparklePropAttribute") {
+  if (node.name === "LuauSparklePropAttribute" || node.name === "LuauSparklePropClosureAttribute") {
     const keyNode = firstDescendantIn(node, new Set(["StyleAttributeName"]));
     if (!keyNode) return undefined;
     const name = getSparklePropertyName(read(keyNode.from, keyNode.to).trim().replace(/^#/, ""));
     if (!PICTURE_PROPS.has(name)) return undefined;
     const bound = firstDescendantIn(node, BOUND_VALUES);
+    if (bound && read(bound.from, bound.to).includes("\n")) return undefined;
     const literal = firstDescendantIn(node, new Set(["InlinePropLiteralValue"]));
     return {
       property: name as StylePictureName,
