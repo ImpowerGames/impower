@@ -10,6 +10,7 @@ export {
   type ConfigField,
   type DefineFields,
 } from "./define/configDefineReading";
+export { defineFieldStartAt, type DefineFieldStart } from "./define/defineFieldStart";
 export {
   constantNumber,
   GLOBAL_NUMBERS,

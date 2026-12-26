@@ -59,6 +59,8 @@ function readingsOf(define: SyntaxNodeLike, read: Read): TreeReadings {
   return created;
 }
 
+export const defineReadingContext = (define: SyntaxNodeLike, read: Read): LowerContext => readingsOf(define, read).context;
+
 export function readConfigDefine(
   define: SyntaxNode,
   read: Read,
