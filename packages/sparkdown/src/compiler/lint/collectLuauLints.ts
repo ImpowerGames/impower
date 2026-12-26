@@ -130,7 +130,7 @@ export function collectLuauLints(
       ...facts.outside.filter((reading) => reading.method).map(({ expr }) => ({ expr, offsets: documentOffsets, method: true })),
       ...facts.defineValues.map((expr) => ({ expr, offsets: documentOffsets, method: false })),
     ],
-    arms: new AlternatorArms(text, documentOffsets, docCache),
+    arms: new AlternatorArms(),
   };
   for (const unit of [units.prelude, ...units.flows]) {
     const offsets = new Offsets(starts, unit.lines);

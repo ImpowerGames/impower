@@ -7,9 +7,9 @@ import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import type { TreeNodeRef } from "./luauReadTypes";
-import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
+import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError, type ReadOptions } from "./readLuauAst";
 import { readSparkdownStatements } from "./SparkdownReading";
-import { declareAssignedStores, declareStores } from "./storeDeclarations";
+import { declareStores } from "./storeDeclarations";
 
 const MODES: Record<TypecheckModeName, Mode> = {
   nonstrict: Mode.Nonstrict,
@@ -87,6 +87,8 @@ export interface SparkdownUnits {
 
 const documentUnits = new WeakMap<Tree, LuauAstUnits>();
 
+const LINTED_UNITS: ReadOptions = { unitLines: true, arms: "besideInFunctions" };
+
 export function readDocumentUnits(
   tree: Tree,
   documentText: string,
@@ -96,8 +98,8 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], definitions: [], flowRanges: [] }
-      : readLuauUnits(tree, documentText, { unitLines: true }, cache);
+      ? { prelude: readLuauFile(tree, documentText, LINTED_UNITS, cache), flows: [], definitions: [], flowRanges: [] }
+      : readLuauUnits(tree, documentText, LINTED_UNITS, cache);
     for (const unit of [read.prelude, ...read.flows, ...read.definitions]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
@@ -110,16 +112,10 @@ export function sparkdownUnits(tree: Tree, documentText: string, cache?: LuauDoc
   const read = readDocumentUnits(tree, documentText, false, cache);
   let units = storeUnits.get(read);
   if (!units) {
-    const prelude = declareStores(read.prelude.root);
-    const withStores = (module: LuauAstUnit): LuauUnit => {
-      const unit = checkedUnit(module);
-      const { root, names } = declareAssignedStores(unit.root, prelude.names);
-      return names.size ? { ...unit, root, key: `${unit.key}\u0000${[...names].join(",")}` } : unit;
-    };
     units = {
-      prelude: { ...checkedUnit(read.prelude), root: prelude.root },
-      flows: read.flows.map(withStores),
-      definitions: read.definitions.map(withStores),
+      prelude: { ...checkedUnit(read.prelude), root: declareStores(read.prelude.root) },
+      flows: read.flows.map(checkedUnit),
+      definitions: read.definitions.map(checkedUnit),
     };
     storeUnits.set(read, units);
   }

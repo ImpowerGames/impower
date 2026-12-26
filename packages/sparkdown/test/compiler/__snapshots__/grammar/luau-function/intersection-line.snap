@@ -2025,7 +2025,7 @@ sparkdown [0..865]
  │   │   └─ LuauFunctionBody [715..764]
  │   │       ├─ LuauFunctionBody_begin 715
  │   │       ├─ LuauFunctionBody_content [715..764]
- │   │       │   ├─ LuauTypeOperatorLineContinuation [715..724]
+ │   │       │   ├─ LuauTypeOperatorLineContinuation [715..719]
  │   │       │   │   ├─ LuauTypeOperatorLineContinuation_begin [715..717]
  │   │       │   │   │   ├─ LuauTypeOperatorLineContinuation_begin_c1 715
  │   │       │   │   │   ├─ LuauTypeOperatorLineContinuation_begin_c2 [715..716]
@@ -2033,39 +2033,40 @@ sparkdown [0..865]
  │   │       │   │   │   └─ LuauTypeOperatorLineContinuation_begin_c3 [716..717]
  │   │       │   │   │       └─ LuauTypeOperatorLineContinuation_begin_c3 [716..717]
  │   │       │   │   │           └─ OptionalWhitespace [716..717]: " "
- │   │       │   │   ├─ LuauTypeOperatorLineContinuation_content [717..724]
- │   │       │   │   │   ├─ LuauTypeLiteral [717..721]
- │   │       │   │   │   │   ├─ LuauTypeLiteral_begin 717
- │   │       │   │   │   │   ├─ LuauTypeLiteral_content [717..721]
- │   │       │   │   │   │   │   ├─ LuauTypeTableStruct [717..719]
- │   │       │   │   │   │   │   │   ├─ LuauTypeTableStruct_begin [717..718]
- │   │       │   │   │   │   │   │   │   └─ LuauTypeTableStruct_begin_c1 [717..718]
- │   │       │   │   │   │   │   │   │       └─ PunctuationBraceOpen [717..718]: "{"
- │   │       │   │   │   │   │   │   └─ LuauTypeTableStruct_end [718..719]
- │   │       │   │   │   │   │   │       ├─ LuauTypeTableStruct_end_c1 [718..719]
- │   │       │   │   │   │   │   │       │   └─ PunctuationBraceClose [718..719]: "}"
- │   │       │   │   │   │   │   │       ├─ LuauTypeTableStruct_end_c2 719
- │   │       │   │   │   │   │   │       └─ LuauTypeTableStruct_end_c3 719
- │   │       │   │   │   │   │   └─ LuauNamedTypeReference [719..721]
- │   │       │   │   │   │   │       ├─ LuauNamedTypeReference_begin [719..721]
- │   │       │   │   │   │   │       │   ├─ LuauNamedTypeReference_begin_c1 [719..720]
- │   │       │   │   │   │   │       │   │   └─ LuauTypeName [719..720]
- │   │       │   │   │   │   │       │   │       ├─ LuauTypeName_c1 719
- │   │       │   │   │   │   │       │   │       ├─ LuauTypeName_c2 719
- │   │       │   │   │   │   │       │   │       ├─ LuauTypeName_c3 [719..720]: "a"
- │   │       │   │   │   │   │       │   │       ├─ LuauTypeName_c4 720
- │   │       │   │   │   │   │       │   │       ├─ LuauTypeName_c5 720
- │   │       │   │   │   │   │       │   │       └─ LuauTypeName_c6 720
- │   │       │   │   │   │   │       │   ├─ LuauNamedTypeReference_begin_c2 [720..721]
- │   │       │   │   │   │   │       │   │   └─ LuauNamedTypeReference_begin_c2 [720..721]
- │   │       │   │   │   │   │       │   │       └─ OptionalWhitespace [720..721]: " "
- │   │       │   │   │   │   │       │   └─ LuauNamedTypeReference_begin_c3 721
- │   │       │   │   │   │   │       └─ LuauNamedTypeReference_end 721
- │   │       │   │   │   │   └─ LuauTypeLiteral_end 721
- │   │       │   │   │   └─ LuauAssignmentOperation [721..724]
- │   │       │   │   │       ├─ LuauAssignmentOperation_begin 721
- │   │       │   │   │       │   └─ LuauAssignmentOperation_begin_c1 721
- │   │       │   │   │       │       └─ OptionalWhitespace 721
+ │   │       │   │   ├─ LuauTypeOperatorLineContinuation_content [717..719]
+ │   │       │   │   │   └─ LuauTypeLiteral [717..719]
+ │   │       │   │   │       ├─ LuauTypeLiteral_begin 717
+ │   │       │   │   │       ├─ LuauTypeLiteral_content [717..719]
+ │   │       │   │   │       │   └─ LuauTypeTableStruct [717..719]
+ │   │       │   │   │       │       ├─ LuauTypeTableStruct_begin [717..718]
+ │   │       │   │   │       │       │   └─ LuauTypeTableStruct_begin_c1 [717..718]
+ │   │       │   │   │       │       │       └─ PunctuationBraceOpen [717..718]: "{"
+ │   │       │   │   │       │       └─ LuauTypeTableStruct_end [718..719]
+ │   │       │   │   │       │           ├─ LuauTypeTableStruct_end_c1 [718..719]
+ │   │       │   │   │       │           │   └─ PunctuationBraceClose [718..719]: "}"
+ │   │       │   │   │       │           ├─ LuauTypeTableStruct_end_c2 719
+ │   │       │   │   │       │           └─ LuauTypeTableStruct_end_c3 719
+ │   │       │   │   │       └─ LuauTypeLiteral_end 719
+ │   │       │   │   └─ LuauTypeOperatorLineContinuation_end 719
+ │   │       │   ├─ LuauReassignment [719..724]
+ │   │       │   │   ├─ LuauReassignment_begin [719..720]
+ │   │       │   │   │   ├─ LuauReassignment_begin_c1 719
+ │   │       │   │   │   │   └─ OptionalWhitespace 719
+ │   │       │   │   │   └─ LuauReassignment_begin_c2 [719..720]
+ │   │       │   │   │       └─ LuauAccessPath [719..720]
+ │   │       │   │   │           ├─ LuauAccessPath_begin 719
+ │   │       │   │   │           ├─ LuauAccessPath_content [719..720]
+ │   │       │   │   │           │   └─ LuauAccessPart [719..720]
+ │   │       │   │   │           │       └─ LuauVariable [719..720]
+ │   │       │   │   │           │           └─ LuauVariable_c1 [719..720]
+ │   │       │   │   │           │               └─ LuauVariableName [719..720]: "a"
+ │   │       │   │   │           └─ LuauAccessPath_end 720
+ │   │       │   │   │               └─ LuauAccessPath_end_c1 720
+ │   │       │   │   ├─ LuauReassignment_content [720..724]
+ │   │       │   │   │   └─ LuauAssignmentOperation [720..724]
+ │   │       │   │   │       ├─ LuauAssignmentOperation_begin [720..721]
+ │   │       │   │   │       │   └─ LuauAssignmentOperation_begin_c1 [720..721]
+ │   │       │   │   │       │       └─ OptionalWhitespace [720..721]: " "
  │   │       │   │   │       ├─ LuauAssignmentOperation_content [721..724]
  │   │       │   │   │       │   ├─ LuauAssignmentOperator [721..723]
  │   │       │   │   │       │   │   ├─ LuauAssignmentOperator_begin [721..723]
@@ -2078,7 +2079,7 @@ sparkdown [0..865]
  │   │       │   │   │       │       ├─ LuauNumericDecimal_c1 [723..724]: "9"
  │   │       │   │   │       │       └─ LuauNumericDecimal_c2 724
  │   │       │   │   │       └─ LuauAssignmentOperation_end 724
- │   │       │   │   └─ LuauTypeOperatorLineContinuation_end 724
+ │   │       │   │   └─ LuauReassignment_end 724
  │   │       │   ├─ Newline [724..725]: "\n"
  │   │       │   ├─ LuauDataTypeDeclaration [725..737]
  │   │       │   │   ├─ LuauDataTypeDeclaration_begin [725..730]

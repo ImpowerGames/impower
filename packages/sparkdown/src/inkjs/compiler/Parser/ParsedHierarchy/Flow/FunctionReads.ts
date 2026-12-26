@@ -5,8 +5,23 @@ export interface Reference {
   readonly member?: string | null | undefined;
 }
 
+export interface Changes {
+  readonly names: readonly string[];
+  readonly tables: readonly Reference[];
+  readonly parameters: readonly number[];
+  readonly anyTableReached: boolean;
+}
+
+export interface GivenCall {
+  readonly name: string;
+  readonly given: readonly (Reference | { readonly parameter: number } | null)[];
+}
+
 export interface FunctionReads {
   readonly references: readonly Reference[];
+  readonly changes: Changes;
+  readonly calls: readonly GivenCall[];
+  readonly isUnread: boolean;
   readonly namesAll: boolean;
 }
 

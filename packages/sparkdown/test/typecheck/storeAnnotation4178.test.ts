@@ -201,6 +201,6 @@ test("an edited annotation is checked again where the store is used, as in a fre
   };
   expect(await places("scene gamma\n", "scene gamma\n  Hello.\n")).toEqual({ at: ["6:6-6:11", "10:20-10:21", "15:20-15:21"], checked: 0 });
   expect(await places("x: number = 1", "x: any = 1")).toEqual({ at: ["15:20-15:21"], checked: 3 });
-  expect(await places("x: any = 1", "x = 1")).toEqual({ at: ["10:20-10:21", "15:20-15:21"], checked: 3 });
+  expect(await places("x: any = 1", "x = 1")).toEqual({ at: ["6:6-6:11", "10:20-10:21", "15:20-15:21"], checked: 3 });
   expect(await places("x = 1", 'x: string = "a"')).toEqual({ at: ["15:20-15:21"], checked: 3 });
 });

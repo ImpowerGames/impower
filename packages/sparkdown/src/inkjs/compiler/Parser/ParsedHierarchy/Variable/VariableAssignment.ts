@@ -263,6 +263,7 @@ export class VariableAssignment extends ParsedObject {
    *  prepare again (`ResolutionTap.declare`), since every compile declares
    *  the story's names anew. */
   public readonly RegisterDeclaration = (): void => {
+    if (this.amends || this.isGlobalDeclaration) this.story.PlaceDeclaration(this);
     if (this.amends) {
       this.story.DeclareAmendment(this);
       return;

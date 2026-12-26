@@ -373,12 +373,15 @@ EMSCRIPTEN_KEEPALIVE const char* analysis_unit_remove(const char* name) {
         return std::string("{\"status\":\"ok\"}");
     });
 }
-EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* lines) {
+EMSCRIPTEN_KEEPALIVE const char* analysis_program_names(const char* values, const char* onlyTypes) {
     return guard([&] {
-        std::set<std::string> names;
-        std::istringstream input(lines);
-        for (std::string name; std::getline(input, name);) if (!name.empty()) names.insert(name);
-        get().units.setProgramNames(std::move(names));
+        auto namesIn = [](const char* lines) {
+            std::set<std::string> names;
+            std::istringstream input(lines);
+            for (std::string name; std::getline(input, name);) if (!name.empty()) names.insert(name);
+            return names;
+        };
+        get().units.setProgramNames({namesIn(values), namesIn(onlyTypes)});
         return std::string("{\"status\":\"ok\"}");
     });
 }
