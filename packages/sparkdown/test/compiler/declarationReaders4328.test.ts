@@ -142,6 +142,11 @@ const CASES: [what: string, parts: string[], answers: Record<string, Answers>][]
       t: AT_THE_TOP,
     },
   ],
+  [
+    "a branch outside any scene, below a scene that holds a branch",
+    ["scene a", "  branch b", "  end", "end", "branch c", "p", "end", "q"],
+    { p: inScene("line 14: end"), q: AT_THE_TOP },
+  ],
 ];
 
 describe("the scene or branch around a declaration", () => {
