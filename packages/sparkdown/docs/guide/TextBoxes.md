@@ -93,7 +93,7 @@ The easing of the last two overshoots and settles, so the box bounces a little a
 
 ## 22.5 A layout for each kind of text
 
-A line goes to every open layout that holds its kind, and when none does, the layout named after the kind opens by itself and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). A screen's body holds the elements its layouts share, and `slot` says where the open layout goes ([The screen's own elements and `slot`](./Layouts.md#the-screens-own-elements-and-slot)):
+A line goes to every open layout that holds its kind, and when none does, the layout named after the kind opens by itself and closes at the next line that belongs elsewhere ([A layout for each kind of text](./Layouts.md#a-layout-for-each-kind-of-text)). A screen's body holds the elements its layouts share, and `slot` says where the open layout goes ([The text box's shared elements](./Layouts.md#the-text-boxs-shared-elements)):
 
 ```sparkdown
 replace screen textbox {

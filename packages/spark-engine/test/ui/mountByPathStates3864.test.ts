@@ -19,7 +19,6 @@ import {
   type HarnessOptions,
 } from "./harness/showings";
 import { typed } from "./harness/reactiveDrivers";
-import type { SlotLists } from "./harness/slotLists";
 import { flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
@@ -40,11 +39,11 @@ component feed(who) {
 `;
 
 const PHONE = `layout phone {
-  handset { slot }
+  handset { slot { chat | map } }
 }
 layout chat {
   heading { text "Chat" }
-  body { slot }
+  body { slot { room } }
 }
 layout room {
   text "Room"
@@ -82,7 +81,6 @@ define animation.fade {
     const h = await connected(FADE + MENU + PHONE + scene("Hi."), {
       ...PLAYING,
       holdAnimations: true,
-      lists: { phone: ["chat", "map"], chat: ["room"] },
     });
     await ui(h).applyLayoutInstructions(opened, true);
     ui(h).setMotion(true);
@@ -126,11 +124,11 @@ define animation.fade {
 
   test("writes the next lines only in the showing that opened again", async () => {
     const h = await start(
-      `${FADE}${FEED}${PHONE}layout talk {
+      `${FADE}${FEED}${PHONE.replace("slot { chat | map }", "slot { talk | map }")}layout talk {
   feed("mia")
 }
 ${scene("[[open phone to talk]] MIA: One.", "MIA: Two.")}`,
-      { holdAnimations: true, lists: { phone: ["talk", "map"] } },
+      { holdAnimations: true },
     );
     const before = elementOf(h, "phone/talk");
     ui(h).setMotion(true);
@@ -275,7 +273,7 @@ describe("a step back while a layout waits on its fonts (I-3864)", () => {
   test.each(["chat", "map"])("shows the phone with the %s that the earlier line had", async (first) => {
     const h = await start(
       `${FEED}layout phone {
-  handset { slot }
+  handset { slot { chat | map } }
 }
 layout chat {
   feed("mia")
@@ -292,7 +290,6 @@ scene start
   end
 end
 `,
-      { lists: { phone: ["chat", "map"] } },
     );
     const standing = ["phone", `phone/${first}`];
     const shown = () => keys(h).filter((key) => key.startsWith("phone"));
@@ -329,7 +326,7 @@ layout pause in menu {
   text "Paused"
 }
 layout settings in menu {
-  tabs { slot }
+  tabs { slot { sound } }
 }
 layout sound {
   feed("mia")
@@ -339,7 +336,6 @@ ${scene(
   "MIA: Two.",
   "[[open menu to pause]] [[open menu to settings to sound]] MIA: Three.",
 )}`,
-      { lists: { settings: ["sound"] } },
     );
     await next(h);
     expect(lines(h, "menu/settings/sound/0")).toEqual(["One.", "Two."]);
@@ -355,7 +351,7 @@ describe("an open that waits on its fonts (I-3864)", () => {
 ${MENU}${PHONE}${scene("Hi.")}`;
 
   const waiting = async (name: string, ...inside: string[]) => {
-    const h = await connected(SOURCE, { ...PLAYING, lists: { phone: ["chat", "map"] } });
+    const h = await connected(SOURCE, PLAYING);
     const ready = waitingFor(h, name);
     const [first, ...to] = [...inside, name];
     const opening: Promise<void> = ui(h).applyLayoutInstructions([open(first!, ...to)], true);
@@ -373,13 +369,13 @@ ${MENU}${PHONE}${scene("Hi.")}`;
   layouts_initial = {}
 }
 ${FEED}layout phone {
-  handset { slot }
+  handset { slot { chat } }
 }
 layout chat {
   feed("mia")
 }
 ${scene("Hi.")}`,
-      { ...PLAYING, lists: { phone: ["chat"] } },
+      PLAYING,
     );
     const released = vi.spyOn(h.game.module.assets!, "releaseLayout");
     const ready = waitingFor(h, "chat");
@@ -426,10 +422,10 @@ ${scene("Hi.")}`,
 });
 
 describe("a layout made ready while a layout around it is drawn again (I-3864)", () => {
-  test.each<[string, SlotLists, string[]]>([
-    ["the one", { phone: ["map", "chat"] }, []],
-    ["one further out than the one", { phone: ["home"], home: ["map", "chat"] }, ["home"]],
-  ])("stays hidden until its fonts are ready when it is %s around it", async (_, lists, between) => {
+  test.each<[string, string, string, string[]]>([
+    ["the one", "map | chat", "map", []],
+    ["one further out than the one", "home", "map | chat", ["home"]],
+  ])("stays hidden until its fonts are ready when it is %s around it", async (_, inPhone, inHome, between) => {
     const at = ["phone", ...between, "chat"].join("/");
     const h = await connected(
       `store framed = true
@@ -441,10 +437,10 @@ ${FEED}component wrapper {
   end
 }
 layout phone {
-  wrapper { slot }
+  wrapper { slot { ${inPhone} } }
 }
 layout home {
-  body { slot }
+  body { slot { ${inHome} } }
 }
 layout map {
   text "Map"
@@ -453,7 +449,7 @@ layout chat {
   feed("mia")
 }
 ${scene("Hi.")}`,
-      { ...PLAYING, lists },
+      PLAYING,
     );
     await ui(h).applyLayoutInstructions([open("phone", ...between, "map")], true);
     const ready = waitingFor(h, "chat");

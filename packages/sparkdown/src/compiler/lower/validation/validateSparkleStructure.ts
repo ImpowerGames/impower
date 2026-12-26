@@ -59,7 +59,7 @@ export function validateSparkleBlocks(
   }
   const walk = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.name === "LuauSparkleElementBlock") {
+      if (child.name === "LuauSparkleElementBlock" || child.name === "LuauSparkleSlotList") {
         const open = blockOpenBrace(child);
         const from = open?.from ?? child.from;
         const to = open?.to ?? child.from + 1;
