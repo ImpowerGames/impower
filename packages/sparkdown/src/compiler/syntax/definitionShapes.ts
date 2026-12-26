@@ -8,10 +8,24 @@ export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape |
   return {
     ...(declares ? { declares } : {}),
     ...(a.open || b.open ? { open: true } : {}),
+    ...(a.precedesOpenMark || b.precedesOpenMark ? { precedesOpenMark: true } : {}),
     ...(keys ? { keys } : {}),
     ...(items ? { items } : {}),
   };
 }
+
+function markPreceding(earlier: DefinitionShape, later: DefinitionShape): DefinitionShape {
+  if (!earlier.keys) return earlier;
+  const precedes = later.open && !earlier.open;
+  const keys = Object.entries(earlier.keys).map(([key, shape]): [string, DefinitionShape] => {
+    const inner = later.keys && Object.hasOwn(later.keys, key) ? markPreceding(shape, later.keys[key]!) : shape;
+    return [key, precedes ? { ...inner, precedesOpenMark: true } : inner];
+  });
+  return { ...earlier, keys: Object.fromEntries(keys) };
+}
+
+export const joinBlockShapes = (earlier: DefinitionShape | undefined, later: DefinitionShape | undefined): DefinitionShape =>
+  mergeShapes(earlier && later ? markPreceding(earlier, later) : earlier, later);
 
 function mergedKeys(
   a: { [key: string]: DefinitionShape },

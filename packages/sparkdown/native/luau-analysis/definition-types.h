@@ -67,7 +67,7 @@ public:
     std::optional<DefinitionScope> scopeFor(const AnnotationTypes& written, bool typed, const std::set<std::string>& mentions, const Luau::ScopePtr& visible, const Luau::ScopePtr& program,
         Luau::AstNameTable& names, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);
     std::vector<UndeclaredProperty> undeclaredIn(const Luau::Module& module, const Luau::SourceModule& source) const;
-    void dropPropertyErrors(Luau::Module& module) const;
+    void dropPropertyErrors(Luau::Module& module, const Luau::SourceModule& source) const;
     static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared);
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 

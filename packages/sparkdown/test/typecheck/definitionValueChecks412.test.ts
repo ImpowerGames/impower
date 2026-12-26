@@ -133,6 +133,38 @@ describe("a value is held to one type (I-412)", { timeout: LIMIT }, () => {
     expect(await stats("...: boolean", "strength = 5")).toEqual([wrong("boolean", "number", "boolean")]);
   });
 
+  const half = lines("function half(n: number): number", "  return n / 2", "end");
+  const isOther = (report: string) => !report.startsWith("severity");
+
+  test("the values that an `if` in it gives, and a call inside it apart from them", async () => {
+    const stats = async (value: string) => (await reports(half + kind + lines("define hero.bob {", "  stats {", "    ...: boolean", `    strength = ${value}`, "  }", "}") + SCENE)).filter(isOther);
+    const mark = wrong("boolean", "number", "boolean");
+    expect(await stats("if true then 1 else (2)")).toEqual([mark]);
+    expect(await stats('if true then "a" else ("b")')).toEqual([mark, wrong('"a"', "number", "string"), wrong('"b"', "number", "string")]);
+    expect(await stats('half("x")')).toEqual([wrong('"x"', "number", "string"), mark]);
+    expect(await stats('if true then half("y") else 2')).toEqual([wrong('"y"', "number", "string"), mark]);
+  });
+
+  test("a table that an `if` gives, by the type of the block around it", async () => {
+    const pair = (value: string) => reports(lines("define elf {", "  stats {", "    ...: { x: number }", "    pair { x = 1 }", "  }", "}", "define elf.a {", "  stats {", "    ...: { x: number }", `    pair = ${value}`, "  }", "}") + SCENE);
+    expect(await pair("if true then { x = 1 } else { x = 2 }")).toEqual([]);
+    expect(await pair('if true then { x = 1 } else { x = "q" }')).toEqual([wrong('"q"', "number", "string")]);
+  });
+
+  test("a block of the kind's may leave out what `...: Type` asks for, and a new one may not", async () => {
+    const stats = (...body: string[]) =>
+      reports(lines("define elf {", "  stats {", "    ...", "    timing {", "      duration = 1", "      delay = 2", "    }", "  }", "}", "define elf.a {", "  stats {", "    ...: { duration: number, delay: number }", ...body, "  }", "}") + SCENE);
+    expect(await stats("    timing {", "      duration = 5", "    }")).toEqual([]);
+    expect(await stats("    timing {", '      duration = "x"', "    }")).toEqual([wrong('"x"', "number", "string")]);
+    expect(await stats("    other = { duration = 5 }")).toEqual(["{ duration = 5 }: Table type '{ duration: number }' not compatible with type '{ delay: number, duration: number }' because the former is missing field 'delay'"]);
+  });
+
+  test("a property that an earlier `override` declares keeps its type under a later one's `...: Type`", async () => {
+    const amended = (...later: string[]) => reports(lines("define hero { stats {} }", "define hero.bob {}", "override hero.bob {", "  stats {", "    declare strength = 3", "  }", "}", "override hero.bob {", "  stats {", ...later, "  }", "}") + SCENE);
+    expect(await amended("    ...: boolean", "    strength = 5")).toEqual([]);
+    expect(await amended("    ...: boolean", '    strength = "weak"', "    agility = 4")).toEqual([wrong("4", "boolean", "number"), wrong('"weak"', "number", "string")]);
+  });
+
   test("a store's string for a whole block is one mistake, in the words of a written string", async () => {
     const stores = lines('store word = "long"', "store amount = 5");
     const timing = (value: string) => kind + lines("define hero.bob {", `  timing = ${value}`, "}") + SCENE;
@@ -160,6 +192,23 @@ describe("a store of another file is a definition's value at every level (I-412)
     expect(await reports(item(...body), { [OTHER]: stores })).toEqual(expected);
   });
 
+  test("in a table under `...: Type`, whichever definition writes the mark", async () => {
+    const word = { [OTHER]: stores };
+    const agility = ["agility {", "  power = word", "}"];
+    const block = (...body: string[]) => ["  stats {", ...body.map((line) => `    ${line}`), "  }"];
+    const mark = "...: { power: number }";
+    const expected = [wrong("word", "number", "string")];
+    expect(await reports(lines("define hero {", ...block(mark), "}", "define hero.a {", ...block(...agility), "}") + SCENE, word)).toEqual(expected);
+    expect(await reports(lines("define hero {", ...block(mark), "}", "define hero.a {", ...block(mark, ...agility), "}") + SCENE, word)).toEqual(expected);
+    expect(await reports(lines("define hero {", ...block(mark, ...agility), "}") + SCENE, word)).toEqual(expected);
+    expect(await reports(lines("define hero {", ...block("...: { { power: number } }", "agility = { { power = word } }"), "}") + SCENE, word)).toEqual(expected);
+  });
+
+  test("but not a number that the store computes, whose type is not known", async () => {
+    const text = lines("define cow {", "  weight = 1", '  name = ""', "}", "define cow.a {", "  weight = computed", "  name = computed", "}") + SCENE;
+    expect(await reports(text, { [OTHER]: lines("store computed = 1 + 2") })).toEqual([]);
+  });
+
   test("with a value that fits, and with one that has no type yet", async () => {
     const fitting = item("name = text", "size = later", "tags = { text, word }", "label {", "  text = text", "  width = amount", "}");
     expect(await reports(fitting, { [OTHER]: stores })).toEqual([]);
@@ -172,6 +221,58 @@ describe("a store of another file is a definition's value at every level (I-412)
     expect(await found()).toEqual([]);
     edit(compiler, OTHER, "amount = 5", 'amount = "x"');
     expect(await found()).toEqual([wrong("amount", "number", "string")]);
+  });
+});
+
+describe("a table where the type takes none (I-412)", { timeout: LIMIT }, () => {
+  const kind = lines('type Mood = "calm" | "angry"', "type Timing = { duration: number, delay: number? }", "type Either = Mood | Timing", "define hero {", '  mood: Mood = "calm"', '  either: Either = "calm"', '  tags = { "old" }', "  none = {}", "}");
+  const hero = (...body: string[]) => reports(kind + lines("define hero.bob {", ...body.map((line) => `  ${line}`), "}") + SCENE);
+  const mood = "Expected this to be '\"angry\" | \"calm\"', but got '{  }'";
+
+  test("a type's name is read for what it means", async () => {
+    expect(await hero("mood = { x = 1 }")).toEqual(["{ x = 1 }: Expected this to be"]);
+    expect(await hero("mood = {}")).toEqual([`{}: ${mood}`]);
+    expect(await hero('mood = "angry"')).toEqual([]);
+  });
+
+  test("a type that may be a table, or names a kind, says nothing, and neither does a field left out", async () => {
+    expect(await hero("either = { duration = 1 }")).toEqual([]);
+    expect(await hero("either = { delay = 1 }")).toEqual([]);
+    expect(await hero("either = {}")).toEqual([]);
+    expect(await reports(lines("define filteredimage.a {", "  image = { x = 1 }", "}") + SCENE)).toEqual([]);
+  });
+
+  test("a list of plain values takes no table of names", async () => {
+    expect(await hero("tags = { x = 1 }")).toEqual([wrong("{ x = 1 }", "{string}", "{ x: number }")]);
+    expect(await hero('tags = { x = "new" }')).toEqual([wrong('{ x = "new" }', "{string}", "{ x: string }")]);
+    expect(await hero("tags = {}")).toEqual([]);
+    expect(await hero('tags = { "new" }')).toEqual([]);
+    expect(await hero("none = {}")).toEqual([]);
+  });
+});
+
+describe("a definition inside a function (I-412)", { timeout: LIMIT }, () => {
+  const kind = lines("type Same = string", "define item {", "  sharpness = 1", "  stats {", "    ...: number", "  }", "}");
+  const made = (types: string[], ...body: string[]) =>
+    reports(kind + lines("function make(x: number)", "  local y: number = 2", ...types.map((type) => `  ${type}`), "  define item.sword {", ...body.map((line) => `    ${line}`), "  }", "  return item.sword", "end") + inScene("& print(make(1))"), { [OTHER]: lines('store x = "hello"', 'store y = "hello"') });
+
+  test("a type of the function's, on a property or on `...`", async () => {
+    const num = ["type Num = number"];
+    expect(await made(num, "sharpness: Num = 2")).toEqual([]);
+    expect(await made(num, 'sharpness: Num = "bad"')).toEqual([wrong('"bad"', "number", "string")]);
+    expect(await made(num, "stats {", "  ...: Num", "  agility = 5", "}")).toEqual([]);
+    expect(await made(num, "stats {", "  ...: Num", '  agility = "bad"', "}")).toEqual([wrong('"bad"', "number", "string")]);
+  });
+
+  test("a type of the function's with the name of a type of the file", async () => {
+    expect(await made(["type Same = number"], "sharpness: Same = 3")).toEqual([]);
+    expect(await made([], "sharpness: Same = 3")).toEqual([wrong("3", "string", "number"), wrong("Same", "number", "string")]);
+  });
+
+  test("a parameter and a local with the name of another file's store", async () => {
+    expect(await made([], "sharpness: number = x")).toEqual([]);
+    expect(await made([], "sharpness: number = y")).toEqual([]);
+    expect(await made([], "stats {", "  ...: number", "  a = x", "  b = y", "}")).toEqual([]);
   });
 });
 

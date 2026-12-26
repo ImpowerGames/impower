@@ -219,6 +219,8 @@ function documentInput(
   };
 }
 
+const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
+
 function isReportOf({ name, range, isDefinitionValue }: UnresolvedRead, { unknownGlobal, code, start, end }: TypecheckDiagnostic): boolean {
   if (isDefinitionValue && rangeContains(range, start) && rangeContains(range, end)) return true;
   if (unknownGlobal !== undefined) return name === unknownGlobal && rangeContains(range, start);
@@ -237,7 +239,7 @@ function typeDiagnosticsOf(
   return diagnostics
     .filter(
       (diagnostic) =>
-        !(diagnostic.code === "TypeMismatch" && !diagnostic.definitionValue && kindValues.some((range) => rangeContains(range, diagnostic.start) && rangeContains(diagnostic, range.end) && rangeContains(diagnostic, range.start))) &&
+        !(TABLE_FIT_CODES.has(diagnostic.code) && !diagnostic.definitionValue && kindValues.some((range) => rangeContains(range, diagnostic.start) && rangeContains(diagnostic, range.end) && rangeContains(diagnostic, range.start))) &&
         !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.assignedGlobals === "any" || request.assignedGlobals.has(diagnostic.unknownGlobal))) &&
         !unresolved.some((read) => isReportOf(read, diagnostic)),
     )

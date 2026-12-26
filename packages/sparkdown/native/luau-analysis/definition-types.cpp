@@ -20,8 +20,10 @@ namespace {
 constexpr const char* kItem = "0";
 constexpr const char* kDefaults = "$default";
 constexpr const char* kOpen = "...";
+constexpr const char* kTableGiven = "\x01table";
 constexpr char kNextType = '\x01';
 constexpr char kNextPart = '\x02';
+const std::set<std::string> kTableMethods = {"at", "clone", "concat", "difference", "every", "find", "insert", "intersection", "ipairs", "keys", "len", "max", "min", "pairs", "random", "remove", "reverse", "some", "sort", "sortby", "sub", "union", "values"};
 
 std::vector<std::string> split(const std::string& text, char separator) {
     std::vector<std::string> parts;
@@ -82,7 +84,10 @@ struct WrittenNames {
     bool unknown = false;
     std::map<std::string, std::vector<TypeId>> keys;
     std::vector<TypeId> items;
+    std::vector<TypeId> tables;
+    std::set<std::string> methods;
 };
+constexpr std::size_t kMostNestedNames = 8;
 
 struct TableBuilder {
     using Annotation = std::function<std::optional<TypeId>(const std::string&, const std::string&)>;
@@ -94,6 +99,7 @@ struct TableBuilder {
     Annotation annotation;
     PathTypes writes;
     std::function<bool(TypeId)> isDefinition;
+    std::vector<TypeId> named = {};
 
     template<class Build> auto within(const std::string& segment, Build build) {
         at.path.push_back(segment);
@@ -197,7 +203,15 @@ struct TableBuilder {
             });
         };
         auto addType = [&](const std::string& key, const std::string& type) {
-            within(key, [&] { return found.emplace(pathInside(), typed(type, Use::Value)).second; });
+            within(key, [&] {
+                TypeId value = typed(type, Use::Value);
+                if (type[0] == 'a') {
+                    WrittenNames names = namesOf({value});
+                    const bool takesNoTable = !names.unknown && names.tables.empty();
+                    within(kTableGiven, [&] { return found.emplace(pathInside(), takesNoTable ? value : builtins.anyType).second; });
+                }
+                return found.emplace(pathInside(), value).second;
+            });
         };
         for (const auto& [key, type] : level.leaves) addType(key, type);
         if (!level.openType.empty()) addType(kOpen, level.openType);
@@ -231,25 +245,41 @@ struct TableBuilder {
         } else if (auto primitive = get<PrimitiveType>(type)) {
             auto methods = primitive->metatable ? get<TableType>(follow(*primitive->metatable)) : nullptr;
             auto index = methods ? methods->props.find("__index") : TableType::Props::const_iterator{};
-            if (methods && index != methods->props.end() && index->second.readTy) addNames(*index->second.readTy, names, seen);
+            auto library = methods && index != methods->props.end() && index->second.readTy ? get<TableType>(follow(*index->second.readTy)) : nullptr;
+            if (library) for (const auto& [key, property] : library->props) names.methods.insert(key);
             else if (primitive->type != PrimitiveType::NilType && primitive->type != PrimitiveType::Number && primitive->type != PrimitiveType::Boolean) names.unknown = true;
         } else if (!table || isDefinition(type)) names.unknown = true;
         else {
+            names.tables.push_back(type);
             for (const auto& [key, property] : table->props) names.keys[key].push_back(property.readTy ? *property.readTy : builtins.anyType);
             auto number = table->indexer ? get<PrimitiveType>(follow(table->indexer->indexType)) : nullptr;
             if (number && number->type == PrimitiveType::Number) names.items.push_back(table->indexer->indexResultType);
             else if (table->indexer || table->state != TableState::Sealed) names.open = true;
         }
     }
-    TypeId withNames(const ShapeLevel& level, const std::vector<TypeId>& written) {
-        if (written.empty()) return tableOf(level, false);
+    WrittenNames namesOf(const std::vector<TypeId>& written) {
         WrittenNames names;
         std::set<TypeId> seen;
         for (TypeId type : written) addNames(type, names, seen);
+        return names;
+    }
+    TypeId withNames(const ShapeLevel& level, const std::vector<TypeId>& written) {
+        if (written.empty()) return tableOf(level, false);
+        WrittenNames names = namesOf(written);
         return names.unknown ? builtins.anyType : tableOf(level, false, &names);
     }
-    std::vector<TypeId> writtenFor(const std::string& key, const ShapeLevel& inner, const WrittenNames* names) {
-        if (!inner.type.empty() && inner.type[0] == 'a') return {annotated(inner.type.substr(1))};
+    TypeId namesAlone(const std::string& key, const std::vector<TypeId>& written) {
+        WrittenNames names = namesOf(written);
+        const bool repeats = std::any_of(names.tables.begin(), names.tables.end(), [&](TypeId table) { return std::find(named.begin(), named.end(), table) != named.end(); });
+        if (names.unknown || names.tables.empty() || repeats || at.path.size() > kMostNestedNames) return builtins.anyType;
+        const std::size_t outer = named.size();
+        named.insert(named.end(), names.tables.begin(), names.tables.end());
+        TypeId type = within(key, [&] { return tableOf(ShapeLevel{}, false, &names); });
+        named.resize(outer);
+        return type;
+    }
+    std::vector<TypeId> writtenFor(const std::string& key, const std::string& type, const WrittenNames* names) {
+        if (!type.empty() && type[0] == 'a') return {annotated(type.substr(1))};
         auto found = names ? names->keys.find(key) : std::map<std::string, std::vector<TypeId>>::const_iterator{};
         return names && found != names->keys.end() ? found->second : std::vector<TypeId>{};
     }
@@ -258,19 +288,24 @@ struct TableBuilder {
         TypeId any = builtins.anyType;
         TableType table;
         table.state = TableState::Sealed;
-        for (const auto& [key, type] : level.leaves) table.props[key] = isTyped ? Property::rw(typed(type, Use::Read), typed(type, Use::Write)) : Property::rw(any, any);
+        for (const auto& [key, type] : level.leaves) table.props[key] = isTyped ? Property::rw(typed(type, Use::Read), typed(type, Use::Write)) : Property::rw(namesAlone(key, writtenFor(key, type, names)), any);
         for (const auto& [key, inner] : level.inner) {
-            if (!isTyped) table.props[key] = Property::rw(within(key, [&, &key = key, &inner = inner] { return withNames(inner, writtenFor(key, inner, names)); }), any);
+            if (!isTyped) table.props[key] = Property::rw(within(key, [&, &key = key, &inner = inner] { return withNames(inner, writtenFor(key, inner.type, names)); }), any);
             else if (!inner.type.empty()) table.props[key] = Property::rw(typed(inner.type, Use::Read), typed(inner.type, Use::Write));
             else table.props[key] = Property::rw(within(key, [&, &inner = inner] { return tableOf(inner, true); }), writeOf(key));
         }
         std::optional<TypeId> item;
         if (level.items) item = within(kItem, [&] { return isTyped ? tableOf(*level.items, true) : withNames(*level.items, names ? names->items : std::vector<TypeId>{}); });
-        else if (names && !names->items.empty()) item = any;
+        else if (names && !names->items.empty()) item = namesAlone(kItem, names->items);
         DefinitionLevel place = at;
-        if (names)
-            for (const auto& [key, types] : names->keys)
-                if (table.props.emplace(key, Property::rw(any, any)).second) place.added.push_back(key);
+        if (names) {
+            for (const auto& [key, types] : names->keys) {
+                if (table.props.count(key)) continue;
+                table.props[key] = Property::rw(namesAlone(key, types), any);
+                place.added.push_back(key);
+            }
+            for (const std::string& key : names->methods) table.props.emplace(key, Property::readonly(any));
+        }
         if ((names && names->open) || (item && level.open)) table.indexer = TableIndexer{any, any};
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
         else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
@@ -328,6 +363,7 @@ struct IndexedKeys : AstVisitor {
         Location key;
         AstExpr* holder = nullptr;
         bool written = false;
+        bool called = false;
     };
     std::map<Place, Site> sites;
 
@@ -343,6 +379,7 @@ struct IndexedKeys : AstVisitor {
     bool visit(AstExprIndexName* node) override {
         if (node->index == kMakeName) return true;
         read(node, node->indexLocation, node->expr);
+        sites[placeOf(node->location)].called = node->op == ':';
         return true;
     }
     bool visit(AstExprIndexExpr* node) override {
@@ -440,6 +477,7 @@ std::optional<MissedKey> missedKey(const TypeError& error) {
     if (auto unknown = get<UnknownPropButFoundLikeProp>(error)) return MissedKey{unknown->table, unknown->key};
     if (auto unknown = get<CannotExtendTable>(error); unknown && unknown->context == CannotExtendTable::Property)
         return MissedKey{unknown->tableType, unknown->prop};
+    if (auto locked = get<PropertyAccessViolation>(error); locked && locked->context == PropertyAccessViolation::CannotWrite) return MissedKey{locked->table, locked->key};
     return std::nullopt;
 }
 
@@ -545,10 +583,27 @@ std::optional<DefinitionScope> DefinitionTypes::scopeFor(const AnnotationTypes& 
     return found;
 }
 
-void DefinitionTypes::dropPropertyErrors(Module& module) const {
+void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& source) const {
+    std::optional<IndexedKeys> indexed;
+    auto isInDefinition = [&](AstExpr* expr) {
+        while (expr) {
+            const TypeId* type = module.astTypes.find(expr);
+            if (type && levelOf(*type, true)) return true;
+            if (auto name = expr->as<AstExprIndexName>()) expr = name->expr;
+            else if (auto index = expr->as<AstExprIndexExpr>()) expr = index->expr;
+            else return false;
+        }
+        return false;
+    };
+    auto isTableMethod = [&](const TypeError& error, const std::string& key) {
+        if (!kTableMethods.count(key)) return false;
+        if (!indexed) source.root->visit(&indexed.emplace());
+        auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
+        return site != indexed->sites.end() && site->second.called && isInDefinition(site->second.holder);
+    };
     auto isReportedApart = [&](const TypeError& error) {
         auto missed = missedKey(error);
-        return missed && (missed->key == kMakeName || missed->key == kValueName || levelOf(missed->table, true));
+        return missed && (missed->key == kMakeName || missed->key == kValueName || levelOf(missed->table, true) || isTableMethod(error, missed->key));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
 }
@@ -588,7 +643,7 @@ std::vector<UndeclaredProperty> DefinitionTypes::undeclaredIn(const Module& modu
             source.root->visit(&others.emplace(*this, module, source));
         }
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
-        if (site == indexed->sites.end()) continue;
+        if (site == indexed->sites.end() || (site->second.called && kTableMethods.count(missed->key))) continue;
         if (others->haveKey(level, missed->key, error.location) && others->mayBeIn(site->second.holder)) continue;
         const Location& at = site->second.key;
         found.emplace(IndexedKeys::placeOf(at), UndeclaredProperty{at, error.location, *level, missed->key, site->second.written});

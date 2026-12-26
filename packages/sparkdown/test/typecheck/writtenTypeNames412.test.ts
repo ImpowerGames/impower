@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { METHOD_DISPATCH } from "../../src/ts-vm/MethodDispatch";
+import { ObjectValue } from "../../src/ts-vm/Value";
 import type { ProgramTypeChecks } from "../../src/typecheck/ProgramTypeChecks";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
 import { inScene, reports, shown, STRICT, withoutUnused } from "./typeReports";
@@ -44,6 +46,7 @@ describe("a block with a written type has the names of the type and of its value
     "type Bag = { [string]: number }",
     "type Step = { x: number, y: number? }",
     "type Box<T> = { value: T, extra: T? }",
+    "type Tree = { size: number, left: Tree? }",
   );
   const names = async (found: Promise<string[]>) => (await found).filter((report) => /: (?:Key|Cannot add) /.test(report));
   const block = (type: string, value: string) => (...body: string[]) =>
@@ -92,8 +95,69 @@ describe("a block with a written type has the names of the type and of its value
     expect(await outer("& print(item.sword.block.inner.b)", "& print(item.sword.block.inner.cc)", "& print(item.sword.block.free.dd)")).toEqual([missing("cc", "sword")]);
   });
 
+  test("a list or a table that a built-in kind's default does not hold", async () => {
+    for (const mode of MODES) {
+      const text = mode + lines("define morph.m {}") + inScene("& print(morph.m.clips[1].targest)", "& print(morph.m.clips[1].targets)", "& print(morph.m.paints[1].stat)");
+      expect(await names(reports(text))).toEqual([missing("targest", "m", "targets"), missing("stat", "m", "state")]);
+    }
+  });
+
+  test.each<[string, string, string, string]>([
+    ["a table that only the type has", "{ inner: Timing, more: Timing? }", "{ inner = { duration = 1 } }", "block.more"],
+    ["a table whose default is `nil`", "Timing?", "nil", "block"],
+    ["the items of an empty list", "{ Timing }", "{}", "block[1]"],
+  ])("%s has the names of the type", async (_, type, value, place) => {
+    const uses = [`& print(item.sword.${place}.delay)`, `& print(item.sword.${place}.dely)`, `& item.sword.${place}.dely = 1`];
+    expect(await names(block(type, value)(...uses))).toEqual([missing("dely", "sword", "delay"), added("dely", "item `sword`", "delay")]);
+  });
+
+  test("a type that contains itself is followed once", async () => {
+    const tree = block("Tree", "{ size = 1 }");
+    expect(await tree("& print(item.sword.block.left.size)", "& print(item.sword.block.left.siz)", "& print(item.sword.block.left.left.siz)")).toEqual([missing("siz", "sword", "size")]);
+  });
+
+  test("an empty list of plain values takes any item", async () => {
+    expect(await block("{ number }", "{}")("& print(item.sword.block[1])", "& item.sword.block[1] = 2", "& item.sword.block[2] = 3")).toEqual([]);
+  });
+
+  test("a table or a word has the string functions to read, not to write, and none is suggested", async () => {
+    const timing = block('Timing | "none"', "{ duration = 1 }");
+    expect(await timing("& print(item.sword.block:upper())", "& print(item.sword.block.upper)", "& print(item.sword.block.uper)")).toEqual([missing("uper", "sword")]);
+    expect(await timing("& item.sword.block.upper = 1")).toEqual([added("upper", "item `sword`")]);
+  });
+
   test("a type that names a kind says nothing", async () => {
     expect(await block("{ leader: hero }", "{ leader = hero.ann }")("& print(item.sword.block.leader.helth)")).toEqual([]);
+  });
+});
+
+describe("the methods of a table in a definition (I-412)", { timeout: LIMIT }, () => {
+  const takesTable = (name: string): boolean => {
+    try {
+      METHOD_DISPATCH[name]!([new ObjectValue(new Map())]);
+    } catch (error) {
+      return !String(error).includes("expected receiver to be a string");
+    }
+    return true;
+  };
+  const kind = lines("define item {", "  tags: { number } = {}", '  names = { "a" }', "  none = {}", "}", "define item.sword {}");
+
+  test.each(MODES)("a call of each method that the story gives a table is no mistake, and of any other is one", async (mode) => {
+    const methods = Object.keys(METHOD_DISPATCH);
+    const others = methods.filter((name) => !takesTable(name));
+    expect(others).toContain("upper");
+    expect(others).not.toContain("find");
+    const calls = methods.map((name) => `& item.sword.tags:${name}()`);
+    expect(await reports(mode + kind + inScene(...calls))).toEqual(others.map((name) => missing(name, "sword")));
+  });
+
+  test.each(MODES)("a list with items and one without have them, but only for a call", async (mode) => {
+    expect(await reports(mode + kind + inScene('& print(item.sword.names:find("a"))', "& print(item.sword.none:len())"))).toEqual([]);
+    expect(await reports(mode + kind + inScene("& print(item.sword.tags.find)", "& item.sword.tags.find = 1", "& print(item.sword.tags:fnd(1))"))).toEqual([
+      missing("find", "sword"),
+      added("find", "item `sword`"),
+      missing("fnd", "sword"),
+    ]);
   });
 });
 

@@ -154,11 +154,13 @@ const propertiesOf = (layers: readonly Layer[]): KnownProperty[] => {
   const properties = new Map<string, KnownProperty>();
   let openMarks = 0;
   for (const { shape, introduced, owner, own, amended } of layers) {
+    const earlierMarks = openMarks;
     if (shape.open) openMarks++;
-    for (const [key, { declares }] of Object.entries(shape.keys ?? {})) {
+    for (const [key, { declares, precedesOpenMark }] of Object.entries(shape.keys ?? {})) {
       if (key.startsWith("$") || properties.has(key)) continue;
       if (declares === "own" || (declares === "within" && introduced)) {
-        properties.set(key, { key, owner, ownedHere: own, ...(amended ? { amended } : {}), ...(openMarks > 0 ? { openMarks } : {}) });
+        const marks = precedesOpenMark ? earlierMarks : openMarks;
+        properties.set(key, { key, owner, ownedHere: own, ...(amended ? { amended } : {}), ...(marks > 0 ? { openMarks: marks } : {}) });
       }
     }
   }

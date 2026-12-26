@@ -362,7 +362,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     ownFunctions.reset();
     forTypes.reset();
     if (mode == Mode::NoCheck) module->errors.clear();
-    definitions.dropPropertyErrors(*module);
+    definitions.dropPropertyErrors(*module, *unit.source);
     dropAliasErrors(*module, *unit.source, aliases);
     replaceUnfinishedErrors(*module, *unit.source);
     for (auto& error : module->errors)

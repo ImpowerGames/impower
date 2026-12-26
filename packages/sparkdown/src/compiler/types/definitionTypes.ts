@@ -1,6 +1,7 @@
 export interface DefinitionShape {
   declares?: "own" | "within";
   open?: true;
+  precedesOpenMark?: true;
   keys?: { [key: string]: DefinitionShape };
   items?: DefinitionShape;
 }
