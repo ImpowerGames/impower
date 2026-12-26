@@ -379,6 +379,8 @@ describe("which beats a cast records", () => {
     t.page.shown(key!);
     t.recorder.shown(key!);
     expect(t.recorder.cast("main/0")!.beat).toBe(2);
+    expect(t.recorder.record(JSON.parse(key!) as Instructions)).toEqual([]);
+    expect(t.cards()).toEqual([[0, "mia", "", "Hello."]]);
     t.page.shown(key!);
     t.recorder.shown(key!);
     expect(t.recorder.cast("main/0")!.beat).toBe(2);

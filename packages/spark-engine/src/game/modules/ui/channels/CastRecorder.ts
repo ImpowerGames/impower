@@ -19,7 +19,7 @@ import { picturesInOrder } from "../../../core/utils/picturesInOrder";
 import type { UIContext } from "../media/PictureResolver";
 import type { UIState, UIStateStore } from "../state/UIStateStore";
 import type { CastEntry, CastLine, CastState } from "../types/CastState";
-import type { PageEntry } from "../types/PageState";
+import { PAGE_SCROLLER, type PageEntry } from "../types/PageState";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { heldPose, withEntries, type AnimationContext } from "../utils/lineAnimations";
 import { refillCast, type CastMarks, type LiveClears } from "../utils/liveClears";
@@ -27,7 +27,7 @@ import { pictureShown, type PictureView } from "../utils/pictureSequence";
 import { holdsWords, lineEntry, streamAt, streamKey } from "../utils/streamTemplate";
 import type { ScopeEnv, TemplatedScopes } from "../utils/templatedScopes";
 import type { ImageChannel } from "./ImageChannel";
-import { PAGE_SCROLLER, type PageChannel } from "./PageChannel";
+import type { PageChannel } from "./PageChannel";
 
 export interface CastWrite {
   key: string;
