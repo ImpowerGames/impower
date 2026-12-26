@@ -4,6 +4,7 @@ import { openDirective } from "../../syntax/slotLists";
 import { DiagnosticSeverity, type ListedLayoutData } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { SPARKLE_DECLARED } from "../inputTables";
+import { strayClauseIssues } from "../syntax/strayClauses";
 import { LAYOUTS_SHOWN_IN } from "../tables/layoutTrees";
 import { LAYOUT_LIST, LAYOUT_PATHS_TO, LAYOUTS_LISTING } from "../tables/slotLists";
 import { viewReader } from "../viewReader";
@@ -22,14 +23,17 @@ const report = ({ from, to }: DirectiveWord, code: string, value: string, data?:
   ...(data ? { data } : {}),
 });
 
+const showsIn = (outer: DirectiveWord, step: DirectiveWord, read: ProjectReadView): boolean =>
+  read.get(LAYOUTS_SHOWN_IN, outer.text).includes(step.text);
+
 const unlistedSteps = (target: DirectiveWord, path: readonly DirectiveWord[], read: ProjectReadView): Outcome[] => {
   const layout = (name: string) => read.get(SPARKLE_DECLARED, ["layouts", name]);
   const declared = (name: string) => layout(name) || read.get(SPARKLE_DECLARED, ["screens", name]);
   return path.flatMap((step, index): Outcome[] => {
-    const outer = (path[index - 1] ?? target).text;
-    return !declared(outer) || !layout(step.text) || read.get(LAYOUTS_SHOWN_IN, outer).includes(step.text)
+    const outer = path[index - 1] ?? target;
+    return !declared(outer.text) || !layout(step.text) || showsIn(outer, step, read)
       ? []
-      : [report(step, OPEN_PATH_CODE, `\`${outer}\` does not list \`${step.text}\` in its slot`)];
+      : [report(step, OPEN_PATH_CODE, `\`${outer.text}\` does not list \`${step.text}\` in its slot`)];
   });
 };
 
@@ -45,10 +49,11 @@ const closeAdvice = (name: string, path: readonly string[], read: ProjectReadVie
 
 const listedTarget = (
   node: NodeView,
-  { control, names, path: steps = [], from, to }: SourceDirective,
+  directive: SourceDirective,
   target: DirectiveWord,
   read: ProjectReadView,
 ): Outcome[] => {
+  const { control, names, path: steps = [], from, to } = directive;
   const paths = read.get(LAYOUTS_LISTING, target.text).length > 0 ? read.get(LAYOUT_PATHS_TO, target.text) : [];
   const [path] = paths;
   if (!path) return [];
@@ -57,13 +62,17 @@ const listedTarget = (
     return [report(target, LISTED_LAYOUT_CODE, `${shows}: ${closeAdvice(target.text, path, read)}`)];
   }
   const text = viewReader(node);
-  const written = openDirective([...path, ...steps.map((step) => step.text)]);
+  const wrong = steps.findIndex((step, index) => !showsIn(steps[index - 1] ?? target, step, read));
+  const kept = wrong < 0 ? steps : steps.slice(0, wrong);
+  const written = openDirective([...path, ...kept.map((step) => step.text)]);
   const message = `${shows}: open it by its path, as \`${written}\``;
-  if (names.length > 0) return [report(target, LISTED_LAYOUT_CODE, message)];
+  if (kept !== steps || names.length > 0 || strayClauseIssues(directive).length > 0) {
+    return [report(target, LISTED_LAYOUT_CODE, message)];
+  }
   return [
     report(target, LISTED_LAYOUT_CODE, message, {
       listedLayout: {
-        paths: paths.map((steps) => [...steps]),
+        paths: paths.map((names) => [...names]),
         before: text(from, target.from),
         after: text(target.to, to).trimEnd(),
       },

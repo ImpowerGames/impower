@@ -95,13 +95,14 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
     ["the first name", "slot { @1home | audio }", "slot { settings | audio }"],
     ["a name after a bar", "slot { audio | @1home }", "slot { audio | settings }"],
     ["a name with no space before it", "slot { audio |@1home }", "slot { audio |settings }"],
+    ["a name on a line of its own", "slot {\n    | audio\n    | @1home\n  }", "slot {\n    | audio\n    | settings\n  }"],
   ])("right before %s, a chosen name takes its place and the names already listed are left out", (_, list, expected) => {
     const menu = `layout menu {\n  ${list}\n}`;
     const { own, items } = offered(menu);
     expect(own).toEqual(["settings", "controls"]);
     const document = TextDocument.create(URI, "sparkdown", 1, story(menu.replace("@1", "")));
     const { textEdit } = items.find(({ label }) => label === "settings")!;
-    expect(TextDocument.applyEdits(document, [textEdit as TextEdit]).split("\n")[1]).toBe(`  ${expected}`);
+    expect(TextDocument.applyEdits(document, [textEdit as TextEdit])).toBe(story(`layout menu {\n  ${expected}\n}`));
   });
 
   test.each([
@@ -259,11 +260,20 @@ describe("the full-path quick fix (I-3865)", { timeout: 60_000 }, () => {
     expect(reported(story(MENU, fix!.line!.trim()))).toEqual([]);
   });
 
-  test("is not offered while the line holds a word that belongs to no clause", () => {
-    for (const line of ["[[open settings in menu]]", "[[open settings home using fade]]"]) {
-      expect(reported(story(MENU, line))).toHaveLength(1);
-      expect(fixes(story(MENU, line))).toEqual([]);
-    }
+  test.each([
+    ["[[open settings in menu]]"],
+    ["[[open settings home using fade]]"],
+    ["[[open settings 0.5]]"],
+    ["[[open settings using fade bogus]]"],
+    ["[[open settings wait bogus]]"],
+    ["[[open settings to controls bogus]]"],
+    ["[[open settings to controls in menu]]"],
+    ["[[open settings to controls wait bogus]]"],
+    ["[[open settings to home]]"],
+    ["[[open settings to nowhere]]"],
+  ])("is not offered on %s, where the path would leave another mistake on the line", (line) => {
+    expect(reported(story(MENU, line))).toHaveLength(1);
+    expect(fixes(story(MENU, line))).toEqual([]);
   });
 
   test("gives one fix when a `screen` and a layout of the same name both show the layout", () => {

@@ -315,6 +315,15 @@ describe("what `open` and `close` report for a listed layout (I-3865)", () => {
       ["warning audio: `audio` shows inside `hub`: close `menu`, or open another layout in `hub`, as `[[open menu to hub to home]]`"],
       "[[clear textstream]]",
     ],
+    [
+      "[[open hub to settings to audio]]",
+      [
+        "warning hub: `hub` shows inside `menu`: open it by its path, as `[[open menu to hub]]`",
+        "warning settings: `hub` does not list `settings` in its slot",
+        "warning audio: `settings` does not list `audio` in its slot",
+      ],
+      "[[open menu to hub to audio]]",
+    ],
   ])("%s", (line, expected, neighbour) => {
     expect(lines(line)).toEqual(expected);
     expect(lines(neighbour)).toEqual([]);
