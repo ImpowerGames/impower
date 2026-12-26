@@ -1,4 +1,4 @@
-sparkdown [0..1167]
+sparkdown [0..1401]
  ├─ Scene [0..11]
  │   ├─ Scene_begin [0..6]
  │   │   ├─ Scene_begin_c1 0
@@ -247,17 +247,21 @@ sparkdown [0..1167]
  │   │   │   │       │       └─ Newline [172..173]: "\n"
  │   │   │   │       ├─ MidLineBlockBody_content [173..236]
  │   │   │   │       │   ├─ Newline [173..174]: "\n"
- │   │   │   │       │   ├─ SparkdownBlockComment [174..218]
- │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [174..184]
- │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [174..182]
- │   │   │   │       │   │   │   │   └─ OptionalWhitespace [174..182]: "        "
- │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [182..184]: "/*"
- │   │   │   │       │   │   ├─ SparkdownBlockComment_content [184..216]
- │   │   │   │       │   │   │   ├─ SparkdownBlockCommentContent [184..191]: " A note"
- │   │   │   │       │   │   │   ├─ Newline [191..192]: "\n"
- │   │   │   │       │   │   │   └─ SparkdownBlockCommentContent [192..216]: "        over two lines. "
- │   │   │   │       │   │   └─ SparkdownBlockComment_end [216..218]
- │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [216..218]: "*/"
+ │   │   │   │       │   ├─ MidLineBlockCommentLines [174..218]
+ │   │   │   │       │   │   ├─ MidLineBlockCommentLines_begin 174
+ │   │   │   │       │   │   ├─ MidLineBlockCommentLines_content [174..218]
+ │   │   │   │       │   │   │   └─ SparkdownBlockComment [174..218]
+ │   │   │   │       │   │   │       ├─ SparkdownBlockComment_begin [174..184]
+ │   │   │   │       │   │   │       │   ├─ SparkdownBlockComment_begin_c1 [174..182]
+ │   │   │   │       │   │   │       │   │   └─ OptionalWhitespace [174..182]: "        "
+ │   │   │   │       │   │   │       │   └─ SparkdownBlockComment_begin_c2 [182..184]: "/*"
+ │   │   │   │       │   │   │       ├─ SparkdownBlockComment_content [184..216]
+ │   │   │   │       │   │   │       │   ├─ SparkdownBlockCommentContent [184..191]: " A note"
+ │   │   │   │       │   │   │       │   ├─ Newline [191..192]: "\n"
+ │   │   │   │       │   │   │       │   └─ SparkdownBlockCommentContent [192..216]: "        over two lines. "
+ │   │   │   │       │   │   │       └─ SparkdownBlockComment_end [216..218]
+ │   │   │   │       │   │   │           └─ SparkdownBlockComment_end_c1 [216..218]: "*/"
+ │   │   │   │       │   │   └─ MidLineBlockCommentLines_end 218
  │   │   │   │       │   ├─ Newline [218..219]: "\n"
  │   │   │   │       │   └─ MidLineBlockLines [219..236]
  │   │   │   │       │       ├─ MidLineBlockLines_begin 219
@@ -1310,7 +1314,7 @@ sparkdown [0..1167]
  │   │       └─ ActionLineEnd_end 842
  │   └─ ImplicitAction_end 842
  ├─ Newline [842..843]: "\n"
- ├─ LuauSparkdownSequentialAlternatorBlock [843..1029]
+ ├─ LuauSparkdownSequentialAlternatorBlock [843..1263]
  │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [843..850]
  │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin_c1 [843..845]
  │   │   │   └─ OptionalWhitespace [843..845]: "  "
@@ -1321,7 +1325,7 @@ sparkdown [0..1167]
  │   │   └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 850
  │   │       └─ LuauSparkdownSequentialAlternatorBlock_begin_c5 850
  │   │           └─ OptionalWhitespace 850
- │   ├─ LuauSparkdownSequentialAlternatorBlock_content [850..1024]
+ │   ├─ LuauSparkdownSequentialAlternatorBlock_content [850..1258]
  │   │   ├─ Newline [850..851]: "\n"
  │   │   ├─ LuauAlternatorSeparator [851..857]
  │   │   │   ├─ LuauAlternatorSeparator_c1 [851..855]
@@ -1475,7 +1479,7 @@ sparkdown [0..1167]
  │   │   │   └─ LuauAlternatorSeparator_c3 [1001..1002]
  │   │   │       └─ LuauAlternatorSeparator_c3 [1001..1002]
  │   │   │           └─ OptionalWhitespace [1001..1002]: " "
- │   │   ├─ BlockDialogue [1002..1009]
+ │   │   ├─ BlockDialogue [1002..1078]
  │   │   │   ├─ BlockDialogue_begin [1002..1008]
  │   │   │   │   ├─ BlockDialogue_begin_c1 1002
  │   │   │   │   │   └─ OptionalWhitespace 1002
@@ -1500,236 +1504,474 @@ sparkdown [0..1167]
  │   │   │   │   ├─ BlockDialogue_begin_c3 [1007..1008]
  │   │   │   │   │   └─ ColonSeparator [1007..1008]: ":"
  │   │   │   │   └─ BlockDialogue_begin_c4 1008
- │   │   │   ├─ BlockDialogue_content [1008..1009]
- │   │   │   │   └─ MidLineBlockBody [1008..1009]
+ │   │   │   ├─ BlockDialogue_content [1008..1078]
+ │   │   │   │   └─ MidLineBlockBody [1008..1078]
  │   │   │   │       ├─ MidLineBlockBody_begin [1008..1009]
  │   │   │   │       │   └─ MidLineBlockBody_begin_c2 [1008..1009]
  │   │   │   │       │       └─ Newline [1008..1009]: "\n"
- │   │   │   │       └─ MidLineBlockBody_end 1009
- │   │   │   └─ BlockDialogue_end 1009
- │   │   ├─ ImplicitAction [1009..1023]
- │   │   │   ├─ ImplicitAction_begin [1009..1013]
- │   │   │   │   └─ ImplicitAction_begin_c1 [1009..1013]
- │   │   │   │       └─ OptionalWhitespace [1009..1013]: "    "
- │   │   │   ├─ ImplicitAction_content [1013..1023]
- │   │   │   │   └─ ActionLineEnd [1013..1023]
- │   │   │   │       ├─ ActionLineEnd_begin 1013
- │   │   │   │       │   └─ ActionLineEnd_begin_c1 1013
- │   │   │   │       │       └─ OptionalWhitespace 1013
- │   │   │   │       ├─ ActionLineEnd_content [1013..1023]
- │   │   │   │       │   └─ TextChunk [1013..1023]
- │   │   │   │       │       ├─ TextChunk_begin 1013
- │   │   │   │       │       ├─ TextChunk_content [1013..1023]
- │   │   │   │       │       │   ├─ Word [1013..1022]: "Narration"
- │   │   │   │       │       │   └─ Punctuation [1022..1023]: "."
- │   │   │   │       │       └─ TextChunk_end 1023
- │   │   │   │       └─ ActionLineEnd_end 1023
- │   │   │   └─ ImplicitAction_end 1023
- │   │   └─ Newline [1023..1024]: "\n"
- │   └─ LuauSparkdownSequentialAlternatorBlock_end [1024..1029]
- │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [1024..1026]
- │       │   └─ LuauSparkdownSequentialAlternatorBlock_end_c1 [1024..1026]
- │       │       └─ OptionalWhitespace [1024..1026]: "  "
- │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [1026..1029]
- │       │   └─ LuauEndKeyword [1026..1029]: "end"
- │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 1029
- ├─ Newline [1029..1030]: "\n"
- ├─ LabelAnchor [1030..1045]
- │   ├─ LabelAnchor_c1 [1030..1032]
- │   │   └─ OptionalWhitespace [1030..1032]: "  "
- │   ├─ LabelAnchor_c2 [1032..1037]
- │   │   └─ LuauLabelKeyword [1032..1037]: "label"
- │   ├─ LabelAnchor_c3 [1037..1038]
- │   │   └─ OptionalWhitespace [1037..1038]: " "
- │   ├─ LabelAnchor_c4 [1038..1044]
- │   │   └─ LabelDeclarationName [1038..1044]: "friend"
- │   └─ LabelAnchor_c5 [1044..1045]
- │       └─ ExtraWhitespace [1044..1045]: " "
- ├─ InlineDialogue [1045..1051]
- │   ├─ InlineDialogue_begin [1045..1051]
- │   │   ├─ InlineDialogue_begin_c1 1045
- │   │   │   └─ OptionalWhitespace 1045
- │   │   ├─ InlineDialogue_begin_c2 [1045..1050]
- │   │   │   └─ DialogueCharacter [1045..1050]
- │   │   │       ├─ DialogueCharacter_c1 1045
- │   │   │       ├─ DialogueCharacter_c2 1045
- │   │   │       ├─ DialogueCharacter_c3 1045
- │   │   │       ├─ DialogueCharacter_c4 [1045..1050]
- │   │   │       │   └─ DialogueCharacterName [1045..1050]
- │   │   │       │       └─ DialogueCharacterName_c1 [1045..1050]
- │   │   │       │           └─ Word [1045..1050]: "GUIDE"
- │   │   │       ├─ DialogueCharacter_c5 1050
- │   │   │       ├─ DialogueCharacter_c6 1050
- │   │   │       ├─ DialogueCharacter_c7 1050
- │   │   │       ├─ DialogueCharacter_c8 1050
- │   │   │       ├─ DialogueCharacter_c9 1050
- │   │   │       ├─ DialogueCharacter_c10 1050
- │   │   │       ├─ DialogueCharacter_c11 1050
- │   │   │       ├─ DialogueCharacter_c12 1050
- │   │   │       └─ DialogueCharacter_c13 1050
- │   │   ├─ InlineDialogue_begin_c3 [1050..1051]
- │   │   │   └─ ColonSeparator [1050..1051]: ":"
- │   │   ├─ InlineDialogue_begin_c4 1051
- │   │   └─ InlineDialogue_begin_c5 1051
- │   └─ InlineDialogue_end 1051
- ├─ Newline [1051..1052]: "\n"
- ├─ ImplicitAction [1052..1066]
- │   ├─ ImplicitAction_begin [1052..1056]
- │   │   └─ ImplicitAction_begin_c1 [1052..1056]
- │   │       └─ OptionalWhitespace [1052..1056]: "    "
- │   ├─ ImplicitAction_content [1056..1066]
- │   │   └─ ActionLineEnd [1056..1066]
- │   │       ├─ ActionLineEnd_begin 1056
- │   │       │   └─ ActionLineEnd_begin_c1 1056
- │   │       │       └─ OptionalWhitespace 1056
- │   │       ├─ ActionLineEnd_content [1056..1066]
- │   │       │   └─ TextChunk [1056..1066]
- │   │       │       ├─ TextChunk_begin 1056
- │   │       │       ├─ TextChunk_content [1056..1066]
- │   │       │       │   ├─ Word [1056..1065]: "Narration"
- │   │       │       │   └─ Punctuation [1065..1066]: "."
- │   │       │       └─ TextChunk_end 1066
- │   │       └─ ActionLineEnd_end 1066
- │   └─ ImplicitAction_end 1066
- ├─ Newline [1066..1067]: "\n"
- ├─ LabelAnchor [1067..1082]
- │   ├─ LabelAnchor_c1 [1067..1069]
- │   │   └─ OptionalWhitespace [1067..1069]: "  "
- │   ├─ LabelAnchor_c2 [1069..1074]
- │   │   └─ LuauLabelKeyword [1069..1074]: "label"
- │   ├─ LabelAnchor_c3 [1074..1075]
- │   │   └─ OptionalWhitespace [1074..1075]: " "
- │   ├─ LabelAnchor_c4 [1075..1081]
- │   │   └─ LabelDeclarationName [1075..1081]: "choose"
- │   └─ LabelAnchor_c5 [1081..1082]
- │       └─ ExtraWhitespace [1081..1082]: " "
- ├─ InlineDialogue [1082..1088]
- │   ├─ InlineDialogue_begin [1082..1088]
- │   │   ├─ InlineDialogue_begin_c1 1082
- │   │   │   └─ OptionalWhitespace 1082
- │   │   ├─ InlineDialogue_begin_c2 [1082..1087]
- │   │   │   └─ DialogueCharacter [1082..1087]
- │   │   │       ├─ DialogueCharacter_c1 1082
- │   │   │       ├─ DialogueCharacter_c2 1082
- │   │   │       ├─ DialogueCharacter_c3 1082
- │   │   │       ├─ DialogueCharacter_c4 [1082..1087]
- │   │   │       │   └─ DialogueCharacterName [1082..1087]
- │   │   │       │       └─ DialogueCharacterName_c1 [1082..1087]
- │   │   │       │           └─ Word [1082..1087]: "GUIDE"
- │   │   │       ├─ DialogueCharacter_c5 1087
- │   │   │       ├─ DialogueCharacter_c6 1087
- │   │   │       ├─ DialogueCharacter_c7 1087
- │   │   │       ├─ DialogueCharacter_c8 1087
- │   │   │       ├─ DialogueCharacter_c9 1087
- │   │   │       ├─ DialogueCharacter_c10 1087
- │   │   │       ├─ DialogueCharacter_c11 1087
- │   │   │       ├─ DialogueCharacter_c12 1087
- │   │   │       └─ DialogueCharacter_c13 1087
- │   │   ├─ InlineDialogue_begin_c3 [1087..1088]
- │   │   │   └─ ColonSeparator [1087..1088]: ":"
- │   │   ├─ InlineDialogue_begin_c4 1088
- │   │   └─ InlineDialogue_begin_c5 1088
- │   └─ InlineDialogue_end 1088
- ├─ Newline [1088..1089]: "\n"
- ├─ ImplicitAction [1089..1103]
- │   ├─ ImplicitAction_begin [1089..1093]
- │   │   └─ ImplicitAction_begin_c1 [1089..1093]
- │   │       └─ OptionalWhitespace [1089..1093]: "    "
- │   ├─ ImplicitAction_content [1093..1103]
- │   │   └─ ActionLineEnd [1093..1103]
- │   │       ├─ ActionLineEnd_begin 1093
- │   │       │   └─ ActionLineEnd_begin_c1 1093
- │   │       │       └─ OptionalWhitespace 1093
- │   │       ├─ ActionLineEnd_content [1093..1103]
- │   │       │   └─ TextChunk [1093..1103]
- │   │       │       ├─ TextChunk_begin 1093
- │   │       │       ├─ TextChunk_content [1093..1103]
- │   │       │       │   ├─ Word [1093..1102]: "Narration"
- │   │       │       │   └─ Punctuation [1102..1103]: "."
- │   │       │       └─ TextChunk_end 1103
- │   │       └─ ActionLineEnd_end 1103
- │   └─ ImplicitAction_end 1103
- ├─ Newline [1103..1104]: "\n"
- ├─ LuauSparkdownChooseBlock [1104..1162]
- │   ├─ LuauSparkdownChooseBlock_begin [1104..1112]
- │   │   ├─ LuauSparkdownChooseBlock_begin_c1 [1104..1106]
- │   │   │   └─ OptionalWhitespace [1104..1106]: "  "
- │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [1106..1112]
- │   │   │   └─ LuauChooseKeyword [1106..1112]: "choose"
- │   │   └─ LuauSparkdownChooseBlock_begin_c3 1112
- │   │       └─ LuauSparkdownChooseBlock_begin_c3 1112
- │   │           └─ OptionalWhitespace 1112
- │   ├─ LuauSparkdownChooseBlock_content [1112..1157]
- │   │   ├─ Newline [1112..1113]: "\n"
- │   │   ├─ Choice [1113..1125]
- │   │   │   ├─ Choice_begin [1113..1119]
- │   │   │   │   ├─ Choice_begin_c1 [1113..1117]
- │   │   │   │   │   └─ OptionalWhitespace [1113..1117]: "    "
- │   │   │   │   ├─ Choice_begin_c2 [1117..1119]
- │   │   │   │   │   └─ ChoiceMark [1117..1119]: "* "
- │   │   │   │   ├─ Choice_begin_c3 1119
- │   │   │   │   ├─ Choice_begin_c4 1119
- │   │   │   │   ├─ Choice_begin_c5 1119
- │   │   │   │   ├─ Choice_begin_c6 1119
- │   │   │   │   └─ Choice_begin_c7 1119
- │   │   │   ├─ Choice_content [1119..1125]
- │   │   │   │   └─ ChoiceStartText [1119..1125]
- │   │   │   │       ├─ ChoiceStartText_begin 1119
- │   │   │   │       ├─ ChoiceStartText_content [1119..1125]
- │   │   │   │       │   └─ ChoiceStartTextContent [1119..1125]
- │   │   │   │       │       └─ ChoiceStartTextContent_c1 [1119..1125]
- │   │   │   │       │           ├─ Word [1119..1124]: "GUIDE"
- │   │   │   │       │           └─ Punctuation [1124..1125]: ":"
- │   │   │   │       └─ ChoiceStartText_end 1125
- │   │   │   └─ Choice_end 1125
- │   │   ├─ Newline [1125..1126]: "\n"
- │   │   ├─ ImplicitAction [1126..1144]
- │   │   │   ├─ ImplicitAction_begin [1126..1134]
- │   │   │   │   └─ ImplicitAction_begin_c1 [1126..1134]
- │   │   │   │       └─ OptionalWhitespace [1126..1134]: "        "
- │   │   │   ├─ ImplicitAction_content [1134..1144]
- │   │   │   │   └─ ActionLineEnd [1134..1144]
+ │   │   │   │       ├─ MidLineBlockBody_content [1009..1078]
+ │   │   │   │       │   └─ MidLineBlockCommentLines [1009..1078]
+ │   │   │   │       │       ├─ MidLineBlockCommentLines_begin 1009
+ │   │   │   │       │       ├─ MidLineBlockCommentLines_content [1009..1078]
+ │   │   │   │       │       │   ├─ SparkdownBlockComment [1009..1051]
+ │   │   │   │       │       │   │   ├─ SparkdownBlockComment_begin [1009..1019]
+ │   │   │   │       │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [1009..1017]
+ │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [1009..1017]: "        "
+ │   │   │   │       │       │   │   │   └─ SparkdownBlockComment_begin_c2 [1017..1019]: "/*"
+ │   │   │   │       │       │   │   ├─ SparkdownBlockComment_content [1019..1049]
+ │   │   │   │       │       │   │   │   ├─ SparkdownBlockCommentContent [1019..1026]: " A note"
+ │   │   │   │       │       │   │   │   ├─ Newline [1026..1027]: "\n"
+ │   │   │   │       │       │   │   │   └─ SparkdownBlockCommentContent [1027..1049]: "        that goes on. "
+ │   │   │   │       │       │   │   └─ SparkdownBlockComment_end [1049..1051]
+ │   │   │   │       │       │   │       └─ SparkdownBlockComment_end_c1 [1049..1051]: "*/"
+ │   │   │   │       │       │   ├─ MidLineBlockCommentText [1051..1061]
+ │   │   │   │       │       │   │   ├─ MidLineBlockCommentText_begin 1051
+ │   │   │   │       │       │   │   ├─ MidLineBlockCommentText_content [1051..1061]
+ │   │   │   │       │       │   │   │   ├─ BlockLineContinue [1051..1060]
+ │   │   │   │       │       │   │   │   │   ├─ BlockLineContinue_begin [1051..1052]
+ │   │   │   │       │       │   │   │   │   │   ├─ BlockLineContinue_begin_c1 [1051..1052]
+ │   │   │   │       │       │   │   │   │   │   │   └─ OptionalWhitespace [1051..1052]: " "
+ │   │   │   │       │       │   │   │   │   │   └─ BlockLineContinue_begin_c2 1052
+ │   │   │   │       │       │   │   │   │   ├─ BlockLineContinue_content [1052..1060]
+ │   │   │   │       │       │   │   │   │   │   └─ TextChunk [1052..1060]
+ │   │   │   │       │       │   │   │   │   │       ├─ TextChunk_begin 1052
+ │   │   │   │       │       │   │   │   │   │       ├─ TextChunk_content [1052..1060]
+ │   │   │   │       │       │   │   │   │   │       │   ├─ Word [1052..1059]: "Welcome"
+ │   │   │   │       │       │   │   │   │   │       │   └─ Punctuation [1059..1060]: "."
+ │   │   │   │       │       │   │   │   │   │       └─ TextChunk_end 1060
+ │   │   │   │       │       │   │   │   │   └─ BlockLineContinue_end 1060
+ │   │   │   │       │       │   │   │   │       └─ BlockLineContinue_end_c1 1060
+ │   │   │   │       │       │   │   │   └─ Newline [1060..1061]: "\n"
+ │   │   │   │       │       │   │   └─ MidLineBlockCommentText_end 1061
+ │   │   │   │       │       │   └─ MidLineBlockCommentText [1061..1078]
+ │   │   │   │       │       │       ├─ MidLineBlockCommentText_begin 1061
+ │   │   │   │       │       │       ├─ MidLineBlockCommentText_content [1061..1078]
+ │   │   │   │       │       │       │   ├─ BlockLineContinue [1061..1077]
+ │   │   │   │       │       │       │   │   ├─ BlockLineContinue_begin [1061..1069]
+ │   │   │   │       │       │       │   │   │   ├─ BlockLineContinue_begin_c1 [1061..1069]
+ │   │   │   │       │       │       │   │   │   │   └─ OptionalWhitespace [1061..1069]: "        "
+ │   │   │   │       │       │       │   │   │   └─ BlockLineContinue_begin_c2 1069
+ │   │   │   │       │       │       │   │   ├─ BlockLineContinue_content [1069..1077]
+ │   │   │   │       │       │       │   │   │   └─ TextChunk [1069..1077]
+ │   │   │   │       │       │       │   │   │       ├─ TextChunk_begin 1069
+ │   │   │   │       │       │       │   │   │       ├─ TextChunk_content [1069..1077]
+ │   │   │   │       │       │       │   │   │       │   ├─ Word [1069..1073]: "Come"
+ │   │   │   │       │       │       │   │   │       │   ├─ Space [1073..1074]: " "
+ │   │   │   │       │       │       │   │   │       │   ├─ Word [1074..1076]: "in"
+ │   │   │   │       │       │       │   │   │       │   └─ Punctuation [1076..1077]: "."
+ │   │   │   │       │       │       │   │   │       └─ TextChunk_end 1077
+ │   │   │   │       │       │       │   │   └─ BlockLineContinue_end 1077
+ │   │   │   │       │       │       │   │       └─ BlockLineContinue_end_c1 1077
+ │   │   │   │       │       │       │   └─ Newline [1077..1078]: "\n"
+ │   │   │   │       │       │       └─ MidLineBlockCommentText_end 1078
+ │   │   │   │       │       └─ MidLineBlockCommentLines_end 1078
+ │   │   │   │       └─ MidLineBlockBody_end 1078
+ │   │   │   └─ BlockDialogue_end 1078
+ │   │   ├─ SparkdownBlockComment [1078..1116]
+ │   │   │   ├─ SparkdownBlockComment_begin [1078..1086]
+ │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [1078..1084]
+ │   │   │   │   │   └─ OptionalWhitespace [1078..1084]: "      "
+ │   │   │   │   └─ SparkdownBlockComment_begin_c2 [1084..1086]: "/*"
+ │   │   │   ├─ SparkdownBlockComment_content [1086..1114]
+ │   │   │   │   ├─ SparkdownBlockCommentContent [1086..1093]: " A note"
+ │   │   │   │   ├─ Newline [1093..1094]: "\n"
+ │   │   │   │   └─ SparkdownBlockCommentContent [1094..1114]: "      that goes on. "
+ │   │   │   └─ SparkdownBlockComment_end [1114..1116]
+ │   │   │       └─ SparkdownBlockComment_end_c1 [1114..1116]: "*/"
+ │   │   ├─ ImplicitAction [1116..1127]
+ │   │   │   ├─ ImplicitAction_begin [1116..1117]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [1116..1117]
+ │   │   │   │       └─ OptionalWhitespace [1116..1117]: " "
+ │   │   │   ├─ ImplicitAction_content [1117..1127]
+ │   │   │   │   └─ ActionLineEnd [1117..1127]
+ │   │   │   │       ├─ ActionLineEnd_begin 1117
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 1117
+ │   │   │   │       │       └─ OptionalWhitespace 1117
+ │   │   │   │       ├─ ActionLineEnd_content [1117..1127]
+ │   │   │   │       │   └─ TextChunk [1117..1127]
+ │   │   │   │       │       ├─ TextChunk_begin 1117
+ │   │   │   │       │       ├─ TextChunk_content [1117..1127]
+ │   │   │   │       │       │   ├─ Word [1117..1126]: "Narration"
+ │   │   │   │       │       │   └─ Punctuation [1126..1127]: "."
+ │   │   │   │       │       └─ TextChunk_end 1127
+ │   │   │   │       └─ ActionLineEnd_end 1127
+ │   │   │   └─ ImplicitAction_end 1127
+ │   │   ├─ Newline [1127..1128]: "\n"
+ │   │   ├─ ImplicitAction [1128..1139]
+ │   │   │   ├─ ImplicitAction_begin [1128..1134]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [1128..1134]
+ │   │   │   │       └─ OptionalWhitespace [1128..1134]: "      "
+ │   │   │   ├─ ImplicitAction_content [1134..1139]
+ │   │   │   │   └─ ActionLineEnd [1134..1139]
  │   │   │   │       ├─ ActionLineEnd_begin 1134
  │   │   │   │       │   └─ ActionLineEnd_begin_c1 1134
  │   │   │   │       │       └─ OptionalWhitespace 1134
- │   │   │   │       ├─ ActionLineEnd_content [1134..1144]
- │   │   │   │       │   └─ TextChunk [1134..1144]
+ │   │   │   │       ├─ ActionLineEnd_content [1134..1139]
+ │   │   │   │       │   └─ TextChunk [1134..1139]
  │   │   │   │       │       ├─ TextChunk_begin 1134
- │   │   │   │       │       ├─ TextChunk_content [1134..1144]
- │   │   │   │       │       │   ├─ Word [1134..1143]: "Narration"
- │   │   │   │       │       │   └─ Punctuation [1143..1144]: "."
- │   │   │   │       │       └─ TextChunk_end 1144
- │   │   │   │       └─ ActionLineEnd_end 1144
- │   │   │   └─ ImplicitAction_end 1144
- │   │   ├─ Newline [1144..1145]: "\n"
- │   │   ├─ Choice [1145..1156]
- │   │   │   ├─ Choice_begin [1145..1151]
- │   │   │   │   ├─ Choice_begin_c1 [1145..1149]
- │   │   │   │   │   └─ OptionalWhitespace [1145..1149]: "    "
- │   │   │   │   ├─ Choice_begin_c2 [1149..1151]
- │   │   │   │   │   └─ ChoiceMark [1149..1151]: "* "
- │   │   │   │   ├─ Choice_begin_c3 1151
- │   │   │   │   ├─ Choice_begin_c4 1151
- │   │   │   │   ├─ Choice_begin_c5 1151
- │   │   │   │   ├─ Choice_begin_c6 1151
- │   │   │   │   └─ Choice_begin_c7 1151
- │   │   │   ├─ Choice_content [1151..1156]
- │   │   │   │   └─ ChoiceStartText [1151..1156]
- │   │   │   │       ├─ ChoiceStartText_begin 1151
- │   │   │   │       ├─ ChoiceStartText_content [1151..1156]
- │   │   │   │       │   └─ ChoiceStartTextContent [1151..1156]
- │   │   │   │       │       └─ ChoiceStartTextContent_c1 [1151..1156]
- │   │   │   │       │           └─ Word [1151..1156]: "Leave"
- │   │   │   │       └─ ChoiceStartText_end 1156
- │   │   │   └─ Choice_end 1156
- │   │   └─ Newline [1156..1157]: "\n"
- │   └─ LuauSparkdownChooseBlock_end [1157..1162]
- │       ├─ LuauSparkdownChooseBlock_end_c1 [1157..1159]
- │       │   └─ LuauSparkdownChooseBlock_end_c1 [1157..1159]
- │       │       └─ OptionalWhitespace [1157..1159]: "  "
- │       ├─ LuauSparkdownChooseBlock_end_c2 [1159..1162]
- │       │   └─ LuauEndKeyword [1159..1162]: "end"
- │       └─ LuauSparkdownChooseBlock_end_c3 1162
- ├─ Newline [1162..1163]: "\n"
- ├─ LuauEndKeyword [1163..1166]: "end"
- └─ Newline [1166..1167]: "\n"
+ │   │   │   │       │       ├─ TextChunk_content [1134..1139]
+ │   │   │   │       │       │   ├─ Word [1134..1138]: "More"
+ │   │   │   │       │       │   └─ Punctuation [1138..1139]: "."
+ │   │   │   │       │       └─ TextChunk_end 1139
+ │   │   │   │       └─ ActionLineEnd_end 1139
+ │   │   │   └─ ImplicitAction_end 1139
+ │   │   ├─ Newline [1139..1140]: "\n"
+ │   │   ├─ LuauAlternatorSeparator [1140..1146]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 [1140..1144]
+ │   │   │   │   └─ ExtraWhitespace [1140..1144]: "    "
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [1144..1145]: "|"
+ │   │   │   └─ LuauAlternatorSeparator_c3 [1145..1146]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [1145..1146]
+ │   │   │           └─ OptionalWhitespace [1145..1146]: " "
+ │   │   ├─ BlockDialogue [1146..1213]
+ │   │   │   ├─ BlockDialogue_begin [1146..1152]
+ │   │   │   │   ├─ BlockDialogue_begin_c1 1146
+ │   │   │   │   │   └─ OptionalWhitespace 1146
+ │   │   │   │   ├─ BlockDialogue_begin_c2 [1146..1151]
+ │   │   │   │   │   └─ DialogueCharacter [1146..1151]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 1146
+ │   │   │   │   │       ├─ DialogueCharacter_c2 1146
+ │   │   │   │   │       ├─ DialogueCharacter_c3 1146
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [1146..1151]
+ │   │   │   │   │       │   └─ DialogueCharacterName [1146..1151]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [1146..1151]
+ │   │   │   │   │       │           └─ Word [1146..1151]: "GUIDE"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 1151
+ │   │   │   │   │       ├─ DialogueCharacter_c6 1151
+ │   │   │   │   │       ├─ DialogueCharacter_c7 1151
+ │   │   │   │   │       ├─ DialogueCharacter_c8 1151
+ │   │   │   │   │       ├─ DialogueCharacter_c9 1151
+ │   │   │   │   │       ├─ DialogueCharacter_c10 1151
+ │   │   │   │   │       ├─ DialogueCharacter_c11 1151
+ │   │   │   │   │       ├─ DialogueCharacter_c12 1151
+ │   │   │   │   │       └─ DialogueCharacter_c13 1151
+ │   │   │   │   ├─ BlockDialogue_begin_c3 [1151..1152]
+ │   │   │   │   │   └─ ColonSeparator [1151..1152]: ":"
+ │   │   │   │   └─ BlockDialogue_begin_c4 1152
+ │   │   │   ├─ BlockDialogue_content [1152..1213]
+ │   │   │   │   └─ MidLineBlockBody [1152..1213]
+ │   │   │   │       ├─ MidLineBlockBody_begin [1152..1153]
+ │   │   │   │       │   └─ MidLineBlockBody_begin_c2 [1152..1153]
+ │   │   │   │       │       └─ Newline [1152..1153]: "\n"
+ │   │   │   │       ├─ MidLineBlockBody_content [1153..1213]
+ │   │   │   │       │   ├─ MidLineBlockCommentLines [1153..1195]
+ │   │   │   │       │   │   ├─ MidLineBlockCommentLines_begin 1153
+ │   │   │   │       │   │   ├─ MidLineBlockCommentLines_content [1153..1195]
+ │   │   │   │       │   │   │   └─ SparkdownBlockComment [1153..1195]
+ │   │   │   │       │   │   │       ├─ SparkdownBlockComment_begin [1153..1163]
+ │   │   │   │       │   │   │       │   ├─ SparkdownBlockComment_begin_c1 [1153..1161]
+ │   │   │   │       │   │   │       │   │   └─ OptionalWhitespace [1153..1161]: "        "
+ │   │   │   │       │   │   │       │   └─ SparkdownBlockComment_begin_c2 [1161..1163]: "/*"
+ │   │   │   │       │   │   │       ├─ SparkdownBlockComment_content [1163..1193]
+ │   │   │   │       │   │   │       │   ├─ SparkdownBlockCommentContent [1163..1170]: " A note"
+ │   │   │   │       │   │   │       │   ├─ Newline [1170..1171]: "\n"
+ │   │   │   │       │   │   │       │   └─ SparkdownBlockCommentContent [1171..1193]: "        that goes on. "
+ │   │   │   │       │   │   │       └─ SparkdownBlockComment_end [1193..1195]
+ │   │   │   │       │   │   │           └─ SparkdownBlockComment_end_c1 [1193..1195]: "*/"
+ │   │   │   │       │   │   └─ MidLineBlockCommentLines_end 1195
+ │   │   │   │       │   ├─ Newline [1195..1196]: "\n"
+ │   │   │   │       │   └─ MidLineBlockLines [1196..1213]
+ │   │   │   │       │       ├─ MidLineBlockLines_begin 1196
+ │   │   │   │       │       ├─ MidLineBlockLines_content [1196..1213]
+ │   │   │   │       │       │   ├─ BlockLineContinue [1196..1212]
+ │   │   │   │       │       │   │   ├─ BlockLineContinue_begin [1196..1204]
+ │   │   │   │       │       │   │   │   ├─ BlockLineContinue_begin_c1 [1196..1204]
+ │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace [1196..1204]: "        "
+ │   │   │   │       │       │   │   │   └─ BlockLineContinue_begin_c2 1204
+ │   │   │   │       │       │   │   ├─ BlockLineContinue_content [1204..1212]
+ │   │   │   │       │       │   │   │   └─ TextChunk [1204..1212]
+ │   │   │   │       │       │   │   │       ├─ TextChunk_begin 1204
+ │   │   │   │       │       │   │   │       ├─ TextChunk_content [1204..1212]
+ │   │   │   │       │       │   │   │       │   ├─ Word [1204..1211]: "Welcome"
+ │   │   │   │       │       │   │   │       │   └─ Punctuation [1211..1212]: "."
+ │   │   │   │       │       │   │   │       └─ TextChunk_end 1212
+ │   │   │   │       │       │   │   └─ BlockLineContinue_end 1212
+ │   │   │   │       │       │   │       └─ BlockLineContinue_end_c1 1212
+ │   │   │   │       │       │   └─ Newline [1212..1213]: "\n"
+ │   │   │   │       │       └─ MidLineBlockLines_end 1213
+ │   │   │   │       └─ MidLineBlockBody_end 1213
+ │   │   │   └─ BlockDialogue_end 1213
+ │   │   ├─ ImplicitAction [1213..1229]
+ │   │   │   ├─ ImplicitAction_begin [1213..1219]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [1213..1219]
+ │   │   │   │       └─ OptionalWhitespace [1213..1219]: "      "
+ │   │   │   ├─ ImplicitAction_content [1219..1229]
+ │   │   │   │   └─ ActionLineEnd [1219..1229]
+ │   │   │   │       ├─ ActionLineEnd_begin 1219
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 1219
+ │   │   │   │       │       └─ OptionalWhitespace 1219
+ │   │   │   │       ├─ ActionLineEnd_content [1219..1229]
+ │   │   │   │       │   └─ TextChunk [1219..1229]
+ │   │   │   │       │       ├─ TextChunk_begin 1219
+ │   │   │   │       │       ├─ TextChunk_content [1219..1229]
+ │   │   │   │       │       │   ├─ Word [1219..1228]: "Narration"
+ │   │   │   │       │       │   └─ Punctuation [1228..1229]: "."
+ │   │   │   │       │       └─ TextChunk_end 1229
+ │   │   │   │       └─ ActionLineEnd_end 1229
+ │   │   │   └─ ImplicitAction_end 1229
+ │   │   ├─ Newline [1229..1230]: "\n"
+ │   │   ├─ LuauAlternatorSeparator [1230..1236]
+ │   │   │   ├─ LuauAlternatorSeparator_c1 [1230..1234]
+ │   │   │   │   └─ ExtraWhitespace [1230..1234]: "    "
+ │   │   │   ├─ LuauAlternatorSeparator_c2 [1234..1235]: "|"
+ │   │   │   └─ LuauAlternatorSeparator_c3 [1235..1236]
+ │   │   │       └─ LuauAlternatorSeparator_c3 [1235..1236]
+ │   │   │           └─ OptionalWhitespace [1235..1236]: " "
+ │   │   ├─ BlockDialogue [1236..1243]
+ │   │   │   ├─ BlockDialogue_begin [1236..1242]
+ │   │   │   │   ├─ BlockDialogue_begin_c1 1236
+ │   │   │   │   │   └─ OptionalWhitespace 1236
+ │   │   │   │   ├─ BlockDialogue_begin_c2 [1236..1241]
+ │   │   │   │   │   └─ DialogueCharacter [1236..1241]
+ │   │   │   │   │       ├─ DialogueCharacter_c1 1236
+ │   │   │   │   │       ├─ DialogueCharacter_c2 1236
+ │   │   │   │   │       ├─ DialogueCharacter_c3 1236
+ │   │   │   │   │       ├─ DialogueCharacter_c4 [1236..1241]
+ │   │   │   │   │       │   └─ DialogueCharacterName [1236..1241]
+ │   │   │   │   │       │       └─ DialogueCharacterName_c1 [1236..1241]
+ │   │   │   │   │       │           └─ Word [1236..1241]: "GUIDE"
+ │   │   │   │   │       ├─ DialogueCharacter_c5 1241
+ │   │   │   │   │       ├─ DialogueCharacter_c6 1241
+ │   │   │   │   │       ├─ DialogueCharacter_c7 1241
+ │   │   │   │   │       ├─ DialogueCharacter_c8 1241
+ │   │   │   │   │       ├─ DialogueCharacter_c9 1241
+ │   │   │   │   │       ├─ DialogueCharacter_c10 1241
+ │   │   │   │   │       ├─ DialogueCharacter_c11 1241
+ │   │   │   │   │       ├─ DialogueCharacter_c12 1241
+ │   │   │   │   │       └─ DialogueCharacter_c13 1241
+ │   │   │   │   ├─ BlockDialogue_begin_c3 [1241..1242]
+ │   │   │   │   │   └─ ColonSeparator [1241..1242]: ":"
+ │   │   │   │   └─ BlockDialogue_begin_c4 1242
+ │   │   │   ├─ BlockDialogue_content [1242..1243]
+ │   │   │   │   └─ MidLineBlockBody [1242..1243]
+ │   │   │   │       ├─ MidLineBlockBody_begin [1242..1243]
+ │   │   │   │       │   └─ MidLineBlockBody_begin_c2 [1242..1243]
+ │   │   │   │       │       └─ Newline [1242..1243]: "\n"
+ │   │   │   │       └─ MidLineBlockBody_end 1243
+ │   │   │   └─ BlockDialogue_end 1243
+ │   │   ├─ ImplicitAction [1243..1257]
+ │   │   │   ├─ ImplicitAction_begin [1243..1247]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [1243..1247]
+ │   │   │   │       └─ OptionalWhitespace [1243..1247]: "    "
+ │   │   │   ├─ ImplicitAction_content [1247..1257]
+ │   │   │   │   └─ ActionLineEnd [1247..1257]
+ │   │   │   │       ├─ ActionLineEnd_begin 1247
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 1247
+ │   │   │   │       │       └─ OptionalWhitespace 1247
+ │   │   │   │       ├─ ActionLineEnd_content [1247..1257]
+ │   │   │   │       │   └─ TextChunk [1247..1257]
+ │   │   │   │       │       ├─ TextChunk_begin 1247
+ │   │   │   │       │       ├─ TextChunk_content [1247..1257]
+ │   │   │   │       │       │   ├─ Word [1247..1256]: "Narration"
+ │   │   │   │       │       │   └─ Punctuation [1256..1257]: "."
+ │   │   │   │       │       └─ TextChunk_end 1257
+ │   │   │   │       └─ ActionLineEnd_end 1257
+ │   │   │   └─ ImplicitAction_end 1257
+ │   │   └─ Newline [1257..1258]: "\n"
+ │   └─ LuauSparkdownSequentialAlternatorBlock_end [1258..1263]
+ │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c1 [1258..1260]
+ │       │   └─ LuauSparkdownSequentialAlternatorBlock_end_c1 [1258..1260]
+ │       │       └─ OptionalWhitespace [1258..1260]: "  "
+ │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [1260..1263]
+ │       │   └─ LuauEndKeyword [1260..1263]: "end"
+ │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 1263
+ ├─ Newline [1263..1264]: "\n"
+ ├─ LabelAnchor [1264..1279]
+ │   ├─ LabelAnchor_c1 [1264..1266]
+ │   │   └─ OptionalWhitespace [1264..1266]: "  "
+ │   ├─ LabelAnchor_c2 [1266..1271]
+ │   │   └─ LuauLabelKeyword [1266..1271]: "label"
+ │   ├─ LabelAnchor_c3 [1271..1272]
+ │   │   └─ OptionalWhitespace [1271..1272]: " "
+ │   ├─ LabelAnchor_c4 [1272..1278]
+ │   │   └─ LabelDeclarationName [1272..1278]: "friend"
+ │   └─ LabelAnchor_c5 [1278..1279]
+ │       └─ ExtraWhitespace [1278..1279]: " "
+ ├─ InlineDialogue [1279..1285]
+ │   ├─ InlineDialogue_begin [1279..1285]
+ │   │   ├─ InlineDialogue_begin_c1 1279
+ │   │   │   └─ OptionalWhitespace 1279
+ │   │   ├─ InlineDialogue_begin_c2 [1279..1284]
+ │   │   │   └─ DialogueCharacter [1279..1284]
+ │   │   │       ├─ DialogueCharacter_c1 1279
+ │   │   │       ├─ DialogueCharacter_c2 1279
+ │   │   │       ├─ DialogueCharacter_c3 1279
+ │   │   │       ├─ DialogueCharacter_c4 [1279..1284]
+ │   │   │       │   └─ DialogueCharacterName [1279..1284]
+ │   │   │       │       └─ DialogueCharacterName_c1 [1279..1284]
+ │   │   │       │           └─ Word [1279..1284]: "GUIDE"
+ │   │   │       ├─ DialogueCharacter_c5 1284
+ │   │   │       ├─ DialogueCharacter_c6 1284
+ │   │   │       ├─ DialogueCharacter_c7 1284
+ │   │   │       ├─ DialogueCharacter_c8 1284
+ │   │   │       ├─ DialogueCharacter_c9 1284
+ │   │   │       ├─ DialogueCharacter_c10 1284
+ │   │   │       ├─ DialogueCharacter_c11 1284
+ │   │   │       ├─ DialogueCharacter_c12 1284
+ │   │   │       └─ DialogueCharacter_c13 1284
+ │   │   ├─ InlineDialogue_begin_c3 [1284..1285]
+ │   │   │   └─ ColonSeparator [1284..1285]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 1285
+ │   │   └─ InlineDialogue_begin_c5 1285
+ │   └─ InlineDialogue_end 1285
+ ├─ Newline [1285..1286]: "\n"
+ ├─ ImplicitAction [1286..1300]
+ │   ├─ ImplicitAction_begin [1286..1290]
+ │   │   └─ ImplicitAction_begin_c1 [1286..1290]
+ │   │       └─ OptionalWhitespace [1286..1290]: "    "
+ │   ├─ ImplicitAction_content [1290..1300]
+ │   │   └─ ActionLineEnd [1290..1300]
+ │   │       ├─ ActionLineEnd_begin 1290
+ │   │       │   └─ ActionLineEnd_begin_c1 1290
+ │   │       │       └─ OptionalWhitespace 1290
+ │   │       ├─ ActionLineEnd_content [1290..1300]
+ │   │       │   └─ TextChunk [1290..1300]
+ │   │       │       ├─ TextChunk_begin 1290
+ │   │       │       ├─ TextChunk_content [1290..1300]
+ │   │       │       │   ├─ Word [1290..1299]: "Narration"
+ │   │       │       │   └─ Punctuation [1299..1300]: "."
+ │   │       │       └─ TextChunk_end 1300
+ │   │       └─ ActionLineEnd_end 1300
+ │   └─ ImplicitAction_end 1300
+ ├─ Newline [1300..1301]: "\n"
+ ├─ LabelAnchor [1301..1316]
+ │   ├─ LabelAnchor_c1 [1301..1303]
+ │   │   └─ OptionalWhitespace [1301..1303]: "  "
+ │   ├─ LabelAnchor_c2 [1303..1308]
+ │   │   └─ LuauLabelKeyword [1303..1308]: "label"
+ │   ├─ LabelAnchor_c3 [1308..1309]
+ │   │   └─ OptionalWhitespace [1308..1309]: " "
+ │   ├─ LabelAnchor_c4 [1309..1315]
+ │   │   └─ LabelDeclarationName [1309..1315]: "choose"
+ │   └─ LabelAnchor_c5 [1315..1316]
+ │       └─ ExtraWhitespace [1315..1316]: " "
+ ├─ InlineDialogue [1316..1322]
+ │   ├─ InlineDialogue_begin [1316..1322]
+ │   │   ├─ InlineDialogue_begin_c1 1316
+ │   │   │   └─ OptionalWhitespace 1316
+ │   │   ├─ InlineDialogue_begin_c2 [1316..1321]
+ │   │   │   └─ DialogueCharacter [1316..1321]
+ │   │   │       ├─ DialogueCharacter_c1 1316
+ │   │   │       ├─ DialogueCharacter_c2 1316
+ │   │   │       ├─ DialogueCharacter_c3 1316
+ │   │   │       ├─ DialogueCharacter_c4 [1316..1321]
+ │   │   │       │   └─ DialogueCharacterName [1316..1321]
+ │   │   │       │       └─ DialogueCharacterName_c1 [1316..1321]
+ │   │   │       │           └─ Word [1316..1321]: "GUIDE"
+ │   │   │       ├─ DialogueCharacter_c5 1321
+ │   │   │       ├─ DialogueCharacter_c6 1321
+ │   │   │       ├─ DialogueCharacter_c7 1321
+ │   │   │       ├─ DialogueCharacter_c8 1321
+ │   │   │       ├─ DialogueCharacter_c9 1321
+ │   │   │       ├─ DialogueCharacter_c10 1321
+ │   │   │       ├─ DialogueCharacter_c11 1321
+ │   │   │       ├─ DialogueCharacter_c12 1321
+ │   │   │       └─ DialogueCharacter_c13 1321
+ │   │   ├─ InlineDialogue_begin_c3 [1321..1322]
+ │   │   │   └─ ColonSeparator [1321..1322]: ":"
+ │   │   ├─ InlineDialogue_begin_c4 1322
+ │   │   └─ InlineDialogue_begin_c5 1322
+ │   └─ InlineDialogue_end 1322
+ ├─ Newline [1322..1323]: "\n"
+ ├─ ImplicitAction [1323..1337]
+ │   ├─ ImplicitAction_begin [1323..1327]
+ │   │   └─ ImplicitAction_begin_c1 [1323..1327]
+ │   │       └─ OptionalWhitespace [1323..1327]: "    "
+ │   ├─ ImplicitAction_content [1327..1337]
+ │   │   └─ ActionLineEnd [1327..1337]
+ │   │       ├─ ActionLineEnd_begin 1327
+ │   │       │   └─ ActionLineEnd_begin_c1 1327
+ │   │       │       └─ OptionalWhitespace 1327
+ │   │       ├─ ActionLineEnd_content [1327..1337]
+ │   │       │   └─ TextChunk [1327..1337]
+ │   │       │       ├─ TextChunk_begin 1327
+ │   │       │       ├─ TextChunk_content [1327..1337]
+ │   │       │       │   ├─ Word [1327..1336]: "Narration"
+ │   │       │       │   └─ Punctuation [1336..1337]: "."
+ │   │       │       └─ TextChunk_end 1337
+ │   │       └─ ActionLineEnd_end 1337
+ │   └─ ImplicitAction_end 1337
+ ├─ Newline [1337..1338]: "\n"
+ ├─ LuauSparkdownChooseBlock [1338..1396]
+ │   ├─ LuauSparkdownChooseBlock_begin [1338..1346]
+ │   │   ├─ LuauSparkdownChooseBlock_begin_c1 [1338..1340]
+ │   │   │   └─ OptionalWhitespace [1338..1340]: "  "
+ │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [1340..1346]
+ │   │   │   └─ LuauChooseKeyword [1340..1346]: "choose"
+ │   │   └─ LuauSparkdownChooseBlock_begin_c3 1346
+ │   │       └─ LuauSparkdownChooseBlock_begin_c3 1346
+ │   │           └─ OptionalWhitespace 1346
+ │   ├─ LuauSparkdownChooseBlock_content [1346..1391]
+ │   │   ├─ Newline [1346..1347]: "\n"
+ │   │   ├─ Choice [1347..1359]
+ │   │   │   ├─ Choice_begin [1347..1353]
+ │   │   │   │   ├─ Choice_begin_c1 [1347..1351]
+ │   │   │   │   │   └─ OptionalWhitespace [1347..1351]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [1351..1353]
+ │   │   │   │   │   └─ ChoiceMark [1351..1353]: "* "
+ │   │   │   │   ├─ Choice_begin_c3 1353
+ │   │   │   │   ├─ Choice_begin_c4 1353
+ │   │   │   │   ├─ Choice_begin_c5 1353
+ │   │   │   │   ├─ Choice_begin_c6 1353
+ │   │   │   │   └─ Choice_begin_c7 1353
+ │   │   │   ├─ Choice_content [1353..1359]
+ │   │   │   │   └─ ChoiceStartText [1353..1359]
+ │   │   │   │       ├─ ChoiceStartText_begin 1353
+ │   │   │   │       ├─ ChoiceStartText_content [1353..1359]
+ │   │   │   │       │   └─ ChoiceStartTextContent [1353..1359]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [1353..1359]
+ │   │   │   │       │           ├─ Word [1353..1358]: "GUIDE"
+ │   │   │   │       │           └─ Punctuation [1358..1359]: ":"
+ │   │   │   │       └─ ChoiceStartText_end 1359
+ │   │   │   └─ Choice_end 1359
+ │   │   ├─ Newline [1359..1360]: "\n"
+ │   │   ├─ ImplicitAction [1360..1378]
+ │   │   │   ├─ ImplicitAction_begin [1360..1368]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [1360..1368]
+ │   │   │   │       └─ OptionalWhitespace [1360..1368]: "        "
+ │   │   │   ├─ ImplicitAction_content [1368..1378]
+ │   │   │   │   └─ ActionLineEnd [1368..1378]
+ │   │   │   │       ├─ ActionLineEnd_begin 1368
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 1368
+ │   │   │   │       │       └─ OptionalWhitespace 1368
+ │   │   │   │       ├─ ActionLineEnd_content [1368..1378]
+ │   │   │   │       │   └─ TextChunk [1368..1378]
+ │   │   │   │       │       ├─ TextChunk_begin 1368
+ │   │   │   │       │       ├─ TextChunk_content [1368..1378]
+ │   │   │   │       │       │   ├─ Word [1368..1377]: "Narration"
+ │   │   │   │       │       │   └─ Punctuation [1377..1378]: "."
+ │   │   │   │       │       └─ TextChunk_end 1378
+ │   │   │   │       └─ ActionLineEnd_end 1378
+ │   │   │   └─ ImplicitAction_end 1378
+ │   │   ├─ Newline [1378..1379]: "\n"
+ │   │   ├─ Choice [1379..1390]
+ │   │   │   ├─ Choice_begin [1379..1385]
+ │   │   │   │   ├─ Choice_begin_c1 [1379..1383]
+ │   │   │   │   │   └─ OptionalWhitespace [1379..1383]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [1383..1385]
+ │   │   │   │   │   └─ ChoiceMark [1383..1385]: "* "
+ │   │   │   │   ├─ Choice_begin_c3 1385
+ │   │   │   │   ├─ Choice_begin_c4 1385
+ │   │   │   │   ├─ Choice_begin_c5 1385
+ │   │   │   │   ├─ Choice_begin_c6 1385
+ │   │   │   │   └─ Choice_begin_c7 1385
+ │   │   │   ├─ Choice_content [1385..1390]
+ │   │   │   │   └─ ChoiceStartText [1385..1390]
+ │   │   │   │       ├─ ChoiceStartText_begin 1385
+ │   │   │   │       ├─ ChoiceStartText_content [1385..1390]
+ │   │   │   │       │   └─ ChoiceStartTextContent [1385..1390]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [1385..1390]
+ │   │   │   │       │           └─ Word [1385..1390]: "Leave"
+ │   │   │   │       └─ ChoiceStartText_end 1390
+ │   │   │   └─ Choice_end 1390
+ │   │   └─ Newline [1390..1391]: "\n"
+ │   └─ LuauSparkdownChooseBlock_end [1391..1396]
+ │       ├─ LuauSparkdownChooseBlock_end_c1 [1391..1393]
+ │       │   └─ LuauSparkdownChooseBlock_end_c1 [1391..1393]
+ │       │       └─ OptionalWhitespace [1391..1393]: "  "
+ │       ├─ LuauSparkdownChooseBlock_end_c2 [1393..1396]
+ │       │   └─ LuauEndKeyword [1393..1396]: "end"
+ │       └─ LuauSparkdownChooseBlock_end_c3 1396
+ ├─ Newline [1396..1397]: "\n"
+ ├─ LuauEndKeyword [1397..1400]: "end"
+ └─ Newline [1400..1401]: "\n"

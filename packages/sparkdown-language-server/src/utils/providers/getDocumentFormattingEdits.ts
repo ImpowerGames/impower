@@ -474,15 +474,23 @@ const DISPLAY_BLOCKS = nodeNameSet([
   "BlockAction",
 ] as SparkdownNodeName[]);
 
-function hasNoLines(block: SyntaxNode): boolean {
-  const body = block
-    .getChild(`${block.name}_content`)
-    ?.getChild("MidLineBlockBody")
-    ?.getChild("MidLineBlockBody_content");
-  for (let child = body?.firstChild; child; child = child.nextSibling) {
-    if (!COMMENTS_AND_BLANKS.has(child.name)) return false;
+const MID_LINE_BLOCK_COMMENTS = nodeNameSet([
+  "MidLineBlockCommentLines",
+  "MidLineBlockCommentText",
+] as SparkdownNodeName[]);
+
+function onlyCommentsFrom(first: SyntaxNode | null | undefined): boolean {
+  for (let node = first; node; node = nodeAfter(node)) {
+    if (COMMENTS_AND_BLANKS.has(node.name)) continue;
+    if (!MID_LINE_BLOCK_COMMENTS.has(node.name)) return false;
+    if (!onlyCommentsFrom(node.getChild(`${node.name}_content`)?.firstChild)) return false;
   }
   return true;
+}
+
+function hasNoLines(block: SyntaxNode): boolean {
+  const body = block.getChild(`${block.name}_content`)?.getChild("MidLineBlockBody");
+  return !!body && onlyCommentsFrom(body.getChild("MidLineBlockBody_content")?.firstChild);
 }
 
 function emptyBlockAbove(line: SyntaxNode, opened: SyntaxNode | null): SyntaxNode | undefined {
@@ -500,17 +508,22 @@ const COMMENTS_AND_BLANKS = nodeNameSet([
   "BlockLineBlank",
 ] as SparkdownNodeName[]);
 
+const MID_LINE_BLOCK_LINES = nodeNameSet(["MidLineBlockLines", "MidLineBlockCommentLines"] as SparkdownNodeName[]);
+
 function outsideEndedBlock(
   document: SparkdownDocument,
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   indentation: string,
 ): GrammarSyntaxNode<SparkdownNodeName>[] {
-  const lines = stack.findIndex((node) => node?.name === "MidLineBlockLines");
+  const lines = stack.findIndex((node) => MID_LINE_BLOCK_LINES.has(node?.name));
   if (lines < 2) return stack;
   const firstLine = document.getLineText(document.positionAt(stack[lines]!.from).line);
   if (indentation.startsWith(INDENT_REGEX.exec(firstLine)![0])) return stack;
-  for (let node: SyntaxNode | null = stack[lines - 2]!.node; node; node = nodeAfter(node)) {
-    if (!COMMENTS_AND_BLANKS.has(node.name)) return stack;
+  const text = stack[lines - 2]!;
+  if (text.name === "MidLineBlockCommentText") {
+    if (lines < 4 || !onlyCommentsFrom(stack[lines - 4]!.node) || !onlyCommentsFrom(nodeAfter(text.node))) return stack;
+  } else if (!onlyCommentsFrom(text.node)) {
+    return stack;
   }
   return stack.slice(stack.findIndex((node, i) => i > lines && INDENTING_BLOCKS.has(node.name)));
 }

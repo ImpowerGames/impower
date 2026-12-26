@@ -148,6 +148,57 @@ const kept = (name: string, opened: Line[], after: Line[], beats: Beat[]): Block
   options: [],
 });
 
+const NOTE = "/* A note\nthat goes on. */";
+
+const AFTER_COMMENT_OVER_LINES: BlockScript[] = [
+  kept("a comment over two lines before the first line's text", [[0, `${NOTE} Welcome.`]], [[0, "Narration."]], [
+    WELCOME,
+    NARRATION,
+  ]),
+  kept(
+    "a comment over two lines before the text of the first of two lines",
+    [[0, `${NOTE} Welcome.`], [0, "Come in."]],
+    [[0, "Narration."]],
+    [...said("Welcome.", "Come in."), NARRATION],
+  ),
+  kept(
+    "two comments over two lines before the first line's text",
+    [[0, NOTE], [0, `${NOTE} Welcome.`], [0, "Come in."]],
+    [[0, "Narration."]],
+    [...said("Welcome.", "Come in."), NARRATION],
+  ),
+  kept(
+    "a comment over two lines before the text of each line",
+    [[0, `${NOTE} Welcome.`], [0, `${NOTE} Come in.`]],
+    [[0, "Narration."]],
+    [...said("Welcome.", "Come in."), NARRATION],
+  ),
+  kept(
+    "a comment before the narration after text that follows a comment over two lines",
+    [[0, `${NOTE} Welcome.`]],
+    [[0, ""], [0, "// A note."], [0, "Narration."]],
+    [WELCOME, NARRATION],
+  ),
+  kept(
+    "a comment over two lines before the narration's text",
+    [[0, "Welcome."], [0, "Come in."]],
+    [[0, `${NOTE} Narration.`], [0, "More."]],
+    [...said("Welcome.", "Come in."), NARRATION, ["More.", "action:"]],
+  ),
+  kept(
+    "a comment over two lines before the narration",
+    [[0, "Welcome."]],
+    [[0, NOTE], [0, "Narration."]],
+    [WELCOME, NARRATION],
+  ),
+  kept(
+    "a comment over two lines before every text",
+    [[0, `${NOTE} Welcome.`], [0, `${NOTE} Come in.`]],
+    [[0, `${NOTE} Narration.`], [0, "More."]],
+    [...said("Welcome.", "Come in."), NARRATION, ["More.", "action:"]],
+  ),
+];
+
 export const INSIDE_OPENING_BLOCK: BlockScript[] = [
   kept("a blank line before the first line", [[0, ""], [0, "Welcome."]], [[0, "Narration."]], [
     ...said("", "Welcome."),
@@ -191,6 +242,7 @@ export const INSIDE_OPENING_BLOCK: BlockScript[] = [
     [[0, "/* A fourth. */ Narration."]],
     [...said("Welcome.", "Come in."), NARRATION],
   ),
+  ...AFTER_COMMENT_OVER_LINES,
   {
     ...kept("a line indented further than the first", [[0, "Welcome."], [0, "Come in."]], [[0, "Narration."]], [
       ...said("Welcome.", "Come in."),

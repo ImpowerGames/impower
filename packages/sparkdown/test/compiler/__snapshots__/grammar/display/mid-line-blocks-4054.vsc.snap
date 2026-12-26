@@ -1,4 +1,4 @@
-text.source.sparkdown [0..1167]
+text.source.sparkdown [0..1401]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..11]: "start"
@@ -447,67 +447,146 @@ text.source.sparkdown [0..1167]
  │   │   └─ markup.raw.text.sd [1002..1007]: "GUIDE"
  │   └─ meta.template.expression.operator.colon.sd [1007..1008]: ":"
  ├─ Newline [1008..1009]: "\n"
- ├─ punctuation.whitespace.optional.sd [1009..1013]: "    "
- ├─ string.display.text.chunk.sd [1013..1023]
- │   ├─ markup.raw.text.sd [1013..1022]: "Narration"
- │   └─ markup.raw.punctuation.sd [1022..1023]: "."
- ├─ Newline [1023..1024]: "\n"
- ├─ punctuation.whitespace.optional.sd [1024..1026]: "  "
- ├─ keyword.control.end.luau [1026..1029]: "end"
- ├─ Newline [1029..1030]: "\n"
- ├─ punctuation.whitespace.optional.sd [1030..1032]: "  "
- ├─ keyword.control.label.luau [1032..1037]: "label"
- ├─ punctuation.whitespace.optional.sd [1037..1038]: " "
- ├─ keyword.control.section.sd [1038..1044]: "friend"
- ├─ punctuation.whitespace.extra.sd [1044..1045]: " "
- ├─ string.display.dialogue.inline.sd [1045..1051]
- │   ├─ entity.name.type.dialogue.character.name.sd [1045..1050]
- │   │   └─ markup.raw.text.sd [1045..1050]: "GUIDE"
- │   └─ meta.template.expression.operator.colon.sd [1050..1051]: ":"
- ├─ Newline [1051..1052]: "\n"
- ├─ punctuation.whitespace.optional.sd [1052..1056]: "    "
- ├─ string.display.text.chunk.sd [1056..1066]
- │   ├─ markup.raw.text.sd [1056..1065]: "Narration"
- │   └─ markup.raw.punctuation.sd [1065..1066]: "."
- ├─ Newline [1066..1067]: "\n"
- ├─ punctuation.whitespace.optional.sd [1067..1069]: "  "
- ├─ keyword.control.label.luau [1069..1074]: "label"
- ├─ punctuation.whitespace.optional.sd [1074..1075]: " "
- ├─ keyword.control.section.sd [1075..1081]: "choose"
- ├─ punctuation.whitespace.extra.sd [1081..1082]: " "
- ├─ string.display.dialogue.inline.sd [1082..1088]
- │   ├─ entity.name.type.dialogue.character.name.sd [1082..1087]
- │   │   └─ markup.raw.text.sd [1082..1087]: "GUIDE"
- │   └─ meta.template.expression.operator.colon.sd [1087..1088]: ":"
- ├─ Newline [1088..1089]: "\n"
- ├─ punctuation.whitespace.optional.sd [1089..1093]: "    "
- ├─ string.display.text.chunk.sd [1093..1103]
- │   ├─ markup.raw.text.sd [1093..1102]: "Narration"
- │   └─ markup.raw.punctuation.sd [1102..1103]: "."
- ├─ Newline [1103..1104]: "\n"
- ├─ punctuation.whitespace.optional.sd [1104..1106]: "  "
- ├─ keyword.control.choose.luau [1106..1112]: "choose"
- ├─ Newline [1112..1113]: "\n"
- ├─ entity.choice.sd [1113..1125]
- │   ├─ punctuation.whitespace.optional.sd [1113..1117]: "    "
- │   ├─ keyword.operator.expression.list.sd [1117..1119]: "* "
- │   └─ string.choice.sd [1119..1125]
- │       ├─ markup.raw.text.sd [1119..1124]: "GUIDE"
- │       └─ markup.raw.punctuation.sd [1124..1125]: ":"
- ├─ Newline [1125..1126]: "\n"
- ├─ punctuation.whitespace.optional.sd [1126..1134]: "        "
- ├─ string.display.text.chunk.sd [1134..1144]
- │   ├─ markup.raw.text.sd [1134..1143]: "Narration"
- │   └─ markup.raw.punctuation.sd [1143..1144]: "."
- ├─ Newline [1144..1145]: "\n"
- ├─ entity.choice.sd [1145..1156]
- │   ├─ punctuation.whitespace.optional.sd [1145..1149]: "    "
- │   ├─ keyword.operator.expression.list.sd [1149..1151]: "* "
- │   └─ string.choice.sd [1151..1156]
- │       └─ markup.raw.text.sd [1151..1156]: "Leave"
- ├─ Newline [1156..1157]: "\n"
- ├─ punctuation.whitespace.optional.sd [1157..1159]: "  "
- ├─ keyword.control.end.luau [1159..1162]: "end"
- ├─ Newline [1162..1163]: "\n"
- ├─ keyword.control.end.luau [1163..1166]: "end"
- └─ Newline [1166..1167]: "\n"
+ ├─ string.display.dialogue.block.sd [1009..1026]
+ │   └─ comment.block.sd [1009..1026]
+ │       ├─ punctuation.whitespace.optional.sd [1009..1017]: "        "
+ │       ├─ punctuation.definition.comment.begin.sd [1017..1019]: "/*"
+ │       └─ comment.block.content.sd [1019..1026]: " A note"
+ ├─ Newline [1026..1027]: "\n"
+ ├─ string.display.dialogue.block.sd [1027..1060]
+ │   ├─ comment.block.sd [1027..1051]
+ │   │   ├─ comment.block.content.sd [1027..1049]: "        that goes on. "
+ │   │   └─ punctuation.definition.comment.end.sd [1049..1051]: "*/"
+ │   ├─ punctuation.whitespace.optional.sd [1051..1052]: " "
+ │   └─ string.display.text.chunk.sd [1052..1060]
+ │       ├─ markup.raw.text.sd [1052..1059]: "Welcome"
+ │       └─ markup.raw.punctuation.sd [1059..1060]: "."
+ ├─ Newline [1060..1061]: "\n"
+ ├─ string.display.dialogue.block.sd [1061..1077]
+ │   ├─ punctuation.whitespace.optional.sd [1061..1069]: "        "
+ │   └─ string.display.text.chunk.sd [1069..1077]
+ │       ├─ markup.raw.text.sd [1069..1073]: "Come"
+ │       ├─ markup.raw.space.sd [1073..1074]: " "
+ │       ├─ markup.raw.text.sd [1074..1076]: "in"
+ │       └─ markup.raw.punctuation.sd [1076..1077]: "."
+ ├─ Newline [1077..1078]: "\n"
+ ├─ comment.block.sd [1078..1093]
+ │   ├─ punctuation.whitespace.optional.sd [1078..1084]: "      "
+ │   ├─ punctuation.definition.comment.begin.sd [1084..1086]: "/*"
+ │   └─ comment.block.content.sd [1086..1093]: " A note"
+ ├─ Newline [1093..1094]: "\n"
+ ├─ comment.block.sd [1094..1116]
+ │   ├─ comment.block.content.sd [1094..1114]: "      that goes on. "
+ │   └─ punctuation.definition.comment.end.sd [1114..1116]: "*/"
+ ├─ punctuation.whitespace.optional.sd [1116..1117]: " "
+ ├─ string.display.text.chunk.sd [1117..1127]
+ │   ├─ markup.raw.text.sd [1117..1126]: "Narration"
+ │   └─ markup.raw.punctuation.sd [1126..1127]: "."
+ ├─ Newline [1127..1128]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1128..1134]: "      "
+ ├─ string.display.text.chunk.sd [1134..1139]
+ │   ├─ markup.raw.text.sd [1134..1138]: "More"
+ │   └─ markup.raw.punctuation.sd [1138..1139]: "."
+ ├─ Newline [1139..1140]: "\n"
+ ├─ punctuation.whitespace.extra.sd [1140..1144]: "    "
+ ├─ keyword.operator.alternator.luau [1144..1145]: "|"
+ ├─ punctuation.whitespace.optional.sd [1145..1146]: " "
+ ├─ string.display.dialogue.block.sd [1146..1152]
+ │   ├─ entity.name.type.dialogue.character.name.sd [1146..1151]
+ │   │   └─ markup.raw.text.sd [1146..1151]: "GUIDE"
+ │   └─ meta.template.expression.operator.colon.sd [1151..1152]: ":"
+ ├─ Newline [1152..1153]: "\n"
+ ├─ string.display.dialogue.block.sd [1153..1170]
+ │   └─ comment.block.sd [1153..1170]
+ │       ├─ punctuation.whitespace.optional.sd [1153..1161]: "        "
+ │       ├─ punctuation.definition.comment.begin.sd [1161..1163]: "/*"
+ │       └─ comment.block.content.sd [1163..1170]: " A note"
+ ├─ Newline [1170..1171]: "\n"
+ ├─ string.display.dialogue.block.sd [1171..1195]
+ │   └─ comment.block.sd [1171..1195]
+ │       ├─ comment.block.content.sd [1171..1193]: "        that goes on. "
+ │       └─ punctuation.definition.comment.end.sd [1193..1195]: "*/"
+ ├─ Newline [1195..1196]: "\n"
+ ├─ string.display.dialogue.block.sd [1196..1212]
+ │   ├─ punctuation.whitespace.optional.sd [1196..1204]: "        "
+ │   └─ string.display.text.chunk.sd [1204..1212]
+ │       ├─ markup.raw.text.sd [1204..1211]: "Welcome"
+ │       └─ markup.raw.punctuation.sd [1211..1212]: "."
+ ├─ Newline [1212..1213]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1213..1219]: "      "
+ ├─ string.display.text.chunk.sd [1219..1229]
+ │   ├─ markup.raw.text.sd [1219..1228]: "Narration"
+ │   └─ markup.raw.punctuation.sd [1228..1229]: "."
+ ├─ Newline [1229..1230]: "\n"
+ ├─ punctuation.whitespace.extra.sd [1230..1234]: "    "
+ ├─ keyword.operator.alternator.luau [1234..1235]: "|"
+ ├─ punctuation.whitespace.optional.sd [1235..1236]: " "
+ ├─ string.display.dialogue.block.sd [1236..1242]
+ │   ├─ entity.name.type.dialogue.character.name.sd [1236..1241]
+ │   │   └─ markup.raw.text.sd [1236..1241]: "GUIDE"
+ │   └─ meta.template.expression.operator.colon.sd [1241..1242]: ":"
+ ├─ Newline [1242..1243]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1243..1247]: "    "
+ ├─ string.display.text.chunk.sd [1247..1257]
+ │   ├─ markup.raw.text.sd [1247..1256]: "Narration"
+ │   └─ markup.raw.punctuation.sd [1256..1257]: "."
+ ├─ Newline [1257..1258]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1258..1260]: "  "
+ ├─ keyword.control.end.luau [1260..1263]: "end"
+ ├─ Newline [1263..1264]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1264..1266]: "  "
+ ├─ keyword.control.label.luau [1266..1271]: "label"
+ ├─ punctuation.whitespace.optional.sd [1271..1272]: " "
+ ├─ keyword.control.section.sd [1272..1278]: "friend"
+ ├─ punctuation.whitespace.extra.sd [1278..1279]: " "
+ ├─ string.display.dialogue.inline.sd [1279..1285]
+ │   ├─ entity.name.type.dialogue.character.name.sd [1279..1284]
+ │   │   └─ markup.raw.text.sd [1279..1284]: "GUIDE"
+ │   └─ meta.template.expression.operator.colon.sd [1284..1285]: ":"
+ ├─ Newline [1285..1286]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1286..1290]: "    "
+ ├─ string.display.text.chunk.sd [1290..1300]
+ │   ├─ markup.raw.text.sd [1290..1299]: "Narration"
+ │   └─ markup.raw.punctuation.sd [1299..1300]: "."
+ ├─ Newline [1300..1301]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1301..1303]: "  "
+ ├─ keyword.control.label.luau [1303..1308]: "label"
+ ├─ punctuation.whitespace.optional.sd [1308..1309]: " "
+ ├─ keyword.control.section.sd [1309..1315]: "choose"
+ ├─ punctuation.whitespace.extra.sd [1315..1316]: " "
+ ├─ string.display.dialogue.inline.sd [1316..1322]
+ │   ├─ entity.name.type.dialogue.character.name.sd [1316..1321]
+ │   │   └─ markup.raw.text.sd [1316..1321]: "GUIDE"
+ │   └─ meta.template.expression.operator.colon.sd [1321..1322]: ":"
+ ├─ Newline [1322..1323]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1323..1327]: "    "
+ ├─ string.display.text.chunk.sd [1327..1337]
+ │   ├─ markup.raw.text.sd [1327..1336]: "Narration"
+ │   └─ markup.raw.punctuation.sd [1336..1337]: "."
+ ├─ Newline [1337..1338]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1338..1340]: "  "
+ ├─ keyword.control.choose.luau [1340..1346]: "choose"
+ ├─ Newline [1346..1347]: "\n"
+ ├─ entity.choice.sd [1347..1359]
+ │   ├─ punctuation.whitespace.optional.sd [1347..1351]: "    "
+ │   ├─ keyword.operator.expression.list.sd [1351..1353]: "* "
+ │   └─ string.choice.sd [1353..1359]
+ │       ├─ markup.raw.text.sd [1353..1358]: "GUIDE"
+ │       └─ markup.raw.punctuation.sd [1358..1359]: ":"
+ ├─ Newline [1359..1360]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1360..1368]: "        "
+ ├─ string.display.text.chunk.sd [1368..1378]
+ │   ├─ markup.raw.text.sd [1368..1377]: "Narration"
+ │   └─ markup.raw.punctuation.sd [1377..1378]: "."
+ ├─ Newline [1378..1379]: "\n"
+ ├─ entity.choice.sd [1379..1390]
+ │   ├─ punctuation.whitespace.optional.sd [1379..1383]: "    "
+ │   ├─ keyword.operator.expression.list.sd [1383..1385]: "* "
+ │   └─ string.choice.sd [1385..1390]
+ │       └─ markup.raw.text.sd [1385..1390]: "Leave"
+ ├─ Newline [1390..1391]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1391..1393]: "  "
+ ├─ keyword.control.end.luau [1393..1396]: "end"
+ ├─ Newline [1396..1397]: "\n"
+ ├─ keyword.control.end.luau [1397..1400]: "end"
+ └─ Newline [1400..1401]: "\n"

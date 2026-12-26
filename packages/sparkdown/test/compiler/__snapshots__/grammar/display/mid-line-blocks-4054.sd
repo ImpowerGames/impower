@@ -57,6 +57,18 @@ scene start
         /* A third. */ Come in.
       /* A fourth. */ Narration.
     | GUIDE:
+        /* A note
+        that goes on. */ Welcome.
+        Come in.
+      /* A note
+      that goes on. */ Narration.
+      More.
+    | GUIDE:
+        /* A note
+        that goes on. */
+        Welcome.
+      Narration.
+    | GUIDE:
     Narration.
   end
   label friend GUIDE:
