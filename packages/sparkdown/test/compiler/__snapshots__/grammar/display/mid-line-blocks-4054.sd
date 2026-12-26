@@ -50,6 +50,19 @@ scene start
   end
   cycle | GUIDE: | Other. end
     Narration.
+  cycle
+    | GUIDE:
+        /* A note. */ Welcome.
+        /* Another. */ // The last.
+        /* A third. */ Come in.
+      /* A fourth. */ Narration.
+    | GUIDE:
+    Narration.
+  end
+  label friend GUIDE:
+    Narration.
+  label choose GUIDE:
+    Narration.
   choose
     * GUIDE:
         Narration.

@@ -67,6 +67,7 @@ export const OTHER_NAME_NODES: Readonly<Record<string, readonly SparkdownNodeNam
     "AssetCommandTarget",
     "AudioCommand",
     "BlockTransitional",
+    "MidLineBlockTransitional",
     "DialogueCharacterName",
     "DialogueCharacterPositionContent",
     "DialogueCharacterSpeaker",

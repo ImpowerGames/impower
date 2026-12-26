@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { compileScript, programSession } from "../program/programHarness";
-import { AFTER_OPENING_BLOCK, CUES_AFTER_OTHER_TEXT, INSIDE_OPENING_BLOCK, LEVELS } from "../runtime/midLineBlockScripts";
+import {
+  AFTER_EMPTY_BLOCK,
+  AFTER_LABEL,
+  AFTER_OPENING_BLOCK,
+  CUES_AFTER_OTHER_TEXT,
+  INSIDE_OPENING_BLOCK,
+  LEVELS,
+} from "../runtime/midLineBlockScripts";
 import { Editor, expectParity, openRegistry } from "./incrementalParity";
 import { divergedFields, fieldSig } from "./programSignature";
 
@@ -8,9 +15,13 @@ const URI = "inmemory:///block.sd";
 
 const [LEVEL] = LEVELS;
 
-const SCRIPTS = [...AFTER_OPENING_BLOCK, ...INSIDE_OPENING_BLOCK, ...CUES_AFTER_OTHER_TEXT].map(
-  ({ name, formatted }): [string, string] => [name, formatted(LEVEL!)],
-);
+const SCRIPTS = [
+  ...AFTER_OPENING_BLOCK,
+  ...INSIDE_OPENING_BLOCK,
+  ...CUES_AFTER_OTHER_TEXT,
+  ...AFTER_EMPTY_BLOCK,
+  ...AFTER_LABEL,
+].map(({ name, formatted }): [string, string] => [name, formatted(LEVEL!)]);
 
 const editing = (text: string) => {
   const editor = new Editor(openRegistry(URI, text), URI, text);

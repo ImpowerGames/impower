@@ -446,18 +446,51 @@ const ALTERNATOR_ARMS = nodeNameSet([
   "LuauSparkdownAlternatorArmLines_content",
 ] as SparkdownNodeName[]);
 
-function levelsUnderBar(
+interface ArmLine {
+  separator: SyntaxNode;
+  line: SyntaxNode;
+}
+
+function armLineOf(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   contentIndex: number,
-): number {
+): ArmLine | undefined {
   let i = contentIndex - 1;
   while (i >= 0 && ALTERNATOR_ARMS.has(stack[i]!.name)) i -= 1;
   const line = stack[i];
-  if (!line || line.name === "LuauAlternatorSeparator") return 0;
+  if (!line || line.name === "LuauAlternatorSeparator") return undefined;
   for (let before = line.node.prevSibling; before; before = before.prevSibling) {
-    if (before.name === "LuauAlternatorSeparator") return armLevelsUnder(before);
+    if (before.name === "LuauAlternatorSeparator") return { separator: before, line: line.node };
   }
-  return 0;
+  return undefined;
+}
+
+const DISPLAY_BLOCKS = nodeNameSet([
+  "BlockTitle",
+  "BlockHeading",
+  "BlockTransitional",
+  "BlockWrite",
+  "BlockDialogue",
+  "BlockAction",
+] as SparkdownNodeName[]);
+
+function hasNoLines(block: SyntaxNode): boolean {
+  const body = block
+    .getChild(`${block.name}_content`)
+    ?.getChild("MidLineBlockBody")
+    ?.getChild("MidLineBlockBody_content");
+  for (let child = body?.firstChild; child; child = child.nextSibling) {
+    if (!COMMENTS_AND_BLANKS.has(child.name)) return false;
+  }
+  return true;
+}
+
+function emptyBlockAbove(line: SyntaxNode, opened: SyntaxNode | null): SyntaxNode | undefined {
+  for (let child = opened; child && child.from < line.from; child = child.nextSibling) {
+    if (child.name === "Newline") return undefined;
+    if (DISPLAY_BLOCKS.has(child.name)) return hasNoLines(child) ? child : undefined;
+  }
+  return undefined;
 }
 
 const COMMENTS_AND_BLANKS = nodeNameSet([
@@ -483,9 +516,11 @@ function outsideEndedBlock(
 }
 
 function computeBlockIndent(
+  document: SparkdownDocument,
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
 ): number {
   let level = 0;
+  let emptyBlockLine = Infinity;
   for (let i = 0; i < stack.length; i++) {
     const node = stack[i];
     if (!node) continue;
@@ -512,8 +547,15 @@ function computeBlockIndent(
 
     if (node.name === "LuauDefine" && stack[i - 2]?.name === "LuauDefineBody") continue;
 
-    level += 1;
-    if (ALTERNATORS.has(node.name)) level += levelsUnderBar(stack, i - 1);
+    const arm = ALTERNATORS.has(node.name) ? armLineOf(stack, i - 1) : undefined;
+    const line = arm ? arm.line : stack[i - 2]?.node;
+    const emptyBlock = line && emptyBlockAbove(line, arm ? arm.separator.nextSibling : innerChild.node.firstChild);
+    if (emptyBlock) {
+      emptyBlockLine = document.offsetAt({ line: document.positionAt(emptyBlock.from).line, character: 0 });
+    }
+
+    if (innerChild.from < emptyBlockLine) level += 1;
+    if (arm && arm.separator.from < emptyBlockLine) level += armLevelsUnder(arm.separator);
   }
   return level;
 }
@@ -527,6 +569,7 @@ const BRACE_INDENTERS = nodeNameSet([
 ]);
 
 function braceDepth(
+  document: SparkdownDocument,
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   braceLineIndex: number,
   lineStart: number,
@@ -540,7 +583,7 @@ function braceDepth(
     if (inner[i - 1]?.name !== `${node.name}_content`) continue;
     depth += 1;
   }
-  depth += computeBlockIndent(inner);
+  depth += computeBlockIndent(document, inner);
   if (isContinuationLine(inner, lineStart, source)) depth += 1;
   return depth;
 }
@@ -746,7 +789,7 @@ export const getFormatting = (
           }
         };
         const bodyLevel =
-          computeBlockIndent(stack) +
+          computeBlockIndent(document, stack) +
           1 +
           (sceneActive ? 1 : 0) +
           (branchActive ? 1 : 0);
@@ -773,12 +816,12 @@ export const getFormatting = (
         );
         if (keywordBodyIndex >= 0) {
           const headerLevel =
-            computeBlockIndent(stack.slice(keywordBodyIndex)) +
+            computeBlockIndent(document, stack.slice(keywordBodyIndex)) +
             (sceneActive ? 1 : 0) +
             (branchActive ? 1 : 0);
           emitLevel(
             headerLevel +
-              braceDepth(stack, keywordBodyIndex + 1, lineStart, listSource) +
+              braceDepth(document, stack, keywordBodyIndex + 1, lineStart, listSource) +
               (commentsContinuation ? 1 : 0),
           );
           return;
@@ -792,7 +835,7 @@ export const getFormatting = (
         return;
       }
 
-      newIndentLevel = computeBlockIndent(stack);
+      newIndentLevel = computeBlockIndent(document, stack);
       if (isContinuationLine(stack, lineStart, listSource)) {
         newIndentLevel += 1;
       }
@@ -1284,7 +1327,7 @@ export const getFormatting = (
           elseKeyword.from,
           1,
         );
-        const indentLevel = computeBlockIndent(elseStack);
+        const indentLevel = computeBlockIndent(document, elseStack);
         const indentChars = options.insertSpaces
           ? " ".repeat(indentLevel * options.tabSize)
           : "\t".repeat(indentLevel);

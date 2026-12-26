@@ -184,6 +184,13 @@ export const INSIDE_OPENING_BLOCK: BlockScript[] = [
     [[0, "/* A note. */"], [0, "// Another."]],
     [WELCOME],
   ),
+  kept("a comment before the first line's text", [[0, "/* A note. */ Welcome."]], [[0, "Narration."]], [WELCOME, NARRATION]),
+  kept(
+    "a comment before each line's text",
+    [[0, "/* A note. */ /* Another. */ Welcome."], [0, "/* A third. */ Come in."]],
+    [[0, "/* A fourth. */ Narration."]],
+    [...said("Welcome.", "Come in."), NARRATION],
+  ),
   {
     ...kept("a line indented further than the first", [[0, "Welcome."], [0, "Come in."]], [[0, "Narration."]], [
       ...said("Welcome.", "Come in."),
@@ -302,3 +309,83 @@ export const AFTER_OTHER_TEXT: BlockScript[] = [
     otherBlocks.map(([name, opener, routing]) => opensAfter(where, name, opener, routing)),
   ),
 ];
+
+const silent = (character: string): Beat => ["", `dialogue:${character}`];
+
+const emptyAfter = ({ name, before, opening: [level, text], after }: Place): BlockScript => {
+  const layout = (laterLevel: number): Line[] => [
+    [0, "scene start"],
+    ...before,
+    [level, `${text} GUIDE:`],
+    [laterLevel, "Narration."],
+    ...after,
+    [0, "end"],
+  ];
+  return {
+    name: `a cue without lines after ${name}`,
+    written: { "with the later line left of the opening line": script(layout(level - 1)) },
+    formatted: script(layout(level)),
+    beats: [silent("GUIDE"), NARRATION],
+    options: [],
+  };
+};
+
+const emptyIn = (name: string, lines: Line[], beats: Beat[]): BlockScript => ({
+  name: `a cue without lines ${name}`,
+  written: {},
+  formatted: script([[0, "scene start"], ...lines, [0, "end"]]),
+  beats,
+  options: [],
+});
+
+export const AFTER_EMPTY_BLOCK: BlockScript[] = [
+  ...PLACES.map(emptyAfter),
+  emptyAfter(place("an arm's `|`", [[1, "cycle"]], [2, "|"], 3, [[2, "| Other."], [1, "end"]])),
+  emptyIn(
+    "before an if and a cue with lines",
+    [
+      [1, "cycle"],
+      [2, "| GUIDE:"],
+      [2, "if gold > 1 then"],
+      [3, "Rich."],
+      [2, "end"],
+      [2, "BOB:"],
+      [3, "Hi."],
+      [2, "| Other."],
+      [1, "end"],
+    ],
+    [silent("GUIDE"), ["Rich.", "action:"], ["Hi.", "dialogue:BOB"]],
+  ),
+  emptyIn(
+    "after the `then` of the second `if` on its line",
+    [[1, "if gold > 1 then if gold > 2 then GUIDE:"], [1, "Narration."], [2, "end"], [2, "More."], [1, "end"]],
+    [silent("GUIDE"), NARRATION, ["More.", "action:"]],
+  ),
+  emptyIn(
+    "before a line that opens another",
+    [[1, "if gold > 1 then GUIDE:"], [1, "do BOB:"], [1, "Narration."], [1, "end"], [1, "More."], [1, "end"]],
+    [silent("GUIDE"), silent("BOB"), NARRATION, ["More.", "action:"]],
+  ),
+  emptyIn(
+    "on a line of its own",
+    [[1, "if gold > 1 then"], [2, "GUIDE:"], [2, "Narration."], [1, "end"]],
+    [silent("GUIDE"), NARRATION],
+  ),
+];
+
+export const AFTER_LABEL: BlockScript[] = ["friend", "foe", "todo", "heathen", "choose", "repeat"].map((label) => {
+  const layout = (deeper: number): Line[] => [
+    [0, "scene start"],
+    [1, `label ${label} GUIDE:`],
+    [1 + deeper, "Welcome."],
+    [1, "Narration."],
+    [0, "end"],
+  ];
+  return {
+    name: `a cue after the label ${label}`,
+    written: { "with the first line one level deeper": script(layout(1)) },
+    formatted: script(layout(0)),
+    beats: [silent("GUIDE"), ["Welcome.", "action:"], NARRATION],
+    options: [],
+  };
+});
