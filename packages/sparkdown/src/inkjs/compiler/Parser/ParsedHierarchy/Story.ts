@@ -392,6 +392,11 @@ export class Story extends FlowBase {
     return this.ReadsGlobalField(kind!, name!);
   }
 
+  public MayHoldField(path: readonly string[], at: number): boolean {
+    const mayBeWritten = path.slice(1, at + 1).some((field) => this.WritesField(fieldKey(ANY_FIELD, field)));
+    return this.ReadsFieldAlong(path) || mayBeWritten;
+  }
+
   public builtinDefinitions: BuiltinDefinitions | undefined;
 
   private DeclaresDefinition(kind: string, name: string): boolean {
@@ -816,7 +821,7 @@ export class Story extends FlowBase {
     initializer: (key: string, value: VariableAssignment) => void,
   ): void {
     // Global variables are those that are local to the story and marked as global
-    for (const [key, value] of this.DeclaredGlobals()) {
+    for (const [key, value] of new Set(this.DeclaredGlobals())) {
       // Implicit parents are declaration-only (lazily minted by a
       // child's `__def` at runtime), as are the builtin markers of an
       // unseeded compile (DeclareBuiltinGlobals) — nothing to initialize

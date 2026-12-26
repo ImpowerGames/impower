@@ -2,6 +2,7 @@ import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { BodyLocals } from "../typecheck/bridge/readLuauAst";
 import type { InkDiagnostic } from "../types/diagnosticTypes";
+import type { UnreadLines } from "../syntax/unreadLines";
 import type { DeclarationKind, FileDeclarations } from "./luau/fileDeclarations";
 import type { FunctionBinding } from "./luau/functionBindings";
 import type { StatementMemoSession } from "./memo/StatementMemoSession";
@@ -18,6 +19,7 @@ export interface LoweringRead {
 
 export interface LowerContext {
   recordRead?: (read: LoweringRead) => void;
+  unreadLines?: UnreadLines;
   read: (from: number, to: number) => string;
   documentText?: () => string;
   luauCache?: LuauDocumentCache;
@@ -36,6 +38,7 @@ export interface LowerContext {
   sparkleJoins?: SparkleJoins;
   stampExpressionSpans?: boolean;
   placesValues?: boolean;
+  outsideStatements?: boolean;
   functionScopeStack?: ParsedObject[][];
   diagnostics?: InkDiagnostic[];
   loopStack?: {
@@ -69,35 +72,15 @@ export function createLowerContextFromSource(
   source: string,
   config?: CompilationConfig,
 ): LowerContext {
-  let starts: number[] | undefined;
-  const lineStarts = (): number[] => {
-    if (!starts) {
-      starts = [0];
-      for (let i = 0; i < source.length; i++) {
-        if (source.charCodeAt(i) === 10) {
-          starts.push(i + 1);
-        }
-      }
-    }
-    return starts;
-  };
-  const lineFor = (pos: number): number => {
-    const lines = lineStarts();
-    let lo = 0;
-    let hi = lines.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >>> 1;
-      if (lines[mid]! <= pos) lo = mid;
-      else hi = mid - 1;
-    }
-    return lo;
-  };
+  const luauCache = new LuauDocumentCache();
+  let index: ReturnType<LuauDocumentCache["lineIndex"]> | undefined;
+  const lines = () => (index ??= luauCache.lineIndex(source));
   return {
     read: (from, to) => source.slice(from, to),
     documentText: () => source,
-    luauCache: new LuauDocumentCache(),
-    lineNumber: (pos) => lineFor(pos),
-    characterNumber: (pos) => pos - lineStarts()[lineFor(pos)]!,
+    luauCache,
+    lineNumber: (pos) => lines().lineAt(pos),
+    characterNumber: (pos) => lines().position(pos).column,
     config,
   };
 }

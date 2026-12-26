@@ -75,6 +75,7 @@ import {
   asOneValue,
   lowerExpression,
   lowerExpressionFromNodes,
+  outsideStatements,
 } from "../expression/lowerExpression";
 import { reportReadingErrors, reportSyntaxErrors } from "../expression/lowerFunction";
 import { lower, stampNode } from "../lower";
@@ -337,6 +338,10 @@ function readsAsArmStatement(node: SyntaxNode, last: SyntaxNode | undefined, ctx
 }
 
 export function lowerStoryArms(content: SyntaxNode | null, ctx: LowerContext, needsNames = false): AlternatorArm[] {
+  return outsideStatements(ctx, () => storyArmsIn(content, ctx, needsNames));
+}
+
+function storyArmsIn(content: SyntaxNode | null, ctx: LowerContext, needsNames: boolean): AlternatorArm[] {
   const arms: AlternatorArm[] = [];
   if (!content) return arms;
   let current: AlternatorArm | null = null;
@@ -373,11 +378,11 @@ export function lowerStoryArms(content: SyntaxNode | null, ctx: LowerContext, ne
   return arms;
 }
 
-export function lowerReadArms(
-  { expr, valued }: ReadAlternator,
-  ctx: LowerContext,
-  needsNames = false,
-): AlternatorArm[] {
+export function lowerReadArms(read: ReadAlternator, ctx: LowerContext, needsNames = false): AlternatorArm[] {
+  return outsideStatements(ctx, () => readArmsIn(read, ctx, needsNames));
+}
+
+function readArmsIn({ expr, valued }: ReadAlternator, ctx: LowerContext, needsNames: boolean): AlternatorArm[] {
   return armSeparators(expr.source.node as SyntaxNode).map((separator, i) => {
     const key = readArmKey(separator, ctx);
     const arm = expr.arms[i];
@@ -418,7 +423,7 @@ function partSource(part: AlternatorPart, ctx: LowerContext): LuauSource {
 }
 
 export function lowerAlternatorPartValue(part: AlternatorValue, ctx: LowerContext): Expression | null {
-  return lowerExpression(part.expr, partSource(part, ctx), ctx);
+  return outsideStatements(ctx, () => lowerExpression(part.expr, partSource(part, ctx), ctx));
 }
 
 function lowerArmStatements(part: AlternatorStatements, ctx: LowerContext, stamped: boolean): ParsedObject[] {

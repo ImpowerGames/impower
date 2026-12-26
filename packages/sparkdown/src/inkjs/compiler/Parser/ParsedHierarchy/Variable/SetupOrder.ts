@@ -37,6 +37,7 @@ class InitialOrder {
   private readonly _needed = new Map<Step, readonly Step[]>();
   private readonly _reached = new Map<Step, readonly Step[]>();
   private readonly _placed = new Set<Step>();
+  private readonly _order: Step[] = [];
   private readonly _placing = new Set<Step>();
   private readonly _unplacedBlocks: Set<Step>;
   private _changers: readonly Step[] | null = null;
@@ -84,7 +85,7 @@ class InitialOrder {
       while (changing.length > 0 && this.placeOf(changing[0]!) < this.placeOf(step)) this.place(changing.shift()!);
       this.place(step, true);
     }
-    return [...this._placed].flatMap(({ entries }) => entries);
+    return this._order.flatMap(({ entries }) => entries);
   }
 
   private place(step: Step, followsAllAbove = false): void {
@@ -104,7 +105,12 @@ class InitialOrder {
     }
     this._placing.delete(step);
     this._placed.add(step);
+    this._order.push(step);
     this._unplacedBlocks.delete(step);
+    for (const block of this.amendmentsUndoneBy(step)) {
+      this._placed.delete(block);
+      this._unplacedBlocks.add(block);
+    }
   }
 
   private waitsForPlacing(step: Step, known: Map<Step, boolean>): boolean {
@@ -227,6 +233,20 @@ class InitialOrder {
     if (this._amendments.length === 0 || !this.isChanger(step)) return [];
     const place = this.placeOf(step);
     return this._amendments.filter((block) => this.placeOf(block) < place && this.changes(step, block.declaration));
+  }
+
+  private amendmentsUndoneBy(step: Step): readonly Step[] {
+    if (this._amendments.length === 0 || !this.isChanger(step)) return [];
+    const place = this.placeOf(step);
+    const { isAny, declarations } = this._runs.changedBy(step.declaration);
+    return this._amendments.filter(
+      (block) =>
+        this._placed.has(block) &&
+        this.placeOf(block) > place &&
+        (isAny || declarations.has(block.declaration)) &&
+        !this.isChanger(block) &&
+        !this._runs.runOf(block.declaration),
+    );
   }
 
   private missableBy(step: Step): readonly Step[] {
