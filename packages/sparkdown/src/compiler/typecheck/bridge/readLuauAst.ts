@@ -75,9 +75,11 @@ export {
   type LuauTrivia,
   type MalformedConstruct,
   type ReadOptions,
+  type StoryArm,
   type TreeNodeRef,
 } from "./luauReadTypes";
 export {
+  movedUnit,
   readLuauBlock,
   readLuauStoryStatements,
   readLuauFile,

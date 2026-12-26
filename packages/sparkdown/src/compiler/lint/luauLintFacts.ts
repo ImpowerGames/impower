@@ -16,8 +16,8 @@ import {
   type AstNode,
 } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
-import { FLOW_HEADERS, NEUTRAL, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
-import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
+import { FLOW_HEADERS, NEUTRAL, OPTION_HOLDERS, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
+import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits, type StoryArm } from "../typecheck/bridge/readLuauAst";
 import { chooseOptions, optionBodyEnd } from "../syntax/alternators";
 import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
@@ -25,6 +25,7 @@ import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } fro
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
 import type { UnreadLines } from "../syntax/unreadLines";
+import { readStoryArms } from "./storyArms";
 import { type UnreadLinesReader, noUnreadLines, readsAfterFieldKey } from "./unreadLines";
 import { collectNameFacts, type LuauNameFacts, type NameRange, type NameRoot } from "./luauNames";
 import { Offsets, readToEnd, type TopLevelMemberDefinition } from "./luauLintSupport";
@@ -62,7 +63,10 @@ export interface OutsideReading {
   ignored?: boolean;
 }
 
+type ReadStatements = Pick<LuauAstUnit, "statements" | "errors" | "lines">;
+
 export interface DocumentLintFacts {
+  arms: StoryArm[];
   outside: OutsideReading[];
   defineValues: AstExpr[];
   narrativeIfs: Set<number>;
@@ -84,7 +88,7 @@ const documentFactsCache = new WeakMap<Tree, DocumentLintFacts>();
 function lintSyntaxNodes(tree: Tree, text: string): SyntaxNode[] {
   const found: { name: string; from: number; to: number }[] = [];
   const flags = (name: string) =>
-    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" || name === CHOOSE_CONTENT ? 1 : 0) |
+    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" || name === CHOOSE_CONTENT || OPTION_HOLDERS.has(name) ? 1 : 0) |
     (name.startsWith("Luau") && name.endsWith("Keyword") ? 2 : 0);
   const eligible = (bits: number, from: number, to: number) => {
     if (bits & 1) return true;
@@ -252,7 +256,7 @@ function isShorthandCallee([first, ...rest]: SyntaxNode[]): boolean {
 const IN_FUNCTIONS = { arms: "besideInFunctions" } as const;
 const EVERYWHERE = { arms: "beside" } as const;
 
-function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauAstUnit[], cache: LuauDocumentCache, lineOf: LineOf): OutsideReading[] {
+function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: readonly ReadStatements[], cache: LuauDocumentCache, lineOf: LineOf): OutsideReading[] {
   const key = (node: { name: string; from: number; to: number }) => `${node.from}:${node.to}:${node.name}`;
   const statementNodes = new Set(units.flatMap((unit) => unit.statements.flatMap((source) => source.nodes.map(key))));
   const opaqueAbove = (node: SyntaxNode): SyntaxNode | null | undefined => {
@@ -398,13 +402,8 @@ function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: 
   return flows;
 }
 
-function uncertainGlobalUses(
-  names: LuauNameFacts,
-  outside: NameRange[],
-  flows: { from: number; to: number; names: Set<string> }[],
-  errors: NameRange[],
-): Set<number> {
-  const uncertain = new Set<number>();
+function usesOfOuterLocals(names: LuauNameFacts, flows: { from: number; to: number; names: Set<string> }[]): Set<number> {
+  const found = new Set<number>();
   const declarations = new Map<string, LuauNameFacts["declarations"]>();
   for (const declaration of names.declarations) {
     let list = declarations.get(declaration.name);
@@ -412,15 +411,16 @@ function uncertainGlobalUses(
     list.push(declaration);
   }
   for (const reference of names.references) {
-    if (reference.local) continue;
-    const { name, from } = reference;
-    if (errors.some((error) => error.from <= from && from < error.to)) uncertain.add(from);
-    const reading = outside.find((range) => range.from <= from && from <= range.to);
-    if (!reading) continue;
-    if (flows.some((flow) => flow.from <= from && from < flow.to && flow.names.has(name))) uncertain.add(from);
-    else if (declarations.get(name)?.some((d) => d.from <= from && from <= (d.scopeTo ?? Infinity) && !(reading.from <= d.from && d.from <= reading.to))) uncertain.add(from);
+    const { name, from, reading, local } = reference;
+    if (local || !reading) continue;
+    if (flows.some((flow) => flow.from <= from && from < flow.to && flow.names.has(name))) found.add(from);
+    else if (declarations.get(name)?.some((d) => d.from <= from && from <= (d.scopeTo ?? Infinity) && !(reading.from <= d.from && d.from <= reading.to))) found.add(from);
   }
-  return uncertain;
+  return found;
+}
+
+function globalUsesOnLines(names: LuauNameFacts, lines: readonly NameRange[]): number[] {
+  return names.references.filter(({ local, from }) => !local && lines.some((line) => line.from <= from && from < line.to)).map(({ from }) => from);
 }
 
 function topLevelMembers(names: LuauNameFacts, prelude: AstStatBlock, misread: readonly NameRange[]): TopLevelMemberDefinition[] {
@@ -438,7 +438,7 @@ function topLevelMembers(names: LuauNameFacts, prelude: AstStatBlock, misread: r
 }
 
 function collectErrorLinesAndMisreads(
-  allUnits: readonly LuauAstUnit[],
+  allUnits: readonly ReadStatements[],
   definitions: readonly LuauAstUnit[],
   outside: readonly OutsideReading[],
   starts: number[],
@@ -519,37 +519,46 @@ export function getDocumentLintFacts(
   const lines = cache.lineIndex(text);
   const lineOf: LineOf = (pos) => lines.lineAt(pos);
   const unread = unreadLines(definesWithLooseCode(nodes, lineOf), { read: (from, to) => text.slice(from, to), lineOf });
-  const outside = placeUnreadLines(expressionsOutsideUnits(nodes, text, allUnits, cache, lineOf), unread, documentOffsets);
+  const arms = readStoryArms(nodes.filter(({ name }) => OPTION_HOLDERS.has(name)), tree, text, cache);
+  const outside = placeUnreadLines(expressionsOutsideUnits(nodes, text, [...allUnits, ...arms], cache, lineOf), unread, documentOffsets);
   const roots: NameRoot[] = allUnits.map((unit) => ({
     root: unit.root,
     offsets: new Offsets(starts, unit.lines),
     syntheticFunction: unit.kind === "flow" && unit.root.body[0] instanceof AstStatLocalFunction ? unit.root.body[0] : undefined,
   }));
   roots.push(
+    ...arms.map(({ block, lines }) => {
+      const offsets = new Offsets(starts, lines);
+      return { root: block, offsets, reading: offsets.range(block.location), nested: true };
+    }),
     ...outside.map(({ expr, statements, shorthandCall, ignored }) => ({
       root: statements && expr instanceof AstExprFunction ? expr.body : shorthandCall ? new AstExprSparkdownCallShorthand(expr.location, expr) : expr,
-      offsets: new Offsets(starts, undefined),
+      offsets: documentOffsets,
+      reading: documentOffsets.range(expr.location),
       functionBody: statements && expr instanceof AstExprFunction,
       ignored,
     })),
   );
   const names = collectNameFacts(roots, text);
   names.uncertainNames = uncertainNames(nodes, text, names);
-  const { errorLines, misreadStatements } = collectErrorLinesAndMisreads(allUnits, units.definitions, outside, starts, text);
+  const { errorLines, misreadStatements } = collectErrorLinesAndMisreads([...allUnits, ...arms], units.definitions, outside, starts, text);
   errorLines.push(...unvaluedPropertyLines(nodes, text));
-  const outsideRanges = outside.map(({ expr }) => documentOffsets.range(expr.location));
   const parameterStarts = new Set<number>();
   const flows = flowParameters(tree, text, parameterStarts);
+  const ofOuterLocals = usesOfOuterLocals(names, flows);
+  names.globals = names.globals.filter(({ from }) => !ofOuterLocals.has(from));
+  names.functions = names.functions.filter(({ from }) => !ofOuterLocals.has(from));
   const outermostLocals = new Set(names.declarations.filter((d) => d.outermost && !parameterStarts.has(d.from)).map((d) => d.name));
   const { mentionsUnplaced, mentionsUnplacedVariable } = createUnplacedMentionLookups(tree, text, names, roots, misreadStatements.length > 0);
   const facts: DocumentLintFacts = {
+    arms,
     outside,
     defineValues: definePropertyValues(nodes, text, cache),
     narrativeIfs: narrativeIfStarts(nodes),
     choices: choiceRanges(nodes),
     names,
     roots,
-    uncertainGlobalUses: uncertainGlobalUses(names, outsideRanges, flows, errorLines),
+    uncertainGlobalUses: new Set([...ofOuterLocals, ...globalUsesOnLines(names, errorLines)]),
     outermostLocals,
     misreadStatements,
     errorLines,

@@ -73,6 +73,13 @@ export class ArmBlock extends AstStatBlock {
 
 export class AlternatorArmBlock extends ArmBlock {}
 
+export interface StoryArm {
+  block: ArmBlock;
+  errors: LuauSyntaxError[];
+  statements: LuauStatementSource[];
+  lines: number[];
+}
+
 export interface AlternatorArm extends SparkdownAlternatorArm {
   block: AlternatorArmBlock;
   nodes: AlternatorPart["nodes"];
@@ -110,6 +117,7 @@ export interface ReadOptions {
   eofOnNextLine?: boolean;
   targetName?: string;
   isArm?: boolean;
+  lines?: number[];
 }
 
 export interface LuauAstUnits {
