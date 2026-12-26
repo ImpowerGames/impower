@@ -73,7 +73,6 @@ describe("a layout's `slot` lists the layouts that show in it (I-3865)", () => {
     slot
   }
   slot footer
-  slot { a | b }
 }
 
 layout home in box {
@@ -105,7 +104,6 @@ end
       children: [
         { kind: "element", tag: "panel", classes: [], props: {}, events: [], children: [{ kind: "slot" }] },
         { kind: "slot", name: "footer" },
-        { kind: "slot" },
       ],
     });
     expect(program.sparkle.layouts.home).toEqual(joined("home", "Home"));
@@ -186,6 +184,12 @@ describe("what a list reports (I-3865)", () => {
       ["warning { home }: A `slot` in a component takes no list: it is filled where the component is used"],
       component("  slot"),
     ],
+    [
+      "a list in a `screen`",
+      story("  slot { home }", "screen box {\n  slot { audio | controls }\n}\n"),
+      ["warning { audio | controls }: A `slot` in a screen takes no list: to list the layouts that show in it, declare `box` with `layout`"],
+      story("  slot { home }", "screen box {\n  slot\n}\n"),
+    ],
     ...["main", "loading", "ending"].map(
       (name) =>
         [
@@ -211,6 +215,24 @@ describe("what a list reports (I-3865)", () => {
       "a comma in place of a bar",
       story("  slot { home, settings }"),
       [`warning ,: Put a \`|\` between the layouts in a \`slot\`, ${EXAMPLE}`],
+      story("  slot { home | settings }"),
+    ],
+    [
+      "a semicolon in place of a bar",
+      story("  slot { home; settings }"),
+      [`warning ;: Put a \`|\` between the layouts in a \`slot\`, ${EXAMPLE}`],
+      story("  slot { home | settings }"),
+    ],
+    [
+      "a slash in place of a bar",
+      story("  slot { home / settings }"),
+      ["error /: Invalid syntax"],
+      story("  slot { home | settings }"),
+    ],
+    [
+      "two bars in a row",
+      story("  slot { home || settings }"),
+      ["warning |: This `|` has no layout after it: write a layout's name there, or remove the `|`"],
       story("  slot { home | settings }"),
     ],
     [

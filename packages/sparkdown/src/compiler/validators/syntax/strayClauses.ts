@@ -12,15 +12,23 @@ import { viewReader } from "../viewReader";
 
 export const STRAY_CLAUSE_CODE = "stray-clause";
 
+const PATH_ORDER =
+  ". To open a layout inside another, write the outer one first and then `to`, as `[[open menu to settings]]`";
+
+const openHint = (target: string, word: string): string =>
+  word === "in"
+    ? PATH_ORDER
+    : `. To open a layout inside \`${target}\`, write \`to\` before its name: \`[[open ${target} to ${word}]]\``;
+
 function layoutNameIssues({ control, target, names }: SourceDirective): Outcome[] {
-  return names.flatMap((word): Outcome[] => {
+  return names.flatMap((word, index): Outcome[] => {
     const named = directiveValueKind(word.text) === "name";
-    if (!control || !target || (!named && !pictureNamesOf(word.text))) return [];
+    if (!control || !target || names[index - 1]?.text === "in" || (!named && !pictureNamesOf(word.text))) return [];
     const hint =
       control.text !== LayoutVerb.open
         ? `: \`${control.text}\` takes one layout.`
         : named
-          ? `. To open a layout inside \`${target.text}\`, write \`to\` before its name: \`[[open ${target.text} to ${word.text}]]\``
+          ? openHint(target.text, word.text)
           : ".";
     return [
       {

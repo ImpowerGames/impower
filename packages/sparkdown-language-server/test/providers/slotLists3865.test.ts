@@ -127,6 +127,14 @@ describe("completion after `to` for a layout with a list (I-3865)", { timeout: 6
     }
   });
 
+  test.each([
+    ["[[open @1]]", ["menu"]],
+    ["[[close @1]]", ["menu"]],
+    ["[[clear @1]]", ["home", "settings", "audio", "controls", "menu"]],
+  ])("%s offers a listed layout only where its bare name is right", (line, expected) => {
+    expect(after(line).labels.filter((label) => OWN.includes(label)).sort()).toEqual([...expected].sort());
+  });
+
   test("`to` is offered after a layout that has a list, and not after one that has none", () => {
     expect(after("[[open menu @1]]").labels).toContain("to");
     expect(after("[[open menu to settings @1]]").labels).toContain("to");

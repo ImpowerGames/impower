@@ -168,7 +168,9 @@ export function lowerLuauScreen(
   const savedOwner = ctx.sparkleOwner;
   ctx.sparkleOwner = sparkleOwnerOf(nodeRef.node, "screen", name, ctx);
   ctx.sparkleInScreen = true;
+  ctx.sparkleSlots = { kind: "screen", name };
   const children = buildSparkleBody(contentNode, ctx);
+  ctx.sparkleSlots = undefined;
   ctx.sparkleInScreen = undefined;
   ctx.sparkleOwner = savedOwner;
   reportTemplateWarnings({ name, children }, ctx);

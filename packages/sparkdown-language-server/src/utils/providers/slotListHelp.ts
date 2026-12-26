@@ -106,6 +106,11 @@ export const holdsLayouts = (program: SparkProgram | undefined, outer: string): 
   return lists.listOf(outer).length > 0 || joinedTo(outer, lists).length > 0;
 };
 
+export const opensByPath = (program: SparkProgram | undefined, layout: string): boolean => {
+  const lists = layoutListsOf(program);
+  return lists.order.some((outer) => lists.listOf(outer).includes(layout)) && layoutPathsTo(layout, lists).length > 0;
+};
+
 export const pathStepCompletions = (program: SparkProgram | undefined, outer: string): CompletionItem[] => {
   const lists = layoutListsOf(program);
   const listed = lists.listOf(outer);

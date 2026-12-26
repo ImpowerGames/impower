@@ -129,6 +129,7 @@ import {
   getSlotListCompletions,
   holdsLayouts,
   holdsSlot,
+  opensByPath,
   pathStepCompletions,
   slotCompletion,
 } from "./slotListHelp";
@@ -3127,7 +3128,9 @@ const completionsAt = (
         }
         if (isLayoutVerb(control)) {
           for (const [name, type] of layoutDirectiveTargetNames(program)) {
-            addLayoutCompletion(completions, name, type);
+            if (control === LayoutVerb.clear || !opensByPath(program, name)) {
+              addLayoutCompletion(completions, name, type);
+            }
           }
           return buildCompletions();
         }
