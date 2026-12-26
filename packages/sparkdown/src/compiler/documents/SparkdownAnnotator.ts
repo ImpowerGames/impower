@@ -1,6 +1,6 @@
 import { ChangeDesc, Line, Range, RangeSet, Text } from "@codemirror/state";
 import { type SyntaxNodeRef, Tree } from "@lezer/common";
-import type { AnnotationSource, EmittedAnnotations } from "./AnnotationSource";
+import { type AnnotationSource, type EmittedAnnotations, keepUnchanged } from "./AnnotationSource";
 import { SparkdownAnnotation } from "./SparkdownAnnotation";
 
 const NON_WHITESPACE_REGEX = /\S/;
@@ -83,7 +83,7 @@ export abstract class SparkdownAnnotator<
   replaceEmittedWithin(
     walkFrom: number,
     walkTo: number,
-    { marks, sources }: EmittedAnnotations<AnnotationType>,
+    emitted: EmittedAnnotations<AnnotationType>,
   ) {
     const replaced = new Set<SparkdownAnnotation>();
     this.sources = this.sources.update({
@@ -93,21 +93,25 @@ export abstract class SparkdownAnnotator<
         replaced.add(source.annotation);
         return false;
       },
-      add: sources,
-      sort: true,
     });
     const addedOutside = new Set<number>();
-    for (const { from } of marks) {
+    for (const { from } of emitted.marks) {
       if (from < walkFrom || from > walkTo) addedOutside.add(from);
     }
+    const removed: Range<AnnotationType>[] = [];
     const sharingPlace: Range<AnnotationType>[] = [];
     let survivors = this.current;
+    const isReplaced = (from: number, to: number, value: AnnotationType) => {
+      if (!replaced.delete(value)) return false;
+      removed.push(value.range(from, to) as Range<AnnotationType>);
+      return true;
+    };
     const clearPlace = (filterFrom: number, filterTo: number) => {
       survivors = survivors.update({
         filterFrom,
         filterTo,
         filter: (from, to, value) => {
-          if (value.offNode ? replaced.delete(value) : to >= walkFrom && from <= walkTo) return false;
+          if (value.offNode ? isReplaced(from, to, value) : to >= walkFrom && from <= walkTo) return false;
           if (from < filterFrom || from > filterTo) return true;
           sharingPlace.push(value.range(from, to) as Range<AnnotationType>);
           return false;
@@ -117,8 +121,10 @@ export abstract class SparkdownAnnotator<
     clearPlace(walkFrom, walkTo);
     for (const from of addedOutside) clearPlace(from, from);
     if (replaced.size > 0) {
-      survivors = survivors.update({ filter: (_from, _to, value) => !replaced.has(value) });
+      survivors = survivors.update({ filter: (from, to, value) => !isReplaced(from, to, value) });
     }
+    const { marks, sources } = keepUnchanged(emitted, removed);
+    this.sources = this.sources.update({ add: sources, sort: true });
     this.current = survivors.update({
       add: this.inEmissionOrder(marks, sources, sharingPlace),
       sort: true,

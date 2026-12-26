@@ -1,4 +1,5 @@
 import { MapMode, type Range, RangeValue } from "@codemirror/state";
+import { sameJson } from "../validators/inputTables";
 import type { SparkdownAnnotation } from "./SparkdownAnnotation";
 
 export class AnnotationSource extends RangeValue {
@@ -27,4 +28,34 @@ export function recordSources<T extends SparkdownAnnotation>(
       sources.push(new AnnotationSource(value).range(node.from, node.to));
     }
   }
+}
+
+export function keepUnchanged<T extends SparkdownAnnotation>(
+  { marks, sources }: EmittedAnnotations<T>,
+  removed: Range<T>[],
+): EmittedAnnotations<T> {
+  if (removed.length === 0) return { marks, sources };
+  const removedFrom = new Map<number, Range<T>[]>();
+  for (const mark of removed) {
+    const found = removedFrom.get(mark.from);
+    if (found) found.push(mark);
+    else removedFrom.set(mark.from, [mark]);
+  }
+  const unchanged = new Map<SparkdownAnnotation, T>();
+  const kept = marks.map((mark) => {
+    const candidates = mark.value.offNode ? removedFrom.get(mark.from) : undefined;
+    const index = candidates?.findIndex(({ to, value }) => to === mark.to && sameJson(value.type, mark.value.type)) ?? -1;
+    if (index < 0) return mark;
+    const [same] = candidates!.splice(index, 1);
+    unchanged.set(mark.value, same!.value);
+    return same!;
+  });
+  if (unchanged.size === 0) return { marks, sources };
+  return {
+    marks: kept,
+    sources: sources.map((source) => {
+      const same = unchanged.get(source.value.annotation);
+      return same ? new AnnotationSource(same).range(source.from, source.to) : source;
+    }),
+  };
 }
