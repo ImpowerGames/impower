@@ -109,12 +109,23 @@ describe("an arm reads as a branch of an `if` does", { timeout: LIMIT }, () => {
     expect(await scene(marked("queue", "print(x.sharpness)"), ...reads("sharpness"))).toEqual([inHero]);
     expect(await scene(marked("cycle", "x = new item()"), ...reads("sharpnes"))).toEqual([typo, typo]);
     expect(await scene("choose", "  * One", `    ${marked("queue", "print(1)")}`, "  * Two {x.sharpness}", "end")).toEqual([]);
+    expect(await scene(...arms("queue", [marked("queue", "print(1)"), "{x.sharpness}"]), ...reads("sharpness"))).toEqual([]);
     const inFunction = (...body: string[]) => check(DEFINITIONS + lines("function probe()", "  local x = character.hero", ...indented(body), "end"));
     const first = ["x = new item()", "print(x.sharpness)", "print(x.sharpnes)"];
     expect(await inFunction(...arms("queue", first, ["print(x.sharpness)"]), "print(x.sharpness)")).toEqual([typo, inHero]);
     expect(await inFunction(...arms("cycle", ["x = new item()"], ["x = new item()"]), "print(x.sharpnes)")).toEqual([typo]);
     expect(await inFunction(...arms("queue", ["print(x.sharpnes)"]), "print(x.sharpnes)")).toEqual([typoInHero, typoInHero]);
   });
+});
+
+test.each([
+  "queue | print(x.name) | print(x.sharpnes) end",
+  "queue | cycle | print(x.sharpnes) | print(1) end | print(2) end",
+])("%s warns in a scene, where no arm assigns, as it does in a function", { timeout: LIMIT }, async (alternator) => {
+  expect(await check(DEFINITIONS + lines("function probe()", "  local x = character.hero", `  ${alternator}`, "end"))).toEqual([typoInHero]);
+  expect(await scene(`& ${alternator}`)).toEqual([typoInHero]);
+  expect(await scene(`& ${alternator}`, ...arms("queue", ["& local y = 1"]))).toEqual([typoInHero]);
+  expect(await scene("Hello.", "branch inner", "  & local x = character.hero", `  & ${alternator}`, "end")).toEqual([typoInHero]);
 });
 
 describe("an alternator that is not written in full", { timeout: LIMIT }, () => {
@@ -133,6 +144,13 @@ describe("an alternator that is not written in full", { timeout: LIMIT }, () => 
   ];
   test.each(cases)("with %s keeps the warnings after it", async (_, block) => {
     expect(await strict(...block, ...reads("sharpness"))).toEqual(unchanged);
+  });
+
+  test("with a statement where script code takes a value gives a scene the warnings of a function", async () => {
+    const nested = "queue | queue | x = new item() | print(1) end | print(2) end";
+    expect(await check(DEFINITIONS + lines("function probe()", "  local x = character.hero", `  ${nested}`, "  print(x.sharpness)", "end"))).toEqual([]);
+    expect(await scene(`& ${nested}`, ...reads("sharpness"))).toEqual([]);
+    expect(await scene(...arms("queue", [`& ${nested}`]), ...reads("sharpness"))).toEqual([]);
   });
 });
 
@@ -155,6 +173,8 @@ describe("the other type warnings", { timeout: LIMIT }, () => {
     const make = ["function make()", ...indented(arms("cycle", ["return 1"], ["return 2"])), "end"];
     expect(await types(...make, "scene start", "  & local n: number = make()", "end")).toEqual([]);
     expect(await types(...make, "scene start", "  & local s: string = make()", "end")).toEqual(["9 TypeMismatch"]);
+    const matched = ["function f(x: number)", "  match x", "  | 1 =>", "    return 1", "  | other =>", "    return 2", "  end", "end"];
+    expect(await types(...matched, "function g(): number", "  local n: number = f(1)", "  return n", "end")).toEqual([]);
   });
 });
 

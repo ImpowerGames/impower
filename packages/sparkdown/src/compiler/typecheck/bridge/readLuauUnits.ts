@@ -605,7 +605,7 @@ function readFlow(
   };
   const unit = readFlowUnit(plain, flow, tree, documentText, index, options, () => holdsArms);
   if (!unit) return undefined;
-  holdsArms ||= plain.tokens.some(({ kind, node }) => kind === "sparkdown" && !!node && holdsArmStatements(node as SyntaxNode));
+  holdsArms ||= plain.tokens.some(({ kind, node }) => kind === "sparkdown" && !!node && ALTERNATOR_CANDIDATES.has(node.name));
   const readWithArms = (tokenizer: LuauTokenizer): LuauAstUnit | undefined => {
     tokenizer.readStoryArms = readArmsAsBranches(tokenizer);
     return readFlowUnit(tokenizer, flow, tree, documentText, index, { ...options, ...(options.arms && { arms: "beside" }) });
