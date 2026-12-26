@@ -46,17 +46,17 @@ const barCommands = (controller: ControllerRef): Partial<PlayerBarProps> => ({
   onResume: () => void controller.current?.resumeGame(),
   onStep: (traversal) => void controller.current?.stepGame(traversal),
   onToggleFullscreen: () => controller.current?.toggleFullscreen(),
+  onOpenMenu: () => controller.current?.closeSaves(),
+  onChooseAspectRatio: (choice) =>
+    controller.current?.chooseAspectRatio(choice),
 });
 
 const previewSettingsControl = (
   values: PlayerBarView["previewSettings"],
-  menuHost: RefObject<HTMLElement>,
   controller: ControllerRef,
 ): PreviewSettingsControl | undefined =>
   values && {
     values,
-    menuHost,
-    onOpenMenu: () => controller.current?.closeSaves(),
     onChange: (change) => controller.current?.changePreviewSetting(change),
     onOpenSettings: () => controller.current?.openPreviewSettings(),
   };
@@ -84,7 +84,6 @@ export default function SparkWebPlayer({
   const savesButtonRef = useRef<HTMLDivElement>(null);
   const savesMenuRef = useRef<HTMLDivElement>(null);
   const saveNoteRef = useRef<HTMLDivElement>(null);
-  const previewSettingsMenuRef = useRef<HTMLDivElement>(null);
 
   const controllerRef = useRef<GamePlayerControllerType | null>(null);
   const [inspectorPreview, setInspectorPreview] = useState<InspectorPreview | null>(null);
@@ -177,9 +176,6 @@ export default function SparkWebPlayer({
           />
         ) : null}
         {strip ? <div id="saves-menu" ref={savesMenuRef} /> : null}
-        {strip ? (
-          <div id="preview-settings-menu" ref={previewSettingsMenuRef} />
-        ) : null}
         {flag(consoleDrawer) && !flag(hostDisplay) ? <ConsoleDrawer /> : null}
       </div>
       {strip ? (
@@ -202,9 +198,9 @@ export default function SparkWebPlayer({
           runRefusal={bar.view.runRefusal}
           previewSettings={previewSettingsControl(
             bar.view.previewSettings,
-            previewSettingsMenuRef,
             controllerRef,
           )}
+          aspectRatioLock={bar.view.aspectRatioLock}
           replayShortcut={replayShortcut || undefined}
           {...barCommands(controllerRef)}
         />

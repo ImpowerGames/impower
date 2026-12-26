@@ -129,16 +129,16 @@ export function lower(
   ctx: LowerContext,
 ): CompiledBlock | undefined {
   const block = lowerInner(nodeRef, ctx);
-  if (block?.content) {
-    stampStatement(
-      block.content,
-      BLOCK_STATEMENTS.has(nodeRef.name),
-      nodeRef.from,
-      nodeRef.to,
-      ctx,
-    );
-  }
+  if (block) stampNode(block, nodeRef, ctx);
   return block;
+}
+
+export function stampNode(
+  { content }: CompiledBlock,
+  { name, from, to }: SparkdownSyntaxNodeRef,
+  ctx: LowerContext,
+): void {
+  if (content) stampStatement(content, BLOCK_STATEMENTS.has(name), from, to, ctx);
 }
 
 export function stampStatement(

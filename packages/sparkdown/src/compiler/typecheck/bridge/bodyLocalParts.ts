@@ -1,9 +1,9 @@
 import type { SyntaxNode } from "@lezer/common";
 import { FLOWS } from "../../syntax/declarations";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
-import { LUAU_STATEMENTS } from "./LuauUnitNodes";
+import { LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
 import { findAll, findDescendant, type LineIndex } from "./luauLexUtils";
-import { isAlternator, readArmScopes, readStatementScopes, type KnownRun, type ScopeEntry, type SettledRun } from "./statementScopes";
+import { isAlternator, readStatementScopes, readStoryArmScopes, type KnownRun, type ScopeEntry, type SettledRun } from "./statementScopes";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 export interface ParameterName {
@@ -115,9 +115,9 @@ class PartReader {
     if (opening) placeParts(opening.entries, node.from, placed);
     const within = new Map(placed.map(({ at, part }) => [at, part]));
     const partOf = (child: SyntaxNodeLike) => this.part(child, within);
-    if (isAlternator(node)) {
+    if (STORY_ALTERNATORS.has(node.name)) {
       const labels: number[] = [];
-      const entries = readArmScopes(node, node.from, this.text, partOf, labels);
+      const entries = readStoryArmScopes(node, node.from, this.text, partOf, labels);
       return { ...span, kind: "statement", entries, settled: [], labels };
     }
     const known = opening ? this.knownRuns(opening.settled, node.from, within) : [];

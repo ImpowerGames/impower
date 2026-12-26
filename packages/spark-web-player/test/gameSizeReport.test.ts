@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { GamePlayerController, setWorkspace } from "../src/GamePlayerController";
 import { MessageProtocol, sendProtocolMessage } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { GameResizedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
+import { GameAspectRatioLockedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAspectRatioLockedMessage";
 import { ResizeGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage";
 
 const observers: { targets: Set<Element>; notify: () => void }[] = [];
@@ -242,6 +243,148 @@ it("leaves the game's size alone when the toolbar is dragged in a host that owns
     drag("pointermove", 340);
     drag("pointerup", 340);
     expect(reports.at(-1)).toEqual(fitted);
+  } finally {
+    controller.dispose();
+    host.remove();
+  }
+});
+
+const stubAudio = () =>
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      state = "running";
+      resume() {
+        return Promise.resolve();
+      }
+    },
+  );
+
+const lock = async (host: HTMLElement, aspectRatio: "auto" | "16:9" | "9:16") => {
+  const request = ResizeGameMessage.type.request({ aspectRatio });
+  const answered = new Promise<void>((resolve) => {
+    host.addEventListener(MessageProtocol.event, (event) => {
+      if (ResizeGameMessage.type.isResponse((event as CustomEvent).detail, request.id)) {
+        resolve();
+      }
+    });
+  });
+  sendProtocolMessage(request);
+  await answered;
+};
+
+const presser =
+  (toolbar: HTMLElement) => (type: string, clientX: number, clientY: number) =>
+    toolbar.dispatchEvent(new MouseEvent(type, { clientX, clientY, bubbles: true }));
+
+it.each(["16:9", "9:16"] as const)(
+  "keeps a %s lock through a press on the bar that only moves sideways",
+  async (aspectRatio) => {
+    const { host, viewport, toolbar, pane, reports, controller, resize } = mount();
+    try {
+      stubAudio();
+      await lock(host, aspectRatio);
+      const locked = reports.at(-1);
+      const press = presser(toolbar);
+      press("pointerdown", 100, 460);
+      press("pointermove", 103, 460);
+      press("pointerup", 103, 460);
+      expect(reports.at(-1)).toEqual(locked);
+      pane.width = 1000;
+      resize(viewport);
+      expect(reports.at(-1)).toMatchObject({ aspectRatio, fit: "ratio" });
+    } finally {
+      controller.dispose();
+      host.remove();
+    }
+  },
+);
+
+const lockChanges = (host: HTMLElement) => {
+  const changes: (string | null)[] = [];
+  host.addEventListener(MessageProtocol.event, (event) => {
+    const message = (event as CustomEvent).detail;
+    if (GameAspectRatioLockedMessage.type.isNotification(message)) {
+      changes.push(message.params.aspectRatio);
+    }
+  });
+  return changes;
+};
+
+it("releases a lock once for a vertical drag and tells the host", async () => {
+  const { host, toolbar, reports, controller } = mount();
+  try {
+    stubAudio();
+    await lock(host, "16:9");
+    const changes = lockChanges(host);
+    const press = presser(toolbar);
+    press("pointerdown", 100, 460);
+    press("pointermove", 100, 460);
+    expect(changes).toEqual([]);
+    press("pointermove", 100, 400);
+    press("pointermove", 100, 360);
+    press("pointerup", 100, 360);
+    expect(changes).toEqual([null]);
+    expect(reports.at(-1)).toMatchObject({ width: 800, height: 343, fit: "height" });
+    press("pointerdown", 100, 360);
+    press("pointerup", 100, 360);
+    expect(changes).toEqual([null]);
+  } finally {
+    controller.dispose();
+    host.remove();
+  }
+});
+
+it("tells the host of no lock change for a drag while the host holds the lock off", async () => {
+  const { host, toolbar, reports, controller } = mount();
+  try {
+    stubAudio();
+    await lock(host, "16:9");
+    await lock(host, "auto");
+    const changes = lockChanges(host);
+    const press = presser(toolbar);
+    press("pointerdown", 100, 600);
+    press("pointermove", 100, 343);
+    press("pointerup", 100, 343);
+    expect(reports.at(-1)).toMatchObject({ height: 343, fit: "height" });
+    expect(changes).toEqual([]);
+  } finally {
+    controller.dispose();
+    host.remove();
+  }
+});
+
+it("locks the game to a ratio chosen on the bar and tells the host and the bar", () => {
+  const { host, viewport, pane, reports, controller, resize } = mount();
+  try {
+    const changes = lockChanges(host);
+    let shown: string | null | undefined;
+    controller.subscribeBar((_, view) => (shown = view.aspectRatioLock));
+    controller.chooseAspectRatio("16:9");
+    expect(reports.at(-1)).toMatchObject({ width: 800, height: 450, fit: "ratio" });
+    expect(shown).toBe("16:9");
+    pane.width = 640;
+    resize(viewport);
+    expect(reports.at(-1)).toMatchObject({ width: 640, height: 360, fit: "ratio" });
+    controller.chooseAspectRatio("auto");
+    expect(reports.at(-1)).toMatchObject({ width: 640, height: 600, fit: "auto" });
+    expect(shown).toBeNull();
+    expect(changes).toEqual(["16:9", null]);
+  } finally {
+    controller.dispose();
+    host.remove();
+  }
+});
+
+it("shows a host's ratio on the bar without reporting it back as a choice", async () => {
+  const { host, controller } = mount();
+  try {
+    const changes = lockChanges(host);
+    let shown: string | null | undefined;
+    controller.subscribeBar((_, view) => (shown = view.aspectRatioLock));
+    await lock(host, "9:16");
+    expect(shown).toBe("9:16");
+    expect(changes).toEqual([]);
   } finally {
     controller.dispose();
     host.remove();
