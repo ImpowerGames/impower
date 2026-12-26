@@ -117,7 +117,7 @@ export function carryBodyLocals(
   if (!table || reparsed?.reparsedFrom == null) return;
   const text = documentText();
   const parts = rereadParts(
-    topLevelNodes(after),
+    after,
     text,
     lineIndexFor(text, cache),
     {
@@ -125,7 +125,7 @@ export function carryBodyLocals(
       to: Math.max(reparsed.reparsedTo ?? EVERYWHERE, edit.toB),
       shift: edit.toB - edit.toA,
     },
-    { nodes: topLevelNodes(before), parts: table.parts },
+    { tree: before, parts: table.parts },
   );
   tables.set(after, new BodyLocals(parts, table));
 }

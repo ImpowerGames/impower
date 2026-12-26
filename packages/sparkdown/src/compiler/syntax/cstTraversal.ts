@@ -217,16 +217,18 @@ export const statementPlace = (statement: SyntaxNode): { nodes: readonly SyntaxN
   throw new Error(`${name} at ${from}:${to} is not a statement of its script`);
 };
 
-const neighbour = (statement: SyntaxNode, step: -1 | 1): SyntaxNode | null => {
-  const { nodes, index } = statementPlace(statement);
-  return nodes[index + step] ?? null;
+export const nodeAfter = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null => node.nextSibling as NodeOf<N> | null;
+
+export const nodeBefore = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null => node.prevSibling as NodeOf<N> | null;
+
+export function* statementsFrom(tree: Tree, at: number): Generator<SyntaxNode, void> {
+  for (let node = tree.topNode.childAfter(at - 1); node; node = nodeAfter(node)) yield node;
+}
+
+export const statementStartingAt = (tree: Tree, from: number, name: string): SyntaxNode | null => {
+  const node = tree.topNode.childAfter(from);
+  return node?.from === from && node.name === name ? node : null;
 };
-
-export const nodeAfter = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null =>
-  (isStatement(node) ? neighbour(node as unknown as SyntaxNode, 1) : node.nextSibling) as NodeOf<N> | null;
-
-export const nodeBefore = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null =>
-  (isStatement(node) ? neighbour(node as unknown as SyntaxNode, -1) : node.prevSibling) as NodeOf<N> | null;
 
 export function nodePast<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
   for (let at: SyntaxNodeLike | null = node; at; at = parentInStatement(at)) {
