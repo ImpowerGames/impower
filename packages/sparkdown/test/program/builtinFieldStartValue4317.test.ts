@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
-import type { StoryVm } from "../../src/ts-vm/storyVm/StoryVm";
+import type { Value } from "../../src/vm";
 import { compileScript, errorsOf, MAIN_URI, programSession } from "./programHarness";
 
 const SCENE = "scene start\n  hello\nend\n";
@@ -14,8 +14,10 @@ const reportsOf = (program: SparkProgram) =>
     .flat()
     .map(({ severity, range, message }) => ({ severity, range, message }));
 
-const startOf = (compiler: SparkdownCompiler): string | undefined =>
-  (compiler.chunkStore!.declarationVm as StoryVm).story.variablesState.GetGlobalVariableValue("c")?.toString();
+const startOf = (compiler: SparkdownCompiler): Value | undefined => {
+  const read = compiler.chunkStore!.declarationVm!.global("c");
+  return read.ok ? read.value : undefined;
+};
 
 const compiled = (source: string, seedBuiltinsIntoStory: boolean) => {
   const { program, compiler } = compileScript(source + SCENE, { seedBuiltinsIntoStory });
@@ -25,37 +27,37 @@ const compiled = (source: string, seedBuiltinsIntoStory: boolean) => {
 const both = (source: string) => [compiled(source, false), compiled(source, true)] as const;
 
 describe("a starting value that reads a built-in definition's field", () => {
-  test.each<[name: string, source: string, value: string]>([
-    ["a table in a store", "store c = { a = color.red.value }\n", `{a = ${RED}}`],
+  test.each<[name: string, source: string, value: Value]>([
+    ["a table in a store", "store c = { a = color.red.value }\n", { a: RED }],
     ["a text in a store", 'store c = "{color.red.value}"\n', RED],
     ["a function the value calls", "function f()\n  return color.red.value\nend\nstore c = f()\n", RED],
     ["the globals table", "function f()\n  return _G.color.red.value\nend\nstore c = f()\n", RED],
     [
       "every definition of a kind",
       "function f()\n  local n = 0\n  for _ in pairs(color) do\n    n += 1\n  end\n  return n > 200\nend\nstore c = f()\n",
-      "true",
+      true,
     ],
     [
       "an override of the definition",
       'override color.red {\n  value = "rgb(1,2,3)"\n}\nstore c = { a = color.red.value, b = color.blue.value }\n',
-      "{a = rgb(1,2,3), b = rgb(37,99,235)}",
+      { a: "rgb(1,2,3)", b: "rgb(37,99,235)" },
     ],
     [
       "a kind whose own defaults are written twice",
       "define color {\n  store shade = 1\n}\noverride color {\n  store shade = 2\n}\nstore c = { a = color.red.shade }\n",
-      "{a = 2}",
+      { a: 2 },
     ],
     [
       "a definition added to the kind",
       'define color.mine {\n  value = "rgb(1,2,3)"\n}\nstore c = { a = color.mine.value, b = color.red.value }\n',
-      `{a = rgb(1,2,3), b = ${RED}}`,
+      { a: "rgb(1,2,3)", b: RED },
     ],
   ])("is read in %s, and reports what the player's compile reports", (_name, source, value) => {
     const [editor, player] = both(source);
     expect(errorsOf(editor.program)).toEqual([]);
     expect(editor.reports).toEqual(player.reports);
-    expect(startOf(editor.compiler)).toBe(value);
-    expect(startOf(player.compiler)).toBe(value);
+    expect(startOf(editor.compiler)).toEqual(value);
+    expect(startOf(player.compiler)).toEqual(value);
   });
 
   test.each([
@@ -143,26 +145,26 @@ describe("the built-in definitions' values across edits", () => {
 
   test("a warm compile reads what a cold one reads", () => {
     const session = programSession(`store c = { a = 1 }\n${SCENE}`);
-    const step = (before: string, after: string, value: string) => {
+    const step = (before: string, after: string, value: Value) => {
       session.edit(before, after);
       const warm = { reports: reportsOf(session.program), value: startOf(session.compiler) };
       expect(warm).toEqual(cold(session.text));
-      expect(warm.value).toBe(value);
+      expect(warm.value).toEqual(value);
     };
     const override = 'override color.red {\n  value = "rgb(1,2,3)"\n}\n';
-    step("a = 1", "a = color.red.value", `{a = ${RED}}`);
-    step("store c", `${override}store c`, "{a = rgb(1,2,3)}");
-    step("rgb(1,2,3)", "rgb(4,5,6)", "{a = rgb(4,5,6)}");
-    step(override.replace("1,2,3", "4,5,6"), "", `{a = ${RED}}`);
-    step("a = color.red.value", "a = 1", "{a = 1}");
-    step("a = 1", "a = color.red.value", `{a = ${RED}}`);
+    step("a = 1", "a = color.red.value", { a: RED });
+    step("store c", `${override}store c`, { a: "rgb(1,2,3)" });
+    step("rgb(1,2,3)", "rgb(4,5,6)", { a: "rgb(4,5,6)" });
+    step(override.replace("1,2,3", "4,5,6"), "", { a: RED });
+    step("a = color.red.value", "a = 1", { a: 1 });
+    step("a = 1", "a = color.red.value", { a: RED });
   });
 
   test("a value that a starting value writes over does not outlast the write", () => {
     const write = '  color.red.value = "changed"\n';
     const session = programSession(`function f()\n${write}  return color.red.value\nend\nstore c = f()\n${SCENE}`);
     expect(startOf(session.compiler)).toBe("changed");
-    expect(cold(`store c = { a = color.red.value }\n${SCENE}`).value).toBe(`{a = ${RED}}`);
+    expect(cold(`store c = { a = color.red.value }\n${SCENE}`).value).toEqual({ a: RED });
     session.edit(write, "");
     expect(startOf(session.compiler)).toBe(RED);
   });
@@ -177,7 +179,7 @@ describe("the built-in definitions' values across edits", () => {
       ],
     } as never);
     expect(errorsOf(preview.program!)).toEqual([]);
-    expect(startOf(session.compiler)).toBe("{a = 1}");
+    expect(startOf(session.compiler)).toEqual({ a: 1 });
   });
 
   test("a preview compile without them leaves the values that the committed program reads", () => {
@@ -210,11 +212,11 @@ describe("the built-in definitions' values across edits", () => {
       expect(store.initializerRuns).toBe(runs + 1);
       return startOf(session.compiler);
     };
-    expect(startOf(session.compiler)).toBe("1");
+    expect(startOf(session.compiler)).toBe(1);
     reads = false;
-    expect(valueAfter("hello", "hello there")).toBe("nil");
+    expect(valueAfter("hello", "hello there")).toBeNull();
     reads = true;
-    expect(valueAfter("hello there", "hello")).toBe("1");
+    expect(valueAfter("hello there", "hello")).toBe(1);
   });
 
   test("a compile without the built-in definitions reads none of them", () => {
