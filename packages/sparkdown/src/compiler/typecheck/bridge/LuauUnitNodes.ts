@@ -304,6 +304,7 @@ const STORY_TEXT = new Set([
   "ChoiceStartTextContent",
   "ChoiceOnlyText",
   "ChoiceOnlyTextContent",
+  "ChoiceInnerText",
 ]);
 const ARM_STORY = new Set(["LuauSparkdownAlternatorArm", "LuauSparkdownInlineGluedAlternatorArm"]);
 const ALTERNATOR_HEADS = new Set(["LuauAlternatorHead", "LuauAlternatorLineStartHead"].flatMap(explicitRuleNames));
