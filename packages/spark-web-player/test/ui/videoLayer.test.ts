@@ -600,7 +600,6 @@ describe("a movie's sound", () => {
     Object.assign(app, {
       audio,
       _manager: { audio },
-      _clock: { syncToClock() {} },
       watchAudioContext() {},
     });
     Object.defineProperty(app, "audioContext", {

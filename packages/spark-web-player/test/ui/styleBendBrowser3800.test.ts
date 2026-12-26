@@ -95,6 +95,8 @@ const LINES = `scene start
 end
 `;
 
+const lineOf = (source: string, text: string) => source.split("\n").findIndex((line) => line.includes(text));
+
 const FADES = `opacity = 1
   transition = "opacity 0.3s linear"
   (@initial) { opacity = 0 }
@@ -294,16 +296,35 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
 
   test("bends with the frame when the editor replays the beat, before the page has reported the picture it bends from", async () => {
     const source = `${FRAME(CHOICE)}${LINES}`;
-    const lineOf = (text: string) => source.split("\n").findIndex((line) => line.includes(text));
     await played(
       source,
       async (probe) => {
-        const frames: BendSample[][] = await probe("replay", lineOf("Hello there."), lineOf("They leave."), ".box", ".frame", 900);
+        const frames: BendSample[][] = await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900);
         expect(reads(frames[0]![0], "speech"), told(frames)).toBe(true);
         expectBendsWithSize(frames);
         await expectEnds(probe, frames, "action");
       },
       false,
+    );
+  }, 60_000);
+
+  test.each([
+    ["on a click", true],
+    ["when the editor replays the beat", false],
+  ])("bends with the frame %s although the page reaches the frame that starts both 12 ms late (I-4415)", async (_, play) => {
+    const source = `${FRAME(CHOICE)}${LINES}`;
+    await played(
+      source,
+      async (probe) => {
+        await probe("makeStartsLate", 12);
+        const frames: BendSample[][] = play
+          ? await probe("advance", ".box", ".frame", 900)
+          : await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900);
+        expect(await probe("lateStarts")).toBeGreaterThan(0);
+        expectBendsWithSize(frames);
+        await expectEnds(probe, frames, "action");
+      },
+      play,
     );
   }, 60_000);
 
