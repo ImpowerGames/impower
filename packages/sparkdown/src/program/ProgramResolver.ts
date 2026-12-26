@@ -227,7 +227,10 @@ class Unit {
   flow: FlowBase | null = null;
   block: object | null = null;
   context = "";
-  index = 0;
+  place = 0;
+  previousPlace = 0;
+  previousIndex = -1;
+  kept = false;
   record: UnitRecord | null = null;
   next: UnitRecord | null = null;
   fresh = false;
@@ -289,7 +292,29 @@ interface MemoTally extends MemoSite {
 
 const UNIT_PLACE = "@unit";
 
-const placed = (how: string, unit: Unit) => how.replaceAll(UNIT_PLACE, `@${unit.index}`);
+const placed = (how: string, place: number) => how.replaceAll(UNIT_PLACE, `@${place}`);
+
+const placeAmongKept = (previous: readonly Unit[], order: readonly Unit[]): void => {
+  for (let i = 0; i < previous.length; i += 1) {
+    previous[i]!.previousIndex = i;
+    previous[i]!.kept = false;
+  }
+  let last = -1;
+  let passed = 0;
+  for (const unit of order) {
+    unit.kept = unit.previousIndex > last;
+    if (unit.kept) {
+      last = unit.previousIndex;
+      passed += 1;
+    }
+    unit.place = unit.kept ? 2 * passed - 1 : 2 * passed;
+  }
+  passed = 0;
+  for (const unit of previous) {
+    passed += unit.kept ? 1 : 0;
+    unit.previousPlace = unit.kept ? 2 * passed - 1 : 2 * passed;
+  }
+};
 
 const LOWERING = "@lowering";
 const LOWERING_NUMBER = new RegExp(`${LOWERING}[0-9]+`);
@@ -499,6 +524,7 @@ export class ProgramResolver {
     this._functionValues = null;
     this._globalWrites = null;
     passes.units = this._order.length;
+    placeAmongKept(previous, this._order);
 
     const renamed = new Set<Unit>();
     for (const obj of input.renamed) {
@@ -516,7 +542,7 @@ export class ProgramResolver {
           ? "new"
           : !sameMembers(unit.members, unit.record.members)
             ? "lowered"
-            : unit.context !== unit.record.context
+            : unit.context !== unit.record.context || !unit.kept
               ? "moved"
               : renamed.has(unit)
                 ? "renamed"
@@ -542,6 +568,7 @@ export class ProgramResolver {
     const declared = new Map<string, string[]>();
     const declare = (unit: Unit, { defs, fieldWrites }: UnitShape, sign: "+" | "-") => {
       const written = [...fieldWrites].map((name) => [name, ["field"]] as const);
+      const place = sign === "+" ? unit.place : unit.previousPlace;
       for (const [name, how] of [...defs, ...written]) {
         let list = declared.get(name);
         if (!list) {
@@ -549,7 +576,7 @@ export class ProgramResolver {
           declared.set(name, list);
         }
         for (const h of how) {
-          list.push(`${sign}${placed(h, unit)}`);
+          list.push(`${sign}${placed(h, place)}`);
         }
       }
     };
@@ -1094,7 +1121,6 @@ export class ProgramResolver {
     unit.flow = null;
     unit.block = null;
     unit.context = context;
-    unit.index = this._order.length;
     this._order.push(unit);
     return unit;
   }
