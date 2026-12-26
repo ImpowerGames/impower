@@ -7,6 +7,8 @@ import { Expression } from "../Expression/Expression";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression } from "../Expression/ObjectExpression";
 import { StringExpression } from "../Expression/StringExpression";
+import { FlowBase } from "../Flow/FlowBase";
+import { FunctionCall } from "../FunctionCall";
 import { Identifier } from "../Identifier";
 import { ParsedObject } from "../Object";
 import { DefinitionReference } from "../Variable/DefinitionReference";
@@ -39,6 +41,14 @@ export class StructPropertyDefinition extends ParsedObject {
     }
     return this.ValueOf(this.expression, report);
   };
+
+  private callsNoFunction(expression: Expression): boolean {
+    const called =
+      expression instanceof FunctionCall &&
+      expression.isUserCall &&
+      expression.proxyDivert.target?.ResolveFromContext(this);
+    return !!called && !(called instanceof FlowBase && called.isFunction);
+  }
 
   private ValueOf(expression: Expression, report: PropertyValueReport | null): unknown {
     const fail = (message: string): undefined => {
@@ -110,6 +120,9 @@ export class StructPropertyDefinition extends ParsedObject {
       if (expression.path === null) {
         return fail("Property reference is invalid.");
       }
+      return undefined;
+    }
+    if (this.callsNoFunction(expression)) {
       return undefined;
     }
     return fail("Initial value must be a number, string, boolean, or reference");

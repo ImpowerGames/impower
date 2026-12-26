@@ -63,7 +63,7 @@
    ],
    "runs": [
     {
-     "out": "<u=1>u</u>\nBody.\n",
+     "out": "<u=1>u</u> Next.\n",
      "errs": []
     }
    ],
@@ -6387,7 +6387,7 @@
    ],
    "runs": [
     {
-     "out": "-> --\nBody.\n",
+     "out": "-> -- Next.\n",
      "errs": []
     }
    ],
@@ -6923,7 +6923,7 @@
    ],
    "runs": [
     {
-     "out": "\n",
+     "out": "Next.\n",
      "errs": []
     }
    ],
@@ -10406,9 +10406,11 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@4:19-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@7:2-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
-    "2@4:4-7:5 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}"
+    "2@4:4-7:5 {\"kind\":\"markdown\",\"value\":\"Blank choice - if you intended a default fallback choice, use the `* ->` syntax\"}",
+    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
    ],
    "scopes": "224a1ea8"
   },
@@ -10624,7 +10626,7 @@
    "id": "plain-choice-846",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x -> next{<>\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "C",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
@@ -11068,7 +11070,7 @@
    "id": "plain-choice-982",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  -> next [[x]] | .. home}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "D",
-   "first": "Body.\n|BEAT|",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
@@ -11081,7 +11083,7 @@
    "id": "plain-choice-984",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x -> next [[x]] {\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "C",
-   "first": "Body.\n|BEAT|",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
@@ -11213,15 +11215,19 @@
    ],
    "runs": [
     {
-     "out": "<u=1>u</u> home\n",
-     "errs": []
+     "out": "<u=1>u</u> home",
+     "errs": [
+      "RUNTIME ERROR: 'main' line 5: attempt to index nil with 'done'"
+     ]
     }
    ],
    "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@4:18-6:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "1@7:2-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}"
+    "1@7:2-7:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
+    "2@5:6-6:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
    ],
    "scopes": "56bc3b08"
   },
@@ -12276,7 +12282,7 @@
    ],
    "runs": [
     {
-     "out": "true 1\n",
+     "out": "true 1 Next.\n",
      "errs": []
     }
    ],
@@ -12464,7 +12470,7 @@
    ],
    "runs": [
     {
-     "out": "a home\nBody.\n",
+     "out": "a home Next.\n",
      "errs": []
     }
    ],
@@ -13199,7 +13205,7 @@
    ],
    "runs": [
     {
-     "out": "\"\nBody.\n",
+     "out": "\" Next.\n",
      "errs": []
     }
    ],
@@ -14554,24 +14560,26 @@
   {
    "id": "plain-chain-59",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead .. -> next {1}   \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead ..\n|BEAT|",
+   "first": "Lead .. Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:18-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{1}` after this divert's target.\"}"
+    "1@3:18-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{1}` after this divert's target.\"}",
+    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "32e43fbb"
   },
   {
    "id": "plain-display-59",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead .. -> next {1}  \n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead ..\n|BEAT|",
+   "first": "Lead .. Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:18-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{1}` after this divert's target.\"}"
+    "1@3:18-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{1}` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "2cfa00b2"
   },
@@ -15185,12 +15193,13 @@
   {
    "id": "plain-chain-92",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead -> next {\"->\"} \\[ a \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead\n|BEAT|",
+   "first": "Lead Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:15-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"->\\\"} \\\\[ a` after this divert's target.\"}"
+    "1@3:15-3:26 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"->\\\"} \\\\[ a` after this divert's target.\"}",
+    "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "d56436a8"
   },
@@ -15308,12 +15317,13 @@
   {
    "id": "plain-divert-3",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next {\"[\"} {t[1]}-\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"} {t[1]}-` after this divert's target.\"}"
+    "1@3:10-3:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"} {t[1]}-` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "de923828"
   },
@@ -15346,31 +15356,26 @@
   {
    "id": "plain-divert-6",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next { ->-> -\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
-   "rt": [
-    "RUNTIME ERROR: 'main' line 4: Divert target not found."
-   ],
+   "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
-    "1@3:10-4:6 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ ->-> -\\n  done` after this divert's target.\"}",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"target not found: `-> end`\"}"
+    "1@3:10-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `{ ->-> -\\n  done\\nend` after this divert's target.\"}"
    ],
    "scopes": "33a5c9bf"
   },
   {
    "id": "plain-divert-7",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next ( -> --  \n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
-   "rt": [
-    "RUNTIME ERROR: 'main' line 4: Divert target not found."
-   ],
+   "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"target not found: `-> end`\"}"
+    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}"
    ],
    "scopes": "f0cdeadd"
   },
@@ -15519,13 +15524,14 @@
   {
    "id": "plain-divert-19",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next ' \\[ [a]\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
     "1@3:10-3:18 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
-    "1@3:10-3:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `' \\\\[ [a]` after this divert's target.\"}"
+    "1@3:10-3:18 {\"kind\":\"markdown\",\"value\":\"Unexpected `' \\\\[ [a]` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "6d197153"
   },
@@ -15558,12 +15564,13 @@
   {
    "id": "plain-divert-22",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next {t[1]} \"-> next\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} \\\"-> next` after this divert's target.\"}"
+    "1@3:10-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `{t[1]} \\\"-> next` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "d191fb3b"
   },
@@ -15722,15 +15729,14 @@
   {
    "id": "plain-divert-35",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next (\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
-   "rt": [
-    "RUNTIME ERROR: 'main' line 4: Divert target not found."
-   ],
+   "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"target not found: `-> end`\"}",
+    "1@3:2-4:6 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
+    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
     "2@4:2-4:6 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `done`\"}"
    ],
    "scopes": "b787f077"
@@ -15738,12 +15744,13 @@
   {
    "id": "plain-divert-36",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next {x}\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}"
+    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "a2110908"
   },
@@ -15789,15 +15796,13 @@
   {
    "id": "plain-divert-40",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next ( <>_u_\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
-   "rt": [
-    "RUNTIME ERROR: 'main' line 4: Divert target not found."
-   ],
+   "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"target not found: `-> end`\"}"
+    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}"
    ],
    "scopes": "e567ab7f"
   },
@@ -15829,12 +15834,13 @@
   {
    "id": "plain-divert-43",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next ([]\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:12-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's target.\"}"
+    "1@3:12-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `]` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "acced1bc"
   },
@@ -15918,12 +15924,13 @@
   {
    "id": "plain-divert-50",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next {\"[\"}\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}"
+    "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "d3664fe6"
   },
@@ -15982,24 +15989,23 @@
   {
    "id": "plain-divert-55",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next {\"->\"} <> (\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"->\\\"} <> (` after this divert's target.\"}"
+    "1@3:10-3:21 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"->\\\"} <> (` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "0cce4de8"
   },
   {
    "id": "plain-divert-56",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next {\"[\"} ->->\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
-   "rt": [
-    "RUNTIME ERROR: 'main' line 4: Found tunnel onwards statement (->->), when expected end of flow (-> END or choice)"
-   ],
+   "rt": [],
    "diags": [
     "1@3:10-3:15 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}",
     "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
@@ -16113,12 +16119,13 @@
   {
    "id": "plain-divert-65",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next {x}\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}"
+    "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "a2110908"
   },
@@ -16230,13 +16237,14 @@
   {
    "id": "plain-divert-74",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next {1} -> next {x}\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
     "1@3:10-3:13 {\"kind\":\"markdown\",\"value\":\"Unexpected `{1}` after this divert's target.\"}",
-    "1@3:22-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}"
+    "1@3:22-3:25 {\"kind\":\"markdown\",\"value\":\"Unexpected `{x}` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "ab088bcb"
   },
@@ -16253,15 +16261,14 @@
   {
    "id": "plain-divert-76",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  -> next (\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "",
+   "first": "Next.\n|BEAT|",
    "choices": [],
    "runs": [],
-   "rt": [
-    "RUNTIME ERROR: 'main' line 4: Divert target not found."
-   ],
+   "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
-    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"target not found: `-> end`\"}",
+    "1@3:2-4:6 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
+    "1@5:0-5:3 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
     "2@4:2-4:6 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `done`\"}"
    ],
    "scopes": "b787f077"
@@ -16274,7 +16281,8 @@
    "runs": [],
    "rt": [],
    "diags": [
-    "1@3:18-3:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}"
+    "1@3:18-3:23 {\"kind\":\"markdown\",\"value\":\"Unexpected `{\\\"[\\\"}` after this divert's target.\"}",
+    "4@4:0-4:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
    "scopes": "e6f7624e"
   },
@@ -16567,8 +16575,10 @@
    "rt": [],
    "diags": [
     "1@2:0-2:11 {\"kind\":\"markdown\",\"value\":\"Scene is missing its closing `end` keyword. Every `scene` block must be terminated by an explicit `end` at the same indentation as the `scene` keyword.\"}",
+    "1@5:16-7:10 {\"kind\":\"markdown\",\"value\":\"Divert to `next` requires 0 arguments, but got 1\"}",
     "1@6:10-6:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
-    "1@8:2-8:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}"
+    "1@8:2-8:5 {\"kind\":\"markdown\",\"value\":\"Unexpected `end` after this divert's target.\"}",
+    "2@6:6-7:10 {\"kind\":\"markdown\",\"value\":\"Cannot find item or path named `Body.done`\"}"
    ],
    "scopes": "c9646d04"
   },
@@ -17209,7 +17219,7 @@
    ],
    "runs": [
     {
-     "out": "<b=1>a</b>\n",
+     "out": "<b=1>a</b> Next.\n",
      "errs": []
     }
    ],
@@ -19137,7 +19147,7 @@
    ],
    "runs": [
     {
-     "out": "<b=1>far /* away</b>\nBody.\n",
+     "out": "<b=1>far /* away</b>Next.\n",
      "errs": []
     }
    ],

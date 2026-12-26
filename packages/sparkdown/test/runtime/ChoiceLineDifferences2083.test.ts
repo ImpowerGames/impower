@@ -92,9 +92,13 @@ describe("choice lines without a comment that read differently from main, as the
     ]);
   });
 
-  test("C: an unclosed bracket after a choice's divert arrow reads on past its line, as a divert on its own line does", (context) => {
+  test("C: an unclosed bracket after a choice's divert arrow reads on past its line, as a divert on its own line does", () => {
     expect(choiceNodeLines("+ Go -> next(").to).toBeGreaterThan(CHOICE_LINE);
-    expect(outcome(context, "+ Go -> next(").chosen).not.toContain("Body.");
+    expect(compile(choose("+ Go -> next(")).errors).toContainEqual({
+      message: "Divert to `next` requires 0 arguments, but got 1",
+      line: CHOICE_LINE,
+      endLine: CHOICE_LINE + 2,
+    });
   });
 
   test("D: an arrow before or inside a bracket pair ends the choice text and diverts", (context) => {
