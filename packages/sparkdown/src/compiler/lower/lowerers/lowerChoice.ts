@@ -51,7 +51,7 @@ import {
 import { readCueNode } from "../display/cueSource";
 import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../display/tagContent";
-import { recordAlternatorSource } from "../memo/statementShape";
+import { currentStatement, recordAlternatorSource } from "../memo/statementShape";
 import { wrapInWeave } from "../weave/blockWrappers";
 
 const UNREADABLE_CHOICE_CONDITION_MESSAGE =
@@ -223,6 +223,7 @@ export function lowerChoice(
 
   const divertNode = getDescendent("Divert", nodeRef.node);
   const endsFlow = !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
+  currentStatement(ctx)?.reads.other.push(`endsFlow:${endsFlow}`);
   const hasVisibleText =
     startContent.content.length > 0 ||
     choiceOnlyContent.content.length > 0 ||
