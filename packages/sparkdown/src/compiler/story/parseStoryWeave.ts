@@ -404,6 +404,7 @@ export interface StoryContributions {
   readonly definitionLayers: DefinitionLayerByName[];
   readonly amendments: PlacedAmendment[];
   readonly writtenValues: WrittenValues[];
+  readsField?: (path: readonly string[]) => boolean;
 }
 
 export interface ChunkPassContext {

@@ -41,6 +41,7 @@ export interface ProjectInputs {
   definitionLayers?: DefinitionLayersByName;
   definedEntries?: object;
   builtinContext?: object;
+  readsField?: (path: readonly string[]) => boolean;
   writtenValues?: ReadonlyMap<string, readonly WrittenValue[]>;
   contextTypeOrder?: readonly string[];
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;

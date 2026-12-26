@@ -90,6 +90,11 @@ export const WRITTEN_VALUES: InputTable<readonly [type: string, name: string], r
   equal: sameJson,
 };
 
+export const READ_FIELD: InputTable<readonly string[], boolean> = {
+  name: "readField",
+  input: (path, inputs) => inputs.readsField?.(path) ?? false,
+};
+
 export const DECLARED_PARENT_TYPE: InputTable<string, boolean> = {
   name: "declaredParentType",
   input: (type, inputs) => inputs.declaredParentTypes?.has(type) ?? false,
