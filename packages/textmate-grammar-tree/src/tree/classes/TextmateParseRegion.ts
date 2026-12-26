@@ -26,6 +26,8 @@ export class TextmateParseRegion {
 
   readTo = 0;
 
+  protected keptReadTo = 0;
+
   constructor(
     input: Input,
     ranges: { from: number; to: number }[],
@@ -50,8 +52,16 @@ export class TextmateParseRegion {
         keptReadTo !== null && !(keepsStart && first === last)
           ? { from, to: last.from, offset: -last.offset }
           : { from, to: this.to, offset: 0 };
-      this.readTo = Math.max(from, keptReadTo ?? 0);
+      this.keptReadTo = keptReadTo ?? 0;
     }
+  }
+
+  noteReadTo(pos: number) {
+    this.readTo = Math.max(this.readTo, pos);
+  }
+
+  noteEndKept() {
+    this.noteReadTo(this.keptReadTo);
   }
 
   get length() {
@@ -135,7 +145,7 @@ export class TextmateParseRegion {
       str += chunk;
       pos += chunk.length;
     }
-    this.readTo = Math.max(this.readTo, str.endsWith("\r") ? pos + 1 : pos);
+    this.noteReadTo(str.endsWith("\r") ? Math.min(pos + 1, this.input.length) : pos);
     return str;
   }
 

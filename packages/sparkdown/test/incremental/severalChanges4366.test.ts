@@ -145,6 +145,57 @@ describe("one edit that changes several places (I-4366)", () => {
     expectCold(read(change(stopped, [insertAt(lineStart(10), LONG), { from: end, to: end + 1, insert: "" }])));
   });
 
+  test("a change where a stopped read ended is noticed after another stopped read reused the lines above it", () => {
+    const stopped = parseTo(SOURCE, [], lineStart(20) + 1);
+    const edited = read(change(stopped, [insertAt(lineStart(5), LONG)]), lineStart(20) + LONG.length + 1);
+    const end = edited.tree.length;
+    expect(end).toBe(stopped.tree.length + LONG.length);
+    const above = lineStart(10) + LONG.length;
+    expectCold(read(change(edited, [insertAt(above, LONG), { from: end, to: end + 1, insert: "" }])));
+  });
+
+  test("a stopped read that reuses nothing below the change looks no further than the next line", () => {
+    const source = `function f()\n${"  local v = 1\n".repeat(400)}end\n`;
+    const from = source.indexOf("local");
+    let parsed = change(parseTo(source, []), [insertAt(from, "--[[\n")]);
+    for (let stop = 400; stop < parsed.text.length; stop += 400) {
+      const input = lineByLine(parsed.text);
+      let furthest = 0;
+      const parse = getParser().startParse(
+        {
+          ...input,
+          read: (start, end) => {
+            furthest = Math.max(furthest, end);
+            return input.read(start, end);
+          },
+        },
+        parsed.fragments,
+      );
+      parse.stopAt(stop);
+      let tree: Tree | null = null;
+      while (!tree) {
+        tree = parse.advance();
+      }
+      expect(furthest).toBeLessThan(tree.length + 40);
+      parsed = { ...parsed, tree, fragments: TreeFragment.addTree(tree, parsed.fragments, true) };
+    }
+    expectCold(read(parsed));
+  });
+
+  test("a read never asks for text past the end of a script that ends in a carriage return", () => {
+    const text = `${LINE}Bye.\r`;
+    const input = lineByLine(text);
+    let furthest = 0;
+    getParser().parse({
+      ...input,
+      read: (start, end) => {
+        furthest = Math.max(furthest, end);
+        return input.read(start, end);
+      },
+    });
+    expect(furthest).toBeLessThanOrEqual(text.length);
+  });
+
   test("random edits of several places, some after stopped reads, finish as the tree of a cold parse", () => {
     for (let seed = 1; seed <= 60; seed++) {
       const random = randomNumbers(seed);
