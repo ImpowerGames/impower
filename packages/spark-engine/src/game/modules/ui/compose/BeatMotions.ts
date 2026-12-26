@@ -345,10 +345,12 @@ export class BeatMotions {
 
   protected leaveHeld(beat: BeatWait): void {
     const clock = this.clockFrom(beat, [], this.leadTime());
+    this.releaseExits(beat);
     const writes = beat.held.splice(0).filter((message) => {
       const request = message as RequestMessage<string, any>;
       if (WriteImageMessage.type.isRequest(request)) {
         placeAfterWords(request.params, beat, clock);
+        delete request.params.reportsExit;
         return true;
       }
       return WriteTextMessage.type.isRequest(request);
@@ -356,7 +358,7 @@ export class BeatMotions {
     this._composer.leave(sparing(writes, this._port.retiring()));
   }
 
-  protected dropHeld(beat: BeatWait): void {
+  protected releaseExits(beat: BeatWait): void {
     for (const message of beat.held) {
       if ((message as { params?: WriteImageParams }).params?.reportsExit) {
         this._port.wire.cancel((message as RequestMessage).id, {
@@ -387,7 +389,7 @@ export class BeatMotions {
       }
       const results = await Promise.all(due.map((m) => m.started));
       if (this._beat !== beat) {
-        this.dropHeld(beat);
+        this.releaseExits(beat);
         return false;
       }
       anyMoved = anyMoved || results.some(moved);
@@ -425,14 +427,14 @@ export class BeatMotions {
     if (leaving) {
       await leaving;
       if (this._beat !== beat) {
-        this.dropHeld(beat);
+        this.releaseExits(beat);
         return;
       }
     }
     for (let joins = beat.joins?.splice(0) ?? []; joins.length > 0; joins = beat.joins?.splice(0) ?? []) {
       await Promise.race([Promise.all(joins), beat.settling]);
       if (this._beat !== beat) {
-        this.dropHeld(beat);
+        this.releaseExits(beat);
         return;
       }
     }
@@ -443,7 +445,7 @@ export class BeatMotions {
     if (closing.length > 0) {
       const results = await Promise.race([Promise.all(closing), beat.settling]);
       if (this._beat !== beat) {
-        this.dropHeld(beat);
+        this.releaseExits(beat);
         return;
       }
       anyMoved = anyMoved || (results ?? []).some(moved);
@@ -470,7 +472,7 @@ export class BeatMotions {
       answers = await Promise.all(asks.map(({ answer }) => answer));
     } while (answers.length < asks.length);
     if (this._beat !== beat || beat.started) {
-      this.dropHeld(beat);
+      this.releaseExits(beat);
       return;
     }
     const typing = new Set(asks.flatMap(({ writes }, i) => (answers[i] ? writes : [])));

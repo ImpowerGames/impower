@@ -67,6 +67,7 @@ const BUILTIN_LACKS = {
   "synth.distortion.order": LEFT_OUT,
   "synth.name": LEFT_OUT,
   "transition[string]": ANY_NAME,
+  "typewriter.start_after": LEFT_OUT,
 };
 
 const NO_ENGINE_TYPE = {
