@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { readParts } from "../../src/compiler/typecheck/bridge/bodyLocalParts";
-import { BodyLocals, bodyLocalsOf, LOCAL_BY_NAME, LOCAL_MAYBE } from "../../src/compiler/typecheck/bridge/bodyLocals";
+import { BodyLocals, bodyLocalsOf, LOCAL_BY_NAME, LOCAL_OUT_OF_SCOPE } from "../../src/compiler/typecheck/bridge/bodyLocals";
 import { LineIndex } from "../../src/compiler/typecheck/bridge/luauLexUtils";
 import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 import { compileScript, programSession } from "../program/programHarness";
@@ -449,28 +449,36 @@ end
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
-  it("ends the local of a story alternator's arm with the block around the alternator (I-1468)", () => {
+  it("ends the local of a story alternator's arm with the arm (I-4242)", () => {
     const table = new Editor(ARMS).table();
     const lines = [
       "The first arm",
       "The second arm",
       "The third arm",
+      "The fourth arm",
       "The fifth arm",
       "The block goes",
       "The block ends",
       "First pick",
+      "The sixth arm",
       "The first pick",
       "Second pick",
       "The second pick",
       "The street",
     ];
-    const seenAt = (name: string) => lines.filter((line) => table.answer(name, ARMS.indexOf(line)) === LOCAL_MAYBE);
-    expect(seenAt("opened")).toEqual(lines);
-    expect(seenAt("paired")).toEqual(["The third arm", "The fifth arm", "The block goes", "The block ends"]);
-    expect(seenAt("deep")).toEqual([]);
-    expect(seenAt("queued")).toEqual(["The fifth arm", "The block goes", "The block ends"]);
-    expect(seenAt("inner")).toEqual([]);
-    expect(seenAt("picked")).toEqual(["The first pick", "The street"]);
+    const seenAt = (name: string) => lines.filter((line) => table.answer(name, ARMS.indexOf(line)) !== LOCAL_OUT_OF_SCOPE);
+    const readAt = (name: string) => lines.filter((line) => table.answer(name, ARMS.indexOf(line)) === LOCAL_BY_NAME);
+    for (const [name, arms] of [
+      ["opened", ["The first arm"]],
+      ["paired", ["The third arm", "The fourth arm", "The fifth arm"]],
+      ["deep", []],
+      ["queued", ["The fourth arm"]],
+      ["inner", []],
+      ["picked", ["The sixth arm"]],
+    ] as const) {
+      expect([name, ...readAt(name)]).toEqual([name, ...arms]);
+      expect([name, ...seenAt(name)]).toEqual([name, ...arms]);
+    }
   });
 
   it("ends the local of a choice in a block at the next choice, or at a block that holds one (I-1468, I-4054)", () => {
