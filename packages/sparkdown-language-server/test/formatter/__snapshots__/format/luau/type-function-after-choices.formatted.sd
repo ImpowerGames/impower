@@ -1,7 +1,7 @@
 scene start
   * Go left.
   * Go right.
-  end
+end
 
 type function F(t)
   return t

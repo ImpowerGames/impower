@@ -1,9 +1,10 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { endKeywordOf } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia as isTrivia, lineTextSpan, loopBodyBlock } from "../../syntax/luauTreeHelpers";
 import { UNCLOSED_BLOCK_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
-import { asBlock, endKeywordOf, LOOPS, MISSING_UNTIL, missingEndMessage, openChain, skippable, type OpenBlock } from "../../syntax/storyBlocks";
+import { asBlock, LOOPS, MISSING_UNTIL, missingEndMessage, openChain, skippable, type OpenBlock } from "../../syntax/storyBlocks";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 
