@@ -387,6 +387,36 @@ describe("the checker's completions through the workspace (I-4050)", () => {
       expect(compiles.mock.calls.length).toBeLessThanOrEqual(2);
     }, LIMIT);
 
+    it.each([
+      ["a script", MAIN, typed("size"), PLACE, 4, [18, 22]],
+      ["a Luau file", TOOLS, "--!strict\nlocal place = { size = 1 }\nplace.\n", LUAU_PLACE, 1, [16, 20]],
+    ] as const)("does not wait in %s whose last check took longer than the limit, until a check is fast again", async (_name, uri, text, place, line, columns) => {
+      const workspace = await open({ [uri]: text }, uri);
+      let clock = 0;
+      const time = vi.spyOn(performance, "now").mockImplementation(() => clock);
+      const atOnce = () => Promise.race([listed(workspace, uri, place), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+      let version = 1;
+      const check = async (field: string, milliseconds: number, whileChecking?: () => Promise<void>) => {
+        const checks = held.count("check-units");
+        held.hold("check-units");
+        await type(workspace, ++version, line, field, uri, [...columns]);
+        await whileChecking?.();
+        await vi.waitFor(() => expect(held.count("check-units")).toBe(checks + 1), WAIT);
+        await whileChecking?.();
+        clock += milliseconds;
+        held.release();
+        await lists(workspace, uri, [field], place);
+      };
+      try {
+        await lists(workspace, uri, ["size"], place);
+        await check("name", 501, async () => expect(await atOnce()).toBe("waited"));
+        await check("wide", 500, async () => expect(await atOnce()).toBe("outdated"));
+        await check("long", 0, async () => expect(await atOnce()).toBe("waited"));
+      } finally {
+        time.mockRestore();
+      }
+    }, LIMIT);
+
     it("answers without a wait again after the script is renamed or deleted, until its next check", async () => {
       const text = typed("size");
       const workspace = await open({ [ALONE]: text }, ALONE);

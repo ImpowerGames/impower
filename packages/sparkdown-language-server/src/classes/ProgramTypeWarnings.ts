@@ -6,7 +6,7 @@ import { moveDiagnostics } from "../utils/movedDiagnostics";
 import { DocumentEdits } from "./DocumentEdits";
 
 export class ProgramTypeWarnings {
-  private readonly pending = new Map<string, { typeCheck: number; program: SparkProgram }>();
+  private readonly pending = new Map<string, { typeCheck: number; program: SparkProgram; since: number }>();
   private readonly logs = new Map<string, DocumentEdits>();
 
   constructor(private readonly sourcesOf: (program: SparkProgram) => Record<string, number> | undefined) {}
@@ -37,10 +37,14 @@ export class ProgramTypeWarnings {
       .reduce((moved, { changes }) => moveDiagnostics(moved, uri, changes), warnings);
   }
 
-  expect(program: SparkProgram | undefined, typeCheck: number | undefined): void {
+  expect(program: SparkProgram | undefined, typeCheck: number | undefined, since: number): void {
     if (!program) return;
     if (typeCheck === undefined) this.pending.delete(program.uri);
-    else this.pending.set(program.uri, { typeCheck, program });
+    else this.pending.set(program.uri, { typeCheck, program, since });
+  }
+
+  expects(uri: string): boolean {
+    return this.pending.has(uri);
   }
 
   carry(program: SparkProgram, previous: SparkProgram | undefined): void {
@@ -51,14 +55,14 @@ export class ProgramTypeWarnings {
     program.diagnostics = withTypeDiagnostics(program.diagnostics, Object.fromEntries(carried));
   }
 
-  settle({ program: uri, typeCheck, diagnostics }: CheckedTypesParams): { program: SparkProgram; uris: string[] } | undefined {
+  settle({ program: uri, typeCheck, diagnostics }: CheckedTypesParams): { program: SparkProgram; uris: string[]; since: number } | undefined {
     const waiting = this.pending.get(uri);
     if (waiting?.typeCheck !== typeCheck) return undefined;
     this.pending.delete(uri);
-    const { program } = waiting;
+    const { program, since } = waiting;
     const before = Object.keys(typeDiagnosticsIn(program.diagnostics));
     program.diagnostics = withTypeDiagnostics(program.diagnostics, diagnostics);
-    return { program, uris: [...new Set([...before, ...Object.keys(diagnostics)])] };
+    return { program, uris: [...new Set([...before, ...Object.keys(diagnostics)])], since };
   }
 
   forget(uri: string): void {

@@ -174,10 +174,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._typeWarnings ??= new ProgramTypeWarnings((program) => this.programSources.get(program)));
   }
 
-  private _checkedPrograms?: Set<string>;
+  private _checkedPrograms?: Map<string, { lastCheckMs: number }>;
 
-  protected get checkedPrograms(): Set<string> {
-    return (this._checkedPrograms ??= new Set());
+  protected get checkedPrograms(): Map<string, { lastCheckMs: number }> {
+    return (this._checkedPrograms ??= new Map());
   }
 
   private _listedWithoutTypes?: Set<string>;
@@ -209,9 +209,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!settled) {
       return;
     }
-    this.checkedPrograms.add(checked.program);
-    this.announceCheckedTypes(settled.program);
-    const { program, uris } = settled;
+    const { program, uris, since } = settled;
+    const isFirst = !this.checkedPrograms.has(program.uri);
+    this.checkedPrograms.set(program.uri, { lastCheckMs: isFirst ? 0 : performance.now() - since });
+    this.announceCheckedTypes(program);
     const open = this.luauDocumentDiagnostics.get(program.uri);
     if (open?.program === program) {
       open.own = this.getDiagnostics(program, program.uri);
@@ -230,7 +231,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   async completionsAt(uri: string, position: Position, { maxLength }: { maxLength?: number } = {}): Promise<CompletionsAtResult> {
-    const answer = this.holdsCheckedTypes(uri)
+    const answer = this.typesComeInTime(uri)
       ? await withinLimit(
           this.askTypes(uri, (target) =>
             this._compilerChannelConnection.sendRequest(CompletionsAtMessage, { ...target, position, maxLength }),
@@ -245,9 +246,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return { status: "outdated" };
   }
 
-  protected holdsCheckedTypes(uri: string): boolean {
+  protected typesComeInTime(uri: string): boolean {
     const program = this.program(this.compileEntryFor(uri)) ?? this.luauDocumentDiagnostics.get(uri)?.program;
-    return program !== undefined && this.checkedPrograms.has(program.uri);
+    const checked = program && this.checkedPrograms.get(program.uri);
+    if (!checked) {
+      return false;
+    }
+    const isChecked = this.scriptsCurrent(program.scripts) && !this.typeWarnings.expects(program.uri);
+    return isChecked || checked.lastCheckMs <= COMPLETION_WAIT_MS;
   }
 
   protected announceCheckedTypes(program: SparkProgram) {
@@ -670,6 +676,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   async publishLuauDocument(uri: string) {
+    const since = performance.now();
     await this.compilerReady();
     await this._documentUpdatesPosted;
     const result = await this._compilerChannelConnection.sendRequest(
@@ -682,7 +689,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!this.textDocumentIsOpen(uri)) {
       return;
     }
-    this.typeWarnings.expect(result.program, result.typeCheck);
+    this.typeWarnings.expect(result.program, result.typeCheck, since);
     this.typeWarnings.carry(result.program, this.luauDocumentDiagnostics.get(uri)?.program);
     const own = this.getDiagnostics(result.program, uri);
     this.luauDocumentDiagnostics.set(uri, { program: result.program, own });
@@ -1422,8 +1429,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected override async compileDocument(uri: string) {
+    const since = performance.now();
     const result = await super.compileDocument(uri);
-    this.typeWarnings.expect(result.program, result.typeCheck);
+    this.typeWarnings.expect(result.program, result.typeCheck, since);
     this.useBuiltinGlobalNames(result.builtinGlobalNames);
     this.useBuiltinTypeNames(result.builtinTypeNames);
     return result;
