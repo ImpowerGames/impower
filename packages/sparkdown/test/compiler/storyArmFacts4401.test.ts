@@ -78,14 +78,15 @@ const CASES: Record<string, Case> = {
     body: "& print = 1",
     expected: ["BuiltinGlobalWrite print [& print = 1] Built-in global 'print' is overwritten here; consider using a local or changing the name"],
   },
+  "an assignment to a local that is named like a function's global": { before: "& local total = 1", body: "& total = 2\nShown {f()}.", expected: [usedInF] },
   "an assignment to a local that is named like a built-in": { before: "& local print = 1", body: `& print = 2\nShown {print}.\n${CALL}`, expected: [] },
 };
 
+const functionsOf = (body: string) => `${body.includes("f()") ? TOTAL : ""}${body.includes(CALL) ? SHADOW : ""}`;
 const scriptOf = ({ before, body }: Case, place: Place) => {
-  const functions = `${body.includes("f()") ? TOTAL : ""}${body.includes(CALL) ? SHADOW : ""}`;
-  return `store hp = 1\n${functions}scene start\n${indented(place(before ? `${before}\n${body}` : body))}\nend\n`;
+  return `store hp = 1\n${functionsOf(body)}scene start\n${indented(place(before ? `${before}\n${body}` : body))}\nend\n`;
 };
-const nestedScriptOf = ({ before, body }: Case, place: Place) => `${SHADOW}scene start\n${indented(`if true then\n  ${before}\n${indented(place(body))}\nend`)}\nend\n`;
+const nestedScriptOf = ({ before, body }: Case, place: Place) => `${functionsOf(body)}scene start\n${indented(`if true then\n  ${before}\n${indented(place(body))}\nend`)}\nend\n`;
 
 describe("a name in an arm of a scene's alternator counts as one in an `if`", () => {
   test.each(Object.entries(CASES))("%s, in an `if`", (_name, found) => {

@@ -402,7 +402,7 @@ function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: 
   return flows;
 }
 
-function usesOfOuterLocals(names: LuauNameFacts, flows: { from: number; to: number; names: Set<string> }[]): Set<number> {
+function resolveOuterLocals(names: LuauNameFacts, flows: { from: number; to: number; names: Set<string> }[]): Set<number> {
   const found = new Set<number>();
   const declarations = new Map<string, LuauNameFacts["declarations"]>();
   for (const declaration of names.declarations) {
@@ -413,8 +413,9 @@ function usesOfOuterLocals(names: LuauNameFacts, flows: { from: number; to: numb
   for (const reference of names.references) {
     const { name, from, reading, local } = reference;
     if (local || !reading) continue;
-    if (flows.some((flow) => flow.from <= from && from < flow.to && flow.names.has(name))) found.add(from);
-    else if (declarations.get(name)?.some((d) => d.from <= from && from <= (d.scopeTo ?? Infinity) && !(reading.from <= d.from && d.from <= reading.to))) found.add(from);
+    const reached = (declarations.get(name) ?? []).filter((d) => d.from <= from && from <= (d.scopeTo ?? Infinity) && !(reading.from <= d.from && d.from <= reading.to));
+    if (reached.length > 0 || flows.some((flow) => flow.from <= from && from < flow.to && flow.names.has(name))) found.add(from);
+    if (reading.nested && reached.length > 0) reference.local = reached.reduce((inner, d) => (d.from > inner.from ? d : inner)).local;
   }
   return found;
 }
@@ -529,7 +530,7 @@ export function getDocumentLintFacts(
   roots.push(
     ...arms.map(({ block, lines }) => {
       const offsets = new Offsets(starts, lines);
-      return { root: block, offsets, reading: offsets.range(block.location), nested: true };
+      return { root: block, offsets, reading: { ...offsets.range(block.location), nested: true } };
     }),
     ...outside.map(({ expr, statements, shorthandCall, ignored }) => ({
       root: statements && expr instanceof AstExprFunction ? expr.body : shorthandCall ? new AstExprSparkdownCallShorthand(expr.location, expr) : expr,
@@ -545,7 +546,7 @@ export function getDocumentLintFacts(
   errorLines.push(...unvaluedPropertyLines(nodes, text));
   const parameterStarts = new Set<number>();
   const flows = flowParameters(tree, text, parameterStarts);
-  const ofOuterLocals = usesOfOuterLocals(names, flows);
+  const ofOuterLocals = resolveOuterLocals(names, flows);
   names.globals = names.globals.filter(({ from }) => !ofOuterLocals.has(from));
   names.functions = names.functions.filter(({ from }) => !ofOuterLocals.has(from));
   const outermostLocals = new Set(names.declarations.filter((d) => d.outermost && !parameterStarts.has(d.from)).map((d) => d.name));

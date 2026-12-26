@@ -22,7 +22,7 @@ export interface LuauNameReference extends NameRange {
   inType?: boolean;
   holder?: NameHolder;
   ignored?: boolean;
-  reading?: NameRange;
+  reading?: NameReading;
 }
 export interface LuauNameDeclaration extends NameRange {
   name: string;
@@ -68,14 +68,14 @@ export interface LuauUncertainName extends NameRange {
   name: string;
   reason: "grammar-keyword";
 }
+export interface NameReading extends NameRange { nested?: boolean }
 export interface NameRoot {
   root: AstNode;
   offsets: { range(location: Location): NameRange };
   syntheticFunction?: AstStatLocalFunction;
   functionBody?: boolean;
   ignored?: boolean;
-  reading?: NameRange;
-  nested?: boolean;
+  reading?: NameReading;
 }
 
 export function isAuthoredLuauName(name: string): boolean {
@@ -94,7 +94,7 @@ interface RootWalkState {
   readonly syntheticFunction: AstStatLocalFunction | undefined;
   readonly functionBody: boolean | undefined;
   readonly ignored: boolean | undefined;
-  readonly reading: NameRange | undefined;
+  readonly reading: NameReading | undefined;
   readonly unitBlocks: Set<AstNode>;
   enclosingFunction: AstExprFunction | undefined;
   enclosingFunctions: readonly AstExprFunction[];
@@ -387,8 +387,8 @@ export function collectNameFacts(roots: NameRoot[], text: string): LuauNameFacts
   const locals = new Set<AstLocal>();
   const published = new Set<AstLocal>();
   const holders = new Map<AstNode, NameHolder>();
-  for (const { root, offsets, syntheticFunction, functionBody, ignored, reading, nested } of roots) {
-    const unitBlocks = new Set<AstNode>(nested ? [] : [root]);
+  for (const { root, offsets, syntheticFunction, functionBody, ignored, reading } of roots) {
+    const unitBlocks = new Set<AstNode>(reading?.nested ? [] : [root]);
     if (syntheticFunction) unitBlocks.add(syntheticFunction.func.body);
     walkNameRoot({
       text,
