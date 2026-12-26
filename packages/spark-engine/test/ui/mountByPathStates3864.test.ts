@@ -151,6 +151,21 @@ define animation.fade {
     expect([pause, settings].map((element) => drawn(h, element))).toEqual([false, false]);
   });
 
+  test("is gone from the page after a step back before the animation ends", async () => {
+    const h = await start(FADE + MENU + scene("One.", "Two."), { holdAnimations: true });
+    await next(h);
+    await ui(h).applyLayoutInstructions([open("pause")], true);
+    const pause = elementOf(h, "menu/pause");
+    ui(h).setMotion(true);
+    const end = await during(h, fading(close("pause")));
+    expect(drawn(h, pause)).toBe(true);
+    expect(await h.game.rollBack("beat")).toMatchObject({ moved: true });
+    await flushMicrotasks(20);
+    await end();
+    expect(keys(h)).toEqual([]);
+    expect(drawn(h, pause)).toBe(false);
+  });
+
   test("may lose the layout around it before the animation ends", async () => {
     const h = await showing(open("phone"));
     const chat = elementOf(h, "phone/chat");

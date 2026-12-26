@@ -719,12 +719,9 @@ export class LayoutNavigator {
       timeline.retireLayout(element, { pins, styled, effects, ...(travel ? { after: travel } : {}) });
       return;
     }
-    const epoch = this._port.epoch();
     await this.holdingFrames(stays, async () => {
       await timeline.animateElements(effects);
-      if (!this._port.superseded(epoch)) {
-        this._port.destroyElement(element);
-      }
+      this._port.destroyElement(element);
       pins.forEach((pin) => assets?.releaseRetiredLayout(pin));
     });
   }
