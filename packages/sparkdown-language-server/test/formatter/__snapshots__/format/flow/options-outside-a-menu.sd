@@ -1,0 +1,13 @@
+scene start
+branch side
++ [Take the lamp]
+The hall lights up.
++ [Leave it]
+It stays dark.
+end
+Rain taps on the glass.
+* Go left.
+end
+scene next
+Morning comes.
+end

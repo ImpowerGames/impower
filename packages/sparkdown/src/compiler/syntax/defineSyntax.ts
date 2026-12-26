@@ -2,7 +2,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { braceBodyHolds } from "./braceBlocks";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { findChildByName, findFrom } from "./cstTraversal";
+import { endKeywordOf, findChildByName, findFrom } from "./cstTraversal";
 import { ATTRIBUTES, nodeNameSet, type NameSet } from "./ruleNames";
 import {
   containerValueNodes,
@@ -19,7 +19,6 @@ import {
   TRIVIA_BEFORE_STATEMENT,
 } from "./luauTreeHelpers";
 import { REASSIGNMENT_NAMES, UNREAD_TOKENS } from "./ruleNames";
-import { endKeywordOf } from "./storyBlocks";
 
 const DEFINE_MEMBER_CONTENT =nodeNameSet(["LuauDefine_content", "LuauDefineBody_content"]);
 

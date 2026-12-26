@@ -2,10 +2,10 @@ import { isExplicitRuleName } from "../syntax/ruleNames";
 import { ALTERNATOR_CANDIDATES } from "../syntax/alternators";
 import { eachNodeTouching, topLevelNodes } from "../syntax/cstTraversal";
 import { nodeNameSet } from "../syntax/ruleNames";
+import { changedSpan } from "../syntax/treeEdits";
 import { documentString } from "./documentString";
 import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import { ChangeDesc, ChangeSet, type ChangeSpec, Range, RangeSet, Text } from "@codemirror/state";
-import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import { type SyntaxNode, Tree } from "@lezer/common";
 import { nextLuauToken } from "../typecheck/bridge/readLuauAst";
 import { assignmentListName, VARIABLE_DEFINITION_CONTENT_NAMES } from "../syntax/declarations";
@@ -409,22 +409,20 @@ export class SparkdownCombinedAnnotator {
     uri?: string,
   ) {
     this._validationNodes = 0;
-    const cachedCompiler = tree.prop(cachedCompilerProp);
-    const reparsedFrom = cachedCompiler?.reparsedFrom;
-    const reparsedTo = cachedCompiler?.reparsedTo;
+    const span = changedSpan(tree);
     for (const [key, annotator] of this._currentEntries) {
       if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
         annotator.update(tree, text, uri);
       }
     }
     const runsCompilations = this.runsCompilations(annotate);
-    if (!changes || reparsedFrom == null) {
+    if (!changes || !span) {
       return this.updateFull(tree, text, annotate, runsCompilations);
     }
     const changeDesc = ChangeSet.of(changes, Math.max(tree.length, length)).desc;
-    const editStart = extendToAlternatorWord(tree, reparsedFrom);
+    const editStart = extendToAlternatorWord(tree, span.from);
     if (runsCompilations) {
-      this._defineTypeNames.update(tree, text, changeDesc, editStart, reparsedTo ?? text.length);
+      this._defineTypeNames.update(tree, text, changeDesc, editStart, span.to ?? text.length);
     } else {
       this._defineTypeNames.invalidate();
     }
@@ -433,7 +431,7 @@ export class SparkdownCombinedAnnotator {
         annotator.mapState(changeDesc);
       }
     }
-    const windowTo = extendToValueListEnd(tree, editStart, reparsedTo ?? undefined);
+    const windowTo = extendToValueListEnd(tree, editStart, span.to);
     if (runsCompilations) {
       this.current.compilations.rebuilt = { from: editStart, to: windowTo ?? text.length };
     }

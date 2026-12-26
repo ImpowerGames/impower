@@ -4,7 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
-import { endsDialogueBlock, endsOptionBody } from "@impower/sparkdown/src/compiler/syntax";
+import { endsDialogueBlock, endsOptionBody, isFlowBlockPart, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { getDocumentSymbols } from "../../sparkdown-language-server/src/utils/providers/getDocumentSymbols";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LSPClient } from "../src/client";
@@ -107,7 +107,7 @@ const flatten = (source: string): FlatNode[] => {
   const nodes: FlatNode[] = [];
   treeOf(source).iterate({
     enter: (node) => {
-      if (node.type.isTop || SPACING.includes(node.name)) return;
+      if (node.type.isTop || isFlowBlockPart(node) || SPACING.includes(node.name)) return;
       const raw = source.slice(node.from, node.to);
       const text = raw.trim();
       if (!text) return;
@@ -213,17 +213,7 @@ const enclosingKindAt = (source: string, offset: number) => {
   return "scene";
 };
 
-const nodeNamesOf = (source: string) => {
-  const names: string[] = [];
-  for (
-    let node = treeOf(source).topNode.firstChild;
-    node;
-    node = node.nextSibling
-  ) {
-    names.push(node.name);
-  }
-  return names;
-};
+const nodeNamesOf = (source: string) => topLevelNodes(treeOf(source)).map(({ name }) => name);
 
 const contextAt = (source: string, offset: number) =>
   insertContext(source, offset, scenesOf(source));
@@ -883,7 +873,7 @@ describe("insertions checked against the reparsed script", () => {
     expect(nodeNamesOf(source)).not.toContain("BlockDialogue");
     const dialogue = apply(source, caretAt(source, "Before."), "dialogue")!;
     const tree = treeOf(dialogue.text);
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    for (const node of topLevelNodes(tree)) {
       if (node.name === "BlockDialogue") {
         expect(dialogue.text.slice(node.from, node.to)).not.toContain(
           "Existing narration.",
@@ -1198,6 +1188,13 @@ describe("placement inside the construct at the caret", () => {
     expect(branch.text).toContain(lines("    Again.", "  branch new_branch"));
     expect(diagnosticsOf(dialogue.text)).toEqual([]);
     expect(diagnosticsOf(branch.text)).toEqual([]);
+  });
+
+  it("adds a story block at the scene's own indent after an option that stands outside a choice menu", () => {
+    const source = lines("scene start", "  + [First]", "  Took it.", "end", "");
+    expect(nodeNamesOf(source)).toContain("Choice");
+    const dialogue = planInsertion(source, caretAt(source, "Took it."), "dialogue", structureOf(source))!;
+    expect(dialogue.insert).toBe(lines("", "  CHARACTER:", "    What do they say?"));
   });
 });
 

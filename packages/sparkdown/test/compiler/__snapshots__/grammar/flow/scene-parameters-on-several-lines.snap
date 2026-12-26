@@ -1,0 +1,87 @@
+sparkdown [0..63]
+ ├─ SceneBlock [0..53]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..50]
+ │   │   ├─ Scene [0..32]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..32]
+ │   │   │   │   └─ SceneWithParametersDeclaration [6..32]
+ │   │   │   │       ├─ SceneWithParametersDeclaration_begin [6..13]
+ │   │   │   │       │   ├─ SceneWithParametersDeclaration_begin_c1 [6..13]
+ │   │   │   │       │   │   └─ SceneDeclarationName [6..13]: "kitchen"
+ │   │   │   │       │   └─ SceneWithParametersDeclaration_begin_c2 13
+ │   │   │   │       ├─ SceneWithParametersDeclaration_content [13..32]
+ │   │   │   │       │   └─ LuauFunctionParameters [13..32]
+ │   │   │   │       │       ├─ LuauFunctionParameters_begin [13..14]
+ │   │   │   │       │       │   └─ LuauFunctionParameters_begin_c1 [13..14]
+ │   │   │   │       │       │       └─ PunctuationParenOpen [13..14]: "("
+ │   │   │   │       │       ├─ LuauFunctionParameters_content [14..31]
+ │   │   │   │       │       │   ├─ Newline [14..15]: "\n"
+ │   │   │   │       │       │   ├─ ExtraWhitespace [15..17]: "  "
+ │   │   │   │       │       │   ├─ LuauFunctionParameter [17..22]: "guest"
+ │   │   │   │       │       │   ├─ LuauCommaSeparator [22..23]
+ │   │   │   │       │       │   │   ├─ LuauCommaSeparator_c1 22
+ │   │   │   │       │       │   │   ├─ LuauCommaSeparator_c2 [22..23]: ","
+ │   │   │   │       │       │   │   └─ LuauCommaSeparator_c3 23
+ │   │   │   │       │       │   │       └─ LuauCommaSeparator_c3 23
+ │   │   │   │       │       │   │           └─ OptionalWhitespace 23
+ │   │   │   │       │       │   ├─ Newline [23..24]: "\n"
+ │   │   │   │       │       │   ├─ ExtraWhitespace [24..26]: "  "
+ │   │   │   │       │       │   ├─ LuauFunctionParameter [26..30]: "time"
+ │   │   │   │       │       │   └─ Newline [30..31]: "\n"
+ │   │   │   │       │       └─ LuauFunctionParameters_end [31..32]
+ │   │   │   │       │           └─ LuauFunctionParameters_end_c1 [31..32]
+ │   │   │   │       │               └─ PunctuationParenClose [31..32]: ")"
+ │   │   │   │       └─ SceneWithParametersDeclaration_end 32
+ │   │   │   └─ Scene_end 32
+ │   │   ├─ Newline [32..33]: "\n"
+ │   │   ├─ ImplicitAction [33..49]
+ │   │   │   ├─ ImplicitAction_begin [33..35]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [33..35]
+ │   │   │   │       └─ OptionalWhitespace [33..35]: "  "
+ │   │   │   ├─ ImplicitAction_content [35..49]
+ │   │   │   │   └─ ActionLineEnd [35..49]
+ │   │   │   │       ├─ ActionLineEnd_begin 35
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 35
+ │   │   │   │       │       └─ OptionalWhitespace 35
+ │   │   │   │       ├─ ActionLineEnd_content [35..49]
+ │   │   │   │       │   └─ TextChunk [35..49]
+ │   │   │   │       │       ├─ TextChunk_begin 35
+ │   │   │   │       │       ├─ TextChunk_content [35..49]
+ │   │   │   │       │       │   ├─ Word [35..42]: "Morning"
+ │   │   │   │       │       │   ├─ Space [42..43]: " "
+ │   │   │   │       │       │   ├─ Word [43..48]: "light"
+ │   │   │   │       │       │   └─ Punctuation [48..49]: "."
+ │   │   │   │       │       └─ TextChunk_end 49
+ │   │   │   │       └─ ActionLineEnd_end 49
+ │   │   │   └─ ImplicitAction_end 49
+ │   │   └─ Newline [49..50]: "\n"
+ │   └─ SceneBlock_end [50..53]
+ │       └─ SceneBlock_end_c1 [50..53]
+ │           └─ LuauEndKeyword [50..53]: "end"
+ ├─ Newline [53..54]: "\n"
+ ├─ ImplicitAction [54..62]
+ │   ├─ ImplicitAction_begin 54
+ │   │   └─ ImplicitAction_begin_c1 54
+ │   │       └─ OptionalWhitespace 54
+ │   ├─ ImplicitAction_content [54..62]
+ │   │   └─ ActionLineEnd [54..62]
+ │   │       ├─ ActionLineEnd_begin 54
+ │   │       │   └─ ActionLineEnd_begin_c1 54
+ │   │       │       └─ OptionalWhitespace 54
+ │   │       ├─ ActionLineEnd_content [54..62]
+ │   │       │   └─ TextChunk [54..62]
+ │   │       │       ├─ TextChunk_begin 54
+ │   │       │       ├─ TextChunk_content [54..62]
+ │   │       │       │   ├─ Word [54..61]: "Outside"
+ │   │       │       │   └─ Punctuation [61..62]: "."
+ │   │       │       └─ TextChunk_end 62
+ │   │       └─ ActionLineEnd_end 62
+ │   └─ ImplicitAction_end 62
+ └─ Newline [62..63]: "\n"
