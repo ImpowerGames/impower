@@ -43,6 +43,9 @@ export function lowerDivertPath(
 }
 
 const CALL_NAMES = nodeNameSet(["LuauFunctionCall"]);
+const CALLED_NAMES = [
+  ...nodeNameSet(["LuauFunctionName", "LuauStdLibFunctions"]),
+];
 const PARAMETER_NAMES = nodeNameSet([
   "DivertArguments",
   "LuauFunctionCallParameters",
@@ -71,7 +74,7 @@ function readDivertTarget(targetNode: SyntaxNode): {
       continue;
     }
     if (!nameNode && !pathNode && CALL_NAMES.has(child.name)) {
-      nameNode = getDescendent("LuauFunctionName", child) ?? null;
+      nameNode = getDescendent(CALLED_NAMES, child) ?? null;
       for (const part of contentChildren(child)) {
         if (!params && PARAMETER_NAMES.has(part.name)) {
           params = part;

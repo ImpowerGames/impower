@@ -5,6 +5,8 @@ import { unresolvedVariable } from "../../../../../compiler/types/diagnosticType
 import { isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import { Argument } from "../Argument";
 import { Expression } from "../Expression/Expression";
+import { ObjectExpression } from "../Expression/ObjectExpression";
+import { PartsExpression } from "../../../../../compiler/lower/display/partObjects";
 import { ClosestFlowBase } from "../Flow/ClosestFlowBase";
 import { FlowBase } from "../Flow/FlowBase";
 import { FunctionCall } from "../FunctionCall";
@@ -36,9 +38,28 @@ import {
   loopExitOf,
 } from "../../../../../compiler/lower/memo/statementShape";
 import {
+  FLOW_CALL,
+  flowCallMessage,
+  type FlowCallPlace,
   FUNCTION_DIVERT,
   functionDivertMessage,
 } from "../../../../../compiler/story/unsupportedConstructMessage";
+
+const isShownInLine = (call: ParsedObject): boolean => {
+  for (let at = call.parent; at; at = at.parent) {
+    if (at instanceof FunctionCall) {
+      return at.name === "display";
+    }
+    if (
+      !(at instanceof PartsExpression) &&
+      !(at instanceof ObjectExpression) &&
+      !(at instanceof Divert)
+    ) {
+      return false;
+    }
+  }
+  return false;
+};
 
 export class Divert extends ParsedObject {
   public readonly args: Expression[] = [];
@@ -119,7 +140,7 @@ export class Divert extends ParsedObject {
   public isTunnel: boolean = false;
   public isThread: boolean = false;
   public writtenAt: DebugMetadata | null = null;
-  public uncheckedCalleeAt: DebugMetadata | null = null;
+  public checksCallee: boolean = false;
 
   get isEnd(): boolean {
     return Boolean(this.target && this.target.dotSeparatedComponents === "END");
@@ -338,7 +359,7 @@ export class Divert extends ParsedObject {
     }
     const flow = asOrNull(target, FlowBase);
     if (!flow || !flow.isFunction) {
-      emitter.unsupported(this.typeName);
+      emitter.unsupported(FLOW_CALL);
     }
     // How each argument is passed is what the symbol table says of the
     // callee's parameters, read through the emitter, which records the read
@@ -441,7 +462,7 @@ export class Divert extends ParsedObject {
       this.Error(
         `can't pass a read count by reference. \`${
           targetPath.dotSeparatedComponents
-        }\` is a knot/stitch/label, but \`${
+        }\` is a scene, branch or label, but \`${
           this.target!.dotSeparatedComponents
         }\` requires the name of a variable to be passed.`,
       );
@@ -716,22 +737,18 @@ export class Divert extends ParsedObject {
 
     // May be null if it's a built in function (e.g. TURNS_SINCE)
     // or if it's a variable target.
-    let targetFlow = asOrNull(this.targetContent, FlowBase);
-    if (targetFlow) {
-      if (!targetFlow.isFunction && this.isFunctionCall) {
-        super.Error(
-          `${targetFlow.identifier} hasn't been marked as a function, but it's being called as one. Do you need to declare the knot as '== function ${targetFlow.identifier} =='?`,
-        );
-      } else if (
-        targetFlow.isFunction &&
-        !this.isFunctionCall &&
-        !(this.parent instanceof DivertTarget)
-      ) {
-        super.Error(
-          functionDivertMessage(targetFlow.identifier?.name ?? ""),
-          this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
-        );
-      }
+    const targetFlow = asOrNull(this.targetContent, FlowBase);
+    if (this.callsNoFunction) {
+      this.ReportFlowCall(this.targetContent!);
+    } else if (
+      targetFlow?.isFunction &&
+      !this.isFunctionCall &&
+      !(this.parent instanceof DivertTarget)
+    ) {
+      super.Error(
+        functionDivertMessage(targetFlow.identifier?.name ?? ""),
+        this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
+      );
     }
 
     // Check validity of target content
@@ -753,8 +770,10 @@ export class Divert extends ParsedObject {
         throw new Error();
       }
 
-      // BuiltIn means TURNS_SINCE, CHOICE_COUNT, RANDOM or SEED_RANDOM
-      isBuiltIn = FunctionCall.IsBuiltIn(this.target.firstComponent);
+      isBuiltIn =
+        FunctionCall.IsBuiltIn(this.target.firstComponent) &&
+        (this.isFunctionCall ||
+          isStdLibFunctionName(this.target.firstComponent));
 
       // Client-bound function?
       isExternal = context.IsExternal(this.target.firstComponent);
@@ -766,10 +785,8 @@ export class Divert extends ParsedObject {
           // Placed on the target's name, like `target not found` below: the
           // divert itself may have no position but its scene's.
           super.Error(
-            `${this.target.firstComponent} must be called as a function: ~ ${this.target.firstComponent}()`,
-            this.pathIdentifiers
-              ? new Identifier(...this.pathIdentifiers)
-              : this,
+            functionDivertMessage(this.target.firstComponent),
+            this.pathIdentifiers?.[0] ?? this,
           );
         }
 
@@ -824,9 +841,39 @@ export class Divert extends ParsedObject {
     }
   }
 
+  private get callsNoFunction(): boolean {
+    return (
+      this.isFunctionCall &&
+      this.targetContent !== null &&
+      !asOrNull(this.targetContent, FlowBase)?.isFunction
+    );
+  }
+
+  private ReportFlowCall(called: ParsedObject): void {
+    const flow = asOrNull(called, FlowBase);
+    super.Error(
+      flowCallMessage({
+        name: this.writtenTargetName,
+        kind: flow?.authoredKind ?? "label",
+        place: this.callPlace(),
+        takesArguments: !!flow?.hasParameters,
+      }),
+      this.pathIdentifiers?.[0] ?? this,
+    );
+  }
+
+  private callPlace(): FlowCallPlace {
+    const caller = asOrNull(ClosestFlowBase(this), FlowBase);
+    const call = asOrNull(this.parent, FunctionCall);
+    if (caller?.isHandler) return "handler";
+    if (caller?.isFunction || !call) return "value";
+    if (call.shouldPopReturnedValue) return "statement";
+    return isShownInLine(call) ? "line" : "value";
+  }
+
   private ReportUnknownCallee(name: string, story: Story): void {
     if (
-      !this.uncheckedCalleeAt ||
+      !this.checksCallee ||
       name === GLOBALS_TABLE_NAME ||
       isStdLibFunctionName(name) ||
       story.MayAssignGlobally(name)
@@ -834,7 +881,7 @@ export class Divert extends ParsedObject {
       return;
     }
     const { message, detail } = unresolvedVariable(name);
-    this.Error(message, this.uncheckedCalleeAt, true, this, detail);
+    this.Error(message, this.pathIdentifiers?.[0], true, this, detail);
   }
 
   // Returns false if there's an error
@@ -855,7 +902,7 @@ export class Divert extends ParsedObject {
     // we report false, we don't need to report a specific error.
     // It may also be because it's a valid call to an external
     // function, that we check at the resolve stage.
-    if (this.targetContent === null) {
+    if (this.targetContent === null || this.callsNoFunction) {
       return;
     }
 
@@ -875,8 +922,9 @@ export class Divert extends ParsedObject {
     if (numArgs === 0 && (targetFlow === null || !targetFlow.hasParameters)) {
       return;
     } else if (targetFlow === null && numArgs > 0) {
-      this.Error(
-        "target needs to be a knot or stitch in order to pass arguments",
+      super.Error(
+        `\`${this.writtenTargetName}\` is a label, which takes no arguments: go to it with \`-> ${this.writtenTargetName}\`.`,
+        this.writtenAt,
       );
       return;
     } else if (
@@ -970,14 +1018,6 @@ export class Divert extends ParsedObject {
       }
     }
 
-    if (targetFlow === null) {
-      this.Error(
-        "Can't call as a function or with arguments unless it's a knot or stitch",
-      );
-      return;
-    }
-
-    return;
   };
 
   public readonly CheckExternalArgumentValidity = (context: Story): void => {
