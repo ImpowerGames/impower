@@ -219,7 +219,7 @@ describe("choose blocks on the program engine", () => {
     expect(texts(c!.run)).toEqual(["Outer two", "Outer then."]);
   });
 
-  it("hides a conditional choice whose condition is false, and an `if` that gates a choice", (context) => {
+  it("hides a choice inside an `if` that is false, and offers one inside an `if` that is true", (context) => {
     const text = [
       "store has_key = false",
       "store coins = 2",
