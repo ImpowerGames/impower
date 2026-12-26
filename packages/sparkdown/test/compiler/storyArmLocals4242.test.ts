@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
 import { textOf } from "../luau-conformance/flowBodies";
 import { compileScript, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { programListing } from "../programListing";
@@ -139,5 +140,20 @@ describe("a call of a name nothing declares, on a code line in a story alternato
     for (const [before, after] of steps.reverse()) session.edit(after, before);
     expect(read()).toEqual(["In {nowhere()}."]);
     expect(session.text).toBe(IN_SCENE);
+  });
+});
+
+describe("a local of a function in a story alternator's arm is linted once, as in an `if` (I-4242)", () => {
+  const HEADS = [["if true then", ""], ["queue", "|"], ["cycle", "|"], ["chain", "|"], ["shuffle", "|"], ["match 1", "| 1 =>"], ["plural 1", "| one =>"]] as const;
+  test.each([
+    ["never used", ["local spare = 1", "return x"], ["5:12-17 LocalUnused"]],
+    ["that shadows one of the function", ["local y = 1", "do", "  local y = 2", "  print(y)", "end", "return y"], ["7:14-15 LocalShadow"]],
+    ["that shadows the arm's", ["local own = 2", "return own"], []],
+  ])("%s", (_, body, expected) => {
+    for (const [head, bar] of HEADS) {
+      const lines = ["& local own = 1", "& local g = function(x)", ...body.map((line) => `  ${line}`), "end", "Shown {g(1)}."];
+      const lints = diagnoseDetailed(textOf(scene([head, bar, ...lines.map((line) => `  ${line}`), "end", "After."])));
+      expect(lints.map(({ range, code }) => `${range!.start.line}:${range!.start.character}-${range!.end.character} ${code}`), head).toEqual(expected);
+    }
   });
 });
