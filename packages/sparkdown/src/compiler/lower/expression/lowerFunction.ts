@@ -18,10 +18,12 @@ import {
   AstExprCall,
   AstExprFunction,
   AstExprGlobal,
+  AstExprGroup,
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprLocal,
   AstExprSparkdownNew,
+  AstExprTypeAssertion,
   AstStatAssign,
   AstStatBlock,
   AstStatCompoundAssign,
@@ -396,7 +398,14 @@ function writtenTargets(node: AstNode): readonly AstExpr[] {
 
 function indexedRoot(target: AstExpr): AstExpr {
   let root = target;
-  while (root instanceof AstExprIndexName || root instanceof AstExprIndexExpr) root = root.expr;
+  while (
+    root instanceof AstExprIndexName ||
+    root instanceof AstExprIndexExpr ||
+    root instanceof AstExprGroup ||
+    root instanceof AstExprTypeAssertion
+  ) {
+    root = root.expr;
+  }
   return root;
 }
 
@@ -411,16 +420,18 @@ function capturePlaces(
   const holdsWritten = new Set<AstNode>();
   const read = (from: number, to: number) => ctx.read(from, to);
   const isCheckedAt = (at: number): boolean =>
-    !ctx.outsideStatements && isCheckedLuau(node.resolveInner(at, 1), read, { inDefinitions: true });
+    !ctx.outsideStatements && isCheckedLuau(node.resolveInner(at, 1), read, { inDefinitionFunctions: true });
   walk(body, (inner) => {
     for (const target of writtenTargets(inner)) {
       const root = indexedRoot(target);
       (root === target ? written : holdsWritten).add(root);
     }
-    if (inner instanceof AstExprGlobal && names.has(inner.name) && !written.has(inner)) {
-      const range = rangeOf(inner.location, ctx);
+    const made = inner instanceof AstExprSparkdownNew ? inner.definitionName : undefined;
+    const name = made ?? inner;
+    if (name instanceof AstExprGlobal && names.has(name.name) && !written.has(name)) {
+      const range = rangeOf(name.location, ctx);
       if (range.from < node.from || range.to > node.to) return true;
-      if (holdsWritten.has(inner) || !isCheckedAt(range.from)) addCapturePlaces(places, inner.name, [identifierAt(range, ctx)]);
+      if (made || holdsWritten.has(name) || !isCheckedAt(range.from)) addCapturePlaces(places, name.name, [identifierAt(range, ctx)]);
     }
     return true;
   });

@@ -128,16 +128,21 @@ export function isStoryNodeName(name: string): boolean {
   return !isLuauNodeName(name) && !NEUTRAL.test(name);
 }
 
+const DEFINITION_FUNCTIONS = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);
+
 export function isCheckedLuau(
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
-  { inDefinitions = false }: { inDefinitions?: boolean } = {},
+  { inDefinitionFunctions = false }: { inDefinitionFunctions?: boolean } = {},
 ): boolean {
   const inStoryTextCode = storyTextCodePath();
+  let inFunction = false;
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (inStoryTextCode(n)) continue;
-    if (inDefinitions && isExplicitRuleName(n.name, "LuauDefine")) {
+    inFunction ||= DEFINITION_FUNCTIONS.has(n.name);
+    if (inDefinitionFunctions && inFunction && isExplicitRuleName(n.name, "LuauDefine")) {
       if (isTopLevelNode(n)) return true;
+      inFunction = false;
       continue;
     }
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;

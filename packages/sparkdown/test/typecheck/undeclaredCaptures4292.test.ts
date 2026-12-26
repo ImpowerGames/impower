@@ -19,6 +19,7 @@ describe("a name nothing declares, in a function the type checker does not read"
     ["It is {(function() return nowhere:upper() end)()}.", [missing("1:28")]],
     ["It is {(function() return (nowhere)() end)()}.", [missing("1:29")]],
     ["It is {(function() nowhere.x = 1 end)()}.", [missing("1:21")]],
+    ["It is {(function() local a = new nowhere; return nowhere, a end)()}.", [missing("1:35"), missing("1:51")]],
     ["It is {(function() return nowhere, nowhere() end)()}.", [missing("1:28"), missing("1:37")]],
     ["It is {(function() return `{nowhere} {{nowhere}}` end)()}.", [missing("1:30"), missing("1:41")]],
     ["It is {(function() return function() return nowhere, function() nowhere() end end end)()}.", [missing("1:46"), missing("1:66")]],
@@ -151,6 +152,17 @@ describe("a name nothing declares, in a function the type checker reads", { time
         scene("& o()"),
       [unknown("2:4"), unknown("4:38")],
       [],
+    ],
+    [
+      scene("& local f = function() (nowhere).x = 1; (nowhere :: any)[1] = 1; nowhere.a.b = 1 end"),
+      [missing("1:26"), missing("1:43"), missing("1:67")],
+      [missing("1:26"), missing("1:43"), missing("1:67")],
+    ],
+    [scene("& local f = function() local a = new nowhere; return nowhere, a end"), [missing("1:39"), unknown("1:55")], [missing("1:39")]],
+    [
+      scene("& local f = function()", "  define character.one {", "    declare x = nowhere", "    declare y = function() return nowhere end", "  }", "  return nowhere", "end"),
+      [missing("3:18"), unknown("4:36"), unknown("6:11")],
+      [missing("3:18")],
     ],
     [scene("& local f = function()", "  local y = (queue|{nowhere()}|2)", "  return y", "end"), [missing("2:22")], [missing("2:22")]],
   ])("%s has one report for each place", async (text, typed, untyped) => {
