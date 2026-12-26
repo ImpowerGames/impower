@@ -67,7 +67,7 @@ export interface TypeCheckRequest {
   definitions: ProgramDefinitions;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
   counted: ReadonlyMap<string, readonly CountedCall[]>;
-  throughGlobals: ReadonlySet<string> | "any";
+  assignedGlobals: ReadonlySet<string> | "any";
 }
 
 type TypeCheckReporter = (
@@ -232,7 +232,7 @@ function typeDiagnosticsOf(
   return diagnostics
     .filter(
       (diagnostic) =>
-        !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.throughGlobals === "any" || request.throughGlobals.has(diagnostic.unknownGlobal))) &&
+        !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.assignedGlobals === "any" || request.assignedGlobals.has(diagnostic.unknownGlobal))) &&
         !unresolved.some((read) => isReportOf(read, diagnostic)),
     )
     .flatMap(({ start, end, code, message, undeclared }): SparkDiagnostic[] => {
@@ -297,6 +297,8 @@ export function checkTypes(
   host.passWork.pass("validateTypes", "top-level nodes");
   const builtins = host.builtinTypes();
   const names = namesIn(host, userScripts);
+  const assigned = names.flatMap(({ globals }) => globals.map(({ name }) => name));
+  const throughGlobals = namesThroughGlobals(names.flatMap(({ references }) => references));
   const definitions = programDefinitions(
     program,
     {
@@ -305,7 +307,7 @@ export function checkTypes(
       writtenValues: host.inputs?.writtenValues,
       builtinContext: host.inputs?.builtinContext,
     },
-    names.flatMap(({ globals }) => globals.map(({ name }) => name)),
+    assigned,
     annotationLookup([
       ...userScripts.flatMap((scriptUri) => {
         const doc = host.documents.get(scriptUri);
@@ -333,7 +335,7 @@ export function checkTypes(
       ]),
     ),
     counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
-    throughGlobals: namesThroughGlobals(names.flatMap(({ references }) => references)),
+    assignedGlobals: throughGlobals === "any" ? "any" : new Set([...throughGlobals, ...assigned]),
   };
   profile("end", host.profilerId, "validateTypes", uri);
   return request;

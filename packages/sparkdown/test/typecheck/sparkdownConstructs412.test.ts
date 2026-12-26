@@ -439,7 +439,7 @@ describe("an expression in a display line is checked like any other (I-412)", { 
 
   test("a function written in a line may return a value, and what it does is checked", async () => {
     const half = lines("function half(n: number): number", "  return n / 2", "end");
-    const line = (body: string) => STRICT + half + inScene('& local s = "x"', `First {(function() ${body} end)()} and {tostring((function() return 1, 2 end)())}.`);
+    const line = (body: string) => STRICT + half + inScene('& local s = "x"', `First {(function() ${body} end)()} and {math.max((function() return 1, 2 end)())}.`);
     expect(await reports(line("return 1"))).toEqual([]);
     expect(await reports(line("return half(2)"))).toEqual([]);
     expect(await reports(line("return half(s)"))).toEqual([wrong("s", "number", "string")]);
