@@ -1,4 +1,3 @@
-import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { endKeywordOf, flowBlockHolding } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia as isTrivia, lineTextSpan, loopBodyBlock } from "../../syntax/luauTreeHelpers";
@@ -15,7 +14,7 @@ export const END_IN_STORY_TEXT_CODE = "end-in-story-text";
 type ReadText = (from: number, to: number) => string;
 
 const isOutsideFlows = (statement: NodeView): boolean =>
-  statement.inTree((syntax) => flowBlockHolding(syntax as SyntaxNode) === null);
+  statement.inTree((syntax) => flowBlockHolding(syntax) === null);
 
 function textAfterEnd(statement: NodeView, endKeyword: { from: number; to: number }, read: ReadText): string | null {
   let next = statement.nextSibling;

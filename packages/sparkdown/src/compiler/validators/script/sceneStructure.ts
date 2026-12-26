@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { endKeywordOf, flowBlockHolding } from "../../syntax/cstTraversal";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
@@ -15,10 +15,10 @@ const UNCLOSED_BRANCH =
 const BRANCH_OUTSIDE_SCENE =
   "Branches are only allowed inside a `scene` block. Move this branch inside an enclosing `scene ... end`, or change it to a scene.";
 
-const blockOf = (header: NodeView): SyntaxNode =>
-  header.inTree((syntax) => flowBlockHolding(syntax as SyntaxNode)!);
+const blockOf = (header: NodeView): SyntaxNodeLike =>
+  header.inTree((syntax) => flowBlockHolding(syntax)!);
 
-const isInScene = (block: SyntaxNode): boolean =>
+const isInScene = (block: SyntaxNodeLike): boolean =>
   flowBlockHolding(block.parent!)?.name === "SceneBlock";
 
 const statementError = (node: NodeView, code: string, message: string): Outcome => {
