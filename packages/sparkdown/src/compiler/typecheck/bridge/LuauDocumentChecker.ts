@@ -57,12 +57,14 @@ export const HIDDEN_LINES = 1 << 26;
 
 export const isHiddenLine = (line: number): boolean => line >= HIDDEN_LINES / 2;
 
+export const isStoryLine = (line: number): boolean => line >= STORY_LINES;
+
 export function documentPosition(unit: LuauUnit, position: Pick<Position, "line" | "column">): { line: number; character: number } {
   return { line: documentLine(unit, position.line), character: position.column };
 }
 
 export function documentLine(unit: LuauUnit, line: number): number {
-  if (line >= STORY_LINES) return unit.story?.lines[line - STORY_LINES] ?? 0;
+  if (isStoryLine(line)) return unit.story?.lines[line - STORY_LINES] ?? 0;
   const index = Math.min(Math.max(line, 0), unit.lines.length - 1);
   return unit.lines[index] ?? 0;
 }

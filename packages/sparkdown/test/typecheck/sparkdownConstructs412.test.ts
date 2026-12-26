@@ -166,11 +166,14 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
     expect((await reports(text)).filter((report) => !report.includes("Redefinition"))).toEqual([wrong('"conic"', '"linear" | "radial"', '"conic"'), wrong('"wide"', "number?", "string")]);
   });
 
-  test("a store given as a value has the store's type, in a built-in kind and from another file", async () => {
+  test("a store given as a value has the store's type, in a built-in kind, an own kind and from another file (I-4197)", async () => {
     const stores = lines('store title = "wide"', "store hp = 3");
     const framing = lines("define framing.mine {", "  zoom = title", "}", "define framing.other {", "  zoom = hp", "}");
     expect(await reports(stores + framing + SCENE)).toEqual([wrong("title", "number", "string")]);
     expect(await reports(framing + SCENE, { [OTHER]: stores })).toEqual([wrong("title", "number", "string")]);
+    const own = (value: string) => lines("define gadget {", "  value = 0", "}", "define gadget.mine {", `  value = ${value}`, "}");
+    expect(await reports(stores + own("title") + SCENE)).toEqual([wrong("title", "number", "string")]);
+    expect(await reports(stores + own("hp") + SCENE)).toEqual([]);
   });
 
   test("a definition given as a value is one of its kind, whether anything defines it or not", async () => {
@@ -325,6 +328,40 @@ describe("Sparkdown's constructs have types (I-412)", { timeout: LIMIT }, () => 
   });
 });
 
+describe("a value is held to the type its property writes, not to the type of the default (I-4348)", { timeout: LIMIT }, () => {
+  const WARE = lines("define ware {", "  price = 1", "}", "define ware.lamp {", "  price = 2", "}");
+  const tool = (property: string, ...blocks: string[]) => WARE + lines("define tool {", `  ${property}`, "}") + blocks.join("") + SCENE;
+  const saw = (value: string) => lines("define tool.saw {", `  x = ${value}`, "}");
+
+  test.each([
+    ["x: number | string = 1", '"text"'],
+    ['x: number | string = "a"', "1"],
+    ["x: any = 1", '"text"'],
+    ["x: any = 1", "true"],
+    ["x: any = 1", "ware.lamp"],
+    ["x: unknown = 1", '"text"'],
+    ["x: unknown = 1", "true"],
+    ["x: unknown = 1", "ware.lamp"],
+    ["x: any = nil", '"text"'],
+    ['x: string? = "a"', '"text"'],
+  ])("`%s` accepts %s", async (property, value) => {
+    expect(await reports(tool(property, saw(value)))).toEqual([]);
+    expect(await reports(tool(property, lines("define tool.saw {", "}"), lines("override tool.saw {", `  x = ${value}`, "}")))).toEqual([]);
+  });
+
+  test.each([
+    ["x: number | string = 1", "true", "number | string", "boolean"],
+    ["x: number = 1", '"text"', "number", "string"],
+    ["x = 1", '"text"', "number", "string"],
+  ])("`%s` warns once about %s", async (property, value, expected, found) => {
+    expect(await reports(tool(property, saw(value)))).toEqual([wrong(value, expected, found)]);
+  });
+
+  test("a default that its own type does not allow is the only mistake", async () => {
+    expect(await reports(tool("x: string? = 1", saw('"text"')))).toEqual([wrong("1", "string?", "number")]);
+  });
+});
+
 describe("`override` and `replace` are held to their target's types (I-412)", { timeout: LIMIT }, () => {
   test.each(["override", "replace"])("a value in `%s` is held to its target's type, on the value", async (word) => {
     const text = ITEM + lines(`${word} item.sword {`, '  sharpness = "very"', '  timing { duration = "slow" }', '  name = "Blade"', "}") + SCENE;
@@ -385,6 +422,11 @@ describe("an expression in a display line is checked like any other (I-412)", { 
   test("a local has the type it has at the line", async () => {
     const text = STRICT + inScene("& local n = 1", "& local n = `one`", "First {math.abs(n)}.", "& local n = 2", "Then {math.abs(n)}.");
     expect(await reports(text)).toEqual([wrong("n", "number", "string")]);
+  });
+
+  test("a name that nothing declares is reported by the compiler alone, and not at all where a script may set it", async () => {
+    expect(await reports(STRICT + inScene("It is {nowhere()}.", "& nowhere()"))).toEqual(["nowhere: Cannot find variable named `nowhere`", "nowhere: Unknown global 'nowhere'; consider assigning to it first"]);
+    for (const set of [["& _G.f = print"], ['& local key = "f"', "& _G[key] = print"]]) expect(await reports(inScene(...set, "It is {f()}."))).toEqual([]);
   });
 
   test("not where it is not an expression, nor in a file that is not checked", async () => {
