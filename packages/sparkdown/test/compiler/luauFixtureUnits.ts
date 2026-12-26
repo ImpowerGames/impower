@@ -7,6 +7,7 @@ import { isDefineMethodCall } from "../../src/compiler/syntax/defineSyntax";
 import { COMMENT, NEUTRAL } from "../../src/compiler/syntax/ruleNames";
 import { SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
 import { luauKind } from "./luauStatementExtents";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const TEST_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -134,7 +135,7 @@ export function fixtureUnits(tree: Tree, text: string): FixtureUnit[] {
       else addFunctions(child);
     }
   };
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(tree)) {
     if (COMMENT.test(node.name) || node.name === "LuauEndKeyword" || NEUTRAL.test(node.name)) continue;
     if (isStory(node)) addFunctions(node);
     else add(node, true);

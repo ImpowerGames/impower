@@ -207,57 +207,60 @@ sparkdown [0..146]
  │       └─ LuauFunctionDefinition_end_c5 112
  ├─ Newline [112..113]: "\n"
  ├─ Newline [113..114]: "\n"
- ├─ Scene [114..121]
- │   ├─ Scene_begin [114..120]
- │   │   ├─ Scene_begin_c1 114
- │   │   │   └─ OptionalWhitespace 114
- │   │   ├─ Scene_begin_c2 [114..119]
- │   │   │   └─ SceneKeyword [114..119]: "scene"
- │   │   └─ Scene_begin_c3 [119..120]
- │   │       └─ RequiredWhitespace [119..120]: " "
- │   ├─ Scene_content [120..121]
- │   │   └─ SceneWithoutParametersDeclaration [120..121]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [120..121]
- │   │       │   └─ SceneDeclarationName [120..121]: "a"
- │   │       └─ SceneWithoutParametersDeclaration_c2 121
- │   └─ Scene_end 121
- ├─ Newline [121..122]: "\n"
- ├─ ImplicitAction [122..130]
- │   ├─ ImplicitAction_begin [122..124]
- │   │   └─ ImplicitAction_begin_c1 [122..124]
- │   │       └─ OptionalWhitespace [122..124]: "  "
- │   ├─ ImplicitAction_content [124..130]
- │   │   └─ ActionLineEnd [124..130]
- │   │       ├─ ActionLineEnd_begin 124
- │   │       │   └─ ActionLineEnd_begin_c1 124
- │   │       │       └─ OptionalWhitespace 124
- │   │       ├─ ActionLineEnd_content [124..130]
- │   │       │   └─ TextChunk [124..130]
- │   │       │       ├─ TextChunk_begin 124
- │   │       │       ├─ TextChunk_content [124..130]
- │   │       │       │   └─ Word [124..130]: "return"
- │   │       │       └─ TextChunk_end 130
- │   │       └─ ActionLineEnd_end 130
- │   └─ ImplicitAction_end 130
- ├─ Newline [130..131]: "\n"
- ├─ ImplicitAction [131..145]
- │   ├─ ImplicitAction_begin [131..133]
- │   │   └─ ImplicitAction_begin_c1 [131..133]
- │   │       └─ OptionalWhitespace [131..133]: "  "
- │   ├─ ImplicitAction_content [133..145]
- │   │   └─ ActionLineEnd [133..145]
- │   │       ├─ ActionLineEnd_begin 133
- │   │       │   └─ ActionLineEnd_begin_c1 133
- │   │       │       └─ OptionalWhitespace 133
- │   │       ├─ ActionLineEnd_content [133..145]
- │   │       │   └─ TextChunk [133..145]
- │   │       │       ├─ TextChunk_begin 133
- │   │       │       ├─ TextChunk_content [133..145]
- │   │       │       │   ├─ Word [133..138]: "Hello"
- │   │       │       │   ├─ Space [138..139]: " "
- │   │       │       │   ├─ Word [139..144]: "there"
- │   │       │       │   └─ Punctuation [144..145]: "."
- │   │       │       └─ TextChunk_end 145
- │   │       └─ ActionLineEnd_end 145
- │   └─ ImplicitAction_end 145
- └─ Newline [145..146]: "\n"
+ └─ SceneBlock [114..146]
+     ├─ SceneBlock_begin 114
+     └─ SceneBlock_content [114..146]
+         ├─ Scene [114..121]
+         │   ├─ Scene_begin [114..120]
+         │   │   ├─ Scene_begin_c1 114
+         │   │   │   └─ OptionalWhitespace 114
+         │   │   ├─ Scene_begin_c2 [114..119]
+         │   │   │   └─ SceneKeyword [114..119]: "scene"
+         │   │   └─ Scene_begin_c3 [119..120]
+         │   │       └─ RequiredWhitespace [119..120]: " "
+         │   ├─ Scene_content [120..121]
+         │   │   └─ SceneWithoutParametersDeclaration [120..121]
+         │   │       ├─ SceneWithoutParametersDeclaration_c1 [120..121]
+         │   │       │   └─ SceneDeclarationName [120..121]: "a"
+         │   │       └─ SceneWithoutParametersDeclaration_c2 121
+         │   └─ Scene_end 121
+         ├─ Newline [121..122]: "\n"
+         ├─ ImplicitAction [122..130]
+         │   ├─ ImplicitAction_begin [122..124]
+         │   │   └─ ImplicitAction_begin_c1 [122..124]
+         │   │       └─ OptionalWhitespace [122..124]: "  "
+         │   ├─ ImplicitAction_content [124..130]
+         │   │   └─ ActionLineEnd [124..130]
+         │   │       ├─ ActionLineEnd_begin 124
+         │   │       │   └─ ActionLineEnd_begin_c1 124
+         │   │       │       └─ OptionalWhitespace 124
+         │   │       ├─ ActionLineEnd_content [124..130]
+         │   │       │   └─ TextChunk [124..130]
+         │   │       │       ├─ TextChunk_begin 124
+         │   │       │       ├─ TextChunk_content [124..130]
+         │   │       │       │   └─ Word [124..130]: "return"
+         │   │       │       └─ TextChunk_end 130
+         │   │       └─ ActionLineEnd_end 130
+         │   └─ ImplicitAction_end 130
+         ├─ Newline [130..131]: "\n"
+         ├─ ImplicitAction [131..145]
+         │   ├─ ImplicitAction_begin [131..133]
+         │   │   └─ ImplicitAction_begin_c1 [131..133]
+         │   │       └─ OptionalWhitespace [131..133]: "  "
+         │   ├─ ImplicitAction_content [133..145]
+         │   │   └─ ActionLineEnd [133..145]
+         │   │       ├─ ActionLineEnd_begin 133
+         │   │       │   └─ ActionLineEnd_begin_c1 133
+         │   │       │       └─ OptionalWhitespace 133
+         │   │       ├─ ActionLineEnd_content [133..145]
+         │   │       │   └─ TextChunk [133..145]
+         │   │       │       ├─ TextChunk_begin 133
+         │   │       │       ├─ TextChunk_content [133..145]
+         │   │       │       │   ├─ Word [133..138]: "Hello"
+         │   │       │       │   ├─ Space [138..139]: " "
+         │   │       │       │   ├─ Word [139..144]: "there"
+         │   │       │       │   └─ Punctuation [144..145]: "."
+         │   │       │       └─ TextChunk_end 145
+         │   │       └─ ActionLineEnd_end 145
+         │   └─ ImplicitAction_end 145
+         └─ Newline [145..146]: "\n"

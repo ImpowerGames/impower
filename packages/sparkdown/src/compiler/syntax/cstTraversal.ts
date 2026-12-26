@@ -1,6 +1,7 @@
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import type { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef, Tree, TreeCursor } from "@lezer/common";
 import { followingNode } from "@impower/textmate-grammar-tree/src/tree/utils/followingNode";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 
 export const traverse = <T>(
   obj: T,
@@ -61,6 +62,16 @@ export function findChildByName<N extends SyntaxNodeLike>(parent: N, name: strin
   }
   return null;
 }
+
+const closerOf = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
+  const endNode = findChildByName(node as unknown as LinkedNode, `${node.name}_end`);
+  if (!endNode || endNode.from === endNode.to) return null;
+  return (getDescendent(name, endNode) as NodeOf<N> | undefined) ?? null;
+};
+
+export const untilKeywordOf = <N extends SyntaxNodeLike>(repeat: N): NodeOf<N> | null => closerOf(repeat, "LuauUntilKeyword");
+
+export const endKeywordOf = <N extends SyntaxNodeLike>(block: N): NodeOf<N> | null => closerOf(block, "LuauEndKeyword");
 
 type NodeSpan = Pick<SyntaxNodeLike, "name" | "from" | "to">;
 
@@ -124,6 +135,47 @@ export function eachNodeTouching(
   }
 }
 
+const FLOW_BLOCKS: ReadonlySet<string> = new Set(["SceneBlock", "BranchBlock"]);
+
+const FLOW_BLOCK_PARTS: ReadonlySet<string> = new Set(
+  [...FLOW_BLOCKS].flatMap((block) => ["", "_begin", "_content", "_end", "_end_c1"].map((part) => `${block}${part}`)),
+);
+
+export const isFlowBlockPart = (node: Pick<SyntaxNodeLike, "name">): boolean => FLOW_BLOCK_PARTS.has(node.name);
+
+const eachStatementUnder = (cursor: TreeCursor, each: (statement: TreeCursor) => void): void => {
+  if (!cursor.firstChild()) return;
+  let depth = 0;
+  for (;;) {
+    if (!isFlowBlockPart(cursor)) each(cursor);
+    else if (cursor.firstChild()) {
+      depth += 1;
+      continue;
+    }
+    while (!cursor.nextSibling()) {
+      if (depth === 0) return;
+      cursor.parent();
+      depth -= 1;
+    }
+  }
+};
+
+export const flowBlockHolding = (node: SyntaxNode): SyntaxNode | null => {
+  for (let at: SyntaxNode | null = node; at; at = at.parent) {
+    if (FLOW_BLOCKS.has(at.name)) return at;
+  }
+  return null;
+};
+
+export const flowBlockHeader = (block: SyntaxNode): SyntaxNode =>
+  findChildByName(block, `${block.name}_content`)!.firstChild!;
+
+export const flowBlockStatements = (block: SyntaxNode): readonly SyntaxNode[] => {
+  const statements: SyntaxNode[] = [];
+  eachStatementUnder(findChildByName(block, `${block.name}_content`)!.cursor(), (statement) => statements.push(statement.node));
+  return statements.slice(1);
+};
+
 const listed = new WeakMap<Tree, readonly SyntaxNode[]>();
 const bounded = new WeakMap<Tree, Int32Array>();
 
@@ -132,13 +184,10 @@ export const TOP_LEVEL_BOUND = 3;
 const list = (tree: Tree): void => {
   const found: SyntaxNode[] = [];
   const bounds: number[] = [];
-  const cursor = tree.cursor();
-  if (cursor.firstChild()) {
-    do {
-      found.push(cursor.node);
-      bounds.push(cursor.from, cursor.to, cursor.type.id);
-    } while (cursor.nextSibling());
-  }
+  eachStatementUnder(tree.cursor(), (statement) => {
+    found.push(statement.node);
+    bounds.push(statement.from, statement.to, statement.type.id);
+  });
   listed.set(tree, found);
   bounded.set(tree, Int32Array.from(bounds));
 };
@@ -188,10 +237,13 @@ export const innermostNodeAt = (tree: Tree, offset: number): SyntaxNode => {
   }
 };
 
-export const isStatement = (node: SyntaxNodeLike): boolean =>
-  (node.parent as Partial<SyntaxNode> | null)?.type?.isTop === true;
+export const isStatement = (node: SyntaxNodeLike): boolean => {
+  const parent = node.parent as (SyntaxNodeLike & Partial<SyntaxNode>) | null;
+  return parent !== null && (parent.type?.isTop === true || isFlowBlockPart(parent)) && !isFlowBlockPart(node);
+};
 
-export const isTopLevelNode = (node: SyntaxNodeLike): boolean => node.parent === null || isStatement(node);
+export const isTopLevelNode = (node: SyntaxNodeLike): boolean =>
+  node.parent === null || isFlowBlockPart(node) || isStatement(node);
 
 export const parentInStatement = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null =>
   isTopLevelNode(node) ? null : (node.parent as NodeOf<N>);
@@ -199,7 +251,7 @@ export const parentInStatement = <N extends SyntaxNodeLike>(node: N): NodeOf<N> 
 export const statementHolding = (node: SyntaxNode): SyntaxNode | null => {
   let at = node;
   while (!isTopLevelNode(at)) at = at.parent!;
-  return at.parent ? at : null;
+  return isStatement(at) ? at : null;
 };
 
 const treeOf = (node: SyntaxNode): Tree => {
@@ -217,16 +269,50 @@ export const statementPlace = (statement: SyntaxNode): { nodes: readonly SyntaxN
   throw new Error(`${name} at ${from}:${to} is not a statement of its script`);
 };
 
-export const nodeAfter = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null => node.nextSibling as NodeOf<N> | null;
+const besideInFlow = (
+  node: SyntaxNodeLike,
+  beside: "nextSibling" | "prevSibling",
+  inside: "firstChild" | "lastChild",
+): SyntaxNodeLike | null => {
+  let at = node;
+  for (;;) {
+    let next = at[beside];
+    while (!next) {
+      const { parent }: SyntaxNodeLike = at;
+      if (!parent || !isFlowBlockPart(parent)) return null;
+      at = parent;
+      next = at[beside];
+    }
+    while (next && isFlowBlockPart(next)) {
+      at = next;
+      next = at[inside];
+    }
+    if (next) return next;
+  }
+};
 
-export const nodeBefore = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null => node.prevSibling as NodeOf<N> | null;
+export const nodeAfter = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null =>
+  isFlowBlockPart(node) ? null : (besideInFlow(node, "nextSibling", "firstChild") as NodeOf<N> | null);
+
+export const nodeBefore = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null =>
+  isFlowBlockPart(node) ? null : (besideInFlow(node, "prevSibling", "lastChild") as NodeOf<N> | null);
+
+const statementEndingPast = (tree: Tree, pos: number): SyntaxNode | null => {
+  let at = tree.topNode.childAfter(pos);
+  while (at && isFlowBlockPart(at)) {
+    const inner = at.childAfter(pos);
+    if (!inner) return besideInFlow(at, "nextSibling", "firstChild") as SyntaxNode | null;
+    at = inner;
+  }
+  return at;
+};
 
 export function* statementsFrom(tree: Tree, at: number): Generator<SyntaxNode, void> {
-  for (let node = tree.topNode.childAfter(at - 1); node; node = nodeAfter(node)) yield node;
+  for (let node = statementEndingPast(tree, at - 1); node; node = nodeAfter(node)) yield node;
 }
 
 export const statementStartingAt = (tree: Tree, from: number, name: string): SyntaxNode | null => {
-  const node = tree.topNode.childAfter(from);
+  const node = statementEndingPast(tree, from);
   return node?.from === from && node.name === name ? node : null;
 };
 
@@ -240,7 +326,7 @@ export function nodePast<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
 
 export const nodesBeside = (node: SyntaxNode): readonly SyntaxNode[] => {
   if (isStatement(node)) return topLevelNodes(treeOf(node));
-  return node.parent ? childrenOf(node.parent) : [node];
+  return isTopLevelNode(node) ? [node] : childrenOf(node.parent!);
 };
 
 export const readSkipping = (
