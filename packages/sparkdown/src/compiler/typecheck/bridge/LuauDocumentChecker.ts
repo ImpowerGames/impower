@@ -7,7 +7,7 @@ import { isLuauFile, runWrapperName } from "../../syntax/parser";
 import { Mode, type HotComment } from "../luau/Module";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import type { TreeNodeRef } from "./luauReadTypes";
-import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError } from "./readLuauAst";
+import { readLuauFile, readLuauRunFile, readLuauUnits, type LuauAstUnit, type LuauAstUnits, type LuauSyntaxError, type ReadOptions } from "./readLuauAst";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { declareStores } from "./storeDeclarations";
 
@@ -88,6 +88,8 @@ export interface SparkdownUnits {
 
 const documentUnits = new WeakMap<Tree, LuauAstUnits>();
 
+const LINTED_UNITS: ReadOptions = { unitLines: true, arms: "besideInFunctions" };
+
 export function readDocumentUnits(
   tree: Tree,
   documentText: string,
@@ -97,8 +99,8 @@ export function readDocumentUnits(
   let read = documentUnits.get(tree);
   if (!read) {
     read = luauFile
-      ? { prelude: readLuauFile(tree, documentText, { unitLines: true }, cache), flows: [], definitions: [], definitionFunctions: [], flowRanges: [] }
-      : readLuauUnits(tree, documentText, { unitLines: true }, cache);
+      ? { prelude: readLuauFile(tree, documentText, LINTED_UNITS, cache), flows: [], definitions: [], definitionFunctions: [], flowRanges: [] }
+      : readLuauUnits(tree, documentText, LINTED_UNITS, cache);
     for (const unit of [read.prelude, ...read.flows, ...read.definitions, ...read.definitionFunctions]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
