@@ -404,7 +404,7 @@ function parseStore(p: LuauParserState, attributes: AstAttr[]): AstStat {
   const values: AstExpr[] = [];
   p.sparkdownDepth++;
   try {
-    parseBindingList(p, names);
+    p.stoppingRecoveryAt("=", () => parseBindingList(p, names));
     if (p.is("=")) {
       equalsSignLocation = p.current().location;
       p.next();
@@ -679,7 +679,7 @@ function parseLocal(p: LuauParserState, start: Location, attributes: AstAttr[], 
     return reportAttributedDeclaration(p);
   }
   const names: Binding[] = [];
-  parseBindingList(p, names, false, isConst, true);
+  p.stoppingRecoveryAt("=", () => parseBindingList(p, names, false, isConst, true));
   const values: AstExpr[] = [];
   let equalsSignLocation: Location | undefined;
   if (p.is("=")) {

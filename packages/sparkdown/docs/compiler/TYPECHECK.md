@@ -101,11 +101,11 @@ A check starts once the compile's answer is posted and the messages already wait
 
 ## Completions
 
-`ProgramTypeChecks.completionsAt` answers with the entries that Luau's own autocomplete gives at a position, from the last check of the document's current version (`compiler/completionsAt` in the worker, `completionsAt` in the language server's workspace). Nothing the editor shows uses it yet. Its status is one of four:
+`ProgramTypeChecks.completionsAt` answers with the entries that Luau's own autocomplete gives at a position, from the last check of the document's current version (`compiler/completionsAt` in the worker, `completionsAt` in the language server's workspace). Its status is one of four:
 
 - `ok`: the entries, and what the place takes (a statement, an expression, a type, a property, ...).
 - `none`: there is nothing to answer from. The place holds no Luau, such as a story line, an expression inside one, or a comment, or it is inside a value that the checker does not look into, such as an alternator, an interpolated string in double quotes or a divert target, or it is in a `define`, `override` or `replace`, in a type as well as in a value, or no document of the program is type checked.
-- `outdated`: the version asked about is not the current one, or its check did not end within the wait (`COMPLETION_WAIT_MS`).
+- `outdated`: the version asked about is not the current one, or its check did not end within the wait (`COMPLETION_WAIT_MS`). The language server's workspace gives this answer without a wait until the first check of the program has ended, so that the list opens at once while a script loads. It does the same while the current text is not checked and the program's last compile and check together took longer than the wait; each check that ends renews that time, except the first, which includes loading the checker. It sends `$/sparkdown/didCheckTypes` when the current text of a document that got this answer is checked, and the web editor then asks once more if the answer was empty, the text and the cursor are the same and no list is open.
 - `unavailable`: the types could not be checked.
 
 The entries hold what the checker knows: the unit's locals, the document's own functions, stores and type aliases with their types, and Luau's globals. A name that the checker reads as `any` (a define, a scene, a name of another file) is not among them.
@@ -118,6 +118,20 @@ The entries differ from Luau's own at these places:
 - A cursor at the very end of a document, in a function or a block that is not closed, is inside it, so its locals are offered. Luau places it outside.
 - A place in a comment has the status `none`. Luau gives an empty list there, and after a `--!` at the start of a file the names of its directives (`strict`, `nocheck`, ...).
 - A story line after a call that is still open (`& f(x, ` and then `Hello.`) is read as the call's next argument, so no local is marked for the argument before it.
+
+### What the editor's list takes from it
+
+The language server builds its list without types first, then asks for the entries and joins the two (`utils/providers/typedCompletions.ts`). It asks in functions, stores, types, marked statements, the conditions of story blocks and `.luau` files. It does not ask in story lines, or in defines, layouts, components, screens and the other forms only Sparkdown has (`SPARKDOWN_ONLY`), where the checker has no answer.
+
+- Every name offered without types stays, and the checker's entry for it adds its type, its parentheses and its place in the order. There are three exceptions. Where a table's key is written, and the checker knows the keys that fit, the other names are left out. After a `:`, a field that cannot be called is left out. A type function's body leaves out every name it cannot read: those the checker does not list, and those it lists without a type.
+- The order is: what fits the expected type, functions whose result fits it, everything else, deprecated names, and members that the written operator (`.` or `:`) does not suit. It is the first character of an item's `sortText`. A new function for a callback comes just before the keyword `function`.
+- An item's `detail` is its type, or the whole heading of a new function. A type whose text is its own name (`number`) has none. The web editor shows it in the panel beside the list, above the documentation.
+- In an annotation the types come from the checker, which also knows type functions and which type fits. In a definition's annotation the checker has no answer, so `typeNamesInScope.ts` reads the names from the tree. Both show a type through `typeNameItem`. `integer`, which sparkdown does not support, is in neither.
+- In a table's key slot, a key is shown as the key even when a variable or function has its name. A key that is a reserved word, or no Luau name, is offered in quotes only.
+- Inside quotes, an allowed string or a key is written as those quotes need it: escaped, or as it is in a long string (`[[...]]`), and left out where a long string would end early. It replaces the text up to the closing quotes. Where they are missing, it replaces only up to the end of the word at the cursor, and the closing quotes are left to the author. A string that holds code (`"{hp} left"`) or spans lines gets no strings.
+- The entries add types, a value's fields, the strings a type allows, and a new function for a callback. They add no names of variables, since the list has those, and nothing of Luau's `buffer`, `vector` and `integer` libraries, most of which sparkdown does not have (`buffer.readu8`). The checker does not name a library, so the list knows these three by their members, whose types all name a type sparkdown has no values of.
+- A method chosen after a dot is written with a colon, in the same edit. The checker marks some of a string's methods for this and not others (`sub`, but not `upper`), as Luau's own definitions do; the list treats every function there that takes a string first as a method.
+- `outdated` gives the list without types, marked incomplete, so that the editor asks again at the next letter. Any other status than `ok` leaves the list as it is.
 
 ## The TypeScript port's own reuse
 

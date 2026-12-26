@@ -9,10 +9,34 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const LINT_ROOT = join(__dirname, "..", "luau-conformance");
 const AUTOCOMPLETE_ROOT = join(__dirname, "../../../sparkdown-language-server/test/providers");
 
-const LINT_HARNESS = "./diagnosticTestHarness";
-const AUTOCOMPLETE_HARNESS = "./completionHarness";
 const LINT_DOCUMENT_HELPERS = new Set(["diagnose", "diagnoseDetailed", "diagnoseWithLints", "lintMessages"]);
 const AUTOCOMPLETE_HELPERS = new Set(["complete", "labelsAt"]);
+const TYPED_AUTOCOMPLETE_HELPERS = new Set(["inFunction", "inLuauFile", "inBothPlaces"]);
+
+interface Harness {
+  module: string;
+  records: (exported: string) => boolean;
+  standIn?: (args: unknown[]) => unknown;
+}
+
+const LINT_HARNESSES: Harness[] = [
+  {
+    module: "./diagnosticTestHarness",
+    records: (exported) => exported.endsWith("InFunction") || LINT_DOCUMENT_HELPERS.has(exported),
+  },
+];
+
+const AUTOCOMPLETE_HARNESSES: Harness[] = [
+  { module: "./completionHarness", records: (exported) => AUTOCOMPLETE_HELPERS.has(exported) },
+  {
+    module: "./typedCompletionHarness",
+    records: (exported) => TYPED_AUTOCOMPLETE_HELPERS.has(exported),
+    standIn: async ([, check]) => {
+      if (typeof check === "function") await check(anything());
+      return anything();
+    },
+  },
+];
 
 export interface CapturedSnippet {
   source: "lint" | "autocomplete";
@@ -203,8 +227,7 @@ async function loadImports(path: string, source: ts.SourceFile): Promise<Map<str
 async function runPort(
   path: string,
   text: string,
-  harness: string,
-  recording: (exported: string) => boolean,
+  harnesses: Harness[],
   scopes: (source: ts.SourceFile, callees: Set<string>, sites: string[], edits: Edit[]) => void,
   record: (helper: string, args: unknown[], context: Context | undefined) => void,
   inScope: (context: Context | undefined) => boolean,
@@ -213,8 +236,9 @@ async function runPort(
 ): Promise<void> {
   const source = parse(path, text);
   const modules = await loadImports(path, source);
-  const realHarness = (modules.get(harness) ?? {}) as Record<string, unknown>;
-  const recorders = [...importsFrom(source, harness)].filter(([, exported]) => recording(exported)).map(([local]) => local);
+  const recorders = harnesses.flatMap(({ module, records }) =>
+    [...importsFrom(source, module)].filter(([, exported]) => records(exported)).map(([local]) => local),
+  );
   const callees = siteCallees(source, new Set(recorders));
   const sites: string[] = [];
   const edits: Edit[] = [];
@@ -238,7 +262,7 @@ async function runPort(
     aborted,
     inScope: () => inScope(contexts.getStore()),
   };
-  const harnessModule = new Proxy(realHarness, {
+  const recorded = ({ module, records, standIn }: Harness) => new Proxy((modules.get(module) ?? {}) as Record<string, unknown>, {
     get: (real, key) => {
       if (typeof key !== "string") return undefined;
       if (key === "upstreamCase") {
@@ -251,15 +275,16 @@ async function runPort(
       if (key === "sparkdownBug") {
         return (_bugs: unknown, title: string, body: Body) => contexts.run({ scope: "" }, () => settle(() => body(), state, title));
       }
-      if (recording(key)) {
+      if (records(key)) {
         return (...args: unknown[]) => {
           record(key, args, contexts.getStore());
-          return (real[key] as Body)(...args);
+          return standIn ? standIn(args) : (real[key] as Body)(...args);
         };
       }
       return real[key];
     },
   });
+  const harnessModules = new Map(harnesses.map((harness) => [harness.module, recorded(harness)]));
   const expect = new Proxy(
     (value: unknown) => {
       if (typeof value === "function") settle(() => (value as Body)(), state, "a function handed to expect");
@@ -269,7 +294,7 @@ async function runPort(
   );
   const vitest = { describe: runner(state), test: runner(state), it: runner(state), expect, vi: anything() };
   const requireStub = (specifier: string) =>
-    specifier === "vitest" ? vitest : specifier === harness ? harnessModule : modules.get(specifier);
+    specifier === "vitest" ? vitest : (harnessModules.get(specifier) ?? modules.get(specifier));
   const module = { exports: {} };
   const site = (id: number, fn: unknown) => {
     reached.add(id);
@@ -308,8 +333,7 @@ export async function captureLintPort(
   await runPort(
     join(LINT_ROOT, file),
     text,
-    LINT_HARNESS,
-    (exported) => exported.endsWith("InFunction") || LINT_DOCUMENT_HELPERS.has(exported),
+    LINT_HARNESSES,
     (source, callees, sites, edits) => {
       for (const [statement, cases] of luauCaseGroups(source)) {
         markSites(source, statement, callees, sites, edits);
@@ -345,8 +369,7 @@ export async function capturePortSnippets(): Promise<PortCapture> {
     await runPort(
       path,
       readFileSync(path, "utf8"),
-      AUTOCOMPLETE_HARNESS,
-      (exported) => AUTOCOMPLETE_HELPERS.has(exported),
+      AUTOCOMPLETE_HARNESSES,
       (source, callees, sites, edits) => {
         const visit = (node: ts.Node): void => {
           if (ts.isCallExpression(node)) {
@@ -360,9 +383,10 @@ export async function capturePortSnippets(): Promise<PortCapture> {
         };
         visit(source);
       },
-      (_helper, args, context) => {
+      (helper, args, context) => {
         if (!context || AUTOCOMPLETE_CASES[context.scope]?.status !== "ported" || typeof args[0] !== "string") return;
-        capture.snippets.push({ source: "autocomplete", file, scope: context.scope, kind: "document", text: args[0] });
+        const kind = TYPED_AUTOCOMPLETE_HELPERS.has(helper) ? "body" : "document";
+        capture.snippets.push({ source: "autocomplete", file, scope: context.scope, kind, text: args[0] });
       },
       (context) => context !== undefined && AUTOCOMPLETE_CASES[context.scope]?.status === "ported",
       contexts,

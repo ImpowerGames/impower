@@ -1,5 +1,6 @@
 import { withinLimit } from "@impower/sparkdown/src/typecheck/withinLimit";
 import { HeldAnalysis } from "@impower/sparkdown/test/typecheck/heldAnalysis";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
@@ -28,7 +29,10 @@ class TypedWorkspace extends TestWorkspace {
 
   readonly published: { uri: string; version?: number; diagnostics: { message: string; range: { start: { line: number } } }[] }[] = [];
 
+  readonly announced: string[] = [];
+
   override async sendNotification(method: string, params: any): Promise<void> {
+    if (method === "$/sparkdown/didCheckTypes") this.announced.push(params.uri);
     if (method === "textDocument/publishDiagnostics") this.published?.push(structuredClone(params));
   }
 
@@ -229,6 +233,39 @@ describe("the checker's completions through the workspace (I-4050)", () => {
     await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
   }, LIMIT);
 
+  it("answers without a wait until a check has ended, and then announces the checked text once (I-596)", async () => {
+    held.hold("check-units");
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    const atOnce = () => Promise.race([offered(workspace), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+    expect(await atOnce()).toBe("outdated");
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(1), WAIT);
+    expect(await atOnce()).toBe("outdated");
+    expect(workspace.announced).toEqual([]);
+    held.release();
+    await vi.waitFor(() => expect(workspace.announced).toEqual([MAIN]), WAIT);
+    expect(await offered(workspace)).toEqual(["size"]);
+    await type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
+  }, LIMIT);
+
+  it("announces the edited text, not the text before it, when a list went out without types (I-596)", async () => {
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["size"]), WAIT);
+    await vi.waitFor(() => expect(workspace.warnings()).toBeDefined(), WAIT);
+    workspace.announced.length = 0;
+    held.hold("check-units");
+    await type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    await compiled(workspace, 2);
+    await vi.waitFor(() => expect(held.count("check-units")).toBe(2), WAIT);
+    expect(await offered(workspace)).toBe("outdated");
+    await type(workspace, 3, 4, "length", MAIN, [18, 22]);
+    expect(workspace.announced).toEqual([]);
+    held.release();
+    await vi.waitFor(() => expect(workspace.announced).toEqual([MAIN]), WAIT);
+    expect(await offered(workspace)).toEqual(["length"]);
+    expect(workspace.announced).toEqual([MAIN]);
+  }, LIMIT);
+
   it("says that it is outdated while the edited text waits for its compile", async () => {
     const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
     await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["size"]), WAIT);
@@ -244,6 +281,770 @@ describe("the checker's completions through the workspace (I-4050)", () => {
     await edited;
     await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["name"]), WAIT);
   }, LIMIT);
+
+  it("says that it is outdated when the text is edited while the question waits (I-596)", async () => {
+    const workspace = await open({ [MAIN]: scene("local place = { size = 1 }", "& place.") });
+    await vi.waitFor(async () => expect(await offered(workspace)).toEqual(["size"]), WAIT);
+    workspace.page.hold();
+    const first = type(workspace, 2, 4, "name", MAIN, [18, 22]);
+    const answer = quietly(() => workspace.typeAt(MAIN, { line: 4, character: 9 }));
+    const second = type(workspace, 3, 4, "  Hello again.\n");
+    workspace.page.release();
+    await Promise.all([first, second]);
+    await compiled(workspace, 3);
+    expect(await answer).toEqual({ status: "outdated" });
+  }, LIMIT);
+
+  describe("in every script of a project (I-596)", () => {
+    const ALONE = "file:///project/alone.sd";
+    const RENAMED = "file:///project/renamed.sd";
+    const typed = (field: string, name = "start") => scene(`local place = { ${field} = 1 }`, "& place.").replace("start", name);
+    const LUAU_PLACE = { line: 2, character: 6 };
+    const listed = async (workspace: TypedWorkspace, uri: string, place = PLACE) => {
+      const answer = await quietly(() => workspace.completionsAt(uri, place));
+      return answer.status === "ok" ? answer.entries.map(({ name }) => name) : answer.status;
+    };
+    const lists = (workspace: TypedWorkspace, uri: string, names: string[], place = PLACE) =>
+      vi.waitFor(async () => expect(await listed(workspace, uri, place)).toEqual(names), WAIT);
+    const openToo = (workspace: TypedWorkspace, uri: string, text: string) =>
+      quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text } }));
+
+    it("answers in a script beside `main.sd` when it is opened, edited, and when only `main.sd` is edited", async () => {
+      const main = typed("size");
+      const workspace = await open({ [MAIN]: main, [SECOND]: typed("count", "second") }, SECOND);
+      await lists(workspace, SECOND, ["count"]);
+      await type(workspace, 2, 4, "score", SECOND, [18, 23]);
+      await lists(workspace, SECOND, ["score"]);
+      await openToo(workspace, MAIN, main);
+      await type(workspace, 2, 4, "length", MAIN, [18, 22]);
+      await lists(workspace, MAIN, ["length"]);
+      await lists(workspace, SECOND, ["score"]);
+    }, LIMIT);
+
+    it("answers in a script whose `main.sd` is deleted, from its next letter on", async () => {
+      const workspace = await open({ [MAIN]: typed("size"), [SECOND]: typed("count", "second") }, SECOND);
+      await lists(workspace, SECOND, ["count"]);
+      await quietly(() => workspace.deleteFile(MAIN));
+      await type(workspace, 2, 4, "score", SECOND, [18, 23]);
+      await lists(workspace, SECOND, ["score"]);
+    }, LIMIT);
+
+    it("answers in a script that is opened after the first check", async () => {
+      const second = typed("count", "second");
+      const workspace = await open({ [MAIN]: typed("size"), [SECOND]: second });
+      await lists(workspace, MAIN, ["size"]);
+      await openToo(workspace, SECOND, second);
+      await lists(workspace, SECOND, ["count"]);
+    }, LIMIT);
+
+    it("answers in a script that has no `main.sd`", async () => {
+      const workspace = await open({ [ALONE]: typed("size") }, ALONE);
+      await lists(workspace, ALONE, ["size"]);
+      await type(workspace, 2, 4, "name", ALONE, [18, 22]);
+      await lists(workspace, ALONE, ["name"]);
+    }, LIMIT);
+
+    it.each<[string, Record<string, string>]>([
+      ["without a `main.sd`", {}],
+      ["that no script reads", { [MAIN]: typed("count") }],
+      ["that a script reads", { [MAIN]: 'run "tools"\n' }],
+    ])("answers in a Luau file %s, also for the letter just typed", async (_name, others) => {
+      const text = "--!strict\nlocal place = { size = 1 }\nplace.\n";
+      const workspace = await open({ ...others, [TOOLS]: text }, TOOLS);
+      const typeOfPlace = () => quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 8 }));
+      await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+      await type(workspace, 2, 1, "name", TOOLS, [16, 20]);
+      expect(await typeOfPlace()).toMatchObject({ status: "ok" });
+      await lists(workspace, TOOLS, ["name"], LUAU_PLACE);
+    }, LIMIT);
+
+    it.each([[true], [false]])("compiles a Luau file once for its last letter and shows its warnings, with the types asked for: %s", async (asks) => {
+      const line = "local n: number = 1";
+      const workspace = await open({ [MAIN]: typed("count"), [TOOLS]: `--!strict\n${line}\n` }, TOOLS);
+      await vi.waitFor(() => expect(workspace.warnings(TOOLS)).toEqual([]), WAIT);
+      const compiles = vi.spyOn(workspace, "publishLuauDocument");
+      const letters = [..."5 .. true"];
+      const edits = letters.map((letter, index) =>
+        type(workspace, index + 2, 1, letter, TOOLS, [line.length + index, line.length + index]),
+      );
+      await Promise.all(edits);
+      const last = letters.length + 1;
+      if (asks) {
+        expect(await quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 6 }))).toMatchObject({ status: "ok", type: "number" });
+      }
+      await vi.waitFor(() => expect(workspace.published.findLast(({ uri, diagnostics }) => uri === TOOLS && diagnostics.length > 0)?.version).toBe(last), WAIT);
+      expect(workspace.warnings(TOOLS)).toEqual([expect.stringContaining("1: ")]);
+      expect((workspace as any)._luauDocumentCompiles.size).toBe(0);
+      expect(compiles).toHaveBeenCalledTimes(1);
+    }, LIMIT);
+
+    it("does not queue a Luau file's compiles while an author types and asks for every letter", async () => {
+      const line = "local n = 1";
+      const workspace = await open({ [TOOLS]: `--!strict\n${line}\n` }, TOOLS);
+      await vi.waitFor(() => expect(workspace.warnings(TOOLS)).toEqual([]), WAIT);
+      const compiles = vi.spyOn(workspace, "publishLuauDocument");
+      workspace.page.hold();
+      const waiting: Promise<unknown>[] = [];
+      for (let index = 0; index < 6; index++) {
+        waiting.push(type(workspace, index + 2, 1, "0", TOOLS, [line.length + index, line.length + index]));
+        waiting.push(quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 6 })));
+      }
+      const last = waiting.at(-1);
+      workspace.page.release();
+      await Promise.all(waiting);
+      expect(await last).toMatchObject({ status: "ok", type: "number" });
+      expect(compiles.mock.calls.length).toBeLessThanOrEqual(2);
+    }, LIMIT);
+
+    it.each([
+      ["a script", MAIN, typed("size"), PLACE, 4, [18, 22]],
+      ["a Luau file", TOOLS, "--!strict\nlocal place = { size = 1 }\nplace.\n", LUAU_PLACE, 1, [16, 20]],
+    ] as const)("does not wait in %s whose last check took longer than the limit, until a check is fast again", async (_name, uri, text, place, line, columns) => {
+      const workspace = await open({ [uri]: text }, uri);
+      let clock = 0;
+      const time = vi.spyOn(performance, "now").mockImplementation(() => clock);
+      const atOnce = () => Promise.race([listed(workspace, uri, place), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+      let version = 1;
+      const check = async (field: string, milliseconds: number, whileChecking?: () => Promise<void>) => {
+        const checks = held.count("check-units");
+        held.hold("check-units");
+        await type(workspace, ++version, line, field, uri, [...columns]);
+        await whileChecking?.();
+        await vi.waitFor(() => expect(held.count("check-units")).toBe(checks + 1), WAIT);
+        await whileChecking?.();
+        clock += milliseconds;
+        held.release();
+        await lists(workspace, uri, [field], place);
+      };
+      try {
+        await lists(workspace, uri, ["size"], place);
+        await check("name", 501, async () => expect(await atOnce()).toBe("waited"));
+        await check("wide", 500, async () => expect(await atOnce()).toBe("outdated"));
+        await check("long", 0, async () => expect(await atOnce()).toBe("waited"));
+      } finally {
+        time.mockRestore();
+      }
+    }, LIMIT);
+
+    describe("whichever program answers for a file", () => {
+      const LUAU_MOVED = "file:///project/moved.luau";
+      const NESTED_MAIN = "file:///project/part/main.sd";
+      const NESTED_LUAU = "file:///project/part/tools.luau";
+      const NESTED_SECOND = "file:///project/part/second.sd";
+      const FIRST = "file:///project/first.sd";
+      const LUAU = "--!strict\nlocal place = { size = 1 }\nplace.\n";
+      const LUAU_AGAIN = "--!strict\nlocal place = { seen = 1 }\nplace.\n";
+      const RUN = 'run "tools"';
+      const reads = (name: string, run = RUN, line = "local n = 1") =>
+        ["---", "typecheck: strict", "---", run, `scene ${name}`, `  ${line}`, "end", ""].join("\n");
+      const FIELDS = ["name", "wide", "long", "deep"];
+
+      const readBy = (workspace: TypedWorkspace, program: string, uri: string, isRead = true) =>
+        vi.waitFor(() => {
+          const { program: held } = (workspace as any).getProgramState(program);
+          expect(held?.uri).toBe(program);
+          expect(held.scripts[uri] !== undefined).toBe(isRead);
+        }, WAIT);
+      const version = (workspace: TypedWorkspace, uri: string) => (workspace as any)._documentVersions.get(uri) as number;
+      const writeRun = (workspace: TypedWorkspace, uri: string, run: string, before: string) =>
+        type(workspace, version(workspace, uri) + 1, 3, run, uri, [0, before.length]);
+      const onDisk = (workspace: TypedWorkspace, uri: string, text: string) => {
+        const [, name, ext] = /([^/]+)\.(\w+)$/.exec(uri)!;
+        const languageId = ext === "sd" ? "sparkdown" : "sparkdown-luau";
+        (workspace as any).loadFile = async () => ({ uri, type: "script", name, ext, text, version: 1, languageId });
+      };
+      const restore = async (workspace: TypedWorkspace, uri: string, text: string) => {
+        onDisk(workspace, uri, text);
+        await quietly(() => workspace.createFile(uri));
+      };
+      const reopen = async (workspace: TypedWorkspace, uri: string, text: string) => {
+        await workspace.closeTextDocument({ textDocument: { uri } });
+        onDisk(workspace, uri, text);
+        await quietly(() => workspace.changeFile(uri));
+        await openToo(workspace, uri, text);
+      };
+
+      const editMain = async (workspace: TypedWorkspace, line: number, text: string, columns: [number, number]) => {
+        const next = version(workspace, MAIN) + 1;
+        await type(workspace, next, line, text, MAIN, columns);
+        await vi.waitFor(() => {
+          expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(next);
+          expect((workspace as any).typeWarnings.expects(MAIN)).toBe(false);
+        }, WAIT);
+      };
+      const deleteThenClose = async (workspace: TypedWorkspace, uri: string, text: string) => {
+        await quietly(() => workspace.deleteFile(uri));
+        await workspace.closeTextDocument({ textDocument: { uri } });
+        await restore(workspace, uri, text);
+        await openToo(workspace, uri, text);
+      };
+
+      type Case = {
+        name: string;
+        listed?: string | false;
+        files: Record<string, string>;
+        opened: string;
+        change?: (workspace: TypedWorkspace) => Promise<unknown>;
+        asked?: string;
+        answers: string;
+      };
+      const luauCases: Case[] = [
+        { name: "nothing reads it", files: { [TOOLS]: LUAU }, opened: TOOLS, answers: TOOLS },
+        { name: "`main.sd` does not read it", files: { [MAIN]: reads("start", ""), [TOOLS]: LUAU }, opened: TOOLS, answers: TOOLS },
+        { name: "`main.sd` reads it", files: { [MAIN]: reads("start"), [TOOLS]: LUAU }, opened: TOOLS, answers: MAIN },
+        { name: "`main.sd` reads it and has an error", files: { [MAIN]: reads("start", RUN, "local = 3"), [TOOLS]: LUAU }, opened: TOOLS, answers: MAIN },
+        {
+          name: "`main.sd` begins to read it",
+          files: { [MAIN]: reads("start", ""), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await openToo(workspace, MAIN, reads("start", ""));
+            await writeRun(workspace, MAIN, RUN, "");
+            await readBy(workspace, MAIN, TOOLS);
+          },
+          answers: MAIN,
+        },
+        {
+          name: "`main.sd` stops reading it",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await openToo(workspace, MAIN, reads("start"));
+            await writeRun(workspace, MAIN, "", RUN);
+            await readBy(workspace, MAIN, TOOLS, false);
+          },
+          answers: TOOLS,
+        },
+        {
+          name: "`main.sd` is deleted",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => quietly(() => workspace.deleteFile(MAIN)),
+          answers: TOOLS,
+        },
+        {
+          name: "`main.sd` is renamed",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await quietly(() => workspace.deleteFile(MAIN));
+            await restore(workspace, FIRST, reads("start"));
+            await openToo(workspace, FIRST, reads("start"));
+            await readBy(workspace, FIRST, TOOLS);
+          },
+          answers: FIRST,
+        },
+        {
+          name: "`main.sd` is deleted and restored",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await quietly(() => workspace.deleteFile(MAIN));
+            await restore(workspace, MAIN, reads("start"));
+            await openToo(workspace, MAIN, reads("start"));
+            await readBy(workspace, MAIN, TOOLS);
+          },
+          answers: MAIN,
+        },
+        {
+          name: "it is closed, changed on disk and opened again, and nothing reads it",
+          files: { [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => reopen(workspace, TOOLS, LUAU_AGAIN),
+          listed: "seen",
+          answers: TOOLS,
+        },
+        {
+          name: "it is closed, changed on disk and opened again while it is compiled",
+          files: { [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            workspace.page.hold();
+            const running = quietly(() => workspace.publishLuauDocument(TOOLS));
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const reopened = reopen(workspace, TOOLS, LUAU_AGAIN);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            workspace.page.release();
+            await Promise.all([running, reopened]);
+          },
+          listed: "seen",
+          answers: TOOLS,
+        },
+        {
+          name: "it is deleted, then closed, and restored with another text",
+          files: { [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => deleteThenClose(workspace, TOOLS, LUAU_AGAIN),
+          listed: "seen",
+          answers: TOOLS,
+        },
+        {
+          name: "it is closed, changed on disk and opened again, and `main.sd` reads it",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => reopen(workspace, TOOLS, LUAU_AGAIN),
+          listed: false,
+          answers: MAIN,
+        },
+        {
+          name: "it is renamed",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await workspace.closeTextDocument({ textDocument: { uri: TOOLS } });
+            await quietly(() => workspace.deleteFile(TOOLS));
+            await restore(workspace, LUAU_MOVED, LUAU);
+            await openToo(workspace, LUAU_MOVED, LUAU);
+          },
+          asked: LUAU_MOVED,
+          answers: LUAU_MOVED,
+        },
+        {
+          name: "it is deleted and restored",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            await workspace.closeTextDocument({ textDocument: { uri: TOOLS } });
+            await quietly(() => workspace.deleteFile(TOOLS));
+            await restore(workspace, TOOLS, LUAU_AGAIN);
+            await openToo(workspace, TOOLS, LUAU_AGAIN);
+            await readBy(workspace, MAIN, TOOLS);
+          },
+          listed: "seen",
+          answers: MAIN,
+        },
+        ...[
+          { name: "two scripts read it and the first stops", stops: [FIRST], answers: FIRST },
+          { name: "two scripts read it and the second stops", stops: [ALONE], answers: FIRST },
+          { name: "two scripts read it and both stop", stops: [FIRST, ALONE], answers: TOOLS },
+          { name: "two scripts read it and the first is deleted", gone: FIRST, answers: ALONE },
+          { name: "two scripts read it and the second is deleted", gone: ALONE, answers: FIRST },
+        ].map(({ name, stops = [], gone, answers }: { name: string; stops?: string[]; gone?: string; answers: string }) => ({
+          name,
+          files: { [FIRST]: reads("first"), [ALONE]: reads("alone"), [TOOLS]: LUAU },
+          opened: FIRST,
+          change: async (workspace: TypedWorkspace) => {
+            await readBy(workspace, FIRST, TOOLS);
+            await openToo(workspace, ALONE, reads("alone"));
+            await readBy(workspace, ALONE, TOOLS);
+            await openToo(workspace, TOOLS, LUAU);
+            if (gone) await quietly(() => workspace.deleteFile(gone));
+            for (const uri of stops) await writeRun(workspace, uri, "", RUN);
+            for (const uri of [FIRST, ALONE].filter((uri) => uri !== gone)) {
+              await vi.waitFor(() => expect(workspace.program(uri)?.scripts).toMatchObject(Object.fromEntries(stops.map((stopped) => [stopped, 2]))), WAIT);
+              await readBy(workspace, uri, TOOLS, stops.length < 2);
+            }
+          },
+          asked: TOOLS,
+          answers,
+        })),
+        {
+          name: "two `main.sd` files read it",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+          opened: MAIN,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await openToo(workspace, NESTED_LUAU, LUAU);
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+          },
+          asked: NESTED_LUAU,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "two `main.sd` files read it and the outer one is edited last",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+          opened: MAIN,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await openToo(workspace, NESTED_LUAU, LUAU);
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+            await editMain(workspace, 5, "2", [12, 13]);
+          },
+          asked: NESTED_LUAU,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "a nearer `main.sd` that reads it is created",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_LUAU]: LUAU },
+          opened: NESTED_LUAU,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await restore(workspace, NESTED_MAIN, reads("part"));
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+          },
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "two `main.sd` files read it and the nearer one is deleted",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+          opened: MAIN,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await openToo(workspace, NESTED_LUAU, LUAU);
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+            await quietly(() => workspace.deleteFile(NESTED_MAIN));
+          },
+          asked: NESTED_LUAU,
+          answers: MAIN,
+        },
+        {
+          name: "two `main.sd` files read it and the nearer one stops",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+          opened: MAIN,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await openToo(workspace, NESTED_LUAU, LUAU);
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+            await writeRun(workspace, NESTED_MAIN, "", RUN);
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU, false);
+          },
+          asked: NESTED_LUAU,
+          answers: MAIN,
+        },
+        {
+          name: "the compiler restarts and nothing reads it",
+          files: { [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => quietly(() => workspace.restartCompiler()),
+          answers: TOOLS,
+        },
+        {
+          name: "the compiler restarts and `main.sd` reads it",
+          files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => quietly(() => workspace.restartCompiler()),
+          answers: MAIN,
+        },
+      ];
+      const scriptCases: Case[] = [
+        { name: "it is beside `main.sd`", files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") }, opened: SECOND, answers: MAIN },
+        { name: "there is no `main.sd`", files: { [SECOND]: typed("size", "second") }, opened: SECOND, answers: SECOND },
+        {
+          name: "`main.sd` is deleted",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: (workspace) => quietly(() => workspace.deleteFile(MAIN)),
+          listed: false,
+          answers: SECOND,
+        },
+        {
+          name: "`main.sd` is created",
+          files: { [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: (workspace) => restore(workspace, MAIN, typed("size")),
+          listed: false,
+          answers: MAIN,
+        },
+        {
+          name: "a nearer `main.sd` is created",
+          files: { [MAIN]: typed("size"), [NESTED_SECOND]: typed("size", "second") },
+          opened: NESTED_SECOND,
+          change: (workspace) => restore(workspace, NESTED_MAIN, typed("size", "part")),
+          listed: false,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "a nearer `main.sd` is created and the outer one is edited last",
+          files: { [MAIN]: typed("size"), [NESTED_SECOND]: typed("size", "second") },
+          opened: NESTED_SECOND,
+          change: async (workspace) => {
+            await openToo(workspace, MAIN, typed("size"));
+            await restore(workspace, NESTED_MAIN, typed("size", "part"));
+            await editMain(workspace, 4, "wide", [18, 22]);
+          },
+          listed: false,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "the nearer one of two `main.sd` files is deleted",
+          files: { [MAIN]: typed("size"), [NESTED_MAIN]: typed("size", "part"), [NESTED_SECOND]: typed("size", "second") },
+          opened: NESTED_SECOND,
+          change: (workspace) => quietly(() => workspace.deleteFile(NESTED_MAIN)),
+          listed: false,
+          answers: MAIN,
+        },
+        {
+          name: "it is moved into a folder with a nearer `main.sd`",
+          files: { [MAIN]: typed("size"), [NESTED_MAIN]: typed("size", "part"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: async (workspace) => {
+            await quietly(() => workspace.deleteFile(SECOND));
+            await workspace.closeTextDocument({ textDocument: { uri: SECOND } });
+            await restore(workspace, NESTED_SECOND, typed("size", "second"));
+            await openToo(workspace, NESTED_SECOND, typed("size", "second"));
+          },
+          asked: NESTED_SECOND,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "`main.sd` is deleted and restored",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: async (workspace) => {
+            await quietly(() => workspace.deleteFile(MAIN));
+            await restore(workspace, MAIN, typed("size"));
+          },
+          listed: false,
+          answers: MAIN,
+        },
+        {
+          name: "it is closed, changed on disk and opened again",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: (workspace) => reopen(workspace, SECOND, typed("seen", "second")),
+          listed: false,
+          answers: MAIN,
+        },
+        {
+          name: "it is renamed",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: async (workspace) => {
+            await workspace.closeTextDocument({ textDocument: { uri: SECOND } });
+            await quietly(() => workspace.deleteFile(SECOND));
+            await restore(workspace, RENAMED, typed("size", "second"));
+            await openToo(workspace, RENAMED, typed("size", "second"));
+          },
+          asked: RENAMED,
+          answers: MAIN,
+        },
+        {
+          name: "the compiler restarts",
+          files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: (workspace) => quietly(() => workspace.restartCompiler()),
+          answers: MAIN,
+        },
+      ];
+
+      it("does not wait for a nearer `main.sd` that was never checked, and announces only its check", async () => {
+        const workspace = await open({ [MAIN]: typed("size"), [NESTED_SECOND]: typed("count", "second") }, NESTED_SECOND);
+        const target = workspace as any;
+        await lists(workspace, NESTED_SECOND, ["count"]);
+        await openToo(workspace, MAIN, typed("size"));
+        await restore(workspace, NESTED_MAIN, typed("size", "part"));
+        await readBy(workspace, MAIN, NESTED_SECOND, false);
+        const atOnce = () => Promise.race([listed(workspace, NESTED_SECOND), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+        held.hold("check-units");
+        expect(await atOnce()).toBe("outdated");
+        held.release();
+        workspace.announced.length = 0;
+        await editMain(workspace, 4, "wide", [18, 22]);
+        expect(workspace.announced).toEqual([]);
+        expect(await atOnce()).toBe("outdated");
+        await type(workspace, 2, 4, "score", NESTED_SECOND, [18, 23]);
+        await vi.waitFor(() => expect(target.checkedPrograms.has(NESTED_MAIN)).toBe(true), WAIT);
+        expect(workspace.announced).toEqual([NESTED_SECOND]);
+        await lists(workspace, NESTED_SECOND, ["score"]);
+      }, LIMIT);
+
+      it("gives a Luau file's types after a restart, and after it is deleted and closed, to a question before any letter", async () => {
+        const workspace = await open({ [TOOLS]: LUAU }, TOOLS);
+        await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+        const typeOfPlace = () => quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 6 }));
+        await quietly(() => workspace.restartCompiler());
+        expect(await typeOfPlace()).toMatchObject({ status: "ok" });
+        await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+        await deleteThenClose(workspace, TOOLS, LUAU_AGAIN);
+        expect(await typeOfPlace()).toMatchObject({ status: "ok" });
+        await lists(workspace, TOOLS, ["seen"], LUAU_PLACE);
+      }, LIMIT);
+
+      it.each([
+        ...luauCases.map((of) => ({ ...of, kind: "a Luau file", line: 1, columns: [16, 20] as [number, number], place: LUAU_PLACE })),
+        ...scriptCases.map((of) => ({ ...of, kind: "a script", line: 4, columns: [18, 22] as [number, number], place: PLACE })),
+      ])("lists, waits, announces and compiles by the right one: $kind when $name", async ({ files, opened, change, listed: before = "size", asked, answers, line, columns, place }) => {
+        const workspace = await open(files, opened);
+        const target = workspace as any;
+        const uri = asked ?? opened;
+        const early: string[] = [];
+        const send = target.sendNotification.bind(workspace);
+        target.sendNotification = (method: string, params: { uri: string }) => {
+          if (method === "$/sparkdown/didCheckTypes" && !target.typesComeInTime(params.uri)) early.push(params.uri);
+          return send(method, params);
+        };
+        if (uri === opened) await lists(workspace, uri, ["size"], place);
+        await change?.(workspace);
+        if (before) await lists(workspace, uri, [before], place);
+
+        const letter = (field: string) => type(workspace, version(workspace, uri) + 1, line, field, uri, columns);
+        const [first, late, soon] = FIELDS as [string, string, string];
+        const times = (answering: number, others: number) => {
+          for (const program of target.checkedPrograms.keys()) {
+            target.checkedPrograms.set(program, { lastCheckMs: program === answers ? answering : others });
+          }
+        };
+        const atOnce = () => Promise.race([listed(workspace, uri, place), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+        if (before) {
+          await vi.waitFor(() => {
+            expect(target.checkedPrograms.has(answers)).toBe(true);
+            expect(target.typeWarnings.expects(answers)).toBe(false);
+          }, WAIT);
+          times(0, 501);
+        }
+        await letter(first);
+        if (before) expect(await atOnce()).toBe("waited");
+        await lists(workspace, uri, [first], place);
+        await vi.waitFor(() => expect(target.typesProgram(uri)?.uri).toBe(answers), WAIT);
+        await lists(workspace, uri, [first], place);
+
+        const question = new AsyncLocalStorage<true>();
+        const compiledByQuestion: string[] = [];
+        for (const name of ["compileDocument", "publishLuauDocument"]) {
+          const compile = target[name].bind(workspace);
+          target[name] = (compiled: string) => {
+            if (question.getStore()) compiledByQuestion.push(compiled);
+            return compile(compiled);
+          };
+        }
+        const typeOf = { line, character: columns[0] - 10 };
+        expect(await question.run(true, () => listed(workspace, uri, place))).toEqual([first]);
+        expect(await question.run(true, () => quietly(() => workspace.typeAt(uri, typeOf)))).toMatchObject({ status: "ok" });
+        expect(compiledByQuestion).toEqual([]);
+
+        const publish = target.publishCheckedTypes.bind(workspace);
+        let checked: { program: string; typeCheck: number }[] = [];
+        target.publishCheckedTypes = (params: (typeof checked)[number]) => checked.push(params);
+        const answered = () =>
+          vi.waitFor(() => {
+            expect(target.typesProgram(uri)).toMatchObject({ uri: answers, scripts: { [uri]: version(workspace, uri) } });
+            const awaited = target.typeWarnings.pending.get(answers)?.typeCheck;
+            expect(checked.some(({ program, typeCheck }) => program === answers && typeCheck === awaited)).toBe(true);
+          }, WAIT);
+
+        workspace.announced.length = 0;
+        times(501, 0);
+        await letter(late);
+        expect(await atOnce()).toBe("outdated");
+        await answered();
+        for (const params of checked.filter(({ program }) => program !== answers)) publish(params);
+        expect(workspace.announced).toEqual([]);
+        for (const params of checked.filter(({ program }) => program === answers)) publish(params);
+        expect(workspace.announced).toEqual([uri]);
+        expect(await listed(workspace, uri, place)).toEqual([late]);
+
+        checked = [];
+        times(0, 501);
+        await letter(soon);
+        expect(await question.run(true, atOnce)).toBe("waited");
+        await answered();
+        const readers = target.programsReading(uri).map((program: { uri: string }) => program.uri);
+        expect([uri, ...readers]).toEqual(expect.arrayContaining(compiledByQuestion));
+        target.publishCheckedTypes = publish;
+        checked.forEach(publish);
+        await lists(workspace, uri, [soon], place);
+        expect(early).toEqual([]);
+      }, LIMIT);
+    });
+
+    describe("a Luau file that `main.sd` reads", () => {
+      const LUAU = "--!strict\nlocal place = { size = 1 }\nplace.\n";
+      const READS = ["---", "typecheck: strict", "---", 'run "tools"', "scene start", "  local n = 1", "end", ""].join("\n");
+      const FIELD: [number, number] = [16, 20];
+      const openRead = async () => {
+        const workspace = await open({ [MAIN]: READS, [TOOLS]: LUAU }, TOOLS);
+        await vi.waitFor(() => {
+          expect(workspace.program(TOOLS)?.uri).toBe(MAIN);
+          expect((workspace as any).checkedPrograms.has(MAIN)).toBe(true);
+        }, WAIT);
+        await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+        return workspace;
+      };
+
+      it("answers from its own check after `main.sd` is deleted", async () => {
+        const workspace = await openRead();
+        await quietly(() => workspace.deleteFile(MAIN));
+        const compiles = vi.spyOn(workspace as any, "compileDocument");
+        await type(workspace, 2, 1, "name", TOOLS, FIELD);
+        await lists(workspace, TOOLS, ["name"], LUAU_PLACE);
+        expect(compiles).not.toHaveBeenCalledWith(MAIN);
+      }, LIMIT);
+
+      it("answers from its own check, and by that check's time, once `main.sd` no longer reads it", async () => {
+        const workspace = await openRead();
+        await openToo(workspace, MAIN, READS);
+        await type(workspace, 2, 3, "", MAIN, [0, 11]);
+        const settled = (uri: string) => vi.waitFor(() => expect((workspace as any).typeWarnings.expects(uri)).toBe(false), WAIT);
+        await vi.waitFor(() => expect(workspace.program(MAIN)?.scripts).toEqual({ [MAIN]: 2 }), WAIT);
+        await settled(MAIN);
+        await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+        let clock = 0;
+        const time = vi.spyOn(performance, "now").mockImplementation(() => clock);
+        const slowCheck = async (edit: () => Promise<unknown>) => {
+          const checks = held.count("check-units");
+          held.hold("check-units");
+          await edit();
+          await vi.waitFor(() => expect(held.count("check-units")).toBeGreaterThan(checks), WAIT);
+          clock += 501;
+          held.release();
+        };
+        try {
+          await slowCheck(() => type(workspace, 3, 5, "2", MAIN, [12, 13]));
+          await vi.waitFor(() => expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(3), WAIT);
+          await settled(MAIN);
+          expect(await listed(workspace, TOOLS, LUAU_PLACE)).toEqual(["size"]);
+
+          await slowCheck(() => type(workspace, 2, 1, "name", TOOLS, FIELD));
+          await lists(workspace, TOOLS, ["name"], LUAU_PLACE);
+          const compiles = vi.spyOn(workspace as any, "compileDocument");
+          expect(await listed(workspace, TOOLS, LUAU_PLACE)).toEqual(["name"]);
+          expect(compiles).not.toHaveBeenCalled();
+
+          held.hold("check-units");
+          await type(workspace, 3, 1, "wide", TOOLS, FIELD);
+          const atOnce = await Promise.race([listed(workspace, TOOLS, LUAU_PLACE), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+          held.release();
+          expect(atOnce).toBe("outdated");
+          await lists(workspace, TOOLS, ["wide"], LUAU_PLACE);
+        } finally {
+          held.release();
+          time.mockRestore();
+        }
+      }, LIMIT);
+
+      it("is announced only when the program that answers for it is checked", async () => {
+        held.hold("check-units");
+        const workspace = await open({ [MAIN]: READS, [TOOLS]: LUAU }, TOOLS);
+        const target = workspace as any;
+        const publish = target.publishCheckedTypes.bind(workspace);
+        const ofMain: unknown[] = [];
+        target.publishCheckedTypes = (checked: { program: string }) =>
+          checked.program === MAIN ? ofMain.push(checked) : publish(checked);
+        await vi.waitFor(() => expect(workspace.program(TOOLS)?.uri).toBe(MAIN), WAIT);
+        expect(await listed(workspace, TOOLS, LUAU_PLACE)).toBe("outdated");
+        held.release();
+        await vi.waitFor(() => expect(target.checkedPrograms.has(TOOLS)).toBe(true), WAIT);
+        await vi.waitFor(() => expect(ofMain).toHaveLength(1), WAIT);
+        expect(workspace.announced).toEqual([]);
+        publish(ofMain[0]);
+        expect(workspace.announced).toEqual([TOOLS]);
+        expect(await listed(workspace, TOOLS, LUAU_PLACE)).toEqual(["size"]);
+      }, LIMIT);
+    });
+
+    it("answers without a wait again after the script is renamed or deleted, until its next check", async () => {
+      const text = typed("size");
+      const workspace = await open({ [ALONE]: text }, ALONE);
+      const atOnce = (uri: string) => Promise.race([listed(workspace, uri), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+      await lists(workspace, ALONE, ["size"]);
+      held.hold("check-units");
+      await quietly(() => workspace.deleteFile(ALONE));
+      (workspace as any).publishCheckedTypes({ program: ALONE, typeCheck: 1, status: "checked", diagnostics: {} });
+      for (const uri of [RENAMED, ALONE]) {
+        await openToo(workspace, uri, text);
+        await vi.waitFor(() => expect(workspace.program(uri)?.scripts[uri]).toBe(1), WAIT);
+        expect(await atOnce(uri)).toBe("outdated");
+      }
+      held.release();
+      await lists(workspace, RENAMED, ["size"]);
+      await lists(workspace, ALONE, ["size"]);
+    }, LIMIT);
+  });
 
   it("has no answer for a document that the workspace does not hold", async () => {
     const workspace = await open({ [MAIN]: TEXT });

@@ -20,7 +20,7 @@ export const CORPUS_INVENTORY: Record<CorpusSource, number> = {
   conformance: 54,
   typecheck: 2445,
   lint: 89,
-  autocomplete: 77,
+  autocomplete: 202,
   "line-start": 50,
   "statement-line": 9,
 };
@@ -174,7 +174,7 @@ export function typecheckInputs(ports: Map<string, PortedCase[]>): CorpusInput[]
   return found;
 }
 
-const CURSOR = /@\d/g;
+const CURSOR = /@[0-9A-Z]/g;
 const STORE = /^store /gm;
 
 export function portInputs(snippets: CapturedSnippet[]): CorpusInput[] {
