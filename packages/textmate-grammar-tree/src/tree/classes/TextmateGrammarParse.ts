@@ -74,6 +74,7 @@ export class TextmateGrammarParse implements PartialParse {
         this.region.edit.from,
         this.region.edit.to,
         this.region.edit.offset,
+        this.region.edit.keepsEnd,
         lookaheadStart && ((pos) => lookaheadStart(input, pos)),
       );
       if (restartFrom != null) {

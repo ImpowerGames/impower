@@ -154,6 +154,15 @@ describe("one edit that changes several places (I-4366)", () => {
     expectCold(read(change(edited, [insertAt(above, LONG), { from: end, to: end + 1, insert: "" }])));
   });
 
+  test("a script cut off where a stopped read ended reads as a cold parse of what is left", () => {
+    const source = "scene a(\n  x,\n)\n  @BOB\n  Hello {x} there.\n  * One -> b\n  - Two\nend\n^: Title\n[[show portrait bunny]]\n";
+    for (let stop = 1; stop < source.length; stop++) {
+      const stopped = parseTo(source.padStart(source.length + 130, "-- a\n"), [], 130 + stop);
+      const end = stopped.tree.length;
+      expectCold(read(change(stopped, [{ from: end, to: stopped.text.length, insert: "" }])));
+    }
+  });
+
   test("a stopped read that reuses nothing below the change looks no further than the next line", () => {
     const source = `function f()\n${"  local v = 1\n".repeat(400)}end\n`;
     const from = source.indexOf("local");

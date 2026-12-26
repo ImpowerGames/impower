@@ -18,6 +18,7 @@ export class TextmateParseRegion {
     from: number;
     to: number;
     offset: number;
+    keepsEnd: boolean;
   };
 
   declare input: Input;
@@ -48,10 +49,11 @@ export class TextmateParseRegion {
         last.to + last.offset >= last.tree.length
           ? unchangedTextAfter(last.tree, input, last.to)
           : null;
+      const keepsEnd = keptReadTo !== null;
       this.edit =
-        keptReadTo !== null && !(keepsStart && first === last)
-          ? { from, to: last.from, offset: -last.offset }
-          : { from, to: this.to, offset: 0 };
+        keepsEnd && !(keepsStart && first === last)
+          ? { from, to: last.from, offset: -last.offset, keepsEnd }
+          : { from, to: this.to, offset: 0, keepsEnd };
       this.keptReadTo = keptReadTo ?? 0;
     }
   }
