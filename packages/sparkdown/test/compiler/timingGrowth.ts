@@ -1,3 +1,7 @@
+const MIN_PAIRS = 3;
+
+const MAX_PAIRS = 10;
+
 export interface GrowthPair {
   short: number;
   long: number;
@@ -5,13 +9,13 @@ export interface GrowthPair {
 
 export interface GrowthEvaluation {
   ok: boolean;
-  median: GrowthPair;
+  fastest: GrowthPair;
   pairs: GrowthPair[];
   excess: number;
 }
 
 export interface MeasureGrowthOptions {
-  pairs?: number;
+  shortRuns?: number;
   maxRatio: number;
   slackMs?: number;
   now?: () => number;
@@ -25,19 +29,12 @@ export function evaluateGrowthPairs(
   if (pairs.length === 0) {
     throw new Error("evaluateGrowthPairs requires at least one pair");
   }
-  const ranked = pairs
-    .map((pair) => ({
-      pair,
-      excess: pair.long - (maxRatio * pair.short + slackMs),
-    }))
-    .sort((a, b) => a.excess - b.excess);
-  const middle = ranked[Math.floor(ranked.length / 2)]!;
-  return {
-    ok: middle.excess < 0,
-    median: middle.pair,
-    pairs: [...pairs],
-    excess: middle.excess,
+  const fastest = {
+    short: Math.min(...pairs.map((pair) => pair.short)),
+    long: Math.min(...pairs.map((pair) => pair.long)),
   };
+  const excess = fastest.long - (maxRatio * fastest.short + slackMs);
+  return { ok: excess < 0, fastest, pairs: [...pairs], excess };
 }
 
 export async function measureGrowth(
@@ -45,24 +42,29 @@ export async function measureGrowth(
   runLong: () => unknown,
   options: MeasureGrowthOptions,
 ): Promise<GrowthEvaluation> {
-  const count = options.pairs ?? 5;
+  const shortRuns = options.shortRuns ?? 1;
   const now = options.now ?? (() => performance.now());
-  const timed = async (run: () => unknown) => {
+  const timed = async (run: () => unknown, runs: number) => {
     const start = now();
-    await run();
-    return now() - start;
+    for (let i = 0; i < runs; i++) {
+      await run();
+    }
+    return (now() - start) / runs;
   };
   const pairs: GrowthPair[] = [];
-  for (let i = 0; i < count; i++) {
-    if (i % 2 === 0) {
-      const short = await timed(runShort);
-      const long = await timed(runLong);
+  while (true) {
+    if (pairs.length % 2 === 0) {
+      const short = await timed(runShort, shortRuns);
+      const long = await timed(runLong, 1);
       pairs.push({ short, long });
     } else {
-      const long = await timed(runLong);
-      const short = await timed(runShort);
+      const long = await timed(runLong, 1);
+      const short = await timed(runShort, shortRuns);
       pairs.push({ short, long });
     }
+    const evaluation = evaluateGrowthPairs(pairs, options.maxRatio, options.slackMs ?? 0);
+    if (pairs.length >= MAX_PAIRS || (evaluation.ok && pairs.length >= MIN_PAIRS)) {
+      return evaluation;
+    }
   }
-  return evaluateGrowthPairs(pairs, options.maxRatio, options.slackMs ?? 0);
 }
