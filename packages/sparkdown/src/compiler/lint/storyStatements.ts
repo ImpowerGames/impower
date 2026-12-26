@@ -114,7 +114,9 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
   const points: { offset: number; expr?: AstExpr; line?: number; displayed?: boolean; choice?: NameRange }[] = [
     ...displayed.map(({ expr, line, from }) => ({ offset: from, expr, line, displayed: true })),
     ...choices.map((choice) => ({ offset: choice.to, choice })),
-    ...outside.flatMap(({ expr, statements, method }) => (statements || method || !readsMember(expr) || isWithin(displayed, document.range(expr.location)) ? [] : [{ offset: document.of(expr.location.begin), expr }])),
+    ...outside.flatMap(({ expr, statements, method, ignored }) =>
+      statements || method || ignored || !readsMember(expr) || isWithin(displayed, document.range(expr.location)) ? [] : [{ offset: document.of(expr.location.begin), expr }],
+    ),
   ].sort((a, b) => a.offset - b.offset);
   const add = (unit: LuauAstUnit, statement: PlacedStatement) => {
     const others = placed.get(unit);
