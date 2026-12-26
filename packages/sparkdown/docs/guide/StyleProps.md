@@ -309,7 +309,7 @@ define morph.unfold {
 
 The box appears folded and unfolds as it arrives, and folds again before it is removed.
 
-- `@initial`: the element appears showing that picture, with no motion, and starts to bend to its settled picture as it appears, as part of its arrival. An element that arrives later in its line, as in `[[show box after 0.4s]]`, starts its bend when it arrives.
+- `@initial`: the element appears showing that picture, with no motion, and starts to bend to its settled picture as it appears, as part of its arrival. An element inside a portrait that a line shows later, as in `[[show portrait bunny after 0.4s]]`, starts its bend when the portrait arrives.
 - `@show`: the picture holds while the element arrives, as any `@show` property does, and bends to the settled one when the arrival ends.
 - `@hide`: the element starts to bend to that picture in the frame it starts to leave, and is removed when the bend ends.
 - An arrival or a departure lasts at least as long as the bend it starts, so a line that waits for the arrival waits for the bend, and one click finishes both.
@@ -624,7 +624,7 @@ define morph.box_shape {
 - The value is a picture written as a script line writes it: its name, then a colon and an option for each thing to set, such as `ui_box:shape.action:header.on`. A [named look](./Portraits.md#named-looks) works too, and `none` shows no picture.
 - `image` may be written wherever a style property may be: as the style's own property, under any condition or state, under `#variant=` and `#speaker=`, in a nested selector, and inline on an element as `#image=ui_box:shape.action`. The last block that holds wins. A bound value, `#image={…}`, is not read, and the editor warns "`image` takes a written picture, not a bound value."
 - The picture is drawn the way a script line's picture is, so the morphs that fit it play on it. A looping morph plays from the moment the picture appears, and a [change morph](./PortraitMorphs.md#playing-on-a-change) plays when the value changes to other options of the same picture. A change to a different picture replaces the old one at once, and a picture that appears shows its state with no motion. When no block that holds sets `image`, the element shows no picture.
-- A line's text waits for the bend the line causes. The bend starts with the line, beside what else the line removes, moves and adds. Where a layout or an entry of a stream leaves, the bend starts once it is gone, and where one arrives, it arrives once the bend has ended (see [Appearing and leaving](#appearing-and-leaving)). One click during the wait finishes the bend and the text together.
+- A line's text waits for the bend the line causes. The bend starts with the line, beside what else the line removes, moves and adds. The entries of a stream take turns with it: where one leaves, the bend starts once it is gone, and where one arrives, it arrives once the bend has ended (see [Appearing and leaving](#appearing-and-leaving)). One click during the wait finishes the bend and the text together.
 - The editor preview on a line, a step back, a loaded save, skipping and the click that finishes a line show the style's picture at once, with no bend.
 
 Because any condition or state may choose the picture, the same property serves art outside the text box. This button bends to its raised shape while the pointer is over it, and to its pressed shape while it is held:
