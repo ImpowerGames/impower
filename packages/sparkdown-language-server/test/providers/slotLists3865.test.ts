@@ -63,6 +63,16 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
     expect(detail(expected[0]!)).toBe("layout");
   });
 
+  test.each([
+    ["in the layout's body", "layout menu {\n  sl@1\n}", true],
+    ["inside an element", "layout menu {\n  panel {\n    @1\n  }\n}", true],
+    ["in a layout the engine manages", "layout main {\n  sl@1\n}", false],
+  ])("the word itself is offered where a layout can hold a list: %s", (_, menu, expected) => {
+    const { labels } = offered(menu);
+    expect(labels).toContain("text");
+    expect(labels.includes("slot")).toBe(expected);
+  });
+
   test("leaves out a layout that would show the one being written, directly or through others", () => {
     const { own } = offered("layout menu {\n  slot { home }\n}", "layout sound {\n  slot { @1 }\n}\n");
     expect(own).toEqual(["menu", "home", "settings", "audio", "controls"]);

@@ -89,6 +89,15 @@ export const getSlotListCompletions = (
     }));
 };
 
+export const holdsSlot = (kind: string, name: string): boolean =>
+  kind === "screen" || (kind === "layout" && !MANAGED_LAYOUTS.has(name));
+
+export const slotCompletion = (): CompletionItem => ({
+  label: "slot",
+  kind: CompletionItemKind.Keyword,
+  labelDetails: { description: "where the open layout goes" },
+});
+
 const joinedTo = (screen: string, { order, screenOf }: LayoutLists): string[] =>
   order.filter((layout) => screenOf(layout) === screen);
 

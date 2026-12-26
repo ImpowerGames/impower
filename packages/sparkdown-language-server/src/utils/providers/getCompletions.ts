@@ -125,7 +125,13 @@ import {
 } from "./styleImageHelp";
 import { getMemberCompletions, type MemberCompletions } from "./getMemberCompletions";
 import { getMorphCompletions } from "./getMorphCompletions";
-import { getSlotListCompletions, holdsLayouts, pathStepCompletions } from "./slotListHelp";
+import {
+  getSlotListCompletions,
+  holdsLayouts,
+  holdsSlot,
+  pathStepCompletions,
+  slotCompletion,
+} from "./slotListHelp";
 import { standardLibraryGlobals } from "./standardLibraryCompletions";
 import { branchKeywordsBefore, insideComment, luauPositionAt } from "./luauPositionAt";
 import {
@@ -1546,13 +1552,10 @@ const addSparkleBodyCompletions = (
   if (owner) {
     completions.set("template", templateElementCompletion(owner));
   }
-  if (type === "screen") {
-    completions.set("slot", {
-      label: "slot",
-      kind: CompletionItemKind.Keyword,
-      labelDetails: { description: "where the open layout goes" },
-    });
-  } else {
+  if (holdsSlot(type, editedName)) {
+    completions.set("slot", slotCompletion());
+  }
+  if (type !== "screen") {
     for (const item of templatedElementCompletions()) {
       completions.set(item.label, item);
     }
