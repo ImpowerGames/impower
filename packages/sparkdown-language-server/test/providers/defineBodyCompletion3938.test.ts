@@ -2,6 +2,7 @@ import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/mod
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { describe, expect, test, vi } from "vitest";
 import { accept } from "./braceCompletionHarness";
+import { compilerReadsFieldAt } from "./compiledFieldHarness";
 import { compileProject, complete } from "./completionHarness";
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -230,7 +231,7 @@ describe("a body after `override` or `replace` completes as a define's does", ()
   });
 });
 
-describe("a field starts only where the value before it is finished (I-4097)", () => {
+describe("a field starts only where the compiler reads one (I-4097)", () => {
   const body = (header: string) => (text: string) => `${header} {\n${text}\n}\n`;
   const block = (header: string, key: string) => (text: string) => `${header} {\n  ${key} {\n${text}\n  }\n}\n`;
   const FORMS: [string, (text: string) => string, string, string][] = [
@@ -269,11 +270,7 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "1 + (2 *",
     "math.max(",
     "math.max(1,",
-    "pick({",
     "pick({ a = 1 },",
-    "pick {",
-    "pick { 1,",
-    "1 + {",
     "`a {",
     "a < b and c >",
     "a :: Array<number> + b < c >",
@@ -288,8 +285,6 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "if a then 1 else",
     "if true then { spread = 1 }",
     "if true then (function() return 1 end)",
-    "function() return 1",
-    "function() while a do",
     "function() for i = 1, 3",
     "= 1 +",
     "= not",
@@ -298,6 +293,8 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "a b(",
     "1 | 2 +",
   ];
+
+  const OPEN = ["pick({", "pick {", "pick { 1,", "1 + {", "function() return 1", "function() while a do"];
 
   const FINISHED = [
     "1",
@@ -311,7 +308,6 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "pick(1, 2)",
     "`a {b} c {d}`",
     "a :: Array<number>",
-    "a :: Map<string,\nArray<number>>",
     "a :: Map<typeof(1 + 2), number>",
     "(1 :: number) < 2",
     "pick(1 :: number, 2 < 3)",
@@ -321,39 +317,60 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     "function() for i = 1, 3 do end end",
   ];
 
+  const TYPE_OVER_TWO_LINES = "a :: Map<string,\nArray<number>>";
+
   const MISTAKEN = ["1 + * 2", "pick(1 2)", "(1 2)", "pick(1,, 2)", "if a the 1 else 2", "a b", "a :: 5", "= 1", "1 = 2", "1 + + 2", "1 | 2", "1 => 2", "a b c", "function() while a f() end end"];
 
-  test.each(FORMS)("%s offers no field where a value is unfinished", (...form) => {
-    for (const value of UNFINISHED) {
-      expect(offers(form, `KEY = ${value}\n`), value).toEqual([false, false]);
+  const STRAY_THEN_UNFINISHED = ["1 2\n3 +", "a b\nc(", "1 = 2\nnot", "1 2 3\n4\n5 +", "pick(1 2)\n3 +", "{ 1 2 } +", "({ 1 2 }", "{ 1 2 }\n3 +", "| 1 +"];
+
+  const BROKEN = ["1 2\n3", "{ 1 2 }", "{ spread = 1 + }", "{ spread = }", "{ 1 { 2 } }", "{ a = { 1 2 } }", "{ 1 2\n}", "({ 1 2 })", "(1 + )", "|", "| -- note"];
+
+  const agrees = async (form: Form, before: string, after = "") => {
+    await new Promise((resolve) => setImmediate(resolve));
+    const [, write, field] = form;
+    const marked = write(`${before.replace("KEY", field)}@1${after.replace("KEY", field)}`);
+    const reads = compilerReadsFieldAt(TYPES + marked);
+    expect(offers(form, before, after), before).toEqual([reads, reads]);
+    return reads;
+  };
+
+  test.each(FORMS)("%s offers its fields after a value exactly where the compiler reads one", async (...form) => {
+    const end = isTable(form) ? ",\n" : "\n";
+    const values = [...UNFINISHED, ...FINISHED, TYPE_OVER_TWO_LINES, ...MISTAKEN, ...STRAY_THEN_UNFINISHED, ...BROKEN];
+    const read: string[] = [];
+    for (const value of values) {
+      if (await agrees(form, `KEY = ${value}${end}`)) read.push(value);
     }
-    for (const gap of [" ", "\n\n", " -- note\n", "\n-- note\n", " --[[ a\nb ]]\n"]) {
-      expect(offers(form, `KEY = 1 +${gap}`), gap).toEqual([false, false]);
-      expect(offers(form, `KEY = a :: Map<string,${gap}`), gap).toEqual([false, false]);
-    }
-    expect(offers(form, "KEY = 1 +\n", "\nnext = 2")).toEqual([false, false]);
-    expect(offers(form, "first = 1,\nKEY = 1 +\n")).toEqual([false, false]);
+    expect(read).toEqual(expect.arrayContaining(FINISHED));
+    expect(read.length).toBeLessThan(values.length);
   });
 
-  test.each(FORMS)("%s offers its fields after a finished value and a separator", (...form) => {
-    for (const value of [...FINISHED, ...MISTAKEN]) {
-      expect(offers(form, `KEY = ${value},\n`), value).toEqual([true, true]);
+  test.each(FORMS)("%s offers its fields after a gap exactly where the compiler reads one", async (...form) => {
+    for (const gap of [" ", "\n\n", " -- note\n", "\n-- note\n", " --[[ a\nb ]]\n"]) {
+      await agrees(form, `KEY = 1 +${gap}`);
+      await agrees(form, `KEY = a :: Map<string,${gap}`);
+      await agrees(form, `KEY = 1${gap}`);
     }
     for (const before of ["", "-- note\n", "KEY = 1;\n", "KEY = 1, -- note\n\n", "KEY = 1, "]) {
-      expect(offers(form, before), before).toEqual([true, true]);
+      expect(await agrees(form, before), before).toBe(true);
+    }
+    for (const before of ["KEY =\n", "KEY =\n\n", "KEY: { spread = 1 + }\n", "|\n", "first = 1,\nKEY = 1 +\n"]) {
+      await agrees(form, before);
+    }
+    await agrees(form, "KEY = 1 +\n", "\nnext = 2");
+    await agrees(form, "KEY = 1,\n", "\nnext = 2");
+  });
+
+  test.each(FORMS)("%s offers no field inside a table or a function that the value leaves open", (...form) => {
+    for (const value of OPEN) {
+      expect(offers(form, `KEY = ${value}\n`), value).toEqual([false, false]);
     }
   });
 
-  test.each(FORMS)("%s offers its fields on a new line after a finished value only where no comma is needed", (...form) => {
-    const starts = !isTable(form);
-    for (const value of [...FINISHED, ...MISTAKEN]) {
-      expect(offers(form, `KEY = ${value}\n`), value).toEqual([starts, starts]);
+  test.each(FORMS)("%s offers no field where the compiler asks for a separator", (...form) => {
+    for (const before of ["KEY = 1 ", "KEY = { 1 2 } ", ...(isTable(form) ? ["KEY = 1\n", "KEY = 1 -- note\n\n"] : [])]) {
+      expect(offers(form, before), before).toEqual([false, false]);
     }
-    for (const before of ["KEY = 1 -- note\n\n", "KEY =\n", "KEY =\n\n"]) {
-      expect(offers(form, before), before).toEqual([starts, starts]);
-    }
-    expect(offers(form, "KEY = 1\n", "\nnext = 2")).toEqual([starts, starts]);
-    expect(offers(form, "KEY = 1 ")).toEqual([false, false]);
   });
 
   const SPAN = "--[[ a\nb ]] ";
@@ -380,39 +397,9 @@ describe("a field starts only where the value before it is finished (I-4097)", (
     expect(offers(aim, `reach = 1 ${SPAN}`)).toEqual([false, false]);
   });
 
-  const STRAY_THEN_UNFINISHED = ["1 2\n3 +", "a b\nc(", "1 = 2\nnot", "1 2 3\n4\n5 +", "pick(1 2)\n3 +", "{ 1 2 } +", "({ 1 2 }", "{ 1 2 }\n3 +", "| 1 +"];
-
-  const BROKEN = ["1 2\n3", "{ 1 2 }", "{ spread = 1 + }", "{ spread = }", "{ 1 { 2 } }", "{ a = { 1 2 } }", "{ 1 2\n}", "({ 1 2 })", "(1 + )", "|", "| -- note"];
-
-  test.each(FORMS)("%s offers no field after a stray token and an unfinished line (I-4160)", (...form) => {
-    for (const value of STRAY_THEN_UNFINISHED) {
-      expect(offers(form, `KEY = ${value}\n`), value).toEqual([false, false]);
-    }
-  });
-
-  test.each(FORMS)("%s offers its fields after a closed table with a broken value and after a lone mark (I-4161)", (...form) => {
-    const starts = !isTable(form);
-    for (const value of BROKEN) {
-      expect(offers(form, `KEY = ${value}\n`), value).toEqual([starts, starts]);
-      if (!value.includes("--")) expect(offers(form, `KEY = ${value},\n`), value).toEqual([true, true]);
-    }
-    for (const before of ["KEY: { spread = 1 + }\n", "|\n"]) {
-      expect(offers(form, before), before).toEqual([starts, starts]);
-    }
-    expect(offers(form, "KEY = { 1 2 } ")).toEqual([false, false]);
-  });
-
-  test("the compiler reads a field after a broken value exactly where one is offered", () => {
-    const values = [...STRAY_THEN_UNFINISHED.filter((value) => value !== "({ 1 2 }"), ...BROKEN];
-    const source = values.map((value, index) => `define spell.v${index} {\n  power = ${value}\n  steps = 77\n}\n`).join("\n");
-    const spells = compileProject(TYPES + source).context?.["spell"];
-    for (const [index, value] of values.entries()) {
-      expect(spells?.[`v${index}`]?.steps === 77, value).toBe(BROKEN.includes(value));
-    }
-  });
-
-  test("a broken table still offers its own fields before its closing brace", () => {
-    expect(labelsAt("define spell.mine {\n  aim = { reach = 1 2,\n  @1\n  }\n}\n")).toContain("spread");
+  test("a broken table offers its own fields before its closing brace only while the compiler still reads them", () => {
+    expect(labelsAt("define spell.mine {\n  aim = { reach = 1 +,\n  @1\n  }\n}\n")).toContain("spread");
+    expect(labelsAt("define spell.mine {\n  aim = { reach = 1 2,\n  @1\n  }\n}\n")).not.toContain("spread");
     expect(labelsAt("define spell.mine {\n  aim = { reach = 1 2,\n  @1\n  }\n}\n")).not.toContain("power");
     expect(labelsAt("define spell.mine {\n  aim = { reach = 1 2,\n  @1\n}\n")).not.toContain("power");
   });
