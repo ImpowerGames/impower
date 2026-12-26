@@ -31,17 +31,19 @@ const implicit = (at: string, returned: number) =>
   `${at} ImplicitReturn: Function 'f' can implicitly return no values even though there's an explicit return at line ${returned}; add explicit return to silence`;
 const unused = (at: string, name: string) => `${at} LocalUnused: Variable '${name}' is never used; prefix with '_' to silence`;
 
-const STATEMENTS = [
+type Statement = [code: string, body: string, line: number, columns: string, outside: string, inArm: string];
+
+const STATEMENTS: Statement[] = [
   ["UnbalancedAssignment", "local a, b = 1\ndisplay(a, b)", 0, "0-14", UNBALANCED, UNBALANCED],
   ["DuplicateLocal", "local a, a = 1, 2\ndisplay(a)", 0, "9-10", "Variable 'a' already defined on column $", "Variable 'a' already defined on column $"],
   ["UnreachableCode", "if x then return 1 else return 2 end\ndisplay(1)", 1, "0-10", "Unreachable code (previous statement always returns)", "Unreachable code (previous statement always returns)"],
   ["SameLineStatement", "display(1) display(2)", 0, "11-21", SEMICOLON, OWN_LINE],
   ["MultiLineStatement", "  display(\n1\n)", 1, "0-1", MULTI_LINE, MULTI_LINE],
   ["DuplicateFunction", "local function g() end\nlocal function g() end", 1, "15-16", "Duplicate function definition: 'g' also defined on line $", "Duplicate function definition: 'g' also defined on line $"],
-] as const;
+];
 
 describe("a statement in an arm is linted as one outside it", () => {
-  const expected = (at: { line: number; indent: number }, [code, , offset, columns, outside, inside]: (typeof STATEMENTS)[number], arm: boolean) => {
+  const expected = (at: { line: number; indent: number }, [code, , offset, columns, outside, inside]: Statement, arm: boolean) => {
     const [from, to] = columns.split("-").map((column) => Number(column) + at.indent);
     const place = code === "DuplicateLocal" ? at.indent + 7 : at.line + 1;
     return [`${at.line + offset}:${from}-${to} ${code}: ${(arm ? inside : outside).replace("$", String(place))}`];
