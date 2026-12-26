@@ -124,6 +124,30 @@ define animation.fade {
     expect([before, again].map((element) => drawn(h, element))).toEqual([false, true]);
   });
 
+  test("writes the next lines only in the showing that opened again", async () => {
+    const h = await start(
+      `${FADE}${FEED}${PHONE}layout talk {
+  feed("mia")
+}
+${scene("[[open phone to talk]] MIA: One.", "MIA: Two.")}`,
+      { holdAnimations: true, lists: { phone: ["talk", "map"] } },
+    );
+    const before = elementOf(h, "phone/talk");
+    ui(h).setMotion(true);
+    const end = await during(h, fading(open("phone", "map")));
+    await ui(h).applyLayoutInstructions([open("phone", "talk")], true);
+    const again = elementOf(h, "phone/talk");
+    h.reset();
+    await next(h);
+    const written = (wire(h.messages) as any[])
+      .filter(({ method }) => method === "ui/write-text")
+      .flatMap(({ params }) => params.elements as string[]);
+    expect(written.some((id) => id.startsWith(`${again.id}-`))).toBe(true);
+    expect(written.filter((id) => id.startsWith(`${before.id}-`))).toEqual([]);
+    await end();
+    expect(elementOf(h, "phone/talk")).toBe(again);
+  });
+
   test("keeps the fonts of the showing that opened again", async () => {
     const h = await showing(open("phone"));
     const { assets } = h.game.module;
