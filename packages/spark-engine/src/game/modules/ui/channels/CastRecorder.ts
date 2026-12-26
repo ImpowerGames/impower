@@ -46,7 +46,6 @@ export interface CastRecorderPort {
   sparkle(): SparkProgram["sparkle"];
   context(): UIContext;
   mountedEnv(key: string): ScopeEnv | undefined;
-  castKey(layout: string, index: number): string;
   openedLayoutsAfter(events: LayoutInstruction[]): readonly string[];
   layoutsClosedBy(events: readonly LayoutInstruction[]): ReadonlySet<string>;
 }
@@ -115,7 +114,7 @@ export class CastRecorder {
   }
 
   entries(layout: string, index = 0): readonly CastEntry[] {
-    return this.cast(this._port.castKey(layout, index))?.entries ?? [];
+    return this.cast(streamKey(layout, index))?.entries ?? [];
   }
 
   pictureNames(): string[] {

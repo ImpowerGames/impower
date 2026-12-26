@@ -73,7 +73,7 @@ function castOf(entries: CastEntry[] = []) {
   const props = new PropResolver(bindings);
   const names = new Map<Element, string>();
   const log: unknown[][] = [];
-  const now = { simulating: false, moving: false, shows: false, hides: false, queued: [] as CastWrite[], marked: new Set<Element>() };
+  const now = { simulating: false, moving: false, shows: false, hides: false, queued: [] as CastWrite[], recorded: 0, marked: new Set<Element>() };
   const leaving: Element[] = [];
   let ids = 0;
   const dom = new SparkleDomRenderer<ReactiveScope>(bindings, props, {
@@ -125,7 +125,10 @@ function castOf(entries: CastEntry[] = []) {
   const recorder = {
     cast: (key: string) => casts.get(key),
     entries: (layout: string, index: number) => casts.get(`${layout}/${index}`)?.entries ?? [],
-    record: () => now.queued,
+    record: () => {
+      now.recorded += 1;
+      return now.queued;
+    },
     templateOf: () => ACTOR,
     ownerOf: (asset: string) => asset.split("@")[0],
     holds: (_template: unknown, target: string) => ["portrait", "dialogue"].includes(target),
@@ -346,7 +349,7 @@ describe("what a cast draws", () => {
 });
 
 describe("when a cast draws", () => {
-  test("nothing is drawn or queued while a route is simulated", () => {
+  test("a simulated route is recorded, and nothing is drawn or queued", () => {
     const t = castOf([cardOf(0, "mia")]);
     t.now.simulating = true;
     const mount = t.mount();
@@ -354,7 +357,7 @@ describe("when a cast draws", () => {
     t.channel.show(false);
     t.channel.showText();
     t.channel.restore();
-    expect([t.took(), mount.views.size]).toEqual([[], 0]);
+    expect([t.took(), mount.views.size, t.now.recorded]).toEqual([[], 0, 1]);
     t.now.simulating = false;
     t.channel.show(false);
     expect(t.took("image")).toEqual([drawn("mia@happy")]);

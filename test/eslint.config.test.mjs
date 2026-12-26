@@ -1284,6 +1284,25 @@ test("UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts cannot import Connec
   }
 });
 
+test("UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts take only types from the channels", async () => {
+  for (const file of UI_RECORD_FILES) {
+    for (const spec of [
+      "./PageChannel",
+      "./TargetPatchChannels.ts",
+      "@impower/spark-engine/src/game/modules/ui/channels/ImageChannel",
+    ]) {
+      for (const code of RUN_TIME_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file}: ${code}: ${messages.join("; ")}`);
+        assert.match(messages[0], /^no-restricted-syntax: .*the channels load message classes/);
+      }
+      for (const code of TYPE_ONLY_FORMS(spec)) {
+        assert.deepEqual(await lint(file, code), [], `${file}: ${code}`);
+      }
+    }
+  }
+});
+
 test("UI foundation collaborators stay inside the size limits with no baseline entry", async () => {
   const probe = UI_FOUNDATION_PROBES[0];
   const long = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";

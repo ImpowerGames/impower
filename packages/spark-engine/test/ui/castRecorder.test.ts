@@ -67,7 +67,6 @@ function recorderOf(sparkle = PLAIN) {
         now.envs.push(key);
         return now.env;
       },
-      castKey: (layout, index) => `${layout}/${index}`,
       openedLayoutsAfter: () => now.open,
       layoutsClosedBy: (events) => new Set(events.flatMap(({ name, control }) => (control === "close" ? [name] : []))),
     },
@@ -206,6 +205,17 @@ layout main {
     t.beat({ image: { portrait: [show("mia@happy"), show("sam@calm")] } });
     expect(t.recorder.entries("main").map(({ speaker, template }) => [speaker, template])).toEqual([["mia", 0], ["sam", 1]]);
     expect(new Set(t.now.envs)).toEqual(new Set(["main/0"]));
+  });
+
+  test("an element inside a component is one of the card's, and a component that holds itself ends the search", () => {
+    const t = recorderOf();
+    const element = (tag: string, children: unknown[] = []) => ({ kind: "element", tag, classes: [], props: {}, events: [], children });
+    t.now.sparkle = {
+      components: { frame: { kind: "component", name: "frame", params: [], children: [element("frame"), element("portrait")] } },
+    } as never;
+    const card = element("box", [element("frame")]) as never;
+    expect(t.recorder.holds(card, "portrait")).toBe(true);
+    expect(t.recorder.holds(card, "dialogue")).toBe(false);
   });
 });
 

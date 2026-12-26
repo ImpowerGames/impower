@@ -5579,7 +5579,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       sparkle: () => this._game.program?.sparkle,
       context: () => this.context,
       mountedEnv: (key) => this.casts.mountedEnv(key),
-      castKey: (layout, index) => streamKey(layout, index),
       openedLayoutsAfter: (events) => this.openedLayoutsAfter(events),
       layoutsClosedBy: (events) =>
         new Set(events.flatMap(({ name, control }) => (control === LayoutVerb.close ? [name] : []))),
