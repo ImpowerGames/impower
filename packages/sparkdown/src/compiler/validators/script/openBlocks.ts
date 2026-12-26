@@ -1,5 +1,6 @@
+import type { SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { endKeywordOf } from "../../syntax/cstTraversal";
+import { endKeywordOf, flowBlockHolding } from "../../syntax/cstTraversal";
 import { isSyntaxTrivia as isTrivia, lineTextSpan, loopBodyBlock } from "../../syntax/luauTreeHelpers";
 import { UNCLOSED_BLOCK_CODE } from "../../types/diagnosticTypes";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
@@ -13,8 +14,8 @@ export const END_IN_STORY_TEXT_CODE = "end-in-story-text";
 
 type ReadText = (from: number, to: number) => string;
 
-type OpenFlow = { kind: "scene" | "branch"; lastClosed?: OpenBlock };
-type OpenEntry = { kind: "block"; block: OpenBlock } | OpenFlow;
+const isOutsideFlows = (statement: NodeView): boolean =>
+  statement.inTree((syntax) => flowBlockHolding(syntax as SyntaxNode) === null);
 
 function textAfterEnd(statement: NodeView, endKeyword: { from: number; to: number }, read: ReadText): string | null {
   let next = statement.nextSibling;
@@ -30,7 +31,7 @@ export const OPEN_BLOCKS: ScriptRule = {
   check(statements, script, { read }) {
     const outcomes: Outcome[] = [];
     const documentText = () => read(0, statements.at(-1)?.to ?? 0);
-    const open: OpenEntry[] = [];
+    const open: OpenBlock[] = [];
     const report = (
       node: { from: number; to: number },
       code: string,
@@ -40,45 +41,26 @@ export const OPEN_BLOCKS: ScriptRule = {
       const line = lineTextSpan(node.from, node.to, { read });
       if (line) outcomes.push({ kind: "diagnostic", from: line.from, to: line.to, code, severity, message: diagnosticMarkup(message) });
     };
-    const reportEntry = (entry: OpenEntry) => {
-      if (entry.kind === "block") {
-        const { header, label, closer } = entry.block;
-        if (luauReportsOpenBlockAt(header, script.uri, read, documentText)) return;
+    const reportOpen = () => {
+      for (const { header, label, closer } of open.splice(0).reverse()) {
+        if (luauReportsOpenBlockAt(header, script.uri, read, documentText)) continue;
         report(header, UNCLOSED_BLOCK_CODE, closer === "until" ? MISSING_UNTIL : missingEndMessage(label));
-      } else if (entry.lastClosed) {
-        const { header, label } = entry.lastClosed;
-        report(
-          header,
-          UNCLOSED_BLOCK_CODE,
-          `This ${label} or the ${entry.kind} around it is missing its closing \`end\` keyword. The \`end\` after this ${label} closes it, which leaves the ${entry.kind} without one.`,
-        );
       }
-    };
-    const closeAbove = (keep: (entry: OpenEntry) => boolean) => {
-      while (open.length > 0 && !keep(open.at(-1)!)) reportEntry(open.pop()!);
     };
     let afterStrayCloser = false;
     for (const node of statements) {
-      if (node.name === "LuauStrayUntilStatement" && open.length === 0) afterStrayCloser = true;
+      if (node.name === "LuauStrayUntilStatement" && open.length === 0 && isOutsideFlows(node)) afterStrayCloser = true;
       else if (node.name !== "LuauEndKeyword" && !isTrivia(node)) afterStrayCloser = false;
-      if (node.name === "Scene") {
-        closeAbove(() => false);
-        open.push({ kind: "scene" });
-      } else if (node.name === "Branch") {
-        closeAbove((entry) => entry.kind === "scene");
-        open.push({ kind: "branch" });
+      if (node.name === "Scene" || node.name === "Branch") {
+        reportOpen();
       } else if (node.name === "LuauEndKeyword") {
-        if (open.length === 0) {
+        if (open.length === 0 && isOutsideFlows(node)) {
           if (!afterStrayCloser) report(node, UNEXPECTED_END_CODE, "Expected <eof>, got 'end'");
           afterStrayCloser = true;
         }
-        closeAbove((entry) => entry.kind !== "block" || entry.block.closer !== "until");
-        const closed = open.pop();
-        const took = closed?.kind === "block" ? closed.block : closed?.lastClosed;
-        const around = took && open.findLast((entry): entry is OpenFlow => entry.kind !== "block");
-        if (around) around.lastClosed = took;
+        reportOpen();
       } else {
-        for (const block of openChain(node)) open.push({ kind: "block", block });
+        open.push(...openChain(node));
         const holder = LOOPS[node.name] ? loopBodyBlock(node) : node;
         const block = holder ? asBlock(holder) : null;
         const endKeyword = block && holder ? endKeywordOf(holder) : null;
@@ -93,7 +75,7 @@ export const OPEN_BLOCKS: ScriptRule = {
         }
       }
     }
-    closeAbove(() => false);
+    reportOpen();
     return outcomes;
   },
 };

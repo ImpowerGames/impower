@@ -1,3 +1,5 @@
+import type { SyntaxNode } from "@lezer/common";
+import { endKeywordOf, flowBlockHolding } from "../../syntax/cstTraversal";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
@@ -13,31 +15,11 @@ const UNCLOSED_BRANCH =
 const BRANCH_OUTSIDE_SCENE =
   "Branches are only allowed inside a `scene` block. Move this branch inside an enclosing `scene ... end`, or change it to a scene.";
 
-const opens = (node: NodeView) => node.name === "Scene" || node.name === "Branch";
+const blockOf = (header: NodeView): SyntaxNode =>
+  header.inTree((syntax) => flowBlockHolding(syntax as SyntaxNode)!);
 
-function findsMatchingEnd(statements: readonly NodeView[], at: number): boolean {
-  let depth = 1;
-  for (let i = at + 1; i < statements.length; i++) {
-    const node = statements[i]!;
-    if (opens(node)) depth += 1;
-    else if (node.name === "LuauEndKeyword" && --depth === 0) return true;
-  }
-  return false;
-}
-
-function isInsideScene(statements: readonly NodeView[], at: number): boolean {
-  let pendingEnds = 0;
-  for (let i = at - 1; i >= 0; i--) {
-    const node = statements[i]!;
-    if (node.name === "LuauEndKeyword") {
-      pendingEnds += 1;
-    } else if (opens(node)) {
-      if (pendingEnds === 0) return node.name === "Scene";
-      pendingEnds -= 1;
-    }
-  }
-  return false;
-}
+const isInScene = (block: SyntaxNode): boolean =>
+  flowBlockHolding(block.parent!)?.name === "SceneBlock";
 
 const statementError = (node: NodeView, code: string, message: string): Outcome => {
   const text = node.text();
@@ -56,14 +38,15 @@ export const SCENE_STRUCTURE: ScriptRule = {
   name: "sceneStructure",
   check(statements) {
     const outcomes: Outcome[] = [];
-    statements.forEach((node, at) => {
+    for (const node of statements) {
       if (node.name === "Scene") {
-        if (!findsMatchingEnd(statements, at)) outcomes.push(statementError(node, UNCLOSED_SCENE_CODE, UNCLOSED_SCENE));
+        if (!endKeywordOf(blockOf(node))) outcomes.push(statementError(node, UNCLOSED_SCENE_CODE, UNCLOSED_SCENE));
       } else if (node.name === "Branch") {
-        if (!isInsideScene(statements, at)) outcomes.push(statementError(node, BRANCH_OUTSIDE_SCENE_CODE, BRANCH_OUTSIDE_SCENE));
-        if (!findsMatchingEnd(statements, at)) outcomes.push(statementError(node, UNCLOSED_BRANCH_CODE, UNCLOSED_BRANCH));
+        const block = blockOf(node);
+        if (!isInScene(block)) outcomes.push(statementError(node, BRANCH_OUTSIDE_SCENE_CODE, BRANCH_OUTSIDE_SCENE));
+        if (!endKeywordOf(block)) outcomes.push(statementError(node, UNCLOSED_BRANCH_CODE, UNCLOSED_BRANCH));
       }
-    });
+    }
     return outcomes;
   },
 };
