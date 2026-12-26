@@ -32,11 +32,11 @@ export function recordSources<T extends SparkdownAnnotation>(
 
 export function keepUnchanged<T extends SparkdownAnnotation>(
   { marks, sources }: EmittedAnnotations<T>,
-  removed: Range<T>[],
+  removedOutside: Range<T>[],
 ): EmittedAnnotations<T> {
-  if (removed.length === 0) return { marks, sources };
+  if (removedOutside.length === 0) return { marks, sources };
   const removedFrom = new Map<number, Range<T>[]>();
-  for (const mark of removed) {
+  for (const mark of removedOutside) {
     const found = removedFrom.get(mark.from);
     if (found) found.push(mark);
     else removedFrom.set(mark.from, [mark]);

@@ -187,6 +187,31 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     expect(snapshot(incremental, ["validations"])).toEqual(snapshot(open(text, ["validations"], config), ["validations"]));
   });
 
+  it("stays the same object when emitted again unchanged beside an edit, and is a new one when the text under it changed", () => {
+    const rooms = Array.from({ length: 10 }, (_, i) => [`scene room_${i}`, "  The rain falls.", "end", ""]).flat();
+    const script = [...rooms, "scene start", "  [[show backdrop mia:sad]]", "  mara:", "    Hello there.", "end", ""].join("\n");
+    const registry = open(script);
+    const at = (key: "references" | "implicits", text: string, word: string) => {
+      const from = text.indexOf(word);
+      const found: unknown[] = [];
+      registry.annotations(URI)[key].between(from, from + word.length, (start, end, value) => {
+        if (start === from && end === from + word.length) found.push(value);
+      });
+      expect(found.length, `${key} on ${word}`).toBeGreaterThan(0);
+      return found;
+    };
+    const reference = at("references", script, "mia:sad");
+    const implicit = at("implicits", script, "mia:sad");
+
+    let text = replace(registry, script, "Hello there.", "Hello there!\n    Again.");
+    at("references", text, "mia:sad").forEach((value, i) => expect(value).toBe(reference[i]));
+    at("implicits", text, "mia:sad").forEach((value, i) => expect(value).toBe(implicit[i]));
+
+    text = replace(registry, text, "mia:sad", "mia:mad");
+    at("references", text, "mia:mad").forEach((value) => expect(reference).not.toContain(value));
+    at("implicits", text, "mia:mad").forEach((value) => expect(implicit).not.toContain(value));
+  });
+
   it.each([
     ["types a letter", "Another line", "Another linen"],
     ["joins two lines at the top level", "}\n\ndefine typewriter.slow", "} define typewriter.slow"],

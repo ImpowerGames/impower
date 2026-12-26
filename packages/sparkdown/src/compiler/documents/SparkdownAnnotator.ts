@@ -98,12 +98,12 @@ export abstract class SparkdownAnnotator<
     for (const { from } of emitted.marks) {
       if (from < walkFrom || from > walkTo) addedOutside.add(from);
     }
-    const removed: Range<AnnotationType>[] = [];
+    const removedOutside: Range<AnnotationType>[] = [];
     const sharingPlace: Range<AnnotationType>[] = [];
     let survivors = this.current;
     const isReplaced = (from: number, to: number, value: AnnotationType) => {
       if (!replaced.delete(value)) return false;
-      removed.push(value.range(from, to) as Range<AnnotationType>);
+      if (to < walkFrom || from > walkTo) removedOutside.push(value.range(from, to) as Range<AnnotationType>);
       return true;
     };
     const clearPlace = (filterFrom: number, filterTo: number) => {
@@ -123,7 +123,7 @@ export abstract class SparkdownAnnotator<
     if (replaced.size > 0) {
       survivors = survivors.update({ filter: (from, to, value) => !isReplaced(from, to, value) });
     }
-    const { marks, sources } = keepUnchanged(emitted, removed);
+    const { marks, sources } = keepUnchanged(emitted, removedOutside);
     this.sources = this.sources.update({ add: sources, sort: true });
     this.current = survivors.update({
       add: this.inEmissionOrder(marks, sources, sharingPlace),
