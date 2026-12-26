@@ -30,7 +30,7 @@ import type {
   Token,
   TreeNodeRef,
 } from "./luauReadTypes";
-import { brokenTypeSpan, type DefinitionTokensRead, holdsCheckedTypes, holdsFunctions, readDefinition, withOneErrorPerType } from "./readDefinitionTokens";
+import { brokenTypeSpan, type DefinitionTokensRead, holdsCheckedTypes, holdsFunctions, holdsTypesInFunctions, readDefinition, withOneErrorPerType, writeTypesTo } from "./readDefinitionTokens";
 import { parseChunk, readsAsParameterList } from "./readLuauStatements";
 
 export const COMMENT_NODE = /^Luau(?!(?:SparkdownExplicit)?TargetTypeCastAfterComment$)\w*Comment$/;
@@ -321,11 +321,7 @@ function spanOf(tokens: readonly Token[]): Location {
 
 function writeDefinitionsInto(tokenizer: LuauTokenizer, cache: LuauDocumentCache | undefined): DefinitionTokensRead[] {
   const written: DefinitionTokensRead[] = [];
-  tokenizer.readDefinition = (define) => {
-    const { types } = readDefinition(define, tokenizer.text, tokenizer.index, cache);
-    if (types) written.push(types);
-    return types?.tokenizer.tokens ?? [];
-  };
+  tokenizer.readDefinition = writeTypesTo(written, tokenizer.text, tokenizer.index, cache);
   return written;
 }
 
@@ -357,7 +353,7 @@ function reportDefinitionsAlone(unit: LuauAstUnit, written: readonly DefinitionT
 }
 
 interface DefinitionUnits {
-  types?: LuauAstUnit;
+  types: LuauAstUnit[];
   functions: LuauAstUnit[];
 }
 
@@ -371,16 +367,19 @@ function readUnitsOfDefinition(
 ): DefinitionUnits & { isSelfContained: boolean } {
   const start = new Position(index.lineAt(node.from), 0);
   if (node.name === "LuauDefine") {
-    const { types: read, functions } = readDefinition(node, documentText, index, cache);
-    const functionUnits = functions.map((tokenizer) => {
+    const { types: read, functions, typesInFunctions } = readDefinition(node, documentText, index, cache);
+    const readFunction = (kind: LuauAstUnit["kind"], tokenizer: LuauTokenizer) => {
       const { begin } = tokenizer.tokens[0]!.location;
-      return { ...readUnit("definitionFunction", tokenizer, [ref(node)], 1, new Position(begin.line, 0), options), errors: [] };
-    });
-    if (!read) return { functions: functionUnits, isSelfContained: true };
+      return readUnit(kind, tokenizer, [ref(node)], 1, new Position(begin.line, 0), options);
+    };
+    const functionUnits = functions.map((tokenizer) => ({ ...readFunction("definitionFunction", tokenizer), errors: [] }));
+    const types = typesInFunctions.map(({ tokenizer, written }) => reportDefinitionsAlone(readFunction("definition", tokenizer), written));
+    const isSelfContained = typesInFunctions.every(({ written }) => written.every((inner) => inner.isSelfContained));
+    if (!read) return { types, functions: functionUnits, isSelfContained };
     const unit = readUnit("definition", read.tokenizer, [ref(node)], 1, start, options);
     unit.unreadTypes = read.brokenTypes.map(brokenTypeSpan);
     unit.errors = withOneErrorPerType(unit.errors, unit.unreadTypes);
-    return { types: unit, functions: functionUnits, isSelfContained: read.isSelfContained };
+    return { types: [unit, ...types], functions: functionUnits, isSelfContained: isSelfContained && read.isSelfContained };
   }
   const readNode = (tokenizer: LuauTokenizer): LuauAstUnit => {
     tokenizer.source = 0;
@@ -395,7 +394,7 @@ function readUnitsOfDefinition(
   const functions = writeFunctionsInto(untyped, cache);
   const functionsUnit = readNode(untyped);
   return {
-    ...(types.length > 0 && { types: reportDefinitionsAlone(typesUnit, types) }),
+    types: types.length > 0 ? [reportDefinitionsAlone(typesUnit, types)] : [],
     functions: functions.length > 0 ? [reportFunctionsAlone(functionsUnit, functions)] : [],
     isSelfContained: types.every((read) => read.isSelfContained),
   };
@@ -420,14 +419,14 @@ function readDefinitionUnits(
     if (before) {
       const moved = (unit: LuauAstUnit) => movedUnit(unit, line - before.line, define.from - before.from);
       const { types, functions } = before;
-      const placed = { ...(types && { types: moved(types) }), functions: functions.map(moved) };
+      const placed = { types: types.map(moved), functions: functions.map(moved) };
       kept.set(key, { ...placed, line, from: define.from });
       units.push(placed);
       continue;
     }
     const { isSelfContained, ...read } = readUnitsOfDefinition(define, tree, documentText, index, options, cache);
     units.push(read);
-    if (isSelfContained && !read.types?.errors.length) kept.set(key, { ...read, line, from: define.from });
+    if (isSelfContained && read.types.every(({ errors }) => errors.length === 0)) kept.set(key, { ...read, line, from: define.from });
   }
   if (cache && options.unitLines) cache.definitions = kept;
   return units;
@@ -488,7 +487,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   return {
     prelude,
     flows: units,
-    definitions: definitions.flatMap(({ types }) => types ?? []),
+    definitions: definitions.flatMap(({ types }) => types),
     definitionFunctions: definitions.flatMap(({ functions }) => functions),
     flowRanges: flows.map(({ header, end }) => ({ from: header.from, to: end?.to ?? documentText.length })),
   };
@@ -572,18 +571,18 @@ function readFlow(
   let holdsBodies = false;
   const plain = new LuauTokenizer(documentText, index);
   plain.readDefinition = (define) => {
-    holdsTypes ||= holdsCheckedTypes(define, documentText);
+    holdsTypes ||= holdsCheckedTypes(define, documentText) || holdsTypesInFunctions(define, documentText, index);
     holdsBodies ||= holdsFunctions(define, documentText, index);
     return [];
   };
   const unit = readFlowUnit(plain, flow, tree, documentText, index, options);
   if (!unit) return undefined;
-  const definitions: DefinitionUnits = { functions: [] };
+  const definitions: DefinitionUnits = { types: [], functions: [] };
   if (holdsTypes) {
     const typed = new LuauTokenizer(documentText, index);
     const written = writeDefinitionsInto(typed, cache);
     const checked = readFlowUnit(typed, flow, tree, documentText, index, options);
-    if (checked) definitions.types = reportDefinitionsAlone(checked, written);
+    if (checked && written.length > 0) definitions.types.push(reportDefinitionsAlone(checked, written));
   }
   if (holdsBodies) {
     const untyped = new LuauTokenizer(documentText, index);

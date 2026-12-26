@@ -26,7 +26,7 @@ import {
 import { containerValueNodes, findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
 import { Location } from "../luau/Location";
 import { LuauTokenizer } from "./LuauTokenizer";
-import { appendAll, isNeutral, readsNoValueToken, trimmedRange, type LineIndex } from "./luauLexUtils";
+import { appendAll, findAll, isNeutral, readsNoValueToken, trimmedRange, type LineIndex } from "./luauLexUtils";
 import { isSparkdownExpression } from "./LuauUnitNodes";
 import type { LuauDocumentCache } from "./luauDocumentCache";
 import type { LuauSyntaxError, Token } from "./luauReadTypes";
@@ -86,7 +86,14 @@ class DefinitionTokens {
   ) {
     this.out = new LuauTokenizer(text, index);
     this.out.source = 0;
-    this.out.readDefinition = functionTokensOf(text, index);
+    this.out.readDefinition = (inner) => {
+      const { types, functions } = readDefinition(inner, text, index, cache);
+      if (types) {
+        this.brokenTypes.push(...types.brokenTypes);
+        this.isSelfContained &&= types.isSelfContained;
+      }
+      return [...(types?.tokenizer.tokens ?? []), ...functions.flatMap(({ tokens }) => tokens)];
+    };
   }
 
   read(): DefinitionTokensRead | undefined {
@@ -115,6 +122,7 @@ class DefinitionTokens {
       this.typeAlone(own, property);
     } else if (annotation) {
       const mark = this.out.tokens.length;
+      const broken = this.brokenTypes.length;
       this.beginLocal(property, annotation);
       const read = block ? this.table(block) : this.assignedValue(property);
       if (read) {
@@ -124,6 +132,7 @@ class DefinitionTokens {
         this.out.synthetic("keyword", "end", to);
       } else {
         this.out.tokens.length = mark;
+        this.brokenTypes.length = broken;
         if (own) this.typeAlone(own);
       }
     }
@@ -286,6 +295,12 @@ export function holdsCheckedTypes(define: SyntaxNodeLike, text: string): boolean
 export interface DefinitionRead {
   types?: DefinitionTokensRead;
   functions: LuauTokenizer[];
+  typesInFunctions: TypesInFunction[];
+}
+
+export interface TypesInFunction {
+  tokenizer: LuauTokenizer;
+  written: DefinitionTokensRead[];
 }
 
 export function readDefinition(define: SyntaxNodeLike, text: string, index: LineIndex, cache?: LuauDocumentCache): DefinitionRead {
@@ -293,8 +308,31 @@ export function readDefinition(define: SyntaxNodeLike, text: string, index: Line
   const types = typed?.read();
   const isChecked = ({ from, to }: SyntaxNodeLike) => typed?.checked.some((span) => span.from <= from && to <= span.to);
   const functions = functionsIn(define, text, index).filter(({ node }) => !isChecked(node));
-  return { ...(types && { types }), functions: functions.map((found) => functionTokens(found, text, index)) };
+  const typesInFunctions: TypesInFunction[] = [];
+  const tokenizers = functions.map((found) => {
+    let holdsDefinition = false;
+    const tokenizer = functionTokens(found, text, index, (inner) => {
+      holdsDefinition = true;
+      return functionTokensIn(inner, text, index);
+    });
+    if (holdsDefinition) {
+      const written: DefinitionTokensRead[] = [];
+      const typedTokenizer = functionTokens(found, text, index, writeTypesTo(written, text, index, cache));
+      if (written.length > 0) typesInFunctions.push({ tokenizer: typedTokenizer, written });
+    }
+    return tokenizer;
+  });
+  return { ...(types && { types }), functions: tokenizers, typesInFunctions };
 }
+
+export const writeTypesTo =
+  (written: DefinitionTokensRead[], text: string, index: LineIndex, cache?: LuauDocumentCache) =>
+  (define: SyntaxNodeLike): Token[] => {
+    const { types, typesInFunctions } = readDefinition(define, text, index, cache);
+    if (types) written.push(types);
+    for (const inner of typesInFunctions) written.push(...inner.written);
+    return [...(types?.tokenizer.tokens ?? []), ...typesInFunctions.flatMap(({ tokenizer }) => tokenizer.tokens)];
+  };
 
 interface DefinitionFunction {
   node: SyntaxNodeLike;
@@ -347,13 +385,26 @@ export function holdsFunctions(define: SyntaxNodeLike, text: string, index: Line
   return functionsIn(define, text, index).length > 0;
 }
 
-const functionTokensOf = (text: string, index: LineIndex) => (define: SyntaxNodeLike) =>
-  functionsIn(define, text, index).flatMap((inner) => functionTokens(inner, text, index).tokens);
+export function holdsTypesInFunctions(define: SyntaxNodeLike, text: string, index: LineIndex): boolean {
+  return functionsIn(define, text, index).some(({ node }) =>
+    findAll(node, "LuauDefine", true).some((inner) => holdsCheckedTypes(inner, text) || holdsTypesInFunctions(inner, text, index)),
+  );
+}
 
-function functionTokens({ node, name }: DefinitionFunction, text: string, index: LineIndex): LuauTokenizer {
+function functionTokensIn(define: SyntaxNodeLike, text: string, index: LineIndex): Token[] {
+  const readInner = (inner: SyntaxNodeLike) => functionTokensIn(inner, text, index);
+  return functionsIn(define, text, index).flatMap((found) => functionTokens(found, text, index, readInner).tokens);
+}
+
+function functionTokens(
+  { node, name }: DefinitionFunction,
+  text: string,
+  index: LineIndex,
+  readInner: (define: SyntaxNodeLike) => Token[],
+): LuauTokenizer {
   const out = new LuauTokenizer(text, index);
   out.source = 0;
-  out.readDefinition = functionTokensOf(text, index);
+  out.readDefinition = readInner;
   const [from, to] = trimmedRange(text, node.from, node.to);
   const write = (at: number, ...tokens: [kind: "keyword" | "name" | "symbol", text: string][]) => {
     for (const [kind, written] of tokens) out.synthetic(kind, written, at);

@@ -200,6 +200,32 @@ describe("a definition written in a function is checked with the names around it
   });
 });
 
+describe("the typed properties of a definition written in a definition's function are checked as in a function outside one", () => {
+  const inner = ["define inner {", '  hp: number = "x"', "  limit: number = top", "}"];
+  const indented = (...lines: string[]) => lines.map((line) => `  ${line}`);
+  const outside = `function greet(top: string)\n${inner.join("\n")}\nend\n`;
+  const fromInner = (warnings: readonly string[], text: string) => {
+    const first = linesAbove(text, "hp: number");
+    const indent = text.split("\n")[first]!.search(/\S/);
+    return warnings.map((warning) =>
+      warning.replace(/^(\d+):(\d+)-(\d+):(\d+)/, (_, line, from, _to, to) => `${line - 3 - first}:${from - indent}-${to - indent}`),
+    );
+  };
+  const cases: [string, string][] = [
+    ["function greet()", inHero("function greet(top: string)", ...indented(...inner), "end")],
+    ["greet()", inHero("greet(top: string)", ...indented(...inner), "end")],
+    ["greet = function()", inHero("greet = function(top: string)", ...indented(...inner), "end")],
+    ["a function with a type", inHero("greet: any = function(top: string)", ...indented(...inner), "end")],
+    ["a definition in between", inHero("greet(top: string)", ...indented("define middle {", ...indented("other()", ...indented(...inner), "end"), "}"), "end")],
+    ["a definition in a function", `function outer()\n${inHero("greet(top: string)", ...indented(...inner), "end")}end\n`],
+  ];
+  test.each(MODES.flatMap((mode) => cases.map(([name, text]) => [mode, name, text] as const)))("%s, %s", async (mode, _name, text) => {
+    const expected = fromInner(await warningsIn(mode, outside), outside);
+    expect(expected).toHaveLength(mode === "nocheck" ? 0 : 2);
+    expect(fromInner(await warningsIn(mode, text), text)).toEqual(expected);
+  });
+});
+
 test("a definition written in a function whose property has a type is checked strictly with that function", async () => {
   const text = inHero("make: any = function(p: number)", '  local near = "n"', ...NESTED, "end");
   const line = linesAbove(text, "local s") + 3;
@@ -210,8 +236,7 @@ test("a definition written in a function whose property has a type is checked st
   expect(await warningsIn("nocheck", text)).toEqual([]);
 });
 
-test("an edit checks only the function it changes, and warnings move with their lines", async () => {
-  const text = fileIn("strict", inHero("function first()", "  nope()", "end", "function second()", "  local n = 1", "  return n", "end"));
+const editable = async (text: string) => {
   const { compiler } = programCompiler({ [MAIN_URI]: text });
   let current = text;
   let version = 1;
@@ -228,8 +253,24 @@ test("an edit checks only the function it changes, and warnings move with their 
     return { warnings: typesOf(program), sent: stats!.sentUnits, checked: stats!.checkedUnits };
   };
   await compileTyped(compiler, MAIN_URI, checks);
+  return edit;
+};
+
+test("an edit checks only the function it changes, and warnings move with their lines", async () => {
+  const edit = await editable(
+    fileIn("strict", inHero("function first()", "  nope()", "end", "function second()", "  local n = 1", "  return n", "end")),
+  );
   const nope = (line: number) => `${line}:4-${line}:8 Unknown global 'nope'; consider assigning to it first`;
   expect(await edit("Hi.", "Hello.")).toEqual({ warnings: [nope(5)], sent: 0, checked: 0 });
   expect(await edit("define hero", "\n\ndefine hero")).toEqual({ warnings: [nope(7)], sent: 0, checked: 0 });
   expect(await edit("return n\n", "return m\n")).toMatchObject({ warnings: [nope(7), "11:11-11:12 Unknown global 'm'; consider assigning to it first"], sent: 1, checked: 1 });
+});
+
+test("the warnings of a definition written in a definition's function move with their lines, and follow an edit in it", async () => {
+  const edit = await editable(fileIn("strict", inHero("greet()", "  define inner {", '    hp: number = "x"', "  }", "end")));
+  const wrong = (line: number) => mismatch(`${line}:19-${line}:22`, "number", "string");
+  expect(await edit("Hi.", "Hello.")).toEqual({ warnings: [wrong(6)], sent: 0, checked: 0 });
+  expect(await edit("define hero", "\n\ndefine hero")).toEqual({ warnings: [wrong(8)], sent: 0, checked: 0 });
+  expect(await edit('"x"', "1")).toMatchObject({ warnings: [] });
+  expect(await edit("= 1", '= "y"')).toMatchObject({ warnings: [wrong(8)] });
 });
