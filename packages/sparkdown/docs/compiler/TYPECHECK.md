@@ -159,6 +159,7 @@ Syntax has one owner: the converter reads the Luau, the validator and the checke
 - An annotation in a definition inside a function checks its own default and nothing else.
 - A table that a definition takes from a `store` is not checked for the names that only an open level (`...: number`) admits; one written in the definition is.
 - `self` is `any` in a definition's functions.
+- A function given to a property whose kind has a function type is held to that type as a whole. What begins in its body is its own unit's to report, and that unit does not know the kind's type, so a wrong value in a `return` is reported there only against a return type that the function itself writes.
 - A key that is missing on a value whose type is a definition's is reported only where the unit itself shows which definition or kind it is; not where the value comes from an annotated store or from a function of the file, in a scene.
 - The Luau inside Sparkdown's own constructs (an alternator's subject and arms, such as a `match`'s, a divert's arguments, the statements of an alternator block) is checked only for the properties of definitions.
 - A malformed type annotation is reported only where its type cannot begin (see `docs/runtime/DIVERGENCES.md`).
