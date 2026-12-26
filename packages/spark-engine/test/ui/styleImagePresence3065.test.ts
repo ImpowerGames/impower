@@ -767,11 +767,14 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
       presence: "hide",
     });
     const before = writesTo(p, "box").length;
+    const record = () => structuredClone((ui as any)._state.styleImage?.[box]);
+    const recorded = record();
     const [arrival] = p.releaseReports(unplayed, 1);
     expect(arrival.message.params).toMatchObject({ element: box, image: "ui_box" });
     expect((ui as any).styleImages.bends.asked(arrival.message.params)?.element.id).toBe(box);
     await flushMicrotasks(20);
     expect(writesTo(p, "box").slice(before).map(shown)).toEqual([]);
+    expect(record()).toEqual(recorded);
     expect((ui as any).timeline._presence.get((ui as any).findElementById(box))?.presence).toBe("hide");
   });
 
