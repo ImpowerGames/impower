@@ -341,6 +341,8 @@ describe("compile orderings", () => {
     expect(settled).toBe(true);
     expect(await waiter).toBeUndefined();
     workspace.connection.compiles[0]!.resolve(response(1, "deleted"));
+    await settle();
+    expect(workspace.connection.compiles).toHaveLength(2);
     expect(await deleted).toBeUndefined();
   });
 
@@ -357,6 +359,8 @@ describe("compile orderings", () => {
     expect(program).toBeDefined();
     expect(workspace.program(MAIN)).toBe(program);
     workspace.connection.compiles[1]!.resolve(response(1, "deleted"));
+    await settle();
+    expect(workspace.connection.compiles).toHaveLength(2);
     expect(await deleted).toBeUndefined();
     expect(workspace.publications).toEqual([program]);
   });
