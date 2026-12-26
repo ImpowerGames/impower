@@ -72,7 +72,7 @@ import {
   loopOf,
 } from "../compiler/lower/memo/statementShape";
 import { parsedChildren } from "../compiler/lower/weave/parsedChildren";
-import { placeAmongKept, placed, UNIT_PLACE } from "./unitPlaces";
+import { PlacedUnit, placeAmongKept, placed, UNIT_PLACE } from "./unitPlaces";
 
 export function resetSubtreeRuntime(node: ParsedObject): void {
   node.ResetRuntime();
@@ -222,16 +222,12 @@ const flowAt = (story: Story, flow: FlowBase): FlowBase | null => {
   return found;
 };
 
-class Unit {
+class Unit extends PlacedUnit {
   members: ParsedObject[] = [];
   skipGeneration: Set<ParsedObject> | null = null;
   flow: FlowBase | null = null;
   block: object | null = null;
   context = "";
-  place = 0;
-  previousPlace = 0;
-  previousIndex = -1;
-  kept = false;
   record: UnitRecord | null = null;
   next: UnitRecord | null = null;
   fresh = false;
@@ -242,7 +238,9 @@ class Unit {
   constructor(
     readonly key: object,
     readonly kind: "weave" | "flow" | "header",
-  ) {}
+  ) {
+    super();
+  }
 }
 
 interface FlowNode {
@@ -517,7 +515,7 @@ export class ProgramResolver {
           ? "new"
           : !sameMembers(unit.members, unit.record.members)
             ? "lowered"
-            : unit.context !== unit.record.context || !unit.kept
+            : unit.context !== unit.record.context
               ? "moved"
               : renamed.has(unit)
                 ? "renamed"
@@ -559,8 +557,9 @@ export class ProgramResolver {
       shapes.set(unit, this.shapeOf(unit));
     }
     this.decideWrites(fresh, shapes);
-    for (const unit of fresh) {
-      declare(unit, shapes.get(unit)!, "+");
+    const passed = this._order.filter((unit) => !unit.fresh && unit.place !== unit.previousPlace);
+    for (const unit of [...fresh, ...passed]) {
+      declare(unit, shapes.get(unit) ?? unit.record!.shape, "+");
       if (unit.record && !cold) {
         declare(unit, unit.record.shape, "-");
       }

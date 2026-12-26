@@ -1182,7 +1182,7 @@ describe("a local moved across a statement that keeps its block (I-2126)", () =>
     expectKeptReaderResolvedByName(s, name);
   });
 
-  it("by a story that places the kept declaration on the other side of the kept reader is read again, in both directions", () => {
+  it("by a story that places the kept declaration on the other side of the kept reader is reported and read again, in both directions", () => {
     const resolve = vi.spyOn(ProgramResolver.prototype, "resolve");
     const s = session({
       [MAIN_URI]: `scene MAIN\n${block([...lines("Top", 3), DECLARED, ...lines("Mid", 3), "  Here {here}.", ...lines("Low", 3)])}end\n`,
@@ -1190,24 +1190,39 @@ describe("a local moved across a statement that keeps its block (I-2126)", () =>
     const [story, input] = resolve.mock.calls.at(-1)!;
     resolve.mockRestore();
     const resolver = resolverOf(s);
-    const again = () => quietly(() => resolver.resolve(story, { ...input, renamed: [], memoCandidates: undefined }, () => {}));
+    const again = () => {
+      quietly(() => resolver.resolve(story, { ...input, renamed: [], memoCandidates: undefined }, () => {}));
+      resolver.committed();
+    };
     const { content } = (story as any).subFlowsByName.get("MAIN")._weave;
     const declaration = unitsOf(s)[declaringAt(s)].members[0];
     const from = content.indexOf(declaration);
     expect(from).toBeGreaterThanOrEqual(0);
 
     again();
+    expect(resolver.passesLastResolve.cold).toBe(false);
     expect(resolver.changedNamesLastResolve).toEqual([]);
     expect(resolver.freshLastResolve()).toEqual([]);
 
+    const expectOnlyReadersResolvedAgain = () => {
+      expect(resolver.changedNamesLastResolve).toEqual(expect.arrayContaining(["here", "*vars"]));
+      expect(resolver.passesLastResolve.cold).toBe(false);
+      expectReadersResolvedAgain(s, "here");
+      expect(resolver.freshLastResolve().map(({ reason }: { reason: string }) => reason)).toEqual(
+        unitsOf(s).filter((unit) => unit.record.reads.has("here")).map(() => "name here"),
+      );
+    };
+
     content.push(...content.splice(from, 1));
     again();
-    expect(resolver.changedNamesLastResolve).toContain("here");
-    expectReadersResolvedAgain(s, "here");
+    expectOnlyReadersResolvedAgain();
+
+    again();
+    expect(resolver.freshLastResolve()).toEqual([]);
 
     content.splice(from, 0, content.pop());
     again();
-    expectReadersResolvedAgain(s, "here");
+    expectOnlyReadersResolvedAgain();
   });
 
   it("is not reported when statements are only added or removed above it", () => {
