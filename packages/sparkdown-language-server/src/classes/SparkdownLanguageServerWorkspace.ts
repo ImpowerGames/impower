@@ -212,7 +212,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const { program, uris, since } = settled;
     const isFirst = !this.checkedPrograms.has(program.uri);
     this.checkedPrograms.set(program.uri, { lastCheckMs: isFirst ? 0 : performance.now() - since });
-    this.announceCheckedTypes(program);
+    this.announceCheckedTypes();
     const open = this.luauDocumentDiagnostics.get(program.uri);
     if (open?.program === program) {
       open.own = this.getDiagnostics(program, program.uri);
@@ -247,7 +247,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected typesComeInTime(uri: string): boolean {
-    const program = this.program(this.compileEntryFor(uri)) ?? this.luauDocumentDiagnostics.get(uri)?.program;
+    const program = this.typesProgram(uri);
     const checked = program && this.checkedPrograms.get(program.uri);
     if (!checked) {
       return false;
@@ -256,10 +256,28 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return isChecked || checked.lastCheckMs <= COMPLETION_WAIT_MS;
   }
 
-  protected announceCheckedTypes(program: SparkProgram) {
+  protected typesProgram(uri: string): SparkProgram | undefined {
+    const program = this.program(this.compileEntryFor(uri));
+    if (!isLuauFile(uri)) {
+      return program;
+    }
+    const reading = this.programsReading(uri);
+    return reading.find((candidate) => candidate === program) ?? reading[0] ?? this.luauDocumentDiagnostics.get(uri)?.program;
+  }
+
+  protected holdsTypesOf(uri: string, version: number): boolean {
+    const program = this.typesProgram(uri);
+    return (
+      program?.scripts?.[uri] === version &&
+      this.checkedPrograms.has(program.uri) &&
+      !this.typeWarnings.expects(program.uri)
+    );
+  }
+
+  protected announceCheckedTypes() {
     for (const uri of this.listedWithoutTypes) {
       const version = this._documentVersions.get(uri);
-      if (version === undefined || program.scripts?.[uri] === version) {
+      if (version === undefined || this.holdsTypesOf(uri, version)) {
         this.listedWithoutTypes.delete(uri);
         if (version !== undefined) {
           this.sendNotification(DID_CHECK_TYPES, { uri });
@@ -315,8 +333,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected programsReading(uri: string): SparkProgram[] {
-    return [...this._programStates.values()].flatMap(({ program }) =>
-      program?.scripts?.[uri] === undefined ? [] : [program],
+    return [...this._programStates].flatMap(([entry, { program }]) =>
+      program?.uri === entry && program.scripts?.[uri] !== undefined ? [program] : [],
     );
   }
 
