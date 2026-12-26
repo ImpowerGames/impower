@@ -1,6 +1,7 @@
 import type { ProgramRoot } from "../../program/ProgramRoot";
 import type { AnnotationsByPlace } from "../lint/definitionAnnotationTypes";
 import type { LuauUnit } from "../typecheck/bridge/LuauDocumentChecker";
+import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { DefinitionLayerByName } from "../types/definitionTypes";
 import type { ParsedText } from "../types/documentTypes";
 
@@ -28,3 +29,9 @@ export interface PreludeProvider {
   typeNames(): ReadonlySet<string>;
   types(): BuiltinTypes;
 }
+
+export const unseededPrelude = (
+  { useBuiltinsPrelude, seedBuiltinsIntoStory }: SparkdownCompilerConfig,
+  prelude: PreludeProvider,
+): PreludeProvider | undefined =>
+  useBuiltinsPrelude !== false && !seedBuiltinsIntoStory ? prelude : undefined;
