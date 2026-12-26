@@ -177,19 +177,41 @@ ${scene("[[open phone to talk]] MIA: One.", "MIA: Two.")}`,
     expect([pause, settings].map((element) => drawn(h, element))).toEqual([false, false]);
   });
 
-  test("is gone from the page after a step back before the animation ends", async () => {
-    const h = await start(FADE + MENU + scene("One.", "Two."), { holdAnimations: true });
+  test.each<[string, string, string[], string[]]>([
+    ["a line without it", "One.", [], []],
+    ["a line that shows it", "[[open pause]] One.", ["menu/pause"], ["menu"]],
+  ])("is gone from the page as soon as a step back shows %s", async (_, first, shown, screens) => {
+    const h = await start(FADE + MENU + scene(first, "Two."), { holdAnimations: true });
     await next(h);
-    await ui(h).applyLayoutInstructions([open("pause")], true);
+    await ui(h).applyLayoutInstructions([open("pause"), open("settings")], true);
     const pause = elementOf(h, "menu/pause");
     ui(h).setMotion(true);
     const end = await during(h, fading(close("pause")));
     expect(drawn(h, pause)).toBe(true);
     expect(await h.game.rollBack("beat")).toMatchObject({ moved: true });
     await flushMicrotasks(20);
+    const after = () => [drawn(h, pause), keys(h), frames(h)];
+    expect(after()).toEqual([false, shown, screens]);
     await end();
-    expect(keys(h)).toEqual([]);
+    expect(after()).toEqual([false, shown, screens]);
+  });
+
+  test.each<[string, (h: Harness) => unknown]>([
+    ["the game is reset", (h) => h.game.reset()],
+    ["the game connects again", (h) => h.reconnect()],
+  ])("goes, with its fonts, when %s before the animation ends", async (_, happens) => {
+    const h = await showing(open("pause"));
+    const { assets } = h.game.module;
+    vi.spyOn(assets!, "retireLayout").mockImplementation((_name, key) => `pin:${key}`);
+    const released = vi.spyOn(assets!, "releaseRetiredLayout");
+    const pause = elementOf(h, "menu/pause");
+    const end = await during(h, fading(close("pause")));
+    expect(drawn(h, pause)).toBe(true);
+    await happens(h);
     expect(drawn(h, pause)).toBe(false);
+    expect(released.mock.calls).toEqual([["pin:menu/pause"]]);
+    await end();
+    expect(released).toHaveBeenCalledTimes(1);
   });
 
   test("does not take the same layout from the page of the next connection when the animation ends", async () => {
@@ -341,6 +363,41 @@ ${MENU}${PHONE}${scene("Hi.")}`;
     expect(ui(h).navigator.waiting).toBe(true);
     return { h, ready, opening };
   };
+
+  test.each<[string, (h: Harness) => unknown, string[]]>([
+    ["the game is reset", (h) => h.game.reset(), []],
+    ["the game connects again", (h) => h.reconnect(), ["phone", "phone/chat"]],
+  ])("lets go of what was made ready for it when %s", async (_, happens, shown) => {
+    const h = await connected(
+      `define config.ui {
+  layouts_initial = {}
+}
+${FEED}layout phone {
+  handset { slot }
+}
+layout chat {
+  feed("mia")
+}
+${scene("Hi.")}`,
+      { ...PLAYING, lists: { phone: ["chat"] } },
+    );
+    const released = vi.spyOn(h.game.module.assets!, "releaseLayout");
+    const ready = waitingFor(h, "chat");
+    ui(h).premountOpened([open("phone")]);
+    const phone = elementOf(h, "phone");
+    const opening: Promise<void> = ui(h).applyLayoutInstructions([open("phone")], true);
+    await flushMicrotasks(5);
+    expect(released).not.toHaveBeenCalled();
+    const happened = happens(h);
+    await flushMicrotasks(5);
+    expect(ui(h).findElementById(phone.id)).toBeUndefined();
+    expect(released.mock.calls.flat()).toEqual(["phone", "phone/chat"]);
+    await ready("chat");
+    await Promise.all([opening, happened]);
+    expect(keys(h)).toEqual(shown);
+    expect(shown.map((key) => hidden(h, elementOf(h, key)))).toEqual(shown.map(() => false));
+    expect(released).toHaveBeenCalledTimes(2);
+  });
 
   test("mounts nothing in a game that was reset meanwhile", async () => {
     const { h, ready, opening } = await waiting("chat", "phone");

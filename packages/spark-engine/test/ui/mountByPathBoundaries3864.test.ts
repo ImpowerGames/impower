@@ -77,6 +77,55 @@ ${scene("Hi.")}`,
   });
 });
 
+describe("a layout that has the name of a screen and lists others in its slot (I-3864)", () => {
+  const SOURCE = `define config.ui {
+  layouts_initial = {}
+}
+define animation.fade {
+  to { opacity = 0 }
+}
+${MENU}${PAUSE}layout menu {
+  own { slot }
+}
+layout card {
+  text "Card"
+}
+${scene("Hi.")}`;
+
+  const LISTS = { lists: { menu: ["card"] } };
+
+  test("opens without stopping a layout that is on its way into the screen", async () => {
+    const h = await connected(SOURCE, LISTS);
+    const ready = waitingFor(h, "pause");
+    const opening = ui(h).applyLayoutInstructions([open("pause")], true);
+    await flushMicrotasks(5);
+    await ui(h).applyLayoutInstructions([open("menu", "card")], true);
+    await ready("pause");
+    await opening;
+    expect(keys(h)).toEqual(["menu", "menu/card", "menu/pause"]);
+  });
+
+  test("opens without cutting short a layout that leaves the screen", async () => {
+    const h = await connected(SOURCE, {
+      ...LISTS,
+      holdAnimations: true,
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+      },
+    });
+    await ui(h).applyLayoutInstructions([open("pause")], true);
+    const { id } = elementOf(h, "menu/pause");
+    ui(h).setMotion(true);
+    const closing = ui(h).applyLayoutInstructions([{ ...close("pause"), using: "fade", over: 1 }], false);
+    await flushMicrotasks(20);
+    await ui(h).applyLayoutInstructions([open("menu", "card")], true);
+    expect(ui(h).findElementById(id)).toBeDefined();
+    expect(h.releaseAnimations()).toBeGreaterThan(0);
+    await closing;
+    expect(ui(h).findElementById(id)).toBeUndefined();
+  });
+});
+
 describe("a checkpoint that names a layout the script no longer has (I-3864)", () => {
   test.each([
     ["", ""],
@@ -189,8 +238,11 @@ layout people {
 layout room {
   text "Room"
 }
+layout map {
+  text "Map"
+}
 ${scene(line)}`,
-      { lists: { phone: ["chat"], chat: ["people", "room"] } },
+      { lists: { phone: ["chat", "map"], chat: ["people", "room"] } },
     );
     h.jumpToFlow("start");
     return h.nextBeat()!.end;
@@ -206,6 +258,19 @@ ${scene(line)}`,
 `)).toBe(0);
     },
   );
+
+  test("`[[open chat to people over 2s wait]]` leaves the time to the style of a layout that a slot further out turns away", async () => {
+    const line = "[[open chat to people over 2s wait]]";
+    expect(await waits(line, "")).toBe(2);
+    expect(await waits(line, `define style.map {
+  (@hide) { opacity = 0 }
+}
+`)).toBe(0);
+  });
+
+  test("`[[open people over 2s wait]]` waits for the layout its slot turns away", async () => {
+    expect(await waits("[[open people over 2s wait]]", "")).toBe(2);
+  });
 });
 
 describe("a layout made ready before its line opens it (I-3864)", () => {

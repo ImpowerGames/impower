@@ -1,4 +1,4 @@
-import type { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/types";
 import {
   type CharacterNames,
@@ -274,7 +274,7 @@ export class InterpreterContextView {
     };
     return screenLineEnd(
       this.context as unknown as AnimationContext,
-      opened,
+      { ...opened, turns: this.layoutsTurned(opened).length > 0 },
       clauses,
       (direction) => {
         const looks = this.layoutsMoving(direction, opened).map((layout) => presenceLooks(sparkle, styles, { layout }));
@@ -283,22 +283,24 @@ export class InterpreterContextView {
     );
   }
 
+  protected layoutsTurned({ control, name, to }: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {
+    const { tree } = this;
+    const path = control === LayoutVerb.open ? (tree.opened(name, to?.length ? to : undefined) ?? []) : [];
+    const layouts = path.slice(tree.inFrame(path) ? 1 : 0);
+    return layouts
+      .slice(0, -1)
+      .flatMap((around, index) => tree.listOf(around).filter((entry) => entry !== layouts[index + 1]))
+      .flatMap((entry) => tree.within(entry));
+  }
+
   protected layoutsMoving(direction: "enter" | "exit", opened: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {
     const { name, to } = opened;
     const { tree } = this;
-    const inside = opensInside(opened);
-    const path = tree.opened(name, inside ? to : undefined);
     if (direction === "exit") {
-      if (!inside) {
-        return tree.within(name);
-      }
-      const turned = path && !tree.tradesScreen(name, path) ? path.slice(path.indexOf(name)) : [];
-      const leaving = turned
-        .slice(0, -1)
-        .flatMap((around, index) => tree.listOf(around).filter((entry) => entry !== turned[index + 1]))
-        .flatMap((entry) => tree.within(entry));
+      const leaving = opened.control === LayoutVerb.close ? tree.within(name) : this.layoutsTurned(opened);
       return leaving.length > 0 ? leaving : [name];
     }
+    const path = tree.opened(name, opensInside(opened) ? to : undefined);
     const shown = path ? tree.showings(tree.withDefaults(path)).filter(({ frame }) => !frame) : [];
     return shown.length > 0 ? shown.map((layout) => layout.name) : [openedName(opened)];
   }

@@ -31,7 +31,12 @@ export const lines = (h: Harness, key: string): string[] =>
 export const hidden = (h: Harness, element: any): boolean => {
   let visibility: unknown;
   for (const { method, params } of wire(h.messages) as any[]) {
-    if ((method === "ui/create" || method === "ui/update") && params.element === element.id && "visibility" in (params.style ?? {})) {
+    if (params?.element !== element.id) {
+      continue;
+    }
+    if (method === "ui/create") {
+      visibility = params.style?.visibility;
+    } else if (method === "ui/update" && "visibility" in (params.style ?? {})) {
       visibility = params.style.visibility;
     }
   }

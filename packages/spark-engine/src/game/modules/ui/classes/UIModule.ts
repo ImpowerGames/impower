@@ -453,10 +453,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.clears.reset();
     this.styleImages.forgetCarriedStyleImages();
     this.stateStore.forgetPassing();
+    this.navigator.dropUnsettled("all");
     this.timeline.reset();
     this.elementTree.forgetListeners();
     this._mountedLayouts.clear();
-    this.navigator.forgetOpens("all");
     this.scopes.reset();
     this.morphs.advance();
     this.image.forgetCleared();
@@ -571,7 +571,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
     }
     void this.navigator.closeShowings(stale, { instant: true, routed: true });
-    this.navigator.finishLeaving();
     this._screenEdits = edits;
   }
 
@@ -1020,6 +1019,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._sweptBeforePlay = false;
     this.emit(BeginReconcileMessage.type.notification({}));
     this.timeline.dropRetired();
+    this.navigator.dropUnsettled("superseded");
     const epoch = this._game.connection.epoch;
     const themeVariables = this.pictures.themeVariables();
     this.loadTheme(themeVariables);
@@ -1061,7 +1061,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override async onRestore() {
     this._layoutsAfterBeat = undefined;
     const epoch = this._game.connection.epoch;
-    this.navigator.dropAhead();
+    this.navigator.dropUnsettled("superseded");
     if (this._state.layout && this._reactive) {
       let remounted = false;
       for (const { path, auto } of this.openLayouts() ?? []) {
@@ -2337,7 +2337,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   constructLayoutsFromAst(...structNames: string[]): void {
     this._mountedLayouts.clear();
-    this.navigator.forgetOpens("superseded");
     const layouts = this._game.program?.sparkle?.layouts;
     if (!layouts) {
       return;

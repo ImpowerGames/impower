@@ -139,7 +139,7 @@ export class LayoutNavigator {
     return showing !== undefined && !showing.ahead;
   }
 
-  forgetOpens(which: "all" | "superseded"): LayoutPath[] {
+  protected forgetOpens(which: "all" | "superseded"): LayoutPath[] {
     const past = ({ epoch }: { epoch: number }) => which === "all" || this._port.superseded(epoch);
     [...this._frameHolds].filter(past).forEach((hold) => this._frameHolds.delete(hold));
     const forgotten = [...this._pending].filter(past);
@@ -148,16 +148,13 @@ export class LayoutNavigator {
     return forgotten.map(({ path }) => path);
   }
 
-  dropAhead(): void {
-    const forgotten = this.forgetOpens("superseded");
+  dropUnsettled(which: "all" | "superseded"): void {
+    this._leaving.forEach((leaving) => this.gone(leaving));
+    const forgotten = this.forgetOpens(which);
     this.aheadTops().forEach((showing) => this.discard(showing));
     const wanted = this.wantedKeys();
     this.releaseUnmounted(forgotten.flatMap((path) => this._mounts.drawn(path)).filter(({ key }) => !wanted.has(key)));
     forgotten.flatMap((path) => this.frameIn(path)).forEach((frame) => this.releaseIdleFrame(frame));
-  }
-
-  finishLeaving(): void {
-    this._leaving.forEach((leaving) => this.gone(leaving));
   }
 
   settled(): Promise<void> | null {
@@ -440,7 +437,7 @@ export class LayoutNavigator {
 
   protected replacedBy({ e, path }: LayoutStep): Departures {
     const stays = (at: LayoutPath) =>
-      MANAGED_LAYOUTS.has(leafOf(at)) || Boolean(path && pathStartsWith(at, this._tree.unitOf(path)));
+      MANAGED_LAYOUTS.has(leafOf(at)) || Boolean(path && this._tree.sameUnit(at, path));
     const framed = tradesScreen(e, this._tree) ? this.inFrameOf(e.name, stays) : undefined;
     if (!path) {
       return framed ?? { closing: [], pending: [], leaving: [] };
@@ -450,13 +447,13 @@ export class LayoutNavigator {
       (showing) =>
         !keys.has(showing.key) && showing.parent && !showing.parent.frame && keys.has(showing.parent.key) && this.shown(showing),
     );
-    const unit = this._tree.unitOf(path);
     const passed = [...this._pending].filter(
-      (open) => pathStartsWith(open.path, unit) && !pathStartsWith(open.path, path) && !pathStartsWith(path, open.path),
+      (open) => this._tree.sameUnit(open.path, path) && !pathStartsWith(open.path, path) && !pathStartsWith(path, open.path),
     );
-    const leaving = [...this._leaving].filter(
-      ({ path: at }) => at.length > 1 && !keys.has(this._tree.keyOf(at)) && keys.has(this._tree.keyOf(at.slice(0, -1))),
-    );
+    const leaving = [...this._leaving].filter(({ path: at }) => {
+      const [around, left] = this._tree.showings(at).slice(-2);
+      return left && !keys.has(left.key) && keys.has(around!.key);
+    });
     return {
       closing: [...(framed?.closing ?? []), ...turned],
       pending: [...(framed?.pending ?? []), ...passed],
@@ -792,13 +789,12 @@ export class LayoutNavigator {
   }
 
   protected held(frame: MountedLayout, except?: MountedLayout): boolean {
-    const unit = except && this._tree.unitOf(except.path);
     return (
       [...this._frameHolds].some((hold) => hold.frame === frame.name) ||
       [...this._leaving].some((leaving) => leaving.frame === frame) ||
       this._mounted.children(frame).some((showing) => showing !== except) ||
       [...this._pending].some(
-        ({ path }) => this.frameIn(path).includes(frame.name) && !(unit && pathStartsWith(path, unit)),
+        ({ path }) => this.frameIn(path).includes(frame.name) && !(except && this._tree.sameUnit(path, except.path)),
       )
     );
   }
