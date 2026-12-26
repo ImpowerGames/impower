@@ -103,7 +103,7 @@ export class CompileOrder {
     for (const compile of this.started) {
       if (
         compile.uri === uri &&
-        !this.acceptedAfter(compile.document, compile.order - 1) &&
+        !this.outdated(compile) &&
         compile.order > (newest?.order ?? 0)
       ) {
         newest = compile;
@@ -163,6 +163,16 @@ export class CompileOrder {
     }
   }
 
+  private outdated({ document, order, removed }: StartedCompile): boolean {
+    return this.acceptedAfter(document, order - 1) || removed.has(document);
+  }
+
+  private willAnswer(compile: StartedCompile, uri: string): boolean {
+    return this.outdated(compile)
+      ? compile.uri === uri && compile.document !== uri
+      : compile.uri === uri || compile.document === uri;
+  }
+
   private some(matches: (compile: StartedCompile) => boolean): boolean {
     return Array.from(this.started).some(matches);
   }
@@ -175,8 +185,7 @@ export class CompileOrder {
     for (const uri of uris) {
       if (
         !this.some(
-          (other) =>
-            other !== compile && (other.uri === uri || other.document === uri),
+          (other) => other !== compile && this.willAnswer(other, uri),
         )
       ) {
         this.answer(uri, answer);

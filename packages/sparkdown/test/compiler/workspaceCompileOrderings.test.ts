@@ -259,6 +259,49 @@ describe("compile orderings", () => {
     expect(await waiter).toBeUndefined();
   });
 
+  it("settles waiting callers when the newest compile fails and only an outdated one still runs", async () => {
+    const workspace = new OrderingWorkspace();
+    await open(workspace);
+    const outdated = workspace.compile(MAIN, true);
+    const accepted = workspace.compile(MAIN, true);
+    await settle();
+    workspace.connection.compiles[1]!.resolve(response(1, "accepted"));
+    await accepted;
+    await edit(workspace);
+    const failing = workspace.compile(MAIN, true).then(() => undefined, (error) => error);
+    let settled = false;
+    const waiter = workspace.compile(MAIN, false).finally(() => (settled = true));
+    await settle();
+    workspace.connection.compiles[2]!.reject(new Error("newest analysis failed"));
+    expect(await failing).toBeInstanceOf(Error);
+    await settle();
+    expect(settled).toBe(true);
+    expect(await waiter).toBeUndefined();
+    workspace.connection.compiles[0]!.resolve(response(1, "outdated"));
+    expect(await outdated).toBeUndefined();
+    await settle();
+    expect(workspace.connection.compiles).toHaveLength(3);
+  });
+
+  it("does not wait on a compile of a deleted file for the file created again", async () => {
+    const workspace = new OrderingWorkspace();
+    await open(workspace);
+    const prior = workspace.compile(MAIN, true);
+    await settle();
+    await workspace.deleteFile(MAIN);
+    await workspace.createFile(MAIN);
+    await open(workspace);
+    const requested = workspace.compile(MAIN, false);
+    await settle();
+    expect(workspace.connection.compiles).toHaveLength(2);
+    workspace.connection.compiles[1]!.resolve(response(1, "created again"));
+    const program = await requested;
+    expect(program).toBe(workspace.program(MAIN));
+    workspace.connection.compiles[0]!.resolve(response(1, "deleted"));
+    expect(await prior).toBeUndefined();
+    expect(workspace.program(MAIN)).toBe(program);
+  });
+
   it("answers a caller waiting on an included script whose compile the root's compile overtook", async () => {
     const workspace = new OrderingWorkspace();
     await open(workspace);
