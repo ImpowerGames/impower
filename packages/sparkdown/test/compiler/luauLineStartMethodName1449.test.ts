@@ -101,6 +101,7 @@ const CASES: Record<string, [form: string, word: string | null, closesAt?: strin
     ["local t = {}\n  for k in t\n    :end do end", "end"],
     ["local t = {}\n  if t then\n    :end\n  end", "end"],
     ["x = 1\n  :end", "end"],
+    ["local t = {}\n  t[1] += t\n    :end", "end"],
     ["local t = {}\n  local x = t\n  : end", "end"],
     ["local x: T\n  :end", "end"],
     ["local function f(): T\n    :end\n  end", "end"],
@@ -173,6 +174,9 @@ const CASES: Record<string, [form: string, word: string | null, closesAt?: strin
     ["local x\n  : --[=========[c]=========] end", null, "local x\n  : --[=========[c]=========] end"],
     ["for k\n  : in pairs({}) do end", null],
   ],
+  "a `store` target's type after a colon, read as a `local` target's": [
+    ["store x\n    : end", null, "store x\n    : end", "local x\n    : end"],
+  ],
   "a header whose list spans lines, or that has none": [
     ["local function f(\n      a: number)\n    : end\n  end", null, "local function f(\n      a: number)\n    : end\n  end"],
     ["local function g\n    : end\n  end", null, "local function g\n    : end\n  end", "local function g()\n    : end\n  end"],
@@ -196,6 +200,14 @@ describe("many comments around a carried line break parse quickly", () => {
     const started = performance.now();
     parseSource(source);
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("`function` as a `store` target's type gets the error a `local` target's gets", () => {
+  test.each(["x\n    :function\n  end", "x: function\n  end", "x: number | function\n  end"])("%j", (target) => {
+    const official = officialErrorList(`${HEADER}local ${target}${FOOTER}`);
+    expect(official.join("\n")).toContain("Using 'function' as a type annotation is not supported");
+    expect(errorsOf(newCompiler(`${HEADER}store ${target}${FOOTER}`))).toEqual(official);
   });
 });
 
