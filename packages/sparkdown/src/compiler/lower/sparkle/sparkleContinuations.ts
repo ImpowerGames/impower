@@ -45,9 +45,9 @@ export function joinSparkleContinuations(
     for (const node of nodes) {
       switch (node.name) {
         case "LuauSparkleElement": {
-          const { block } = sparkleElementParts(node);
+          const { block, list } = sparkleElementParts(node);
           if (block) blockEntries(block);
-          state.open = block ? null : node.from;
+          state.open = block || list ? null : node.from;
           break;
         }
         case "LuauSparkleElementContinuation": {

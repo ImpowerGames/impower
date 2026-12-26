@@ -33,6 +33,7 @@ export * from "./propertyPath";
 export * from "./ruleNames";
 export * from "./scanAssetDirectives";
 export * from "./serialization";
+export * from "./slotLists";
 export * from "./sparkleEvents";
 export * from "./storyBlocks";
 export * from "./streamProps";

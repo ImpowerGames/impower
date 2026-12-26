@@ -4,6 +4,7 @@ import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes
 import { TEMPLATE_TAG } from "./layoutTree";
 import { controlFlowBodies } from "./layoutTree";
 import { componentBody } from "./outerElements";
+import { MANAGED_LAYOUTS } from "./slotLists";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
 
 const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "image", "stroke", "mask"]);
@@ -164,11 +165,29 @@ export const subjectHolds = (holders: readonly ImageHolderEntry[], key: string):
 
 type Sparkle = NonNullable<SparkProgram["sparkle"]>;
 
+interface HolderContext {
+  seen: ReadonlySet<string>;
+  slots?: { fills: ReadonlyMap<string, readonly BodyNode[]>; caller: HolderContext };
+  layouts: readonly string[];
+}
+
+const slotFills = (children: readonly BodyNode[] | undefined): Map<string, BodyNode[]> => {
+  const fills = new Map<string, BodyNode[]>();
+  for (const child of children ?? []) {
+    const name = child.kind === "fill" ? (child.name ?? "") : "";
+    const list = fills.get(name) ?? [];
+    list.push(...(child.kind === "fill" ? child.children : [child]));
+    fills.set(name, list);
+  }
+  return fills;
+};
+
 export const imageHoldersIn = (
   kind: "layouts" | "screens" | "components",
   name: string,
   tree: unknown,
   components: Readonly<Record<string, unknown>>,
+  layoutNamed: (name: string) => unknown,
 ): ImageHolderEntry[] => {
   const holders: ImageHolderEntry[] = [];
   const bodyOf = (node: ElementNode, seen: ReadonlySet<string>): BodyNode[] | undefined => {
@@ -182,29 +201,32 @@ export const imageHoldersIn = (
     });
   const holdsImage = (node: ElementNode): boolean =>
     placesImage(node.children, new Set()) || placesImage(bodyOf(node, new Set()), new Set([node.tag]));
-  interface Context {
-    seen: ReadonlySet<string>;
-    slots?: { fills: ReadonlyMap<string, readonly BodyNode[]>; caller: Context };
-  }
-  const slotFills = (children: readonly BodyNode[] | undefined): Map<string, BodyNode[]> => {
-    const fills = new Map<string, BodyNode[]>();
-    for (const child of children ?? []) {
-      const name = child.kind === "fill" ? (child.name ?? "") : "";
-      const list = fills.get(name) ?? [];
-      list.push(...(child.kind === "fill" ? child.children : [child]));
-      fills.set(name, list);
-    }
-    return fills;
-  };
   const visit = (
     children: readonly BodyNode[] | undefined,
     parent: ImageHolderEntry | undefined,
     root: string,
     branch: boolean,
-    context: Context,
+    context: HolderContext,
   ): void => {
     const siblings: ImageHolderEntry[] = [];
-    const walk = (nodes: readonly BodyNode[] | undefined, inBranch: boolean, at: Context): void => {
+    const visitListed = (layout: string, layouts: readonly string[]): void => {
+      const tree = MANAGED_LAYOUTS.has(layout) || layouts.includes(layout) ? undefined : layoutNamed(layout);
+      if (!tree || typeof tree !== "object") return;
+      const place: ImageHolderEntry = {
+        words: [layout],
+        ...(parent ? { parent } : {}),
+        siblings: [],
+        index: 0,
+        holds: false,
+        root: `layouts:${layout}`,
+        branch: true,
+      };
+      visit((tree as { children?: BodyNode[] }).children, place, place.root, true, {
+        seen: new Set(),
+        layouts: [...layouts, layout],
+      });
+    };
+    const walk = (nodes: readonly BodyNode[] | undefined, inBranch: boolean, at: HolderContext): void => {
       for (const node of nodes ?? []) {
         if (node.kind === "element") {
           const body = bodyOf(node, at.seen);
@@ -212,6 +234,7 @@ export const imageHoldersIn = (
             walk(body, inBranch, {
               seen: new Set([...at.seen, node.tag]),
               slots: { fills: slotFills(node.children), caller: at },
+              layouts: at.layouts,
             });
             continue;
           }
@@ -238,6 +261,8 @@ export const imageHoldersIn = (
           }
         } else if (node.kind === "fill") {
           walk(node.children, inBranch, at);
+        } else if (node.kind === "slot" && node.entries) {
+          node.entries.forEach((layout) => visitListed(layout, at.layouts));
         } else if (node.kind === "slot" && at.slots) {
           walk(at.slots.fills.get(node.name ?? ""), inBranch, at.slots.caller);
         }
@@ -248,14 +273,16 @@ export const imageHoldersIn = (
   const root = tree as { children?: BodyNode[] } | undefined;
   visit(kind === "components" && root ? componentBody(root as ComponentNode) : root?.children, undefined, `${kind}:${name}`, false, {
     seen: kind === "components" ? new Set([name]) : new Set(),
+    layouts: kind === "layouts" ? [name] : [],
   });
   return holders;
 };
 
 export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntry[] => {
   const components: Partial<Sparkle["components"]> = program?.sparkle?.components ?? {};
+  const layoutNamed = (name: string) => ownEntry(program?.sparkle?.layouts, name);
   return (["layouts", "screens", "components"] as const).flatMap((kind) =>
-    Object.entries(program?.sparkle?.[kind] ?? {}).flatMap(([name, tree]) => imageHoldersIn(kind, name, tree, components)),
+    Object.entries(program?.sparkle?.[kind] ?? {}).flatMap(([name, tree]) => imageHoldersIn(kind, name, tree, components, layoutNamed)),
   );
 };
 

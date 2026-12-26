@@ -40,8 +40,8 @@ describe("completion in a compiled project's layout and component bodies", () =>
     },
   );
 
-  test.each(KEYWORDS)("a %s body offers no slot", (keyword) => {
-    const labels = labelsAt(`${PROJECT}\n${keyword} hud {\n  sl@0\n}\n`, {
+  test("a component body offers no slot", () => {
+    const labels = labelsAt(`${PROJECT}\ncomponent hud {\n  sl@0\n}\n`, {
       program,
     });
     expect(labels).toContain("caption");
