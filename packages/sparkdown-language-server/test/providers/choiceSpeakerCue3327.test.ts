@@ -128,7 +128,6 @@ end
   const CHOICE_POSITIONS: Record<string, string[]> = {
     mark: ["* @1"],
     label: ["* (lb@1) Pick", "* (lbl) @1"],
-    "condition name": ["* if re@1 Pick", "* if not re@1 Pick", "* if (re@1) Pick", "* (lbl) if re@1 BUNNY: Pick"],
     cue: ["* BUN@1: Pick", "* MASKED MAN as r@1: Pick", "* BUNNY [send]: @1"],
     "start text": ["* RA@1", "* MASKED MAN as r@1", "* MASKED MAN as @1", "* BUNNY: RA@1", "* BUNNY: Pick RA@1", "* if ready @1", "* if ready RA@1"],
     "only text": ["* Pick [@1]", "* Pick [Wa@1]", "* [Wait@1]", "* BUNNY [send]: Pick [Wa@1]"],
@@ -136,8 +135,6 @@ end
   };
 
   const AFTER_OPERAND_POSITIONS = [
-    "* if (ready @1) Pick",
-    "* (lbl) if (ready @1) BUNNY: Pick",
     "* Pick {ready @1}",
     "* BUNNY [send]: Pick {ready @1}",
     "* Pick [Wait {ready @1}]",
@@ -145,7 +142,7 @@ end
     "* Pick {{ready @1}}",
     "* Pick .. plural(ready @1) | a | b ..",
   ];
-  const OPERAND_POSITIONS = ["* if (not @1) Pick", "* if (ready or @1) Pick"];
+  const OPERAND_POSITIONS = ["* Pick {not @1}", "* Pick {ready or @1}"];
 
   const BLOCKS = ["if ready then", "for i = 1, 1 do", "while ready do", "do"];
 
@@ -213,6 +210,17 @@ end
       expect(characterLabels(onChoice.labels)).toEqual(characterLabels(onDialogue.labels));
     },
   );
+
+  test("completion after an `if` at an option's start offers what any other word there offers", () => {
+    for (const [line, other] of [
+      ["* if re@1 Pick", "* we re@1 Pick"],
+      ["* if (re@1) Pick", "* we (re@1) Pick"],
+      ["* (lbl) if not re@1 Pick", "* (lbl) we not re@1 Pick"],
+      ["* if ready @1", "* we ready @1"],
+    ]) {
+      expect(complete(topScene(line!), { program }).labels, line).toEqual(complete(topScene(other!), { program }).labels);
+    }
+  });
 
   test("words typed after a choice cue offer no character", () => {
     expect(characterLabels(complete(scene("* BUNNY: RA@1"), { program }).labels)).toEqual([]);

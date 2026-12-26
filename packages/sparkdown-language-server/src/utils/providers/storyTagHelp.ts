@@ -52,8 +52,6 @@ const STORY_TEXT_BARRIERS = new Set<SparkdownNodeName>([
   "DialogueCharacter",
   "DialogueCharacterPositionContent",
   "ChoiceCue",
-  "ChoiceCondition",
-  "ChoiceConditional",
   "Raw",
   "ChoiceStartRaw",
   "ChoiceOnlyRaw",

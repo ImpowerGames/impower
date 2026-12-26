@@ -248,7 +248,7 @@ The `stop` of a `run` record has `kind` and the fields of that kind:
 | `chose` | the fields of a menu, and `index`, the choice the verdict took |
 | `ended` | `ending` (`"fin"`, `"out"`, `"error"` or `null`), `last` (a beat or `null`), `address` (a position or `null`) and `tunnelReturn` |
 | `stepLimit`, `depthLimit`, `breakpoint` | none |
-| `decision` | `site` (a position), `on` (`"jump"` or `"choice"`), `value` (a boolean or `null`) and `raised` (a list of positions) |
+| `decision` | `site` (a position), `value` (a boolean or `null`) and `raised` (a list of positions) |
 
 Every list in a record is in the order the operation returned it, and is compared in that order, apart from the lists of the sets the surface gives in no fixed order, which a record sorts as the tables above say: save values, decision cursors and the parts of a set of reads. A reader refuses a record listing any of them otherwise, or listing a save value, global or table twice.
 

@@ -1514,8 +1514,6 @@
     "test/program/addressAfterBranchEnd2329.test.ts": 22.3,
     "test/program/branchClosureCapture.test.ts": 6.5,
     "test/program/branchStdlibNamedLocal.test.ts": 4.2,
-    "test/program/choiceConditionCall1054.test.ts": 6.8,
-    "test/program/choiceConditionMalformed1954.test.ts": 6.4,
     "test/program/chooseLinesPreviewTheMenu2268.test.ts": 1.5,
     "test/program/declarationLineShift3114.test.ts": 4.3,
     "test/program/flowScopedLocals.test.ts": 6.8,

@@ -6,7 +6,9 @@ scene main
   choose
     * [Choice 1]
     * [Choice 2]
-    * if false Impossible choice
+    if false then
+      * Impossible choice
+    end
     * -> default
   then
     After choice
