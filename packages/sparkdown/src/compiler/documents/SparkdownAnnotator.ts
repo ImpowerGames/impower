@@ -71,8 +71,31 @@ export abstract class SparkdownAnnotator<
   }
 
   mapThrough(changes: ChangeDesc) {
+    this.removeEmittedByDeletedNodes(changes);
     this.current = this.current.map(changes);
     this.sources = this.sources.map(changes);
+  }
+
+  private removeEmittedByDeletedNodes(changes: ChangeDesc) {
+    const deletions: { filterFrom: number; filterTo: number }[] = [];
+    changes.iterChangedRanges((filterFrom, filterTo) => {
+      if (filterFrom < filterTo) deletions.push({ filterFrom, filterTo });
+    });
+    const orphaned = new Set<SparkdownAnnotation>();
+    for (const deletion of deletions) {
+      this.sources = this.sources.update({
+        ...deletion,
+        filter: (from, to, source) => {
+          if (from < deletion.filterFrom || to > deletion.filterTo) return true;
+          orphaned.add(source.annotation);
+          return false;
+        },
+      });
+    }
+    if (orphaned.size === 0) return;
+    const filter = (_from: number, _to: number, value: AnnotationType) => !orphaned.delete(value);
+    for (const deletion of deletions) this.current = this.current.update({ ...deletion, filter });
+    if (orphaned.size > 0) this.current = this.current.update({ filter });
   }
 
   replaceAll({ marks, sources }: EmittedAnnotations<AnnotationType>) {

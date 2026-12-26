@@ -1,5 +1,6 @@
 import { RangeSet } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkdownAnnotators } from "../../src/compiler/documents/SparkdownCombinedAnnotator";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
@@ -115,6 +116,21 @@ function randomFrom(seed: number) {
   };
 }
 
+const IMAGE_SCENE = "scene start\n  Once upon a time.\n  There was a hill.\n  [[show portrait bunny]]\n  And a house.\n  The end.\nend\n";
+
+function compilerFor(text: string) {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+  } as never);
+  return compiler;
+}
+
+function diagnosticsOf(compiler: SparkdownCompiler): string[] {
+  const { program } = compiler.compile({ textDocument: { uri: URI } } as never);
+  return (program.diagnostics?.[URI] ?? []).map(({ range, message }) => JSON.stringify([range, message])).sort();
+}
+
 function annotationsReadBy(scenes: number, find: string, insert: string): number {
   const padding = (name: string) =>
     Array.from({ length: scenes }, (_, i) => `scene ${name}_${i}\nmara:\n  Line ${i}.\nend\n`).join("\n");
@@ -216,6 +232,7 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     ["types a letter", "Another line", "Another linen"],
     ["joins two lines at the top level", "}\n\ndefine typewriter.slow", "} define typewriter.slow"],
     ["deletes across the start of an unindented line", '"]]\nmara:', '"]]ra:'],
+    ["deletes a whole line", '[[show backdrop "room"]]\n', ""],
   ])("reads as many annotations in a long script as in a short one when an edit %s", (_name, find, insert) => {
     const short = annotationsReadBy(10, find, insert);
     expect(short).toBeGreaterThan(0);
@@ -242,4 +259,61 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
       }
     },
   );
+
+  it.each([
+    ["a directive's line", IMAGE_SCENE, "  [[show portrait bunny]]\n", ""],
+    ["a directive's line, for a story line", IMAGE_SCENE, "  [[show portrait bunny]]\n", "  A bunny came by.\n"],
+    ["a line of a function", "function f()\n  local y = nope.x\n  return 1\nend\n", "  local y = nope.x\n", ""],
+    ["a table and its line break, for a line break", "store items = { a = 1, b = 2 }\n\n", "store items = { a = 1, b = 2 }\n", "\n"],
+    ["the text between two broken lines", "define{  Room #1 is here.\nend", "  Room #1 is here.\n", ""],
+  ])("goes with its node when an edit deletes %s", (_name, script, find, insert) => {
+    const incremental = open(script);
+    const text = replace(incremental, script, find, insert);
+    expect(snapshot(incremental)).toEqual(snapshot(open(text)));
+  });
+
+  it.each([
+    ["deleted", ""],
+    ["replaced by a story line", "  A bunny came by.\n"],
+  ])("leaves no missing-image error after a compile when its line is %s", (_name, insert) => {
+    const find = "  [[show portrait bunny]]\n";
+    const compiler = compilerFor(IMAGE_SCENE);
+    expect(diagnosticsOf(compiler)).toHaveLength(1);
+    const from = IMAGE_SCENE.indexOf(find);
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: version++ },
+      contentChanges: [
+        { range: { start: positionAt(IMAGE_SCENE, from), end: positionAt(IMAGE_SCENE, from + find.length) }, text: insert },
+      ],
+    } as never);
+    expect(diagnosticsOf(compiler)).toEqual(diagnosticsOf(compilerFor(IMAGE_SCENE.replace(find, insert))));
+    expect(diagnosticsOf(compiler)).toEqual([]);
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])("matches a cold annotation over edits that delete or replace lines and spans of lines (seed %i)", (seed) => {
+    const keys = ANNOTATE.filter((key) => key !== "semantics");
+    const random = randomFrom(seed * 7919);
+    const pick = (count: number) => Math.floor(random() * count);
+    const spare = `${SCRIPT}${IMAGE_SCENE}`.split("\n").filter((line) => line.trim());
+    for (let round = 0; round < 8; round++) {
+      let text = round % 2 ? IMAGE_SCENE : SCRIPT;
+      const incremental = open(text, keys);
+      for (let step = 0; step < 3; step++) {
+        const lines = text.split("\n");
+        const startOf = (line: number) => lines.slice(0, line).reduce((sum, { length }) => sum + length + 1, 0);
+        const first = pick(lines.length - 1);
+        const last = Math.min(lines.length - 1, first + 1 + pick(4));
+        const inside = random() < 0.3;
+        const from = startOf(first) + (inside ? pick(lines[first]!.length) : 0);
+        const to = Math.max(from, startOf(last) - (inside ? pick(lines[last - 1]!.length) : 0));
+        const insert = random() < 0.5 ? "" : `${spare[pick(spare.length)]}\n`;
+        const edited = `round ${round} step ${step}: ${JSON.stringify(text.slice(from, to))} at ${from} for ${JSON.stringify(insert)}`;
+        text = edit(incremental, text, from, to, insert);
+
+        const cold = open(text, keys);
+        expect(incremental.tree(URI)!.toString(), `${edited}: tree`).toBe(cold.tree(URI)!.toString());
+        expect(snapshot(incremental, keys), edited).toEqual(snapshot(cold, keys));
+      }
+    }
+  });
 });
