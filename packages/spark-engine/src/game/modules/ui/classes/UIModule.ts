@@ -1044,10 +1044,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (missing.length === 0) {
           continue;
         }
-        const fonts = this.navigator.prepare(missing);
+        const fonts = this.navigator.prepareRestored(missing);
         if (fonts) {
           await fonts;
           if (this.superseded(epoch)) {
+            this.navigator.forget(missing);
             return;
           }
         }
@@ -1055,6 +1056,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           this.bindings.watch();
         }
         const [root] = this.mounts.mount(path).filter(({ frame }) => !frame);
+        this.navigator.forget(missing);
         if (root) {
           this.hideUnwrittenTargets(root.element);
         }
