@@ -1184,6 +1184,7 @@ const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive", "
 const UI_RECORD_FILES = [
   "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
   "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
 ];
 
 test("UI foundation collaborators cannot import UIModule, sibling Modules, Game or the story VM's own modules", async () => {
@@ -1262,13 +1263,15 @@ test("only VmBindingRuntime.ts imports the story VM's surface at run time under 
   }
 });
 
-test("UIStateStore.ts and LayoutCatalog.ts cannot import Connection, message classes or Element", async () => {
+test("UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts cannot import Connection, message classes, Element or ElementTree", async () => {
   for (const file of UI_RECORD_FILES) {
     for (const spec of [
       "../../../core/classes/Connection",
       "../../../core/classes/messages/SetStartingDisplayModeMessage",
       "../classes/messages/WriteImageMessage",
       "../classes/helpers/Element",
+      "../tree/ElementTree",
+      "../tree/ElementTree.ts",
       "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage.ts",
       "@impower/jsonrpc/src/common/types/IMessage",
     ]) {
@@ -1276,6 +1279,25 @@ test("UIStateStore.ts and LayoutCatalog.ts cannot import Connection, message cla
         const messages = await lint(file, code);
         assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
         assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+  }
+});
+
+test("UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts take only types from the channels", async () => {
+  for (const file of UI_RECORD_FILES) {
+    for (const spec of [
+      "./PageChannel",
+      "./TargetPatchChannels.ts",
+      "@impower/spark-engine/src/game/modules/ui/channels/ImageChannel",
+    ]) {
+      for (const code of RUN_TIME_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file}: ${code}: ${messages.join("; ")}`);
+        assert.match(messages[0], /^no-restricted-syntax: .*the channels load message classes/);
+      }
+      for (const code of TYPE_ONLY_FORMS(spec)) {
+        assert.deepEqual(await lint(file, code), [], `${file}: ${code}`);
       }
     }
   }
@@ -1312,6 +1334,8 @@ const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/channels/ImagePort.ts",
   "packages/spark-engine/src/game/modules/ui/channels/TargetPatchChannels.ts",
   "packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastChannel.ts",
 ];
 
 test("the files moved out of UIModule.ts cannot import UIModule or the story VM's own modules", async () => {
