@@ -722,7 +722,7 @@ const STATEMENT_LIST_SYNTAX = [
 ].map((selector) => ({
   selector,
   message:
-    "Read the script's statements through packages/sparkdown/src/compiler/syntax/cstTraversal.ts: topLevelNodes for the list, isStatement, isTopLevelNode, statementHolding or statementPlace for membership, nodeAfter, nodeBefore or nodePast for a walk. No other file of the compiler, the language server, the document views, the screenplay export or the editor's language client reads the root of the syntax tree or compares a node's parent with it.",
+    "Read the script's statements through packages/sparkdown/src/compiler/syntax/cstTraversal.ts: topLevelNodes for the list, isStatement, isTopLevelNode or statementHolding for membership, nodeAfter, nodeBefore or nodePast for a walk. No other file of the compiler, the language server, the document views, the screenplay export or the editor's language client reads the root of the syntax tree or compares a node's parent with it.",
 }));
 
 const withStatementListRules = (configs) =>

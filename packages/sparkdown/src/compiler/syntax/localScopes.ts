@@ -4,7 +4,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { findOwnDeclarationName } from "./luauTreeHelpers";
 import type { SparkdownNodeName } from "../types/documentTypes";
 import { ALTERNATOR_CANDIDATES, opensAlternator } from "./alternators";
-import { ancestorMatching, childrenOf, firstEndingAtOrAfter, innermostNodeAt, isTopLevelNode, nodeAfter, topLevelNodes } from "./cstTraversal";
+import { ancestorMatching, childrenOf, endKeywordOf, firstEndingAtOrAfter, flowBlockHolding, innermostNodeAt, isTopLevelNode, nodeAfter } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { isExplicitRuleName } from "./ruleNames";
 import { TRAILING_STATEMENT_NAMES } from "./declarations";
@@ -129,42 +129,10 @@ const PARAMETER_LIST_OWNERS = new Set([
   ...nodeNameSet(["LuauExternalDeclaration"]),
 ]);
 
-const sectionEnds = new WeakMap<Tree, readonly number[]>();
-
-const sectionEndsOf = (tree: Tree): readonly number[] => {
-  let ends = sectionEnds.get(tree);
-  if (!ends) {
-    const nodes = topLevelNodes(tree);
-    let open = 0;
-    const inSection = nodes.map(({ name }) => {
-      const inside = open > 0;
-      if (LOCAL_SCOPE_NODES.sections.has(name)) open += 1;
-      else if (name === "LuauEndKeyword") open = Math.max(0, open - 1);
-      return inside;
-    });
-    const found = new Array<number>(nodes.length);
-    let outerEnd = tree.length;
-    let closers: number[] = [];
-    for (let i = nodes.length - 1; i >= 0; i--) {
-      const { name, from } = nodes[i]!;
-      found[i] = inSection[i] ? closers.at(-1) ?? outerEnd : tree.length;
-      if (name === "Scene") {
-        outerEnd = from;
-        closers = [];
-      } else if (name === "Branch") {
-        closers.pop();
-      } else if (name === "LuauEndKeyword") {
-        closers.push(from);
-      }
-    }
-    ends = found;
-    sectionEnds.set(tree, ends);
-  }
-  return ends;
+const getSectionEnd = (tree: Tree, definition: Node): number => {
+  const section = flowBlockHolding(definition as SyntaxNode);
+  return section ? (endKeywordOf(section)?.from ?? section.to) : tree.length;
 };
-
-const getSectionEnd = (tree: Tree, definition: Node): number =>
-  sectionEndsOf(tree)[firstEndingAtOrAfter(topLevelNodes(tree), definition.from + 1)] ?? tree.length;
 
 const branchLists = new WeakMap<SyntaxNode, readonly SyntaxNode[]>();
 

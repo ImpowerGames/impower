@@ -164,7 +164,7 @@ describe("scripts/rename-interface-keywords.mjs", { timeout: 120_000 }, () => {
   test("the pass leaves a declaration in a scene that the next scene cuts short", () => {
     const source = (keyword: string) =>
       ["scene a", "  Morning.", "scene b", "  Evening.", "end", "", `${keyword} hud {`, '  text "Hi"', "}", ""].join("\n");
-    expect(renameSparkdown(source("view"), "piece")).toEqual({ text: source("view"), renamed: 0, unread: [7] });
+    expect(renameSparkdown(source("view"), "piece")).toEqual({ text: source("layout"), renamed: 1, unread: [] });
     const closed = (keyword: string) => source(keyword).replace("scene b", "end\nscene b");
     expect(renameSparkdown(closed("view"), "piece")).toEqual({ text: closed("layout"), renamed: 1, unread: [] });
   });

@@ -160,11 +160,17 @@ const eachStatementUnder = (cursor: TreeCursor, each: (statement: TreeCursor) =>
   }
 };
 
-export const flowBlockHolding = (node: SyntaxNode): SyntaxNode | null => {
-  for (let at: SyntaxNode | null = node; at; at = at.parent) {
-    if (FLOW_BLOCKS.has(at.name)) return at;
+export const flowBlockHolding = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null => {
+  for (let at: SyntaxNodeLike | null = node; at; at = at.parent) {
+    if (FLOW_BLOCKS.has(at.name)) return at as NodeOf<N>;
   }
   return null;
+};
+
+export const flowBlockAround = (statement: SyntaxNode): SyntaxNode | null => {
+  const holding = flowBlockHolding(statement);
+  const outer = holding?.name === `${statement.name}Block` ? holding.parent : holding;
+  return outer && flowBlockHolding(outer);
 };
 
 export const flowBlockHeader = (block: SyntaxNode): SyntaxNode =>
@@ -258,15 +264,6 @@ const treeOf = (node: SyntaxNode): Tree => {
   let root = node;
   while (root.parent) root = root.parent;
   return root.tree!;
-};
-
-export const statementPlace = (statement: SyntaxNode): { nodes: readonly SyntaxNode[]; index: number } => {
-  const nodes = topLevelNodes(treeOf(statement));
-  const { name, from, to } = statement;
-  for (let index = firstEndingAtOrAfter(nodes, to); nodes[index]?.to === to; index++) {
-    if (nodes[index]!.from === from && nodes[index]!.name === name) return { nodes, index };
-  }
-  throw new Error(`${name} at ${from}:${to} is not a statement of its script`);
 };
 
 const besideInFlow = (
