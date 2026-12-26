@@ -511,6 +511,14 @@ end
         .map((m: any) => m.params.instructions.map((event: any) => event.text).join("").trim());
     expect(written(/^note$/)).toEqual(["Remember this"]);
     expect(written(/said-1$/)).toEqual(["Two words."]);
+    for (let i = 0; i < 2; i += 1) {
+      const back = h.game.rollBack("beat");
+      await finish(story);
+      await back;
+    }
+    expect(line()).toBe("Picked.");
+    expect(written(/^note$/).at(-1)).toBe("Remember this");
+    expect(written(/said-1$/).at(-1)).toBe("Two words.");
   });
 });
 
