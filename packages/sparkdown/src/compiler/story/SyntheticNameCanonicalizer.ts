@@ -25,7 +25,6 @@ interface Place {
 }
 
 interface CollectedSyntheticSites {
-  blockOf: (obj: ParsedObject) => object | undefined;
   owners: Map<object, string>;
   remap: Map<string, string>;
   groupRemap: Map<string, string>;
@@ -222,6 +221,10 @@ export class SyntheticNameCanonicalizer {
   protected _namesRolledBack: ParsedObject[] = [];
   protected _remapLastRun: ReadonlyMap<string, string> = new Map();
 
+  constructor(
+    protected readonly _blockOf: (obj: ParsedObject) => object | undefined,
+  ) {}
+
   get renamedNamesLastRun(): readonly ParsedObject[] {
     return this._renamedNames;
   }
@@ -259,11 +262,9 @@ export class SyntheticNameCanonicalizer {
     root: ParsedObject,
     commit: boolean,
     renamedNames: ParsedObject[],
-    blockOf: (obj: ParsedObject) => object | undefined,
     previewUndo?: (() => void)[],
   ): void {
     const sites: CollectedSyntheticSites = {
-      blockOf,
       owners: new Map(),
       remap: new Map(),
       groupRemap: new Map(),
@@ -299,7 +300,7 @@ export class SyntheticNameCanonicalizer {
     node: ParsedObject,
     outer: string,
   ): string {
-    const block = sites.blockOf(node);
+    const block = this._blockOf(node);
     if (!block) {
       return outer;
     }

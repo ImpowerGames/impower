@@ -136,7 +136,7 @@ export class StoryAssembler {
   >();
   protected _flowRuns = new FlowRunCache();
   protected _memos = new StatementMemoCoordinator(() => this._chunks.chunkStore);
-  protected _syntheticNames = new SyntheticNameCanonicalizer();
+  protected _syntheticNames = new SyntheticNameCanonicalizer((obj) => this._placedBy.get(obj));
 
   constructor(workspace: StoryWorkspaceHost, prelude: PreludeProvider, protected readonly _chunks: StoryChunkBuilder) {
     this._workspace = workspace;
@@ -507,7 +507,6 @@ export class StoryAssembler {
       parsedStory,
       ctx.commit,
       ctx.renamedNames,
-      (obj) => this._placedBy.get(obj),
       ctx.previewUndo,
     );
     profile("end", this._profilerId, "ink/canonicalizeSyntheticNames", uri);
