@@ -207,6 +207,10 @@ export class LayoutTree {
   }
 
   standing(path: LayoutPath): string[] | undefined {
+    const leaf = leafOf(path);
+    if (MANAGED_LAYOUTS.has(leaf)) {
+      return this.isLayout(leaf) ? this.placeOf(leaf) : undefined;
+    }
     const framed = this.inFrame(path);
     if (!this.pathsTo(topOf(path)).some((known) => known.length === 1) && !framed) {
       return this.leafPath(path);

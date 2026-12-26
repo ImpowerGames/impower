@@ -111,7 +111,7 @@ import { withLayoutRoots } from "../utils/layoutRoots";
 import { layoutTurn, leavingContent } from "../utils/layoutTurn";
 import { LayoutMounts } from "../navigation/LayoutMounts";
 import { LayoutNavigator } from "../navigation/LayoutNavigator";
-import { pathKey, samePath, showingName } from "../navigation/layoutPaths";
+import { pathKey, samePath, showingName, type LayoutPath } from "../navigation/layoutPaths";
 import { MANAGED_LAYOUTS } from "../navigation/layoutTree";
 import { hostsOf, MountedLayouts } from "../navigation/MountedLayouts";
 import {
@@ -1035,28 +1035,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   override async onRestore() {
     this._layoutsAfterBeat = undefined;
-    const epoch = this._game.connection.epoch;
     this.navigator.dropUnsettled("superseded");
     if (this._state.layout && this._reactive) {
       let remounted = false;
-      for (const { path, auto } of this.openLayouts() ?? []) {
-        const missing = auto && this._reconcileLayouts ? [] : this.mounts.missing(path);
-        if (missing.length === 0) {
-          continue;
-        }
-        const fonts = this.navigator.prepareRestored(missing);
-        if (fonts) {
-          await fonts;
-          if (this.superseded(epoch)) {
-            this.navigator.forget(missing);
-            return;
-          }
-        }
+      const mount = (path: LayoutPath) => {
         if (this._building) {
           this.bindings.watch();
         }
         const [root] = this.mounts.mount(path).filter(({ frame }) => !frame);
-        this.navigator.forget(missing);
         if (root) {
           this.hideUnwrittenTargets(root.element);
         }
@@ -1064,6 +1050,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           this.noteBuildWrites();
         }
         remounted = true;
+      };
+      for (const { path, auto } of this.openLayouts() ?? []) {
+        const restored = auto && this._reconcileLayouts ? undefined : this.navigator.mountRestored(path, mount);
+        if (restored && !(await restored)) {
+          return;
+        }
       }
       if (remounted) {
         this.bindings.takeChanges();

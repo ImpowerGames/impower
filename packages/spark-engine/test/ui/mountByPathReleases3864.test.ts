@@ -220,6 +220,23 @@ ${scene("Hi.")}`);
     expect([ui(h)._mountedLayouts.has("loading"), pins()]).toEqual([false, []]);
   });
 
+  test("two steps back bring back the same layout", async () => {
+    const h = await start(MENU + scene("One.", "[[open pause]] Two.", "Three.", "Four.", "[[close pause]] Five."));
+    for (let line = 0; line < 4; line += 1) {
+      await next(h);
+    }
+    const { ready, pins } = pinned(h, "pause");
+
+    const steps = [h.game.rollBack("beat")];
+    await flushMicrotasks(20);
+    steps.push(h.game.rollBack("beat"));
+    await flushMicrotasks(20);
+    expect([keys(h), pins()]).toEqual([[], ["menu/pause"]]);
+    await ready("pause");
+    await Promise.all(steps);
+    expect([keys(h), pins().includes("menu/pause")]).toEqual([["menu/pause"], true]);
+  });
+
   test("further steps back pass a layout the first was bringing back", async () => {
     const h = await start(MENU + scene("One.", "[[open pause]] Two.", "Three.", "[[close pause]] Four."));
     await next(h);
@@ -237,5 +254,104 @@ ${scene("Hi.")}`);
     await Promise.all(steps);
     await flushMicrotasks(20);
     expect([keys(h), frames(h).includes("menu"), pins().includes("menu/pause")]).toEqual([[], false, false]);
+  });
+});
+
+describe("a layout opens where the script has it when its fonts are ready", () => {
+  const HUB = `screen hub {
+  panel { slot }
+}
+`;
+
+  const loading = (place = "") => `replace layout loading${place} {
+  text "Loading"
+}
+`;
+
+  test.each([
+    ["out of a screen", loading(" in hub"), loading(), []],
+    ["into a screen", loading(), loading(" in hub"), ["hub"]],
+  ])("an edit moves the loading display %s", async (_, before, after, screens) => {
+    const h = await connected(HUB + before + scene("Hi."), PLAYING);
+    const { ready, pins } = pinned(h, "loading");
+    ui(h).beginLoading();
+    await flushMicrotasks(10);
+    edited(h, HUB + after + scene("Hi."));
+    await ready("loading");
+    expect([ui(h)._mountedLayouts.get("loading")?.parent?.name, frames(h), pins()]).toEqual([screens[0], screens, ["loading"]]);
+  });
+
+  test("an edit moves a layout that a step back is bringing back", async () => {
+    const story = scene("One.", "[[open pause]] Two.", "Three.", "[[close pause]] Four.");
+    const h = await start(MENU + story);
+    for (let line = 0; line < 3; line += 1) {
+      await next(h);
+    }
+    const { ready, pins } = pinned(h, "pause");
+    const back = h.game.rollBack("beat");
+    await flushMicrotasks(20);
+    edited(h, `${FEED}${SCREEN}${SETTINGS}layout pause {
+  feed("mia")
+}
+${story}`);
+    await ready("pause");
+    await back;
+    expect([keys(h), frames(h).includes("menu")]).toEqual([["pause"], false]);
+    expect(pins().filter((pin) => pin.endsWith("pause"))).toEqual(["pause"]);
+  });
+
+  test("an edit moves a layout that a step back brings back after another", async () => {
+    const card = `layout card {
+  text "Card"
+}
+`;
+    const story = scene("One.", "[[open card]] [[open pause]] Two.", "Three.", "[[close pause]] [[close card]] Four.");
+    const h = await start(MENU + card + story);
+    for (let line = 0; line < 3; line += 1) {
+      await next(h);
+    }
+    const { ready, pins } = pinned(h, "card");
+    const back = h.game.rollBack("beat");
+    await flushMicrotasks(20);
+    expect(pins()).toContain("card");
+    edited(h, `${FEED}${SCREEN}${SETTINGS}${card}layout pause {
+  feed("mia")
+}
+${story}`);
+    await ready("card");
+    await back;
+    expect([keys(h), frames(h).includes("menu")]).toEqual([["card", "pause"], false]);
+  });
+
+  test("an edit takes a layout out of the slot a step back is filling", async () => {
+    const story = scene("One.", "[[open phone to chat]] Two.", "Three.", "[[close phone]] Four.");
+    const h = await start(FEED + PHONE + CHAT + story, { lists: { phone: ["chat"] } });
+    for (let line = 0; line < 3; line += 1) {
+      await next(h);
+    }
+    const { ready, pins } = pinned(h, "chat");
+    const back = h.game.rollBack("beat");
+    await flushMicrotasks(20);
+    edited(h, FEED + PHONE + CHAT + story);
+    await ready("chat");
+    await back;
+    expect(keys(h)).toEqual(["phone"]);
+    expect(pins().includes("phone/chat")).toBe(false);
+  });
+
+  test("an edit moves a layout that the line opens after another", async () => {
+    const h = await connected(MENU + scene("Hi."), PLAYING);
+    const { ready, pins } = pinned(h, "settings");
+    const opening = ui(h).applyLayoutInstructions([open("menu", "settings"), open("menu", "pause")], true);
+    await flushMicrotasks(5);
+    edited(h, `${FEED}${SCREEN}${SETTINGS}layout pause {
+  feed("mia")
+}
+${scene("Hi.")}`);
+    await ready("settings");
+    await opening;
+    expect(keys(h)).toContain("pause");
+    expect(keys(h)).not.toContain("menu/pause");
+    expect(pins()).not.toContain("menu/pause");
   });
 });

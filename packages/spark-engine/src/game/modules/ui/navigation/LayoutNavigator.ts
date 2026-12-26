@@ -86,7 +86,7 @@ interface LeavingLayout {
 
 interface LayoutStep {
   e: LayoutInstruction;
-  path: string[] | undefined;
+  path: LayoutPath | undefined;
 }
 
 interface Departures {
@@ -362,8 +362,8 @@ export class LayoutNavigator {
     return done;
   }
 
-  protected takeOwn(step: LayoutStep, instant: boolean): Promise<void> {
-    const { e } = step;
+  protected takeOwn({ e, path }: LayoutStep, instant: boolean): Promise<void> {
+    const step = { e, path: path && this.standing(path) };
     const clauses: LayoutClauses[] = [
       { ...(e.using ? { using: e.using } : {}), after: e.after, ...beatOffset(e), over: e.over, ease: e.ease },
       ...withEntries(e).map((entry) => ({ with: entry.name, ...withTiming(entry) })),
@@ -548,13 +548,42 @@ export class LayoutNavigator {
     }
   }
 
-  prepareRestored(showings: readonly ShownLayout[]): Promise<unknown> | undefined {
-    const fonts = this.prepare(showings);
-    if (!fonts) {
+  mountRestored(restored: LayoutPath, mount: (path: LayoutPath) => void): Promise<boolean> | undefined {
+    const path = this.standing(restored);
+    const missing = this._mounts.missing(path);
+    if (missing.length === 0) {
       return undefined;
     }
-    this._restoring.add(showings);
-    return fonts.finally(() => this._restoring.delete(showings));
+    const fonts = this.prepare(missing);
+    if (fonts) {
+      return this.mountWhenReady(path, missing, fonts, mount);
+    }
+    mount(path);
+    return undefined;
+  }
+
+  protected async mountWhenReady(
+    path: LayoutPath,
+    missing: readonly ShownLayout[],
+    fonts: Promise<unknown>,
+    mount: (path: LayoutPath) => void,
+  ): Promise<boolean> {
+    const epoch = this._port.epoch();
+    this._restoring.add(missing);
+    try {
+      await fonts;
+      if (this._port.superseded(epoch)) {
+        return false;
+      }
+      if (!samePath(this.standing(path), path)) {
+        return (await this.mountRestored(path, mount)) ?? true;
+      }
+      mount(path);
+      return true;
+    } finally {
+      this._restoring.delete(missing);
+      this.forget(missing);
+    }
   }
 
   protected prepare(showings: readonly ShownLayout[]): Promise<unknown> | undefined {
@@ -605,7 +634,7 @@ export class LayoutNavigator {
     this.forget(prepared);
   }
 
-  forget(prepared: readonly ShownLayout[]): void {
+  protected forget(prepared: readonly ShownLayout[]): void {
     const wanted = this.wantedKeys();
     const unwanted = prepared.filter(({ key }) => !wanted.has(key));
     const keys = new Set(unwanted.map(({ key }) => key));
