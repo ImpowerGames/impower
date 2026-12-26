@@ -77,8 +77,6 @@ export class Clock {
 
   protected _clock: ClockSource;
 
-  protected _frameClock: ClockSource;
-
   protected _prevFrameTime = 0;
 
   protected _frameReserveSeconds = 0;
@@ -86,8 +84,6 @@ export class Clock {
   protected _tickedSinceStart = false;
 
   protected _requestFrame: (callback: FrameRequestCallback) => number;
-
-  protected _timeOffset = 0;
 
   protected _callbacks = new Set<TickerCallback>();
 
@@ -98,7 +94,6 @@ export class Clock {
     requestFrame: (callback: FrameRequestCallback) => number,
   ) {
     this._clock = clock;
-    this._frameClock = clock;
     this._requestFrame = requestFrame;
   }
 
@@ -114,26 +109,16 @@ export class Clock {
     this._callbacks.clear();
   }
 
-  protected getCurrentTime(): number {
-    return this._clock.currentTime + this._timeOffset;
-  }
-
-  syncToClock(clock: ClockSource) {
-    const oldEffective = this.getCurrentTime();
-    this._clock = clock;
-    this._timeOffset = oldEffective - clock.currentTime;
-  }
-
   protected getFrameInterval(): number {
     return this._maxFPS > 0 ? 1 / this._maxFPS : 0;
   }
 
   start() {
     this._running = true;
-    const now = this.getCurrentTime();
+    const now = this._clock.currentTime;
     this._prevTime = now;
     this._startTime = now;
-    this._prevFrameTime = this._frameClock.currentTime;
+    this._prevFrameTime = now;
     this._frameReserveSeconds = FRAME_START_CREDIT * this.getFrameInterval();
     this._tickedSinceStart = false;
     const generation = ++this._generation;
@@ -153,7 +138,7 @@ export class Clock {
 
   protected tick(): void {
     const frameInterval = this.getFrameInterval();
-    const frameTime = this._frameClock.currentTime;
+    const frameTime = this._clock.currentTime;
     if (!Number.isFinite(frameTime)) {
       return;
     }
@@ -172,12 +157,11 @@ export class Clock {
       }
     }
 
-    const currentTime = this.getCurrentTime();
     if (!Number.isFinite(this._prevTime)) {
-      this._prevTime = currentTime;
+      this._prevTime = frameTime;
       return;
     }
-    const rawDeltaTime = currentTime - this._prevTime;
+    const rawDeltaTime = frameTime - this._prevTime;
     if (!(rawDeltaTime > 0)) {
       return;
     }
@@ -189,7 +173,7 @@ export class Clock {
       Math.min(Math.max(reserve, 0), FRAME_RESERVE_LIMIT) * frameInterval;
     this._tickedSinceStart = true;
     this._prevFrameTime = frameTime;
-    this._prevTime = currentTime;
+    this._prevTime = frameTime;
     this._deltaTime = rawDeltaTime * this._speed;
     if (this._speed !== 0) {
       this._elapsedTime += this._deltaTime;

@@ -1,0 +1,7 @@
+scene kitchen
+  Morning light.
+  branch tea
+    The kettle sings.
+scene hallway
+  The floor creaks.
+end

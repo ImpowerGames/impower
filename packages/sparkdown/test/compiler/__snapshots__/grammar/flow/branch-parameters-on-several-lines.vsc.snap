@@ -1,0 +1,73 @@
+text.source.sparkdown [0..162]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..13]: "kitchen"
+ ├─ Newline [13..14]: "\n"
+ ├─ punctuation.whitespace.optional.sd [14..16]: "  "
+ ├─ keyword.control.branch.sd [16..22]: "branch"
+ ├─ punctuation.whitespace.required.sd [22..23]: " "
+ ├─ keyword.control.section.sd [23..26]: "tea"
+ ├─ meta.parameter.luau [26..31]
+ │   ├─ punctuation.definition.template-expression.begin.sd [26..27]: "("
+ │   └─ meta.embedded.block.luau [27..31]
+ │       ├─ variable.parameter.function.luau [27..30]: "cup"
+ │       └─ keyword.operator.comma.luau [30..31]: ","
+ ├─ Newline [31..32]: "\n"
+ ├─ meta.parameter.luau [32..42]
+ │   ├─ meta.embedded.block.luau [32..41]
+ │   │   ├─ punctuation.whitespace.extra.sd [32..36]: "    "
+ │   │   └─ variable.parameter.function.luau [36..41]: "spoon"
+ │   └─ punctuation.definition.template-expression.end.sd [41..42]: ")"
+ ├─ Newline [42..43]: "\n"
+ ├─ punctuation.whitespace.optional.sd [43..47]: "    "
+ ├─ string.display.text.chunk.sd [47..64]
+ │   ├─ markup.raw.text.sd [47..50]: "The"
+ │   ├─ markup.raw.space.sd [50..51]: " "
+ │   ├─ markup.raw.text.sd [51..57]: "kettle"
+ │   ├─ markup.raw.space.sd [57..58]: " "
+ │   ├─ markup.raw.text.sd [58..63]: "sings"
+ │   └─ markup.raw.punctuation.sd [63..64]: "."
+ ├─ Newline [64..65]: "\n"
+ ├─ punctuation.whitespace.sd [65..67]: "  "
+ ├─ keyword.control.end.luau [67..70]: "end"
+ ├─ Newline [70..71]: "\n"
+ ├─ punctuation.whitespace.optional.sd [71..73]: "  "
+ ├─ keyword.control.branch.sd [73..79]: "branch"
+ ├─ punctuation.whitespace.required.sd [79..80]: " "
+ ├─ keyword.control.section.sd [80..86]: "coffee"
+ ├─ meta.parameter.luau [86..87]
+ │   └─ punctuation.definition.template-expression.begin.sd [86..87]: "("
+ ├─ Newline [87..88]: "\n"
+ ├─ meta.parameter.luau [88..97]
+ │   └─ meta.embedded.block.luau [88..97]
+ │       ├─ punctuation.whitespace.extra.sd [88..92]: "    "
+ │       └─ variable.parameter.function.luau [92..97]: "beans"
+ ├─ Newline [97..98]: "\n"
+ ├─ meta.parameter.luau [98..101]
+ │   ├─ meta.embedded.block.luau [98..100]
+ │   │   └─ punctuation.whitespace.extra.sd [98..100]: "  "
+ │   └─ punctuation.definition.template-expression.end.sd [100..101]: ")"
+ ├─ Newline [101..102]: "\n"
+ ├─ punctuation.whitespace.optional.sd [102..106]: "    "
+ ├─ string.display.text.chunk.sd [106..125]
+ │   ├─ markup.raw.text.sd [106..109]: "The"
+ │   ├─ markup.raw.space.sd [109..110]: " "
+ │   ├─ markup.raw.text.sd [110..117]: "grinder"
+ │   ├─ markup.raw.space.sd [117..118]: " "
+ │   ├─ markup.raw.text.sd [118..124]: "growls"
+ │   └─ markup.raw.punctuation.sd [124..125]: "."
+ ├─ Newline [125..126]: "\n"
+ ├─ punctuation.whitespace.optional.sd [126..128]: "  "
+ ├─ keyword.control.branch.sd [128..134]: "branch"
+ ├─ punctuation.whitespace.required.sd [134..135]: " "
+ ├─ keyword.control.section.sd [135..140]: "water"
+ ├─ Newline [140..141]: "\n"
+ ├─ punctuation.whitespace.optional.sd [141..143]: "  "
+ ├─ string.display.text.chunk.sd [143..157]
+ │   ├─ markup.raw.text.sd [143..150]: "Morning"
+ │   ├─ markup.raw.space.sd [150..151]: " "
+ │   ├─ markup.raw.text.sd [151..156]: "light"
+ │   └─ markup.raw.punctuation.sd [156..157]: "."
+ ├─ Newline [157..158]: "\n"
+ ├─ keyword.control.end.luau [158..161]: "end"
+ └─ Newline [161..162]: "\n"

@@ -9,13 +9,12 @@ import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Ga
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import type { CompiledBlock } from "../types";
-import { findChildByName, nodeAfter } from "../../syntax/cstTraversal";
+import { findChildByName, nodeAfter, untilKeywordOf } from "../../syntax/cstTraversal";
 import { AstStatRepeat } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { endPassScope, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
-import { untilKeywordOf } from "../../syntax/storyBlocks";
+import { nextPassScope, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { syntheticId } from "../luau/functionBindings";
 import { nextTokenOnLine, offsetAt, testHasSyntaxError } from "../luau/luauAst";
 import {
@@ -114,7 +113,7 @@ export function lowerLuauRepeatLoop(
 
   const continueGather = new Gather(new Identifier(continueLabel), 1);
   const toLoop = new Divert([new Identifier(loopLabel)]);
-  const loopBackBranch = new ConditionalSingleBranch([...endPassScope(), toLoop]);
+  const loopBackBranch = new ConditionalSingleBranch([...nextPassScope(), toLoop]);
   loopBackBranch.ownExpression = notCond;
   loopBackBranch.isElse = false;
   continueGather.AddContent(
