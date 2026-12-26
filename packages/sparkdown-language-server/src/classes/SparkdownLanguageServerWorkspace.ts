@@ -6,6 +6,7 @@ import {
 import {
   CompileProgramMessage,
   CompileProgramParams,
+  type CompileProgramResult,
 } from "@impower/sparkdown/src/compiler/messages";
 import {
   SparkdownDocumentContentChangeEvent,
@@ -1331,12 +1332,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return result;
   }
 
-  protected override async compileDocument(uri: string) {
-    const result = await super.compileDocument(uri);
+  protected override onAcceptedCompile(result: CompileProgramResult) {
     this.typeWarnings.expect(result.program, result.typeCheck);
     this.useBuiltinGlobalNames(result.builtinGlobalNames);
     this.useBuiltinTypeNames(result.builtinTypeNames);
-    return result;
   }
 
   protected useBuiltinTypes(builtins: object | undefined) {
@@ -1866,24 +1865,38 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return { kind: "unchanged", resultId };
   }
 
+  private luauEntries(uri: string): Map<string, boolean> {
+    const entries = new Map<string, boolean>();
+    const version = this._documentVersions.get(uri);
+    for (const state of this._programStates.values()) {
+      const read = state.program?.scripts?.[uri];
+      if (read !== undefined) {
+        entries.set(state.program!.uri, read !== version);
+      }
+    }
+    if (entries.size === 0) {
+      const mainUri = this.getMainScriptUri(uri);
+      if (mainUri) {
+        entries.set(mainUri, false);
+      }
+    }
+    return entries;
+  }
+
+  protected override async compileChange(uri: string): Promise<void> {
+    if (!hasLuauExtension(uri)) {
+      return super.compileChange(uri);
+    }
+    for (const [entry, stale] of this.luauEntries(uri)) {
+      const waits = this._pendingChangeCompileUris.has(entry) || this.compilingLatestOf(entry);
+      await super.compile(entry, stale || waits);
+    }
+  }
+
   override async compile(uri: string, force: boolean): Promise<SparkProgram | undefined> {
     if (hasLuauExtension(uri)) {
-      const entries = new Map<string, boolean>();
-      const version = this._documentVersions.get(uri);
-      for (const state of this._programStates.values()) {
-        const read = state.program?.scripts?.[uri];
-        if (read !== undefined) {
-          entries.set(state.program!.uri, read !== version);
-        }
-      }
-      if (entries.size === 0) {
-        const mainUri = this.getMainScriptUri(uri);
-        if (mainUri) {
-          entries.set(mainUri, false);
-        }
-      }
       let compiled: SparkProgram | undefined;
-      for (const [entry, stale] of entries) {
+      for (const [entry, stale] of this.luauEntries(uri)) {
         compiled = await super.compile(entry, force || stale);
       }
       return compiled;

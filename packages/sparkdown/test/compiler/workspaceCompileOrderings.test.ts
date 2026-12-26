@@ -335,4 +335,135 @@ describe("compile orderings", () => {
     expect(await compiling).toBeUndefined();
     expect(workspace.scheduled).toEqual([MAIN]);
   });
+
+  it("keeps a caller waiting on the root when a standalone compile of another script fails", async () => {
+    const workspace = new OrderingWorkspace();
+    await open(workspace);
+    await workspace.createFile(DEPENDENCY);
+    const story = workspace.compile(MAIN, true);
+    const waiter = workspace.compile(MAIN, false);
+    await settle();
+    const outside = workspace.compile(DEPENDENCY, true).then(() => undefined, (error) => error);
+    await settle();
+    workspace.connection.compiles[1]!.resolve(response(1, "story"));
+    await settle();
+    const program = workspace.program(MAIN);
+    expect(await waiter).toBe(program);
+    await edit(workspace);
+    const second = workspace.compile(MAIN, true);
+    let settled = false;
+    const late = workspace.compile(MAIN, false).finally(() => (settled = true));
+    await settle();
+    workspace.connection.compiles[2]!.reject(new Error("standalone analysis failed"));
+    expect(await outside).toBeInstanceOf(Error);
+    await settle();
+    expect(settled).toBe(false);
+    workspace.connection.compiles[3]!.resolve(response(2, "edited story"));
+    expect(await late).toBe(await second);
+    workspace.connection.compiles[0]!.resolve(response(1, "old story"));
+    expect(await story).toBeUndefined();
+  });
+
+  it.each(["compile", "currentProgram"] as const)(
+    "starts no compile of a deleted script for a waiting %s",
+    async (read) => {
+      const workspace = new OrderingWorkspace();
+      await open(workspace);
+      const forced = workspace.compile(MAIN, true);
+      const waiter = read === "compile" ? workspace.compile(MAIN, false) : workspace.currentProgram(MAIN);
+      await settle();
+      await workspace.deleteFile(MAIN);
+      workspace.connection.compiles[0]!.resolve(response(1, "before the delete"));
+      expect(await forced).toBeUndefined();
+      await settle();
+      expect(workspace.connection.compiles).toHaveLength(1);
+      expect(await waiter).toBeUndefined();
+    },
+  );
+
+  it.each(["compile", "currentProgram"] as const)(
+    "starts no second compile when the script a %s asked for is deleted",
+    async (read) => {
+      const workspace = new OrderingWorkspace();
+      await open(workspace);
+      const reading = read === "compile" ? workspace.compile(MAIN, false) : workspace.currentProgram(MAIN);
+      await settle();
+      await workspace.deleteFile(MAIN);
+      workspace.connection.compiles[0]!.resolve(response(1, "before the delete"));
+      await settle();
+      expect(workspace.connection.compiles).toHaveLength(1);
+      expect(await reading).toBeUndefined();
+    },
+  );
+
+  it.each(["compile", "currentProgram"] as const)(
+    "gives an overtaken %s the newer program when the script was edited again",
+    async (read) => {
+      const workspace = new OrderingWorkspace();
+      await open(workspace);
+      const requested = read === "compile" ? workspace.compile(MAIN, false) : workspace.currentProgram(MAIN);
+      await settle();
+      await edit(workspace);
+      const newer = workspace.compile(MAIN, true);
+      await settle();
+      await edit(workspace, MAIN, 3);
+      workspace.connection.compiles[0]!.resolve(response(1, "old"));
+      await settle();
+      workspace.connection.compiles[1]!.resolve(response(2, "newer"));
+      const program = await newer;
+      expect(program).toBeDefined();
+      expect(await requested).toBe(program);
+      expect(workspace.connection.compiles).toHaveLength(2);
+    },
+  );
+
+  it("compiles again for a request whose overtaking compile failed", async () => {
+    const workspace = new OrderingWorkspace();
+    await open(workspace);
+    const requested = workspace.compile(MAIN, false);
+    await settle();
+    const failing = workspace.compile(MAIN, true).then(() => undefined, (error) => error);
+    await settle();
+    workspace.connection.compiles[0]!.resolve(response(1, "old"));
+    await settle();
+    workspace.connection.compiles[1]!.reject(new Error("newer analysis failed"));
+    expect(await failing).toBeInstanceOf(Error);
+    await settle();
+    expect(workspace.connection.compiles).toHaveLength(3);
+    workspace.connection.compiles[2]!.resolve(response(1, "again"));
+    const program = await requested;
+    expect(program).toBeDefined();
+    expect(program).toBe(workspace.program(MAIN));
+  });
+
+  it.each([
+    ["dropped", false],
+    ["accepted", true],
+  ])("keeps the story that has since included a script over its standalone result, once the older story result was %s", async (_, accepted) => {
+    const workspace = new OrderingWorkspace();
+    await open(workspace);
+    await workspace.createFile(DEPENDENCY);
+    const outside = workspace.compile(DEPENDENCY, true);
+    const waiter = workspace.compile(DEPENDENCY, false);
+    await settle();
+    const { compiles } = workspace.connection;
+    const older = response(1, "without the script");
+    if (accepted) compiles[0]!.resolve(older);
+    await settle();
+    await edit(workspace);
+    const story = workspace.compile(MAIN, true);
+    await settle();
+    if (!accepted) compiles[0]!.resolve(older);
+    await settle();
+    const standalone = compiles.find(({ uri }) => uri === DEPENDENCY)!;
+    const including = compiles.filter(({ uri }) => uri === MAIN)[1]!;
+    including.resolve(response(2, "with the script", { [MAIN]: 2, [DEPENDENCY]: 1 }));
+    const program = await story;
+    standalone.resolve(response(1, "standalone", { [DEPENDENCY]: 1 }, DEPENDENCY));
+    expect(await outside).toBeUndefined();
+    expect(await waiter).toBe(program);
+    expect(workspace.program(DEPENDENCY)).toBe(program);
+    expect(workspace.publications.at(-1)).toBe(program);
+    expect(workspace.publications.some(({ uri }) => uri === DEPENDENCY)).toBe(false);
+  });
 });
