@@ -327,7 +327,7 @@ Each morph names the change it plays on, so every part and every direction has i
 - When an exchange follows a line of action, the rim and the wedge change together. `rim_out` and `wedge_up` name different groups, so both play on that one change, and the rim settles in 0.08 seconds while the wedge is still rising.
 - For the phone, the frame grows to the thread's size and the box bends into the slab over 0.42 seconds; it folds back over 0.28. The messages wait for both.
 
-Each line waits for the bend it causes, and its letters start once the box has settled; one click during the wait shows the settled box and the whole line ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)). The `@display:` line types with a typewriter named after its kind, which the sample declares beside its characters as `define typewriter.display { letter_pause = 0.04 }` ([Typing a variant's lines](./Variants.md#typing-a-variants-lines) shows the same kind of declaration). Its letters, too, start once the bend has ended, so `PLATFORM 4 -- DEPARTING` types onto the settled screen.
+Each line waits for the bend it causes, which starts in the frame the line starts, together with any change of size the line makes. Its letters start once the box has settled; one click during the wait shows the settled box and the whole line ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)). The `@display:` line types with a typewriter named after its kind, which the sample declares beside its characters as `define typewriter.display { letter_pause = 0.04 }` ([Typing a variant's lines](./Variants.md#typing-a-variants-lines) shows the same kind of declaration). Its letters, too, start once the bend has ended, so `PLATFORM 4 -- DEPARTING` types onto the settled screen.
 
 #### Around the box
 
@@ -614,7 +614,7 @@ define morph.box_shape {
 }
 ```
 
-The box bends to its action shape while an action line shows and back when a dialogue line follows, and each line's text waits for the bend. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
+The box bends to its action shape while an action line shows and back when a dialogue line follows. The bend starts in the frame the line starts, with any move or resize the line causes, and the line's text waits for it. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
 
 The screen's root element is named after the screen, so `override style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screenmenu`. A layout's root follows the same rule with the prefix `layout`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layouttitle` or `screenheading`, so `override style.title { … }` styles the title text and `override style.layouttitle { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 

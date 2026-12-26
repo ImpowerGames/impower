@@ -35,6 +35,13 @@ const UNSEPARATED = new Set([
   "a declared name, a block comment and a call",
 ]);
 
+const UNSEPARATED_IN_TWO_ARMS = "a call after a value in an option";
+
+const sameLineWarnings = (name: string): string[] => {
+  if (name === UNSEPARATED_IN_TWO_ARMS) return [SAME_LINE, SAME_LINE];
+  return UNSEPARATED.has(name) ? [SAME_LINE] : [];
+};
+
 const inScene = (...lines: string[]) => `${PRELUDE}scene start\n${lines.map((line) => `  ${line}\n`).join("")}end\n`;
 
 const STATEMENTS: [string, string, string][] = [
@@ -59,7 +66,7 @@ const STATEMENTS: [string, string, string][] = [
   ["a block of story text after a `;`", inScene("n = 1; if n == 1 then", "  Hello; there.", "  m = 1; _bump()", "end; m += 1", "{n} {m}"), "Hello; there.\n11 2\n"],
   ["the arms of a one-line `if`", inScene("if n == 1 then n = 5; m = 5 else n = 6; _bump() end", "{n} {m}"), "16 0\n"],
   ["an option on its own line", inScene("cycle", "| n = 1; m = 2; _bump()", "end", "{n} {m}"), "11 2\n"],
-  ["a call after a value in an option", inScene("match n", "| 0 => n = 1 _bump()", "end", "cycle", "| m = 2 _bump()", "end", "{n} {m}"), "21 2\n"],
+  [UNSEPARATED_IN_TWO_ARMS, inScene("match n", "| 0 => n = 1 _bump()", "end", "cycle", "| m = 2 _bump()", "end", "{n} {m}"), "21 2\n"],
   ["a preamble and a `then` body", inScene("choose", "  n = 1; _bump()", "then", "  m = 3; n += 1", "end", "{n} {m}"), "12 3\n"],
   ["a target that calls a method", inScene("o:get()[1], m = 4, 2; o:get().x = 3", "{t[1]} {m} {t.x}"), "4 2 3\n"],
   ["a spaced method call after a `;`", inScene("m = 1; o : get().x = 3", "{m} {t.x}"), "1 3\n"],
@@ -182,7 +189,7 @@ describe("a story line of statements runs to its end (I-1641)", () => {
   test.for(STATEMENTS)("%s", ([name, source, shown], context) => {
     const { story, errorMessages, warningMessages } = makeRuntimeStoryFromSource(source, context);
     expect(errorMessages).toEqual([]);
-    expect(warningMessages).toEqual(UNSEPARATED.has(name) ? [SAME_LINE] : []);
+    expect(warningMessages).toEqual(sameLineWarnings(name));
     expect(runToEnd(story)).toBe(shown);
   });
 });

@@ -1,20 +1,17 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Element } from "../classes/helpers/Element";
-import { WriteImageMessage, type WriteImageInstruction } from "../classes/messages/WriteImageMessage";
+import { WriteImageMessage } from "../classes/messages/WriteImageMessage";
 import type { MorphCoordinator } from "../media/MorphCoordinator";
 import type { StyleImageController } from "../media/StyleImageController";
 import type { StylePictureChannel } from "../media/StyleImagePort";
 import type { UIStateStore } from "../state/UIStateStore";
-import type { ImageState } from "../types/ImageState";
 import { styleImageTarget } from "../utils/styleSubjects";
 import type { BeatWait } from "./Composition";
 
 export interface SettledPicturePort {
   program(): SparkProgram | undefined;
-  image(): Pick<StylePictureChannel, "shownIn"> & {
-    styleInstructions(element: Element, picture: string, before: ImageState[], instant: boolean): WriteImageInstruction[];
-  };
+  image(): Pick<StylePictureChannel, "shownIn" | "styleInstructions">;
   moving(): boolean;
   attached(element: Element): boolean;
   hiddenOnceSettled(beat: BeatWait): (element: Element) => boolean;
