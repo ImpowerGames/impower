@@ -75,6 +75,26 @@ describe("a call of a scene, a branch or a label (impower-internal#4364)", () =>
     warn.mockRestore();
   });
 
+  it.each([
+    ["a function value", inStart("& g = function() other() end")],
+    ["a function value in another", inStart("& g = function() return function() return other() + 1 end end")],
+    ["a function value in story text", inStart("A {(function() return other() end)()}.")],
+    ["a function value in a handler", inHandler("{ local g = function() other() end; g() }")],
+    ["a function value in a store", [...OTHER, "store g = function() return other() end", "", ...START]],
+    ["a named function in another", [...OTHER, "function f()", "  local function g() return other() end", "  return g()", "end", "", ...START]],
+    ["a define's function", [...OTHER, "define thing {", "  function hit()", "    other()", "  end", "}", "", ...START]],
+  ])("is one error on the called name in %s", (_, lines) => {
+    expect(errorsIn(compiled(lines))).toEqual([on(lines, "other()", "other", NO_VALUE)]);
+  });
+
+  it.each([
+    ["a local", inStart("& local other = function() return 1 end", "& g = function() return other() end")],
+    ["an assigned global", inStart("& other = function() return 1 end", "& g = function() return other() end")],
+    ["the scene as a value", inStart("& g = function() return other end")],
+  ])("is no error where a function value reads %s of the scene's name", (_, lines) => {
+    expect(errorsIn(compiled(lines))).toEqual([]);
+  });
+
   it("names a branch", () => {
     const lines = ["scene start", "  & spot()", "  branch spot", "    Hi.", "  end", "end", ""];
     expect(errorsIn(compiled(lines))).toEqual([
@@ -107,12 +127,12 @@ describe("a call of a scene, a branch or a label (impower-internal#4364)", () =>
   });
 
   it("follows an edit that turns the function into a scene and back, and lines added above", () => {
-    const lines = ["function other()", "  return 1", "end", "", "scene start", "  B {other()}.", "  & other()", "end", ""];
+    const lines = ["function other()", "  return 1", "end", "", "scene start", "  B {other()}.", "  & g = function() other() end", "  & other()", "end", ""];
     const session = programSession(lines.join("\n"));
     expect(errorsIn(session.program)).toEqual([]);
     session.edit("function other()\n  return 1", "scene other\n  Hello.");
     const expected = () => errorsIn(compileScript(session.text).program);
-    expect(expected()).toHaveLength(2);
+    expect(expected()).toHaveLength(3);
     expect(errorsIn(session.program)).toEqual(expected());
     session.edit("  B {", "  Another line.\n  B {");
     expect(errorsIn(session.program)).toEqual(expected());

@@ -5,6 +5,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { Function } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/Function";
 import { recordFunctionReads } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FunctionReads";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
+import type { CapturePlace } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/capturedNames";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { defineMemberContent, isDefineMethodCall } from "../../syntax/defineSyntax";
 import { findOwnDeclarationName } from "../../syntax/luauTreeHelpers";
@@ -102,7 +103,7 @@ export function lowerDefineMethod(
   ctx: LowerContext,
   headerIsRead: boolean,
   cellName: (local: string) => string,
-): { closure: Expression; cells: { cell: string; local: string; capturedAt: readonly Identifier[] }[] } | null {
+): { closure: Expression; cells: { cell: string; local: string; capturedAt: readonly CapturePlace[] }[] } | null {
   const content = getFunctionBodyContent(node);
   if (!content) return null;
 
