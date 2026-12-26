@@ -261,7 +261,7 @@ variables:
   MID_LINE_BLOCK_BODY_END: (?=^{{MID_LINE_BLOCK_JUDGED_LINE}}(?:{{MID_LINE_BLOCK_LINES_ENDED}}|{{MID_LINE_BLOCK_NOT_PAST_OPENING_LINE}}|{{WS}}*[|]))
   # lookaround: no text follows the line's last block comment, so the block still has no line and `MidLineBlockCommentLines` leaves its indent to `MidLineBlockLines`. A block comment that follows is read first, so that a run of them is read once.
   MID_LINE_BLOCK_COMMENT_ALONE: (?<=[*][/])(?={{MID_LINE_BLOCK_LINE_REST_BLANK}})
-  # lookaround: as for `MID_LINE_BLOCK_COMMENT_ALONE`, where text follows.
+  # lookaround: text follows the comment on its line. The rival is SparkdownBlockComment, which reads a comment that follows. It can't come first in MidLineBlockCommentLines instead: a later comment that runs on has to open MidLineBlockCommentText, or MID_LINE_BLOCK_COMMENT_ALONE would end the block after it.
   MID_LINE_BLOCK_TEXT_AFTER_COMMENT: (?<=[*][/])(?!{{MID_LINE_BLOCK_LINE_REST_BLANK}}|{{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}})
   # lookaround: as for `MID_LINE_BLOCK_BODY_END`.
   MID_LINE_BLOCK_LINES_END: (?=^{{MID_LINE_BLOCK_JUDGED_LINE}}(?:{{MID_LINE_BLOCK_NOT_PAST_FIRST_LINE}}|{{WS}}*[|]))
