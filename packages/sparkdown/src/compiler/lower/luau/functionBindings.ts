@@ -22,6 +22,8 @@ import type { LowerContext } from "../context";
 import { VARARGS_LOCAL_NAME } from "../../../program/ProgramSymbols";
 import { documentText, offsetAt } from "./luauAst";
 import { NilAdmission } from "./nilAdmission";
+import { makeSource } from "../weave/debugMetadata";
+import { ErrorType } from "../../types/Error";
 
 const UNNAMED_BINDING = "_";
 
@@ -31,6 +33,37 @@ export function bindingName(name: string): string {
 
 export function syntheticId(from: number, ctx: LowerContext): string {
   return `${documentTag(ctx.filePath)}$${from}`;
+}
+
+const isHiddenByLaterParameter = (args: readonly Argument[], at: number): boolean =>
+  args.some((later, i) => i > at && later.identifier?.name === args[at]!.identifier?.name);
+
+export const bindingLastOfEachName = (args: readonly Argument[]): Argument[] =>
+  args.map((arg, at) => {
+    if (!isHiddenByLaterParameter(args, at)) return arg;
+    const hidden = new Argument(new Identifier(`__hidden_parameter$${at}`), false, false);
+    hidden.admitsNil = arg.admitsNil;
+    return hidden;
+  });
+
+export const parameterNodes = (header: SyntaxNode | null | undefined): SyntaxNode[] => {
+  const list = header && getDescendent("LuauFunctionParameters", header);
+  return list ? getDescendents("LuauFunctionParameter", list) : [];
+};
+
+export function reportRepeatedParameters(header: SyntaxNode | null | undefined, ctx: LowerContext): void {
+  const seen = new Set<string>();
+  for (const { from, to } of parameterNodes(header)) {
+    const name = ctx.read(from, to).trim();
+    if (seen.has(name) && name !== UNNAMED_BINDING) {
+      ctx.diagnostics?.push({
+        message: `Multiple arguments with the same name: \`${name}\``,
+        severity: ErrorType.Error,
+        source: makeSource(from, to, ctx),
+      });
+    }
+    seen.add(name);
+  }
 }
 
 export function lowerArguments(

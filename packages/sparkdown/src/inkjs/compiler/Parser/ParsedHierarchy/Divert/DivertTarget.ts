@@ -82,7 +82,7 @@ export class DivertTarget extends Expression {
    *  position of its own, so reported on itself a diagnostic would land at
    *  line 0 column 0 at the top level or, in a scene, be dropped with the
    *  scene's position. */
-  private get targetName(): ParsedObject | Identifier {
+  get targetName(): ParsedObject | Identifier {
     const path = this.divert.pathIdentifiers;
     return path && path.length > 0 ? new Identifier(...path) : this;
   }
