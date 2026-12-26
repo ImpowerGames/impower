@@ -25,7 +25,7 @@ const growth = async (read: (input: string) => unknown, warm: string, text: (n: 
   return measureGrowth(
     () => read(shortInput),
     () => read(longInput),
-    { pairs: 5, maxRatio: 8, slackMs: 40 },
+    { shortRuns: 4, maxRatio: 8, slackMs: 40 },
   );
 };
 
@@ -40,7 +40,7 @@ describe("a choice option's cue is looked for in time linear in the line's lengt
     const result = await growth((input) => cue.exec(input), "BUNNY: Hi", text);
     expect(
       result.ok,
-      `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+      `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
     ).toBe(true);
   });
 
@@ -48,7 +48,7 @@ describe("a choice option's cue is looked for in time linear in the line's lengt
     const result = await growth(tokenize, option("BUNNY [send]: Pick the lock"), (n) => option(text(n)));
     expect(
       result.ok,
-      `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+      `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
     ).toBe(true);
   });
 });

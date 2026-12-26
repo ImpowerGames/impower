@@ -255,7 +255,7 @@ describe("a line of open, nested or unmatched marks is read in time linear in it
       const result = await growth(parseSource, line);
       expect(
         result.ok,
-        `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+        `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
       ).toBe(true);
     },
   );
@@ -266,7 +266,7 @@ describe("a line of open, nested or unmatched marks is read in time linear in it
       const result = await growth(tokenize, line);
       expect(
         result.ok,
-        `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+        `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
       ).toBe(true);
     },
   );
@@ -279,7 +279,7 @@ const growth = async (read: (source: string) => unknown, line: (n: number) => st
   return measureGrowth(
     () => read(shortInput),
     () => read(longInput),
-    { pairs: 5, maxRatio: 8, slackMs: 40 },
+    { shortRuns: 4, maxRatio: 8, slackMs: 40 },
   );
 };
 
@@ -300,7 +300,7 @@ describe("a run of comments in a block that opens after other text is read in ti
       const result = await growth(parseSource, block("| GUIDE:", before, after));
       expect(
         result.ok,
-        `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+        `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
       ).toBe(true);
     },
   );
@@ -314,11 +314,11 @@ describe("a run of comments in a block that opens after other text is read in ti
       const result = await measureGrowth(
         () => tokenize(ownLine),
         () => tokenize(midLine),
-        { pairs: 5, maxRatio: 2, slackMs: 40 },
+        { maxRatio: 2, slackMs: 40 },
       );
       expect(
         result.ok,
-        `median pair: on its own line ${result.median.short.toFixed(1)}ms, after other text ${result.median.long.toFixed(1)}ms`,
+        `fastest of each: on its own line ${result.fastest.short.toFixed(1)}ms, after other text ${result.fastest.long.toFixed(1)}ms`,
       ).toBe(true);
     },
   );
@@ -329,7 +329,7 @@ describe("a run of one mark is read in time linear in its length (#2196)", () =>
     const result = await growth(parseSource, line);
     expect(
       result.ok,
-      `median pair: 4,000 marks took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+      `fastest of each: 4,000 marks took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
     ).toBe(true);
   });
 
@@ -339,7 +339,7 @@ describe("a run of one mark is read in time linear in its length (#2196)", () =>
       const result = await growth(tokenize, line);
       expect(
         result.ok,
-        `median pair: 4,000 marks took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+        `fastest of each: 4,000 marks took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
       ).toBe(true);
     },
   );
@@ -387,7 +387,7 @@ const ruleGrowth = async (search: (line: string) => unknown, line: (n: number) =
   return measureGrowth(
     () => search(shortInput),
     () => search(longInput),
-    { pairs: 5, maxRatio: 8, slackMs: 40 },
+    { shortRuns: 4, maxRatio: 8, slackMs: 40 },
   );
 };
 
@@ -400,7 +400,7 @@ describe("a choice text rule that reads a code span whole searches a long line i
     }, line);
     expect(
       result.ok,
-      `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+      `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
     ).toBe(true);
   });
 
@@ -409,7 +409,7 @@ describe("a choice text rule that reads a code span whole searches a long line i
     const result = await ruleGrowth(search, line);
     expect(
       result.ok,
-      `median pair: 4,000 characters took ${result.median.short.toFixed(1)}ms, 16,000 took ${result.median.long.toFixed(1)}ms`,
+      `fastest of each: 4,000 characters took ${result.fastest.short.toFixed(1)}ms, 16,000 took ${result.fastest.long.toFixed(1)}ms`,
     ).toBe(true);
   });
 });
