@@ -92,7 +92,7 @@ class InitialOrder {
     if (this._placed.has(step)) return;
     this._placing.add(step);
     if (!followsAllAbove) for (const needed of this.neededBy(step)) this.place(needed);
-    for (const block of this.amendmentsSettledBefore(step)) {
+    for (const block of [...this.amendmentsReadingAbove(step), ...this.amendmentsSettledBefore(step)]) {
       if (!this._placed.has(block) && !this.waitsForPlacing(block, new Map())) this.place(block);
     }
     const waiting = new Map<Step, boolean>();
@@ -245,6 +245,14 @@ class InitialOrder {
     if (declarations.has(block)) return true;
     for (const reached of this._runs.reachedBy(block)) if (declarations.has(reached)) return true;
     return false;
+  }
+
+  private amendmentsReadingAbove({ declaration, index }: Step): readonly Step[] {
+    if (!declaration.amends) return [];
+    return this._amendments.filter(
+      (block) =>
+        block.index < index && !this._placed.has(block) && this._runs.reachedBy(block.declaration).has(declaration),
+    );
   }
 
   private amendmentsSettledBefore(step: Step): readonly Step[] {

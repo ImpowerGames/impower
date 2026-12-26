@@ -151,6 +151,19 @@ override ware.d {
   expect(["box.$default.n", "ware.a.price", "ware.d.price"].map(read)).toEqual([5, 5, 9]);
 });
 
+test.each([
+  ["a definition", "define box {\n  declare n = ware.a.price\n}\n"],
+  ["a `store`", "store box = { n = ware.a.price }\n"],
+])("%s that brings an `override` forward leaves the value of a block above it that reads the same field", (_reader, box) => {
+  const target = "define ware.d {\n  price = 2\n}\n";
+  const reading = "override ware.d {\n  price = ware.a.price\n}\n";
+  for (const reader of ["", box]) {
+    const { errors, read } = started({ [MAIN_URI]: WARE + A + target + reader + reading + FIVE + SCENE }, true);
+    expect(errors).toEqual([]);
+    expect(["ware.a.price", "ware.d.price"].map(read)).toEqual([5, 1]);
+  }
+});
+
 test.for(["override", "replace"])("a played line shows the value a `%s` gives, in a definition and in a store", (keyword, context) => {
   const story = recordedScript(
     `${WARE}${A}${B}store s = { v = ware.a.price }\n${FIVE.replace("override", keyword)}\nscene start\n  Got {s.v} and {ware.b.price}.\n  fin\nend\n`,
