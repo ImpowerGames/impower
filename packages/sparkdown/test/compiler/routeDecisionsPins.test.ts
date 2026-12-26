@@ -36,9 +36,10 @@ const pinned = pinnedOptionsOf(
   (_uri, line) => (line === 13 ? KEY : undefined),
 );
 
-describe("a pin on a gated option of a menu that offers only a thread's options", () => {
+describe("a pin on an option in an `if` of a menu that offers only a thread's options", () => {
   test("is not reported, since nothing the menu offers names its own statement (a known limit)", () => {
     const GATE = 3 * 2 ** 21 + 14;
+    const OPTION = 3 * 2 ** 21 + 22;
     const THREAD = 8 * 2 ** 21 + 6;
     const SITE = 8 * 2 ** 21 + 8;
     const route: RoutePlan = {
@@ -55,7 +56,7 @@ describe("a pin on a gated option of a menu that offers only a thread's options"
       ],
     };
     const gated = pinnedOptionsOf([{ uri: "main", line: 5, offer: 1 }], (_uri, line) =>
-      line === 5 ? GATE : undefined,
+      line === 5 ? OPTION : undefined,
     );
     const [choice] = routeDecisions(route, () => undefined, undefined, gated);
     expect([choice!.kind, choice!.option, choice!.notFollowed]).toEqual([

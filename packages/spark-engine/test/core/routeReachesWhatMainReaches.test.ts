@@ -39,7 +39,7 @@ const MAIN: Record<string, { reached: boolean; value: number }> = {
   "a loop of 10 menus before a skipped branch": { reached: true, value: 0 },
   "a loop of 20 menus before a skipped branch": { reached: true, value: 0 },
   "a loop of 40 menus before a skipped branch": { reached: true, value: 0 },
-  "a choice with a condition before twelve menus": { reached: true, value: 1 },
+  "a choice with a condition before twelve menus": { reached: true, value: 2 },
 };
 
 describe("a preview reaches every line origin/main's preview reaches", () => {

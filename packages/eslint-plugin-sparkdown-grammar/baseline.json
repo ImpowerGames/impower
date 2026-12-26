@@ -296,7 +296,6 @@
   },
   "tag-name-symmetry": {
     "repository.ArmDivert": 1,
-    "repository.Choice": 1,
-    "repository.ChoiceConditional": 1
+    "repository.Choice": 1
   }
 }

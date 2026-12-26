@@ -126,7 +126,7 @@ describe("choice, divert and chain lines without a comment read as recorded", ()
   });
 
   test("the corpus records styled spans and glue around an interpolation read as a unit", () => {
-    const line = (c: CorpusCase) => c.source.split("\n")[4]!;
+    const line = (c: CorpusCase) => c.source.split("\n").slice(4).find((l) => l !== "    if x then")!;
     const unclassed = CASES.filter((c) => !c.class).map(line);
     expect(unclassed.filter((l) => /\*far \{#\{\{\{\{1\}\}\}\}\} away\*/.test(l)).length).toBeGreaterThan(5);
     expect(unclassed.filter((l) => /\.\. \{#\{\{\{\{1\}\}\}\}\}/.test(l)).length).toBeGreaterThan(5);

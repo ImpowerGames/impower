@@ -74,13 +74,17 @@ end`);
     );
   });
 
-  test("a choice condition with a mixed-type equality hides the choice", (context) => {
+  test("a condition around a choice with a mixed-type equality hides the choice", (context) => {
     const r = run(context, `store n = 1
 
 scene start
   choose
-    * if (n == "1") coerced
-    * if (n == 1) numeric
+    if n == "1" then
+      * coerced
+    end
+    if n == 1 then
+      * numeric
+    end
   end
   done
 end`);
@@ -88,12 +92,14 @@ end`);
     expect(r.choices).toEqual(["numeric"]);
   });
 
-  test("a choice condition ordering two booleans raises", (context) => {
+  test("a condition around a choice ordering two booleans raises", (context) => {
     const r = run(context, `store b = true
 
 scene start
   choose
-    * if (b < false) never
+    if b < false then
+      * never
+    end
     * fallback
   end
   done
