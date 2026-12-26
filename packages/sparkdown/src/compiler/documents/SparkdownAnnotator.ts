@@ -97,13 +97,20 @@ export abstract class SparkdownAnnotator<
       sort: true,
     });
     const addedOutside = new Set<number>();
+    let filterFrom = walkFrom;
+    let filterTo = walkTo;
     for (const { from } of marks) {
-      if (from < walkFrom || from > walkTo) addedOutside.add(from);
+      if (from >= walkFrom && from <= walkTo) continue;
+      addedOutside.add(from);
+      filterFrom = Math.min(filterFrom, from);
+      filterTo = Math.max(filterTo, from);
     }
     const sharingPlace: Range<AnnotationType>[] = [];
-    const survivors = this.current.update({
+    let survivors = this.current.update({
+      filterFrom,
+      filterTo,
       filter: (from, to, value) => {
-        if (value.offNode ? replaced.has(value) : to >= walkFrom && from <= walkTo) return false;
+        if (value.offNode ? replaced.delete(value) : to >= walkFrom && from <= walkTo) return false;
         if (addedOutside.has(from) || (from >= walkFrom && from <= walkTo)) {
           sharingPlace.push(value.range(from, to) as Range<AnnotationType>);
           return false;
@@ -111,6 +118,9 @@ export abstract class SparkdownAnnotator<
         return true;
       },
     });
+    if (replaced.size > 0) {
+      survivors = survivors.update({ filter: (_from, _to, value) => !replaced.has(value) });
+    }
     this.current = survivors.update({
       add: this.inEmissionOrder(marks, sources, sharingPlace),
       sort: true,
