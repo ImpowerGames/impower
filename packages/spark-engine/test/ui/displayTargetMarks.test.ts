@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { DisplayTargetMarks } from "../../src/game/modules/ui/tree/DisplayTargetMarks";
 import { elementParts } from "./harness/elementParts";
 
@@ -22,7 +22,7 @@ function marksOf() {
 
 describe("the display-target marks", () => {
   test("go on the element a line is written to, each with its target, and only when they change", () => {
-    const { root, add, marks, marked } = marksOf();
+    const { tree, root, add, marks, marked } = marksOf();
     const box = add(root, "dialogue");
     const both = add(root, "title heading");
     const choice = add(root, "choice 0");
@@ -35,8 +35,12 @@ describe("the display-target marks", () => {
       [both.id, "title heading"],
       [choice.id, "choice"],
     ]);
+    const search = vi.spyOn(tree, "displayTargetElements");
+    expect(marked()).toEqual([]);
+    expect(search).not.toHaveBeenCalled();
     marks.noteChanged(box);
     expect(marked()).toEqual([]);
+    expect(search).toHaveBeenCalled();
   });
 
   test("an element no line reaches any more loses its mark", () => {

@@ -70,8 +70,8 @@ describe("creating an element", () => {
     });
     const plain = elements.createElement(root);
     const second = elements.createElement(root);
-    const nameless = elements.createElement(root, { name: "?" });
-    expect([box.id, plain.id, second.id, nameless.id]).toEqual(["e-big_box_-0", "e-div-0", "e-div-1", "e-_-0"]);
+    const [symbols, blank] = [elements.createElement(root, { name: "?" }), elements.createElement(root, { name: " " })];
+    expect([box.id, plain.id, second.id, symbols!.id, blank!.id]).toEqual(["e-big_box_-0", "e-div-0", "e-div-1", "e-_-0", "e-el-0"]);
     expect(tree.findElementById(box.id)).toBe(box);
     expect(taken()[0]).toEqual([
       "ui/create",
@@ -91,7 +91,7 @@ describe("creating an element", () => {
       ["showing", box.id, { text: "Hi" }],
       ["target", box.id],
     ]);
-    expect(tree.screenEdits).toBe(4);
+    expect(tree.screenEdits).toBe(5);
     now.styled.add("box");
     elements.createElement(root, { name: "box", attributes: { title: "a" } });
     expect(taken().at(-1)![1]).toMatchObject({ attributes: { title: "a", "data-style-image": "" } });
