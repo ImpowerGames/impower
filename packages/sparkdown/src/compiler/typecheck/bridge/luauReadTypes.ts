@@ -189,6 +189,7 @@ export interface Token {
   section?: true;
   openInterpolations?: number[];
   written?: true;
+  method?: string;
   luauCodeStore?: true;
   arm?: true;
 }

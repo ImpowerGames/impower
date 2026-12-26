@@ -373,6 +373,102 @@ describe("a carried `do` block whose enclosing flow changed (#1627)", () => {
   });
 });
 
+describe("a statement below its scene's `end` (I-4376)", () => {
+  const cases: [string, string[], string, string][] = [
+    [
+      "a blank line is added between them",
+      [
+        "store n = 0",
+        "scene F",
+        ...Array.from({ length: 12 }, (_, i) => `  Line ${i} of {n}.`),
+        "end",
+        "",
+        "",
+        "",
+        "«»",
+        "",
+        "",
+        "scene",
+        "  & add(2)",
+        "",
+      ],
+      "",
+      "\n",
+    ],
+    [
+      "an edit closes a block between them (function screenplay, seed 10)",
+      [
+        "scene FN_0",
+        "do",
+        "  end",
+        "end",
+        "  Made {make(1)()} total {total} twice {twic)e(1)}.",
+        "  if total < 0 then",
+        "    local functio1n reset)()",
+        "  & add«»  end",
+        "scene",
+        "  & add(2)",
+        "",
+      ],
+      "",
+      "end\n",
+    ],
+    [
+      "an edit adds a line to a branch between them (flow screenplay, seed 3, edit 74)",
+      [
+        "scene F",
+        "  branend",
+        '  Colour {cycl e|"red"|"green"} and pick {shuffle|"a"|"b"|"c"}.',
+        "  end",
+        "  branch forked(n, .. .)",
+        '  -> carry(7, "ag',
+        "«»    done",
+        "  end",
+        "  branch extra",
+        "  end",
+        "scenxe FLOW_2",
+        "",
+      ],
+      'p\nain") -',
+      "\n  <- FLOW_0.thread_part\n",
+    ],
+    [
+      "a branch is inserted between them (flow screenplay, seed 3, edit 77)",
+      [
+        "    label mid",
+        "    After 0, mid {mid}.",
+        "    -> route",
+        "  end",
+        "scene F",
+        "  branend",
+        "ch extra",
+        "  queue",
+        "    | a",
+        "    | b",
+        "  end",
+        "ra.",
+        "  end",
+        "LOW_1",
+        "«»  branch forked(n, .. .)",
+        "  branch onward, extra  Going onward.",
+        "  end",
+        "  & passes = passes + 1",
+        "",
+      ],
+      "",
+      "\n  branch extra\n    Extra.\n  end\n",
+    ],
+  ];
+
+  it.each(cases)("starts on the line a cold compile gives it when %s", (_, lines, removed, insert) => {
+    const [above, below] = lines.join("\n").split("«»") as [string, string];
+    const { incremental, cold, reemitted } = editOnce(above + removed + below, above.length, removed.length, insert);
+    expect(cold.chunks).not.toBeNull();
+    expect(incremental).toEqual(cold);
+    expect(reemitted).toBe(0);
+  });
+});
+
 describe("a `do` block holding `function inner()` inserted above twins (#1933)", () => {
   it("leaves the untouched later `do` block its chunk", () => {
     const before = [

@@ -62,7 +62,7 @@ const lineText = (beat: Instructions | undefined): string =>
 const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
 
 const mounted = (h: Harness): string[] =>
-  [...ui(h)._mountedLayouts.keys()].filter(
+  [...ui(h)._mountedLayouts.values()].map(({ name }) => name).filter(
     (name: string) => !["main", "loading", "ending"].includes(name),
   );
 
@@ -687,7 +687,7 @@ end
     await flushMicrotasks(30);
     expect(mounted(h)).toEqual(["exchange"]);
     expect(entries(h, "exchange")).toEqual(["First left line.", "First right line."]);
-    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
+    const views = (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([false, false]);
   });
 
@@ -715,7 +715,7 @@ end
       await flushMicrotasks(5);
     }
     expect(h.game.playingBeat).toBe(false);
-    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
+    const views = (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([false, false]);
     const roots = views[1].group.map((member: any) => member.el.id);
     const visibility = wire(h.messages)
@@ -751,7 +751,7 @@ end
     await flushMicrotasks(10);
     await h.preview(first);
     await flushMicrotasks(30);
-    const views = () => (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
+    const views = () => (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views().map((view: any) => Boolean(view.reserved))).toEqual([false, true]);
     await h.preview(second);
     await flushMicrotasks(30);
@@ -820,7 +820,7 @@ end
     await flushMicrotasks(30);
     expect(mounted(h)).toEqual(["exchange"]);
     expect(entries(h, "exchange")).toEqual(["one", "two", "three", "four", "five", "six"]);
-    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
+    const views = (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([
       false,
       false,

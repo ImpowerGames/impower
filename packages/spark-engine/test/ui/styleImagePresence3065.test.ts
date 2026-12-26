@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
+import { chooseStylePictures, pictureStanding, styleBendsOf } from "./harness/stylePicturePage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
@@ -84,6 +85,8 @@ interface Player {
   pump(rounds?: number): Promise<void>;
   holdBends(): void;
   releaseBends(): Promise<void>;
+  holdReports(): void;
+  releaseReports(unplayed?: boolean, first?: number): any[];
   releasePresence(): Promise<void>;
   raw(message: any): void;
 }
@@ -108,6 +111,30 @@ async function player(): Promise<Player> {
   const reported = new Map<string, string>();
   const replied = new Set<string>();
   let holding = false;
+  let stalled: any[] | undefined;
+  const parked = new Map<string, any>();
+  const bending = new Set<unknown>();
+  const tell = (message: any, from: string | undefined, standing: string) => (stalled ? stalled.push({ message, from, standing }) : receive(message));
+  const within = (id: string, root: string): boolean => id === root || (tree.has(id) && within(tree.get(id)!.parent ?? "", root));
+  const start = (request: any, choices: any[], roots: string[], mark: "show" | "hide") => {
+    const starts = new Map(choices.filter(({ element }) => stateOf(element) === "initial").map(({ element }) => [element, pictureOf(element)]));
+    for (const root of roots) {
+      presence.set(root, mark);
+      if (mark === "show") {
+        shows.push(root);
+      }
+    }
+    const { bend } = styleBendsOf(request);
+    const standing = new Map(choices.map(({ element, target }) => [element, pictureStanding(sent, [], element, target)]));
+    const drawn = chooseStylePictures(h, { method: "ui/style-bends", params: { bend, choices } }, pictureOf, (id) => starts.get(id), (message) => tell(message, starts.get(message.params.element), standing.get(message.params.element)!), (id) => standing.get(id)!);
+    for (const { element, target, picture, start: first, write } of drawn) {
+      reported.set(element, picture);
+      for (const each of [first, write].filter(Boolean)) {
+        sent.push({ method: "ui/write-image", params: { target, elements: [element], instructions: each.instructions, instant: each.instant, ...(each.instant ? {} : { bends: true }) } });
+      }
+    }
+    return drawn.some(({ bends }) => bends);
+  };
   const note = (message: any) => {
     for (const m of wire([message])) {
       sent.push(m);
@@ -128,16 +155,36 @@ async function player(): Promise<Player> {
         }
       }
       if (m?.method === "ui/presence") {
+        const choices: any[] = m.params.bend?.choices ?? [];
         for (const effect of m.params.effects) {
+          const inside = choices.filter(({ element }) => within(element, effect.element));
+          const key = `${effect.element}|${effect.arrival}`;
+          if (effect.arrival != null && inside.length > 0) {
+            parked.set(key, { request: m, choices: inside });
+            continue;
+          }
+          if (parked.has(key)) {
+            const { request, choices: waiting } = parked.get(key);
+            parked.delete(key);
+            presence.set(effect.element, "initial");
+            if (start(request, waiting, [effect.element], "show")) {
+              bending.add(m.id);
+            }
+            continue;
+          }
+          if (inside.length > 0) {
+            if (start(m, inside, [effect.element], effect.presence)) {
+              bending.add(m.id);
+            }
+            continue;
+          }
           if (effect.arrival != null || (effect.presence === "show" && presence.get(effect.element) !== "initial")) {
             continue;
           }
           presence.set(effect.element, effect.presence);
           if (effect.presence === "show") {
             shows.push(effect.element);
-            const within = (id: string): boolean =>
-              id === effect.element || (tree.has(id) && within(tree.get(id)!.parent ?? ""));
-            for (const id of [...holders].filter(within)) {
+            for (const id of [...holders].filter((holder) => within(holder, effect.element))) {
               const image = pictureOf(id);
               reported.set(id, image);
               receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: id, image, presence: "show" } });
@@ -171,7 +218,7 @@ async function player(): Promise<Player> {
     const pictures = PICTURES[tree.get(id)?.name.split(" ")[0] ?? ""] ?? {};
     return pictures[stateOf(id)] ?? pictures.settled ?? "";
   };
-  const values = (elements: string[]) => Object.fromEntries(elements.map((id) => [id, pictureOf(id)]));
+  const values = (elements: string[]) => Object.fromEntries(elements.map((id) => [id, { image: pictureOf(id), stands: pictureStanding(sent, [], id, tree.get(id)?.name.split(" ")[0] ?? "") }]));
   const connection = h.game.connection as any;
   const receive = connection.receive.bind(connection);
   connection.receive = (message: any) => {
@@ -182,10 +229,14 @@ async function player(): Promise<Player> {
       answered.add(message.id);
       const request = sent.find((m) => m.id === message.id);
       const result = values(request?.params.elements ?? []);
-      for (const [id, picture] of Object.entries(result)) {
-        reported.set(id, picture);
+      for (const [id, { image }] of Object.entries(result)) {
+        reported.set(id, image);
       }
       return receive({ ...message, result });
+    }
+    if (message?.method === "ui/presence" && bending.has(message.id) && holding) {
+      held.push(message);
+      return;
     }
     if (message?.method === "ui/write-image" && bends.has(message.id)) {
       if (replied.has(message.id)) {
@@ -245,6 +296,18 @@ async function player(): Promise<Player> {
       }
       await pump();
     },
+    holdReports() {
+      stalled ??= [];
+    },
+    releaseReports(unplayed = false, first = Infinity) {
+      const reports = stalled ?? [];
+      stalled = undefined;
+      for (const [i, { message, from, standing }] of reports.entries()) {
+        const { drew, ...params } = message.params;
+        receive(unplayed && i < first ? { ...message, params: { ...params, stands: from ?? standing, ...(from ? { drew } : {}) } } : message);
+      }
+      return reports;
+    },
     raw(message: any) {
       answered.add(message.id);
       receive(message);
@@ -297,7 +360,9 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(writes[1].params.bends).toBe(true);
     expect(morphs(writes[1])).toEqual(["unfold"]);
     const show = p.sent.findIndex((m) => m?.method === "ui/presence" && m.params.effects.some((e: any) => e.presence === "show"));
-    expect(show).toBeGreaterThan(p.sent.indexOf(writes[0]));
+    expect(show).toBe(p.sent.indexOf(writes[0]) - 1);
+    expect(p.sent[show].params.bend.choices).toHaveLength(1);
+    expect(p.sent.filter((m) => m?.method === "ui/style-images")).toEqual([]);
   });
 
   test("the arrival lasts until its bend ends", async () => {
@@ -331,8 +396,8 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const pictures = writesTo(p, "box").map(shown).filter(Boolean);
     expect(pictures).toEqual(["ui_box:shape.folded", "ui_box"]);
     expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toEqual([
-      expect.objectContaining({ presence: "show", arrival: expect.any(Number) }),
       { element: expect.any(String), presence: "show" },
+      expect.objectContaining({ presence: "show", arrival: expect.any(Number) }),
     ]);
   });
 
@@ -512,25 +577,20 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect([shown(last), last.params.instant, morphs(last)]).toEqual(["ui_box", true, []]);
   });
 
-  test("settling the arrival before it starts draws the settled picture at once", async () => {
+  test("settling the arrival before the page reports its choice draws the settled picture at once", async () => {
     const p = await player();
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
-    const connection = p.h.game.connection as any;
-    const receive = connection.receive;
-    const stalled: any[] = [];
-    connection.receive = (message: any) => (message?.method === "ui/style-images" ? stalled.push(message) : receive(message));
+    p.holdReports();
     await ui.openLayout("menu");
     await flushMicrotasks(20);
-    expect(p.sent.filter((m) => m?.method === "ui/presence")).toEqual([]);
+    const before = writesTo(p, "box").length;
     ui.setMotion(false);
-    connection.receive = receive;
-    stalled.forEach((message) => receive(message));
+    expect(p.releaseReports()).toHaveLength(1);
     await p.pump();
-    const writes = writesTo(p, "box");
-    expect(writes.at(-1) && [shown(writes.at(-1)), writes.at(-1).params.instant]).toEqual(["ui_box", true]);
-    expect(writes.some((write) => write.params.bends)).toBe(false);
-    expect(p.sent.filter((m) => m?.method === "ui/presence")).toEqual([]);
+    const writes = writesTo(p, "box").slice(before);
+    expect(writes.length).toBeGreaterThan(0);
+    expect(writes.map((write) => [shown(write), write.params.instant, Boolean(write.params.bends)])).toEqual(writes.map(() => ["ui_box", true, false]));
   });
 
   test("a save taken while the arrival's bend plays restores the settled picture with no motion", async () => {
@@ -583,38 +643,72 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(restored().map((m: any) => [shown(m), m.params.instant, morphs(m)])).toEqual([["ui_box", true, []]]);
   });
 
-  test("an `@initial` sample captured before the arrival is settled and answered after it draws nothing", async () => {
+  test("an arrival the page could not play, reported after the arrival is settled, draws only the settled picture", async () => {
     const p = await player();
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
-    const connection = p.h.game.connection as any;
-    const wrapped = connection.receive;
-    const stalled: any[] = [];
-    connection.receive = (message: any) =>
-      message?.method === "ui/style-images" && "id" in message ? stalled.push(message) : wrapped(message);
+    p.holdReports();
     await ui.openLayout("menu");
     await flushMicrotasks(20);
-    expect(stalled.length).toBe(1);
-    const box = (ui as any).findIds("box")[0] as string;
     ui.setMotion(false);
-    connection.receive = wrapped;
     const before = writesTo(p, "box").length;
-    for (const message of stalled) {
-      p.raw({ ...message, result: { [box]: "ui_box:shape.folded" } });
-    }
+    expect(p.releaseReports(true)).toHaveLength(1);
     await p.pump();
-    expect(writesTo(p, "box").slice(before).map(shown)).toEqual(["ui_box"]);
+    expect(writesTo(p, "box").slice(before).map((write) => [shown(write), write.params.instant])).toEqual([["ui_box", true]]);
   });
 
-  test("a departure whose sample is answered after a new picture claimed the holder leaves that picture alone", async () => {
+  test("an arrival the page played, reported after the arrival is settled, stays out of a save and ends on the settled picture", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    p.holdReports();
+    await ui.openLayout("badge");
+    await flushMicrotasks(20);
+    const [tag] = (ui as any).findIds("tag") as string[];
+    ui.setMotion(false);
+    const before = writesTo(p, "tag").length;
+    expect(p.releaseReports().map(({ message }) => message.params)).toMatchObject([{ image: "ui_box:shape.folded", drew: true }]);
+    expect(JSON.parse(p.h.game.save()).modules.ui.styleImage?.[tag!]).toBeUndefined();
+    await p.pump();
+    expect(writesTo(p, "tag").slice(before).map((write) => [shown(write), write.params.instant])).toEqual([["ui_box", true]]);
+    expect(JSON.parse(p.h.game.save()).modules.ui.styleImage?.[tag!]).toMatchObject({ wrote: "ui_box" });
+  });
+
+  test("an arrival the page could not play bends from the drawn `@initial` picture to the reported one", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    p.holdReports();
+    await ui.openLayout("menu");
+    await flushMicrotasks(20);
+    const before = writesTo(p, "box").length;
+    p.releaseReports(true);
+    await p.pump();
+    const writes = writesTo(p, "box").slice(before);
+    expect(writes.map((write) => [shown(write), write.params.instant, morphs(write)])).toEqual([["ui_box", false, ["unfold"]]]);
+  });
+
+  test("a departure the page could not play bends to the `@hide` picture it reports", async () => {
+    const p = await opened();
+    const ui = p.h.game.module.ui;
+    p.holdReports();
+    await ui.closeLayout("menu");
+    await p.pump();
+    const before = writesTo(p, "box").length;
+    expect(p.releaseReports(true).length).toBeGreaterThan(0);
+    await p.pump();
+    const writes = writesTo(p, "box").slice(before);
+    expect(writes.map((write) => [shown(write), write.params.instant, morphs(write)])).toEqual([["ui_box:shape.folded", false, ["unfold"]]]);
+  });
+
+  test.each([
+    ["played", false],
+    ["could not play", true],
+  ])("a departure the page %s, reported after a new picture claimed the holder, leaves that picture alone", async (_, unplayed) => {
     const p = await opened();
     const ui = p.h.game.module.ui;
     const box = (ui as any).findIds("box")[0] as string;
-    const connection = p.h.game.connection as any;
-    const wrapped = connection.receive;
-    const stalled: any[] = [];
-    connection.receive = (message: any) =>
-      message?.method === "ui/style-images" && "id" in message ? stalled.push(message) : wrapped(message);
+    p.holdReports();
     void ui.image.write("box", [{ control: "hide" }] as any, false);
     await flushMicrotasks(20);
     expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toContainEqual({
@@ -622,185 +716,211 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
       presence: "hide",
       lifts: true,
     });
-    expect(stalled.length).toBe(1);
-    const hideSample = stalled.splice(0);
     void ui.image.write("box", [{ control: "show", assets: ["ui_box:shape.wide"] }] as any, false);
     await flushMicrotasks(20);
     const before = writesTo(p, "box").length;
-    for (const message of hideSample) {
-      p.raw({ ...message, result: { [box]: "ui_box:shape.folded" } });
-    }
+    expect(p.releaseReports(unplayed).length).toBeGreaterThan(0);
     await flushMicrotasks(20);
     expect(writesTo(p, "box").slice(before).map(shown)).not.toContain("ui_box:shape.folded");
-    connection.receive = wrapped;
   });
 
-  test("a save taken between the `@initial` write and the settled write leaves the passing picture out", async () => {
+  test("a save taken before the page reports an arrival's choice names no picture, and the loaded game draws the settled one", async () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
-    const connection = p.h.game.connection as any;
-    const wrapped = connection.receive;
-    let answered = 0;
-    const stalled: any[] = [];
-    connection.receive = (message: any) => {
-      if (message?.method === "ui/style-images" && "id" in message && ("result" in message || "error" in message)) {
-        answered += 1;
-        if (answered > 1) {
-          stalled.push(message);
-          return;
-        }
-      }
-      return wrapped(message);
-    };
+    p.holdReports();
     const coordinator = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "open", name: "menu" }] } } as any);
     for (let i = 0; i < 10; i += 1) {
       await p.pump(1);
       (coordinator as any)._onTick?.(100);
     }
-    const ui = p.h.game.module.ui as any;
-    const box = ui.findIds("box")[0] as string;
-    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded"]);
-    expect(ui._state.styleImage?.[box]?.wrote).toBe("ui_box:shape.folded");
+    const box = (p.h.game.module.ui as any).findIds("box")[0] as string;
+    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded", "ui_box"]);
     const checkpoint = p.h.game.save();
     expect(JSON.parse(checkpoint).modules.ui.styleImage?.[box]).toBeUndefined();
-    connection.receive = wrapped;
-    stalled.forEach((message) => wrapped(message));
+    const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, assets: ASSETS, loadCheckpoint: checkpoint });
+    await h.ready;
+    await flushMicrotasks(20);
+    const [loaded] = (h.game.module.ui as any).findIds("box") as string[];
+    h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: loaded, image: "ui_box" } } as any);
+    await flushMicrotasks(20);
+    const restored = wire(h.messages).filter(
+      (m: any) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.instructions.length > 0,
+    );
+    expect(restored.map((m: any) => [shown(m), m.params.instant, morphs(m)])).toEqual([["ui_box", true, []]]);
   });
 
-  const stallAfter = (p: Player, allowed: number) => {
-    const connection = p.h.game.connection as any;
-    const wrapped = connection.receive;
-    const seen = new Set<string>();
-    const stalled: any[] = [];
-    connection.receive = (message: any) => {
-      if (message?.method === "ui/style-images" && "id" in message && ("result" in message || "error" in message)) {
-        if (seen.has(message.id)) {
-          return;
-        }
-        seen.add(message.id);
-        if (seen.size > allowed) {
-          stalled.push(message);
-          return;
-        }
-      }
-      return wrapped(message);
-    };
-    return {
-      stalled,
-      restore: () => {
-        connection.receive = wrapped;
-      },
-    };
-  };
-
-  test("an enclosing arrival's late sample leaves a child's newer departure alone", async () => {
+  test.each([
+    ["played", false],
+    ["could not play", true],
+  ])("an enclosing arrival the page %s, reported late, leaves a child's newer departure alone", async (_, unplayed) => {
     const p = await player();
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
-    const stall = stallAfter(p, 1);
+    p.holdBends();
+    p.holdReports();
     await ui.openLayout("menu");
     await p.pump(2);
     const box = (ui as any).findIds("box")[0] as string;
-    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded"]);
-    const arrivalSample = stall.stalled.splice(0);
-    expect(arrivalSample.length).toBe(1);
-    void ui.image.write("box", [{ control: "hide" }] as any, false);
+    void (ui as any).timeline.present([(ui as any).findElementById(box)], "hide");
     await flushMicrotasks(20);
     expect(p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects)).toContainEqual({
       element: box,
       presence: "hide",
-      lifts: true,
     });
     const before = writesTo(p, "box").length;
-    for (const message of arrivalSample) {
-      p.raw({ ...message, result: { [box]: "ui_box" } });
-    }
+    const record = () => JSON.parse(p.h.game.save()).modules.ui.styleImage?.[box];
+    const recorded = record();
+    const [arrival] = p.releaseReports(unplayed, 1);
+    expect(arrival.message.params).toMatchObject({ element: box, image: "ui_box", bend: expect.any(Number) });
     await flushMicrotasks(20);
     expect(writesTo(p, "box").slice(before).map(shown)).toEqual([]);
+    expect(record()).toEqual(recorded);
     expect((ui as any).timeline._presence.get((ui as any).findElementById(box))?.presence).toBe("hide");
-    stall.restore();
   });
 
-  test("an arrival whose initial sample answers after its layout started leaving plays no arrival", async () => {
+  test("an arrival replaced in the beat that started it holds back no later picture", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui as any;
+    ui.setMotion(true);
+    await ui.openLayout("badge");
+    await p.pump();
+    await p.releasePresence();
+    await p.pump();
+    const [tag] = ui.findIds("tag") as string[];
+    const element = ui.findElementById(tag);
+    const beat = ui.motions.beginBeat();
+    ui.composer.begin("beat", beat.number);
+    ui.composer.adopt(beat);
+    void ui.timeline.present([element], "show");
+    void ui.timeline.present([element], "hide");
+    await ui.composer.end();
+    await p.pump();
+    await p.releasePresence();
+    await p.pump();
+    p.raw({ jsonrpc: "2.0", method: "ui/style-image", params: { element: tag, image: "ui_box:shape.wide" } });
+    await flushMicrotasks(20);
+    expect(JSON.parse(p.h.game.save()).modules.ui.styleImage?.[tag!]).toMatchObject({ wrote: "ui_box:shape.wide" });
+  });
+
+  test("a layout opened and closed on one line leaves no arrival open", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui as any;
+    ui.setMotion(true);
+    const coordinator = new Coordinator(p.h.game, {
+      end: 0,
+      layout: { menu: [{ control: "open", name: "menu" }, { control: "close", name: "menu" }] },
+    } as any);
+    for (let i = 0; i < 6; i += 1) {
+      await p.pump(1);
+      (coordinator as any)._onTick?.(100);
+      await p.releasePresence();
+    }
+    expect([...ui.styleImages.bends._open.values()]).toEqual([]);
+  });
+
+  test("an arrival reported after its layout started leaving plays no arrival", async () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
-    const stall = stallAfter(p, 0);
-    const opening = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "open", name: "menu" }] } } as any);
-    for (let i = 0; i < 5; i += 1) {
-      await p.pump(1);
-      (opening as any)._onTick?.(100);
-    }
-    const initialSample = stall.stalled.splice(0);
-    expect(initialSample.length).toBe(1);
-    const closing = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "close", name: "menu" }] } } as any);
-    for (let i = 0; i < 5; i += 1) {
-      await p.pump(1);
-      (closing as any)._onTick?.(100);
-    }
+    p.holdReports();
+    const line = async (layout: any) => {
+      const coordinator = new Coordinator(p.h.game, { end: 0, layout } as any);
+      for (let i = 0; i < 5; i += 1) {
+        await p.pump(1);
+        (coordinator as any)._onTick?.(100);
+      }
+    };
+    await line({ menu: [{ control: "open", name: "menu" }] });
+    await line({ menu: [{ control: "close", name: "menu" }] });
     const effects = () => p.sent.filter((m) => m?.method === "ui/presence").flatMap((m) => m.params.effects);
     expect(effects().map((e: any) => e.presence)).toContain("hide");
-    for (const message of initialSample) {
-      p.raw({ ...message, result: Object.fromEntries((p.sent.find((m) => m.id === message.id)?.params.elements ?? []).map((id: string) => [id, "ui_box:shape.folded"])) });
-    }
+    p.releaseReports(true);
     await p.pump(2);
-    stall.restore();
     const hidden = effects().findIndex((e: any) => e.presence === "hide");
     expect(effects().slice(hidden).filter((e: any) => e.presence === "show")).toEqual([]);
   });
 
-  test("a sample asked before an arrival is settled, answered after a script picture, leaves that picture alone", async () => {
+  test.each([
+    ["played", false],
+    ["could not play", true],
+  ])("a script picture written before the page reports the `@show` picture it %s stays when the arrival ends", async (_, unplayed) => {
     const p = await player();
     const ui = p.h.game.module.ui;
     ui.setMotion(true);
-    const stall = stallAfter(p, 1);
+    p.holdReports();
+    await ui.openLayout("badge");
+    await flushMicrotasks(20);
+    void ui.image.write("tag", [{ control: "show", assets: ["ui_box:shape.wide"] }] as any, true);
+    await flushMicrotasks(20);
+    expect(shown(writesTo(p, "tag").at(-1))).toBe("ui_box:shape.wide");
+    const before = writesTo(p, "tag").length;
+    expect(p.releaseReports(unplayed)).toHaveLength(1);
+    await p.releasePresence();
+    await p.pump();
+    expect(writesTo(p, "tag").slice(before).map(shown)).toEqual([]);
+    const [tag] = (ui as any).findIds("tag") as string[];
+    expect((ui as any)._state.styleImage?.[tag!]).toMatchObject({ held: true, wrote: "ui_box" });
+  });
+
+  test("an arrival settled and then replaced by a script picture leaves that picture alone when its report comes", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui;
+    ui.setMotion(true);
+    p.holdReports();
     await ui.openLayout("menu");
-    await p.pump(2);
-    const box = (ui as any).findIds("box")[0] as string;
-    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded"]);
+    await flushMicrotasks(20);
     ui.setMotion(false);
     await flushMicrotasks(20);
     await ui.image.write("box", [{ control: "show", assets: ["ui_box:shape.wide"] }] as any, true);
     await flushMicrotasks(20);
     expect(writesTo(p, "box").at(-1) && shown(writesTo(p, "box").at(-1))).toBe("ui_box:shape.wide");
     const before = writesTo(p, "box").length;
-    for (const message of stall.stalled.splice(0)) {
-      p.raw({ ...message, result: { [box]: "ui_box" } });
-    }
-    stall.restore();
+    p.releaseReports();
     await p.pump();
     expect(writesTo(p, "box").slice(before).map(shown)).toEqual([]);
   });
 
-  test("a reconnect between the `@initial` write and the settled write does not redraw the passing picture", async () => {
+  test("a reconnect before the page reports an arrival's choice does not redraw the passing picture", async () => {
     const p = await player();
-    const ui = p.h.game.module.ui;
-    ui.setMotion(true);
-    const stall = stallAfter(p, 1);
+    p.h.game.module.ui.setMotion(true);
+    p.holdReports();
     const coordinator = new Coordinator(p.h.game, { end: 0, layout: { menu: [{ control: "open", name: "menu" }] } } as any);
     for (let i = 0; i < 10; i += 1) {
       await p.pump(1);
       (coordinator as any)._onTick?.(100);
     }
-    expect(writesTo(p, "box").map(shown)).toEqual(["ui_box:shape.folded"]);
-    stall.restore();
     const before = writesTo(p, "box").length;
     await p.h.reconnect();
     await p.pump();
     expect(writesTo(p, "box").slice(before).map(shown)[0]).not.toBe("ui_box:shape.folded");
   });
 
+  test("an element that held only text and left on its `@hide` picture holds nothing, so its next text arrives", async () => {
+    const p = await opened();
+    const ui = p.h.game.module.ui as any;
+    const [box] = ui.findElements("box", true);
+    const contents = ui.timeline.contentsOf(box);
+    contents.clear();
+    contents.add("text");
+    const before = p.sent.length;
+    expect(ui.timeline.leaves(box, "text", () => {})).toBe(true);
+    await p.pump();
+    await p.releasePresence();
+    const departure = p.sent.slice(before).find((m) => m?.method === "ui/presence" && m.params.bend);
+    expect(departure.params.bend.choices).toMatchObject([{ element: box.id, writes: [{ picture: "ui_box:shape.folded" }] }]);
+    expect(ui.stateStore.state.styleImage[box.id].shows).toMatchObject([{ assets: ["ui_box:shape.folded"] }]);
+    expect([...contents]).toEqual([]);
+    expect(ui.timeline.arrives(box, "text", true)).toBe(true);
+  });
+
   test("pruning a closed holder's record forgets its passing picture", async () => {
     const p = await player();
     const ui = p.h.game.module.ui as any;
     ui.setMotion(true);
-    const stall = stallAfter(p, 1);
-    await ui.openLayout("menu");
+    await ui.openLayout("badge");
     await p.pump(2);
     expect(ui.stateStore.passing).toBe(1);
     ui.setMotion(false);
-    stall.restore();
-    await ui.closeLayout("menu", undefined, true);
-    await p.pump(2);
+    await ui.closeLayout("badge", undefined, true);
     ui.styleImages.pruneStyleImageRecords();
     expect(ui.stateStore.passing).toBe(0);
   });
