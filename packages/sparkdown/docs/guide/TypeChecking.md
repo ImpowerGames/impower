@@ -78,6 +78,7 @@ The editor underlines `"very"` and `"slow"`, each with the warning "Expected thi
 - A property whose first value is another definition, such as `equipped = weapon.axe`, takes any definition, of any kind. To let it take only a `weapon`, write its type: `equipped: weapon = weapon.axe`.
 - A property of a built-in kind takes what the game reads there: in the `timing { … }` block of an animation, `duration` can be `1.5`, `"750ms"` or `"2s"`, but not `"fast"`, and `fill` can be `"both"` or `"none"`, but not `"sideways"`.
 - A property that you add with `declare` has the type of the value you add it with, in every other block that gives it a value.
+- A property that has a type of its own, as in `timing: { duration: string } = { … }`, holds its value to that type. If the type does not fit the kind's, the editor underlines the type.
 - A block or a table such as `timing { duration = 2 }` changes only what it names, so you can leave out the rest. A list takes the place of the kind's list, so where the kind writes a type for it, such as `points: { Point }`, each table in your list needs every field that `Point` requires.
 
 A script that uses the definition knows these types too. In a `strict` script, `item.sword.sharpness = "blunt"` and `local label: string = item.sword.sharpness` are both warned about, and so are the same lines about what `new item()` makes.
@@ -208,7 +209,7 @@ scene start
 end
 ```
 
-Misspell the name you write, `character.hero.moood = "happy"`, and the editor says "Cannot add property `moood` to character `hero`. Did you mean `mood`?". Misspell the one you read, `{character.hero.nmae}`, and it says "Key `nmae` not found in table `hero`. Did you mean `name`?". Both have a quick fix that corrects the name. A property is known when the definition, its parent or its type has it, so add a new one with `declare`. A level that holds `...` takes any name.
+Misspell the name you write, `character.hero.moood = "happy"`, and the editor says "Cannot add property `moood` to character `hero`. Did you mean `mood`?". Misspell the one you read, `{character.hero.nmae}`, and it says "Key `nmae` not found in table `hero`. Did you mean `name`?". Both have a quick fix that corrects the name. A property is known when the definition, its parent or its type has it, so add a new one with `declare`. A level that holds `...` takes any name. A block whose property has a type, such as `timing: Timing = { duration = 1 }`, also has the names of that type.
 
 A local that holds a definition is checked in the same way, and so is one that holds what `new` makes:
 
@@ -250,7 +251,7 @@ The editor underlines the second `name`, with the warning "Expected this to be '
 
 ## What is not checked
 
-- A scene is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. A `store` of another file is still checked where a definition uses it as a value.
+- A scene is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. Where a definition uses a `store` of another file as a value, the store is checked by the value it starts with, if that is a number, a string, `true` or `false`, or story text.
 - The values of a `style` are not checked, and neither are the expressions in the attributes and handlers of a `layout`, `screen` or `component`, except for the names of the properties they read from your definitions.
 - A `store` whose annotation is the `typeof` a value, such as `store hp: typeof(base) = 3`, is accepted as any type if a line above that value names the store, for example in a function. Write the type itself, `store hp: number = 3`, to have it checked everywhere.
 - Sparkdown's own expressions, such as `plural(n)|one=>"is"|other=>"are"` or `-> start`, are accepted as any type too.
