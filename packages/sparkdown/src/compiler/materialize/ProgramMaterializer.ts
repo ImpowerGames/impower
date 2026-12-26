@@ -109,7 +109,7 @@ export interface MaterializeContributions {
     readonly layers?: DefinitionLayerByName;
   }[];
   readonly writtenValues: readonly WrittenValues[];
-  readonly readsField?: (path: readonly string[]) => boolean;
+  readonly readsField?: (path: readonly string[], at: number) => boolean;
 }
 
 export interface MaterializePlan {

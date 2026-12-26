@@ -549,7 +549,8 @@ export class StoryAssembler {
         ),
     );
     profile("end", this._profilerId, "program/resolve", uri);
-    ctx.contributions.readsField = (path) => parsedStory.ReadsFieldAlong(path);
+    ctx.contributions.readsField = (path, at) =>
+      parsedStory.ReadsFieldAlong(path) || path.slice(1, at + 1).some((field) => parsedStory.WritesFieldInAnyTable(field));
     const stale = this._programResolver.staleMemosLastResolve;
     if (stale.length > 0) {
       throw new StatementMemoRetry(

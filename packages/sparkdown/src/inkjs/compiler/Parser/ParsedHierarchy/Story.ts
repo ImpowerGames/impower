@@ -392,6 +392,10 @@ export class Story extends FlowBase {
     return this.ReadsGlobalField(kind!, name!);
   }
 
+  public WritesFieldInAnyTable(field: string): boolean {
+    return this.WritesField(fieldKey(ANY_FIELD, field));
+  }
+
   public builtinDefinitions: BuiltinDefinitions | undefined;
 
   private DeclaresDefinition(kind: string, name: string): boolean {

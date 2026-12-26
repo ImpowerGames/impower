@@ -28,7 +28,7 @@ function closestPaths(read: ProjectReadView, path: readonly string[]): string[] 
     if (known.open || known.listed || (amended && !known.described)) return undefined;
     const property = knownProperty(known, kind, path[at]!);
     if (!property) {
-      if (read.get(READ_FIELD, path)) return undefined;
+      if (read.get(READ_FIELD, [path, at])) return undefined;
       const names = [...(at === 1 ? read.names(kind) : []), ...known.properties.map(({ key }) => key)];
       return closeMatches(path[at]!, names).map((match) => path.with(at, match).join("."));
     }

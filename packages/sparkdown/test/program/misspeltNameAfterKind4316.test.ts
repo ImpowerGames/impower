@@ -84,6 +84,14 @@ describe("a name that exists is not reported (I-4316)", () => {
     ["a field the story assigns", [...WARES, value("ware.extra"), "function _set()", "  ware.extra = 4", "end"]],
     ["a definition's field the story assigns", [...WARES, value("ware.lamp.extra"), "function _set()", "  ware.lamp.extra = 4", "end"]],
     ["a field the story assigns by a computed name", [...WARES, value("ware.extra"), "function _set(k)", "  ware[k] = 4", "end"]],
+    ["a field written through a local", [...WARES, value("ware.extra"), "function _set()", "  local w = ware", "  w.extra = 4", "end"]],
+    ["a definition's field written through a local", [...WARES, value("ware.lamp.extra"), "function _set()", "  local w = ware.lamp", "  w.extra = 4", "end"]],
+    ["a field written through a parameter", [...WARES, value("ware.extra"), "function _set(w)", "  w.extra = 4", "end"]],
+    ["a field written through self", ["define ware {", "  function fill()", "    self.extra = 4", "  end", "}", value("ware.extra")]],
+    ["a field written through the result of a call", [...WARES, value("ware.extra"), "function _get()", "  return ware", "end", "function _set()", "  _get().extra = 4", "end"]],
+    ["a field written through a global", [...WARES, "store w = 1", value("ware.extra"), "function _set()", "  w = ware", "  w.extra = 4", "end"]],
+    ["a nested field written through a local", ["define ware { size = { deep = 3 } }", value("ware.size.h"), "function _set()", "  local w = ware", "  w.size.h = 4", "end"]],
+    ["a field of a table written through a local", ["define ware { size = { deep = 3 } }", value("ware.size.h"), "function _set()", "  local w = ware", "  w.size = { h = 4 }", "end"]],
     ["a kind that takes any property", ["define ware {", "  ...", "}", "define ware.lamp { }", value("ware.extra"), "define tool.saw { declare d = { ware.lamp.extra } }"]],
     ["a block that takes any property", ["define ware {", "  box {", "    ...", "  }", "}", value("ware.box.extra")]],
     ["a definition of a built-in kind", [value("channel.music"), "define tool.saw { declare d = config.assets }"]],
@@ -94,6 +102,29 @@ describe("a name that exists is not reported (I-4316)", () => {
     expect(messagesOf(lines)).toEqual([]);
     expect(messagesOf(lines, false)).toEqual([]);
   });
+});
+
+test("a write through a local hides only the name it writes (I-4316)", () => {
+  const lines = [...WARES, "define tool { declare c = { ware.prcie } }", "function _set(k)", "  local w = ware", "  w.price = 4", "  w[k] = 4", "end"];
+  expect(messagesOf(lines)).toEqual([[WARES.length, missing("ware.prcie", "ware.price")]]);
+});
+
+test("the message follows an edit of the line that writes the field through a local (I-4316)", () => {
+  const write = "  w.extra = 4";
+  const text = script("define ware { price = 1 }", "define tool { declare c = ware.extra }", "function _set()", "  local w = ware", write, "  print(w)", "end");
+  const session = programCompiler({ [MAIN_URI]: text });
+  const warnings = () => warningsOf(session.compile().program);
+  const change = (version: number, from: number, to: number, replacement: string) => {
+    session.compiler.updateDocument({
+      textDocument: { uri: MAIN_URI, version },
+      contentChanges: [{ range: { start: { line: 4, character: from }, end: { line: 4, character: to } }, text: replacement }],
+    } as never);
+    return warnings();
+  };
+  const seen = [warnings(), change(2, 0, write.length, ""), change(3, 0, 0, write)];
+  const fresh = [text, text.replace(write, ""), text].map((written) => warningsOf(compileScript(written, { seedBuiltinsIntoStory: true }).program));
+  expect(seen).toEqual([[], [[1, missing("ware.extra")]], []]);
+  expect(seen).toEqual(fresh);
 });
 
 test("the message follows an edit of the other file that defines the name (I-4316)", () => {
