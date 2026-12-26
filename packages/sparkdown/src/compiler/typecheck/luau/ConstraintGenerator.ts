@@ -458,19 +458,12 @@ function copyTypeFun(tf: TypeFun): TypeFun {
     tf.typeParams.map((p) => ({ ...p })),
     tf.typePackParams.map((p) => ({ ...p })),
     tf.definitionLocation,
+    tf.declaresTypeFunction,
   );
 }
 
 class GlobalPrepopulator implements AstVisitor {
   readonly uninitializedGlobals = new Set<string>();
-
-  visitSparkdownInterpString(): boolean {
-    return false;
-  }
-
-  visitSparkdownCallShorthand(): boolean {
-    return false;
-  }
 
   constructor(
     readonly globalScope: Scope,
@@ -573,6 +566,12 @@ export class ConstraintGenerator {
 
   private readonly uninitializedGlobals = new Set<string>();
 
+  private readonly globalOfAssignedType = new Map<TypeId, string>();
+
+  private readonly readsBeforeAssignment = new Map<TypeId, TypeId>();
+
+  private readonly otherReads = new Map<TypeId, TypeId>();
+
   private polarity = Polarity.None;
 
   private readonly propIndexPairsSeen = new Map<string, TypeId>();
@@ -618,7 +617,13 @@ export class ConstraintGenerator {
 
     const errors = this.errors;
     this.errors = [];
-    return { rootScope: this.rootScope!, errors, deferredConstraints: deferred };
+    return {
+      rootScope: this.rootScope!,
+      errors,
+      deferredConstraints: deferred,
+      readsBeforeAssignment: this.readsBeforeAssignment,
+      otherReads: this.otherReads,
+    };
   }
 
   visitModuleRoot(block: AstStatBlock): void {
@@ -682,6 +687,7 @@ export class ConstraintGenerator {
       }
 
       emplaceType(ty, boundType(domainTy));
+      this.otherReads.set(ty, this.builtinTypes.errorType);
     }
 
     for (const ty of this.unionsToSimplify) this.addConstraint(scope, block.location, { kind: "SimplifyConstraint", ty });
@@ -979,8 +985,7 @@ export class ConstraintGenerator {
 
         const typeFunctionTy = this.arena.addType(typeFunctionInstanceType(this.builtinTypes.typeFunctions.userFunc, typeParams, [], fn.name, udtfData));
 
-        const typeFunction = new TypeFun(typeFunctionTy, quantifiedTypeParams);
-        typeFunction.definitionLocation = fn.location;
+        const typeFunction = new TypeFun(typeFunctionTy, quantifiedTypeParams, [], fn.location, true);
 
         if (fn.exported) scope.exportedTypeBindings.set(fn.name, typeFunction);
         else scope.privateTypeBindings.set(fn.name, typeFunction);
@@ -1567,7 +1572,49 @@ export class ConstraintGenerator {
     return flow;
   }
 
+  private typeBeforeAssignment(name: string): TypeId {
+    return this.globalScope.lookup(name) ?? this.builtinTypes.errorType;
+  }
+
+  private readGlobalType(name: string, ty: TypeId): TypeId {
+    if (!this.uninitializedGlobals.has(name)) return ty;
+    const read = this.arena.addType(boundType(ty));
+    this.readsBeforeAssignment.set(read, this.typeBeforeAssignment(name));
+    return read;
+  }
+
+  private readFieldType(ty: TypeId): TypeId {
+    const name = this.globalOfAssignedType.get(ty);
+    return name === undefined ? ty : this.readGlobalType(name, ty);
+  }
+
+  private recordFieldRead(subject: TypeId, read: TypeId): void {
+    const reads = this.readsBeforeAssignment.has(subject) ? this.readsBeforeAssignment : this.otherReads;
+    reads.set(read, this.builtinTypes.errorType);
+  }
+
+  private typeGlobalsReadByTheirFirstAssignment(assign: AstStatAssign): void {
+    const unassigned = new Set<string>();
+    for (const target of assign.vars) {
+      if (target instanceof AstExprGlobal && this.uninitializedGlobals.has(target.name)) unassigned.add(target.name);
+    }
+    if (unassigned.size === 0) return;
+    for (const value of assign.values) {
+      visitAst(value, {
+        visit: (node) => {
+          if (node instanceof AstExprFunction) return false;
+          if (node instanceof AstExprGlobal && unassigned.has(node.name)) {
+            this.rootScope!.lvalueTypes.set(this.dfg.getDef(node), this.typeBeforeAssignment(node.name));
+          }
+          return true;
+        },
+      });
+    }
+  }
+
   private visitAssign(scope: Scope, assign: AstStatAssign): ControlFlow {
+    this.typeGlobalsReadByTheirFirstAssignment(assign);
+
     const resultPack = this.checkPackList(scope, assign.values, [], true).tp;
 
     const valueTypes: TypeId[] = [];
@@ -2396,7 +2443,7 @@ export class ConstraintGenerator {
 
     const ty = this.lookup(scope, global.location, def, false);
     if (ty) {
-      return inference(ty, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
+      return inference(this.readGlobalType(global.name, ty), this.refinementArena.proposition(key, this.builtinTypes.truthyType));
     } else return inference(this.builtinTypes.errorType);
   }
 
@@ -2433,12 +2480,13 @@ export class ConstraintGenerator {
         suppressSimplification: false,
       });
       setOwner(get(blockedResult, "BlockedType")!, c);
+      this.recordFieldRead(obj, blockedResult);
       this.propIndexPairsSeen.set(propIndexPairKey(obj, index), blockedResult);
     }
 
     if (key) {
       const ty = this.lookup(scope, indexLocation, key.def, false);
-      if (ty) return inference(ty, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
+      if (ty) return inference(this.readFieldType(ty), this.refinementArena.proposition(key, this.builtinTypes.truthyType));
 
       this.updateRValueRefinements(scope, key.def, result);
     }
@@ -2468,12 +2516,13 @@ export class ConstraintGenerator {
     const key = this.dfg.getRefinementKey(indexExpr);
     if (key) {
       const ty = this.lookup(scope, indexExpr.location, key.def);
-      if (ty) return inference(ty, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
+      if (ty) return inference(this.readFieldType(ty), this.refinementArena.proposition(key, this.builtinTypes.truthyType));
       this.updateRValueRefinements(scope, key.def, result);
     }
 
     const c = this.addConstraint(scope, indexExpr.expr.location, { kind: "HasIndexerConstraint", resultType: result, subjectType: obj, indexType });
     setOwner(get(result, "BlockedType")!, c);
+    this.recordFieldRead(obj, result);
 
     if (key) return inference(result, this.refinementArena.proposition(key, this.builtinTypes.truthyType));
     else return inference(result);
@@ -3197,7 +3246,14 @@ export class ConstraintGenerator {
       if (replaceErrorWithFresh) result = this.freshType(scope, Polarity.Mixed);
     }
 
-    if (is(follow(result), "TypeFunctionInstanceType")) {
+    const instance = follow(result);
+    const tfit = get(instance, "TypeFunctionInstanceType");
+    if (tfit && alias?.declaresTypeFunction) {
+      if (instance.owningArena !== this.arena) {
+        result = this.arena.addType(
+          typeFunctionInstanceType(tfit.function, [...tfit.typeArguments], [...tfit.packArguments], tfit.userFuncName, tfit.userFuncData),
+        );
+      }
       this.reportError(ty.location, { kind: "UnappliedTypeFunction" });
       this.addConstraint(scope, ty.location, { kind: "ReduceConstraint", ty: result });
     }
@@ -3548,7 +3604,10 @@ export class ConstraintGenerator {
 
     visitAst(program, gp);
 
-    for (const name of gp.uninitializedGlobals) this.uninitializedGlobals.add(name);
+    for (const name of gp.uninitializedGlobals) {
+      this.uninitializedGlobals.add(name);
+      this.globalOfAssignedType.set(globalScope.bindings.get(name)!.typeId, name);
+    }
 
     const tfgp = new GlobalPrepopulator(this.typeFunctionRuntime.rootScope!, this.arena, this.dfg);
     visitAst(program, tfgp);

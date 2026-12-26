@@ -9,28 +9,28 @@ function run(context: RecordingContext, body: string) {
 
 describe("a statement after a same-line block comment after a value runs", () => {
   test.for([
-    ["local, number", "  local w = 5 --[[c]] print(1)", "Value 15.\n"],
+    ["local, number", "  local w = 5 --[[c]] display(1)", "Value 15.\n"],
     [
       "reassignment, number",
-      "  local w = 0\n  w = 5 --[[c]] print(1)",
+      "  local w = 0\n  w = 5 --[[c]] display(1)",
       "Value 15.\n",
     ],
-    ["hex number", "  local w = 0x5 --[[c]] print(1)", "Value 15.\n"],
+    ["hex number", "  local w = 0x5 --[[c]] display(1)", "Value 15.\n"],
     [
       "name",
-      "  local x = 5\n  local w = x --[[c]] print(1)",
+      "  local x = 5\n  local w = x --[[c]] display(1)",
       "Value 15.\n",
     ],
-    ["parenthesized", "  local w = (5) --[[c]] print(1)", "Value 15.\n"],
-    ["string", '  local w = "5" --[[c]] print(1)', "Value 15.\n"],
-    ["boolean", "  local w = true --[[c]] print(1)", "Value 1true.\n"],
+    ["parenthesized", "  local w = (5) --[[c]] display(1)", "Value 15.\n"],
+    ["string", '  local w = "5" --[[c]] display(1)', "Value 15.\n"],
+    ["boolean", "  local w = true --[[c]] display(1)", "Value 1true.\n"],
     [
       "call result",
-      "  local w = tostring(5) --[[c]] print(1)",
+      "  local w = tostring(5) --[[c]] display(1)",
       "Value 15.\n",
     ],
-    ["leveled comment", "  local w = 5 --[==[c]==] print(1)", "Value 15.\n"],
-    ["no space before", "  local w = 5--[[c]] print(1)", "Value 15.\n"],
+    ["leveled comment", "  local w = 5 --[==[c]==] display(1)", "Value 15.\n"],
+    ["no space before", "  local w = 5--[[c]] display(1)", "Value 15.\n"],
     [
       "assignment after",
       "  local w = 5 --[[c]] w = w + 1",
@@ -38,17 +38,17 @@ describe("a statement after a same-line block comment after a value runs", () =>
     ],
     [
       "binary value",
-      "  local w = 2 + 3 --[[c]] print(1)",
+      "  local w = 2 + 3 --[[c]] display(1)",
       "Value 15.\n",
     ],
     [
       "binary value, no space before",
-      "  local w = 2 + 3--[[c]] print(1)",
+      "  local w = 2 + 3--[[c]] display(1)",
       "Value 15.\n",
     ],
     [
       "reassignment, no space before",
-      "  local w = 0\n  w = 5--[[c]] print(1)",
+      "  local w = 0\n  w = 5--[[c]] display(1)",
       "Value 15.\n",
     ],
     [
@@ -58,27 +58,27 @@ describe("a statement after a same-line block comment after a value runs", () =>
     ],
     [
       "logical value",
-      "  local w = nil or 5 --[[c]] print(1)",
+      "  local w = nil or 5 --[[c]] display(1)",
       "Value 15.\n",
     ],
     [
       "regex value",
-      "  local w = 5\n  local r = @/x/ --[[c]] print(1)",
+      "  local w = 5\n  local r = @/x/ --[[c]] display(1)",
       "Value 15.\n",
     ],
     [
       "regex value with flags",
-      "  local w = 5\n  local r = @/x/i --[[c]] print(1)",
+      "  local w = 5\n  local r = @/x/i --[[c]] display(1)",
       "Value 15.\n",
     ],
     [
       "parenthesized call statement after",
-      "  local w = 5 --[[c]] (function() print(1) end)()",
+      "  local w = 5 --[[c]] (function() display(1) end)()",
       "Value 15.\n",
     ],
     [
       "reassignment, parenthesized call statement after",
-      "  local w = 0\n  w = 5 --[[c]] (function() print(1) end)()",
+      "  local w = 0\n  w = 5 --[[c]] (function() display(1) end)()",
       "Value 15.\n",
     ],
   ] as const)("%s", ([_name, body, expected], context) => {
@@ -86,8 +86,8 @@ describe("a statement after a same-line block comment after a value runs", () =>
   });
 
   test.for([
-    ["spaced", "  local w = ... --[[c]] print(1)"],
-    ["no space before", "  local w = ...--[[c]] print(1)"],
+    ["spaced", "  local w = ... --[[c]] display(1)"],
+    ["no space before", "  local w = ...--[[c]] display(1)"],
   ] as const)("vararg value, %s", ([_name, body], context) => {
     const source = `function f(...)\n${body}\n  return w\nend\nscene start\n  Value {f(5)}.\nend\n`;
     expect(makeRuntimeStoryFromSource(source, context).story.Continue()).toBe(
@@ -113,7 +113,7 @@ describe("a statement after a same-line block comment after a value runs", () =>
     "@/x/i",
     "function() end",
   ])("a parenthesized statement after `%s` runs", (value, context) => {
-    const body = `  local w = 5\n  local t = {1}\n  local g = function() end\n  local r = ${value} --[[c]] (function() print(1) end)()`;
+    const body = `  local w = 5\n  local t = {1}\n  local g = function() end\n  local r = ${value} --[[c]] (function() display(1) end)()`;
     expect(run(context, body)).toBe("Value 15.\n");
   });
 
@@ -135,11 +135,11 @@ describe("a statement after a same-line block comment after a value runs", () =>
 
   test("a parenthesized statement after the comment calls a name, as without it", (context) => {
     const g = "  local g = function(v) return function() end end\n";
-    expect(run(context, `${g}  local w = 5\n  local r = g (function() print(1) end)()`)).toBe(
+    expect(run(context, `${g}  local w = 5\n  local r = g (function() display(1) end)()`)).toBe(
       "Value 5.\n",
     );
     expect(
-      run(context, `${g}  local w = 5\n  local r = g --[[c]] (function() print(1) end)()`),
+      run(context, `${g}  local w = 5\n  local r = g --[[c]] (function() display(1) end)()`),
     ).toBe("Value 5.\n");
   });
 
@@ -204,7 +204,7 @@ describe("a statement after a same-line block comment after a value runs", () =>
   });
 
   test("the comment ending the line is the control", (context) => {
-    expect(run(context, "  local w = 5 --[[c]]\n  print(1)")).toBe("Value 15.\n");
+    expect(run(context, "  local w = 5 --[[c]]\n  display(1)")).toBe("Value 15.\n");
   });
 
   test("subtracting a negation keeps its operator", (context) => {
@@ -250,20 +250,20 @@ describe("a statement after a same-line block comment after a value runs", () =>
   });
 
   test("a line comment after a value still ends the statement", (context) => {
-    expect(run(context, "  local w = 5 -- print(1)")).toBe("Value 5.\n");
+    expect(run(context, "  local w = 5 -- display(1)")).toBe("Value 5.\n");
   });
 
   test.for([
     ["an operator", "  local w = 5 --[=[a]]b]=] + 1", "Value 6.\n"],
-    ["a statement", "  local w = 5 --[=[a]]b]=] print(1)", "Value 15.\n"],
+    ["a statement", "  local w = 5 --[=[a]]b]=] display(1)", "Value 15.\n"],
     [
       "an operator, at level four",
-      "  local w = 5 --[====[a]=] print(9) b]====] + 1",
+      "  local w = 5 --[====[a]=] display(9) b]====] + 1",
       "Value 6.\n",
     ],
     [
       "a statement, at level four",
-      "  local w = 5 --[====[a]]b]====] print(1)",
+      "  local w = 5 --[====[a]]b]====] display(1)",
       "Value 15.\n",
     ],
     [
@@ -285,39 +285,39 @@ describe("a statement after a same-line block comment after a value runs", () =>
   });
 
   test("the typed and multi-value forms end before the comment", (context) => {
-    expect(run(context, "  local w: number = 5 --[[c]] print(1)")).toBe("Value 15.\n");
-    expect(run(context, "  local a, w = 1, 5 --[[c]] print(1)")).toBe("Value 15.\n");
-    expect(run(context, "  local w = 1\n  w += 4 --[[c]] print(1)")).toBe("Value 15.\n");
+    expect(run(context, "  local w: number = 5 --[[c]] display(1)")).toBe("Value 15.\n");
+    expect(run(context, "  local a, w = 1, 5 --[[c]] display(1)")).toBe("Value 15.\n");
+    expect(run(context, "  local w = 1\n  w += 4 --[[c]] display(1)")).toBe("Value 15.\n");
   });
 });
 
 describe("a statement after a block comment spanning lines runs", () => {
   test.for([
-    ["local", "  local w = 5 --[[a\n  ]] print(1)", "Value 15.\n"],
+    ["local", "  local w = 5 --[[a\n  ]] display(1)", "Value 15.\n"],
     [
       "reassignment",
-      "  local w = 0\n  w = 5 --[[a\n  ]] print(1)",
+      "  local w = 0\n  w = 5 --[[a\n  ]] display(1)",
       "Value 15.\n",
     ],
-    ["binary value", "  local w = 2 + 3 --[[a\n  ]] print(1)", "Value 15.\n"],
-    ["string value", '  local w = "5" --[[a\n  ]] print(1)', "Value 15.\n"],
-    ["call value", "  local w = tostring(5) --[[a\n  ]] print(1)", "Value 15.\n"],
-    ["leveled comment", "  local w = 5 --[==[a\n  ]==] print(1)", "Value 15.\n"],
-    ["no space after the close", "  local w = 5 --[[a\n  ]]print(1)", "Value 15.\n"],
+    ["binary value", "  local w = 2 + 3 --[[a\n  ]] display(1)", "Value 15.\n"],
+    ["string value", '  local w = "5" --[[a\n  ]] display(1)', "Value 15.\n"],
+    ["call value", "  local w = tostring(5) --[[a\n  ]] display(1)", "Value 15.\n"],
+    ["leveled comment", "  local w = 5 --[==[a\n  ]==] display(1)", "Value 15.\n"],
+    ["no space after the close", "  local w = 5 --[[a\n  ]]display(1)", "Value 15.\n"],
     [
       "reassignment, no space after the close",
-      "  local w = 0\n  w = 5 --[[a\n  ]]print(1)",
+      "  local w = 0\n  w = 5 --[[a\n  ]]display(1)",
       "Value 15.\n",
     ],
     ["assignment after", "  local w = 5 --[[a\n  ]] w = w + 1", "Value 6.\n"],
     [
       "if statement after",
-      "  local w = 5 --[[a\n  ]] if w then print(1) end",
+      "  local w = 5 --[[a\n  ]] if w then display(1) end",
       "Value 15.\n",
     ],
     [
       "parenthesized statement after a number",
-      "  local w = 5 --[[a\n  ]] (function() print(1) end)()",
+      "  local w = 5 --[[a\n  ]] (function() display(1) end)()",
       "Value 15.\n",
     ],
   ] as const)("%s", ([_name, body, expected], context) => {

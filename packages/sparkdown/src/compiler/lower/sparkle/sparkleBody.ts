@@ -2,8 +2,9 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { firstDescendant } from "../../syntax/cstTraversal";
-import { recordDroppedEntries, type DroppedEntry } from "../../syntax/viewStreams";
-import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/viewTree";
+import { isSyntaxTrivia, lineBreakValues } from "../../syntax/luauTreeHelpers";
+import { recordDroppedEntries, type DroppedEntry } from "../../syntax/layoutStreams";
+import { isTemplated, TEMPLATE_TAG, TEMPLATED_TAGS } from "../../syntax/layoutTree";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import { locateProp } from "../../syntax/styleSyntax";
 import type {
@@ -19,6 +20,7 @@ import { makeSource } from "../weave/debugMetadata";
 import {
   sparkleBlockContent,
   sparkleBlockEntries,
+  sparkleClosureAttributeEnd,
   sparkleElementParts,
   sparklePartNodes,
 } from "./sparkleBlockEntries";
@@ -84,7 +86,7 @@ function buildBracedEntries(container: SyntaxNode, ctx: LowerContext): BodyNode[
 }
 
 function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
-  const { name, args, block } = sparkleElementParts(node);
+  const { name, slotName, args, block } = sparkleElementParts(node);
   const tag = name ? ctx.read(name.from, name.to).trim() : "";
   const parts = [...sparklePartNodes(node), ...continuationPartNodes(node.from, ctx)];
   const blockContent = block
@@ -103,14 +105,11 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     }
   };
   if (tag === "slot" || tag === "fill") {
-    const slotName = partClasses(parts, ctx)[0];
+    reportSlotHeadParts(SLOT_HEAD_TAKES[tag], args, parts, ctx);
+    const named = slotName ? { name: ctx.read(slotName.from, slotName.to) } : {};
     return tag === "slot"
-      ? { kind: "slot", ...(slotName ? { name: slotName } : {}) }
-      : {
-          kind: "fill",
-          ...(slotName ? { name: slotName } : {}),
-          children: buildBlockEntries(),
-        };
+      ? { kind: "slot", ...named }
+      : { kind: "fill", ...named, children: buildBlockEntries() };
   }
   const read = readParts(parts, ctx);
   if (TEMPLATED_TAGS.has(tag)) {
@@ -160,14 +159,56 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
   return element;
 }
 
+const SLOT_HEAD_TAKES = {
+  slot: "A `slot` takes a name and nothing else, as in `slot footer`",
+  fill: "A `fill` takes a name and its `{ … }` block and nothing else, as in `fill footer { … }`",
+};
+
+const HEAD_PART_LABELS: Readonly<Record<string, string>> = {
+  LuauSparkleElementClass: "class",
+  LuauSparklePropAttribute: "prop",
+  LuauSparklePropClosureAttribute: "prop",
+  LuauSparklePropParenAttribute: "prop",
+  LuauSparkleEventAttribute: "event",
+  LuauSparkleEventClosureAttribute: "event",
+  LuauSparkleEventParenAttribute: "event",
+  LuauElementContentStringInterpolated: "text",
+  LuauElementContentStringPlain: "text",
+  LuauElementContentStringSingleQuoted: "text",
+};
+
+function reportSlotHeadParts(
+  takes: string,
+  args: SyntaxNode | null,
+  parts: SyntaxNode[],
+  ctx: LowerContext,
+): void {
+  const report = (part: SyntaxNode, label: string) => {
+    const to = sparkleClosureAttributeEnd(part);
+    const written = ctx.read(part.from, to);
+    const from = part.from + written.length - written.trimStart().length;
+    warnAt(from, from + written.trim().length, `${takes}, so this ${label} is ignored.`, ctx);
+  };
+  const walk = (part: SyntaxNode) => {
+    const label = HEAD_PART_LABELS[part.name];
+    if (label) {
+      report(part, label);
+      return;
+    }
+    for (let child = part.firstChild; child; child = child.nextSibling) walk(child);
+  };
+  if (args) report(args, "list of values");
+  parts.forEach(walk);
+}
+
 const TEXT_IGNORED: Readonly<Record<string, string>> = {
   stream: "A stream shows the lines that go to it, so text written on the stream itself is ignored.",
   cast: "A cast shows the pictures and names that go to it, so text written on the cast itself is ignored.",
 };
 
 const IN_SCREEN_BODY: Readonly<Record<string, string>> = {
-  stream: "A stream belongs in a view. A screen's body is shared by its views, so a stream here shows no lines.",
-  cast: "A cast belongs in a view. A screen's body is shared by its views, so a cast here shows no pictures or names.",
+  stream: "A stream belongs in a layout. A screen's body is shared by its layouts, so a stream here shows no lines.",
+  cast: "A cast belongs in a layout. A screen's body is shared by its layouts, so a cast here shows no pictures or names.",
 };
 
 const entryIgnored = (tag: string, word: string) =>
@@ -179,7 +220,11 @@ const TEMPLATE_OUTSIDE =
 const STREAM_CLEAR_IGNORED =
   "A stream entry keeps its content for as long as the entry stays, so `#clear` has no effect inside a stream.";
 
-const STREAM_CLEAR_PROP = nodeNameSet(["LuauSparklePropAttribute"]);
+const STREAM_CLEAR_PROP = nodeNameSet([
+  "LuauSparklePropAttribute",
+  "LuauSparklePropClosureAttribute",
+  "LuauSparklePropParenAttribute",
+]);
 
 function streamClearProps(container: SyntaxNode, ctx: LowerContext): SyntaxNode[] {
   const found: SyntaxNode[] = [];
@@ -321,6 +366,7 @@ const WS_NODE_NAMES = nodeNameSet([
   "ExtraWhitespace",
   "OptionalWhitespace",
   "RequiredWhitespace",
+  "LuauLoopHeaderLineBreakWhitespace",
   "Newline",
 ]);
 
@@ -383,7 +429,9 @@ function parseNumericForHeader(
   const fromNodes: SyntaxNode[] = [];
   let cc = asnContent?.firstChild ?? null;
   while (cc) {
-    if (cc.name !== "LuauAssignmentOperator" && !WS_NODE_NAMES.has(cc.name)) {
+    if (cc.name === "LuauAssignmentLineBreak") {
+      fromNodes.push(...lineBreakValues(cc).filter((value) => !isSyntaxTrivia(value)));
+    } else if (cc.name !== "LuauAssignmentOperator" && !WS_NODE_NAMES.has(cc.name)) {
       fromNodes.push(cc);
     }
     cc = cc.nextSibling;
@@ -403,9 +451,9 @@ function parseNumericForHeader(
     c = c.nextSibling;
   }
   groups.push(cur);
-  const nonEmpty = groups.filter((g) => g.length > 0);
-  const toNodes = nonEmpty[0];
-  const stepNodes = nonEmpty[1];
+  fromNodes.push(...groups[0]!);
+  const toNodes = groups[1];
+  const stepNodes = groups[2];
   if (fromNodes.length === 0 || !toNodes || toNodes.length === 0) return null;
   return {
     loopVar,

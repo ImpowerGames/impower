@@ -56,7 +56,7 @@ const phone = (options: {
   settledOutgoing?: boolean;
   script: string;
 }) => `${CHARACTERS}
-view phone {
+layout phone {
   handset {
     ${options.above ?? ""}
     stream.thread #advance=auto #pause=0.6s ${options.settings ?? "#replace=run #stack=bottom"} {

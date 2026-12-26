@@ -10,12 +10,14 @@ There are three modes, as in Luau:
 - `strict` also works out the types of the code you did not annotate, and warns about every mismatch.
 - `nocheck` checks nothing.
 
+The types you write in a definition are checked in both `nonstrict` and `strict`; see [Types in a definition](#types-in-a-definition). The functions you write in one follow the mode; see [Functions in a definition](#functions-in-a-definition).
+
 ## Choosing a mode
 
 For the whole project, set it with a `define`:
 
 ```sparkdown
-define config.typecheck {
+override config.typecheck {
   mode = "strict"
 }
 ```
@@ -29,7 +31,7 @@ typecheck: strict
 ---
 ```
 
-A script's front matter applies to that script, in place of the project's `define`. A mode the editor does not know is warned about where you wrote it, and ignored.
+A script's front matter applies to that script, in place of the project's `define`. A mode the editor does not know is warned about where you wrote it, and ignored. A line that is not written `keyword: value`, such as `typecheck = strict`, is an error and sets no mode. A front matter needs its closing `---`: without one, the rest of the script is read as front matter, and the opening `---` is marked as an error.
 
 ## An example
 
@@ -49,9 +51,140 @@ end
 
 The editor underlines `42`, with the warning "Expected this to be 'string', but got 'number'".
 
+## Types in a definition
+
+A property of a `define` can say what it holds, with `:` and a type before the `=`:
+
+```sparkdown
+type Mood = "calm" | "angry"
+
+define hero {
+  name: string = ""
+  nickname: string? = nil
+  mood: Mood = "calm"
+  stats {
+    ...: number
+    strength = 3
+  }
+}
+```
+
+- `string?` is a string or nothing, and `"calm" | "angry"` is one of those two words.
+- `type Mood = …` gives a type a name. Write it at the top of the script and use it in any definition there.
+- Write a property's type on one line. If it is too long for that, give it a name with `type` first.
+- `...: number` lets any property be added to `stats`, and says each one is a number.
+
+A value that does not match its type is underlined, so `name: string = 5` warns "Expected this to be 'string', but got 'number'". The value of a property without a type is not checked, except for what its functions do. The types change nothing in the story: the definition holds the same values with or without them.
+
+An `override` or `replace` block takes types in the same way. A definition inside a function is checked too, and its types and values can name the function's parameters, locals and types. So is one inside a scene or a branch: write the types it uses at the top of the script.
+
+A property needs a value as well as a type: `hp: number` on its own is an error, and the editor shows how to write it.
+
+`= nil` works in a definition that names a kind, such as `define hero`. In a definition of that kind, such as `define hero.ann`, and in an `override`, `= nil` is an error with or without a type, so leave the property out there: it keeps the value it has.
+
+A type does nothing in a `style`, and the editor says so if you write one there.
+
+## Functions in a definition
+
+A function in a definition is checked as a function outside one is, by the script's mode:
+
+```sparkdown
+---
+typecheck: strict
+---
+
+define hero {
+  name = "Ann"
+  function greet(who: string)
+    local times: number = "two"
+    return self.name .. " greets " .. who
+  end
+}
+```
+
+The editor underlines `"two"`, with the warning "Expected this to be 'number', but got 'string'". In `nonstrict`, it warns there only about what is certainly wrong, such as a name nothing declares. This is so for `function greet()`, for `greet()` and for `greet = function()`.
+
+- `self` is the definition, and is accepted as any type in `function greet()` and `greet()`. `greet = function()` has no `self`, so the editor underlines it there as an unknown name.
+- Another function of the same definition is not known by its name alone: write `self:cheer()` or `hero.cheer()`, not `cheer()`.
+- When the property itself has a type, as in `greet: (string) -> string = function(who) … end`, the function is checked against that type, and everything in it is checked as in `strict`, in a `nonstrict` script too. `nocheck` turns that off as well.
+
+## Stores
+
+A `store` is checked as a `local` is, in every scene, branch and function of its file:
+
+```sparkdown
+---
+typecheck: strict
+---
+
+store hp: number = "full"
+
+scene start
+  hp = "none"
+end
+```
+
+The editor underlines `"full"` and `"none"`, each with the warning "Expected this to be 'number', but got 'string'". Every scene, branch and function starts with `hp` as a `number`.
+
+A store without a type is held to the type of its first value:
+
+```sparkdown
+---
+typecheck: strict
+---
+
+store gold = 5
+store target = nil
+store bag = {}
+
+scene start
+  gold = "none"
+  target = "door"
+  bag.coins = 1
+end
+```
+
+The editor underlines `"none"`, with the warning "Expected this to be 'number', but got 'string'". `nil` and `{}` say nothing about what comes later, so `target` and `bag` take any value. To let a store hold more than one kind of value, write its type: `store gold: number | string = 5`.
+
+## Properties of your definitions
+
+A property that a `define` does not have is warned about where your script reads or writes it, in every mode but `nocheck`:
+
+```sparkdown
+define character.hero {
+  name = "Hero"
+  declare mood = "calm"
+}
+
+scene start
+  & character.hero.mood = "happy"
+  Hello {character.hero.name}.
+end
+```
+
+Misspell the name you write, `character.hero.moood = "happy"`, and the editor says "Cannot add property `moood` to character `hero`. Did you mean `mood`?". Misspell the one you read, `{character.hero.nmae}`, and it says "Key `nmae` not found in table `hero`. Did you mean `name`?". Both have a quick fix that corrects the name. A property is known when the definition, its parent or its type has it, so add a new one with `declare`. A level that holds `...` takes any name.
+
+A local that holds a definition is checked in the same way, and so is one that holds what `new` makes:
+
+```sparkdown
+define item {
+  sharpness = 1
+  uses = 3
+}
+
+scene start
+  & local sword = new item()
+  & sword.uses -= 1
+  Your sword has {sword.uses} uses left.
+end
+```
+
+Write `sword.weight = 2` there, and the editor says "Cannot add property `weight` to item". What `new` makes has the properties its `define` lists, so list a property there even when only `init` gives it a value. After `sword = somethingElse`, the local is checked by what it holds now. A `store` is not checked, since any scene can put another value in it.
+
 ## What is not checked
 
-- A name you declare in Sparkdown (a scene, a `define`, a `store`, a function in another file) is accepted wherever you use it, as any type.
-- Sparkdown's own expressions, such as `plural(n)|one="is"|other="are"` or `-> start`, are accepted as any type too.
+- A scene or a `define` is accepted wherever you use it, as any type, and so is a `store` or a function that another file declares. Where you use a `define`, only the names of its properties are checked, not their values.
+- A `store` whose annotation is the `typeof` a value, such as `store hp: typeof(base) = 3`, is accepted as any type if a line above that value names the store, for example in a function. Write the type itself, `store hp: number = 3`, to have it checked everywhere.
+- Sparkdown's own expressions, such as `plural(n)|one=>"is"|other=>"are"` or `-> start`, are accepted as any type too.
 - A scene and its branches share one `...`. Where they give it different types, such as `branch first(...: string)` and `branch second(...: number)`, `...` is accepted as any type in that scene.
 - A parameter whose type is a function that takes `...`, such as `f: (...any) -> ()`, ends its scene's or branch's parameters for now (#876): the parameters after it are not parameters when the story runs, and a line that reads one is warned about as an unknown name. Writing the value to that name makes the warning go away but does not pass the argument, so move such a parameter to the end of the list, or give it a type without `...`.

@@ -30,7 +30,7 @@ const run = (h: UIHarness, fn: string): void => {
 const refresh = (h: UIHarness): void =>
   (h.game.module.ui as any).refreshLayouts();
 const handlerIds = (h: UIHarness, event: string): string[] =>
-  Object.keys((h.game.module.ui as any)._events?.[event] ?? {});
+  Object.keys((h.game.module.ui as any).elementTree._events?.[event] ?? {});
 
 describe("slot inside a control block", () => {
   test("a slot inside `if` still renders the caller's children", async () => {

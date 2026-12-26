@@ -5,7 +5,7 @@ const MAX_DEPTH = 32;
 
 export const IMPLICIT_ELEMENT_NAMES: readonly string[] = ["foldoutlabel"];
 
-export const LAYER_STRUCT_TYPES = ["view", "screen", "component"] as const;
+export const LAYER_STRUCT_TYPES = ["layout", "screen", "component"] as const;
 
 
 const nameAdder = (names: Set<string>) => (key: string) => {
@@ -83,7 +83,7 @@ export const sparkleLayerNames = (tree: unknown, componentNames: readonly string
 export const configuredLayerNames = (ui: unknown): string[] => {
   const names = new Set<string>();
   const addName = nameAdder(names);
-  for (const key of ["views_element_name", "styles_element_name"]) {
+  for (const key of ["layouts_element_name", "styles_element_name"]) {
     const name = (ui as Record<string, unknown> | undefined)?.[key];
     if (typeof name === "string" && name) {
       addName(name);

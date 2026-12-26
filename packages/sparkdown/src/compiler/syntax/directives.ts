@@ -1,5 +1,5 @@
 import { ASSET_VALUE_CLAUSE_WORDS } from "../../../language/sparkdown.clause-words";
-import { ViewVerb, isViewVerb } from "../../../language/sparkdown.view-verbs";
+import { LayoutVerb, isLayoutVerb } from "../../../language/sparkdown.layout-verbs";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { MORPH_PICK_NONE } from "../../morph/types";
 import { sortFilteredName } from "./imageResolution";
@@ -29,7 +29,7 @@ export const DIRECTIVE_CLAUSE_WORDS: readonly string[] = [...DIRECTIVE_VALUE_WOR
 
 export type DirectiveBracket = "image" | "audio";
 
-export type DirectiveKind = "image" | "view" | "load" | "cutscene" | "audio" | "text";
+export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio" | "text";
 
 export interface DirectiveWord {
   text: string;
@@ -52,7 +52,7 @@ export interface DirectiveReading {
   control?: DirectiveWord;
   target?: DirectiveWord;
   names: DirectiveWord[];
-  destination?: DirectiveWord;
+  path?: DirectiveWord[];
   clauses: DirectiveClause[];
   values: DirectiveClauseValues;
 }
@@ -95,7 +95,7 @@ export const DIRECTIVE_WITH_OWNED_WORDS: readonly string[] = ["over", "after", "
 
 export const DIRECTIVE_TIMING_WORDS: readonly string[] = ["over", "after", "ease"];
 
-export const DIRECTIVE_KINDS_WITH_SEVERAL_WITHS: readonly DirectiveKind[] = ["image", "view"];
+export const DIRECTIVE_KINDS_WITH_SEVERAL_WITHS: readonly DirectiveKind[] = ["image", "layout"];
 
 export interface DirectiveWith<W extends { text: string } = DirectiveWord> {
   word: W;
@@ -146,14 +146,14 @@ export function directiveKind(bracket: DirectiveBracket, content: string): Direc
   const verb = content.replaceAll("\t", " ").trimStart().split(" ")[0];
   if (!verb) return "image";
   if (DIRECTIVE_LOAD_WORDS.includes(verb)) return "load";
-  if (isViewVerb(verb)) return "view";
+  if (isLayoutVerb(verb)) return "layout";
   if (DIRECTIVE_MOVIE_WORDS.includes(verb)) return "cutscene";
   return "image";
 }
 
 export function isDirectiveControl(kind: DirectiveKind, word: string): boolean {
   if (kind === "text") return word === "write" || word === "erase";
-  return kind === "view" ? isViewVerb(word) : DIRECTIVE_CONTROL_WORDS.includes(word);
+  return kind === "layout" ? isLayoutVerb(word) : DIRECTIVE_CONTROL_WORDS.includes(word);
 }
 
 function splitNames(word: DirectiveWord): DirectiveWord[] {
@@ -166,6 +166,19 @@ function splitNames(word: DirectiveWord): DirectiveWord[] {
   return names;
 }
 
+const PATH_WORD = "to";
+
+function pathSteps(control: DirectiveWord | undefined, words: readonly DirectiveWord[]): DirectiveWord[] {
+  const steps: DirectiveWord[] = [];
+  if (control?.text !== LayoutVerb.open) return steps;
+  for (let i = 0; words[i]?.text === PATH_WORD; i += 2) {
+    const step = words[i + 1];
+    if (!step || directiveValueKind(step.text) !== "name") break;
+    steps.push(step);
+  }
+  return steps;
+}
+
 export function readDirective(
   bracket: DirectiveBracket,
   content: string,
@@ -173,33 +186,18 @@ export function readDirective(
 ): DirectiveReading {
   const words = directiveWords(content);
   const reading: DirectiveReading = { bracket, kind, words, names: [], clauses: [], values: {} };
-  if (kind === "view" && words[0]?.text === ViewVerb.navigate) {
-    reading.control = words[0];
-    let i = 1;
-    const screen = words[i];
-    if (screen && !DIRECTIVE_CLAUSE_WORDS.includes(screen.text)) {
-      reading.target = screen;
-      i += 1;
-    }
-    if (words[i]?.text === "to") {
-      i += 1;
-      const destination = words[i];
-      if (destination) {
-        reading.destination = destination;
-        i += 1;
-      }
-    }
-    reading.clauses = parseDirectiveClauses(words.slice(i));
-    reading.values = directiveClauseValues(reading.clauses);
-    return reading;
-  }
   let rest = words;
   if (words[0] && isDirectiveControl(kind, words[0].text)) {
     reading.control = words[0];
     if (words[1]) reading.target = words[1];
     rest = words.slice(2);
+    const path = pathSteps(reading.control, rest);
+    if (path.length > 0) {
+      reading.path = path;
+      rest = rest.slice(path.length * 2);
+    }
   }
-  const clauseAt = rest.findIndex((word) => DIRECTIVE_CLAUSE_WORDS.includes(word.text));
+  const clauseAt = reading.path ? 0 : rest.findIndex((word) => DIRECTIVE_CLAUSE_WORDS.includes(word.text));
   const nameWords = clauseAt >= 0 ? rest.slice(0, clauseAt) : rest;
   reading.names = nameWords.flatMap(splitNames);
   reading.clauses = parseDirectiveClauses(clauseAt >= 0 ? rest.slice(clauseAt) : []);
@@ -252,8 +250,8 @@ export function readDirectiveNode(
         ? "image"
         : DIRECTIVE_LOAD_WORDS.includes(control.text)
           ? "load"
-          : isViewVerb(control.text)
-            ? "view"
+          : isLayoutVerb(control.text)
+            ? "layout"
             : DIRECTIVE_MOVIE_WORDS.includes(control.text)
               ? "cutscene"
               : "image";
@@ -267,23 +265,9 @@ export function readDirectiveNode(
   const clauseWords = found
     .filter((entry) => entry.kind === "AssetCommandClauseKeyword" || entry.kind === "AssetCommandClauseValue")
     .map((entry) => entry.word);
-  const navigates = kind === "view" && control?.text === ViewVerb.navigate;
-  const controlAt = found.findIndex((entry) => entry.kind === "AssetCommandControl");
-  const toAt = found[controlAt + 1]?.kind === "AssetCommandTarget" ? controlAt + 2 : controlAt + 1;
-  const destinationAt =
-    navigates &&
-    found[toAt]?.kind === "AssetCommandClauseKeyword" &&
-    found[toAt]!.word.text === "to" &&
-    found[toAt + 1]?.kind === "AssetCommandClauseValue"
-      ? toAt
-      : -1;
-  if (destinationAt >= 0) {
-    reading.destination = found[destinationAt + 1]!.word;
-    const skipped = new Set([found[destinationAt]!.word, reading.destination]);
-    reading.clauses = parseDirectiveClauses(clauseWords.filter((word) => !skipped.has(word)));
-  } else {
-    reading.clauses = parseDirectiveClauses(clauseWords);
-  }
+  const path = target && reading.names.length === 0 ? pathSteps(control, clauseWords) : [];
+  if (path.length > 0) reading.path = path;
+  reading.clauses = parseDirectiveClauses(clauseWords.slice(path.length * 2));
   reading.values = directiveClauseValues(reading.clauses);
   return reading;
 }
@@ -418,11 +402,11 @@ export interface BareTextDirectiveResolution {
 export function resolveBareTextDirective(
   classified: ClassifiedTextDirective,
   textFallback: (() => string) | undefined,
-  hasViewElement: (name: string) => boolean,
+  hasLayoutElement: (name: string) => boolean,
 ): BareTextDirectiveResolution | undefined {
   if (classified.kind !== "bare" && classified.kind !== "undeclared") return undefined;
   const target = textFallback ? textFallback() : "parenthetical";
-  const declared = Boolean(target && hasViewElement(target));
+  const declared = Boolean(target && hasLayoutElement(target));
   const range =
     classified.kind === "bare" && classified.body ? classified.body : classified.inner;
   return { target, declared, range };
@@ -447,7 +431,7 @@ export function readSourceDirective(
     ...(reading.control ? { control: shift(reading.control) } : {}),
     ...(reading.target ? { target: shift(reading.target) } : {}),
     names: reading.names.map(shift),
-    ...(reading.destination ? { destination: shift(reading.destination) } : {}),
+    ...(reading.path ? { path: reading.path.map(shift) } : {}),
     clauses: reading.clauses.map((clause) => ({
       word: shift(clause.word),
       takesValue: clause.takesValue,
@@ -549,7 +533,7 @@ export const usingRefusalOf = (directive: {
 }): UsingRefusal | undefined =>
   directive.bracket === "audio"
     ? "sound"
-    : directive.kind === "view" && directive.control?.text === ViewVerb.clear
+    : directive.kind === "layout" && directive.control?.text === LayoutVerb.clear
       ? "clear"
       : directive.control?.text === "animate" && directive.names.length === 0
         ? "animate"

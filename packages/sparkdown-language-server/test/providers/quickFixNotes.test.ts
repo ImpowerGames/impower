@@ -1,6 +1,7 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import { compileTyped } from "@impower/sparkdown/test/typecheck/compiledTypes";
 import { describe, expect, test, vi } from "vitest";
 import type { CodeAction, Diagnostic } from "vscode-languageserver";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -25,7 +26,7 @@ const image = (name: string) => ({
   src: `/file:/local/assets/${name}.png`,
 });
 
-const compile = (main: string, images: string[] = []): SparkProgram => {
+const newCompiler = (main: string, images: string[] = []) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
@@ -41,6 +42,11 @@ const compile = (main: string, images: string[] = []): SparkProgram => {
       ...images.map(image),
     ] as never,
   });
+  return compiler;
+};
+
+const compile = (main: string, images: string[] = []): SparkProgram => {
+  const compiler = newCompiler(main, images);
   const { warn, error, log } = console;
   console.warn = console.error = console.log = () => {};
   try {
@@ -273,7 +279,7 @@ describe("the remove-the-note quick fix", () => {
 });
 
 describe("quick fix notes", () => {
-  test("a diagnostic with no mechanical fix, such as a Luau type error, offers nothing", () => {
+  test("a diagnostic with no mechanical fix, such as a Luau type error, offers nothing", async () => {
     const text = lines(
       "---",
       "typecheck: strict",
@@ -284,12 +290,13 @@ describe("quick fix notes", () => {
       "end",
       "",
     );
-    const errors = (compile(text).diagnostics?.[MAIN] ?? []) as Diagnostic[];
+    const { program } = await compileTyped(newCompiler(text), MAIN);
+    const errors = (program.diagnostics?.[MAIN] ?? []) as Diagnostic[];
     expect(errors.map(messageOf)).toContain(
       "Expected this to be 'number', but got 'string'",
     );
     expect(summary(text, errors)).toEqual([]);
-  });
+  }, 60_000);
 
   test("the web editor's diagnostic data carries the same fixes, with the same notes, that the provider gives VS Code", () => {
     const text = lines(

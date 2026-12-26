@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   workspaceSettings: {} as Record<string, unknown>,
   activeTextEditor: undefined as import("vscode").TextEditor | undefined,
   commands: new Map<string, () => unknown>(),
+  executed: [] as unknown[][],
   configurationListeners: [] as ((change: {
     affectsConfiguration: (section: string) => boolean;
   }) => void)[],
@@ -42,6 +43,9 @@ vi.mock("vscode", async () => {
     ...vscode,
     commands: {
       ...vscode.commands,
+      executeCommand: async (...args: unknown[]) => {
+        state.executed.push(args);
+      },
       registerCommand: (id: string, handler: () => unknown) => {
         state.commands.set(id, handler);
         return disposable();
@@ -89,7 +93,12 @@ const AUTO_PLAY = "sparkdown.game.previewAutoPlayBeats";
 const PLAY_AUDIO = "sparkdown.game.previewPlayAudio";
 const PLAY_INSPECTOR_AUDIO = "sparkdown.game.previewPlayInspectorAudio";
 const FOLLOWS_CURSOR = "sparkdown.game.previewSynchronizedWithCursor";
+const STARTING_MODE = "sparkdown.game.previewStartingMode";
 const REDUCE_MOTION = "workbench.reduceMotion";
+
+beforeAll(async () => {
+  await import("../src/utils/activatePreviewGamePanel");
+}, 300_000);
 
 const memento = () => {
   const values = new Map<string, unknown>();
@@ -239,25 +248,105 @@ describe("the Game Preview's beat playback settings", () => {
     expect(preview.playAudio()).toEqual([false]);
   });
 
-  it("changes the setting that supplies the Audio preference without touching the other source", async () => {
-    state.settings[PLAY_INSPECTOR_AUDIO] = true;
-    state.workspaceSettings[PLAY_INSPECTOR_AUDIO] = true;
+  it.each([
+    ["followsCursor", FOLLOWS_CURSOR, false, true],
+    ["autoPlayBeats", AUTO_PLAY, true, false],
+    ["playAudio", PLAY_AUDIO, true, false],
+    ["playInspectorAudio", PLAY_INSPECTOR_AUDIO, false, true],
+    ["startingMode", STARTING_MODE, "interactiveFiction", "visualNovel"],
+  ] as const)(
+    "writes a press on %s where the setting in effect is",
+    async (setting, key, pressed, pressedBack) => {
+      const preview = await open();
+      await preview.connect();
+      const press = (value: unknown) =>
+        preview.receive({
+          jsonrpc: "2.0",
+          method: "preview/changeSetting",
+          params: { setting, value },
+        });
+      await press(pressed);
+      expect(state.settings).toEqual({ [key]: pressed });
+      expect(state.workspaceSettings).toEqual({});
+      state.workspaceSettings[key] = pressed;
+      await press(pressedBack);
+      expect(state.settings).toEqual({ [key]: pressed });
+      expect(state.workspaceSettings).toEqual({ [key]: pressedBack });
+    },
+  );
+
+  it("sends the menu's values on connecting and after each change of a setting or the motion preference", async () => {
+    const { activatePreviewGamePanel } =
+      await import("../src/utils/activatePreviewGamePanel");
+    const { SparkdownPreviewGamePanelManager } =
+      await import("../src/managers/SparkdownPreviewGamePanelManager");
+    await activatePreviewGamePanel({ subscriptions: [] } as any);
     const preview = await open();
+    (SparkdownPreviewGamePanelManager as any)._instance = preview.manager;
+    const latest = () =>
+      preview.posted.findLast((m) => m.method === "preview/configureSettings")
+        ?.params;
+    const change = (key: string, value: unknown) => {
+      state.settings[key] = value;
+      preview.posted.length = 0;
+      state.configurationListeners.forEach((listener) =>
+        listener({
+          affectsConfiguration: (s: string) => key === s || key.startsWith(`${s}.`),
+        }),
+      );
+    };
     await preview.connect();
+    const values = {
+      followsCursor: true,
+      autoPlayBeats: false,
+      playAudio: false,
+      playInspectorAudio: true,
+      startingMode: "visualNovel",
+      autoPlayHeldOff: false,
+    };
+    expect(latest()).toEqual(values);
+    change(AUTO_PLAY, true);
+    expect(latest()).toEqual(Object.assign(values, { autoPlayBeats: true }));
+    change(PLAY_AUDIO, true);
+    expect(latest()).toEqual(Object.assign(values, { playAudio: true }));
+    change(PLAY_INSPECTOR_AUDIO, false);
+    expect(latest()).toEqual(Object.assign(values, { playInspectorAudio: false }));
+    change(STARTING_MODE, "interactiveFiction");
+    expect(latest()).toEqual(
+      Object.assign(values, { startingMode: "interactiveFiction" }),
+    );
+    change(FOLLOWS_CURSOR, false);
+    expect(latest()).toEqual(
+      Object.assign(values, { followsCursor: false, autoPlayHeldOff: true }),
+    );
+    change(FOLLOWS_CURSOR, true);
+    expect(latest()).toEqual(
+      Object.assign(values, { followsCursor: true, autoPlayHeldOff: false }),
+    );
+    change(REDUCE_MOTION, "on");
+    expect(latest()).toEqual(Object.assign(values, { autoPlayHeldOff: true }));
+    change(REDUCE_MOTION, "auto");
+    expect(latest()).toEqual(Object.assign(values, { autoPlayHeldOff: false }));
+    preview.posted.length = 0;
+    await preview.receive({ systemReducesMotion: true });
+    expect(latest()).toEqual(Object.assign(values, { autoPlayHeldOff: true }));
+    preview.posted.length = 0;
+    await preview.receive({ systemReducesMotion: false });
+    expect(latest()).toEqual(Object.assign(values, { autoPlayHeldOff: false }));
+  });
+
+  it("opens VS Code's Settings at the Sparkdown Preview settings", async () => {
+    const preview = await open();
+    state.executed = [];
     await preview.receive({
       jsonrpc: "2.0",
-      method: "preview/changeAudioPreference",
-      params: { source: "inspector", enabled: false },
+      method: "preview/openSettings",
+      params: {},
     });
-    expect(state.workspaceSettings[PLAY_INSPECTOR_AUDIO]).toBe(false);
-    expect(state.settings[PLAY_INSPECTOR_AUDIO]).toBe(true);
-    expect(preview.playAudio()).toEqual([false]);
-    await preview.receive({
-      jsonrpc: "2.0",
-      method: "preview/changeAudioPreference",
-      params: { source: "beat", enabled: true },
-    });
-    expect(state.settings[PLAY_AUDIO]).toBe(true);
+    expect(state.executed).toEqual([
+      ["workbench.action.openSettings", "@ext:impowergames.sparkdown preview"],
+    ]);
+    expect(`${manifest.publisher}.${manifest.name}`).toBe("impowergames.sparkdown");
   });
 
   it("sends both settings, on, when the preview connects with them set", async () => {

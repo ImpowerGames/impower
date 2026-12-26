@@ -6,7 +6,7 @@ import { partsOf } from "@impower/spark-engine/test/harness/markedParts";
 const source = `define image.P {
   src = "https://example.com/p.png"
 }
-view main {
+layout main {
   stage {
     portrait { image }
   }

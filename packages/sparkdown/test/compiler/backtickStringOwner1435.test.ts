@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { inPositionOrder, officialErrorList } from "./officialSyntax";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 const URI = "inmemory:///main.sd";
 
@@ -134,7 +135,7 @@ describe("a backtick string's own errors, from the lowerer's reading where no ot
       ["an alternator's arm in a scene's local", `scene start\n  local s = cycle | ${string} | 'c' end\n  Hello.\nend\n`, 1, 20],
       ["a sequential alternator's head in a store's value", `store s = cycle ${string} | 'c' end\n`, 0, 16],
       ["a sequential alternator's head in story braces", `scene start\n  Hello {cycle ${string} | 'c' end}.\nend\n`, 1, 15],
-      ["a match arm's pattern", `store s = match x | ${string} = 1 | 2 end\n`, 0, 20],
+      ["a match arm's value", `store s = match x | 1 => ${string} | other => 2 end\n`, 0, 25],
     ];
     for (const [place, text, line, column] of places) {
       test(`${place}: ${string}`, () => {
@@ -147,7 +148,7 @@ describe("a backtick string's own errors, from the lowerer's reading where no ot
 
 describe("a backtick string where no lowerer lowers the expression it stands in", () => {
   const places: [string, string, number, number][] = [
-    ["a match alternator's condition, used as a value", "store c = match `a {} b` | 1 = 'one' | 'other' end\n", 0, 16],
+    ["a match alternator's condition, used as a value", "store c = match `a {} b` | 1 => 'one' | other => 'other' end\n", 0, 16],
     ["an alternator in parentheses in another's arm, used as a value", "store n = cycle | (cycle | `a {} b` | 'ok' end) | 'last' end\n", 0, 27],
     ["an alternator in another's arm, used as a value", "store n = cycle | cycle | `a {} b` | 'ok' end | 'last' end\n", 0, 26],
     ["an alternator in a sequential alternator's head, used as a value", "store n = cycle (cycle | `a {} b` | 'ok' end) | 'last' end\n", 0, 25],
@@ -290,17 +291,17 @@ describe("round 2's author-experience probes", () => {
     expectIncrementalEqualsCold(text);
   });
   test("a story match condition that rejects a string", () => {
-    const text = "scene start\n  Hello {match 1 `a {} b` | 1 = 'ok' end}.\nend\n";
+    const text = "scene start\n  Hello {match 1 `a {} b` | 1 => 'ok' end}.\nend\n";
     expect(sparkdownErrors(text)).toEqual(["1:17-1:21 Expected the end of the expression, got `a {"]);
     expectIncrementalEqualsCold(text);
   });
   test("a story match condition that holds a string", () => {
-    const text = "scene start\n  Hello {match `a {} b` | 1 = 'ok' end}.\nend\n";
+    const text = "scene start\n  Hello {match `a {} b` | 1 => 'ok' end}.\nend\n";
     expect(sparkdownErrors(text)).toEqual(officialFirst("local _ = `a {} b`\n", 1, 5));
     expectIncrementalEqualsCold(text);
   });
   test("a parenthesized story match condition that rejects a string", () => {
-    const text = "scene start\n  Hello {match (1 `a {} b`) | 1 = 'ok' end}.\nend\n";
+    const text = "scene start\n  Hello {match (1 `a {} b`) | 1 => 'ok' end}.\nend\n";
     const errors = sparkdownErrors(text);
     expect(errors).toContain("1:18-1:22 Expected ')' (to close '(' at column 16), got `a {");
     expect(errors.some((e) => e.includes("expected expression inside"))).toBe(false);
@@ -312,13 +313,20 @@ describe("round 2's undirected probes", () => {
   for (const [text, line, column] of [
     ["store s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\n", 0, 42],
     ["store s = if (cycle | 1 | 2 end) then (cycle | `a {} b` | 3 end) else 0\n", 0, 47],
-    ["define Thing {\n  s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\n}\n", 1, 38],
   ] as const) {
     test(text.split("\n").find((l) => l.includes("`"))!.trim(), () => {
       expect(sparkdownErrors(text)).toEqual(officialFirst("local _ = `a {} b`\n", line, column - 10));
       expectIncrementalEqualsCold(text);
     });
   }
+  test("a define's value of two alternators, which is refused as an initial value too", () => {
+    const text = "define Thing {\n  s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\n}\n";
+    expect(sparkdownErrors(text)).toEqual([
+      ...officialFirst("local _ = `a {} b`\n", 1, 28),
+      `1:6-1:55 ${REFUSED_VALUE}`,
+    ]);
+    expectIncrementalEqualsCold(text);
+  });
   test("store s = `c {} d` .. (cycle | `a {} b` | 3 end)", () => {
     const text = "store s = `c {} d` .. (cycle | `a {} b` | 3 end)\n";
     expect(sparkdownErrors(text)).toEqual([...officialFirst("local _ = `c {} d`\n", 0, 0), ...officialFirst("local _ = `a {} b`\n", 0, 21)].sort());
@@ -476,7 +484,7 @@ describe("a body a lowerer reads", () => {
       expect(sparkdownErrors(`define Thing {\n  run()\n    ${body}\n  end\n}\n`)).toEqual(expected());
     });
     test(`a Sparkle handler ${body}`, () => {
-      expect(sparkdownErrors(`view main {\n  button @click={\n    ${body}\n  }\n}\n`)).toEqual(expected());
+      expect(sparkdownErrors(`layout main {\n  button @click={\n    ${body}\n  }\n}\n`)).toEqual(expected());
     });
   }
 });

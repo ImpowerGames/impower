@@ -218,7 +218,7 @@ describe("a line that ends with `..` before a line that does not begin with `..`
 });
 
 describe("the offer to join", () => {
-  const CLICK = `scene start\n  A .. >\n  .. B\nend\n\nscene elsewhere\n  .. C\nend\n\nfunction aside()\n  print("Aside.")\nend\n`;
+  const CLICK = `scene start\n  A .. >\n  .. B\nend\n\nscene elsewhere\n  .. C\nend\n\nfunction aside()\n  display("Aside.")\nend\n`;
   const continuesOf = (story: RuntimeStory) =>
     story.currentDisplayInstructions.map(
       (table) =>

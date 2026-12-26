@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
@@ -13,6 +13,7 @@ import {
   flushMicrotasks,
   MAIN_URI,
 } from "./harness/uiTestHarness";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { coordinator, finishThenPress, tick, typed } from "./harness/reactiveDrivers";
 import { beatText } from "@impower/sparkdown/test/vmReads";
 import { gameUnderTest } from "../harness/gameUnderTest";
@@ -58,7 +59,7 @@ const AUTO = "#advance=auto #pause=0.2s";
 type Harness = ReturnType<typeof createHarness>;
 
 const settingsOf = (h: Harness, layout: string) =>
-  streamSettings(viewStreams(h.game.program?.sparkle, layout)[0]!);
+  streamSettings(layoutStreams(h.game.program?.sparkle, layout)[0]!);
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
@@ -139,8 +140,8 @@ async function tickUntil(h: Harness, line: string, limit = 20000, step = 50) {
 const views = (h: Harness, layout = "phone"): any[] =>
   (h.game.module.ui.streams as any)._mounted.get(`${layout}/0`)?.[0]?.entries ?? [];
 
-const rootIds = (h: Harness, view: any): string[] =>
-  (h.game.module.ui as any).collectNodes(view.group).map((el: any) => el.id);
+const rootIds = (view: any): string[] =>
+  collectNodes(view.group).map((el: any) => el.id);
 
 const attributeOf = (h: Harness, id: string, attribute: string) => {
   let value: string | null | undefined;
@@ -159,7 +160,7 @@ const attributeOf = (h: Harness, id: string, attribute: string) => {
 
 const marked = (h: Harness, attribute: string): boolean[] =>
   views(h).map((view) =>
-    rootIds(h, view).some((id) => attributeOf(h, id, attribute) != null),
+    rootIds(view).some((id) => attributeOf(h, id, attribute) != null),
   );
 
 describe("the stream props `#replace` and `#carry` (I-2745)", () => {
@@ -177,7 +178,6 @@ describe("the stream props `#replace` and `#carry` (I-2745)", () => {
       replace: "run",
       carry: 2,
       stack: "top",
-      clear: false,
     });
     expect(settingsOf(h, "note")).toEqual({
       advance: "click",
@@ -185,7 +185,6 @@ describe("the stream props `#replace` and `#carry` (I-2745)", () => {
       replace: undefined,
       carry: 0,
       stack: "top",
-      clear: false,
     });
   });
 });
@@ -289,11 +288,11 @@ describe("`@carried` and `@latest` on the entries of a cleared stream (I-2745)",
     await typed(h);
     expect(marked(h, "data-carried")).toEqual([false, false]);
     expect(marked(h, "data-latest")).toEqual([false, true]);
-    const two = rootIds(h, views(h)[1]);
+    const two = rootIds(views(h)[1]);
     await finishThenPress(h);
     expect(shown(h)).toBe("three");
     await typed(h);
-    expect(rootIds(h, views(h)[0])).toEqual(two);
+    expect(rootIds(views(h)[0])).toEqual(two);
     expect(marked(h, "data-carried")).toEqual([true, false, false]);
     expect(marked(h, "data-latest")).toEqual([false, true, false]);
     await tickUntil(h, "four");
@@ -385,7 +384,7 @@ end
     await settle(h);
     await show(h, line("two"));
     await settle(h);
-    const [one, two] = views(h).map((view) => rootIds(h, view)[0]!) as [string, string];
+    const [one, two] = views(h).map((view) => rootIds(view)[0]!) as [string, string];
     h.reset();
 
     const c = await show(
@@ -393,7 +392,7 @@ end
       line("three", { layout: { phone: [{ control: "clear", name: "phone" }] } }),
     );
     expect(motions(h)).toEqual([{ element: one, presence: "hide" }]);
-    expect(views(h).map((view) => rootIds(h, view)[0])[0]).toBe(two);
+    expect(views(h).map((view) => rootIds(view)[0])[0]).toBe(two);
     expect(typedWrites(h, "three")).toEqual([]);
     const swap = swapOps(h);
     expect(swap.filter((m: any) => m?.method === "ui/destroy").map((m: any) => m.params.element)).toEqual([one]);
@@ -408,7 +407,7 @@ end
 
     h.releaseLayout([two]);
     await flushMicrotasks(40);
-    const three = rootIds(h, views(h)[1])[0];
+    const three = rootIds(views(h)[1])[0];
     expect(motions(h)).toEqual([
       { element: one, presence: "hide" },
       { element: three, presence: "show" },

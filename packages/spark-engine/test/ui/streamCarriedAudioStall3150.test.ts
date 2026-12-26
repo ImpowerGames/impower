@@ -15,7 +15,7 @@ const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
 const source = ({ before = "", carried = "  ((play music chime loop))", final = "" } = {}) => `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define character.jo {
@@ -39,7 +39,7 @@ define audio.theme {
 }
 
 define layeredaudio.duo {
-  assets = { chime, bell }
+  assets = { audio.chime, audio.bell }
 }
 
 screen textbox {

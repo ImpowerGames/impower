@@ -5,6 +5,7 @@ import { luauToString } from "../StdLib";
 import { StepLimitExceeded } from "../../program/StepLimitExceeded";
 import { StoryException } from "../StoryException";
 import { VmContext } from "../VmContext";
+import { BuiltinValues } from "../BuiltinValues";
 import {
   type AbstractValue,
   NullValue,
@@ -79,6 +80,7 @@ import type {
   ThreadInfo,
   TrackedCall,
   TrackedCallFailure,
+  TrackedCallOptions,
   TrackedText,
   TrackedTextFailure,
   Tracking,
@@ -281,6 +283,7 @@ const constructStory = (
   root: ProgramRoot,
   context: VmContext,
   options: VmOptions,
+  builtins: BuiltinValues | null,
   carried: Pick<SurfaceStory, "snapshots" | "history"> | null,
   declarations: ReturnType<SurfaceStory["declarationsFor"]>,
   decisions: DecisionScript | null,
@@ -295,6 +298,7 @@ const constructStory = (
       rewindBeats: options.rewindBeats ?? DEFAULT_REWIND_BEATS,
       saveHistory: options.saveHistory ?? DEFAULT_SAVE_HISTORY,
       context,
+      builtins,
       ...(carried ? { snapshots: carried.snapshots, history: carried.history } : {}),
       ...(declarations ? { declarations } : {}),
     },
@@ -316,15 +320,23 @@ export interface StoryVmCreated extends VmCreated {
   readonly vm: StoryVm;
 }
 
+const storyVmOver = (
+  root: ProgramRoot,
+  host: Host,
+  options: VmOptions,
+  builtins: BuiltinValues | null,
+): StoryVmCreated => {
+  const context = new VmContext(host);
+  const { story, usedRandom, ...declared } = constructStory(root, context, options, builtins, null, null, null);
+  return { ok: true, vm: new StoryVm(story, context, options, usedRandom), ...declared };
+};
+
 export const createStoryVm = (
   root: ProgramRoot,
   host: Host,
   options: VmOptions = {},
-): StoryVmCreated => {
-  const context = new VmContext(host);
-  const { story, usedRandom, ...declared } = constructStory(root, context, options, null, null, null);
-  return { ok: true, vm: new StoryVm(story, context, options, usedRandom), ...declared };
-};
+  builtins?: ProgramRoot,
+): StoryVmCreated => storyVmOver(root, host, options, builtins ? BuiltinValues.of(builtins) : null);
 
 export const createPackedStoryVm: CreateVm = (program, host, options) => {
   const read = readPacked(() => loadProgram(program));
@@ -396,6 +408,7 @@ export class StoryVm implements Vm {
       root,
       this._context,
       this._options,
+      previous.builtins,
       previous,
       declarations,
       this._decisions,
@@ -417,7 +430,7 @@ export class StoryVm implements Vm {
   }
 
   sibling(host: Host, options?: VmOptions): StoryVmCreated {
-    return this.operate(() => createStoryVm(this._story.root, host, options ?? this._options));
+    return this.operate(() => storyVmOver(this._story.root, host, options ?? this._options, this._story.builtins));
   }
 
   reset(seed?: number): Declared {
@@ -1100,9 +1113,13 @@ export class StoryVm implements Vm {
     });
   }
 
-  callTracked(name: string, args: readonly Argument[]): TrackedCall | Failed<TrackedCallFailure> {
+  callTracked(
+    name: string,
+    args: readonly Argument[],
+    { trapped = false }: TrackedCallOptions = {},
+  ): TrackedCall | Failed<TrackedCallFailure> {
     return this.operate(() => {
-      const refused = this.refusedCall(name);
+      const refused = this.refusedCall(name, trapped);
       if (refused) {
         return fail(refused);
       }
@@ -1114,7 +1131,7 @@ export class StoryVm implements Vm {
         }
         values.push(value);
       }
-      const evaluated = this.evaluate(name, values, true);
+      const evaluated = this.evaluate(name, values, true, trapped);
       const record = {
         diagnostics: evaluated.diagnostics,
         conditions: evaluated.conditions,
@@ -1479,8 +1496,8 @@ export class StoryVm implements Vm {
     }
   }
 
-  protected refusedCall(name: string): { kind: "unknownFunction" } | { kind: "paused" } | null {
-    if (!this._story.HasFunction(name)) {
+  protected refusedCall(name: string, trapped = false): { kind: "unknownFunction" } | { kind: "paused" } | null {
+    if (!(trapped ? this._story.isFunction(name) : this._story.HasFunction(name))) {
       return { kind: "unknownFunction" };
     }
     return this._story.asyncContinueComplete ? null : { kind: "paused" };
@@ -1490,6 +1507,7 @@ export class StoryVm implements Vm {
     name: string,
     args: InkObject[],
     tracked: boolean,
+    trapped = false,
   ): {
     returned: InkObject[];
     raised: boolean;
@@ -1499,12 +1517,16 @@ export class StoryVm implements Vm {
     counted: VmCounts;
   } {
     const story = this._story;
-    let returned: InkObject[] = [];
+    let returned: InkObject[] | null = [];
     const evaluated = this.evaluateWith(() => {
+      if (trapped) {
+        returned = story.evaluateTrapped(name, args);
+        return;
+      }
       story.EvaluateFunction(name, args);
       returned = story.takeReturned();
     }, tracked);
-    return { returned, ...evaluated };
+    return { ...evaluated, returned: returned ?? [], raised: evaluated.raised || returned === null };
   }
 
   protected evaluateWith(

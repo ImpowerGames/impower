@@ -144,10 +144,10 @@ describe("a backtick string's boundaries, as Luau reads them", () => {
   ];
   const callEnd = /^\d+:\d+-1:0 Expected '\)' \(to close '\(' at /;
   const endsBeforeItsCall = "1 g(`a {x} b {y";
-  test(`store s = ${JSON.stringify(endsBeforeItsCall)} ends its value at 1 and reads the rest as display text, whose unclosed backtick is text`, () => {
-    expect(sparkdownErrors(`store s = ${endsBeforeItsCall}\n`)).toContain(
-      "0:23-1:0 Malformed interpolated string; did you forget to add a `}`?",
-    );
+  test(`store s = ${JSON.stringify(endsBeforeItsCall)} ends its value at 1 and reads the call after it as an assignment reads its value`, () => {
+    const malformed = (source: string) => sparkdownErrors(source).filter((error) => error.includes("Malformed"));
+    expect(malformed(`store s = ${endsBeforeItsCall}\n`)).toEqual(["0:19-1:0 Malformed interpolated string, got <eof>"]);
+    expect(malformed("store s = 1; s = g(`a {x} b {y\n")).toEqual(["0:24-1:0 Malformed interpolated string, got <eof>"]);
   });
   for (const value of forms.filter((form) => form !== endsBeforeItsCall)) {
     test(`store s = ${JSON.stringify(value)}`, () => {

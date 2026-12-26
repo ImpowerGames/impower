@@ -31,14 +31,16 @@ const open = async ({
   switches,
   width = 1440,
   height = 900,
+  within = browser,
 }: {
   folder: string;
   crowd?: number;
   switches?: boolean;
   width?: number;
   height?: number;
+  within?: Browser;
 }) => {
-  const context = await browser.newContext({ viewport: { width, height } });
+  const context = await within.newContext({ viewport: { width, height } });
   const page = await context.newPage();
   await page.route("https://page.test/**", (route) =>
     route.fulfill({
@@ -195,7 +197,7 @@ describe("a stacked picture on the Assets page", () => {
       .catch(() => undefined);
     await frames(page);
     expect(await colours(page, selector, CENTRE)).toEqual(["layer"]);
-    await page.evaluate(() => window.stackedPage.redefine(["define layeredimage.imani {", "  assets = { bunny }", "}", ""].join("\n")));
+    await page.evaluate(() => window.stackedPage.redefine(["define layeredimage.imani {", "  assets = { image.bunny }", "}", ""].join("\n")));
     await page
       .waitForFunction(
         ([at, source]) => document.querySelector<HTMLImageElement>(`[data-asset-path="${at}"] img`)?.src === source,
@@ -247,6 +249,21 @@ describe("a stacked picture on the Assets page", () => {
     expect(index).toBeGreaterThanOrEqual(0);
     expect(await colours(page, `${cover}:nth-child(${index + 1}) img`, CENTRE)).toEqual(["layer"]);
     await page.context().close();
+  }, 30_000);
+});
+
+describe("the page the stacked picture tests open", () => {
+  it("mounts while the browser collects garbage", async () => {
+    const collecting = await chromium.launch({ args: ["--js-flags=--stress-incremental-marking"] });
+    try {
+      const refusal = await open({ folder: "Assets/Images/Portraits", within: collecting }).then(
+        () => null,
+        (error: Error) => error.message,
+      );
+      expect(refusal).toBe(null);
+    } finally {
+      await collecting.close();
+    }
   }, 30_000);
 });
 

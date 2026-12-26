@@ -15,6 +15,8 @@ we run against per the license terms.
   C++ adapter, and generated build provenance with SHA-256 hashes.
 - `vm/` — the official compiler and VM as a portable WASM module, laid out as
   `ast/` is, for running snippets as Luau runs them (see "Official VM oracle").
+- `typecheck-fixture/` — Luau's type checker with its own test fixtures as a WASM
+  module, laid out as `ast/` is (see "Official type-checker fixture").
 
 ## Why everything is committed
 
@@ -207,3 +209,25 @@ cd "$REPO/packages/sparkdown" && node scripts/generateTypecheckCases.ts "$LUAU"
 ```
 
 In Git Bash on Windows, prefix the `sparse-checkout` line with `MSYS_NO_PATHCONV=1`, or its patterns are rewritten as Windows paths. The script prints the number of cases and markers it found, any case name a file uses twice, and any test file that looks like a type-checker file but is not in its list. The coverage test in each ported file then names the cases that changed; port them, and update the pinned commit above.
+
+## Official type-checker fixture
+
+`typecheck-fixture/` runs the type-checker cases in Luau's own checker. The adapter's three C++ files are linked with Luau's sources and with the upstream `tests/Fixture.cpp` and `tests/ClassFixture.cpp`, all at the pin in `typecheck-cases.json`, so a case gets the globals, test types, module resolver and print hook its upstream fixture gives it. `fixtures.cpp` holds the few fixtures upstream defines inside a test file, and the types some cases build in C++; that code is Luau's, under its MIT license (`LICENSE.txt`). `../officialFixture.ts` loads the module and `../officialCheck.ts` turns its answers into the test harness's results. `../typecheck/README.md` describes how cases use it.
+
+This module is for tests only. It shares the pin and the Emscripten version with the shipped `packages/sparkdown/vendor/luau-analysis/backend.wasm`, and the two small `error-kind` files, but none of the shipped backend's patches: its answers are plain Luau's. Nothing it exports is in the shipped backend.
+
+To rebuild, from the repository root, with a clean Luau checkout at the pin and Emscripten 4.0.10 active (`EMSDK` set, and `EMSDK_PYTHON` where the SDK brings its own Python):
+
+```bash
+node packages/sparkdown/scripts/buildOfficialFixture.mjs /tmp/luau-typecheck-source
+```
+
+`--objects <directory>` keeps the compiled objects, so a later change to the adapter alone rebuilds in about a minute; `--jobs <n>` sets how many files compile at once. `build.json` records the pin, the compiler version, every flag, and the SHA-256 of each adapter source and artifact. The tests refuse to run if the pin differs from `typecheck-cases.json` or a file differs from its hash. The Luau Analysis Backend workflow rebuilds the module from a clean clone and compares it byte for byte with the committed files.
+
+Three build choices matter to what the tests can claim:
+
+- `LUAU_ENABLE_ASSERT` is defined, so Luau's internal assertions run. A failed one ends its case with the assertion's text. Upstream's own `CHECK` and `REQUIRE` macros are compiled out (`DOCTEST_CONFIG_DISABLE`); the ported cases make those checks.
+- Every boolean flag is on, except those that start with `Debug` or `Test`, as in upstream's run with `--fflags=true`. The old solver is refused.
+- Luau's type arenas are frozen by flag as upstream does, but WebAssembly has no read-only memory, so a write into a frozen arena is not caught. `munmap` is wrapped to round its length up to whole pages, because Emscripten refuses the length Luau passes where Linux rounds it.
+
+The target is wasm32 with Emscripten's libc++. Luau iterates some hash tables whose order depends on the standard library's string hash, so the order of errors across sibling modules is this target's order, not one every platform gives.

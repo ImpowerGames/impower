@@ -1,5 +1,12 @@
 import { NEW_SOLVER_GUARD_REASON, portUpstreamFile } from "./portedCases";
 
+const FANCY_HASHTABLE = `
+        declare extern type FancyHashtable with
+            [string]: number
+            real_property: string
+        end
+     `;
+
 portUpstreamFile("TypeInfer.tables.test.cpp", [
   {
     name: "generalization_shouldnt_seal_table_in_len_function_fn",
@@ -13,8 +20,8 @@ end
     expect: [
       { errors: 0 },
       { type: "t", kind: "TableType" },
-      { type: "t", path: [{ indexer: "key" }], equals: "number" },
-      { type: "t", path: [{ indexer: "result" }], equals: "unknown" },
+      { type: "t", path: [{ indexer: "key" }], equals: "number", sameAs: { builtin: "number" } },
+      { type: "t", path: [{ indexer: "result" }], equals: "unknown", sameAs: { builtin: "unknown" } },
     ],
   },
   {
@@ -42,9 +49,9 @@ end
     expect: [
       { errors: 0 },
       { type: "t", kind: "TableType" },
-      { type: "t", path: [{ property: "foo" }], equals: "string" },
-      { type: "t", path: [{ property: "baz" }], equals: "number" },
-      { type: "t", path: [{ property: "quux" }], equals: "nil" },
+      { type: "t", path: [{ property: "foo" }], equals: "string", kind: "PrimitiveType" },
+      { type: "t", path: [{ property: "baz" }], equals: "number", kind: "PrimitiveType" },
+      { type: "t", path: [{ property: "quux" }], equals: "nil", kind: "PrimitiveType" },
     ],
   },
   {
@@ -109,7 +116,7 @@ end
     expect: [
       { errors: 1 },
       { error: 0, location: [6, 8, 6, 13] },
-      { error: 0, code: "CannotExtendTable", fields: { tableType: "{ prop: number }", prop: "foo", context: "Property" } },
+      { error: 0, code: "CannotExtendTable", fields: { tableType: "{ prop: number }", prop: "foo", context: "Property" }, fieldOptions: { tableType: { exhaustive: true } } },
     ],
   },
   {
@@ -196,7 +203,7 @@ end
       { errors: 0 },
       { type: "T", kind: "TableType" },
       { type: "T", path: [{ property: "U" }], kind: "TableType" },
-      { type: "T", path: [{ property: "U" }, { property: "foo" }], kind: "FunctionType" },
+      { type: "T", path: [{ property: "U" }, { property: "foo" }], kind: "FunctionType", flattenedArguments: { length: 1 } },
     ],
   },
   {
@@ -313,7 +320,7 @@ end
         end
     `,
     expect: [
-      { type: "foo", kind: "FunctionType" },
+      { type: "foo", kind: "FunctionType", flattenedArguments: { length: 1 } },
       { type: "foo", path: [{ argument: 0 }], kind: "TableType" },
       { type: "foo", path: [{ argument: 0 }, { property: "bar" }] },
       { type: "foo", path: [{ argument: 0 }, { property: "baz" }] },
@@ -507,7 +514,7 @@ end
     `,
     expect: [
       { errors: 0 },
-      { type: "mergesort", kind: "FunctionType" },
+      { type: "mergesort", kind: "FunctionType", flattenedArguments: { length: 1 } },
       { type: "mergesort", path: [{ argument: 0 }], kind: "TableType" },
       { type: "mergesort", path: [{ result: 0 }], kind: "TableType" },
       { type: "mergesort", path: [{ argument: 0 }], sameAs: { type: "mergesort", path: [{ result: 0 }] } },
@@ -574,6 +581,8 @@ end
     expect: [
       { errors: 1 },
       { error: 0, code: "TypeMismatch", fields: { wantedType: "{number}", givenType: "{ [string]: string }" } },
+      { diagnosticType: [0, "givenType"], printedSameAs: { type: "t1" } },
+      { type: "t2", notEquals: "{ [string]: string }" },
     ],
   },
   {
@@ -733,7 +742,9 @@ end
     `,
     expect: [
       { errors: 0 },
+      { builtin: "string", equals: "string" },
       { type: "t", kind: "TableType" },
+      { type: "t", path: [{ indexer: "key" }], absent: true },
       { type: "t", path: [{ property: "a" }], equals: "string" },
     ],
   },
@@ -824,6 +835,7 @@ end
   {
     name: "meta_add_both_ways_lti",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         local vectorMt = {}
@@ -866,7 +878,9 @@ end
     expect: [
       { errors: 0 },
       { type: "a", kind: "MetatableType" },
+      { type: "a", path: [{ metatable: true }], sameAs: { type: "amt" } },
       { type: "b", kind: "MetatableType" },
+      { type: "b", path: [{ metatable: true }], sameAs: { type: "bmt" } },
     ],
   },
   {
@@ -1043,6 +1057,8 @@ end
   {
     name: "pass_incompatible_union_to_a_generic_table_without_crashing",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: true },
+    skip: { newSolver: "upstream forces the old solver with `DebugLuauForceOldSolver`" },
     source: `
         -- must be in this specific order, and with (roughly) those exact properties!
         type A = {x: number, [any]: any} | {}
@@ -1085,7 +1101,8 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "fOo" } },
+      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "fOo", candidates: ["Foo"] } },
+      { diagnosticType: [0, "table"], printedSameAs: { type: "t" } },
       { error: 0, message: "Key 'fOo' not found in table 't'.  Did you mean 'Foo'?" },
     ],
   },
@@ -1099,7 +1116,8 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "x" } },
+      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "x", candidates: ["X"] } },
+      { diagnosticType: [0, "table"], printedSameAs: { type: "t" } },
       { error: 0, message: "Key 'x' not found in table 't'.  Did you mean 'X'?" },
     ],
   },
@@ -1113,7 +1131,8 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "foo" } },
+      { error: 0, code: "UnknownPropButFoundLikeProp", fields: { key: "foo", candidates: ["Foo", "foO"] } },
+      { diagnosticType: [0, "table"], printedSameAs: { type: "t" } },
       { error: 0, message: "Key 'foo' not found in table 't'.  Did you mean one of 'Foo', 'foO'?" },
     ],
   },
@@ -1225,7 +1244,7 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { wantedType: "string", givenType: "number" } },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "string", givenType: "number" }, fieldOptions: { wantedType: { exhaustive: true }, givenType: { exhaustive: true } } },
       { error: 0, location: [2, 50, 2, 51] },
     ],
   },
@@ -1240,7 +1259,7 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { givenType: "{ foo: number }" } },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "{ [string]: string }", givenType: "{ foo: number }" }, fieldOptions: { wantedType: { exhaustive: true }, givenType: { exhaustive: true } } },
     ],
   },
   {
@@ -1349,6 +1368,7 @@ end
   {
     name: "ok_to_set_nil_even_on_non_lvalue_base_expr",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     checks: [
       {
         source: `
@@ -1386,7 +1406,7 @@ end
         ],
       },
       {
-        notApplicable: "uses an extern type, which a Luau host defines in C++ or a definition file; Sparkdown has neither",
+        definitions: [FANCY_HASHTABLE],
         source: `
         local function removekey(fh: FancyHashtable, other_key: string)
             fh["hmmm"] = nil
@@ -1397,7 +1417,7 @@ end
         expect: [{ errors: 0 }],
       },
       {
-        notApplicable: "uses an extern type, which a Luau host defines in C++ or a definition file; Sparkdown has neither",
+        definitions: [FANCY_HASHTABLE],
         source: `
         local function removekey(fh: FancyHashtable)
             fh.real_property = nil
@@ -1431,6 +1451,7 @@ end
   {
     name: "key_setting_inference_given_nil_upper_bound",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     checks: [
       {
         ignoreMissingAnnotations: true,
@@ -1474,6 +1495,7 @@ end
   {
     name: "explicit_nil_indexer",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local function _(t: { [string]: number? }): number
             return t.hello
@@ -1582,6 +1604,8 @@ end
     expect: [
       { errors: 1 },
       { error: 0, message: "Cannot add property 'bad' to table 'typeof(os)'" },
+      { type: "os", kind: "TableType" },
+      { type: "os", path: [{ property: "bad" }], absent: true },
     ],
   },
   {
@@ -1686,8 +1710,9 @@ local foos: {Foo} = {
     expect: [
       { errors: 0 },
       { type: "clazz", kind: "TableType" },
-      { type: "clazz", path: [{ property: "new" }], kind: "FunctionType" },
+      { type: "clazz", path: [{ property: "new" }], kind: "FunctionType", returns: { length: 1 } },
       { type: "clazz", path: [{ property: "new" }, { result: 0 }], kind: "MetatableType" },
+      { type: "clazz", path: [{ property: "new" }, { result: 0 }, { table: true }], kind: "TableType", tableState: "Sealed" },
     ],
   },
   {
@@ -1769,7 +1794,7 @@ local t: { a: {Foo}, b: number } = {
   {
     name: "table_insert_should_cope_with_optional_properties_in_strict",
     fixture: "BuiltinsFixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true, LuauRemovePrimitiveTypeConstraintAndSubtypingUnifier: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true, LuauRemovePrimitiveTypeConstraintAndSubtypingUnifier: true },
     source: `
         --!strict
         local buttons = {}
@@ -1990,6 +2015,7 @@ local y = #x
   {
     name: "length_operator_union_errors",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
 local x: {number} | number | string
 local y = #x
@@ -2138,6 +2164,7 @@ _ = (_.cos)
   {
     name: "wrong_assign_does_hit_indexer",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local a = {}
         a[0] = 7
@@ -2148,6 +2175,7 @@ _ = (_.cos)
       { errors: 1 },
       { error: 0, location: [3, 15, 3, 18] },
       { error: 0, code: "TypeMismatch", fields: { wantedType: "number?", givenType: "string" } },
+      { diagnosticType: [0, "givenType"], sameAs: { builtin: "string" } },
     ],
   },
   {
@@ -2159,7 +2187,7 @@ _ = (_.cos)
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", location: [2, 17, 2, 20], fields: { wantedType: "number", givenType: "nil" } },
+      { error: 0, location: [2, 17, 2, 20], mismatch: { wanted: { builtin: "number" }, given: { builtin: "nil" } } },
     ],
   },
   {
@@ -2253,7 +2281,7 @@ _ = (_.cos)
     expect: [
       { errors: 0 },
       { type: "foo", kind: "FunctionType" },
-      { type: "foo", path: [{ argument: 0 }], kind: "TableType" },
+      { type: "foo", path: [{ argument: 0 }], kind: "TableType", tableState: "Sealed" },
     ],
   },
   {
@@ -2282,6 +2310,7 @@ _ = (_.cos)
       { type: "Counter", kind: "TableType" },
       { type: "Counter", path: [{ property: "new" }], kind: "FunctionType" },
       { type: "Counter", path: [{ property: "new" }, { result: 0 }], kind: "MetatableType" },
+      { type: "Counter", path: [{ property: "new" }, { result: 0 }, { metatable: true }], kind: "TableType", hasProperty: ["incr"], sameAs: { type: "Counter" } },
     ],
   },
   {
@@ -2310,7 +2339,7 @@ _ = (_.cos)
             U(w:s(an):c()():c():U(s):c():c():U(s):c():U(s):cU()):c():U(s):c():U(s):c():c():U(s):c():U(s):cU()
         end
     `,
-    expect: [],
+    expect: [{ internalTypes: { atMost: 500 } }],
   },
   {
     name: "MixedPropertiesAndIndexers",
@@ -2365,7 +2394,9 @@ function _():t0<t0>
 end
 type t0<t32> = any
 `,
-    expect: [],
+    expect: [
+      { type: "math", kind: "TableType", instantiatedTypeParameters: 0 },
+    ],
   },
   {
     name: "instantiate_table_cloning_2",
@@ -2374,7 +2405,10 @@ type t0<t32> = any
 type X<T> = T
 type K = X<typeof(math)>
 `,
-    expect: [{ errors: 0 }],
+    expect: [
+      { errors: 0 },
+      { type: "math", kind: "TableType", instantiatedTypeParameters: 0 },
+    ],
   },
   {
     name: "instantiate_table_cloning_3",
@@ -2388,7 +2422,10 @@ a.y = 5
 local c: X<typeof(a)>
 c = b
 `,
-    expect: [{ errors: 0 }],
+    expect: [
+      { errors: 0 },
+      { type: "a", kind: "TableType", instantiatedTypeParameters: 0 },
+    ],
   },
   {
     name: "record_location_of_inserted_table_properties",
@@ -2399,8 +2436,7 @@ c = b
     `,
     expect: [
       { errors: 0 },
-      { type: "a", kind: "TableType" },
-      { type: "a", path: [{ property: "foo" }] },
+      { type: "a", kind: "TableType", propertyLocations: { foo: { location: [2, 10, 2, 13] } } },
     ],
   },
   {
@@ -2430,7 +2466,7 @@ local baz = foo[bar]
     expect: [
       { errors: 1 },
       { error: 0, code: "ExplicitFunctionAnnotationRecommended" },
-      { type: "foo", equals: "number" },
+      { type: "foo", sameAs: { builtin: "number" } },
     ],
   },
   {
@@ -2458,7 +2494,11 @@ local baz = foo[bar]
         local foo = a(12)
         local bar = a("bar")
     `,
-    expect: [{ errors: 0 }, { type: "foo", equals: "number" }, { type: "bar", equals: "string" }],
+    expect: [
+      { errors: 0 },
+      { type: "foo", sameAs: { builtin: "number" } },
+      { type: "bar", sameAs: { builtin: "string" } },
+    ],
   },
   {
     name: "table_simple_call",
@@ -2497,20 +2537,16 @@ local baz = foo[bar]
   {
     name: "dont_invalidate_the_properties_iterator_of_free_table_when_rolled_back",
     fixture: "Fixture",
-    checks: [
-      {
-        module: "Module/Backend/Types",
-        source: `
+    moduleSources: {
+      "Module/Backend/Types": `
         export type Fiber = {
             return_: Fiber?
         }
         return {}
     `,
-        expect: [],
-      },
-      {
-        module: "Module/Backend",
-        source: `
+    },
+    module: "Module/Backend",
+    source: `
         local Types = require(script.Types)
         type Fiber = Types.Fiber
         type ReactRenderer = { findFiberByHostInstance: () -> Fiber? }
@@ -2534,9 +2570,7 @@ local baz = foo[bar]
 
         return culprit
     `,
-        expect: [],
-      },
-    ],
+    expect: [],
   },
   {
     name: "checked_prop_too_early",
@@ -2825,7 +2859,7 @@ local b = a.x
     expect: [
       { errors: 1 },
       { error: 0, code: "TypeMismatch" },
-      { error: 0, location: [10, 10, 10, 11], fields: { wantedType: "{ m: (number) -> number }" } },
+      { error: 0, location: [10, 10, 10, 11], fields: { wantedType: "{ m: (number) -> number }", givenType: "{ m: <T>(T) -> T }" }, fieldOptions: { givenType: { exhaustive: true } } },
     ],
   },
   {
@@ -2982,7 +3016,11 @@ _ = {_,}
 
         print(testDictionary[""])
     `,
-    expect: [{ errors: 1 }, { type: "testDictionary", kind: "TableType" }],
+    expect: [
+      { type: "testDictionary", kind: "TableType" },
+      { type: "testDictionary", path: [{ property: "" }], absent: true },
+      { errors: 1 },
+    ],
   },
   {
     name: "extend_unsealed_table_with_metatable",
@@ -3148,6 +3186,7 @@ end
   {
     name: "identify_all_problematic_table_fields",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type T = {
             a: number,
@@ -3197,6 +3236,7 @@ end
   {
     name: "infer_write_property",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         function f(t)
@@ -3208,6 +3248,7 @@ end
   {
     name: "new_solver_supports_read_write_properties",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type W = {read x: number}
         type X = {write x: boolean}
@@ -3250,6 +3291,7 @@ end
   {
     name: "write_to_read_only_property",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         function f(t: {read x: number})
             t.x = 5
@@ -3258,12 +3300,13 @@ end
     expect: [
       { errors: 1 },
       { error: 0, message: "Property x of table '{ read x: number }' is read-only" },
-      { error: 0, code: "PropertyAccessViolation", fields: { table: "{ read x: number }", key: "x", context: "CannotWrite" } },
+      { error: 0, code: "PropertyAccessViolation", fields: { table: "{ read x: number }", key: "x", context: "CannotWrite" }, fieldOptions: { table: { exhaustive: true } } },
     ],
   },
   {
     name: "write_to_write_only_property",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         function f(t: {write x: number})
             t.x = 5
@@ -3286,6 +3329,7 @@ end
   {
     name: "read_from_write_only_property",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         function f(t: {write x: number})
             local foo = t.x
@@ -3294,12 +3338,13 @@ end
     expect: [
       { errors: 1 },
       { error: 0, message: "Property x of table '{ write x: number }' is write-only" },
-      { error: 0, code: "PropertyAccessViolation", fields: { table: "{ write x: number }", key: "x", context: "CannotRead" } },
+      { error: 0, code: "PropertyAccessViolation", fields: { table: "{ write x: number }", key: "x", context: "CannotRead" }, fieldOptions: { table: { exhaustive: true } } },
     ],
   },
   {
     name: "write_to_unusually_named_read_only_property",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         function f(t: {read ["hello world"]: number})
             t["hello world"] = 5
@@ -3319,7 +3364,11 @@ end
             return t
         end
     `,
-    expect: [{ errors: 1 }],
+    expect: [
+      { errors: 1 },
+      { error: 0, messageContains: "Expected property `woof` to be `number`, but got `string`" },
+      { error: 0, messageContains: "`woof` is a read-only property in the latter type, but the former type requires a read-write property" },
+    ],
   },
   {
     name: "read_only_property_subtype_mismatch_error_message",
@@ -3352,6 +3401,7 @@ end
   {
     name: "write_annotations_are_supported_with_the_new_solver",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         function f(t: {write foo: number})
         end
@@ -3374,6 +3424,7 @@ end
   {
     name: "read_only_indexer_basic",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type T = {read [string]: number}
         type A = {read number}
@@ -3383,6 +3434,7 @@ end
   {
     name: "read_only_indexer_write_rejected",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local t: {read [string]: number} = {}
         t["k"] = 1
@@ -3395,6 +3447,7 @@ end
   {
     name: "read_only_indexer_covariance",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local rw: {[string]: number} = {}
         local ro: {read [string]: number} = rw
@@ -3404,6 +3457,7 @@ end
   {
     name: "read_only_indexer_not_subtype_of_readwrite",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local ro: {read [string]: number} = {}
         local rw: {[string]: number} = ro
@@ -3416,6 +3470,7 @@ end
   {
     name: "read_only_indexer_value_covariance",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local narrow: {read [string]: number} = {}
         local wide: {read [string]: number | string} = narrow
@@ -3425,6 +3480,7 @@ end
   {
     name: "read_only_array_shorthand",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local t: {read number} = {1, 2, 3}
         local x: number = t[1]
@@ -3438,6 +3494,7 @@ end
   {
     name: "read_only_indexer_value_not_contravariant",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local wide: {read [string]: number | string} = {}
         local narrow: {read [string]: number} = wide
@@ -3450,6 +3507,7 @@ end
   {
     name: "read_only_indexer_tostring",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local t: {read [string]: number} = {}
     `,
@@ -3458,6 +3516,7 @@ end
   {
     name: "read_only_indexer_read_allowed",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local t: {read [string]: number} = {}
         local x: number = t["k"]
@@ -3467,6 +3526,7 @@ end
   {
     name: "read_only_indexer_cannot_cover_readwrite_property",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local ro: {read [string]: number} = {}
         local t: {foo: number} = ro
@@ -3479,6 +3539,7 @@ end
   {
     name: "intersection_of_read_only_indexers_is_read_only",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local function readOk(t: {read [string]: number} & {read [string]: number | string})
             local _x: number = t["k"]
@@ -3495,6 +3556,7 @@ end
   {
     name: "intersection_of_read_only_and_read_write_indexer_allows_writes",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local function readOk(t: {read [string]: number} & {[string]: number | string})
             local _x: number = t["k"]
@@ -3594,6 +3656,7 @@ end
   {
     name: "write_to_union_property_not_all_present",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type Animal = {tag: "Cat", meow: boolean} | {tag: "Dog", woof: boolean}
         function f(t: Animal)
@@ -3603,6 +3666,7 @@ end
     expect: [
       { errors: "some" },
       { error: 0, code: "CannotAssignToNever", fields: { rhsType: "string", reason: "PropertyNarrowed", cause: ["\"Cat\"", "\"Dog\""] } },
+      { diagnosticType: [0, "rhsType"], sameAs: { builtin: "string" } },
     ],
   },
   {
@@ -3643,10 +3707,8 @@ end
   {
     name: "instantiated_metatable_frozen_table_clone_mutation",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/worker",
-        source: `
+    moduleSources: {
+      "game/worker": `
 type WorkerImpl<T..., R...> = {
     destroy: (self: Worker<T..., R...>) -> boolean,
 }
@@ -3657,20 +3719,16 @@ export type Worker<T..., R...> = typeof(setmetatable({} :: WorkerProps, {} :: Wo
 
 return {}
     `,
-        expect: [],
-      },
-      {
-        module: "game/library",
-        source: `
+    },
+    module: "game/library",
+    source: `
 local Worker = require(game.worker)
 
 export type Worker<T..., R...> = Worker.Worker<T..., R...>
 
 return {}
     `,
-        expect: [{ errors: 0 }],
-      },
-    ],
+    expect: [{ errors: 0 }],
   },
   {
     name: "setprop_on_a_mutating_local_in_both_loops_and_functions",
@@ -3699,6 +3757,7 @@ return {}
   {
     name: "setindexer_multiple_tables_intersection",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         local function f(t: { [string]: number } & { [thread]: boolean }, x)
@@ -3887,6 +3946,7 @@ end
   {
     name: "subtyping_with_a_metatable_table_path",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type self = {} & {}
         type Class = typeof(setmetatable())
@@ -3908,6 +3968,7 @@ end
   {
     name: "metatable_union_type",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         local function set(key, value)
@@ -3929,6 +3990,7 @@ end
   {
     name: "function_check_constraint_too_eager",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     checks: [
       {
         source: `
@@ -3969,6 +4031,7 @@ end
   {
     name: "magic_functions_bidirectionally_inferred",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     checks: [
       {
         source: `
@@ -4003,6 +4066,7 @@ end
   {
     name: "read_only_property_reads",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
         type readonlyTable = {read id: number}
@@ -4019,6 +4083,7 @@ end
   {
     name: "multiple_fields_in_literal",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type Foo = {
             [string]: {
@@ -4042,6 +4107,7 @@ end
   {
     name: "multiple_fields_from_fuzzer",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     malformed: "the if expression has no else, and the function has no end",
     source: `
         function _(l0,l0) _(_,{n0=_,n0=_,},if l0:n0()[_] then _)
@@ -4051,6 +4117,7 @@ end
   {
     name: "write_only_table_field_duplicate",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type WriteOnlyTable = { write x: number }
         local wo: WriteOnlyTable = {
@@ -4063,6 +4130,7 @@ end
   {
     name: "table_freeze_musnt_assert",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local m = {}
         function m.foo()
@@ -4140,6 +4208,7 @@ end
   {
     name: "returning_mismatched_optional_in_table",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local Numbers = { str = ( "" :: string ) }
         local function FuncB(): { Value: number? }
@@ -4156,6 +4225,7 @@ end
   {
     name: "optional_function_in_table",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     checks: [
       {
         source: `
@@ -4215,6 +4285,7 @@ end
   {
     name: "missing_fields_bidirectional_inference",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type Book = { title: string, author: string }
         local b: Book = { title = "The Odyssey" }
@@ -4235,6 +4306,7 @@ end
   {
     name: "generic_index_syntax_bidirectional_infer_with_tables",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         local function getStatus(): string
@@ -4266,6 +4338,7 @@ end
   {
     name: "deeply_nested_classish_inference",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         local function f(part, flag, params)
@@ -4286,6 +4359,7 @@ end
   {
     name: "bigger_nested_table_causes_big_type_error",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type File = {
             type: "file",
@@ -4359,6 +4433,7 @@ end
   {
     name: "stop_refining_new_table_indices_for_non_primitive_tables",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local foo:{val:number} = {val = 1}
         if foo.vall then
@@ -4384,6 +4459,7 @@ end
   {
     name: "type_mismatch_in_dict",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
         local dict: {[string]: boolean} = {
@@ -4393,12 +4469,13 @@ end
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { wantedType: "boolean", givenType: "number" } },
+      { error: 0, code: "TypeMismatch", fields: { wantedType: "boolean", givenType: "number" }, fieldOptions: { wantedType: { exhaustive: true }, givenType: { exhaustive: true } } },
     ],
   },
   {
     name: "narrow_table_literal_check",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
         local dict: { code1: boolean } = {
@@ -4413,6 +4490,7 @@ end
   {
     name: "narrow_table_literal_check_regression",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
         local d1: { code1: boolean } = {
@@ -4428,6 +4506,7 @@ end
   {
     name: "narrow_table_literal_check_assignment",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
         local d1: { code1: boolean } = {
@@ -4444,6 +4523,7 @@ end
   {
     name: "disable_singleton_inference_on_large_tables",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     limits: { LuauPrimitiveInferenceInTableLimit: 2 },
     source: `
         type Word = "foo" | "bar"
@@ -4454,6 +4534,7 @@ end
   {
     name: "disable_singleton_inference_on_large_nested_tables",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     limits: { LuauPrimitiveInferenceInTableLimit: 2 },
     source: `
         type Word = "foo" | "bar"
@@ -4464,6 +4545,7 @@ end
   {
     name: "large_table_inference_does_not_bleed",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     limits: { LuauPrimitiveInferenceInTableLimit: 2 },
     source: `
         type Word = "foo" | "bar"
@@ -4475,6 +4557,7 @@ end
   {
     name: "extremely_large_table",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: "local res = {\n" + "\"foo\",\n".repeat(10_000) + "}",
     expect: [{ errors: 0 }, { type: "res", equals: "{string}", options: { exhaustive: true } }],
   },
@@ -4491,6 +4574,7 @@ end
   {
     name: "oss_1859",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
 
@@ -4521,6 +4605,7 @@ end
   {
     name: "oss_1797_intersection_of_tables_arent_disjoint",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
 
@@ -4581,6 +4666,7 @@ end
   {
     name: "narrow_table_literal_check_call",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local function take(_: { foo: string? }) end
 
@@ -4591,6 +4677,7 @@ end
   {
     name: "narrow_table_literal_check_call_incorrect",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local function take(_: { foo: string?, bing: number }) end
 
@@ -4605,6 +4692,7 @@ end
   {
     name: "narrow_table_literal_check_call_singleton",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local function take(_: { foo: "foo" }) end
 
@@ -4615,6 +4703,7 @@ end
   {
     name: "oss_1450",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local keycodes = {
             Alt = 2,
@@ -4670,6 +4759,7 @@ end
   {
     name: "cli_119126_regression",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type literals = "foo" | "bar" | "foobar"
 
@@ -4688,6 +4778,7 @@ end
   {
     name: "oss_1914_access_after_assignment_with_assertion",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
 
@@ -4734,6 +4825,7 @@ end
   {
     name: "free_types_with_sealed_table_upper_bounds_can_still_be_expanded",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         function bar(a: {x: number}) end
@@ -4823,6 +4915,7 @@ return retry
   {
     name: "oss_1924",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local t: { [string]: "s" } = {
             key = "s",
@@ -4883,6 +4976,7 @@ end
   {
     name: "bad_insert_type_mismatch",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local function doInsert(t: { string })
             table.insert(t, true)
@@ -4896,6 +4990,7 @@ end
   {
     name: "string_indexer_satisfies_read_only_property",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         local function foo(t: { [string]: number }): { read X: number }
             return t
@@ -4906,6 +5001,7 @@ end
   {
     name: "bidirectional_inference_works_through_intersections",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type x = {} & ({ state: "1" } | { state: "2" })
         local x: x = { state = "2" }
@@ -4915,6 +5011,7 @@ end
   {
     name: "bidirectional_inference_intersection_other_intersection_example",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         type A = { foo: "a" }
         type B = { bar: "b" }
@@ -4968,6 +5065,7 @@ end
   {
     name: "oss_1953",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         type A = { kind: "a" }
@@ -4983,7 +5081,7 @@ end
   {
     name: "array_of_callbacks_bidirectionally_inferred",
     fixture: "Fixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true },
     source: `
         local Actions : { [string]: (string?) -> number? } = {
             Foo = function (input)
@@ -5000,7 +5098,7 @@ end
   {
     name: "oss_1483",
     fixture: "BuiltinsFixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true },
     source: `
         type Form = "do-not-register" | (() -> ())
 
@@ -5018,7 +5116,7 @@ end
   {
     name: "oss_1910",
     fixture: "Fixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true },
     source: `
         type Implementation = {
             on_thing: (something: boolean) -> (),
@@ -5035,7 +5133,7 @@ end
   {
     name: "bidirectional_inference_variadic_type_pack",
     fixture: "BuiltinsFixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true },
     source: `
         local foo: { (...string) -> () } = {
             function (foobar)
@@ -5048,7 +5146,7 @@ end
   {
     name: "table_with_intersection_containing_lambda",
     fixture: "Fixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true },
     source: `
         type Arg = { foo: string }
 
@@ -5130,7 +5228,7 @@ end
   {
     name: "oss_1684",
     fixture: "BuiltinsFixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true },
     source: `
         --!strict
         local targetConfig = { ["Bag of coins"] = {}, }
@@ -5159,7 +5257,7 @@ end
   {
     name: "oss_2094_push_type_constraint_should_always_complete",
     fixture: "BuiltinsFixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true },
     source: `
         type Interface<T> = {
             _t: T,
@@ -5180,6 +5278,7 @@ end
   {
     name: "table_access_indexer_via_name_expr",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
         type List = "Val1" | "Val2" | "Val3"
@@ -5191,6 +5290,7 @@ end
   {
     name: "table_access_indexer_fails_with_missing_key",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
         --!strict
         type List = "Val2" | "Val3"
@@ -5202,7 +5302,7 @@ end
   {
     name: "cli_184926_bidi_inference_pushes_into_lambda_return_type",
     fixture: "Fixture",
-    flags: { DebugLuauAssertOnForcedConstraint: true },
+    flags: { DebugLuauForceOldSolver: false, DebugLuauAssertOnForcedConstraint: true },
     source: `
         type MyType = { Func: (transformFunction: () -> ({number})) -> () }
 
@@ -5215,7 +5315,7 @@ end
   {
     name: "do_not_allow_laundering",
     fixture: "BuiltinsFixture",
-    flags: { LuauSubtypingMissingPropertiesAsNil: true },
+    flags: { DebugLuauForceOldSolver: false, LuauSubtypingMissingPropertiesAsNil: true },
     source: `
         --!strict
         local function foo(t: {}): { x: nil }
@@ -5324,6 +5424,7 @@ end
   {
     name: "large_data_like_array_can_simplify",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: "local function get()\n\treturn { \n" +
       Array.from({ length: 200 }, (_, i) =>
@@ -5338,6 +5439,7 @@ end
   {
     name: "cmpeq_any_with_nil_ok",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
 type A = {
     foo : { [string] : string}
@@ -5355,6 +5457,7 @@ local found = x.parsed.foo["any"] == nil -- errors
   {
     name: "cmpneq_any_with_nil_ok",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
 type A = {
     foo : { [string] : string}
@@ -5372,6 +5475,7 @@ local found = x.parsed.foo["any"] ~= nil -- errors
   {
     name: "cmpneq_any_with_nil_ok_in_if",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
 type A = {
     foo : { [string] : string}
@@ -5392,6 +5496,7 @@ end
   {
     name: "cmpeq_any_with_nil_ok_in_if",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: false },
     source: `
 type A = {
     foo : { [string] : string}
@@ -5544,7 +5649,7 @@ end
   {
     name: "table_read_any_counts_as_read_nil",
     fixture: "Fixture",
-    flags: { LuauSubtypingMissingPropertiesAsNil: true },
+    flags: { DebugLuauForceOldSolver: false, LuauSubtypingMissingPropertiesAsNil: true },
     source: `
         local function f(t: {}): { read foo: any }
             return t
@@ -5677,6 +5782,7 @@ end
   {
     name: "indexer_and_subsequent_constraint",
     fixture: "BuiltinsFixture",
+    flags: { DebugLuauForceOldSolver: false },
     ignoreMissingAnnotations: true,
     source: `
         local function getnumberandabs(tbl, key: string)
@@ -5692,7 +5798,7 @@ end
   {
     name: "intersection_of_indexers_1",
     fixture: "BuiltinsFixture",
-    flags: { LuauRemoveConstraintSolverEmplace: true },
+    flags: { DebugLuauForceOldSolver: false, LuauRemoveConstraintSolverEmplace: true },
     source: `
         local tbl: { [string | number]: string } & { [string | number]: unknown }
         local key: string
@@ -5703,7 +5809,7 @@ end
   {
     name: "intersection_of_indexers_2",
     fixture: "BuiltinsFixture",
-    flags: { LuauRemoveConstraintSolverEmplace: true },
+    flags: { DebugLuauForceOldSolver: false, LuauRemoveConstraintSolverEmplace: true },
     source: `
         local tbl: { [string | number]: never } & { [string | number]: string }
         local key: string
@@ -5714,7 +5820,7 @@ end
   {
     name: "intersection_of_indexers_3",
     fixture: "BuiltinsFixture",
-    flags: { LuauRemoveConstraintSolverEmplace: true },
+    flags: { DebugLuauForceOldSolver: false, LuauRemoveConstraintSolverEmplace: true },
     source: `
         local tbl: { good: boolean } & { [string]: string }
         local key: string
@@ -5725,7 +5831,7 @@ end
   {
     name: "union_of_indexers_1",
     fixture: "BuiltinsFixture",
-    flags: { LuauRemoveConstraintSolverEmplace: true },
+    flags: { DebugLuauForceOldSolver: false, LuauRemoveConstraintSolverEmplace: true },
     source: `
         local tbl: { [string | number]: never } | { [string | number]: string }
         local key: string
@@ -5736,7 +5842,7 @@ end
   {
     name: "union_of_indexers_2",
     fixture: "BuiltinsFixture",
-    flags: { LuauRemoveConstraintSolverEmplace: true },
+    flags: { DebugLuauForceOldSolver: false, LuauRemoveConstraintSolverEmplace: true },
     source: `
         local tbl: { [string | number]: unknown } | { [string | number]: string }
         local key: string
@@ -5747,7 +5853,7 @@ end
   {
     name: "union_of_indexers_3",
     fixture: "BuiltinsFixture",
-    flags: { LuauRemoveConstraintSolverEmplace: true },
+    flags: { DebugLuauForceOldSolver: false, LuauRemoveConstraintSolverEmplace: true },
     source: `
         local tbl: { [string | number]: boolean | string } | { [string | number]: boolean | number }
         local key: string
@@ -5758,7 +5864,7 @@ end
   {
     name: "read_only_indexer_mismatch",
     fixture: "Fixture",
-    flags: { LuauNewTypePathErrorMessages: true, LuauPropertyModifierMismatchErrors: true },
+    flags: { DebugLuauForceOldSolver: false, LuauNewTypePathErrorMessages: true, LuauPropertyModifierMismatchErrors: true },
     source: `
         local x: { read string } = {}
         local y: { string } = x
@@ -5771,7 +5877,7 @@ end
   {
     name: "test_indexing_into_unsealed_table",
     fixture: "Fixture",
-    flags: { LuauRemoveConstraintSolverEmplace: true },
+    flags: { DebugLuauForceOldSolver: false, LuauRemoveConstraintSolverEmplace: true },
     source: `
         local key1: string, key2: number
         local tbl = {}

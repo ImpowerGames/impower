@@ -565,7 +565,7 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
     const logged = vi.fn();
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      const story = script("store draw = math.random(1, 1000000)", "store shown = log(draw)", "scene start", "  Hi.", "end");
+      const story = script("store draw = math.random(1, 1000000)", "store shown = print(draw)", "scene start", "  Hi.", "end");
       const root = rootOf(story);
       vi.setSystemTime(1_000);
       const first = testVm(root, {}, fixedHost({ unixTime: () => 1_700_000_000, log: logged })).vm;

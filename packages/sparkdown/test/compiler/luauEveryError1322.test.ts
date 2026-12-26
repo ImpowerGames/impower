@@ -4,6 +4,7 @@ import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { officialErrorList } from "./officialSyntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { compileTyped } from "../typecheck/compiledTypes";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
 import { diagnoseFilesDetailed } from "../luau-conformance/diagnosticTestHarness";
 
@@ -12,12 +13,20 @@ const HEADER = "function run()\n  ";
 const FOOTER = "\nend\n";
 const STORY = "scene start\n  After {run()}.\nend\n";
 
-function compile(text: string) {
+function configured(text: string) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
   } as never);
-  return compiler.compile({ textDocument: { uri: URI } } as never).program.diagnostics?.[URI] ?? [];
+  return compiler;
+}
+
+function compile(text: string) {
+  return configured(text).compile({ textDocument: { uri: URI } } as never).program.diagnostics?.[URI] ?? [];
+}
+
+async function typedMessages(text: string): Promise<string[]> {
+  return ((await compileTyped(configured(text), URI)).program.diagnostics?.[URI] ?? []).map(messageOf);
 }
 
 function sparkdownErrors(text: string): string[] {
@@ -285,15 +294,15 @@ describe("a syntax error's message names the document's lines", () => {
     expect(errors).toEqual(officialErrorList(text).sort());
   });
 
-  test("a type warning names the document's line too", () => {
+  test("a type warning names the document's line too", async () => {
     const text = "\n\nfunction f()\n  -- a note\n  type T = number\n  type T = string\nend\n";
-    const messages = compile(`${text}${STORY}`).map(messageOf);
+    const messages = await typedMessages(`${text}${STORY}`);
     expect(messages).toContain("Redefinition of type 'T', previously defined at line 5");
   });
 
-  test("a string that reads like a line reference is left as written", () => {
+  test("a string that reads like a line reference is left as written", async () => {
     const text = '---\ntypecheck: strict\n---\n\nfunction f()\n  local x: "at line 999" = "other"\n  return x\nend\n';
-    const messages = compile(`${text}${STORY}`).map(messageOf);
+    const messages = await typedMessages(`${text}${STORY}`);
     expect(messages).toContain(`Expected this to be '"at line 999"', but got '"other"'`);
   });
 });

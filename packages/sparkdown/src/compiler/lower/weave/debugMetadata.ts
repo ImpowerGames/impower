@@ -69,6 +69,18 @@ export function stampDebugMetadata(
   }
 }
 
+export function placeReports(
+  objects: readonly ParsedObject[],
+  from: number,
+  to: number,
+  ctx: LowerContext,
+): void {
+  const range = buildDebugMetadata(from, to, ctx);
+  for (const obj of objects) {
+    obj.reportRange ??= range;
+  }
+}
+
 export function makeSource(
   from: number,
   to: number,

@@ -1,0 +1,18 @@
+type Mood = "calm" | "angry"
+type Pair<T> = { left: T, right: T }
+
+define hero {
+  name: string = ""
+  nickname: string? = nil -- none yet
+  mood: Mood = "calm"
+  store hp: number = 3
+  sizes: { [string]: number } = { small = 1 }
+  reach: Pair<number> = { left = 1, right = 2 }
+  greet: (string) -> string = nil
+  ["max hp"]: number = 9, then: number = 1
+  stats {
+    ...: number
+    strength = 3
+  }
+  timing { speed = 2 }
+}

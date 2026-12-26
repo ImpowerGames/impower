@@ -14,7 +14,6 @@ import {
   collectDefineHeaderNameReference,
   collectDefinePropertyReferences,
   createDefineTraversalState,
-  DEFINE_ASSET_TYPES,
   enterDefineBlockHeader,
   resetDefineTraversalState,
   STRUCTURAL_TYPE_BY_NODE,
@@ -27,10 +26,9 @@ import {
   pushStylePictureReferences,
 } from "./references/sparkleReferences";
 
-export { DEFINE_ASSET_TYPES };
-
 export interface Reference {
   usage?: "divert" | "handler";
+  called?: true;
   declaration?:
     | "function"
     | "scene"
@@ -52,10 +50,11 @@ export interface Reference {
   selectors?: SparkSelector[];
   assigned?: SparkDeclaration;
   prop?: boolean;
+  amends?: true;
   linkable?: boolean;
   castTarget?: boolean;
   colorKeyword?: boolean;
-  asset?: { types: string[]; name: string; typed?: boolean };
+  asset?: { types: string[]; name: string };
   member?: { kind: string; name: string };
   otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
   root?: number;

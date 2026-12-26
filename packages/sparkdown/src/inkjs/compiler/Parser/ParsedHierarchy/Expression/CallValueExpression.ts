@@ -35,6 +35,10 @@ export class CallValueExpression extends Expression {
     this.args = args.map((a) => this.AddContent(a) as Expression);
   }
 
+  override get fillsRemainingPlaces(): boolean {
+    return true;
+  }
+
   override get typeName(): string {
     return "CallValueExpression";
   }

@@ -37,7 +37,7 @@ export const ROUTE_KIND_MEANINGS: Record<RouteKind, string> = {
   pinned: "Choices you pinned",
   auto: "Choices the preview made where you have no pin",
   forced:
-    "Conditions the preview forced to reach the target line; the game would not go this way",
+    "Conditions and arms the preview forced to reach the target line; the game would not go this way",
   clipped:
     "Loops the preview left before the game would; the game runs them to the end",
 };
@@ -304,6 +304,11 @@ export const decisionText = (decision: PreviewRouteDecision): string => {
       return `Choice ${decision.text}${meeting}`;
     }
     case "forced":
+      if (decision.arm !== undefined) {
+        return decision.arm === "past"
+          ? `${decision.text} forced past its last arm`
+          : `${decision.text} forced to arm ${decision.arm}`;
+      }
       return `Condition ${decision.text} forced ${decision.verdict ? "true" : "false"}`;
     case "clipped": {
       const passes = decision.passes ?? 0;

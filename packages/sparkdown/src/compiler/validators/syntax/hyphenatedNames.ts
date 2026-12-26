@@ -19,6 +19,7 @@ export const AUTHORED_NAME_NODES: Readonly<Partial<Record<SparkdownNodeName, Aut
   LuauSparkleClassName: "anywhere",
   LuauSparkleElementName: "anywhere",
   LuauSparkleEntryElementName: "anywhere",
+  LuauSparkleSlotName: "anywhere",
   CustomComponentName: "style key",
   BuiltinComponentName: "style key",
 };
@@ -55,7 +56,7 @@ export const OTHER_NAME_NODES: Readonly<Record<string, readonly SparkdownNodeNam
     "LuauDefineKindName",
     "LuauDefineName",
     "LuauDefineParentName",
-    "LuauViewScreenName",
+    "LuauLayoutScreenName",
   ],
   "story text, dialogue and story commands": [
     "AssetCommandAddOperator",
@@ -66,6 +67,7 @@ export const OTHER_NAME_NODES: Readonly<Record<string, readonly SparkdownNodeNam
     "AssetCommandTarget",
     "AudioCommand",
     "BlockTransitional",
+    "MidLineBlockTransitional",
     "DialogueCharacterName",
     "DialogueCharacterPositionContent",
     "DialogueCharacterSpeaker",
@@ -93,7 +95,6 @@ const COMMENT_NODES: ReadonlySet<string> = new Set<SparkdownNodeName>([
   "LuauBlockComment",
   "LuauLineComment",
   "LuauDocLineComment",
-  "LuauStructBlockSlashComment",
   "SparkdownBlockComment",
   "SparkdownInlineComment",
   "SparkdownLineComment",

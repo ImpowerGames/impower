@@ -4,7 +4,7 @@ import { formatSource } from "./formatSource";
 describe("formatting a prop whose braces span lines or nest deeply", () => {
   test("a prop's braces indent the lines inside them", () => {
     const messy = [
-      "view first {",
+      "layout first {",
       "  row {",
       "    text #items={",
       "  { a = 1 }",
@@ -15,7 +15,7 @@ describe("formatting a prop whose braces span lines or nest deeply", () => {
     ].join("\n");
     expect(formatSource(messy)).toBe(
       [
-        "view first {",
+        "layout first {",
         "  row {",
         "    text #items={",
         "      { a = 1 }",
@@ -29,12 +29,12 @@ describe("formatting a prop whose braces span lines or nest deeply", () => {
 
   test("a line with a prop nested past eight braces keeps the indentation of the lines after it", () => {
     const source = [
-      "view first {",
+      "layout first {",
       "  row { text #items={ { a = { b = { c = { d = { e = { f = { g = { h = { i = 1 } } } } } } } } } } \"Over\"; text \"after\" }",
       "  text \"tail\"",
       "}",
       "",
-      "view second {",
+      "layout second {",
       "  text \"x\"",
       "}",
       "",

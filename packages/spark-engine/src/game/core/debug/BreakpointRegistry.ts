@@ -1,3 +1,4 @@
+import { ownEntry } from "../utils/ownEntry";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
@@ -158,7 +159,7 @@ export class BreakpointRegistry {
     this._functionBreakAddresses = new Set();
     const { program, root, scripts } = this._view;
     const actual = functionBreakpoints.map((b) => {
-      const declared = program.functionLocations?.[b.name];
+      const declared = ownEntry(program.functionLocations, b.name);
       const address = programFunctionAddress(
         root,
         b.name,

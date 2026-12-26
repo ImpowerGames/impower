@@ -1,0 +1,57 @@
+layout hud {
+  image = "black"
+  color = white
+  stage = {
+    backdrop { image "black" }
+  }
+  text = Hello {who}
+  text = [[a{b}]]
+  row { title = "x"; text "after" }
+  image: black
+  "title" = "x"
+  block
+  "stage" = {
+    text "a"
+  }
+  "label": "x"
+  block.hero = { text "a" }
+  block #background_color="white" = { text "a" }
+  font = "Inter", sans-serif
+  color = rgba(0, 0, 0, 0.5)
+  text = 'a } b'
+  note = `x } y`
+  label = [[a } b]]
+  stage = { text 'a } b' }
+  button @click={
+    go()
+  } = {
+    text "x"
+  }
+  a =
+  button @click={
+    go()
+  } .hero = {
+    text "x"
+  }
+  button @click={
+    go()
+  } .hero =
+  text "after"
+  column #value = {x} #child_gap=16 @click={ go() } {
+    text "Score"
+  }
+}
+
+component card {
+  image = "black"
+  color = white
+  stage = { text "a" }
+}
+
+screen main {
+  image = "black"
+  color = white
+  stage = {
+    text "a"
+  }
+}

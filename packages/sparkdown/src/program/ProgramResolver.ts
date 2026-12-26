@@ -41,14 +41,21 @@ import {
   memoMultiOf,
 } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MemoizedAssignment";
 import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
+import { overriddenBuiltinKey, rootOverrideKey } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/OverrideKeys";
 import { memoGatherOf } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/MemoizedGather";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Weave } from "../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import type { DiagnosticDetail, SourceMetadata } from "../compiler/types/Error";
+import {
+  heldPartsOf,
+  holdsWhatTheStoryWalks,
+  ownNumberedNames,
+} from "./memoObjects";
+import { publishedStruct } from "../compiler/lower/define/publishedValues";
+import { fieldWritesUnder, writtenIn } from "./fieldWrites";
 import { structDefinitionTable } from "./StructDefinition";
 import type { ProgramStoryTables } from "./ProgramRoot";
-import { NUMBERED_SYNTHETIC_NAME } from "./ProgramSymbols";
 import type { StructDefinition as RuntimeStructDefinition } from "./StructDefinition";
 import type {
   MemoReported,
@@ -62,10 +69,10 @@ import {
 } from "../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import {
   isLoopInternal,
-  loopExitOf,
   loopOf,
 } from "../compiler/lower/memo/statementShape";
 import { parsedChildren } from "../compiler/lower/weave/parsedChildren";
+import { PlacedUnit, placeAmongKept, placed, UNIT_PLACE } from "./unitPlaces";
 
 export function resetSubtreeRuntime(node: ParsedObject): void {
   node.ResetRuntime();
@@ -113,6 +120,8 @@ type ResolutionEvent =
 
 interface UnitShape {
   defs: Map<string, string[]>;
+  variables: Set<string>;
+  fieldWrites: Set<string>;
   consts: ConstantDeclaration[];
   structs: StructDefinition[];
   gathers: ParsedObject[];
@@ -213,13 +222,12 @@ const flowAt = (story: Story, flow: FlowBase): FlowBase | null => {
   return found;
 };
 
-class Unit {
+class Unit extends PlacedUnit {
   members: ParsedObject[] = [];
   skipGeneration: Set<ParsedObject> | null = null;
   flow: FlowBase | null = null;
   block: object | null = null;
   context = "";
-  index = 0;
   record: UnitRecord | null = null;
   next: UnitRecord | null = null;
   fresh = false;
@@ -230,7 +238,9 @@ class Unit {
   constructor(
     readonly key: object,
     readonly kind: "weave" | "flow" | "header",
-  ) {}
+  ) {
+    super();
+  }
 }
 
 interface FlowNode {
@@ -263,31 +273,57 @@ export interface MemoCandidate {
   readonly nested?: ReadonlySet<ParsedObject>;
 }
 
-interface MemoTally {
+interface MemoSite {
+  context: string | null;
+  owner: string;
+}
+
+interface MemoTally extends MemoSite {
   readonly candidate: MemoCandidate;
   generate: MemoReported[];
   resolve: MemoReported[];
   reads: Set<string>;
-  context: string | null;
   refused: string | null;
   autoGlobals: string[];
   declares: string[];
+  localScopes: Map<string, boolean>;
 }
 
-const UNIT_PLACE = "@unit";
+const LOWERING = "@lowering";
+const LOWERING_NUMBER = new RegExp(`${LOWERING}[0-9]+`);
 
-const placed = (how: string, unit: Unit) => how.replaceAll(UNIT_PLACE, `@${unit.index}`);
+const withoutLowering = (how: string) => how.replace(LOWERING_NUMBER, "");
+
+const isUnbalanced = (
+  signed: readonly string[],
+  factOf: (how: string) => string,
+): boolean => {
+  const balance = new Map<string, number>();
+  for (const entry of signed) {
+    const fact = factOf(entry.slice(1));
+    balance.set(fact, (balance.get(fact) ?? 0) + (entry[0] === "+" ? 1 : -1));
+  }
+  return [...balance.values()].some((n) => n !== 0);
+};
 
 const sameMembers = (a: readonly ParsedObject[], b: readonly ParsedObject[]) =>
   a.length === b.length && a.every((obj, i) => obj === b[i]);
 
 const flowName = (flow: FlowBase) => flow.identifier?.name ?? "";
 
+const ownerOf = (unit: Unit) =>
+  `@${unit.context}/${unit.flow ? flowName(unit.flow) : ""}`;
+
+const siteOf = (unit: Unit): MemoSite => ({
+  context: unit.context,
+  owner: ownerOf(unit),
+});
+
 const parametersOf = (flow: FlowBase) =>
   (flow.args ?? [])
     .map(
       (arg) =>
-        `${arg.identifier?.name ?? ""}${arg.isByReference ? "&" : ""}${arg.isVararg ? "..." : ""}${arg.isDivertTarget ? ">" : ""}`,
+        `${arg.identifier?.name ?? ""}${arg.isByReference ? "&" : ""}${arg.isVararg ? "..." : ""}${arg.isDivertTarget ? ">" : ""}${arg.admitsNil ? "?" : ""}`,
     )
     .join(",");
 
@@ -461,6 +497,7 @@ export class ProgramResolver {
     this._functionValues = null;
     this._globalWrites = null;
     passes.units = this._order.length;
+    placeAmongKept(previous, this._order);
 
     const renamed = new Set<Unit>();
     for (const obj of input.renamed) {
@@ -502,15 +539,17 @@ export class ProgramResolver {
 
     const shapes = new Map<Unit, UnitShape>();
     const declared = new Map<string, string[]>();
-    const declare = (unit: Unit, defs: Map<string, string[]>, sign: "+" | "-") => {
-      for (const [name, how] of defs) {
+    const declare = (unit: Unit, { defs, fieldWrites }: UnitShape, sign: "+" | "-") => {
+      const written = [...fieldWrites].map((name) => [name, ["field"]] as const);
+      const place = sign === "+" ? unit.place : unit.previousPlace;
+      for (const [name, how] of [...defs, ...written]) {
         let list = declared.get(name);
         if (!list) {
           list = [];
           declared.set(name, list);
         }
         for (const h of how) {
-          list.push(`${sign}${placed(h, unit)}`);
+          list.push(`${sign}${placed(h, place)}`);
         }
       }
     };
@@ -518,32 +557,31 @@ export class ProgramResolver {
       shapes.set(unit, this.shapeOf(unit));
     }
     this.decideWrites(fresh, shapes);
-    for (const unit of fresh) {
-      const shape = shapes.get(unit)!;
-      declare(unit, shape.defs, "+");
+    const passed = this._order.filter((unit) => !unit.fresh && unit.place !== unit.previousPlace);
+    for (const unit of [...fresh, ...passed]) {
+      declare(unit, shapes.get(unit) ?? unit.record!.shape, "+");
       if (unit.record && !cold) {
-        declare(unit, unit.record.shape.defs, "-");
+        declare(unit, unit.record.shape, "-");
       }
     }
     for (const unit of dropped) {
       if (unit.record) {
-        declare(unit, unit.record.shape.defs, "-");
+        declare(unit, unit.record.shape, "-");
       }
     }
     const changed: string[] = [];
+    const changedForMemos: string[] = [];
     for (const [name, list] of declared) {
-      const balance = new Map<string, number>();
-      for (const entry of list) {
-        const how = entry.slice(1);
-        balance.set(how, (balance.get(how) ?? 0) + (entry[0] === "+" ? 1 : -1));
-      }
-      if ([...balance.values()].some((n) => n !== 0)) {
+      if (isUnbalanced(list, (how) => how)) {
         changed.push(name);
+        if (isUnbalanced(list, withoutLowering)) {
+          changedForMemos.push(name);
+        }
       }
     }
     passes.changedNames = changed.length;
     this.changedNamesLastResolve = changed;
-    this.notedChanged(changed);
+    this.notedChanged(changedForMemos);
 
     if (!cold) {
       const gone = new Set<Unit>([...fresh, ...dropped]);
@@ -631,9 +669,7 @@ export class ProgramResolver {
         }
       }
       const runtimeStructs = story.DeclareStoryTables(
-        consts,
-        structs,
-        this.runtimeStructOf,
+        consts, structs, this.runtimeStructOf, this.declaredVariables(shapes), this.writtenFields(shapes),
       );
 
       const unregisterable = new Set(story.unregisterableConstants);
@@ -689,16 +725,12 @@ export class ProgramResolver {
         (value) => this.initialize(value),
         this.runtimeStructOf,
       );
-      tables = {
-        structDefinitions: structDefinitionTable(runtimeStructs),
-        constantNames: story.RegisteredConstantNames(),
-      };
+      const constantNames = story.RegisteredConstantNames();
 
       for (const unit of fresh) {
         this.readFacts(unit);
       }
 
-      story.BeginReferenceResolution();
       try {
         this.resolveFlow(root);
       } catch (e) {
@@ -706,6 +738,10 @@ export class ProgramResolver {
         passes.stopped = true;
         this._needsCold = true;
       }
+      tables = {
+        structDefinitions: structDefinitionTable(runtimeStructs, publishedStruct),
+        constantNames,
+      };
     } catch (e) {
       this._needsCold = true;
       throw e;
@@ -747,9 +783,8 @@ export class ProgramResolver {
         const made = entry.resolution;
         if (
           made &&
-          (made.resolver !== this._id ||
-            made.context !== tally.context ||
-            made.reads.some((name) => this.readsOtherwise(name, made.at)))
+          (this.isStale(made, tally) ||
+            [...made.localScopes].some(([name, inScope]) => tally.localScopes.get(name) !== inScope))
         ) {
           this._staleMemos.add(entry);
         }
@@ -777,6 +812,17 @@ export class ProgramResolver {
       this.verifyFacts(story);
     }
     return tables;
+  }
+
+  protected declaredVariables(shapes: Map<Unit, UnitShape>): (name: string) => boolean {
+    return (name) =>
+      this._order.some((unit) =>
+        (shapes.get(unit) ?? unit.record!.shape).variables.has(name),
+      );
+  }
+
+  protected writtenFields(shapes: Map<Unit, UnitShape>): (key: string) => boolean {
+    return writtenIn(() => this._order.map((unit) => (shapes.get(unit) ?? unit.record!.shape).fieldWrites));
   }
 
   protected readFacts(unit: Unit): void {
@@ -867,6 +913,8 @@ export class ProgramResolver {
       return storyValues;
     };
     for (const unit of units) {
+      const shape = shapes?.get(unit) ?? unit.record!.shape;
+      shape.fieldWrites = new Set(fieldWritesUnder(unit.members));
       for (const member of unit.members) {
         for (const obj of this.alongContent(member)) {
           for (const held of detachedGlobalsTableWrites(obj)) {
@@ -1047,7 +1095,6 @@ export class ProgramResolver {
     unit.flow = null;
     unit.block = null;
     unit.context = context;
-    unit.index = this._order.length;
     this._order.push(unit);
     return unit;
   }
@@ -1156,6 +1203,8 @@ export class ProgramResolver {
   protected shapeOf(unit: Unit): UnitShape {
     const shape: UnitShape = {
       defs: new Map(),
+      variables: new Set(),
+      fieldWrites: new Set(),
       consts: [],
       structs: [],
       gathers: [],
@@ -1186,16 +1235,19 @@ export class ProgramResolver {
         this._positionUnit.set(metadata, unit);
       }
     };
-    const flowSign = (flow: FlowBase) =>
-      `flow:${flow.flowLevel}:${flow.isFunction}:${parametersOf(flow)}:${loweringOf(flow)}`;
+    const flowSign = (flow: FlowBase, context: string) =>
+      `flow:${context}:${flow.flowLevel}:${flow.isFunction}:${parametersOf(flow)}${LOWERING}${loweringOf(flow)}`;
+    const defFlow = (flow: FlowBase, context: string, owner = "") => {
+      const parent = flow.parent instanceof FlowBase ? flowName(flow.parent) : "";
+      kinded(`flows:${parent}`, flowName(flow), flowSign(flow, context));
+      for (const { identifier } of flow.args ?? []) {
+        def(identifier?.name && identifier.name + owner, `arg:${context}`);
+      }
+    };
 
     if (unit.kind === "header") {
       const flow = unit.flow!;
-      const parent = flow.parent instanceof FlowBase ? flowName(flow.parent) : "";
-      kinded(`flows:${parent}`, flowName(flow), flowSign(flow));
-      for (const arg of flow.args ?? []) {
-        def(arg.identifier?.name, `arg:${unit.context}`);
-      }
+      defFlow(flow, unit.context);
       position(flow.ownDebugMetadata);
       position(flow.identifier?.debugMetadata);
       return shape;
@@ -1218,18 +1270,19 @@ export class ProgramResolver {
     ) => {
       let inner = context;
       if (obj instanceof FlowBase) {
-        const parent = obj.parent instanceof FlowBase ? flowName(obj.parent) : "";
-        kinded(`flows:${parent}`, flowName(obj), flowSign(obj));
         inner = `${context}/${flowName(obj)}`;
+        defFlow(obj, inner, ownerOf(unit));
         declared(obj, obj.identifier);
       } else if (obj instanceof VariableAssignment) {
         const name = obj.variableName;
         if (obj.isGlobalDeclaration) {
+          shape.variables.add(name);
           const type = obj.structDefinition?.type?.name ?? "";
           const how = `global:${obj.typeName}:${obj.isDefineDeclaration}:${type}:${obj.isPreludeDeclaration}:${!!obj.expression}`;
           kinded("vars", name, how);
           if (obj.isDefineDeclaration) {
-            kinded("vars", `$prelude_${name}`, how);
+            kinded("vars", overriddenBuiltinKey(name), how);
+            kinded("vars", rootOverrideKey(name), how);
             kinded("vars", `$${type || name}_${name}`, how);
           }
         } else if (obj.isNewTemporaryDeclaration) {
@@ -1309,7 +1362,7 @@ export class ProgramResolver {
         if (flow._weave) {
           shape.naming.set(key, namedPointsOf(flow._weave));
         }
-        for (const sub of flow._subFlowsByName.values()) {
+        for (const sub of flow.childFlows) {
           name(sub, sub);
         }
       };
@@ -1320,11 +1373,10 @@ export class ProgramResolver {
 
   protected nameFlow(flow: FlowBase): void {
     const at = this._flows.get(flow);
-    if (at instanceof Unit) {
-      this.nameFunction(at, flow, null);
+    if (!at || at instanceof Unit) {
       return;
     }
-    if (flow._weave && at) {
+    if (flow._weave) {
       const gathers: ParsedObject[] = [];
       const choices: ParsedObject[] = [];
       for (const item of at.items) {
@@ -1335,23 +1387,19 @@ export class ProgramResolver {
         }
       }
       flow._weave.NameWeavePoints([...gathers, ...choices] as any[]);
-    } else if (flow._weave) {
-      flow._weave.ResolveWeavePointNaming();
     }
-    for (const sub of flow._subFlowsByName.values()) {
-      this.nameFlow(sub);
+    for (const item of at.items) {
+      if (item.kind === "function") {
+        this.nameFunction(item.unit, item.flow);
+      } else if (item.kind === "flow") {
+        this.nameFlow(item.node.flow);
+      }
     }
   }
 
-  protected nameFunction(unit: Unit, flow: FlowBase, key: FlowBase | null): void {
-    if (flow._weave) {
-      const points = this.shape(unit).naming.get(key);
-      flow._weave.NameWeavePoints(
-        (points ?? namedPointsOf(flow._weave)) as any[],
-      );
-    }
-    for (const sub of flow._subFlowsByName.values()) {
-      this.nameFunction(unit, sub, sub);
+  protected nameFunction(unit: Unit, flow: FlowBase): void {
+    for (const [nested, points] of this.shape(unit).naming) {
+      (nested ?? flow)._weave?.NameWeavePoints(points as any[]);
     }
   }
 
@@ -1394,10 +1442,10 @@ export class ProgramResolver {
     const child = (sub: FlowBase) => {
       const name = sub.identifier?.name as string;
       const existing = children.get(name);
-      if (existing) {
-        flow.ReportDuplicateChildFlow(sub, existing.debugMetadata);
-      }
-      children.set(name, sub);
+      children.set(
+        name,
+        existing ? flow.ReportDuplicateChildFlow(sub, existing) : sub,
+      );
     };
     for (const item of node.items) {
       switch (item.kind) {
@@ -1605,6 +1653,33 @@ export class ProgramResolver {
     }
   }
 
+  protected place(tally: MemoTally): void {
+    const unit = this._recording?.unit;
+    if (unit && tally.context === null) {
+      Object.assign(tally, siteOf(unit));
+    }
+  }
+
+  protected noteLocalScope(name: string): void {
+    for (const { tally } of this._frames) {
+      const first = tally.candidate.objects[0];
+      if (first && !tally.localScopes.has(name)) {
+        tally.localScopes.set(name, this._story.HasLocalInScope(name, first));
+      }
+    }
+  }
+
+  protected isStale(made: MemoResolution | undefined, site: MemoSite | null): boolean {
+    return (
+      !made ||
+      made.resolver !== this._id ||
+      made.context !== site?.context ||
+      made.reads.some((name) =>
+        ["", site.owner, made.owner].some((of) => this.readsOtherwise(name + of, made.at)),
+      )
+    );
+  }
+
   protected refuse(tally: MemoTally, why: string): void {
     tally.refused ??= why;
   }
@@ -1685,9 +1760,11 @@ export class ProgramResolver {
         resolve: [],
         reads: new Set(),
         context: null,
+        owner: "",
         refused: null,
         autoGlobals: [],
         declares: [],
+        localScopes: new Map(),
       };
       this._tallies.set(candidate.entry, tally);
     }
@@ -1743,10 +1820,13 @@ export class ProgramResolver {
       resolve: tally.resolve,
       reads: own.size > 0 ? [...tally.reads].filter((name) => !own.has(name)) : [...tally.reads],
       context: tally.context,
+      owner: tally.owner,
       resolver: this._id,
       at: this._compile,
       autoGlobals: tally.autoGlobals,
       declares: tally.declares,
+      localScopes: tally.localScopes,
+      fieldWrites: [...new Set(fieldWritesUnder(objects))],
     };
   }
 
@@ -1763,21 +1843,22 @@ export class ProgramResolver {
     }
     if (phase === "generate") {
       this.passesLastResolve.memoized += 1;
-      const stale = (memo: StatementMemoEntry): boolean => {
-        const made = memo.resolution;
-        return (
-          !made ||
-          !recording?.unit ||
-          made.resolver !== this._id ||
-          recording.unit.context !== made.context ||
-          made.reads.some((name) => this.readsOtherwise(name, made.at))
-        );
-      };
-      if (stale(entry)) {
+      const site = recording?.unit ? siteOf(recording.unit) : null;
+      if (this.isStale(resolution, site)) {
         this._staleMemos.add(entry);
         for (const descendant of entry.owner?.descendants ?? []) {
-          if (stale(descendant)) {
+          if (this.isStale(descendant.resolution, site)) {
             this._staleMemos.add(descendant);
+          }
+        }
+      }
+    }
+    for (const [name, inScope] of phase === "resolve" ? resolution.localScopes : []) {
+      this.noteLocalScope(name);
+      if (this._story.HasLocalInScope(name, statement) !== inScope) {
+        for (const memo of [entry, ...(entry.owner?.descendants ?? [])]) {
+          if (memo.resolution?.localScopes.has(name)) {
+            this._staleMemos.add(memo);
           }
         }
       }
@@ -1951,6 +2032,7 @@ export class ProgramResolver {
         frame.tally.reads.add(key);
       }
     },
+    localScope: (name) => this.noteLocalScope(name),
     declare: (declaration, register) => this.event({ kind: "declare", declaration: declaration as VariableAssignment }, register),
     external: (declaration, register) => this.event({ kind: "external", declaration: declaration as ExternalDeclaration }, register),
     autoGlobal: (assignment, register) => this.event({ kind: "autoGlobal", assignment: assignment as VariableAssignment }, register),
@@ -2008,13 +2090,13 @@ export class ProgramResolver {
       for (const owner of this._owners.get(obj) ?? []) {
         const tally = this.tallyOf(owner);
         if (owner !== candidate && !this._frames.some((frame) => frame.tally === tally)) {
-          tally.context ??= this._recording?.unit?.context ?? null;
+          this.place(tally);
           this._frames.push({ obj, tally, generated });
         }
       }
       if (candidate) {
         const tally = this.tallyOf(candidate);
-        tally.context ??= this._recording?.unit?.context ?? null;
+        this.place(tally);
         this._frames.push({ obj, tally, generated });
       }
       if (!this._recording?.unit) {
@@ -2086,78 +2168,6 @@ export class ProgramResolver {
     }
   }
 }
-
-const inFunctionBody = (obj: ParsedObject): boolean =>
-  !!(ClosestFlowBase(obj) as FlowBase | null)?.isFunction;
-
-const holdsWhatTheStoryWalks = (
-  obj: ParsedObject,
-  except?: ReadonlySet<ParsedObject>,
-  held?: (obj: ParsedObject) => boolean,
-): boolean => {
-  if (except?.has(obj)) {
-    return false;
-  }
-  if (held?.(obj)) {
-    return parsedChildren(obj).some((child) => holdsWhatTheStoryWalks(child, except, held));
-  }
-  if (
-    obj instanceof FlowBase ||
-    obj instanceof VariableAssignment ||
-    obj instanceof ConstantDeclaration ||
-    obj instanceof ExternalDeclaration ||
-    obj instanceof StructDefinition ||
-    ((obj instanceof ReturnType || obj instanceof MultiReturnType) && !inFunctionBody(obj)) ||
-    ((obj instanceof Gather || obj instanceof Choice) && obj.identifier?.name != null) ||
-    (obj instanceof DivertTarget && obj.isFunctionValue) ||
-    globalsTableWrite(obj) !== null ||
-    detachedGlobalsTableWrites(obj).length > 0
-  ) {
-    return true;
-  }
-  return parsedChildren(obj).some((child) => holdsWhatTheStoryWalks(child, except, held));
-};
-
-const heldPartsOf = (
-  objects: readonly ParsedObject[],
-): ((obj: ParsedObject) => boolean) => {
-  const first = objects[0];
-  if (first && loopOf.has(first)) {
-    return isLoopInternal;
-  }
-  if (objects.length === 1 && first instanceof Weave && first.isChooseBlock) {
-    return (obj) => obj instanceof Choice || obj instanceof Gather;
-  }
-  return () => false;
-};
-
-const ownNumberedNames = (
-  objects: readonly ParsedObject[],
-  nested: ReadonlySet<ParsedObject> | undefined,
-): Set<string> => {
-  const out = new Set<string>();
-  const visit = (obj: ParsedObject) => {
-    if (nested?.has(obj)) {
-      return;
-    }
-    if (isLoopInternal(obj) || loopExitOf.has(obj)) {
-      const name =
-        obj instanceof Gather
-          ? obj.name
-          : obj instanceof VariableAssignment
-            ? obj.variableName
-            : obj instanceof Divert
-              ? (obj.pathIdentifiers?.[0]?.name ?? null)
-              : null;
-      if (name && NUMBERED_SYNTHETIC_NAME.test(name)) {
-        out.add(name);
-      }
-    }
-    parsedChildren(obj).forEach(visit);
-  };
-  objects.forEach(visit);
-  return out;
-};
 
 const NO_LOCALS: ReadonlySet<string> = new Set();
 

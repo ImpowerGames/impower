@@ -52,15 +52,15 @@ define character.ann {
 
 define layeredimage.duo {
   assets = {
-    ["base"] = frame,
-    ["face"] = mia,
+    ["base"] = image.frame,
+    ["face"] = image.mia,
   }
 }
 
 ${blinkScript()}
 ${TALK}
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {

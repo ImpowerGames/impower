@@ -7,6 +7,10 @@ import {
   type RouteIcon,
   type RouteViewState,
 } from "@impower/spark-web-player/src/route/routeView";
+import {
+  aspectRatioName,
+  shownGameSize,
+} from "@impower/spark-web-player/src/components/PlayerBar/aspectRatioChoices";
 import type { HostedRouteView } from "@impower/spark-web-player/src/route/routeViewMessages";
 import { routeScriptName } from "../../workspace/route/RouteStore";
 import type { DebugSessionState } from "../../workspace/WorkspaceStore";
@@ -18,40 +22,13 @@ import {
 
 export type AspectRatioChoice = ProjectSettings["previewAspectRatio"];
 
-export const ASPECT_RATIO_ROWS: readonly {
-  value: AspectRatioChoice;
-  name: string;
-  hint: string;
-}[] = [
-  { value: "auto", name: "Auto", hint: "fill pane" },
-  { value: "16:9", name: "16:9", hint: "Landscape" },
-  { value: "4:3", name: "4:3", hint: "Landscape" },
-  { value: "1:1", name: "1:1", hint: "Square" },
-  { value: "3:4", name: "3:4", hint: "Portrait" },
-  { value: "9:16", name: "9:16", hint: "Portrait" },
-];
-
-const shownSize = (size: GameSize | undefined): string | null =>
-  size && size.width > 0 && size.height > 0
-    ? `${Math.round(size.width)}×${Math.round(size.height)}`
-    : null;
-
 export const aspectRatioLabel = (
   choice: AspectRatioChoice,
   size: GameSize | undefined,
 ): string => {
-  const name = choice === "auto" ? "Auto" : choice;
-  const shown = shownSize(size);
+  const name = aspectRatioName(choice);
+  const shown = shownGameSize(size);
   return shown ? `${name} · ${shown}` : name;
-};
-
-export const aspectRatioButtonName = (
-  choice: AspectRatioChoice,
-  size: GameSize | undefined,
-): string => {
-  const name = choice === "auto" ? "Auto" : choice;
-  const shown = shownSize(size);
-  return `Game aspect ratio: ${name}${shown ? `, ${shown} pixels` : ""}`;
 };
 
 export const aspectRatioLabelReserves = (
@@ -71,8 +48,6 @@ export const sizeControl = (mode: PreviewMode): SizeControl =>
     : fillsPane(mode)
       ? "pageFillsPane"
       : "aspectRatio";
-
-export const PAGE_FILLS_PANE = "The page fills the pane in Interactive Fiction";
 
 export const PAPER_SIZE_LABELS: Record<
   ProjectSettings["screenplayPaperSize"],

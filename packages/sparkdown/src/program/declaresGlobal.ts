@@ -13,7 +13,8 @@ export const declaresGlobal = (chunk: ProgramChunk): boolean => {
   if (declares === undefined) {
     declares = false;
     for (let at = 0; at < codeWords(chunk) && !declares; at += 2) {
-      declares = isGlobalDeclaration(chunk[HEADER_WORDS + at]!);
+      const w0 = chunk[HEADER_WORDS + at]!;
+      declares = isGlobalDeclaration(w0) || opOf(w0) === Op.DeclareValue;
     }
     declaringChunks.set(chunk, declares);
   }

@@ -351,7 +351,7 @@ describe("what the pickers insert", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("leaves out a name two files share, which the compiler warns about on each file", () => {
+  it("leaves out a name two files share, which the compiler warns about naming each file", () => {
     const files = [
       file("assets/Backdrops/sea.png"),
       file("assets/Backdrops/sea.jpg"),
@@ -364,9 +364,12 @@ describe("what the pickers insert", () => {
       file("assets/Sounds/ui/click.v2.ogg", "audio"),
     ];
     const { messagesOf } = compiled(SCRIPT, files);
+    const collisions = files
+      .flatMap((candidate) => messagesOf(`file:///${candidate.path}`))
+      .filter((message) => message.startsWith("Asset name collision"));
     const warned = files
-      .filter((candidate) => messagesOf(`file:///${candidate.path}`).some((message) => message.startsWith("Asset name collision")))
-      .map((candidate) => candidate.path);
+      .map((candidate) => candidate.path)
+      .filter((path) => collisions.some((message) => message.includes("`" + path + "`")));
     const leftOut = ADD_MENU_KINDS.flatMap((kind) => {
       const offered = new Set(pickerItems(kind, files, FOLDERS).map((item) => item.path));
       return files.filter((candidate) => addMenuFiles([candidate], kind, FOLDERS).length && !offered.has(candidate.path)).map((candidate) => candidate.path);

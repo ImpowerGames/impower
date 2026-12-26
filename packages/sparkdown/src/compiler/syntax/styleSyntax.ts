@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { PRESENCE_STATES, readSparkleSelector, type Presence, type SparkleSelectorReading, type SelectorRefusal, type SparkleSelectorOptions, writeSparkleSelectorChecked } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
@@ -7,7 +8,6 @@ import { configDefineBodyKindAround } from "./defineSyntax";
 import { findChildByName } from "./cstTraversal";
 import type { ElementNode, PropValue } from "../types/sparkleTypes";
 import type { SparkRange, SparkProgram, StyleImageConditions } from "../types/programTypes";
-import { ViewVerb } from "../../../language/sparkdown.view-verbs";
 
 export type { StyleImageConditions };
 
@@ -174,11 +174,11 @@ const walkStyleImages = (
   }
 };
 
-export const collectStylePictures = (styles: Record<string, unknown> | undefined): Record<string, string[]> => {
+export const collectStylePictures = (styles: Record<string, unknown> | undefined, presence?: Presence): Record<string, string[]> => {
   const found = new Map<string, Set<string>>();
   walkStyleImages(styles, (path, value) => {
     const picture = getPictureName(value);
-    if (!picture || picture === "none") return;
+    if (!picture || picture === "none" || (presence && !path.presence.includes(presence))) return;
     const subject = formatStyleSubject(path.subject);
     const pictures = found.get(subject) ?? new Set<string>();
     pictures.add(picture);
@@ -186,7 +186,7 @@ export const collectStylePictures = (styles: Record<string, unknown> | undefined
   });
   const listed: Record<string, string[]> = {};
   for (const [subject, pictures] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
-    listed[subject] = [...pictures].sort();
+    setStructField(listed, subject, [...pictures].sort());
   }
   return listed;
 };
@@ -239,7 +239,7 @@ export const mergeStyleImages = (styles: Iterable<readonly StyleImageSighting[]>
     }
     if (entry.presence.size) conditions.presence = PRESENCE_STATES.filter((presence) => entry.presence.has(presence));
     if (entry.always) conditions.always = true;
-    listed[subject] = conditions;
+    setStructField(listed, subject, conditions);
   }
   return listed;
 };
@@ -404,18 +404,24 @@ export const propSpan = (prop: unknown): SparkRange | undefined =>
     ? (prop as { [PROP_SPAN]?: SparkRange })[PROP_SPAN]
     : undefined;
 
-export type ViewDirectiveTargetType = "view" | "screen";
+export type LayoutDirectiveTargetType = "layout" | "screen";
 
-export const viewDirectiveTargetTypes = (control: string): readonly ViewDirectiveTargetType[] =>
-  control === ViewVerb.navigate ? ["screen"] : ["view", "screen"];
+export const LAYOUT_DIRECTIVE_TARGET_TYPES: readonly LayoutDirectiveTargetType[] = ["layout", "screen"];
 
-export const viewDirectiveTargetNames = (
+export const layoutsShownIn = (
+  layouts: Readonly<Record<string, { screen?: string }>> | undefined,
+  name: string,
+): string[] =>
+  Object.entries(layouts ?? {}).flatMap(([layout, { screen }]) =>
+    screen === name && !layout.startsWith("$") ? [layout] : [],
+  );
+
+export const layoutDirectiveTargetNames = (
   program: SparkProgram | undefined,
-  control: string,
-): Map<string, ViewDirectiveTargetType> => {
-  const names = new Map<string, ViewDirectiveTargetType>();
-  for (const type of viewDirectiveTargetTypes(control)) {
-    const declared = type === "view" ? program?.sparkle?.views : program?.sparkle?.screens;
+): Map<string, LayoutDirectiveTargetType> => {
+  const names = new Map<string, LayoutDirectiveTargetType>();
+  for (const type of LAYOUT_DIRECTIVE_TARGET_TYPES) {
+    const declared = type === "layout" ? program?.sparkle?.layouts : program?.sparkle?.screens;
     for (const name of Object.keys(declared ?? {})) {
       if (!name.startsWith("$") && !names.has(name)) {
         names.set(name, type);

@@ -9,7 +9,7 @@ import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHar
 type Scheme = "light" | "dark";
 
 const config = (colorScheme: string, layouts = `{ "textstream" }`) =>
-  `define config.ui {\n  views_initial = ${layouts}\n  color_scheme = "${colorScheme}"\n}\n`;
+  `define config.ui {\n  layouts_initial = ${layouts}\n  color_scheme = "${colorScheme}"\n}\n`;
 
 const STORY = `
 scene start
@@ -67,8 +67,8 @@ const declaration = (body: string | undefined, property: string): string | undef
   return m?.[1]?.trim();
 };
 
-const resolveRole = (css: string, style: string, property: string, scheme: string | null) => {
-  const body = block(css, `#game .${style} {`);
+const resolveRole = (css: string, style: string, property: string, scheme: string | null, scope = "#game") => {
+  const body = block(css, `${scope} .${style} {`);
   const variant = scheme === "dark" ? declaration(block(body ?? "", `${DARK_RULE} {`), property) : undefined;
   return variant ?? declaration(body, property);
 };
@@ -248,7 +248,7 @@ describe("only the page roles change between schemes (#2062)", () => {
         `${config("system")}${STORY}\ndefine style.ink {\n  ${spelling} = "red50"\n  (@theme(dark)) {\n    ${spelling} = "red90"\n  }\n}\n`,
         1,
       );
-      const body = block(stylesheet(h), "#game .ink {") ?? "";
+      const body = block(stylesheet(h), "#game#game .ink {") ?? "";
       const variantAt = body.indexOf(DARK_RULE);
       expect(variantAt).toBeGreaterThan(-1);
       expect(body.lastIndexOf("--theme-color-red50")).toBeLessThan(variantAt);
@@ -260,8 +260,8 @@ describe("only the page roles change between schemes (#2062)", () => {
   test("an author's own ink applies in both schemes", async () => {
     const h = await mount(`${config("system")}${STORY}\ndefine style.ink {\n  text_color = "red50"\n}\n`, 1);
     const css = stylesheet(h);
-    expect(paletteVariable(resolveRole(css, "ink", "color", "light"))).toBe(getThemeVariableName("color", "red50"));
-    expect(paletteVariable(resolveRole(css, "ink", "color", "dark"))).toBe(getThemeVariableName("color", "red50"));
+    expect(paletteVariable(resolveRole(css, "ink", "color", "light", "#game#game"))).toBe(getThemeVariableName("color", "red50"));
+    expect(paletteVariable(resolveRole(css, "ink", "color", "dark", "#game#game"))).toBe(getThemeVariableName("color", "red50"));
     expect(paletteVariable(resolveRole(css, "accent", "color", "dark"))).toBe(getThemeVariableName("color", "orange80"));
   });
 });

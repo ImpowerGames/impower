@@ -10,9 +10,10 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatWhile } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { lowerExpression } from "../expression/lowerExpression";
+import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { syntheticId } from "../luau/functionBindings";
+import { testHasSyntaxError } from "../luau/luauAst";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { openBody, recordLoop } from "../memo/statementShape";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
@@ -38,12 +39,17 @@ export function lowerLuauWhileLoop(
     ? findChildByName(doBlock, `${doBlock.name}_content`)
     : null;
   if (!doBlock) return {};
+  const condExpr = lowerPlacedExpression(stat.condition, site.source, ctx);
+  if (
+    !condExpr ||
+    testHasSyntaxError(site.source, stat.condition.location, stat.doLocation.begin)
+  ) {
+    return {};
+  }
 
   const id = syntheticId(node.from, ctx);
   const loopLabel = `__while_${id}_loop`;
   const breakLabel = `__while_${id}_break`;
-
-  const condExpr = lowerExpression(stat.condition, site.source, ctx);
 
   const outerScopeDepth = ctx.scopeDepth ?? 0;
   ctx.loopStack?.push({
@@ -72,12 +78,10 @@ export function lowerLuauWhileLoop(
     ...wrapInScope(bodyStatements),
     tailDivert,
   ]);
-  if (condExpr) {
-    branch.ownExpression = new UnaryExpression(
-      condExpr,
-      NativeOperator.LuauTruthy,
-    );
-  }
+  branch.ownExpression = new UnaryExpression(
+    condExpr,
+    NativeOperator.LuauTruthy,
+  );
   branch.isElse = false;
   const conditional = new Conditional(null as never, [branch]);
 

@@ -1,5 +1,5 @@
 import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
-import { bootPlayer, flush, uiScale } from "./playerBoot";
+import { bootPlayer, type BootedPlayer, flush, uiScale } from "./playerBoot";
 import { callInStory } from "@impower/spark-engine/test/harness/gameUnderTest";
 
 interface Rect {
@@ -38,6 +38,7 @@ interface Sample {
 
 let game: any;
 let ui: any;
+let router: BootedPlayer["router"];
 
 const coordinator = () => game?._coordinator;
 
@@ -68,11 +69,21 @@ async function tick(ms: number) {
   await frame();
 }
 
-async function start(source: string, css: string, frame: string) {
-  ({ game, ui } = await bootPlayer(source, css, frame, (booted) => {
+async function start(source: string, css: string, frame: string, replace = false) {
+  const connected = (booted: any) => {
     ui = booted;
     watchMotion();
-  }));
+  };
+  ({ game, ui, router } = await bootPlayer(
+    source,
+    css,
+    frame,
+    connected,
+    undefined,
+    undefined,
+    undefined,
+    replace ? { game, ui, router } : undefined,
+  ));
   for (let i = 0; i < 10 && !shown(); i += 1) {
     await tick(0);
   }
@@ -668,9 +679,14 @@ async function readsAfterFire(text: string) {
   let moved = 0;
   let firing = false;
   let firedFrame: number | null = null;
+  let firedAt: CSSNumberish | null = null;
   let fireToken = 0;
   let applying = false;
   const note = (name: string) => {
+    if (firing && document.timeline.currentTime !== firedAt) {
+      firing = false;
+      firedFrame = null;
+    }
     if (firing) {
       (window.event?.type === "scroll" ? scrolling : reads).push(name);
     }
@@ -691,6 +707,7 @@ async function readsAfterFire(text: string) {
     }
     firing = true;
     firedFrame = activeAnimationFrame;
+    firedAt = document.timeline.currentTime;
     const token = ++fireToken;
     setTimeout(() => {
       if (fireToken === token) {

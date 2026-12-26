@@ -34,6 +34,8 @@ import { storyRuns } from "../utils/storyRuns";
 import type { BeatPresenter } from "./BeatPresenter";
 import type { RunHistoryController } from "./RunHistoryController";
 import type { SceneObserver } from "./SceneObserver";
+import { DeclarationReporter } from "./DeclarationReporter";
+import { WarningsInOrder } from "./WarningsInOrder";
 
 export type Traversal = "in" | "out" | "over" | "continue";
 
@@ -63,7 +65,12 @@ export interface RunnerHost {
   readonly reachedTarget: boolean;
   readonly interpreter: Pick<
     InterpreterModule,
-    "flush" | "nextBeat" | "queue" | "shouldFlush" | "state"
+    | "flush"
+    | "nextBeat"
+    | "queue"
+    | "queuedBeats"
+    | "shouldFlush"
+    | "state"
   >;
   readonly inspector: Pick<
     DebugInspector,
@@ -87,6 +94,7 @@ export interface RunnerHost {
     message: string,
     type: ErrorType,
     location?: ScriptLocation | null,
+    endsStory?: boolean,
   ): void;
   notifyExecuted(): void;
   notifyHitBreakpoint(): void;
@@ -98,6 +106,11 @@ interface StepOrigin {
   readonly depth: number;
   readonly location: ScriptLocation | null;
   returnedAt?: ProgramAddress;
+}
+
+interface BeatStart {
+  readonly interpreter: InterpreterModule["state"];
+  readonly queued: number;
 }
 
 const EXECUTION_STEP_LIMIT = 2_000_000;
@@ -171,6 +184,10 @@ export class StoryRunner {
 
   protected readonly _host: RunnerHost;
 
+  protected readonly _warnings = new WarningsInOrder();
+
+  readonly declarations: DeclarationReporter;
+
   protected _positions: StoryPositions;
   get positions(): StoryPositions {
     return this._positions;
@@ -238,9 +255,20 @@ export class StoryRunner {
     this._runtimeState = runtime;
   }
 
-  protected _beatStartInterpreter: unknown = null;
-  get beatStartInterpreter(): unknown {
-    return this._beatStartInterpreter;
+  protected _beatStart: BeatStart | null = null;
+  get beatStartInterpreter(): BeatStart["interpreter"] | null {
+    if (!this._beatStart) {
+      return null;
+    }
+    const { interpreter, queued } = this._beatStart;
+    const shown = queued - this._host.interpreter.queuedBeats.length;
+    const passed =
+      this._vm.standing().status === "choosing"
+        ? Math.min(shown, queued - 1)
+        : shown;
+    return passed > 0
+      ? { ...interpreter, buffer: interpreter.buffer?.slice(passed) }
+      : interpreter;
   }
 
   constructor(
@@ -260,6 +288,10 @@ export class StoryRunner {
     this._scenes = parts.scenes;
     this._beats = parts.beats;
     this._host = host;
+    this.declarations = new DeclarationReporter(parts.view, {
+      report: (...report) => host.report(...report),
+      reportWarnings: (warnings) => this.reportDiagnostics(warnings),
+    });
     this._positions = storyPositions(parts.vm, parts.view.root);
     this._executionStepLimit = options?.stepLimit ?? EXECUTION_STEP_LIMIT;
     this._executionStepsRemaining = this._executionStepLimit;
@@ -347,7 +379,7 @@ export class StoryRunner {
     for (const condition of conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
-    this.reportDiagnostics(diagnostics);
+    this.declarations.report(diagnostics);
     this._host.storyReset();
     this._storyEnded = null;
     this._storyEndedAt = null;
@@ -376,6 +408,10 @@ export class StoryRunner {
   }
 
   rerunToMenu(): readonly Choice[] {
+    this.noteBeatStart();
+    while (this._host.interpreter.queuedBeats.length > 0) {
+      this._host.interpreter.flush();
+    }
     for (;;) {
       const run = this._vm.run({ tunnelAtBase: this.tunnelAtBase });
       this.reportDiagnostics(run.diagnostics);
@@ -537,11 +573,17 @@ export class StoryRunner {
       return this.showQueued(step, status);
     }
     if (status === "ready") {
-      this._beatStartInterpreter = structuredClone(
-        this._host.interpreter.state,
-      );
+      this.noteBeatStart();
     }
     return step ? this.stepInstruction(step) : this.runBatch();
+  }
+
+  protected noteBeatStart(): void {
+    const { state, queuedBeats } = this._host.interpreter;
+    this._beatStart = {
+      interpreter: structuredClone(state),
+      queued: queuedBeats.length,
+    };
   }
 
   protected spendStep(): boolean {
@@ -608,16 +650,19 @@ export class StoryRunner {
   protected runBatch(): boolean | undefined {
     const { simulating } = this._host;
     const budget = this._executionStepsRemaining + 1;
-    const run = this._vm.run({
-      steps: budget,
-      callbackSteps: budget - 1,
-      callDepth: this._callDepthLimit,
-      tunnelAtBase: this.tunnelAtBase,
-      recordBeatAddresses: true,
-      recordExecuted: true,
-      breakpoints: this.batchStops(),
-      watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
-    });
+    const breakpoints = this.batchStops();
+    const run = this.inOrder(() =>
+      this._vm.run({
+        steps: budget,
+        callbackSteps: budget - 1,
+        callDepth: this._callDepthLimit,
+        tunnelAtBase: this.tunnelAtBase,
+        recordBeatAddresses: true,
+        recordExecuted: true,
+        breakpoints,
+        watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
+      }),
+    );
     this._executionStepsRemaining -= Math.max(0, run.steps - 1);
     const overran = run.steps > budget;
     const last = this.passEarlierSteps(run);
@@ -714,16 +759,18 @@ export class StoryRunner {
 
   protected stepInstruction(step: StepOrigin): boolean | undefined {
     const budget = this._executionStepsRemaining;
-    const run = this._vm.run({
-      steps: 1,
-      callbackSteps: budget,
-      callDepth: this._callDepthLimit,
-      tunnelAtBase: this.tunnelAtBase,
-      recordBeatAddresses: true,
-      recordExecuted: this._host.recordsExecuted,
-      breakpoints: this._breakpoints.addresses,
-      watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
-    });
+    const run = this.inOrder(() =>
+      this._vm.run({
+        steps: 1,
+        callbackSteps: budget,
+        callDepth: this._callDepthLimit,
+        tunnelAtBase: this.tunnelAtBase,
+        recordBeatAddresses: true,
+        recordExecuted: this._host.recordsExecuted,
+        breakpoints: this._breakpoints.addresses,
+        watches: this._breakpoints.watches.length > 0 ? "check" : "ignore",
+      }),
+    );
     this._executionStepsRemaining -= Math.max(0, run.steps - 1);
     const overran = run.steps - 1 > budget;
     this.noteRun(run, overran);
@@ -758,6 +805,7 @@ export class StoryRunner {
       return;
     }
     const interpreter = this._host.interpreter;
+    const waiting = interpreter.queuedBeats.length;
     const screenLine = this._beats.simulationCarriesScreenLine()
       ? interpreter.flush()
       : undefined;
@@ -771,6 +819,13 @@ export class StoryRunner {
     this._beats.noteClears();
     if (screenLine) {
       this._beats.placeSimulatedScreenLine(screenLine);
+    }
+    if (this._beatStart) {
+      const added = interpreter.queuedBeats.length - waiting;
+      this._beatStart = {
+        ...this._beatStart,
+        queued: this._beatStart.queued + added,
+      };
     }
   }
 
@@ -842,12 +897,17 @@ export class StoryRunner {
     if (overran && !interrupted) {
       this.endInError();
     }
-    this.reportDiagnostics(run.diagnostics.slice(0, earlierDiagnostics));
+    const reported = this._warnings.takeReported(run.diagnostics);
+    this.reportDiagnostics(
+      run.diagnostics.slice(0, earlierDiagnostics),
+      reported,
+    );
     this.reportDiagnostics(
       run.diagnostics.slice(
         earlierDiagnostics,
         overran && interrupted ? -1 : undefined,
       ),
+      reported,
     );
     for (const address of run.beatAddresses) {
       this._runtimeState.recordExecution(address);
@@ -858,13 +918,37 @@ export class StoryRunner {
     for (const condition of record.conditions) {
       this._runtimeState.recordCondition(condition.value);
     }
-    this.reportDiagnostics(record.diagnostics);
+    this.reportDiagnostics(
+      record.diagnostics,
+      this._warnings.takeReported(record.diagnostics),
+    );
   }
 
-  reportDiagnostics(diagnostics: readonly Diagnostic[]): void {
+  inOrder<R>(run: () => R): R {
+    const { simulating, replaying } = this._host;
+    return this._warnings.during(!simulating && !replaying, run);
+  }
+
+  reportWarnedBefore(
+    warnings: readonly Diagnostic[],
+    at: ProgramAddress | null,
+  ): void {
+    for (const { message, address } of this._warnings.reportNow(warnings)) {
+      this._host.report(
+        message,
+        ErrorType.Warning,
+        this._view.scriptLocationOf(address ?? at) ?? this._executingLocation,
+      );
+    }
+  }
+
+  reportDiagnostics(
+    diagnostics: readonly Diagnostic[],
+    reported?: ReadonlySet<Diagnostic>,
+  ): void {
     for (const severity of ["error", "warning"] as const) {
       for (const diagnostic of diagnostics) {
-        if (diagnostic.severity === severity) {
+        if (diagnostic.severity === severity && !reported?.has(diagnostic)) {
           this._host.report(
             diagnostic.message,
             severity === "warning" ? ErrorType.Warning : ErrorType.Error,

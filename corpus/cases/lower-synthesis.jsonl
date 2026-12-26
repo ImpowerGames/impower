@@ -78,7 +78,7 @@
 {"file":"main.sd","text":"scene start\n  The light {queue|\"flickers\"|\"steadies\"} now.\n  done\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
 {"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
-{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"The light flickers now.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"The light flickers now."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:3","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"The light flickers now.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"The light flickers now."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:3","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:2:1","value":true}],"draws":0,"ambientReads":0}}
 {"case":"an-interpolation-inside-a-span-is-text-that-keeps-the-span-s-marks","marks":{"area":"lower-synthesis","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/display-transport/lowerSynthesis.test.ts","test":"lowerer synthesis: display() from authored prose > an interpolation inside a span is text that keeps the span's marks"}}}
 {"file":"main.sd","text":"store x = \"a* b\"\nscene start\n  *far {x} away* now\n  done\nend\n"}
 {"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}

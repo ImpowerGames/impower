@@ -1,8 +1,12 @@
 import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
 import type { DiagnosticDetail } from "../../../../../compiler/types/Error";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
+import { unresolvedVariable } from "../../../../../compiler/types/diagnosticTypes";
+import { isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import { Argument } from "../Argument";
 import { Expression } from "../Expression/Expression";
+import { ObjectExpression } from "../Expression/ObjectExpression";
+import { PartsExpression } from "../../../../../compiler/lower/display/partObjects";
 import { ClosestFlowBase } from "../Flow/ClosestFlowBase";
 import { FlowBase } from "../Flow/FlowBase";
 import { FunctionCall } from "../FunctionCall";
@@ -13,7 +17,7 @@ import { ParsedObject } from "../Object";
 import { Path } from "../Path";
 import { Story } from "../Story";
 import { ANY_GLOBAL } from "../Variable/StorePropertyAssignment";
-import { VariableReference } from "../Variable/VariableReference";
+import { GLOBALS_TABLE_NAME, VariableReference } from "../Variable/VariableReference";
 import { DivertTarget } from "./DivertTarget";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import {
@@ -34,9 +38,28 @@ import {
   loopExitOf,
 } from "../../../../../compiler/lower/memo/statementShape";
 import {
+  FLOW_CALL,
+  flowCallMessage,
+  type FlowCallPlace,
   FUNCTION_DIVERT,
   functionDivertMessage,
 } from "../../../../../compiler/story/unsupportedConstructMessage";
+
+const isShownInLine = (call: ParsedObject): boolean => {
+  for (let at = call.parent; at; at = at.parent) {
+    if (at instanceof FunctionCall) {
+      return at.name === "display";
+    }
+    if (
+      !(at instanceof PartsExpression) &&
+      !(at instanceof ObjectExpression) &&
+      !(at instanceof Divert)
+    ) {
+      return false;
+    }
+  }
+  return false;
+};
 
 export class Divert extends ParsedObject {
   public readonly args: Expression[] = [];
@@ -116,6 +139,8 @@ export class Divert extends ParsedObject {
   public isEmpty: boolean = false;
   public isTunnel: boolean = false;
   public isThread: boolean = false;
+  public writtenAt: DebugMetadata | null = null;
+  public checksCallee: boolean = false;
 
   get isEnd(): boolean {
     return Boolean(this.target && this.target.dotSeparatedComponents === "END");
@@ -187,19 +212,6 @@ export class Divert extends ParsedObject {
     }
   }
 
-  /** The arguments a divert that is no call passes the flow it enters, for
-   *  the jump, the tunnel, the
-   *  thread or the onward return that goes there; whether it passes any. A
-   *  fixed target's parameters decide how: a pointer at the variable for a
-   *  by-reference one, and for a variadic flow nil for each fixed parameter
-   *  the divert does not reach and the rest packed into the one value its
-   *  `...` binds. The divert reads them from the symbol table through the
-   *  emitter, which records the read in the chunk's reference table, so a
-   *  change to the flow's parameter list emits this chunk again, as it emits
-   *  a call's (docs/engine/binary-program.md, section 1, Identity). A
-   *  divert that passes nothing reads no fact, and a variable target, whose
-   *  flow is known only when the divert runs, takes its arguments as they
-   *  are, as the current engine's does. */
   public EmitArguments(emitter: ProgramEmitter): boolean {
     if (this.args.length === 0) {
       return false;
@@ -216,10 +228,10 @@ export class Divert extends ParsedObject {
     const variadic = kinds[kinds.length - 1] === PARAM_VARARGS;
     const regular = variadic ? kinds.length - 1 : kinds.length;
     this.EmitPassedArguments(emitter, kinds);
+    for (let p = this.args.length; p < regular; p += 1) {
+      emitter.emit(Op.Const, 0, ConstValue.Nil);
+    }
     if (variadic) {
-      for (let p = this.args.length; p < regular; p += 1) {
-        emitter.emit(Op.Const, 0, ConstValue.Nil);
-      }
       emitter.emit(Op.Pack, Math.max(0, this.args.length - regular));
     }
     return true;
@@ -347,7 +359,7 @@ export class Divert extends ParsedObject {
     }
     const flow = asOrNull(target, FlowBase);
     if (!flow || !flow.isFunction) {
-      emitter.unsupported(this.typeName);
+      emitter.unsupported(FLOW_CALL);
     }
     // How each argument is passed is what the symbol table says of the
     // callee's parameters, read through the emitter, which records the read
@@ -450,7 +462,7 @@ export class Divert extends ParsedObject {
       this.Error(
         `can't pass a read count by reference. \`${
           targetPath.dotSeparatedComponents
-        }\` is a knot/stitch/label, but \`${
+        }\` is a scene, branch or label, but \`${
           this.target!.dotSeparatedComponents
         }\` requires the name of a variable to be passed.`,
       );
@@ -725,22 +737,18 @@ export class Divert extends ParsedObject {
 
     // May be null if it's a built in function (e.g. TURNS_SINCE)
     // or if it's a variable target.
-    let targetFlow = asOrNull(this.targetContent, FlowBase);
-    if (targetFlow) {
-      if (!targetFlow.isFunction && this.isFunctionCall) {
-        super.Error(
-          `${targetFlow.identifier} hasn't been marked as a function, but it's being called as one. Do you need to declare the knot as '== function ${targetFlow.identifier} =='?`,
-        );
-      } else if (
-        targetFlow.isFunction &&
-        !this.isFunctionCall &&
-        !(this.parent instanceof DivertTarget)
-      ) {
-        super.Error(
-          functionDivertMessage(targetFlow.identifier?.name ?? ""),
-          this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
-        );
-      }
+    const targetFlow = asOrNull(this.targetContent, FlowBase);
+    if (this.callsNoFunction) {
+      this.ReportFlowCall(this.targetContent!);
+    } else if (
+      targetFlow?.isFunction &&
+      !this.isFunctionCall &&
+      !(this.parent instanceof DivertTarget)
+    ) {
+      super.Error(
+        functionDivertMessage(targetFlow.identifier?.name ?? ""),
+        this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
+      );
     }
 
     // Check validity of target content
@@ -762,8 +770,10 @@ export class Divert extends ParsedObject {
         throw new Error();
       }
 
-      // BuiltIn means TURNS_SINCE, CHOICE_COUNT, RANDOM or SEED_RANDOM
-      isBuiltIn = FunctionCall.IsBuiltIn(this.target.firstComponent);
+      isBuiltIn =
+        FunctionCall.IsBuiltIn(this.target.firstComponent) &&
+        (this.isFunctionCall ||
+          isStdLibFunctionName(this.target.firstComponent));
 
       // Client-bound function?
       isExternal = context.IsExternal(this.target.firstComponent);
@@ -775,10 +785,8 @@ export class Divert extends ParsedObject {
           // Placed on the target's name, like `target not found` below: the
           // divert itself may have no position but its scene's.
           super.Error(
-            `${this.target.firstComponent} must be called as a function: ~ ${this.target.firstComponent}()`,
-            this.pathIdentifiers
-              ? new Identifier(...this.pathIdentifiers)
-              : this,
+            functionDivertMessage(this.target.firstComponent),
+            this.pathIdentifiers?.[0] ?? this,
           );
         }
 
@@ -823,6 +831,7 @@ export class Divert extends ParsedObject {
       ) {
         this.setVariableDivertName(this.target.firstComponent);
         this._variableDivertEpoch = currentResolutionEpoch();
+        this.ReportUnknownCallee(this.target.firstComponent, context);
         return;
       }
       this.Error(
@@ -830,6 +839,54 @@ export class Divert extends ParsedObject {
         this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
       );
     }
+  }
+
+  private get callsNoFunction(): boolean {
+    return (
+      this.isFunctionCall &&
+      this.targetContent !== null &&
+      !asOrNull(this.targetContent, FlowBase)?.isFunction
+    );
+  }
+
+  private ReportFlowCall(called: ParsedObject): void {
+    const flow = asOrNull(called, FlowBase);
+    super.Error(
+      flowCallMessage({
+        name: this.writtenTargetName,
+        kind: flow?.authoredKind ?? "label",
+        place: this.callPlace(),
+        takesArguments: !!flow?.hasParameters,
+      }),
+      this.calledName,
+    );
+  }
+
+  get calledName(): ParsedObject | Identifier {
+    const name = this.pathIdentifiers?.[0];
+    return name?.debugMetadata ? name : this;
+  }
+
+  private callPlace(): FlowCallPlace {
+    const caller = asOrNull(ClosestFlowBase(this), FlowBase);
+    const call = asOrNull(this.parent, FunctionCall);
+    if (caller?.isHandler) return "handler";
+    if (caller?.isFunction || !call) return "value";
+    if (call.shouldPopReturnedValue) return "statement";
+    return isShownInLine(call) ? "line" : "value";
+  }
+
+  private ReportUnknownCallee(name: string, story: Story): void {
+    if (
+      !this.checksCallee ||
+      name === GLOBALS_TABLE_NAME ||
+      isStdLibFunctionName(name) ||
+      story.MayAssignGlobally(name)
+    ) {
+      return;
+    }
+    const { message, detail } = unresolvedVariable(name);
+    this.Error(message, this.pathIdentifiers?.[0], true, this, detail);
   }
 
   // Returns false if there's an error
@@ -850,7 +907,7 @@ export class Divert extends ParsedObject {
     // we report false, we don't need to report a specific error.
     // It may also be because it's a valid call to an external
     // function, that we check at the resolve stage.
-    if (this.targetContent === null) {
+    if (this.targetContent === null || this.callsNoFunction) {
       return;
     }
 
@@ -870,8 +927,9 @@ export class Divert extends ParsedObject {
     if (numArgs === 0 && (targetFlow === null || !targetFlow.hasParameters)) {
       return;
     } else if (targetFlow === null && numArgs > 0) {
-      this.Error(
-        "target needs to be a knot or stitch in order to pass arguments",
+      super.Error(
+        `\`${this.writtenTargetName}\` is a label, which takes no arguments: go to it with \`-> ${this.writtenTargetName}\`.`,
+        this.writtenAt,
       );
       return;
     } else if (
@@ -898,13 +956,18 @@ export class Divert extends ParsedObject {
     // exact-arity check sparkdown has had since legacy ink.
     const targetIsVariadicTarget =
       paramCount > 0 && !!targetFlow!.args![paramCount - 1]!.isVararg;
-    const minRequired = targetIsVariadicTarget ? 0 : paramCount;
+    const minRequired = targetIsVariadicTarget
+      ? 0
+      : targetFlow!.args!.findLastIndex((arg) => !arg.admitsNil) + 1;
+    const fillsRemaining =
+      this.isFunctionCall && !!this.args.at(-1)?.fillsRemainingPlaces;
+    const missesRequired = numArgs < minRequired && !fillsRemaining;
     const exceedsMax = !targetIsVariadicTarget && numArgs > paramCount;
-    if (numArgs < minRequired || exceedsMax) {
+    if (missesRequired || exceedsMax) {
       let butClause: string;
       if (numArgs === 0) {
         butClause = "but there weren't any passed to it";
-      } else if (numArgs < minRequired) {
+      } else if (missesRequired) {
         butClause = `but only got ${numArgs}`;
       } else {
         butClause = `but got ${numArgs}`;
@@ -960,14 +1023,6 @@ export class Divert extends ParsedObject {
       }
     }
 
-    if (targetFlow === null) {
-      this.Error(
-        "Can't call as a function or with arguments unless it's a knot or stitch",
-      );
-      return;
-    }
-
-    return;
   };
 
   public readonly CheckExternalArgumentValidity = (context: Story): void => {
@@ -1016,9 +1071,21 @@ export class Divert extends ParsedObject {
     }
 
     if (this.isFunctionCall) {
-      super.Error(`Function call ${message}`, source, isWarning, this, detail);
+      super.Error(
+        `Function call ${message}`,
+        this.calledName,
+        isWarning,
+        this,
+        detail,
+      );
     } else {
-      super.Error(`Divert ${message}`, source, isWarning, this, detail);
+      super.Error(
+        `Divert ${message}`,
+        this.writtenAt ?? source,
+        isWarning,
+        this,
+        detail,
+      );
     }
   }
 

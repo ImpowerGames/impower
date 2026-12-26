@@ -40,6 +40,16 @@ export interface HotComment {
   content: string;
 }
 
+export function parseMode(hotcomments: readonly HotComment[]): Mode | undefined {
+  for (const hc of hotcomments) {
+    if (!hc.header) continue;
+    if (hc.content === "nocheck") return Mode.NoCheck;
+    if (hc.content === "nonstrict") return Mode.Nonstrict;
+    if (hc.content === "strict") return Mode.Strict;
+  }
+  return undefined;
+}
+
 export interface SourceModule {
   name: string;
   humanReadableName: string;
@@ -303,6 +313,6 @@ class ClonePublicInterface extends Substitution {
       defaultValue: typePackParam.defaultValue ? this.cloneTypePack(typePackParam.defaultValue) : undefined,
     }));
     const type = this.cloneType(tf.type);
-    return new TypeFun(type, typeParams, typePackParams, tf.definitionLocation);
+    return new TypeFun(type, typeParams, typePackParams, tf.definitionLocation, tf.declaresTypeFunction);
   }
 }

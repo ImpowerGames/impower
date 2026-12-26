@@ -61,7 +61,7 @@ export const SHIFT_CASES: ShiftCase[] = [
     },
   },
   {
-    name: "#848: a view binding",
+    name: "#848: a layout binding",
     project: {
       main: lines(
         "store a = 1",
@@ -70,7 +70,7 @@ export const SHIFT_CASES: ShiftCase[] = [
         "  First line.",
         "end",
         "",
-        "view la {",
+        "layout la {",
         '  text "{a}"',
         "}",
       ),

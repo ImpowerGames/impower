@@ -1,7 +1,9 @@
+import { alternatorSiteOf } from "@impower/sparkdown/src/program/alternatorSiteOf";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import {
   pinnedNotOffered,
   routeDecisions,
+  type AlternatorOf,
   type PinnedOptions,
   type RoutePin,
   type RoutePlan,
@@ -114,6 +116,32 @@ const structureReader = (view: RouteLocations, source: ScriptSource) => {
   };
 };
 
+const alternatorReader = (
+  view: RouteLocations,
+  source: ScriptSource,
+): AlternatorOf => {
+  const found = new Map<ProgramAddress, ReturnType<AlternatorOf>>();
+  return (site) => {
+    if (!found.has(site)) {
+      const root = view.program.chunks;
+      const at = root && alternatorSiteOf(root, site);
+      const script = view.scriptLocationOf(site)?.[0];
+      found.set(
+        site,
+        at && script !== undefined
+          ? {
+              script,
+              key: `${at.uri}:${at.line}:${at.column}`,
+              read: () =>
+                source.alternator(view.scriptUri(script), at.line, at.column),
+            }
+          : undefined,
+      );
+    }
+    return found.get(site);
+  };
+};
+
 const optionsOf = (
   view: RouteLocations,
   decision: RouteDecision,
@@ -156,8 +184,10 @@ const placedDecision = (
   decision: RouteDecision,
   source: ScriptSource | undefined,
 ): PreviewRouteDecision | null => {
-  const location = decision.loop
-    ? lineLocation(view.scriptUri(decision.loop.script), decision.loop.line)
+  const { forcedArm } = decision;
+  const line = decision.loop ?? forcedArm;
+  const location = line
+    ? lineLocation(view.scriptUri(line.script), line.line)
     : view.documentLocationOf(decision.site);
   if (!location) {
     return null;
@@ -172,15 +202,17 @@ const placedDecision = (
     text:
       decision.kind === "auto" || decision.kind === "pinned"
         ? (decision.option ?? "")
-        : conditionText(
+        : (forcedArm?.head ??
+          conditionText(
             source?.lineText(location.uri, location.range.start.line) ?? "",
-          ),
+          )),
     ...(decision.meeting !== undefined ? { meeting: decision.meeting } : {}),
     ...(decision.options ? { options } : {}),
     ...(menu ? { menu } : {}),
     ...(decision.notFollowed ? { notFollowed: true as const } : {}),
     ...(unofferedPins.length > 0 ? { unofferedPins } : {}),
     ...(decision.verdict !== undefined ? { verdict: decision.verdict } : {}),
+    ...(forcedArm ? { arm: forcedArm.arm } : {}),
     ...(decision.passes !== undefined ? { passes: decision.passes } : {}),
   };
 };
@@ -203,6 +235,7 @@ export const previewRouteOf = (
     lineOf,
     source && structureReader(view, source),
     pinned,
+    source && alternatorReader(view, source),
   );
   const forcedLines = forcedLinesOf(
     view,

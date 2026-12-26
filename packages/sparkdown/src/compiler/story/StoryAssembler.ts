@@ -6,7 +6,7 @@ import { MemoizedStatementNeeded, memoOf } from "../../inkjs/compiler/Parser/Par
 import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Story } from "../../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { VariableAssignment as ParsedVariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
-import type { ChunkStore, DeclarationWarning, ProgramBuild, UnsupportedConstructSite } from "../../program/ChunkStore";
+import type { ChunkStore, DeclarationReport, ProgramBuild, UnsupportedConstructSite } from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import type { StatementRecord } from "../../program/programFlows";
 import { ProgramResolver, type MemoCandidate } from "../../program/ProgramResolver";
@@ -15,7 +15,7 @@ import type { ProgramTable } from "../../program/ProgramTable";
 import { watchStatements, type StatementWatch } from "../../program/StatementWatch";
 import type { DebugMetadata } from "../diagnostics/DebugMetadata";
 import type { SourceMetadata } from "../types/Error";
-import type { PreludeProvider } from "../builtins/preludeTypes";
+import { unseededPrelude, type PreludeProvider } from "../builtins/preludeTypes";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
 import { FLOW_RUNS, type PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
@@ -30,12 +30,13 @@ import type { DeferredStoryDiagnostic, DiagnosticOrigin } from "../types/diagnos
 import type { File, SceneAssetCapture, SparkProgram } from "../types/programTypes";
 import { DefineScopeRecord, type DefineScopeStats } from "./DefineScopeRecord";
 import { FlowRunCache, type ChunkRecord, type FlowRun } from "./FlowRunCache";
-import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext } from "./parseStoryWeave";
+import { placeAmendments } from "./placedAmendments";
+import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext, type StoryContributions } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
 import { refusedAtTopLevel } from "../lower/weave/storyWeave";
 import { buildDeferredStoryDiagnostics, makeDiagnosticHandler, reportBuiltinGlobalCollisions, reportUnreachableBranches, type StoryDiagnosticCallback } from "./storyDiagnostics";
-import type { StoryChunkBuilder } from "./StoryChunkBuilder";
+import { clearStoryBindings, type StoryChunkBuilder } from "./StoryChunkBuilder";
 import { SyntheticNameCanonicalizer } from "./SyntheticNameCanonicalizer";
 import { unreachableBranches } from "./unreachableBranches";
 import type { VariableFields, VariableLiterals } from "./variableLiterals";
@@ -48,7 +49,7 @@ export interface StoryWorkspaceHost {
   ensurePreludeDocument(): void;
   resolveFile(rootUri: string, relativePath: string): string;
   projectScriptsOf(uri: string): string[];
-  syncViewElementNames(scripts: readonly string[]): void;
+  syncLayoutElementNames(scripts: readonly string[]): void;
   projectLuauFilesOf(uri: string): string[];
   flowEndsOf(uri: string): [headerLine: number, endLine: number][];
   topLevelStatementsOf(
@@ -77,10 +78,10 @@ export interface StoryAssembleResult {
   readonly compileThrew: boolean;
   readonly thrown: unknown;
   readonly changeHazard: boolean;
-  readonly contextContributions: readonly Record<string, any>[];
+  readonly contributions: StoryContributions;
   readonly deferredDiagnostics: readonly DeferredStoryDiagnostic[];
   readonly unsupported?: UnsupportedConstructSite;
-  readonly declarationWarnings: readonly DeclarationWarning[];
+  readonly declarationReports: readonly DeclarationReport[];
   readonly flowAssetAccum?: Map<string, SceneAssetCapture>;
   readonly capturedSceneAssets?: CapturedProgramAssets;
   readonly variableLiterals: VariableLiterals;
@@ -100,7 +101,7 @@ interface AttemptContext {
   readonly memoBlocks: Set<CompiledBlock>;
   readonly memoCandidates: Map<ParsedObject, MemoCandidate>;
   readonly nextFlowRuns: Map<object, FlowRun>;
-  readonly contextContributions: Record<string, any>[];
+  readonly contributions: StoryContributions;
   readonly censusEntries: string[];
   readonly flowReuseDisabled: boolean;
   readonly attempt: number;
@@ -110,7 +111,7 @@ interface AttemptContext {
   variableLiterals: VariableLiterals;
   styleVariables: ReadonlyMap<string, VariableFields>;
   unsupported?: UnsupportedConstructSite;
-  declarationWarnings: readonly DeclarationWarning[];
+  declarationReports: readonly DeclarationReport[];
 }
 
 type AttemptOutcome = {
@@ -212,14 +213,13 @@ export class StoryAssembler {
     const deferredDiagnostics = buildDeferredStoryDiagnostics({
       uri: result.uri,
       unsupported: result.unsupported,
-      declarationWarnings: result.declarationWarnings,
+      declarationReports: result.declarationReports,
       compileThrew: result.compileThrew,
       thrown: result.thrown,
       lineSource: (diagUri, line) => this._workspace.lineSource(diagUri, line),
     });
     return {
       ...result,
-      contextContributions: result.contextContributions ?? [],
       deferredDiagnostics,
     };
   }
@@ -232,8 +232,7 @@ export class StoryAssembler {
     delete program.diagnostics;
     delete program.sparkle;
     delete program.chunks;
-    delete program.defineBindings;
-    delete program.authoredDefaultSynth;
+    clearStoryBindings(program);
   }
 
   protected createFileHandler(
@@ -272,7 +271,7 @@ export class StoryAssembler {
     const state: SparkdownCompilerState = {
       projectScripts: this._workspace.projectScriptsOf(uri),
     };
-    this._workspace.syncViewElementNames([uri, ...state.projectScripts!]);
+    this._workspace.syncLayoutElementNames([uri, ...state.projectScripts!]);
     for (const member of state.projectScripts!) {
       program.scripts[member] =
         this._workspace.documents.get(member)?.version ?? -1;
@@ -301,7 +300,7 @@ export class StoryAssembler {
       memoBlocks: new Set(),
       memoCandidates: new Map(),
       nextFlowRuns: new Map(),
-      contextContributions: [],
+      contributions: { context: [], definitionLayers: [], amendments: [], writtenValues: [] },
       censusEntries: [],
       flowReuseDisabled,
       attempt,
@@ -310,7 +309,7 @@ export class StoryAssembler {
       renamedNames: [],
       variableLiterals: new Map(),
       styleVariables: new Map(),
-      declarationWarnings: [],
+      declarationReports: [],
     };
     return this.executeAssemblyAttempt(
       uri,
@@ -348,6 +347,8 @@ export class StoryAssembler {
         ctx,
         story,
       );
+      const builtins = this._workspace.config.useBuiltinsPrelude ? this._prelude.compiled().context : undefined;
+      placeAmendments(parsedStory, program, ctx.contributions, builtins);
       enter("resolve");
       profile("end", this._profilerId, "ink/parse", uri);
       this.scopeStoryDefines(parsedStory, uri, ctx);
@@ -512,12 +513,11 @@ export class StoryAssembler {
     this._memos.dropNumberedMemos(ctx.memoCandidates, (obj) =>
       this._syntheticNames.isSynthFree(obj),
     );
-    const usePreludeGlobals =
-      this._workspace.config.useBuiltinsPrelude !== false &&
-      !this._workspace.config.seedBuiltinsIntoStory;
-    if (usePreludeGlobals) {
-      parsedStory.DeclareBuiltinGlobals(this._prelude.globalNames());
+    const prelude = unseededPrelude(this._workspace.config, this._prelude);
+    if (prelude) {
+      parsedStory.DeclareBuiltinGlobals(prelude.globalNames());
     }
+    if (this._workspace.config.useBuiltinsPrelude !== false) parsedStory.builtinDefinitions = this._prelude.compiled().context;
     profile("start", this._profilerId, "program/resolve", uri);
     this._programResolver ??= new ProgramResolver();
     const tables = this._programResolver.resolve(
@@ -547,6 +547,7 @@ export class StoryAssembler {
         ),
     );
     profile("end", this._profilerId, "program/resolve", uri);
+    ctx.contributions.readsField = (path, at) => parsedStory.MayHoldField(path, at);
     const stale = this._programResolver.staleMemosLastResolve;
     if (stale.length > 0) {
       throw new StatementMemoRetry(
@@ -572,10 +573,10 @@ export class StoryAssembler {
       );
     }
     enter("builtin-global-collisions");
-    if (usePreludeGlobals) {
+    if (prelude) {
       reportBuiltinGlobalCollisions(
         parsedStory,
-        this._prelude.globalNames(),
+        prelude.globalNames(),
         program,
         uri,
       );
@@ -613,6 +614,7 @@ export class StoryAssembler {
         compilationIds: ctx.compilationIds,
         chunkStoreChanges: ctx.chunkStoreChanges,
         runFiles: state.fileResolutionState?.runFiles ?? new Map(),
+        builtins: unseededPrelude(this._workspace.config, this._prelude)?.compiled().root,
         onCommitted: () => {
           this._memos.completeMemos(
             this._programResolver,
@@ -624,7 +626,7 @@ export class StoryAssembler {
         onMaybeReseed: () => this.maybeReseedBinaryTable(),
       });
     } finally {
-      ctx.declarationWarnings = this._chunks.lastDeclarationWarnings;
+      ctx.declarationReports = this._chunks.lastDeclarationReports;
     }
     ctx.unsupported = outcome.unsupported;
     ctx.variableLiterals = outcome.variableLiterals;
@@ -672,10 +674,10 @@ export class StoryAssembler {
       compileThrew,
       thrown,
       changeHazard: ctx.changeHazard,
-      contextContributions: ctx.contextContributions,
+      contributions: ctx.contributions,
       deferredDiagnostics: [],
       unsupported: ctx.unsupported,
-      declarationWarnings: ctx.declarationWarnings,
+      declarationReports: ctx.declarationReports,
       flowAssetAccum,
       capturedSceneAssets,
       variableLiterals: ctx.variableLiterals,
@@ -739,7 +741,7 @@ export class StoryAssembler {
       memoBlocks: ctx.memoBlocks,
       memoCandidates: ctx.memoCandidates,
       nextFlowRuns: ctx.nextFlowRuns,
-      contextContributions: ctx.contextContributions,
+      contributions: ctx.contributions,
       reuseSkipBlocks: new Set<object>(),
       runsByFlow: new Map<ParsedObject, FlowRun>(),
       flowRunsWork: ctx.passWork.pass(FLOW_RUNS, "flow runs"),
@@ -885,7 +887,7 @@ export class StoryAssembler {
     const uri = program.uri;
     profile("start", this._profilerId, "mergePreludeSparkle", uri);
     const { sparkle } = this._prelude.compiled();
-    for (const kind of ["views", "screens", "components"] as const) {
+    for (const kind of ["layouts", "screens", "components"] as const) {
       const trees = sparkle[kind];
       if (trees) {
         program.sparkle ??= {};

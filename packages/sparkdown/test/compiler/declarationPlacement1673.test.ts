@@ -101,6 +101,25 @@ describe("a local outside a flow", () => {
     ).toEqual([{ message: LOCAL, text: "local x = 1" }]);
   });
 
+  it.each([
+    ["in an if that holds options, after another choice", ["  if true then", "    local x = 1", "    * Stay", "  end"]],
+    ["in the else of an if whose then part holds an option", ["  if true then", "    * Stay", "  else", "    local x = 1", "  end"]],
+    ["in the arm after one that holds an option", ["  cycle", "    | * Stay", "    | local x = 1", "  end"]],
+    ["after an if that holds options", ["  if true then", "    * Stay", "  end", "  local x = 1", "  * Leave"]],
+  ])("refuses a local %s in a top-level choose", (_, text) => {
+    expect(
+      placementErrors(lines("choose", "  * Go", "    Went.", ...text, "end")),
+    ).toEqual([{ message: LOCAL, text: "local x = 1" }]);
+  });
+
+  it("compiles a local in an if without options in the body of a top-level choice", () => {
+    expect(
+      placementErrors(
+        lines("choose", "  * Go", "    if true then", "      local x = 1", "      Value {x}.", "    end", "  * Leave", "end"),
+      ),
+    ).toEqual([]);
+  });
+
   it("refuses a local Luau reads after a top-level store on its line, past a block comment", () => {
     expect(placementErrors(lines("store x = 1 --[[c]] local y = 2", "Hello."))).toEqual([
       { message: LOCAL, text: "local y = 2" },
@@ -109,8 +128,8 @@ describe("a local outside a flow", () => {
 
   it.each([
     ["before a local", "x = 1 local a = 1", ["x = 1 local a = 1"], "local a = 1"],
-    ["after a local", "local a = 1; x = 2", ["; x = 2"], "local a = 1"],
-    ["after a local function", "local function f() return 1 end; x = 2", ["; x = 2"], "local function f() return 1 end"],
+    ["after a local", "local a = 1; x = 2", ["x = 2"], "local a = 1"],
+    ["after a local function", "local function f() return 1 end; x = 2", ["x = 2"], "local function f() return 1 end"],
     ["on a line of its own", "local a = 1", [], "local a = 1"],
   ])("a top-level statement %s on its line keeps its own report (I-3392)", (_, line, outside, local) => {
     const found = diagnose(lines(line, "", "scene start", "  Hi.", "end"));
@@ -139,7 +158,7 @@ describe("a hoisted declaration inside a flow", () => {
     ["store", ["store x = 1"], STORE, "store x = 1"],
     ["const", ["const x = 1"], "const declaration must be at the top level", "const x = 1"],
     ["define", ["define D {", "  k = 1", "}"], "define must be at the top level", "define D {"],
-    ["view", ["view L {", "}"], "view must be at the top level", "view L {"],
+    ["layout", ["layout L {", "}"], "layout must be at the top level", "layout L {"],
     ["screen", ["screen Sc {", "}"], "screen must be at the top level", "screen Sc {"],
     ["component", ["component C() {", "}"], "component must be at the top level", "component C() {"],
     ["function", ["function f()", "  return 1", "end"], "function declaration must be at the top level", "function f()"],

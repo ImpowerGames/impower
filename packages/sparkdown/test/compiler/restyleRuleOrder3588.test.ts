@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { inheritDefaults } from "../../src/compiler/context/inheritDefaults";
+import { inheritDefaults } from "../../src/compiler/syntax/inheritDefaults";
 import { overlayStructs } from "../../src/compiler/context/buildContextFromStory";
 
 const compileContext = (text: string): Record<string, any> => {

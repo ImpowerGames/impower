@@ -281,10 +281,7 @@ builtins under Luau-style names. These methods read the inkjs `Story`
 object's running state — turn counter, visit counts, choice count —
 and return numeric _counts_, hence the `count.*` prefix.
 
-`count` is registered as a stdlib namespace in the grammar, which
-means it's **reserved as an identifier** — users can't declare a
-variable named `count`. Syntax highlighting tags `count` with the
-stdlib scope so the reserved status is visible at the source level.
+`count` is registered as a stdlib namespace in the grammar, so syntax highlighting tags it with the stdlib scope. A script may still give the name to a value of its own, which every `count.` call then reads, as [`DIVERGENCES.md`](./DIVERGENCES.md#narrative-flow-builtins-live-under-count) describes.
 
 `count.choices()` and `count.turns()` (0-arg form) live in the unified
 `STDLIB` table as state-aware entries — they just read a field on
@@ -303,7 +300,7 @@ to the STDLIB lookup.
 | `count.turns()`           |  —  |  —   |   ✅   | `STDLIB["count.turns"]` (state-aware, 0-arg). Alias of ink's `TURNS`.                               |
 | `count.turns(-> target)`  |  —  |  —   |   ✅   | `INK_BUILTIN_ALIASES.count.turns` → `TURNS_SINCE` (legacy ControlCommand, needs compile-time setup) |
 | `count.visits(-> target)` |  —  |  —   |   ✅   | `INK_BUILTIN_ALIASES.count.visits` → `READ_COUNT` (legacy ControlCommand)                           |
-| `count.visited(-> target)`|  —  |  —   |   ✅   | Boolean shorthand for `count.visits(-> t) > 0` — the lowerer wraps `READ_COUNT` in `> 0`. The idiomatic "has the reader been here?" check (a bare read count is no longer falsy at 0 under Lua truthiness). |
+| `count.visited(-> target)`|  —  |  —   |   ✅   | Boolean shorthand for `count.visits(-> t) > 0` — `FunctionCall.countsAnyVisit` compares the `READ_COUNT` with 0. The idiomatic "has the reader been here?" check (a bare read count is no longer falsy at 0 under Lua truthiness). |
 
 ---
 
@@ -341,6 +338,8 @@ runtime already tracks a call stack.
 | -------------------------------------- | :-: | :--: | :----: | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `debug.info(level, options)`           | ❌  |  ✅  |   ✅   | Luau-only. Returns multi-value matching `options` codes: `s` (path), `l` (-1, no line info), `n` (leaf name), `a` (0), `f` (nil), `r` (-1, -1).          |
 | `debug.traceback([message [, level]])` | ✅  |  ✅  |   ✅   | Returns the current call-stack dump (delegated to `CallStack.callStackTrace`). Optional `message` is prepended. `level` accepted for compat but ignored. |
+| `debug.console.open()`                 | ❌  |  ❌  |   ✅   | Sparkdown only. Asks the player to open its console. Does nothing in a scrubbed preview. PLAY from a later line starts as the last earlier call left it. |
+| `debug.console.close()`                | ❌  |  ❌  |   ✅   | Sparkdown only. Asks the player to close its console, under the same rule.                                                                               |
 
 ---
 
@@ -396,6 +395,7 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | ----------------------------- | :-: | :--: | :----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `assert(v [, message])`       | ✅  |  ✅  |   ✅   | Falsy `v` raises a runtime error via `story.AddError`. Lua truthiness: only `nil` and `false` are falsy (`0` and `""` pass).                                                                                 |
 | `collectgarbage([opt])`       | ✅  |  ✅  |   ⛔   | No JS GC hook.                                                                                                                                                                                               |
+| `display(...)`                | ❌  |  ❌  |   ✅   | Shows a line of text. `display("text")` is the same as `display({ text = "text" })`; story text (`` @`…` ``) keeps its styling, any other value shows as `tostring` writes it, and several values join with a space. After a table, the rest of the arguments are not read. Inside a line's interpolation, `display("text")` adds its text to the line where the call stands, with no line break. |
 | `error(message [, level])`    | ✅  |  ✅  |   ✅   | `level` arg ignored; force-ends the story. Sparkdown doesn't track call-frame depth. A string or number message gets the host formatter's position; any other value (a table, nil, a boolean, a function) is raised unchanged and `pcall` returns it. |
 | `gcinfo()`                    | ❌  |  ✅  |   ⛔   | Luau-specific (Roblox GC stat). No JS equivalent.                                                                                                                                                            |
 | `getfenv([f])`                | 5.1 |  ❌  |   ⛔   | Removed in Lua 5.2 and not in Luau. No first-class environments.                                                                                                                                             |
@@ -406,7 +406,7 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | `next(t [, index])`           | ✅  |  ✅  |   ✅   | Returns the next key/value pair after `index` in insertion order, or nil when iteration ends.                                                                                                                |
 | `pairs(t)`                    | ✅  |  ✅  |   ✅   | Generic-for iterator over every key in insertion order. Uses builtin-iterator dispatch (`__builtin_iter` marker).                                                                                            |
 | `pcall(f, ...)`               | ✅  |  ✅  |   ✅   | Protected call. Catches `story.Error` thrown by stdlib (`assert`, `error`, etc.) and VM errors and returns `(false, errMsg)`, or `(false, v)` for a non-string value `v` that `error(v)` raised. Trapped errors don't surface to the host. Implementation: `Story.CallLuauFunctionProtected`. |
-| `print(...)`                  | ✅  |  ✅  |   ✅   | Variadic; currently a no-op. Sparkdown's narrative runtime has no implicit stdout.                                                                                                                           |
+| `print(...)`                  | ✅  |  ✅  |   ✅   | Writes its arguments to the console, each as `tostring` writes it, joined by a space. Shows nothing on screen, and adds nothing to a line it is called in. A game reports it while it plays, with the line of the call, and not in a scrubbed preview or for the lines PLAY replays to reach the line it starts on. |
 | `rawequal(a, b)`              | ✅  |  ✅  |   ✅   | Strict `===` on underlying values; bypasses `__eq`.                                                                                                                                                          |
 | `rawget(t, k)`                | ✅  |  ✅  |   ✅   | Bypasses `__index` — returns the field stored directly on `t`, or nil if absent.                                                                                                                             |
 | `rawlen(v)`                   | ✅  |  ✅  |   ✅   | A table's border or a string's length; bypasses `__len`. Anything else raises `table or string expected`. |
@@ -416,10 +416,11 @@ in `STDLIB` (StdLib.ts) as state-aware entries.
 | `setfenv(f, table)`           | 5.1 |  ❌  |   ⛔   | Removed in Lua 5.2 and not in Luau.                                                                                                                                                                          |
 | `setmetatable(t, mt)`         | ✅  |  ✅  |   ✅   | Attaches `mt` (or nil to clear) to `t`'s metatable slot. Errors if `t` is not a table, `mt` is neither nil nor a table, or `t`'s existing metatable carries `__metatable` (protection).                      |
 | `tonumber(e [, base])`        | ✅  |  ✅  |   ✅   | Returns `nil` (null) on failure. Optional `base` arg for integer parsing.                                                                                                                                    |
-| `tostring(v)`                 | ✅  |  ✅  |   ✅   | A `{v}` interpolation in a line, a choice, a tag, an alternator arm or a view writes the same text.                                                                                                                 |
+| `tostring(v)`                 | ✅  |  ✅  |   ✅   | A `{v}` interpolation in a line, a choice, a tag, an alternator arm or a layout writes the same text.                                                                                                                 |
 | `type(v)`                     | ✅  |  ✅  |   ✅   | Returns `"nil"`/`"number"`/`"string"`/`"boolean"`/`"table"`/`"userdata"`.                                                                                                                                    |
 | `typeof(v)`                   | ❌  |  ✅  |   ✅   | Luau-only. Currently identical to `type` (no userdata typeNames yet).                                                                                                                                        |
 | `unpack(t [, i [, j]])`       | 5.1 |  ✅  |   ✅   | **Deprecated** — use `table.unpack(t, ...)`. Moved to `table.unpack` in Lua 5.2; the global is kept in Luau for compat.                                                                                      |
+| `warn(...)`                   | ❌  |  ❌  |   ✅   | As in Roblox. Raises a runtime warning whose text is its arguments, each as `tostring` writes it, joined by a space. The story goes on, and `pcall` does not catch it. The warning is reported at the call, in PLAY and in a scrubbed preview, and says so when it has no text. |
 | `xpcall(f, msgh, ...)`        | ✅  |  ✅  |   ✅   | Protected call with custom message handler. On error, `msgh(err)` runs with the error message or the value `error` raised (also via `CallLuauFunctionProtected` — if the handler itself errors, the error is the string `error in error handling`).          |
 
 ---
@@ -565,7 +566,7 @@ assert: {
     if (!isTruthy(cond)) story.AddError(coerceString(msg) ?? "assertion failed");
   },
 },
-print: { arity: -1, fn: (_, _args) => { /* variadic, host-defined */ } },
+warn: { arity: -1, fn: (story, args) => story.Warning(spacedText(story, args)) },
 ```
 
 State-aware entries (`pure` omitted/false) route through the generic

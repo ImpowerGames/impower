@@ -20,7 +20,7 @@ component divider_line {
 Then use it anywhere by name, just like a built-in element:
 
 ```sparkdown
-view main {
+replace layout main {
   text "Above"
   divider_line
   text "Below"
@@ -53,7 +53,7 @@ Call it with arguments in parentheses:
 ```sparkdown
 store player = { str = 14, agi = 12, hp = 8, max_hp = 10 }
 
-view sheet {
+layout sheet {
   column #child_gap=4 {
     stat_row("Strength", player.str)
     stat_row("Agility", player.agi)
@@ -82,13 +82,13 @@ children in the caller's block render there:
 
 ```sparkdown
 component card(title) {
-  box.card {
+  box {
     text.card_title "{title}"
     slot -- caller's children appear here
   }
 }
 
-view sheet {
+layout sheet {
   card("Inventory") {
     text "10 / 20 slots" -- fills the card's slot
   }
@@ -104,17 +104,17 @@ named slot with `fill`:
 function sort_bag() end
 
 component card(title) {
-  box.card {
+  box {
     text.card_title "{title}"
     slot -- the default slot
-    slot.footer -- a named slot
+    slot footer -- a named slot
   }
 }
 
-view sheet {
+layout sheet {
   card("Inventory") {
     text "10 / 20 slots" -- unnamed children fill the default slot
-    fill.footer {
+    fill footer {
       button "Sort" @click=sort_bag
     }
   }
@@ -124,7 +124,83 @@ view sheet {
 - **`slot`** marks the default slot; **`slot <name>`** marks a named one.
 - On the caller side, unnamed children in the block fill the default slot;
   **`fill <name> { … }`** targets a named slot.
+- The word after `slot` or `fill` on its line is the name, and the line takes
+  nothing else before its block: a class, prop, event, text or parenthesised
+  value there is ignored, with a warning. To write an element after the default
+  slot on one line, put a `;` between them: `box { slot; text "after" }`.
 - Slot content is written in the **caller's** scope, so it reads the caller's
   state — not the component's parameters.
+
+---
+
+## 4.4 Classes, props and events on a use
+
+The element a component's body is made of is its **outer element**: the `box`
+in the `card` above. It carries the component's name as a class, so
+`style.card` styles every card and the body doesn't repeat the name. The name
+doesn't change which lines the element takes.
+
+Classes, `#props` and `@events` written where you use a component go to its
+outer element, so you can place, size or restyle one use without adding a
+parameter for it:
+
+```sparkdown
+store opened = 0
+
+component tile(name) {
+  box #padding=8 {
+    text "{name}"
+    slot
+  }
+}
+
+layout sheet {
+  row #child_gap=8 {
+    tile("Map")
+    tile("Bag").wide #padding=16 @click={ opened = opened + 1 } {
+      text "Opened {opened} times"
+    }
+  }
+}
+```
+
+The second tile is a `box` with the classes `tile` and `wide`, a padding of 16
+and a click handler.
+
+- **Classes add up.** The outer element keeps its own, then takes the
+  component's name and the use's.
+- **The use's prop wins** when the use and the body set the same one. The body
+  keeps the props the use leaves out.
+- **Both handlers run** when the use and the body handle the same event: the
+  component's own first, then the use's.
+- Props and events on a use are read in the **caller's** scope, like arguments,
+  and a prop updates when its value changes.
+- Every prop goes the same way, including the ones that decide which lines an
+  element shows, such as `#variant`, `#speaker` and `#clear`.
+
+When the body starts with an `if` or a `match`, the branch that is showing is
+the outer element, and in a `for` each pass is one. When the outer element is
+another component, what the use says goes on to that component's outer element.
+
+A body with **several** elements side by side gives each of them the name and
+the use's classes, but a prop or an event has no single element to go to. It is
+not applied, and the editor warns where it is written. A body that is only a
+`slot` has no outer element at all: its props and events get the same warning,
+and there is nothing to carry the name or the classes either. When only one
+branch of a body is like this, the warning says when the prop or event is lost.
+Wrap the body in one element to fix any of them:
+
+```sparkdown
+component labelled_bar(label, value) {
+  column {
+    text "{label}"
+    progress #value={value} #max=100
+  }
+}
+```
+
+Quoted text after a component's name isn't shown, and the editor warns about it.
+Text is an argument like any other, so pass it in parentheses, straight after
+the name and before any class: `tile("Bag").wide`, not `tile.wide "Bag"`.
 
 Next up: [Interactive Widgets](./Widgets.md) — controls the player can operate.

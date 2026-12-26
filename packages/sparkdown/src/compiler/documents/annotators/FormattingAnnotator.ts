@@ -1,10 +1,10 @@
+import { isTopLevelNode, nodeBefore } from "../../syntax/cstTraversal";
 import { isExplicitRuleName, CALL_LIKE_OPENERS } from "../../syntax/ruleNames";
 import { namesValue, ALL_INLINE_ALTERNATOR_NAMES, isInsideOneLineAlternator, PRESERVE_WHITESPACE_ALTERNATOR_NAMES } from "../../syntax/alternators";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { braceBodySpacing, endsParenValue, isInDefineParenKey, isSpacedBraceEdge, keepsSpaceBeforeClass, precedesKeywordBraceBody, oneLineTableBraces, tableOuterGaps } from "../../syntax/braceFormatting";
 import { Range } from "@codemirror/state";
-import { getContextStack } from "@impower/textmate-grammar-tree/src/tree/utils/getContextStack";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -27,6 +27,7 @@ const KEYWORDS_REQUIRING_TRAILING_SPACE = nodeNameSet([
   "LuauConstKeyword",
   "LuauFunctionKeyword",
   "LuauDefineKeyword",
+  "LuauAmendKeyword",
   "LuauAsKeyword",
   "LuauInKeyword",
   "LuauUntilKeyword",
@@ -90,7 +91,7 @@ function isAfterUnaryOperator(node: SparkdownSyntaxNodeRef): boolean {
     return false;
   }
 
-  const lhs = significantBefore(operation.prevSibling);
+  const lhs = significantBefore(nodeBefore(operation));
   return !lhs || NOT_AN_LHS.has(lhs.name);
 }
 
@@ -100,7 +101,7 @@ function isBetweenLengthAndOperator(node: SparkdownSyntaxNodeRef): boolean {
   const operation = ancestorNamed(opNode, "LuauArithmeticOperation");
   if (!operation || significantBefore(opNode.prevSibling)) return false;
   return (
-    isExplicitRuleName(significantBefore(operation.prevSibling)?.name, "LuauLengthOperator")
+    isExplicitRuleName(significantBefore(nodeBefore(operation))?.name, "LuauLengthOperator")
   );
 }
 
@@ -152,7 +153,7 @@ function isBeforeMidLineTag(
 }
 
 function significantBefore(n: SyntaxNode | null): SyntaxNode | null {
-  while (n && isInsignificant(n)) n = n.prevSibling;
+  while (n && isInsignificant(n)) n = nodeBefore(n);
   return n;
 }
 
@@ -224,21 +225,18 @@ export class FormattingAnnotator extends SparkdownAnnotator<
 > {
   processedLineFrom = -1;
 
-  override begin(): void {
+  private walkFrom = 0;
+
+  override begin(iterateFrom: number): void {
     this.processedLineFrom = -1;
+    this.walkFrom = iterateFrom;
   }
 
-  private isTopLevel(nodeRef: SparkdownSyntaxNodeRef): boolean {
-    const stack = getContextStack(nodeRef.node);
-    for (const ancestor of stack) {
-      if (ancestor === nodeRef.node) continue;
-      const name = ancestor.name;
-      if (name === "sparkdown") {
-        continue;
-      }
-      return false;
-    }
-    return true;
+  private indentedByUnwalkedNewline(lineFrom: number): boolean {
+    if (lineFrom >= this.walkFrom) return false;
+    let node: SyntaxNode | null = this.tree?.resolveInner(lineFrom, -1) ?? null;
+    while (node && node.to === lineFrom && node.name !== "Newline") node = node.parent;
+    return node?.to === lineFrom && node.name === "Newline";
   }
 
   private readonly readText = (from: number, to: number): string => this.read(from, to);
@@ -263,7 +261,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       const firstChar = this.read(nodeRef.from, nodeRef.from + 1);
       if (firstChar !== "" && !/\s/.test(firstChar)) {
         this.processedLineFrom = nodeRef.from;
-        this.mark(annotations, "indent", nodeRef.from);
+        if (!this.indentedByUnwalkedNewline(nodeRef.from)) this.mark(annotations, "indent", nodeRef.from);
       }
     }
   }
@@ -285,6 +283,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     if (currentLine.from === nodeRef.from) {
       if (this.processedLineFrom < currentLine.from) {
         this.processedLineFrom = currentLine.from;
+        if (this.indentedByUnwalkedNewline(currentLine.from)) return true;
         const currentIndentation = currentLine.text.match(INDENT_REGEX)?.[0] || "";
         this.mark(annotations, "indent", currentLine.from, currentLine.from + currentIndentation.length);
       }
@@ -459,11 +458,11 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       nodeRef.name === "LuauFunctionDefinition" ||
       nodeRef.name === "LuauFunctionTypeDeclaration" ||
       nodeRef.name === "LuauDefine" ||
-      nodeRef.name === "LuauView" ||
+      nodeRef.name === "LuauLayout" ||
       nodeRef.name === "LuauScreen" ||
       nodeRef.name === "LuauComponent"
     ) {
-      if (this.isTopLevel(nodeRef)) this.mark(annotations, "top_level_begin", nodeRef.from);
+      if (isTopLevelNode(nodeRef.node)) this.mark(annotations, "top_level_begin", nodeRef.from);
       return false;
     }
     if (nodeRef.name === "BranchKeyword") {

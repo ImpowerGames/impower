@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import {
   resolveImageAttributes,
   resolveImageReference,
@@ -153,7 +154,7 @@ export class PictureResolver {
   };
 
   morphTiming(morph: string): MorphTiming {
-    const written = this.context?.morph?.[morph];
+    const written = ownEntry(this.context?.morph, morph);
     return {
       ...default_morph().timing,
       ...(written?.timing ?? {}),
@@ -162,7 +163,7 @@ export class PictureResolver {
   }
 
   getFraming(name: string | undefined): PictureFraming | undefined {
-    const framing = name ? this.context?.framing?.[name] : undefined;
+    const framing = name ? ownEntry(this.context?.framing, name) : undefined;
     if (!framing) {
       return undefined;
     }
@@ -270,7 +271,7 @@ export class PictureResolver {
     if (this.getImageSrcsByName(name)) {
       return undefined;
     }
-    const src = (this.context as Record<string, any>)?.["video"]?.[name]?.src;
+    const src = ownEntry<any>((this.context as Record<string, any>)?.["video"], name)?.src;
     return typeof src === "string" && src ? src : undefined;
   }
 
@@ -279,7 +280,7 @@ export class PictureResolver {
     const named = context?.["channel"]?.["movie"]?.mixer;
     const mixer =
       (typeof named === "string" ? named : named?.$name) || "movie";
-    const gain = context?.["mixer"]?.[mixer]?.gain;
+    const gain = ownEntry<any>(context?.["mixer"], mixer)?.gain;
     return { mixer, mixerGain: typeof gain === "number" ? gain : 1 };
   }
 
@@ -323,7 +324,7 @@ export class PictureResolver {
     event: { after?: number; over?: number; ease?: string },
     instant: boolean,
   ): PictureTravel["timing"] {
-    const easeDefinition = event.ease ? this.context?.ease?.[event.ease] : null;
+    const easeDefinition = event.ease ? ownEntry(this.context?.ease, event.ease) : null;
     return {
       delay: instant ? "0s" : `${event.after ?? 0}s`,
       duration: instant ? "0s" : `${event.over ?? 0}s`,

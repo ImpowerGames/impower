@@ -691,6 +691,8 @@ sparkdown [0..439]
  │   │       │   │   │           └─ LuauDoBlock_end_c2 [320..323]
  │   │       │   │   │               └─ LuauEndKeyword [320..323]: "end"
  │   │       │   │   └─ LuauForLoop_end 323
+ │   │       │   │       ├─ LuauForLoop_end_c1 323
+ │   │       │   │       └─ LuauForLoop_end_c2 323
  │   │       │   ├─ Newline [323..324]: "\n"
  │   │       │   ├─ LuauReturnStatement [324..334]
  │   │       │   │   ├─ LuauReturnStatement_begin [324..333]

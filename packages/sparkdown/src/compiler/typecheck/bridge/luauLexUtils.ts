@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, isErrorNode } from "../../syntax/cstTraversal";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import {
   AstExpr,
@@ -15,7 +15,6 @@ import {
   AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprVarargs,
-  AstLocal,
   AstType,
   AstTypePack,
   TableItemKind,
@@ -53,8 +52,7 @@ function nameTest(pattern: RegExp): (node: SyntaxNodeLike) => boolean {
   };
 }
 
-const ERROR_NODES: ReadonlySet<string> = new Set(["ERROR_UNRECOGNIZED", "ERROR_INCOMPLETE"]);
-export const isErrorNode = (node: SyntaxNodeLike): boolean => ERROR_NODES.has(node.name);
+export { isErrorNode };
 export const isQuotedString = nameTest(/^Luau(DoubleQuoted|SingleQuoted)String$/);
 export const readsFromTree = (node: SyntaxNodeLike): boolean =>
   isQuotedString(node) ||
@@ -137,6 +135,10 @@ export function skipComment(text: string, at: number, to: number): number {
   return end < 0 || end > to ? to : end;
 }
 
+export function firstLexeme(token: Token): string {
+  return /^(?:->|[A-Za-z_][A-Za-z0-9_]*|[^])/.exec(token.text)?.[0] ?? "";
+}
+
 export function describe(token: Token): string {
   if (token.story && token.kind !== "keyword") return "<eof>";
   switch (token.kind) {
@@ -152,6 +154,8 @@ export function describe(token: Token): string {
       return `"${token.text.replace(/^\[=*\[|^["']|["']$|\]=*\]$/g, "")}"`;
     case "interp":
       return token.broken || (!token.lexemesOf && !token.section && token.text.startsWith("`") && !isFinished(token)) ? "malformed string" : token.text;
+    case "sparkdown":
+      return `'${firstLexeme(token)}'`;
     default:
       return `'${token.text}'`;
   }
@@ -396,7 +400,7 @@ export function hasInterpolation(node: SyntaxNodeLike): boolean {
   return stringPartNodes(node, DOUBLE_QUOTED_INTERPOLATION).length > 0;
 }
 
-export function sparkdownExpression(token: Token, visibleLocals?: ReadonlyMap<string, AstLocal>): AstExpr {
+export function sparkdownExpression(token: Token): AstExpr {
   const node = token.node!;
   const source: SparkdownSource = { name: node.name, from: node.from, to: node.to, node };
   switch (node.name) {
@@ -410,9 +414,9 @@ export function sparkdownExpression(token: Token, visibleLocals?: ReadonlyMap<st
     case "LuauConditionalAlternatorBlock":
     case "LuauConditionalAlternatorLineStart":
     case "LuauSparkdownExplicitConditionalAlternatorBlock":
-      return new AstExprSparkdownConditionalAlternator(token.location, source, visibleLocals);
+      return new AstExprSparkdownConditionalAlternator(token.location, source);
     default:
-      return new AstExprSparkdownSequentialAlternator(token.location, source, visibleLocals);
+      return new AstExprSparkdownSequentialAlternator(token.location, source);
   }
 }
 

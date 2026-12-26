@@ -1,5 +1,5 @@
 import { type SyntaxNode } from "@lezer/common";
-import { findChildByName } from "../../syntax/cstTraversal";
+import { findChildByName, firstDescendant } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
 
 const ENTRY_NAMES = nodeNameSet([
@@ -39,6 +39,7 @@ export function sparkleBlockEntries(
 
 export interface SparkleElementParts {
   name: SyntaxNode | null;
+  slotName: SyntaxNode | null;
   args: SyntaxNode | null;
   head: SyntaxNode | null;
   block: SyntaxNode | null;
@@ -50,6 +51,8 @@ const ELEMENT_NAMES = nodeNameSet([
   "LuauSparkleElementName",
   "LuauSparkleEntryElementName",
 ]);
+
+const SLOT_NAMES = nodeNameSet(["LuauSparkleSlotName"]);
 
 const CALL_ARGUMENTS = nodeNameSet(["LuauSparkleCallArguments"]);
 
@@ -70,6 +73,7 @@ export function sparkleElementParts(element: SyntaxNode): SparkleElementParts {
       : null;
   return {
     name: name && ELEMENT_NAMES.has(name.name) ? name : null,
+    slotName: begin ? firstDescendant(begin, SLOT_NAMES) : null,
     args,
     head,
     block: content ? findChildByName(content, "LuauSparkleElementBlock") : null,

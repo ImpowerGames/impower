@@ -9,7 +9,7 @@ import { gameUnderTest } from "../harness/gameUnderTest";
 const MAIN = "file:///local/main.sd";
 
 const config = (fields: string, layouts = `{ "textstream" }`) =>
-  `define config.ui {\n  views_initial = ${layouts}\n${fields}\n}\n`;
+  `define config.ui {\n  layouts_initial = ${layouts}\n${fields}\n}\n`;
 
 const STORY = `scene start
   One.

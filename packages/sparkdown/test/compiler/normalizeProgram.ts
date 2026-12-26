@@ -20,8 +20,8 @@ const isSpan = (value: unknown): boolean =>
   typeof (value as any).from === "number" &&
   typeof (value as any).to === "number";
 
-function readViewTree(value: unknown, names: Map<string, string>): unknown {
-  if (Array.isArray(value)) return value.map((v) => readViewTree(v, names));
+function readLayoutTree(value: unknown, names: Map<string, string>): unknown {
+  if (Array.isArray(value)) return value.map((v) => readLayoutTree(v, names));
   if (!value || typeof value !== "object") return value;
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
@@ -29,7 +29,7 @@ function readViewTree(value: unknown, names: Map<string, string>): unknown {
     if (key === "exprId" && typeof v === "string" && !names.has(v)) {
       names.set(v, `__generated_name_${names.size}`);
     }
-    out[key] = readViewTree(v, names);
+    out[key] = readLayoutTree(v, names);
   }
   return out;
 }
@@ -55,7 +55,7 @@ function renameGenerated(value: unknown, names: Map<string, string>): unknown {
 export function normalizeProgram(program: any) {
   const names = new Map<string, string>();
   const out: Record<string, unknown> = {};
-  out["sparkle"] = readViewTree(program.sparkle, names);
+  out["sparkle"] = readLayoutTree(program.sparkle, names);
   for (const key of Object.keys(program)) {
     if (IGNORED.has(key) || key === "diagnostics" || key === "sparkle") continue;
     out[key] = program[key];

@@ -6,6 +6,7 @@ import { DiagnosticSeverity, DiagnosticTag, type SparkDiagnostic } from "../type
 import { LANGUAGE_NAME } from "../types/documentTypes";
 import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../diagnostics/passWork";
 import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
+import type { UnreadLinesReader } from "./unreadLines";
 import { collectLuauLints, type LuauLint, type LuauScriptLints } from "./collectLuauLints";
 
 export interface LintDocument {
@@ -21,6 +22,7 @@ export function scriptLints(
   uri: string,
   document: LintDocument,
   tree: Tree,
+  unreadLines: UnreadLinesReader,
   counter?: PassWorkCounter,
   cache?: LuauDocumentCache,
 ): LuauScriptLints {
@@ -31,7 +33,7 @@ export function scriptLints(
     return lints;
   }
   if (work) evaluatedIn(work, uri, topLevelNodeCount(tree));
-  lints = collectLuauLints(tree, (from, to) => document.read(from, to), { luauFile: isLuauFile(uri), cache });
+  lints = collectLuauLints(tree, (from, to) => document.read(from, to), { luauFile: isLuauFile(uri), cache, unreadLines });
   kept.set(tree, lints);
   return lints;
 }
@@ -56,8 +58,9 @@ export function scriptLintDiagnostics(
   uri: string,
   document: LintDocument,
   tree: Tree,
+  unreadLines: UnreadLinesReader,
   counter?: PassWorkCounter,
   cache?: LuauDocumentCache,
 ): SparkDiagnostic[] {
-  return lintDiagnostics(document, scriptLints(uri, document, tree, counter, cache).lints).map((d) => ({ ...d, origin: FAST_TIER_ORIGIN }));
+  return lintDiagnostics(document, scriptLints(uri, document, tree, unreadLines, counter, cache).lints).map((d) => ({ ...d, origin: FAST_TIER_ORIGIN }));
 }

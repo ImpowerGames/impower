@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
+import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
@@ -30,6 +31,7 @@ function diagnose(source: string): string[] {
   compiler.configure({
     useBuiltinsPrelude: true,
     seedBuiltinsIntoStory: true,
+    definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS },
     files: [
       {
         uri: SHOWCASE_URI,
@@ -67,7 +69,7 @@ describe("pico showcase example", () => {
     await h.preview(0);
     await flushMicrotasks(20);
 
-    expect(h.overlay.querySelector(".views")?.getAttribute("style")).toContain(
+    expect(h.overlay.querySelector(".layouts")?.getAttribute("style")).toContain(
       "opacity: 1",
     );
 
@@ -209,7 +211,7 @@ describe("pico showcase example", () => {
         (el) => (el.textContent ?? "").trim() === label,
       ) as HTMLElement | undefined;
 
-    const registered = ((h.game as any).module.ui as any)._events?.["click"] ?? {};
+    const registered = ((h.game as any).module.ui as any).elementTree._events?.["click"] ?? {};
 
     for (const label of ["Launch demo modal", "Cancel", "Confirm"]) {
       const el = byLabel(label);

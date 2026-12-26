@@ -13,11 +13,17 @@ import {
   ProtocolObserver,
   sendProtocolMessage,
 } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
+import {
+  ChangePreviewSetting,
+  ConfigurePreviewSettings,
+  OpenPreviewSettings,
+  type PreviewSettingChange,
+  type PreviewSettings,
+} from "@impower/spark-editor-protocol/src/protocols/preview/PreviewSettingsMessages";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import {
-  ChangePreviewAudioPreference,
   ApplyDefinitionEdit,
   AuditionDefinition,
   ConfigureDefinitionPreview,
@@ -51,6 +57,7 @@ import { GameShownBeatMessage } from "@impower/spark-engine/src/game/core/classe
 import { GameChosePathToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameChosePathToContinueMessage";
 import { GameClickedToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameClickedToContinueMessage";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
+import { GamePrintedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePrintedMessage";
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import type { SimulationError } from "@impower/sparkdown/src/route";
@@ -75,10 +82,8 @@ import { GameEndedMessage } from "@impower/spark-engine/src/game/core/classes/me
 import { GameHitBreakpointMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameHitBreakpointMessage";
 import { GamePlayedBeatMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePlayedBeatMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
-import {
-  GameResizedMessage,
-  type GameResizedParams,
-} from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
+import { GameAspectRatioLockedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAspectRatioLockedMessage";
+import { GameResizedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
 import { GameRolledMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameRolledMessage";
 import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
 import { GameStartedThreadMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedThreadMessage";
@@ -94,7 +99,6 @@ import { PauseGameMessage } from "@impower/spark-engine/src/game/core/classes/me
 import {
   ResizeGameMessage,
   type GameAspectRatio,
-  type GameFit,
 } from "@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage";
 import { PlayBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/PlayBeatMessage";
 import { SetAutoPlayBeatsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetAutoPlayBeatsMessage";
@@ -102,9 +106,7 @@ import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocol
 import { SkipBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage";
 import {
   clearPlayerBarExecution,
-  COMMON_ASPECT_RATIOS,
   initialPlayerBarState,
-  matchAspectRatio,
   playerStatuses,
   reducePlayerBar,
   relativeScriptPath,
@@ -209,6 +211,8 @@ import {
   type StartingValuesFields,
 } from "./route/startingValuesFields";
 import type { StartingValuesEvents } from "./route/StartingValuesViews";
+import { GameFrame } from "./GameFrame";
+import type { AspectRatioChoice } from "./components/PlayerBar/aspectRatioChoices";
 import { SavesController } from "./saves/SavesController";
 import { renderSavesViews } from "./saves/renderSavesViews";
 import { draftKeyOf, rowMenuTakesPress, savesEscape } from "./saves/savesView";
@@ -218,7 +222,6 @@ import {
   SavesViewActionMessage,
 } from "./saves/savesViewMessages";
 
-const MIN_HEIGHT = 100;
 
 const profileMessageHandling =
   (handler: (message: any) => any) => async (message: { method: string }) => {
@@ -325,7 +328,8 @@ export interface PlayerBarView {
   snapping: boolean;
   runRefusal?: string;
   workspace?: string;
-  previewAudio?: { beat: boolean; inspector: boolean };
+  previewSettings?: PreviewSettings;
+  aspectRatioLock?: GameAspectRatio | null;
 }
 
 export interface GamePlayerRefs {
@@ -534,12 +538,6 @@ export class GamePlayerController {
     return this._loadingInitialProgram;
   }
 
-  _isResizing = false;
-  _resizeStartY = 0;
-  _resizeStartHeight = 0;
-  _gameResizeObserver?: ResizeObserver;
-  _fit: GameFit = "auto";
-  _fitRatio: GameAspectRatio | null = null;
   _stepping = false;
   _ending: GameEnding | null = null;
   protected _bar: PlayerBarState = initialPlayerBarState;
@@ -553,7 +551,7 @@ export class GamePlayerController {
 
   protected _protocols = new ProtocolObserver(profileMessageHandling);
 
-  protected readonly _resizable: boolean;
+  protected readonly _frame: GameFrame;
 
   protected readonly _hosted: boolean;
 
@@ -568,7 +566,6 @@ export class GamePlayerController {
   private _previewOutputIntent: PreviewOutputIntent = { kind: "beat" };
   private _inspectorShowing?: string;
   private _inspectorPreview?: InspectorPreview;
-  private _playInspectorAudio = true;
   private _inspectorConfigured = false;
   private readonly _inspectors: DefinitionInspectorSet;
 
@@ -584,7 +581,21 @@ export class GamePlayerController {
   ) {
     this.host = host;
     this.refs = refs;
-    this._resizable = options.resizable ?? true;
+    this._frame = new GameFrame(refs, {
+      resizable: options.resizable ?? true,
+      onSnapping: (snapping) => this.updateBarView({ snapping }),
+      onLock: (aspectRatioLock) => this.updateBarView({ aspectRatioLock }),
+      onChooseLock: (aspectRatio) =>
+        sendProtocolMessage(
+          GameAspectRatioLockedMessage.type.notification({ aspectRatio }),
+          this.host,
+        ),
+      onResize: (size) => {
+        const notification = GameResizedMessage.type.notification(size);
+        this.updateBar(reducePlayerBar(this._bar, notification));
+        sendProtocolMessage(notification, this.host);
+      },
+    });
     this._hosted = options.hosted ?? false;
     this._placeholders = options.placeholders ?? false;
     const registrations = new Map<string, AnyDefinitionInspectorRegistration>();
@@ -702,13 +713,22 @@ export class GamePlayerController {
     }));
   }
 
-  changePreviewAudio = (source: "beat" | "inspector", enabled: boolean) => {
-    sendProtocolMessage(ChangePreviewAudioPreference.notification({ source, enabled }), this.host);
-  };
+  changePreviewSetting(change: PreviewSettingChange) {
+    sendProtocolMessage(ChangePreviewSetting.notification(change), this.host);
+  }
 
-  private refreshPreviewAudioMenu() {
-    if (!this._inspectorConfigured) return;
-    this.updateBarView({ previewAudio: { beat: this._playAudio, inspector: this._playInspectorAudio } });
+  openPreviewSettings() {
+    sendProtocolMessage(OpenPreviewSettings.notification({}), this.host);
+  }
+
+  chooseAspectRatio(choice: AspectRatioChoice) {
+    this._frame.chooseAspectRatio(choice);
+  }
+
+  closeSaves() {
+    if (this._saves.open) {
+      this._saves.events.onOpen(false);
+    }
   }
 
   setup(): void {
@@ -723,30 +743,12 @@ export class GamePlayerController {
     this.publishGameState();
     window.addEventListener("contextmenu", this.handleContextMenu, true);
     window.addEventListener("dragstart", this.handleDragStart);
-    window.addEventListener("resize", this.handleResize);
     window.addEventListener("pointerdown", this.handleUserInteraction, true);
     window.addEventListener("keydown", this.handleUserInteraction, true);
     window.addEventListener("blur", this._inspectors.blur);
     window.addEventListener("focus", this._inspectors.focus);
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
-    if (this._resizable) {
-      this.refs.toolbar?.addEventListener(
-        "pointerdown",
-        this.handlePointerDownToolbar,
-      );
-      this.refs.toolbar?.addEventListener(
-        "pointermove",
-        this.handlePointerMoveToolbar,
-      );
-      this.refs.toolbar?.addEventListener(
-        "pointerup",
-        this.handlePointerUpToolbar,
-      );
-    }
-    this._gameResizeObserver = new ResizeObserver(this.handleResize);
-    this._gameResizeObserver.observe(this.refs.game);
-    this._gameResizeObserver.observe(this.refs.viewport);
-    this.reportSize();
+    this._frame.connect();
     window.addEventListener("pointerdown", this.handleSavesPointerDown, true);
     window.addEventListener("keydown", this.handleSavesKeyDown, true);
     this.renderSaves();
@@ -795,7 +797,6 @@ export class GamePlayerController {
     this.releaseGames().catch(console.error);
     window.removeEventListener("contextmenu", this.handleContextMenu);
     window.removeEventListener("dragstart", this.handleDragStart);
-    window.removeEventListener("resize", this.handleResize);
     window.removeEventListener("pointerdown", this.handleUserInteraction, true);
     window.removeEventListener("keydown", this.handleUserInteraction, true);
     window.removeEventListener("blur", this._inspectors.blur);
@@ -804,19 +805,7 @@ export class GamePlayerController {
       "visibilitychange",
       this.handleVisibilityChange,
     );
-    this.refs.toolbar?.removeEventListener(
-      "pointerdown",
-      this.handlePointerDownToolbar,
-    );
-    this.refs.toolbar?.removeEventListener(
-      "pointermove",
-      this.handlePointerMoveToolbar,
-    );
-    this.refs.toolbar?.removeEventListener(
-      "pointerup",
-      this.handlePointerUpToolbar,
-    );
-    this._gameResizeObserver?.disconnect();
+    this._frame.disconnect();
     this._barListeners.clear();
   }
 
@@ -883,7 +872,7 @@ export class GamePlayerController {
     return relativeScriptPath(path, this._options?.workspace);
   }
 
-  protected updateLaunchStateIcon() {
+  protected updateLaunchState() {
     if (this._disposed) {
       return;
     }
@@ -1453,158 +1442,12 @@ export class GamePlayerController {
     );
   };
 
-  protected _lastSizeReport?: GameResizedParams;
-
-  reportSize() {
-    this.fitToRatio();
-    const rect = this.refs.game.getBoundingClientRect();
-    const params: GameResizedParams = {
-      width: rect.width,
-      height: rect.height,
-      aspectRatio: matchAspectRatio(rect.width, rect.height),
-      fit: this._fit,
-    };
-    const last = this._lastSizeReport;
-    if (
-      last &&
-      last.width === params.width &&
-      last.height === params.height &&
-      last.aspectRatio === params.aspectRatio &&
-      last.fit === params.fit
-    ) {
-      return;
-    }
-    this._lastSizeReport = params;
-    const notification = GameResizedMessage.type.notification(params);
-    this.updateBar(reducePlayerBar(this._bar, notification));
-    sendProtocolMessage(notification, this.host);
-  }
-
-  protected setGameSize(
-    fit: GameFit,
-    size?: { width?: number; height: number; minHeight?: boolean },
-  ) {
-    this._fit = fit;
-    if (fit !== "ratio") {
-      this._fitRatio = null;
-    }
-    const style = this.refs.game.style;
-    style.width = size?.width != null ? `${size.width}px` : "";
-    style.height = size ? `${size.height}px` : "";
-    style.minHeight = size?.minHeight ? `${size.height}px` : "";
-    style.alignSelf = size?.width != null ? "center" : "";
-  }
-
-  protected fitToRatio() {
-    const ratio = this._fitRatio;
-    if (this._fit !== "ratio" || !ratio) {
-      return;
-    }
-    const [w, h] = ratio.split(":").map(Number) as [number, number];
-    const availableWidth = this.refs.viewport.clientWidth;
-    const availableHeight =
-      this.refs.viewport.clientHeight - (this.refs.toolbar?.offsetHeight ?? 0);
-    const width = Math.max(0, Math.min(availableWidth, (availableHeight * w) / h));
-    const height = (width * h) / w;
-    const style = this.refs.game.style;
-    if (
-      style.width === `${width}px` &&
-      style.height === `${height}px` &&
-      style.alignSelf === "center"
-    ) {
-      return;
-    }
-    this.setGameSize("ratio", {
-      width,
-      height,
-      minHeight: true,
-    });
-  }
-
-  protected dragWidth() {
-    return this._fit === "ratio"
-      ? this.refs.viewport.clientWidth
-      : this.refs.game.offsetWidth;
-  }
-
-  protected handleResize = () => {
-    this.reportSize();
-  };
-
   protected handleContextMenu = (e: Event) => {
     e.preventDefault();
   };
 
   protected handleDragStart = (e: DragEvent) => {
     e.preventDefault();
-  };
-
-  protected handlePointerDownToolbar = (e: PointerEvent) => {
-    this._isResizing = true;
-    this._resizeStartY = e.clientY;
-    this._resizeStartHeight = this.refs.game.getBoundingClientRect().height;
-
-    document.body.style.cursor = "ns-resize";
-
-    const width = this.dragWidth();
-    let minDiff = Infinity;
-    let snapped = false;
-
-    for (const [w, h] of COMMON_ASPECT_RATIOS) {
-      const expectedHeight = Math.round((width * h) / w);
-      const diff = Math.abs(expectedHeight - this._resizeStartHeight);
-      if (diff < 10 && diff < minDiff) {
-        minDiff = diff;
-        snapped = true;
-      }
-    }
-
-    this.updateBarView({ snapping: snapped });
-
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-
-  protected handlePointerMoveToolbar = (e: PointerEvent) => {
-    if (!this._isResizing || !this.refs.toolbar) {
-      return;
-    }
-    const dy = e.clientY - this._resizeStartY;
-    let newHeight = Math.round(this._resizeStartHeight + dy);
-
-    const maxHeight = window.innerHeight - this.refs.toolbar.offsetHeight;
-    newHeight = Math.max(MIN_HEIGHT, Math.min(maxHeight, newHeight));
-
-    const width = this.dragWidth();
-    let closestMatch = newHeight;
-    let minDiff = Infinity;
-    let snapped = false;
-
-    for (const [w, h] of COMMON_ASPECT_RATIOS) {
-      const expectedHeight = Math.round((width * h) / w);
-      const diff = Math.abs(expectedHeight - newHeight);
-      if (diff < 10 && diff < minDiff) {
-        closestMatch = expectedHeight;
-        minDiff = diff;
-        snapped = true;
-      }
-    }
-
-    if (closestMatch === maxHeight) {
-      this.setGameSize("auto");
-    } else {
-      this.setGameSize("height", { height: closestMatch, minHeight: true });
-    }
-
-    this.updateBarView({ snapping: snapped });
-
-    this.reportSize();
-  };
-
-  protected handlePointerUpToolbar = (e: PointerEvent) => {
-    this._isResizing = false;
-    document.body.style.cursor = "";
-    this.updateBarView({ snapping: false });
-    (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
   };
 
   ensureAudioContext = async (): Promise<void> => {
@@ -1842,15 +1685,16 @@ export class GamePlayerController {
       this.host,
     );
     p.onRequest(GameStateMessage.type, (m) => GameStateMessage.type.response(m.id, this.getGameState()), this.host);
+    p.onNotification(ConfigurePreviewSettings, ({ params }) =>
+      this.updateBarView({ previewSettings: params }),
+    );
     p.onNotification(ConfigureDefinitionPreview, ({ params }) => {
       const previousVisible = this._inspectorVisible;
       const previousFollow = this._inspectorFollowsCursor;
       this._inspectorVisible = params.visible;
       this._inspectorFollowsCursor = params.followsCursor;
       this._inspectorConfigured = true;
-      this._playInspectorAudio = params.playInspectorAudio;
       this._inspectors.setAudio(params.playInspectorAudio);
-      this.refreshPreviewAudioMenu();
       if (!this.previewOutputVisible()) {
         this.setPreviewOutputIntent({ kind: "hidden" });
         this._inspectors.clear();
@@ -2359,14 +2203,10 @@ export class GamePlayerController {
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {
     const { params } = message;
     if (params.aspectRatio === undefined) {
-      this.setGameSize("height", { height: params.height });
-    } else if (params.aspectRatio === "auto") {
-      this.setGameSize("auto");
+      this._frame.fitToHeight(params.height);
     } else {
-      this._fitRatio = params.aspectRatio;
-      this._fit = "ratio";
+      this._frame.fitToAspectRatio(params.aspectRatio);
     }
-    this.reportSize();
     return ResizeGameMessage.type.response(message.id, {});
   };
 
@@ -2447,7 +2287,7 @@ export class GamePlayerController {
     message: EnableGameDebugMessage.Request,
   ) => {
     const debugging = await this.setDebugging(true);
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return debugging
       ? EnableGameDebugMessage.type.response(message.id, {})
       : EnableGameDebugMessage.type.error(message.id, {
@@ -2460,7 +2300,7 @@ export class GamePlayerController {
     message: DisableGameDebugMessage.Request,
   ) => {
     const stopped = await this.setDebugging(false);
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return stopped
       ? DisableGameDebugMessage.type.response(message.id, {})
       : DisableGameDebugMessage.type.error(message.id, {
@@ -2475,7 +2315,7 @@ export class GamePlayerController {
     }
     markPlayStarted();
     const { started: success, refusal } = await this.startPlay();
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return success
       ? StartGameMessage.type.response(message.id, { success })
       : StartGameMessage.type.error(message.id, {
@@ -2575,7 +2415,6 @@ export class GamePlayerController {
     message: SetPlayAudioMessage.Request,
   ) => {
     this._playAudio = message.params.enabled;
-    this.refreshPreviewAudioMenu();
     const switching = this._playAudio ? {} : undefined;
     this._switchingOn = switching;
     this.updateStoppedPreviewOutput();
@@ -3003,7 +2842,7 @@ export class GamePlayerController {
     if (!told && !wasPaused) {
       app?.unpause();
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return told
       ? PauseGameMessage.type.response(message.id, { run })
       : PauseGameMessage.type.error(message.id, {
@@ -3021,7 +2860,7 @@ export class GamePlayerController {
     if (!told && wasPaused) {
       app?.pause();
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     return told
       ? UnpauseGameMessage.type.response(message.id, {})
       : UnpauseGameMessage.type.error(message.id, {
@@ -3071,7 +2910,7 @@ export class GamePlayerController {
     }
     if (answer?.held && this._workerPlay === play) {
       this.controlledApp?.pause();
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
     if (answer) {
       return type.response(message.id, { ...answer, run });
@@ -3118,7 +2957,7 @@ export class GamePlayerController {
     const wasPaused = app?.paused;
     app?.unpause();
     if (this.startPending(this._workerPlay)) {
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
       return ContinueGameMessage.type.response(message.id, { done: false, run });
     }
     let answer: { done: boolean } | undefined;
@@ -3133,7 +2972,7 @@ export class GamePlayerController {
       if (!answer && wasPaused) {
         app?.pause();
       }
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
     if (answer) {
       return ContinueGameMessage.type.response(message.id, { ...answer, run });
@@ -3339,7 +3178,7 @@ export class GamePlayerController {
         }
       }
       void this._saves.programChanged();
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     },
     true,
   );
@@ -3603,7 +3442,7 @@ export class GamePlayerController {
       if (built.compiled) {
         app.start();
       }
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
       this.renderSaves();
       return built.compiled === true;
     } catch (e) {
@@ -3660,7 +3499,7 @@ export class GamePlayerController {
   async destroyGameAndApp() {
     await this.releaseGames();
     if (this._mounted) {
-      this.updateLaunchStateIcon();
+      this.updateLaunchState();
     }
   }
 
@@ -3749,7 +3588,7 @@ export class GamePlayerController {
       app.unpause();
       void this.tellWorkerPlay(UnpauseGameMessage.type, {});
     }
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     this.setEndingStatus(ending);
     sendProtocolMessage(
       GameEndedMessage.type.notification({ ...ending, run: play.run }),
@@ -3763,7 +3602,7 @@ export class GamePlayerController {
       return;
     }
     play.ended = undefined;
-    this.updateLaunchStateIcon();
+    this.updateLaunchState();
     this.setEndingStatus(null);
   }
 
@@ -4096,20 +3935,13 @@ export class GamePlayerController {
         }
       },
     );
-    game.connection.outgoing.addListener(
-      GameToggledConsoleMessage.method,
-      (msg) => {
-        if (
-          GameToggledConsoleMessage.type.isNotification(msg) &&
-          !this.displayingSpeculative
-        ) {
-          sendProtocolMessage(
-            GameToggledConsoleMessage.type.notification(msg.params),
-            this.host,
-          );
+    for (const relayed of [GamePrintedMessage, GameToggledConsoleMessage]) {
+      game.connection.outgoing.addListener(relayed.method, (msg) => {
+        if (relayed.type.isNotification(msg) && !this.displayingSpeculative) {
+          sendProtocolMessage(msg, this.host);
         }
-      },
-    );
+      });
+    }
     game.connection.outgoing.addListener(
       GameFinishedMessage.method,
       (msg) => {

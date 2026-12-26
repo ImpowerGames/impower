@@ -1,4 +1,4 @@
-import { droppedEntries } from "../syntax/viewStreams";
+import { droppedEntries } from "../syntax/layoutStreams";
 import { propSpan } from "../syntax/styleSyntax";
 
 export function rebaseSparkleSpans(trees: unknown, lines: number, offset: number): void {

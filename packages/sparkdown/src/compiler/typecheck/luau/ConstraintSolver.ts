@@ -30,7 +30,7 @@ import {
   type TypeInstantiationConstraint,
   type UnpackConstraint,
 } from "./Constraint";
-import type { ConstraintGraph } from "./ConstraintGraph";
+import type { ConstraintGraph, ConstraintVertex } from "./ConstraintGraph";
 import type { DataFlowGraph } from "./DataFlowGraph";
 import { LuauTypeError, UnknownSymbolContext, type TypeErrorData } from "./Error";
 import { generalize, generalizeType, generalizeTypePack, pruneUnnecessaryGenerics, sealTable, type GeneralizationParams } from "./Generalization";
@@ -68,6 +68,7 @@ import {
   InternalCompilerError,
   intersectionType,
   is,
+  isPack,
   isString,
   lookupExternTypeProp,
   maybeSingleton,
@@ -80,8 +81,10 @@ import {
   TableIndexer,
   TableState,
   tableType,
+  Type,
   typeFunctionInstanceType,
   TypeFunctionInstanceState,
+  TypePackVar,
   unionType,
   type BlockedType,
   type BuiltinTypes,
@@ -93,6 +96,7 @@ import {
   type TypeFun,
   type TypeId,
   type TypePackId,
+  type TypePackVariant,
   type TypeVariant,
   type UnionType,
 } from "./Type";
@@ -233,7 +237,7 @@ export function saturateArguments(
   }
 
   if (extraTypes.length === 0 && saturatedPackArguments.length + 1 === fn.typePackParams.length) {
-    saturatedPackArguments.push(arena.addTypePack([]));
+    saturatedPackArguments.push(builtinTypes.emptyTypePack);
   }
 
   for (let i = saturatedTypeArguments.length; i < typesRequired; ++i) {
@@ -323,22 +327,36 @@ class InfiniteTypeFinder extends IterativeTypeVisitor {
 
     if (follow(tf.type) !== follow(this.signature.fn.type)) return true;
 
-    for (let i = 0; i < Math.min(petv.typeArguments.length, tf.typeParams.length); ++i) {
-      const pendingTypeArg = follow(petv.typeArguments[i]!);
-      const tfTypeParam = follow(tf.typeParams[i]!.ty);
-      if (is(pendingTypeArg, "ErrorType") || is(tfTypeParam, "ErrorType")) continue;
+    const [typeArguments, packArguments] = saturateArguments(
+      this.solver.arena,
+      this.solver.builtinTypes,
+      tf,
+      petv.typeArguments,
+      petv.packArguments,
+    );
 
-      if (pendingTypeArg !== tfTypeParam) {
-        this.foundInfiniteType = true;
-        return false;
-      }
+    for (const [i, { ty, defaultValue }] of tf.typeParams.entries()) {
+      const arg = typeArguments[i]!;
+      const param = follow(ty);
+      if (is(arg, "ErrorType") || is(param, "ErrorType")) continue;
+      if (arg === param) continue;
+      if (defaultValue && follow(defaultValue) === arg) continue;
+
+      this.foundInfiniteType = true;
+      return false;
     }
 
-    for (let i = 0; i < Math.min(petv.packArguments.length, tf.typePackParams.length); ++i) {
-      if (petv.packArguments[i] !== tf.typePackParams[i]!.tp) {
-        this.foundInfiniteType = true;
-        return false;
-      }
+    for (const [i, { tp, defaultValue }] of tf.typePackParams.entries()) {
+      const arg = packArguments[i]!;
+      if (isPack(arg, "ErrorTypePack")) continue;
+      if (arg === followPack(tp)) continue;
+      if (defaultValue && followPack(defaultValue) === arg) continue;
+
+      const { head, tail } = flatten(arg);
+      if (head.length === 0 && !tail) continue;
+
+      this.foundInfiniteType = true;
+      return false;
     }
 
     return false;
@@ -416,6 +434,19 @@ class BlockedTypeFinder extends TypeOnceVisitor {
       return false;
     }
     return this.visit(ty);
+  }
+}
+
+class UnsettledTypeFinder extends TypeOnceVisitor {
+  found = false;
+
+  constructor(readonly read: TypeId) {
+    super("UnsettledTypeFinder", false);
+  }
+
+  override visitType(ty: TypeId, v: TypeVariant): boolean {
+    if (ty === this.read || v.kind === "BlockedType") this.found = true;
+    return !this.found && !ty.persistent;
   }
 }
 
@@ -517,6 +548,8 @@ export class ConstraintSolver {
   solverConstraintLimit: number;
 
   readonly unsolvedConstraints: Constraint[] = [];
+
+  private readonly brokenReads: [read: TypeId, value: TypeId][] = [];
 
   readonly instantiatedAliases = new Map<string, TypeId>();
   readonly upperBoundContributors = new Map<TypeId, [Location, TypeId][]>();
@@ -628,11 +661,15 @@ export class ConstraintSolver {
     let progress = false;
     do {
       progress = runSolverPass(false);
+      if (!progress) progress = this.breakReadCycle(this.constraintSet.readsBeforeAssignment);
       if (!progress) progress = runSolverPass(true);
+      if (!progress) progress = this.breakReadCycle(this.constraintSet.otherReads);
     } while (progress);
 
+    this.restoreBrokenReads();
+
     if (this.unsolvedConstraints.length) {
-      this.reportError({ kind: "ConstraintSolvingIncompleteError" }, new Location(), this.representativeModuleName);
+      this.reportError({ kind: "ConstraintSolvingIncompleteError" }, this.unsolvedConstraints[0]!.location, this.representativeModuleName);
     }
 
     for (const constraint of this.constraintSet.deferredConstraints) {
@@ -640,6 +677,66 @@ export class ConstraintSolver {
     }
 
     this.finalizeTypeFunctions();
+  }
+
+  private breakReadCycle(reads: Map<TypeId, TypeId>): boolean {
+    for (const [read, fallback] of reads) {
+      const value = follow(read);
+      if (value === read || !this.neverResolves(value)) continue;
+      reads.delete(read);
+      this.unblock(value, new Location());
+      if (this.isUnowned(value)) {
+        emplaceType(value, boundType(fallback));
+      } else {
+        emplaceType(read, boundType(fallback));
+        this.brokenReads.push([read, value]);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private restoreBrokenReads(): void {
+    for (const [read, value] of this.brokenReads) {
+      const finder = new UnsettledTypeFinder(read);
+      finder.traverse(value);
+      if (!finder.found) emplaceType(read, boundType(value));
+    }
+  }
+
+  private isUnowned(ty: TypeId): boolean {
+    const blocked = get(ty, "BlockedType");
+    return blocked !== undefined && !blocked.owner;
+  }
+
+  private neverResolves(ty: TypeId): boolean {
+    if (this.isUnowned(ty)) return true;
+    const seen = new Set<ConstraintVertex>();
+    const pending = this.waitedOnBy(ty);
+    while (pending.length > 0) {
+      const next = pending.pop()!;
+      const vertex = next instanceof Type ? follow(next) : next instanceof TypePackVar ? followPack(next) : next;
+      if (vertex === ty) return true;
+      if (seen.has(vertex)) continue;
+      seen.add(vertex);
+      pending.push(...this.waitedOnBy(vertex));
+    }
+    return false;
+  }
+
+  private waitedOnBy(vertex: ConstraintVertex): ConstraintVertex[] {
+    if (vertex instanceof Constraint) return vertex.c.kind === "GeneralizationConstraint" ? [] : [...this.cgraph.dependenciesOf(vertex)];
+    const v = vertex.ty as TypeVariant | TypePackVariant;
+    switch (v.kind) {
+      case "BlockedType":
+      case "BlockedTypePack":
+        return v.owner ? [v.owner] : [];
+      case "TypeFunctionInstanceType":
+      case "TypeFunctionInstanceTypePack":
+        return [...v.typeArguments, ...v.packArguments];
+      default:
+        return [];
+    }
   }
 
   finalizeTypeFunctions(): void {
@@ -1022,7 +1119,7 @@ export class ConstraintSolver {
     if (get(follow(tf.type), "BlockedType")) return this.block(tf.type, constraint);
 
     const tfit = get(follow(tf.type), "TypeFunctionInstanceType");
-    if (tfit) {
+    if (tfit && (tf.declaresTypeFunction || follow(tf.type).owningArena === this.arena)) {
       let toReduce = follow(tf.type);
 
       if (toReduce.owningArena !== this.arena) {

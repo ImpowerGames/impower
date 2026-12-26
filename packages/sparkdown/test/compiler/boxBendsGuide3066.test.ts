@@ -19,7 +19,7 @@ const SAMPLE_SCRIPT = readFileSync(resolve(SAMPLE, "main.sd"), "utf8");
 
 const section = (text: string, from: string, to: string) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
 
-const WORKED = section(readFileSync(resolve(GUIDE, "Views.md"), "utf8"), "### A box that bends between kinds of text", "### The `textstream` view");
+const WORKED = section(readFileSync(resolve(GUIDE, "Layouts.md"), "utf8"), "### A box that bends between kinds of text", "### The `textstream` layout");
 
 const sparkdownBlocks = (text: string): string[] => [...text.matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!);
 
@@ -68,7 +68,7 @@ const BUTTON_PICTURES = {
   "@pressed": "ui_button:pose.pressed",
 };
 
-describe("the bending box sample and its worked example in Views (#3066)", () => {
+describe("the bending box sample and its worked example in Layouts (#3066)", () => {
   test("the sample project compiles with no diagnostics, and its box follows the kinds of line", () => {
     const program = compile(SAMPLE_SCRIPT);
     expect(diagnosticsOf(program)).toEqual([]);

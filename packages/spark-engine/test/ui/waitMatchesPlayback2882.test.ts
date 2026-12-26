@@ -30,8 +30,9 @@ layout main {
   backdrop { image }
   textbox { dialogue #clear { text } }
 }
-layout inventory { bag { text "Bag" } }
-layout other { text "Other" }
+screen menu {}
+layout inventory in menu { bag { text "Bag" } }
+layout other in menu { text "Other" }
 scene start
   Hi.
 end
@@ -59,10 +60,10 @@ async function screen(verb: string, effect: string, styled = false) {
   expect(h.errors).toEqual([]);
   const ui = h.game.module.ui;
   if (verb === "close") await ui.applyLayoutInstructions([{ control: "open", name: "inventory" }], true);
-  if (verb === "navigate") await ui.applyLayoutInstructions([{ control: "open", name: "other" }], true);
+  if (verb === "open menu to") await ui.applyLayoutInstructions([{ control: "open", name: "other" }], true);
   ui.setMotion(true);
   const beat = h.game.module.interpreter.parse(
-    partsOf(`[[${verb} ${verb === "navigate" ? "to " : ""}inventory ${effect} wait]] Hello`),
+    partsOf(`[[${verb} inventory ${effect} wait]] Hello`),
     "main",
     {} as any,
   );
@@ -108,8 +109,8 @@ async function picture(directive: string, prefix = "") {
 describe("`wait` holds exactly as long as what a screen line plays (I-2882)", () => {
   it.each([
     ["close", "using mixed over 2s"],
-    ["navigate", "using mixed over 2s"],
-    ["navigate", "using only_in"],
+    ["open menu to", "using mixed over 2s"],
+    ["open menu to", "using only_in"],
     ["open", "with late_out"],
     ["close", "with late_out after 0s over 2s"],
     ["open", "with nonexistent"],
@@ -141,8 +142,8 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
     },
   );
 
-  it("`[[navigate to inventory wait]]` arrives by inventory's presence styles, and the layout it leaves, which has none, by the built-in hide", async () => {
-    const { beat, played } = await screen("navigate", "", true);
+  it("`[[open menu to inventory wait]]` arrives by inventory's presence styles, and the layout it leaves, which has none, by the built-in hide", async () => {
+    const { beat, played } = await screen("open menu to", "", true);
     expect(played.map((a) => a.$name)).not.toContain("show");
     expect(played.map((a) => a.$name)).toContain("hide");
     expect(held(beat)).toBe(1.25);
@@ -150,9 +151,9 @@ describe("`wait` holds exactly as long as what a screen line plays (I-2882)", ()
   });
 
   it.each(["using mixed over 2s", "using only_in", "with late_out"])(
-    "`[[navigate to inventory %s wait]]` with presence styles holds for what it plays",
+    "`[[open menu to inventory %s wait]]` with presence styles holds for what it plays",
     async (effect) => {
-      const { beat, played } = await screen("navigate", effect, true);
+      const { beat, played } = await screen("open menu to", effect, true);
       expect(played.length).toBeGreaterThan(0);
       expect(held(beat)).toBe(span(played));
     },

@@ -1,16 +1,16 @@
-import { stampOrigin } from "../diagnostics/compilerDiagnostics";
+import { rangesMeet, stampOrigin } from "../diagnostics/compilerDiagnostics";
 import {
   NO_RULE_DIAGNOSTICS,
   type FastTierDiagnostics,
   type RuleDiagnostics,
 } from "../diagnostics/fastTierDiagnostics";
 import type { LoweredStatements } from "../diagnostics/loweringDiagnostics";
+import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import { reconcileDiagnostics } from "../diagnostics/reconcileDiagnostics";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import type { VariableLiterals } from "../syntax/contextEntries";
 import { propSpan } from "../syntax/styleSyntax";
-import { SparkdownTypechecker } from "../typecheck/bridge/SparkdownTypechecker";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import {
   DiagnosticSeverity,
@@ -35,7 +35,11 @@ import {
   type MorphSources,
 } from "./opaque/morphIssues";
 import { checkSynthFields, type SynthFieldsHost } from "./opaque/synthFields";
-import { checkTypes, type TypeCheckHost } from "./opaque/typeCheck";
+import {
+  checkTypes,
+  type TypeCheckHost,
+  type TypeCheckRequest,
+} from "./opaque/typeCheck";
 import {
   ProjectValidationRunner,
   type CheckStep,
@@ -58,9 +62,11 @@ export interface ValidationStageHost {
   readonly preludeUri: string;
   inherit(base: any, override: any): any;
   lintBuiltinNames(): ReadonlySet<string>;
+  builtinGlobalNames(): ReadonlySet<string>;
   displayScriptPath(scriptUri: string, mainUri: string): string;
   scriptFacts(uri: string): ScriptFacts | undefined;
   loweredStatements(uri: string): LoweredStatements | undefined;
+  globalFunctionsOf(uri: string, passWork: PassWorkCounter): readonly string[];
   projectPlace(scripts: readonly string[]): ProjectPlace | undefined;
   onMorphIssueCollected(): void;
   validateSynthFields(program: SparkProgram): void;
@@ -89,11 +95,12 @@ function isSuppressedDeferred(
   entry: DeferredStoryDiagnostic,
 ): boolean {
   const rule = entry.suppressIfErrorInLines;
-  if (!rule) return false;
+  if (!rule && !entry.suppressIfErrorMeets) return false;
   const list = program.diagnostics?.[entry.uri];
   if (!list) return false;
   return list.some((d) => {
     if (d.severity !== DiagnosticSeverity.Error) return false;
+    if (!rule) return rangesMeet(d.range, entry.diagnostic.range);
     if (
       d.range.start.line >= rule.startLine &&
       d.range.start.line <= rule.endLine
@@ -131,7 +138,7 @@ export class ProgramValidationStage {
   protected readonly _host: ValidationStageHost;
   protected readonly _runner: ProjectValidationRunner;
   protected _profilerId?: string;
-  protected _typechecker = new SparkdownTypechecker();
+  protected _typeCheckRequests = new WeakMap<SparkProgram, TypeCheckRequest>();
   protected _scriptRules = new ScriptRuleHost();
   protected _fastTierCopy = new FastTierCopy(this._scriptRules);
   protected _activeCommit = true;
@@ -176,12 +183,8 @@ export class ProgramValidationStage {
     this._profilerId = value;
   }
 
-  get typechecker(): SparkdownTypechecker {
-    return this._typechecker;
-  }
-
-  get typecheckStats() {
-    return this._typechecker.stats;
+  typeCheckRequest(program: SparkProgram): TypeCheckRequest | undefined {
+    return this._typeCheckRequests.get(program);
   }
 
   get lintHost(): GlobalNameLintsHost {
@@ -190,6 +193,7 @@ export class ProgramValidationStage {
       passWork: this._runner.work,
       preludeUri: this._host.preludeUri,
       builtinNames: () => this._host.lintBuiltinNames(),
+      builtinGlobalNames: () => this._host.builtinGlobalNames(),
       scriptPath: (uri, mainUri) => this._host.displayScriptPath(uri, mainUri),
       profilerId: this._profilerId,
     };
@@ -265,7 +269,10 @@ export class ProgramValidationStage {
       },
     });
     const runTypeCheck = (target: SparkProgram) => {
-      const base = (p: SparkProgram) => checkTypes(this.typeCheckHost, p);
+      const base = (p: SparkProgram) => {
+        const request = checkTypes(this.typeCheckHost, p);
+        if (this._activeCommit) this._typeCheckRequests.set(p, request);
+      };
       if (this.typeCheckOverride) {
         this.typeCheckOverride(target, base);
       } else {
@@ -298,7 +305,7 @@ export class ProgramValidationStage {
         name: "reconcile",
         reconcile: (placed) => this.reconcile(program, placed, fastTier),
       },
-      opaque("types", "validateTypes", () => runTypeCheck(program)),
+      opaque("typecheck-mode", "validateTypes", () => runTypeCheck(program)),
       opaque("synth-fields", "validateSynthFields", () =>
         checkSynthFields(this.synthFieldsHost, program),
       ),
@@ -360,6 +367,7 @@ export class ProgramValidationStage {
   protected validationScripts(program: SparkProgram): ValidationScripts {
     return {
       uris: Object.keys(program.scripts),
+      path: (uri) => this._host.displayScriptPath(uri, program.uri),
       document: (uri) => this._host.documents.get(uri),
       tree: (uri) =>
         this._host.documents.get(uri)
@@ -393,9 +401,10 @@ export class ProgramValidationStage {
     return {
       documents: this._host.documents,
       passWork: this._runner.work,
-      typechecker: this._typechecker,
       censusEntries: this._activeCensusEntries,
+      globalFunctionsOf: (uri) => this._host.globalFunctionsOf(uri, this._runner.work),
       preludeUri: this._host.preludeUri,
+      definitions: this._host.config.definitions,
       profilerId: this._profilerId,
     };
   }

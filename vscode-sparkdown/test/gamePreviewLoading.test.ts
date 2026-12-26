@@ -83,7 +83,7 @@ describe("the Game Preview panel before its first preview", () => {
       const document = window.document;
       document.body.classList.add("ready");
       const player = document.querySelector("spark-web-player")!;
-      player.innerHTML = `<div id="game"><div id="game-ui"><div class="views"><div class="${className}"><div class="text">LOADMARK</div></div></div></div></div>`;
+      player.innerHTML = `<div id="game"><div id="game-ui"><div class="layouts"><div class="${className}"><div class="text">LOADMARK</div></div></div></div></div>`;
       const layout = player.querySelector(`.${className}`)!;
       const style = window.getComputedStyle(layout);
 

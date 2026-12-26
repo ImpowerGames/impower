@@ -1,9 +1,9 @@
 # A guide page
 
-A view in a fence:
+A layout in a fence:
 
 ```sparkdown
-view main {
+layout main {
   stage {
     portrait {
       image
@@ -15,11 +15,11 @@ view main {
 A fence in another language stays as it is:
 
 ```js
-const view = "portrait { image }";
+const layout = "portrait { image }";
 ```
 
   ```sd
-  view textbox {
+  layout textbox {
     dialogue { text }
   }
   ```

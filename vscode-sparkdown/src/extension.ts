@@ -2,6 +2,7 @@
 import * as vscode from "vscode";
 import { activateContextService } from "./context/activateContextService";
 import { activateDebugger } from "./debugger/activateDebugger";
+import { SparkdownAspectRatioLockManager } from "./managers/SparkdownAspectRatioLockManager";
 import { SparkdownPreviewSavesManager } from "./managers/SparkdownPreviewSavesManager";
 import { SparkdownRoutePinsManager } from "./managers/SparkdownRoutePinsManager";
 import { SparkdownStartingValuesManager } from "./managers/SparkdownStartingValuesManager";
@@ -40,6 +41,7 @@ export function activate(context: vscode.ExtensionContext) {
   SparkdownRoutePinsManager.instance.activate(context);
   SparkdownStartingValuesManager.instance.activate(context);
   SparkdownPreviewSavesManager.instance.activate(context);
+  SparkdownAspectRatioLockManager.instance.activate(context);
   activatePreviewGamePanel(context);
   activateCompletionPreview(context);
   activateExecutionLineDecorator(context);

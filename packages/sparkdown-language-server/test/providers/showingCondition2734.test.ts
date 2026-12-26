@@ -7,13 +7,13 @@ import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
-const VIEWS = `view hud {
+const LAYOUTS = `layout hud {
   frame {
     text "HUD"
   }
 }
 
-view panel {
+layout panel {
   nameplate {
     text
   }
@@ -29,10 +29,10 @@ const compile = (text: string) => {
 };
 
 beforeAll(() => {
-  compile(VIEWS);
+  compile(LAYOUTS);
 }, 60_000);
 
-const styled = (name: string) => `${VIEWS}
+const styled = (name: string) => `${LAYOUTS}
 define style.frame {
   (@showing(${name})) {
     opacity = 1
@@ -50,15 +50,15 @@ const showingWarnings = (text: string) =>
       to: d.range.end.character,
     }));
 
-describe("@showing(name) names a view or an element (#2734)", () => {
-  it("warns on a name that is no view and no element", () => {
+describe("@showing(name) names a layout or an element (#2734)", () => {
+  it("warns on a name that is no layout and no element", () => {
     expect(showingWarnings(styled("nmae"))).toEqual([
-      { message: "No view or element is named `nmae`.", line: 13, from: 12, to: 16 },
+      { message: "No layout or element is named `nmae`.", line: 13, from: 12, to: 16 },
     ]);
   });
 
   it.each(["hud", "panel", "frame", "nameplate", "text", "action", "dialogue", "textbox"])(
-    "does not warn on %s, a view's or an element's name",
+    "does not warn on %s, a layout's or an element's name",
     (name) => {
       expect(showingWarnings(styled(name))).toEqual([]);
     },
@@ -67,7 +67,7 @@ describe("@showing(name) names a view or an element (#2734)", () => {
 
 describe("@showing(name) is refused where it cannot be lifted to the game's root (#2734)", () => {
   const positionWarnings = (selector: string) =>
-    (compile(`${VIEWS}
+    (compile(`${LAYOUTS}
 define style.frame {
   (${selector}) {
     opacity = 1
@@ -114,7 +114,7 @@ define style.frame {
   );
 
   const nestedWarnings = (outer: string, inner: string) =>
-    (compile(`${VIEWS}
+    (compile(`${LAYOUTS}
 define style.frame {
   (icon > badge) {
     opacity = 1
@@ -159,9 +159,9 @@ define style.frame {
 });
 
 describe("@showing(name) takes a name with @ alternates (#2734)", () => {
-  it("does not warn on a view named with an alternate", () => {
+  it("does not warn on a layout named with an alternate", () => {
     expect(
-      showingWarnings(`view menu@pause {
+      showingWarnings(`layout menu@pause {
   badge@night {
     text "Status"
   }
@@ -181,8 +181,8 @@ define style.frame {
 });
 
 describe("editor help for @showing (#2734)", () => {
-  it("completes the project's view and element names inside the parentheses", () => {
-    const source = `${VIEWS}
+  it("completes the project's layout and element names inside the parentheses", () => {
+    const source = `${LAYOUTS}
 define style.frame {
   (@showing(@1)) {
     opacity = 1
@@ -192,7 +192,7 @@ define style.frame {
     const program = compile(source.replace("@1", "hud"));
     const { items, labels } = complete(source, { program });
     expect(labels).toEqual(expect.arrayContaining(["hud", "panel", "frame", "nameplate", "text", "action", "textbox"]));
-    expect(items.find((item) => item.label === "hud")?.labelDetails?.description).toBe("view");
+    expect(items.find((item) => item.label === "hud")?.labelDetails?.description).toBe("layout");
     expect(items.find((item) => item.label === "frame")?.labelDetails?.description).toBe("element");
   });
 
@@ -209,7 +209,7 @@ define style.frame {
       { line: 13, character: 6 },
     );
     expect((hover?.contents as { value: string }).value).toContain(
-      "`@showing(name)` applies while a view or an element named `name` is on screen",
+      "`@showing(name)` applies while a layout or an element named `name` is on screen",
     );
   });
 });

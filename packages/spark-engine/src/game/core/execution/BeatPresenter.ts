@@ -163,7 +163,7 @@ export class BeatPresenter {
   }
 
   noteClears(): void {
-    this.ui.streamSettings.noteClears(this.interpreter.queuedBeats);
+    this.ui.noteQueued(this.interpreter.queuedBeats);
   }
 
   simulationCarriesScreenLine(): boolean {

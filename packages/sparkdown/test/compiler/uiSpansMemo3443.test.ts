@@ -8,7 +8,7 @@ const SOURCE = [
   "define style.card {",
   "  background_color = \"black\"",
   "}",
-  "view main {",
+  "layout main {",
   "  box",
   "}",
   "scene start",

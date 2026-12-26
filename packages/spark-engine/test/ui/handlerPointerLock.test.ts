@@ -122,7 +122,7 @@ layout main {
     expect(target.style?.interactable).toBe("false");
     const found = (h.game.module.ui as any).observe("click", "target", () => {});
     expect(found).toBe(true);
-    (h.game.module.ui as any).flushUIBatch();
+    (h.game.module.ui as any).composer.flush();
     expect(pointerStyles(h, target.element)).toEqual([]);
     expect(marked(h, target.element)).toBe(true);
   });

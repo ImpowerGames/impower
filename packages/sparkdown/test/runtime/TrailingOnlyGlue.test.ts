@@ -526,10 +526,10 @@ end
   test("closes its line before a function another script of the project defines", (context) => {
     const program = compile(
       `choose\n  Pick.\n  & aside()\n  * One\nend\n`,
-      { "api.sd": `function aside()\n  print("Aside.")\nend\n` },
+      { "api.sd": `function aside()\n  display("Aside.")\nend\n` },
     );
     expect(errorsIn(program)).toEqual([]);
-    const { story } = makeStoryWithFiles(context, `choose\n  Pick.\n  & aside()\n  * One\nend\n`, { "api.sd": `function aside()\n  print("Aside.")\nend\n` });
+    const { story } = makeStoryWithFiles(context, `choose\n  Pick.\n  & aside()\n  * One\nend\n`, { "api.sd": `function aside()\n  display("Aside.")\nend\n` });
     expect(story.Continue()).toBe("Pick.\n");
   });
 
@@ -551,7 +551,7 @@ end
       `if false then\n    Also.\n  end`,
     ]) {
       const ctx = makeStory(context,
-        `choose\n  Pick.\n  ${between}\n  * One\nend\n\nfunction quiet()\n  local x = 1\nend\n\nfunction aside()\n  print("Aside.")\nend\n`,
+        `choose\n  Pick.\n  ${between}\n  * One\nend\n\nfunction quiet()\n  local x = 1\nend\n\nfunction aside()\n  display("Aside.")\nend\n`,
       );
       expect(ctx.errorMessages).toEqual([]);
       expect(ctx.story.Continue()).toBe("Pick.");
@@ -584,7 +584,7 @@ end
 
   test("ends its step before a stdlib function pcall calls directly", (context) => {
     const ctx = makeStory(context,
-      `choose\n  Pick.\n  & pcall(print, "Aside.")\n  * One\nend\n`,
+      `choose\n  Pick.\n  & pcall(display, "Aside.")\n  * One\nend\n`,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
@@ -595,7 +595,7 @@ end
 
   test("ends its step where something shows, and the next continue starts with it", (context) => {
     const ctx = makeStory(context,
-      `choose\n  Pick.\n  & aside()\n  * One\nend\n\nfunction aside()\n  print("Aside.")\n  print("More.")\nend\n`,
+      `choose\n  Pick.\n  & aside()\n  * One\nend\n\nfunction aside()\n  display("Aside.")\n  display("More.")\nend\n`,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
@@ -607,7 +607,7 @@ end
   });
 
   test("runs the step that shows after it once, before the next continue", (context) => {
-    const source = `store count = 0\nchoose\n  Pick.\n  & aside()\n  * One\nend\n\nfunction aside()\n  count = count + 1\n  print("Aside.")\nend\n`;
+    const source = `store count = 0\nchoose\n  Pick.\n  & aside()\n  * One\nend\n\nfunction aside()\n  count = count + 1\n  display("Aside.")\nend\n`;
     const ctx = makeStory(context, source);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
@@ -709,8 +709,8 @@ end
   test("logs each instruction a run executes for exactly one beat", () => {
     for (const source of [
       `choose\n  Pick.\n  if true then\n    Something shows first.\n  end\n  * One\nend\n`,
-      `choose\n  Outer.\n  if true then\n    choose\n      Inner.\n      & print("Aside.")\n      * Inner choice\n    end\n  end\n  * Outer choice\nend\n`,
-      `choose\n  Pick.\n  & aside()\n  * One\nend\n\nfunction aside()\n  print("Aside.")\n  print("More.")\nend\n`,
+      `choose\n  Outer.\n  if true then\n    choose\n      Inner.\n      & display("Aside.")\n      * Inner choice\n    end\n  end\n  * Outer choice\nend\n`,
+      `choose\n  Pick.\n  & aside()\n  * One\nend\n\nfunction aside()\n  display("Aside.")\n  display("More.")\nend\n`,
       `store x = 0\nchoose\n  Pick.\n  if true then\n    & x = 1\n  end\n  * One\nend\n`,
       `A ..\nif true then\n  .. B\nend\nC.\n`,
       `Line one. #mood\nLine two.\n`,
@@ -733,7 +733,7 @@ end
   });
 
   test("carries a caption's own waiting line end", (context) => {
-    const source = `choose\n  Outer.\n  if true then\n    choose\n      Inner.\n      & print("Aside.")\n      * Inner choice\n    end\n  end\n  * Outer choice\nend\n`;
+    const source = `choose\n  Outer.\n  if true then\n    choose\n      Inner.\n      & display("Aside.")\n      * Inner choice\n    end\n  end\n  * Outer choice\nend\n`;
     const ctx = makeStory(context, source);
     expect(ctx.errorMessages).toEqual([]);
     expect(texts(ctx.story)).toEqual([
@@ -751,7 +751,7 @@ end
   });
 
   test("drops what it carries when the host jumps elsewhere", (context) => {
-    const source = `choose\n  Pick.\n  & print("Aside.")\n  * One\nend\n\nscene other\n  Elsewhere.\nend\n`;
+    const source = `choose\n  Pick.\n  & display("Aside.")\n  * One\nend\n\nscene other\n  Elsewhere.\nend\n`;
     const ctx = makeStory(context, source);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
@@ -766,7 +766,7 @@ end
 
   test("keeps what it carries through a host's function call", (context) => {
     const ctx = makeStory(context,
-      `choose\n  Pick.\n  & print("Aside.")\n  * One\nend\n\nfunction quiet()\n  return 1\nend\n`,
+      `choose\n  Pick.\n  & display("Aside.")\n  * One\nend\n\nfunction quiet()\n  return 1\nend\n`,
     );
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
@@ -777,7 +777,7 @@ end
   });
 
   test("carries what showed after it through a save", (context) => {
-    const source = `choose\n  Pick.\n  & print("Aside.")\n  * One\nend\n`;
+    const source = `choose\n  Pick.\n  & display("Aside.")\n  * One\nend\n`;
     const ctx = makeStory(context, source);
     expect(ctx.errorMessages).toEqual([]);
     expect(ctx.story.Continue()).toBe("Pick.\n");
@@ -791,12 +791,12 @@ end
 
   test("a caption line followed by a call that shows something closes its own line", (context) => {
     for (const between of [
-      `& print("Aside.")`,
-      `if true then\n    & print("Aside.")\n  end`,
+      `& display("Aside.")`,
+      `if true then\n    & display("Aside.")\n  end`,
       `& aside()`,
     ]) {
       const ctx = makeStory(context,
-        `choose\n  Pick.\n  ${between}\n  * One\nend\n\nfunction aside()\n  print("Aside.")\nend\n`,
+        `choose\n  Pick.\n  ${between}\n  * One\nend\n\nfunction aside()\n  display("Aside.")\nend\n`,
       );
       expect(ctx.errorMessages).toEqual([]);
       expect(ctx.story.Continue()).toBe("Pick.\n");

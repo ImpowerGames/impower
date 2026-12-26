@@ -273,6 +273,7 @@
           "unevaluatedProperties": false,
           "properties": {
             "op": true,
+            "logged": { "$ref": "#/$defs/logged" },
             "ok": { "const": true },
             "values": { "type": "array", "items": { "$ref": "#/$defs/valueRef" } },
             "reads": { "type": "object", "$ref": "#/$defs/deps", "unevaluatedProperties": false }
@@ -315,6 +316,7 @@
           "unevaluatedProperties": false,
           "properties": {
             "op": true,
+            "logged": { "$ref": "#/$defs/logged" },
             "ok": { "const": true },
             "text": { "type": "string" },
             "reads": { "type": "object", "$ref": "#/$defs/deps", "unevaluatedProperties": false }
@@ -465,6 +467,16 @@
         "severity": { "enum": ["error", "warning"] },
         "message": { "type": "string" },
         "address": { "$ref": "#/$defs/placed" }
+      }
+    },
+    "logged": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["text", "address"],
+        "additionalProperties": false,
+        "properties": { "text": { "type": "string" }, "address": { "$ref": "#/$defs/placed" } }
       }
     },
     "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
@@ -684,6 +696,7 @@
       "additionalProperties": false,
       "properties": {
         "op": true,
+        "logged": { "$ref": "#/$defs/logged" },
         "ok": { "const": false },
         "failure": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } } }
       }
@@ -757,6 +770,7 @@
       "unevaluatedProperties": false,
       "properties": {
         "op": true,
+        "logged": { "$ref": "#/$defs/logged" },
         "stop": { "$ref": "#/$defs/stop" },
         "breaks": {
           "type": "array",
@@ -826,6 +840,7 @@
           "unevaluatedProperties": false,
           "properties": {
             "op": true,
+            "logged": { "$ref": "#/$defs/logged" },
             "ok": { "const": true },
             "values": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
           }

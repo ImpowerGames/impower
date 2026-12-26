@@ -1,4 +1,5 @@
-import { type SceneBeat } from "@impower/sparkdown/src/compiler/types";
+import { ownEntry } from "../../../core/utils/ownEntry";
+import { type LineBeat } from "../utils/loadingBeats";
 import { type Instructions } from "../../../core/types/Instructions";
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import { type LoadAudioPlayerParams } from "../../audio/types/LoadAudioPlayerParams";
@@ -16,7 +17,7 @@ export interface AssetVideoEntry {
 export interface AssetFontEntry {
   readonly src?: unknown;
   readonly font_family?: unknown;
-  readonly font_weight?: string;
+  readonly font_weight?: string | number;
   readonly font_style?: string;
   readonly font_stretch?: string;
   readonly font_display?: string;
@@ -34,6 +35,7 @@ export interface AssetCatalogPort {
   ): readonly (string | null | undefined)[] | null | undefined;
   layeredImageFiles(name: string): unknown;
   getFontNamesForLayout(layoutName: string): string[];
+  layoutsShownWith(layoutName: string): string[];
   clearedPictureNames(
     instructions: Pick<Instructions, "image" | "extended">,
   ): string[];
@@ -135,7 +137,7 @@ function buildFontAssetItem(
     kind: "font",
     src,
     family,
-    weight: font?.font_weight || undefined,
+    weight: font?.font_weight ? String(font.font_weight) : undefined,
     style: font?.font_style || undefined,
     stretch: font?.font_stretch || undefined,
     display: font?.font_display || undefined,
@@ -174,7 +176,7 @@ export class AssetItemResolver {
         appendResolvedImageSrcs(srcs, layer, seen, items);
         continue;
       }
-      const src = videos?.[name]?.src;
+      const src = ownEntry(videos, name)?.src;
       if (typeof src === "string" && src && !seen.has(src)) {
         seen.add(src);
         items.push({ kind: "video", src });
@@ -204,7 +206,7 @@ export class AssetItemResolver {
         this._fontNamesByLayout.set(layoutName, fontNames);
       }
       for (const fontName of fontNames) {
-        const item = buildFontAssetItem(fontName, fonts[fontName]);
+        const item = buildFontAssetItem(fontName, ownEntry(fonts, fontName));
         if (!item) {
           continue;
         }
@@ -218,7 +220,7 @@ export class AssetItemResolver {
     return items;
   }
 
-  itemsForBeats(beats: Iterable<SceneBeat>, media: PredictedMedia): AssetItem[] {
+  itemsForBeats(beats: Iterable<LineBeat>, media: PredictedMedia): AssetItem[] {
     const images: string[] = [];
     const layouts: string[] = [];
     const audios: string[] = [];
@@ -226,8 +228,8 @@ export class AssetItemResolver {
       if (beat.image) {
         images.push(...beat.image);
       }
-      if (beat.views) {
-        layouts.push(...beat.views);
+      if (beat.layouts) {
+        layouts.push(...beat.layouts.flatMap((name) => this._port.layoutsShownWith(name)));
       }
       if (beat.audio) {
         audios.push(...beat.audio);

@@ -188,6 +188,7 @@ end
     name: "bail_early_if_unification_is_too_complicated",
     fixture: "BuiltinsFixture",
     limits: { LuauTarjanChildLimit: 1, LuauTypeInferIterationLimit: 1 },
+    frontendFirst: true,
     source: `
         local Result
         Result = setmetatable({}, {})
@@ -316,6 +317,7 @@ end
   {
     name: "free_options_cannot_be_unified_together",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: true },
     skip: { notApplicable: "a unit test of the old solver's Unifier on types built in C++, with no Luau source to check" },
     checks: [],
   },
@@ -332,10 +334,8 @@ end
   {
     name: "generic_type_leak_to_module_interface",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/A",
-        source: `
+    moduleSources: {
+      "game/A": `
 local wrapStrictTable
 
 local metatable = {
@@ -351,28 +351,22 @@ local metatable = {
 
 return wrapStrictTable
     `,
-        expect: [],
-      },
-      {
-        module: "game/B",
-        source: `
+    },
+    module: "game/B",
+    source: `
 local wrapStrictTable = require(game.A)
 
 local Constants = {}
 
 return wrapStrictTable(Constants, "Constants")
     `,
-        expect: [{ moduleReturn: true, equals: "*error-type*" }],
-      },
-    ],
+    expect: [{ moduleReturn: true, equals: "*error-type*" }],
   },
   {
     name: "generic_type_leak_to_module_interface_variadic",
     fixture: "BuiltinsFixture",
-    checks: [
-      {
-        module: "game/A",
-        source: `
+    moduleSources: {
+      "game/A": `
 local wrapStrictTable
 
 local metatable = {
@@ -388,20 +382,16 @@ local metatable = {
 
 return wrapStrictTable
     `,
-        expect: [],
-      },
-      {
-        module: "game/B",
-        source: `
+    },
+    module: "game/B",
+    source: `
 local wrapStrictTable = require(game.A)
 
 local Constants = {}
 
 return wrapStrictTable(Constants, "Constants")
     `,
-        expect: [{ moduleReturn: true, equals: "*error-type*" }],
-      },
-    ],
+    expect: [{ moduleReturn: true, equals: "*error-type*" }],
   },
   {
     name: "intersection_of_functions_of_different_arities",
@@ -540,6 +530,7 @@ return wrapStrictTable(Constants, "Constants")
   {
     name: "free_options_can_be_unified_together",
     fixture: "Fixture",
+    flags: { DebugLuauForceOldSolver: true },
     skip: { notApplicable: "a unit test of the old solver's Unifier on types built in C++, with no Luau source to check" },
     checks: [],
   },
@@ -572,7 +563,8 @@ return wrapStrictTable(Constants, "Constants")
   {
     name: "optional_class_instances_are_invariant_new_solver",
     fixture: "Fixture",
-    skip: { notApplicable: "declares extern types, which a Luau host defines in C++ or a definition file; Sparkdown has neither" },
+    flags: { DebugLuauForceOldSolver: false },
+    setup: ["someExternTypes"],
     source: `
         function foo(ref: {read current: Parent?})
         end
@@ -632,10 +624,8 @@ end
     fixture: "BuiltinsFixture",
     limits: { LuauTypeInferRecursionLimit: 100 },
     skip: { newSolver: NEW_SOLVER_GUARD_REASON },
-    checks: [
-      {
-        module: "game/A",
-        source: `
+    moduleSources: {
+      "game/A": `
 local tbl = {}
 
 function tbl:f1(state)
@@ -652,17 +642,13 @@ function tbl:f3()
 end
 return tbl
     `,
-        expect: [],
-      },
-      {
-        module: "game/B",
-        source: `
+    },
+    module: "game/B",
+    source: `
 local tbl = require(game.A)
 tbl:f3()
     `,
-        expect: [],
-      },
-    ],
+    expect: [],
   },
   {
     name: "normalization_limit_in_unify_with_any",
@@ -846,7 +832,7 @@ foo(1 :: any)
     `,
     expect: [
       { errors: 1 },
-      { error: 0, code: "TypeMismatch", fields: { givenType: "setmetatable<{  }, { __index: (unknown, string) -> number }>", wantedType: "{ read X: number }" } },
+      { error: 0, code: "TypeMismatch", fields: { givenType: "setmetatable<{  }, { __index: (unknown, string) -> number }>", wantedType: "{ read X: number }" }, fieldOptions: { givenType: { exhaustive: true } } },
     ],
   },
   {

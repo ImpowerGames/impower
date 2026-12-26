@@ -1,7 +1,7 @@
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { getLocalScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
+import { innermostNodeAt, getLocalScope, getLoopVariableScope, getParameterScope, localModifiers } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type Tree } from "@lezer/common";
 import { getParentSectionPath } from "../syntax/getParentSectionPath";
@@ -16,11 +16,21 @@ export type AnnotatedScript = {
   read: (from: number, to: number) => string;
 };
 
+const BINDING_TYPES: DeclarationType[] = [
+  "var",
+  "param",
+  "loop",
+  "const",
+  "function",
+  "define",
+];
+
 export const getDeclarationScopes = (
   scripts: Map<string, AnnotatedScript>,
   cursor: { uri: string; offset: number },
+  onlyBinding?: string,
 ): DeclarationScopes => {
-  const scopes: DeclarationScopes = {};
+  const scopes: DeclarationScopes = Object.create(null);
   const visibleLocals = new Map<
     string,
     { type: DeclarationType; from: number; scopePath: string }
@@ -45,14 +55,23 @@ export const getDeclarationScopes = (
       while (cur.value) {
         const text = read(cur.from, cur.to);
         const type = cur.value.type;
+        const name = type === "define" ? text.trim().replaceAll(/[ ]+/g, ".") : text;
+        if (onlyBinding !== undefined && name !== onlyBinding && BINDING_TYPES.includes(type)) {
+          cur.next();
+          continue;
+        }
         const localScope =
           tree && (type === "var" || type === "const")
-            ? getLocalScope(tree, cur.from, read, inCursorScript, "var", localModifiers(tree.resolveInner(cur.from, 1)))
+            ? getLocalScope(tree, cur.from, read, inCursorScript, "var", localModifiers(innermostNodeAt(tree, cur.from)))
             : tree && type === "function"
             ? getLocalScope(tree, cur.from, read, inCursorScript, type)
             : tree && type === "param"
               ? getParameterScope(tree, cur.from, read, inCursorScript)
-              : undefined;
+              : type === "loop"
+                ? tree && inCursorScript
+                  ? getLoopVariableScope(innermostNodeAt(tree, cur.from))
+                  : null
+                : undefined;
         if (localScope !== undefined) {
           if (
             localScope &&
@@ -61,7 +80,7 @@ export const getDeclarationScopes = (
           ) {
             const previous = visibleLocals.get(text);
             if (!previous || localScope.from > previous.from) {
-              visibleLocals.set(text, { type, from: localScope.from, scopePath: "" });
+              visibleLocals.set(text, { type: type === "loop" ? "var" : type, from: localScope.from, scopePath: "" });
             }
           }
           cur.next();
@@ -91,7 +110,7 @@ export const getDeclarationScopes = (
           file("", type, text);
         }
         if (type === "define") {
-          file("", type, text.trim().replaceAll(/[ ]+/g, "."));
+          file("", type, name);
         }
         if (type === "label" || type === "param") {
           const sectionParts = scopePathParts.map((p) => p.name);
@@ -113,15 +132,8 @@ export const getDeclarationScopes = (
       }
     }
   }
-  const bindingTypes: DeclarationType[] = [
-    "var",
-    "param",
-    "const",
-    "function",
-    "define",
-  ];
   for (const [scopePath, scope] of Object.entries(scopes)) {
-    for (const type of bindingTypes) {
+    for (const type of BINDING_TYPES) {
       const names = scope[type];
       if (names) {
         scope[type] = names.filter((name) =>

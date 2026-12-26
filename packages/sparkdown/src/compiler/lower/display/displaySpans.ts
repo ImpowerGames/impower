@@ -11,7 +11,7 @@ import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 
 type SourceReader = Pick<LowerContext, "read"> &
-  Pick<Partial<LowerContext>, "viewElementNames" | "textFallback"> & {
+  Pick<Partial<LowerContext>, "layoutElementNames" | "textFallback"> & {
     readonly rawTextDirectives?: boolean;
   };
 
@@ -105,7 +105,7 @@ function textDirectivePart(
   const classified = classifyTextDirective(
     node,
     ctx.read,
-    (name) => ctx.viewElementNames?.has(name) ?? false,
+    (name) => ctx.layoutElementNames?.has(name) ?? false,
   );
   if (!classified || classified.kind === "erase-with-body") {
     return { hide: false };
@@ -113,7 +113,7 @@ function textDirectivePart(
   const bare = resolveBareTextDirective(
     classified,
     ctx.textFallback,
-    (name) => ctx.viewElementNames?.has(name) ?? false,
+    (name) => ctx.layoutElementNames?.has(name) ?? false,
   );
   if (bare) {
     const rawParts: StoryPart[] = [];

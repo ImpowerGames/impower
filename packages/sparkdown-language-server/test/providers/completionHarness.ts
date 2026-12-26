@@ -127,11 +127,13 @@ export interface ProjectAsset {
 export function compileProject(
   script: string,
   assets: ProjectAsset[] = [],
+  definitions?: object,
 ): SparkProgram {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: true,
     seedBuiltinsIntoStory: true,
+    ...(definitions && { definitions }),
     files: [
       {
         uri: URI,

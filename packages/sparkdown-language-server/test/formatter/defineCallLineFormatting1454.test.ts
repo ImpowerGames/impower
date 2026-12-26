@@ -23,6 +23,14 @@ describe("formatter · a define's call lines (I-1454)", () => {
     expect(formatted.endsWith("\n  y = 2\n}\n"), formatted).toBe(true);
   });
 
+  test("a call over several lines keeps its lines and the field after its separator", () => {
+    for (const separator of [";", ","]) {
+      const formatted = formatSource(`define X {\n  print(\n    1\n  )${separator} ring = 6\n  y = 2\n}\n`);
+      expect(formatted).toMatch(new RegExp(`^define X \\{\\n  print\\(\\n +1\\n  \\)${separator} ring = 6\\n  y = 2\\n\\}\\n$`));
+      expect(formatSource(formatted)).toBe(formatted);
+    }
+  });
+
   test("an empty method compacts onto one line", () => {
     expect(formatSource("define X {\n  f()\n\n  end\n}\n")).toBe("define X {\n  f() end\n}\n");
     expect(formatSource("define X {\n  f()\n  end\n}\n")).toBe("define X {\n  f() end\n}\n");

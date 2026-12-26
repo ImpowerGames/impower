@@ -1,9 +1,9 @@
-import { ViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
+import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import type { SparkProgram, TextEffect } from "@impower/sparkdown/src/compiler/types";
 import {
   type CharacterNames,
   characterNames,
-  collectViewElementNames,
+  collectLayoutElementNames,
   cueCharacter,
   cueNameSpellings,
   nameText,
@@ -17,11 +17,8 @@ import {
   type StoryPart,
 } from "@impower/sparkdown/src/display/storyParts";
 import type { GameContext } from "../../../core/types/GameContext";
-import type { ImageInstruction } from "../../../core/types/Instruction";
-import {
-  presenceLooks,
-  type PresenceLooks,
-} from "../../../core/utils/presenceStyleBlocks";
+import type { ImageInstruction, LayoutInstruction } from "../../../core/types/Instruction";
+import { presenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import { getSynthEnvelopeDuration } from "../../audio/utils/getSynthEnvelopeDuration";
 import {
   pictureLineEnd,
@@ -29,6 +26,8 @@ import {
   withTiming,
   type AnimationContext,
 } from "../../ui/utils/lineAnimations";
+import { layoutTreeOf } from "../../ui/navigation/layoutTree";
+import { openedName, opensInside } from "../../ui/utils/openPath";
 import { Matcher } from "../classes/helpers/Matcher";
 import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions } from "../types/InstructionOptions";
@@ -56,6 +55,8 @@ export class InterpreterContextView {
   protected _characterNames: CharacterNames = Object.create(null);
 
   protected _matcherCache = new Map<string, Matcher>();
+
+  protected readonly tree = layoutTreeOf(() => this.sparkle);
 
   protected _layoutElementNames: Set<string> | undefined;
 
@@ -119,14 +120,14 @@ export class InterpreterContextView {
       this._targetPrefixMap[value] = key;
     }
     const hasSparkle = Boolean(
-      this.sparkle?.views || this.sparkle?.screens || this.sparkle?.components,
+      this.sparkle?.layouts || this.sparkle?.screens || this.sparkle?.components,
     );
-    const layoutContext = (this.context as Record<string, unknown> | undefined)?.["view"] as
+    const layoutContext = (this.context as Record<string, unknown> | undefined)?.["layout"] as
       | Record<string, unknown>
       | undefined;
     if (hasSparkle || layoutContext) {
       const names = new Set<string>();
-      collectViewElementNames(this.sparkle, layoutContext, names);
+      collectLayoutElementNames(this.sparkle, layoutContext, names);
       this._layoutElementNames = names;
     } else {
       this._layoutElementNames = undefined;
@@ -266,30 +267,42 @@ export class InterpreterContextView {
     const sparkle = this.sparkle;
     const styles = (this.context as unknown as AnimationContext | undefined)
       ?.style;
-    const navigates = chunk.control === ViewVerb.navigate;
-    const names = (direction: "enter" | "exit") =>
-      navigates
-        ? direction === "exit"
-          ? [chunk.target ?? ""]
-          : (chunk.assets ?? [])
-        : [chunk.target ?? ""];
+    const opened = {
+      control: (chunk.control ?? "") as LayoutVerb,
+      name: chunk.target ?? "",
+      ...(chunk.to ? { to: chunk.to } : {}),
+    };
     return screenLineEnd(
       this.context as unknown as AnimationContext,
-      chunk.control ?? "",
+      { ...opened, turns: this.layoutsTurned(opened).length > 0 },
       clauses,
-      (direction) =>
-        names(direction).reduce<PresenceLooks>(
-          (looks, layout) => {
-            const own = presenceLooks(sparkle, styles, { layout });
-            return {
-              show: looks.show || own.show,
-              hide: looks.hide || own.hide,
-              layout: looks.layout || own.layout,
-            };
-          },
-          { show: false, hide: false, layout: false },
-        ),
+      (direction) => {
+        const looks = this.layoutsMoving(direction, opened).map((layout) => presenceLooks(sparkle, styles, { layout }));
+        return looks.find(({ show, hide }) => (direction === "enter" ? show : hide)) ?? looks[0]!;
+      },
     );
+  }
+
+  protected layoutsTurned({ control, name, to }: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {
+    const { tree } = this;
+    const path = control === LayoutVerb.open ? (tree.opened(name, to?.length ? to : undefined) ?? []) : [];
+    const layouts = path.slice(tree.inFrame(path) ? 1 : 0);
+    return layouts
+      .slice(0, -1)
+      .flatMap((around, index) => tree.listOf(around).filter((entry) => entry !== layouts[index + 1]))
+      .flatMap((entry) => tree.within(entry));
+  }
+
+  protected layoutsMoving(direction: "enter" | "exit", opened: Pick<LayoutInstruction, "control" | "name" | "to">): string[] {
+    const { name, to } = opened;
+    const { tree } = this;
+    if (direction === "exit") {
+      const leaving = opened.control === LayoutVerb.close ? tree.within(name) : this.layoutsTurned(opened);
+      return leaving.length > 0 ? leaving : [name];
+    }
+    const path = tree.opened(name, opensInside(opened) ? to : undefined);
+    const shown = path ? tree.showings(tree.withDefaults(path)).filter(({ frame }) => !frame) : [];
+    return shown.length > 0 ? shown.map((layout) => layout.name) : [openedName(opened)];
   }
 
   pictureHold(chunk: Chunk, over: number | undefined): number {

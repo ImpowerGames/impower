@@ -75,13 +75,13 @@ layout main {
       `component panel {
   box {
     slot
-    slot.footer
+    slot footer
   }
 }
 layout main {
   panel {
     text "main body"
-    fill.footer {
+    fill footer {
       text "footer body"
     }
   }

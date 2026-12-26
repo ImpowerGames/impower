@@ -17,7 +17,11 @@ const assigns = (source: string) =>
     .map((item) => String(item.label));
 
 describe("completion in a tree body offers no `name = ` line (I-3310)", () => {
-  test.each(["view", "component", "screen"])("a %s body", (keyword) => {
+  test.each([
+    "layout",
+    "component",
+    "screen",
+  ])("a %s body", (keyword) => {
     for (const body of [
       `${keyword} hud {\n  @0\n}\n`,
       `${keyword} hud {\n  te@0\n}\n`,

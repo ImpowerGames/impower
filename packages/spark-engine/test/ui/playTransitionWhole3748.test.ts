@@ -85,7 +85,7 @@ end
 `;
 
 const FONT_STORY = `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define font.fancy {

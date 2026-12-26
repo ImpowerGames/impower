@@ -60,7 +60,7 @@ const thread = ({
   name = "RAFFLES"
 }
 
-view phone {
+layout phone {
 ${
   wrapped || shared || heading || footer
     ? `  thread #height=${height}px {${heading ? `\n    heading "Chat"` : ""}

@@ -152,7 +152,7 @@ describe("a stream's entries come from its template elements (#3206)", () => {
       template.dialogue.fallback { text }`).replace(
         "layout phone {",
         `component badge {
-  box { slot.caption }
+  box { slot caption }
 }
 
 layout phone {`,
@@ -309,16 +309,16 @@ describe("a template's choice follows its own stream and character (#3206)", () 
       `${CHARACTERS}
 component feed {
   stream {
-    template { slot.message }
+    template { slot message }
   }
 }
 
 layout conversation {
-  feed { fill.message { dialogue { text } } }
+  feed { fill message { dialogue { text } } }
 }
 
 layout narration {
-  feed { fill.message { action { text } } }
+  feed { fill message { action { text } } }
 }
 
 scene start
@@ -399,15 +399,15 @@ store conversationMode = false
 
 component feed {
   stream {
-    template { slot.message }
+    template { slot message }
   }
 }
 
 layout journal {
   if conversationMode then
-    feed { fill.message { dialogue { text } } }
+    feed { fill message { dialogue { text } } }
   else
-    feed { fill.message { action { text } } }
+    feed { fill message { action { text } } }
   end
 }
 
@@ -577,8 +577,8 @@ end
       await clickToContinue(h);
     }
     expect(mountedTemplates(h)).toEqual(["alpha", "alpha"]);
-    const mounted = (h.game.module.ui as unknown as { _mountedLayouts: Map<string, unknown> })._mountedLayouts;
-    expect([...mounted.keys()]).not.toContain("dialogue");
+    const mounted = (h.game.module.ui as unknown as { _mountedLayouts: Map<string, { name: string }> })._mountedLayouts;
+    expect([...mounted.values()].map(({ name }) => name)).not.toContain("dialogue");
   });
 
   test("a component named template does not take over a stream's entries", async () => {
@@ -633,8 +633,8 @@ describe("routing and resuming read a template the way the stream that holds it 
     expect(shownNow(h)).toBe(line);
   };
   const mountedLayouts = (h: Awaited<ReturnType<typeof begin>>) => [
-    ...(h.game.module.ui as unknown as { _mountedLayouts: Map<string, unknown> })._mountedLayouts.keys(),
-  ];
+    ...(h.game.module.ui as unknown as { _mountedLayouts: Map<string, { name: string }> })._mountedLayouts.values(),
+  ].map(({ name }) => name);
   const phoneEntries = (h: Awaited<ReturnType<typeof begin>>) =>
     (h.game.module.ui.streams.entries("phone") as StreamEntry[]).map((entry) => [
       (entry.text["dialogue"] ?? []).map((e) => e.text).join(""),
@@ -781,7 +781,7 @@ end
     });
   });
 
-  test("a line on the beat that navigates a screen to its stream's layout shows only in the stream", async () => {
+  test("a line on the beat that opens its stream's layout inside a screen shows only in the stream", async () => {
     const h = await begin(`${CHARACTERS}
 ${FEED}
 
@@ -797,7 +797,7 @@ layout phone in device {
 }
 
 scene start
-  [[navigate device to phone]] MIA: First line.
+  [[open device to phone]] MIA: First line.
 end
 `);
     await reach(h, "First line.");
@@ -839,8 +839,10 @@ layout phone in device {
         : [m];
     });
   const frameVisibility = (h: Awaited<ReturnType<typeof begin>>, screen: string) => {
-    const ui = h.game.module.ui as unknown as { _mountedScreens: Map<string, { element: { id: string } }> };
-    const frame = ui._mountedScreens.get(screen)?.element.id;
+    const ui = h.game.module.ui as unknown as {
+      _mountedLayouts: { frame(name: string): { element: { id: string } } | undefined };
+    };
+    const frame = ui._mountedLayouts.frame(screen)?.element.id;
     return uiMessages(h)
       .filter((m: any) => (m?.method === "ui/create" || m?.method === "ui/update") && m.params?.element === frame)
       .map((m: any) => (m.params.style && "visibility" in m.params.style ? m.params.style.visibility : undefined))
@@ -850,7 +852,7 @@ layout phone in device {
 
   test.each([
     ["nothing else", "[[open phone]]"],
-    ["a navigate to another layout of its screen", "[[navigate device to home]] [[open phone]]"],
+    ["an open of another layout inside its screen", "[[open device to home]] [[open phone]]"],
     ["a close of its screen", "[[close device]] [[open phone]]"],
     ["a close of itself", "[[close phone]] [[open phone]]"],
   ])("a layout opened after %s on the same beat is built once and takes the line", async (_, commands) => {
@@ -869,7 +871,7 @@ end
       phone: mountedLayouts(h).includes("phone"),
       dialogue: mountedLayouts(h).includes("dialogue"),
       entries: phoneEntries(h),
-      roots: uiMessages(h).filter((m: any) => m?.method === "ui/create" && /^(view)?phone$/.test(m.params?.name)).length,
+      roots: uiMessages(h).filter((m: any) => m?.method === "ui/create" && /^(layout)?phone$/.test(m.params?.name)).length,
       frame: frameVisibility(h, "device") ?? null,
     }).toEqual({ phone: true, dialogue: false, entries: [["First line.", false]], roots: 1, frame: null });
   });

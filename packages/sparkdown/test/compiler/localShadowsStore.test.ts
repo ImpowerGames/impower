@@ -120,7 +120,7 @@ describe("a local or parameter that shares a store's name", () => {
         ].join("\n"),
       ),
     ).toEqual([
-      "L2:8 Duplicate identifier `health`. A temp named `health` already exists",
+      "L2:8 Duplicate identifier `health`. A local named `health` already exists",
     ]);
   });
 
@@ -137,7 +137,7 @@ describe("a local or parameter that shares a store's name", () => {
         ].join("\n"),
       ),
     ).toEqual([
-      "L1:6 Duplicate identifier `health`. A var named `health` already exists",
+      "L1:6 Duplicate identifier `health`. A store named `health` already exists",
     ]);
   });
 
@@ -147,7 +147,7 @@ describe("a local or parameter that shares a store's name", () => {
         ["store tally = 0", "store tally = 1", "", "scene start", "  Count {tally}.", "end", ""].join("\n"),
       ),
     ).toEqual([
-      "L1:6 Duplicate identifier `tally`. A var named `tally` already exists on line 1 of 'main'",
+      "L1:6 Duplicate identifier `tally`. A store named `tally` already exists on line 1 of 'main'",
     ]);
   });
 
@@ -203,7 +203,7 @@ describe("a nested local that shares an outer local's name", () => {
         ].join("\n"),
       ).filter((e) => e.includes("Duplicate identifier `i`")),
     ).toEqual([
-      "L2:10 Duplicate identifier `i`. A temp named `i` already exists on line 2 of 'main'",
+      "L2:10 Duplicate identifier `i`. A local named `i` already exists on line 2 of 'main'",
     ]);
   });
 
@@ -224,7 +224,7 @@ describe("a nested local that shares an outer local's name", () => {
         ].join("\n"),
       ).filter((e) => e.includes("Duplicate identifier `k`")),
     ).toEqual([
-      "L2:10 Duplicate identifier `k`. A temp named `k` already exists on line 2 of 'main'",
+      "L2:10 Duplicate identifier `k`. A local named `k` already exists on line 2 of 'main'",
     ]);
   });
 
@@ -257,7 +257,7 @@ describe("a nested local that shares an outer local's name", () => {
         .map((d) => message(d))
         .filter((m) => m.includes("Duplicate identifier `i`")),
     ).toEqual([
-      "Duplicate identifier `i`. A temp named `i` already exists on line 4 of 'main'",
+      "Duplicate identifier `i`. A local named `i` already exists on line 4 of 'main'",
     ]);
   });
 

@@ -79,6 +79,7 @@ export interface ProjectPlace extends ProjectItem {
 export interface ValidationScripts {
   readonly project?: ProjectPlace;
   readonly uris: readonly string[];
+  path?(uri: string): string;
   document(uri: string): ValidatedDocument | undefined;
   tree(uri: string): Tree | undefined;
   annotations(
@@ -188,7 +189,7 @@ const sameFacts = (
 ): boolean => a.length === b.length && a.every((fact, i) => sameStructure(fact, b[i]));
 
 const samePlace = (a: FactPlace, b: FactPlace): boolean =>
-  a.uri === b.uri && a.line === b.line;
+  a.uri === b.uri && a.line === b.line && a.path === b.path;
 
 export class ProjectValidationRunner {
   readonly work = new PassWorkCounter();
@@ -786,8 +787,10 @@ export class ProjectValidationRunner {
     const placeOf = (at: FactAt | undefined, offset: number): FactPlace => {
       if (!at) return { uri: "", line: -1 };
       const document = scripts.document(at.uri);
+      const path = scripts.path?.(at.uri);
       return {
         uri: at.uri,
+        ...(path === undefined ? {} : { path }),
         line: document
           ? document.range(at.from + offset, at.from + offset).start.line
           : -1,

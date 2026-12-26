@@ -83,10 +83,14 @@ describe("a store's value list and a story local's name list report Luau's error
     },
   );
 
-  test.each(["store a = 1 2 end", "store a, b = 1 Hello end"])("%j in a top-level block reads its end as story", (line) => {
-    const expected = official(line.replace(/^store/, "local"), 1, 2);
-    expect(expected.some((e) => e.includes("got 'end'")), "the official parser reports the end").toBe(true);
-    expect(sparkdownErrors(`if true then\n  ${line}\nend\n`)).toEqual(expected);
+  test.each(["store a = 1 2 end", "store a, b = 1 Hello end"])("%j in a top-level block closes the block at its end, as in Luau", (line) => {
+    const block = `if true then\n  ${line}\n`;
+    const luau = block.replace("store", "local");
+    expect(official(luau).length, "the official parser reports the form").toBe(1);
+    expect(sparkdownErrors(block)).toEqual(official(luau));
+    const surplus = official(`${luau}end`);
+    expect(surplus.at(-1), "the official parser reports the second end").toBe("2:0-2:3 Expected <eof>, got 'end'");
+    expect(sparkdownErrors(`${block}end\n`)).toEqual(surplus);
   });
 
   test.each([

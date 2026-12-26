@@ -5,6 +5,7 @@ import {
   isLiteralTable,
   listingItems,
   literalTableFields,
+  ownEntry,
   parseLiteral,
   splitFieldPath,
   storeKey,
@@ -51,9 +52,9 @@ export const sharedLocalFrames = (
   frame: number,
   name: string,
 ): number[] => {
-  const [owner, scope] = frames[frame]?.links?.[name] ?? [frame, innermostScopeOf(frames[frame], name)];
+  const [owner, scope] = ownEntry(frames[frame]?.links, name) ?? [frame, innermostScopeOf(frames[frame], name)];
   return frames.flatMap((other, i) => {
-    const link = other.links?.[name];
+    const link = ownEntry(other.links, name);
     const shares = link
       ? link[0] === owner && link[1] === scope
       : i === owner && innermostScopeOf(other, name) === scope;

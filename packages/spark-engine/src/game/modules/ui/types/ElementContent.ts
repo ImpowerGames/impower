@@ -11,6 +11,7 @@ export interface TextContent {
 
 export interface StyleContent {
   styles: Record<string, any>;
+  authored?: boolean;
 }
 
 export interface AnimationContent {

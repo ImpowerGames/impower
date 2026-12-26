@@ -114,8 +114,9 @@ describe("the beat whose leave ends in a swap tells the player to wait for the s
     const swapAt = sentBatches.findIndex((m) => m.params.swap === true);
     expect(swapAt).toBeGreaterThan(sentBatches.indexOf(waiting[0]));
     expect(sentBatches[swapAt].params.waitsForSwap).toBeUndefined();
-    expect(sentBatches[swapAt].params.after).toEqual(expect.arrayContaining(hidesIn(waiting[0])));
-    expect(hidesIn(waiting[0]).length).toBeGreaterThan(0);
+    const entries = hidesIn(waiting[0]).filter((id) => id.includes("stream_thread"));
+    expect(entries.length).toBeGreaterThan(0);
+    expect([...sentBatches[swapAt].params.after].sort()).toEqual([...entries].sort());
   });
 
   test("with no `#replace` a send sends no swap and no beat waits for one", async () => {

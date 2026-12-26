@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { advanceTo, useTimedAnimations } from "./timedAnimation";
 
-const SCREEN = `view main {
+const SCREEN = `layout main {
   action #clear {
     text
   }

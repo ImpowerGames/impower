@@ -4,6 +4,9 @@ import { createHash } from "node:crypto";
 import { expect, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import {
+  AstExprGlobal,
+  AstExprLocal,
+  AstStatError,
   AstStatLocal,
   AstStatLocalFunction,
   visitAst,
@@ -17,10 +20,10 @@ import {
 } from "../../src/compiler/typecheck/luau/Error";
 import { Frontend } from "../../src/compiler/typecheck/luau/Frontend";
 import {
-  checkLuauUnit,
   modeFromName,
   runFileUnit,
 } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
+import { checkLuauUnit } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
 import type { ModuleResolver } from "../../src/compiler/typecheck/luau/Module";
 import { toString, toStringPack } from "../../src/compiler/typecheck/luau/ToString";
 import {
@@ -43,6 +46,8 @@ import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../src/compiler/types/documentTypes";
 import { nodeNameSet } from "../../src/compiler/syntax/ruleNames";
 import { diagnosticMessage } from "./diagnosticTestHarness";
+import type { OfficialDefinitionLoad, OfficialSession } from "./officialCheck";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 export type LuauMode = "strict" | "nonstrict" | "nocheck";
 
@@ -83,11 +88,17 @@ export type TypePathStep =
   | { generic: number }
   | { genericPack: number }
   | { instantiatedTypeParameter: number }
-  | { instantiatedTypePackParameter: number };
+  | { instantiatedTypePackParameter: number }
+  | { parent: true }
+  | { metatable: true }
+  | { table: true };
+
+export const OFFICIAL_PATH_STEPS = ["parent", "metatable", "table"] as const;
 
 export type TypeSelector = (
   | { type: string }
   | { global: string }
+  | { globalAlias: string }
   | { alias: string }
   | { exportedAlias: string }
   | { importedAlias: [moduleAlias: string, name: string] }
@@ -102,12 +113,14 @@ export type TypeSelector = (
         | "unknown"
         | "never"
         | "function"
-        | "table";
+        | "table"
+        | "class";
     }
   | { overloadAt: [line: number, column: number] }
   | { diagnosticType: [index: number, field: string] }
   | { typeAt: [line: number, column: number] }
   | { expectedTypeAt: [line: number, column: number] }
+  | { argumentAnnotationAt: [line: number, column: number] }
   | { moduleReturn: true }
 ) & { path?: TypePathStep[]; module?: string; normalized?: true };
 
@@ -160,7 +173,24 @@ export interface LuauCheckResult {
     imports: Record<string, string>;
     location: LocationTuple;
   }[];
+  load?: OfficialDefinitionLoad;
+  selectedBefore?: CheckedType[];
+  dispose?(): void;
 }
+
+export const FIXTURE_SETUPS = [
+  "someExternTypes",
+  "cyclicUnion",
+  "readWriteExternTypes",
+  "globalTableAlias",
+  "variadicFunctions",
+  "nonStrictBuiltins",
+  "secondBuiltinsFixture",
+  "newSolver",
+] as const;
+export type FixtureSetup = (typeof FIXTURE_SETUPS)[number];
+export const SOURCE_TYPES = ["none", "module", "script"] as const;
+export type SourceType = (typeof SOURCE_TYPES)[number];
 
 export interface CheckLuauOptions {
   mode?: LuauMode;
@@ -170,9 +200,15 @@ export interface CheckLuauOptions {
   definitions?: string[];
   globals?: Record<string, string>;
   hiddenTypes?: true;
+  setup?: FixtureSetup[];
+  sourceTypes?: Record<string, SourceType>;
   retainFullTypeGraphs?: false;
   flags?: Record<string, boolean>;
+  limits?: Record<string, number>;
+  frontendFirst?: true;
   clearModules?: true;
+  parseOnly?: true;
+  selectBefore?: TypeSelector[];
   session?: LuauCheckSession;
 }
 
@@ -182,12 +218,13 @@ export interface LuauCheckSession {
   modules: Map<string, ReturnType<typeof checkLuauUnit>>;
   sources?: Map<string, ReturnType<typeof compileSource>>;
   traces?: Map<string, ReturnType<typeof traceFixtureRequires>>;
+  official?: OfficialSession;
 }
 export function createLuauCheckSession(): LuauCheckSession {
   return { modules: new Map() };
 }
 
-const parseDefinitions = await loadOfficialLuau("typecheck");
+export const parseDefinitions = await loadOfficialLuau("typecheck");
 const upstreamPin = "7d5f73364fdbbaa984fa545071630eba73cfea98";
 
 export function validateLuauFlags(
@@ -209,14 +246,17 @@ export function validateLuauFlags(
       for (const root of roots)
         visitAst(root, {
           visit: (node) => {
-            if (node instanceof AstStatLocal) {
+            if (
+              node instanceof AstStatLocal ||
+              node instanceof AstStatLocalFunction
+            )
               hasConst ||= node.isConst;
-              hasValueExport ||=
-                node.isExported || node.vars.some((v) => v.isExported);
-            } else if (node instanceof AstStatLocalFunction) {
-              hasConst ||= node.isConst;
-              hasValueExport ||= node.name.isExported;
-            }
+            else if (node instanceof AstStatError)
+              hasValueExport ||= node.expressions.some(
+                (e) =>
+                  (e instanceof AstExprGlobal && e.name === "export") || // not a node name
+                  (e instanceof AstExprLocal && e.local.name === "export"), // not a node name
+              );
             return true;
           },
         });
@@ -244,7 +284,7 @@ const MAIN_URI = "inmemory:///main.sd";
 const SNIPPET_URI = `inmemory:///${SNIPPET_NAME}.luau`;
 const MAIN_MODULE_NAME = "MainModule";
 
-function compileSource(source: string) {
+export function compileSource(source: string) {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
@@ -303,32 +343,115 @@ function compileSource(source: string) {
   return { unit, syntaxDiagnostics, compilerMessages };
 }
 
+export function definitionsOf(options: CheckLuauOptions): string[] {
+  return [
+    ...(options.definitions ?? []),
+    ...Object.entries(options.globals ?? {}).map(([name, annotation]) => {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+        throw new Error(`invalid typed global name ${JSON.stringify(name)}`);
+      return `declare ${name}: ${annotation}`;
+    }),
+  ];
+}
+
+export function definitionSyntaxError(
+  index: number,
+  message: string,
+  [line, column, endLine, endColumn]: LocationTuple,
+): LuauDiagnostic {
+  return {
+    module: `@definitions/${index}`,
+    code: "SyntaxError",
+    message,
+    line,
+    column,
+    endLine,
+    endColumn,
+  };
+}
+
+function parseDefinition(definition: string, index: number) {
+  const parsed = parseDefinitions(definition);
+  const syntaxErrors = parsed.diagnostics.map(
+    ({ message, location: { begin, end } }) =>
+      definitionSyntaxError(index, message, [
+        begin.line,
+        begin.column,
+        end.line,
+        end.column,
+      ]),
+  );
+  return { parsed, syntaxErrors };
+}
+
+export function readModules(options: CheckLuauOptions) {
+  const modules = Object.entries(options.moduleSources ?? {}).map(
+    ([name, text]) => ({ name, ...compileSource(text) }),
+  );
+  return {
+    syntaxDiagnostics: modules.flatMap(({ name, syntaxDiagnostics }) =>
+      syntaxDiagnostics.map((d) => ({ ...d, module: name })),
+    ),
+    compilerMessages: modules.flatMap((m) => m.compilerMessages),
+  };
+}
+
+export function parsedOnly(
+  main: ReturnType<typeof compileSource>,
+  options: CheckLuauOptions,
+  refuse: () => never,
+): LuauCheckResult {
+  const modules = readModules(options);
+  return {
+    syntaxDiagnostics: main.syntaxDiagnostics,
+    compilerMessages: [...main.compilerMessages, ...modules.compilerMessages],
+    setupSyntaxDiagnostics: [
+      ...definitionsOf(options).flatMap(
+        (definition, index) => parseDefinition(definition, index).syntaxErrors,
+      ),
+      ...modules.syntaxDiagnostics,
+    ],
+    checked: false,
+    diagnostics: main.syntaxDiagnostics,
+    typeOf: refuse,
+    find: refuse,
+    decoratedSource: refuse,
+  };
+}
+
 export function checkLuau(
   source: string,
   options: CheckLuauOptions = {},
 ): LuauCheckResult {
   const prepared = compileSource(source);
   validateLuauFlags(options.flags, [prepared.unit.root]);
+  const nativeOnly = [
+    ...(options.frontendFirst ? ["loading the frontend first"] : []),
+    ...Object.entries(options.limits ?? {}).map(([k, v]) => `${k} set to ${v}`),
+    ...(options.setup ?? []).map((name) => `the setup ${name}`),
+    ...Object.entries(options.sourceTypes ?? {}).map(([k, v]) => `${k} as a ${v}`),
+    ...(options.selectBefore ? ["reading a type before the check"] : []),
+  ];
+  if (nativeOnly.length)
+    throw new NotImplemented(
+      `${nativeOnly.join(" and ")}; only the official checker can do this`,
+    );
   const { syntaxDiagnostics, compilerMessages } = prepared;
   const session = options.session ?? createLuauCheckSession();
   const fixture = options.fixture ?? "Fixture";
   if (session.frontend && session.fixture !== fixture)
     throw new Error("shared fixture session cannot change fixture");
-  const frontend = session.frontend ?? freshFixtureFrontend(fixture);
-  if (!frontend) {
-    const missing = (): never => {
-      throw new NotImplemented(`the globals of the fixture ${options.fixture}`);
-    };
-    return {
-      syntaxDiagnostics,
-      checked: false,
-      diagnostics: syntaxDiagnostics,
-      typeOf: missing,
-      find: missing,
-      decoratedSource: missing,
-      compilerMessages,
-    };
-  }
+  const frontend = options.parseOnly
+    ? undefined
+    : (session.frontend ?? freshFixtureFrontend(fixture));
+  if (!frontend)
+    return parsedOnly(prepared, options, () => {
+      throw new NotImplemented(
+        options.parseOnly
+          ? "queries on a source that was only parsed"
+          : `the globals of the fixture ${options.fixture}`,
+      );
+    });
   session.frontend = frontend;
   session.fixture = fixture;
   if (options.clearModules) {
@@ -338,25 +461,10 @@ export function checkLuau(
   }
   if (options.hiddenTypes) addHiddenTypes(frontend);
   const setupSyntaxDiagnostics: LuauDiagnostic[] = [];
-  const definitions = [...(options.definitions ?? [])];
-  for (const [name, annotation] of Object.entries(options.globals ?? {})) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
-      throw new Error(`invalid typed global name ${JSON.stringify(name)}`);
-    definitions.push(`declare ${name}: ${annotation}`);
-  }
-  definitions.forEach((definition, index) => {
-    const parsed = parseDefinitions(definition);
+  definitionsOf(options).forEach((definition, index) => {
+    const { parsed, syntaxErrors } = parseDefinition(definition, index);
     const module = `@definitions/${index}`;
-    for (const diagnostic of parsed.diagnostics)
-      setupSyntaxDiagnostics.push({
-        module,
-        code: "SyntaxError",
-        message: diagnostic.message,
-        line: diagnostic.location.begin.line,
-        column: diagnostic.location.begin.column,
-        endLine: diagnostic.location.end.line,
-        endColumn: diagnostic.location.end.column,
-      });
+    setupSyntaxDiagnostics.push(...syntaxErrors);
     if (parsed.errors) return;
     const loaded = frontend.loadDefinitionFile(
       frontend.globals,
@@ -503,6 +611,16 @@ export function checkLuau(
 
   const find = (selector: TypeSelector): CheckedType => {
     if (
+      ("builtin" in selector && selector.builtin === "class") ||
+      "argumentAnnotationAt" in selector ||
+      selector.path?.some((step) =>
+        OFFICIAL_PATH_STEPS.some((name) => name in step),
+      )
+    )
+      throw new NotImplemented(
+        `selecting ${JSON.stringify(selector)}; only the official checker can do this`,
+      );
+    if (
       options.retainFullTypeGraphs === false &&
       !(
         "moduleReturn" in selector ||
@@ -562,9 +680,9 @@ function toLuauDiagnostic(error: LuauTypeError): LuauDiagnostic {
     endColumn: error.location.end.column,
     message: errorToString(error),
     code: error.data.kind,
-    data: errorFields(error),
+    data: upstreamFields(error),
     fields: (options) => {
-      const fields = errorFields(error);
+      const fields = upstreamFields(error);
       for (const [name, printing] of Object.entries(options)) {
         const value = (error.data as unknown as Record<string, unknown>)[name];
         if (value && typeof value === "object" && "ty" in value) {
@@ -580,6 +698,11 @@ function toLuauDiagnostic(error: LuauTypeError): LuauDiagnostic {
       return fields;
     },
   };
+}
+
+function upstreamFields(error: LuauTypeError): Record<string, unknown> {
+  const { genericKind, ...fields } = errorFields(error);
+  return genericKind === undefined ? fields : { ...fields, kind: genericKind };
 }
 
 function locationTuple(
@@ -752,13 +875,7 @@ function syntaxDiagnosticsOf(
     });
   }
 
-  const top: SyntaxNode[] = [];
-  for (
-    let node = wrapped.tree.topNode.firstChild;
-    node;
-    node = node.nextSibling
-  )
-    top.push(node);
+  const top = topLevelNodes(wrapped.tree);
   const fn = top.find((node) => node.name === "LuauFunctionDefinition");
   if (!fn) {
     report(

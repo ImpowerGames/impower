@@ -17,7 +17,7 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatForIn } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { astIdentifier, lowerExpression } from "../expression/lowerExpression";
+import { astIdentifier, lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { syntheticId } from "../luau/functionBindings";
@@ -40,7 +40,7 @@ function lowerIterExpressions(
 ): Expression[] | null {
   const iterExprs: Expression[] = [];
   for (const value of stat.values) {
-    const expr = lowerExpression(value, site.source, ctx);
+    const expr = lowerPlacedExpression(value, site.source, ctx);
     if (!expr) return null;
     iterExprs.push(expr);
   }
@@ -92,7 +92,8 @@ export function lowerLuauGenericForLoop(
   const ctrlName = `__forIn_${id}_ctrl`;
   const loopLabel = `__forIn_${id}_loop`;
   const breakLabel = `__forIn_${id}_break`;
-  const firstVarName = stat.vars[0]!.name;
+  const variables = stat.vars.map((v) => astIdentifier(v, ctx));
+  const firstVarName = variables[0]!.name;
 
   const [initTuple, adjustTuple] = buildGenericForInit(
     iterName,
@@ -101,12 +102,13 @@ export function lowerLuauGenericForLoop(
     iterExprs,
   );
 
-  ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
+  const outerScopeDepth = ctx.scopeDepth ?? 0;
   ctx.loopStack?.push({
     continueLabel: loopLabel,
     breakLabel,
-    scopeDepth: ctx.scopeDepth,
+    scopeDepth: outerScopeDepth + 1,
   });
+  ctx.scopeDepth = outerScopeDepth + 2;
   const body = openBody(
     ctx,
     node.from,
@@ -115,7 +117,7 @@ export function lowerLuauGenericForLoop(
   );
   const bodyStatements = lowerStatements(bodyContent, ctx, FOR_IN_BODY_SKIP, body);
   ctx.loopStack?.pop();
-  ctx.scopeDepth--;
+  ctx.scopeDepth = outerScopeDepth;
 
   const iterCall = new CallValueExpression(
     new VariableReference([new Identifier(iterName)]),
@@ -125,7 +127,7 @@ export function lowerLuauGenericForLoop(
     ],
   );
   const callAndUnpack = new MultiVariableAssignment(
-    stat.vars.map((v) => astIdentifier(v, ctx)),
+    variables,
     [iterCall],
     true,
   );
@@ -150,7 +152,7 @@ export function lowerLuauGenericForLoop(
     callAndUnpack,
     new Conditional(null as never, [breakBranch]),
     ctrlUpdate,
-    ...bodyStatements,
+    ...wrapInScope(bodyStatements),
     tailDivert,
   ];
   for (const c of loopGatherContents) loopGather.AddContent(c);

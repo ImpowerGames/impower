@@ -52,7 +52,8 @@ there is no custom asset-loader plugin.
 
 ## `build.ts` — the production targets
 
-`npm run build` runs, in order:
+`npm run build` runs, in order (`npm run build -- --outdir=<dir>` writes to `<dir>`
+instead of `out/`, a path relative to `impower-dev`):
 
 1. **`clean`** — wipe `out/`.
 2. **`copyPublic`** — copy `src/public` → `out/public` (fonts, icons, manifest).
@@ -104,7 +105,10 @@ cache version. `buildPages` injects it into the client, and `buildWorkers`
 renames each worker to `/<name>.<BUILD_ID>.js`, so a page can only start the
 workers of its own build. Development has no `BUILD_ID` and serves
 `/<name>.js`. The service worker's install waits for the whole precache, so a
-new build activates only once every file is cached. They're a separate bundler from Vite on purpose:
+new build activates only once every file is cached. The language server's build
+also writes the type checker, `luau-analysis.<hash>.wasm`, which the page fetches
+from the root when the language server asks for it and the service worker
+precaches with the rest. They're a separate bundler from Vite on purpose:
 they're reusable packages with their own build, also consumed by the VS Code
 extension.
 
@@ -150,7 +154,7 @@ A **multi-stage `Dockerfile`** built from the **monorepo root** (so `npm ci`
 uses the single root lockfile):
 
 1. *builder* — `npm ci` the workspace, `npm run build --workspace=impower-dev`.
-2. *runtime* — a slim `node:20-slim` with only the API bundle's external
+2. *runtime* — a slim `node:24-slim` with only the API bundle's external
    closure installed (`collect-runtime-deps.mjs` derives it from
    `out/api/index.js`), plus `out/`. Entry: `node out/api/index.js`.
 

@@ -102,13 +102,19 @@ describe("synth inspector commit queue", () => {
   it("writes a queued edit soon after the edit before it lands even while that edit's audition waits for audio", async () => {
     const { controller, state, text } = setup(undefined, { activation: new Promise<void>(() => {}) });
     await controller.select({ uri, line: 4 });
-    const attack = controller.commit(setField("envelope.attack", 0.03, 0.001));
-    const release = controller.commit(setField("envelope.release", 0.12, 0.001));
-    expect(await attack).toBe(true);
-    await controller.select({ uri, line: 4 });
-    const started = Date.now();
-    expect(await release).toBe(true);
-    expect(Date.now() - started).toBeLessThan(10_000);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const attack = controller.commit(setField("envelope.attack", 0.03, 0.001));
+      const release = controller.commit(setField("envelope.release", 0.12, 0.001));
+      const settled = vi.fn();
+      void release.then(settled);
+      expect(await attack).toBe(true);
+      await controller.select({ uri, line: 4 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(settled.mock.calls).toEqual([[true]]);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(text()).toContain("envelope = { attack = 0.030, release = 0.120 }");
     expect(state()?.message).not.toBe("The previous edit has not finished compiling, so this edit was not written.");
   }, 60_000);

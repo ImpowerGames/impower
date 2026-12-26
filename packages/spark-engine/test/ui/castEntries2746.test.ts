@@ -336,7 +336,7 @@ end
     end: 0,
     speaker: { character: speaker },
     text: { speakername: [{ text: speaker.toUpperCase() }], dialogue: [{ text }] },
-    ...(picture ? { image: { portrait: [{ control: "show", assets: [picture] }] } } : {}),
+    ...(picture ? { image: { portrait: [{ control: "show", assets: [picture], startsWithLine: true }] } } : {}),
   });
 
   const narration = (text: string) => ({ end: 0, text: { action: [{ text }] } });
@@ -384,7 +384,7 @@ end
     h.reset();
     await show(h, narration("The clock ticks."));
     expect(parts(h)).toEqual([mia]);
-    expect(motions(h)).toEqual([{ element: mia!.portrait, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: mia!.portrait, presence: "hide", lifts: true }]);
     h.reset();
     await show(h, line("mia", "Still here.", "mia@happy"));
     expect(parts(h)).toEqual([mia]);

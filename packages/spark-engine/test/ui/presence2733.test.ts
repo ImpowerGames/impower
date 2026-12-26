@@ -13,7 +13,7 @@ import { callInStory } from "../harness/gameUnderTest";
 const PRESENCE = "data-presence";
 
 const NO_BOX = `define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 `;
 
@@ -179,7 +179,7 @@ describe("an element that loses its content (#2733)", () => {
     await settle(h);
     h.reset();
     await play(h, actionLine);
-    expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide" });
+    expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide", lifts: true });
     expect(displayOf(h, dialogue!)).toBeUndefined();
     expect(textWrites(h, "dialogue")).toEqual([]);
     await settle(h);
@@ -215,7 +215,7 @@ describe("an element that loses its content (#2733)", () => {
     await settle(h);
     h.reset();
     await play(h, actionLine);
-    expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide" });
+    expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide", lifts: true });
     expect(displayOf(h, dialogue!)).toBeUndefined();
     await settle(h);
     expect(displayOf(h, dialogue!)).toBe("none");
@@ -304,7 +304,7 @@ end
     h.reset();
     void ui.image.clear("portrait");
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: portrait, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: portrait, presence: "hide", lifts: true }]);
     expect(displayOf(h, portrait!)).toBeUndefined();
     await settle(h);
     expect(displayOf(h, portrait!)).toBe("none");
@@ -364,7 +364,7 @@ end
     const hide = h.nextBeat()!.image!["portrait"]!;
     await ui.image.write("portrait", hide as any, false);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: portrait, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: portrait, presence: "hide", lifts: true }]);
     const writes = () => wire(h.messages).filter((m: any) => m?.method === "ui/write-image");
     expect(writes()).toEqual([]);
     await settle(h);
@@ -582,7 +582,7 @@ layout main {
     h.reset();
     refresh(h, false);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: badge, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: badge, presence: "hide", lifts: true, removed: true }]);
     expect(destroyed(h, badge!)).toEqual([]);
     expect(h.game.module.ui.findIds("badge")).toEqual([]);
     await settle(h);
@@ -654,7 +654,7 @@ layout main {
     callInStory(h.game, "shrink");
     moving(h);
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: added[0], presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: added[0], presence: "hide", lifts: true, removed: true }]);
     expect(destroyed(h, added[0]!)).toEqual([]);
     expect(h.game.module.ui.findIds("item")).toEqual([first]);
     await settle(h);
@@ -689,7 +689,7 @@ layout main {
     const [angry] = h.game.module.ui.findIds("item");
     expect(angry).not.toBe(calm);
     expect(motions(h)).toEqual([
-      { element: calm, presence: "hide" },
+      { element: calm, presence: "hide", lifts: true, removed: true },
       { element: angry, presence: "show" },
     ]);
     expect(presenceOf(h, angry!)).toBe("initial");
@@ -732,7 +732,7 @@ layout menu {
     h.reset();
     await ui.closeLayout("menu");
     await flushMicrotasks(10);
-    expect(motions(h)).toEqual([{ element: root, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: root, presence: "hide", lifts: true, removed: true }]);
     expect(destroyed(h, root)).toEqual([]);
     expect((ui as any)._mountedLayouts.has("menu")).toBe(false);
     await settle(h);
@@ -755,7 +755,7 @@ layout menu {
     await ui.closeLayout("menu", [{ with: "shake" }]);
     await flushMicrotasks(10);
     expect(animations(h)).toHaveLength(1);
-    expect(motions(h)).toEqual([{ element: root, presence: "hide" }]);
+    expect(motions(h)).toEqual([{ element: root, presence: "hide", lifts: true, removed: true }]);
     await settle(h);
     expect(destroyed(h, root)).toHaveLength(1);
   });
@@ -809,21 +809,21 @@ layout options in menu {
       h.reset();
       await ui.openLayout("home");
       await flushMicrotasks(10);
-      const frame = (ui as any)._mountedScreens.get("menu").element.id;
+      const frame = (ui as any)._mountedLayouts.frame("menu").element.id;
       expect(presenceOf(h, frame)).toBe("initial");
       expect(motions(h)).toEqual([{ element: frame, presence: "show" }]);
       await settle(h);
       h.reset();
       await ui.closeLayout("home");
       await flushMicrotasks(10);
-      expect(motions(h)).toEqual([{ element: frame, presence: "hide" }]);
+      expect(motions(h)).toEqual([{ element: frame, presence: "hide", lifts: true, removed: true }]);
       expect(destroyed(h, frame)).toEqual([]);
-      expect((ui as any)._mountedScreens.size).toBe(0);
+      expect((ui as any)._mountedLayouts.frames().length).toBe(0);
       await settle(h);
       expect(destroyed(h, frame)).toHaveLength(1);
     });
 
-    test("a navigate between its layouts moves only the layouts at its slot", async () => {
+    test("an open inside it that swaps its layouts moves only the layouts at its slot", async () => {
       const h = harness(SCREEN);
       await h.ready;
       const ui = h.game.module.ui;
@@ -831,15 +831,15 @@ layout options in menu {
       await ui.openLayout("home");
       await flushMicrotasks(10);
       await settle(h);
-      const frame = (ui as any)._mountedScreens.get("menu").element.id;
-      const home = (ui as any)._mountedLayouts.get("home").element.id;
+      const frame = (ui as any)._mountedLayouts.frame("menu").element.id;
+      const home = (ui as any)._mountedLayouts.get("menu/home").element.id;
       h.reset();
-      await ui.navigateScreen("options", "menu");
+      await ui.applyLayoutInstructions([{ control: "open", name: "menu", to: ["options"] }], false);
       await flushMicrotasks(10);
-      const options = (ui as any)._mountedLayouts.get("options").element.id;
+      const options = (ui as any)._mountedLayouts.get("menu/options").element.id;
       expect(motions(h)).toEqual(
         expect.arrayContaining([
-          { element: home, presence: "hide" },
+          { element: home, presence: "hide", lifts: true, removed: true },
           { element: options, presence: "show" },
         ]),
       );
@@ -860,14 +860,14 @@ screen stage {
   slot
 }
 
-layout scene_view in stage {
+layout scene_layout in stage {
   backdrop
 }
 `);
       await h.ready;
       const ui = h.game.module.ui;
       await play(h, {
-        layout: { scene_view: [{ control: "open", name: "scene_view" }] },
+        layout: { scene_layout: [{ control: "open", name: "scene_layout" }] },
       });
       await settle(h);
       const [dialogue] = ui.findIds("dialogue");
@@ -878,7 +878,7 @@ layout scene_view in stage {
       await settle(h);
       h.reset();
       await play(h, actionLine);
-      expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide" });
+      expect(motions(h)).toContainEqual({ element: dialogue, presence: "hide", lifts: true });
       expect(displayOf(h, dialogue!)).toBeUndefined();
       await settle(h);
       expect(displayOf(h, dialogue!)).toBe("none");

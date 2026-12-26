@@ -1,3 +1,4 @@
+import { setStructField } from "../../program/StructDefinition";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { LowerContext } from "../lower/context";
@@ -5,11 +6,15 @@ import { evaluateConfigDefine } from "../lower/define/configDefineEval";
 import { readConfigDefine } from "../lower/define/configDefineReading";
 import type { SourceSpan, StructSource } from "../lower/define/structSource";
 import { getContextEntry, type VariableLookup } from "../syntax/contextEntries";
-import { configDefineKind } from "../syntax/defineSyntax";
+import { appliedConfigKind } from "../syntax/amendHeaders";
+import { amendModeOf, configDefinitionName } from "../syntax/amendSyntax";
+import { defineParentNode } from "../syntax/defineSyntax";
+import type { AmendMode } from "../types/definitionTypes";
 import { findKeywordNodes } from "../syntax/findKeywordNodes";
 import { withoutMorphOwnFields } from "./morphSchema";
 import { isRecord } from "./morphValidationRules";
 import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
+import { unreadFields, type UnreadPath } from "./unreadFields";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 
 export type MorphContext = { [type: string]: { [name: string]: any } };
@@ -29,8 +34,11 @@ export interface WrittenMorph {
   node: SyntaxNode;
   name: string;
   nameNode: SyntaxNode | null;
+  parentNode: SyntaxNode | null;
+  parent: string;
+  amends?: AmendMode;
   own: MorphBody;
-  unread: boolean;
+  unread: readonly UnreadPath[];
 }
 
 export interface MorphLayer {
@@ -49,7 +57,7 @@ export interface MorphLookups {
 export const MORPH_WORDS = ["morph"];
 
 export const isMorphNode = (node: SyntaxNode, read: (from: number, to: number) => string): boolean =>
-  node.name === "LuauDefine" && configDefineKind(node, read) === "morph";
+  node.name === "LuauDefine" && appliedConfigKind(node, read) === "morph";
 
 const morphNodesByTree = new WeakMap<Tree, { text: string; nodes: SyntaxNode[] }>();
 
@@ -67,15 +75,11 @@ export const contextTypeOrder = (context: object | undefined): readonly string[]
 
 export const contextMorphLookups = (
   context: MorphContext,
-  written?: ReadonlyMap<string, Record<string, unknown>>,
-  parents?: ReadonlyMap<string, string>,
+  written?: ReadonlyMap<string, { own: Record<string, unknown>; parent: string }>,
 ): MorphLookups => {
   let types: readonly string[] | undefined;
   return {
-    written: (name) => {
-      const own = written?.get(name);
-      return own ? { own, parent: parents?.get(name) ?? "" } : undefined;
-    },
+    written: (name) => written?.get(name),
     typeOrder: () => (types ??= contextTypeOrder(context)),
     has: (type, name) => getContextEntry(context, type, name) !== undefined,
     entry: (type, name) => getContextEntry(context, type, name),
@@ -126,6 +130,15 @@ export function morphAncestorsThrough(lookups: MorphLookups, name: string): Morp
   return layers;
 }
 
+export const morphDefaults = (
+  compiled: unknown,
+  written: Record<string, unknown> | undefined,
+  inherit: (base: any, override: any) => any,
+): Record<string, unknown> | undefined => {
+  const base = isRecord(compiled) ? compiled : undefined;
+  return written ? inherit(base ?? {}, written) : base;
+};
+
 export function effectiveMorph(
   base: Record<string, unknown> | undefined,
   ancestors: readonly MorphLayer[],
@@ -161,31 +174,30 @@ function bakedFields(struct: Record<string, unknown>, sources: WeakMap<object, S
   return fields;
 }
 
-const VARIABLE_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
-
 function unreadVariables(
   struct: Record<string, unknown>,
   sources: WeakMap<object, StructSource>,
-  read: (from: number, to: number) => string,
   lookup: VariableLookup,
-): { unread: boolean; issues: MorphIssue[] } {
+): MorphIssue[] {
   const issues: MorphIssue[] = [];
-  let unread = false;
   for (const [holder, key] of bakedFields(struct, sources)) {
-    const span = sources.get(holder)?.values.get(key);
-    if (!span || Object.hasOwn(holder, key)) continue;
-    const name = read(span.from, span.to).trim();
-    if (!VARIABLE_NAME.test(name)) continue;
-    unread = true;
+    const source = sources.get(holder);
+    const span = source?.values.get(key);
+    const name = source?.unresolved?.get(key);
+    if (!source || !span || name === undefined || Object.hasOwn(holder, key)) continue;
+    (source.unread ??= []).push({ key, span });
     if (lookup(name) !== null) continue;
+    const advice = name.includes(".")
+      ? `Write the value here, or write the name of a variable whose initial value is a string, number or boolean.`
+      : `Give \`${name}\` a string, number or boolean as its initial value, or write the value here.`;
     issues.push({
       from: span.from,
       to: span.to,
       severity: "error",
-      message: `A morph needs \`${key}\` before the game starts, and \`${name}\` has no value until then. Give \`${name}\` a string, number or boolean as its initial value, or write the value here.`,
+      message: `A morph needs \`${key}\` before the game starts, and \`${name}\` has no value until then. ${advice}`,
     });
   }
-  return { unread, issues };
+  return issues;
 }
 
 export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[], lookup?: VariableLookup): WrittenMorph[] {
@@ -198,18 +210,23 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       documentText: () => script.read(0, script.tree.length),
     };
     for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
+      const amends = amendModeOf(node, script.read);
       const nameNode = getDescendent("LuauDefineName", node);
+      const parentNode = amends ? null : defineParentNode(node);
       const shared = readConfigDefine(node, script.read)!;
       const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;
-      const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : { unread: false, issues: [] };
-      const own: MorphBody = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables.issues] };
+      const variables = lookup ? unreadVariables(read.body, read.sources, lookup) : [];
+      const own: MorphBody = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables] };
       morphs.push({
         uri: script.uri,
         node,
-        name: nameNode ? script.read(nameNode.from, nameNode.to).trim() : "",
+        name: configDefinitionName(node, script.read),
         nameNode: nameNode ?? null,
+        parentNode,
+        parent: parentNode ? script.read(parentNode.from, parentNode.to).trim() : "",
+        ...(amends ? { amends } : {}),
         own,
-        unread: variables.unread,
+        unread: unreadFields(own.struct, own.sources).map(({ path }) => path),
       });
     }
   }
@@ -232,18 +249,20 @@ export function writtenTimingFields(
 export function inheritedFields(
   effective: Record<string, unknown>,
   own: Record<string, unknown>,
+  sources: { get(obj: object): StructSource | undefined },
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
+  const unread = sources.get(own)?.unread;
   for (const [key, value] of Object.entries(effective)) {
     if (key.startsWith("$")) continue;
     if (!Object.hasOwn(own, key)) {
-      result[key] = value;
+      if (!unread?.some((entry) => entry.key === key)) setStructField(result, key, value);
       continue;
     }
     const written = own[key];
     if (isRecord(value) && isRecord(written)) {
-      const nested = inheritedFields(value, written);
-      if (Object.keys(nested).length > 0) result[key] = nested;
+      const nested = inheritedFields(value, written, sources);
+      if (Object.keys(nested).length > 0) setStructField(result, key, nested);
     }
   }
   return result;
@@ -261,7 +280,7 @@ export function validateWithUnwrittenParents(
   let merged: Record<string, unknown> = {};
   for (let i = defines.length - 1; i >= 0; i -= 1) merged = inherit(merged, defines[i]!.struct);
   const own = decl.own.struct;
-  const inherited = inheritedFields(withoutMorphOwnFields(merged), own);
+  const inherited = inheritedFields(withoutMorphOwnFields(merged), own, decl.own.sources);
   if (Object.keys(inherited).length === 0) return validateMorphDeclaration(decl);
   const supplier = (field: string) => defines.find((layer) => Object.hasOwn(layer.struct, field))?.name ?? defines[0]!.name;
   const aliases = new WeakMap<object, { written: object; unwritten: Set<string> }>();
@@ -277,10 +296,10 @@ export function validateWithUnwrittenParents(
     for (const [key, value] of Object.entries(from)) {
       const mine = Object.hasOwn(written, key) ? written[key] : undefined;
       if (isRecord(mine) && isRecord(value)) {
-        combined[key] = combine(mine, value);
+        setStructField(combined, key, combine(mine, value));
       } else if (!Object.hasOwn(written, key)) {
         mark(value);
-        combined[key] = value;
+        setStructField(combined, key, value);
         unwritten.add(key);
       }
     }
@@ -303,6 +322,7 @@ export function validateWithUnwrittenParents(
       ({ get: (key: string) => map?.get(key) ?? (alias.unwritten.has(key) ? span : undefined) }) as Map<string, SourceSpan>;
     const source: StructSource = {
       ...(ownSource?.line ? { line: ownSource.line } : {}),
+      ...(ownSource?.unread ? { unread: ownSource.unread } : {}),
       keys: lookup(ownSource?.keys),
       values: lookup(ownSource?.values),
       lines: lookup(ownSource?.lines),

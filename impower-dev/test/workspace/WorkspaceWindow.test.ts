@@ -3411,9 +3411,6 @@ describe("The preview's top bar", () => {
 
   it("lists the quick toggles of the mode on screen, and each writes its preference", () => {
     show();
-    const audio = () => Array.from(container.querySelectorAll<HTMLElement>(
-      '[role="group"][aria-label="Preview audio"] [role="menuitemcheckbox"]',
-    ));
     const quickToggles = () => rows("menuitemcheckbox").filter((row) => row.querySelector("strong"));
     const names = () =>
       quickToggles().map((row) => [
@@ -3423,16 +3420,14 @@ describe("The preview's top bar", () => {
     expect(names()).toEqual([
       ["Game preview follows cursor", "true"],
       ["Auto-play beats", "false"],
+      ["Play beat audio", "false"],
+      ["Play inspector audio", "true"],
       ["Show idle animations", "true"],
       ["Color typing pauses", "false"],
     ]);
-    expect(audio().map((row) => [row.textContent, row.getAttribute("aria-checked")])).toEqual([
-      ["Play beat audio", "false"],
-      ["Play inspector audio", "true"],
-    ]);
-    audio()[0]!.click();
     quickToggles()[2]!.click();
-    quickToggles()[3]!.click();
+    quickToggles()[4]!.click();
+    quickToggles()[5]!.click();
     quickToggles()[0]!.click();
     expect(workspaceSettings.preferences.value).toMatchObject({
       previewFollowsCursor: false,
@@ -3445,6 +3440,8 @@ describe("The preview's top bar", () => {
     expect(names()).toEqual([
       ["Game preview follows cursor", "false"],
       ["Auto-play beats", "false"],
+      ["Play beat audio", "true"],
+      ["Play inspector audio", "true"],
       ["Show idle animations", "false"],
       ["Color typing pauses", "true"],
     ]);
@@ -3453,6 +3450,8 @@ describe("The preview's top bar", () => {
     expect(names()).toEqual([
       ["Game preview follows cursor", "false"],
       ["Auto-play beats", "false"],
+      ["Play beat audio", "true"],
+      ["Play inspector audio", "true"],
     ]);
     workspaceSettings.setPreference("previewMode", "screenplay");
     render(h(PreviewTopBar, {}), container);
@@ -3461,7 +3460,6 @@ describe("The preview's top bar", () => {
       ["Screenplay paper matches my theme", "false"],
       ["Screenplay paper texture", "false"],
     ]);
-    expect(audio()).toEqual([]);
     rows("menuitemcheckbox")[0]!.click();
     rows("menuitemcheckbox")[1]!.click();
     rows("menuitemcheckbox")[2]!.click();

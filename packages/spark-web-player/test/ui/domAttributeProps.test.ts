@@ -10,7 +10,7 @@ async function render(src: string) {
 
 describe("dom attribute props", () => {
   test("href/target on a link become attributes, not styles", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   link "Docs" #href="/docs" #target="_blank"
 }
 `);
@@ -21,7 +21,7 @@ describe("dom attribute props", () => {
   });
 
   test("absolute and protocol-relative URLs survive in a prop value", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   link "Docs" #href="https://example.com/a/b?x=1"
   image #src="//cdn.example.com/x.png"
 }
@@ -36,7 +36,7 @@ describe("dom attribute props", () => {
 
   test("boolean attributes are presence-based", async () => {
     const h = await render(`store shown = true
-view main {
+layout main {
   foldout "More" #open={shown} {
     text "Body"
   }
@@ -52,7 +52,7 @@ view main {
   });
 
   test("colspan/scope on table cells become attributes", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   table {
     tablebody {
       tablerow {
@@ -68,7 +68,7 @@ view main {
 
   test("role and aria-*/data-* pass through", async () => {
     const h = await render(`store busy = true
-view main {
+layout main {
   button "Save" #aria_busy={busy}
   box #role="status" #data_testid="live"
 }
@@ -81,7 +81,7 @@ view main {
   });
 
   test("styling props still go to style, not attributes", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   box #padding=16 #background_color="slate30"
 }
 `);
@@ -92,7 +92,7 @@ view main {
 
   test("progress renders as a native <progress> with value/max", async () => {
     const h = await render(`store done = 40
-view main {
+layout main {
   progress #value={done} #max=100
 }
 `);
@@ -105,7 +105,7 @@ view main {
 
 describe("props the validator accepts actually reach the DOM", () => {
   test("minlength/spellcheck/size land as attributes, not as style", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   input #maxlength=10 #minlength=3 #spellcheck="false" #size=20
 }
 `);
@@ -119,7 +119,7 @@ describe("props the validator accepts actually reach the DOM", () => {
 
   test("an enumerated attribute keeps its explicit false", async () => {
     const h = await render(`store off = false
-view main {
+layout main {
   box #draggable={off} #spellcheck={off}
 }
 `);
@@ -129,7 +129,7 @@ view main {
   });
 
   test("`#translate` moves the element instead of writing an attribute", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   box "x" #translate="40px 0"
 }
 `);
@@ -141,7 +141,7 @@ view main {
 
 describe("an inline custom property reaches the element", () => {
   test("`#__my_var` becomes a real custom property", async () => {
-    const h = await render(`view main {
+    const h = await render(`layout main {
   box #__my_var=4 #gap=12 #background_color=red {
     text "x"
   }

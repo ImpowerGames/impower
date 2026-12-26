@@ -5,13 +5,16 @@ import {
   AstExprFunction,
   AstExprLocal,
   AstStatBlock,
+  AstStatLocal,
   AstType,
   AstTypePack,
   visitAst,
+  type AstLocal,
   type AstNode,
+  type AstVisitor,
 } from "../typecheck/luau/Ast";
 import type { Location, Position } from "../typecheck/luau/Location";
-import type { LuauAstUnit } from "../typecheck/bridge/readLuauAst";
+import { armsBeside, isAlternatorExpr, type ArmBlock, type AstExprAlternator, type LuauAstUnit } from "../typecheck/bridge/readLuauAst";
 import { LUAU_NAME_SOURCE } from "../syntax/ruleNames";
 import type { LuauNameFacts, NameRange, NameRoot } from "./luauNames";
 
@@ -100,7 +103,111 @@ export class Offsets {
   }
 }
 
+type AstWalk = (node: AstNode) => void;
+
+interface WrittenArms {
+  nodes: readonly AstNode[];
+  errors: readonly { location: Location }[];
+}
+
+export class AlternatorArms {
+  readonly localUses = new Set<number>();
+  readonly locals = new Set<AstLocal>();
+  private readonly known = new Map<AstExprAlternator, WrittenArms>();
+  private readonly linted = new Set<AstExprAlternator>();
+  private readonly lintedStarts = new Set<number>();
+  private readonly storyArmStarts = new Set<number>();
+  private readonly errors = new Map<Offsets, { location: Location }[]>();
+
+  private of(alternator: AstExprAlternator, offsets: Offsets): WrittenArms {
+    const known = this.known.get(alternator);
+    if (known) return known;
+    const { condition, arms = [] } = armsBeside(alternator) ?? {};
+    const written = {
+      nodes: [...(condition ? [condition.expr] : []), ...arms.map(({ block }) => block)],
+      errors: [...(condition?.errors ?? []), ...arms.flatMap(({ parts }) => parts.flatMap((part) => part.errors))],
+    };
+    this.known.set(alternator, written);
+    const visit = (node: AstNode) => {
+      if (node instanceof AstExprLocal) this.localUses.add(offsets.of(node.location.begin));
+      return true;
+    };
+    for (const node of written.nodes) visitAst(node, { visit });
+    return written;
+  }
+
+  errorsAt(offsets: Offsets): readonly { location: Location }[] {
+    return this.errors.get(offsets) ?? [];
+  }
+
+  isLintedAt(offset: number): boolean {
+    return this.lintedStarts.has(offset);
+  }
+
+  isInStoryArm(offset: number): boolean {
+    return this.storyArmStarts.has(offset);
+  }
+
+  addStoryArm(block: ArmBlock, functions: readonly AstExprFunction[], offsets: Offsets, errors: readonly { location: Location }[]): void {
+    this.errors.set(offsets, [...errors]);
+    const place = (node: AstNode) => {
+      this.storyArmStarts.add(offsets.of(node.location.begin));
+      return true;
+    };
+    visitAst(block, { visit: place });
+    for (const fn of functions) visitAst(fn, { visit: (node) => this.addLocals(node) });
+  }
+
+  private addLocals(node: AstNode): true {
+    if (node instanceof AstStatLocal) for (const local of node.vars) this.locals.add(local);
+    return true;
+  }
+
+  walkFunction(fn: AstExprFunction, offsets: Offsets, enter: (node: AstNode, walk: AstWalk) => boolean): void {
+    this.visit(fn, offsets, enter, (alternator) => {
+      this.lint(alternator, offsets);
+      return true;
+    });
+  }
+
+  walkMember(expr: AstExpr, offsets: Offsets, enter: (node: AstNode, walk: AstWalk) => boolean): void {
+    this.visit(expr, offsets, enter, () => true);
+  }
+
+  walk(root: AstNode, offsets: Offsets, enter: (node: AstNode, walk: AstWalk) => boolean): void {
+    this.visit(root, offsets, enter, (alternator) => this.linted.has(alternator));
+  }
+
+  private visit(root: AstNode, offsets: Offsets, enter: (node: AstNode, walk: AstWalk) => boolean, opens: (alternator: AstExprAlternator) => boolean): void {
+    const walk = (node: AstNode) => visitAst(node, visitor);
+    const visitor: AstVisitor = {
+      visit: (node) => {
+        const entered = enter(node, walk);
+        if (entered && isAlternatorExpr(node) && opens(node)) this.of(node, offsets).nodes.forEach(walk);
+        return entered;
+      },
+    };
+    walk(root);
+  }
+
+  private lint(alternator: AstExprAlternator, offsets: Offsets): void {
+    if (this.linted.has(alternator)) return;
+    this.linted.add(alternator);
+    const { nodes, errors } = this.of(alternator, offsets);
+    if (errors.length) this.errors.set(offsets, [...this.errorsAt(offsets), ...errors]);
+    const visit = (node: AstNode) => {
+      this.lintedStarts.add(offsets.of(node.location.begin));
+      return this.addLocals(node);
+    };
+    for (const node of nodes) visitAst(node, { visit });
+  }
+}
+
 export const typeOnlyFunctions = new WeakSet<AstExprFunction>();
+
+export function isTypeNode(node: AstNode): boolean {
+  return node instanceof AstType || node instanceof AstTypePack;
+}
 
 export function readToEnd(fn: AstNode): boolean {
   let complete = true;
@@ -117,7 +224,7 @@ export function completeFunctions(root: AstNode, functions: AstExprFunction[]): 
   let inType = false;
   const visitor = {
     visit(node: AstNode): boolean {
-      if ((node instanceof AstType || node instanceof AstTypePack) && !inType) {
+      if (isTypeNode(node) && !inType) {
         inType = true;
         visitAst(node, visitor);
         inType = false;

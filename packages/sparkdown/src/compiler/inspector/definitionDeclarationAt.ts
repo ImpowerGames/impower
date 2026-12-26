@@ -5,6 +5,7 @@ import { AstExprConstantString, QuoteStyle } from "../typecheck/luau/Ast";
 import { type LuauDocumentCache, readLuauExpression } from "../typecheck/bridge/readLuauAst";
 import { findWithin } from "../syntax/declarations";
 import { defineKindNode, defineMemberContent, defineParentNode, parenKeyText, propertyKeyNode } from "../syntax/defineSyntax";
+import { amendModeOf } from "../syntax/amendSyntax";
 import { stringLiteralValue } from "../syntax/literals";
 
 import type { DefinitionDeclaration } from "../types/inspectionTypes";
@@ -71,13 +72,15 @@ export function defineDeclarationAt(
         property = readPropertyKey(document, child) ?? property;
       }
       const kind = kindNode ? document.read(kindNode.from, kindNode.to).trim() : undefined;
-      const parent = parentNode ? document.read(parentNode.from, parentNode.to).trim() : undefined;
+      const amends = amendModeOf(node, (from, to) => document.read(from, to));
+      const parent = parentNode && !amends ? document.read(parentNode.from, parentNode.to).trim() : undefined;
       selection = {
         uri: document.uri,
         version: document.version,
         name: defineName,
         ...(kind ? { kind } : {}),
         ...(parent ? { parent } : {}),
+        ...(amends ? { amends } : {}),
         range: { start, end: document.positionAt(node.to) },
         property,
       };

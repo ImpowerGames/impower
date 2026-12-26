@@ -1,3 +1,4 @@
+import { statementHolding } from "../../syntax/cstTraversal";
 import { isExplicitRuleName } from "../../syntax/ruleNames";
 import { namesValue } from "../../syntax/alternators";
 import { ChangeDesc, MapMode, Range } from "@codemirror/state";
@@ -6,7 +7,8 @@ import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { VARIABLE_DEFINITION_NAMES, isValueListName, valueListAssignmentName } from "../../syntax/declarations";
-import { configDefineKind } from "../../syntax/defineSyntax";
+import { configKindOf } from "../../syntax/amendSyntax";
+import { endsItsLine } from "../../syntax/defineSyntax";
 import { type ConfigField, type ConfigValue, readConfigDefine } from "../../lower/define/configDefineReading";
 import { AstExprGlobal, AstExprIndexName, AstExprLocal } from "../../typecheck/luau/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -108,13 +110,8 @@ function isAtDeclarationSite(node: any): boolean {
 
 function topLevelStart(tree: Tree, pos: number): number {
   const clamped = Math.max(0, Math.min(pos, tree.length));
-  let node: SyntaxNode | null = tree.resolveInner(clamped, -1);
-  let outermost: SyntaxNode | null = null;
-  while (node?.parent) {
-    outermost = node;
-    node = node.parent;
-  }
-  return outermost ? Math.min(outermost.from, clamped) : clamped;
+  const statement = statementHolding(tree.resolveInner(clamped, -1));
+  return statement ? Math.min(statement.from, clamped) : clamped;
 }
 
 const DEFINE_FIELD_HOLDERS: ReadonlySet<string> = new Set([
@@ -141,7 +138,7 @@ function aloneInItem(path: SyntaxNode): boolean {
   for (const step of ["prevSibling", "nextSibling"] as const) {
     let sibling = path[step];
     while (sibling && isTriviaNode(sibling) && sibling.name !== "Newline") sibling = sibling[step];
-    if (sibling && !ITEM_BOUNDARIES.has(sibling.name)) return false;
+    if (sibling && !ITEM_BOUNDARIES.has(sibling.name) && !(step === "prevSibling" && endsItsLine(sibling))) return false;
   }
   return true;
 }
@@ -554,7 +551,7 @@ export class SemanticAnnotator extends SparkdownAnnotator<
     const read = (from: number, to: number) => this.read(from, to) ?? "";
     for (let parent = node.parent; parent; parent = parent.parent) {
       if (parent.name === "LuauDefine") {
-        if (configDefineKind(parent, read)) return null;
+        if (configKindOf(parent, read)) return null;
         break;
       }
     }

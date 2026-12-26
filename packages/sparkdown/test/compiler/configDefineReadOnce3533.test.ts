@@ -73,20 +73,20 @@ const styles = (context: unknown) => (context as Record<string, Record<string, R
 
 const configDefineStarts = (text: string) => [...text.matchAll(/^define (?:style|animation|morph)[.]/gm)].map((match) => match.index!);
 
-const compiled = (text: string) => {
+const compiled = (text: string, useBuiltinsPrelude = false) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
-    useBuiltinsPrelude: false,
+    useBuiltinsPrelude,
     files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
   } as never);
   return compiler;
 };
 
 describe("a compile reads each config define's body once, the lowering included (#3533)", () => {
-  test("the first compile reads every config define once, with or without a picture", () => {
+  test.each([false, true])("the first compile reads every config define once, with or without a picture (builtins %s)", (builtins) => {
     getCompiledPrelude();
     vi.mocked(defineMemberContent).mockClear();
-    const program = quiet(() => compiled(SCRIPT).compile({ textDocument: { uri: MAIN } }).program);
+    const program = quiet(() => compiled(SCRIPT, builtins).compile({ textDocument: { uri: MAIN } }).program);
     const counts = readsPerDefine();
     expect(configDefineStarts(SCRIPT).map((start) => counts.get(start) ?? 0)).toEqual(configDefineStarts(SCRIPT).map(() => 1));
     expect(Object.keys(styles(program.context))).toEqual(
@@ -94,8 +94,8 @@ describe("a compile reads each config define's body once, the lowering included 
     );
   });
 
-  test("a keystroke inside one style body reads that define once and no other", () => {
-    const compiler = compiled(SCRIPT);
+  test.each([false, true])("a keystroke inside one style body reads that define once and no other (builtins %s)", (builtins) => {
+    const compiler = compiled(SCRIPT, builtins);
     quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
     vi.mocked(defineMemberContent).mockClear();
     const edited = SCRIPT.indexOf("define style.card_4");

@@ -216,6 +216,10 @@ export abstract class GameSurface {
     this._runner.jumpToFlow(flow);
   }
 
+  inOrder<R>(run: () => R): R {
+    return this._runner.inOrder(run);
+  }
+
   noteCall(record: CallRecord): void {
     this._runner.noteCall(record);
   }

@@ -399,7 +399,7 @@ describe("a define's structure errors state the form", () => {
   });
 
   it.each([
-    ["view", "A view is declared with its own keyword: `view NAME { … }`."],
+    ["layout", "A layout is declared with its own keyword: `layout NAME { … }`."],
     ["component", "A component is declared with its own keyword: `component NAME { … }`."],
     ["screen", "A screen is declared with its own keyword: `screen NAME { … }`."],
   ])("`define %s.NAME { … }` names the kind's own keyword", (kind, message) => {
@@ -431,8 +431,8 @@ describe("a define's structure errors state the form", () => {
   });
 
   it.each([
-    ["an `as` parent", 'define character.X as view { name = "X" }', "A view is declared with its own keyword"],
-    ["a kind", 'define view.box as character { name = "X" }', "A view is declared with its own keyword"],
+    ["an `as` parent", 'define character.X as layout { name = "X" }', "A layout is declared with its own keyword"],
+    ["a kind", 'define layout.box as character { name = "X" }', "A layout is declared with its own keyword"],
     ["an `as` parent of another kind", 'define character.X as style { name = "X" }', "`style` is not a kind of `character`"],
     ["the kind of a parent of another kind", 'define style.box as character { opacity = "1" }', "No style is named `character`"],
   ])("a tree kind, or a parent of another kind, as %s reports one error", (_label, line, message) => {

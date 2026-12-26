@@ -3,6 +3,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { type SyntaxNode } from "@lezer/common";
 import { storyTextData, storyTextOf } from "../../../display/storyParts";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
+import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import {
@@ -12,42 +13,69 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
+import { DefinitionFieldReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionFieldReference";
+import { DefinitionReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionReference";
+import { namesReadAtRunTime } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/namesReadAtRunTime";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
+import { ContextVariable, ResolvedContextValue, UNREAD_VALUE } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { isDefineMember } from "../../syntax/defineSyntax";
+import { propertyValueCandidates } from "../../syntax/defineSyntax";
+import { unvaluedAnnotation } from "../../syntax/definitionAnnotations";
 import { luauEscapedBytes, processLuauEscapes, stripQuotes } from "../../syntax/literals";
 import { isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
 import {
   AstExpr,
-  AstExprBinary,
-  AstExprCall,
   AstExprConstantBool,
   AstExprConstantNumber,
   AstExprConstantString,
-  AstExprFunction,
   AstExprGroup,
   AstExprSparkdownInterpString,
-  AstExprSparkdownRegex,
   AstExprSparkdownStoryText,
-  AstExprTable,
   AstExprUnary,
-  BinaryOp,
   QuoteStyle,
   UnaryOp,
 } from "../../typecheck/luau/Ast";
+import { UNSEPARATED_ELEMENTS } from "../../typecheck/bridge/readLuauAst";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
-import { containerValueNodes, isSyntaxTrivia as isTrivia } from "../../syntax/luauTreeHelpers";
+import { isSyntaxTrivia as isTrivia, lastSignificantLeaf } from "../../syntax/luauTreeHelpers";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { PartsExpression, pieceObjects, staticStoryParts } from "../display/partObjects";
-import { pathNames } from "../expression/lowerExpression";
 import { staticStoryText } from "../expression/lowerStoryText";
 import { rangeOf, readExpressionAst, readPlainValueAst, type LuauSource } from "../luau/luauAst";
+import { publishedConstant, publishedReference } from "./publishedValues";
 import { makeSource } from "../weave/debugMetadata";
 
 export class ConfigVariable {
   constructor(readonly expression: Expression) {}
+
+  get published(): unknown {
+    return this.expression instanceof DefinitionReference ? publishedReference(this.expression) : undefined;
+  }
+}
+
+export class ConfigConstant extends ConfigVariable {
+  constructor(
+    expression: Expression,
+    readonly value: string | number | boolean,
+  ) {
+    super(expression);
+  }
+
+  get isRead(): boolean {
+    return namesReadAtRunTime(this.expression).length === 0;
+  }
+
+  override get published(): unknown {
+    return new ResolvedContextValue(this.value, () => this.isRead);
+  }
+}
+
+export function holdsUnpublished(value: unknown): boolean {
+  if (value instanceof ConfigVariable) return value.published === undefined;
+  return !!value && typeof value === "object" && Object.values(value).some(holdsUnpublished);
 }
 
 export function withoutVariables(value: Record<string, unknown>): Record<string, unknown>;
@@ -57,7 +85,7 @@ export function withoutVariables(value: unknown): unknown {
     let copy: unknown[] | null = null;
     for (let index = 0; index < value.length; index += 1) {
       const item: unknown = value[index];
-      const kept = item instanceof ConfigVariable ? undefined : withoutVariables(item);
+      const kept = item instanceof ConfigVariable ? item.published : withoutVariables(item);
       if (copy === null && kept === item) continue;
       copy ??= value.slice(0, index);
       if (kept !== undefined) copy.push(kept);
@@ -69,7 +97,7 @@ export function withoutVariables(value: unknown): unknown {
   let copy: Record<string, unknown> | null = null;
   for (let index = 0; index < entries.length; index += 1) {
     const [key, item] = entries[index]!;
-    const kept = item instanceof ConfigVariable ? undefined : withoutVariables(item);
+    const kept = item instanceof ConfigVariable ? item.published : withoutVariables(item);
     if (copy === null && kept === item) continue;
     if (copy === null) {
       copy = {};
@@ -120,17 +148,6 @@ export interface DefineKey {
   keyExpr?: Expression;
 }
 
-function isNonScalarLuauExpr(expr: AstExpr): boolean {
-  return (
-    expr instanceof AstExprSparkdownRegex ||
-    expr instanceof AstExprTable ||
-    expr instanceof AstExprCall ||
-    expr instanceof AstExprFunction ||
-    (expr instanceof AstExprBinary && expr.op === BinaryOp.Concat) ||
-    pathNames(expr)?.length === 2
-  );
-}
-
 function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
   while (expr instanceof AstExprGroup) expr = expr.expr;
   const range = rangeOf(expr.location, ctx);
@@ -141,7 +158,7 @@ function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
       : processLuauEscapes(stripQuotes(text));
   }
   if (expr instanceof AstExprSparkdownInterpString) {
-    return processLuauEscapes(stripQuotes(text));
+    return expr.expressions.length > 0 ? undefined : processLuauEscapes(stripQuotes(text));
   }
   if (expr instanceof AstExprSparkdownStoryText) {
     const parts = staticStoryText(expr, ctx);
@@ -150,9 +167,7 @@ function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
       : undefined;
   }
   if (expr instanceof AstExprConstantBool) return expr.value;
-  if (expr instanceof AstExprConstantNumber) {
-    return expr.malformed ? text : expr.value;
-  }
+  if (expr instanceof AstExprConstantNumber && !expr.malformed) return expr.value;
   if (
     expr instanceof AstExprUnary &&
     expr.op === UnaryOp.Minus &&
@@ -161,28 +176,24 @@ function coerceLuauScalarExpr(expr: AstExpr, ctx: LowerContext): unknown {
   ) {
     return -expr.expr.value;
   }
-  return isNonScalarLuauExpr(expr) ? undefined : text;
+  return undefined;
 }
 
 export function coerceScalarLiteral(value: DefineValue | null, ctx: LowerContext): unknown {
-  if (!value) return undefined;
+  if (!value?.isLuau) return undefined;
   const first = value.nodes[0];
   const last = value.nodes[value.nodes.length - 1];
   if (!first || !last) return undefined;
   if (ctx.lineNumber(first.from) !== ctx.lineNumber(last.to)) return undefined;
-  if (!value.isLuau) return ctx.read(first.from, last.to).trim();
   return coerceLuauScalarExpr(value.expr, ctx);
 }
 
 export const nameExpression = (name: string, bytes?: Uint8Array): StringExpression =>
   new StringExpression([bytes ? Text.ofBytes({ bytes, raw: true }) : new Text(name)]);
 
-function structRefPath(expr: VariableReference): [string, string] | null {
-  const path = expr.path;
-  if (path.length === 1) return ["", path[0] ?? ""];
-  if (path.length === 2) return [path[0] ?? "", path[1] ?? ""];
-  return null;
-}
+const isBareWord = (expr: VariableReference): boolean => expr.path.length === 1 && !expr.readsVarargs;
+
+const isDottedPair = (expr: VariableReference): boolean => expr.path.length === 2;
 
 function contextKey(key: ObjectExpressionKey): string | null {
   if (typeof key === "number") return String(key);
@@ -190,57 +201,121 @@ function contextKey(key: ObjectExpressionKey): string | null {
   return key instanceof StringExpression && key.isSingleString ? key.toString() : null;
 }
 
-export function holdsStructRef(expr: Expression | null): boolean {
-  if (expr instanceof VariableReference) return structRefPath(expr) !== null;
+function holdsStructRef(expr: Expression | null): boolean {
+  if (expr instanceof VariableReference) return isDottedPair(expr);
   return (
     expr instanceof ObjectExpression &&
     expr.entries.some((entry) => holdsStructRef(entry.value))
   );
 }
 
-export function withStructRefs(expr: Expression | null): Expression | null {
+const definitionReference = (expr: VariableReference, isPlaceholder = false): DefinitionReference | null =>
+  isDottedPair(expr) ? new DefinitionReference(expr.pathIdentifiers, isPlaceholder) : null;
+
+export function definitionRead(expr: Expression): Expression {
+  if (!(expr instanceof VariableReference) || isBareWord(expr)) return expr;
+  return definitionReference(expr) ?? new DefinitionFieldReference(expr.pathIdentifiers);
+}
+
+export const readsOneOf = (expr: VariableReference, names: ReadonlySet<string>): boolean =>
+  names.has(expr.path[0] ?? "");
+
+export function withoutReadsOf(expr: Expression, names: ReadonlySet<string>): Expression | null {
+  if (expr instanceof VariableReference) {
+    if (readsOneOf(expr, names)) return null;
+    if (!isBareWord(expr)) return definitionReference(expr, true);
+    const start = new VariableReference(expr.pathIdentifiers);
+    start.mayBeUndefined = true;
+    return start;
+  }
+  if (!(expr instanceof ObjectExpression) || expr.entries.length === 0) return withStructRefs(expr);
+  const entries: ObjectExpressionEntry[] = [];
+  for (const entry of expr.entries) {
+    const key = entry.key instanceof Expression ? withStructRefs(entry.key) : entry.key;
+    const value = withoutReadsOf(entry.value, names);
+    if (value && (key instanceof StringExpression || typeof key === "string" || typeof key === "number")) {
+      entries.push(new ObjectExpressionEntry(key, value));
+    } else if (typeof key === "number") {
+      return null;
+    }
+  }
+  return entries.length > 0 ? new ObjectExpression(entries) : null;
+}
+
+export function propertyExpression(
+  prop: DefineProperty,
+  ctx: LowerContext,
+  variables: ReadonlySet<string> = new Set(),
+): Expression {
+  if (prop.expr instanceof VariableReference && prop.expr.path.length > 2 && !readsOneOf(prop.expr, variables)) {
+    return withValueRangeOf(prop.expr, definitionRead(prop.expr));
+  }
+  if (coerceScalarLiteral(prop.value, ctx) !== undefined || !holdsStructRef(prop.expr)) return prop.expr;
+  return withDefinitionReferences(prop.expr, variables);
+}
+
+function withDefinitionReferences(expr: Expression, variables: ReadonlySet<string>): Expression {
+  if (!(expr instanceof ObjectExpression)) return withStructRefs(expr, variables) ?? expr;
+  const entries = expr.entries.map(
+    ({ key, value }) =>
+      new ObjectExpressionEntry(
+        key instanceof StringExpression ? (withStructRefs(key) ?? key) : key,
+        withDefinitionReferences(value, variables),
+      ),
+  );
+  return withValueRangeOf(expr, new ObjectExpression(entries, expr.spreadsLast));
+}
+
+function withValueRangeOf<T extends Expression>(expr: Expression, copy: T): T {
+  const valueRange = expr.valueRange ?? expr.ownDebugMetadata;
+  if (valueRange) copy.valueRange = valueRange;
+  return copy;
+}
+
+function withStructRefs(
+  expr: Expression | null,
+  variables: ReadonlySet<string> = new Set(),
+): Expression | null {
+  const copy = copyWithStructRefs(expr, variables);
+  return expr && copy && withValueRangeOf(expr, copy);
+}
+
+function copyWithStructRefs(
+  expr: Expression | null,
+  variables: ReadonlySet<string>,
+): Expression | null {
   if (expr instanceof NumberExpression) {
-    return new NumberExpression(expr.value, expr.subtype);
+    const copy = new NumberExpression(expr.value, expr.subtype);
+    copy.library = expr.library;
+    return copy;
   }
   if (expr instanceof StringExpression) {
-    return expr.isSingleString ? nameExpression(expr.toString(), expr.bytes ?? undefined) : null;
+    if (!expr.isSingleString) return null;
+    const copy = nameExpression(expr.toString(), expr.bytes ?? undefined);
+    copy.library = expr.library;
+    return copy;
   }
   if (expr instanceof PartsExpression) {
     const parts = staticStoryParts(expr);
     return parts ? new PartsExpression(pieceObjects(parts)) : null;
   }
   if (expr instanceof VariableReference) {
-    const path = structRefPath(expr);
-    return (
-      path &&
-      new ObjectExpression([
-        new ObjectExpressionEntry("$type", nameExpression(path[0])),
-        new ObjectExpressionEntry("$name", nameExpression(path[1])),
-      ])
-    );
+    return isBareWord(expr) || readsOneOf(expr, variables)
+      ? new VariableReference(expr.pathIdentifiers)
+      : definitionReference(expr);
   }
-  if (expr instanceof ObjectExpression) {
-    const entries: ObjectExpressionEntry[] = [];
-    for (const entry of expr.entries) {
-      const key = entry.key instanceof Expression ? withStructRefs(entry.key) : entry.key;
-      const value = withStructRefs(entry.value);
-      if (
-        !(key instanceof StringExpression || typeof key === "string" || typeof key === "number") ||
-        !value
-      ) {
-        return null;
-      }
-      entries.push(new ObjectExpressionEntry(key, value));
-    }
-    return new ObjectExpression(entries, expr.spreadsLast);
-  }
-  return null;
+  return expr instanceof ObjectExpression && expr.entries.length === 0
+    ? new ObjectExpression([], expr.spreadsLast)
+    : null;
 }
 
 export function expressionToContextValue(expr: Expression | null): unknown {
   if (!expr) return undefined;
-  if (expr instanceof NumberExpression) return expr.value;
-  if (expr instanceof StringExpression) return expr.isSingleString ? expr.toString() : undefined;
+  if (expr instanceof NumberExpression) return publishedConstant(expr.value, expr.library);
+  if (expr instanceof StringExpression) {
+    return expr.isSingleString ? publishedConstant(expr.toString(), expr.library) : undefined;
+  }
+  if (expr instanceof DefinitionReference) return publishedReference(expr);
   if (expr instanceof PartsExpression) {
     const parts = staticStoryParts(expr);
     return parts && !parts.some((part) => part.kind === "directive")
@@ -248,8 +323,7 @@ export function expressionToContextValue(expr: Expression | null): unknown {
       : undefined;
   }
   if (expr instanceof VariableReference) {
-    const path = structRefPath(expr);
-    return path ? { $type: path[0], $name: path[1] } : undefined;
+    return isBareWord(expr) ? new ContextVariable(expr.name) : undefined;
   }
   if (expr instanceof ObjectExpression) {
     const entries = expr.entries;
@@ -274,6 +348,12 @@ export function expressionToContextValue(expr: Expression | null): unknown {
     return obj;
   }
   return undefined;
+}
+
+export function propertyContextValue(prop: DefineProperty, ctx: LowerContext): unknown {
+  const value = coerceScalarLiteral(prop.value, ctx) ?? expressionToContextValue(prop.expr);
+  const keepsEarlierValue = isMapTable(prop.expr) || prop.expr instanceof ClosureExpression;
+  return value === undefined && !keepsEarlierValue ? UNREAD_VALUE : value;
 }
 
 export function isMapTable(expr: Expression): boolean {
@@ -307,11 +387,7 @@ export function contextValueToExpression(value: unknown): Expression {
   return new ObjectExpression([]);
 }
 
-export const VALUE_ENDS = nodeNameSet([
-  "LuauDefineBlock",
-  "LuauCommaSeparator",
-  "LuauSemicolonSeparator",
-]);
+export const OPEN_MARK: SparkdownNodeName = "LuauDefineOpenMark";
 
 export const BLOCK_SEPARATORS = nodeNameSet([
   "LuauCommaSeparator",
@@ -343,27 +419,6 @@ export function findAssignmentValueNode(opNode: SyntaxNode | null): SyntaxNode |
   return null;
 }
 
-const OWN_OPERATION_NAMES: (
-  | "LuauAssignmentOperation"
-  | "LuauSparkdownExplicitAssignmentOperation"
-  | "LuauPropertyColonOperation"
-)[] = [
-  "LuauAssignmentOperation",
-  "LuauSparkdownExplicitAssignmentOperation",
-  "LuauPropertyColonOperation",
-];
-const OWN_OPERATIONS = nodeNameSet(OWN_OPERATION_NAMES);
-
-function ownAssignmentOperation(content: SyntaxNodeLike): SyntaxNodeLike | null {
-  for (let child = content.firstChild; child; child = child.nextSibling) {
-    if (OWN_OPERATIONS.has(child.name)) return child;
-    if (child.name === "LuauDefineBlockAssignment") return null;
-    const inner: SyntaxNodeLike | undefined = getDescendent(OWN_OPERATION_NAMES, child);
-    if (inner) return inner;
-  }
-  return null;
-}
-
 export function propertyValueNodes<N extends SyntaxNodeLike>(
   propNode: N,
   ctx: LowerContext,
@@ -372,19 +427,11 @@ export function propertyValueNodes<N extends SyntaxNodeLike>(
   consumed: NodeOf<N>[];
   reading: ReturnType<typeof readExpressionAst<NodeOf<N>>>;
 } {
-  const own = findChildByName(propNode, "LuauPropertyDefinition_content");
-  const opNode = (own && ownAssignmentOperation(own)) ?? undefined;
-  const valueNodes = (opNode ? containerValueNodes(opNode) : []) as NodeOf<N>[];
-  const candidates = [...valueNodes];
-  for (let next = propNode.nextSibling; next; next = next.nextSibling) {
-    if (opNode && next.to <= opNode.to) continue;
-    if (isDefineMember(next) || VALUE_ENDS.has(next.name)) break;
-    candidates.push(next as NodeOf<N>);
-  }
+  const { opNode, valueNodes, candidates } = propertyValueCandidates(propNode);
   const plain = valueNodes.some((node) => !isTrivia(node))
     ? readPlainValueAst(candidates, ctx)
     : null;
-  if (plain) return { opNode: opNode as NodeOf<N> | undefined, consumed: valueNodes, reading: plain };
+  if (plain) return { opNode, consumed: valueNodes, reading: plain };
   const continued = readExpressionAst(candidates, ctx);
   const end = continued ? rangeOf(continued.expr.location, ctx).to : propNode.to;
   const consumed = end <= propNode.to ? valueNodes : candidates.filter((node) => node.from < end);
@@ -393,7 +440,7 @@ export function propertyValueNodes<N extends SyntaxNodeLike>(
     trailing.length === 0 ||
     (continued !== null && continued.source.errors.length === 0 && trailing.every(isTrivia));
   return {
-    opNode: opNode as NodeOf<N> | undefined,
+    opNode,
     consumed,
     reading: whole ? continued : null,
   };
@@ -431,9 +478,20 @@ export function modifiersOf(
   };
 }
 
+export const NOT_A_FIELD = "Expected a field here: `key = value`, `key { … }` or `(key) { … }`.";
+
+export function skipSiblingThrough<N extends SyntaxNodeLike>(first: N, end: number): N {
+  let last: SyntaxNodeLike = first;
+  while (last.nextSibling && last.nextSibling.from < end) last = last.nextSibling;
+  return last as N;
+}
+
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";
 const UNCLOSED_BLOCK =
   "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
+
+export const lacksValueAfterColon = (field: SyntaxNodeLike): boolean =>
+  unvaluedAnnotation(field) !== null || lastSignificantLeaf(field)?.name === "LuauStructInvalidColon";
 
 export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   ctx.diagnostics?.push({
@@ -443,8 +501,25 @@ export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   });
 }
 
-export function fieldEndLine(from: number, to: number, ctx: LowerContext): number {
-  return ctx.lineNumber(Math.max(from, from + ctx.read(from, to).trimEnd().length - 1));
+export function isReportedUnseparated(from: number, ctx: LowerContext): boolean {
+  const line = ctx.lineNumber(from) + 1;
+  const character = ctx.characterNumber(from) + 1;
+  return !!ctx.diagnostics?.some(
+    ({ message, source }) =>
+      (message === UNSEPARATED_FIELDS || message === UNSEPARATED_ELEMENTS) &&
+      source?.startLineNumber === line &&
+      source.startCharacterNumber <= character &&
+      (source.endLineNumber > line || source.endCharacterNumber > character),
+  );
+}
+
+const endsAtType = (field: SyntaxNodeLike): boolean =>
+  field.name === "LuauDefineOpenType" || unvaluedAnnotation(field) !== null;
+
+export function fieldEndLine(field: SyntaxNodeLike, ctx: LowerContext): number {
+  const { from, to } = field;
+  const end = endsAtType(field) ? (lastSignificantLeaf(field) ?? field).to : to;
+  return ctx.lineNumber(Math.max(from, from + ctx.read(from, end).trimEnd().length - 1));
 }
 
 export function reportUnclosedBlock(block: SyntaxNode, ctx: LowerContext): void {

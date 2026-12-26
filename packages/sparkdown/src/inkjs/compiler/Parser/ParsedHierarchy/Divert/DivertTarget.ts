@@ -4,6 +4,7 @@ import { Conditional } from "../Conditional/Conditional";
 import { ConditionalSingleBranch } from "../Conditional/ConditionalSingleBranch";
 import { ParsedObject } from "../Object";
 import { Divert } from "./Divert";
+import { CallValueExpression } from "../Expression/CallValueExpression";
 import { Expression } from "../Expression/Expression";
 import { FlowBase } from "../Flow/FlowBase";
 import { FunctionCall } from "../FunctionCall";
@@ -32,6 +33,10 @@ export class DivertTarget extends Expression {
 
     this.divert = this.AddContent(divert) as Divert;
     this.isFunctionValue = isFunctionValue;
+  }
+
+  override get canFail(): boolean {
+    return false;
   }
 
   override get typeName(): string {
@@ -77,7 +82,7 @@ export class DivertTarget extends Expression {
    *  position of its own, so reported on itself a diagnostic would land at
    *  line 0 column 0 at the top level or, in a scene, be dropped with the
    *  scene's position. */
-  private get targetName(): ParsedObject | Identifier {
+  get targetName(): ParsedObject | Identifier {
     const path = this.divert.pathIdentifiers;
     return path && path.length > 0 ? new Identifier(...path) : this;
   }
@@ -130,10 +135,17 @@ export class DivertTarget extends Expression {
         foundUsage = true;
       } else if (usageParent instanceof FunctionCall) {
         const funcCall = usageParent;
-        if (!funcCall.isTurnsSince && !funcCall.isReadCount) {
+        if (
+          !funcCall.isTurnsSince &&
+          !funcCall.isReadCount &&
+          !funcCall.readsScriptValue
+        ) {
           badUsage = true;
         }
 
+        foundUsage = true;
+      } else if (usageParent instanceof CallValueExpression) {
+        badUsage = !usageParent.args.includes(usageContext);
         foundUsage = true;
       } else if (usageParent instanceof Expression) {
         badUsage = true;

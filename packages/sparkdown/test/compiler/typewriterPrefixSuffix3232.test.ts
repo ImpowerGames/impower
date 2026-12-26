@@ -31,7 +31,7 @@ function compile(text: string) {
 }
 
 describe("typewriter prefix and suffix compiler & guide (#3232)", () => {
-  test("define typewriter.dialogue { prefix = … } keeps built-in fields it does not set", () => {
+  test("define typewriter.dialogue { prefix = … } warns and keeps built-in fields it does not set", () => {
     const program = compile(
       [
         "define character.MC {",
@@ -48,7 +48,9 @@ describe("typewriter prefix and suffix compiler & guide (#3232)", () => {
         "",
       ].join("\n"),
     );
-    expect(program.diagnostics?.[URI] ?? []).toEqual([]);
+    expect((program.diagnostics?.[URI] ?? []).map(({ severity, message }) => [severity, message])).toEqual([
+      [2, "Redefinition of typewriter `dialogue`, previously defined in the built-in definitions. Use `override typewriter.dialogue { … }` to change it."],
+    ]);
     const typewriters = (program.context as Record<string, any>)?.["typewriter"];
     expect(typewriters?.["dialogue"]?.["prefix"]).toBe("“");
     expect(typewriters?.["dialogue"]?.["suffix"]).toBe("");

@@ -1,5 +1,6 @@
 import type { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
+import { firstEndingAtOrAfter, topLevelNodes } from "./cstTraversal";
 import { createSparkdownParser } from "./parser";
 
 export interface TextRange {
@@ -253,34 +254,10 @@ export const fingerprintSource = (
   return writer.out;
 };
 
-const topLevel = new WeakMap<Tree, SyntaxNode[]>();
-
 const innermostAt = (tree: Tree, pos: number): SyntaxNode => {
-  let nodes = topLevel.get(tree);
-  if (!nodes) {
-    nodes = [];
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-      nodes.push(node);
-    }
-    topLevel.set(tree, nodes);
-  }
-  let lo = 0;
-  let hi = nodes.length - 1;
-  let found = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (nodes[mid]!.from <= pos) {
-      found = mid;
-      lo = mid + 1;
-    } else {
-      hi = mid - 1;
-    }
-  }
-  const node = nodes[found];
-  if (node && node.to > pos) {
-    return node.resolveInner(pos, 1);
-  }
-  return nodes[found + 1] ?? tree.topNode;
+  const nodes = topLevelNodes(tree);
+  const node = nodes[firstEndingAtOrAfter(nodes, pos + 1)];
+  return node && node.from > pos ? node : (node ?? tree).resolveInner(pos, 1);
 };
 
 export const normalizeSource = (source: string): string =>

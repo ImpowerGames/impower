@@ -170,10 +170,10 @@ describe("unknown selector state", () => {
     },
   );
 
-  test("leaves view event handlers alone", () => {
+  test("leaves layout event handlers alone", () => {
     expect(
       unknownStateWarnings(
-        "view main {\n  button @click={ print(1) }\n  button @chnage=score\n}\n",
+        "layout main {\n  button @click={ print(1) }\n  button @chnage=score\n}\n",
       ),
     ).toEqual([]);
   });

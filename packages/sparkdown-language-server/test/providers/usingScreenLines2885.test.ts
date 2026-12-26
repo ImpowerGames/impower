@@ -10,11 +10,11 @@ const program = {
 
 const labels = (source: string) => complete(source.replace("|", "@0"), { program }).labels;
 
-describe("completions offer `using` once on `open`, `close` and `navigate` (I-2885)", () => {
+describe("completions offer `using` once on `open`, `close` and `open … to …` (I-2885)", () => {
   it.each([
     "[[open menu |]]",
     "[[close menu |]]",
-    "[[navigate main to menu |]]",
+    "[[open main to menu |]]",
     "[[open menu with shake |]]",
     "[[close menu with shake over 1s |]]",
   ])("%s offers `using`", (source) => {
@@ -24,12 +24,12 @@ describe("completions offer `using` once on `open`, `close` and `navigate` (I-28
   it.each([
     "[[open menu using fade |]]",
     "[[close menu using fade with shake |]]",
-    "[[navigate main to menu with shake using fade |]]",
+    "[[open main to menu with shake using fade |]]",
   ])("%s offers no second `using`", (source) => {
     expect(labels(source)).not.toContain("using");
   });
 
-  it.each(["[[open menu using |]]", "[[close menu using |]]", "[[navigate main to menu using |]]"])(
+  it.each(["[[open menu using |]]", "[[close menu using |]]", "[[open main to menu using |]]"])(
     "%s lists only transitions",
     (source) => {
       const offered = labels(source);

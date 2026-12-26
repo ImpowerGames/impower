@@ -1,5 +1,6 @@
 import type {
   Context,
+  ContextBuild,
   ContextSources,
   IncrementalContextBuilder,
 } from "../context/IncrementalContextBuilder";
@@ -8,12 +9,20 @@ import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
 import type { SparkdownDocumentRegistry } from "../documents/SparkdownDocumentRegistry";
 import { contextTypeOrder } from "../morph/collectMorphDiagnostics";
-import type {
-  VariableFields,
-  VariableLiterals,
+import {
+  getContextEntry,
+  holdsContextVariable,
+  withReadValues,
+  resolveContextVariables,
+  setContextEntry,
+  type VariableFields,
+  type VariableLiterals,
 } from "../syntax/contextEntries";
+import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
+import { setStructField } from "../../program/StructDefinition";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
+import type { DefinitionAmendment, DefinitionLayerByName, WrittenValue, WrittenValues } from "../types/definitionTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -26,11 +35,13 @@ import type {
 } from "../validators/contracts";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { ContextChannelCache } from "./contextChannels";
+import { DefinitionLayersChannel } from "./definitionLayersChannel";
 import {
   MorphChannelMaterializer,
   type MorphSourcesSnapshot,
   type MorphWorkStats,
 } from "./morphChannel";
+import { runtimeLines } from "./runtimeLines";
 import { SceneAssetsChannel } from "./sceneAssetsChannel";
 import {
   populateDeclarationLocations,
@@ -39,6 +50,8 @@ import {
 
 const now = () =>
   typeof performance !== "undefined" ? performance.now() : Date.now();
+
+type ContextFacts = Pick<ContextBuild, "context" | "definedEntries" | "collisions">;
 
 export interface MaterializePassSummary {
   name: string;
@@ -68,6 +81,8 @@ export interface MaterializeWorkspaceHost {
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
   ): ContextSources;
+  builtinContext(): Context | undefined;
+  builtinDefinitionLayers(): DefinitionLayerByName | undefined;
 }
 
 export interface MaterializeTableSession {
@@ -86,12 +101,23 @@ export interface MaterializeTablePort<
   }): Session;
 }
 
+export interface MaterializeContributions {
+  readonly context: readonly Context[];
+  readonly definitionLayers: readonly DefinitionLayerByName[];
+  readonly amendments: readonly {
+    readonly record: DefinitionAmendment;
+    readonly layers?: DefinitionLayerByName;
+  }[];
+  readonly writtenValues: readonly WrittenValues[];
+  readonly readsField?: (path: readonly string[], at: number) => boolean;
+}
+
 export interface MaterializePlan {
   readonly program: SparkProgram;
   readonly commit: boolean;
   readonly story: boolean;
   readonly compileThrew: boolean;
-  readonly contextContributions: readonly Context[];
+  readonly contributions: MaterializeContributions;
   readonly structDefinitions: Record<string, any> | undefined;
   readonly flowAssetAccum?: Map<string, SceneAssetCapture>;
   readonly capturedFlowUris?: ReadonlyMap<
@@ -108,6 +134,73 @@ export interface MaterializeResult<
   readonly morphSources: MorphSourcesSnapshot;
   readonly passSummaries: readonly MaterializePassSummary[];
   readonly session: Session;
+}
+
+interface ResolvedContribution {
+  values: Context;
+  unread?: Context;
+}
+
+function resolvedContribution(written: Context, literals: VariableLiterals): ResolvedContribution {
+  const contribution = withReadValues(written);
+  if (!holdsContextVariable(contribution)) return { values: contribution };
+  const unread: Context = {};
+  const values = resolveContextVariables(contribution, (name) => literals.get(name), unread) as Context;
+  return { values, unread };
+}
+
+function definitionsHolding(definitions: Context | undefined, contribution: Context): Context {
+  const all: Context = { ...definitions };
+  for (const [type, structs] of Object.entries(contribution)) {
+    all[type] = { ...all[type] };
+    for (const [name, struct] of Object.entries(structs)) {
+      setContextEntry(all, type, name, { ...getContextEntry(definitions, type, name), ...struct });
+    }
+  }
+  return all;
+}
+
+function variablesRead(fields: Record<string, unknown>, literals: VariableLiterals): Record<string, unknown> {
+  const read: Record<string, unknown> = {};
+  let isChanged = false;
+  for (const [key, variable] of Object.entries(fields)) {
+    const namesDefinition = typeof variable === "string" && variable.includes(".") && !literals.has(variable);
+    const kept = isStructMap(variable) ? variablesRead(variable, literals) : variable;
+    isChanged ||= namesDefinition || kept !== variable;
+    if (!namesDefinition) setStructField(read, key, kept);
+  }
+  return isChanged ? read : fields;
+}
+
+function resolvedAmendment(amendment: DefinitionAmendment, literals: VariableLiterals): DefinitionAmendment {
+  const written = withReadValues(amendment.struct);
+  const named = amendment.variables && variablesRead(amendment.variables, literals);
+  if (!holdsContextVariable(written)) {
+    const isSame = written === amendment.struct && named === amendment.variables;
+    return isSame ? amendment : { ...amendment, struct: written, ...(named ? { variables: named } : {}) };
+  }
+  const unread: Record<string, unknown> = {};
+  const struct = resolveContextVariables(written, (name) => literals.get(name), unread) as Record<string, unknown>;
+  return { ...amendment, struct, variables: named ? inheritDefaults(named, unread) : unread };
+}
+
+function writtenValuesByTarget(
+  written: readonly WrittenValues[],
+  literals: VariableLiterals,
+): Map<string, readonly WrittenValue[]> {
+  const byTarget = new Map<string, readonly WrittenValue[]>();
+  for (const { type, name, values } of written) {
+    const resolved = holdsContextVariable(values)
+      ? values.map((entry) => ({
+          ...entry,
+          value: resolveContextVariables(entry.value, (variable) => literals.get(variable)),
+        }))
+      : values;
+    const key = `${type}/${name}`;
+    const found = byTarget.get(key);
+    byTarget.set(key, found ? [...found, ...resolved] : resolved);
+  }
+  return byTarget;
 }
 
 function buildImplicitNamesMap(
@@ -138,6 +231,7 @@ export class ProgramMaterializer<
   protected readonly _tables: MaterializeTablePort<Session>;
   protected _profilerId?: string;
   protected _workspaceChannels = new WorkspaceChannelCache();
+  protected _definitionLayers = new DefinitionLayersChannel();
   protected _sceneAssets = new SceneAssetsChannel();
   protected _contextChannels = new ContextChannelCache();
   protected _morphs = new MorphChannelMaterializer();
@@ -181,23 +275,23 @@ export class ProgramMaterializer<
   materialize(plan: MaterializePlan): MaterializeResult<Session> {
     const passSummaries: MaterializePassSummary[] = [];
     this.materializeWorkspaceAndAssets(plan, passSummaries);
-    this.materializeContextAndChannels(plan, passSummaries);
-    return this.materializeDerivedFields(plan, passSummaries);
+    const contextFacts = this.materializeContextAndChannels(plan, passSummaries);
+    return this.materializeDerivedFields(plan, contextFacts, passSummaries);
   }
 
-  protected recordTimedPass(
+  protected recordTimedPass<T>(
     program: SparkProgram,
     origin: DiagnosticOrigin,
     name: string,
     passSummaries: MaterializePassSummary[],
-    execute: () => void,
-  ): void {
+    execute: () => T,
+  ): T {
     const work = this._tables.work;
     const started = now();
     const before = work.peek(name);
     const evaluated = before?.evaluated ?? 0;
     const reused = before?.reused ?? 0;
-    execute();
+    const result = execute();
     stampOrigin(program, origin);
     const after = work.peek(name);
     passSummaries.push({
@@ -206,6 +300,7 @@ export class ProgramMaterializer<
       reused: (after?.reused ?? 0) - reused,
       ms: now() - started,
     });
+    return result;
   }
 
   protected materializeWorkspaceAndAssets(
@@ -273,17 +368,37 @@ export class ProgramMaterializer<
   protected materializeContextAndChannels(
     plan: MaterializePlan,
     passSummaries: MaterializePassSummary[],
-  ): void {
+  ): ContextFacts {
     const { program, commit } = plan;
+    const { context, definitionLayers, amendments: placed } = plan.contributions;
+    const amendments = placed.map(({ record }) => resolvedAmendment(record, plan.variableLiterals));
+    const resolved = context.map((contribution) => resolvedContribution(contribution, plan.variableLiterals));
+    const definitions = resolved
+      .filter(({ unread }) => unread)
+      .reduce<Context | undefined>((held, { values }) => definitionsHolding(held, values), plan.structDefinitions);
     const work = this._tables.work;
-    this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
+    program.definitionLayers = this._definitionLayers.build(
+      this._host.builtinDefinitionLayers(),
+      definitionLayers,
+      placed.flatMap(({ layers }) => (layers ? [layers] : [])),
+      commit,
+    );
+    const contextFacts = this.recordTimedPass(program, "context", "buildContext", passSummaries, () =>
       this.buildProgramContext(
-        plan.contextContributions,
-        plan.structDefinitions,
+        resolved,
+        amendments,
+        definitions,
         program,
         commit,
       ),
     );
+    const lines = runtimeLines(
+      plan.contributions.writtenValues,
+      plan.variableLiterals,
+      contextFacts.context,
+      this._host.builtinContext(),
+    );
+    if (lines) program.runtimeLines = lines;
     this.recordTimedPass(
       program,
       "engine-channels",
@@ -318,10 +433,12 @@ export class ProgramMaterializer<
           work,
         ),
     );
+    return contextFacts;
   }
 
   protected materializeDerivedFields(
     plan: MaterializePlan,
+    { definedEntries, collisions }: ContextFacts,
     passSummaries: MaterializePassSummary[],
   ): MaterializeResult<Session> {
     const { program, commit, story } = plan;
@@ -351,11 +468,17 @@ export class ProgramMaterializer<
         sparkle: program.sparkle,
         morphs: program.morphs,
         context: authoredContext,
+        definitionLayers: program.definitionLayers,
+        definedEntries,
+        builtinContext: this._host.builtinContext(),
+        readsField: plan.contributions.readsField,
+        writtenValues: writtenValuesByTarget(plan.contributions.writtenValues, plan.variableLiterals),
         contextTypeOrder: contextTypeOrder(program.context),
         definitions: this._host.config.definitions,
         declaredParentTypes: this._host.declaredParentTypes(program, work),
         implicitNames: buildImplicitNamesMap(implicitAdded),
         writtenMorphs,
+        assetCollisions: collisions,
       }),
     });
     const recordField = (name: string, execute: () => void) => {
@@ -390,15 +513,16 @@ export class ProgramMaterializer<
   }
 
   protected buildProgramContext(
-    contributions: readonly Context[],
+    contributions: readonly ResolvedContribution[],
+    amendments: readonly DefinitionAmendment[],
     definitions: Record<string, any> | undefined,
     program: SparkProgram,
     commit: boolean,
-  ): void {
+  ): ContextBuild {
     const context = this._getContext();
-    context.begin();
-    for (const contribution of contributions) {
-      context.contribute(contribution);
+    context.begin(amendments);
+    for (const { values, unread } of contributions) {
+      context.contribute(values, unread);
     }
     const built = context.build(
       this._host.contextSources(definitions, program),
@@ -412,6 +536,7 @@ export class ProgramMaterializer<
     );
     program.context = built.context;
     program.contextRevision = built.revision;
+    if (built.styleOrigins) program.styleOrigins = built.styleOrigins;
     profile("start", this._profilerId, "contextDiagnosticsReplay", program.uri);
     for (const [diagnosticUri, diagnostics] of Object.entries(
       built.diagnostics,
@@ -423,5 +548,6 @@ export class ProgramMaterializer<
       }
     }
     profile("end", this._profilerId, "contextDiagnosticsReplay", program.uri);
+    return built;
   }
 }

@@ -32,7 +32,7 @@ function diagnosticMessages(source: string): string[] {
 describe("dropdown dynamic option lists", () => {
   test("`for` inside a dropdown compiles without a dynamic-options warning", () => {
     const src = `list opts = "a", "b"
-view form {
+layout form {
   dropdown {
     for o in opts do
       option "{o}"
@@ -47,7 +47,7 @@ view form {
 
   test("`if` inside a dropdown compiles without a dynamic-options warning", () => {
     const src = `store unlocked = true
-view form {
+layout form {
   dropdown {
     option "Easy" #value="easy"
     if unlocked then

@@ -326,7 +326,7 @@ end
   test.each([
     ["the next choice after `-> s`", "  choose\n    * [A]\n      -> s\n      Never.\n    * [B]\n      Bee.\n  end"],
     ["the next choice after `fin`", "  choose\n    * [A]\n      fin\n      Never.\n    * [B]\n      Bee.\n  end"],
-    ["the next match arm", "  match x\n  | 1\n    -> s\n    Never.\n  | 2\n    Two.\n  end"],
+    ["the next match arm", "  match x\n  | 1 =>\n    -> s\n    Never.\n  | 2 =>\n    Two.\n  end"],
     ["the next queue arm after a divert on the arm's line", "  queue\n  | A -> s\n    Never.\n  | B\n  end"],
   ])("stop at %s", (_kind, body) => {
     const source = `store x = 1
@@ -366,6 +366,27 @@ end
 `),
     ).toEqual([]);
   });
+});
+
+test("a line after a fin in a queue arm is a faded hint that leaves the next arm out (I-684)", () => {
+  expect(
+    hintsIn(`store n = 0
+scene start
+  -> s
+end
+scene s
+  queue
+  | A
+    fin
+    Never.
+  | B
+  end
+  Done.
+  fin
+
+end
+`),
+  ).toEqual([`${HINT} 8:0-8:10`]);
 });
 
 describe("the unreachable hints of an incremental compile", () => {

@@ -4,6 +4,7 @@ import { officialSyntaxErrors } from "./officialSyntax";
 import { parseSource } from "./grammarSnapshot";
 import { readLuauUnits } from "../../src/compiler/typecheck/bridge/readLuauAst";
 import { functionSpans } from "../programListing";
+import { newTypeChecks, withTypes } from "../typecheck/compiledTypes";
 
 const URI = "inmemory:///main.sd";
 function compile(text: string, compiler = new SparkdownCompiler(), version = 1) {
@@ -40,16 +41,19 @@ describe("return is the final Luau statement in its block (#1298)", () => {
     expect(errors(compile(source("print(2)"), compiler, 1))).toHaveLength(1);
     expect(errors(compile(source("-- done"), compiler, 2))).toEqual([]);
   });
-  it("reuses the checked unit when only following story prose changes", () => {
+  it("reuses the checked unit when only following story prose changes", async () => {
     const compiler = new SparkdownCompiler();
     const source = (prose: string) => `scene start\n  & return 5; -- done\n  ${prose}\n  & local x = 1\nend\n`;
     const first = compile(source("Hello there."), compiler, 1);
+    const checks = newTypeChecks();
+    await withTypes(compiler, first, checks);
     const second = compile(source("A different story line."), compiler, 2);
+    const { stats } = await withTypes(compiler, second, checks);
     const syntax = (program: any) => (Object.values(program.diagnostics ?? {}) as any[]).flat().filter((d: any) => d.code === "SyntaxError");
     expect(syntax(first)).toEqual([]);
     expect(syntax(second)).toEqual([]);
-    expect(compiler.typecheckStats.checked).toBe(0);
-    expect(compiler.typecheckStats.reused).toBeGreaterThan(0);
+    expect(stats).toMatchObject({ checkedUnits: 0, sentUnits: 0 });
+    expect(stats!.reusedUnits).toBeGreaterThan(0);
   });
   it.each(["return 5; ", "do return 5; "])("updates cached diagnostics when the marked return suffix changes: %s", (prefix) => {
     const compiler = new SparkdownCompiler();

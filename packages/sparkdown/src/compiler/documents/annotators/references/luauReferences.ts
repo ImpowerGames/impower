@@ -1,19 +1,18 @@
 import type { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode } from "@lezer/common";
-import { ancestorMatching, findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
+import { ancestorMatching, findChildByName, firstDescendant, nodeAfter, nodeBefore, nodePast } from "../../../syntax/cstTraversal";
 import {
   declaredVariableDefinition,
   isPropertyAssignmentName,
   isWhitespaceOrComment as isTrivia,
   parameterOwnerName,
 } from "../../../syntax/declarations";
-import { isDefineMemberContent } from "../../../syntax/defineSyntax";
+import { DEFINE_ASSET_TYPES, endsItsLine, hasTypedValueCheck, isDefineMemberContent } from "../../../syntax/defineSyntax";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/ruleNames";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
 import type { Reference } from "../ReferenceAnnotator";
-import { DEFINE_ASSET_TYPES, DEFINE_MEMBER_KINDS } from "./defineReferences";
 
 type ReadText = (from: number, to: number) => string;
 type RefRange = Range<SparkdownAnnotation<Reference>>;
@@ -26,26 +25,21 @@ const KEYED_ASSIGNMENT_CONTENT = nodeNameSet(["LuauVariableAssignment_content", 
 const FUNCTION_DECL_NAME = nodeNameSet(["LuauFunctionDeclarationName"]);
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
-  let sibling = node.prevSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.prevSibling;
+  let sibling = nodeBefore(node);
+  while (sibling && isTrivia(sibling)) sibling = nodeBefore(sibling);
   return sibling;
 }
 
 function significantAfter(node: SyntaxNode): SyntaxNode | null {
-  let sibling = node.nextSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.nextSibling;
+  let sibling = nodeAfter(node);
+  while (sibling && isTrivia(sibling)) sibling = nodeAfter(sibling);
   return sibling;
 }
 
 function lineContinuationAfter(node: SyntaxNode): SyntaxNode | null {
-  for (let current: SyntaxNode | null = node; current?.parent; current = current.parent) {
-    let next = current.nextSibling;
-    while (next && (isTrivia(next) || next.name === "Newline" || next.name.endsWith("_end"))) {
-      next = next.nextSibling;
-    }
-    if (next) return isExplicitRuleName(next.name, "LuauLineContinuation") ? next : null;
-  }
-  return null;
+  let next = nodePast(node);
+  while (next && (isTrivia(next) || next.name === "Newline" || next.name.endsWith("_end"))) next = nodePast(next);
+  return next && isExplicitRuleName(next.name, "LuauLineContinuation") ? next : null;
 }
 
 function assignmentOfValue(value: SyntaxNode): SyntaxNode | null {
@@ -83,7 +77,7 @@ function isPropertyValueNode(path: SyntaxNode): boolean {
 
 function isListEntry(value: SyntaxNode): boolean {
   const before = significantBefore(value);
-  return endsEntry(value) && (!before || LIST_SEPARATOR.has(before.name) || isNextLineValue(value));
+  return endsEntry(value) && (!before || LIST_SEPARATOR.has(before.name) || endsItsLine(before) || isNextLineValue(value));
 }
 
 function isDefineValueNode(path: SyntaxNode): boolean {
@@ -116,17 +110,12 @@ function accessPartsOf(path: SyntaxNode): SyntaxNode[] | null {
   return parts.length >= 1 && parts.length <= 2 ? parts : null;
 }
 
-function isBareDefineValue(path: SyntaxNode | null | undefined): boolean {
-  return path?.name === "LuauAccessPath" && accessPartsOf(path)?.length === 1 && isPropertyValueNode(path);
-}
-
 function defineValueKind(path: SyntaxNode | null | undefined, read: ReadText): string | null {
   const parts = path?.name === "LuauAccessPath" ? accessPartsOf(path) : null;
   const variable = parts?.length === 2 ? parts[0]!.firstChild : null;
   if (variable?.name !== "LuauVariable" || parts![1]!.firstChild?.name !== "LuauPropertyAccessor") return null;
   const kind = read(variable.from, variable.to).trim();
-  const checked = DEFINE_ASSET_TYPES.includes(kind) || DEFINE_MEMBER_KINDS.includes(kind);
-  return checked && isDefineValueNode(path!) ? kind : null;
+  return hasTypedValueCheck(kind) && isDefineValueNode(path!) ? kind : null;
 }
 
 function segmentName(accessor: SyntaxNode, read: ReadText): SyntaxNode | null {
@@ -281,15 +270,12 @@ function collectVariableNameReferences(nodeRef: SparkdownSyntaxNodeRef, read: Re
       }).range(nodeRef.from, nodeRef.to),
     ];
   }
-  const bare = isBareDefineValue(nodeRef.node.parent?.parent?.parent?.parent?.parent);
-  const asset = bare ? { types: DEFINE_ASSET_TYPES, name } : undefined;
   const references: RefRange[] = [
     SparkdownAnnotation.mark<Reference>({
       symbolIds: ["." + name, name],
       kind: "read",
       linkable: true,
       firstMatchOnly: true,
-      ...(asset ? { asset } : {}),
     }).range(nodeRef.from, nodeRef.to),
   ];
   pushAccessPathSegments(references, nodeRef.node, name, read);
@@ -316,7 +302,7 @@ function collectDefineValueReference(nodeRef: SparkdownSyntaxNodeRef, read: Read
   if (!kind) return undefined;
   const name = read(nodeRef.from, nodeRef.to);
   const reference: Reference = DEFINE_ASSET_TYPES.includes(kind)
-    ? { symbolIds: [`${kind}.${name}`], kind: "read", asset: { types: [kind], name, typed: true } }
+    ? { symbolIds: [`${kind}.${name}`], kind: "read", asset: { types: [kind], name } }
     : { member: { kind, name } };
   return [SparkdownAnnotation.mark<Reference>(reference).range(nodeRef.from, nodeRef.to)];
 }

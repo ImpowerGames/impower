@@ -58,8 +58,8 @@ export function readTreeProof(expected,{identify=processIdentity,close}={}) {
 function validateTreeProof(expected,proof,{identify=processIdentity,close}={}) {
   if(!identity(expected.launcher)||!identity(expected.helper))throw new Error('Recorded supervisor identity missing');
   if(expected.platform==='linux'&&!same(expected.launcher,expected.helper))throw new Error('Linux launcher/helper identity differs');
-  const current=pid=>{
-    const value=identify(pid);
+  const current=recorded=>{
+    const value=identify(recorded.pid,recorded);
     if(value!==null&&!identity(value))throw new Error('Process identity inspection is unknown');
     return value;
   };
@@ -85,10 +85,10 @@ function validateTreeProof(expected,proof,{identify=processIdentity,close}={}) {
       ||!stamp(proof.tree.observedAt)||Date.parse(proof.tree.observedAt)<Date.parse(proof.startedAt)
       ||mechanism==='windows-job'&&proof.tree.activeProcesses!==0)throw new Error('Missing OS terminal ancestry evidence');
     if(proof.status==='not-run'&&typeof proof.launchError!=='string')throw new Error('A started-root not-run requires exec refusal evidence');
-    if(same(proof.root,current(proof.root.pid)))throw new Error('Proof contradicts a live root identity');
+    if(same(proof.root,current(proof.root)))throw new Error('Proof contradicts a live root identity');
   }
-  if(same(proof.helper,current(proof.helper.pid)))throw new Error('Supervisor still running; await actual exit');
-  if(same(expected.launcher,current(expected.launcher.pid)))throw new Error('Supervisor launcher still running; await actual exit');
+  if(same(proof.helper,current(proof.helper)))throw new Error('Supervisor still running; await actual exit');
+  if(same(expected.launcher,current(expected.launcher)))throw new Error('Supervisor launcher still running; await actual exit');
   if(close) {
     if(close.signal)throw new Error('Launcher was terminated; final outcome unavailable');
     const expectedExit=proof.status==='timed-out'?124:proof.status==='interrupted'?125:proof.status==='not-run'?75:proof.exit===0?0:1;

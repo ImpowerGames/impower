@@ -4,6 +4,7 @@ import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordin
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 import { cascadeStyleImages, captureStyleImageReports } from "./styleImageBridge";
+import { underMarks } from "./harness/rootMarks";
 import type { StyleImageParams } from "../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -20,7 +21,7 @@ const SOURCE = `define character.HERO {
   name = "HERO"
 }
 
-view main {
+layout main {
   box { image }
   tray { image }
   label #image=ui_box:shape.action { image }
@@ -92,7 +93,7 @@ describe("the player reports a style's `image` (#3062)", () => {
     const css = [...h.overlay.querySelectorAll("style")].map((style) => style.textContent ?? "").join("\n");
     const box = css.slice(css.indexOf(" .box {"));
     expect(box).toContain('--image: "ui_box";');
-    expect(box).toContain(':where([data-showing~="action"]) & {\n    --image: "ui_box:shape.action";');
+    expect(box).toContain(`${underMarks('[data-showing~="action"]')} {\n    --image: "ui_box:shape.action";`);
     expect(box).toContain('&:hover {\n    --image: "ui_box:header.on";');
     expect(element(h, "label").style.getPropertyValue("--image")).toBe('"ui_box:shape.action"');
   });
@@ -129,11 +130,11 @@ describe("the player reports a style's `image` (#3062)", () => {
       return [...(h.ui as any)._imageHolders].map((holder: HTMLElement) => holder.classList[0]).sort();
     };
     expect(await watched(SOURCE)).toEqual(["box", "label", "plain", "tray"]);
-    expect(await watched(`view main {\n  box { image }\n  other { image }\n}\n\ndefine style.box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
+    expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\ndefine style.box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
   });
 
   test("starts reading a standing holder once an update marks it", async () => {
-    const h = createDOMHarness(`view main {\n  other { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`layout main {\n  other { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;
@@ -151,7 +152,7 @@ describe("the player reports a style's `image` (#3062)", () => {
   });
 
   test("a standing holder an update marks reports its picture, and reports it again when marked anew", async () => {
-    const h = createDOMHarness(`view main {\n  badge { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`layout main {\n  badge { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;
@@ -185,7 +186,7 @@ describe("the player reports a style's `image` (#3062)", () => {
   });
 
   test("stops reading a reused holder once a reconcile removes its mark", async () => {
-    const h = createDOMHarness(`view main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
+    const h = createDOMHarness(`layout main {\n  box #image=ui_box { image }\n}\n\nscene start\n  Hello.\nend\n`, 0, { files: FILES, autoOpenAll: false });
     await h.ready;
     await flushMicrotasks(10);
     const ui = h.ui as any;
@@ -286,7 +287,7 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(frames.length).toBeGreaterThan(0);
     frames.splice(0).forEach((frame) => frame());
     const answered = await answering;
-    expect(answered).toEqual({ result: { [boxId]: "ui_box:shape.action" } });
+    expect(answered).toEqual({ result: { [boxId]: { image: "ui_box:shape.action", stands: "ui_box" } } });
     await read(h);
     expect(reports).toEqual([]);
   });
@@ -322,7 +323,7 @@ describe("a line whose condition changes a style's `image` (#3062)", () => {
 }
 
 define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 screen textbox {
@@ -365,7 +366,7 @@ end
     }
   };
 
-  test("asks the player for the value, bends the box, and types the line once the player answers", async () => {
+  test("sends the player the pictures the box may bend to, records the one it plays, and types the line once the bend ends", async () => {
     const sent: any[] = [];
     const h = createDOMHarness(LIVE, 0, {
       files: FILES,
@@ -387,10 +388,14 @@ end
     const inner = (messages: any[]): any[] =>
       messages.flatMap((m) => (Array.isArray(m?.params?.messages) ? inner(m.params.messages) : [m]));
     const flat = inner(sent);
-    expect(flat.filter((m) => m?.method === "ui/style-images").map((m) => m.params.elements)).toEqual([[(element(h, "box") as any).__sdId]]);
-    const bend = flat.find((m) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.bends);
-    expect(bend?.params.instructions[0].content.imageNames).toBe("ui_box:shape.action");
-    expect(bend?.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    const id = (element(h, "box") as any).__sdId;
+    expect(flat.filter((m) => m?.method === "ui/style-images")).toEqual([]);
+    expect(flat.filter((m) => m?.method === "ui/write-image" && m.params.target === "box")).toEqual([]);
+    const choices = flat.filter((m) => m?.method === "ui/style-bends").flatMap((m) => m.params.choices);
+    expect(choices.map((choice) => choice.element)).toEqual([id]);
+    const write = choices[0].writes.find((each: any) => each.picture === "ui_box:shape.action");
+    expect(write.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+    expect((h.game.module.ui as any)._state.styleImage[id].wrote).toBe("ui_box:shape.action");
     expect(h.overlay.querySelector(".action")?.textContent).toContain("The door opens.");
   });
 

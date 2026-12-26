@@ -69,10 +69,10 @@ Nine framings are built in, named the way CSS names positions. Each is at `zoom 
 | `bottomleft` | `0%` | `100%` |
 | `bottomright` | `100%` | `100%` |
 
-A framing of your own with a built-in's name changes that built-in, as an `animation` with a built-in's name does. The fields you write replace the built-in's, and the fields you leave out keep the built-in's values, not the defaults. This makes `topleft` sit 10% in from the left, still at the top:
+`override` changes a built-in framing, as it does any [existing definition](./AnimationTheme.md#changing-an-existing-definition). The fields you write replace the built-in's, and the fields you leave out keep the built-in's values, not the defaults. This makes `topleft` sit 10% in from the left, still at the top:
 
 ```sparkdown
-define framing.topleft {
+override framing.topleft {
   x = "10%"
 }
 ```

@@ -35,7 +35,7 @@ const findAll = (h: Harness, name: string): TreeElement[] => {
 };
 
 const mounted = (h: Harness): string[] =>
-  [...ui(h)._mountedLayouts.keys()].filter(
+  [...ui(h)._mountedLayouts.values()].map(({ name }) => name).filter(
     (name: string) => !["main", "loading", "ending"].includes(name),
   );
 
@@ -64,7 +64,7 @@ const written = (h: Harness): string[] =>
     .map((target) => shownText(h, target));
 
 const pressable = (h: Harness): string[] => {
-  const handlers = ui(h)._events.click ?? {};
+  const handlers = ui(h).elementTree._events.click ?? {};
   return (ui(h).findIds("choice") as string[]).filter((id) =>
     Object.hasOwn(handlers, id),
   );

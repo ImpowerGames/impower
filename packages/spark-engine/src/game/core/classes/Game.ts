@@ -1,13 +1,16 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ResponseError } from "@impower/jsonrpc/src/common/types/ResponseError";
-import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
+import type {
+  ProgramAddress,
+  SparkProgram,
+} from "@impower/sparkdown/src/compiler/types";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
   STORY_VM_BACKEND,
   type ProgramVmBackend,
 } from "@impower/sparkdown/src/program/ProgramVmBackend";
-import type { Diagnostic, Host, Vm } from "@impower/sparkdown/src/vm";
+import type { DeclarationDiagnostic, Diagnostic, Host, Vm } from "@impower/sparkdown/src/vm";
 import { DEFAULT_MODULES } from "../../modules/DEFAULT_MODULES";
 import { ErrorType } from "../enums/ErrorType";
 import type { GameConfiguration } from "../types/GameConfiguration";
@@ -54,6 +57,10 @@ export class Game<T extends M = {}> extends GameSurface {
     return this._context;
   }
 
+  get styleOrigins() {
+    return this._programView.styleOrigins();
+  }
+
   protected _stored: string[] = [];
   public get stored() {
     return this._stored;
@@ -83,6 +90,12 @@ export class Game<T extends M = {}> extends GameSurface {
   protected _coordinator: Coordinator<any> | null = null;
 
   protected _shownBeatOnScreen?: Instructions;
+
+  protected _printsBeforeRun:
+    | { message: string; at: ProgramAddress | null }[]
+    | null = [];
+
+  protected _holdsPrints = false;
 
   protected _declarationsRun = 0;
   get declarationsRun() {
@@ -194,11 +207,14 @@ export class Game<T extends M = {}> extends GameSurface {
     this._runner?.discardOpenStoryLine();
     const before = this._programView.update(program);
     const root = this._programView.root;
-    let declared: readonly Diagnostic[] = [];
+    let declared: readonly DeclarationDiagnostic[] = [];
     if (created) {
       this.createStory(root, created);
     } else {
-      const set = this._vmBackend.update(this._vm, root);
+      const held = this._printsBeforeRun;
+      const set = this.holdingPrints(() =>
+        this._vmBackend.update(this._vm, root),
+      );
       declared = set.diagnostics;
       this._runner.forgetSeed();
       this._planner.loseTargetWatch();
@@ -206,13 +222,16 @@ export class Game<T extends M = {}> extends GameSurface {
       if (set.declarations === "rerun") {
         this._declarationsRun += 1;
       } else {
+        this._printsBeforeRun = held;
         this._saveValueEditor.carryListedStores(before);
       }
     }
-    this._vm.trackChanges(program.sparkle?.views ? "on" : "off");
+    this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
     this._preview.noteChangedFlows(before, program);
     this._runner.useProgram(root);
-    this.reportDiagnostics(declared);
+    if (!created && !this._declarationsCarried) {
+      this._runner.declarations.report(declared);
+    }
     this._breakpoints.resolve();
     if (this._moduleNames.length > 0) {
       this.syncContextChannels();
@@ -224,16 +243,14 @@ export class Game<T extends M = {}> extends GameSurface {
 
   protected createStory(root: ProgramRoot, options: GameConfiguration): void {
     const saveHistory = options.saveHistory ?? 16;
-    const { vm, diagnostics } = this._vmBackend.create(root, this._host, {
-      saveHistory,
-      rewindBeats: options.rewindBeats ?? 128,
-      processEscapes: false,
-      collapseWhitespace: false,
-    });
-    const refused = diagnostics[0];
-    if (refused) {
-      throw new Error(refused.message);
-    }
+    const { vm, diagnostics } = this.holdingPrints(() =>
+      this._vmBackend.create(root, this._host, {
+        saveHistory,
+        rewindBeats: options.rewindBeats ?? 128,
+        processEscapes: false,
+        collapseWhitespace: false,
+      }),
+    );
     this._vm = vm;
     this.adoptCollaborators(
       createCollaborators(
@@ -244,6 +261,7 @@ export class Game<T extends M = {}> extends GameSurface {
         options,
       ),
     );
+    this._runner.declarations.hold(diagnostics);
     this._declarationsRun += 1;
   }
 
@@ -277,7 +295,8 @@ export class Game<T extends M = {}> extends GameSurface {
           this._state = "previewing";
         }
       },
-      report: (message, type, location) => this.Error(message, type, location),
+      report: (message, type, location, endsStory) =>
+        this.Error(message, type, location, endsStory),
     };
   }
 
@@ -382,6 +401,7 @@ export class Game<T extends M = {}> extends GameSurface {
     this.checkpoints.dropKept();
     this._runHistory.run.clear();
     this._state = "running";
+    this._printsBeforeRun ??= [];
     this._beats.forgetEnding();
     this._reporter.started();
     this._context.system.previewing = undefined;
@@ -411,6 +431,7 @@ export class Game<T extends M = {}> extends GameSurface {
   }
 
   protected startResumed(resumed: Instructions | null): void {
+    this._printsBeforeRun = null;
     this._beats.firstBeatStill = true;
     this._scenes.observeStanding();
     this._saves.noteSceneEntry(null);
@@ -428,19 +449,22 @@ export class Game<T extends M = {}> extends GameSurface {
       this._scenes.observeStanding();
     } else if (simulation === "fail") {
       this.module.interpreter.clearQueuedBeats();
-      this._runner.rewindStory();
+      this.holdingPrints(() => this._runner.rewindStory());
       this.clearChoices("leave choices");
       if (startAddress != null) {
-        this.jumpTo(startAddress, true);
+        this.holdingPrints(() => this.jumpTo(startAddress, true));
       }
       this._scenes.observe(startAddress);
     } else if (save) {
+      this._printsBeforeRun = null;
       this.load(save);
       this._scenes.observeStanding();
     } else if (startAddress != null) {
-      this.jumpTo(startAddress);
+      this.holdingPrints(() => this.jumpTo(startAddress));
       this._scenes.observe(startAddress);
     }
+    this._runner.declarations.reportHeld();
+    this.reportPrintsBeforeRun();
     this._saves.noteFirstScene();
     this._beats.firstBeatStill = held;
     this.continue(simulation === "success");
@@ -549,6 +573,44 @@ export class Game<T extends M = {}> extends GameSurface {
     this._context.system.debugging = false;
   }
 
+  print(
+    message: string,
+    at: ProgramAddress | null,
+    warnedBefore: readonly Diagnostic[],
+  ): void {
+    if (this._holdsPrints) {
+      this._printsBeforeRun?.push({ message, at });
+    } else {
+      this._runner.reportWarnedBefore(warnedBefore, at);
+      this._reporter.printed(message, at);
+    }
+  }
+
+  protected holdingPrints<R>(runDeclarations: () => R): R {
+    if (!this._printsBeforeRun) {
+      return runDeclarations();
+    }
+    this._printsBeforeRun = [];
+    this._holdsPrints = true;
+    try {
+      return runDeclarations();
+    } finally {
+      this._holdsPrints = false;
+    }
+  }
+
+  protected reportPrintsBeforeRun(): void {
+    const prints = this._printsBeforeRun ?? [];
+    this._printsBeforeRun = null;
+    for (const { message, at } of prints) {
+      this._reporter.printed(message, at);
+    }
+  }
+
+  toggleConsole(open: boolean): void {
+    this._reporter?.toggledConsole(open);
+  }
+
   log(message: unknown, severity: "info" | "warning" | "error" = "info") {
     this._context.system.log?.(message, severity);
   }
@@ -557,8 +619,9 @@ export class Game<T extends M = {}> extends GameSurface {
     message: string,
     type: ErrorType,
     location?: ScriptLocation | null,
+    endsStory?: boolean,
   ) {
-    this._reporter.error(message, type, location);
+    this._reporter.error(message, type, location, endsStory);
   }
 
   warn(message: string, location?: ScriptLocation) {

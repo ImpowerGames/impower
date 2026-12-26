@@ -1,4 +1,6 @@
+import { setStructField } from "../../program/StructDefinition";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { topLevelNodes } from "./cstTraversal";
 
 const VALID_FIELD_NAME_REGEX = /^[_\p{L}][_\p{L}0-9]*$/u;
 
@@ -56,7 +58,7 @@ const convertObject = (
 ) => {
   for (let k in obj) {
     const recurse: string[] = [];
-    if (obj.hasOwnProperty(k)) {
+    if (Object.hasOwn(obj, k)) {
       const val = obj[k];
       convert(val, recurse, indent, scalarAssignOperator, objectAssignOperator);
       const type = getType(val);
@@ -176,7 +178,7 @@ const PARTS = new Set(["FrontMatterFieldKeyword", "FrontMatterString"]);
 
 export const frontMatterFields = (tree: Tree, read: Read): Record<string, string[]> => {
   const fields: Record<string, string[]> = {};
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(tree)) {
     if (node.name !== "FrontMatter") {
       continue;
     }
@@ -192,7 +194,7 @@ export const frontMatterFields = (tree: Tree, read: Read): Record<string, string
         }
       }
       if (keyword) {
-        fields[keyword] = lines;
+        setStructField(fields, keyword, lines);
       }
     }
   }

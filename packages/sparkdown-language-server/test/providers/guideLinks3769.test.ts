@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { kindViewDocumentation } from "../../src/utils/providers/kindViewHelp";
+import { kindLayoutDocumentation } from "../../src/utils/providers/kindLayoutHelp";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const DOCS = resolve(ROOT, "packages/sparkdown/docs");
@@ -60,9 +60,9 @@ describe("links to the guide (#3769)", () => {
     expect(links.map(({ file, anchor }) => brokenTarget(file, anchor)).filter(Boolean)).toEqual([]);
   });
 
-  test.each(["dialogue", "choices"])("the hover on `%s` links to the chapter on views", (name) => {
-    const text = kindViewDocumentation(name);
+  test.each(["dialogue", "choices"])("the hover on `%s` links to the chapter on layouts", (name) => {
+    const text = kindLayoutDocumentation(name);
     expect(text).toContain(BLOB);
-    expect(hoverLinks(text).map(({ file }) => basename(file))).toEqual(["Views.md"]);
+    expect(hoverLinks(text).map(({ file }) => basename(file))).toEqual(["Layouts.md"]);
   });
 });

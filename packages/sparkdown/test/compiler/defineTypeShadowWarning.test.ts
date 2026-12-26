@@ -77,14 +77,16 @@ end
     );
   });
 
-  test("`store` reusing a BUILTIN type/namespace root warns (fresh compile)", () => {
-    const diags = diagnosticsFor(`store color = 1\n`);
+  test("`store` reusing a builtin type that is no global warns", () => {
+    const diags = diagnosticsFor(`store script = 1\n`);
     expect(shadowed(diags)).toBe(true);
     expect(diags.some((m) => m.includes("reserved builtin"))).toBe(true);
   });
 
-  test("`store` reusing the builtin `character` root warns", () => {
-    expect(shadowed(diagnosticsFor(`store character = 1\n`))).toBe(true);
+  test.each(["color", "character"])("`store` reusing the builtin `%s` root is refused, with no warning beside it", (name) => {
+    const diags = diagnosticsFor(`store ${name} = 1\n`);
+    expect(shadowed(diags)).toBe(false);
+    expect(diags).toContain(`Duplicate identifier \`${name}\`. A builtin define named \`${name}\` already exists`);
   });
 
   test("a plain word that is NOT a builtin type is clean", () => {

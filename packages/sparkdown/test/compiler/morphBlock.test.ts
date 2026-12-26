@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { normalizeMorphKeyframes } from "../../src/compiler/morph/normalizeMorphKeyframes";
 import { parseMorphRecipe } from "../../src/morph/recipe";
+import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
 
 const URI = "file:///main.sd";
@@ -383,7 +384,7 @@ describe("literal state values", () => {
   }
 }
 `).find((e) => e.block?.context?.["animation"]?.["a"])!.block!.context!["animation"]!["a"];
-    expect(animation.target).toEqual({ $type: "layer", $name: "self" });
+    expect(withReadValues(animation).target).toEqual({ $type: "layer", $name: "self" });
     expect(animation.timing.iterations).toBe(1);
   });
 
@@ -693,11 +694,10 @@ define morph.slow as base {
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
   });
 
-  test("the reserved `morph` root name warns like other builtin types", () => {
-    const found = diagnosticsOf("store morph = 1\n").find((d) =>
-      d.message.includes("'morph' is a reserved builtin type"),
+  test("the reserved `morph` root name is refused like other builtin types", () => {
+    expect(diagnosticsOf("store morph = 1\n").map((d) => d.message)).toContain(
+      "Duplicate identifier `morph`. A builtin define named `morph` already exists",
     );
-    expect(found).toBeDefined();
   });
 
   test("`morph.blink` stays a reference in an expression", () => {

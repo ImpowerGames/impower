@@ -1,0 +1,17 @@
+function run()
+  for k, v in t
+    print(k)
+  end
+  while cond
+    if a then
+      x = 1
+    end
+  end
+  while cond print(1) end
+  while cond if a then print(1) end end
+  for k in
+    t do
+    print(k)
+  end
+end
+store after = 1

@@ -4,7 +4,7 @@ end
 scene main
   label again
   & n = n + 1
-  plural(n) | one = apple | other = apples end
+  plural(n) | one => apple | other => apples end
   if n < 3 then
     -> again
   end

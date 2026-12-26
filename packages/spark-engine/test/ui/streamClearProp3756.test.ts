@@ -28,8 +28,8 @@ const phone = (props: string, templates = PLAIN, beside = "") => `layout phone {
 }
 `;
 
-const script = (views: string, lines: string) => `${CHARACTERS}
-${views}
+const script = (layouts: string, lines: string) => `${CHARACTERS}
+${layouts}
 scene start
   [[open phone]]
 ${lines
@@ -231,10 +231,10 @@ describe("a stream marked `#clear` (I-3756)", () => {
     expect(stateOf(h).cleared ?? 0).toBe(cleared);
   });
 
-  test("a menu shown by itself leaves it as it leaves an element marked `#clear`, unless the menu is in the stream's own view", async () => {
+  test("a menu shown by itself leaves it as it leaves an element marked `#clear`, unless the menu is in the stream's own layout", async () => {
     const menu = "MIA: which way?\nThe street is empty.\nMIA: well?\nchoose\n  * [left]\n    MIA: left\n  * [right]\n    MIA: right\nend";
-    const texts = async (views: string) => {
-      const h = await play(script(views, menu));
+    const texts = async (layouts: string) => {
+      const h = await play(script(layouts, menu));
       await next(h, "The street is empty.");
       expect(started(h)).toEqual([]);
       await next(h, "well?");
@@ -284,7 +284,7 @@ describe("`#clear`, `#replace=run` and `#carry` together (I-3756)", () => {
     expect(started(h)).toEqual([]);
   });
 
-  test("two streams of one view that take different lines: each marked `#clear` empties at a line only the other takes", async () => {
+  test("two streams of one layout that take different lines: each marked `#clear` empties at a line only the other takes", async () => {
     const h = await play(
       script(
         `layout phone {

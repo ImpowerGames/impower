@@ -51,6 +51,7 @@ export const Op = {
   Run: 50,
   DeclareValue: 51,
   MakeClosure: 52,
+  GuardValue: 53,
 } as const;
 
 export type Opcode = (typeof Op)[keyof typeof Op];
@@ -87,11 +88,31 @@ export const STRING_RUNS = 1;
 
 export const NATIVE_CALL_ARGS = 1;
 
+export const NATIVE_RECEIVER_LAST = 2;
+
 export const KEEP_OR = 1;
 export const KEEP_DECISION = 2;
 
 export const JUMP_LUAU = 1;
 export const JUMP_DECISION = 2;
+
+const PLACE_COLUMNS = 2 ** 11;
+const PLACE_LINES = 2 ** 5;
+
+export const alternatorPlaceOf = (line: number, column: number): number =>
+  line >= 0 && line < PLACE_LINES && column >= 0 && column < PLACE_COLUMNS - 1
+    ? line * PLACE_COLUMNS + column + 1
+    : 0;
+
+export const readAlternatorPlace = (
+  place: number,
+): { line: number; column: number } | undefined =>
+  place === 0
+    ? undefined
+    : {
+        line: Math.floor((place - 1) / PLACE_COLUMNS),
+        column: (place - 1) % PLACE_COLUMNS,
+      };
 
 export const ROOT_SLOT = 1;
 
@@ -115,6 +136,7 @@ export const CALL_TUNNEL = 1;
 export const JUMP_ARGUMENTS = 2;
 
 export const COUNT_TURNS = 1;
+export const COUNT_VISITED = 2;
 
 export const CHOICE_CONDITION = 1;
 export const CHOICE_START = 2;

@@ -76,7 +76,7 @@ describe("DuplicateFunction in one block", () => {
   });
 
   test("a name the grammar reads as an alternator's keyword is left alone", () => {
-    expect(inFunction(" local function match() end\n local function match() end\n return match(1) | a = 1 end")).toEqual([]);
+    expect(inFunction(" local function match() end\n local function match() end\n return match(1) | a => 1 end")).toEqual([]);
   });
 
   test("a narrative if's arms are separate blocks, and one arm is a block", () => {

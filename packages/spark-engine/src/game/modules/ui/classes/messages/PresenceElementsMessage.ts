@@ -1,4 +1,5 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
+import type { StyleBendsParams } from "./StyleBendsMessage";
 
 export type PresenceElementsMethod = typeof PresenceElementsMessage.method;
 
@@ -8,7 +9,12 @@ export interface PresenceElementsParams {
   effects: {
     element: string;
     presence: PresenceMotion;
+    arrival?: number;
+    lifts?: boolean;
+    removed?: boolean;
+    returns?: boolean;
   }[];
+  bend?: StyleBendsParams;
 }
 
 export class PresenceElementsMessage {

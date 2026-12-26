@@ -42,11 +42,11 @@ screen menu {
   }
 }
 
-view title in menu {
+replace layout title in menu {
   button "Play" @click=play
 }
 
-view settings in menu {
+layout settings in menu {
   button "Back" @click=go_back
 }
 
@@ -92,14 +92,14 @@ describe("a screen's body holds elements and a slot", () => {
         },
       ],
     });
-    expect(program.sparkle?.views?.["title"]?.screen).toBe("menu");
+    expect(program.sparkle?.layouts?.["title"]?.screen).toBe("menu");
   });
 
   test("a screen with an empty body compiles as before", () => {
     const { program, diagnostics } = compile(`screen menu {
 }
 
-view title in menu {
+replace layout title in menu {
   text "Title"
 }
 
@@ -121,12 +121,12 @@ describe("a screen's elements are layers a directive can name", () => {
   slot
 }
 
-view home in menu {
+layout home in menu {
   home_page
 }
 
 scene start
-  [[navigate menu to home]] One.
+  [[open menu to home]] One.
   [[hide weather_overlay]] Two.
 end
 `);

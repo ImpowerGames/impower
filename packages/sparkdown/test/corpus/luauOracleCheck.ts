@@ -50,26 +50,10 @@ export const luauTranscript = (vm: LuauVm, snippet: string): Transcript => {
   };
 };
 
-interface PrintedBeat {
-  readonly step: number;
-  readonly line: string;
-}
-
 const beatText = (beat: BeatRecord): string => plainText(beat.parts as unknown as StoryPart[]);
 
 const beatOf = (record: StepRecord): BeatRecord | null =>
   record.op === "run" && record.stop.kind === "beat" ? record.stop.beat : null;
-
-const printedBeats = (records: readonly StepRecord[]): PrintedBeat[] => {
-  const printed: PrintedBeat[] = [];
-  for (const [index, record] of records.entries()) {
-    const beat = beatOf(record);
-    if (beat === null) continue;
-    if (beatText(beat) === MARKER_TEXT) break;
-    printed.push({ step: index, line: beatText(beat).replace(/\n$/, "") });
-  }
-  return printed;
-};
 
 const errorsOf = (records: readonly StepRecord[]): { step: number; index: number; message: string }[] =>
   records.flatMap((record, step) =>
@@ -83,7 +67,7 @@ const errorsOf = (records: readonly StepRecord[]): { step: number; index: number
 export const vmTranscript = (records: readonly StepRecord[]): Transcript => {
   const errors = errorsOf(records);
   return {
-    lines: printedBeats(records).map(({ line }) => line),
+    lines: records.flatMap(({ logged }) => (logged ?? []).map(({ text }) => text)),
     completed: records.some((record) => {
       const beat = beatOf(record);
       return beat !== null && beatText(beat) === MARKER_TEXT;
@@ -100,20 +84,6 @@ const sameTranscript =(a: Transcript, b: Transcript): boolean =>
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-const valueParts = (text: string): Plain[] => (text ? [{ kind: "text", text: text.replaceAll("\\", "\\\\") }] : []);
-
-const printedRuns = (text: string): Plain[] => [{ kind: "text", text: `${text}\n` }];
-
-const restatedBeat = (beat: BeatRecord, from: string, to: string): BeatRecord | string => {
-  if (JSON.stringify(beat.parts) !== JSON.stringify(printedRuns(from))) {
-    return "a printed beat's runs are not the line it printed";
-  }
-  if (JSON.stringify(beat.display) !== JSON.stringify([{ text: valueParts(from) }])) {
-    return "a printed line that differs from Luau's carries a display table other than its text";
-  }
-  return { ...beat, parts: printedRuns(to), display: [{ text: valueParts(to) }] };
-};
-
 const restate = (
   records: readonly StepRecord[],
   luau: Transcript,
@@ -129,15 +99,11 @@ const restate = (
     return luau.error === null ? "the VM raises an error, and Luau does not" : "Luau raises an error, and the VM does not";
   }
   const expected = clone(records) as StepRecord[];
-  for (const [index, { step }] of printedBeats(records).entries()) {
-    const luauLine = luau.lines[index]!;
-    const vmLine = vm.lines[index]!;
-    if (luauLine === vmLine) continue;
-    const record = expected[step]!;
-    if (record.op !== "run" || record.stop.kind !== "beat") continue;
-    const beat = restatedBeat(record.stop.beat, vmLine, luauLine);
-    if (typeof beat === "string") return beat;
-    expected[step] = { ...record, stop: { kind: "beat", beat } };
+  let printed = 0;
+  for (const [step, record] of expected.entries()) {
+    if (!record.logged) continue;
+    const logged = record.logged.map(({ address }) => ({ text: luau.lines[printed++]!, address }));
+    expected[step] = { ...record, logged };
   }
   const last = errorsOf(records).at(-1);
   if (last && luau.error !== null && luau.error !== last.message) {

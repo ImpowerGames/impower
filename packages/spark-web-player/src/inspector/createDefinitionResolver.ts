@@ -1,3 +1,4 @@
+import { ownEntry } from "@impower/spark-engine/src/game/core/utils/ownEntry";
 import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import { buildDefinesContext, readProgramDefine } from "@impower/sparkdown/src/compiler/context";
 import type { SparkProgram, TypedDefinitionResolver } from "@impower/sparkdown/src/compiler/types";
@@ -10,6 +11,7 @@ const DEFINES_HOST: Host = {
   unixTime: () => Date.now() / 1000,
   clock: () => performance.now() / 1000,
   localOffset: (unixTime) => -new Date(unixTime * 1000).getTimezoneOffset() * 60,
+  toggleConsole: () => {},
   progress: () => {},
 };
 
@@ -23,7 +25,7 @@ export function createDefinitionResolver(
   }>();
   return (type: string, program: SparkProgram, binding: string): Record<string, unknown> | undefined => {
     const game = currentGame?.();
-    if (game?.program === program && game.context[type]) {
+    if (game?.program === program && ownEntry<unknown>(game.context, type)) {
       const defaults = getContextEntry(game.context, type, "$default");
       return binding === "$default" ? defaults : readProgramDefine(game.vm.defines(), program, binding, defaults);
     }

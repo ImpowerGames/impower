@@ -20,7 +20,7 @@ const preludeTypeNames = (() => {
   return compiler.builtinTypeNames();
 })();
 
-const BUILTIN_TYPE = preludeTypeNames[0]!;
+const BUILTIN_TYPE = "script";
 
 const scene = (n: number) =>
   `scene s${n}\n  Line one of scene ${n}.\n  store x${n} = ${n} + 1\n  [[show missing_${n}]]\n  Line two.\nend\n`;

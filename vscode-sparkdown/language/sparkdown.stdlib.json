@@ -210,7 +210,8 @@
       ]
     },
     "plural.category": {
-      "arity": 1
+      "arity": "variadic",
+      "minArgs": 1
     },
     "math.random": {
       "arity": "variadic"
@@ -332,14 +333,14 @@
     "print": {
       "arity": "variadic"
     },
+    "warn": {
+      "arity": "variadic"
+    },
     "display": {
       "arity": "variadic"
     },
     "__unjoined": {
       "arity": 0
-    },
-    "log": {
-      "arity": "variadic"
     },
     "setmetatable": {
       "arity": 2,
@@ -904,6 +905,9 @@
     "__defs": {
       "arity": 4
     },
+    "__amend": {
+      "arity": 5
+    },
     "__adjust_iter": {
       "arity": 3
     },
@@ -991,6 +995,12 @@
         "any",
         "string"
       ]
+    },
+    "debug.console.open": {
+      "arity": 0
+    },
+    "debug.console.close": {
+      "arity": 0
     },
     "assert": {
       "arity": "variadic"

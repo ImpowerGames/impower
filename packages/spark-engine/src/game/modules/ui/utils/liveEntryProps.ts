@@ -5,7 +5,7 @@ import {
   refusedAdd,
   refusedFrom,
   streamPropOf,
-  viewNamesElement,
+  layoutNamesElement,
   writtenStreamProp,
   type EntryPropOf,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -13,6 +13,7 @@ import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/ty
 import type { Instructions } from "../../../core/types/Instructions";
 import type { StreamEntry } from "../types/StreamState";
 import type { StreamSettingsReads } from "./liveStreamSettings";
+import { showingName } from "../navigation/layoutPaths";
 import type { RefusedProps } from "./refusedProps";
 import type { StreamAt } from "./streamTemplate";
 
@@ -34,7 +35,7 @@ export class LiveEntryProps {
         return writtenStreamProp(template, name);
       }
       const scopes = this._reads.scopes();
-      const read = () => scopes.valueOf(template, name, () => this._reads.envAt(node, at));
+      const read = () => scopes.valueOf(at.layout, template, name, () => this._reads.envAt(node, at));
       return line ? scopes.forLine(line, read) : scopes.apart(read);
     };
   }
@@ -54,14 +55,15 @@ export class LiveEntryProps {
     return after;
   }
 
-  arriving(entry: StreamEntry, template: ElementNode | undefined, { layout }: StreamAt, propOf: EntryPropOf): StreamEntry {
+  arriving(entry: StreamEntry, template: ElementNode | undefined, at: StreamAt, propOf: EntryPropOf): StreamEntry {
+    const layout = showingName(at.layout);
     const { from: _from, ...added } = entry;
     const got = template && liveEntryProps(template).includes("from") ? propOf(template, "from") : undefined;
     if (!template || got === undefined) {
       return added;
     }
     const word = fromWord(template, () => got);
-    if (word !== undefined && viewNamesElement(this._reads.game().program?.sparkle, layout, word, template)) {
+    if (word !== undefined && layoutNamesElement(this._reads.game().program?.sparkle, layout, word, template)) {
       return { ...added, from: word };
     }
     this._refused.report("", refusedFrom(got, layout, word), streamPropOf(template, "from"));

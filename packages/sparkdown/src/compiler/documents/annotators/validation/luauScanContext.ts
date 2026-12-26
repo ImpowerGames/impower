@@ -3,7 +3,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../../../language/sparkdown.language-grammar.json";
 import { isLuauDocument, isLuauFile, RUN_WRAPPER_SUFFIX, runWrapperName } from "../../../syntax/parser";
 import { LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } from "../../../syntax/ruleNames";
-import { checkerReadsOnTo, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
+import { checkerReadsOnTo, isReadInOption, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
 import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
 
@@ -81,6 +81,10 @@ export function isRunWrapperEnd(host: LuauValidationHost, pos: number): boolean 
 
 export function inLuauDocument(host: LuauValidationHost): boolean {
   return !!host.uri && isLuauDocument(host.uri);
+}
+
+export function inOptionReading(host: LuauValidationHost, node: SyntaxNode): boolean {
+  return isReadInOption(node, (from, to) => host.read(from, to));
 }
 
 export function inPureLuau(host: LuauValidationHost, node: SyntaxNode): boolean {

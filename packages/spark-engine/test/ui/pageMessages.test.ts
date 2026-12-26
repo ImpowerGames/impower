@@ -144,7 +144,7 @@ describe("page messages", () => {
       await harness.ready;
       const ui: any = harness.game.module.ui;
       expect(ui._mountedLayouts.has("hud")).toBe(false);
-      ui._state.layout = [{ name: "hud" }];
+      ui._state.layout = [{ path: ["hud"] }];
       const restoring = ui.onRestore();
       await flushMicrotasks(20);
       expect(harness.heldAssetLoadCount()).toBe(1);

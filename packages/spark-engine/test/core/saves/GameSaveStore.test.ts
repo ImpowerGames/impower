@@ -52,6 +52,7 @@ const storeOf = (options: { savesSceneEntries?: boolean; host?: Partial<SaveHost
     scene: "start",
     shown: null,
     simulatedFrom: undefined,
+    consoleOpen: undefined,
     ending: null,
     endingError: null,
     beatStartInterpreter: { queue: "beat start" },

@@ -138,6 +138,9 @@ beforeAll(async () => {
   });
   entryCss = compiler.build(new Scanner({ sources: compiler.sources }).scan());
   browser = await chromium.launch();
+  const firstPage = await open(THEMES["Dark Modern"], ROUTE_LIST);
+  await firstPage.evaluate(() => document.body.getBoundingClientRect().height);
+  await firstPage.close();
 }, 120_000);
 
 afterAll(async () => {

@@ -32,12 +32,12 @@ const SOURCE = `screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view action in textbox {
+layout action in textbox {
   action #clear { text }
 }
 
@@ -86,12 +86,12 @@ const SHARED = `screen textbox {
   }
 }
 
-view dialogue in textbox {
+layout dialogue in textbox {
   speakername #clear { text }
   dialogue #clear { text }
 }
 
-view exchange in textbox {
+layout exchange in textbox {
   names {
     speakername #variant=left { text }
     speakername #variant=right { text }
@@ -216,10 +216,13 @@ const checkSwap = (frames: Sample[], from: number, to: number) => {
   for (const sample of swapping) {
     const [leaving, arriving] = sample.layouts;
     expect(leaving!.presence, "the first layout is the one leaving").toBe("hide");
-    expect(arriving!.inFlow, "the arriving layout takes no room while the leaving layout plays its @hide").toBe(false);
-    expect(Math.abs(sample.frame - from), `the frame keeps its old size while the old layout leaves (${heights})`).toBeLessThan(0.6);
-    expect(Math.abs(sample.width - frames[0]!.width), "the frame keeps its old width while the old layout leaves").toBeLessThan(0.6);
-    expect(arriving!.typed, "no letter of the new line shows before the leave ends").toBe(0);
+    expect(leaving!.inFlow, "the leaving layout takes no room from the start of its @hide").toBe(false);
+    expect(arriving!.inFlow, "the arriving layout stands in the frame while the leaving layout plays its @hide").toBe(true);
+  }
+  const toward = Math.sign(to - from);
+  for (const [i, sample] of frames.entries()) {
+    const step = i === 0 ? 0 : (sample.frame - frames[i - 1]!.frame) * toward;
+    expect(step, `the frame only moves toward its new size (${heights})`).toBeGreaterThan(-0.6);
   }
   const low = Math.min(from, to) - 0.6;
   const high = Math.max(from, to) + 0.6;
@@ -227,17 +230,14 @@ const checkSwap = (frames: Sample[], from: number, to: number) => {
     expect(sample.frame, `no frame height outside ${from} to ${to} (${heights})`).toBeGreaterThan(low);
     expect(sample.frame, `no frame height outside ${from} to ${to} (${heights})`).toBeLessThan(high);
   }
-  const between = frames.slice(departed).filter(
-    (sample) => Math.abs(sample.frame - from) > 1 && Math.abs(sample.frame - to) > 1,
-  );
-  expect(between.length, `the frame eases from ${from} to ${to} instead of snapping (${heights})`).toBeGreaterThan(0);
+  const between = swapping.filter((sample) => Math.abs(sample.frame - from) > 1 && Math.abs(sample.frame - to) > 1);
+  expect(between.length, `the frame eases from ${from} to ${to} while the old layout leaves (${heights})`).toBeGreaterThan(0);
   const arriving = swapping[0]!.layouts[1]!.name;
   const firstTyped = frames.findIndex((sample) =>
     sample.layouts.some((layout) => layout.name === arriving && layout.typed > 0),
   );
-  expect(firstTyped, "the new line types after the leave ends").toBeGreaterThan(departed);
-  const moved = frames.findIndex((sample, i) => i > departed && Math.abs(sample.frame - to) < 0.6);
-  expect(moved, `the frame reaches the new layout's size (${heights})`).toBeGreaterThan(departed);
+  const moved = frames.findIndex((sample) => Math.abs(sample.frame - to) < 0.6);
+  expect(moved, `the frame reaches the new layout's size (${heights})`).toBeGreaterThan(0);
   expect(firstTyped, `the new line types once the frame has moved (${heights})`).toBeGreaterThanOrEqual(moved);
   const typing = frames[firstTyped]!.layouts.find((layout) => layout.name === arriving)!;
   expect(typing.typed, "the new line types from its first letter rather than appearing already typed").toBeLessThan(
@@ -248,11 +248,11 @@ const checkSwap = (frames: Sample[], from: number, to: number) => {
 };
 
 describe("in Chromium, one layout replacing another in a screen's shared frame (I-3511)", () => {
-  test("the frame keeps its size while the old layout leaves, then eases once to the new layout's size, then the line types, in both directions", async () => {
+  test("the frame eases once to the new layout's size while the old layout leaves, then the line types, in both directions", async () => {
     const { page, first } = await open();
     try {
       expect(first.shown).toBe("Hello there.");
-      expect(first.layouts.map((layout) => layout.name)).toEqual(["viewdialogue"]);
+      expect(first.layouts.map((layout) => layout.name)).toEqual(["layoutdialogue"]);
       const tall = first.frame;
       const shrinking = await call<Sample[]>(page, "across", "The door opens.");
       const short = (await call<Sample>(page, "finish")).frame;
@@ -275,7 +275,7 @@ describe("in Chromium, one layout replacing another in a screen's shared frame (
     const { page, first } = await open(SHARED, 60);
     try {
       expect(first.shown).toBe("Hello there.");
-      expect(first.layouts.map((layout) => layout.name)).toEqual(["viewdialogue"]);
+      expect(first.layouts.map((layout) => layout.name)).toEqual(["layoutdialogue"]);
       const short = first.frame;
       const growing = await call<Sample[]>(page, "across", "Seriously?");
       const tall = (await call<Sample>(page, "finish")).frame;
@@ -310,7 +310,7 @@ describe("in Chromium, one layout replacing another in a screen's shared frame (
       const tall = first.frame;
       const { during, after } = await call<{ during: Sample; after: Sample }>(page, "clickDuring", "The door opens.");
       expect(during.layouts.length).toBe(2);
-      expect(after.layouts.map((layout) => layout.name)).toEqual(["viewaction"]);
+      expect(after.layouts.map((layout) => layout.name)).toEqual(["layoutaction"]);
       const [action] = after.layouts;
       expect(action!.inFlow).toBe(true);
       expect(action!.typed).toBe(action!.letters);

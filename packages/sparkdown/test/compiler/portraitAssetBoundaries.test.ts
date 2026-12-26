@@ -41,20 +41,19 @@ describe("portrait asset review regressions", () => {
     const assets = [asset("heroes/mia/90 body.png"), asset("npcs/mia/90 body.png")];
     const first = compile(assets);
     const reverse = compile([...assets].reverse());
-    expect(collisions(first).length).toBeGreaterThanOrEqual(2);
-    expect(collisions(reverse).length).toBeGreaterThanOrEqual(2);
+    expect(collisions(first)).toHaveLength(1);
+    expect(collisions(reverse)).toHaveLength(1);
     expect(first.context?.["layeredimage"]?.["mia"]?.uri)
       .toBe(reverse.context?.["layeredimage"]?.["mia"]?.uri);
   });
 
   it("diagnoses an ordinary image sharing a generated portrait name", () => {
-    expect(collisions(compile([asset("mia.png"), asset("mia/90 body.png")])).length)
-      .toBeGreaterThanOrEqual(2);
+    expect(collisions(compile([asset("mia.png"), asset("mia/90 body.png")]))).toHaveLength(1);
   });
 
   it("an authored layered image remains an intentional override", () => {
     const program = compile([asset("plain.png"), asset("mia/90 body.png")],
-      "define layeredimage.mia {\n  assets = { plain }\n}\n");
+      "define layeredimage.mia {\n  assets = { image.plain }\n}\n");
     expect(collisions(program)).toEqual([]);
     expect(resolveImageLayers(program.context, program.context?.["layeredimage"]?.["mia"])[0]?.src)
       .toContain("plain.png");

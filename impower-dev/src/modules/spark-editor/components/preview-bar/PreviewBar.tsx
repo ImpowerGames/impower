@@ -14,6 +14,10 @@ import {
   WarningIcon,
 } from "@impower/impower-ui/components";
 import { useLayout, type Layout } from "@impower/impower-ui/layout";
+import {
+  aspectRatioButtonName,
+  PAGE_FILLS_PANE,
+} from "@impower/spark-web-player/src/components/PlayerBar/aspectRatioChoices";
 import type { GameSize } from "@impower/spark-editor-protocol/src/types";
 import { useComputed } from "@preact/signals";
 import route from "../../workspace/route/RouteStore";
@@ -24,12 +28,10 @@ import { ROUTE_PANEL_ID } from "../preview-route";
 import { settingsSectionHref } from "../settings";
 import { AspectRatioGroup } from "./AspectRatioGroup";
 import {
-  aspectRatioButtonName,
   aspectRatioLabel,
   aspectRatioLabelReserves,
   barReadout,
   type AspectRatioChoice,
-  PAGE_FILLS_PANE,
   PAPER_SIZE_LABELS,
   sizeControl,
   stopNote,

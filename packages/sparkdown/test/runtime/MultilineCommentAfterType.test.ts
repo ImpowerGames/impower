@@ -13,26 +13,26 @@ function body(lines: string[]): string {
 
 describe("a block comment spanning lines after a type, with a call after its close", () => {
   test.for([
-    ["typed local", body(["local w: number --[[a", "b]] print(1)", "w = 5", "return w"])],
+    ["typed local", body(["local w: number --[[a", "b]] display(1)", "w = 5", "return w"])],
     [
       "return type",
-      `function f(): number --[[a\n  b]] print(1)\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`,
+      `function f(): number --[[a\n  b]] display(1)\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`,
     ],
-    ["optional type", body(["local w: number? --[[a", "b]] print(1)", "w = 5", "return w"])],
-    ["table type", body(["local w: {number} --[[a", "b]] print(1)", "w = {5}", "return w[1]"])],
-    ["union type", body(["local w: number | string --[[a", "b]] print(1)", "w = 5", "return w"])],
-    ["type declaration", body(["type A = number --[[a", "b]] print(1)", "local w: A = 5", "return w"])],
-    ["comment level", body(["local w: number --[==[a", "b]==] print(1)", "w = 5", "return w"])],
-    ["another comment before the call", body(["local w: number --[[a", "b]] --[[c]] print(1)", "w = 5", "return w"])],
+    ["optional type", body(["local w: number? --[[a", "b]] display(1)", "w = 5", "return w"])],
+    ["table type", body(["local w: {number} --[[a", "b]] display(1)", "w = {5}", "return w[1]"])],
+    ["union type", body(["local w: number | string --[[a", "b]] display(1)", "w = 5", "return w"])],
+    ["type declaration", body(["type A = number --[[a", "b]] display(1)", "local w: A = 5", "return w"])],
+    ["comment level", body(["local w: number --[==[a", "b]==] display(1)", "w = 5", "return w"])],
+    ["another comment before the call", body(["local w: number --[[a", "b]] --[[c]] display(1)", "w = 5", "return w"])],
   ] as const)("%s runs the call", ([_name, source], context) => {
     expect(run(context, source)).toEqual({ errors: [], output: "Value 15.\n" });
   });
 
   test.for([
-    ["typed local, comment on one line", body(["local w: number --[[a b]] print(1)", "w = 5", "return w"])],
+    ["typed local, comment on one line", body(["local w: number --[[a b]] display(1)", "w = 5", "return w"])],
     [
       "return type, comment on one line",
-      `function f(): number --[[a b]] print(1)\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`,
+      `function f(): number --[[a b]] display(1)\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`,
     ],
   ] as const)("control: %s", ([_name, source], context) => {
     expect(run(context, source)).toEqual({ errors: [], output: "Value 15.\n" });
@@ -41,17 +41,17 @@ describe("a block comment spanning lines after a type, with a call after its clo
 
 describe("a block comment spanning lines after a type, with code right after its close", () => {
   test.for([
-    ["typed local", body(["local w: number --[[a", "b]]print(1)", "w = 5", "return w"])],
+    ["typed local", body(["local w: number --[[a", "b]]display(1)", "w = 5", "return w"])],
     [
       "return type",
-      `function f(): number --[[a\n  b]]print(1)\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`,
+      `function f(): number --[[a\n  b]]display(1)\n  return 5\nend\nscene start\n  Value {f()}.\nend\n`,
     ],
-    ["optional type", body(["local w: number? --[[a", "b]]print(1)", "w = 5", "return w"])],
-    ["table type", body(["local w: {number} --[[a", "b]]print(1)", "w = {5}", "return w[1]"])],
-    ["union type", body(["local w: number | string --[[a", "b]]print(1)", "w = 5", "return w"])],
-    ["type declaration", body(["type A = number --[[a", "b]]print(1)", "local w: A = 5", "return w"])],
-    ["comment level", body(["local w: number --[==[a", "b]==]print(1)", "w = 5", "return w"])],
-    ["a parenthesized call", body(["local w: number --[[a", "b]](print)(1)", "w = 5", "return w"])],
+    ["optional type", body(["local w: number? --[[a", "b]]display(1)", "w = 5", "return w"])],
+    ["table type", body(["local w: {number} --[[a", "b]]display(1)", "w = {5}", "return w[1]"])],
+    ["union type", body(["local w: number | string --[[a", "b]]display(1)", "w = 5", "return w"])],
+    ["type declaration", body(["type A = number --[[a", "b]]display(1)", "local w: A = 5", "return w"])],
+    ["comment level", body(["local w: number --[==[a", "b]==]display(1)", "w = 5", "return w"])],
+    ["a parenthesized call", body(["local w: number --[[a", "b]](display)(1)", "w = 5", "return w"])],
   ] as const)("%s runs the call", ([_name, source], context) => {
     expect(run(context, source)).toEqual({ errors: [], output: "Value 15.\n" });
   });
@@ -106,15 +106,15 @@ describe("closing brackets before code", () => {
     checkLuau(source).syntaxDiagnostics.map((d) => [d.line, d.column, d.endLine, d.endColumn, d.message]);
 
   test.each([
-    ["a typed local's comment", `function f()\n  local w: number --[[a\n  b]]print(1)\n  return 5\nend\n`],
-    ["a return type's comment", `function f(): number --[[a\n  b]]print(1)\n  return 5\nend\n`],
+    ["a typed local's comment", `function f()\n  local w: number --[[a\n  b]]display(1)\n  return 5\nend\n`],
+    ["a return type's comment", `function f(): number --[[a\n  b]]display(1)\n  return 5\nend\n`],
   ])("that close %s are not reported", (_name, source) => {
     expect(syntax(source)).toEqual([]);
   });
 
   test.each([
-    ["in a function body", `function f()\n]]print(1)\n  return 15\nend\n`, 1, 0],
-    ["right after a function header", `function f()]]print(1)\n  return 15\nend\n`, 0, 12],
+    ["in a function body", `function f()\n]]display(1)\n  return 15\nend\n`, 1, 0],
+    ["right after a function header", `function f()]]display(1)\n  return 15\nend\n`, 0, 12],
     ["in a parameter list", `function f(a: number, ]]b)\n  return 15\nend\n`, 0, 22],
   ] as const)("%s with no comment before them are reported", (_name, source, line, column) => {
     expect(syntax(source)).toEqual([

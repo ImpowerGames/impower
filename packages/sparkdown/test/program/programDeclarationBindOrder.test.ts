@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
 import { describeInstruction } from "../../src/program/BinaryProgramWriter";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
@@ -124,7 +124,7 @@ it.for<[string, string, number, number, string]>([
 ])("drops the value of a duplicate name given by %s", ([_, script, line, firstLine, expected], context) => {
   const { program } = compileScript(script);
   expect(errorsOf(program)).toEqual([
-    [line, `Duplicate identifier \`a\`. A var named \`a\` already exists on line ${firstLine} of 'main'`],
+    [line, `Duplicate identifier \`a\`. A store named \`a\` already exists on line ${firstLine} of 'main'`],
   ]);
   expect(storyBeats(recordedScript(script, context)).beats.map((b) => b.text)).toEqual([
     expected,
@@ -187,14 +187,9 @@ describe("the declaration code", () => {
 });
 
 describe("an issue a store's value raises", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
   const errorLinesOf = (text: string) => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
     const { program } = compileScript(text);
-    expect(program.chunks).toBeUndefined();
+    expect(program.chunks).toBeDefined();
     return errorsOf(program).map(([line]) => line);
   };
 

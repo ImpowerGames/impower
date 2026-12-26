@@ -825,11 +825,35 @@ if (!esbuildInstalled) {
       assert.match(run.stdout, /comparing recorded reads \(ms\)/);
       assert.ok(report.compare.median >= 0 && report.comparedReads.median > 0, `compared ${JSON.stringify(report.comparedReads)} reads`);
       assert.ok(report.perSample.every((s) => s.work && typeof s.work === "object"), "no work counts per sample");
+      const labelled = ["transport encode", "wait", "checker start", "conversion", "transfer", "native check", "worker encoding", "everything else"];
+      for (const [name, typed] of [["first compile", report.coldTypeCheck], ...report.perSample.map((s) => [s.option, s.typeCheck])]) {
+        assert.deepEqual(Object.keys(typed.phases), labelled, name);
+        for (const [phase, ms] of Object.entries(typed.phases)) assert.ok(ms >= 0, `${name}: ${phase} took ${ms} ms`);
+        const sum = Object.values(typed.phases).reduce((total, ms) => total + ms, 0);
+        assert.ok(Math.abs(sum - typed.total) < 1e-6 && Math.abs(typed.compile + typed.total - typed.toWarnings) < 1e-6, `${name}: ${sum} of ${typed.total} ms`);
+        assert.ok(typed.counts.units > 0 && typed.counts.checkedUnits + typed.counts.reusedUnits === typed.counts.units, `${name}: ${JSON.stringify(typed.counts)}`);
+      }
+      const { phases: coldPhases, counts: coldCounts } = report.coldTypeCheck;
+      for (const phase of ["checker start", "conversion", "native check"]) assert.ok(coldPhases[phase] > 0, `no ${phase} for the first compile`);
+      assert.equal(coldCounts.sentUnits, coldCounts.units);
+      assert.ok(coldCounts.inputBytes > 0 && coldCounts.outputBytes > 0, JSON.stringify(coldCounts));
+      for (const title of ["first compile, then its type check", "each edit, then its type check"]) assert.ok(run.stdout.includes(title), title);
       const main = spawnSync(process.execPath, [path.join(HERE, "language-server-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0"], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(main.status, 0, main.stdout + main.stderr);
       assert.match(main.stdout, new RegExp(`language server compile: main\\.sd line ${target.line} "${target.lineText.replace(/[[\]]/g, "\\$&")}", replacing hero_concerned`));
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+}
+
+if (esbuildInstalled) {
+  await check("the compiler profile times the type check after the first compile and after the edits", () => {
+    const run = spawnSync(process.execPath, [path.join(HERE, "compiler-profile.mjs"), "--scenes", "4", "--edits", "2", "--warmup", "0"], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const [, cold, edits] = run.stdout.split(/COLD TYPE CHECK|PER-EDIT TYPE CHECK/);
+    for (const [name, text] of [["first compile", cold], ["edits", edits]]) {
+      for (const label of ["conversion", "transfer", "native check", "everything else", "end of compile() to the type warnings", "sentUnits", "checkedUnits", "reusedUnits", "inputBytes", "outputBytes"]) assert.ok(text?.includes(`  ${label} `), `${name}: no ${label}`);
     }
   });
 }

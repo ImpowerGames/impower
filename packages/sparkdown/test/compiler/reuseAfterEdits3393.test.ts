@@ -53,7 +53,7 @@ const shown = (program: ReturnType<ReturnType<typeof openProject>["compile"]>) =
 const fresh = (text: string) => shown(openProject(text).compile());
 
 describe("project results reused across edits keep their inputs whole (#3393)", () => {
-  test("an edit above a view whose variant-limited element holds expressions compiles in strict mode as a fresh compile does", () => {
+  test("an edit above a layout whose variant-limited element holds expressions compiles in strict mode as a fresh compile does", () => {
     const session = openProject(
       [
         "store count = 0",
@@ -62,14 +62,14 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
         "  Hello.",
         "end",
         "",
-        "view phone {",
+        "layout phone {",
         "  dialogue #variant=receive {",
         '    text "{count}"',
         '    button "Go" @click={ count = count + 1 }',
         "  }",
         "}",
         "",
-        "view tablet {",
+        "layout tablet {",
         "  dialogue #variant=receive { text }",
         "}",
         "",
@@ -83,33 +83,33 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     expect(shown(program).filter((line) => line.includes("could open"))).toHaveLength(2);
   });
 
-  test("an edit to one view checks again only the variant claims that view makes", () => {
+  test("an edit to one layout checks again only the variant claims that layout makes", () => {
     const session = openProject(
       [
         "scene main",
         "  Hello again.",
         "end",
         "",
-        "view a {",
+        "layout a {",
         "  dialogue #variant=v1 { text }",
         "}",
         "",
-        "view b {",
+        "layout b {",
         "  dialogue #variant=v1 { text }",
         "}",
         "",
-        "view c {",
+        "layout c {",
         "  dialogue #variant=v2 { text }",
         "}",
         "",
       ].join("\n"),
     );
     session.compile();
-    const cold = session.compiler.validationWorkStats["variant-views"]!;
+    const cold = session.compiler.validationWorkStats["variant-layouts"]!;
     expect(cold.evaluated).toBeGreaterThanOrEqual(2);
     session.replace("dialogue #variant=v2 { text }", "dialogue #variant=v2 { text\n    box }");
     const program = session.compile();
-    expect(session.compiler.validationWorkStats["variant-views"]).toMatchObject({ evaluated: 1, reused: cold.evaluated - 1 });
+    expect(session.compiler.validationWorkStats["variant-layouts"]).toMatchObject({ evaluated: 1, reused: cold.evaluated - 1 });
     expect(shown(program)).toEqual(fresh(session.text()));
   });
 

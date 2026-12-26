@@ -8,17 +8,17 @@ const SOURCE = `screen menu {
   }
 }
 
-view home in menu {
+layout home in menu {
   home_page { text "Title" }
 }
 
-view options in menu {
+layout options in menu {
   options_page { text "Settings" }
 }
 
 scene start
-  [[navigate menu to home]] One.
-  [[navigate menu to options]] Two.
+  [[open menu to home]] One.
+  [[open menu to options]] Two.
   [[close options]] Three.
 end
 `;

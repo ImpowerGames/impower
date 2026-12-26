@@ -1,3 +1,4 @@
+import { own } from "@impower/sparkdown/src/morph/own";
 import {
   imageThingsOf,
   type ImagePicture,
@@ -101,7 +102,7 @@ export const restingOptions = (
 const groupsOf = (vocabulary: AttributeVocabulary): StackGroup[] => {
   const defaults = restingOptions(vocabulary);
   return Object.entries(vocabulary.groups).map(([name, group]) => {
-    const resting = defaults[name];
+    const resting = own(defaults, name);
     return {
       name,
       options: group.switch

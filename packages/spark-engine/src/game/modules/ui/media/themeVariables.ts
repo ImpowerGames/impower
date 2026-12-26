@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer/src/utils/themeVariableName";
 import type { AnimationTiming } from "../types/AnimationTiming";
 import { getVarName } from "../utils/getVarName";
@@ -16,7 +17,7 @@ const cssTime = (value: number | string | undefined): string =>
 
 export function animationShorthand(context: UIContext | undefined, name: string, timing: AnimationTiming | undefined): string {
   const easing = timing?.easing;
-  const ease = easing ? context?.ease?.[easing] : undefined;
+  const ease = easing ? ownEntry(context?.ease, easing) : undefined;
   const iterations = timing?.iterations;
   const fill = timing?.fill;
   return [

@@ -156,6 +156,41 @@ describe("a game that runs statement chunks", () => {
     ]);
   });
 
+  it("plays a program with a declaration whose value failed, and leaves the error to the compile", () => {
+    const texts = (line: string) => ({
+      [MAIN]: [
+        "store before = 1",
+        "store broken = 2 - nil",
+        "define ware {",
+        "  price = 4",
+        "}",
+        "define ware.lamp {",
+        "  price = ware.other.price",
+        "}",
+        "define ware.other {",
+        "  price = 9",
+        "}",
+        "store after = 5",
+        "scene MAIN",
+        `  ${line} {before} {broken} {after} {ware.lamp.price} {ware.other.price}`,
+        "end",
+        "",
+      ].join("\n"),
+    });
+    const startFrom = { file: MAIN, line: 13 };
+    const { program } = compile(texts("First"));
+    const first = play(program, startFrom);
+    expect(first.finished).toBe(true);
+    expect(first.errors).toEqual([]);
+    expect(shown(first.flushed)).toEqual([{ action: "First 1 nil 5 4 9" }]);
+
+    const updated = createGame(program, startFrom);
+    updated.updateProgram(compile(texts("Second")).program);
+    const second = playGame(updated);
+    expect(second.errors).toEqual([]);
+    expect(shown(second.flushed)).toEqual([{ action: "Second 1 nil 5 4 9" }]);
+  });
+
   it("runs a preview compile's program", () => {
     const text = [
       "scene MAIN",

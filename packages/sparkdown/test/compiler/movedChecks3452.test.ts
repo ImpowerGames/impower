@@ -7,6 +7,7 @@ import { LoweredScript } from "../../src/compiler/documents/LoweredScript";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
+import { statementHolding } from "../../src/compiler/syntax/cstTraversal";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -245,7 +246,7 @@ describe("finding the function or branch a builtin's name declares in a long scr
         builtinNames: new Set(["shadow"]),
         builtinTypes: new Set(),
       });
-      const at = tree.topNode.childAfter(text.search(/(?:branch|function) shadow/))!.from;
+      const at = statementHolding(tree.resolveInner(text.search(/(?:branch|function) shadow/), 1))!.from;
       expect(story.flowsAt(at).map(({ name }) => name)).toEqual(names);
       expect(entered.mock.calls.length).toBeLessThanOrEqual(lowered);
     } finally {
@@ -254,20 +255,20 @@ describe("finding the function or branch a builtin's name declares in a long scr
   });
 });
 
-describe("the statements a change to the views evaluates (#3452)", () => {
-  const VIEW = lines("view tray {", "  text clock", "  text gauge", "}");
+describe("the statements a change to the layouts evaluates (#3452)", () => {
+  const LAYOUT = lines("layout tray {", "  text clock", "  text gauge", "}");
   const scene = (name: string, ...body: string[]) => ["", `scene ${name}`, ...body.map((line) => `  ${line}`), "end"];
   const STORY = lines(
     ...scene("start", "Hi."),
     ...scene("asks_old", "@clock: 12:00"),
     ...scene("asks_new", "@dial: 12:00"),
     ...scene("asks_other", "@gauge: 7"),
-    ...scene("asks_view", "[[hide tray]]"),
+    ...scene("asks_layout", "[[hide tray]]"),
   );
 
   test("after an element is renamed are the ones that asked about its old or its new name", () => {
-    const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: VIEW });
-    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No view element")).map(({ at }) => at);
+    const { compiler, compile, edit } = project({ [MAIN]: STORY, [OTHER]: LAYOUT });
+    const missing = (program: SparkProgram) => reportsIn(program, MAIN).filter(({ message }) => message.includes("No layout element")).map(({ at }) => at);
     const before = missing(compile());
     const after = missing(edit(OTHER, "text clock", "text dial"));
     expect([before, after]).toEqual([["10:3"], ["6:3"]]);

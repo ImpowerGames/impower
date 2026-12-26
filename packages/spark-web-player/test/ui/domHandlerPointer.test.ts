@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-function ruleAt(css: string, selector: string): { at: number; body: string } {
-  const at = css.indexOf(`spark-web-player #game ${selector} {\n`);
+function ruleAt(css: string, selector: string, scope = "#game"): { at: number; body: string } {
+  const at = css.indexOf(`spark-web-player ${scope} ${selector} {\n`);
   const end = css.indexOf("\n}", at);
   return { at, body: at < 0 ? "" : css.slice(at, end) };
 }
@@ -11,7 +11,7 @@ const SOURCE = `store n = 0
 define style.locked {
   interactable = false
 }
-view main {
+layout main {
   column {
     button.locked "Class lock" @click={ n = n + 1 }
     button "Prop lock" #interactable=false @click={ n = n + 1 }
@@ -49,7 +49,7 @@ describe("handler pointer opt-in in the page", () => {
 
   test("the opt-in reaches handler elements, not a labelled control, and precedes author styles", async () => {
     const { h, css } = await render(SOURCE);
-    const layouts = ruleAt(css, ".views");
+    const layouts = ruleAt(css, ".layouts");
     expect(layouts.at, css.slice(0, 400)).toBeGreaterThanOrEqual(0);
     const outer = layouts.body.match(/\n  & :where\(([^\n]+)\) \{\n/);
     expect(outer, layouts.body.slice(0, 600)).not.toBeNull();
@@ -70,14 +70,14 @@ describe("handler pointer opt-in in the page", () => {
     expect(control!.hasAttribute("data-ui-handler")).toBe(true);
     expect(reaches(control!)).toBe(false);
 
-    const locked = ruleAt(css, ".locked");
+    const locked = ruleAt(css, ".locked", "#game#game");
     expect(locked.at).toBeGreaterThan(layouts.at);
     expect(locked.body).toMatch(/pointer-events: none;/);
   });
 
   test("only the ui writes the handler marker", async () => {
     const { h } = await render(`store n = 0
-view main {
+layout main {
   stroke "Outline" @click={ n = n + 1 }
   box #data_ui_handler="forged"
 }

@@ -1,14 +1,20 @@
 import { setStructField } from "../../../../../program/StructDefinition";
 import { storyTextData } from "../../../../../display/storyParts";
+import { publishedConstant, publishedReference } from "../../../../../compiler/lower/define/publishedValues";
 import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/display/partObjects";
 import { ClosureExpression } from "../Expression/ClosureExpression";
 import { Expression } from "../Expression/Expression";
 import { NumberExpression } from "../Expression/NumberExpression";
 import { ObjectExpression } from "../Expression/ObjectExpression";
 import { StringExpression } from "../Expression/StringExpression";
+import { FlowBase } from "../Flow/FlowBase";
+import { FunctionCall } from "../FunctionCall";
 import { Identifier } from "../Identifier";
 import { ParsedObject } from "../Object";
+import { DefinitionReference } from "../Variable/DefinitionReference";
 import { VariableReference } from "../Variable/VariableReference";
+
+type PropertyValueReport = (message: string, expression: Expression) => void;
 
 export class StructPropertyDefinition extends ParsedObject {
   override get typeName(): string {
@@ -27,22 +33,33 @@ export class StructPropertyDefinition extends ParsedObject {
     this.identifier = identifier;
   }
 
-  public readonly GetValue = (): unknown => {
+  public readonly GetValue = (
+    report: PropertyValueReport = (message, expression) => this.Error(message, expression),
+  ): unknown => {
     if (this.expression === null) {
       return undefined;
     }
-    return this.ValueOf(this.expression, true);
+    return this.ValueOf(this.expression, report);
   };
 
-  private ValueOf(expression: Expression, report: boolean): unknown {
+  private callsNoFunction(expression: Expression): boolean {
+    const called =
+      expression instanceof FunctionCall &&
+      expression.isUserCall &&
+      expression.proxyDivert.target?.ResolveFromContext(this);
+    return !!called && !(called instanceof FlowBase && called.isFunction);
+  }
+
+  private ValueOf(expression: Expression, report: PropertyValueReport | null): unknown {
     const fail = (message: string): undefined => {
-      if (report) {
-        this.Error(message, expression);
-      }
+      report?.(message, expression);
       return undefined;
     };
     if (expression instanceof NumberExpression) {
-      return expression.value;
+      return publishedConstant(expression.value, expression.library);
+    }
+    if (expression instanceof DefinitionReference) {
+      return publishedReference(expression);
     }
     if (expression instanceof ClosureExpression) {
       return undefined;
@@ -54,7 +71,7 @@ export class StructPropertyDefinition extends ParsedObject {
           return undefined;
         }
       }
-      return expression.toString();
+      return publishedConstant(expression.toString(), expression.library);
     }
     if (expression instanceof PartsExpression) {
       const parts = staticStoryParts(expression);
@@ -69,7 +86,7 @@ export class StructPropertyDefinition extends ParsedObject {
       ) {
         const items: unknown[] = [];
         for (const entry of entries) {
-          const item = this.ValueOf(entry.value, false);
+          const item = this.ValueOf(entry.value, null);
           if (item === undefined) {
             return undefined;
           }
@@ -88,7 +105,7 @@ export class StructPropertyDefinition extends ParsedObject {
         if (typeof key !== "string") {
           return undefined;
         }
-        const field = this.ValueOf(entry.value, false);
+        const field = this.ValueOf(entry.value, null);
         if (field === undefined) {
           return undefined;
         }
@@ -97,21 +114,16 @@ export class StructPropertyDefinition extends ParsedObject {
       return value;
     }
     if (expression instanceof VariableReference) {
+      if (expression.readsVarargs) {
+        return undefined;
+      }
       if (expression.path === null) {
         return fail("Property reference is invalid.");
       }
-      if (expression.path.length === 1) {
-        return { $type: "", $name: expression.path[0] || "" };
-      }
-      if (expression.path.length === 2) {
-        return {
-          $type: expression.path[0] || "",
-          $name: expression.path[1] || "",
-        };
-      }
-      if (expression.path.length > 2) {
-        return fail("Property cannot reference another property.");
-      }
+      return undefined;
+    }
+    if (this.callsNoFunction(expression)) {
+      return undefined;
     }
     return fail("Initial value must be a number, string, boolean, or reference");
   }

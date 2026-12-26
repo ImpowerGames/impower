@@ -300,7 +300,7 @@ describe("authored names shaped like synthetic ones", () => {
     expect(globalAfterRun(program, "__synth_2")).toBe(3);
   });
 
-  it("keep a match key, a view and a component of the canonical form", () => {
+  it("keep a match key, a layout and a component of the canonical form", () => {
     const program = compileOnce({
       main: [
         "store f = function() return 1 end",
@@ -309,12 +309,12 @@ describe("authored names shaped like synthetic ones", () => {
         "",
         "scene start",
         "  match (x)",
-        '    | __synth_0 = y = "matched"',
-        '    | other = y = "unmatched"',
+        '    | __synth_0 => y = "matched"',
+        '    | other => y = "unmatched"',
         "  end",
         "end",
         "",
-        "view __synth_6 {",
+        "layout __synth_6 {",
         '  text "hi"',
         "}",
         "",

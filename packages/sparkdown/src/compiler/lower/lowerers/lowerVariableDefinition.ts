@@ -1,4 +1,3 @@
-import { STORE_VARARGS_CODE } from "../../types/diagnosticTypes";
 import { ErrorType } from "../../types/Error";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
@@ -6,28 +5,31 @@ import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/E
 import { VariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import {
   AstExprCall,
-  AstExprVarargs,
   AstStatLocal,
   AstStatSparkdownStore,
 } from "../../typecheck/luau/Ast";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { SingleValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/SingleValueExpression";
 import type { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
+import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
 import type { CompiledBlock } from "../types";
 import type { LowerContext } from "../context";
 import {
   astIdentifier,
-  lowerCallArguments,
+  callsNoMethod,
+  errorsOnValue,
+  lowerExpression,
+  placeRefusedValue,
+  placingValues,
   type PathName,
 } from "../expression/lowerExpression";
-import { offsetAt, rangeOf } from "../luau/luauAst";
-import { rootDeclarationSlot } from "../luau/functionBindings";
+import { rangeOf } from "../luau/luauAst";
 import { publishesConst, reportMissingConstInitializer } from "../luau/publishesConst";
+import { reportStartupVarargs } from "../luau/startupVarargs";
 import { statementSource } from "../weave/debugMetadata";
 import { validateDefineTypeShadow } from "../validation/validateDefineStructure";
 import { wrapInWeave } from "../weave/blockWrappers";
 import type { StatementSite } from "./lowerLuauStatement";
-
-const MISSING_NAME = "%error-id%";
 
 function lowerConstDeclaration(
   stat: AstStatLocal | AstStatSparkdownStore,
@@ -50,7 +52,7 @@ function lowerConstDeclaration(
       source: statementSource(range, ctx),
     });
   }
-  if (targets.length !== 1 || expressions.length !== 1) return {};
+  if (targets.length !== 1 || expressions.length !== 1 || targets[0]!.name === ERROR_NAME) return {};
   return wrapInWeave([new ConstantDeclaration(lastIdentifier, expressions[0]!)]);
 }
 
@@ -60,27 +62,12 @@ function lowerMultiTargetDefinition(
   targets: readonly PathName[],
   targetIdentifiers: Identifier[],
   expressions: Expression[],
-  ctx: LowerContext,
 ): CompiledBlock {
   const last = stat.values[stat.values.length - 1];
-  if (
-    scope === "store" &&
-    stat.values.length < targets.length &&
-    last instanceof AstExprVarargs
-  ) {
-    ctx.diagnostics?.push({
-      message:
-        "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them",
-      code: STORE_VARARGS_CODE,
-      severity: ErrorType.Error,
-      source: statementSource(rangeOf(stat.location, ctx), ctx),
-    });
-  }
   if (scope === "local") {
     const multiExprs =
       expressions.length === 0 ? [new NullExpression()] : expressions;
     const multi = new MultiVariableAssignment(targetIdentifiers, multiExprs, true);
-    markRootDeclarations(multi.targetAssignments, targets, ctx);
     return wrapInWeave([multi]);
   }
   const assignments = targetIdentifiers.map(
@@ -104,7 +91,7 @@ function lowerMultiTargetDefinition(
     assignment.statementGlobals = assignments;
   }
   assignments[assignments.length - 1]!.Discard(expressions.slice(targets.length));
-  const declared = assignments.filter((_, i) => targets[i]!.name !== MISSING_NAME);
+  const declared = assignments.filter((_, i) => targets[i]!.name !== ERROR_NAME);
   const declaredSet = new Set(declared);
   for (const assignment of declared) {
     assignment.spreadTo = assignment.spreadTo.filter((a) => declaredSet.has(a));
@@ -139,7 +126,20 @@ export function lowerVariableDefinition(
     }
   }
 
-  const expressions = lowerCallArguments(stat.values, site.source, ctx);
+  if (scope === "store") {
+    reportStartupVarargs("store", stat.values, ctx);
+  }
+  const expressions = placingValues(ctx, scope !== "local", () =>
+    stat.values.flatMap((value) => {
+      const expr = lowerExpression(value, site.source, ctx);
+      if (!expr) return [];
+      if (scope !== "local") {
+        const errors = errorsOnValue(value.location, site.source.errors, ctx);
+        placeRefusedValue(expr, value.location, errors, ctx);
+      }
+      return [callsNoMethod(value) ? new SingleValueExpression(expr) : expr];
+    }),
+  );
   const targetIdentifiers = targets.map((t) => astIdentifier(t, ctx));
   const lastIdentifier = targetIdentifiers[targetIdentifiers.length - 1]!;
 
@@ -153,12 +153,11 @@ export function lowerVariableDefinition(
       targets,
       targetIdentifiers,
       expressions,
-      ctx,
     );
   }
+  if (scope === "store" && targets[0]!.name === ERROR_NAME) return {};
   if (scope === "local" && expressions.length > 1) {
     const multi = new MultiVariableAssignment([lastIdentifier], expressions, true);
-    markRootDeclarations(multi.targetAssignments, [targets[targets.length - 1]!], ctx);
     return wrapInWeave([multi]);
   }
   const isTemp = scope === "local";
@@ -169,18 +168,5 @@ export function lowerVariableDefinition(
     isTemporaryNewDeclaration: isTemp,
   });
   if (scope === "store") va.Discard(expressions.slice(1));
-  if (isTemp) markRootDeclarations([va], [targets[targets.length - 1]!], ctx);
   return wrapInWeave([va]);
-}
-
-function markRootDeclarations(
-  assignments: readonly VariableAssignment[],
-  targets: readonly PathName[],
-  ctx: LowerContext,
-): void {
-  assignments.forEach((assignment, i) => {
-    const target = targets[i];
-    if (!target || !assignment.isNewTemporaryDeclaration) return;
-    assignment.rootSlot = rootDeclarationSlot(target.name, offsetAt(target.location.begin, ctx), ctx);
-  });
 }

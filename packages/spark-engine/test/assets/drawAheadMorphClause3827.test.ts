@@ -58,8 +58,8 @@ define framing.close {
 
 define layeredimage.kit {
   assets = {
-    ["base"] = mia,
-    ["lids.on"] = lids,
+    ["base"] = image.mia,
+    ["lids.on"] = image.lids,
   }
 }
 

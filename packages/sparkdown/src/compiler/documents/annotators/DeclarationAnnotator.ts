@@ -1,4 +1,6 @@
-import { ancestorMatching } from "../../syntax/cstTraversal";
+import { ancestorMatching, isTopLevelNode } from "../../syntax/cstTraversal";
+import { namesAmendedTarget } from "../../syntax/amendSyntax";
+import { isLoopVariable, LOOP_VARIABLE_NAMES } from "../../syntax/localBinding";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, isValueListName } from "../../syntax/declarations";
 import { Range } from "@codemirror/state";
@@ -16,6 +18,7 @@ export type DeclarationType =
   | "var"
   | "define"
   | "param"
+  | "loop"
   | "end";
 
 const VARIABLE_DECL_SITE = nodeNameSet(["LuauVariableAssignment_begin"]);
@@ -47,10 +50,11 @@ export class DeclarationAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LabelDeclarationName") {
       return this.push(annotations, "label", nodeRef.from, nodeRef.to);
     }
-    if (nodeRef.name === "LuauEndKeyword" && !nodeRef.node.parent?.parent) {
+    if (nodeRef.name === "LuauEndKeyword" && isTopLevelNode(nodeRef.node)) {
       return this.push(annotations, "end", nodeRef.from, nodeRef.to);
     }
     if (nodeRef.name === "LuauDefineName") {
+      if (namesAmendedTarget(nodeRef.node)) return annotations;
       return this.push(annotations, "define", nodeRef.from, nodeRef.to);
     }
     if (
@@ -61,6 +65,9 @@ export class DeclarationAnnotator extends SparkdownAnnotator<
     }
     if (nodeRef.name === "LuauFunctionParameter") {
       return this.push(annotations, "param", nodeRef.from, nodeRef.to);
+    }
+    if (LOOP_VARIABLE_NAMES.has(nodeRef.name) && isLoopVariable(nodeRef.node)) {
+      return this.push(annotations, "loop", nodeRef.from, nodeRef.to);
     }
     if (nodeRef.name === "LuauVariableName") {
       if (

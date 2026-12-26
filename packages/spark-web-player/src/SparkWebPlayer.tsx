@@ -1,10 +1,15 @@
+import type { RefObject } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   GamePlayerController as GamePlayerControllerType,
   InspectorPreview,
   PlayerBarView,
 } from "./GamePlayerController";
-import PlayerBar from "./components/PlayerBar/PlayerBar";
+import ConsoleDrawer from "./components/PlayerConsole/ConsoleDrawer";
+import PlayerBar, {
+  type PlayerBarProps,
+} from "./components/PlayerBar/PlayerBar";
+import type { PreviewSettingsControl } from "./components/PlayerBar/PreviewSettingsMenu";
 import { requestReplayBeat } from "./components/PlayerBar/replayBeat";
 import {
   initialPlayerBarState,
@@ -21,12 +26,40 @@ export const propDefaults = {
   stepButtons: false,
   hostDisplay: false,
   placeholders: false,
+  consoleDrawer: false,
 };
 
 export type SparkWebPlayerProps = Partial<typeof propDefaults>;
 
 const flag = (v: unknown): boolean =>
   v !== false && v !== "false" && v != null;
+
+type ControllerRef = RefObject<GamePlayerControllerType>;
+
+const barCommands = (controller: ControllerRef): Partial<PlayerBarProps> => ({
+  onRun: () => void controller.current?.run(),
+  onStop: () => void controller.current?.stop(),
+  onRestart: () => void controller.current?.restart(),
+  onReplayBeat: requestReplayBeat,
+  onSkip: (direction) => void controller.current?.skipBeat(direction),
+  onPause: () => void controller.current?.pauseGame(),
+  onResume: () => void controller.current?.resumeGame(),
+  onStep: (traversal) => void controller.current?.stepGame(traversal),
+  onToggleFullscreen: () => controller.current?.toggleFullscreen(),
+  onOpenMenu: () => controller.current?.closeSaves(),
+  onChooseAspectRatio: (choice) =>
+    controller.current?.chooseAspectRatio(choice),
+});
+
+const previewSettingsControl = (
+  values: PlayerBarView["previewSettings"],
+  controller: ControllerRef,
+): PreviewSettingsControl | undefined =>
+  values && {
+    values,
+    onChange: (change) => controller.current?.changePreviewSetting(change),
+    onOpenSettings: () => controller.current?.openPreviewSettings(),
+  };
 
 export default function SparkWebPlayer({
   toolbar,
@@ -38,6 +71,7 @@ export default function SparkWebPlayer({
   stepButtons,
   hostDisplay,
   placeholders,
+  consoleDrawer,
 }: SparkWebPlayerProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<HTMLDivElement>(null);
@@ -76,9 +110,7 @@ export default function SparkWebPlayer({
     import("./GamePlayerController").then(({ GamePlayerController }) => {
       if (cancelled) return;
 
-      const realHost = viewport.closest(
-        "spark-web-player",
-      ) as HTMLElement | null;
+      const realHost = viewport.closest<HTMLElement>("spark-web-player");
       if (!realHost) return;
 
       const controller = new GamePlayerController(
@@ -144,6 +176,7 @@ export default function SparkWebPlayer({
           />
         ) : null}
         {strip ? <div id="saves-menu" ref={savesMenuRef} /> : null}
+        {flag(consoleDrawer) && !flag(hostDisplay) ? <ConsoleDrawer /> : null}
       </div>
       {strip ? (
         <PlayerBar
@@ -163,18 +196,13 @@ export default function SparkWebPlayer({
           routeButtonRef={routeButtonRef}
           savesButtonRef={savesButtonRef}
           runRefusal={bar.view.runRefusal}
-          previewAudio={bar.view.previewAudio}
-          onPreviewAudio={(source, enabled) => controllerRef.current?.changePreviewAudio(source, enabled)}
+          previewSettings={previewSettingsControl(
+            bar.view.previewSettings,
+            controllerRef,
+          )}
+          aspectRatioLock={bar.view.aspectRatioLock}
           replayShortcut={replayShortcut || undefined}
-          onRun={() => void controllerRef.current?.run()}
-          onStop={() => void controllerRef.current?.stop()}
-          onRestart={() => void controllerRef.current?.restart()}
-          onReplayBeat={requestReplayBeat}
-          onSkip={(direction) => void controllerRef.current?.skipBeat(direction)}
-          onPause={() => void controllerRef.current?.pauseGame()}
-          onResume={() => void controllerRef.current?.resumeGame()}
-          onStep={(traversal) => void controllerRef.current?.stepGame(traversal)}
-          onToggleFullscreen={() => controllerRef.current?.toggleFullscreen()}
+          {...barCommands(controllerRef)}
         />
       ) : null}
       {strip ? <div id="route-list" ref={routeListRef} hidden /> : null}

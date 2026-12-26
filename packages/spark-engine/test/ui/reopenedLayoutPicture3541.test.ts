@@ -14,7 +14,7 @@ define image.PLAIN {
 }
 
 define config.ui {
-  views_initial = { }
+  layouts_initial = { }
 }
 `;
 
@@ -38,6 +38,7 @@ async function start(source: string, options: Parameters<typeof createHarness>[2
   const h = createHarness(`${DEFS}\n${source}`, 0, {
     reactive: true,
     autoOpenAll: false,
+    holdAnimations: true,
     beforeConnect: (game: any) => {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
@@ -327,8 +328,7 @@ end
   });
 
   for (const swap of [
-    "[[navigate to other]] [[open a]]",
-    "[[navigate to other]] [[navigate to a]]",
+    "[[close a]] [[open box to b]]",
     "[[close a]] [[open b]]",
   ]) {
     test(`forgets a screen's picture when ${swap} takes the screen down and brings it back`, async () => {
@@ -338,7 +338,6 @@ end
 }
 layout a in box { note { text } }
 layout b in box { word { text } }
-layout other { word { text } }
 
 scene start
   [[open a]] [[show badge SEAL]] First.

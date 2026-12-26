@@ -55,7 +55,7 @@ const visitsOfCall = (body: readonly string[]) => {
   return { called, visits: vm.takeWriteSummary().visits };
 };
 
-describe("a metamethod a view binding triggers counts no visit (I-3462)", () => {
+describe("a metamethod a layout binding triggers counts no visit (I-3462)", () => {
   test.each(EXPRESSIONS)("%s", (_name, expression, value) => {
     const { called, visits } = visitsOfCall([`  return ${expression}`]);
     expect(called).toMatchObject({ ok: true, values: [{ kind: "value", value }] });

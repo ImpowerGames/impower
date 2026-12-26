@@ -1,0 +1,86 @@
+text.source.sparkdown [0..147]
+ ├─ meta.function.luau [0..20]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..13]: "gadget"
+ │   ├─ meta.template.expression.accessor.sd [13..14]: "."
+ │   ├─ entity.name.type.define.luau [14..18]: "mine"
+ │   ├─ punctuation.whitespace.extra.sd [18..19]: " "
+ │   └─ meta.embedded.block.luau [19..20]
+ │       └─ punctuation.definition.template-expression.begin.sd [19..20]: "{"
+ ├─ Newline [20..21]: "\n"
+ ├─ meta.function.luau [21..32]
+ │   └─ meta.embedded.block.luau [21..32]
+ │       ├─ punctuation.whitespace.optional.sd [21..23]: "  "
+ │       ├─ variable.other.readwrite.luau [23..28]: "power"
+ │       ├─ punctuation.whitespace.optional.sd [28..29]: " "
+ │       ├─ keyword.operator.assignment.luau [29..30]: "="
+ │       ├─ punctuation.whitespace.optional.sd [30..31]: " "
+ │       └─ constant.numeric.decimal.luau [31..32]: "1"
+ ├─ Newline [32..33]: "\n"
+ ├─ meta.function.luau [33..41]
+ │   └─ meta.embedded.block.luau [33..41]
+ │       └─ meta.function.luau [33..41]
+ │           ├─ punctuation.whitespace.optional.sd [33..35]: "  "
+ │           └─ keyword.control.luau [35..41]: "return"
+ ├─ Newline [41..42]: "\n"
+ ├─ meta.function.luau [42..43]
+ │   └─ meta.embedded.block.luau [42..43]
+ │       └─ punctuation.definition.template-expression.end.sd [42..43]: "}"
+ ├─ Newline [43..44]: "\n"
+ ├─ meta.function.luau [44..74]
+ │   ├─ keyword.control.define.luau [44..50]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [50..51]: " "
+ │   ├─ entity.name.type.define.kind.luau [51..57]: "gadget"
+ │   ├─ meta.template.expression.accessor.sd [57..58]: "."
+ │   ├─ entity.name.type.define.luau [58..63]: "yours"
+ │   ├─ punctuation.whitespace.extra.sd [63..64]: " "
+ │   └─ meta.embedded.block.luau [64..74]
+ │       ├─ punctuation.definition.template-expression.begin.sd [64..65]: "{"
+ │       ├─ meta.function.luau [65..73]
+ │       │   ├─ punctuation.whitespace.optional.sd [65..66]: " "
+ │       │   ├─ keyword.control.luau [66..72]: "return"
+ │       │   └─ punctuation.whitespace.optional.sd [72..73]: " "
+ │       └─ punctuation.definition.template-expression.end.sd [73..74]: "}"
+ ├─ Newline [74..75]: "\n"
+ ├─ meta.function.luau [75..97]
+ │   ├─ keyword.control.define.luau [75..81]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [81..82]: " "
+ │   ├─ entity.name.type.define.kind.luau [82..88]: "gadget"
+ │   ├─ meta.template.expression.accessor.sd [88..89]: "."
+ │   ├─ entity.name.type.define.luau [89..95]: "theirs"
+ │   ├─ punctuation.whitespace.extra.sd [95..96]: " "
+ │   └─ meta.embedded.block.luau [96..97]
+ │       └─ punctuation.definition.template-expression.begin.sd [96..97]: "{"
+ ├─ Newline [97..98]: "\n"
+ ├─ meta.function.luau [98..119]
+ │   └─ meta.embedded.block.luau [98..119]
+ │       └─ meta.function.luau [98..119]
+ │           ├─ punctuation.whitespace.optional.sd [98..100]: "  "
+ │           ├─ keyword.control.luau [100..106]: "return"
+ │           ├─ punctuation.whitespace.optional.sd [106..107]: " "
+ │           ├─ punctuation.definition.template-expression.begin.sd [107..108]: "{"
+ │           ├─ punctuation.whitespace.extra.sd [108..109]: " "
+ │           ├─ variable.other.readwrite.luau [109..113]: "size"
+ │           ├─ punctuation.whitespace.optional.sd [113..114]: " "
+ │           ├─ keyword.operator.assignment.luau [114..115]: "="
+ │           ├─ punctuation.whitespace.optional.sd [115..116]: " "
+ │           ├─ constant.numeric.decimal.luau [116..117]: "1"
+ │           ├─ punctuation.whitespace.extra.sd [117..118]: " "
+ │           └─ punctuation.definition.template-expression.end.sd [118..119]: "}"
+ ├─ Newline [119..120]: "\n"
+ ├─ meta.function.luau [120..121]
+ │   └─ meta.embedded.block.luau [120..121]
+ │       └─ punctuation.definition.template-expression.end.sd [120..121]: "}"
+ ├─ Newline [121..122]: "\n"
+ ├─ keyword.control.scene.sd [122..127]: "scene"
+ ├─ punctuation.whitespace.required.sd [127..128]: " "
+ ├─ keyword.control.section.sd [128..133]: "start"
+ ├─ Newline [133..134]: "\n"
+ ├─ punctuation.whitespace.optional.sd [134..136]: "  "
+ ├─ string.display.text.chunk.sd [136..142]
+ │   ├─ markup.raw.text.sd [136..141]: "Hello"
+ │   └─ markup.raw.punctuation.sd [141..142]: "."
+ ├─ Newline [142..143]: "\n"
+ ├─ keyword.control.end.luau [143..146]: "end"
+ └─ Newline [146..147]: "\n"

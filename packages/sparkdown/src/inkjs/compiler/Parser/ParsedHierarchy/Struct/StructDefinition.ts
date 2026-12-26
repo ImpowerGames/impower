@@ -24,6 +24,15 @@ export class StructDefinition extends ParsedObject {
 
   public variableAssignment: VariableAssignment | null = null;
 
+  get isPreludeDeclaration(): boolean {
+    return this.variableAssignment?.isPreludeDeclaration ?? false;
+  }
+
+  get isScopedToType(): boolean {
+    const global = this.variableAssignment?.variableName;
+    return global !== undefined && global !== this.identifier?.name;
+  }
+
   get key(): string {
     const typeId = this.type?.name || "";
     const nameId = this.name?.name || "";
@@ -72,14 +81,7 @@ export class StructDefinition extends ParsedObject {
     const seen = new Set<string>();
     for (const prop of propertyDefinitions) {
       const name = prop.identifier?.name;
-      if (name === undefined) {
-        continue;
-      }
-      if (seen.has(name)) {
-        this.Error(
-          `Duplicate identifier \`${name}\``,
-          prop.identifier!.debugMetadata,
-        );
+      if (name === undefined || seen.has(name)) {
         continue;
       }
       seen.add(name);

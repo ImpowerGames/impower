@@ -33,7 +33,7 @@ define character.BUNNY {
   name = "BUNNY"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #replace=run #carry=1${stack === "bottom" ? " #stack=bottom" : ""} {
       template.dialogue.bubble { text }
@@ -171,7 +171,7 @@ define character.ADA {
   name = "ADA"
 }
 
-view phone {
+layout phone {
   handset {
     stream.thread #advance=auto #pause=0.6s #carry=1 #stack=bottom {
       template.dialogue.bubble { text }

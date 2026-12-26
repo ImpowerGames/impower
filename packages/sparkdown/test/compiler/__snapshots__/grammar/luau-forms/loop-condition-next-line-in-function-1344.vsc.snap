@@ -16,7 +16,7 @@ text.source.sparkdown [0..94]
  ├─ meta.function.luau [19..31]
  │   └─ meta.function.body.luau [19..31]
  │       └─ meta.embedded.block.luau [19..31]
- │           ├─ punctuation.whitespace.required.sd [19..23]: "    "
+ │           ├─ punctuation.whitespace.extra.sd [19..23]: "    "
  │           ├─ variable.other.readwrite.luau [23..24]: "i"
  │           ├─ punctuation.whitespace.optional.sd [24..25]: " "
  │           ├─ keyword.operator.assignment.luau [25..26]: "="

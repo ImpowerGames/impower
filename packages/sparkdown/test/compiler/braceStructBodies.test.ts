@@ -1,14 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
 
-type StructType = "style" | "animation" | "theme" | "morph" | "view";
+type StructType = "style" | "animation" | "theme" | "morph" | "layout";
 
 function structOf(source: string, type: StructType, name: string): any {
   const entry = compileSource(source).find(
     (e) => e.block?.context?.[type]?.[name],
   );
-  return entry?.block?.context?.[type]?.[name];
+  const struct = entry?.block?.context?.[type]?.[name];
+  return struct && withReadValues(struct);
 }
 
 const URI = "file:///main.sd";

@@ -53,6 +53,7 @@ const withSheet = async (
       `<!doctype html><html data-theme="charcoal" data-layout="phone"><head><style>${css}</style></head><body style="margin:0"></body></html>`,
     );
     await page.addScriptTag({ content: script });
+    await page.evaluate(() => new Promise((framed) => requestAnimationFrame(framed)));
     await run(page);
   } finally {
     await browser.close();

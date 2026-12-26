@@ -1,4 +1,4 @@
-import { filterImage, resolveImageMember, resolveImageRoot, resolveImageReference, resolveImageLayers, type ImageLayer } from "./imageResolution";
+import { filterImage, resolveImageRoot, resolveImageReference, resolveImageLayers, type ImageLayer } from "./imageResolution";
 import { bytesToBase64, clampCompositeEdge, composeCompositeBlob, thumbnailCacheKey, THUMB_MIN_WIDTH, type ThumbnailSource } from "../../thumbnails/composeThumbnail";
 import type { PictureLook } from "../../morph/look";
 
@@ -12,7 +12,7 @@ const firstLayerPreviewSrc = (
   for (const layer of layers) {
     const src = getImagePreviewSrc(
       context,
-      resolveImageMember(context, layer, visited),
+      resolveImageReference(context, layer),
       visited,
     );
     if (src) return src;

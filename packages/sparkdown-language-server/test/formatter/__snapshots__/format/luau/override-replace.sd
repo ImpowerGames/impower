@@ -1,0 +1,37 @@
+define gadget.phone {
+  size { width = 1 }
+}
+
+  override   gadget.phone{
+size {
+height=9
+}
+      declare   glow="soft"
+   tags = {"a","b"}
+}
+override gadget {
+    power=2
+}
+
+
+replace  gadget.phone   {
+power=3
+  }
+replace   layout   main{
+  column {
+text "hello"
+  }
+}
+replace layout  dialogue   in   textbox {
+column {
+    slot
+}
+}
+  replace screen textbox{
+slot
+}
+replace component   card( title ,size ) {
+row {
+text title
+}
+}

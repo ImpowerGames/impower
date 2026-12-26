@@ -18,7 +18,7 @@ function toggle()
   expanded = not expanded
 end
 
-view main {
+layout main {
   ${body}
 }
 
@@ -162,8 +162,8 @@ describe("a box's text across a remount of its content (#2787)", () => {
       source(`dialogue {
     text
   }`).replace(
-        "view main {",
-        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nview main in shell {",
+        "layout main {",
+        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nlayout main in shell {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -329,8 +329,8 @@ describe("a box marked #clear stays cleared across a remount of its element (#27
   test("a layout its screen rehosts", async () => {
     const h = createDOMHarness(
       source(PAIR).replace(
-        "view main {",
-        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nview main in shell {",
+        "layout main {",
+        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nlayout main in shell {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -394,8 +394,8 @@ describe("a line still typing keeps its reveal when the whole box is replaced (#
       source(`dialogue {
     text
   }`).replace(
-        "view main {",
-        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nview main in shell {",
+        "layout main {",
+        "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nlayout main in shell {",
       ),
     ],
   ])("after a pause and resume, when %s replaces it", async (_name, story) => {
@@ -570,7 +570,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     end`;
 
   const SCREEN =
-    "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nview main in shell {";
+    "screen shell {\n  if expanded then\n    panel.first { slot }\n  else\n    panel.second { slot }\n  end\n}\n\nlayout main in shell {";
 
   const story = (mode: string, limit: string) => {
     if (mode === "box") {
@@ -587,7 +587,7 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
     if (mode === "screen") {
       return source(`dialogue${limit} {
     text
-  }`).replace("view main {", SCREEN);
+  }`).replace("layout main {", SCREEN);
     }
     if (mode === "loop") {
       return source(`dialogue${limit} {
@@ -645,8 +645,8 @@ describe("a typing line keeps its reveal across a pause, however it is rewritten
       source(`dialogue {
     ${BRANCH}
   }`).replace(
-        "view main {",
-        "define style.dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nview main {",
+        "layout main {",
+        "define style.dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },
@@ -872,8 +872,8 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
       text.second
     end
   }`).replace(
-        "view main {",
-        "define style.dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nview main {",
+        "layout main {",
+        "define style.dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}\n\nlayout main {",
       ),
       0,
       { reactive: true, autoOpenAll: false },

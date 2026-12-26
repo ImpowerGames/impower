@@ -107,11 +107,11 @@ describe("guide samples 1920x1080 migration and config.ui scaling docs (#3719)",
     expect(textBoxesDoc).toContain('translate = "-96px 0"');
   });
 
-  test("Views.md, StyleProps.md, and DIVERGENCES.md document config.ui scaling and breakpoints", () => {
-    const views = readFileSync(resolve(DOCS, "guide/Views.md"), "utf8");
-    const scalingIdx = views.indexOf("## 6.6 Scaling with screen size");
+  test("Layouts.md, StyleProps.md, and DIVERGENCES.md document config.ui scaling and breakpoints", () => {
+    const layouts = readFileSync(resolve(DOCS, "guide/Layouts.md"), "utf8");
+    const scalingIdx = layouts.indexOf("## 6.6 Scaling with screen size");
     expect(scalingIdx).toBeGreaterThan(-1);
-    const scalingSection = views.slice(scalingIdx);
+    const scalingSection = layouts.slice(scalingIdx);
     expect(scalingSection).toContain("scale_with_screen_size");
     expect(scalingSection).toContain("reference_resolution");
     expect(scalingSection).toContain("screen_match_mode");

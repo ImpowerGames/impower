@@ -3,6 +3,7 @@ import CORPUS from "./fixtures/choice-corpus-2083.json";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { compareEngines, vscodeScopeStacksPerChar } from "./scopeEquality";
 import { continueShown, shownParts } from "../runtime/runtimeTestHarness";
+import { compileTyped } from "../typecheck/compiledTypes";
 
 interface Run {
   out: string;
@@ -35,7 +36,7 @@ const fnv = (text: string): string => {
   return h.toString(16).padStart(8, "0");
 };
 
-const compile = (text: string) => {
+const compile = async (text: string) => {
   const compiler = testCompiler();
   compiler.configure({
     files: [
@@ -50,7 +51,7 @@ const compile = (text: string) => {
       } as any,
     ],
   });
-  const result = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
+  const result = await compileTyped(compiler, "inmemory:///main.sd");
   const diags: string[] = [];
   for (const ds of Object.values(result.program.diagnostics ?? {})) {
     for (const d of ds as any[]) {
@@ -103,7 +104,7 @@ const play = (result: any) => {
 };
 
 const readingOf = async (source: string): Promise<Reading> => {
-  const { result, diags } = compile(source);
+  const { result, diags } = await compile(source);
   const perChar = await vscodeScopeStacksPerChar(source);
   const scopes = [...source].map((ch, i) => (ch === "\n" ? "\\n" : perChar[i]!.join(" ")));
   return { ...play(result), diags, scopes: fnv(scopes.join("|")) };

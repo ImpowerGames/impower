@@ -235,7 +235,8 @@ export function directiveText(directive: CompiledDirective): string {
   const clauses = Object.entries(directive.clauses).map(([word, value]) =>
     value === true ? word : `${word} ${value}`,
   );
-  const words = [directive.control, directive.target, ...directive.assets, ...clauses].filter(Boolean);
+  const path = (directive.to ?? []).flatMap((step) => ["to", step]);
+  const words = [directive.control, directive.target, ...path, ...directive.assets, ...clauses].filter(Boolean);
   return directive.kind === "audio" ? `((${words.join(" ")}))` : `[[${words.join(" ")}]]`;
 }
 

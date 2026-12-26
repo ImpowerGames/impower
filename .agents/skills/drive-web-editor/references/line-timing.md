@@ -58,6 +58,6 @@ The wait for pictures, `received` to `ready`, holds rows of both kinds, so it do
 
 The command prints one row for each line and writes `report.json` in `--out` with every click's figures, plus a screenshot after each click of the first round. `--keep-frames` also keeps what was read after each click, which shows how a jump or a late part came about.
 
-It exits nonzero, naming the line, when a click fires no line within 20 seconds, when a line with words never shows a letter, when a line never finishes, or when the setup fails. For a project the command knows a line has words from the letters the player wrote, so a line whose words no open view holds reads as one without words.
+It exits nonzero, naming the line, when a click fires no line within 20 seconds, when a line with words never shows a letter, when a line never finishes, or when the setup fails. For a project the command knows a line has words from the letters the player wrote, so a line whose words no open layout holds reads as one without words.
 
 To compare a change, run the base and the change in the same sitting on the same machine with both runs quiet.

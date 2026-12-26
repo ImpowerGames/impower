@@ -76,7 +76,7 @@ describe("the story VM's packed lifecycle", () => {
   });
 
   test("refuses a program that names a library function the VM does not have", () => {
-    const root = withUnknownLibraryCall(programSession(script("scene start", "  {print(1)}", "  Again {1}.", "end")).root);
+    const root = withUnknownLibraryCall(programSession(script("scene start", "  {display(1)}", "  Again {1}.", "end")).root);
     expect(createVm(packProgram(root), fixedHost())).toEqual({
       ok: false,
       failure: { kind: "unknownFunction", name: "Again ", message: expect.any(String) },
@@ -95,7 +95,7 @@ describe("the story VM's packed lifecycle", () => {
     const session = programSession(script("scene start", "  Hi.", "end"));
     const before = session.root;
     const vm = created(packProgram(before));
-    const after = withLibraryCall(session.edit("  Hi.", "  {print(1)}"), 999999);
+    const after = withLibraryCall(session.edit("  Hi.", "  {display(1)}"), 999999);
     const refused = { ok: false, failure: { kind: "malformed", message: expect.any(String) } };
     expect(vm.setProgram(packProgramUpdate(after, before))).toEqual(refused);
     expect(createVm(packProgram(after), fixedHost())).toEqual(refused);
@@ -264,7 +264,7 @@ describe("the story VM's packed lifecycle", () => {
     const before = session.root;
     expect([...packProgram(other.root)]).toEqual([...packProgram(before)]);
     const vm = created(packProgram(before));
-    const after = withUnknownLibraryCall(session.edit("  Hi.", "  {print(1)}"));
+    const after = withUnknownLibraryCall(session.edit("  Hi.", "  {display(1)}"));
     expect(vm.setProgram(packProgramUpdate(after, before))).toMatchObject({
       ok: false,
       failure: { kind: "unknownFunction", name: "Again " },

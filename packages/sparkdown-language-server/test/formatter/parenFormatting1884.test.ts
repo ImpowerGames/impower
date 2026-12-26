@@ -6,14 +6,14 @@ const deep = "f(f(f(f(f(f(f({ a = 1 })))))))";
 describe("formatting a line whose parentheses nest past the head's scan", () => {
   test("lines with deep calls and values are left as written", () => {
     const source = [
-      "view first {",
+      "layout first {",
       `  row { card(${deep}) "Over"; text "after" }`,
       `  row { button @click=${deep} "Over"; text "after" }`,
       `  row { text #x=${deep} .wide "Over"; text "after" }`,
       '  text "tail"',
       "}",
       "",
-      "view second {",
+      "layout second {",
       '  text "x"',
       "}",
       "",
@@ -26,7 +26,7 @@ describe("formatting a line whose parentheses nest past the head's scan", () => 
     (inner) => {
       const at = (depth: number) =>
         [
-          "view first {",
+          "layout first {",
           `  row { card(${"f(".repeat(depth)}${inner}${")".repeat(depth)}) "Over"; text "after" }`,
           `  row { button @click=${"f(".repeat(depth)}${inner}${")".repeat(depth)} "Over"; text "after" }`,
           "}",
@@ -49,7 +49,7 @@ describe("formatting a line whose parentheses nest past the head's scan", () => 
   ])("a deep `%s…%s` formats as its shallow form does", (head, suffix) => {
     const at = (depth: number) =>
       [
-        "view first {",
+        "layout first {",
         `  row { ${head}${"f(".repeat(depth)}1${")".repeat(depth)}${suffix} "Over"; text "after" }`,
         "}",
         "",
@@ -68,7 +68,7 @@ describe("formatting a line whose parentheses nest past the head's scan", () => 
     (inner) => {
       const at = (depth: number) =>
         [
-          "view first {",
+          "layout first {",
           `  row { text #x=${"f(".repeat(depth)}${inner}${")".repeat(depth)} .wide "Over"; text "after" }`,
           '  text "tail"',
           "}",
@@ -85,24 +85,24 @@ describe("formatting a line whose parentheses nest past the head's scan", () => 
 
   test("the lines after a deep line are indented by the struct's braces", () => {
     const messy = [
-      "view first {",
+      "layout first {",
       `  row { button @click=${deep} "Over"; text "after" }`,
       '      text "tail"',
       "}",
       "",
-      "view second {",
+      "layout second {",
       'text "x"',
       "}",
       "",
     ].join("\n");
     expect(formatSource(messy)).toBe(
       [
-        "view first {",
+        "layout first {",
         `  row { button @click=${deep} "Over"; text "after" }`,
         '  text "tail"',
         "}",
         "",
-        "view second {",
+        "layout second {",
         '  text "x"',
         "}",
         "",

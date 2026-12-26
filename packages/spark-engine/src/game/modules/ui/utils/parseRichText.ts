@@ -1,3 +1,4 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import { shownText, type StoryText } from "@impower/sparkdown/src/display/storyParts";
 import { FLAG_TAGS, VALUE_TAGS, tagClass } from "@impower/sparkdown/src/display/tagLooks";
 
@@ -91,7 +92,7 @@ export function richTextWriter(): RichTextWriter {
 
   const activeTag = (): string | undefined => {
     for (let d = open.length - 1; d >= 0; d--) {
-      const mapped = ELEMENT_RUN_TAGS[open[d]!.tag];
+      const mapped = ownEntry(ELEMENT_RUN_TAGS, open[d]!.tag);
       if (mapped) {
         return mapped;
       }
@@ -296,17 +297,18 @@ export function storyTextSegments(parts: StoryText): RichTextSegment[] {
     else if (part.kind === "text") append(shownText([part]));
     else if (part.kind === "tag") {
       const { name, closes, className, look } = part.tag;
+      const elementTag = ownEntry(ELEMENT_RUN_TAGS, name);
       if (closes) {
         const at = open.findLastIndex((entry) => entry.name === name);
         if (at >= 0) open.splice(at, 1);
       } else if (name === "br") {
         append("\n");
-      } else if (className || look || ELEMENT_RUN_TAGS[name]) {
+      } else if (className || look || elementTag) {
         open.push({
           name,
           ...(className ? { className } : {}),
           ...(look && Object.keys(look).length > 0 ? { style: { ...look } } : {}),
-          ...(ELEMENT_RUN_TAGS[name] ? { tag: ELEMENT_RUN_TAGS[name] } : {}),
+          ...(elementTag ? { tag: elementTag } : {}),
         });
       }
     }

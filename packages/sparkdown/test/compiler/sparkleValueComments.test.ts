@@ -53,36 +53,36 @@ describe("Sparkle struct/style value trailing comments", () => {
   });
 
   test("a `://` URL in a prop value is not mistaken for a block header", () => {
-    const views = (
+    const layouts = (
       compile(
-        `view main {\n` +
+        `layout main {\n` +
           `  link "Docs" #href="https://example.com/a/b?x=1"\n` +
           `}\n`,
       ) as any
-    ).sparkle?.views;
-    const link = views?.main?.children?.[0];
+    ).sparkle?.layouts;
+    const link = layouts?.main?.children?.[0];
     expect(link?.tag).toBe("link");
     expect(link?.props?.href?.value).toBe("https://example.com/a/b?x=1");
   });
 
   test("a protocol-relative `//` URL survives too", () => {
-    const views = (
+    const layouts = (
       compile(
-        `view main {\n` +
+        `layout main {\n` +
           `  image #src="//cdn.example.com/x.png"\n` +
           `}\n`,
       ) as any
-    ).sparkle?.views;
-    expect(views?.main?.children?.[0]?.props?.src?.value).toBe(
+    ).sparkle?.layouts;
+    expect(layouts?.main?.children?.[0]?.props?.src?.value).toBe(
       "//cdn.example.com/x.png",
     );
   });
 
-  test("a block header still accepts `//` and `--` trailing comments", () => {
-    const views = (
+  test("a block header accepts `--` and `--[[ ]]` trailing comments", () => {
+    const layouts = (
       compile(
-        `view main {\n` +
-          `  column #child_gap=8 { // spaced comment\n` +
+        `layout main {\n` +
+          `  column #child_gap=8 { --[[ long comment ]]\n` +
           `    text "a"\n` +
           `  }\n` +
           `  row #child_gap=4 { -- dash comment\n` +
@@ -90,8 +90,8 @@ describe("Sparkle struct/style value trailing comments", () => {
           `  }\n` +
           `}\n`,
       ) as any
-    ).sparkle?.views;
-    const kids = views?.main?.children ?? [];
+    ).sparkle?.layouts;
+    const kids = layouts?.main?.children ?? [];
     expect(kids[0]?.tag).toBe("column");
     expect(kids[0]?.children?.length).toBe(1);
     expect(kids[1]?.tag).toBe("row");

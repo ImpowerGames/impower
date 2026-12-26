@@ -169,7 +169,7 @@ describe("completion in a brace define header", () => {
       },
       animation: { $default: {}, pulse: { $type: "animation", $name: "pulse" } },
       style: { $default: {}, card: { $type: "style", $name: "card" } },
-      view: { $default: {}, main: { $type: "view", $name: "main" } },
+      layout: { $default: {}, main: { $type: "layout", $name: "main" } },
     },
   } as any;
 
@@ -185,7 +185,7 @@ describe("completion in a brace define header", () => {
     const { labels } = complete("define @0\n", { program });
     expect(labels).toContain("animation");
     expect(labels).toContain("style");
-    expect(labels).not.toContain("view");
+    expect(labels).not.toContain("layout");
   });
 
   test("offers nothing at the name after the dot", () => {
@@ -225,9 +225,8 @@ describe("completion in a brace define header", () => {
     expect(labels).not.toContain(outer);
   });
 
-  test("offers the body after the header", () => {
-    const { items } = complete("define character.hero @0\n", { program });
-    expect(items.map((item) => [item.label, item.insertText])).toEqual([["{", "{\n\t$0\n}"]]);
+  test("offers only `as` after the header", () => {
+    expect(complete("define character.hero @0\n", { program }).labels).toEqual(["as"]);
   });
 });
 

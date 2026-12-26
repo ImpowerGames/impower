@@ -1,3 +1,4 @@
+import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { readSourceDirective } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveOwnLookPick } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
@@ -24,29 +25,34 @@ import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/syntax";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-import { isViewVerb } from "@impower/sparkdown/language/sparkdown.view-verbs";
-import { VIEW_CONTROL_DESCRIPTIONS } from "./viewControlDescriptions";
+import { isLayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { LAYOUT_CONTROL_DESCRIPTIONS } from "./layoutControlDescriptions";
 import { getStyleValueDescription } from "./styleValueDescriptions";
 import {
   getStreamEntryStateHover,
   getTemplatedElementHover,
 } from "./streamElementHelp";
+import { getBuiltinElementHover } from "./builtinElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
+import { getAmendHover } from "./amendTargetHelp";
+import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
 import { getStreamPropHover } from "./streamPropHelp";
 import { getFromPropHover } from "./fromPropHelp";
 import { getClearPropHover } from "./clearPropHelp";
 import { getCustomPropertyHover } from "./customPropertyHelp";
 import { getStyleImageHover } from "./styleImageHelp";
-import { getKindViewHover } from "./kindViewHelp";
+import { getKindLayoutHover } from "./kindLayoutHelp";
 import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHelp";
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
 import { getTextDirectiveHover } from "./textDirectiveHelp";
+import { getConfigSettingHover } from "./configSettingHelp";
 import { getDefineNumberHover } from "./defineNumberFormHelp";
 import { getDefineVariableHover } from "./defineVariableHelp";
 import { getAtLiteralHover } from "./atLiteralHelp";
+import { getStoryTagHelp } from "./storyTagHelp";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
   MarkupKind,
@@ -98,7 +104,7 @@ const getCarryHover = (
   };
 };
 
-const getViewControlHover = (
+const getLayoutControlHover = (
   document: SparkdownDocument,
   tree: Tree,
   position: Position,
@@ -110,13 +116,13 @@ const getViewControlHover = (
     return null;
   }
   const verb = document.getText(document.range(control.from, control.to)).trim();
-  if (!isViewVerb(verb)) {
+  if (!isLayoutVerb(verb)) {
     return null;
   }
   return {
     contents: {
       kind: MarkupKind.Markdown,
-      value: VIEW_CONTROL_DESCRIPTIONS[verb],
+      value: LAYOUT_CONTROL_DESCRIPTIONS[verb],
     },
     range: document.range(control.from, control.to),
   };
@@ -151,7 +157,7 @@ const LINE_HOVERS: ReadonlyMap<string, string> = new Map([
 ]);
 
 const VARIANT_HOVER =
-  "A variant labels the line: a view's `#variant=name` element takes only lines with that label, a style's `@variant(name)` applies while such a line is the newest, and a typewriter named after the variant types it. `[<]` is short for `[left]` and `[>]` for `[right]`. A variant uses letters, digits and `_`.";
+  "A variant labels the line: a layout's `#variant=name` element takes only lines with that label, a style's `@variant(name)` applies while such a line is the newest, and a typewriter named after the variant types it. `[<]` is short for `[left]` and `[>]` for `[right]`. A variant uses letters, digits and `_`.";
 
 const getLineHover = (
   document: SparkdownDocument,
@@ -180,11 +186,11 @@ const getLineHover = (
 };
 
 export const SCREEN_KEYWORD_DESCRIPTION = [
-  "`screen` groups views that take turns: `view settings in menu { … }` puts a view in the `menu` screen, and `[[navigate menu to settings]]` shows it in place of the screen's other views.",
+  "`screen` groups layouts that take turns: `layout settings in menu { … }` puts a layout in the `menu` screen, and `[[open menu to settings]]` shows it in place of the screen's other layouts.",
   "",
-  "Elements written in the screen's body stay on screen while any of its views is open. They appear when the first one opens, stay the same elements while `navigate` swaps one view for another, and leave when none is open.",
+  "Elements written in the screen's body stay on screen while any of its layouts is open. They appear when the first one opens, stay the same elements while `open … to …` swaps one layout for another, and leave when none is open.",
   "",
-  "The open view is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the view is placed after the screen's own elements.",
+  "The open layout is placed where the body writes `slot`, so a shared frame can wrap it. With no `slot`, the layout is placed after the screen's own elements.",
   "",
   "```sparkdown",
   "screen menu {",
@@ -376,7 +382,7 @@ const getPortraitFolderFiles = (
 ): string[] => {
   const files: string[] = [];
   for (const asset of Object.values<any>(root.assets ?? {})) {
-    const uri = context?.["image"]?.[asset?.$name]?.uri;
+    const uri = getContextEntry(context, "image", asset?.$name)?.uri;
     if (typeof uri !== "string") return [];
     let path: string;
     try {
@@ -438,12 +444,32 @@ const textEffectHover = (effect: Record<string, unknown>): string => {
   ].join("\n\n");
 };
 
-const transitionHover = (transition: Record<string, unknown>, context: SparkProgram["context"]): string => {
+const getStoryTagHover = (
+  document: SparkdownDocument,
+  tree: Tree,
+  position: Position,
+  program: SparkProgram | undefined,
+): Hover | null => {
+  const help = getStoryTagHelp(document, tree, position);
+  if (!help) {
+    return null;
+  }
+  const effect = help.effect ? getContextEntry(program?.context, "texteffect", help.effect) : undefined;
+  return {
+    contents: {
+      kind: MarkupKind.Markdown,
+      value: [help.text, ...(effect ? [textEffectHover(effect)] : [])].join("\n\n"),
+    },
+    range: help.range,
+  };
+};
+
+const transitionHover = (transition: Record<string, unknown>, { context, runtimeLines }: SparkProgram): string => {
   const animationName = (value: unknown): string | undefined =>
     typeof value === "string" ? value : typeof (value as { $name?: unknown })?.$name === "string" ? (value as { $name: string }).$name : undefined;
   const played = (name: string) => {
-    const duration = (context?.["animation"]?.[name] as { timing?: { duration?: unknown } } | undefined)?.timing?.duration;
-    return duration === undefined ? `\`${name}\`` : `\`${name}\` (${String(duration)})`;
+    const duration = (getContextEntry(context, "animation", name) as { timing?: { duration?: unknown } } | undefined)?.timing?.duration;
+    return duration === undefined || getContextEntry(runtimeLines, "animation", name)?.["timing"] ? `\`${name}\`` : `\`${name}\` (${String(duration)})`;
   };
   const arms = Object.entries(transition).flatMap(([arm, value]) => {
     const name = arm.startsWith("$") ? undefined : animationName(value);
@@ -480,6 +506,10 @@ export const getHover = async (
     if (carryHover) {
       return carryHover;
     }
+    const storyTagHover = getStoryTagHover(document, tree, position, program);
+    if (storyTagHover) {
+      return storyTagHover;
+    }
     const showingHover = getShowingHover(document, tree, position);
     if (showingHover) {
       return showingHover;
@@ -492,19 +522,27 @@ export const getHover = async (
     if (alternatorHover) {
       return alternatorHover;
     }
-    const viewControlHover = getViewControlHover(document, tree, position);
-    if (viewControlHover) {
-      return viewControlHover;
+    const defineMarkHover = getDefineMarkHover(document, tree, position);
+    if (defineMarkHover) {
+      return defineMarkHover;
+    }
+    const amendHover = getAmendHover(document, tree, position, program);
+    if (amendHover) {
+      return amendHover;
+    }
+    const layoutControlHover = getLayoutControlHover(document, tree, position);
+    if (layoutControlHover) {
+      return layoutControlHover;
     }
     const customPropertyHover = getCustomPropertyHover(document, tree, position, program);
     if (customPropertyHover) {
       return customPropertyHover;
     }
-    const clearPropHover = getClearPropHover(document, tree, position);
+    const clearPropHover = getClearPropHover(document, tree, position, program);
     if (clearPropHover) {
       return clearPropHover;
     }
-    const streamPropHover = getStreamPropHover(document, tree, position);
+    const streamPropHover = getStreamPropHover(document, tree, position, program);
     if (streamPropHover) {
       return streamPropHover;
     }
@@ -528,13 +566,17 @@ export const getHover = async (
     if (streamHover) {
       return streamHover;
     }
+    const builtinElementHover = getBuiltinElementHover(document, tree, position, program);
+    if (builtinElementHover) {
+      return builtinElementHover;
+    }
     const screenKeywordHover = getScreenKeywordHover(document, tree, position);
     if (screenKeywordHover) {
       return screenKeywordHover;
     }
-    const kindViewHover = getKindViewHover(document, tree, position, program);
-    if (kindViewHover) {
-      return kindViewHover;
+    const kindLayoutHover = getKindLayoutHover(document, tree, position, program);
+    if (kindLayoutHover) {
+      return kindLayoutHover;
     }
     const defineNumberHover = getDefineNumberHover(document, tree, position);
     if (defineNumberHover) {
@@ -583,6 +625,10 @@ export const getHover = async (
     if (textDirectiveHover) {
       return textDirectiveHover;
     }
+    const configSettingHover = getConfigSettingHover(document, tree, position, config);
+    if (configSettingHover) {
+      return configSettingHover;
+    }
   }
   if (!document || !annotations || !program) {
     return document && tree ? getAtLiteralHover(document, tree, position) : null;
@@ -629,7 +675,7 @@ export const getHover = async (
         for (const id of reference.symbolIds) {
           if (id.startsWith("texteffect.")) {
             const name = id.slice("texteffect.".length);
-            const effect = program.context?.["texteffect"]?.[name];
+            const effect = getContextEntry(program.context, "texteffect", name);
             if (effect && typeof effect === "object" && effect.$type === "texteffect") {
               match = { struct: effect, range };
               return false;
@@ -668,7 +714,7 @@ export const getHover = async (
   }
   if (struct.$type === "transition") {
     return {
-      contents: { kind: MarkupKind.Markdown, value: transitionHover(struct, program.context) },
+      contents: { kind: MarkupKind.Markdown, value: transitionHover(struct, program) },
       range,
     };
   }

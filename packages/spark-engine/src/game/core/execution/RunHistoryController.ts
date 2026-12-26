@@ -1,3 +1,4 @@
+import { ownEntry } from "../utils/ownEntry";
 import type { Choice } from "@impower/sparkdown/src/vm";
 import type { AssetModule } from "../../modules/assets/classes/AssetModule";
 import type { AudioModule } from "../../modules/audio/classes/AudioModule";
@@ -31,12 +32,13 @@ export interface RollHost {
     UIModule,
     | "attributes"
     | "clearChoices"
-    | "closeLayout"
+    | "closeShowings"
     | "heldTextElements"
     | "image"
     | "onRestore"
     | "scopes"
     | "setMotion"
+    | "showingsAfter"
     | "state"
     | "style"
     | "text"
@@ -66,7 +68,7 @@ interface Stage {
   layout: string[];
 }
 
-const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
+const stageOf = (state: RecursiveReadonly<UIState>, showings: string[]): Stage => ({
   text: Object.keys(state.text ?? {}),
   image: Object.keys(state.image ?? {}),
   pictureCleared: [...(state.pictureCleared ?? [])],
@@ -82,14 +84,14 @@ const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
       Object.keys(set ?? {}),
     ]),
   ),
-  layout: (state.layout ?? []).map((layout) => layout.name),
+  layout: showings,
 });
 
 const unsetKeys = (
   keys: string[],
   kept: Readonly<Record<string, string | null>> | undefined,
 ): Record<string, null> | null => {
-  const unset = keys.filter((key) => kept?.[key] == null);
+  const unset = keys.filter((key) => ownEntry(kept, key) == null);
   return unset.length > 0
     ? Object.fromEntries(unset.map((key) => [key, null]))
     : null;
@@ -239,7 +241,7 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     const { ui, audio } = host;
     const beat = this._run.beats[target]!;
     const before = audio.loopsPlaying();
-    const stage = stageOf(ui.state);
+    const stage = stageOf(ui.state, ui.showingsAfter([]));
     if (!host.restoreCheckpoint(beat.checkpoint)) {
       throw new Error("This beat can no longer be restored.");
     }
@@ -308,25 +310,22 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
       ),
     ];
     for (const target of stage.image) {
-      cleared.push(now.image?.[target] ? ui.image.clearFilled(target, stage.pictureCleared) : ui.image.clear(target));
+      cleared.push(ownEntry(now.image, target) ? ui.image.clearFilled(target, stage.pictureCleared) : ui.image.clear(target));
     }
     for (const [target, keys] of stage.style) {
-      const unset = unsetKeys(keys, now.style?.[target]);
+      const unset = unsetKeys(keys, ownEntry(now.style, target));
       if (unset) {
         cleared.push(ui.style.applyChanges(target, unset));
       }
     }
     for (const [target, keys] of stage.attributes) {
-      const unset = unsetKeys(keys, now.attributes?.[target]);
+      const unset = unsetKeys(keys, ownEntry(now.attributes, target));
       if (unset) {
         cleared.push(ui.attributes.applyChanges(target, unset));
       }
     }
-    for (const name of stage.layout) {
-      if (!now.layout?.some((layout) => layout.name === name)) {
-        cleared.push(ui.closeLayout(name, undefined, true));
-      }
-    }
+    const open = ui.showingsAfter([]);
+    cleared.push(ui.closeShowings(stage.layout.filter((place) => !open.includes(place))));
     return cleared;
   }
 }

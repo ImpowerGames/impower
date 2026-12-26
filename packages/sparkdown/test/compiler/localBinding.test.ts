@@ -1,13 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { LocalBindings } from "../../src/compiler/syntax/localBinding";
+import { bodyLocalsOf } from "../../src/compiler/typecheck/bridge/bodyLocals";
 
 const URI = "file:///binding.sd";
 
 function bindingsOf(source: string) {
   const registry = new SparkdownDocumentRegistry(["references"]);
   registry.set({ textDocument: { uri: URI, text: source, version: 1, languageId: "sparkdown" } });
-  const bindings = new LocalBindings(registry.tree(URI)!, (from, to) => source.slice(from, to));
+  const bindings = new LocalBindings(
+    registry.tree(URI)!,
+    (from, to) => source.slice(from, to),
+    bodyLocalsOf(registry.tree(URI)!, () => source),
+  );
   const offset = (needle: string, occurrence = 1) => {
     let found = -1;
     for (let i = 0; i < occurrence; i++) {
@@ -129,6 +134,21 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
 
+  test("a for header with two names and no comma between them binds neither", () => {
+    const { bindingOf } = bindingsOf("function show(t)\n  for each settings in t do\n    x = settings.score + each\n  end\nend\n");
+    expect(bindingOf("settings", 2)).toBeNull();
+    expect(bindingOf("each", 2)).toBeNull();
+  });
+
+  test("a for's variable named like a library binds its name in the loop body only", () => {
+    const { bindingOf, offset } = bindingsOf(
+      "function show(t)\n  for i, table in t do\n    x = table.score\n  end\n  x = table.score\nend\n",
+    );
+    expect(bindingOf("table", 1)).toBe(offset("table", 1));
+    expect(bindingOf("table", 2)).toBe(offset("table", 1));
+    expect(bindingOf("table", 3)).toBeNull();
+  });
+
   test("a loop variable does not bind the name after the loop", () => {
     const { bindingOf } = bindingsOf("function show()\n  for settings = 1, 3 do\n  end\n  x = settings.score\nend\n");
     expect(bindingOf("settings", 2)).toBeNull();
@@ -188,6 +208,12 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("settings", 2)).toBeNull();
   });
 
+  test.each(["settings", "settings = 1"])("an explicit while on `%s` binds no loop variable", (condition) => {
+    const { bindingOf } = bindingsOf(`scene s\n  & while ${condition} do print(settings) end\nend\n`);
+    expect(bindingOf("settings", 1)).toBeNull();
+    expect(bindingOf("settings", 2)).toBeNull();
+  });
+
   test("a story repeat body's local binds its until condition", () => {
     const { bindingOf, offset } = bindingsOf("scene start\n  repeat\n    local settings = 1\n  until settings > 0\nend\n");
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
@@ -201,7 +227,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("a const in an event handler binds inside the handler", () => {
     const { bindingOf, offset } = bindingsOf(
-      'view form {\n  button "Go" @click={ const settings = 1 print(settings) }\n}\n',
+      'layout form {\n  button "Go" @click={ const settings = 1 print(settings) }\n}\n',
     );
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
@@ -215,9 +241,9 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("helper", 2)).toBe(offset("helper", 1));
   });
 
-  test("a view for loop binds its variable in its body and not after it", () => {
+  test("a layout for loop binds its variable in its body and not after it", () => {
     const { bindingOf, offset } = bindingsOf(
-      'view inventory {\n  column {\n    for settings in bag do\n      row {\n        image #src={settings.icon}\n      }\n    end\n    text "{settings}"\n  }\n}\n',
+      'layout inventory {\n  column {\n    for settings in bag do\n      row {\n        image #src={settings.icon}\n      }\n    end\n    text "{settings}"\n  }\n}\n',
     );
     expect(bindingOf("settings", 1)).toBe(offset("settings", 1));
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
@@ -226,7 +252,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("an event handler's implicit event parameter binds inside the handler only", () => {
     const { bindingOf, offset } = bindingsOf(
-      'view form {\n  button "Go" @click={ x = event.value }\n  button "Save" @click=print(event)\n}\nscene s\n  {event}\nend\n',
+      'layout form {\n  button "Go" @click={ x = event.value }\n  button "Save" @click=print(event)\n}\nscene s\n  {event}\nend\n',
     );
     expect(bindingOf("event", 1)).toBe(offset("{ x = event"));
     expect(bindingOf("event", 2)).not.toBeNull();
@@ -245,6 +271,35 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     );
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
     expect(bindingOf("settings", 3)).toBeNull();
+  });
+
+  test.each([
+    ["an if", "if true then", "      * Horse", "    end"],
+    ["a cycle", "cycle", "      | * Horse", "    end"],
+  ])("a choice body's local does not reach %s that holds options, nor the text after it", (_, opener, option, end) => {
+    const { bindingOf, offset } = bindingsOf(
+      `scene s\n  choose\n    * First\n      local settings = {score = 1}\n      {settings.score}\n    ${opener}\n${option}\n        {settings.score}\n${end}\n    {settings.score}\n    * Second\n      {settings.score}\n  end\nend\n`,
+    );
+    expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
+    expect(bindingOf("settings", 3)).toBeNull();
+    expect(bindingOf("settings", 4)).toBeNull();
+    expect(bindingOf("settings", 5)).toBeNull();
+  });
+
+  test("a choice body's local reaches an if without options after it", () => {
+    const { bindingOf, offset } = bindingsOf(
+      "scene s\n  choose\n    * First\n      local settings = {score = 1}\n      if true then\n        {settings.score}\n      end\n    * Second\n  end\nend\n",
+    );
+    expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
+  });
+
+  test("a local between an if that holds options and the next choice reaches that choice", () => {
+    const { bindingOf, offset } = bindingsOf(
+      "scene s\n  choose\n    * First\n      {settings.score}\n    if true then\n      * Horse\n        {settings.score}\n    end\n    local settings = {score = 1}\n    * Second\n      {settings.score}\n  end\nend\n",
+    );
+    expect(bindingOf("settings", 1)).toBeNull();
+    expect(bindingOf("settings", 2)).toBeNull();
+    expect(bindingOf("settings", 4)).toBe(offset("settings", 3));
   });
 
   test.each([
@@ -270,9 +325,9 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
   });
 
-  test("a view loop's variable does not reach the loop's else", () => {
+  test("a layout loop's variable does not reach the loop's else", () => {
     const { bindingOf, offset } = bindingsOf(
-      'view inventory {\n  for settings in bag do\n    text "{settings.score}"\n  else\n    text "{settings.score}"\n  end\n}\n',
+      'layout inventory {\n  for settings in bag do\n    text "{settings.score}"\n  else\n    text "{settings.score}"\n  end\n}\n',
     );
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
     expect(bindingOf("settings", 3)).toBeNull();

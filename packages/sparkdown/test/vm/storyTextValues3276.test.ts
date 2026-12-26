@@ -140,8 +140,8 @@ describe("a story-text literal is a value its operators read as story text (I-32
     expect(read("interpolated")).toEqual({ ok: true, value: "<Ace x *>" });
   });
 
-  test("print writes a story-text value's shown text", () => {
-    expect(lineOf("store t = @`*Ace*`", "scene main", "  {print(t)}", "end").text).toBe("Ace");
+  test("display writes a story-text value's shown text", () => {
+    expect(lineOf("store t = @`*Ace*`", "scene main", "  {display(t)}", "end").text).toBe("Ace");
   });
 
   test("type gives table", () => {

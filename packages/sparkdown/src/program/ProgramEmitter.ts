@@ -3,13 +3,14 @@ import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 export interface ProgramEmitter {
   emit(op: number, arg?: number, aux?: number, flags?: number): void;
   emitObject(obj: EmittedObject): void;
+  emitGuarded(values: number, emit: () => void): void;
   emitDecisionTest(obj: EmittedObject): void;
   readonly inDecisionTest: boolean;
   emitObjects(objects: readonly EmittedObject[]): void;
   emitBranchBody(branch: object): void;
   emitFunctionInPlace(fn: object): void;
   bindParameters(
-    params: readonly { name: string; vararg: boolean; rootSlot?: string | null }[],
+    params: readonly { name: string; vararg: boolean }[],
   ): void;
   emitChoose(weave: object): void;
   emitPreambleChoose(weave: object): void;
@@ -33,12 +34,14 @@ export interface ProgramEmitter {
   targetSymbol(target: object | null, written: string): number;
   labelSymbol(gather: object): number;
   alternatorSymbol(sequence: object): number;
+  alternatorPlace(alternator: object): number;
   exportHere(symbol: number): void;
   unsupported(construct: string): never;
 }
 
 export interface EmittedObject {
   readonly ownDebugMetadata: unknown;
+  readonly valueRange?: unknown;
   EmitProgram(emitter: ProgramEmitter): void;
 }
 

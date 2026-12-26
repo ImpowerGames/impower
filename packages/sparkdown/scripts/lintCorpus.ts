@@ -1,11 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { lintBuiltinNames, SparkdownCompiler } from "../src/compiler/SparkdownCompiler";
 import { collectLuauLints, indexProgramNames, lintGlobalsUsedAsLocals, LUAU_LINT_CODES } from "../src/compiler/lint/collectLuauLints";
+import { unreadDefineLines } from "../src/compiler/lower/define/unreadDefineLines";
 import { isLuauFile } from "../src/compiler/syntax/parser";
 import type { SparkDiagnostic } from "../src/compiler/types/diagnosticTypes";
-import { corpusScripts } from "../test/corpus/caseFiles";
+import { repositoryScripts } from "../test/corpus/repositoryScripts";
 
 export interface Script {
   label: string;
@@ -95,7 +95,7 @@ function moduleLevelGlobals(compiler: SparkdownCompiler, uri: string, script: Sc
   const doc = compiler.documents.get(uri);
   const tree = compiler.documents.tree(uri);
   if (!doc || !tree) return [];
-  const facts = collectLuauLints(tree, (from, to) => doc.read(from, to), { luauFile: isLuauFile(uri) });
+  const facts = collectLuauLints(tree, (from, to) => doc.read(from, to), { luauFile: isLuauFile(uri), unreadLines: unreadDefineLines });
   const wrapper = [...facts.names.functionStarts].find(([fn, from]) => from === 0 && fn.debugname === "run")?.[0];
   const references = facts.names.references.map((reference) => {
     const enclosingFunctions = reference.enclosingFunctions.filter((fn) => fn !== wrapper);
@@ -129,17 +129,7 @@ export function main(repo: string, project?: string) {
     counts.push(`${name}: ${files} files, ${list.length} findings`);
   };
 
-  const tracked = execFileSync("git", ["ls-files", "-z", "--", "*.sd"], {
-    cwd: repo,
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  })
-    .split("\0")
-    .filter(Boolean);
-  const repoScripts: Script[] = [
-    ...tracked.map((path) => ({ label: path, text: readFileSync(join(repo, path), "utf8"), offset: 0 })),
-    ...corpusScripts(join(repo, "corpus")).map(({ path, text }) => ({ label: `corpus/${path}`, text, offset: 0 })),
-  ];
+  const repoScripts: Script[] = repositoryScripts(repo).map(({ path, text }) => ({ label: path, text, offset: 0 }));
   const repoFindings: Finding[] = [];
   for (const script of repoScripts) {
     repoFindings.push(...lint([script], [script]));

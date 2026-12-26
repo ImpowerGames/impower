@@ -19,6 +19,7 @@ import {
 import type { PresentOptions, Presenter } from "./presenters/Presenter";
 import { StagePresenter } from "./presenters/StagePresenter";
 import {
+  holdsForClosing,
   layoutEvents,
   openInitialLayouts,
   presentsText,
@@ -538,14 +539,14 @@ export class Coordinator<G extends Game> {
     if (!this._routed) {
       this._routed = true;
       game.module.ui.premountOpened(layoutEvents(this._instructions));
-      this._instructions = routeLine(game, this._instructions);
+      this._instructions = game.module.ui.clears.show(this._instructions, routeLine(game, this._instructions));
     }
     const instructions = this._instructions;
 
     if (!this._displayed) {
-      game.module.ui.page.shown(pageKey(instructions));
-      game.module.ui.streams.shown(pageKey(instructions));
-      game.module.ui.casts.shown(pageKey(instructions));
+      const { page, streams, casts } = game.module.ui;
+      [page, streams, casts].forEach((records) => records.shown(pageKey(instructions)));
+      game.module.assets.countShownLine(instructions);
     }
     const presenters = this.presenters({
       beat: this._beatNumber,
@@ -717,7 +718,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter);
+      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, holdsForClosing(instructions));
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }

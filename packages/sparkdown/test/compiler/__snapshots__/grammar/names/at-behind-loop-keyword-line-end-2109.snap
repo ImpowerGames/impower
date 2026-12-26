@@ -63,6 +63,8 @@ sparkdown [0..158]
  │   │       │   │   │       └─ LuauAccessPath_end 32
  │   │       │   │   │           └─ LuauAccessPath_end_c1 32
  │   │       │   │   └─ LuauWhileLoop_end 32
+ │   │       │   │       ├─ LuauWhileLoop_end_c1 32
+ │   │       │   │       └─ LuauWhileLoop_end_c2 32
  │   │       │   ├─ Newline [32..33]: "\n"
  │   │       │   ├─ LuauVariableDefinition [33..50]
  │   │       │   │   ├─ LuauVariableDefinition_begin [33..41]
@@ -193,6 +195,8 @@ sparkdown [0..158]
  │   │       │   │   │       └─ LuauAccessPath_end 88
  │   │       │   │   │           └─ LuauAccessPath_end_c1 88
  │   │       │   │   └─ LuauForLoop_end 88
+ │   │       │   │       ├─ LuauForLoop_end_c1 88
+ │   │       │   │       └─ LuauForLoop_end_c2 88
  │   │       │   ├─ Newline [88..89]: "\n"
  │   │       │   ├─ LuauVariableDefinition [89..106]
  │   │       │   │   ├─ LuauVariableDefinition_begin [89..97]
@@ -305,6 +309,8 @@ sparkdown [0..158]
  │   │       │   │   │       └─ LuauAccessPath_end 144
  │   │       │   │   │           └─ LuauAccessPath_end_c1 144
  │   │       │   │   └─ LuauWhileLoop_end 144
+ │   │       │   │       ├─ LuauWhileLoop_end_c1 144
+ │   │       │   │       └─ LuauWhileLoop_end_c2 144
  │   │       │   ├─ Newline [144..145]: "\n"
  │   │       │   ├─ LuauDoBlock [145..153]
  │   │       │   │   ├─ LuauDoBlock_begin [145..150]

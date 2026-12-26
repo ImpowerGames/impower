@@ -1,16 +1,24 @@
+import { ownEntry } from "../../../core/utils/ownEntry";
 import {
+  canHide,
+  componentBody,
+  controlFlowBodies,
+  fillsOf,
   isStream,
+  isTemplated,
   liveEntryProps,
   liveStreamProps,
   templatedPaths,
-  viewStreams,
+  layoutStreams,
   type EntryPropName,
   type StreamPropName,
-  type ViewTreePath,
+  type LayoutTreePath,
   type TemplateLabel,
+  writtenName,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
   Binding,
+  BodyNode,
   ComponentNode,
   ElementNode,
   ForNode,
@@ -22,31 +30,50 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
+import { callBase, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
+import { showingName } from "../navigation/layoutPaths";
+import type { LoopEntry } from "./loopItems";
 
 export type ScopeEnv = Record<string, unknown>;
 
 export interface ScopeReads {
   sparkle(): SparkProgram["sparkle"] | undefined;
   moved(layout: string): boolean;
+  showingOf(name: string): string;
   waiting(): readonly Instructions[];
   tracking(): boolean;
   resolve(prop: PropValue, env: ScopeEnv): unknown;
   text(value: unknown): string;
   quietly<T>(read: () => T): { value: T; failed: boolean };
+  trapped<T>(read: () => T): { value: T; failed: boolean };
+  sparing<T>(spares: () => boolean, read: () => T): T;
   tracked<T>(read: () => T): { value: T; deps: { globals: ReadonlySet<string>; tables: ReadonlySet<unknown> } };
   vm(): { takeChanges(): Deps; restoreChanges(changes: Deps): void };
   bindParams(component: ComponentNode, call: ElementNode, caller: ScopeEnv, env: ScopeEnv): void;
   selectBranch(node: IfNode | MatchNode, env: ScopeEnv): number;
   forEntries(node: ForNode, env: ScopeEnv): [unknown, unknown][];
+  loopPasses(node: ForNode, env: ScopeEnv, entries: readonly LoopEntry[]): string[];
   bindLoop(node: ForNode, env: ScopeEnv, key: unknown, value: unknown): void;
   holdEntries(entries: [unknown, unknown][]): () => void;
   releaseEnv(env: ScopeEnv): void;
+  updateClears(line: Instructions, changed: Deps): void;
+  nodePath(node: ElementNode): string | undefined;
 }
 
 interface Frame {
   env: ScopeEnv;
+  pass: string;
   caller?: Frame;
 }
+
+interface DrawnFrom {
+  env: ScopeEnv;
+  pass: string;
+  base: string | undefined;
+  slots?: ReadonlyMap<string, { children: readonly BodyNode[]; from: DrawnFrom }>;
+}
+
+export type PathChoice = "showing" | "every";
 
 export class QuietReads {
   protected _failed?: boolean;
@@ -87,6 +114,7 @@ interface LineReads {
   envs: Map<string, Map<StreamNode, { env: ScopeEnv; failed: boolean }>>;
   branches: Map<string, Map<object, { chosen?: number; failed: boolean }>>;
   props: Map<ElementNode, { key: LiveKey; env: ScopeEnv; value?: LiveValue }[]>;
+  shows: Map<string, Map<StreamNode, boolean>>;
   bound: ScopeEnv[];
   decided: Map<object, { branch: number; replaced: boolean }>;
   throughReplaced: boolean;
@@ -98,6 +126,7 @@ const noReads = (): LineReads => ({
   envs: new Map(),
   branches: new Map(),
   props: new Map(),
+  shows: new Map(),
   bound: [],
   decided: new Map(),
   throughReplaced: false,
@@ -243,6 +272,7 @@ export class TemplatedScopes {
         );
       }
       this.updateCarries(line, changed);
+      this._reads.updateClears(line, changed);
     });
     this.dropAhead();
   }
@@ -276,12 +306,12 @@ export class TemplatedScopes {
     return read.failed ? (mounted ?? NO_PARAMS) : read.env;
   }
 
-  labelOf(template: ElementNode, key: TemplateLabel, envOf: () => ScopeEnv): string | undefined {
-    const value = this.valueOf(template, key, envOf);
+  labelOf(layout: string, template: ElementNode, key: TemplateLabel, envOf: () => ScopeEnv): string | undefined {
+    const value = this.valueOf(layout, template, key, envOf);
     return value === undefined ? undefined : String(value);
   }
 
-  valueOf(element: ElementNode, key: LiveKey, envOf: () => ScopeEnv): LiveValue | undefined {
+  valueOf(layout: string, element: ElementNode, key: LiveKey, envOf: () => ScopeEnv): LiveValue | undefined {
     const prop = propOf(element, key);
     if (!prop) {
       return undefined;
@@ -300,7 +330,7 @@ export class TemplatedScopes {
     }
     const names = namesIn(prop);
     const env = names.length > 0 ? envOf() : NO_PARAMS;
-    if (!names.every((name) => name in env)) {
+    if (!names.every((name) => Object.hasOwn(env, name))) {
       return undefined;
     }
     const reads = this.now.props.get(element) ?? [];
@@ -308,7 +338,9 @@ export class TemplatedScopes {
     if (known && !this._reads.tracking()) {
       return known.value;
     }
-    const value = plain(this._reads.resolve(prop, env));
+    const value = plain(
+      this._reads.sparing(() => !this.ownerShows(layout, element), () => this._reads.resolve(prop, env)),
+    );
     const others = reads.filter((read) => read !== known);
     this.now.props.set(element, [...others, { key, env, value }]);
     return value;
@@ -319,7 +351,7 @@ export class TemplatedScopes {
     node: IfNode | MatchNode | ForNode,
     mounted: () => number | undefined,
   ): number | undefined {
-    const { regions } = templatedPaths(this._reads.sparkle(), layout);
+    const { regions } = templatedPaths(this._reads.sparkle(), showingName(layout));
     const paths = regions.get(node);
     if (!paths || !this.moved(layout)) {
       return mounted();
@@ -335,6 +367,36 @@ export class TemplatedScopes {
     if (!this.now.moved.has(layout)) {
       this.now.moved.set(layout, false);
     }
+  }
+
+  *passesAt(path: LayoutTreePath, owner: number, choice: PathChoice): Generator<Pick<Frame, "env" | "pass">> {
+    const outer = path.slice(0, owner);
+    const from = this.firstFrame(outer, "showing") ?? (choice === "every" ? this.firstFrame(outer, choice) : undefined);
+    if (from) {
+      yield* this.frames(path, owner, { ...from, pass: "" }, choice);
+    }
+  }
+
+  drawnPlaces(nodes: readonly BodyNode[] | undefined, base: string | undefined): ElementPlace[] {
+    return this.drawnFrom(nodes, { env: {}, pass: "", base });
+  }
+
+  shows(layout: string, node: StreamNode): boolean {
+    return (
+      !canHide(this._reads.sparkle(), showingName(layout), node) ||
+      this.kept(this.now.shows, layout, node, () => this.ownerShows(layout, node))
+    );
+  }
+
+  showsAt(path: LayoutTreePath): boolean {
+    return this.firstFrame(path, "showing") !== undefined;
+  }
+
+  protected firstFrame(path: LayoutTreePath, choice: PathChoice): Frame | undefined {
+    for (const frame of this.frames(path, 0, undefined, choice)) {
+      return frame;
+    }
+    return undefined;
   }
 
   protected get now(): LineReads {
@@ -373,7 +435,7 @@ export class TemplatedScopes {
           known.filter((read) => read.key !== key || read.value !== undefined),
         );
         const { value, failed } = this._reads.quietly(() =>
-          this.valueOf(element, key, () => this.envOf(layout, node, undefined)),
+          this.valueOf(layout, element, key, () => this.envOf(layout, node, undefined)),
         );
         if (failed) {
           this.now.props.set(element, known);
@@ -385,11 +447,14 @@ export class TemplatedScopes {
     const params = live.map(({ node, props: of }) =>
       of.some(({ names }) => names.length > 0) ? scalarsOf(this.envOf(layout, node, undefined)) : {},
     );
-    return branches.length > 0 || props.some((of) => of.length > 0) ? { branches, props, params } : undefined;
+    const shows = branches.length > 0 ? { shows: live.map(({ node }) => this.shows(layout, node)) } : {};
+    return branches.length > 0 || props.some((of) => of.length > 0)
+      ? { branches, props, params, ...shows }
+      : undefined;
   }
 
   protected surroundings(layout: string) {
-    const { owners, regions } = templatedPaths(this._reads.sparkle(), layout);
+    const { owners, regions } = templatedPaths(this._reads.sparkle(), showingName(layout));
     return {
       nodes: [...regions.keys()] as (IfNode | MatchNode | ForNode)[],
       live: ([...owners.keys()] as StreamNode[]).map((node) => ({ node, props: livePropsOf(node) })),
@@ -430,7 +495,7 @@ export class TemplatedScopes {
       of.map(({ element, key }, index) => {
         const envOf = () => this.envOf(layout, node, undefined);
         const read = this.readAfter(layout, changed, decided, () => ({
-          value: this.valueOf(element, key, envOf),
+          value: this.valueOf(layout, element, key, envOf),
           params: scalarsOf(envOf()),
         }));
         if (!read.touched) {
@@ -440,18 +505,23 @@ export class TemplatedScopes {
         return read.failed ? false : (read.value.value ?? null);
       }),
     );
-    return { branches, props, params };
+    const shows = around.shows && live.map(({ node }, index) => {
+      const read = this.readAfter(layout, changed, decided, () => this.shows(layout, node));
+      return read.touched ? read.value : around.shows![index]!;
+    });
+    return { branches, props, params, ...(shows ? { shows } : {}) };
   }
 
   protected updateCarries(line: Instructions, changed: Deps): void {
     for (const event of Object.values(line.layout ?? {}).flat()) {
+      const layout = this._reads.showingOf(event.name);
       event.carry = event.carry?.map((got, index) => {
-        const node = viewStreams(this._reads.sparkle(), event.name)[index];
+        const node = layoutStreams(this._reads.sparkle(), event.name)[index];
         if (!node || !liveStreamProps(node).includes("carry")) {
           return got;
         }
-        const read = this.readAfter(event.name, changed, new Map(), () =>
-          this.valueOf(node, "carry", () => this.envOf(event.name, node, undefined)),
+        const read = this.readAfter(layout, changed, new Map(), () =>
+          this.valueOf(layout, node, "carry", () => this.envOf(layout, node, undefined)),
         );
         return read.touched && !read.failed ? (read.value ?? null) : got;
       });
@@ -494,13 +564,16 @@ export class TemplatedScopes {
       layout,
       new Map(nodes.map((node, index) => [node, { chosen: around.branches[index] ?? undefined, failed: false }])),
     );
+    if (around.shows) {
+      reads.shows.set(layout, new Map(live.map(({ node }, index) => [node, around.shows![index]!])));
+    }
     const envs = new Map<StreamNode, { env: ScopeEnv; failed: boolean }>();
     reads.envs.set(layout, envs);
     live.forEach(({ node, props }, owner) => {
       const names = props.flatMap((prop, index) => (around.props[owner]![index] === false ? prop.names : []));
       const kept = around.params[owner] ?? {};
-      const params = names.every((name) => name in kept) ? kept : { ...this.paramsNow(reads, layout, node), ...kept };
-      const env = Object.fromEntries(props.flatMap(({ names }) => names.map((name) => [name, params[name]])));
+      const params = names.every((name) => Object.hasOwn(kept, name)) ? kept : { ...this.paramsNow(reads, layout, node), ...kept };
+      const env = Object.fromEntries(props.flatMap(({ names }) => names.map((name) => [name, ownEntry(params, name)])));
       envs.set(node, { env, failed: false });
       props.forEach(({ element, key, names }, index) => {
         const value = around.props[owner]![index];
@@ -562,8 +635,16 @@ export class TemplatedScopes {
     return value;
   }
 
-  protected pathsTo(layout: string, node: StreamNode): readonly ViewTreePath[] {
-    return templatedPaths(this._reads.sparkle(), layout).owners.get(node) ?? [];
+  protected pathsTo(layout: string, node: StreamNode): readonly LayoutTreePath[] {
+    return templatedPaths(this._reads.sparkle(), showingName(layout)).owners.get(node) ?? [];
+  }
+
+  protected ownerShows(layout: string, element: ElementNode): boolean {
+    const owners = [...templatedPaths(this._reads.sparkle(), showingName(layout)).owners] as [StreamNode, readonly LayoutTreePath[]][];
+    const paths = owners.flatMap(([owner, of]) =>
+      owner === element || owner.templates.includes(element) ? of : [],
+    );
+    return this._reads.trapped(() => paths.some((path) => this.showsAt(path))).value;
   }
 
   protected showingEnv(layout: string, node: StreamNode): ScopeEnv | undefined {
@@ -576,7 +657,7 @@ export class TemplatedScopes {
   }
 
   protected showingBranch(
-    paths: readonly ViewTreePath[],
+    paths: readonly LayoutTreePath[],
     node: IfNode | MatchNode | ForNode,
   ): number | undefined {
     const chosen = new Set<number>();
@@ -599,46 +680,119 @@ export class TemplatedScopes {
     return env;
   }
 
-  protected *frames(path: ViewTreePath, index = 0, frame: Frame = { env: {} }): Generator<Frame> {
+  protected drawnFrom(nodes: readonly BodyNode[] | undefined, from: DrawnFrom): ElementPlace[] {
+    return (nodes ?? []).flatMap((node): ElementPlace[] => {
+      switch (node.kind) {
+        case "if":
+        case "match":
+          return this.drawnFrom(controlFlowBodies(node).at(this.branchAt(node, from.env)), from);
+        case "for":
+          return this.drawnEach(node, from);
+        case "slot": {
+          const slot = from.slots?.get(node.name ?? "");
+          return from.slots
+            ? this.drawnFrom(slot?.children, { ...(slot?.from ?? from), pass: from.pass })
+            : [slotPlace(node)];
+        }
+        case "element":
+          return isTemplated(node) ? [] : this.drawnElement(node, from);
+        default:
+          return [];
+      }
+    });
+  }
+
+  protected drawnElement(node: ElementNode, from: DrawnFrom): ElementPlace[] {
+    const components = this._reads.sparkle()?.components ?? {};
+    const component = Object.hasOwn(components, node.tag) ? components[node.tag] : undefined;
+    const own = this._reads.nodePath(node);
+    if (!component) {
+      return [
+        {
+          name: [node.tag, ...node.classes].join(" "),
+          written: writtenName(node),
+          ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
+          pass: from.pass,
+          certain: true,
+          children: this.drawnFrom(node.children, from),
+        },
+      ];
+    }
+    const env = this.bound({});
+    this._reads.bindParams(component, node, from.env, env);
+    return this.drawnFrom(componentBody(component, node), {
+      env,
+      pass: from.pass,
+      base: from.base === undefined || own === undefined ? undefined : callBase(from.base, own, component.name),
+      slots: new Map([...fillsOf(node)].map(([name, children]) => [name, { children, from }])),
+    });
+  }
+
+  protected drawnEach(node: ForNode, from: DrawnFrom): ElementPlace[] {
+    const entries = this._reads.forEntries(node, from.env);
+    if (entries.length === 0) {
+      return this.drawnFrom(node.else, from);
+    }
+    const release = this._reads.holdEntries(entries);
+    try {
+      const passes = this._reads.loopPasses(node, from.env, entries);
+      return entries.flatMap(([key, value], at) => {
+        const env = this.bound({ ...from.env });
+        this._reads.bindLoop(node, env, key, value);
+        return this.drawnFrom(node.children, { ...from, env, pass: from.pass + passes[at]! });
+      });
+    } finally {
+      release();
+    }
+  }
+
+  protected *frames(
+    path: LayoutTreePath,
+    index = 0,
+    frame: Frame = { env: {}, pass: "" },
+    choice: PathChoice = "showing",
+  ): Generator<Frame> {
     const step = path[index];
     if (!step) {
       yield frame;
     } else if (step.kind === "call") {
       const env = this.bound({});
       this._reads.bindParams(step.component, step.node, frame.env, env);
-      yield* this.frames(path, index + 1, { env, caller: frame });
+      yield* this.frames(path, index + 1, { env, pass: frame.pass, caller: frame }, choice);
     } else if (step.kind === "slot") {
       if (frame.caller) {
-        yield* this.frames(path, index + 1, frame.caller);
+        yield* this.frames(path, index + 1, { ...frame.caller, pass: frame.pass }, choice);
       }
     } else if (step.kind === "branch") {
-      if (this.branchAt(step.node, frame.env) === step.branch) {
-        yield* this.frames(path, index + 1, frame);
+      if (choice === "every" || this.branchAt(step.node, frame.env) === step.branch) {
+        yield* this.frames(path, index + 1, frame, choice);
       }
     } else {
-      yield* this.iterations(path, index, frame, step);
+      yield* this.iterations(path, index, frame, step, choice);
     }
   }
 
   protected *iterations(
-    path: ViewTreePath,
+    path: LayoutTreePath,
     index: number,
     frame: Frame,
     { node, empty }: { node: ForNode; empty: boolean },
+    choice: PathChoice,
   ): Generator<Frame> {
     const entries = this._reads.forEntries(node, frame.env);
     if (empty) {
-      if (entries.length === 0) {
-        yield* this.frames(path, index + 1, frame);
+      if (choice === "every" || entries.length === 0) {
+        yield* this.frames(path, index + 1, frame, choice);
       }
       return;
     }
     const release = this._reads.holdEntries(entries);
     try {
-      for (const [key, value] of entries) {
+      const passes = this._reads.loopPasses(node, frame.env, entries);
+      for (const [at, [key, value]] of entries.entries()) {
         const env = this.bound({ ...frame.env });
         this._reads.bindLoop(node, env, key, value);
-        yield* this.frames(path, index + 1, { ...frame, env });
+        yield* this.frames(path, index + 1, { ...frame, env, pass: frame.pass + passes[at]! }, choice);
       }
     } finally {
       release();

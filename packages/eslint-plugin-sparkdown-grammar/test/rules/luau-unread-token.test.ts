@@ -66,6 +66,34 @@ LuauTiledBody:
   assert.deepEqual(findings(source), ["17: LuauBody is closer-bounded"]);
 });
 
+test("a variant with an end of its own is read with its original's patterns", () => {
+  const source = grammar({
+    repository: `${CATCH_ALL}
+LuauTable:
+  begin: "[{]"
+  patterns:
+    - { include: "#LuauUnreadName" }
+    - { include: "#LuauUnreadToken" }
+  end: "[}]"
+LuauTiledTable:
+  variantOf: LuauTable
+  begin: "[{](?=x)"
+  end: ([}])|$
+LuauUntiledTable:
+  variantOf: LuauTable
+  begin: "[{](?=y)"
+  end: ([}])|$
+  replace:
+    LuauUnreadToken: LuauUnreadName
+LuauValues:
+  begin: "[+]"
+  patterns:
+    - { include: "#LuauTiledTable" }
+  end: $`,
+  });
+  assert.deepEqual(findings(source), ["24: LuauUntiledTable is closer-bounded"]);
+});
+
 test("an end that consumes ordinary tokens as well as a closer is not closer-bounded", () => {
   const source = grammar({
     repository: `${CATCH_ALL}
@@ -132,13 +160,13 @@ Parenthetical:
 LuauSparkdownDoBlock:
   begin: do
   end: (end)\\b
-LuauView:
+LuauLayout:
   begin: view
   end: (end)\\b`,
   });
   assert.deepEqual(findings(source), []);
   assert.match(exemption("LuauSparkdownExplicitDoBlock")!, /story scope/);
-  assert.match(exemption("LuauView")!, /interface block/);
+  assert.match(exemption("LuauLayout")!, /interface block/);
   assert.equal(exemption("LuauSparkleHandlerClosure"), undefined);
   assert.equal(exemption("LuauFunctionCallParameters"), undefined);
 });

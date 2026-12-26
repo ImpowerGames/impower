@@ -193,13 +193,13 @@ end
     expect(r.recorded).toEqual(["2000 at night"]);
   });
 
-  test("print() emits display text from a function body", () => {
+  test("display() shows a plain string from a function body", () => {
     const r = probe(`scene start
   & run()
   done
 end
 function run()
-print("Footprints... glowing?")
+display("Footprints... glowing?")
 end
 `);
     expect(r.errors).toEqual([]);
@@ -207,14 +207,14 @@ end
     expect(r.output).toContain("Footprints... glowing?");
   });
 
-  test("log() is developer console output, NOT story display", () => {
+  test("print() is console output, not story display", () => {
     const r = probe(`scene start
   & run()
   Visible.
   done
 end
 function run()
-log("debug only")
+print("debug only")
 end
 `);
     expect(r.errors).toEqual([]);

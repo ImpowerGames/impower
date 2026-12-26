@@ -1,8 +1,8 @@
-import { ViewVerb } from "../../../../language/sparkdown.view-verbs";
+import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { readSourceDirective } from "../../syntax/directives";
 import type { NodeView, StatementValidator } from "../contracts";
-import { CLEARS_NO_STREAM } from "../tables/viewTrees";
+import { CLEARS_NO_STREAM } from "../tables/layoutTrees";
 import { viewReader } from "../viewReader";
 
 export const CLEAR_TARGET_CODE = "clear-target";
@@ -15,7 +15,7 @@ export const CLEAR_TARGETS: StatementValidator<NodeView> = {
   check(node, read) {
     const directive = readSourceDirective(node, viewReader(node));
     const target = directive?.target;
-    if (directive?.kind !== "view" || directive.control?.text !== ViewVerb.clear || !target) return [];
+    if (directive?.kind !== "layout" || directive.control?.text !== LayoutVerb.clear || !target) return [];
     if (target.text === TEXT_STREAM || !read.get(CLEARS_NO_STREAM, target.text)) return [];
     return [
       {

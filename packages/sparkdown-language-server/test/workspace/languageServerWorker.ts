@@ -1,22 +1,41 @@
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
 import { installSparkdownWorker } from "@impower/sparkdown/src/worker/installSparkdownWorker";
+import type { TypeAnalysisOptions } from "@impower/sparkdown/src/worker/installTypeChecks";
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 
 export class LoopbackConnection extends MessageConnection {
   peer?: LoopbackConnection;
   protected _listeners = new Set<(e: MessageEvent) => void>();
+  private _held?: (() => void)[];
 
   constructor() {
     super((message) => {
       const copy = structuredClone(message);
       const peer = this.peer;
-      setTimeout(() => {
+      const deliver = () => {
         for (const listener of [...(peer?._listeners ?? [])]) {
           listener({ data: copy } as MessageEvent);
         }
-      }, 0);
+      };
+      if (this._held) {
+        this._held.push(deliver);
+      } else {
+        setTimeout(deliver, 0);
+      }
     });
+  }
+
+  hold() {
+    this._held ??= [];
+  }
+
+  release() {
+    const held = this._held ?? [];
+    this._held = undefined;
+    for (const deliver of held) {
+      deliver();
+    }
   }
 
   override addEventListener(_event: "message", listener: (e: MessageEvent) => void) {
@@ -27,7 +46,9 @@ export class LoopbackConnection extends MessageConnection {
     this._listeners.delete(listener);
   }
 
-  close() {}
+  close() {
+    this._listeners.clear();
+  }
 }
 
 export const silentConnection = new Proxy(
@@ -39,6 +60,10 @@ export class TestWorkspace extends SparkdownLanguageServerWorkspace {
   declare worker: ReturnType<typeof installSparkdownWorker>;
   declare page: LoopbackConnection;
 
+  protected get typeAnalysis(): TypeAnalysisOptions | undefined {
+    return undefined;
+  }
+
   protected override startCompilerWorker() {
     const page = new LoopbackConnection();
     const worker = new LoopbackConnection();
@@ -46,7 +71,7 @@ export class TestWorkspace extends SparkdownLanguageServerWorkspace {
     worker.peer = page;
     this.page = page;
     this._compilerChannelConnection = page as never;
-    this.worker = installSparkdownWorker(worker, { vmBackend: vmBackendUnderTest });
+    this.worker = installSparkdownWorker(worker, { vmBackend: vmBackendUnderTest, typeAnalysis: this.typeAnalysis });
     this._initializedCompiler = true;
   }
 }

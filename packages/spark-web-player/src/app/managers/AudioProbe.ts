@@ -1,3 +1,4 @@
+import { ownEntry, setOwnEntry } from "@impower/spark-engine/src/game/core/utils/ownEntry";
 import type AudioMixer from "../../../../spark-dom/src/classes/AudioMixer";
 import type { AudioLevels } from "../../../../spark-dom/src/classes/AudioMixer";
 import { OnsetTap, type OnsetTapOptions } from "./OnsetTap";
@@ -45,13 +46,13 @@ export default class AudioProbe {
     const now = this._now();
     for (const [name, mixer] of this._getMixers()) {
       const levels = mixer.readLevels();
-      const previous = this._readings[name];
+      const previous = ownEntry(this._readings, name);
       const audible = levels.rms > SILENCE_THRESHOLD;
-      this._readings[name] = {
+      setOwnEntry(this._readings, name, {
         peak: levels.peak,
         rms: levels.rms,
         lastNonSilentAt: audible ? now : (previous?.lastNonSilentAt ?? null),
-      };
+      });
     }
     return this._readings;
   }

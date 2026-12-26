@@ -81,7 +81,10 @@ define framing.topleft {
     expect(shake.target).toMatchObject({ $name: "self" });
     expect(shake.keyframes.length).toBeGreaterThan(0);
     expect(program.context?.["framing"]?.["topleft"]).toMatchObject({ x: "10%", y: "0%", zoom: 1 });
-    expect(found).toEqual([]);
+    expect(found.map(({ severity, line, word, message }) => [severity, line, word, message])).toEqual([
+      [2, 0, "animation.shake", "Redefinition of animation `shake`, previously defined in the built-in definitions. Use `override animation.shake { … }` to change it."],
+      [2, 4, "framing.topleft", "Redefinition of framing `topleft`, previously defined in the built-in definitions. Use `override framing.topleft { … }` to change it."],
+    ]);
   });
 
   test("an x or y outside 0% to 100% and a zoom below 1 compile without a diagnostic", () => {

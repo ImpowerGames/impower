@@ -6,6 +6,7 @@ import {
   AstExprCall,
   AstExprConstantString,
   AstExprGlobal,
+  AstExprSparkdownCallShorthand,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
   AstExprSparkdownStoryText,
@@ -63,7 +64,8 @@ export interface SparkdownValue {
 
 export function sparkdownValue(expr: AstExpr): SparkdownValue | undefined {
   if (!isSparkdownNode(expr)) return undefined;
-  if (expr instanceof AstExprSparkdownInterpString) return { type: "string", operands: [] };
+  if (expr instanceof AstExprSparkdownInterpString) return { type: "string", operands: expr.expressions };
+  if (expr instanceof AstExprSparkdownCallShorthand) return { type: "any", operands: [expr.expr] };
   if (expr instanceof AstExprSparkdownNew) return { type: "any", operands: expr.args };
   if (expr instanceof AstExprSparkdownStoryText) return { type: "storyText", operands: expr.expressions };
   return { type: "any", operands: [] };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { viewStreams } from "@impower/sparkdown/src/compiler/syntax";
+import { layoutStreams } from "@impower/sparkdown/src/compiler/syntax";
 import { streamSettings } from "../../src/game/core/classes/presenters/streamRuns";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
@@ -62,7 +62,7 @@ end
 type Harness = ReturnType<typeof createHarness>;
 
 const settingsOf = (h: Harness, layout: string) =>
-  streamSettings(viewStreams(h.game.program?.sparkle, layout)[0]!);
+  streamSettings(layoutStreams(h.game.program?.sparkle, layout)[0]!);
 
 const lineText = (beat: Instructions | undefined): string =>
   Object.entries(beat?.text ?? {})
@@ -420,7 +420,7 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
     await h.ready;
     expect(h.errors).toEqual([]);
     expect(pauses.map((_, i) => settingsOf(h, `log${i}`))).toEqual(
-      pauses.map(([, seconds]) => ({ advance: "auto", pause: seconds, replace: undefined, carry: 0, stack: "top", clear: false })),
+      pauses.map(([, seconds]) => ({ advance: "auto", pause: seconds, replace: undefined, carry: 0, stack: "top" })),
     );
   });
 });

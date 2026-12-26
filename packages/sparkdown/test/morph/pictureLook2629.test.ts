@@ -30,7 +30,7 @@ const compile = (text: string, files: object[]) => {
 
 const BESIDE = [png("ava.png"), png("ava lids.on.png"), png("ava mouth.closed default.png"), png("ava mouth.open.png")];
 const OVERLAY = [png("overlay.png")];
-const overlayOnly = (key: string) => `define layeredimage.kit {\n  assets = {\n    ["${key}"] = overlay,\n  }\n}\n`;
+const overlayOnly = (key: string) => `define layeredimage.kit {\n  assets = {\n    ["${key}"] = image.overlay,\n  }\n}\n`;
 
 const srcs = (layers: { src: string }[] | undefined) => layers?.map((layer) => layer.src);
 
@@ -89,7 +89,7 @@ describe("resolvePictureLook (#2629)", () => {
   test("a layer with references of its own, even hidden at rest, keeps them while the picture's morph plays (#2632)", () => {
     const svg = { uri: "file:///proj/bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait() };
     const talk = `define morph.talk {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "open"\n      }\n    }\n    (to) {\n      mouth {\n        state = "closed"\n      }\n    }\n  }\n}\n`;
-    const text = `${lidsMorph("blink", ["off", "on", "off"])}\n${talk}\ndefine layeredimage.kit {\n  assets = {\n    ["base"] = overlay,\n    ["lids.on"] = bunny,\n  }\n}\n`;
+    const text = `${lidsMorph("blink", ["off", "on", "off"])}\n${talk}\ndefine layeredimage.kit {\n  assets = {\n    ["base"] = image.overlay,\n    ["lids.on"] = image.bunny,\n  }\n}\n`;
     const program = compile(text, [...OVERLAY, svg]);
     const look = resolvePictureLook(program.context, program.morphs, program.context!["layeredimage"]!["kit"]);
     expect(look.refs.map((ref) => ref.morphs)).toEqual([["blink"]]);
@@ -100,7 +100,7 @@ describe("resolvePictureLook (#2629)", () => {
 
   test("a base file that has the picture's own name is a layer, not the picture: the picture's morph plays", () => {
     const files = [{ ...png("kit.png"), uri: "file:///proj/kit.png" }, { ...png("overlay.png"), uri: "file:///proj/overlay.png" }];
-    const text = `${lidsMorph("blink", ["off", "on", "off"])}\ndefine layeredimage.kit {\n  assets = {\n    ["base"] = kit,\n    ["lids.on"] = overlay,\n  }\n}\n`;
+    const text = `${lidsMorph("blink", ["off", "on", "off"])}\ndefine layeredimage.kit {\n  assets = {\n    ["base"] = image.kit,\n    ["lids.on"] = image.overlay,\n  }\n}\n`;
     const program = compile(text, files);
     const look = resolvePictureLook(program.context, program.morphs, program.context!["layeredimage"]!["kit"]);
     expect(look.layers.map((layer) => [layer.struct?.$type, layer.struct?.$name, layer.refs.length])).toEqual([["image", "kit", 0]]);
@@ -114,12 +114,12 @@ describe("resolvePictureLook (#2629)", () => {
     const smile = `define morph.smile {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (to) {\n      mouth {\n        state = "open"\n      }\n    }\n  }\n}\n`;
     const chatter = lidsMorph("chatter", ["off", "on", "off"], '  timing {\n    trigger = "speech"\n  }\n');
     const kit = (assets: string) => `define layeredimage.kit {\n  assets = {\n${assets}  }\n}\n`;
-    const both = compile(`${smile}\n${chatter}\n${kit('    ["base"] = face,\n    ["lids.on"] = overlay,\n')}`, [...OVERLAY, face]);
+    const both = compile(`${smile}\n${chatter}\n${kit('    ["base"] = image.face,\n    ["lids.on"] = image.overlay,\n')}`, [...OVERLAY, face]);
     const playing = resolvePictureLook(both.context, both.morphs, both.context!["layeredimage"]!["kit"]);
     expect(playing.conflict).toBeUndefined();
     expect(playing.plays).toBe(true);
     expect(playing.speech).toEqual(["chatter"]);
-    const free = compile(`${chatter}\n${kit('    ["lids.on"] = overlay,\n')}`, OVERLAY);
+    const free = compile(`${chatter}\n${kit('    ["lids.on"] = image.overlay,\n')}`, OVERLAY);
     expect(resolvePictureLook(free.context, free.morphs, free.context!["layeredimage"]!["kit"]).speech).toEqual(["chatter"]);
   });
 

@@ -100,18 +100,18 @@ describe("autocomplete · sparkdown surfaces", () => {
   describe("define fields and values", () => {
     const program = compileProject("");
 
-    sparkdownBug(BUG.defineFields, "a define body offers its type's fields", () => {
+    test("a define body offers its type's fields", () => {
       const labels = labelsAt("define character.hero {\n  @1\n}\n", { program });
       expect(labels).toContain("name");
     });
 
-    sparkdownBug(BUG.defineFields, "a partly typed field name in a define body offers the matching fields", () => {
+    test("a partly typed field name in a define body offers the matching fields", () => {
       const labels = labelsAt("define character.hero {\n  na@1\n}\n", { program });
       expect(labels).toContain("name");
     });
 
-    sparkdownBug(BUG.defineFields, "a struct-reference field's value offers the structs of that type", () => {
-      const labels = labelsAt("define animation.fade {\n  target = \"@1\"\n}\n", { program });
+    test("a struct-reference field's value offers the structs of that type", () => {
+      const labels = labelsAt("define animation.fade {\n  target = @1\n}\n", { program });
       expect(labels).toContain("self");
     });
 
@@ -121,9 +121,9 @@ describe("autocomplete · sparkdown surfaces", () => {
       expect(labelsAt(source, { program })).toContain("gold");
     });
 
-    test("identifier completion works in a script that declares a view", () => {
+    test("identifier completion works in a script that declares a layout", () => {
       const source =
-        'view main {\n  column {\n    text "hi"\n  }\n}\n\nstore hp = 100\nfunction main()\n  return h@1\nend\n';
+        'layout main {\n  column {\n    text "hi"\n  }\n}\n\nstore hp = 100\nfunction main()\n  return h@1\nend\n';
       expect(labelsAt(source, { program })).toContain("hp");
     });
   });
@@ -186,13 +186,13 @@ describe("autocomplete · sparkdown surfaces", () => {
   describe("Sparkle attributes", () => {
     const program = compileProject("");
 
-    sparkdownBug(BUG.sparkleAttributes, "a `#` after an element offers its props", () => {
-      const labels = labelsAt("view hud {\n  row #@1\n}\n", { program });
-      expect(labels).toContain("child-gap");
+    test("a `#` after an element offers its props", () => {
+      const labels = labelsAt("layout hud {\n  row #@1\n}\n", { program });
+      expect(labels).toContain("child_gap");
     });
 
-    sparkdownBug(BUG.sparkleAttributes, "an `@` after an element offers its events", () => {
-      const labels = labelsAt('view hud {\n  button "Go" @@1\n}\n', { program });
+    test("an `@` after an element offers its events", () => {
+      const labels = labelsAt('layout hud {\n  button "Go" @@1\n}\n', { program });
       expect(labels).toContain("click");
     });
   });

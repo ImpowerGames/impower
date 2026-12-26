@@ -117,8 +117,9 @@ const note = (vm: Vm, host: Host): void => {
 };
 
 export const notingBeats = (backend: ProgramVmBackend): ProgramVmBackend => ({
-  create: (root, host, options) => {
-    const created = backend.create(root, host, options);
+  ...backend,
+  create: (root, host, options, builtins) => {
+    const created = backend.create(root, host, options, builtins);
     note(created.vm, host);
     return created;
   },
@@ -138,6 +139,7 @@ export const QUIET_HOST: Host = {
   unixTime: () => 0,
   clock: () => 0,
   localOffset: () => 0,
+  toggleConsole: () => {},
   progress: () => {},
 };
 

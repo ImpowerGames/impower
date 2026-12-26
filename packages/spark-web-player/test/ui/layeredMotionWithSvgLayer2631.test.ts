@@ -85,8 +85,8 @@ scene start
 end
 `;
 
-const COMPOSITED = source('    ["base"] = base_file,\n    ["brows"] = brows_file,\n    ["face"] = bunny,\n    ["lids.on"] = lids_file,');
-const FALLBACK = source('    ["base"] = bunny,\n    ["brows"] = brows_file,\n    ["face"] = base_file,\n    ["lids.on"] = lids_file,');
+const COMPOSITED = source('    ["base"] = image.base_file,\n    ["brows"] = image.brows_file,\n    ["face"] = image.bunny,\n    ["lids.on"] = image.lids_file,');
+const FALLBACK = source('    ["base"] = image.bunny,\n    ["brows"] = image.brows_file,\n    ["face"] = image.base_file,\n    ["lids.on"] = image.lids_file,');
 
 const FILES = [
   { uri: "inmemory:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait() },

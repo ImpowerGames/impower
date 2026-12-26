@@ -1,3 +1,4 @@
+import { setStructField } from "./StructDefinition";
 import { STORY_TEXT_KEY, deepFreeze, storyTextOf, type StoryPart, type StoryText } from "../display/storyParts";
 import { isLiteralTable, type Literal, type LiteralTable } from "./startingValueLiterals";
 
@@ -17,7 +18,7 @@ const jsonOfLiteral = (literal: Literal): Json => {
   const json: Record<string, Json> = {};
   for (const entry of literal.entries) {
     if (!("key" in entry) || isLiteralTable(entry.key)) return null;
-    json[String(entry.key)] = jsonOfLiteral(entry.value);
+    setStructField(json, String(entry.key), jsonOfLiteral(entry.value));
   }
   return json;
 };

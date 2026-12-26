@@ -92,7 +92,7 @@ test('same-boot Windows helper death recovers its bound job without a terminal p
   next.release();
 });
 
-test('Linux subreaper death cannot recover live orphan descendants by an empty Vitest census',{skip:process.platform!=='linux',timeout:45000},async()=>{
+test('Linux subreaper death leaves a record that holds while the census finds its orphans and is recovered once the census is empty',{skip:process.platform!=='linux',timeout:45000},async()=>{
   const run=fs.realpathSync.native(scratch()),id=randomUUID(),directory=path.join(run,id);fs.mkdirSync(directory);
   console.log('Linux orphan recovery scratch: '+run);
   const inventory=path.join(directory,'pids.jsonl'),token=randomUUID();
@@ -112,8 +112,13 @@ test('Linux subreaper death cannot recover live orphan descendants by an empty V
     assert.equal(reservationState(record,()=>null),'unknown','Even claiming all recorded PIDs absent cannot prove Linux ancestry empty');
     const store=path.join(run,'store');fs.mkdirSync(store);const file=path.join(store,'reservation.json');
     const bytes=JSON.stringify(record);fs.writeFileSync(file,bytes);
-    assert.throws(()=>acquire('next',{root:store,memory:()=>65536,census:()=>[],identify:()=>null}),/Existing suite unknown/);
+    const orphans=records(inventory).filter(row=>processIdentity(row.pid)?.start===row.start).map(row=>row.pid);
+    const next=census=>acquire('next',{root:store,memory:()=>65536,census,identify:pid=>pid===process.pid?processIdentity(pid):null});
+    assert.throws(()=>next(()=>orphans),/Vitest processes still present/,'A census that finds the orphans keeps the record');
     assert.equal(fs.readFileSync(file,'utf8'),bytes);
+    next(()=>[]).release();
+    assert.equal(JSON.parse(fs.readFileSync(path.join(store,'recovered-'+token+'.json'),'utf8')).token,token,
+      'A record whose named processes are gone is recovered once the census finds no stray process');
   } finally {
     for(const row of fs.existsSync(inventory)?records(inventory):[])
       if(processIdentity(row.pid)?.start===row.start)process.kill(row.pid,'SIGKILL');

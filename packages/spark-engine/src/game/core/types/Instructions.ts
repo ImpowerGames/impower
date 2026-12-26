@@ -33,6 +33,14 @@ export interface SurroundingReads {
   branches: (number | null)[];
   props: (string | number | null | false)[][];
   params: Record<string, string | number | boolean>[];
+  shows?: boolean[];
+}
+
+export interface ClearReading {
+  on: string[];
+  off: string[];
+  got?: string[];
+  failed?: true;
 }
 
 export interface Instructions {
@@ -51,9 +59,6 @@ export interface Instructions {
   image?: Record<string, ImageInstruction[]>;
   imageOrder?: string[];
   audio?: Record<string, AudioInstruction[]>;
-  /** `[[open LAYOUT]]` / `[[close LAYOUT]]` / `[[navigate SCREEN to LAYOUT]]`
-   *  layout-lifecycle directives, in source order. Keyed by layout name so
-   *  multiple opens/closes of distinct layouts in one beat all survive a merge. */
   layout?: Record<string, LayoutInstruction[]>;
   choices?: string[];
   uuids?: string[];
@@ -68,6 +73,7 @@ export interface Instructions {
    *  ran may have advanced on its own. */
   hold?: boolean;
   around?: Record<string, SurroundingReads>;
+  clears?: Record<string, ClearReading>;
   /** Present on a beat that carries on in the box the beat before it left
    *  (`A .. >` then `.. B`): for each text target, how many of its leading events that
    *  box already shows. They are written at once, and only the rest is

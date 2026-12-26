@@ -511,23 +511,54 @@ const AUDIO_REVERSE_SYNTAX = importFormSyntax(
 );
 
 const UI_FOUNDATION_FILES = [
-  "packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive}/**",
+  "packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels}/**",
 ];
 
 const UI_RECORD_FILES = [
   "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
   "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts",
 ];
 
 const UI_FOUNDATION_SYNTAX = importFormSyntax(
   "/(^|[\\\\/])(UIModule|AssetModule|AudioModule|InterpreterModule|WorldModule|CoreModule|DEFAULT_MODULES|Coordinator|Game|Module)(\\.[cm]?[jt]s)?$|(^|[\\\\/])sparkdown[\\\\/]src[\\\\/](ts-vm|program)([\\\\/]|$)/",
-  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,media,reactive} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
+  "Collaborators under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels} stand below UIModule: import neither UIModule, sibling Modules, Coordinator, Game nor the story VM's own modules there; take narrow structural ports and @impower/sparkdown/src/vm instead.",
 );
 
-const UI_RECORD_SYNTAX = importFormSyntax(
-  "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
-  "UIStateStore.ts and LayoutCatalog.ts hold records and program facts only: import neither Connection, message classes nor Element there.",
+const UI_VM_RUNTIME_FILES = [
+  "packages/spark-engine/src/game/modules/ui/reactive/VmBindingRuntime.ts",
+];
+
+const typesOnlySyntax = (source, message) =>
+  [
+    `ImportDeclaration[source.value=${source}][specifiers.length=0]`,
+    `ImportDeclaration[source.value=${source}][importKind!="type"]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+    `ImportDeclaration[source.value=${source}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
+    `ExportNamedDeclaration[source.value=${source}][exportKind!="type"]`,
+    `ExportAllDeclaration[source.value=${source}][exportKind!="type"]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${source}][importKind!="type"]`,
+    `ImportExpression[source.value=${source}]`,
+    `ImportExpression[source.quasis.0.value.raw=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${source}]`,
+  ].map((selector) => ({ selector, message }));
+
+const UI_VM_TYPES_ONLY_SYNTAX = typesOnlySyntax(
+  "/(^|[\\\\/])sparkdown[\\\\/]src[\\\\/]vm([\\\\/]|$)/",
+  "Under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels} only reactive/VmBindingRuntime.ts imports @impower/sparkdown/src/vm at run time: take its types with `import type`, and reach the story VM through VmBindingRuntime.",
 );
+
+const UI_RECORD_SYNTAX = [
+  ...importFormSyntax(
+    "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element|ElementTree)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
+    "UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts hold records and program facts only: import neither Connection, message classes, Element nor ElementTree there.",
+  ),
+  ...typesOnlySyntax(
+    "/(^|[\\\\/])([A-Za-z]+Channels?|HeldRooms|StreamEntryViews)(\\.[cm]?[jt]s)?$/",
+    "UIStateStore.ts, LayoutCatalog.ts, CastRecorder.ts and StreamRecorder.ts hold records and program facts only: the channels load message classes and elements, so take their types with `import type` there.",
+  ),
+];
 
 const GAME_CORE_FILES = ["packages/spark-engine/src/game/core/**"];
 
@@ -650,6 +681,69 @@ const VITEST_CONFIG_RETRY_SYNTAX = [
   ].map((selector) => ({ selector, message: VITEST_RETRY_MESSAGE })),
 ];
 
+const COMPILER_DIRECTORY = "packages/sparkdown/src/compiler/";
+
+const STATEMENT_LIST_FILE = `${COMPILER_DIRECTORY}syntax/cstTraversal.ts`;
+
+const STATEMENT_READER_DIRECTORIES = [
+  "packages/sparkdown-language-server/src/",
+  "packages/sparkdown-document-views/src/",
+  "packages/sparkdown-screenplay/src/",
+  "packages/codemirror-vscode-lsp-client/src/",
+];
+
+const STATEMENT_LIST_DIRECTORIES = [COMPILER_DIRECTORY, ...STATEMENT_READER_DIRECTORIES];
+
+const PARENT_OF_PARENT =
+  'MemberExpression[property.name="parent"]:matches([object.property.name="parent"], [object.expression.property.name="parent"], [object.name="parent"])';
+
+const TESTING_NODES = [
+  'UnaryExpression[operator="!"]',
+  'LogicalExpression[operator=/^(&&|[|][|])$/]',
+  "BinaryExpression[operator=/^[!=]==?$/]:matches([right.value=null], [right.name=undefined])",
+  "IfStatement",
+  "WhileStatement",
+  "DoWhileStatement",
+  "ForStatement",
+  "ConditionalExpression",
+];
+
+const STATEMENT_LIST_SYNTAX = [
+  'MemberExpression[property.name="topNode"]',
+  'MemberExpression[computed=true][property.value="topNode"]',
+  'ObjectPattern > Property[key.name="topNode"]',
+  'MemberExpression[property.name="isTop"]:matches([object.property.name="type"], [object.name="type"])',
+  ...TESTING_NODES.flatMap((test) => [
+    `${test} > ${PARENT_OF_PARENT}:not(.consequent, .alternate)`,
+    `${test} > ChainExpression:not(.consequent, .alternate) > ${PARENT_OF_PARENT}`,
+  ]),
+  'BinaryExpression[right.value="sparkdown"] > MemberExpression[property.name="name"]',
+  'BinaryExpression[right.value="sparkdown"] > ChainExpression > MemberExpression[property.name="name"]',
+  'BinaryExpression[left.name="name"][right.value="sparkdown"]',
+].map((selector) => ({
+  selector,
+  message:
+    "Read the script's statements through packages/sparkdown/src/compiler/syntax/cstTraversal.ts: topLevelNodes for the list, isStatement, isTopLevelNode, statementHolding or statementPlace for membership, nodeAfter, nodeBefore or nodePast for a walk. No other file of the compiler, the language server, the document views, the screenplay export or the editor's language client reads the root of the syntax tree or compares a node's parent with it.",
+}));
+
+const withStatementListRules = (configs) =>
+  configs.flatMap((config) => {
+    const baseRules = config.rules?.["no-restricted-syntax"];
+    const patterns = config.files?.map((pattern) => [pattern].flat()) ?? [];
+    const readsStatements = ([first]) => STATEMENT_LIST_DIRECTORIES.some((directory) => first.startsWith(directory));
+    if (!baseRules || !patterns.length || !patterns.every(readsStatements)) {
+      return [config];
+    }
+    return [
+      { ...config, rules: { ...config.rules, "no-restricted-syntax": [...baseRules, ...STATEMENT_LIST_SYNTAX] } },
+      {
+        files: patterns.map((pattern) => [...pattern, STATEMENT_LIST_FILE]),
+        ...(config.ignores ? { ignores: config.ignores } : {}),
+        rules: { "no-restricted-syntax": baseRules },
+      },
+    ];
+  });
+
 const withVitestRetryRules = (configs) =>
   configs.flatMap((config) => {
     const baseRules = config.rules?.["no-restricted-syntax"];
@@ -679,7 +773,7 @@ const withVitestRetryRules = (configs) =>
     ];
   });
 
-export default withVitestRetryRules([
+export default withStatementListRules(withVitestRetryRules([
   {
     ignores: ["**/dist/**", "**/out/**", "**/.tmp/**", "**/coverage/**"],
   },
@@ -700,6 +794,17 @@ export default withVitestRetryRules([
   {
     files: SCRIPT_FILES,
     ignores: ["packages/impower-ui/**", "packages/sparkdown/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: STATEMENT_READER_DIRECTORIES.map((directory) => `${directory}**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`),
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -1077,6 +1182,19 @@ export default withVitestRetryRules([
         ...ROUTE_BARREL_SYNTAX,
         ...COMPILER_BARREL_SYNTAX,
         ...UI_FOUNDATION_SYNTAX,
+        ...UI_VM_TYPES_ONLY_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: UI_VM_RUNTIME_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+        ...UI_FOUNDATION_SYNTAX,
       ],
     },
   },
@@ -1089,6 +1207,7 @@ export default withVitestRetryRules([
         ...ROUTE_BARREL_SYNTAX,
         ...COMPILER_BARREL_SYNTAX,
         ...UI_FOUNDATION_SYNTAX,
+        ...UI_VM_TYPES_ONLY_SYNTAX,
         ...UI_RECORD_SYNTAX,
       ],
     },
@@ -1145,4 +1264,4 @@ export default withVitestRetryRules([
       ],
     },
   },
-]);
+]));

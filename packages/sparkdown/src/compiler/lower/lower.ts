@@ -1,11 +1,11 @@
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { type SyntaxNode } from "@lezer/common";
-import { Choice } from "../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { Divert } from "../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { memoOf } from "../../inkjs/compiler/Parser/ParsedHierarchy/MemoizedStatement";
 import { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { TunnelOnwards } from "../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
+import { holdsMenuOption } from "../syntax/alternators";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { AstStat, AstStatIf } from "../typecheck/luau/Ast";
 import {
@@ -16,6 +16,7 @@ import {
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import type { LowerContext } from "./context";
 import { readConfigDefine } from "./define/configDefineReading";
+import { definitionLayerOf } from "./define/definitionShape";
 import { DISPLAY_LINE_TYPES } from "./display/displayCalls";
 import {
   lowerAudioLine,
@@ -67,6 +68,8 @@ import { lowerSparkdownConditionalAlternatorBlock } from "./lowerers/lowerSparkd
 import { lowerSparkdownSequentialAlternatorBlock } from "./lowerers/lowerSparkdownSequentialAlternatorBlock";
 import { lowerTags } from "./lowerers/lowerTags";
 import { lowerThread } from "./lowerers/lowerThread";
+import { amendRejection } from "../syntax/amendHeaders";
+import { amendModeOf } from "../syntax/amendSyntax";
 import { isLineContinuation } from "../syntax/luauTreeHelpers";
 import {
   continuationParts,
@@ -80,6 +83,7 @@ import {
   startsWithReturnTypeMembers,
 } from "./luau/lineContinuation";
 import { offsetAt, readBlockAst } from "./luau/luauAst";
+import { statementReading } from "./luau/statementReading";
 import {
   closeStatement,
   openStatement,
@@ -87,7 +91,8 @@ import {
   type StatementShape,
 } from "./memo/statementShape";
 import type { CompiledBlock } from "./types";
-import { validateTopLevelDeclaration } from "./validation/validateDefineStructure";
+import { validateDefineBodyDeclarations, validateTopLevelDeclaration } from "./validation/validateDefineStructure";
+import { amendmentBlock } from "./define/definitionAmendment";
 import { forwardBlockDiagnostics, unwrapBlockContent } from "./weave/blockWrappers";
 import {
   headerLineRange,
@@ -124,16 +129,16 @@ export function lower(
   ctx: LowerContext,
 ): CompiledBlock | undefined {
   const block = lowerInner(nodeRef, ctx);
-  if (block?.content) {
-    stampStatement(
-      block.content,
-      BLOCK_STATEMENTS.has(nodeRef.name),
-      nodeRef.from,
-      nodeRef.to,
-      ctx,
-    );
-  }
+  if (block) stampNode(block, nodeRef, ctx);
   return block;
+}
+
+export function stampNode(
+  { content }: CompiledBlock,
+  { name, from, to }: SparkdownSyntaxNodeRef,
+  ctx: LowerContext,
+): void {
+  if (content) stampStatement(content, BLOCK_STATEMENTS.has(name), from, to, ctx);
 }
 
 export function stampStatement(
@@ -182,11 +187,22 @@ type NodeLowerer = (nodeRef: SparkdownSyntaxNodeRef, ctx: LowerContext) => Compi
 
 const emptyBlock: NodeLowerer = () => ({});
 
+const amendable = (lowerDeclaration: NodeLowerer): NodeLowerer => (nodeRef, ctx) => {
+  const read = (from: number, to: number) => ctx.read(from, to);
+  if (amendRejection(nodeRef.node, read)) return {};
+  const block = lowerDeclaration(nodeRef, ctx);
+  const mode = amendModeOf(nodeRef.node, read);
+  return mode && block ? amendmentBlock(block, mode, nodeRef.node, ctx) : block;
+};
+
 const lowerDefineNode: NodeLowerer = (nodeRef, ctx) => {
   const reading = readConfigDefine(nodeRef.node, (from, to) => ctx.read(from, to));
-  return reading
+  const block = reading
     ? lowerConfigDefine(nodeRef, reading.kind, ctx, reading)
     : lowerLuauDefine(nodeRef, ctx);
+  ctx.diagnostics?.push(...validateDefineBodyDeclarations(nodeRef.node, ctx));
+  const definitionLayers = definitionLayerOf(nodeRef.node, ctx, reading);
+  return definitionLayers ? { ...block, definitionLayers } : block;
 };
 
 const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> = {
@@ -223,10 +239,10 @@ const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> =
   LuauSparkdownSingleLineConditionalAlternatorBlock: lowerSparkdownConditionalAlternatorBlock,
   LuauSparkdownSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
   LuauSparkdownSingleLineSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
-  LuauDefine: lowerDefineNode,
-  LuauView: (nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "view"),
-  LuauScreen: lowerLuauScreen,
-  LuauComponent: (nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "component"),
+  LuauDefine: amendable(lowerDefineNode),
+  LuauLayout: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "layout")),
+  LuauScreen: amendable(lowerLuauScreen),
+  LuauComponent: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "component")),
   LuauExternalDeclaration: lowerLuauExternalDeclaration,
   LuauUntilCondition: emptyBlock,
   LuauSparkdownExplicitUntilCondition: emptyBlock,
@@ -427,6 +443,7 @@ function lowerReadLuauStatements(
           shape!,
           lowerRead,
           last.to,
+          statementReading(statements, child.from, ctx),
         )
       : undefined) ?? lowerRead(ctx);
   if (block.content && statements.length === 1 && !memoOf(block.content[0])) {
@@ -461,8 +478,7 @@ function lowerBlockStatements(
 ): ParsedObject[] {
   const result: ParsedObject[] = [];
   const recording = body && ctx.statementStack ? body : undefined;
-  const preamble = ctx as { inChoosePreamble?: boolean };
-  const inPreamble = preamble.inChoosePreamble === true;
+  const inPreamble = ctx.inChoosePreamble === true;
   const state = createBlockReadState(parent, ctx, skipNames);
 
   for (let i = 0; i < state.nodes.length; i++) {
@@ -471,6 +487,7 @@ function lowerBlockStatements(
       state.rereadAt = undefined;
       state.reading = state.readFrom(i);
     }
+    if (inPreamble && holdsMenuOption(child)) ctx.inChoosePreamble = true;
     const { statements, readTo } = readStatementsAt(child, i, state, ctx);
     if (shouldSkipContinuation(child, i, statements, state, ctx)) continue;
     if (recording && ctx.statementMemo && statements.length === 0) {
@@ -512,11 +529,11 @@ function lowerBlockStatements(
     } finally {
       if (shape) closeStatement(ctx, shape, recording!, last, result, start);
     }
-    if (inPreamble && result.slice(start).some((obj) => obj instanceof Choice)) {
-      preamble.inChoosePreamble = false;
+    if (inPreamble && child.name === "Choice") {
+      ctx.inChoosePreamble = false;
     }
   }
-  if (inPreamble) preamble.inChoosePreamble = true;
+  if (inPreamble) ctx.inChoosePreamble = true;
   return result;
 }
 

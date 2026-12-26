@@ -20,6 +20,8 @@ export const STILL_EXPECTED_CASES: readonly StillExpectedCase[] = [
   { label: "a name extended by a hyphen", before: "show alcie", after: "show alcie-extra", expect: "alcie", kind: "name", still: false },
   { label: "a name extended at its start", before: "show alcie", after: "showxalcie", expect: "alcie", kind: "name", still: false },
   { label: "a name followed by a space", before: "show alcie", after: "show alcie later", expect: "alcie", kind: "name", still: true },
+  { label: "a name in brackets right after a word", before: "store[\"powr\"] = 1", after: "store[\"powr\"] = 1", expect: "[\"powr\"]", kind: "name", still: true },
+  { label: "a name in brackets with a different character", before: "store[\"powr\"] = 1", after: "store[\"powrs\"] = 1", expect: "[\"powr\"]", kind: "name", still: false },
   { label: "an unchanged own-line note", before: "// TODO: fix this", after: "// TODO: fix this", expect: "// TODO: fix this", kind: "note", still: true },
   { label: "a note followed by trailing spaces", before: "// TODO: fix this", after: "// TODO: fix this  ", expect: "// TODO: fix this", kind: "note", still: true },
   { label: "a note extended on its line", before: "// TODO: fix this", after: "// TODO: fix this please", expect: "// TODO: fix this", kind: "note", still: false },

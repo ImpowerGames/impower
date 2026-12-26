@@ -90,11 +90,41 @@ describe("the UI modules, the interpreter module and the defines context reach t
     "modules/ui/classes/UIModule.ts",
     "modules/ui/state/UIStateStore.ts",
     "modules/ui/inspect/LayoutCatalog.ts",
+    "modules/ui/tree/ElementTree.ts",
     "modules/ui/media/PictureResolver.ts",
     "modules/ui/media/MorphCoordinator.ts",
+    "modules/ui/media/StyleImageController.ts",
+    "modules/ui/media/StyleImagePort.ts",
+    "modules/ui/compose/BeatComposer.ts",
+    "modules/ui/compose/BeatMotionPort.ts",
+    "modules/ui/compose/BeatMotions.ts",
+    "modules/ui/compose/ComposePort.ts",
+    "modules/ui/compose/Composition.ts",
+    "modules/ui/compose/Presence.ts",
+    "modules/ui/compose/PresencePort.ts",
+    "modules/ui/compose/PresenceTimeline.ts",
+    "modules/ui/compose/SettledPictures.ts",
+    "modules/ui/channels/TextChannel.ts",
+    "modules/ui/channels/TextPort.ts",
+    "modules/ui/channels/ImageChannel.ts",
+    "modules/ui/channels/ImagePort.ts",
+    "modules/ui/channels/TargetPatchChannels.ts",
+    "modules/ui/channels/PageChannel.ts",
+    "modules/ui/channels/CastRecorder.ts",
+    "modules/ui/channels/CastChannel.ts",
+    "modules/ui/channels/StreamRecorder.ts",
+    "modules/ui/channels/StreamChannel.ts",
+    "modules/ui/channels/StreamEntryViews.ts",
+    "modules/ui/channels/HeldRooms.ts",
     "modules/ui/reactive/VmBindingRuntime.ts",
     "modules/ui/reactive/ScopeRefArena.ts",
+    "modules/ui/reactive/PropResolver.ts",
+    "modules/ui/reactive/ReactiveTreeReconciler.ts",
+    "modules/ui/reactive/ReactiveTreePort.ts",
+    "modules/ui/reactive/ControlFlow.ts",
+    "modules/ui/reactive/reactiveRegions.ts",
     "modules/ui/reactive/RegionLifetimes.ts",
+    "modules/ui/reactive/SparkleDomRenderer.ts",
     "modules/ui/reactive/storyValues.ts",
     "modules/interpreter/classes/InterpreterModule.ts",
     "../../../sparkdown/src/compiler/context/buildContextFromStory.ts",
@@ -280,8 +310,8 @@ layout main {
     expect(shown.size).toBe(2);
 
     const ui = h.game.module.ui as any;
-    ui.moving = () => true;
-    ui.styled = () => true;
+    ui.timeline.moving = () => true;
+    ui.timeline.styled = () => true;
     ui.refreshLayouts();
     await flushMicrotasks(10);
     expect([...shown].map((id) => holds.get(id))).toEqual([1, 1]);

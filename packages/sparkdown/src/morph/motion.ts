@@ -1,3 +1,4 @@
+import { own } from "./own";
 import { normalizeMorphKeyframes } from "../compiler/morph/normalizeMorphKeyframes";
 import { MORPH_LAYER_PROPERTIES } from "../compiler/morph/morphSchema";
 
@@ -250,7 +251,7 @@ function transformProblem(text: string): string | null {
     const open = fn.indexOf("(");
     const name = fn.slice(0, open).toLowerCase();
     if (THREE_D_FUNCTIONS.has(name)) return THREE_D;
-    const signatures = FUNCTIONS[name];
+    const signatures = own(FUNCTIONS, name);
     if (!signatures) return `\`${fn.slice(0, open)}()\` is not a 2D transform function. Use ${FUNCTION_NAMES}.`;
     const args = splitTop(fn.slice(open + 1, -1), (ch) => ch === ",")?.map((a) => a.trim());
     const fits = !!args && signatures.some((kinds) => kinds.length === args.length && kinds.every((kind, i) => valueFits(args[i]!, kind, false)));

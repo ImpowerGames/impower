@@ -1,11 +1,13 @@
+import { setStructField } from "../../program/StructDefinition";
 import { assetCollisionDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { evaluatedIn, type PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
-import { luauFileName } from "../syntax/parser";
+import { displayScriptPath, luauFileName } from "../syntax/parser";
 import {
   DECLARATION_LOCATION_KEYS,
   type ScriptDeclarations,
 } from "../types/declarationTypes";
+import type { AssetCollision } from "../types/diagnosticTypes";
 import type { File, SparkProgram } from "../types/programTypes";
 
 export interface WorkspaceChannelsHost {
@@ -25,9 +27,10 @@ export interface WorkspaceChannelsHost {
 export class WorkspaceChannelCache {
   protected _programFiles?: { files: File[]; bySource: SparkProgram["files"] };
   protected _sharedLuauNames?: {
+    uri: string;
     files: readonly string[];
     asWritten: boolean;
-    collisions: (readonly [uri: string, other: string, name: string])[];
+    collisions: AssetCollision[];
   };
 
   populateFiles(
@@ -72,9 +75,10 @@ export class WorkspaceChannelCache {
     const files = [...host.projectLuauFilesOf(program.uri)];
     const asWritten = !!host.uriPathsAsWritten;
     const kept = this._sharedLuauNames;
-    let collisions: (readonly [uri: string, other: string, name: string])[];
+    let collisions: AssetCollision[];
     if (
       kept &&
+      kept.uri === program.uri &&
       kept.asWritten === asWritten &&
       kept.files.length === files.length &&
       kept.files.every((uri, i) => uri === files[i])
@@ -82,39 +86,41 @@ export class WorkspaceChannelCache {
       work.reused += files.length;
       collisions = kept.collisions;
     } else {
-      collisions = findLuauNameCollisions(files, asWritten, work);
+      collisions = findLuauNameCollisions(files, program.uri, asWritten, work);
       if (commit) {
-        this._sharedLuauNames = { files, asWritten, collisions };
+        this._sharedLuauNames = { uri: program.uri, files, asWritten, collisions };
       }
     }
-    for (const [uri, other, name] of collisions) {
-      ((program.diagnostics ??= {})[uri] ??= []).push(
-        assetCollisionDiagnostic(other, "luau", name),
-      );
+    for (const collision of collisions) {
+      for (const { uri } of collision.files) {
+        ((program.diagnostics ??= {})[uri] ??= []).push(
+          assetCollisionDiagnostic(collision, uri),
+        );
+      }
     }
   }
 }
 
 function findLuauNameCollisions(
   files: readonly string[],
+  mainUri: string,
   asWritten: boolean,
   work: ReturnType<PassWorkCounter["pass"]>,
-): (readonly [uri: string, other: string, name: string])[] {
+): AssetCollision[] {
   const byName = new Map<string, string[]>();
   for (const uri of files) {
     evaluatedIn(work, uri);
     const name = luauFileName(uri, asWritten);
     byName.set(name, [...(byName.get(name) ?? []), uri]);
   }
-  const collisions: (readonly [uri: string, other: string, name: string])[] = [];
-  for (const [name, uris] of byName) {
-    if (uris.length > 1) {
-      for (const uri of uris) {
-        collisions.push([uri, uris.find((u) => u !== uri)!, name]);
-      }
-    }
-  }
-  return collisions;
+  return [...byName]
+    .filter(([, uris]) => uris.length > 1)
+    .map(([name, uris]) => ({
+      type: "luau",
+      table: "luau",
+      name,
+      files: uris.map((uri) => ({ uri, path: displayScriptPath(uri, mainUri, asWritten) })),
+    }));
 }
 
 export function populateDeclarationLocations(
@@ -145,7 +151,7 @@ export function populateDeclarationLocations(
     }
     for (const key of DECLARATION_LOCATION_KEYS) {
       for (const [name, range] of script[key]) {
-        (program[key] ??= {})[name] = [scriptIndex, ...range];
+        setStructField((program[key] ??= {}), name, [scriptIndex, ...range]);
       }
     }
     for (const [name, annotation] of script.storeTypes) {

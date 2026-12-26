@@ -15,7 +15,7 @@ import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { AstStatFor } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
-import { astIdentifier, lowerExpression } from "../expression/lowerExpression";
+import { astIdentifier, lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
 import { findLoopDoBlock, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { statementNodeAt, unreadStatement, type StatementSite } from "./lowerLuauStatement";
@@ -32,6 +32,9 @@ const FOR_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
 const FOR_NODES = nodeNameSet(["LuauForLoop", "LuauSparkdownForLoop", "LuauSparkdownExplicitLoop"]);
 
 function coerceNumericBound(expr: Expression): Expression {
+  if (expr instanceof NumberExpression && expr.library) {
+    expr.library = expr.library.withOperator("tonumber");
+  }
   const isNumeric =
     expr instanceof NumberExpression ||
     (expr instanceof UnaryExpression &&
@@ -44,13 +47,13 @@ function lowerForBounds(
   site: StatementSite,
   ctx: LowerContext,
 ): { start: Expression; stop: Expression; step: Expression } | null {
-  const rawStart = lowerExpression(stat.from, site.source, ctx);
+  const rawStart = lowerPlacedExpression(stat.from, site.source, ctx);
   if (!rawStart) return null;
-  const rawStop = lowerExpression(stat.to, site.source, ctx);
+  const rawStop = lowerPlacedExpression(stat.to, site.source, ctx);
   if (!rawStop) return null;
   const step = stat.step
     ? coerceNumericBound(
-        lowerExpression(stat.step, site.source, ctx) ?? new NumberExpression(1, "int"),
+        lowerPlacedExpression(stat.step, site.source, ctx) ?? new NumberExpression(1, "int"),
       )
     : new NumberExpression(1, "int");
   return {
@@ -89,12 +92,13 @@ export function lowerLuauForLoop(
   const stepLabel = `__for_${id}_step`;
   const breakLabel = `__for_${id}_break`;
 
-  ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
+  const outerScopeDepth = ctx.scopeDepth ?? 0;
   ctx.loopStack?.push({
     continueLabel: stepLabel,
     breakLabel,
-    scopeDepth: ctx.scopeDepth,
+    scopeDepth: outerScopeDepth + 1,
   });
+  ctx.scopeDepth = outerScopeDepth + 2;
   const body = openBody(
     ctx,
     node.from,
@@ -103,7 +107,7 @@ export function lowerLuauForLoop(
   );
   const bodyStatements = lowerStatements(bodyContent, ctx, FOR_BODY_SKIP, body);
   ctx.loopStack?.pop();
-  ctx.scopeDepth--;
+  ctx.scopeDepth = outerScopeDepth;
 
   const copyLoopVar = new VariableAssignment({
     variableIdentifier: astIdentifier(stat.variable, ctx),
@@ -112,7 +116,11 @@ export function lowerLuauForLoop(
   });
 
   const toStep = new Divert([new Identifier(stepLabel)]);
-  const branch = new ConditionalSingleBranch([copyLoopVar, ...bodyStatements, toStep]);
+  const branch = new ConditionalSingleBranch([
+    copyLoopVar,
+    ...wrapInScope(bodyStatements),
+    toStep,
+  ]);
   branch.ownExpression = buildLoopCondition(idxName, stopName, stepName);
   branch.isElse = false;
 

@@ -1,0 +1,17 @@
+store n = 5
+scene start
+  n = 1; if n == 1 then n = 3 end He left.
+  local a = 1; do n = a end Hello there
+  n = 1 -> other
+  local b: number = 1; n = b - 1 -> other
+  & n = 1 -> other
+  local c = -> other
+  He went home -> other
+  cycle
+  | n = 1; if n == 1 then n = 3 end He left.
+  | n = 1 -> other
+  end
+end
+scene other
+  Done.
+end

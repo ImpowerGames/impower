@@ -13,6 +13,7 @@ import {
   MAIN_URI,
 } from "./harness/uiTestHarness";
 import { beatText } from "@impower/sparkdown/test/vmReads";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { callInStory, gameUnderTest } from "../harness/gameUnderTest";
 
 const MAIN = "file:///local/main.sd";
@@ -366,7 +367,7 @@ define style.bubble {
   const bubbles = (h: ReturnType<typeof createHarness>): string[] => {
     const ui = h.game.module.ui as any;
     return (ui.streams._mounted.get("phone/0")?.[0]?.entries ?? []).flatMap(
-      (view: any) => ui.collectNodes(view.group).map((el: any) => el.id),
+      (view: any) => collectNodes(view.group).map((el: any) => el.id),
     );
   };
 

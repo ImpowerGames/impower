@@ -18,6 +18,10 @@ export class ClosureExpression extends Expression {
     }
   }
 
+  override get canFail(): boolean {
+    return false;
+  }
+
   override get typeName(): string {
     return "Closure";
   }

@@ -175,19 +175,19 @@ ${extra}  keyframes {
     expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("none is marked `default = true`");
   });
 
-  test("a morph with a baked field left unread reports only that value, whatever else the field would have decided", () => {
+  test("a morph with a baked field left unread reports that value and nothing the field would have decided", () => {
     const blend = compile(`const b = string.lower("FADE")\n${morph(`  blend = b\n  timing {\n    trigger = "change"\n  }`)}`);
     expect(blend.diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["b"]);
     const trigger = compile(`const trig = string.lower("SPEECH")\n${morph(`  method = "match"\n  default = true\n  keyframes {\n    from { mouth { state = smile } }\n    to { mouth { state = frown } }\n  }\n  timing {\n    trigger = trig\n    sync = "beep"\n  }`)}`);
     expect(trigger.diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["trig"]);
   });
 
-  test("a speech morph inheriting an unread `default` is left out of the speech ambiguity warning", () => {
+  test("a speech morph whose parent has an unread `default` is reported as it is when the parent is marked, since a child does not inherit the mark", () => {
     const keyframes = `  keyframes {\n    from { mouth { state = smile } }\n    to { mouth { state = frown } }\n  }\n`;
-    const { diagnostics } = compile(`const pick = string.lower("TRUE") == "true"
+    const script = (value: string) => `const pick = string.lower("TRUE") == "true"
 define morph.base {
   method = "match"
-  default = pick
+  default = ${value}
   timing {
     trigger = "speech"
   }
@@ -200,9 +200,18 @@ ${keyframes}  timing {
     trigger = "speech"
   }
 }
-`);
-    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["pick"]);
-    expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("none is marked `default = true`");
+`;
+    const rows = (value: string) => compile(script(value)).diagnostics.map((d: any) => [d.text, d.message]);
+    const unread = rows("pick");
+    const unmarked =
+      "`chat` and `talk` play on `mia` (and 2 more) and drive the same group, and none is marked `default = true`: nothing plays there unless a directive picks one with a `morph` clause. Mark exactly one of them `default = true`.";
+    expect(rows("true")).toEqual([
+      ["base", "A morph needs at least two keyframes to move between."],
+      ["talk", unmarked],
+      ["chat", unmarked],
+    ]);
+    expect(unread.filter(([text]: string[]) => text === "pick")).toEqual([["pick", expect.stringContaining("needs `default` before the game starts")]]);
+    expect(unread.filter(([text]: string[]) => text !== "pick")).toEqual(rows("true"));
   });
 
   test("a morph inheriting from a morph with a baked field left unread is not told the field is missing", () => {
@@ -231,8 +240,8 @@ ${keyframes}  timing {
   }
 
   test("a style picture naming a variable with no literal initial value still marks the style's element, with no diagnostic", () => {
-    const { program, diagnostics } = compile(`const pic = string.lower("BG")\ndefine style.card {\n  image = pic\n  (@hovered) { image = pic }\n}\n`);
-    const literal = compile(`define style.card {\n  image = "bg"\n  (@hovered) { image = "bg" }\n}\n`);
+    const { program, diagnostics } = compile(`const pic = string.lower("BG")\noverride style.card {\n  image = pic\n  (@hovered) { image = pic }\n}\n`);
+    const literal = compile(`override style.card {\n  image = "bg"\n  (@hovered) { image = "bg" }\n}\n`);
     expect(program.styleImages).toEqual(literal.program.styleImages);
     expect(program.styleImages?.["card"]?.always).toBe(true);
     expect(diagnostics).toEqual([]);
@@ -293,7 +302,7 @@ define morph.bend {
   }
 }
 
-define style.card {
+override style.card {
   image = pic
 }
 `;

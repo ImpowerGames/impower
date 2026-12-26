@@ -1,0 +1,192 @@
+import { describe, expect, test } from "vitest";
+import type { File } from "../../src/compiler/types/programTypes";
+import { testCompiler, testStory } from "../engineUnderTest";
+
+const MESSAGE = "A variable must be initialized to a number, string, boolean, constant, or divert target.";
+
+type Project = Record<string, string>;
+
+const uriOf = (name: string) => `file://proj/${name}.sd`;
+
+const lines = (...rows: string[]) => `${rows.join("\n")}\n`;
+
+const files = (project: Project): File[] =>
+  Object.entries(project).map(([name, text]) => ({
+    uri: uriOf(name),
+    type: "script",
+    name,
+    ext: "sd",
+    text,
+    version: 1,
+    languageId: "sparkdown",
+  }));
+
+function quiet<T>(fn: () => T): T {
+  const { warn, error } = console;
+  console.warn = () => {};
+  console.error = () => {};
+  try {
+    return fn();
+  } finally {
+    console.warn = warn;
+    console.error = error;
+  }
+}
+
+function positionAt(text: string, offset: number) {
+  const before = text.slice(0, offset).split("\n");
+  return { line: before.length - 1, character: before.at(-1)!.length };
+}
+
+function reading(program: any) {
+  const diagnostics = Object.entries(program.diagnostics ?? {})
+    .flatMap(([uri, list]) =>
+      (list as any[]).map((d) => {
+        const { start, end } = d.range;
+        return `${uri} ${d.severity} ${start.line}:${start.character}-${end.line}:${end.character} ${d.message?.value ?? d.message}`;
+      }),
+    )
+    .sort();
+  const story = testStory(program.chunks);
+  const raised: string[] = [];
+  story.onError = (message: string) => raised.push(message);
+  return { diagnostics, output: quiet(() => story.ContinueMaximally()), raised };
+}
+
+type Reading = ReturnType<typeof reading>;
+
+const refusals = ({ diagnostics }: Reading) => diagnostics.filter((d) => d.includes(MESSAGE)).length;
+
+const cold = (project: Project): Reading =>
+  quiet(() => {
+    const compiler = testCompiler();
+    compiler.configure({ files: files(project) });
+    return reading(compiler.compile({ textDocument: { uri: uriOf("main") } }).program);
+  });
+
+interface Edit {
+  readonly file: string;
+  readonly find: string;
+  readonly replace: string;
+}
+
+function afterEdits(project: Project, edits: readonly Edit[]) {
+  const texts = { ...project };
+  const compiler = testCompiler();
+  const compile = () =>
+    quiet(() => reading(compiler.compile({ textDocument: { uri: uriOf("main") } }).program));
+  compiler.configure({ files: files(project) });
+  const steps = [{ incremental: compile(), fresh: cold(texts) }];
+  edits.forEach(({ file, find, replace }, i) => {
+    const text = texts[file]!;
+    const at = text.indexOf(find);
+    expect(at).toBeGreaterThanOrEqual(0);
+    texts[file] = text.replace(find, () => replace);
+    compiler.updateDocument({
+      textDocument: { uri: uriOf(file), version: i + 2 },
+      contentChanges: [
+        { range: { start: positionAt(text, at), end: positionAt(text, at + find.length) }, text: replace },
+      ],
+    });
+    steps.push({ incremental: compile(), fresh: cold(texts) });
+  });
+  return steps;
+}
+
+const DOUBLE = lines("function double(x)", "  return x * 2", "end");
+
+const PLAIN = "  Go {f(2)}.";
+
+const main = (above: string, body: string[] = [PLAIN], below = "") =>
+  `${above}\nstore f = double\n\n${lines("scene start", ...body, "end")}\n${below}`;
+
+const OTHER = lines("store unrelated = 1");
+
+const added = (file: string, find: string): Edit => ({ file, find, replace: `${DOUBLE}${find}` });
+
+const removed = (file: string): Edit => ({ file, find: DOUBLE, replace: "" });
+
+const renamed = (file: string, from: string, to: string): Edit => ({
+  file,
+  find: `function ${from}(`,
+  replace: `function ${to}(`,
+});
+
+describe("a store's line that names a function reads as a cold compile after edits elsewhere", () => {
+  test.each<[string, Project, Edit[], number[]]>([
+    [
+      "the function added above it, then deleted",
+      { main: main(OTHER) },
+      [added("main", OTHER), removed("main")],
+      [1, 0, 1],
+    ],
+    [
+      "the function deleted below it, then added",
+      { main: main("", [PLAIN], `${DOUBLE}${OTHER}`) },
+      [removed("main"), added("main", OTHER)],
+      [0, 1, 0],
+    ],
+    [
+      "the function renamed away and back",
+      { main: main(DOUBLE) },
+      [renamed("main", "double", "triple"), renamed("main", "triple", "double")],
+      [0, 1, 0],
+    ],
+    [
+      "the function added to another script, renamed, renamed back and deleted",
+      { main: main(""), library: OTHER },
+      [
+        added("library", OTHER),
+        renamed("library", "double", "triple"),
+        renamed("library", "triple", "double"),
+        removed("library"),
+      ],
+      [1, 0, 1, 0, 1],
+    ],
+    [
+      "the function moved from one script to another",
+      { main: main(DOUBLE), library: OTHER },
+      [added("library", OTHER), removed("main")],
+      [0, 0, 0],
+    ],
+    [
+      "the function turned into a store and back",
+      { main: main(DOUBLE) },
+      [
+        { file: "main", find: DOUBLE, replace: "store double = 3\n" },
+        { file: "main", find: "store double = 3\n", replace: DOUBLE },
+      ],
+      [0, 1, 0],
+    ],
+    [
+      "an assignment of the function's name added to a scene above it, then removed",
+      { main: `${DOUBLE}\n${lines("scene start", PLAIN, "end")}\nstore f = double\n` },
+      [
+        { file: "main", find: PLAIN, replace: `  & double = 5\n${PLAIN}` },
+        { file: "main", find: "  & double = 5\n", replace: "" },
+      ],
+      [0, 0, 0],
+    ],
+    [
+      "a store of the same name added above it, then removed",
+      { main: main(`${DOUBLE}${OTHER}`) },
+      [
+        { file: "main", find: OTHER, replace: "store f = 1\n" },
+        { file: "main", find: "store f = 1\n", replace: OTHER },
+      ],
+      [0, 0, 0],
+    ],
+    [
+      "a refused second store whose function is deleted, then added",
+      { main: main(`store f = 1\n${DOUBLE}${OTHER}`) },
+      [removed("main"), added("main", OTHER)],
+      [0, 1, 0],
+    ],
+  ])("%s", (_name, project, edits, expected) => {
+    const steps = afterEdits(project, edits);
+    expect(steps.map(({ fresh }) => refusals(fresh))).toEqual(expected);
+    for (const { incremental, fresh } of steps) {
+      expect(incremental).toEqual(fresh);
+    }
+  });
+});

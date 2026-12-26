@@ -137,14 +137,19 @@ describe("provider · animation property completion in brace bodies", () => {
   });
 });
 
-describe("provider · element completion in view and component brace blocks", () => {
+describe("provider · element completion in layout and component brace blocks", () => {
   const elementProgram = compileProject(
-    `view parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
+    `layout parts {\n  row { text "x" }\n}\n\nscene start\nend\n`,
   );
   const labelsIn = (source: string) =>
     completeAt(source, elementProgram).map((i) => String(i.label));
 
-  test.each(["view", "component"])(
+  const KEYWORDS = [
+    "layout",
+    "component",
+  ];
+
+  test.each(KEYWORDS)(
     "a %s block offers elements at the root and inside blocks",
     (keyword) => {
       expect(labelsIn(`${keyword} hud {\n  te|\n}\n`)).toContain("text");
@@ -159,18 +164,18 @@ describe("provider · element completion in view and component brace blocks", ()
 
   test("a `;` inside quoted element content starts no new element", () => {
     for (const source of [
-      `view hud {\n  row { text "a; te|" }\n}\n`,
-      `view hud {\n  row { text 'a; te|' }\n}\n`,
-      `view hud {\n  row { text'a; te|' }\n}\n`,
-      `view hud {\n  row { text.title'a; te|' }\n}\n`,
-      `view hud {\n  row { text #label='a; te|' }\n}\n`,
+      `layout hud {\n  row { text "a; te|" }\n}\n`,
+      `layout hud {\n  row { text 'a; te|' }\n}\n`,
+      `layout hud {\n  row { text'a; te|' }\n}\n`,
+      `layout hud {\n  row { text.title'a; te|' }\n}\n`,
+      `layout hud {\n  row { text #label='a; te|' }\n}\n`,
       `component hud {\n  row { text #label='a; te|' }\n}\n`,
     ]) {
       expect(labelsIn(source), source).not.toContain("text");
     }
   });
 
-  test.each(["view", "component"])(
+  test.each(KEYWORDS)(
     "after closed content holding a quote or bracket, the next %s entry completes",
     (keyword) => {
       for (const content of [`'a"b'`, "'a`b'", "'a[b'", `"a'b"`]) {

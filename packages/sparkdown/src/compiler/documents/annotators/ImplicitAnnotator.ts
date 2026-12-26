@@ -14,7 +14,7 @@ export class ImplicitAnnotator extends SparkdownAnnotator<
   ): Range<SparkdownAnnotation<string>>[] {
     if (nodeRef.name === "ImageCommand") {
       const directive = readSourceDirective(nodeRef, (from, to) => this.read(from, to));
-      for (const name of directive?.names ?? []) {
+      for (const name of directive && directive.kind !== "layout" ? directive.names : []) {
         if (name.text.includes(":")) {
           annotations.push(SparkdownAnnotation.mark("filteredimage").range(name.from, name.to));
         }

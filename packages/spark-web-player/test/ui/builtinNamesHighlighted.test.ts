@@ -18,18 +18,18 @@ const GRAMMAR = readFileSync(
   findUp(join("packages", "sparkdown", "language", "sparkdown.language-grammar.json")),
   "utf8",
 );
-const UI_MODULE = readFileSync(
+const DOM_RENDERER = readFileSync(
   findUp(
     join(
-      "packages", "spark-engine", "src", "game", "modules", "ui", "classes",
-      "UIModule.ts",
+      "packages", "spark-engine", "src", "game", "modules", "ui", "reactive",
+      "SparkleDomRenderer.ts",
     ),
   ),
   "utf8",
 );
 
 function tableKeys(pattern: RegExp): string[] {
-  const m = pattern.exec(UI_MODULE);
+  const m = pattern.exec(DOM_RENDERER);
   if (!m) return [];
   return [...m[1]!.matchAll(/^\s*([a-z_]+):/gm)].map((x) => x[1]!);
 }

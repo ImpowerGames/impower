@@ -8,16 +8,16 @@ and refer to them by name.
 
 ## 8.1 Using animations
 
-The quickest way to animate is to name a transition with `using` when you open,
-close, or navigate a view, and an animation with `with` to play beside its
-arrival or departure (see [Views & Navigation](./Views.md)):
+The quickest way to animate is to name a transition with `using` when you open
+or close a layout, and an animation with `with` to play beside its
+arrival or departure (see [Layouts & Navigation](./Layouts.md)):
 
 ```sparkdown
 scene start
   [[open inventory using fade over 0.3s]]
   [[close inventory using fade]]
   [[open inventory with shake]]
-  [[navigate menu to settings using fade over 0.25s ease ease_out]]
+  [[open menu to settings using fade over 0.25s ease ease_out]]
 end
 ```
 
@@ -31,8 +31,7 @@ Built-in animations, which follow `with`:
 - The structural `show` and `hide`: a `show` or `hide` line plays them as its
   own motion unless it names a transition with `using` (see
   [The line's own motion beside every `with`](#the-lines-own-motion-beside-every-with)).
-- For the built-in components: `tooltipin`, `caretin` and
-  `progresssweep`.
+- For the built-in components: `tooltipin` and `progresssweep`.
 
 Built-in transitions, which follow `using`:
 
@@ -201,8 +200,8 @@ turns.
 
 A picture that leaves is removed once the longest of its animations has ended.
 
-`open`, `close` and `navigate` play every `with` on their line together, beside
-the view's own arrival or departure. `load` and `play` take no `with`: they
+`open` and `close` play every `with` on their line together, beside
+the layout's own arrival or departure. `load` and `play` take no `with`: they
 name their transition with `using`, and a `with` there is reported. Sound lines
 take one `with`, and a second is reported.
 
@@ -247,14 +246,14 @@ is also reported on an `animate` that names no picture, where nothing arrives or
 leaves, and on sound lines. `load` and `play` take `using` too, for the loading
 screen and the cutscene: see [Loading](./Loading.md) and [Video](./Video.md).
 
-`open`, `close` and `navigate` take `using` too. There it takes the place of the
-view's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
-`hide` on a view with none, for that one change, and every `with` plays beside
+`open` and `close` take `using` too. There it takes the place of the
+layout's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
+`hide` on a layout with none, for that one change, and every `with` plays beside
 it. `[[open panel with shake]]` plays the panel's styled arrival and the shake
 together; `[[open panel using fade]]` fades it in instead of its styled arrival.
-On `navigate`, the departing half plays before the arriving half, each lasting
-as long as the stretched transition makes it, so `using fade over 2s` takes 4
-seconds in all, and `wait` holds until both have ended. See [Views & Navigation](./Views.md#64-transitions).
+On `[[open menu to settings]]`, the departing and the arriving half play at the same time,
+each lasting as long as the stretched transition makes it, so `using fade over 2s`
+takes 2 seconds in all, and `wait` holds until both have ended. See [Layouts & Navigation](./Layouts.md#64-transitions).
 
 Pan and zoom are framings, not animations: see [Framings](./Framings.md). An
 animation is for an effect that plays and returns to rest, such as `shake`. A
@@ -284,7 +283,7 @@ Write `define animation.NAME { … }`. An animation has **keyframes** (a list of
 move through) and **timing** (how it plays):
 
 ```sparkdown
-define animation.pulse {
+define animation.heartbeat {
   keyframes {
     { scale = "1" }
     { scale = "1.1" }
@@ -306,7 +305,7 @@ define animation.pulse {
   `direction`, and `fill`.
 - **`fill`** says whether the frame the animation ends on stays after it ends, which is the last keyframe for a whole forward play and the frame where a reversed, alternating or part play stops otherwise: `"both"` and `"forwards"` keep it, and `"none"` lets the element go back to how it was. An animation that names no `fill` takes `"both"`. In a [cast](./Streams.md#hiding-and-animating-one-character), an animation that holds a frame different from the one its play starts on, or that stops partway, is a pose, which the character holds through later pictures that write no `with`.
 - Fields are separated by a new line or a `,`.
-- Refer to it by name (`pulse`) in a transition clause or the `animation` prop.
+- Refer to it by name (`heartbeat`) in a transition clause or the `animation` prop.
 
 ### Writing a number
 
@@ -379,6 +378,195 @@ define animation.fade {
 - A `keyframes` block holds only its keyframes. A field written beside them,
   such as `easing = "ease-in"`, is ignored and reported as a warning: write it
   in `timing`, or inside the keyframe it belongs to.
+
+### Properties the type does not have
+
+A `define KIND.NAME { … }` may set the properties its kind has. A property the
+kind does not have is almost always a misspelling, so the editor warns about it
+and names the closest one:
+
+```sparkdown
+define animation.fade {
+  timing {
+    durtion = 0.4
+  }
+}
+```
+
+> Cannot add property `durtion` to animation `fade`. Did you mean `duration`?
+> To add it on purpose, write `declare durtion`.
+
+A property that belongs in another block is suggested with its place, as in
+`timing { duration }` for a `duration` written beside `timing`. The warning changes
+nothing else: the property is still stored with the value you gave it.
+
+A property is always written in its block. `timing.duration = 0.4` in a definition
+sets nothing, and the editor says to write `timing { duration = … }`.
+
+A definition holds only properties and methods. An `if` or `for` block, a `return` or
+any other line of code written among them does nothing, and the editor warns about
+it. Code belongs inside a method.
+
+To add a property of your own, write `declare` before it:
+
+```sparkdown
+define character.villain {
+  name = "Vex"
+  declare lair = "Volcano"
+  declare hoard {
+    gold = 100
+    gems = 7
+  }
+}
+
+define character.henchman as villain {
+  lair = "Cellar"
+}
+```
+
+- `declare` on a block makes everything inside the block yours, so `gold` and
+  `gems` need no `declare` of their own.
+- A property you declare is known in every definition built on yours. The
+  henchman sets `lair` without `declare`, and the editor offers it while you
+  type.
+- `declare` on a property the kind or a parent already has is reported, since
+  setting a property that exists is what the line without `declare` does.
+- An inline table is checked like the same content written as a block.
+  `declare` is written in a block, so to add a property to `hoard = { … }`,
+  write it as `hoard { … }`.
+
+The editor can write these for you. Put the cursor on the underlined word and press
+Ctrl+. (Cmd+. on a Mac), or press the lightbulb beside the line, then choose:
+
+- **Use duration instead** changes the name to the suggested one. When several
+  names are close, each is offered, the closest first.
+- **Write `declare lair`** adds `declare` before the property. It is not offered
+  inside an inline table, where `declare` cannot be written.
+- **Remove `declare`** takes a `declare` that is not needed off the line.
+
+A definition that names a kind of its own, such as `define gadget { … }`, is where
+that kind's properties come from, so nothing in it is reported. Write `...` as
+an entry of its own to let anything be added at that level:
+
+```sparkdown
+define gadget {
+  power = 1
+  contacts {
+    ...
+  }
+}
+
+define gadget.phone {
+  power = 5
+  contacts {
+    mum = "555 0199"
+    work = "555 0142"
+  }
+}
+```
+
+A `...` directly in the body of the kind lets every definition of that kind have
+any property. A `...` inside a block opens that block alone. It opens nothing in an
+inline table, so `contacts = { ... }` is reported: write `contacts { ... }`.
+
+### Changing an existing definition
+
+`override` and `replace` change a definition that already exists, whether it is
+built in or written elsewhere in your project. `define`, `layout`, `screen` and
+`component` on their own are for new names. On a name that exists, such as
+`define color.red { … }` or `layout main { … }`, the editor reports it and offers a
+quick fix that writes the word for you:
+
+> Redefinition of color `red`, previously defined in the built-in definitions. Use
+> `override color.red { … }` to change it.
+
+Until you apply it, a plain `define KIND.NAME` on a built-in definition merges as
+`override` does, and a plain `layout`, `screen` or `component` takes the other's
+place as `replace` does.
+
+`override KIND.NAME { … }` **merges**: the properties you write change, and every
+other property keeps its value.
+
+```sparkdown
+override color.slate80 {
+  value = "rgb(20, 24, 40)"
+}
+
+override animation.show {
+  timing {
+    duration = 0.25
+  }
+}
+```
+
+- A block inside the block is merged key by key, so `animation.show` above keeps
+  its other `timing` settings.
+- A list, such as `keyframes` or `tags = { "a", "b" }`, is replaced whole.
+
+`replace KIND.NAME { … }` **starts again**: everything the definition set is
+dropped. What you don't write comes from the kind's defaults.
+
+```sparkdown
+replace style.button {
+  background_color = "black"
+  text_color = "white"
+}
+```
+
+A layout, a screen or a component is a tree of elements, so it can only be
+replaced. Write the header as you would to define it, with its `in` or its
+parameters:
+
+```sparkdown
+replace layout main {
+  column {
+    text "hello"
+  }
+}
+
+replace layout dialogue in textbox {
+  dialogue #clear {
+    text
+  }
+}
+```
+
+To change the defaults of a whole kind, leave out the name. Every definition of the
+kind that doesn't set the property itself gets the new value:
+
+```sparkdown
+override typewriter {
+  bold_pitch_scale = 2
+}
+```
+
+A plain `define` without a name does less. `define framing { zoom = 2 }` changes the
+framings you define yourself, and the built-in ones such as `framing.left` keep
+their zoom, while `override framing { zoom = 2 }` changes those too. So the editor
+reports a plain one and names the `override`, but offers no quick fix for it.
+
+A few rules hold for both words:
+
+- Every `define` in the project is read first, so a block can stand above the
+  definition it changes, or in another file.
+- A `store`, a definition or a block that reads a property gets the value the
+  blocks give it, wherever they stand. A definition can read only a definition
+  written above it. Two blocks that read each other apply in the order they are
+  written.
+- Several blocks on one definition apply in the order they are written: an
+  `override` adds to what came before it, and a `replace` drops it.
+- They are written at the top level of a script, outside every `scene`, `branch`
+  and `function`.
+- A definition keeps the parent it was defined with, so `KIND.NAME` takes no `as`.
+  A layout or component you replace has the parent its new header names, or none.
+- A property the definition doesn't have still needs `declare`. The ones it
+  already declares don't, in a `replace` too.
+- A name that no definition has is reported, with the closest one, and the block
+  changes nothing.
+
+> Sparkdown's `override` keeps what you leave out. Docker Compose's `!override`
+> tag means the opposite: it drops everything the original had, which is what
+> `replace` does here.
 
 To make a layered portrait move between its drawn states, such as a blink, write a `morph` rather than an animation: see [Portrait Morphs](./PortraitMorphs.md).
 

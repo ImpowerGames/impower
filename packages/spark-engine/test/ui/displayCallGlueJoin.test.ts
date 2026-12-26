@@ -92,10 +92,10 @@ describe("display() glue join", () => {
     ]);
   });
 
-  test("a caption a print follows is a beat of its own", async () => {
+  test("a caption a display call follows is a beat of its own", async () => {
     const harness = createHarness(
       story(
-        `  choose\n    HERO: Pick one.\n    & print("A voice calls out.")\n    * One\n    * Two\n  end`,
+        `  choose\n    HERO: Pick one.\n    & display("A voice calls out.")\n    * One\n    * Two\n  end`,
       ),
     );
     await harness.ready;

@@ -26,6 +26,7 @@ export interface ResolutionTap {
   /** A name the resolution in progress looked up. A name that starts with
    *  `*` stands for every name of a table it went through whole. */
   read(key: string): void;
+  localScope(name: string): void;
   /** Declares `declaration` where its kind puts it, through `register`. */
   declare(declaration: ParsedObject, register: () => void): void;
   /** Adds an external declaration to the story, through `register`. */

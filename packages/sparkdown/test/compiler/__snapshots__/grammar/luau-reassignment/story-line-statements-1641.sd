@@ -1,0 +1,26 @@
+store n = 5; store q = 1
+store t = {}; const k = 2;
+type T = number; store r = 3
+function get() return t end; store s = 4
+scene start
+  local a = 1; local b = 2
+  n = 1; n += 5; get(); t.x = a
+  a = 1 ; b = 2;c = 3;
+  local d = { 1; 2 }; d[1] = "x;y"; print(d) -- done; twice
+  a = 1 get() b = 2
+  local e = 1 print(e); get()
+  a = 1 --[[c]] get() --[[d]] b = 2
+  a = 1; if a == 1 then
+    The hero waits; then leaves.
+    b = 1; get()
+  end; b = 3
+  if a == 1 then b = 1; get() else b = 2; get() end
+  for i = 1, 2 do a = i; b = i end; get()
+  repeat a += 1; get() until a > 5; b = 4
+  local f = function() return 1 end; a = f()
+  get()[1] = 1; get().y, b = 1, 2
+  cycle
+  | a = 1; get()
+  | a = 2 get()
+  end
+end

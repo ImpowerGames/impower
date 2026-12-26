@@ -3,7 +3,7 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const script = (element: string) => `define config.ui {
-  views_initial = { "textbox", "hud" }
+  layouts_initial = { "textbox", "hud" }
 }
 
 layout hud {
@@ -26,13 +26,13 @@ async function reportsAfterWriting(element: string, target: string): Promise<str
   return h.messages
     .filter((m: any) => m?.method === "game/runtimeError")
     .map((m: any) => String(m.params?.message ?? ""))
-    .filter((message) => message.includes("No view element is named"));
+    .filter((message) => message.includes("No layout element is named"));
 }
 
 describe("a write to a target no layout element is named after (#2552)", () => {
   test("reports a runtime warning when only a class names the target", async () => {
     expect(await reportsAfterWriting("text.clock", "clock")).toEqual([
-      "No view element is named `clock`, so the line written to it draws nothing.",
+      "No layout element is named `clock`, so the line written to it draws nothing.",
     ]);
   });
 
@@ -42,7 +42,7 @@ describe("a write to a target no layout element is named after (#2552)", () => {
 
   test("reports a runtime warning for a dotted target", async () => {
     expect(await reportsAfterWriting("clock { text }", "hud.clock")).toEqual([
-      "No view element is named `hud.clock`, so the line written to it draws nothing.",
+      "No layout element is named `hud.clock`, so the line written to it draws nothing.",
     ]);
   });
 });

@@ -91,6 +91,7 @@ async function play(script: string): Promise<UIHarness> {
   const h = createHarness(script, 0, {
     reactive: true,
     autoOpenAll: false,
+    holdAnimations: true,
     holdAssets: true,
     assets: FONTS,
     beforeConnect: (game) => {

@@ -433,6 +433,7 @@ export class AstExprError extends AstExpr {
 
 export abstract class AstStat extends AstNode {
   hasSemicolon = false;
+  explicitMark?: Location;
 }
 
 export class AstStatBlock extends AstStat {
@@ -936,12 +937,24 @@ export class AstExprSparkdownStoryText extends AstExpr {
   }
 }
 
+export interface SparkdownAlternatorArm {
+  body: AstStatBlock;
+  value: AstExpr | undefined;
+}
+
+export interface SparkdownArmFlow {
+  blocks: readonly AstStatBlock[];
+  alwaysRunsOne: boolean;
+}
+
 export class AstExprSparkdownConditionalAlternator extends AstExpr {
   readonly kind = "SparkdownConditionalAlternator";
+  armFlow?: SparkdownArmFlow;
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public condition?: { expr: AstExpr },
+    public arms: readonly SparkdownAlternatorArm[] = [],
   ) {
     super(location);
   }
@@ -949,10 +962,11 @@ export class AstExprSparkdownConditionalAlternator extends AstExpr {
 
 export class AstExprSparkdownSequentialAlternator extends AstExpr {
   readonly kind = "SparkdownSequentialAlternator";
+  armFlow?: SparkdownArmFlow;
   constructor(
     location: Location,
     public source: SparkdownSource,
-    public visibleLocals: ReadonlyMap<string, AstLocal> = new Map(),
+    public arms: readonly SparkdownAlternatorArm[] = [],
   ) {
     super(location);
   }
@@ -967,8 +981,15 @@ export class AstExprSparkdownNew extends AstExpr {
     public args: AstExpr[],
     public hasArgs: boolean,
     public kindName: string = "",
+    public kindNameLocation?: Location,
+    public definition?: AstExpr,
   ) {
     super(location);
+  }
+
+  get definitionName(): AstExprLocal | AstExprGlobal | undefined {
+    const name = this.definition instanceof AstExprIndexName ? this.definition.expr : this.definition;
+    return name instanceof AstExprLocal || name instanceof AstExprGlobal ? name : undefined;
   }
 }
 
@@ -1003,7 +1024,7 @@ export class AstStatSparkdownExplicit extends AstStat {
   constructor(
     location: Location,
     public statement: AstStat,
-    public markLocation: Location,
+    public override explicitMark: Location,
   ) {
     super(location);
   }
@@ -1188,10 +1209,17 @@ export function visitAst(node: AstNode, v: AstVisitor): void {
   else if (node instanceof AstTypePackExplicit) visitTypeList(v, node.typeList);
   else if (node instanceof AstTypePackVariadic) visitAst(node.variadicType, v);
   else if (node instanceof AstExprSparkdownNew) {
+    if (node.definitionName instanceof AstExprLocal) visitAst(node.definitionName, v);
     for (const a of node.args) visitAst(a, v);
   } else if (node instanceof AstExprSparkdownCallShorthand) visitAst(node.expr, v);
   else if (node instanceof AstExprSparkdownInterpString || node instanceof AstExprSparkdownStoryText) {
     for (const e of node.expressions) visitAst(e, v);
+  } else if (node instanceof AstExprSparkdownConditionalAlternator || node instanceof AstExprSparkdownSequentialAlternator) {
+    if (node instanceof AstExprSparkdownConditionalAlternator && node.condition) visitAst(node.condition.expr, v);
+    for (const arm of node.arms) {
+      visitAst(arm.body, v);
+      if (arm.value) visitAst(arm.value, v);
+    }
   } else if (node instanceof AstStatSparkdownExplicit) visitAst(node.statement, v);
   else if (node instanceof AstStatSparkdownStore) {
     for (const e of node.vars) visitAst(e, v);

@@ -3,6 +3,7 @@ import { isLuauDocument } from "../syntax/parser";
 import type { SparkDiagnostic } from "../types/diagnosticTypes";
 import { relationOf, ruleDiagnostic, type FastTierRelation, type RuleDiagnostics } from "../diagnostics/fastTierDiagnostics";
 import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../diagnostics/passWork";
+import { topLevelNodes } from "../syntax/cstTraversal";
 import type { ScriptFacts, ScriptRule } from "./contracts";
 import { SCRIPT_RULES } from "./registry";
 import { ruleMark } from "../documents/annotators/ValidationAnnotator";
@@ -18,7 +19,7 @@ interface Kept {
 const EMPTY: RuleDiagnostics = { diagnostics: [], relations: new Map() };
 
 const sameFacts = (a: ScriptFacts, b: ScriptFacts) =>
-  a.uri === b.uri && a.builtinNames === b.builtinNames && a.builtinTypes === b.builtinTypes;
+  a.uri === b.uri && a.builtinNames === b.builtinNames && a.builtinTypes === b.builtinTypes && a.loweredTypes === b.loweredTypes;
 
 export class ScriptRuleHost {
   protected _kept = new WeakMap<Tree, Kept>();
@@ -39,7 +40,7 @@ export class ScriptRuleHost {
       return kept.found;
     }
     const read = (from: number, to: number) => document.read(from, to);
-    const statements = TreeNodeView.script(tree.topNode, read);
+    const statements = TreeNodeView.script(topLevelNodes(tree), read);
     const story = new LoweredScript(tree, read, facts);
     const diagnostics: SparkDiagnostic[] = [];
     const relations = new Map<SparkDiagnostic, FastTierRelation>();

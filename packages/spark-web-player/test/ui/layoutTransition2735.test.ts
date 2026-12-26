@@ -256,7 +256,7 @@ define style.line {
   transition_duration = "0.4s"
 }
 
-view main {
+layout main {
   frame {
     line #clear { text }
   }

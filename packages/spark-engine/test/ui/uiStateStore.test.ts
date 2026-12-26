@@ -45,11 +45,26 @@ describe("UIStateStore", () => {
     const store = new UIStateStore();
     store.state = {
       text: { dialogue: [] },
-      layout: [{ name: "menu" }],
+      layout: [{ path: ["menu"] }],
       page: { entries: [], current: 0, beat: 3, key: "a" },
     };
     expect(store.contentRecords().text).toEqual({ dialogue: [] });
-    expect(store.screenState()).toEqual({ layout: [{ name: "menu" }], page: { entries: [], current: 0 } });
+    expect(store.screenState()).toEqual({ layout: [{ path: ["menu"] }], page: { entries: [], current: 0 } });
+  });
+
+  test("a list of names is emptied on load, and what the engine had opened and what was closed are given back", () => {
+    const store = new UIStateStore();
+    store.state = {
+      layout: [{ name: "hud" }, { name: "action", screen: "textbox", auto: true }] as never,
+      screensClosed: ["menu"],
+      text: {},
+    };
+    expect(store.loaded()).toEqual({ autos: ["action"], screensClosed: ["menu"] });
+    expect(store.state).toEqual({ layout: [], text: {} });
+    const paths = { layout: [{ path: ["textbox", "action"], auto: true as const }], screensClosed: ["menu"] };
+    store.state = structuredClone(paths);
+    expect(store.loaded()).toBeUndefined();
+    expect(store.state).toEqual(paths);
   });
 
   test("image records are copies both ways, and restoring nothing clears them", () => {

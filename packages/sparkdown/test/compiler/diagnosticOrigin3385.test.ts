@@ -103,18 +103,20 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
     expect(originOf(program, /nowhere/).length).toBeGreaterThan(0);
   });
 
-  it("names the context for an asset name collision", () => {
+  it("names the asset collision check for a name no script references, and the references for one a script does", () => {
     const a = `${ROOT}backgrounds/forest.png`;
     const b = `${ROOT}scripts/forest.png`;
-    const { program } = compiled([script(MAIN, "scene start\n  Hello.\nend\n"), image(a), image(b)]);
-    expect(originOf(program, /Asset name collision/)).toEqual(["context", "context"]);
+    const origins = (line: string) =>
+      originOf(compiled([script(MAIN, `scene start\n  ${line}\nend\n`), image(a), image(b)]).program, /Asset name collision/);
+    expect(origins("Hello.")).toEqual(["asset-collisions"]);
+    expect(origins("[[show backdrop forest]]")).toEqual(["references"]);
   });
 
   it("names the compile's stop for a statement that throws", () => {
     vi.spyOn(Conditional.prototype, "EmitProgram").mockImplementation(() => {
       throw new TypeError("emit failed");
     });
-    const { program } = compiled([script(MAIN, "store k = 1\nscene start\n  Before.\n  match (k)\n  | 1 = One.\n  end\nend\n")]);
+    const { program } = compiled([script(MAIN, "store k = 1\nscene start\n  Before.\n  match (k)\n  | 1 => One.\n  end\nend\n")]);
     expect(originOf(program, /^The compile stopped/)).toEqual(["compile-throw"]);
   });
 
@@ -123,5 +125,10 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
       script(MAIN, 'function trigger()\n  display({text = "A", continues = true})\n  return 0\nend\n\nstore a = trigger()\n\nscene start\nend\n'),
     ]);
     expect(originOf(program, /raised a warning when it ran/)).toEqual(["declaration-warnings"]);
+  });
+
+  it("names the declarations' errors for a starting value that fails when it runs", () => {
+    const { program } = compiled([script(MAIN, "store a = 1 - nil\nscene start\nend\n")]);
+    expect(originOf(program, /raised an error when it ran/)).toEqual(["declaration-errors"]);
   });
 });

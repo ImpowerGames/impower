@@ -2017,7 +2017,7 @@ export class BuiltinTypeFunctions {
       const t = arena.addType(genericType({ name: "T", polarity: Polarity.Negative }));
       const genericT: GenericTypeDefinition = { ty: t };
 
-      return new TypeFun(arena.addType(typeFunctionInstanceType(tf, [t], [])), [genericT]);
+      return new TypeFun(arena.addType(typeFunctionInstanceType(tf, [t], [])), [genericT], [], undefined, true);
     };
 
     const mkBinaryTypeFunctionWithDefault = (tf: TypeFunction): TypeFun => {
@@ -2026,7 +2026,7 @@ export class BuiltinTypeFunctions {
       const genericT: GenericTypeDefinition = { ty: t };
       const genericU: GenericTypeDefinition = { ty: u, defaultValue: t };
 
-      return new TypeFun(arena.addType(typeFunctionInstanceType(tf, [t, u], [])), [genericT, genericU]);
+      return new TypeFun(arena.addType(typeFunctionInstanceType(tf, [t, u], [])), [genericT, genericU], [], undefined, true);
     };
 
     const mkBinaryTypeFunction = (tf: TypeFunction): TypeFun => {
@@ -2035,7 +2035,7 @@ export class BuiltinTypeFunctions {
       const genericT: GenericTypeDefinition = { ty: t };
       const genericU: GenericTypeDefinition = { ty: u };
 
-      return new TypeFun(arena.addType(typeFunctionInstanceType(tf, [t, u], [])), [genericT, genericU]);
+      return new TypeFun(arena.addType(typeFunctionInstanceType(tf, [t, u], [])), [genericT, genericU], [], undefined, true);
     };
 
     scope.exportedTypeBindings.set(this.lenFunc.name, mkUnaryTypeFunction(this.lenFunc));

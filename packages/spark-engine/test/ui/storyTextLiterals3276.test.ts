@@ -58,8 +58,8 @@ describe("a plain Luau string shows its characters as written (I-3276)", () => {
     expect(beat.image ?? {}).toEqual({});
   });
 
-  test("what print writes shows as written", async () => {
-    expect(await actionRuns('{print("*Ace*")}')).toEqual([{ text: "*Ace*" }]);
+  test("what display writes shows as written", async () => {
+    expect(await actionRuns('{display("*Ace*")}')).toEqual([{ text: "*Ace*" }]);
   });
 });
 

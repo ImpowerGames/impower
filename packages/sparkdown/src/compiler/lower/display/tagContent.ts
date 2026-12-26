@@ -1,6 +1,5 @@
 import { type SyntaxNode } from "@lezer/common";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
-import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
@@ -13,6 +12,7 @@ import {
 } from "../expression/lowerExpression";
 import { reportReadingErrors } from "../expression/lowerFunction";
 import { readExpressionAst } from "../luau/luauAst";
+import { identifierAt, placeReports } from "../weave/debugMetadata";
 
 export function lowerTagContent(
   tagContent: SyntaxNode,
@@ -20,7 +20,7 @@ export function lowerTagContent(
 ): ParsedObject[] {
   type Seg =
     | { kind: "text"; raw: string }
-    | { kind: "ref"; name: string }
+    | { kind: "ref"; variable: SyntaxNode }
     | { kind: "expr"; expr: Expression };
   const segs: Seg[] = [];
 
@@ -36,7 +36,7 @@ export function lowerTagContent(
       const content = findExplicitChild(child, "LuauInterpolatedStringExpression_content");
       const variable = content ? loneVariable(content) : null;
       if (variable) {
-        segs.push({ kind: "ref", name: ctx.read(variable.from, variable.to) });
+        segs.push({ kind: "ref", variable });
       } else {
         const reading = content ? readExpressionAst(containerValueNodes(child), ctx) : null;
         if (reading) reportReadingErrors(reading.source.errors, child, ctx, "string");
@@ -48,7 +48,10 @@ export function lowerTagContent(
         segs.push({ kind: "text", raw: ctx.read(cursor, child.from) });
       }
       const expr = lowerExpressionFromContainer(child, ctx);
-      if (expr) segs.push({ kind: "expr", expr });
+      if (expr) {
+        placeReports([expr], child.from, child.to, ctx);
+        segs.push({ kind: "expr", expr });
+      }
       cursor = child.to;
     }
     child = child.nextSibling;
@@ -62,7 +65,9 @@ export function lowerTagContent(
   const out: ParsedObject[] = [];
   for (const seg of segs) {
     if (seg.kind === "ref") {
-      const ref = new VariableReference([new Identifier(seg.name)]);
+      const { variable } = seg;
+      const ref = new VariableReference([identifierAt(variable, ctx)]);
+      placeReports([ref], variable.from, variable.to, ctx);
       ref.outputWhenComplete = true;
       out.push(ref);
     } else if (seg.kind === "expr") {
@@ -76,7 +81,7 @@ export function lowerTagContent(
 }
 
 function trimBoundaryWhitespace(
-  segs: { kind: "text" | "ref" | "expr"; raw?: string; name?: string }[],
+  segs: { kind: "text" | "ref" | "expr"; raw?: string }[],
 ): void {
   const first = segs[0];
   if (first && first.kind === "text") {

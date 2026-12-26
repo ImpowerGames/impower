@@ -79,21 +79,55 @@ describe("GlobalUsedAsLocal in one function", () => {
   });
 });
 
+describe("GlobalUsedAsLocal leaves out a use inside a type", () => {
+  test.each([
+    ["a type alias", `${SCORE}type T = typeof(score)\nlocal x: T? = nil\n& print(x)\n`],
+    ["a type alias before the function", `type T = typeof(score)\n${SCORE}`],
+    ["a parameter annotation of the same function", "function f(x: typeof(score)?)\n  score = 1\n  print(score)\nend\n& f()\n"],
+    ["a return annotation of the same function", "function f(): typeof(score)\n  score = 1\n  return score\nend\n& f()\n"],
+    ["an annotation of another function", `${SCORE}function g(x: typeof(score)?)\nend\n& g()\n`],
+    ["a local's annotation in another function", `${SCORE}function g()\n  local x: typeof(score)? = nil\n  return x\nend\n& g()\n`],
+    ["a type assertion in another function", `${SCORE}function g(x)\n  return x :: typeof(score)\nend\n& g(1)\n`],
+    ["a function written in a type", `${SCORE}type T = typeof(function() score = 2 return score end)\n`],
+  ])("%s", (_label, source) => {
+    const [warning, ...rest] = found(source);
+    expect(rest).toEqual([]);
+    expect(warning?.message).toBe(only("score", "f"));
+    const line = source.split("\n").indexOf("  score = 1");
+    expect(warning?.range).toEqual({ start: { line, character: 2 }, end: { line, character: 7 } });
+  });
+
+  test("a type in another script", () => {
+    expect(programFound({ "main.sd": SCORE, "other.sd": "type T = typeof(score)\n" })).toEqual([`main.sd: ${only("score", "f")}`]);
+  });
+
+  test("a type outside the functions that each write the global first", () => {
+    expect(messages(`${SCORE_TWICE}type T = typeof(score)\n`)).toEqual([never("score")]);
+  });
+
+  test("a use outside the function still silences the warning beside a type", () => {
+    expect(messages(`${SCORE}type T = typeof(score)\n& print(score)\n`)).toEqual([]);
+  });
+
+  test("a global written only inside a type gets no warning from a read in one function", () => {
+    expect(messages("type T = typeof(function() score = 1 return score end)\nfunction f()\n  return score\nend\n& f()\n")).toEqual([]);
+  });
+});
+
 describe("GlobalUsedAsLocal is silent for a use outside the function", () => {
   test.each([
     ["an interpolation", "Score: {score}\n"],
     ["a narrative logic line", "& print(score)\n"],
     ["a write in a narrative logic line", "& score = 0\n"],
     ["a scene's Luau", "== s\n& print(score)\n"],
-    ["a Sparkle handler's statements", "view main {\n button @click={ print(score) }\n}\n"],
-    ["a bare Sparkle handler", "view main {\n button @click=score\n}\n"],
+    ["a Sparkle handler's statements", "layout main {\n button @click={ print(score) }\n}\n"],
+    ["a bare Sparkle handler", "layout main {\n button @click=score\n}\n"],
     ["a Luau string", "& print(\"score\")\n"],
     ["a member of the globals table", "& print(_G.score)\n"],
     ["a member of the globals table in parentheses", "& print((_G).score)\n"],
     ["a member of the globals table in nested parentheses", "& print(((_G)).score)\n"],
     ["a member of the globals table under a type assertion", "& print((_G :: any).score)\n"],
     ["an index of the globals table", "& print(_G[\"score\"])\n"],
-    ["a type", "type T = typeof(score)\n"],
     ["another function", "function g()\n  return score\nend\n& g()\n"],
   ])("%s", (_label, use) => {
     expect(messages(`${SCORE}${use}`)).toEqual([]);

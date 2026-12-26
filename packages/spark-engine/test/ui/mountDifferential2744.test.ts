@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { variantViews } from "@impower/sparkdown/src/compiler/syntax";
+import { variantLayouts } from "@impower/sparkdown/src/compiler/syntax";
 import { routeLine } from "../../src/game/core/classes/presenters/textLayouts";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
@@ -216,13 +216,13 @@ layout phone {
   {
     name: "a component with several slots",
     source: `component frame {
-  top { slot.head }
+  top { slot head }
   bottom { slot }
 }
 
 layout phone {
   frame {
-    fill.head {
+    fill head {
       dialogue #variant=receive { text }
     }
     action { text }
@@ -237,7 +237,7 @@ layout phone {
 
 layout phone {
   frame {
-    fill.head {
+    fill head {
       dialogue #variant=receive { text }
     }
   }
@@ -630,14 +630,14 @@ layout phone {
     source: `store alt = false
 
 component frame {
-  top { slot.head }
+  top { slot head }
   bottom { slot }
 }
 
 layout phone {
   frame {
     if alt then
-      fill.head {
+      fill head {
         dialogue #variant=receive { text }
       }
     end
@@ -662,21 +662,21 @@ layout phone in inbox {
   {
     name: "a component that passes one named slot on and drops another",
     source: `component inner {
-  box { slot.kept }
+  box { slot kept }
 }
 
 component outer {
   inner {
-    fill.kept { slot.a }
+    fill kept { slot a }
   }
 }
 
 layout phone {
   outer {
-    fill.a {
+    fill a {
       dialogue #variant=receive { text }
     }
-    fill.b {
+    fill b {
       action { text }
     }
   }
@@ -746,12 +746,12 @@ async function advanceTo(h: Harness, text: string) {
 const descendants = (el: any): any[] => (el ? [el, ...el.children.flatMap(descendants)] : []);
 
 function phoneElements(h: Harness): Set<string> {
-  const layout = ui(h)._mountedLayouts.get("phone");
-  const screen = h.game.program?.sparkle?.views?.["phone"]?.screen;
-  const frame = screen ? ui(h)._mountedScreens.get(screen)?.element : undefined;
+  const [layout] = ui(h)._mountedLayouts.named("phone");
+  const screen = h.game.program?.sparkle?.layouts?.["phone"]?.screen;
+  const frame = screen ? ui(h)._mountedLayouts.frame(screen)?.element : undefined;
   return new Set(
     [...descendants(layout?.element), ...descendants(frame)]
-      .filter((el) => !ui(h).insideCast(el))
+      .filter((el) => !ui(h).elementTree.insideCast(el))
       .map((el) => el.id),
   );
 }
@@ -803,7 +803,7 @@ async function observe(tree: Tree, alt: boolean): Promise<Observed> {
       ui(h).layoutHoldsLine("phone", line.kind, { variant: line.variant, speaker: line.speaker }),
     ),
     claimed: LINES.map((line) =>
-      line.variant ? variantViews(sparkle, line.kind, line.variant).includes("phone") : false,
+      line.variant ? variantLayouts(sparkle, line.kind, line.variant).includes("phone") : false,
     ),
   };
 }

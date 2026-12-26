@@ -6,7 +6,7 @@ function stylesheet(h: DOMHarness): string {
 }
 
 function ruleBody(css: string, selector: string): string | undefined {
-  const start = css.indexOf(`spark-web-player #game ${selector} {\n`);
+  const start = css.indexOf(`spark-web-player #game#game ${selector} {\n`);
   if (start < 0) return undefined;
   return css.slice(css.indexOf("{", start) + 1, css.indexOf("\n}", start));
 }
@@ -26,7 +26,7 @@ async function play(source: string): Promise<DOMHarness> {
 
 const SOURCE = (declarations: string) => `${declarations}
 
-view inventory {
+layout inventory {
   box.card { text "Rope" }
 }
 
@@ -49,7 +49,7 @@ describe("a style value naming a variable is evaluated when the defines initiali
 
   const FAMILY = (declarations: string) => `${declarations}
 
-view inventory {
+layout inventory {
   box.ledger_base { text "Rope" }
   box.ledger_child { text "Twine" }
 }

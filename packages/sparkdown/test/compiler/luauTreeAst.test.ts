@@ -388,7 +388,7 @@ describe("Sparkdown's own constructs", () => {
   });
 
   test("a narrative interpolation's alternators are read as expressions", () => {
-    const narrative = ': {match x|"a"|"b"} and {queue|"a"|"b"}\n';
+    const narrative = ': {match x|a=>"a"|other=>"b"} and {queue|"a"|"b"}\n';
     const printed: string[] = [];
     const cursor = parseSource(narrative).cursor();
     do {

@@ -5,6 +5,7 @@ import {
   AstExprGlobal,
   AstExprGroup,
   AstExprIndexName,
+  AstExprSparkdownCallShorthand,
   AstExprTable,
   AstExprTypeAssertion,
   AstStatBlock,
@@ -15,11 +16,16 @@ import {
   type AstNode,
 } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
-import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
-import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
-import { topLevelNodes } from "../syntax/cstTraversal";
-import { isDefineMemberContent } from "../syntax/defineSyntax";
+import { FLOW_HEADERS, NEUTRAL, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
+import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
+import { chooseOptions, optionBodyEnd } from "../syntax/alternators";
+import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
+import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
+import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } from "../syntax/luauTreeHelpers";
+import { unvaluedTypes } from "../syntax/definitionAnnotations";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
+import type { UnreadLines } from "../syntax/unreadLines";
+import { type UnreadLinesReader, noUnreadLines, readsAfterFieldKey } from "./unreadLines";
 import { collectNameFacts, type LuauNameFacts, type NameRange, type NameRoot } from "./luauNames";
 import { Offsets, readToEnd, type TopLevelMemberDefinition } from "./luauLintSupport";
 
@@ -43,6 +49,7 @@ const LINTED_NODES = nodeNameSet([
 ]);
 
 const lintNodeTypes = new WeakMap<NodeSet, Uint8Array>();
+const CHOOSE_CONTENT = "LuauSparkdownChooseBlock_content";
 const OPERATION = /^Luau\w*Operation(_content)?$/;
 const BEGIN_OR_END = /_(begin|end)(_c\d+)*$/;
 
@@ -51,11 +58,15 @@ export interface OutsideReading {
   errors: readonly { location: Location }[];
   statements: boolean;
   method?: boolean;
+  shorthandCall?: boolean;
+  ignored?: boolean;
 }
 
 export interface DocumentLintFacts {
   outside: OutsideReading[];
+  defineValues: AstExpr[];
   narrativeIfs: Set<number>;
+  choices: NameRange[];
   names: LuauNameFacts;
   roots: NameRoot[];
   uncertainGlobalUses: Set<number>;
@@ -73,7 +84,7 @@ const documentFactsCache = new WeakMap<Tree, DocumentLintFacts>();
 function lintSyntaxNodes(tree: Tree, text: string): SyntaxNode[] {
   const found: { name: string; from: number; to: number }[] = [];
   const flags = (name: string) =>
-    (LINTED_NODES.has(name) || name === "LuauIfKeyword" ? 1 : 0) |
+    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" || name === CHOOSE_CONTENT ? 1 : 0) |
     (name.startsWith("Luau") && name.endsWith("Keyword") ? 2 : 0);
   const eligible = (bits: number, from: number, to: number) => {
     if (bits & 1) return true;
@@ -169,7 +180,28 @@ function endsExpression(node: SyntaxNode, text: string): boolean {
   return node.name.startsWith("Punctuation") && /[,;]/.test(text.slice(node.from, node.to));
 }
 
-function expressionAround(node: SyntaxNode, text: string): SyntaxNode[] {
+function armPartAround(children: readonly SyntaxNode[], node: SyntaxNode): SyntaxNode[] {
+  const holds = ({ from, to }: SyntaxNode) => from <= node.from && node.to <= to;
+  const at = children.findIndex(holds);
+  const isBar = ({ name }: SyntaxNode) => name === "LuauAlternatorSeparator";
+  const next = children.findIndex((child, i) => i > at && isBar(child));
+  const arm = children.slice(children.findLastIndex((child, i) => i < at && isBar(child)) + 1, next < 0 ? undefined : next);
+  const part = armParts(arm.filter((child) => !isTrivia(child)), true).find(({ nodes }) => nodes.some(holds));
+  return part && !part.statement ? part.nodes : [node];
+}
+
+type LineOf = (pos: number) => number;
+
+function startsDefineLine(node: SyntaxNode, text: string, lineOf: LineOf): boolean {
+  if (!isDefineLineStart(node) || isSyntaxTrivia(node)) return false;
+  if (isDefineMember(node)) return true;
+  let before = node.prevSibling;
+  while (before && isSyntaxTrivia(before)) before = before.prevSibling;
+  if (before && lineOf((lastSignificantLeaf(before) ?? before).to) === lineOf(node.from)) return false;
+  return !isLineContinuation(node) && readsDefineStatement(node, (from, to) => text.slice(from, to));
+}
+
+function expressionAround(node: SyntaxNode, text: string, lineOf: LineOf): SyntaxNode[] {
   for (let parent = node.parent; parent && !isOpaque(parent); parent = parent.parent) {
     if (isExplicitRuleName(parent.name, "LuauTable")) {
       node = parent;
@@ -183,13 +215,13 @@ function expressionAround(node: SyntaxNode, text: string): SyntaxNode[] {
     list = list.parent;
   }
   if (!list) return [part];
-  const children: SyntaxNode[] = [];
-  for (let child = list.firstChild; child; child = child.nextSibling) children.push(child);
+  const children = nodesBeside(part);
+  if (isExplicitRuleName(list.name, "LuauAlternatorArms_content")) return armPartAround(children, part);
   const at = children.findIndex((child) => child.from === part.from && child.to === part.to && child.name === part.name);
   let first = at;
   let last = at;
-  while (first > 0 && !endsExpression(children[first - 1]!, text)) first--;
-  while (last < children.length - 1 && !endsExpression(children[last + 1]!, text)) last++;
+  while (first > 0 && !startsDefineLine(children[first]!, text, lineOf) && !endsExpression(children[first - 1]!, text)) first--;
+  while (last < children.length - 1 && !endsExpression(children[last + 1]!, text) && !startsDefineLine(children[last + 1]!, text, lineOf)) last++;
   while (first < at && NEUTRAL.test(children[first]!.name)) first++;
   while (last > at && NEUTRAL.test(children[last]!.name)) last--;
   return children.slice(first, last + 1);
@@ -213,7 +245,14 @@ const OUTSIDE_STATEMENT_NODES = new Set([
   "LuauSparkdownExplicitLoop",
 ]);
 
-function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauAstUnit[], cache: LuauDocumentCache): OutsideReading[] {
+function isShorthandCallee([first, ...rest]: SyntaxNode[]): boolean {
+  return rest.length === 0 && !!first?.parent && isExplicitRuleName(first.parent.name.replace(/_content$/, ""), "LuauFunctionCallShorthand");
+}
+
+const IN_FUNCTIONS = { arms: "besideInFunctions" } as const;
+const EVERYWHERE = { arms: "beside" } as const;
+
+function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauAstUnit[], cache: LuauDocumentCache, lineOf: LineOf): OutsideReading[] {
   const key = (node: { name: string; from: number; to: number }) => `${node.from}:${node.to}:${node.name}`;
   const statementNodes = new Set(units.flatMap((unit) => unit.statements.flatMap((source) => source.nodes.map(key))));
   const opaqueAbove = (node: SyntaxNode): SyntaxNode | null | undefined => {
@@ -236,20 +275,21 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
     if (above === null) continue;
     const context = above ? above.from : -1;
     const method = isDefineMemberContent(node.parent);
-    if (node.name === "LuauMethodDefinition") {
-      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text, cache), statements: false, method }) });
+    if (node.name === "LuauMethodDefinition" || (method && node.name === "LuauFunctionDefinition" && !isFunctionValue(node))) {
+      if (isDefineMethodCall(node, lineOf)) continue;
+      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text, cache, IN_FUNCTIONS), statements: false, method }) });
     } else if (node.name === "LuauSparkleHandlerClosure") {
       const content = node.getChild("LuauSparkleHandlerClosure_content");
-      if (content) readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([content], text, cache), statements: true }) });
-    } else if (OUTSIDE_STATEMENT_NODES.has(node.name)) {
-      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([node], text, cache), statements: true }) });
+      if (content) readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([content], text, cache, IN_FUNCTIONS), statements: true }) });
+    } else if (OUTSIDE_STATEMENT_NODES.has(node.name) || (above && isSparkdownExpression(above) && node.name === "LuauFunctionDefinition" && !isFunctionValue(node))) {
+      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([node], text, cache, IN_FUNCTIONS), statements: true }) });
     } else {
-      const parts = isExpandedExpressionNode(node.name) ? expressionAround(node, text) : [node];
+      const parts = isExpandedExpressionNode(node.name) ? expressionAround(node, text, lineOf) : [node];
       readings.push({
         from: parts[0]!.from,
         to: parts[parts.length - 1]!.to,
         context,
-        read: () => ({ ...readLuauExpression(parts, text, cache), statements: false, method }),
+        read: () => ({ ...readLuauExpression(parts, text, cache, method ? EVERYWHERE : IN_FUNCTIONS), statements: false, method, shorthandCall: isShorthandCallee(parts) }),
       });
     }
   }
@@ -262,6 +302,57 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
   return kept.map((reading) => reading.read());
 }
 
+function definesWithLooseCode(nodes: SyntaxNode[], lineOf: LineOf): SyntaxNode[] {
+  const found = new Map<number, SyntaxNode>();
+  for (const node of nodes) {
+    if (!LINTED_NODES.has(node.name)) continue;
+    let loose = false;
+    for (let at: SyntaxNode | null = node; at; at = at.parent) {
+      if (at.name === "LuauDefine") {
+        if (loose) found.set(at.from, at);
+        loose = false;
+      }
+      loose ||= isDefineLineStart(at) && at.name !== "LuauDefineBody" && (!isDefineMember(at) || isDefineMethodCall(at, lineOf));
+    }
+  }
+  return [...found.values()];
+}
+
+function placeUnreadLines(readings: OutsideReading[], { keys, ignored }: UnreadLines, offsets: Offsets): OutsideReading[] {
+  if (keys.length === 0 && ignored.length === 0) return readings;
+  const unassigned = new Set(keys);
+  return readings.flatMap((reading) => {
+    const from = offsets.of(reading.expr.location.begin);
+    if (ignored.some((line) => line.from <= from && from < line.to)) return [{ ...reading, ignored: true }];
+    return unassigned.has(from) ? readsAfterFieldKey(reading.expr).map((expr) => ({ ...reading, expr })) : [reading];
+  });
+}
+
+const FUNCTION_NODES = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition", "LuauSparkleHandlerClosure"]);
+
+function isInFunction(node: SyntaxNode): boolean {
+  for (let at = node.parent; at; at = at.parent) if (FUNCTION_NODES.has(at.name)) return true;
+  return false;
+}
+
+function definePropertyValues(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): AstExpr[] {
+  return nodes
+    .filter((node) => node.name === "LuauDefine" && isInFunction(node))
+    .flatMap(definePropertyNodes)
+    .flatMap(propertyExpressions)
+    .map((parts) => readLuauExpression(parts, text, cache, EVERYWHERE).expr);
+}
+
+function unvaluedPropertyLines(nodes: SyntaxNode[], text: string): NameRange[] {
+  return nodes
+    .filter((node) => node.name === "LuauDefine")
+    .flatMap((define) => unvaluedTypes(define, (from, to) => text.slice(from, to)))
+    .map(({ from, to }) => {
+      const end = text.indexOf("\n", to);
+      return { from: text.lastIndexOf("\n", from) + 1, to: end < 0 ? text.length : end + 1 };
+    });
+}
+
 function narrativeIfStarts(nodes: SyntaxNode[]): Set<number> {
   const starts = new Set<number>();
   for (const node of nodes) {
@@ -271,6 +362,17 @@ function narrativeIfStarts(nodes: SyntaxNode[]): Set<number> {
     if (parent?.name === "LuauSparkdownIfBlock") starts.add(node.from);
   }
   return starts;
+}
+
+function choiceRanges(nodes: SyntaxNode[]): NameRange[] {
+  const choices = new Map<number, NameRange>();
+  for (const node of nodes) {
+    if (node.name !== CHOOSE_CONTENT) continue;
+    for (const option of chooseOptions(node.parent!)) {
+      if (!choices.has(option.from)) choices.set(option.from, { from: option.from, to: optionBodyEnd(option) });
+    }
+  }
+  return [...choices.values()].sort((a, b) => a.from - b.from);
 }
 
 function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
@@ -337,6 +439,7 @@ function topLevelMembers(names: LuauNameFacts, prelude: AstStatBlock, misread: r
 
 function collectErrorLinesAndMisreads(
   allUnits: readonly LuauAstUnit[],
+  definitions: readonly LuauAstUnit[],
   outside: readonly OutsideReading[],
   starts: number[],
   text: string,
@@ -353,6 +456,9 @@ function collectErrorLinesAndMisreads(
     const offsets = new Offsets(starts, unit.lines);
     for (const { location } of unit.errors) addError(offsets, location);
     for (const source of unit.statements) addMisread(source.statement, offsets, unit.errors);
+  }
+  for (const { errors, lines } of definitions) {
+    for (const { location } of errors) addError(new Offsets(starts, lines), location);
   }
   for (const { expr, errors: found } of outside) {
     for (const { location } of found) addError(documentOffsets, location);
@@ -403,28 +509,34 @@ export function getDocumentLintFacts(
   starts: number[],
   units: LuauAstUnits,
   cache: LuauDocumentCache = new LuauDocumentCache(),
+  unreadLines: UnreadLinesReader = noUnreadLines,
 ): DocumentLintFacts {
   const cached = documentFactsCache.get(tree);
   if (cached) return cached;
   const allUnits = [units.prelude, ...units.flows];
   const nodes = lintSyntaxNodes(tree, text);
-  const outside = expressionsOutsideUnits(nodes, text, allUnits, cache);
+  const documentOffsets = new Offsets(starts, undefined);
+  const lines = cache.lineIndex(text);
+  const lineOf: LineOf = (pos) => lines.lineAt(pos);
+  const unread = unreadLines(definesWithLooseCode(nodes, lineOf), { read: (from, to) => text.slice(from, to), lineOf });
+  const outside = placeUnreadLines(expressionsOutsideUnits(nodes, text, allUnits, cache, lineOf), unread, documentOffsets);
   const roots: NameRoot[] = allUnits.map((unit) => ({
     root: unit.root,
     offsets: new Offsets(starts, unit.lines),
     syntheticFunction: unit.kind === "flow" && unit.root.body[0] instanceof AstStatLocalFunction ? unit.root.body[0] : undefined,
   }));
   roots.push(
-    ...outside.map(({ expr, statements }) => ({
-      root: statements && expr instanceof AstExprFunction ? expr.body : expr,
+    ...outside.map(({ expr, statements, shorthandCall, ignored }) => ({
+      root: statements && expr instanceof AstExprFunction ? expr.body : shorthandCall ? new AstExprSparkdownCallShorthand(expr.location, expr) : expr,
       offsets: new Offsets(starts, undefined),
       functionBody: statements && expr instanceof AstExprFunction,
+      ignored,
     })),
   );
   const names = collectNameFacts(roots, text);
   names.uncertainNames = uncertainNames(nodes, text, names);
-  const documentOffsets = new Offsets(starts, undefined);
-  const { errorLines, misreadStatements } = collectErrorLinesAndMisreads(allUnits, outside, starts, text);
+  const { errorLines, misreadStatements } = collectErrorLinesAndMisreads(allUnits, units.definitions, outside, starts, text);
+  errorLines.push(...unvaluedPropertyLines(nodes, text));
   const outsideRanges = outside.map(({ expr }) => documentOffsets.range(expr.location));
   const parameterStarts = new Set<number>();
   const flows = flowParameters(tree, text, parameterStarts);
@@ -432,7 +544,9 @@ export function getDocumentLintFacts(
   const { mentionsUnplaced, mentionsUnplacedVariable } = createUnplacedMentionLookups(tree, text, names, roots, misreadStatements.length > 0);
   const facts: DocumentLintFacts = {
     outside,
+    defineValues: definePropertyValues(nodes, text, cache),
     narrativeIfs: narrativeIfStarts(nodes),
+    choices: choiceRanges(nodes),
     names,
     roots,
     uncertainGlobalUses: uncertainGlobalUses(names, outsideRanges, flows, errorLines),

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
+import { collectNodes } from "../../src/game/modules/ui/reactive/reactiveRegions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
@@ -61,7 +62,7 @@ const lineText = (beat: Instructions | undefined): string =>
 const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
 
 const mounted = (h: Harness): string[] =>
-  [...ui(h)._mountedLayouts.keys()].filter(
+  [...ui(h)._mountedLayouts.values()].map(({ name }) => name).filter(
     (name: string) => !["main", "loading", "ending"].includes(name),
   );
 
@@ -361,7 +362,7 @@ end
 `);
     expect(shown(h)).toBe("hello");
     expect(mounted(h)).toEqual(["phone"]);
-    expect(created(h, "dialogue bubble")).toHaveLength(1);
+    expect(created(h, "dialogue bubble incoming")).toHaveLength(1);
     const root = created(h, "template dialogue").at(-1);
     expect(root).toBeDefined();
     const last = (name: string) =>
@@ -419,12 +420,12 @@ end
     const roots = created(h, "template dialogue");
     expect(roots).toHaveLength(1);
     expect(roots[0].attributes).toMatchObject({ "data-variant": "receive", "data-speaker": "bunny" });
-    expect(created(h, "dialogue bubble original")).toHaveLength(1);
-    expect(created(h, "dialogue bubble changed")).toEqual([]);
+    expect(created(h, "dialogue bubble original incoming")).toHaveLength(1);
+    expect(created(h, "dialogue bubble changed incoming")).toEqual([]);
     setGlobal(h.game.vm, "alt", true);
     ui(h).refreshLayouts();
     await settle(h);
-    expect(created(h, "dialogue bubble changed")).toHaveLength(1);
+    expect(created(h, "dialogue bubble changed incoming")).toHaveLength(1);
     expect(created(h, "template dialogue")).toHaveLength(1);
   });
 
@@ -541,7 +542,7 @@ end
     h.messages.length = 0;
     ui.streams.show(true);
     await flushMicrotasks(40);
-    const roots = ui.collectNodes(mount.entries[0].group).map((el: any) => el.id);
+    const roots = collectNodes(mount.entries[0].group).map((el: any) => el.id);
     const visibility = wire(h.messages)
       .filter(
         (m: any) =>
@@ -686,7 +687,7 @@ end
     await flushMicrotasks(30);
     expect(mounted(h)).toEqual(["exchange"]);
     expect(entries(h, "exchange")).toEqual(["First left line.", "First right line."]);
-    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
+    const views = (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([false, false]);
   });
 
@@ -714,7 +715,7 @@ end
       await flushMicrotasks(5);
     }
     expect(h.game.playingBeat).toBe(false);
-    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
+    const views = (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([false, false]);
     const roots = views[1].group.map((member: any) => member.el.id);
     const visibility = wire(h.messages)
@@ -750,7 +751,7 @@ end
     await flushMicrotasks(10);
     await h.preview(first);
     await flushMicrotasks(30);
-    const views = () => (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
+    const views = () => (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views().map((view: any) => Boolean(view.reserved))).toEqual([false, true]);
     await h.preview(second);
     await flushMicrotasks(30);
@@ -819,7 +820,7 @@ end
     await flushMicrotasks(30);
     expect(mounted(h)).toEqual(["exchange"]);
     expect(entries(h, "exchange")).toEqual(["one", "two", "three", "four", "five", "six"]);
-    const views = (h.game.module.ui.streams as any)._mounted.get("exchange/0")[0].entries;
+    const views = (h.game.module.ui.streams as any)._mounted.get("textbox/exchange/0")[0].entries;
     expect(views.map((view: any) => Boolean(view.reserved))).toEqual([
       false,
       false,

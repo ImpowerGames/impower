@@ -14,7 +14,7 @@ With **Play beat audio** off, no beat sound is scheduled and a voiced line's mou
 
 The browser allows no sound until you have clicked or pressed a key in the preview. Until then a beat plays silently, with the mouth following the typed text, and nothing says so; the first click in the preview allows sound from then on.
 
-**Auto-play beats** and **Play beat audio** default to off. In the web editor, auto-play is in Preview settings and beat audio is in **Audio**. The Preview section of Settings also has both. In VS Code they are `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`. Auto-play stays off where VS Code or the system asks for reduced motion. Replay beat is beside Run in Game Preview, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. After the story ends, Restart plays the story again from the line the run started on. Stop returns to the line preview.
+**Auto-play beats** and **Play beat audio** default to off. In the web editor, both are in **Preview settings**, the gear in the preview's top bar. The Preview section of Settings also has both. In VS Code, both are in **Preview settings**, the gear on the bar under the Game Preview, and in VS Code's Settings as `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`. That menu also holds **Game preview follows cursor** and the choice to play as Visual Novel or Interactive Fiction. Auto-play stays off where VS Code or the system asks for reduced motion. Replay beat is beside Run in Game Preview, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. After the story ends, Restart plays the story again from the line the run started on. Stop returns to the line preview.
 
 ## Inspecting and auditioning a synth
 
@@ -30,7 +30,7 @@ With Game Preview open, stopped and following the cursor, place the caret in a s
 
 Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to inspect a definition explicitly. With cursor following off, **Back to Game Preview** returns to the prior preview. On a phone, the compact strip identifies the selected synth. Use **Open the full preview** to see the inspector, then close the preview to return to the script.
 
-Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Hold it with the mouse, a finger, Space or Enter to hear the sound repeat at the pace dialogue voices it: after a short pause the note repeats every syllable, which is the dialogue typewriter's minimum syllable length or the envelope's length in letters, whichever is longer, times its letter pause. A short character beep repeats every 75 ms. Releasing stops the repeats and lets the last note finish. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the graphs available. If the browser asks for another gesture, press **Play** again.
+Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Hold it with the mouse, a finger, Space or Enter to hear the sound repeat at the pace dialogue voices it: after a short pause the note repeats every syllable, which is the dialogue typewriter's minimum syllable length or the envelope's length in letters, whichever is longer, times its letter pause. A short character beep repeats every 75 ms. Releasing stops the repeats and lets the last note finish. Selecting a definition is silent. Two independent preferences control the sound. Both are in **Preview settings**: the gear in the preview's top bar in the web editor, and the gear on the bar under the Game Preview in VS Code. In VS Code they can be changed while the game is stopped. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the graphs available. If the browser asks for another gesture, press **Play** again.
 
 ### Reading the graphs
 
@@ -151,7 +151,7 @@ When no route reaches your line, the button turns the error colour and shows a w
 
 The route panel opens below the toolbar, inside the preview, and the game shrinks to make room. It has two tabs, "Route to line 21" and "Starting values" (described below), and opens on the one you used last. The route tab lists, in the order the route took them:
 
-- one entry for each menu the route met, each `if` it forced and each loop it left early;
+- one entry for each menu the route met, each `if` and each alternator (`queue`, `cycle`, `chain`, `shuffle`, `match` or `plural`) it forced, and each loop it left early;
 - Target line, the line you are previewing, or "Tunnel ends here, with nothing to return to in the preview" when that line is a tunnel's `->->` with nothing to return to (see Starting values below).
 
 The route button already names where the route starts.
@@ -168,12 +168,27 @@ When the route made no decisions at all, the list says "The preview runs this li
 | --- | --- | --- |
 | Pinned | filled pin, in the accent colour | Choices you pinned |
 | Auto | hollow pin, in a muted colour | Choices the preview made where you have no pin; pinning one fills the pin in |
-| Forced | detour arrow | Conditions the preview forced to reach the target line; the game would not go this way |
+| Forced | detour arrow | Conditions and arms the preview forced to reach the target line; the game would not go this way |
 | Clipped | scissors | Loops the preview left before the game would; the game runs them to the end |
 
 A Pinned or Auto entry names the option the preview took: `Choice Tell the truth.`. When the route meets the same option more than once, as it does at a menu inside a loop, a later entry says which time it was offered: `Choice Ask about the key. · 2nd time`.
 
 A Forced entry gives the condition as it is written on its line, and the verdict the preview forced: `Condition trust > 3 forced true`. The values after that line are the ones the forced branch gives, which no player reaches the same way.
+
+For an alternator, a Forced entry names the arm the preview took, counting from 1, and stands at that arm's line. Preview the second arm of this `cycle` and the entry says `cycle forced to arm 2`:
+
+```sparkdown
+store gold = 5
+
+scene morning
+  cycle
+    | The sun is out.
+    | It rains. You have {gold} gold.
+  end
+end
+```
+
+A `match` or a `plural` is named with its value: `match mood forced to arm 2`. When the preview had to go past every arm, as it can with a `queue`, the entry stands at the alternator's first line and says `queue forced past its last arm`. A forced arm counts as one visit, as it does in the game, so the alternator's next visit shows the arm the game would show then.
 
 A Clipped entry gives how many passes the loop ran before the preview left it: `Loop clipped after 12,480 passes`. The values after the loop are the ones those passes left, which can differ from the game's: in the game the loop runs every pass. A loop is clipped however the preview left it, whether its own test was forced or a forced branch inside it broke out.
 
@@ -181,11 +196,11 @@ A Clipped entry gives how many passes the loop ran before the preview left it: `
 
 Where you have no pin, the preview chooses an option that reaches your line. Its choice depends only on your script, the line and your pins: previewing another line first, or choosing options while the game plays, does not change it. To decide yourself, pin the option you want it to take.
 
-Press a choice entry's text to open its pin control. It says what the preview did at that menu, lists the options the menu offered there in the order the script lists them, marks the one taken, and gives each a Pin button. Press Pin to pin that option; its button then reads Pinned, and pressing it again unpins it. Unpin removes the pin at that menu. Pinning an option at a menu removes any other pin at that menu, so each menu has one pin at most. That includes a pin on an option the menu did not offer there, such as a gated option whose condition the route left false: the list does not show it, but Unpin removes it and pinning another option replaces it.
+Press a choice entry's text to open its pin control. It says what the preview did at that menu, lists the options the menu offered there in the order the script lists them, marks the one taken, and gives each a Pin button. Press Pin to pin that option; its button then reads Pinned, and pressing it again unpins it. Unpin removes the pin at that menu. Pinning an option at a menu removes any other pin at that menu, so each menu has one pin at most. That includes a pin on an option the menu did not offer there, such as one in an `if` whose condition the route left false: the list does not show it, but Unpin removes it and pinning another option replaces it.
 
 A pin names an option's line and which time the route is offered that option: the first time, the second time, and so on. So a menu inside a loop, such as a hub you come back to, can be pinned meeting by meeting: ask about the key the first time, the letter the second, then leave. A pin stays on its line as you edit, the way a breakpoint does: lines added or removed above it move it with its line, and deleting the option's line deletes its pin. Pins are kept for you in this project and are never written into the project's files. Clear pins, at the foot of the list, removes every pin in the project.
 
-At a pinned menu the preview takes your pinned option wherever your line can be reached through it, even when that means forcing an `if` the game would skip; each forced condition is listed. A pinned option written with a condition (`* if key [Show the key.]`) is offered by forcing its condition, which is listed too. A pin says which option to take at a menu, never to avoid the menu: the preview does not force a condition just to keep a route away from your pinned menu. The preview takes another option only when your line cannot be reached through the pin, and then the route is the one it would take without the pin, and the entry says so: "Previewing line 11, which can't be reached through your pin, so the preview took another option here. The pin still holds for other lines." Pins apply to every route the preview plans: the one to the line you are previewing, the one Play starts from, and the one a suggestion's preview takes. Playing the game changes no pin.
+At a pinned menu the preview takes your pinned option wherever your line can be reached through it, even when that means forcing an `if` the game would skip; each forced condition is listed. A pinned option in an `if`, or in an arm of an alternator such as a `cycle`, is offered by forcing the `if` or the arm, which is listed too; an option written with a condition of its own (`* if key [Show the key.]`) is offered by forcing that condition. The preview forces it only when no route to your line offers the option by itself. So at a menu a loop comes back to, where a `cycle` offers the option the second time, the preview takes it the second time and forces nothing. A pin says which option to take at a menu, never to avoid the menu: the preview does not force a condition just to keep a route away from your pinned menu. The preview takes another option only when your line cannot be reached through the pin, and then the route is the one it would take without the pin, and the entry says so: "Previewing line 11, which can't be reached through your pin, so the preview took another option here. The pin still holds for other lines." Pins apply to every route the preview plans: the one to the line you are previewing, the one Play starts from, and the one a suggestion's preview takes. Playing the game changes no pin.
 
 After you play, the foot of the list offers "Pin the 3 choices from the last run", counting the run's menus. It pins the option taken at each menu of the run, from the top of the scene, the route Play started from included, and removes any other pin at those menus, including one you added after the run, so the preview follows the run you just played. It stays until you play again. Edits elsewhere in the script are followed; when you have edited a menu the run chose at, the list says the run's choices were not pinned.
 
@@ -194,7 +209,7 @@ A pin has these limits:
 - An option without `+` can be taken once. When the route has already taken it, a later menu cannot offer it again, so a pin on that later offer is not followed.
 - When an edit leaves two pins on one menu, the preview takes the option the menu lists first, and the other pin is not followed: its condition is not forced to offer it.
 - The preview searches the routes that keep your pins first, for a limited share of its work. A pin whose routes take more work than that to reach your line, such as one that runs a long loop on every route, is not followed, as if the line could not be reached through it.
-- When a menu offers only options a thread (`<- name`) adds, a pin on one of the menu's own options that it did not offer, such as a gated option whose condition the route left false, is not shown at that menu: the entry does not say it was not followed, and Unpin and Pin there leave it. Remove it from a route that offers one of the menu's own options, or with Clear pins.
+- When a menu offers only options a thread (`<- name`) adds, a pin on one of the menu's own options that it did not offer, such as one in an `if` whose condition the route left false, is not shown at that menu: the entry does not say it was not followed, and Unpin and Pin there leave it. Remove it from a route that offers one of the menu's own options, or with Clear pins.
 - A pin follows its line through edits made in this editor. An edit made elsewhere can leave a pin on another line. A pin whose line holds no option is ignored, and the list shows it with Remove.
 
 ## Starting values

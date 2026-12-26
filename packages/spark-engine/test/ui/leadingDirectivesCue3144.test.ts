@@ -16,7 +16,7 @@ async function finishLine(h: Harness) {
 }
 
 const STORY = (line: string) => `define config.ui {
-  views_initial = { "textbox" }
+  layouts_initial = { "textbox" }
 }
 
 define character.ada {

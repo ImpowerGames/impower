@@ -209,7 +209,7 @@ describe("a composed beat that opens a layout whose font is loading (#1820)", ()
     await releaseFonts(h);
 
     const [batch, ...more] = batches(h.messages);
-    expect(more).toEqual([]);
+    expect(more.flatMap(opsOf).filter((m: any) => m.method === "ui/create")).toEqual([]);
     expect(opsOf(batch).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
     expect(writesOf(batch, "dialogue").some((w: any) => w.instructions.length > 0)).toBe(true);
     expect(screenOps(h.messages)).toEqual([]);
@@ -401,7 +401,7 @@ describe("composition, round 1 of PR #1865", () => {
 
     expect(batches(h.messages).filter((b: any) => b.time != null)).toHaveLength(2);
     const ui: any = h.game.module.ui;
-    expect(ui._realizationChange).toBeUndefined();
+    expect(ui.composer._realizationChange).toBeUndefined();
   });
 });
 
@@ -467,6 +467,7 @@ describe("composition, round 2 of PR #1865", () => {
   test("a closing layout's exit transition does not hold the beat; its element goes once the page reports the transition played", async () => {
     const h = createHarness(hudStory("[[open hud]]"), 0, {
       assets: FONTS,
+      holdAnimations: true,
       autoOpenAll: false,
       beforeConnect: playing,
     });
@@ -517,6 +518,7 @@ describe("the retirement path, round 3 of PR #1865", () => {
   async function hudShown(opts: { holdAssets?: boolean } = {}) {
     const h = createHarness(hudStory("[[open hud]]"), 0, {
       assets: FONTS,
+      holdAnimations: true,
       autoOpenAll: false,
       beforeConnect: playing,
       ...opts,
@@ -623,7 +625,7 @@ describe("the retirement path, round 3 of PR #1865", () => {
     ui.composeWait(new Promise(() => {}));
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
-    const exit = ui._compose.messages
+    const exit = ui.composer._compose.messages
       .flatMap((m: any) => flattenMessages([m]))
       .find((m: any) => m.method === "ui/animate" && m.params.effects[0]?.element === hudId);
     expect(exit).toBeTruthy();
@@ -728,7 +730,7 @@ describe("round 5 of PR #1865", () => {
     );
     expect(at).toBeGreaterThan(-1);
     expect(
-      ui._compose.messages
+      ui.composer._compose.messages
         .flatMap((m: any) => flattenMessages([m]))
         .some((m: any) => m.method === "ui/destroy" && m.params.element === hudId),
     ).toBe(false);

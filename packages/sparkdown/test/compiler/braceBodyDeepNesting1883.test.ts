@@ -50,8 +50,8 @@ const strip = (value: unknown): any =>
     ),
   );
 
-const viewTree = (program: SparkProgram, name: string) =>
-  strip((program as any).sparkle?.views?.[name]);
+const layoutTree = (program: SparkProgram, name: string) =>
+  strip((program as any).sparkle?.layouts?.[name]);
 
 const twoStructs = (keyword: string, line: string) =>
   [
@@ -68,9 +68,10 @@ const twoStructs = (keyword: string, line: string) =>
 const DEPTHS = [8, 9, 12, 20];
 
 describe("a struct brace body closes at its own } however deep an inner value nests", () => {
-  for (const keyword of ["view", "component"]) {
-    const node = keyword === "view" ? "LuauView" : "LuauComponent";
-
+  for (const [keyword, node] of [
+    ["layout", "LuauLayout"],
+    ["component", "LuauComponent"],
+  ] as const) {
     test.each(DEPTHS)(`${keyword}: an event handler holding a depth-%i table`, (depth) => {
       const source = twoStructs(
         keyword,
@@ -97,17 +98,17 @@ describe("a struct brace body closes at its own } however deep an inner value ne
     const deep = nestedTable(12);
     const { program, errors } = compile(
       [
-        "view first {",
+        "layout first {",
         `  row { button @click={ t = ${deep} } #items=${deep} "Over"; text "after" }`,
         "}",
         "",
-        "view second {",
+        "layout second {",
         '  text "x"',
         "}",
       ].join("\n"),
     );
     expect(errors).toEqual([]);
-    const [row] = viewTree(program, "first").children;
+    const [row] = layoutTree(program, "first").children;
     expect(row.children.map((c: any) => c.tag)).toEqual(["button", "text"]);
     const [button, after] = row.children;
     expect(button.content).toEqual([{ kind: "literal", text: "Over" }]);
@@ -119,7 +120,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       binding: { source: deep },
     });
     expect(after.content).toEqual([{ kind: "literal", text: "after" }]);
-    expect(viewTree(program, "second").children.map((c: any) => c.tag)).toEqual([
+    expect(layoutTree(program, "second").children.map((c: any) => c.tag)).toEqual([
       "text",
     ]);
   });
@@ -127,7 +128,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
   test("a prop's braces may continue onto later lines and close there", () => {
     const { program, errors } = compile(
       [
-        "view first {",
+        "layout first {",
         "  row {",
         "    text #items={",
         "      {a = 1, b = 2}",
@@ -138,7 +139,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
       ].join("\n"),
     );
     expect(errors).toEqual([]);
-    const [row] = viewTree(program, "first").children;
+    const [row] = layoutTree(program, "first").children;
     expect(row.children.map((c: any) => c.tag)).toEqual(["text", "text"]);
     expect(row.children[0].props.items).toEqual({
       kind: "binding",
@@ -150,7 +151,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
 
   test("a prop whose braces never close is reported on its `{`", () => {
     const { errors } = compile(
-      ["view first {", "  row {", "    text #items={ {a = 1}"].join("\n"),
+      ["layout first {", "  row {", "    text #items={ {a = 1}"].join("\n"),
     );
     expect(errors).toContainEqual({
       line: 2,
@@ -162,7 +163,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
 
   test("an unfinished expression inside a prop's braces that span lines is reported once, where Luau stops", () => {
     const { errors } = compile(
-      ["view first {", "  text #items={", "    1 +", "  }", "}"].join("\n"),
+      ["layout first {", "  text #items={", "    1 +", "  }", "}"].join("\n"),
     );
     expect(errors).toEqual([
       {
@@ -176,7 +177,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
   test("an unfinished expression inside a prop nested past eight braces is reported once", () => {
     const { errors } = compile(
       [
-        "view first {",
+        "layout first {",
         "  text #items={ {a={b={c={d={e={f={g={h={i=1 +}}}}}}}}} }",
         "}",
       ].join("\n"),
@@ -196,7 +197,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
     ["only a block comment", ["    --[[ only a comment ]]"]],
   ])("a prop's braces that hold %s across lines are reported on the braces", (_, inner) => {
     const { errors } = compile(
-      ["view first {", "  text #items={", ...inner, "  }", "}"].join("\n"),
+      ["layout first {", "  text #items={", ...inner, "  }", "}"].join("\n"),
     );
     expect(errors).toEqual([
       {

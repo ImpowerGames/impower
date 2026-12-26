@@ -6,7 +6,9 @@ import {
   errorsOf,
   programCompiler,
   programSession,
+  warningsOf,
 } from "../program/programHarness";
+import { REFUSED_VALUE } from "./valueRefusals";
 
 const MAIN = "inmemory:///main.sd";
 
@@ -99,7 +101,7 @@ define color.mine {
 scene start
   G {game.probe_field} {game.loading.percent}
   C {color.probe_field} {color.red.value} {color.mine.value}
-  K {config.probe_field} {config.ui.views_element_name}
+  K {config.probe_field} {config.ui.layouts_element_name}
   fin
 
 end
@@ -109,7 +111,7 @@ end
     );
     expect(errorsOf(program)).toEqual([]);
     expect(play(program)).toEqual({
-      output: "G 1 0\nC 2 rgb(220,38,38) rgb(1,2,3)\nK 3 views\n",
+      output: "G 1 0\nC 2 rgb(220,38,38) rgb(1,2,3)\nK 3 layouts\n",
       errors: [],
     });
   });
@@ -131,6 +133,9 @@ end
       true,
     );
     expect(errorsOf(program)).toEqual([]);
+    expect(warningsOf(program)).toEqual([
+      [0, "Redefinition of `color`, previously defined in the built-in definitions. Use `override color { … }` to change it."],
+    ]);
     expect(play(program)).toEqual({ output: "2 rgb(220,38,38)\n", errors: [] });
   });
 
@@ -284,8 +289,8 @@ end
         },
         seeded,
       );
-      expect(errorsOf(program).map(([line, message]) => [line, message.split(".")[0]])).toEqual([
-        [4, "Duplicate identifier `game`"],
+      expect(errorsOf(program).map(([line, message]) => [line, message.split(", ")[0]])).toEqual([
+        [4, "Redefinition of `game`"],
       ]);
     },
   );
@@ -297,6 +302,7 @@ describe("the edges of a root override", () => {
     line: string,
     expected: string,
     seeded = true,
+    refusals: readonly string[] = [],
   ): SparkProgram {
     const program = compileWith(
       {
@@ -310,7 +316,7 @@ end
       },
       seeded,
     );
-    expect(errorsOf(program)).toEqual([]);
+    expect(errorsOf(program).map(([, message]) => message)).toEqual(refusals);
     expect(play(program)).toEqual({ output: `${expected}\n`, errors: [] });
     return program;
   }
@@ -333,16 +339,39 @@ define ${type}.hero {
     },
   );
 
-  test("a builtin member of the displaced `typewriter` root inherits the override", () => {
+  test("a builtin member of the `typewriter` root inherits the override and the synth of that name does not", () => {
     shows(
       `define typewriter {
   probe_field = 7
 }
 `,
-      "{typewriter.title.probe_field}",
-      "7",
+      "{typewriter.title.probe_field} {synth.typewriter.shape} {tostring(synth.typewriter.probe_field)}",
+      "7 tangent nil",
     );
   });
+
+  const OVERRIDE_MEMBER = `define override.typewriter {
+  x = 1
+}
+`;
+  const ROOT_OVERRIDE = `define typewriter {
+  probe_field = 7
+}
+`;
+
+  test.each([
+    ["before", [OVERRIDE_MEMBER, ROOT_OVERRIDE]],
+    ["after", [ROOT_OVERRIDE, OVERRIDE_MEMBER]],
+  ])(
+    "a root override holds when a member of a type named `override` with its name is written %s it",
+    (_place, parts) => {
+      shows(
+        ["define override {\n}\n", ...parts].join("\n"),
+        "{typewriter.probe_field} {typewriter.title.probe_field} {override.typewriter.x}",
+        "7 7 1",
+      );
+    },
+  );
 
   test.each(["character", "typewriter"])(
     "two authored roots of the dual name `%s` collide at the second",
@@ -367,8 +396,8 @@ end
         true,
       );
       expect(
-        errorsOf(program).map(([line, message]) => [line, message.split(".")[0]]),
-      ).toEqual([[4, `Duplicate identifier \`${type}\``]]);
+        errorsOf(program).map(([line, message]) => [line, message.split(", ")[0]]),
+      ).toEqual([[4, `Redefinition of \`${type}\``]]);
     },
   );
 
@@ -507,8 +536,8 @@ define game {
   ui = { screen_match_mode = "expand" }
 }
 `,
-      "{config.ui.screen_match_mode} {config.ui.views_element_name} {config.ui.probe}",
-      "expand views 7",
+      "{config.ui.screen_match_mode} {config.ui.layouts_element_name} {config.ui.probe}",
+      "expand layouts 7",
     );
   });
 
@@ -529,8 +558,8 @@ define game {
   ui = { [1] = 99, screen_match_mode = "expand" }
 }
 `,
-      "{config.ui.screen_match_mode} {config.ui.views_element_name}",
-      "expand views",
+      "{config.ui.screen_match_mode} {config.ui.layouts_element_name}",
+      "expand layouts",
     );
   });
 
@@ -549,14 +578,16 @@ define game {
 
   test("a function replaces the record it meets and leaves that record a table", () => {
     shows(
-      `store original = rawget(game, "loading")
+      `store setup = rawset(game, "kept", game.loading)
 
 define game {
   loading = rawget({ f = math.abs }, "f")
 }
 `,
-      "{type(original)} {type(game.loading)}",
+      "{type(game.kept)} {type(game.loading)}",
       "table function",
+      true,
+      [REFUSED_VALUE],
     );
   });
 
@@ -596,8 +627,8 @@ define game {
   ui = {}
 }
 `,
-      "{config.ui.views_element_name} {config.ui.probe}",
-      "views 7",
+      "{config.ui.layouts_element_name} {config.ui.probe}",
+      "layouts 7",
     );
   });
 

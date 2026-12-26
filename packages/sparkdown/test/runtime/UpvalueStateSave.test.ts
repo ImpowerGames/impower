@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testStory } from "../engineUnderTest";
+import { REFUSED_VALUE } from "../compiler/valueRefusals";
 import { makeRuntimeStoryFromSource as makeRecordedStory, type RecordingContext } from "./runtimeRecordingHarness";
 import { makeRuntimeStoryFromSource } from "./runtimeTestHarness";
 
@@ -100,12 +101,17 @@ function expectSameAcrossSave(source: string, expected: string): string {
   return resumed.savedJson;
 }
 
-function expectSameAcrossRecordedSave(context: RecordingContext, source: string, expected: string): void {
+function expectSameAcrossRecordedSave(
+  context: RecordingContext,
+  source: string,
+  expected: string,
+  refusals: readonly string[] = [],
+): void {
   const run = straightRecorded(context, source);
-  expect(run.errors).toEqual([]);
+  expect(run.errors).toEqual(refusals);
   expect(run.output).toBe(expected);
   const resumed = restoredRecorded(context, source);
-  expect(resumed.errors).toEqual([]);
+  expect(resumed.errors).toEqual(refusals.map((message) => `[compile] ${message}`));
   expect(resumed.output).toBe(expected);
 }
 
@@ -396,7 +402,7 @@ scene start
   fin
 end
 `;
-    expectSameAcrossRecordedSave(context, source, "First 1.\nSecond 2 2.\n");
+    expectSameAcrossRecordedSave(context, source, "First 1.\nSecond 2 2.\n", [REFUSED_VALUE]);
   });
 
   test("a save written without upvalue cells still loads", () => {

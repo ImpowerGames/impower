@@ -28,3 +28,11 @@ export function readGrammarSource() {
     repository: { ...story.repository, ...luau.repository },
   };
 }
+
+export function withoutDivertStop(end: string): string {
+  const arrow = "(?=(?:[^\\S\\n\\r])*[-][>])";
+  const at = end.indexOf(arrow);
+  const start = end.lastIndexOf("|(?:(?<=", at);
+  if (at < 0 || start < 0 || end.includes(arrow, at + 1)) throw new Error("the rule has no single stop before a divert");
+  return end.slice(0, start) + end.slice(at + arrow.length);
+}

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FakeDocument, FakeVscode } from "./fakeVscode";
 
 const state = vi.hoisted(() => ({
@@ -152,6 +152,11 @@ const showInEditor = async (doc: FakeDocument) => {
   state.vscode.window.visibleTextEditors = [shown];
   state.vscode.workspace.textDocuments.push(doc);
 };
+
+beforeAll(async () => {
+  await import("../src/managers/SparkdownPreviewGamePanelManager");
+  await import("../src/managers/SparkdownPreviewGamePanelSerializer");
+}, 300_000);
 
 beforeEach(async () => {
   await import("vscode");

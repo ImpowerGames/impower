@@ -18,7 +18,7 @@ flowchart TD
   S["Stage 2 - StoryAssembler: ProgramResolver, ChunkStore, Ink story assembly, statement memos"]
   M["Stage 3 - ProgramMaterializer: SparkProgram channels, compiled assets, morph collection"]
   C["IncrementalContextBuilder: Incremental define and variable context"]
-  V["Stage 4 - ProgramValidationStage + ProjectValidationRunner: Tables, rules, lints and Luau typecheck"]
+  V["Stage 4 - ProgramValidationStage + ProjectValidationRunner: Tables, rules, lints and the input of the type check"]
 
   SC --> CST
   SC --> DIS
@@ -40,7 +40,7 @@ flowchart TD
 | Leaf builtins | `packages/sparkdown/src/compiler/builtins/` | Builtin definition prelude data and struct default inheritance. |
 | Leaf syntax | `packages/sparkdown/src/compiler/syntax/` | Pure grammar/CST traversal, parser setup, directives, cues, declarations, literals and story-block helpers. |
 | Leaf diagnostics | `packages/sparkdown/src/compiler/diagnostics/` | Diagnostic formatting, profiler instrumentation, pass-work counters and string distance utilities. |
-| Static analysis | `packages/sparkdown/src/compiler/typecheck/luau/` | MIT-ported upstream Luau new-solver typechecker, `LICENSE-luau.txt` and prepared JSON definitions (`definitions/builtin.json`, `definitions/type-functions.json`). Imports only sibling `./*` files inside `typecheck/luau/`. |
+| Static analysis | `packages/sparkdown/src/compiler/typecheck/luau/` | MIT-ported upstream Luau new-solver typechecker, whose syntax types and readers the bridge uses and whose solver only tests run, `LICENSE-luau.txt` and prepared JSON definitions (`definitions/builtin.json`, `definitions/type-functions.json`). Imports only sibling `./*` files inside `typecheck/luau/`. |
 | Static analysis | `packages/sparkdown/src/compiler/typecheck/bridge/` | Sparkdown CST-to-Luau AST reader (`readLuauAst.ts` facade and concept modules), instance-scoped `LuauDocumentCache`, `LuauDocumentChecker`, `SparkdownTypechecker`, export equivalence and AST printing. |
 | Static analysis | `packages/sparkdown/src/compiler/lint/` | Pure Luau and script linting over `compiler/types`, `compiler/syntax`, `compiler/diagnostics` and `compiler/typecheck`. |
 | Static analysis | `packages/sparkdown/src/compiler/lower/` | Syntax-tree to Ink AST lowering, expression/statement lowerers, define readers and statement memoization; accesses `typecheck` only through a narrow AST/reader port. |
@@ -65,7 +65,7 @@ flowchart TD
 | `IncrementalContextBuilder` | `packages/sparkdown/src/compiler/context/IncrementalContextBuilder.ts` | Owns incremental define and variable context snapshots rebuilt from story contributions without `@lezer/common` or Ink `Story` coupling. |
 | `ProgramMaterializer` | `packages/sparkdown/src/compiler/materialize/ProgramMaterializer.ts` | Populates `SparkProgram` output channels, compiled assets, context and morph sources through its workspace host and narrow validator table ports. |
 | `ProjectValidationRunner` | `packages/sparkdown/src/compiler/validators/ProjectValidationRunner.ts` | Owns incremental derived tables, statement validators, pass-work stats and `ProjectReadView` evaluation. |
-| `ProgramValidationStage` | `packages/sparkdown/src/compiler/validators/ProgramValidationStage.ts` | Orchestrates validation passes (including `validators/opaque/` passes for linting, typechecking and morph diagnostics) and writes settled diagnostics onto `SparkProgram`. |
+| `ProgramValidationStage` | `packages/sparkdown/src/compiler/validators/ProgramValidationStage.ts` | Orchestrates validation passes (including `validators/opaque/` passes for linting, collecting the documents to type check and morph diagnostics) and writes settled diagnostics onto `SparkProgram`. |
 | `DefinitionInspectorService` | `packages/sparkdown/src/compiler/inspector/DefinitionInspectorService.ts` | Owns registered definition inspections, synth field inspection/diagnostics and source-span definition edits. |
 
 ## Public domain barrels

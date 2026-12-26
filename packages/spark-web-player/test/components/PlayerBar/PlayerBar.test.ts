@@ -95,12 +95,11 @@ describe("PlayerBar state", () => {
         width: 960,
         height: 540,
         aspectRatio: "16:9",
-        fit: "auto",
+        fit: "height",
       }),
     );
     const $ = mount({ state, controls: { resize: true } });
     expect($("#left-items")!.hidden).toBe(false);
-    expect($("#launch-state-icon")!.getAttribute("data-state")).toBe("preview");
     expect($("#launch-label")!.textContent).toBe("main : 3");
     expect($("#execution-info")!.hidden).toBe(false);
     expect($("#connection-label")!.textContent).toBe("→  [ 2 ]  →");
@@ -110,10 +109,37 @@ describe("PlayerBar state", () => {
     expect($("#transport-items")).toBeNull();
   });
 
+  it.each(["preview", "play", "pause", "ended"] as const)(
+    "shows the location label alone in its box in the %s launch state",
+    (launchState) => {
+      const state = reducePlayerBar(
+        reducePlayerBar(initialPlayerBarState, gameState({ launchState })),
+        executed,
+      );
+      const $ = mount({ state });
+      expect([...$("#launch-info")!.children].map((child) => child.id)).toEqual(["launch-label"]);
+      expect($("#launch-info")!.textContent).toBe("main : 3");
+    },
+  );
+
+  it("shows the word Paused in the pause launch state only", () => {
+    const shownStatuses = (launchState: GameState["launchState"]) => {
+      const $ = mount({
+        state: reducePlayerBar(initialPlayerBarState, gameState({ launchState })),
+      });
+      return [...$("#middle-items")!.querySelectorAll<HTMLElement>('[role="status"]')]
+        .filter((status) => !status.hidden)
+        .map(({ textContent, title }) => ({ textContent, title }));
+    };
+    expect(shownStatuses("preview")).toEqual([]);
+    expect(shownStatuses("play")).toEqual([]);
+    expect(shownStatuses("pause")).toEqual([{ textContent: "Paused", title: "" }]);
+    expect(shownStatuses("ended")).toEqual([]);
+  });
+
   it("hides the location until the game has executed and marks a failed simulation", () => {
     const $ = mount({ state: initialPlayerBarState });
     expect($("#left-items")!.hidden).toBe(true);
-    expect($("#launch-state-icon")!.hasAttribute("data-state")).toBe(false);
     const failed = reducePlayerBar(
       initialPlayerBarState,
       GameExecutedMessage.type.notification({
@@ -407,21 +433,24 @@ describe("PlayerBar controls", () => {
     expect(onSkip).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves the resize handle and the size readout to a host that owns the display", () => {
+  it("leaves the size readout, the ratio label and the fullscreen button to a host that owns the display", () => {
     const resized = reducePlayerBar(
       initialPlayerBarState,
       GameResizedMessage.type.notification({
         width: 960,
         height: 540,
         aspectRatio: "16:9",
-        fit: "auto",
+        fit: "height",
       }),
     );
-    const $ = mount({ state: resized, controls: { resize: true } });
-    expect($("#resize-handle")).not.toBeNull();
+    const $ = mount({ state: resized, controls: { resize: true, fullscreen: true } });
+    const groups = () => [...$("#toolbar")!.children].map((child) => child.id);
+    expect(groups()).toEqual(["left-items", "middle-items", "right-items"]);
     expect($("#size-label")!.textContent).toBe("960 × 540");
+    expect($("#aspect-ratio-label")!.textContent).toBe("(16:9)");
+    expect($("#fullscreen-button")).not.toBeNull();
     mount({ state: resized, controls: {} });
-    expect($("#resize-handle")).toBeNull();
+    expect(groups()).toEqual(["left-items", "middle-items", "right-items"]);
     expect($("#size-label")).toBeNull();
     expect($("#aspect-ratio-label")).toBeNull();
     expect($("#fullscreen-button")).toBeNull();
