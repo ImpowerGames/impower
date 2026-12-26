@@ -22,7 +22,9 @@ export function makeGlobalFunctionCall(
   if (range && ctx) {
     validateStdLibDeprecation(resolved, range, ctx);
   }
-  const call = new FunctionCall(new Identifier(resolved), args);
+  const builtin = new Identifier(resolved);
+  builtin.debugMetadata = name.debugMetadata;
+  const call = new FunctionCall(builtin, args);
   call.builtinPath = [resolved];
   call.mayReadLocal = mayReadLocal;
   return call;

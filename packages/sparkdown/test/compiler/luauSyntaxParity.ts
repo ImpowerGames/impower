@@ -6,8 +6,7 @@ import { gunzipSync } from "node:zlib";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { FastTier } from "../../src/compiler/documents/FastTier";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { documentLine, documentPosition, type LuauUnit } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
-import type { LuauUnitCheck } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
+import { checkingUnits, documentLine, documentPosition, type CheckingUnits, type LuauUnit } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
 import { withMessageLines } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { syntaxErrorEnd } from "../../src/compiler/typecheck/bridge/syntaxErrorRange";
@@ -112,7 +111,10 @@ const SPARKDOWN_SYNTAX = new Set(["LuauLabel", "LuauGotoStatement"]);
 
 const MISSING_BLOCK_CLOSER = /^Expected '(?:end|until)' \(to close '(?:then|do|repeat|function|else|elseif)' at [^)]*\), got /;
 
-function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck[]): PreSliceSyntax[] {
+const unitsOf = (read: CheckingUnits): LuauUnit[] =>
+  "file" in read ? [read.file] : [read.prelude, ...read.flows, ...read.definitionFunctions, ...read.definitions];
+
+function preSliceSyntax(text: string, tree: Tree, units: readonly LuauUnit[]): PreSliceSyntax[] {
   const diagnostics: PreSliceSyntax[] = [];
   let lineStarts: number[] | undefined;
   const lineStartsOf = () => {
@@ -160,34 +162,29 @@ function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck
   };
   const inDocumentLines = (unit: LuauUnit, message: string) => withMessageLines(message, (line) => documentLine(unit, line - 1) + 1);
   const reported = new Set<string>();
-  for (const check of checks) {
-    const unit = check.unit;
+  for (const unit of units) {
     const pureLuau = unit.kind === "file";
-    const parseErrors = check.sourceModule.parseErrors;
-    for (const error of check.errors) {
-      const parseError = parseErrors.indexOf(error);
-      if (parseError < 0) continue;
-      const syntaxError = unit.errors[parseError];
-      if (syntaxError?.sparkdown) continue;
-      const message = error.data.kind === "SyntaxError" ? error.data.message : "";
-      const missingDo = syntaxError?.missingDo;
-      const start = missingDo ? placeOf(missingDo.from) : documentPosition(unit, error.location.begin);
-      const written = missingDo ? placeOf(missingDo.to) : documentPosition(unit, error.location.end);
+    const inOrder = unit.errors.toSorted(({ location: { begin: a } }, { location: { begin: b } }) => a.line - b.line || a.column - b.column);
+    for (const syntaxError of inOrder) {
+      if (syntaxError.sparkdown) continue;
+      const { message, missingDo, location } = syntaxError;
+      const start = missingDo ? placeOf(missingDo.from) : documentPosition(unit, location.begin);
+      const written = missingDo ? placeOf(missingDo.to) : documentPosition(unit, location.end);
       const end = syntaxErrorEnd(start, written, message, () => lineStartsOf().length);
       if (missingDo ? !pureLuau && inStoryStore(placeOf(missingDo.loop)) : isSparkdownSyntax(end)) continue;
       const inPureLuau = pureLuau || inFunction(start) || (inCutIsland(start) && !inStoryStore(start));
-      const stoppedAt = syntaxError?.pastChunkEnd;
+      const stoppedAt = syntaxError.pastChunkEnd;
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
         if (!missingDo && inStoryStore(start)) continue;
-        if (!syntaxError?.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-        const owned = missingDo || syntaxError?.malformed || syntaxError?.unread || syntaxError?.ofString || inBacktickString(start);
+        if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
+        const owned = missingDo || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
         if (!owned && !isCheckedLuauAt(tree.topNode, offsetOf(start), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
       if (reported.has(key)) continue;
       reported.add(key);
-      diagnostics.push({ start, end, message: inDocumentLines(unit, message), ...(syntaxError?.ofString ? { ofString: true as const } : {}) });
+      diagnostics.push({ start, end, message: inDocumentLines(unit, message), ...(syntaxError.ofString ? { ofString: true as const } : {}) });
     }
   }
   return diagnostics;
@@ -319,7 +316,7 @@ class PreSliceCompiler extends SparkdownCompiler {
       const tree = this.documents.tree(scriptUri);
       if (!doc || !tree) continue;
       const errors = errorsBefore.get(scriptUri) ?? [];
-      const checked = preSliceSyntax(doc.read(0, doc.length), tree, this.ported.typechecker.checksOf(scriptUri));
+      const checked = preSliceSyntax(doc.read(0, doc.length), tree, unitsOf(checkingUnits(scriptUri, doc.read(0, doc.length), tree)));
       const tokenOf = (d: { end: { line: number; character: number } }) => ({ line: d.end.line, character: Math.max(d.end.character - 1, 0) });
       const meets = (e: Range, d: { start: Range["start"]; end: Range["end"] }) => {
         if (rangeContains(e, d.start) || rangeContains(e, tokenOf(d)) || rangeContains(d, e.start)) return true;
