@@ -996,7 +996,7 @@ export abstract class SparkdownWorkspace {
       for (const pendingUri of pendingUris) {
         this._pendingChangeCompileUris.delete(pendingUri);
         try {
-          await this.compile(pendingUri, false);
+          await this.compile(pendingUri, false, false);
         } catch (e) {
           console.error(e);
         }
@@ -1046,14 +1046,25 @@ export abstract class SparkdownWorkspace {
     }
   }
 
-  private standaloneRootsFor(uri: string): string[] {
+  protected standaloneRootsFor(uri: string): string[] {
     const roots: string[] = [];
     for (const [root, { program }] of this._programStates) {
-      if (program?.uri === root && Object.hasOwn(program.scripts, uri) && this.holdsScript(root)) {
+      if (
+        program?.uri === root &&
+        Object.hasOwn(program.scripts, uri) &&
+        this.holdsScript(root) &&
+        !this.belongsToMain(root)
+      ) {
         roots.push(root);
       }
     }
     return roots;
+  }
+
+  protected belongsToMain(uri: string): boolean {
+    const main = this.getMainScriptUri(uri);
+    const program = main && this._programStates.get(main)?.program;
+    return main !== undefined && main !== uri && (!program || Object.hasOwn(program.scripts, uri));
   }
 
   protected compileEntryFor(uri: string): string {
@@ -1062,9 +1073,18 @@ export abstract class SparkdownWorkspace {
     return roots.includes(uri) ? uri : roots[0] ?? uri;
   }
 
+  protected compileIsDue(uri: string, countsEdits: boolean): boolean {
+    const compiling = this.getProgramState(uri).compilingDocumentVersion;
+    return (
+      (countsEdits && this._pendingChangeCompileUris.has(uri)) ||
+      (compiling != null && this._documentVersions.get(uri)! <= compiling)
+    );
+  }
+
   async compile(
     uri: string,
     force: boolean,
+    waitsForEdits = true,
   ): Promise<SparkProgram | undefined> {
     let anyDocChanged = false;
     for (let [documentUri] of this._programStates) {
@@ -1083,12 +1103,7 @@ export abstract class SparkdownWorkspace {
       }
       return state.program;
     }
-    if (
-      !force &&
-      (this._pendingChangeCompileUris.has(uri) ||
-        (state.compilingDocumentVersion != null &&
-          this._documentVersions.get(uri)! <= state.compilingDocumentVersion))
-    ) {
+    if (!force && this.compileIsDue(uri, waitsForEdits)) {
       const program = await new Promise<SparkProgram | undefined>(
         (resolve) => {
           const nextCompiledCallbacks = this._onNextCompiled.get(uri) || [];
@@ -1097,7 +1112,7 @@ export abstract class SparkdownWorkspace {
         },
       );
       return program && !this.programCurrent(program)
-        ? this.compile(uri, false)
+        ? this.compile(uri, false, waitsForEdits)
         : program;
     }
     profile("start", this._profilerId, "workspace" + " " + "compile", uri);

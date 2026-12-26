@@ -190,6 +190,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this.typeWarnings.clear();
     this.checkedPrograms.clear();
     this.luauDocumentDiagnostics.clear();
+    this._compiledFilesRevisions.clear();
     this._openDocuments.forEach((uri) => this.scheduleLuauDocument(uri));
     this.listenToCompiler(compiler);
   }
@@ -233,14 +234,16 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   async completionsAt(uri: string, position: Position, { maxLength }: { maxLength?: number } = {}): Promise<CompletionsAtResult> {
-    const answer = this.typesComeInTime(uri)
-      ? await withinLimit(
-          this.askTypes(uri, (target) =>
-            this._compilerChannelConnection.sendRequest(CompletionsAtMessage, { ...target, position, maxLength }),
-          ),
-          COMPLETION_WAIT_MS,
-        )
-      : undefined;
+    const answer = await withinLimit(
+      this.askTypes(
+        uri,
+        (target) => this._compilerChannelConnection.sendRequest(CompletionsAtMessage, { ...target, position, maxLength }),
+        () => this.typesComeInTime(uri),
+      ),
+      COMPLETION_WAIT_MS,
+    ).catch((e): undefined => {
+      console.error(e);
+    });
     if (answer && answer.status !== "outdated") {
       return answer;
     }
@@ -248,39 +251,44 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return { status: "outdated" };
   }
 
-  protected typesComeInTime(uri: string): boolean {
-    const program = this.typesProgram(uri);
-    const checked = program && this.checkedPrograms.get(program.uri);
-    return checked !== undefined && (this.holdsTypesOf(uri) || checked.lastCheckMs <= COMPLETION_WAIT_MS);
-  }
-
-  protected typesProgram(uri: string): SparkProgram | undefined {
+  protected typesSource(uri: string): { entry: string; isCurrent: boolean } {
     const main = this.getMainScriptUri(uri);
-    const reading = this.programsReading(uri);
-    const readBy = (entry: string | undefined) => reading.find((program) => program.uri === entry);
+    let entry = main ?? this.compileEntryFor(uri);
+    const held = this.typesProgram(entry)?.scripts;
     if (isLuauFile(uri)) {
-      return readBy(main) ?? reading[0] ?? this.luauDocumentDiagnostics.get(uri)?.program;
+      const readers = this.standaloneRootsFor(uri);
+      entry = readers.find((reader) => reader === main) ?? readers[0] ?? uri;
+    } else if (held && held[uri] === undefined) {
+      entry = uri;
     }
-    if (!main) {
-      return readBy(this.compileEntryFor(uri));
-    }
-    return this.isProgramOf(this.program(main), main) ? readBy(main) ?? readBy(uri) : undefined;
+    return { entry, isCurrent: this.typesProgram(entry) !== undefined };
   }
 
-  protected holdsTypesOf(uri: string): boolean {
-    const program = this.typesProgram(uri);
-    return (
-      program !== undefined &&
-      this.checkedPrograms.has(program.uri) &&
-      !this.typeWarnings.expects(program.uri) &&
-      this.scriptsCurrent(program.scripts)
-    );
+  protected typesProgram(entry: string): SparkProgram | undefined {
+    const program = isLuauFile(entry) ? this.luauDocumentDiagnostics.get(entry)?.program : this.program(entry);
+    return program?.uri === entry && this.programCurrent(program) ? program : undefined;
+  }
+
+  protected override programCurrent(program: SparkProgram): boolean {
+    return this.luauDocumentDiagnostics.get(program.uri)?.program === program
+      ? this.scriptsCurrent(program.scripts)
+      : super.programCurrent(program);
+  }
+
+  protected holdsTypes({ entry, isCurrent }: { entry: string; isCurrent: boolean }): boolean {
+    return isCurrent && !this.typeWarnings.expects(entry);
+  }
+
+  protected typesComeInTime(uri: string): boolean {
+    const source = this.typesSource(uri);
+    const checked = this.checkedPrograms.get(source.entry);
+    return checked !== undefined && (this.holdsTypes(source) || checked.lastCheckMs <= COMPLETION_WAIT_MS);
   }
 
   protected announceCheckedTypes() {
     for (const uri of this.listedWithoutTypes) {
       const version = this._documentVersions.get(uri);
-      if (version === undefined || this.holdsTypesOf(uri)) {
+      if (version === undefined || this.holdsTypes(this.typesSource(uri))) {
         this.listedWithoutTypes.delete(uri);
         if (version !== undefined) {
           this.sendNotification(DID_CHECK_TYPES, { uri });
@@ -292,14 +300,15 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected async askTypes<T extends object>(
     uri: string,
     ask: (target: TypeQueryTarget) => Promise<TypeQueryResult<T>>,
+    comesInTime = () => true,
   ): Promise<TypeQueryResult<T>> {
     const version = this._documentVersions.get(uri);
     if (version === undefined) {
       return { status: "outdated" };
     }
     try {
-      const program = await this.programToAsk(uri, version);
-      if (this._documentVersions.get(uri) !== version || program?.scripts?.[uri] !== version) {
+      const program = await this.programToAsk(uri, version, comesInTime);
+      if (!program) {
         return { status: "outdated" };
       }
       return await ask({ program: program.uri, textDocument: { uri, version } });
@@ -311,46 +320,30 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
   }
 
-  protected async programToAsk(uri: string, version: number): Promise<SparkProgram | undefined> {
-    if (!isLuauFile(uri)) {
-      return this.currentProgram(uri);
+  protected async programToAsk(uri: string, version: number, comesInTime: () => boolean, asked?: string): Promise<SparkProgram | undefined> {
+    if (comesInTime()) {
+      await this._fileUpdates;
     }
-    const held = () => this.luauDocumentDiagnostics.get(uri)?.program;
-    const asked = new Set<string>();
-    for (
-      let reader = this.typesProgram(uri);
-      reader && reader !== held() && !asked.has(reader.uri);
-      reader = this.typesProgram(uri)
-    ) {
-      asked.add(reader.uri);
-      const program = await this.currentProgram(reader.uri);
-      if (program?.scripts?.[uri] === version) {
-        return program;
-      }
+    const { entry } = this.typesSource(uri);
+    if (entry === asked || !comesInTime()) {
+      return undefined;
     }
-    while (
-      held()?.scripts?.[uri] !== version &&
-      this._documentVersions.get(uri) === version &&
-      this.textDocumentIsOpen(uri)
-    ) {
-      const running = this._luauDocumentRuns?.get(uri);
-      if (!running) {
-        await this.compileLuauDocument(uri);
-        break;
-      }
-      await running.catch(() => {});
+    const program = await (isLuauFile(entry) ? this.currentLuauDocument(entry) : this.currentProgram(entry));
+    if (program?.scripts?.[uri] === version) {
+      return program;
     }
-    return held();
+    return asked ? undefined : this.programToAsk(uri, version, comesInTime, entry);
   }
 
-  protected programsReading(uri: string): SparkProgram[] {
-    return [...this._programStates].flatMap(([entry, { program }]) =>
-      this.isProgramOf(program, entry) && program.scripts?.[uri] !== undefined ? [program] : [],
-    );
-  }
-
-  protected isProgramOf(program: SparkProgram | undefined, entry: string): program is SparkProgram {
-    return program?.uri === entry;
+  protected async currentLuauDocument(uri: string): Promise<SparkProgram | undefined> {
+    const running = () => this._luauDocumentRuns?.get(uri);
+    if (!this.typesProgram(uri)) {
+      await running()?.catch(() => {});
+    }
+    if (!this.typesProgram(uri)) {
+      await (running() ?? this.compileLuauDocument(uri));
+    }
+    return this.typesProgram(uri);
   }
 
   protected async readAnalysisArtifact(name: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -1929,7 +1922,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._documents.remove({ textDocument: { uri: file.uri } });
     this.typeWarnings.forget(file.uri);
     this.checkedPrograms.delete(file.uri);
-    this.luauDocumentDiagnostics.delete(file.uri);
     this.closeFastTier(file.uri);
     this.closedScripts.delete(file.uri);
     this._lastFormattedText.delete(file.uri);
@@ -2000,12 +1992,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return { kind: "unchanged", resultId };
   }
 
-  override async compile(uri: string, force: boolean): Promise<SparkProgram | undefined> {
+  override async compile(uri: string, force: boolean, ...waitsForEdits: [boolean?]): Promise<SparkProgram | undefined> {
     if (hasLuauExtension(uri)) {
       const entries = new Map<string, boolean>();
       const version = this._documentVersions.get(uri);
-      for (const program of this.programsReading(uri)) {
-        entries.set(program.uri, program.scripts[uri] !== version);
+      for (const entry of this.standaloneRootsFor(uri)) {
+        entries.set(entry, this.program(entry)?.scripts[uri] !== version);
       }
       if (entries.size === 0) {
         const mainUri = this.getMainScriptUri(uri);
@@ -2015,7 +2007,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       }
       let compiled: SparkProgram | undefined;
       for (const [entry, stale] of entries) {
-        compiled = await super.compile(entry, force || stale);
+        compiled = await super.compile(entry, force || stale, ...waitsForEdits);
       }
       return compiled;
     }
@@ -2023,7 +2015,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       const mainUri = this.getMainScriptUri(uri);
       return mainUri ? this.program(mainUri) : undefined;
     }
-    return super.compile(uri, force);
+    return super.compile(uri, force, ...waitsForEdits);
   }
 
   public listen(): Disposable {

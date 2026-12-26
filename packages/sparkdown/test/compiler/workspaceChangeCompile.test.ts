@@ -471,6 +471,24 @@ describe("keystroke compiles", () => {
     workspace.compiles[1]!.answer();
     expect((await waiting)?.uri).toBe(MAIN);
   });
+
+  it("follow a key typed while they wait for a requested compile of its script", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace, LOOSE);
+    await open(workspace);
+    type(workspace, LOOSE);
+    type(workspace);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    void workspace.compile(MAIN, true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workspace.compiles.map(({ uri }) => uri)).toEqual([LOOSE, MAIN]);
+    workspace.compiles[0]!.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    const version = type(workspace);
+    workspace.compiles[1]!.answer();
+    await vi.advanceTimersByTimeAsync(DELAY * 3);
+    expect(workspace.compiles[2]).toMatchObject({ uri: MAIN, version });
+  });
 });
 
 describe("a burst of keys", () => {

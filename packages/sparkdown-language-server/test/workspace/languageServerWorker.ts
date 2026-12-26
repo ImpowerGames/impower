@@ -58,6 +58,7 @@ export const silentConnection = new Proxy(
 
 export class TestWorkspace extends SparkdownLanguageServerWorkspace {
   declare worker: ReturnType<typeof installSparkdownWorker>;
+  declare workers: ReturnType<typeof installSparkdownWorker>[];
   declare page: LoopbackConnection;
 
   protected get typeAnalysis(): TypeAnalysisOptions | undefined {
@@ -72,7 +73,12 @@ export class TestWorkspace extends SparkdownLanguageServerWorkspace {
     this.page = page;
     this._compilerChannelConnection = page as never;
     this.worker = installSparkdownWorker(worker, { vmBackend: vmBackendUnderTest, typeAnalysis: this.typeAnalysis });
+    (this.workers ??= []).push(this.worker);
     this._initializedCompiler = true;
+  }
+
+  async disposeWorkers() {
+    await Promise.all(this.workers.map(({ typeChecks }) => typeChecks?.dispose()));
   }
 }
 
