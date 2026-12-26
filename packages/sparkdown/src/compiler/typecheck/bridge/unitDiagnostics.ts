@@ -93,6 +93,7 @@ export class DocumentDiagnostics {
   private readonly reported = new Set<string>();
 
   add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
+    if (!undeclared && isWithin(unit.armRanges ?? [], begin.line, begin.column)) return;
     if (!reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column)) return;
     const diagnostic: TypecheckDiagnostic = {
       start: documentPosition(unit, begin),

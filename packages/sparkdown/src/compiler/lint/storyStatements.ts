@@ -9,6 +9,7 @@ import {
   AstStatAssign,
   AstStatBlock,
   AstStatCompoundAssign,
+  AstStatExpr,
   AstStatFor,
   AstStatForIn,
   AstStatIf,
@@ -19,8 +20,10 @@ import {
   visitAst,
   type AstExpr,
   type AstLocal,
+  type AstNode,
   type AstStat,
 } from "../typecheck/luau/Ast";
+import { armFlowOf } from "../typecheck/luau/DataFlowGraph";
 import type { DocumentLintFacts } from "./luauLintFacts";
 import type { NameRange } from "./luauNames";
 import { Offsets } from "./luauLintSupport";
@@ -82,22 +85,24 @@ function placeIn(unit: LuauAstUnit, offset: number, offsets: Offsets): Place | u
 
 function assignedLocals(unit: LuauAstUnit, offsets: Offsets): AssignedLocal[] {
   const found: AssignedLocal[] = [];
-  visitAst(unit.root, {
-    visit(node) {
+  const visitor = {
+    visit(node: AstNode) {
       const targets = node instanceof AstStatAssign ? node.vars : node instanceof AstStatCompoundAssign ? [node.variable] : [];
       if (node instanceof AstStatLocal) for (const local of node.vars) found.push({ local, offset: offsets.of(local.location.begin) });
       for (const target of targets) if (target instanceof AstExprLocal) found.push({ local: target.local, offset: offsets.of(target.location.begin) });
+      if (node instanceof AstStatExpr) for (const block of armFlowOf(node)?.blocks ?? []) visitAst(block, visitor);
       return true;
     },
-  });
+  };
+  visitAst(unit.root, visitor);
   return found;
 }
 
 export function placeStory({ flows, definitions, flowRanges }: LuauAstUnits, { outside, choices }: DocumentLintFacts, starts: number[]): Map<LuauAstUnit, PlacedStatement[]> {
   const placed = new Map<LuauAstUnit, PlacedStatement[]>();
   const document = new Offsets(starts, undefined);
-  const flowsByStart = new Map(flows.map((flow) => [flow.header?.from, flow]));
-  const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit] as const] : [])));
+  const flowsByStart = new Map(flows.map((flow) => [flow.header?.from, flow.withArms ?? flow]));
+  const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit.withArms ?? unit] as const] : [])));
   const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
   const points: { offset: number; expr?: AstExpr; choice?: NameRange }[] = [
     ...choices.map((choice) => ({ offset: choice.to, choice })),
