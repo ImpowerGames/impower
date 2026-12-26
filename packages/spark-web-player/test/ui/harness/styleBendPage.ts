@@ -1,3 +1,4 @@
+import { frameTime } from "../../../src/app/frameClock";
 import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
 import { readSvgLayer } from "../../../src/app/morph/svgLayerFile";
 import { bootPlayer, assetFiles, flush, letGo as letPageGo, type BootedPlayer } from "./playerBoot";
@@ -110,12 +111,27 @@ function tick(ui: BootedPlayer["ui"]) {
   ui.onStart();
   const update = () => {
     if (ticking === own) {
-      ui.onUpdate({ elapsedTime: performance.now() / 1000 });
+      ui.onUpdate({ elapsedTime: frameTime.currentTime });
       requestAnimationFrame(update);
     }
   };
   requestAnimationFrame(update);
 }
+
+let lateBy = 0;
+
+let lateStarts = 0;
+
+function holdStartingFrames() {
+  requestAnimationFrame(holdStartingFrames);
+  if (lateBy > 0 && booted.ui._unfired) {
+    lateStarts += 1;
+    const until = performance.now() + lateBy;
+    while (performance.now() < until);
+  }
+}
+
+holdStartingFrames();
 
 const canvas = document.createElement("canvas");
 canvas.width = 100;
@@ -174,7 +190,7 @@ async function step(deltaMS: number) {
 }
 
 async function rest(frames = 30) {
-  for (let i = 0; i < 1000 && !coordinator()?._finishedExecution; i += 1) {
+  for (let i = 0; i < 1000 && coordinator() && !coordinator()._finishedExecution; i += 1) {
     await step(16);
   }
   for (let i = 0; i < frames; i += 1) {
@@ -252,5 +268,9 @@ async function replay(before: number, line: number, box: string, sized: string, 
   replay,
   sent: () => requests.map(({ method }) => method ?? ""),
   written: (target: string) => requests.filter(({ method, params }) => method === "ui/write-image" && params?.target === target),
+  makeStartsLate: (ms: number) => {
+    lateBy = ms;
+  },
+  lateStarts: () => lateStarts,
   letGo: () => letPageGo(booted),
 };
