@@ -83,6 +83,7 @@ export class LuauParserState {
   armTokenizer?: () => LuauTokenizer;
   armReading: ArmReading = "children";
   private readonly scopesBefore: number | undefined;
+  private readonly localsBefore: number;
 
   recordDepth = -1;
   storyFunctions = 1;
@@ -97,9 +98,14 @@ export class LuauParserState {
     eofAt?: Position,
     outer?: LuauParserState,
   ) {
-    this.functionStack = [...(outer?.functionStack.slice(0, -1) ?? []), { vararg: true, loopDepth: 0, isArm: outer !== undefined }];
+    const around = outer?.currentFunction();
+    this.functionStack = [
+      ...(outer?.functionStack.slice(0, -1) ?? []),
+      { vararg: around?.vararg ?? true, luau: around?.luau, loopDepth: 0, isArm: outer !== undefined },
+    ];
     this.localMap = outer?.localMap ?? new Map();
     this.localStack = outer?.localStack ?? [];
+    this.localsBefore = this.localStack.length;
     this.scopes = outer?.scopes;
     this.scopesBefore = this.scopes?.depth;
     this.armTokenizer = outer?.armTokenizer;
@@ -314,6 +320,7 @@ export class LuauParserState {
   }
 
   fatalError(caught: unknown): LuauSyntaxError {
+    this.dropLocals(this.localsBefore);
     if (this.scopesBefore !== undefined) this.scopes?.unwind(this.scopesBefore, this.current());
     if (caught instanceof FatalReadError) return { location: caught.location, message: caught.message };
     const stackExhausted = caught instanceof RangeError || (caught instanceof Error && caught.name === "InternalError");
@@ -593,12 +600,16 @@ export class LuauParserState {
   }
 
   restoreLocals(offset: number, at?: number): void {
+    this.dropLocals(offset);
+    this.bodyScopes()?.closed(at === undefined ? this.current() : this.markAt(at));
+  }
+
+  private dropLocals(offset: number): void {
     for (let i = this.localStack.length; i > offset; --i) {
       const l = this.localStack[i - 1]!;
       this.localMap.set(l.name, l.shadow);
     }
     this.localStack.length = offset;
-    this.bodyScopes()?.closed(at === undefined ? this.current() : this.markAt(at));
   }
 
   private markAt(at: number): Token {

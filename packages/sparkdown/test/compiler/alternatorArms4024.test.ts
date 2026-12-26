@@ -1,9 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { SparkdownTypechecker } from "../../src/compiler/typecheck/bridge/SparkdownTypechecker";
+import { Mode } from "../../src/compiler/typecheck/luau/Module";
 import { testCompiler } from "../engineUnderTest";
 import { play, textOf } from "../luau-conformance/flowBodies";
 import { compileScript, errorsOf, MAIN_URI, programCompiler, programSession } from "../program/programHarness";
 import { programListing } from "../programListing";
 import { compileTyped } from "../typecheck/compiledTypes";
+import { parseSource } from "./grammarSnapshot";
 
 const scene = (body: readonly string[]) => ["scene start", ...body.map((line) => `  ${line}`), "end"];
 
@@ -91,10 +94,34 @@ describe("a mistake in a statement of an arm (I-4024)", () => {
     "break",
     "if true then continue end",
     "local g = function() break end",
+    "local a = ...",
+    "local a = cycle | ... | 2 end",
   ])("is reported as in a function's body: %s", (body) => {
     const expected = inBody(body);
     expect(expected).not.toEqual([]);
     expect(inArm(body)).toEqual(expected);
+  });
+
+  test.each([
+    ["return", "if true then return 1 local a = 2 end", "then"],
+    ["break", "while true do break local a = 2 end", "do"],
+    ["continue", "for i = 1, 2 do continue local a = 2 end", "do"],
+  ])("is reported as in a function's body: a statement after a `%s` in a block", (_keyword, body, opener) => {
+    const expectedAfter = (before: string) => [
+      `Expected 'end' (to close '${opener}' at column ${before.length + body.indexOf(` ${opener} `) + 2}), got 'local'`,
+      "Expected <eof>, got 'end'",
+    ];
+    expect(inBody(body)).toEqual(expectedAfter("  "));
+    expect(messages(["function f()", `  cycle | ${body} | local b = 1 end`, "end"])).toEqual(expectedAfter("  cycle | "));
+  });
+
+  test("takes `...` in an arm from the function around the alternator", () => {
+    const OUTSIDE_VARARG = "Cannot use '...' outside of a vararg function";
+    const inFunction = (parameters: string, body: string) => messages([`function f(${parameters})`, `  ${body}`, "end"]);
+    expect(inFunction("", "return cycle | ... 2 | 3 end")).toEqual([OUTSIDE_VARARG]);
+    expect(inFunction("...", "return cycle | local a = ... a | 3 end")).toEqual([]);
+    expect(inFunction("...", "return cycle | (function() local a = ... return a end)() | 3 end")).toEqual([OUTSIDE_VARARG]);
+    expect(inFunction("", "return cycle | (function(...) local a = ... return a end)(1) | 3 end")).toEqual([]);
   });
 
   test("names the next arm's `|` where that is what follows", () => {
@@ -127,6 +154,39 @@ describe("a mistake in a statement of an arm (I-4024)", () => {
     expect(inFunction(`  cycle | cycle | ${keyword} | local a = 1 end | local a = 1 end`)).toEqual([OUTSIDE(keyword)]);
     expect(inFunction("  for i = 1, 2 do", `    cycle | ${keyword} | local a = 1 end`, "  end")).toEqual([]);
     expect(inFunction(`  cycle | for i = 1, 2 do ${keyword} end | local a = 1 end`)).toEqual([]);
+  });
+});
+
+describe("the locals of an alternator's part that stops at the error limit (I-4024)", () => {
+  const STOPPED = `function(leaked) local x = 1 ${Array.from({ length: 120 }, () => "+").join(" ")} end`;
+  const capturedIn = (...body: string[]) => {
+    const { program } = compileScript(textOf(["store leaked = 99", "function f()", ...body, "end", ...scene(["Shown {f()}."])]));
+    expect(errorsOf(program).map(([, message]) => message)).toContain("Reached error limit (100)");
+    return programListing(program.chunks!).filter((line) => /^(VarPtr|MakeClosure) /.test(line));
+  };
+
+  test("end with a condition, for a closure below the alternator", () => {
+    expect(
+      capturedIn(`  local a = match (${STOPPED}) | 1 => 2 end`, "  local g = function() return leaked end", "  return g()"),
+    ).toEqual(["MakeClosure 0/0"]);
+  });
+
+  test("end with a condition, for the type checker", () => {
+    const text = textOf(["function f()", `  local a = match (${STOPPED}) | 1 => 2 end`, "  return leaked", "end"]);
+    const checker = new SparkdownTypechecker();
+    checker.beginCompile([]);
+    const found = checker.checkDocument(MAIN_URI, text, parseSource(text), Mode.Strict).map(({ message }) => message);
+    expect(found).toContain("Unknown global 'leaked'; consider assigning to it first");
+  });
+
+  test("end with their part, and the parts before it keep theirs", () => {
+    const arm = `local kept = 1 local h = ${STOPPED} local k = function() return kept + leaked end k()`;
+    expect(capturedIn(`  return cycle | ${arm} | 2 end`)).toEqual(["VarPtr kept", "MakeClosure 1/0"]);
+  });
+
+  test("end with the arm when the part is read to its end", (context) => {
+    const lines = ["store b = 5", "function f()", "  local v = cycle | local b = 1 b + 1 | 2 end", "  return v + b", "end", ...scene(["Shown {f()}."])];
+    expect(play(lines, context)).toEqual({ texts: ["Shown 7."], errors: [] });
   });
 });
 
