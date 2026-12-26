@@ -1,13 +1,12 @@
 scene kitchen
   local scene = 1
-  scene=2
   if ready then
-    scene = 3
-    branch = 4
+    scene = 2
+    branch = 3
   end
-  scene.count = 5
+  scene.count = 4
   Morning light.
 end
 function light()
-  scene = 6
+  scene = 5
 end

@@ -4,7 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
-import { endsDialogueBlock, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
+import { endsDialogueBlock, isFlowBlockPart, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { getDocumentSymbols } from "../../sparkdown-language-server/src/utils/providers/getDocumentSymbols";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LSPClient } from "../src/client";
@@ -107,7 +107,7 @@ const flatten = (source: string): FlatNode[] => {
   const nodes: FlatNode[] = [];
   treeOf(source).iterate({
     enter: (node) => {
-      if (node.type.isTop || SPACING.includes(node.name)) return;
+      if (node.type.isTop || isFlowBlockPart(node) || SPACING.includes(node.name)) return;
       const raw = source.slice(node.from, node.to);
       const text = raw.trim();
       if (!text) return;

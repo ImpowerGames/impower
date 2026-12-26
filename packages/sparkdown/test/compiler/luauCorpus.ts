@@ -108,6 +108,10 @@ export const UNREPRESENTED_UNITS: UnrepresentedUnit[] = [
     reason: "the text after the loop's `end` is a line of story, which the unit's lines hold as written",
   },
   {
+    input: "sd/compiler/__snapshots__/grammar/flow/scene-end-after-code-on-its-line.sd:2",
+    reason: "the second `end` of the line closes the scene around it, which Luau has no form for",
+  },
+  {
     input: "sd/compiler/__snapshots__/grammar/names/at-behind-loop-end-2109.sd:23",
     reason: "an `&` line that is only `end` closes a loop opened on an earlier `&` line, so it is no statement on its own; Sparkdown reports the loop",
   },

@@ -4,8 +4,7 @@ import type { ScreenplayConfig } from "../../sparkdown-screenplay/src/types/Scre
 import createEditorView from "../src/modules/screenplay-preview/utils/createEditorView";
 import { replaceWithParseCut, settleParse } from "./helpers/parseSettle";
 
-const SOURCE = [
-  "scene s",
+const STORY = [
   "  Before.",
   "  queue | Alpha. | Beta. end GUIDE: After them.",
   "  :",
@@ -15,9 +14,12 @@ const SOURCE = [
   "  They see .. queue | a cat | a dog .. outside.",
   "  queue | Alpha. | Beta. end GUIDE: After them.",
   "  After.",
-  "end",
-  "",
-].join("\n");
+];
+
+const SOURCES = {
+  "in a scene": ["scene s", ...STORY, "end", ""].join("\n"),
+  "outside a scene": [...STORY, ""].join("\n"),
+};
 
 const PREVIOUS = ["scene s", "  ((play music))", "end", ""].join("\n");
 
@@ -51,24 +53,30 @@ const open = (text: string, config: ScreenplayConfig) => {
 const rows = (view: EditorView) => Array.from(view.contentDOM.children, (row) => row.textContent ?? "");
 
 describe("a screenplay page whose parse is cut short at an edit and finished later", () => {
-  it.each(Object.keys(CONFIGS))("draws the same rows as a page drawn from the finished parse, with %s settings", (name) => {
+  it.each(
+    (Object.keys(SOURCES) as (keyof typeof SOURCES)[]).flatMap((place) => Object.keys(CONFIGS).map((name) => [place, name] as const)),
+  )("draws lines %s as a page drawn from the finished parse does, with %s settings", (place, name) => {
     const config = CONFIGS[name]!;
-    const expected = rows(open(SOURCE, config));
+    const source = SOURCES[place];
+    const expected = rows(open(source, config));
     expect(expected.join("|")).toContain("GUIDEAfter them.");
     const cutsInsideBlockLines = new Set<number>();
+    const cutLines = new Set<number>();
     const differences: string[] = [];
     for (let clockReads = 0; clockReads <= 30; clockReads++) {
       const view = open(PREVIOUS, config);
-      const cut = replaceWithParseCut(view, SOURCE, clockReads);
+      const cut = replaceWithParseCut(view, source, clockReads);
       settleParse(view);
       const line = view.state.doc.lineAt(cut);
+      if (cut < source.length) cutLines.add(line.number);
       if (cut > line.from && cut < line.to && / end \S/.test(line.text)) cutsInsideBlockLines.add(line.number);
       const drawn = rows(view);
       if (drawn.join("\n") !== expected.join("\n")) {
         differences.push(`parse cut at ${cut} (line ${line.number}): ${JSON.stringify(drawn)}`);
       }
     }
-    expect(cutsInsideBlockLines.size).toBeGreaterThan(0);
+    expect(cutLines.size).toBeGreaterThan(0);
+    if (place === "outside a scene") expect(cutsInsideBlockLines.size).toBeGreaterThan(0);
     expect(differences).toEqual([]);
   });
 });

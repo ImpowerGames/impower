@@ -277,8 +277,8 @@ export class SparkdownDocumentRegistry {
       state.text = text;
       const treeBeforeChange = state.tree;
       state.tree = this.parserFor(afterDocument.uri).parse(changeDocument, state.treeFragments);
-      carryBodyLocals(treeBeforeChange, state.tree, treeChange, () => documentString(text), state.luauCache);
       noteTreeEdit(treeBeforeChange, state.tree, treeChange);
+      carryBodyLocals(treeBeforeChange, state.tree, treeChange, () => documentString(text), state.luauCache);
       state.treeFragments = TreeFragment.addTree(state.tree, state.treeFragments);
       const warming = state.warming;
       const restartsWarming =
