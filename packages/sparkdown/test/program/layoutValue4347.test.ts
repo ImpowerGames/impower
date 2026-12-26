@@ -59,6 +59,13 @@ describe.each([...OWN_KEYWORD_KINDS])("a definition value that names a %s (I-434
     expect(warnings(`${kind}.shpo.title`)).toEqual([[1, missing(`${kind}.shpo.title`, `${kind}.shop.title`)]]);
   });
 
+  test("keeps one error for a longer path, which cannot be read", () => {
+    const messages = (line: string) => messagesOf([shop, line]);
+    expect(messages(`define tool { declare c = ${kind}.shop.title }`)).toEqual([[1, missing(`${kind}.shop.title`)]]);
+    expect(messages(`define tool { declare c = ${kind}.shpo.title }`)).toEqual([[1, missing(`${kind}.shpo.title`)]]);
+    expect(messages(inTable(`${kind}.shop.title`))).toEqual([[1, expect.stringContaining("attempt to index nil")]]);
+  });
+
   test("keeps the one error of a property that holds a number", () => {
     const lines = [shop, "define tool { c = 1 }", `define tool.saw { c = ${kind}.shpo }`];
     expect(messagesOf(lines)).toEqual([[2, "Cannot assign 'object' to 'number' property"]]);
