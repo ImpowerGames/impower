@@ -1,6 +1,8 @@
 import type { Ending } from "@impower/sparkdown/src/vm";
 import type { TextInstruction } from "../../../core/types/Instruction";
 
+export const PAGE_SCROLLER = "textstream";
+
 export const PAGE_ENTRY_KINDS = [
   "action",
   "dialogue",

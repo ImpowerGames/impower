@@ -1,7 +1,7 @@
 import type { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode } from "@lezer/common";
-import { ancestorMatching, findChildByName, firstDescendant } from "../../../syntax/cstTraversal";
+import { ancestorMatching, findChildByName, firstDescendant, nodeAfter, nodeBefore, nodePast } from "../../../syntax/cstTraversal";
 import {
   declaredVariableDefinition,
   isPropertyAssignmentName,
@@ -25,26 +25,21 @@ const KEYED_ASSIGNMENT_CONTENT = nodeNameSet(["LuauVariableAssignment_content", 
 const FUNCTION_DECL_NAME = nodeNameSet(["LuauFunctionDeclarationName"]);
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
-  let sibling = node.prevSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.prevSibling;
+  let sibling = nodeBefore(node);
+  while (sibling && isTrivia(sibling)) sibling = nodeBefore(sibling);
   return sibling;
 }
 
 function significantAfter(node: SyntaxNode): SyntaxNode | null {
-  let sibling = node.nextSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.nextSibling;
+  let sibling = nodeAfter(node);
+  while (sibling && isTrivia(sibling)) sibling = nodeAfter(sibling);
   return sibling;
 }
 
 function lineContinuationAfter(node: SyntaxNode): SyntaxNode | null {
-  for (let current: SyntaxNode | null = node; current?.parent; current = current.parent) {
-    let next = current.nextSibling;
-    while (next && (isTrivia(next) || next.name === "Newline" || next.name.endsWith("_end"))) {
-      next = next.nextSibling;
-    }
-    if (next) return isExplicitRuleName(next.name, "LuauLineContinuation") ? next : null;
-  }
-  return null;
+  let next = nodePast(node);
+  while (next && (isTrivia(next) || next.name === "Newline" || next.name.endsWith("_end"))) next = nodePast(next);
+  return next && isExplicitRuleName(next.name, "LuauLineContinuation") ? next : null;
 }
 
 function assignmentOfValue(value: SyntaxNode): SyntaxNode | null {

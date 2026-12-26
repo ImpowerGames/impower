@@ -1,4 +1,5 @@
 import type { ProgramRoot } from "../../program/ProgramRoot";
+import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { DefinitionLayerByName } from "../types/definitionTypes";
 import type { ParsedText } from "../types/documentTypes";
 
@@ -20,3 +21,9 @@ export interface PreludeProvider {
   globalNames(): ReadonlySet<string>;
   typeNames(): ReadonlySet<string>;
 }
+
+export const unseededPrelude = (
+  { useBuiltinsPrelude, seedBuiltinsIntoStory }: SparkdownCompilerConfig,
+  prelude: PreludeProvider,
+): PreludeProvider | undefined =>
+  useBuiltinsPrelude !== false && !seedBuiltinsIntoStory ? prelude : undefined;

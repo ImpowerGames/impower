@@ -1,6 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { findChildByName } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { explicitRuleNames } from "./ruleNames";
@@ -18,6 +19,8 @@ export const ALTERNATOR_CANDIDATES: ReadonlySet<string> = new Set(
 const ARMS: ReadonlySet<string> = new Set(
   explicitRuleNames("LuauAlternatorArms"),
 );
+
+const ARM_KEYS: SparkdownNodeName[] = ["LuauAlternatorAssignmentName", "LuauAlternatorKeyValue"];
 
 const HEADS: ReadonlySet<string> = new Set(
   ["LuauAlternatorHead", "LuauAlternatorLineStartHead"].flatMap(explicitRuleNames),
@@ -101,6 +104,21 @@ export function armSeparators(node: SyntaxNode): SyntaxNode[] {
     ...(lead ? [lead] : []),
     ...(armsContentOf(node)?.getChildren("LuauAlternatorSeparator") ?? []),
   ];
+}
+
+export function alwaysRunsArm(candidate: SyntaxNode, text: string): boolean {
+  const begin = candidate.getChild(`${candidate.name}_begin`);
+  const words = begin ? getDescendents("LuauControlKeyword", begin).map(({ from, to }) => text.slice(from, to).trim()) : [];
+  const separators = armSeparators(candidate);
+  const last = words[words.length - 1];
+  if (last === "match") {
+    return separators.some((separator) => {
+      const name = getDescendent("LuauAlternatorAssignmentName", separator);
+      return !!name && text.slice(name.from, name.to).trim() === "other";
+    });
+  }
+  if (last === "plural") return separators.some((separator) => !getDescendent(ARM_KEYS, separator));
+  return last === "cycle" || last === "chain" || last === "shuffle";
 }
 
 export function isOneLineStorySet(node: SyntaxNode): boolean {

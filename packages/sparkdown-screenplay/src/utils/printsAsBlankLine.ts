@@ -1,4 +1,5 @@
-import type { NodeType, SyntaxNodeRef, Tree } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
+import { isStatement, TOP_LEVEL_BOUND, topLevelBounds } from "@impower/sparkdown/src/compiler/syntax";
 
 const SCREENPLAY_ELEMENT_NODES: ReadonlySet<string> = new Set([
   "FrontMatter",
@@ -22,33 +23,20 @@ const SCREENPLAY_ELEMENT_NODES: ReadonlySet<string> = new Set([
   "Whitespace",
 ]);
 
-const ROOT = "sparkdown";
+export const printsAsBlankLine = (node: SyntaxNode): boolean =>
+  !SCREENPLAY_ELEMENT_NODES.has(node.name) && isStatement(node);
 
-export const printsAsBlankLine = (
-  name: string,
-  parentName: string | undefined,
-): boolean =>
-  parentName === ROOT && !SCREENPLAY_ELEMENT_NODES.has(name);
-
-const topLevelTest =(tree: Tree): ((node: SyntaxNodeRef) => boolean) => {
-  const tops = new Map<number, { to: number; type: NodeType }[]>();
-  const cursor = tree.cursor();
-  if (cursor.name === ROOT && cursor.firstChild()) {
-    do {
-      const top = { to: cursor.to, type: cursor.type };
-      const at = tops.get(cursor.from);
-      if (at) at.push(top);
-      else tops.set(cursor.from, [top]);
-    } while (cursor.nextSibling());
+const topLevelTest = (tree: Tree): ((node: SyntaxNodeRef) => boolean) => {
+  const bounds = topLevelBounds(tree);
+  const starting = new Map<number, number[]>();
+  for (let at = 0; at < bounds.length; at += TOP_LEVEL_BOUND) {
+    const from = bounds[at]!;
+    const others = starting.get(from);
+    if (others) others.push(at);
+    else starting.set(from, [at]);
   }
-  return (node) => {
-    const at = tops.get(node.from);
-    if (!at) return false;
-    for (const top of at) {
-      if (top.to === node.to && top.type === node.type) return true;
-    }
-    return false;
-  };
+  return (node) =>
+    starting.get(node.from)?.some((at) => bounds[at + 1] === node.to && bounds[at + 2] === node.type.id) ?? false;
 };
 
 export const blankLineTest = (tree: Tree): ((node: SyntaxNodeRef) => boolean) => {

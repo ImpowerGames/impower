@@ -285,8 +285,8 @@ function buildDefineEntries(
     );
     if (lowered) {
       entries.push(new ObjectExpressionEntry(method.name, lowered.closure));
-      for (const { cell, local } of lowered.cells) {
-        cellBindings.push(new DefineCellBinding(cell, local));
+      for (const { cell, local, capturedAt } of lowered.cells) {
+        cellBindings.push(new DefineCellBinding(cell, local, capturedAt));
       }
     }
   }

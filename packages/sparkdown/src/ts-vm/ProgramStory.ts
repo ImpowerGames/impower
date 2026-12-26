@@ -3,6 +3,7 @@ import { ControlCommand } from "./ControlCommand";
 import { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { ErrorType } from "../compiler/types/Error";
 import type { RaisedError } from "./RaisedError";
+import type { BuiltinValues } from "./BuiltinValues";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
 import { InkObject } from "./Object";
@@ -487,6 +488,7 @@ export class ProgramStory {
   protected _currentBeat: BeatRecord | null = null;
   protected _currentAtStep = -1;
   readonly reactiveDeps: boolean;
+  readonly builtins: BuiltinValues | null;
 
   constructor(
     readonly root: ProgramRoot,
@@ -498,10 +500,12 @@ export class ProgramStory {
       declarations?: CarriedDeclarations;
       reactiveDeps?: boolean;
       context?: VmContext;
+      builtins?: BuiltinValues | null;
     } = {},
   ) {
     this.context = options.context ?? new VmContext();
     this.reactiveDeps = options.reactiveDeps ?? false;
+    this.builtins = options.builtins ?? null;
     this._reader = new BinaryProgramReader(root);
     this.history = options.history ?? new BeatHistory(options.rewindBeats ?? 128);
     if (options.rewindBeats !== undefined) {
@@ -536,7 +540,7 @@ export class ProgramStory {
       return;
     }
     const run = this.context.silenced(
-      () => new ProgramStory(this.root, { context: this.context }),
+      () => new ProgramStory(this.root, { context: this.context, builtins: this.builtins }),
     );
     this._state.variablesState.AdoptDeclared(run.variablesState.Declared);
     this._declarationsCarried = false;
@@ -1086,7 +1090,9 @@ export class ProgramStory {
       this._declarationsCarried = true;
       this._declarationsClean = true;
     } else {
+      variablesState.builtinGlobals = this.builtins?.copies() ?? null;
       this.runDeclarations();
+      variablesState.builtinGlobals = null;
       variablesState.SnapshotDefaultGlobals();
       this._declarationsCarried = false;
     }
