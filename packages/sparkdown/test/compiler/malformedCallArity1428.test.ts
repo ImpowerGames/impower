@@ -35,7 +35,7 @@ describe("a call with a syntax error in its arguments reports Luau's error (I-14
 
   test("a well-formed self-call with the wrong arity still reports the arity error", () => {
     expect(sparkdownErrors("function f()\nlocal t = f(1)\nend\nscene start\n  Go {f()}.\nend\n")).toEqual([
-      "1:0-1:14 Function call to `f` requires 0 arguments, but got 1",
+      "1:10-1:11 Function call to `f` requires 0 arguments, but got 1",
     ]);
   });
 

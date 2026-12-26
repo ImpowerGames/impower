@@ -667,7 +667,7 @@ function resolveStdlibMethodCall(
   }
   if (builtin) {
     validateStdLibDeprecation(builtin, rangeOf(func.location, ctx), ctx);
-    const builtinCall = new FunctionCall(new Identifier(builtin), args);
+    const builtinCall = new FunctionCall(astIdentifier({ name: builtin, location: func.location }, ctx), args);
     builtinCall.builtinPath = [...receiverNames!.map(({ name }) => name), methodName];
     builtinCall.mayReadLocal = hidingPaths === "some";
     builtinCall.isColonCall = isColonForm;
@@ -743,7 +743,9 @@ function lowerMethodCall(
   }
 
   const native = isColonForm ? builtinMethodNative(methodName) : null;
-  if (native) return new FunctionCall(new Identifier(native), [receiver, ...args]);
+  if (native) {
+    return new FunctionCall(astIdentifier({ name: native, location: func.indexLocation }, ctx), [receiver, ...args]);
+  }
 
   const key = new StringExpression([new Text(methodName)]);
   if (isColonForm) {

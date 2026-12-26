@@ -46,6 +46,7 @@ import { LOCAL_BY_NAME, LOCAL_OUT_OF_SCOPE, type LuauAstUnit, type LuauSyntaxErr
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
+  bindingLastOfEachName,
   bindingName,
   functionBindings,
   syntheticId,
@@ -758,7 +759,7 @@ export function buildFunction(
     (upvalName) =>
       new Argument(new Identifier(upvalName), false, false, false, true),
   );
-  const args = [...upvalArgs, ...leading, ...functionArguments(func, ctx)];
+  const args = bindingLastOfEachName([...upvalArgs, ...leading, ...functionArguments(func, ctx)]);
   const { hoisted, body, nested, close } = lowerFunctionBody(func, node, ctx, FUNCTION_BODY_SKIP, capturedNames);
   const fn = new Function(
     new Identifier(name),
