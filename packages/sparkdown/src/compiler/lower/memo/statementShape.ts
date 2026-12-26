@@ -247,10 +247,16 @@ const hoistChoiceBody = (
   body: BodyShape,
   isChoice: (obj: ParsedObject) => boolean,
   isLabel: (obj: ParsedObject) => boolean,
+  holdsOption: (span: { from: number; to: number }) => boolean,
 ): void => {
   const at = owner.bodies.findIndex((shape) => shape === body);
   owner.bodies.splice(at, 1);
   const statements = body.statements;
+  const endsBody = (at: number): boolean => {
+    const { objects, from, to } = statements[at]!;
+    const next = statements[at + 1]?.from ?? body.nextStart;
+    return objects.some(isChoice) || holdsOption({ from, to: Math.min(to, next) });
+  };
   let choiceBody: BodyShape | undefined;
   let choiceFollows = false;
   statements.forEach((statement, i) => {
@@ -259,7 +265,7 @@ const hoistChoiceBody = (
     );
     if (choice) {
       let next = i + 1;
-      while (next < statements.length && !statements[next]!.objects.some(isChoice)) {
+      while (next < statements.length && !endsBody(next)) {
         next += 1;
       }
       choiceBody = {
@@ -274,7 +280,7 @@ const hoistChoiceBody = (
       absorbStatementReads(owner, statement);
       return;
     }
-    if (choiceBody && !statement.objects.some(isChoice)) {
+    if (choiceBody && !endsBody(i)) {
       choiceBody.statements.push(statement);
       if (choiceFollows && statement.objects.some(isLabel)) {
         owner.reads.other.push("choose:a label between gated choices");
@@ -314,7 +320,7 @@ const recordLoopInlineExits = (loop: LoopShape, obj: ParsedObject): void => {
 export const inlineChoiceBranches = (
   ctx: LowerContext,
   objects: readonly ParsedObject[],
-  holdsOption: (body: BodyShape) => boolean,
+  holdsOption: (span: { from: number; to: number }) => boolean,
   isChoice: (obj: ParsedObject) => boolean,
   isLabel: (obj: ParsedObject) => boolean,
 ): void => {
@@ -323,7 +329,8 @@ export const inlineChoiceBranches = (
     return;
   }
   const inlines = (body: BodyShape, held: readonly ParsedObject[]) =>
-    holdsOption(body) || held.some(holdsInlineExit);
+    holdsOption({ from: body.headStart, to: body.nextStart }) ||
+    held.some(holdsInlineExit);
   const branchesSeen = new WeakSet<ParsedObject>();
   const visit = (obj: ParsedObject) => {
     const branches = (obj as { branches?: ParsedObject[] }).branches;
@@ -333,7 +340,7 @@ export const inlineChoiceBranches = (
       const owned = owner.bodies.some((shape) => shape === body);
       if (body && owned && inlines(body, [branch])) {
         bodyOfBlock.delete(branch);
-        hoistChoiceBody(owner, body, isChoice, isLabel);
+        hoistChoiceBody(owner, body, isChoice, isLabel, holdsOption);
       }
     }
     const loop = loopOf.get(obj);
@@ -348,7 +355,7 @@ export const inlineChoiceBranches = (
         bodyObjects(body).forEach((part) => recordLoopInlineExits(loop, part));
       }
       inlinedBodies.add(body);
-      hoistChoiceBody(owner, body, isChoice, isLabel);
+      hoistChoiceBody(owner, body, isChoice, isLabel, holdsOption);
     }
     for (const child of obj.content ?? []) {
       visit(child);

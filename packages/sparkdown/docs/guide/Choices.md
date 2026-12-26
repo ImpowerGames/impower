@@ -27,11 +27,85 @@ end
 
 Square brackets split an option's text between the menu and the echo. Text before the brackets is in both, text inside them is only in the menu, and text after them is only in the echo. So `* Hello[ there]!` shows `Hello there` in the menu and echoes `Hello!`. An option whose text is all inside the brackets, such as `* [Say nothing]`, echoes nothing.
 
+## Options that are not always offered
+
+Put an option in an `if` to offer it only when a condition holds. The `if` can stand anywhere in the menu, before, between or after the other options:
+
+```sparkdown
+store gold = 10
+
+scene start
+  choose
+    * Stay at the inn
+    if gold > 5 then
+      * Buy a horse
+    end
+    * Leave
+  end
+end
+```
+
+This menu offers Stay at the inn, Buy a horse when `gold` is more than 5, and Leave. An `elseif` and an `else` can hold options too, and so can a `do` block, a `for`, `while` or `repeat` loop, and an alternator: a `queue`, `cycle`, `chain`, `shuffle`, `match` or `plural`. This menu offers the horse the first time it shows and the mule the next time:
+
+```sparkdown
+scene start
+  choose
+    * Stay at the inn
+    cycle
+      | * Buy a horse
+          It neighs.
+      | * Buy a mule
+    end
+    * Leave
+  end
+end
+```
+
+An option belongs to the nearest `choose` around it. That decides how the lines after an option are read:
+
+| After an option | Is read as |
+| --- | --- |
+| an `if`, `do`, loop or alternator that holds options | the end of the option's lines. Its options join the menu where they stand. |
+| an `if`, `do`, loop or alternator without options | part of what runs when the player picks the option |
+| a `choose … end` | a menu of its own, shown when the player picks the option |
+| anything between the `end` of a block that holds options and the next option | part of what runs before the menu shows |
+
+In an arm of an alternator, the lines after an option run when the player picks it, up to the next option, the next block that holds options or the next `|`.
+
+### Asking whether the player was somewhere
+
+The name of a scene, a branch or a label stands for the number of times the story has reached it, so compare it with a number:
+
+```sparkdown
+scene start
+  choose
+    * (inn) Stay at the inn
+      -> town
+    if inn > 0 then
+      * Ask about last night
+    end
+    if shop > 0 then
+      * Go back to the shop
+    end
+  end
+end
+
+scene town
+  The town is quiet.
+end
+
+scene shop
+  The shop is shut.
+end
+```
+
+`if shop then` is not the same: it is true before the first visit too, because in Luau every number counts as true, 0 included.
+
 ## An option spoken by a character
 
 An option can start with a speaker cue, written as on a dialogue line: the character's name, then optionally a parenthetical such as `(O.S.)` and a variant in brackets such as `[send]`, then a colon and a space. The menu shows the option's text without the cue. When the option is picked, its echo plays as that character's dialogue line, with the cue's variant, so layouts and styles that look at a line's speaker or variant treat it as they treat that character's other lines. An option without a cue echoes as narration.
 
-In the example above, the first option shows `Pick the lock` in the menu, and picking it plays `BUNNY [send]: Pick the lock`. The brackets work on the text after the cue: the second option shows `Wait` in the menu and plays `BUNNY [send]: Let's just wait for help.`. The third option has no cue and echoes nothing.
+In the example at the start of this chapter, the first option shows `Pick the lock` in the menu, and picking it plays `BUNNY [send]: Pick the lock`. The brackets work on the text after the cue: the second option shows `Wait` in the menu and plays `BUNNY [send]: Let's just wait for help.`. The third option has no cue and echoes nothing.
 
 A label and a condition come before the cue: `* (lock) if has_pick BUNNY: Pick the lock`.
 

@@ -29,7 +29,7 @@ const CHOOSE_KEYWORD = "LuauChooseKeyword";
 const CHOICE_CONTENT = "Choice_content";
 const THEN_CLAUSE = "LuauSparkdownChooseThenClause";
 const COMMENTS = new Set(["SparkdownBlockComment", "SparkdownInlineComment"]);
-const CONTAINS_BLOCKS = /(?:Block|Clause)(?:_content)?$/;
+const CONTAINS_BLOCKS = /(?:Block|Clause|Loop|ArmLines)(?:_content)?$/;
 const FALLBACK_NAME = "choose";
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -132,7 +132,7 @@ export const getChoiceMenus = (
       prompt = caption == null ? prompt : oneLine(caption);
     }
     const options = choices.flatMap((choice) => {
-      const option = readOption(choice, optionBodyEnd(choices, choice));
+      const option = readOption(choice, optionBodyEnd(choice));
       return option ? [option] : [];
     });
     return {

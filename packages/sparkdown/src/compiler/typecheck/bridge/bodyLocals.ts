@@ -424,7 +424,6 @@ function collect(
 
 function collectChoose(entry: ChooseEntry<Part>, origin: number, reach: Reach, found: Declaration[]): void {
   const to = origin + entry.to;
-  const choices = entry.choices.map((choice) => origin + choice);
   const choicesEnd = entry.thenAt === undefined ? to : origin + entry.thenAt;
   const deferred: Reach = {
     ...reach,
@@ -433,15 +432,20 @@ function collectChoose(entry: ChooseEntry<Part>, origin: number, reach: Reach, f
     boundTo: reach.pending.length > 0 ? Math.min(reach.boundTo, to) : reach.boundTo,
     pending: [],
   };
-  entry.bodies.forEach((body, passed) => {
-    const next = choices[passed];
-    if (passed === 0) {
-      const pending = next === undefined ? reach.pending : [...reach.pending, { from: next, to: choicesEnd }];
-      collect(body, origin, { ...reach, pending }, found, false);
+  const collectBeforeOption = (body: readonly ScopeEntry<Part>[], next: number | undefined) => {
+    const pending = next === undefined ? reach.pending : [...reach.pending, { from: next, to: choicesEnd }];
+    collect(body, origin, { ...reach, pending }, found, false);
+  };
+  const boundAt = (body: number) => (entry.bodies[body] ? origin + entry.bodies[body].at : undefined);
+  collectBeforeOption(entry.preamble, boundAt(0));
+  entry.bodies.forEach(({ isOption, entries }, i) => {
+    const next = boundAt(i + 1);
+    if (!isOption) {
+      collectBeforeOption(entries, next);
       return;
     }
     collect(
-      body,
+      entries,
       origin,
       {
         ...deferred,

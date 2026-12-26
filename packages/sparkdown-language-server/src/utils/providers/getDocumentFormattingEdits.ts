@@ -1,10 +1,11 @@
+import { optionBodyEnd } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
-import { ALTERNATOR_CANDIDATES, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
+import { ALTERNATOR_CANDIDATES, armLevelsUnder, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/syntax";
 import { isDefineMethodCall } from "@impower/sparkdown/src/compiler/syntax";
 import { isNameChar, JOINING_PAIRS } from "@impower/sparkdown/src/compiler/syntax";
-import { isStatement, nodeBefore, nodesBeside, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
+import { isStatement, nodeAfter, nodeBefore, nodesBeside, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/syntax";
 import { oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
 import { reassignmentParts } from "@impower/sparkdown/src/compiler/syntax";
@@ -83,11 +84,14 @@ function shouldInsertSpaceBetween(
 ): boolean {
   if (prevChar === " " || prevChar === "\t") return false;
   if (nextChar === " " || nextChar === "\t") return false;
+  if (prevChar === "|" && nextChar === ":") return true;
   if (NO_SPACE_BEFORE.has(nextChar)) return false;
   if (NO_SPACE_AFTER.has(prevChar)) return false;
   if (CALL_LIKE_OPENERS.has(nextChar) && isWordChar(prevChar)) return false;
   return true;
 }
+
+const ACTION_OPENINGS = nodeNameSet(["BlockAction_begin", "InlineAction_begin"] as SparkdownNodeName[]);
 
 const INDENTING_BLOCKS = nodeNameSet([
   "BlockTitle",
@@ -154,19 +158,23 @@ const CHOICE_SCOPE_TERMINATORS = nodeNameSet([
 
 function countChoiceBodies(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  bodyEnds: Map<number, number>,
 ): number {
+  const bodyEndOf = (choice: SyntaxNode): number => {
+    const end = bodyEnds.get(choice.from) ?? optionBodyEnd(choice);
+    bodyEnds.set(choice.from, end);
+    return end;
+  };
   let count = 0;
   for (const node of stack) {
     if (!node || !node.node) continue;
-    if (node.name === "Choice") continue;
-    if (node.name === "LuauSparkdownChooseThenClause") continue;
     if (CHOICE_SCOPE_TERMINATORS.has(node.name)) break;
 
     let sibling = nodeBefore(node.node);
     while (sibling) {
       if (CHOICE_SCOPE_TERMINATORS.has(sibling.name)) break;
       if (sibling.name === "Choice") {
-        count += 1;
+        if (node.from < bodyEndOf(sibling)) count += 1;
         break;
       }
       sibling = nodeBefore(sibling);
@@ -422,10 +430,112 @@ function spansLineBreak(lineBreak: SyntaxNode) {
   return false;
 }
 
+const ALTERNATORS = nodeNameSet([
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSequentialAlternatorBlock",
+  "LuauSequentialAlternatorBlock",
+  "LuauConditionalAlternatorBlock",
+  "LuauSequentialAlternatorLineStart",
+  "LuauConditionalAlternatorLineStart",
+] as SparkdownNodeName[]);
+
+const ALTERNATOR_ARMS = nodeNameSet([
+  "LuauAlternatorArms",
+  "LuauAlternatorArms_content",
+  "LuauSparkdownAlternatorArmLines",
+  "LuauSparkdownAlternatorArmLines_content",
+] as SparkdownNodeName[]);
+
+interface ArmLine {
+  separator: SyntaxNode;
+  line: SyntaxNode;
+}
+
+function armLineOf(
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  contentIndex: number,
+): ArmLine | undefined {
+  let i = contentIndex - 1;
+  while (i >= 0 && ALTERNATOR_ARMS.has(stack[i]!.name)) i -= 1;
+  const line = stack[i];
+  if (!line || line.name === "LuauAlternatorSeparator") return undefined;
+  for (let before = nodeBefore(line.node); before; before = nodeBefore(before)) {
+    if (before.name === "LuauAlternatorSeparator") return { separator: before, line: line.node };
+  }
+  return undefined;
+}
+
+const DISPLAY_BLOCKS = nodeNameSet([
+  "BlockTitle",
+  "BlockHeading",
+  "BlockTransitional",
+  "BlockWrite",
+  "BlockDialogue",
+  "BlockAction",
+] as SparkdownNodeName[]);
+
+const MID_LINE_BLOCK_COMMENTS = nodeNameSet([
+  "MidLineBlockCommentLines",
+  "MidLineBlockCommentText",
+] as SparkdownNodeName[]);
+
+function onlyCommentsFrom(first: SyntaxNode | null | undefined): boolean {
+  for (let node = first; node; node = nodeAfter(node)) {
+    if (COMMENTS_AND_BLANKS.has(node.name)) continue;
+    if (!MID_LINE_BLOCK_COMMENTS.has(node.name)) return false;
+    if (!onlyCommentsFrom(node.getChild(`${node.name}_content`)?.firstChild)) return false;
+  }
+  return true;
+}
+
+function hasNoLines(block: SyntaxNode): boolean {
+  const body = block.getChild(`${block.name}_content`)?.getChild("MidLineBlockBody");
+  return !!body && onlyCommentsFrom(body.getChild("MidLineBlockBody_content")?.firstChild);
+}
+
+function emptyBlockAbove(line: SyntaxNode, opened: SyntaxNode | null): SyntaxNode | undefined {
+  for (let child = opened; child && child.from < line.from; child = nodeAfter(child)) {
+    if (child.name === "Newline") return undefined;
+    if (DISPLAY_BLOCKS.has(child.name)) return hasNoLines(child) ? child : undefined;
+  }
+  return undefined;
+}
+
+const COMMENTS_AND_BLANKS = nodeNameSet([
+  "SparkdownBlockComment",
+  "SparkdownLineComment",
+  "SparkdownInlineComment",
+  "TrailingWhitespace",
+  "Newline",
+  "BlockLineBlank",
+] as SparkdownNodeName[]);
+
+const MID_LINE_BLOCK_LINES = nodeNameSet(["MidLineBlockLines", "MidLineBlockCommentLines"] as SparkdownNodeName[]);
+
+function outsideEndedBlock(
+  document: SparkdownDocument,
+  stack: GrammarSyntaxNode<SparkdownNodeName>[],
+  indentation: string,
+): GrammarSyntaxNode<SparkdownNodeName>[] {
+  const lines = stack.findIndex((node) => MID_LINE_BLOCK_LINES.has(node?.name));
+  if (lines < 2) return stack;
+  const firstLine = document.getLineText(document.positionAt(stack[lines]!.from).line);
+  if (indentation.startsWith(INDENT_REGEX.exec(firstLine)![0])) return stack;
+  const text = stack[lines - 2]!;
+  if (text.name === "MidLineBlockCommentText") {
+    if (lines < 4 || !onlyCommentsFrom(stack[lines - 4]!.node) || !onlyCommentsFrom(nodeAfter(text.node))) return stack;
+  } else if (!onlyCommentsFrom(text.node)) {
+    return stack;
+  }
+  return stack.slice(stack.findIndex((node, i) => i > lines && INDENTING_BLOCKS.has(node.name)));
+}
+
 function computeBlockIndent(
+  document: SparkdownDocument,
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
 ): number {
   let level = 0;
+  let emptyBlockLine = Infinity;
   for (let i = 0; i < stack.length; i++) {
     const node = stack[i];
     if (!node) continue;
@@ -452,7 +562,15 @@ function computeBlockIndent(
 
     if (node.name === "LuauDefine" && stack[i - 2]?.name === "LuauDefineBody") continue;
 
-    level += 1;
+    const arm = ALTERNATORS.has(node.name) ? armLineOf(stack, i - 1) : undefined;
+    const line = arm ? arm.line : stack[i - 2]?.node;
+    const emptyBlock = line && emptyBlockAbove(line, arm ? nodeAfter(arm.separator) : innerChild.node.firstChild);
+    if (emptyBlock) {
+      emptyBlockLine = document.offsetAt({ line: document.positionAt(emptyBlock.from).line, character: 0 });
+    }
+
+    if (innerChild.from < emptyBlockLine) level += 1;
+    if (arm && arm.separator.from < emptyBlockLine) level += armLevelsUnder(arm.separator);
   }
   return level;
 }
@@ -466,6 +584,7 @@ const BRACE_INDENTERS = nodeNameSet([
 ]);
 
 function braceDepth(
+  document: SparkdownDocument,
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   braceLineIndex: number,
   lineStart: number,
@@ -479,7 +598,7 @@ function braceDepth(
     if (inner[i - 1]?.name !== `${node.name}_content`) continue;
     depth += 1;
   }
-  depth += computeBlockIndent(inner);
+  depth += computeBlockIndent(document, inner);
   if (isContinuationLine(inner, lineStart, source)) depth += 1;
   return depth;
 }
@@ -618,6 +737,7 @@ export const getFormatting = (
     });
   };
 
+  const choiceBodyEnds = new Map<number, number>();
   const listSource: ListSource = { text: document.getText(), lists: new Map(), blocks: new Map() };
 
   const processIndent = (from: number, to: number) => {
@@ -652,7 +772,11 @@ export const getFormatting = (
       const lineText = document.read(lineStart, lineEnd);
       const firstNonWs = lineText.search(/\S/);
       const stackPos = firstNonWs >= 0 ? lineStart + firstNonWs : from;
-      const stack = getStack<SparkdownNodeName>(tree, stackPos, 1);
+      const stack = outsideEndedBlock(
+        document,
+        getStack<SparkdownNodeName>(tree, stackPos, 1),
+        currentIndentation,
+      );
 
       const sparkleContentNode =
         firstNonWs >= 0
@@ -680,7 +804,7 @@ export const getFormatting = (
           }
         };
         const bodyLevel =
-          computeBlockIndent(stack) +
+          computeBlockIndent(document, stack) +
           1 +
           (sceneActive ? 1 : 0) +
           (branchActive ? 1 : 0);
@@ -707,12 +831,12 @@ export const getFormatting = (
         );
         if (keywordBodyIndex >= 0) {
           const headerLevel =
-            computeBlockIndent(stack.slice(keywordBodyIndex)) +
+            computeBlockIndent(document, stack.slice(keywordBodyIndex)) +
             (sceneActive ? 1 : 0) +
             (branchActive ? 1 : 0);
           emitLevel(
             headerLevel +
-              braceDepth(stack, keywordBodyIndex + 1, lineStart, listSource) +
+              braceDepth(document, stack, keywordBodyIndex + 1, lineStart, listSource) +
               (commentsContinuation ? 1 : 0),
           );
           return;
@@ -726,7 +850,7 @@ export const getFormatting = (
         return;
       }
 
-      newIndentLevel = computeBlockIndent(stack);
+      newIndentLevel = computeBlockIndent(document, stack);
       if (isContinuationLine(stack, lineStart, listSource)) {
         newIndentLevel += 1;
       }
@@ -760,7 +884,7 @@ export const getFormatting = (
 
       newIndentLevel += sceneActive ? 1 : 0;
       newIndentLevel += branchActive ? 1 : 0;
-      newIndentLevel += countChoiceBodies(stack);
+      newIndentLevel += countChoiceBodies(stack, choiceBodyEnds);
 
       const frontMatterNode = stack.find(
         (n) => n && n.name === "FrontMatter",
@@ -873,8 +997,11 @@ export const getFormatting = (
     const char = Array.from(document.read(to, to + 2))[0] ?? "";
     return char === "." && document.read(to, to + 3) === "..." ? "_" : char;
   };
+  const opensAction = (at: number) =>
+    !!tree && getStack<SparkdownNodeName>(tree, at, 1).some((node) => node && ACTION_OPENINGS.has(node.name));
   const insertsSeparatorSpace = (from: number, to: number) =>
-    shouldInsertSpaceBetween(charBefore(from), charAfter(to));
+    shouldInsertSpaceBetween(charBefore(from), charAfter(to)) ||
+    (charAfter(to) === ":" && charBefore(from).trim() !== "" && opensAction(to));
   const separatorKeepsSpace = (from: number, to: number) =>
     from !== to &&
     (separatorAt.has(from) || separatorAt.has(to)) &&
@@ -1208,7 +1335,7 @@ export const getFormatting = (
           elseKeyword.from,
           1,
         );
-        const indentLevel = computeBlockIndent(elseStack);
+        const indentLevel = computeBlockIndent(document, elseStack);
         const indentChars = options.insertSpaces
           ? " ".repeat(indentLevel * options.tabSize)
           : "\t".repeat(indentLevel);
