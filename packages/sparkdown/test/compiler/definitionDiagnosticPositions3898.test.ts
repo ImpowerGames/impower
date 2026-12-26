@@ -19,28 +19,28 @@ const reported = (program: SparkProgram): string[] =>
 
 const compiled = (text: string) => reported(programCompiler({ [MAIN_URI]: text }).compile().program);
 
-describe("a call with the wrong number of arguments is reported on the definition that holds it", () => {
+describe("a call with the wrong number of arguments in a definition is reported on the called name", () => {
   test.each([
-    ["a scene's local", scene("local t = f(2, 3)", "{t}"), [`4:2-4:19 ${TOO_MANY}`]],
-    ["a table in a scene's local", scene("local t = { 1, f(2, 3) }", "{t[1]}"), [`4:2-4:26 ${TOO_MANY}`]],
-    ["a scene's local over several lines", scene("local t = {", "  f(2, 3),", "}", "{t[1]}"), [`4:2-6:3 ${TOO_MANY}`]],
-    ["a scene's local with two names", scene("local a, b = f(2, 3), 1", "{a}{b}"), [`4:2-4:25 ${TOO_MANY}`]],
-    ["a call with too few arguments", scene("local t = f()", "{t}"), [`4:2-4:15 ${TOO_FEW}`]],
-    ["an `&` local", scene("& local t = f(2, 3)", "{t}"), [`4:0-4:21 ${TOO_MANY}`]],
-    ["a branch's local", scene("-> b", "branch b", "  local t = f(2, 3)", "  {t}", "end"), [`6:4-6:21 ${TOO_MANY}`]],
-    ["a store", `${CALLEE}store t = f(2, 3)\nscene start\n  {t}\nend\n`, [`3:0-3:17 ${TOO_MANY}`]],
-    ["a const", `${CALLEE}const t = f(2, 3)\nscene start\n  {t}\nend\n`, [`3:0-3:17 ${TOO_MANY}`]],
+    ["a scene's local", scene("local t = f(2, 3)", "{t}"), [`4:12-4:13 ${TOO_MANY}`]],
+    ["a table in a scene's local", scene("local t = { 1, f(2, 3) }", "{t[1]}"), [`4:17-4:18 ${TOO_MANY}`]],
+    ["a scene's local over several lines", scene("local t = {", "  f(2, 3),", "}", "{t[1]}"), [`5:4-5:5 ${TOO_MANY}`]],
+    ["a scene's local with two names", scene("local a, b = f(2, 3), 1", "{a}{b}"), [`4:15-4:16 ${TOO_MANY}`]],
+    ["a call with too few arguments", scene("local t = f()", "{t}"), [`4:12-4:13 ${TOO_FEW}`]],
+    ["an `&` local", scene("& local t = f(2, 3)", "{t}"), [`4:14-4:15 ${TOO_MANY}`]],
+    ["a branch's local", scene("-> b", "branch b", "  local t = f(2, 3)", "  {t}", "end"), [`6:14-6:15 ${TOO_MANY}`]],
+    ["a store", `${CALLEE}store t = f(2, 3)\nscene start\n  {t}\nend\n`, [`3:10-3:11 ${TOO_MANY}`]],
+    ["a const", `${CALLEE}const t = f(2, 3)\nscene start\n  {t}\nend\n`, [`3:10-3:11 ${TOO_MANY}`]],
   ])("%s", (_name, text, expected) => {
     expect(compiled(text)).toEqual(expected);
   });
 });
 
-describe("a call with the wrong number of arguments in a loop's header is reported on the expression", () => {
+describe("a call with the wrong number of arguments in a loop's header is reported on the called name", () => {
   test.each([
-    ["for", scene("for i = 1, f(2, 3) do", "  x", "end"), [`4:13-4:20 ${TOO_MANY}`]],
-    ["for in", scene("for k, v in f(2, 3) do", "  x", "end"), [`4:14-4:21 ${TOO_MANY}`]],
-    ["while", scene("while f(2, 3) do", "  x", "end"), [`4:8-4:15 ${TOO_MANY}`]],
-    ["repeat", scene("repeat", "  x", "until f(2, 3)"), [`6:8-6:15 ${TOO_MANY}`]],
+    ["for", scene("for i = 1, f(2, 3) do", "  x", "end"), [`4:13-4:14 ${TOO_MANY}`]],
+    ["for in", scene("for k, v in f(2, 3) do", "  x", "end"), [`4:14-4:15 ${TOO_MANY}`]],
+    ["while", scene("while f(2, 3) do", "  x", "end"), [`4:8-4:9 ${TOO_MANY}`]],
+    ["repeat", scene("repeat", "  x", "until f(2, 3)"), [`6:8-6:9 ${TOO_MANY}`]],
   ])("%s", (_name, text, expected) => {
     expect(compiled(text)).toEqual(expected);
   });

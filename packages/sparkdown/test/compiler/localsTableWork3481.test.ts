@@ -119,6 +119,7 @@ it.each([
   ["the `then` of a choose block", ["  choose", "    + Go", "      Gone.", "  then"], ["  end"]],
   ["a choice", ["  choose", "    + Go"], ["    + Stay", "  end"]],
   ["an `if` block", ["  if trust then"], ["  end"]],
+  ["an `if` block with a choice", ["  choose", "    if trust then", "      + Go"], ["    end", "  end"]],
   ["a loop", ["  while trust do"], ["  end"]],
 ])("updates the locals of an edited line without reading the rest of %s again (I-1468)", (_, open, close) => {
   const short = siblingMovesForLocals(longBlock(open, close, 20));

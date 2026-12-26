@@ -23,7 +23,7 @@ import {
   type CapturePlaces,
 } from "../expression/lowerFunction";
 import { lowerStatements } from "../lower";
-import { functionBindings, lowerArguments, syntheticId } from "../luau/functionBindings";
+import { bindingLastOfEachName, functionBindings, lowerArguments, syntheticId } from "../luau/functionBindings";
 import { getFunctionBodyContent, methodSyntaxErrors, readBlockAst } from "../luau/luauAst";
 import { reportErasedConstErrors } from "../luau/publishesConst";
 import { closeFunctionBody, openFunctionBody } from "../memo/statementShape";
@@ -121,11 +121,11 @@ export function lowerDefineMethod(
     places,
   }).filter((n) => n !== "self");
   recordCaptureRead(ctx, upvals);
-  const finalArgs: Argument[] = [
+  const finalArgs = bindingLastOfEachName([
     ...upvals.map((n) => new Argument(new Identifier(n), false, false, false, true)),
     new Argument(new Identifier("self"), false, false),
     ...userArgs,
-  ];
+  ]);
 
   const nested: ParsedObject[] = [];
   const bodyAst = reading?.unit.root ?? null;
