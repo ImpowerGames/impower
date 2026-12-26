@@ -1,4 +1,5 @@
 import { ConnectMessage } from "@impower/jsonrpc/src/common/classes/ConnectMessage";
+import { GameAspectRatioLockedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAspectRatioLockedMessage";
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import { FileChangeType } from "@impower/spark-editor-protocol/src/enums/FileChangeType";
@@ -107,6 +108,7 @@ import { getWorkspaceFiles } from "../utils/getWorkspaceFiles";
 import { SparkdownDebugManager } from "./SparkdownDebugManager";
 import { SparkdownPreviewSavesManager } from "./SparkdownPreviewSavesManager";
 import { setEditorSelections } from "../utils/authorSelection";
+import { SparkdownAspectRatioLockManager } from "./SparkdownAspectRatioLockManager";
 import { SparkdownRoutePinsManager } from "./SparkdownRoutePinsManager";
 import { SparkdownStartingValuesManager } from "./SparkdownStartingValuesManager";
 
@@ -320,6 +322,14 @@ export class SparkdownPreviewGamePanelManager {
     this._panel?.webview.postMessage(startingDisplayModeRequest());
   }
 
+  protected sendAspectRatioLock() {
+    const request = SparkdownAspectRatioLockManager.instance.resizeRequest();
+    if (request) {
+      this._panel?.webview.postMessage(request);
+    }
+    return request != null;
+  }
+
   notifyChangedColorTheme() {
     this._panel?.webview.postMessage(simulatedColorSchemeRequest());
   }
@@ -448,6 +458,12 @@ export class SparkdownPreviewGamePanelManager {
         await changePreviewSetting(message.params);
         return;
       }
+      if (GameAspectRatioLockedMessage.type.isNotification(message)) {
+        await SparkdownAspectRatioLockManager.instance.change(
+          message.params.aspectRatio,
+        );
+        return;
+      }
       if (OpenPreviewSettings.isNotification(message)) {
         await openPreviewSettings();
         return;
@@ -483,11 +499,15 @@ export class SparkdownPreviewGamePanelManager {
         this.sendStartingValues(SparkdownStartingValuesManager.instance.values);
         this.sendRoutePins(SparkdownRoutePinsManager.instance.pins);
         this.sendStartingDisplayMode();
+        const locked = this.sendAspectRatioLock();
         this.notifyChangedColorTheme();
         this._beatPlaybackSent = {};
         this.sendBeatPlayback();
         try {
-          await this.connectAndInitializeWebview(document, canvasHeight);
+          await this.connectAndInitializeWebview(
+            document,
+            locked ? undefined : canvasHeight,
+          );
         } catch (e) {
           const reason =
             e instanceof Error ? e.message : (e as any)?.message ?? String(e);
@@ -913,6 +933,7 @@ export class SparkdownPreviewGamePanelManager {
       settings,
     });
     this.sendStartingDisplayMode();
+    this.sendAspectRatioLock();
     this.sendBeatPlayback();
     this.notifyDefinitionPreview();
   }

@@ -16,21 +16,23 @@ import type { LowerContext } from "../context";
 import { containerValueNodes } from "../../syntax/luauTreeHelpers";
 import { lowerExpressionFromNodes } from "../expression/lowerExpression";
 import {
-  lowerArms,
+  lowerAlternatorPartValue,
+  lowerReadArms,
+  lowerStoryArms,
   oneLineValueNeedsBrackets,
+  readDisplayAlternator,
   reportAlternatorHead,
   tokenAfter,
-  type ValuedArms,
+  type AlternatorArm,
+  type ReadAlternator,
 } from "../display/alternators";
-import { valuedConditionNodes } from "../../typecheck/bridge/alternatorArms";
-import { alternatorHeadNodes, isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
+import { AstExprSparkdownConditionalAlternator } from "../../typecheck/luau/Ast";
+import { isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { recordAlternatorSource } from "../memo/statementShape";
 import { statementSource } from "../weave/debugMetadata";
 import { wrapInWeave } from "../weave/blockWrappers";
-
-type LoweredArm = ReturnType<typeof lowerArms>[number];
 
 const NOT_A_LINE = nodeNameSet([
   "LuauConditionalAlternatorCondition",
@@ -61,7 +63,7 @@ function headValueNodes(node: SyntaxNode): SyntaxNode[] {
   return nodes;
 }
 
-function firstLineEnd(node: SyntaxNode, arm: LoweredArm, ctx: LowerContext): number {
+function firstLineEnd(node: SyntaxNode, arm: AlternatorArm, ctx: LowerContext): number {
   const cursor = node.cursor();
   cursor.moveTo(arm.from, 1);
   let end = arm.from;
@@ -78,8 +80,8 @@ function collectAlternatorDiagnostics(
   keywordNode: SyntaxNode | null,
   condNode: SyntaxNode | null,
   condNodes: readonly SyntaxNode[],
-  arms: readonly LoweredArm[],
-  opts: { name: string; valued: ValuedArms | false; ctx: LowerContext },
+  arms: readonly AlternatorArm[],
+  opts: { name: string; valued: boolean; ctx: LowerContext },
 ): InkDiagnostic[] {
   const { name, valued, ctx } = opts;
   const diagnostics: InkDiagnostic[] = [];
@@ -125,10 +127,10 @@ function collectAlternatorDiagnostics(
 }
 
 function buildAlternatorBranches(
-  arms: readonly Pick<LoweredArm, "key" | "body">[],
+  arms: readonly Pick<AlternatorArm, "key" | "body">[],
   keyword: string,
   condExpr: Expression | null,
-  valued: ValuedArms | false,
+  valued: boolean,
 ): ConditionalSingleBranch[] {
   const normalized =
     keyword === "plural" &&
@@ -170,10 +172,16 @@ function buildAlternatorBranches(
   return branches;
 }
 
+function readCondition({ expr }: ReadAlternator, ctx: LowerContext): Expression | null {
+  return expr instanceof AstExprSparkdownConditionalAlternator && expr.condition
+    ? lowerAlternatorPartValue(expr.condition, ctx)
+    : null;
+}
+
 export function lowerSparkdownConditionalAlternatorBlock(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
-  valued: ValuedArms | false = false,
+  read: ReadAlternator | undefined = readDisplayAlternator(nodeRef.node, ctx),
 ): CompiledBlock {
   const prefix = nodeRef.node.name;
   const begin = findChildByName(nodeRef.node, `${prefix}_begin`);
@@ -183,29 +191,24 @@ export function lowerSparkdownConditionalAlternatorBlock(
     : "";
 
   const condNode = getDescendent("LuauConditionalAlternatorCondition", nodeRef.node);
-  const readsHead = valued !== false || alternatorHeadNodes(nodeRef.node).length > 0;
-  if (readsHead && !valued) reportAlternatorHead(nodeRef.node, ctx);
-  const condNodes = valued
-    ? valuedConditionNodes(nodeRef.node)
-    : prefix === "LuauSparkdownConditionalAlternatorBlock"
+  const valued = !!read?.valued;
+  if (read && !valued) reportAlternatorHead(read.expr, ctx);
+  const condNodes =
+    prefix === "LuauSparkdownConditionalAlternatorBlock"
       ? headValueNodes(nodeRef.node)
       : condNode
         ? containerValueNodes(condNode)
         : [];
-  let condExpr =
-    condNodes.length > 0
-      ? lowerExpressionFromNodes(
-          condNodes,
-          ctx,
-          readsHead ? null : "expression",
-          readsHead ? undefined : tokenAfter(condNodes, ctx),
-        )
+  let condExpr = read
+    ? readCondition(read, ctx)
+    : condNodes.length > 0
+      ? lowerExpressionFromNodes(condNodes, ctx, "expression", tokenAfter(condNodes, ctx))
       : null;
 
   const content = STORY_SETS.has(prefix)
     ? storyArmsContent(nodeRef.node)
     : findChildByName(nodeRef.node, `${prefix}_content`);
-  const arms = lowerArms(content, ctx, valued, keyword === "match");
+  const arms = read ? lowerReadArms(read, ctx, keyword === "match") : lowerStoryArms(content, ctx, keyword === "match");
   if (keyword === "plural" && condExpr) {
     const counts = arms.flatMap(({ key }) => {
       const count = key && "lowerValue" in key && key.isNumber ? key.lowerValue() : null;

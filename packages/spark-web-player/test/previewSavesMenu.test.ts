@@ -1,7 +1,7 @@
 import "./resizeObserverStub";
 import { pickTab, routeTabs } from "./routeListQueries";
 import { act } from "preact/test-utils";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { MessageProtocol } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import type { PreviewSave } from "@impower/spark-editor-protocol/src/protocols/preview/ListSavesMessage";
 import { SetStartingValuesMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetStartingValuesMessage";
@@ -360,11 +360,10 @@ describe("the Saves menu", () => {
     const button = p.savesButton.querySelector<HTMLButtonElement>(".saves-button")!;
     p.savesButton.replaceWith(toolbar);
     toolbar.append(p.savesButton);
-    const resize = (p.controller as any).handlePointerDownToolbar;
-    toolbar.addEventListener("pointerdown", resize);
+    const dragged = vi.fn();
+    toolbar.addEventListener("pointerdown", dragged);
     button.dispatchEvent(new (window.PointerEvent ?? MouseEvent)("pointerdown", { bubbles: true, button: 0 }));
-    toolbar.removeEventListener("pointerdown", resize);
-    expect((p.controller as any)._isResizing).toBe(false);
+    expect(dragged).not.toHaveBeenCalled();
     button.click();
     expect(p.menu()).not.toBeNull();
   });
