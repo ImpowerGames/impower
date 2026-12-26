@@ -360,7 +360,7 @@ end
     }
   }
 
-  test("the swap sent at the click removes the leaving entry and moves the carried one; the next line's entry shows after the move ends and types once the thread has settled", async () => {
+  test("the swap sent at the click removes the leaving entry and moves the carried one; the next line's entry shows after the move ends and types as it arrives", async () => {
     const h = createHarness(SOURCE, 0, {
       reactive: true,
       autoOpenAll: false,
@@ -406,7 +406,7 @@ end
       { element: one, presence: "hide" },
       { element: three, presence: "show" },
     ]);
-    expect(h.startedTexts()).toEqual([]);
+    expect(h.startedTexts().map(({ text }) => text)).toEqual(["three"]);
 
     h.releasePresence();
     h.releaseWords();
