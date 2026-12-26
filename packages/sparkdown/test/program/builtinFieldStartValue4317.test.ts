@@ -71,8 +71,33 @@ describe("a starting value that reads a built-in definition's field", () => {
     expect(values(player)).toMatchObject({ c });
   });
 
-  test("keeps the refusal of a const that is not built from constants", () => {
-    const [editor, player] = both("const c = color.red.value\n");
+  test.each<[name: string, path: string[], source: string]>([
+    ["tool.lamp", ["size"], "define tool { size = 1 }\ndefine tool.lamp { size = VALUE }\n"],
+    ["style.box", ["width"], "define style.box { width = VALUE }\n"],
+    ["style.box", ["@hovered", "width"], "define style.box {\n  (@hovered) { width = VALUE }\n}\n"],
+    ["animation.zip", ["timing", "duration"], "define animation.zip {\n  timing { duration = VALUE }\n}\n"],
+    ["theme.dark", ["gap"], "define theme.dark { gap = VALUE }\n"],
+    ["framing.sofa", ["zoom"], "define framing.sofa { zoom = VALUE }\n"],
+    ["morph.blink", ["timing", "duration"], 'define morph.blink {\n  method = "match"\n  timing { duration = VALUE }\n}\n'],
+    ["character.bell", ["volume"], "define character.bell {\n  declare volume = VALUE\n}\n"],
+  ])("is read as a field of `%s` at %j, with the player's reports", (name, path, source) => {
+    const [kind, own] = name.split(".") as [string, string];
+    const [editor, player] = both(source.replace("VALUE", "synth.character.volume"));
+    const running = ({ compiler, program }: typeof editor) => {
+      const { defines } = compiler.chunkStore!.runtimeValues(program.chunks!);
+      return path.reduce<any>((held, key) => held?.[key], buildDefinesContext(defines)[kind]![own]);
+    };
+    expect(running(editor)).toBe(0.5);
+    expect(running(player)).toBe(0.5);
+    expect(editor.reports).toEqual(player.reports);
+    expect(editor.reports.filter(({ message }) => String(message).startsWith(RAISED))).toEqual([]);
+  });
+
+  test.each([
+    ["a const, which is built only from constants", "const c = color.red.value\n"],
+    ["a text effect, which takes only literal values", "define texteffect.jolt {\n  timing { duration = synth.character.volume }\n}\n"],
+  ])("keeps the refusal of %s", (_name, source) => {
+    const [editor, player] = both(source);
     expect(errorsOf(editor.program)).toHaveLength(1);
     expect(editor.reports).toEqual(player.reports);
   });
