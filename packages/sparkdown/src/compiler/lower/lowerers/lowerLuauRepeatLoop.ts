@@ -14,7 +14,7 @@ import { AstStatRepeat } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerPlacedExpression } from "../expression/lowerExpression";
 import { lowerStatements } from "../lower";
-import { endPassScope, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
+import { nextPassScope, wrapInScope, wrapInWeave } from "../weave/blockWrappers";
 import { syntheticId } from "../luau/functionBindings";
 import { nextTokenOnLine, offsetAt, testHasSyntaxError } from "../luau/luauAst";
 import {
@@ -113,7 +113,7 @@ export function lowerLuauRepeatLoop(
 
   const continueGather = new Gather(new Identifier(continueLabel), 1);
   const toLoop = new Divert([new Identifier(loopLabel)]);
-  const loopBackBranch = new ConditionalSingleBranch([...endPassScope(), toLoop]);
+  const loopBackBranch = new ConditionalSingleBranch([...nextPassScope(), toLoop]);
   loopBackBranch.ownExpression = notCond;
   loopBackBranch.isElse = false;
   continueGather.AddContent(
