@@ -138,7 +138,7 @@ export function lowerExpressionFromContainer(
   const nodes = containerValueNodes(parent);
   if (FUNCTION_CALL_SHORTHAND_NODES.has(parent.name)) {
     const call = lowerExpressionFromNodes(nodes, ctx, scope, end, withoutCasts);
-    return coerceFunctionCallShorthand(call, parent, ctx);
+    return outsideStatements(ctx, () => coerceFunctionCallShorthand(call, parent, ctx));
   }
   return lowerExpressionFromNodes(nodes, ctx, scope, end);
 }
@@ -203,7 +203,17 @@ export function lowerExpressionFromNodes(
 ): Expression | null {
   const reading = readExpressionAst(nodes, ctx, end);
   if (reading && scope) reportReadingErrors(reading.source.errors, nodes[0]!, ctx, scope);
-  return reading ? lowerExpression(lowered(reading.expr), reading.source, ctx) : null;
+  return reading ? outsideStatements(ctx, () => lowerExpression(lowered(reading.expr), reading.source, ctx)) : null;
+}
+
+export function outsideStatements<T>(ctx: LowerContext, lower: () => T): T {
+  const outside = ctx.outsideStatements;
+  ctx.outsideStatements = true;
+  try {
+    return lower();
+  } finally {
+    ctx.outsideStatements = outside;
+  }
 }
 
 export function lowerExpression(
@@ -594,6 +604,10 @@ function lowerCall(
     callPaths === "some",
   );
   functionCall.proxyDivert.argumentsMalformed = call.malformed;
+  if (ctx.outsideStatements) {
+    const { from, to } = rangeOf(func.location, ctx);
+    functionCall.proxyDivert.uncheckedCalleeAt = buildDebugMetadata(from, to, ctx);
+  }
   return functionCall;
 }
 
@@ -777,13 +791,17 @@ function coerceFunctionCallShorthand(
           [],
         );
       }
-      return makeGlobalFunctionCall(
+      const functionCall = makeGlobalFunctionCall(
         new Identifier(nameStr),
         [],
         range,
         ctx,
         callPaths === "some",
       );
+      if (ctx.outsideStatements) {
+        functionCall.proxyDivert.uncheckedCalleeAt = path[0].debugMetadata;
+      }
+      return functionCall;
     }
     return new CallValueExpression(expr, []);
   }

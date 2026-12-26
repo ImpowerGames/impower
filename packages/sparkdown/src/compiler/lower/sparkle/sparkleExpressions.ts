@@ -23,6 +23,7 @@ import { makeSource } from "../weave/debugMetadata";
 import {
   lowerExpressionFromContainer,
   lowerExpressionFromNodes,
+  outsideStatements,
 } from "../expression/lowerExpression";
 import {
   inFunctionScopes,
@@ -338,7 +339,7 @@ function lowerHandlerClosure(
       closureBody,
       ctx,
       () => {
-        const inner = lowerStatements(body, ctx, undefined, shape);
+        const inner = outsideStatements(ctx, () => lowerStatements(body, ctx, undefined, shape));
         if (closureBody) reportErasedConstErrors(closureBody, closureNode, ctx);
         return inner;
       },

@@ -36,6 +36,7 @@ export interface LowerContext {
   sparkleJoins?: SparkleJoins;
   stampExpressionSpans?: boolean;
   placesValues?: boolean;
+  outsideStatements?: boolean;
   functionScopeStack?: ParsedObject[][];
   diagnostics?: InkDiagnostic[];
   loopStack?: {

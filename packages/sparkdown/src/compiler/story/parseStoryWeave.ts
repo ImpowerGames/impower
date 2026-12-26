@@ -162,6 +162,9 @@ function restampContent(
     if (c instanceof Divert && c.writtenAt) {
       restampMetadata(c.writtenAt, lineNumberOffset, params);
     }
+    if (c instanceof Divert && c.uncheckedCalleeAt) {
+      restampMetadata(c.uncheckedCalleeAt, lineNumberOffset, params);
+    }
     restampContent(parsedChildren(c), lineNumberOffset, params);
   }
 }
