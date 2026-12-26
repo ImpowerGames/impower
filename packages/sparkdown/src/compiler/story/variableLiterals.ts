@@ -6,6 +6,7 @@ import { StringExpression } from "../../inkjs/compiler/Parser/ParsedHierarchy/Ex
 import { FunctionCall } from "../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Text } from "../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import type { VariableAssignment } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
+import { namesReadAtRunTime } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/namesReadAtRunTime";
 import { VariableReference } from "../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { setStructField } from "../../program/StructDefinition";
 import { inheritDefaults, isStructMap, writtenKeys } from "../syntax/inheritDefaults";
@@ -20,6 +21,7 @@ import {
   type VariableLiterals,
   type VariableLookup,
 } from "../syntax/contextEntries";
+import { isConfigDefineKind } from "../syntax/defineSyntax";
 import type { DefinitionAmendment } from "../types/definitionTypes";
 
 export {
@@ -37,6 +39,9 @@ export {
 const DEFINE_CALL = "__defs";
 
 export function literalOfExpression(expression: Expression | null): VariableLiteral | null {
+  if ((expression instanceof NumberExpression || expression instanceof StringExpression) && expression.library?.hidden) {
+    return null;
+  }
   if (expression instanceof NumberExpression) return expression.value;
   if (expression instanceof StringExpression) {
     if (expression.content.length === 0) return "";
@@ -55,7 +60,7 @@ function variableFieldsOf(expression: ObjectExpression): VariableFields {
   const fields: VariableFields = {};
   for (const entry of expression.entries) {
     if (typeof entry.key !== "string") continue;
-    if (entry.value instanceof VariableReference && entry.value.path.length === 1) {
+    if (entry.value instanceof VariableReference) {
       setStructField(fields, entry.key, entry.value.name);
     } else if (entry.value instanceof ObjectExpression) {
       const inner = variableFieldsOf(entry.value);
@@ -76,6 +81,13 @@ export function defineVariablesOf(assignment: VariableAssignment): DefineVariabl
   if (typeof nameText !== "string" || typeof typeText !== "string") return null;
   const fields = variableFieldsOf(body);
   return Object.keys(fields).length > 0 ? { type: typeText, name: nameText, fields } : null;
+}
+
+export function configNamesReadAtRunTime({ amends, expression }: VariableAssignment): string[] {
+  const isConfig = amends ? isConfigDefineKind(amends.type) : expression instanceof FunctionCall && expression.name === DEFINE_CALL;
+  if (!isConfig || !(expression instanceof FunctionCall)) return [];
+  const [body] = expression.args;
+  return body ? namesReadAtRunTime(body).filter((name) => name.includes(".")) : [];
 }
 
 const withVariableFields = (fields: Record<string, unknown>, variables: Record<string, unknown>): Record<string, unknown> => {

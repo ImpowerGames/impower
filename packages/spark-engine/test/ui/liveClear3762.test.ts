@@ -1018,7 +1018,7 @@ describe("one element of a `for` loop is filled again (I-3762)", () => {
     ["two elements in a slot written twice", "both {\n    photo.a #clear={flag} { image }\n    photo.b { image }\n  }", 1, ["", "sea", "", "sky"]],
     ["elements in a slot above the component's own", "lead {\n    photo.a #clear={flag} { image }\n  }", 0, ["sea", "sky"]],
     ["elements in a slot above the component's own, in its loop", "leads {\n    photo.a #clear={flag} { image }\n  }", 2, ["", "sky", "sea", ""]],
-    ["elements of named slots in another order than their fills", "flip {\n    fill.first { photo.a #clear={flag} { image } }\n    fill.second { photo.b #clear={flag} { image } }\n  }\n  photo.c { image }", 0, ["sea", "", "sky"]],
+    ["elements of named slots in another order than their fills", "flip {\n    fill first { photo.a #clear={flag} { image } }\n    fill second { photo.b #clear={flag} { image } }\n  }\n  photo.c { image }", 0, ["sea", "", "sky"]],
     ["elements beside a hidden one with the bare name", "if other then\n    photo { image }\n  end\n  for n in { 1, 2 } do\n    photo.a #clear={flag and n == 2} { image }\n  end", 1, ["sky", "sea"]],
     ["elements beside a cast that draws its own", "cast {\n    template.actor { photo { image } }\n  }\n  for n in { 1, 2 } do\n    photo.a #clear={flag and n == 2} { image }\n  end", 1, ["sky", "sea"]],
     ["elements of a loop inside a loop", "for i in { 1, 2 } do\n    photo.a #clear={flag and i == 1} { image }\n    for j in { 1, 2 } do\n      photo.b #clear={flag and i == 2 and j == 1} { image }\n    end\n  end", 4, ["", "sky", "sky", "sky", "sea", "sky"]],
@@ -1051,8 +1051,8 @@ component leads() {
   end
 }
 component flip() {
-  slot.second
-  slot.first
+  slot second
+  slot first
 }
 layout stage_ui {
   ${body}

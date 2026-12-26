@@ -1,5 +1,6 @@
 import { setStructField } from "../../../../../program/StructDefinition";
 import { storyTextData } from "../../../../../display/storyParts";
+import { publishedConstant, publishedReference } from "../../../../../compiler/lower/define/publishedValues";
 import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/display/partObjects";
 import { ClosureExpression } from "../Expression/ClosureExpression";
 import { Expression } from "../Expression/Expression";
@@ -8,6 +9,7 @@ import { ObjectExpression } from "../Expression/ObjectExpression";
 import { StringExpression } from "../Expression/StringExpression";
 import { Identifier } from "../Identifier";
 import { ParsedObject } from "../Object";
+import { DefinitionReference } from "../Variable/DefinitionReference";
 import { VariableReference } from "../Variable/VariableReference";
 
 type PropertyValueReport = (message: string, expression: Expression) => void;
@@ -44,7 +46,10 @@ export class StructPropertyDefinition extends ParsedObject {
       return undefined;
     };
     if (expression instanceof NumberExpression) {
-      return expression.value;
+      return publishedConstant(expression.value, expression.library);
+    }
+    if (expression instanceof DefinitionReference) {
+      return publishedReference(expression);
     }
     if (expression instanceof ClosureExpression) {
       return undefined;
@@ -56,7 +61,7 @@ export class StructPropertyDefinition extends ParsedObject {
           return undefined;
         }
       }
-      return expression.toString();
+      return publishedConstant(expression.toString(), expression.library);
     }
     if (expression instanceof PartsExpression) {
       const parts = staticStoryParts(expression);
@@ -105,18 +110,7 @@ export class StructPropertyDefinition extends ParsedObject {
       if (expression.path === null) {
         return fail("Property reference is invalid.");
       }
-      if (expression.path.length === 1) {
-        return undefined;
-      }
-      if (expression.path.length === 2) {
-        return {
-          $type: expression.path[0] || "",
-          $name: expression.path[1] || "",
-        };
-      }
-      if (expression.path.length > 2) {
-        return fail("Property cannot reference another property.");
-      }
+      return undefined;
     }
     return fail("Initial value must be a number, string, boolean, or reference");
   }

@@ -13,6 +13,7 @@ import {
   QuoteStyle,
   UnaryOp,
   type AstLocal,
+  type VisibleLocals,
 } from "../luau/Ast";
 import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
@@ -169,10 +170,12 @@ function parseLoneTokens(
   tokenizer: LuauTokenizer,
   documentText: string,
   index: LineIndex,
+  visible?: VisibleLocals,
 ): { expr: AstExpr; errors: LuauSyntaxError[]; unreadStatements: readonly { from: number; to: number }[] } {
   const first = tokenizer.tokens[0];
   const start = first ? first.location : new Location();
   const parser = new LuauParserState(tokenizer.tokens, { text: documentText, index }, new Location(start.begin, start.begin));
+  if (visible) parser.beginWithin(visible);
   let expr: AstExpr;
   try {
     expr = parseLoneExpression(parser);
@@ -188,6 +191,7 @@ export function readLuauExpression(
   nodes: SyntaxNodeLike | readonly SyntaxNodeLike[],
   documentText: string,
   cache?: LuauDocumentCache,
+  visible?: VisibleLocals,
 ): { expr: AstExpr; errors: LuauSyntaxError[] } {
   const index = lineIndexFor(documentText, cache);
   const tokenizer = new LuauTokenizer(documentText, index);
@@ -195,7 +199,7 @@ export function readLuauExpression(
   for (const node of list) tokenizer.read(node);
   const last = list[list.length - 1];
   if (tokenizer.tokens.length === 0 && last) tokenizer.synthetic("eof", "", last.to);
-  return parseLoneTokens(tokenizer, documentText, index);
+  return parseLoneTokens(tokenizer, documentText, index, visible);
 }
 
 export function readLuauTypeErrors(annotation: SyntaxNodeLike, documentText: string, index: LineIndex): LuauSyntaxError[] {

@@ -30,7 +30,6 @@ export interface PresencePort {
   namesIn(element: Element): Set<string>;
   keepsRoom(element: Element): boolean;
   keptHidden(element: Element): boolean;
-  awaitsEntry(element: Element): boolean;
   updateElement(element: Element, state: ElementState): void;
   destroyElement(element: Element, retired: boolean): void;
   endRegionsWithin(element: Element): void;

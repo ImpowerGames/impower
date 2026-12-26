@@ -1,5 +1,6 @@
 import type { Reference } from "../../../core/types/Reference";
+import type { Picture } from "./Picture";
 
 export interface LayeredImage extends Reference<"layeredimage"> {
-  assets: Reference<"image">[];
+  assets: Picture[] | Record<string, Picture>;
 }

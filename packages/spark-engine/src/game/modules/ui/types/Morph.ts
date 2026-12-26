@@ -8,6 +8,12 @@ export interface MorphPolicy {
   blend?: MorphBlend;
   method?: MorphMethod;
   fallback?: MorphFallback;
+  depth?: string;
+  spread?: string | number;
+}
+
+export interface MorphLayer extends MorphPolicy {
+  partner?: string | string[];
 }
 
 export interface MorphTiming {
@@ -50,13 +56,28 @@ export interface MorphKeyframe {
 export interface MorphClip {
   between: string[];
   targets: string[];
+  spread?: string | number;
+}
+
+export interface MorphPaint {
+  targets: string[];
+  state: string;
+  when?: string;
+  fill?: string;
+  stroke?: string;
+  opacity?: string | number;
+  span?: string | number;
 }
 
 export interface Morph extends Reference<"morph">, MorphPolicy {
-  layers: Record<string, MorphPolicy>;
+  layers: Record<string, MorphLayer>;
   keyframes: MorphKeyframe[];
   timing: MorphTiming;
-  replay?: MorphReplayBlock;
+  replay?: MorphReplayBlock | MorphReplayBlock[];
   clips: MorphClip[];
+  paints?: MorphPaint[];
+  rest?: Record<string, { state: string }>;
+  when?: string | string[];
+  unless?: string | string[];
   default?: boolean;
 }

@@ -32,6 +32,8 @@ export const DEFINE_MEMBER_KINDS = ["color", "framing", "ease", "animation"];
 export const hasTypedValueCheck = (kind: string): boolean =>
   DEFINE_ASSET_TYPES.includes(kind) || DEFINE_MEMBER_KINDS.includes(kind);
 
+export const isPictureKind = (kind: string): boolean => kind === "image";
+
 export const isTreeEntry = (type: string, entry: object | undefined): boolean =>
   entry !== undefined && OWN_KEYWORD_KINDS.has(type);
 
@@ -257,6 +259,8 @@ export function propertyValueCandidates<N extends SyntaxNodeLike>(
 const BLOCK_CONTENT = "LuauDefineBlock_content";
 
 const inBlockContent = (node: SyntaxNodeLike): boolean => node.parent?.name === BLOCK_CONTENT;
+
+export const isDefineLineStart = (node: SyntaxNodeLike): boolean => isDefineMemberContent(node.parent) || inBlockContent(node);
 
 export function endsItsLine(node: SyntaxNodeLike): boolean {
   if (node.name === "LuauTernaryExpression" && !inBlockContent(node)) return false;

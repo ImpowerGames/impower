@@ -12,6 +12,7 @@ import {
 import { builtinTypeCallMessage, findBuiltinTypeCalls } from "../../lint/builtinTypeCalls";
 import { indexProgramNames, type LuauProgramNames } from "../../lint/luauNames";
 import { lintDiagnostics, scriptLints } from "../../lint/scriptLints";
+import { unassignedFieldKeys } from "../../lower/define/unassignedFieldKeys";
 import { diagnosticMarkup } from "../../diagnostics/compilerDiagnostics";
 import { BUILTIN_TYPE_CALL_CODE, DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../../types/documentTypes";
@@ -65,7 +66,7 @@ export function lintGlobalNames(host: GlobalNameLintsHost, program: SparkProgram
     const doc = host.documents.get(scriptUri);
     const tree = host.documents.tree(scriptUri);
     if (!doc || !tree) continue;
-    const script = scriptLints(scriptUri, doc, tree, host.passWork, host.documents.luauCacheFor(scriptUri));
+    const script = scriptLints(scriptUri, doc, tree, unassignedFieldKeys, host.passWork, host.documents.luauCacheFor(scriptUri));
     scripts.push({
       uri: scriptUri,
       names: script.names,

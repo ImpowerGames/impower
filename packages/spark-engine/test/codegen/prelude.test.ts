@@ -2,33 +2,48 @@ import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { typeDiagnosticsIn } from "@impower/sparkdown/src/typecheck/typeDiagnostics";
+import { compileTyped } from "@impower/sparkdown/test/typecheck/compiledTypes";
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "../../src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 
 const BUILTINS_DIR = resolve(
   __dirname,
   "../../../sparkdown/src/compiler/builtins",
 );
-const SRC_SD = resolve(BUILTINS_DIR, "builtins.sd");
+const SOURCE = readFileSync(resolve(BUILTINS_DIR, "builtins.sd"), "utf8");
+const URI = "inmemory:///main.sd";
 
-function diagnose(optionals?: typeof DEFAULT_OPTIONAL_DEFINITIONS): any[] {
+function compilerOf(source: string, optionals?: typeof DEFAULT_OPTIONAL_DEFINITIONS): SparkdownCompiler {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: false,
     definitions: { builtins: {} as any, ...(optionals ? { optionals } : {}) },
     files: [
       {
-        uri: "inmemory:///main.sd",
+        uri: URI,
         type: "script",
         name: "main",
         ext: "sd",
-        text: `${readFileSync(SRC_SD, "utf8")}\nscene start\nend\n`,
+        text: `${source}\nscene start\nend\n`,
         version: 1,
         languageId: "sparkdown",
       } as any,
     ],
   });
-  const { program } = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
-  return (program as any).diagnostics?.["inmemory:///main.sd"] ?? [];
+  return compiler;
+}
+
+function diagnose(optionals?: typeof DEFAULT_OPTIONAL_DEFINITIONS): any[] {
+  const { program } = compilerOf(SOURCE, optionals).compile({ textDocument: { uri: URI } });
+  return (program as any).diagnostics?.[URI] ?? [];
+}
+
+async function typeWarnings(source: string): Promise<string[]> {
+  const { program } = await compileTyped(compilerOf(source), URI);
+  const lines = source.split("\n");
+  return Object.values(typeDiagnosticsIn(program.diagnostics))
+    .flat()
+    .map(({ range, message }) => `${lines[range.start.line]!.trim()} -- ${typeof message === "string" ? message : message.value}`);
 }
 
 describe("builtins prelude", () => {
@@ -38,6 +53,18 @@ describe("builtins prelude", () => {
       console.log("ERRORS:", JSON.stringify(errors.slice(0, 8), null, 2));
     }
     expect(errors.length, "compile errors in builtins.sd").toBe(0);
+  });
+
+  test("builtins.sd compiles with no type warnings", { timeout: 60_000 }, async () => {
+    expect(await typeWarnings(SOURCE)).toEqual([]);
+  });
+
+  test("a wrong annotation in builtins.sd is a type warning", { timeout: 60_000 }, async () => {
+    const written = '  avatar: string | Picture = ""';
+    expect(SOURCE).toContain(written);
+    expect(await typeWarnings(SOURCE.replace(written, '  avatar: number = ""'))).toEqual([
+      "avatar: number = \"\" -- Expected this to be 'number', but got 'string'",
+    ]);
   });
 
   test("every property builtins.sd sets is declared by its type or marked with `declare`", () => {

@@ -61,7 +61,7 @@ export class PortedTypeChecks {
 
   check(compiler: SparkdownCompiler, program: SparkProgram): Record<string, SparkDiagnostic[]> {
     const request = compiler.validation.typeCheckRequest(program)!;
-    this.typechecker.beginCompile(request.globalNames);
+    this.typechecker.beginCompile(request.globalNames, request.definitionNames);
     const documents = request.documents.map(({ uri, version, text, tree, mode, cache }) => ({
       uri,
       version,

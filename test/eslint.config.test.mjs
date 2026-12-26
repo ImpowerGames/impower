@@ -1177,7 +1177,7 @@ test("modules/assets enforces max-lines 900, max-lines-per-function 100, complex
   assert.deepEqual(violations, []);
 });
 
-const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive", "compose"].map(
+const UI_FOUNDATION_PROBES = ["state", "inspect", "tree", "media", "reactive", "compose", "channels"].map(
   (folder) => `packages/spark-engine/src/game/modules/ui/${folder}/probe.ts`,
 );
 
@@ -1232,7 +1232,7 @@ const RUN_TIME_FORMS = (spec) => [
   `export * as probe from "${spec}";\n`,
 ];
 
-test("only VmBindingRuntime.ts imports the story VM's surface at run time under modules/ui/{state,inspect,tree,media,reactive,compose}", async () => {
+test("only VmBindingRuntime.ts imports the story VM's surface at run time under modules/ui/{state,inspect,tree,media,reactive,compose,channels}", async () => {
   for (const spec of [
     "@impower/sparkdown/src/vm",
     "@impower/sparkdown/src/vm/Vm",
@@ -1287,7 +1287,7 @@ test("UI foundation collaborators stay inside the size limits with no baseline e
   assert.ok((await lint(probe, long)).some((m) => m.startsWith("max-lines: ")));
   const many = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
   assert.ok((await lint(probe, `// eslint-disable-next-line max-params\n${many}`)).some((m) => m.startsWith("max-params: ")));
-  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose}/**/*.ts"]);
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels}/**/*.ts"]);
   const violations = results.flatMap((result) =>
     result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
   );
@@ -1306,6 +1306,12 @@ const UI_EXTRACTED_FILES = [
   "packages/spark-engine/src/game/modules/ui/compose/BeatMotions.ts",
   "packages/spark-engine/src/game/modules/ui/compose/PresenceTimeline.ts",
   "packages/spark-engine/src/game/modules/ui/compose/SettledPictures.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/TextChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/TextPort.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/ImagePort.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/TargetPatchChannels.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts",
 ];
 
 test("the files moved out of UIModule.ts cannot import UIModule or the story VM's own modules", async () => {
@@ -2193,7 +2199,7 @@ test("compiler/lower refuses SparkdownCompiler, documents, upper stages, morph, 
   assert.deepEqual(
     await lint(
       LOWER_PROBE,
-      'import type { LowerContext } from "./context";\nimport type { CompiledBlock } from "./types";\nimport { AstStatIf } from "../typecheck/luau/Ast";\nimport { Location } from "../typecheck/luau/Location";\nimport { readLuauBlock } from "../typecheck/bridge/readLuauAst";\nimport { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";\nimport { isReadLuau } from "../typecheck/bridge/LuauUnitNodes";\nimport { closureReadingErrors } from "../typecheck/bridge/closureReading";\nimport { luauStatementErrors } from "../typecheck/bridge/luauStatementError";\nimport { syntaxErrorEnd } from "../typecheck/bridge/syntaxErrorRange";\nimport { readDirective } from "../syntax/directives";\nimport { withMessageLines } from "../diagnostics/compilerDiagnostics";\nexport type T = [LowerContext, CompiledBlock];\nexport const probe = [AstStatIf, Location, readLuauBlock, LuauDocumentCache, isReadLuau, closureReadingErrors, luauStatementErrors, syntaxErrorEnd, readDirective, withMessageLines];\n',
+      'import type { LowerContext } from "./context";\nimport type { CompiledBlock } from "./types";\nimport { AstStatIf } from "../typecheck/luau/Ast";\nimport { Location } from "../typecheck/luau/Location";\nimport { readLuauBlock } from "../typecheck/bridge/readLuauAst";\nimport { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";\nimport { readAlternatorScopes } from "../typecheck/bridge/alternatorArms";\nimport { isReadLuau } from "../typecheck/bridge/LuauUnitNodes";\nimport { closureReadingErrors } from "../typecheck/bridge/closureReading";\nimport { luauStatementErrors } from "../typecheck/bridge/luauStatementError";\nimport { syntaxErrorEnd } from "../typecheck/bridge/syntaxErrorRange";\nimport { readDirective } from "../syntax/directives";\nimport { withMessageLines } from "../diagnostics/compilerDiagnostics";\nexport type T = [LowerContext, CompiledBlock];\nexport const probe = [AstStatIf, Location, readLuauBlock, LuauDocumentCache, isReadLuau, closureReadingErrors, luauStatementErrors, syntaxErrorEnd, readDirective, withMessageLines];\n',
     ),
     [],
   );

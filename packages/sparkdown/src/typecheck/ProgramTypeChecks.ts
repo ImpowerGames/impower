@@ -7,6 +7,7 @@ import {
   type AnalysisStats,
   type SparkdownAnalysisResult,
 } from "../compiler/typecheck/bridge/SparkdownAnalysis";
+import { TYPECHECK_UNAVAILABLE_CODE } from "../compiler/typecheck/bridge/unitDiagnostics";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../compiler/types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../compiler/types/documentTypes";
 import { placeTypeDiagnostics, type TypeCheckRequest } from "../compiler/validators/opaque/typeCheck";
@@ -23,9 +24,8 @@ import {
   type TypeQueryResult,
   type TypeQueryTarget,
 } from "./typeQueries";
+import { waitingMessages } from "./waitingMessages";
 import { withinLimit } from "./withinLimit";
-
-export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
 
 interface HostTiming {
   waitMs: number;
@@ -45,6 +45,7 @@ export interface ProgramTypeChecksOptions {
   queryWaitMs?: number;
   completionWaitMs?: number;
   maxPrograms?: number;
+  receivedMessages?: () => number;
 }
 
 type Asked<T> = { answer: T } | { failed: string } | undefined;
@@ -76,12 +77,13 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 const asksForTypes = ({ documents }: TypeCheckRequest): boolean =>
   documents.some(({ mode, uri }) => mode !== "nocheck" || isLuauFile(uri));
 
-function inputsOf({ documents, globalNames, definitions }: TypeCheckRequest): string {
+function inputsOf({ documents, globalNames, definitionNames, definitions }: TypeCheckRequest): string {
   const read = documents.map((document) => ({ uri: document.uri, mode: document.mode, units: unitsToCheck(document).units }));
   const shapes = readDefinitionShapes(read.flatMap(({ units }) => units), definitions);
   return JSON.stringify([
     read.map(({ uri, mode, units }) => [uri, mode, ...units.map(({ key }) => key)]),
     [...new Set(globalNames)].sort(),
+    [...new Set(definitionNames)].sort(),
     [...shapes],
   ]);
 }
@@ -115,15 +117,23 @@ export class ProgramTypeChecks {
   private readonly queryWaitMs: number;
   private readonly completionWaitMs: number;
   private readonly maxPrograms: number;
+  private readonly receivedMessages: () => number;
 
   constructor(
     private readonly backend: AnalysisBackend,
-    { checkDeadlineMs = 10_000, queryWaitMs = 3_000, completionWaitMs = COMPLETION_WAIT_MS, maxPrograms = 4 }: ProgramTypeChecksOptions = {},
+    {
+      checkDeadlineMs = 10_000,
+      queryWaitMs = 3_000,
+      completionWaitMs = COMPLETION_WAIT_MS,
+      maxPrograms = 4,
+      receivedMessages = () => 0,
+    }: ProgramTypeChecksOptions = {},
   ) {
     this.checkDeadlineMs = checkDeadlineMs;
     this.queryWaitMs = queryWaitMs;
     this.completionWaitMs = completionWaitMs;
     this.maxPrograms = maxPrograms;
+    this.receivedMessages = receivedMessages;
   }
 
   check(request: TypeCheckRequest): Promise<TypeCheckOutcome> {
@@ -167,15 +177,16 @@ export class ProgramTypeChecks {
   private async run(session: ProgramSession, request: TypeCheckRequest, ticket: number): Promise<TypeCheckOutcome> {
     const overtaken = () => session.closed.signal.aborted || ticket !== session.ticket;
     const asked = performance.now();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitingMessages(this.receivedMessages);
     const waitMs = performance.now() - asked;
     if (overtaken()) return SUPERSEDED;
     if (!asksForTypes(request)) return { status: "checked", diagnostics: {} };
     const reading = performance.now();
-    const inputs = inputsOf(request);
+    const { stopped } = session;
+    const repeated = stopped !== undefined && stopped.inputs === inputsOf(request);
     const opening = performance.now();
     const inputsMs = opening - reading;
-    if (session.stopped?.inputs === inputs) return session.stopped.outcome;
+    if (repeated) return stopped.outcome;
     let analysis: SparkdownAnalysis | undefined;
     try {
       analysis = await this.opened(session, overtaken);
@@ -186,12 +197,12 @@ export class ProgramTypeChecks {
     const openMs = performance.now() - opening;
     try {
       const limits = { deadlineMs: this.checkDeadlineMs, signal: session.closed.signal };
-      let result = await analysis.check(request.documents, request.globalNames, limits, request.definitions);
+      let result = await analysis.check(request.documents, request.globalNames, limits, request.definitions, request.definitionNames);
       if (result.status === "requires-reset" && !overtaken()) {
         const reset = await analysis.reset({ signal: session.closed.signal });
         if (overtaken()) return SUPERSEDED;
         if (reset.status !== "ok") return unavailable(session.program, this.reasonFor(reset.status, reset.message));
-        result = await analysis.check(request.documents, request.globalNames, limits, request.definitions);
+        result = await analysis.check(request.documents, request.globalNames, limits, request.definitions, request.definitionNames);
       }
       return overtaken() ? SUPERSEDED : this.outcomeOf(session, request, result, { waitMs, inputsMs, openMs });
     } catch (error) {

@@ -315,14 +315,14 @@ component card(title) {
   box.card {
     text.card_title "{title}"
     slot -- default slot: where children passed to <card> land
-    slot.footer -- named slot
+    slot footer -- named slot
   }
 }
 
 layout sheet {
   card("Inventory") {
     text "10 / 20 slots" -- fills the default slot
-    fill.footer {
+    fill footer {
       button "Sort" @click=sort_bag
     }
   }
@@ -332,7 +332,9 @@ layout sheet {
 - **Parameters** `component name(p1, p2)` are in scope inside the body as reactive values.
 - **`slot [name]`** marks where caller-provided children render. **`fill [name] { … }`**
   (caller side) targets a named slot; unnamed children in the caller's block fill the default
-  slot. Unmatched fills emit a diagnostic (the prototype silently dropped them).
+  slot. Unmatched fills emit a diagnostic (the prototype silently dropped them). The word after
+  either keyword is the name, written like an element's name; a class, prop, event, text or
+  parenthesised value on the line gets a diagnostic and is not read.
 
 ### 4.8 `style`, `animation`, `theme`
 

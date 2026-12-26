@@ -21,7 +21,8 @@ export function installTypeChecks(
   compiler: SparkdownCompiler,
   { backend, ...options }: TypeAnalysisOptions,
 ): InstalledTypeChecks {
-  const checks = new ProgramTypeChecks(backend, options);
+  let received = 0;
+  const checks = new ProgramTypeChecks(backend, { ...options, receivedMessages: () => received });
   let begun = 0;
 
   const run = async (request: TypeCheckRequest, typeCheck: number) => {
@@ -32,6 +33,7 @@ export function installTypeChecks(
   };
 
   connection.addEventListener("message", ({ data: message }: MessageEvent) => {
+    received++;
     if (TypeAtMessage.isRequest(message)) {
       connection.sendResponse(message, () => checks.typeAt(message.params));
     } else if (CompletionsAtMessage.isRequest(message)) {

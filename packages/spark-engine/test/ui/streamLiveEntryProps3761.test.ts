@@ -103,7 +103,7 @@ const origins = (h: Harness): string[] =>
   wire(h.messages)
     .map((message) => message?.params?.attributes?.[FROM] as string | undefined)
     .filter((id): id is string => id != null)
-    .map((id) => ["draft", "bar", "ghost"].find((name) => (h.game.module.ui as any).findIds(name).includes(id)) ?? id);
+    .map((id) => ["draft", "bar", "ghost"].find((name) => id.split(/[-_]/).includes(name)) ?? id);
 
 async function settle(h: Harness) {
   await flushMicrotasks(10);

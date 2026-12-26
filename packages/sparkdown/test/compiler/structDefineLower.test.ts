@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
 
 function ctxOf(source: string, type: string, name: string): any {
   const entries = compileSource(source);
   const e = entries.find((x) => x.block?.context?.[type]?.[name]);
-  return e?.block?.context?.[type]?.[name];
+  const struct = e?.block?.context?.[type]?.[name];
+  return struct && withReadValues(struct);
 }
 
 describe("animation/theme structural lowering", () => {

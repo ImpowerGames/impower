@@ -227,7 +227,7 @@ function splitLineProperties(
   for (const [index, prop] of properties.entries()) {
     const locals = localsOf[index]!;
     if (!isOnLine(prop, index)) {
-      initial.push(prop);
+      initial.push({ ...prop, expr: propertyExpression(prop, ctx) });
       continue;
     }
     for (const name of locals) read.add(name);
@@ -259,7 +259,7 @@ function buildDefineEntries(
     entries.push(
       new ObjectExpressionEntry(
         prop.key ?? (prop.nameBytes ? nameExpression(prop.name, prop.nameBytes) : prop.name),
-        propertyExpression(prop, ctx),
+        prop.expr,
       ),
     );
   }

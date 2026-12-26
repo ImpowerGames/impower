@@ -649,14 +649,14 @@ end
   {
     name: "named slots of a component, one filled with words",
     text: `component frame {
-  title #clear { slot.header }
-  dialogue #clear { slot.body }
+  title #clear { slot header }
+  dialogue #clear { slot body }
 }
 layout main {
   speakername #clear { text }
   frame {
-    fill.header { text "Default Title" }
-    fill.body { text }
+    fill header { text "Default Title" }
+    fill body { text }
   }
 }
 scene start

@@ -47,10 +47,7 @@ const ASSIGNED_NAME = "a name the program assigns is known before its assignment
 const FIXTURE_NAME = "Luau's test fixture declares a name the shipped checker does not have";
 const PLACED = "an unfinished inference is shown where it happened";
 const KNOWN_DIFFERENCES: Record<string, string> = {
-  num_is_solved_after_num_or_str: ASSIGNED_NAME,
   global_emplacing_steals_type_from_elsewhere: ASSIGNED_NAME,
-  check_mutual_generic_functions_errors: ASSIGNED_NAME,
-  instantiate_table_cloning: ASSIGNED_NAME,
   fuzzer_pack_check_missing_follow: ASSIGNED_NAME,
   fuzz_simplify_combinatorial_explosion: ASSIGNED_NAME,
   fuzz_missing_follow_table_freeze: ASSIGNED_NAME,
@@ -67,8 +64,8 @@ const KNOWN_DIFFERENCES: Record<string, string> = {
 };
 
 async function shipped(analysis: SparkdownAnalysis, uri: string, source: string): Promise<string[]> {
-  const { documents, names } = analyzedState(newCompiler({ [uri]: HEADER + source }), [uri]);
-  const result = await analysis.check(documents, names, DEADLINE);
+  const { documents, names, definitionNames } = analyzedState(newCompiler({ [uri]: HEADER + source }), [uri]);
+  const result = await analysis.check(documents, names, DEADLINE, undefined, definitionNames);
   if (result.status !== "ok") return [`${result.status} ${result.message ?? ""}`];
   return result.documents[0]!.diagnostics.map(({ start, code, message }) => written(start.line - HEADER_LINES, start.character, code, message));
 }
