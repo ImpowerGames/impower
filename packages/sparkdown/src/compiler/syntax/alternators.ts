@@ -88,7 +88,7 @@ export function storyArmsContent(node: SyntaxNode): SyntaxNode | null {
   return arms ? arms.getChild(`${arms.name}_content`) : null;
 }
 
-function armsContentOf(node: SyntaxNode): SyntaxNode | null {
+export function armsContentOf(node: SyntaxNode): SyntaxNode | null {
   if (STORY_SETS.has(node.name)) return storyArmsContent(node);
   if (!ALTERNATOR_CANDIDATES.has(node.name)) return node.getChild(`${node.name}_content`);
   const arms = alternatorArms(node);

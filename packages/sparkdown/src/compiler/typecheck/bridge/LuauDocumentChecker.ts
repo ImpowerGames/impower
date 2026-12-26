@@ -35,6 +35,8 @@ export interface LuauUnit {
   markRanges: Location[];
   reportedIn?: readonly Location[];
   unreadTypes?: readonly Location[];
+  armRanges?: readonly Location[];
+  withArms?: LuauUnit;
   story?: UnitStory;
 }
 
@@ -76,7 +78,7 @@ export { isLuauFile };
 
 function checkedUnit(read: LuauAstUnit): LuauUnit {
   if (read.kind === "block") throw new Error("A lowering block is not a document checking unit");
-  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [], ...(read.header && { header: read.header }), ...(read.reportedIn && { reportedIn: read.reportedIn }), ...(read.unreadTypes && { unreadTypes: read.unreadTypes }) };
+  return { kind: read.kind, root: read.root, errors: read.errors, hotcomments: read.hotcomments, lines: read.lines ?? [], key: read.key ?? "", tokenRanges: read.tokenRanges ?? [], markRanges: read.markRanges ?? [], ...(read.header && { header: read.header }), ...(read.reportedIn && { reportedIn: read.reportedIn }), ...(read.unreadTypes && { unreadTypes: read.unreadTypes }), ...(read.armRanges && { armRanges: read.armRanges }), ...(read.withArms && { withArms: checkedUnit(read.withArms) }) };
 }
 
 export interface SparkdownUnits {
@@ -101,7 +103,7 @@ export function readDocumentUnits(
     read = luauFile
       ? { prelude: readLuauFile(tree, documentText, LINTED_UNITS, cache), flows: [], definitions: [], definitionFunctions: [], flowRanges: [] }
       : readLuauUnits(tree, documentText, LINTED_UNITS, cache);
-    for (const unit of [read.prelude, ...read.flows, ...read.definitions, ...read.definitionFunctions]) readSparkdownStatements(unit.root);
+    for (const unit of [read.prelude, ...read.flows, ...read.flows.flatMap(({ withArms }) => withArms ?? []), ...read.definitions, ...read.definitionFunctions]) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;

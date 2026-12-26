@@ -74,6 +74,7 @@ export class LuauTokenizer {
   hyphenatedNamesWhole = false;
   wholePastCut?: { token: Token; cut: number };
   readDefinition?: (define: SyntaxNodeLike) => readonly Token[];
+  readStoryArms?: (alternator: SyntaxNodeLike) => void;
   private closedBefore?: { at: number; owned: ReadonlySet<string> };
   private headerOnlyLoopEnd?: number;
   protected lexedTo = -1;
@@ -406,6 +407,7 @@ export class LuauTokenizer {
     const name = node.name;
     if (endsStatementBefore(name, this.tokens[this.tokens.length - 1]?.text)) this.statementBreak(from, to);
     if (SPARKDOWN_ONLY.has(name)) {
+      if (STORY_ALTERNATORS.has(name)) this.readStoryArms?.(node);
       if (name === "LuauDefine" && this.readDefinition) {
         for (const token of this.readDefinition(node)) {
           token.source = this.source;
