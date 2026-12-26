@@ -39,7 +39,7 @@ import {
 import { doesCallError, getFallthrough } from "../typecheck/luau/DataFlowGraph";
 import type { Location, Position } from "../typecheck/luau/Location";
 import { isAuthoredLuauName, type LuauNameFacts, type NameRange } from "./luauNames";
-import { isAlternatorAst } from "../typecheck/bridge/alternatorArms";
+import { isAlternatorExpr } from "../typecheck/bridge/readLuauAst";
 import {
   duplicateFunctionMessage,
   functionUnusedMessage,
@@ -153,7 +153,6 @@ interface PlacedLocal {
 
 interface UnusedLocalScan {
   arms: AlternatorArms;
-  armParts: Set<AstNode>;
   declared: PlacedLocal[];
   localFunctions: PlacedLocal[];
   used: Set<AstLocal>;
@@ -169,13 +168,10 @@ function bindDeclarations(scan: UnusedLocalScan, node: AstNode, offsets: Offsets
   const bindBody = (locals: AstLocal[], body: AstStatBlock) => {
     for (const local of locals) scan.bindings.push({ local, from: offsets.of(body.location.begin), to: offsets.of(body.location.end) });
   };
-  if (isAlternatorAst(node)) {
-    for (const { from, to, written } of scan.arms.of(node)) {
-      scan.blocks.push({ from, to });
-      for (const part of written) scan.armParts.add(part);
-    }
+  if (isAlternatorExpr(node)) {
+    for (const { from, to } of scan.arms.of(node, offsets)) scan.blocks.push({ from, to });
   } else if (node instanceof AstStatBlock) {
-    if (!scan.armParts.has(node)) scan.blocks.push({ block: node, from: offsets.of(node.location.begin), to: offsets.of(node.location.end) });
+    scan.blocks.push({ block: node, from: offsets.of(node.location.begin), to: offsets.of(node.location.end) });
   } else if (node instanceof AstStatRepeat) scan.repeatEnds.set(node.body, offsets.of(node.location.end));
   else if (node instanceof AstExprFunction) bindBody([...(node.self ? [node.self] : []), ...node.args], node.body);
   else if (node instanceof AstStatFor) bindBody([node.variable], node.body);
@@ -274,7 +270,6 @@ export function lintUnusedLocals(
 ): void {
   const scan: UnusedLocalScan = {
     arms,
-    armParts: new Set(),
     declared: [],
     localFunctions: [],
     used: new Set(),
