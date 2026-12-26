@@ -243,11 +243,22 @@ describe("arms after the word still make an alternator (I-4019)", () => {
     expect(play(text, context)).toEqual({ errors: [], output: heads.map(() => "Value 5.\n").join("") });
   });
 
-  test("an `if` that is an operator's operand is one after two comments too", (context) => {
+  test("an operator keeps its operand after two comments, whatever stands before it on the line", (context) => {
     const operators = ["+", "-", "*", "/", "//", "%", "^", "..", "==", "~=", "<", "<=", ">", ">=", "and", "or"];
-    const text = `store s = 0\n${operators.map((operator, i) => `function f${i}()\n  match 3 ${operator} --[[c]] --[=[ d ]=] if s == 0 then 1 else 2\n    | none => return 5\n    | other => return 6\n  end\nend\n`).join("")}scene start\n${operators.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
-    expect(tree(text).match(ARMS)).toHaveLength(operators.length);
-    expect(play(text, context)).toEqual({ errors: [], output: operators.map(() => "Value 6.\n").join("") });
+    const lefts = ["3", "(s :: number)", '(#"::" + 1)', '(#"@" + 4)', "(@/a/ and 4)"];
+    const operands = ["if s == 0 then 1 else 2", "g(1)"];
+    const heads = operators.flatMap((operator) => lefts.flatMap((left) => operands.map((operand) => `${left} ${operator} --[[c]] --[=[ d ]=] ${operand}`)));
+    const text = `store s = 0\nfunction g(a) return a end\n${heads.map((head, i) => `function f${i}()\n  match ${head}\n    | none => return 5\n    | other => return 6\n  end\nend\n`).join("")}scene start\n${heads.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    expect(errorsOf(text)).toEqual([]);
+    expect(tree(text).match(ARMS)).toHaveLength(heads.length);
+    expect(play(text, context)).toEqual({ errors: [], output: heads.map(() => "Value 6.\n").join("") });
+  });
+
+  test("a comment alone in the first arm after a touching `|` stays in the arm", (context) => {
+    const arms = ["--[[c]] end", "--[[c]] --[=[ d ]=] end", "--[[c]]\n    | other => s = 9\n  end", "--[[c]] | other => s = 9 end"];
+    const text = `store s = 0\n${arms.map((arm, i) => `function f${i}()\n  match match(0) | 0 => 1 | other => 2 end| 1 => ${arm}\n  return 7\nend\n`).join("")}scene start\n${arms.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`;
+    expect(tree(text).match(ARMS)).toHaveLength(2 * arms.length);
+    expect(play(text, context)).toEqual({ errors: [], output: arms.map(() => "Value 7.\n").join("") });
   });
 
   test("the word after a `|` that touches a nested alternator's `end` begins the first arm", (context) => {
