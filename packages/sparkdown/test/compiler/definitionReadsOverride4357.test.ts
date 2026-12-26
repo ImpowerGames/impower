@@ -129,7 +129,7 @@ ${FIVE}`;
   });
 });
 
-test("an `override` that a definition brings forward has the overrides above it and not those below it", () => {
+test("an `override` that a definition reads through has every `override` of what it reads, above or below it", () => {
   const text = `${WARE}${A}define box {
   declare n = ware.a.price
 }
@@ -148,20 +148,50 @@ override ware.d {
 `;
   const { errors, read } = started({ [MAIN_URI]: text + SCENE }, true);
   expect(errors).toEqual([]);
-  expect(["box.$default.n", "ware.a.price", "ware.d.price"].map(read)).toEqual([5, 5, 9]);
+  expect(["box.$default.n", "ware.a.price", "ware.d.price"].map(read)).toEqual([9, 9, 9]);
 });
 
-test.each([
-  ["a definition", "define box {\n  declare n = ware.a.price\n}\n"],
-  ["a `store`", "store box = { n = ware.a.price }\n"],
-])("%s that brings an `override` forward leaves the value of a block above it that reads the same field", (_reader, box) => {
-  const target = "define ware.d {\n  price = 2\n}\n";
-  const reading = "override ware.d {\n  price = ware.a.price\n}\n";
-  for (const reader of ["", box]) {
-    const { errors, read } = started({ [MAIN_URI]: WARE + A + target + reader + reading + FIVE + SCENE }, true);
+const D = "define ware.d {\n  price = 2\n}\n";
+const D_FROM_A = "override ware.d {\n  price = ware.a.price\n}\n";
+const A_FROM_D = "override ware.a {\n  price = ware.d.price\n}\n";
+
+describe.each([
+  ["with no other reader", ""],
+  ["with a definition that reads it too", "define box {\n  declare n = ware.a.price\n}\n"],
+  ["with a `store` that reads it too", "store box = { n = ware.a.price }\n"],
+])("a block that reads a changed field has the changed value, %s", (_name, box) => {
+  const setUp = (text: string) => {
+    const { errors, read, store } = started({ [MAIN_URI]: text + SCENE }, true);
     expect(errors).toEqual([]);
-    expect(["ware.a.price", "ware.d.price"].map(read)).toEqual([5, 1]);
-  }
+    return { read, store };
+  };
+
+  test.each([
+    ["above the block that changes it", D_FROM_A + FIVE],
+    ["below the block that changes it", FIVE + D_FROM_A],
+    ["above it, through `_G`", D_FROM_A.replace("ware.a", "_G.ware.a") + FIVE],
+    ["above it, as a `replace`", D_FROM_A.replace("override", "replace") + FIVE],
+    ["between two blocks that change it", FIVE.replace("5", "3") + D_FROM_A + FIVE],
+  ])("%s", (_case, blocks) => {
+    const { read } = setUp(WARE + A + D + box + blocks);
+    expect(["ware.a.price", "ware.d.price"].map(read)).toEqual([5, 5]);
+  });
+
+  test("and so have a `store` and a definition it reads", () => {
+    const reading = "override ware.d {\n  price = s.v\n  declare c = ware.c.price\n}\n";
+    const { read, store } = setUp(
+      `${WARE}${A}${D}${box}store s = { v = ware.a.price }\n${C.replace("ware.b", "ware.a")}${reading}${FIVE}`,
+    );
+    expect([store("s").v, ...["ware.c.price", "ware.d.price", "ware.d.c"].map(read)]).toEqual([5, 5, 5, 5]);
+  });
+
+  test.each([
+    ["the one that reads the unchanged field first", D_FROM_A + A_FROM_D, [1, 1]],
+    ["the other first", A_FROM_D + D_FROM_A, [2, 2]],
+  ])("except in a circle, where two blocks keep the order they are written in: %s", (_case, blocks, expected) => {
+    const { read } = setUp(WARE + A + D + box + blocks);
+    expect(["ware.a.price", "ware.d.price"].map(read)).toEqual(expected);
+  });
 });
 
 test.for(["override", "replace"])("a played line shows the value a `%s` gives, in a definition and in a store", (keyword, context) => {
