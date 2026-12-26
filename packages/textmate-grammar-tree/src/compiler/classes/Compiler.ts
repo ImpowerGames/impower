@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { type GrammarToken, NodeID } from "../../core";
+import { type GrammarToken } from "../../core";
 import { Grammar } from "../../grammar";
 import { type TokenizerResume } from "../../grammar/classes/ResumableTokenizer";
 
@@ -12,11 +12,8 @@ import type { ITreeBuffer } from "../types/ITreeBuffer";
 
 export type ReusedNode = ITreeBuffer | IReusedRecords;
 import { Chunk, Shift } from "./Chunk";
-import { CompileStack } from "./CompileStack";
 import { FlatBufferCursor } from "./FlatBufferCursor";
 import { Packet, type RebasedChunk } from "./Packet";
-
-export const FINISH_INCOMPLETE_NODES = true;
 
 export const COMPILER_ARRAY_INTERVAL = 32768;
 
@@ -544,7 +541,9 @@ export class Compiler {
       editedOffset === 0 &&
       editedFrom === editedTo &&
       packetEnd === editedFrom &&
-      packetEnd > 0
+      packetEnd > 0 &&
+      this.packet.last!.endsPure &&
+      !this.packet.last!.unfinished
     ) {
       this.reparsedFrom = packetEnd;
       return packetEnd;
@@ -756,6 +755,17 @@ export class Compiler {
       this.maxTreeBufferLength = lastTreeBufferLength;
     }
     return addedChunk;
+  }
+
+  markUnfinished() {
+    const last = this.packet.last;
+    if (!last || last.unfinished) {
+      return;
+    }
+    this._journal?.undo.push(() => {
+      last.unfinished = false;
+    });
+    last.unfinished = true;
   }
 
   step(force = false) {
@@ -1000,9 +1010,30 @@ export class Compiler {
     this.nodeCount++;
   }
 
-  advanceFully() {
-    if (!this.done) {
-      while (this.step(true)) {}
+  advanceFully(limit = this.packet.chunks.length) {
+    while (this.index < limit && this.step(true)) {}
+  }
+
+  private openRunStart(): number {
+    const chunks = this.packet.chunks;
+    let start = chunks.length;
+    if (start === 0 || chunks[start - 1]!.endsPure) {
+      return start;
+    }
+    do {
+      start--;
+    } while (start > 0 && !chunks[start]!.startsPure);
+    return start;
+  }
+
+  private emitOpenRun(start: number, length: number, edited: IReusedRecords | undefined) {
+    const members = this.packet.chunks.slice(start);
+    members.push(members[members.length - 1]!.closedAt(length));
+    this.emitNode(this.reused.length, members[0]!.from, length, SpecialRecord.Reuse);
+    this.reused.push(runReused(members, 0, members.length - 1, edited));
+    for (let i = start; i < this.packet.chunks.length; i++) {
+      const chunk = this.packet.chunks[i]!;
+      this.settleStep(chunk, IN_RUN, IN_RUN, IN_RUN, chunk.treeBuffer);
     }
   }
 
@@ -1011,28 +1042,17 @@ export class Compiler {
     reused: ReusedNode[];
     maxBufferLength: number;
   } | null {
-    this.advanceFully();
+    const openRunStart = this.openRunStart();
+    this.advanceFully(openRunStart);
+    const editedRun = this.editedRun;
     this.releasePreviousParse();
 
     if (!this.packet.chunks.length) {
       return null;
     }
 
-    if (FINISH_INCOMPLETE_NODES) {
-      const lastChunk = this.packet.last;
-      if (lastChunk && lastChunk.stack.length > 0) {
-        const stack = new CompileStack(lastChunk.stack);
-        while (stack.length > 0) {
-          this.emitNode(NodeID.incomplete, length, length, 4);
-
-          const s = stack.pop()!;
-          const node = s[0]!;
-          const pos = s[1]!;
-          const children = s[2]!;
-
-          this.emitNode(node, pos, length, children * 4 + 4);
-        }
-      }
+    if (openRunStart < this.packet.chunks.length) {
+      this.emitOpenRun(openRunStart, length, editedRun);
     }
 
     const reused = this.reused;
