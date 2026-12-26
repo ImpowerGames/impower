@@ -4,7 +4,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { readDocumentUnits } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { NameRange } from "./luauNames";
-import type { FieldKeysReader } from "./fieldKeyReads";
+import type { UnreadLinesReader } from "./unreadLines";
 import { getDocumentLintFacts, type DocumentLintFacts } from "./luauLintFacts";
 import {
   AlternatorArms,
@@ -115,13 +115,13 @@ function lintStatements(run: ScriptLintRun, root: AstNode, offsets: Offsets, uni
 export function collectLuauLints(
   tree: Tree,
   read: (from: number, to: number) => string,
-  { luauFile = false, cache, fieldKeys }: { luauFile?: boolean; cache?: LuauDocumentCache; fieldKeys?: FieldKeysReader } = {},
+  { luauFile = false, cache, unreadLines }: { luauFile?: boolean; cache?: LuauDocumentCache; unreadLines?: UnreadLinesReader } = {},
 ): LuauScriptLints {
   const docCache = cache ?? new LuauDocumentCache();
   const text = read(0, tree.length);
   const starts = docCache.lineIndex(text).starts;
   const units = readDocumentUnits(tree, text, luauFile, docCache);
-  const facts = getDocumentLintFacts(tree, text, starts, units, docCache, fieldKeys);
+  const facts = getDocumentLintFacts(tree, text, starts, units, docCache, unreadLines);
   const declaredLocals = new Set(facts.names.declarations.map((d) => d.local));
   const documentOffsets = new Offsets(starts, undefined);
   const arms = new AlternatorArms();
@@ -149,7 +149,8 @@ export function collectLuauLints(
     for (const source of unit.statements) lintStatementExpressions(run, source.statement, offsets, unit.errors, narrative);
   }
   const localNames = new Set(facts.names.declarations.map((d) => d.name));
-  for (const { expr, statements, errors } of facts.outside) {
+  for (const { expr, statements, errors, ignored } of facts.outside) {
+    if (ignored) continue;
     const read = statements && expr instanceof AstExprFunction ? expr.body : expr;
     const first = read instanceof AstStatBlock ? read.body[0] ?? read : read;
     if (!run.arms.isLintedAt(documentOffsets.of(first.location.begin))) {

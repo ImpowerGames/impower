@@ -37,8 +37,8 @@ export function findBuiltinTypeCalls(
   for (const [name, { definitions, reads }] of program.globals) {
     if (!builtins.has(name) || definitions.length > 0 || throughGlobals.includes(name)) continue;
     if (program.uncertainNames.has(name) || (makesCallable && reads.some(usedAsValue))) continue;
-    for (const { uri, from, to, holder, inType } of reads) {
-      if (inType || !isCall(holder) || uncertain.get(uri)?.has(from)) continue;
+    for (const { uri, from, to, holder, inType, ignored } of reads) {
+      if (inType || ignored || !isCall(holder) || uncertain.get(uri)?.has(from)) continue;
       found.push({ uri, name, from, to });
     }
   }
