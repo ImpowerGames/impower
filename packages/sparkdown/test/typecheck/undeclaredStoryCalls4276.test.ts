@@ -1,59 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
-import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
-import { withTypes } from "./compiledTypes";
+import { MAIN, compilerOf, edit, found, lines, missing, programOf, reported, scene, textOf, unknown } from "./undeclaredNameReports";
 
 const LIMIT = 240_000;
-const MAIN = "inmemory:///main.sd";
-const CODES = ["unresolved-variable", "UnknownSymbol", "missing-handler"];
-
-const lines = (...text: string[]) => text.join("\n") + "\n";
-const scene = (...body: string[]) => lines("scene start", ...body.map((line) => `  ${line}`), "end");
-
-const compilerOf = (text: string, others: Readonly<Record<string, string>> = {}): SparkdownCompiler => {
-  const compiler = new SparkdownCompiler();
-  compiler.configure({
-    useBuiltinsPrelude: true,
-    files: Object.entries({ main: text, ...others }).map(([name, own]) => ({
-      uri: `inmemory:///${name}.sd`,
-      type: "script",
-      name,
-      ext: "sd",
-      text: own,
-      version: 1,
-      languageId: "sparkdown",
-    })),
-  } as never);
-  return compiler;
-};
-
-const programOf = (compiler: SparkdownCompiler): SparkProgram => compiler.compile({ textDocument: { uri: MAIN } }).program;
-
-const textOf = (compiler: SparkdownCompiler): string => {
-  const document = compiler.documents.get(MAIN)!;
-  return document.read(0, document.length);
-};
-
-const reported = (text: string, { diagnostics }: SparkProgram): string[] =>
-  (diagnostics?.[MAIN] ?? [])
-    .filter(({ code }) => CODES.includes(code as string))
-    .sort((a, b) => a.range.start.line - b.range.start.line || a.range.start.character - b.range.start.character)
-    .map(({ range: { start, end }, code, message, severity }: SparkDiagnostic) => {
-      expect(end.line).toBe(start.line);
-      expect(severity).toBe(DiagnosticSeverity.Warning);
-      const written = text.split("\n")[start.line]!.slice(start.character, end.character);
-      return `${start.line}:${start.character} ${written} ${code}: ${typeof message === "string" ? message : message.value}`;
-    });
-
-const found = async (text: string, others?: Record<string, string>): Promise<string[]> => {
-  const compiler = compilerOf(text, others);
-  return reported(text, (await withTypes(compiler, programOf(compiler))).program);
-};
-
-const missing = (at: string, name = "nowhere") => `${at} ${name} unresolved-variable: Cannot find variable named \`${name}\``;
-const unknown = (at: string) => `${at} nowhere UnknownSymbol: Unknown global 'nowhere'; consider assigning to it first`;
 
 describe("a call of a name nothing declares, in story text", { timeout: LIMIT }, () => {
   test.each<[string, string[]]>([
@@ -168,16 +117,6 @@ describe("a call that may find its function", { timeout: LIMIT }, () => {
 });
 
 describe("an edit", { timeout: LIMIT }, () => {
-  const edit = (compiler: SparkdownCompiler, find: string, replacement: string): void => {
-    const document = compiler.documents.get(MAIN)!;
-    const at = textOf(compiler).indexOf(find);
-    expect(at).toBeGreaterThanOrEqual(0);
-    compiler.updateDocument({
-      textDocument: { uri: MAIN, version: document.version + 1 },
-      contentChanges: [{ range: document.range(at, at + find.length), text: replacement }],
-    });
-  };
-
   test("moves the report with its line, drops it once the name is declared and brings it back", () => {
     const compiler = compilerOf(scene("One.", "It is {nowhere()} {{nowhere}}.") + lines("function other()", "  return 1", "end"));
     const now = () => {
