@@ -162,17 +162,19 @@ describe("the preview's route keeps the author's pins", () => {
       "  choose",
       "    * [Wait.]",
       "      Waited.",
-      "    * if key [Show the key.]",
-      "      Shown.",
+      "    if key then",
+      "      * [Show the key.]",
+      "        Shown.",
+      "    end",
       "  end",
       "  After.",
       "end",
       "",
     ];
-    const { route } = preview(lines, 10, [pin(7)]);
+    const { route } = preview(lines, 12, [pin(8)]);
     expect(kindsAndLines(route)).toEqual([
       ["forced", 7],
-      ["pinned", 7],
+      ["pinned", 8],
     ]);
     expect(route.decisions[1]!.text.trim()).toBe("Show the key.");
   }, 120_000);
@@ -187,8 +189,10 @@ describe("the preview's route keeps the author's pins", () => {
       "    choose",
       "    * [First.]",
       "      & asked += 1",
-      "    + if key [Second.]",
-      "      & asked += 1",
+      "    if key then",
+      "      + [Second.]",
+      "        & asked += 1",
+      "    end",
       "    + [Other.]",
       "      & asked += 1",
       "    end",
@@ -197,12 +201,12 @@ describe("the preview's route keeps the author's pins", () => {
       "end",
       "",
     ];
-    const { route } = preview(lines, 15, [pin(7, 1), pin(7, 2), pin(9)]);
+    const { route } = preview(lines, 17, [pin(7, 1), pin(7, 2), pin(10)]);
     expect(
       route.decisions.map((d) => [d.kind, d.text.trim(), Boolean(d.notFollowed)]),
     ).toEqual([
       ["pinned", "First.", false],
-      ["forced", "+ if key [Second.]", false],
+      ["forced", "key", false],
       ["pinned", "Second.", true],
     ]);
   }, 120_000);
@@ -213,8 +217,10 @@ describe("the preview's route keeps the author's pins", () => {
       "",
       "scene start",
       "  choose",
-      "    * if key [Show the key.]",
-      "      Shown.",
+      "    if key then",
+      "      * [Show the key.]",
+      "        Shown.",
+      "    end",
       "    * [Wait.]",
       "      Waited.",
       "  end",
@@ -222,8 +228,8 @@ describe("the preview's route keeps the author's pins", () => {
       "end",
       "",
     ];
-    const gated = preview(lines, 10, [pin(5)]).route.decisions.at(-1)!;
-    const plain = preview(lines, 10, [pin(7)]).route.decisions.at(-1)!;
+    const gated = preview(lines, 12, [pin(6)]).route.decisions.at(-1)!;
+    const plain = preview(lines, 12, [pin(9)]).route.decisions.at(-1)!;
     expect(gated.options!.map((o) => o.text.trim())).toEqual([
       "Show the key.",
       "Wait.",
@@ -239,8 +245,10 @@ describe("the preview's route keeps the author's pins", () => {
       "",
       "scene start",
       "  choose",
-      "    * if key [Show the key.]",
-      "      Shown.",
+      "    if key then",
+      "      * [Show the key.]",
+      "        Shown.",
+      "    end",
       "    * [Wait.]",
       "      Waited.",
       "  end",
@@ -248,7 +256,7 @@ describe("the preview's route keeps the author's pins", () => {
       "end",
       "",
     ];
-    const { route } = preview(lines, 8, [pin(5)]);
+    const { route } = preview(lines, 10, [pin(6)]);
     const [choice] = route.decisions;
     expect([choice!.kind, choice!.text, choice!.notFollowed]).toEqual([
       "auto",
@@ -256,7 +264,7 @@ describe("the preview's route keeps the author's pins", () => {
       true,
     ]);
     expect(choice!.options!.map((o) => o.text)).toEqual(["Wait."]);
-    expect(choice!.unofferedPins).toEqual([pin(5)]);
+    expect(choice!.unofferedPins).toEqual([pin(6)]);
   }, 120_000);
 
   test("a choice entry names its stop's pin on an option the menu did not offer when a thread adds the option the menu lists first", () => {
@@ -266,8 +274,10 @@ describe("the preview's route keeps the author's pins", () => {
       "scene start",
       "  <- side",
       "  choose",
-      "    * if key [Show the key.]",
-      "      Shown.",
+      "    if key then",
+      "      * [Show the key.]",
+      "        Shown.",
+      "    end",
       "    * [Wait.]",
       "      Waited.",
       "  end",
@@ -282,14 +292,14 @@ describe("the preview's route keeps the author's pins", () => {
       "end",
       "",
     ];
-    const { route } = preview(lines, 9, [pin(6)]);
+    const { route } = preview(lines, 11, [pin(7)]);
     const [choice] = route.decisions;
     expect(choice!.options!.map((o) => o.text)).toEqual([
       "Thread option.",
       "Wait.",
     ]);
     expect([choice!.text, choice!.notFollowed]).toEqual(["Wait.", true]);
-    expect(choice!.unofferedPins).toEqual([pin(6)]);
+    expect(choice!.unofferedPins).toEqual([pin(7)]);
   }, 120_000);
 
   test("a line inside a thread's scene starts its route there, so a pin on the menu the thread joins is not at its stop", () => {
@@ -299,10 +309,12 @@ describe("the preview's route keeps the author's pins", () => {
       "scene start",
       "  <- side",
       "  choose",
-      "    * if key [Show the key.]",
-      "      Shown.",
-      "    * if key [Wait.]",
-      "      Waited.",
+      "    if key then",
+      "      * [Show the key.]",
+      "        Shown.",
+      "      * [Wait.]",
+      "        Waited.",
+      "    end",
       "  end",
       "  After.",
       "end",
@@ -315,7 +327,7 @@ describe("the preview's route keeps the author's pins", () => {
       "end",
       "",
     ];
-    const { route } = preview(lines, 16, [pin(6)]);
+    const { route } = preview(lines, 18, [pin(7)]);
     expect(route.start.scene).toBe("side");
     expect(
       route.decisions.map((d) => [d.kind, d.text, d.notFollowed, d.unofferedPins]),
@@ -327,8 +339,10 @@ describe("the preview's route keeps the author's pins", () => {
       "store key = false",
       "scene start",
       "  choose",
-      "    * if key [Hidden.]",
-      "      -> gone",
+      "    if key then",
+      "      * [Hidden.]",
+      "        -> gone",
+      "    end",
       "  end",
       "  choose",
       "    + [Continue.]",
@@ -341,7 +355,7 @@ describe("the preview's route keeps the author's pins", () => {
       "end",
       "",
     ];
-    const { route } = preview(lines, 11, [pin(4)]);
+    const { route } = preview(lines, 13, [pin(5)]);
     expect(route.start.scene).toBe("start");
     expect(
       route.decisions.map((d) => [d.kind, d.text, d.notFollowed, d.unofferedPins]),
@@ -476,14 +490,16 @@ describe("the preview's route keeps the author's pins", () => {
       "  choose",
       "    * [First.]",
       "      Took first.",
-      "    * if key [Second.]",
-      "      Took second.",
+      "    if key then",
+      "      * [Second.]",
+      "        Took second.",
+      "    end",
       "  end",
       "  After.",
       "end",
       "",
     ];
-    const { route } = preview(lines, 10, [pin(5), pin(7)]);
+    const { route } = preview(lines, 12, [pin(5), pin(8)]);
     expect(
       route.decisions.map((d) => [d.kind, d.text, Boolean(d.notFollowed)]),
     ).toEqual([["pinned", "First.", true]]);
@@ -704,7 +720,6 @@ describe.each(PLANNERS)("%s, given a pin on an option in each kind of block", (_
 
 describe("a pin on an option in a block of its menu", () => {
   test.each([
-    ["an `if` in front of the option", ["+ if (i == 2) [Horse.]", "  & horses += 1"]],
     ["an `if` around the option", ["if i == 2 then", "  + [Horse.]", "    & horses += 1", "end"]],
     ["a `cycle`", ["cycle", "  | + [Mule.]", "  | + [Horse.]", "      & horses += 1", "end"]],
   ])("with %s, offered by itself on a loop's later pass, changes only that entry", (_, block) => {
@@ -886,13 +901,10 @@ describe("a pin on an option in a block of its menu", () => {
   }, 120_000);
 
   const TWO_IFS = ["if no then", "  * [Goat.]", "end", "if no then", "  * [Mule.]", "end"];
-  const TWO_CONDITIONS = ["* if no [Goat.]", "* if no [Mule.]"];
 
   test.each([
     ["an `if` that skips it", TWO_IFS, ["if skip then", "  -> goal", "end"], []],
     ["an option that skips it", TWO_IFS, ["choose", "  * [Go on.]", "  * [Skip.]", "    -> goal", "end"], ["Go on."]],
-    ["an `if` that skips it", TWO_CONDITIONS, ["if skip then", "  -> goal", "end"], []],
-    ["an option that skips it", TWO_CONDITIONS, ["choose", "  * [Go on.]", "  * [Skip.]", "    -> goal", "end"], ["Go on."]],
   ])("does not make the route avoid a menu with two pins through %s", (_, pair, way, first) => {
     const lines = [
       "store no = false",

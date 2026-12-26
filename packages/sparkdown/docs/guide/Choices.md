@@ -101,13 +101,26 @@ end
 
 `if shop then` is not the same: it is true before the first visit too, because in Luau every number counts as true, 0 included.
 
+### An option whose text starts with "if"
+
+A condition is only written as an `if … end` around options. On an option's own line, `if` is a word like any other, so this menu shows `if you dare`:
+
+```sparkdown
+scene start
+  choose
+    * if you dare
+    * Leave
+  end
+end
+```
+
 ## An option spoken by a character
 
 An option can start with a speaker cue, written as on a dialogue line: the character's name, then optionally a parenthetical such as `(O.S.)` and a variant in brackets such as `[send]`, then a colon and a space. The menu shows the option's text without the cue. When the option is picked, its echo plays as that character's dialogue line, with the cue's variant, so layouts and styles that look at a line's speaker or variant treat it as they treat that character's other lines. An option without a cue echoes as narration.
 
 In the example at the start of this chapter, the first option shows `Pick the lock` in the menu, and picking it plays `BUNNY [send]: Pick the lock`. The brackets work on the text after the cue: the second option shows `Wait` in the menu and plays `BUNNY [send]: Let's just wait for help.`. The third option has no cue and echoes nothing.
 
-A label and a condition come before the cue: `* (lock) if has_pick BUNNY: Pick the lock`.
+A label comes before the cue: `* (lock) BUNNY: Pick the lock`.
 
 The option's text starts with a cue wherever a colon followed by a space comes after a name, as on a dialogue line, so `* Note: the door is open` is an option spoken by a character named `Note`. Write `\:` to keep such a colon in the option's text: `* Note\: the door is open` shows and echoes `Note: the door is open`. A colon with no space after it, as in `* Meet at 10:30`, or a space before it, as in `* Wait : I have an idea`, starts no cue.
 

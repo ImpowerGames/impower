@@ -4,7 +4,7 @@ import type { ChunkParts } from "./chunkParts";
 import type { ProgramChunk } from "./ProgramChunk";
 import type { RunFile } from "./ProgramRoot";
 
-export const PACKED_PROGRAM_VERSION = 5;
+export const PACKED_PROGRAM_VERSION = 6;
 
 export type PackedString = string | Uint8Array;
 

@@ -4,8 +4,10 @@ scene start
     do
       local x = "local"
     end
-    * if (x == "global") [Pick {x}]
-      Body {x}.
+    if x == "global" then
+      * [Pick {x}]
+        Body {x}.
+    end
     * [Other {x}]
   end
   After {x}.

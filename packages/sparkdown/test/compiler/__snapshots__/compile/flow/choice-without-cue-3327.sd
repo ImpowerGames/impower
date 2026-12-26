@@ -7,7 +7,7 @@ scene start
     * [Say nothing]
     * Pick # quiet[ it] the lock # done
     * Pick the lock # quiet
-    + (lock) if true Labelled
+    + (lock) Labelled
     * Note\: the door is open
     * Meet at 10:30
     * Go -> next

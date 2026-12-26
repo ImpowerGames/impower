@@ -1,6 +1,5 @@
 import type { INamedContent } from "../../../../compiler/types/INamedContent";
 import { ContentList } from "./ContentList";
-import { Expression } from "./Expression/Expression";
 import type { IWeavePoint } from "./IWeavePoint";
 import { ParsedObject } from "./Object";
 import { Story } from "./Story";
@@ -44,8 +43,6 @@ export class ChoiceStartEcho extends ParsedObject {
 }
 
 export class Choice extends ParsedObject implements IWeavePoint, INamedContent {
-  private _condition: Expression | null = null;
-
   public uuid?: string;
   public startContent: ContentList;
   public choiceOnlyContent: ContentList;
@@ -63,17 +60,6 @@ export class Choice extends ParsedObject implements IWeavePoint, INamedContent {
   // False when `innerContent` prints its own copy of the start content, so
   // the chosen output does not jump into the label's.
   public repeatsStartContent: boolean = true;
-
-  get condition() {
-    return this._condition;
-  }
-
-  set condition(value) {
-    this._condition = value;
-    if (value) {
-      this.AddContent(value as ParsedObject);
-    }
-  }
 
   constructor(
     startContent: ContentList,
@@ -125,17 +111,14 @@ export class Choice extends ParsedObject implements IWeavePoint, INamedContent {
     emitter.unsupported(this.typeName);
   }
 
-  /** The start content, the choice-only content, the condition and the inner
-   *  content prepared in its order, and the start content's echo placed. */
+  /** The start content, the choice-only content and the inner content
+   *  prepared in its order, and the start content's echo placed. */
   protected override Prepare(): boolean {
     if (this.startContent) {
       this.startContent.PrepareUncached();
     }
     if (this.choiceOnlyContent) {
       this.choiceOnlyContent.PrepareUncached();
-    }
-    if (this.condition) {
-      this.condition.PrepareIntoContainer();
     }
     if (this.startContent && this.repeatsStartContent && this.startEcho) {
       this.startEcho.preparedByChoice = true;
