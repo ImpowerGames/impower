@@ -12,11 +12,13 @@ interface RetainedUnit {
   ast: Uint8Array;
 }
 
+type NameLines = readonly [values: string, onlyTypes: string];
+
 interface UnitWire {
   units: { name: string; source: string; ast: Uint8Array }[];
   unitContexts: { name: string; mode: number; prelude: string; onlyDefinitions: boolean }[];
   removeUnits: string[];
-  programNames?: string;
+  programNames?: NameLines;
   definitionShapes?: [type: string, shape: string][];
 }
 
@@ -24,7 +26,7 @@ export interface CapturedUnits {
   units: (RetainedUnit & { name: string })[];
   contexts: AnalysisUnitContext[];
   removals: string[];
-  programNames?: string;
+  programNames?: NameLines;
   definitionShapes?: [type: string, shape: string][];
 }
 
@@ -38,6 +40,7 @@ function requireProgramName(name: string): string {
   if (name.includes("\n")) throw Error("Invalid program name");
   return name;
 }
+const nameLines = (names: readonly string[]): string => [...new Set(names.map(requireProgramName))].sort().join("\n");
 function requireShape(shape: string): string {
   if (shape.includes("\0")) throw Error("Invalid definition shape");
   return shape;
@@ -59,7 +62,7 @@ export function captureUnits(update: AnalysisUpdate): CapturedUnits {
     })),
     contexts: (update.unitContexts ?? []).map((context) => ({ ...context })),
     removals: [...(update.removeUnits ?? [])],
-    ...(update.programNames ? { programNames: [...new Set(update.programNames.map(requireProgramName))].sort().join("\n") } : {}),
+    ...(update.programNames ? { programNames: [nameLines(update.programNames.values), nameLines(update.programNames.onlyTypes)] } : {}),
     ...(update.definitionShapes ? { definitionShapes: Object.entries(update.definitionShapes).map(([type, shape]) => [requireProgramName(type), requireShape(shape)]) } : {}),
   };
 }
@@ -67,12 +70,12 @@ export function captureUnits(update: AnalysisUpdate): CapturedUnits {
 export class UnitInputs {
   constructor(
     private readonly units: ReadonlyMap<string, RetainedUnit> = new Map(),
-    private readonly programNames = "",
+    private readonly programNames: NameLines = ["", ""],
     private readonly definitionShapes: ReadonlyMap<string, string> = new Map(),
   ) {}
 
   get bytes(): number {
-    let total = this.programNames.length;
+    let total = this.programNames[0].length + this.programNames[1].length;
     for (const unit of this.units.values()) total += unit.ast.length;
     for (const shape of this.definitionShapes.values()) total += shape.length;
     return total;

@@ -18,6 +18,8 @@ import {
   type VariableFields,
   type VariableLiterals,
 } from "../syntax/contextEntries";
+import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
+import { setStructField } from "../../program/StructDefinition";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
 import type { DefinitionAmendment, DefinitionLayerByName, WrittenValue, WrittenValues } from "../types/definitionTypes";
@@ -157,12 +159,28 @@ function definitionsHolding(definitions: Context | undefined, contribution: Cont
   return all;
 }
 
+function variablesRead(fields: Record<string, unknown>, literals: VariableLiterals): Record<string, unknown> {
+  const read: Record<string, unknown> = {};
+  let isChanged = false;
+  for (const [key, variable] of Object.entries(fields)) {
+    const namesDefinition = typeof variable === "string" && variable.includes(".") && !literals.has(variable);
+    const kept = isStructMap(variable) ? variablesRead(variable, literals) : variable;
+    isChanged ||= namesDefinition || kept !== variable;
+    if (!namesDefinition) setStructField(read, key, kept);
+  }
+  return isChanged ? read : fields;
+}
+
 function resolvedAmendment(amendment: DefinitionAmendment, literals: VariableLiterals): DefinitionAmendment {
   const written = withReadValues(amendment.struct);
-  if (!holdsContextVariable(written)) return written === amendment.struct ? amendment : { ...amendment, struct: written };
-  const variables: Record<string, unknown> = {};
-  const struct = resolveContextVariables(written, (name) => literals.get(name), variables) as Record<string, unknown>;
-  return { ...amendment, struct, variables };
+  const named = amendment.variables && variablesRead(amendment.variables, literals);
+  if (!holdsContextVariable(written)) {
+    const isSame = written === amendment.struct && named === amendment.variables;
+    return isSame ? amendment : { ...amendment, struct: written, ...(named ? { variables: named } : {}) };
+  }
+  const unread: Record<string, unknown> = {};
+  const struct = resolveContextVariables(written, (name) => literals.get(name), unread) as Record<string, unknown>;
+  return { ...amendment, struct, variables: named ? inheritDefaults(named, unread) : unread };
 }
 
 function writtenValuesByTarget(

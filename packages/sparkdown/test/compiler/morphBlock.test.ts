@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 import { normalizeMorphKeyframes } from "../../src/compiler/morph/normalizeMorphKeyframes";
 import { parseMorphRecipe } from "../../src/morph/recipe";
+import { withReadValues } from "../../src/compiler/syntax/contextEntries";
 import { compileSource } from "./compileSnapshot";
 
 const URI = "file:///main.sd";
@@ -383,7 +384,7 @@ describe("literal state values", () => {
   }
 }
 `).find((e) => e.block?.context?.["animation"]?.["a"])!.block!.context!["animation"]!["a"];
-    expect(animation.target).toEqual({ $type: "layer", $name: "self" });
+    expect(withReadValues(animation).target).toEqual({ $type: "layer", $name: "self" });
     expect(animation.timing.iterations).toBe(1);
   });
 

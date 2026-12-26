@@ -77,12 +77,13 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 const asksForTypes = ({ documents }: TypeCheckRequest): boolean =>
   documents.some(({ mode, uri }) => mode !== "nocheck" || isLuauFile(uri));
 
-function inputsOf({ documents, globalNames, definitions }: TypeCheckRequest): string {
+function inputsOf({ documents, globalNames, definitionNames, definitions }: TypeCheckRequest): string {
   const read = documents.map((document) => ({ uri: document.uri, mode: document.mode, units: unitsToCheck(document).units }));
   const shapes = readDefinitionShapes(read.flatMap(({ units }) => units), definitions);
   return JSON.stringify([
     read.map(({ uri, mode, units }) => [uri, mode, ...units.map(({ key }) => key)]),
     [...new Set(globalNames)].sort(),
+    [...new Set(definitionNames)].sort(),
     [...shapes],
   ]);
 }
@@ -196,12 +197,12 @@ export class ProgramTypeChecks {
     const openMs = performance.now() - opening;
     try {
       const limits = { deadlineMs: this.checkDeadlineMs, signal: session.closed.signal };
-      let result = await analysis.check(request.documents, request.globalNames, limits, request.definitions);
+      let result = await analysis.check(request.documents, request.globalNames, limits, request.definitions, request.definitionNames);
       if (result.status === "requires-reset" && !overtaken()) {
         const reset = await analysis.reset({ signal: session.closed.signal });
         if (overtaken()) return SUPERSEDED;
         if (reset.status !== "ok") return unavailable(session.program, this.reasonFor(reset.status, reset.message));
-        result = await analysis.check(request.documents, request.globalNames, limits, request.definitions);
+        result = await analysis.check(request.documents, request.globalNames, limits, request.definitions, request.definitionNames);
       }
       return overtaken() ? SUPERSEDED : this.outcomeOf(session, request, result, { waitMs, inputsMs, openMs });
     } catch (error) {

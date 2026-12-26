@@ -47,9 +47,9 @@ Definition updates apply as one batch before rebuilding the frontend. New names 
 
 A unit is a syntax tree with a name, a version, the name of the document it belongs to, a mode, and optionally the unit whose top-level names it sees (its prelude). `encodeUnitAst.ts` writes the tree as bytes and `unit-ast.cpp` builds upstream's own nodes from them, so a unit is never parsed as Luau text and its positions stay in the unit's own UTF-16 columns. The two sides number the nodes in the same order, which `unitAst.test.ts` checks. Sparkdown's own expressions arrive as one of three values: `any`, a string, or a `StoryText`; an `any` or a `StoryText` carries the expressions inside it, which are checked.
 
-`units.cpp` checks each unit with upstream's public `Luau::check`, the function `Frontend` calls for one module. A unit sees Luau's globals, then the program's names typed `any`, then its prelude's values; its prelude's type aliases and type functions are installed in its module scope, where upstream looks for what a type function captures. A unit is checked again when its tree, its mode or its prelude is replaced, and when a name it mentions changes:
+`units.cpp` checks each unit with upstream's public `Luau::check`, the function `Frontend` calls for one module. A unit sees Luau's globals, then the program's names typed `any` (each a value and a type, or, for those in `onlyTypes`, a type alone), then its prelude's values; its prelude's type aliases and type functions are installed in its module scope, where upstream looks for what a type function captures. A unit is checked again when its tree, its mode or its prelude is replaced, and when a name it mentions changes:
 
-- A program name it mentions is added or removed.
+- A program name it mentions is added or removed, or becomes or stops being a type alone.
 - An export it mentions is added, removed or changed. `unit-exports.cpp` copies a checked prelude's names into an arena of their own and compares each name's whole type graph with the one before: names, sharing, generics and defaults, table state, access, metatables, type functions with their source, the functions they can call and the aliases they capture. An export defined through another one is therefore changed when the other one is. Positions are not compared, since no message or type names an imported declaration's position, except inside a type function, whose runtime errors name its line.
 - A type function of its prelude changes and the unit declares one, since a type function can call every type function in scope.
 
@@ -69,7 +69,7 @@ A unit has no text, so three things that upstream reads from it arrive another w
 
 - **The tokens around the cursor.** The caller sends the end of the token before the cursor and the start of the one after it. An argument, a type or a member's name that is still missing lies between the two, wherever the reading put its node, and a cursor after the last token of an unclosed block is inside that block.
 - **Comments.** The caller asks nothing inside one.
-- **The program's names.** The names that a unit reads as `any`, and the name of a scene's own function, are taken out of their scopes for the length of the call, so no entry has them. Other names that only the reading uses, such as those of an annotated store, hold a control character, and an entry named so is dropped. `StoryText` stays, since an annotation can name it.
+- **The program's names.** The names that a unit reads as `any`, and the name of a scene's own function, are taken out of their scopes for the length of the call, so no entry has them. Other names that only the reading uses, such as the one that holds an annotated store's value, hold a control character, and an entry named so is dropped. `StoryText` stays, since an annotation can name it.
 
 Upstream leaves the second argument of an unclosed call (`f(x, `) without an expected type, because its search for the node at the cursor ends at the call. The bridge adds the missing argument to the path, so the locals that fit it are marked.
 
