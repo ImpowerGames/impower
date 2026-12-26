@@ -1,5 +1,8 @@
 import { LOCAL_MAYBE, LOCAL_OUT_OF_SCOPE, type BindingPaths } from "../../typecheck/bridge/readLuauAst";
+import type { AstLocal } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
+import { rawContext } from "../memo/recordingContext";
+import { offsetAt } from "./luauAst";
 
 export function bodyLocalAnswer(name: string, at: number, ctx: LowerContext): string {
   const answer = ctx.bodyLocals?.answer(name, at) ?? "";
@@ -17,6 +20,10 @@ export function bodyDeclarationAnswer(name: string, at: number, ctx: LowerContex
   const answer = ctx.bodyLocals?.declared(name, at) ?? "";
   ctx.recordRead?.({ kind: "bodyDeclaration", value: `${name}=${answer}`, node: name, from: at });
   return answer;
+}
+
+export function listsLocal({ name, location }: AstLocal, ctx: LowerContext): boolean {
+  return !!rawContext(ctx).bodyLocals?.declared(name, offsetAt(location.begin, ctx));
 }
 
 export function answersDeclaration(answer: string): boolean {

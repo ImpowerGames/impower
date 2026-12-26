@@ -1,6 +1,16 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { VALUE_EXPECTED_TOKENS } from "../../syntax/luauTreeHelpers";
-import { AstAttrType, AstExpr, AstStat, AstStatBlock, AstType, BinaryOp, type VisibleLocals } from "../luau/Ast";
+import {
+  AstAttrType,
+  AstExpr,
+  AstStat,
+  AstStatBlock,
+  AstType,
+  BinaryOp,
+  type AstExprSparkdownConditionalAlternator,
+  type AstExprSparkdownSequentialAlternator,
+  type SparkdownAlternatorArm,
+} from "../luau/Ast";
 import { Position, type Location } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 
@@ -34,6 +44,33 @@ export interface LuauStatementSource {
   errorsFrom: number;
 }
 
+interface AlternatorReading {
+  nodes: readonly SyntaxNodeLike[];
+  errors: readonly LuauSyntaxError[];
+}
+
+export interface AlternatorValue extends AlternatorReading {
+  kind: "value";
+  expr: AstExpr;
+}
+
+export interface AlternatorStatements extends AlternatorReading {
+  kind: "statements";
+  statements: readonly LuauStatementSource[];
+}
+
+export type AlternatorPart = AlternatorValue | AlternatorStatements;
+
+export interface AlternatorArm extends SparkdownAlternatorArm {
+  nodes: AlternatorPart["nodes"];
+  parts: readonly AlternatorPart[];
+}
+
+export type AstExprAlternator = (AstExprSparkdownConditionalAlternator | AstExprSparkdownSequentialAlternator) & {
+  condition?: AlternatorValue;
+  arms: readonly AlternatorArm[];
+};
+
 export interface LuauAstUnit {
   kind: "file" | "prelude" | "flow" | "definition" | "block";
   root: AstStatBlock;
@@ -50,11 +87,13 @@ export interface LuauAstUnit {
   unreadTypes?: readonly Location[];
 }
 
+export type ArmReading = "children" | "beside" | "besideInFunctions";
+
 export interface ReadOptions {
   unitLines?: boolean;
+  arms?: ArmReading;
   eofOnNextLine?: boolean;
   targetName?: string;
-  visible?: VisibleLocals;
 }
 
 export interface LuauAstUnits {
@@ -158,11 +197,14 @@ export interface ScopeListener {
   chooseOpened(): void;
   chooseThen(at: Token): void;
   held(token: Token): void;
+  readonly depth: number;
+  unwind(depth: number, at: Token): void;
 }
 
 export interface FunctionState {
   vararg: boolean;
   loopDepth: number;
+  isArm?: boolean;
   luau?: boolean;
 }
 
