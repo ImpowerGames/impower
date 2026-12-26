@@ -41,6 +41,7 @@ export interface TypeCheckHost {
 export interface UnresolvedRead {
   name: string;
   range: Range;
+  isDefinitionValue: boolean;
 }
 
 export interface TypeCheckRequest {
@@ -147,7 +148,7 @@ function unresolvedReads(
       typeof d.code === "string" && UNRESOLVED_NAME_CODES.has(d.code)
         ? unresolvedNameOf(d.data)
         : undefined;
-    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range });
+    if (path) unresolved.push({ name: path.split(".")[0]!, range: d.range, isDefinitionValue: d.origin === "definition-values" });
   }
   return unresolved;
 }
@@ -190,11 +191,11 @@ function typeDiagnosticsOf(
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
     .filter(
-      ({ unknownGlobal, start }) =>
-        unknownGlobal === undefined ||
+      ({ unknownGlobal, undeclared, start }) =>
         !unresolved.some(
-          ({ name, range }) =>
-            name === unknownGlobal && rangeContains(range, start),
+          ({ name, range, isDefinitionValue }) =>
+            (name === unknownGlobal || (isDefinitionValue && name === undeclared?.type)) &&
+            rangeContains(range, start),
         ),
     )
     .flatMap(({ start, end, code, message, undeclared }): SparkDiagnostic[] => {

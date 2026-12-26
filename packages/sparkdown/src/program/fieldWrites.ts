@@ -55,9 +55,11 @@ function ownFieldWrites(obj: ParsedObject): readonly string[] {
   if (obj instanceof StorePropertyAssignment) {
     const { base, key } = obj.writtenTarget ?? { base: obj.baseExpression, key: obj.keyExpression };
     const table = writtenTable(base, obj);
-    if (table === null) return [];
-    const written = fieldKey(table, fieldName(key));
-    return [written, fieldKey(written, ANY_FIELD)];
+    const name = fieldName(key);
+    const inAnyTable = name === ANY_FIELD ? [] : [fieldKey(ANY_FIELD, name)];
+    if (table === null) return inAnyTable;
+    const written = fieldKey(table, name);
+    return [written, fieldKey(written, ANY_FIELD), ...inAnyTable];
   }
   const memo = memoOf(obj) as StatementMemoEntry | undefined;
   return memo?.resolution?.fieldWrites ?? [];
