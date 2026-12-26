@@ -77,6 +77,13 @@ bool sameShape(const ShapeLevel& left, const ShapeLevel& right) {
 
 enum class Use { Read, Write, Value };
 
+struct WrittenNames {
+    bool open = false;
+    bool unknown = false;
+    std::map<std::string, std::vector<TypeId>> keys;
+    std::vector<TypeId> items;
+};
+
 struct TableBuilder {
     using Annotation = std::function<std::optional<TypeId>(const std::string&, const std::string&)>;
     using PathTypes = std::map<std::string, TypeId>;
@@ -86,6 +93,7 @@ struct TableBuilder {
     DefinitionLevel at;
     Annotation annotation;
     PathTypes writes;
+    std::function<bool(TypeId)> isDefinition;
 
     template<class Build> auto within(const std::string& segment, Build build) {
         at.path.push_back(segment);
@@ -209,24 +217,66 @@ struct TableBuilder {
             return found == writes.end() ? builtins.anyType : found->second;
         });
     }
-    TypeId tableOf(const ShapeLevel& level, bool isTyped) {
+    void addNames(TypeId type, WrittenNames& names, std::set<TypeId>& seen) {
+        type = follow(type);
+        if (!seen.insert(type).second || get<NeverType>(type)) return;
+        auto addAll = [&](const std::vector<TypeId>& parts) {
+            for (TypeId part : parts) addNames(part, names, seen);
+        };
+        auto table = get<TableType>(type);
+        if (auto options = get<UnionType>(type)) addAll(options->options);
+        else if (auto parts = get<IntersectionType>(type)) addAll(parts->parts);
+        else if (auto single = get<SingletonType>(type)) {
+            if (get<StringSingleton>(single)) addNames(builtins.stringType, names, seen);
+        } else if (auto primitive = get<PrimitiveType>(type)) {
+            auto methods = primitive->metatable ? get<TableType>(follow(*primitive->metatable)) : nullptr;
+            auto index = methods ? methods->props.find("__index") : TableType::Props::const_iterator{};
+            if (methods && index != methods->props.end() && index->second.readTy) addNames(*index->second.readTy, names, seen);
+            else if (primitive->type != PrimitiveType::NilType && primitive->type != PrimitiveType::Number && primitive->type != PrimitiveType::Boolean) names.unknown = true;
+        } else if (!table || isDefinition(type)) names.unknown = true;
+        else {
+            for (const auto& [key, property] : table->props) names.keys[key].push_back(property.readTy ? *property.readTy : builtins.anyType);
+            auto number = table->indexer ? get<PrimitiveType>(follow(table->indexer->indexType)) : nullptr;
+            if (number && number->type == PrimitiveType::Number) names.items.push_back(table->indexer->indexResultType);
+            else if (table->indexer || table->state != TableState::Sealed) names.open = true;
+        }
+    }
+    TypeId withNames(const ShapeLevel& level, const std::vector<TypeId>& written) {
+        if (written.empty()) return tableOf(level, false);
+        WrittenNames names;
+        std::set<TypeId> seen;
+        for (TypeId type : written) addNames(type, names, seen);
+        return names.unknown ? builtins.anyType : tableOf(level, false, &names);
+    }
+    std::vector<TypeId> writtenFor(const std::string& key, const ShapeLevel& inner, const WrittenNames* names) {
+        if (!inner.type.empty() && inner.type[0] == 'a') return {annotated(inner.type.substr(1))};
+        auto found = names ? names->keys.find(key) : std::map<std::string, std::vector<TypeId>>::const_iterator{};
+        return names && found != names->keys.end() ? found->second : std::vector<TypeId>{};
+    }
+
+    TypeId tableOf(const ShapeLevel& level, bool isTyped, const WrittenNames* names = nullptr) {
         TypeId any = builtins.anyType;
         TableType table;
         table.state = TableState::Sealed;
         for (const auto& [key, type] : level.leaves) table.props[key] = isTyped ? Property::rw(typed(type, Use::Read), typed(type, Use::Write)) : Property::rw(any, any);
         for (const auto& [key, inner] : level.inner) {
-            const bool isAnnotated = !inner.type.empty() && inner.type[0] == 'a';
-            if (isTyped ? !inner.type.empty() : isAnnotated) table.props[key] = isTyped ? Property::rw(typed(inner.type, Use::Read), typed(inner.type, Use::Write)) : Property::rw(any, any);
-            else table.props[key] = Property::rw(within(key, [&, &inner = inner] { return tableOf(inner, isTyped); }), isTyped ? writeOf(key) : any);
+            if (!isTyped) table.props[key] = Property::rw(within(key, [&, &key = key, &inner = inner] { return withNames(inner, writtenFor(key, inner, names)); }), any);
+            else if (!inner.type.empty()) table.props[key] = Property::rw(typed(inner.type, Use::Read), typed(inner.type, Use::Write));
+            else table.props[key] = Property::rw(within(key, [&, &inner = inner] { return tableOf(inner, true); }), writeOf(key));
         }
         std::optional<TypeId> item;
-        if (level.items) item = within(kItem, [&] { return tableOf(*level.items, isTyped); });
-        if (item && level.open) table.indexer = TableIndexer{any, any};
+        if (level.items) item = within(kItem, [&] { return isTyped ? tableOf(*level.items, true) : withNames(*level.items, names ? names->items : std::vector<TypeId>{}); });
+        else if (names && !names->items.empty()) item = any;
+        DefinitionLevel place = at;
+        if (names)
+            for (const auto& [key, types] : names->keys)
+                if (table.props.emplace(key, Property::rw(any, any)).second) place.added.push_back(key);
+        if ((names && names->open) || (item && level.open)) table.indexer = TableIndexer{any, any};
         else if (item) table.indexer = TableIndexer{level.keyed ? any : builtins.numberType, *item};
         else if (level.open) table.indexer = TableIndexer{builtins.stringType, isTyped ? typed(level.openType, Use::Read) : any};
         if (isTyped) table.name = name();
         TypeId type = tables.arena.addType(std::move(table));
-        tables.levels.emplace(type, at);
+        tables.levels.emplace(type, std::move(place));
         return type;
     }
 
@@ -438,32 +488,33 @@ void DefinitionTypes::keepTablesOf(const std::vector<AnnotationTypes>& passes) {
     for (auto& [name, kind] : kinds) {
         std::set<AnnotationInputs> used{kind.inputs({})};
         for (const AnnotationTypes& pass : passes) used.insert(kind.inputs(pass));
-        for (auto tables = kind.typed.begin(); tables != kind.typed.end();) tables = used.count(tables->first) ? std::next(tables) : kind.typed.erase(tables);
+        for (auto* made : {&kind.typed, &kind.untyped})
+            for (auto tables = made->begin(); tables != made->end();) tables = used.count(tables->first) ? std::next(tables) : made->erase(tables);
     }
 }
 
 void DefinitionTypes::forgetTypes() {
     arenas.clear();
     for (auto& [type, kind] : kinds) {
-        kind.untyped = nullptr;
+        kind.untyped.clear();
         kind.typed.clear();
     }
 }
 
-std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& name, Kind& kind, const AnnotationTypes* written, const BuiltinTypes& builtins, TypeId storyText) {
-    AnnotationInputs given = written ? kind.inputs(*written) : AnnotationInputs{};
-    std::shared_ptr<DefinitionTables>& tables = written ? kind.typed[given] : kind.untyped;
+std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& name, Kind& kind, const AnnotationTypes& written, bool typed, const BuiltinTypes& builtins, TypeId storyText) {
+    AnnotationInputs given = kind.inputs(written);
+    std::shared_ptr<DefinitionTables>& tables = (typed ? kind.typed : kind.untyped)[given];
     if (tables) return tables;
     tables = std::make_shared<DefinitionTables>();
     tables->annotations = std::move(given);
     auto annotation = [&](const std::string& document, const std::string& text) -> std::optional<TypeId> {
-        auto found = written->find(document);
-        if (found == written->end()) return std::nullopt;
+        auto found = written.find(document);
+        if (found == written.end() || !found->second) return std::nullopt;
         auto local = found->second->values.find(kAnnotationMark + text);
         return local == found->second->values.end() ? std::nullopt : std::optional<TypeId>(local->second.typeId);
     };
-    TableBuilder builder{*tables, builtins, storyText, {name, {}}, annotation, {}};
-    if (!written) builder.withoutTypes(kind.shape);
+    TableBuilder builder{*tables, builtins, storyText, {name, {}, {}}, annotation, {}, [&](TypeId type) { return levelOf(type, true) != nullptr; }};
+    if (!typed) builder.withoutTypes(kind.shape);
     else {
         tables->typed = true;
         builder.withTypes(kind.shape);
@@ -473,7 +524,7 @@ std::shared_ptr<DefinitionTables> DefinitionTypes::tablesOf(const std::string& n
     return tables;
 }
 
-std::optional<DefinitionScope> DefinitionTypes::scopeFor(const AnnotationTypes* written, const std::set<std::string>& mentions, const ScopePtr& visible, const ScopePtr& program,
+std::optional<DefinitionScope> DefinitionTypes::scopeFor(const AnnotationTypes& written, bool typed, const std::set<std::string>& mentions, const ScopePtr& visible, const ScopePtr& program,
     AstNameTable& names, const BuiltinTypes& builtins, TypeId storyText) {
     std::optional<DefinitionScope> found;
     for (const std::string& name : mentions) {
@@ -481,7 +532,7 @@ std::optional<DefinitionScope> DefinitionTypes::scopeFor(const AnnotationTypes* 
         if (kind == kinds.end()) continue;
         Symbol symbol(names.getOrAdd(name.c_str()));
         if (!program->bindings.count(symbol) || (visible != program && visible->bindings.count(symbol))) continue;
-        auto tables = tablesOf(name, kind->second, written, builtins, storyText);
+        auto tables = tablesOf(name, kind->second, written, typed, builtins, storyText);
         if (!found) {
             found.emplace(DefinitionScope{std::make_shared<Scope>(visible), {}, {}});
             found->scope->builtinTypeNames = visible->builtinTypeNames;
@@ -500,6 +551,14 @@ void DefinitionTypes::dropPropertyErrors(Module& module) const {
         return missed && (missed->key == kMakeName || missed->key == kValueName || levelOf(missed->table, true));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
+}
+
+void DefinitionTypes::dropRepeated(Module& module, const std::vector<UndeclaredProperty>& undeclared) {
+    auto isReported = [&](const TypeError& error) {
+        auto missed = missedKey(error);
+        return missed && std::any_of(undeclared.begin(), undeclared.end(), [&](const UndeclaredProperty& property) { return property.key == missed->key && property.expression == error.location; });
+    };
+    module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReported), module.errors.end());
 }
 
 const DefinitionLevel* DefinitionTypes::levelOf(TypeId type, bool typed) const {
@@ -532,7 +591,7 @@ std::vector<UndeclaredProperty> DefinitionTypes::undeclaredIn(const Module& modu
         if (site == indexed->sites.end()) continue;
         if (others->haveKey(level, missed->key, error.location) && others->mayBeIn(site->second.holder)) continue;
         const Location& at = site->second.key;
-        found.emplace(IndexedKeys::placeOf(at), UndeclaredProperty{at, *level, missed->key, site->second.written});
+        found.emplace(IndexedKeys::placeOf(at), UndeclaredProperty{at, error.location, *level, missed->key, site->second.written});
     }
     std::vector<UndeclaredProperty> undeclared;
     for (auto& [place, property] : found) undeclared.push_back(std::move(property));

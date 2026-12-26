@@ -9,6 +9,7 @@ import type { SparkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import type { ProjectReadView } from "../contracts";
 import { finishedProgramView, type LiveInputs } from "../programView";
+import type { StoreValue } from "./definitionAnnotationTypes";
 import { oneOf, ownerText } from "../statement/definitionProperties";
 import {
   definitionTypeShape,
@@ -26,6 +27,7 @@ export interface ProgramDefinitions extends DefinitionShapes {
   view: ProjectReadView;
   expectedType(type: string, name: string, path: readonly string[]): ExpectedType | undefined;
   assignedType(type: string, name: string, property: string, written: string): AssignedValueType | undefined;
+  storeValue(name: string): StoreValue | undefined;
 }
 
 const WRITE = "CannotExtendTable";
@@ -35,6 +37,7 @@ export function programDefinitions(
   inputs: LiveInputs,
   assignedGlobals: readonly string[],
   written: WrittenTypes,
+  storeValue: (name: string) => StoreValue | undefined,
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
   const types = { read: view, ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
@@ -51,15 +54,16 @@ export function programDefinitions(
     shapeOf: (type) => (isRecursiveType(view, type) ? undefined : definitionTypeShape(types, type)),
     expectedType: (type, name, path) => (isType(type) && !isRecursiveType(view, type) ? expectedType(types, type, name, path) : undefined),
     assignedType: (type, name, property, written) => view.get(WRITTEN_VALUE_TYPE, [type, name, property, written]),
+    storeValue,
   };
 }
 
 function suggestedKeys(
   view: ProjectReadView,
-  { type, path: [name, ...path], key }: UndeclaredProperty,
+  { type, path: [name, ...path], added, key }: UndeclaredProperty,
   inBrackets: boolean,
 ): string[] {
-  const suggestion = suggestedProperty(view, type, name!, path, key, true);
+  const suggestion = suggestedProperty(view, type, name!, path, key, true, added);
   if (!suggestion) return [];
   if (!suggestion.path) {
     const keys = [suggestion.key, ...(suggestion.others ?? [])];

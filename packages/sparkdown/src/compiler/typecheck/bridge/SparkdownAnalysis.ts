@@ -324,8 +324,8 @@ export class SparkdownAnalysis {
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
         });
       }
-      for (const { range, kind, type, path, key } of undeclared) {
-        published.add(unit, { begin: range.start, end: range.end, code: kind, message: `${path.join(".")}.${key}`, undeclared: { type, path, key } });
+      for (const { range, kind, type, path, added, key } of undeclared) {
+        published.add(unit, { begin: range.start, end: range.end, code: kind, message: `${path.join(".")}.${key}`, undeclared: { type, path, key, ...(added && { added }) } });
       }
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);

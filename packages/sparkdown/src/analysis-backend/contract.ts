@@ -22,6 +22,7 @@ export interface AnalysisUndeclaredProperty {
   kind: string;
   type: string;
   path: string[];
+  added?: string[];
   key: string;
   range: AnalysisRange;
 }

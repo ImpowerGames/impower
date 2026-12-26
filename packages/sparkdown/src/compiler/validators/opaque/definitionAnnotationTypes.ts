@@ -2,6 +2,7 @@ import type { Tree } from "@lezer/common";
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { topLevelNodes } from "../../syntax/cstTraversal";
+import { isLuauFile } from "../../syntax/parser";
 import { typedDefines } from "../../typecheck/bridge/annotationTypes";
 import {
   AstExprConstantBool,
@@ -14,7 +15,8 @@ import {
   type AstExpr,
 } from "../../typecheck/luau/Ast";
 import { sparkdownValue } from "../../typecheck/luau/AstUtils";
-import type { LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
+import { AstStatStoreAssign } from "../../typecheck/bridge/SparkdownReading";
+import { readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { type DeclaredValue, ITEM, OPEN_KEY, type WrittenTypes } from "../tables/definitionProperties";
 import { definitionReading } from "./definitionReadings";
@@ -58,6 +60,9 @@ export function annotationsIn(tree: Tree, text: string, cache: LuauDocumentCache
   return found;
 }
 
+export const holdsNumber = (expr: AstExpr): boolean =>
+  expr instanceof AstExprConstantString && expr.value.trim() !== "" && Number.isFinite(Number(expr.value));
+
 export function literalType(expr: AstExpr): string | undefined {
   if (expr instanceof AstExprGroup) return literalType(expr.expr);
   if (expr instanceof AstExprUnary && expr.op === UnaryOp.Minus) return literalType(expr.expr);
@@ -77,6 +82,8 @@ function literalTypes(value: ConfigValue): string | undefined {
   return items.length > 0 && items.every((item) => item !== undefined && item !== "nil") ? `l${[...new Set(items)].sort().join("")}` : undefined;
 }
 
+const NEXT_TYPE = "\u0001";
+
 const DECLARES = /\bdeclare\b/;
 
 type DeclaredValues = ReadonlyMap<string, DeclaredValue>;
@@ -87,27 +94,66 @@ export function declaredValuesIn(tree: Tree, text: string, cache: LuauDocumentCa
   let found = declaredRead.get(tree);
   if (found) return found;
   const values = new Map<string, DeclaredValue>();
+  const joined = (left: string | undefined, right: string | undefined) => left && right && [...new Set([left, right].flatMap((types) => types.split(NEXT_TYPE)))].sort().join(NEXT_TYPE);
   for (const define of topLevelNodes(tree)) {
     if (define.name !== "LuauDefine" || !DECLARES.test(text.slice(define.from, define.to))) continue;
     const { target, amends, fields, movedBy } = definitionReading(define, tree, text, cache);
     if (!target || !amends) continue;
+    const declared = new Map<string, DeclaredValue>();
     const readFields = (fields: readonly ConfigField[], path: readonly string[], isDeclared: boolean) => {
       for (const field of fields) {
-        if (field.kind !== "field") continue;
-        const at = [...path, field.key];
-        const isDeclaredHere = isDeclared || field.declared !== undefined;
+        if (field.kind === "pending") continue;
+        const at = [...path, field.kind === "field" ? field.key : ITEM];
+        const isDeclaredHere = isDeclared || (field.kind === "field" && field.declared !== undefined);
         const value = listedKeyframes(target.type, at, field.value);
         const place = placeOf(target.type, target.name, at, true);
-        if (isDeclaredHere && !values.has(place)) {
-          values.set(place, { text: text.slice(value.span.from + movedBy.offset, value.span.to + movedBy.offset).trim(), type: literalTypes(value) });
+        if (isDeclaredHere) {
+          const type = literalTypes(value);
+          const earlier = declared.get(place);
+          declared.set(place, earlier ? { ...earlier, type: joined(earlier.type, type) } : { text: text.slice(value.span.from + movedBy.offset, value.span.to + movedBy.offset).trim(), type });
         }
         if (value.kind === "table") readFields(value.fields, at, isDeclaredHere);
       }
     };
     readFields(fields, [], false);
+    for (const [place, value] of declared) if (!values.has(place)) values.set(place, value);
   }
   declaredRead.set(tree, (found = values));
   return found;
+}
+
+export interface StoreValue {
+  type: string | undefined;
+  holdsNumber: boolean;
+}
+
+const storesRead = new WeakMap<Tree, ReadonlyMap<string, StoreValue>>();
+
+function storeValuesIn(tree: Tree, text: string, cache: LuauDocumentCache): ReadonlyMap<string, StoreValue> {
+  let found = storesRead.get(tree);
+  if (found) return found;
+  const values = new Map<string, StoreValue>();
+  for (const stat of readDocumentUnits(tree, text, false, cache).prelude.root.body) {
+    if (!(stat instanceof AstStatStoreAssign)) continue;
+    for (const [at, target] of stat.vars.entries()) {
+      const value = stat.values[at];
+      if (value && !values.has(target.name)) values.set(target.name, { type: literalType(value), holdsNumber: holdsNumber(value) });
+    }
+  }
+  storesRead.set(tree, (found = values));
+  return found;
+}
+
+export interface StoringDocument {
+  uri: string;
+  tree: Tree;
+  text: string;
+  cache: LuauDocumentCache;
+}
+
+export function storeValues(documents: readonly StoringDocument[]): (name: string) => StoreValue | undefined {
+  const storing = documents.filter(({ uri, text }) => !isLuauFile(uri) && /\bstore\b/.test(text));
+  return (name) => storing.map(({ tree, text, cache }) => storeValuesIn(tree, text, cache).get(name)).find((value) => value !== undefined);
 }
 
 export interface WrittenPlaces {

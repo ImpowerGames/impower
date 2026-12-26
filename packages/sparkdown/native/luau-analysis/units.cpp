@@ -307,11 +307,11 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (!unit.reads) unit.reads = findGlobalReads(*unit.source, NotNull{&frontend.iceHandler});
     const ScopePtr& visible = environment ? environment->valuesIn(programScope) : programScope;
     const Mode mode = unit.onlyDefinitions ? Mode::NoCheck : unit.mode;
-    auto definitionsIn = [&](const std::set<std::string>& names, const AnnotationTypes* written) {
-        return definitions.scopeFor(written, names, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes, types.storyText);
+    auto definitionsIn = [&](const std::set<std::string>& names, bool typed) {
+        return definitions.scopeFor(written, typed, names, visible, programScope, *frontend.globals.globalNames.names, *frontend.builtinTypes, types.storyText);
     };
     std::optional<DefinitionScope> typed;
-    if (mode != Mode::NoCheck) typed = definitionsIn(unit.mentions, &written);
+    if (mode != Mode::NoCheck) typed = definitionsIn(unit.mentions, true);
     const ScopePtr& parent = typed ? typed->scope : visible;
     AliasInstances aliases;
     TypeCheckLimits limits;
@@ -372,9 +372,10 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     });
     unit.undeclared.clear();
     if (unit.mode != Mode::NoCheck)
-        if (auto untyped = definitionsIn(unit.values, nullptr)) {
+        if (auto untyped = definitionsIn(unit.values, false)) {
             ReadForDefinitions forDefinitions(unit.reading);
             unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope, false), *unit.source);
+            DefinitionTypes::dropRepeated(*module, unit.undeclared);
         }
     unit.held.clear();
     if (typed) unit.held = std::move(typed->tables);

@@ -210,7 +210,7 @@
     "complexity": 52
   },
   "packages/sparkdown/src/program/ChunkStore.ts": {
-    "max-lines": 3676,
+    "max-lines": 3677,
     "max-lines-per-function": 590,
     "complexity": 65,
     "max-params": 8
@@ -252,8 +252,8 @@
   },
   "packages/sparkdown/src/workspace/classes/SparkdownWorkspace.ts": {
     "max-lines": 1639,
-    "max-lines-per-function": 135,
-    "complexity": 44
+    "max-lines-per-function": 112,
+    "complexity": 40
   },
   "packages/sparkdown/src/workspace/utils/imageSize.ts": {
     "complexity": 26

@@ -32,7 +32,7 @@ import { LANGUAGE_NAME } from "../../types/documentTypes";
 import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
-import { annotationsIn, type BuiltinTypes, declaredValuesIn, writtenTypes } from "./definitionAnnotationTypes";
+import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
 import { readDefinitionValues } from "./definitionValueTypes";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
@@ -67,6 +67,7 @@ export interface TypeCheckRequest {
   definitions: ProgramDefinitions;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
   counted: ReadonlyMap<string, readonly CountedCall[]>;
+  kindValues: ReadonlyMap<string, readonly Range[]>;
   assignedGlobals: ReadonlySet<string> | "any";
 }
 
@@ -192,6 +193,7 @@ function documentInput(
   projectMode: TypecheckModeName,
   definitions: ProgramDefinitions,
   reported: readonly Range[],
+  kindValues: Map<string, readonly Range[]>,
 ): AnalysisDocumentInput | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
@@ -204,6 +206,8 @@ function documentInput(
   const mode = knownMode(setting?.value) ?? projectMode;
   const cache = host.documents.luauCacheFor(scriptUri);
   const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), definitions.isType, unreadDefineLines, cache);
+  const values = reads && readDefinitionValues(scriptUri, tree, text, definitions, reported, cache);
+  if (values) kindValues.set(scriptUri, values.kindValues);
   return {
     uri: scriptUri,
     version: doc.version,
@@ -211,7 +215,7 @@ function documentInput(
     tree,
     mode,
     cache,
-    ...(reads && { definitionReads: { ...reads, units: [...reads.units, ...readDefinitionValues(scriptUri, tree, text, definitions, reported, cache)] } }),
+    ...(reads && values && { definitionReads: { ...reads, units: [...reads.units, ...values.units] } }),
   };
 }
 
@@ -228,10 +232,12 @@ function typeDiagnosticsOf(
 ): SparkDiagnostic[] {
   const unresolved = request.unresolved.get(uri) ?? [];
   const counted = request.counted.get(uri) ?? [];
+  const kindValues = request.kindValues.get(uri) ?? [];
   const lines = request.documents.find((document) => document.uri === uri)?.text.split("\n") ?? [];
   return diagnostics
     .filter(
       (diagnostic) =>
+        !(diagnostic.code === "TypeMismatch" && !diagnostic.definitionValue && kindValues.some((range) => rangeContains(range, diagnostic.start) && rangeContains(diagnostic, range.end) && rangeContains(diagnostic, range.start))) &&
         !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.assignedGlobals === "any" || request.assignedGlobals.has(diagnostic.unknownGlobal))) &&
         !unresolved.some((read) => isReportOf(read, diagnostic)),
     )
@@ -299,6 +305,11 @@ export function checkTypes(
   const names = namesIn(host, userScripts);
   const assigned = names.flatMap(({ globals }) => globals.map(({ name }) => name));
   const throughGlobals = namesThroughGlobals(names.flatMap(({ references }) => references));
+  const scripts = userScripts.flatMap((scriptUri) => {
+    const doc = host.documents.get(scriptUri);
+    const tree = host.documents.tree(scriptUri);
+    return doc && tree ? [{ uri: scriptUri, tree, text: doc.read(0, doc.length), cache: host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache() }] : [];
+  });
   const definitions = programDefinitions(
     program,
     {
@@ -309,21 +320,16 @@ export function checkTypes(
     },
     assigned,
     writtenTypes([
-      ...userScripts.flatMap((scriptUri) => {
-        const doc = host.documents.get(scriptUri);
-        const tree = host.documents.tree(scriptUri);
-        if (!doc || !tree) return [];
-        const text = doc.read(0, doc.length);
-        const cache = host.documents.luauCacheFor(scriptUri) ?? new LuauDocumentCache();
-        return [{ uri: scriptUri, annotations: annotationsIn(tree, text, cache), declared: declaredValuesIn(tree, text, cache) }];
-      }),
+      ...scripts.map(({ uri, tree, text, cache }) => ({ uri, annotations: annotationsIn(tree, text, cache), declared: declaredValuesIn(tree, text, cache) })),
       ...(builtins ? [{ uri: host.preludeUri, annotations: builtins.annotations }] : []),
     ]),
+    storeValues(scripts),
   );
   const reportedIn = (scriptUri: string): Range[] =>
     (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
+  const kindValues = new Map<string, readonly Range[]>();
   const documents = userScripts.flatMap(
-    (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, reportedIn(scriptUri)) ?? [],
+    (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, reportedIn(scriptUri), kindValues) ?? [],
   );
   const request: TypeCheckRequest = {
     program: uri,
@@ -337,6 +343,7 @@ export function checkTypes(
         unresolvedReads(program, scriptUri),
       ]),
     ),
+    kindValues,
     counted: new Map(userScripts.map((scriptUri) => [scriptUri, countedCalls(program, scriptUri)])),
     assignedGlobals: throughGlobals === "any" ? "any" : new Set([...throughGlobals, ...assigned]),
   };

@@ -16,10 +16,12 @@ namespace SparkdownAnalysis {
 struct DefinitionLevel {
     std::string type;
     std::vector<std::string> path;
+    std::vector<std::string> added;
 };
 
 struct UndeclaredProperty {
     Luau::Location location;
+    Luau::Location expression;
     DefinitionLevel level;
     std::string key;
     bool written;
@@ -62,10 +64,11 @@ public:
     void keepTablesOf(const std::vector<AnnotationTypes>& passes);
     void forgetTypes();
 
-    std::optional<DefinitionScope> scopeFor(const AnnotationTypes* written, const std::set<std::string>& mentions, const Luau::ScopePtr& visible, const Luau::ScopePtr& program,
+    std::optional<DefinitionScope> scopeFor(const AnnotationTypes& written, bool typed, const std::set<std::string>& mentions, const Luau::ScopePtr& visible, const Luau::ScopePtr& program,
         Luau::AstNameTable& names, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);
     std::vector<UndeclaredProperty> undeclaredIn(const Luau::Module& module, const Luau::SourceModule& source) const;
     void dropPropertyErrors(Luau::Module& module) const;
+    static void dropRepeated(Luau::Module& module, const std::vector<UndeclaredProperty>& undeclared);
     const DefinitionLevel* levelOf(Luau::TypeId type, bool typed = false) const;
 
 private:
@@ -73,7 +76,7 @@ private:
         std::string text;
         ShapeLevel shape;
         std::set<std::string> documents;
-        std::shared_ptr<DefinitionTables> untyped;
+        std::map<AnnotationInputs, std::shared_ptr<DefinitionTables>> untyped;
         std::map<AnnotationInputs, std::shared_ptr<DefinitionTables>> typed;
 
         AnnotationInputs inputs(const AnnotationTypes& written) const;
@@ -81,7 +84,7 @@ private:
     std::map<std::string, Kind> kinds;
     std::map<const Luau::TypeArena*, std::weak_ptr<const DefinitionTables>> arenas;
 
-    std::shared_ptr<DefinitionTables> tablesOf(const std::string& name, Kind& kind, const AnnotationTypes* written, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);
+    std::shared_ptr<DefinitionTables> tablesOf(const std::string& name, Kind& kind, const AnnotationTypes& written, bool typed, const Luau::BuiltinTypes& builtins, Luau::TypeId storyText);
 };
 
 }

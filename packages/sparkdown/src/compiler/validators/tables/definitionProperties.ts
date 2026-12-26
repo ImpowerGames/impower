@@ -373,12 +373,18 @@ const writeShape = (lines: string[], types: PropertyTypes, layers: readonly Laye
   lines.push("E");
 };
 
+export interface NamedIn {
+  name: string;
+  amended: boolean;
+}
+
 export interface ExpectedType {
   declaredIn: string;
   path: readonly string[];
   inner: readonly string[];
   written: string;
   amended: boolean;
+  namedIn: NamedIn | undefined;
 }
 
 export const expectedType = (types: PropertyTypes, type: string, name: string, path: readonly string[]): ExpectedType | undefined => {
@@ -387,6 +393,7 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
   let declaredIn = KIND_DEFAULTS;
   let amended = false;
   let written = "";
+  let lastNamedIn: NamedIn | undefined;
   for (let depth = 0; depth < at.length; depth++) {
     const known = knownDefinitionProperties(read, type, name, at.slice(0, depth), true);
     const property = known.properties.find(({ key }) => key === at[depth]);
@@ -397,16 +404,18 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
     }
     const place = at.slice(0, depth + 1);
     const nested = knownDefinitionProperties(read, type, name, place, true).described;
+    const namedIn = property && { name: property.owner.name ?? KIND_DEFAULTS, amended: property.amended ?? false };
     written = property ? propertyType(types, type, name, property, place, nested, open) : open!.written;
     if (holdsFor(open, property) && written === open.written) {
-      return { declaredIn: open.declaredIn, amended: open.amended, written, path: [...at.slice(0, depth), OPEN_KEY], inner: at.slice(depth + 1) };
+      return { declaredIn: open.declaredIn, amended: open.amended, written, path: [...at.slice(0, depth), OPEN_KEY], inner: at.slice(depth + 1), namedIn };
     }
     declaredIn = property!.owner.name ?? KIND_DEFAULTS;
     amended = property!.amended ?? false;
-    if (written.startsWith("a") || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1) };
+    if (written.startsWith("a") || (!nested && written.startsWith("l"))) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1), namedIn };
     if (written === ANY_TYPE || (!written && !nested)) return undefined;
+    lastNamedIn = namedIn;
   }
-  return { declaredIn, amended, written, path: at, inner: [] };
+  return { declaredIn, amended, written, path: at, inner: [], namedIn: lastNamedIn };
 };
 
 const OWN: DefinitionShape = { declares: "own" };
@@ -510,6 +519,7 @@ export const suggestedProperty = (
   path: readonly string[],
   key: string,
   amends = false,
+  added: readonly string[] = [],
 ): PropertySuggestion | undefined => {
   const known = knownDefinitionProperties(read, type, name, path, amends);
   if (known.listed) {
@@ -523,7 +533,7 @@ export const suggestedProperty = (
     if (!found || others.length > 0) return undefined;
     return { key: wanted, path: found, blocks: found.slice(isWithin(path, found) ? path.length : 0, -1).map(luauKeyText) };
   };
-  const [here, ...others] = closeMatches(key, known.properties.map((property) => property.key));
+  const [here, ...others] = closeMatches(key, [...known.properties.map((property) => property.key), ...added]);
   const elsewhere = closeMatch(key, new Set(paths.map((place) => place.at(-1)!)));
   return placed(key) ?? (here ? { key: here, ...(others.length > 0 ? { others } : {}) } : elsewhere ? placed(elsewhere) : undefined);
 };

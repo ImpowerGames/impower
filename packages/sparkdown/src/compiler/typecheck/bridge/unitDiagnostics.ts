@@ -10,6 +10,7 @@ export const TYPECHECK_UNAVAILABLE_CODE = "TypecheckUnavailable";
 export interface UndeclaredProperty {
   type: string;
   path: readonly string[];
+  added?: readonly string[];
   key: string;
 }
 
@@ -20,6 +21,7 @@ export interface TypecheckDiagnostic {
   message: string;
   unknownGlobal?: string;
   displayed?: true;
+  definitionValue?: true;
   undeclared?: UndeclaredProperty;
 }
 
@@ -105,7 +107,7 @@ export const messagePlace = ({ line, column }: Pick<Position, "line" | "column">
 
 export class DocumentDiagnostics {
   readonly diagnostics: TypecheckDiagnostic[] = [];
-  private readonly reported = new Set<string>();
+  private readonly reported = new Map<string, TypecheckDiagnostic>();
 
   add(unit: LuauUnit, { begin, end, code, message, unknownGlobal, undeclared }: UnitDiagnostic): void {
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
@@ -120,8 +122,10 @@ export class DocumentDiagnostics {
     };
     const { start, end: last } = diagnostic;
     const key = `${start.line}:${start.character}-${last.line}:${last.character} ${diagnostic.message}`;
-    if (this.reported.has(key)) return;
-    this.reported.add(key);
+    const reported = this.reported.get(key) ?? diagnostic;
+    if (unit.kind === "definitionValue") reported.definitionValue = true;
+    if (reported !== diagnostic) return;
+    this.reported.set(key, diagnostic);
     this.diagnostics.push(diagnostic);
   }
 
