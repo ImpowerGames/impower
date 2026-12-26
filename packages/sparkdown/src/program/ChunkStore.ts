@@ -3553,13 +3553,17 @@ const entryFunctions = (statement: StatementSource): ParsedObject[] => [
 ];
 
 const rowsOf = (statement: StatementSource): (LineRow | null)[] => {
+  const exclude = bodyObjects(statement);
   const place = placeOf(
     { firstLine: statement.firstLine, blocks: statement.bodies, lineEnd: statement.lineEnd },
     statement.source,
   );
   return [
     statement.range,
-    ...statement.objects.slice(1).map((obj) => obj.ownDebugMetadata),
+    ...statement.objects
+      .slice(1)
+      .filter((obj) => !exclude?.has(obj))
+      .map((obj) => obj.ownDebugMetadata),
   ].map((range) => range && lineRowOf(range, place));
 };
 
