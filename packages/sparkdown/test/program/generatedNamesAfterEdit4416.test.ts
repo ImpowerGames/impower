@@ -31,6 +31,8 @@ const LOOPS = [
   "for _, v in {1, 2} do n = n + v end",
 ];
 
+const FILLER = Array.from({ length: 12 }, (_, i) => `  Filler ${i}.\n`).join("");
+
 const ARMS = `scene start\n  First.\n  Second.\n${LOOPS.map(armLine).join("")}end\n`;
 
 describe("loops in alternator arms when the flow around them changes (I-4416)", () => {
@@ -47,6 +49,16 @@ describe("loops in alternator arms when the flow around them changes (I-4416)", 
 
   it("their scene is renamed", () => {
     expectColdAfter(ARMS, [["scene start\n", "scene opening\n"]]);
+  }, 120_000);
+
+  it("the scene of the function values that hold them is renamed", () => {
+    const values = LOOPS.map(
+      (loop, k) =>
+        `  local f${k} = function() return tostring({cycle | local n = 0 ${loop} ${k} | 0 end}) end\n  Value {f${k}()}.\n`,
+    ).join("");
+    expectColdAfter(`scene start\n  First.\n${FILLER}${values}end\n`, [
+      ["scene start\n", "scene opening\n"],
+    ]);
   }, 120_000);
 });
 
@@ -69,7 +81,6 @@ const STATEMENTS: Record<string, { write: (k: number) => string; edit: Edit }> =
   },
 };
 
-const FILLER = Array.from({ length: 12 }, (_, i) => `  Filler ${i}.\n`).join("");
 const OPEN_A_SCENE_ABOVE: Edit = ["store out = 0\n", "scene opening\nHello there.\nstore out = 0\n"];
 
 describe("generated names of statements that return to the story (I-4416)", () => {

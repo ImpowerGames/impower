@@ -2181,10 +2181,15 @@ const unplacedUnder = (obj: ParsedObject, into: ParsedObject[] = []): ParsedObje
   return into;
 };
 
-const namedPointsOf = (weave: Weave): ParsedObject[] => [
-  ...weave.FindAll<Gather>(Gather)((w) => !(w.name === null || w.name === undefined)),
-  ...weave.FindAll<Choice>(Choice)((w) => !(w.name === null || w.name === undefined)),
-];
+const namedUnder = (obj: ParsedObject): ParsedObject[] =>
+  parsedChildren(obj).flatMap((child) =>
+    child.identifier?.name != null ? [child, ...namedUnder(child)] : namedUnder(child),
+  );
+
+const namedPointsOf = (weave: Weave): ParsedObject[] => {
+  const named = namedUnder(weave);
+  return [...named.filter((obj) => obj instanceof Gather), ...named.filter((obj) => obj instanceof Choice)];
+};
 
 const anchorOf = (unit: Unit): DebugMetadata | null => {
   if (unit.kind === "header") {
