@@ -610,7 +610,8 @@ function readFlow(
     tokenizer.readStoryArms = readArmsAsBranches(tokenizer);
     return readFlowUnit(tokenizer, flow, tree, documentText, index, { ...options, ...(options.arms && { arms: "beside" }) });
   };
-  if (holdsArms) unit.withArms = readWithArms(new LuauTokenizer(documentText, index));
+  const branched = holdsArms ? readWithArms(new LuauTokenizer(documentText, index)) : undefined;
+  if (branched) unit.withArms = { ...branched, errors: unit.errors };
   const definitions: DefinitionUnits = { types: [], functions: [] };
   if (holdsTypes) {
     const typed = new LuauTokenizer(documentText, index);

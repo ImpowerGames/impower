@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "vitest";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
-import { compileTyped, newTypeChecks } from "./compiledTypes";
+import { compileTyped, newTypeChecks, PortedTypeChecks } from "./compiledTypes";
 import { check, compilerOf, edit, lines, MAIN, missing, place, textOf, undeclaredIn } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
@@ -152,6 +152,20 @@ describe("an alternator that is not written in full", { timeout: LIMIT }, () => 
     expect(await scene(`& ${nested}`, ...reads("sharpness"))).toEqual([]);
     expect(await scene(...arms("queue", [`& ${nested}`]), ...reads("sharpness"))).toEqual([]);
   });
+});
+
+test.each([
+  ["a story alternator", lines("scene start", "  cycle", "    |", "      local s = `a {} b`", "    |", "      Hi.", "  end", "end")],
+  ["an alternator in script code", lines("scene start", "  local s = cycle | `a {} b` | 'c' end", "  Hello.", "end")],
+])("a syntax error in an arm of %s is reported once and left out of the type check", { timeout: LIMIT }, async (_, script) => {
+  const message = "Malformed interpolated string, expected expression inside '{}'";
+  const compiler = compilerOf({ [MAIN]: script });
+  const { program } = await compileTyped(compiler, MAIN);
+  expect((program.diagnostics?.[MAIN] ?? []).filter((d) => (typeof d.message === "string" ? d.message : d.message.value) === message)).toHaveLength(1);
+  const ported = compilerOf({ [MAIN]: script });
+  const checks = new PortedTypeChecks();
+  checks.check(ported, ported.compile({ textDocument: { uri: MAIN } }).program);
+  expect(checks.typechecker.checksOf(MAIN).flatMap(({ sourceModule }) => sourceModule.parseErrors)).toEqual([]);
 });
 
 describe("the other type warnings", { timeout: LIMIT }, () => {
