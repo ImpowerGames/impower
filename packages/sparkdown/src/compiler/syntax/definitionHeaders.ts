@@ -15,7 +15,7 @@ import {
 
 type ReadText = (from: number, to: number) => string;
 
-export interface ParsedText {
+export interface TreeAndText {
   readonly tree: Tree;
   readonly text: Text;
 }
@@ -76,7 +76,7 @@ function headerReading(node: SyntaxNode, text: Text, from: number, to: number): 
   return null;
 }
 
-function headersOpenAt({ tree, text }: ParsedText, from: number, to: number): OpenHeader[] {
+function headersOpenAt({ tree, text }: TreeAndText, from: number, to: number): OpenHeader[] {
   const headers: OpenHeader[] = [];
   for (let node: SyntaxNode | null = tree.resolveInner(to, 1); node; node = node.parent) {
     if (node.from >= to || node.to <= to) continue;
@@ -86,7 +86,7 @@ function headersOpenAt({ tree, text }: ParsedText, from: number, to: number): Op
   return headers.reverse();
 }
 
-export function changedHeaderEnds(before: ParsedText, after: ParsedText, from: number, to: number): ChangedHeaderEnds {
+export function changedHeaderEnds(before: TreeAndText, after: TreeAndText, from: number, to: number): ChangedHeaderEnds {
   const shift = after.text.length - before.text.length;
   const now = headersOpenAt(after, from, to);
   const was = headersOpenAt(before, from, to - shift);

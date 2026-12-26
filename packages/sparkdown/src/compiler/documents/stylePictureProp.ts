@@ -12,7 +12,7 @@ import { joinSparkleContinuations } from "../lower/sparkle/sparkleContinuations"
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts } from "../syntax/braceBlocks";
 import { appliedConfigKind } from "../syntax/amendHeaders";
-import type { ParsedText } from "../syntax/definitionHeaders";
+import type { TreeAndText } from "../syntax/definitionHeaders";
 import { defineHeader, defineWrittenKindNode } from "../syntax/defineSyntax";
 import { configDefineFields, readConfigDefine } from "../lower/define/configDefineReading";
 import { hashText } from "../../morph/hash";
@@ -263,7 +263,7 @@ const continuationAfter = (tree: Tree, body: SyntaxNode, pos: number): SyntaxNod
   return null;
 };
 
-const continuedRunAt = ({ tree, text }: ParsedText, pos: number): ContinuedRun | null => {
+const continuedRunAt = ({ tree, text }: TreeAndText, pos: number): ContinuedRun | null => {
   const body = sparkleHostBody(tree.resolveInner(pos, 1));
   const first = body && continuationAfter(tree, body, pos);
   if (!first) return null;
@@ -276,7 +276,7 @@ const continuedRunAt = ({ tree, text }: ParsedText, pos: number): ContinuedRun |
   return null;
 };
 
-export const changedContinuationsEnd = (before: ParsedText, after: ParsedText, to: number): number => {
+export const changedContinuationsEnd = (before: TreeAndText, after: TreeAndText, to: number): number => {
   const shift = after.text.length - before.text.length;
   const now = continuedRunAt(after, to);
   const was = continuedRunAt(before, to - shift);

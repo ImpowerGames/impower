@@ -3,7 +3,7 @@ import { ALTERNATOR_CANDIDATES } from "../syntax/alternators";
 import { eachNodeTouching, topLevelNodes } from "../syntax/cstTraversal";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { changedSpan } from "../syntax/treeEdits";
-import { changedHeaderEnds, type ParsedText } from "../syntax/definitionHeaders";
+import { changedHeaderEnds, type TreeAndText } from "../syntax/definitionHeaders";
 import { changedContinuationsEnd } from "./stylePictureProp";
 import { documentString } from "./documentString";
 import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
@@ -344,8 +344,8 @@ export class SparkdownCombinedAnnotator {
   }
 
   protected reannotateUnderHeaders(
-    before: ParsedText | undefined,
-    after: ParsedText,
+    before: TreeAndText | undefined,
+    after: TreeAndText,
     from: number,
     to: number | undefined,
     annotate?: Set<keyof SparkdownAnnotators>,
@@ -371,7 +371,7 @@ export class SparkdownCombinedAnnotator {
     }
   }
 
-  protected annotatedText(annotate?: Set<keyof SparkdownAnnotators>): ParsedText | undefined {
+  protected annotatedText(annotate?: Set<keyof SparkdownAnnotators>): TreeAndText | undefined {
     for (const [key, { tree, text }] of this._currentEntries) {
       if ((!annotate || annotate.has(key as keyof SparkdownAnnotators)) && tree && text) {
         return { tree, text };
