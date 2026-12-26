@@ -99,7 +99,8 @@ class InitialOrder {
     const waits = this._runs.runsUnnamed(step.declaration)
       ? (block: Step) => this.wouldMissPlacing(block, waiting)
       : (block: Step) => this.waitsForPlacing(block, waiting);
-    const reached = followsAllAbove && !isStore(step.declaration) ? [] : this.reachedBy(step);
+    const reached =
+      followsAllAbove && !isStore(step.declaration) ? this.amendmentsReachedBy(step) : this.reachedBy(step);
     for (const block of reached) {
       if (!this._placed.has(block) && !waits(block)) this.place(block);
     }
@@ -142,7 +143,12 @@ class InitialOrder {
   }
 
   private isHeldBehindPlacing({ declaration, index }: Step): boolean {
-    return this._runs.runsUnnamed(declaration) && [...this._placing].some((placing) => placing.index < index);
+    const above = [...this._placing].filter((placing) => placing.index < index);
+    if (above.length === 0) return false;
+    if (this._runs.runsUnnamed(declaration)) return true;
+    if (!declaration.amends) return false;
+    const reached = this._runs.reachedBy(declaration);
+    return above.some((placing) => placing.declaration.amends && reached.has(placing.declaration));
   }
 
   private neededBy(step: Step): readonly Step[] {
@@ -183,9 +189,26 @@ class InitialOrder {
 
   private reachedBy(step: Step): readonly Step[] {
     if (this._unplacedBlocks.size === 0) return [];
-    if (!isStore(step.declaration)) {
-      return this.stepsDeclaring(this._blocks.builtOnBy(step.declaration)).filter(({ index }) => index < step.index);
-    }
+    if (isStore(step.declaration)) return this.blocksReachedBy(step);
+    return [
+      ...this.stepsDeclaring(this._blocks.builtOnBy(step.declaration)).filter(({ index }) => index < step.index),
+      ...this.amendmentsReachedBy(step),
+    ];
+  }
+
+  private amendmentsReachedBy(step: Step): readonly Step[] {
+    if (this._amendments.length === 0) return [];
+    const { references, runsStoryCode } = initialReads(step.declaration);
+    if (references.length === 0 && !runsStoryCode) return [];
+    return this.blocksReachedBy(step).filter(({ declaration }) => {
+      if (!declaration.amends) return false;
+      if (step.declaration.amends) return declaration !== step.declaration;
+      const defined = this._blocks.firstDefinitionOfSame(declaration);
+      return defined === declaration || this._stepOf.get(defined)!.index < step.index;
+    });
+  }
+
+  private blocksReachedBy(step: Step): readonly Step[] {
     const known = this._reached.get(step);
     if (known) return known;
     const named = this._runs.reachedBy(step.declaration);
