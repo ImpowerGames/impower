@@ -195,9 +195,11 @@ class InitialOrder {
     if (this._amendments.length === 0) return [];
     const { references, runsStoryCode } = initialReads(step.declaration);
     if (references.length === 0 && !runsStoryCode) return [];
-    return this.blocksReachedBy(step).filter(({ declaration }) => {
+    return this.blocksReachedBy(step).filter(({ declaration, index }) => {
       if (!declaration.amends) return false;
-      if (step.declaration.amends) return declaration !== step.declaration;
+      if (step.declaration.amends) {
+        return index < step.index || !this._runs.reachedBy(declaration).has(step.declaration);
+      }
       const defined = this._blocks.firstDefinitionOfSame(declaration);
       return defined === declaration || this._stepOf.get(defined)!.index < step.index;
     });
