@@ -89,6 +89,11 @@ export interface UnresolvedNameData {
   unresolved: string;
 }
 
+export const unresolvedVariable = (name: string): { message: string; detail: { code: string; data: UnresolvedNameData } } => ({
+  message: `Cannot find variable named \`${name}\``,
+  detail: { code: UNRESOLVED_VARIABLE_CODE, data: { unresolved: name } },
+});
+
 export const unresolvedNameOf = (data: unknown): string | undefined => {
   const name = (data as Partial<UnresolvedNameData> | null | undefined)?.unresolved;
   return typeof name === "string" ? name : undefined;
@@ -117,6 +122,7 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "define-kinds",
   "definition-headers",
   "definition-properties",
+  "definition-values",
   "picture-defines",
   "picture-references",
   "picture-vocabulary",

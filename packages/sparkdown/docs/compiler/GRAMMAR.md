@@ -51,7 +51,7 @@ Binary program (ProgramRoot with typed-array chunks)
 Output stream + state
 ```
 
-The grammar runs as an **incremental parser** (`@impower/textmate-grammar-tree`, a fork of cm-tarnation). When the user edits a line, the parser re-runs over the affected chunk and splices the new tokens into the existing tree. You usually don't have to think about incrementality, but the chunk size affects re-parse cost — see §16 for the one place that leaks into design.
+The grammar runs as an **incremental parser** (`@impower/textmate-grammar-tree`, a fork of cm-tarnation). When the user edits a line, the parser re-reads from just before the edit until its state matches the previous parse again, and keeps the rest of the existing tree. You usually don't have to think about incrementality; §16 covers the places where it leaks into design.
 
 ### 1.3 What this grammar drives
 
@@ -262,9 +262,9 @@ Two consequences flow from this:
 - Make your `begin:` pattern **specific enough** that it doesn't false-match input that wasn't meant to open this scope. A loose opener locks the parser into the wrong scope for a long stretch of input.
 - Make your `end:` pattern cover **every plausible legitimate close**, including bail-outs. Most existing `Scoped` rules use `(?={{BEAT}})` as a bail-out so a forgotten closer doesn't cause the rule to eat the rest of the document.
 
-**Property 2: The whole scope is one re-parse unit.** When the user edits inside a `Scoped` rule that sits at the document root, the parser re-runs over the entire scope. A 500-line scope means a 500-line re-parse on every keystroke. This usually doesn't matter — but it constrains what you should wrap in a `Scoped` rule at root level. See §16 for the full picture.
+**Property 2: An edit that moves where the scope closes re-reads the text whose scope changes.** Typing a character inside a scope re-reads the lines around it, whatever the scope's size. Adding or removing an opener or a closer re-reads as far as the scope's new or old end, because everything up to there now sits in a different scope. The compiler also lowers a `Scoped` rule at the document root as one unit. See §16 for both costs.
 
-**When NOT to use a `Scoped` rule.** If the region will cover a large part of the document (a whole scene, a whole branch, a top-level document section), capture the _boundary_ (the declaration line) rather than wrapping the entire body. `Scene` and `Branch` are scoped only over their declaration lines; their bodies live at root and the lowerer reconstructs the hierarchy. See §16.3.
+**When NOT to use a `Scoped` rule.** If the region will cover a large part of the document (a whole scene, a whole branch, a top-level document section), capture the _boundary_ (the declaration line) rather than wrapping the entire body. An edit that opens or closes the region then re-reads a few lines, and each statement in it stays a unit of its own for the compiler. `Scene` and `Branch` are scoped only over their declaration lines; their bodies live at root and the lowerer reconstructs the hierarchy. See §16.3.
 
 ### 3.2 The biggest gotcha: text a rule passes over
 
@@ -1285,7 +1285,7 @@ This is the order to follow when introducing a new construct to the language. It
 1. **Sketch the desired parse tree.** Write the source on the left, draw the node hierarchy on the right. This is where you decide what nodes you need. (Apply the Golden Rule, §5: every meaningful piece gets its own named node.)
 2. **Add variables** for any new keywords or operator patterns. Use arrays for keyword sets so word boundaries are automatic. Don't inline repeated fragments. (§7)
 3. **Write the rule.** Pick the smallest shape that works: `match` for atoms, `patterns` for dispatch, `begin`/`end` for regions. (§§2–4) Set `tag` AND `name`. (§8) Set `brackets` if applicable. (§9)
-   - **For region-shaped constructs, ask "how much of the document will this capture?"** If it will capture a very large region (a scene, a branch, a top-level section), scope only the boundary and let the body live at root. Large `Scoped` regions degrade incremental-parse performance. (§16)
+   - **For region-shaped constructs, ask "how much of the document will this capture?"** If it will capture a very large region (a scene, a branch, a top-level section), scope only the boundary and let the body live at root. An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. (§16)
 4. **Add captures** for every sub-token the lowerer or formatter might want to address. Use `emit: true` if the capture would otherwise be invisible. (§6)
 5. **Decide where this rule plugs in.** Add it to the relevant parent's `patterns:` list. **Order matters** — put it before any rule it might conflict with. (§10) For block-shaped constructs in two contexts, write both `LuauX` and `LuauSparkdownX` variants. (§13)
 6. **Build the JSON** — `cd definitions && npm run build`. (Or `npm run watch` while iterating.)
@@ -1373,20 +1373,18 @@ This matters because the **same grammar file** ships to the VS Code extension. S
 
 ## 16. Incremental re-parse and scope size
 
-**The TL;DR:** the incremental parser re-parses by chunks, the chunk boundaries are top-level `Scoped` rules, and the size of any top-level `Scoped` rule directly determines re-parse cost for edits inside it. If you absorb nothing else from this section, absorb this: **keep top-level scopes small.**
+**The TL;DR:** typing inside a block re-reads the lines around the edit, however long the block is. A long block costs something in two places: an edit that changes where it ends re-reads up to that end, and the compiler lowers a top-level block as one unit.
 
-### 16.1 How chunking works
+### 16.1 What an edit re-reads
 
-When the user edits a `.sd` file, the parser doesn't re-tokenize the whole document. It identifies which chunk(s) the edit overlaps and re-runs the parser on just those chunks, splicing the new tokens into the existing tree. That's what makes editor responsiveness possible at scale.
+The parser records its state (the stack of open scopes) at line starts, inside blocks as well as at the document root. After an edit it restarts from a recorded line start just before the change and reads forward until it stands at a line start of the previous parse with the same state. From there it keeps the previous parse's tree.
 
-The chunk boundaries are **top-level `Scoped` rules** — rules whose `begin`/`end` opens a region directly under the document root. The chunk for an edit is the smallest root-level region that contains the edit position. If your edit lands inside a `Scoped` rule that's at root level, the chunk is that scope's full body. If your edit lands at root level (outside any scoped region), the chunk is just the affected line(s) — tiny.
+A character typed inside a block leaves the open scopes at the next line as they were, so the parser stops within a few lines. Nesting makes no difference: the state holds every open scope, and all of them match. `packages/sparkdown/test/incremental/blockEditSpan.test.ts` holds a character typed in blocks of 1,200 lines (a function, an `if`, a loop, a `choose` clause, a `define`, a loop nested in a function, and an unclosed block comment) to under 200 characters re-read.
 
-### 16.2 Two consequences
+### 16.2 What a large block costs
 
-- **A small edit inside a big top-level `Scoped` rule re-runs the rule's _entire body_.** The chunk is the whole scope, not the line you edited. A 500-line `Scoped` rule means a 500-line re-parse on every keystroke inside it.
-- **Nesting doesn't shrink the chunk — it expands it.** If a small `Scoped` rule is included (directly or transitively) inside a larger root-level `Scoped` rule, edits inside the small rule force re-parse of the _entire enclosing_ root-level chunk. The chunk boundary the parser tracks is always the **root-most** scoped ancestor — so it's the size of the outermost wrapping scope that determines re-parse cost, regardless of how deeply nested the actual edit sits.
-
-That second point is the counterintuitive one. "My rule is small, so re-parse should be small" is _wrong_ — what matters is how big the outermost `Scoped` rule above it on the root path is.
+- **An edit that changes where a block ends re-reads up to the new or the old end.** An unclosed `if` typed near the top of a long scene puts every line below it inside the `if`, so no recorded state matches until the `if` ends. An `end` typed early in a block takes the lines below it out of the block, and they are re-read too. The same test file pins both. Only the edit that opens or closes the block costs this; the next character typed re-reads a few lines again. To time it, run `node scripts/bench/preview-bench.mjs --project <dir> --line <n> --structural --text "if x then"` and read the `incrementalParse` row.
+- **The compiler lowers each node at the root of the tree as one unit** (`CompilationAnnotator.enter`). An edit anywhere in a top-level block lowers that block again. The statements in its body are memoized, so those the edit does not affect are reused, but the block itself is still walked. `packages/sparkdown/test/compiler/passWork3386.test.ts` shows it: changing one word of a line in a top-level `choose` lowers the `choose`, the line's cue and the line, and serves the other statements. The body of a scene has no such unit around it, since each of its statements is a root-level node.
 
 ### 16.3 The decision rule for new constructs
 
@@ -1418,11 +1416,11 @@ The content `patterns:` deliberately **tile the entire declaration line** — an
 
 ### 16.4 The compromise: `LuauFunctionDefinition`
 
-`LuauFunctionDefinition` is the one root-level construct we _do_ wrap in a `Scoped` rule despite the cost. The reason is **syntax highlighting**: a function body needs different highlighting from the surrounding narrative — Luau identifiers, operators, and keywords look nothing like dialogue — and the only mechanism a TextMate grammar exposes to switch highlighting context for a span of text is a `Scoped` rule with a different `patterns:` list. The grammar has no "context-switch without scope" affordance.
+A function body can grow long, and `LuauFunctionDefinition` wraps all of it in a `Scoped` rule anyway. The reason is **syntax highlighting**: a function body needs different highlighting from the surrounding narrative — Luau identifiers, operators, and keywords look nothing like dialogue — and the only mechanism a TextMate grammar exposes to switch highlighting context for a span of text is a `Scoped` rule with a different `patterns:` list. The grammar has no "context-switch without scope" affordance.
 
-So we accept the bill: a 200-line function re-parses on every keystroke inside it. The bet is that **users will write small functions.** If function bodies routinely get into the thousands of lines, this is where editor lag will show up first.
+The costs are those of §16.2: an unclosed block typed in a long function re-reads the text below it, and an edit in the body lowers the function again, with its unaffected statements served from their memos. Typing in the body re-reads only the lines around the edit.
 
-**Takeaway for anyone adding a new construct:** if you can possibly avoid wrapping a potentially-large region in a `Scoped` rule, do. `LuauFunctionDefinition` is the compromise we settled for; don't add another one without a comparably strong reason.
+**Takeaway for anyone adding a new construct:** wrap a potentially-large region in a `Scoped` rule only when it needs something the scope provides, as a function body needs its own `patterns:` list.
 
 ### 16.5 Long lines
 
@@ -1490,7 +1488,7 @@ The rules both lints exempt (story-scope `LuauSparkdown*` rules, layout, compone
 - The interpolations and call shorthands (`LuauInterpolatedStringExpression`, `LuauFunctionCallShorthand` and their story and double-quoted variants) end before a closer they do not own (`LUAU_NOT_BRACE_CLOSER`, as `LuauTable` does), so an unclosed `{` on a story line leaves a later `end` to the block it closes.
 - A story `repeat` (`LuauSparkdownRepeatLoop`, `LuauSparkdownExplicitRepeatLoop`) ends before `end`, `else` or `elseif` (`LUAU_END_OR_BRANCH`), as the other story blocks end before `until`.
 - A define's, layout's, component's or screen's name header ends at the first text its content cannot read (`LUAU_NAME_HEADER_STOP`, `LUAU_LAYOUT_HEADER_STOP`, `LUAU_COMPONENT_HEADER_STOP`; `LuauScreenNameHeader` reads only whitespace and ends at any other text), so `LuauDefine` and the keyword rules read that text and their validators report the header as unreadable past it.
-- The value operations end before a `|`, an alternator's separator, and the story operations, assignments, declarations, reassignments, `until` condition and if expression before an `&`, which opens the next statement on the line (I-2038); an `&` statement ends before a spaced `&` too. A bracket key in a define body (`LuauBracketKeyAssignment`) ends before a `:`.
+- The value operations and an `until` condition end before a `|`, an alternator's separator (a story line's own `until` holds no arm, so its variant `LuauSparkdownUntilCondition` keeps the `|` as unread), and the story operations, assignments, declarations, reassignments, `until` condition and if expression before an `&`, which opens the next statement on the line (I-2038); an `&` statement ends before a spaced `&` too. A bracket key in a define body (`LuauBracketKeyAssignment`) ends before a `:`.
 
 This is the engine-facing complement to §3.2 ("the biggest gotcha: text a rule passes over") — §3.2 explains the symptom in the tree; this section explains why the grammar is written so that it does not happen.
 
@@ -1521,13 +1519,7 @@ All 151 `begin`/`end` rules were audited for this class. Grouped by `end`-patter
 
 **Known residual (invalid/incomplete input only, not gated):** an `if` / `for` / `while` header written _without_ its `then` / `do` terminator (a transient mid-edit state) leaves the condition/header expression — which legitimately includes `Newline` so multi-line conditions can parse — running across lines until it hits a `{{BEAT}}` or `end`, or, for a loop, an indented line that a statement's word begins (§3.2, I-3944). The two engines scope that run-on region differently. This is invalid syntax and a separate, deeper concern than the boundary-tiling class; it is characterized here rather than fixed, because bounding the condition to one line would break valid multi-line conditions.
 
-**A story block comment reads to its `*/` or to the end of the script** (`SparkdownBlockComment`). Its `end:` has no `{{BEAT}}` bail-out, because a `scene` line inside the comment is commented out, and the compiler reports the unclosed opener instead. `SparkdownBlockCommentContent` and `Newline` tile every character up to the `*/`, so neither engine leaves a gap. An unclosed comment keeps one scope open to the end of the script, with the re-parse cost §16 describes. Measured as the first incremental re-parse after a one-character edit below an unclosed `/*` at the top of a script, against a `//` line in its place, the medians are:
-
-| Script length | Unclosed `/*` | `//` line |
-| --- | --- | --- |
-| 1,000 lines | 8.07 ms | 1.29 ms |
-| 10,000 lines | 49.2 ms | 3.48 ms |
-| 30,000 lines | 187 ms | 10.4 ms |
+**A story block comment reads to its `*/` or to the end of the script** (`SparkdownBlockComment`). Its `end:` has no `{{BEAT}}` bail-out, because a `scene` line inside the comment is commented out, and the compiler reports the unclosed opener instead. `SparkdownBlockCommentContent` and `Newline` tile every character up to the `*/`, so neither engine leaves a gap. An unclosed comment keeps one scope open to the end of the script, so typing the `/*` re-reads the rest of the script, and typing below it re-reads only the lines around the edit (§16.1).
 
 The story config auto-closes `/*` with `*/`, so typing a comment does not pass through the unclosed state.
 
@@ -1584,7 +1576,7 @@ A condensed list of the things that bite hardest in practice. Each line links ba
 - **Don't pile keywords into a hand-written alternation.** Use an array variable; word boundaries are free. (§7.1)
 - **Don't disambiguate via lookahead** when a rule reorder works. (§10)
 - **Don't lump captures together.** One capture per meaningful sub-token. (§6.3)
-- **Don't wrap potentially-large regions in a `Scoped` rule.** The parser uses **top-level (root-most) scopes** as the unit of incremental re-parse, so a 500-line scoped region means a 500-line re-parse on every keystroke inside it — _including_ keystrokes inside any rule nested deep within it. Scope only the boundary (the declaration line); let the body live at root. (§16)
+- **Don't wrap potentially-large regions in a `Scoped` rule without a reason.** An edit that moves the region's end re-reads the text up to that end, and the compiler lowers a top-level region as one unit. Scope only the boundary (the declaration line); let the body live at root. (§16)
 - **Don't write a loose `begin` pattern on a `Scoped` rule.** Once `begin` matches, the parser commits to the scope and won't back out. (§3.1)
 - **Don't forget the `(?={{BEAT}})` bail-out in `Scoped` rule `end:` patterns.** Without it, a forgotten closer lets the rule eat the rest of the document. (§3.1)
 - **Don't reference `_cN` node names from the lowerer.** Capture-index names shift whenever the begin/end regex gains or loses a capture group. Wrap semantically-important captures in named rules instead. (§6.4)
