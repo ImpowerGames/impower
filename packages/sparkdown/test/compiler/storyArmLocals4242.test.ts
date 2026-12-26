@@ -73,3 +73,71 @@ describe("an edit in a story alternator's arm (I-4242)", () => {
     expect(session.text).toBe(BODY);
   });
 });
+
+describe("a call of a name nothing declares, on a code line in a story alternator's arm that declares a local (I-4242)", () => {
+  const CALLS = ["& nowhere()", "if nowhere() then", "  & nowhere()", "  In {nowhere()}.", "end"];
+  const inArm = ["match 1", "| 1 =>", "  & local kept = 1", ...CALLS.map((line) => `  ${line}`), "  Shown {kept}.", "| other => Other.", "end"];
+  const textWith = (body: string[]) => textOf([...scene(["First.", ...body, "Last."]), "function other()", "  return 1", "end"]);
+  const IN_ARM = textWith(inArm);
+  const IN_SCENE = textWith(["& local kept = 1", ...CALLS, "Shown {kept}."]);
+  const NO_LOCAL = textWith(inArm.map((line) => line.replace("local kept", "kept")));
+
+  type Program = ReturnType<typeof compileScript>["program"];
+
+  const missing = (program: Program, text: string) =>
+    (program.diagnostics?.[MAIN_URI] ?? [])
+      .filter(({ code }) => code === "unresolved-variable")
+      .sort((a, b) => a.range.start.line - b.range.start.line)
+      .map(({ range }) => text.split("\n")[range.start.line]!.trim());
+
+  const sessionOf = (first: string) => {
+    const session = programSession(first);
+    const read = () => {
+      const cold = compileScript(session.text).program;
+      expect(session.program.diagnostics).toEqual(cold.diagnostics);
+      expect(programListing(session.program.chunks!)).toEqual(programListing(cold.chunks!));
+      return missing(session.program, session.text);
+    };
+    return { session, read };
+  };
+
+  const IN_ARM_REPORTS = ["& nowhere()", "if nowhere() then", "& nowhere()", "In {nowhere()}."];
+
+  test.each<[string, string, string, string, string[]]>([
+    ["a line is added above the alternator", IN_ARM, "First.", "First.\n  Second.", IN_ARM_REPORTS],
+    ["a line of the arm changes", IN_ARM, "Shown {kept}.", "Seen {kept}.", IN_ARM_REPORTS],
+    ["a line of the arm's `if` changes", IN_ARM, "In {nowhere()}.", "Within {nowhere()}.", [...IN_ARM_REPORTS.slice(0, 3), "Within {nowhere()}."]],
+    ["the arm loses its local", IN_ARM, "& local kept", "& kept", IN_ARM_REPORTS],
+    ["the arm gains its local", NO_LOCAL, "& kept", "& local kept", IN_ARM_REPORTS],
+    ["the name is declared", IN_ARM, "function other", "function nowhere", []],
+    ["the statements move from the arm to the scene", IN_ARM, IN_ARM, IN_SCENE, ["In {nowhere()}."]],
+    ["the statements move from the scene to the arm", IN_SCENE, IN_SCENE, IN_ARM, IN_ARM_REPORTS],
+  ])("is reported as a cold compile reports it after %s, and after it is taken back", (_name, first, before, after, expected) => {
+    const { session, read } = sessionOf(first);
+    const reported = read();
+    session.edit(before, after);
+    expect(read()).toEqual(expected);
+    session.edit(after, before);
+    expect(read()).toEqual(reported);
+    expect(session.text).toBe(first);
+  });
+
+  test("is reported as a cold compile reports it while an alternator is written around the scene's lines, line by line", () => {
+    const { session, read } = sessionOf(IN_SCENE);
+    expect(read()).toEqual(["In {nowhere()}."]);
+    const steps: [before: string, after: string][] = [
+      ["  Last.\n", "  end\n  Last.\n"],
+      ["  First.\n", "  First.\n  match 1\n"],
+      ["  match 1\n", "  match 1\n  | 1 =>\n"],
+    ];
+    for (const [before, after] of steps) {
+      session.edit(before, after);
+      const cold = compileScript(session.text).program;
+      expect(session.program.diagnostics).toEqual(cold.diagnostics);
+    }
+    expect(read()).toEqual(IN_ARM_REPORTS);
+    for (const [before, after] of steps.reverse()) session.edit(after, before);
+    expect(read()).toEqual(["In {nowhere()}."]);
+    expect(session.text).toBe(IN_SCENE);
+  });
+});
