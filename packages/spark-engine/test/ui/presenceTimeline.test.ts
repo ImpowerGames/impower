@@ -122,6 +122,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
     {
       carried: ({ id }) => ({ bend: id, choices: [] }),
       ended: () => Promise.resolve(),
+      owned: (bend) => bend,
       presence: () => undefined,
       settlePresence: () => {},
     },

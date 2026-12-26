@@ -77,3 +77,11 @@ test("a line whose sender knew the picture bends to the one its style names", as
     moved: ["box"],
   });
 });
+
+test("says which picture stands when its style names that one and no write came for it", async () => {
+  expect(await chosen(FIRST, FIRST, [writeTo(SECOND)])).toEqual({
+    played: [],
+    reports: [{ element: "box", image: FIRST, bend: 4, from: FIRST }],
+    moved: [],
+  });
+});

@@ -15,7 +15,6 @@ export interface StyleBendImages extends StyleChoiceImages {
   notePlayed(element: Element, picture: string, transient: boolean, held: ImageState[] | undefined): void;
   noteReported(element: Element, picture: string): void;
   noteStart(element: Element, picture: string): void;
-  heldRecord(element: Element): StyleImageRecord | undefined;
   recordOf(element: Element): StyleImageRecord | undefined;
   styleImageElementsIn(roots: readonly Element[]): Element[];
   writeStyleImageNow(element: Element, picture: string): void;
@@ -48,12 +47,12 @@ export class StyleBends<B extends LineBeat> {
   }
 
   awaits(element: Element, beat?: B): boolean {
-    return [...this._open.values()].some((bend) => (!beat || this.number(bend) === beat.number) && bend.awaiting.has(element));
+    return [...this._open.values()].some((bend) => (!beat || this.number(bend) === beat.number) && this.waits(bend, element));
   }
 
   queue(element: Element, picture: string): boolean {
     for (const bend of this._open.values()) {
-      if (bend.awaiting.has(element)) {
+      if (this.waits(bend, element)) {
         bend.queued.set(element, picture);
         return true;
       }
@@ -88,6 +87,23 @@ export class StyleBends<B extends LineBeat> {
           presence: true,
           ...(presence === "hide" ? { leaving: new Map([...holders].map((holder) => [holder, this._images.recordOf(holder)])) } : {}),
         });
+  }
+
+  owned(bend: StyleBend<B>): StyleBend<B> | undefined {
+    if (bend.sent || bend.asks) {
+      return bend;
+    }
+    for (const element of bend.elements) {
+      if (!this._port.ownsPresence(bend, element)) {
+        bend.elements.delete(element);
+        bend.awaiting.delete(element);
+      }
+    }
+    if (bend.elements.size > 0) {
+      return bend;
+    }
+    this.close(bend);
+    return undefined;
   }
 
   carried(bend: StyleBend<B>, returns: (element: Element) => boolean): StyleBendsParams {
@@ -291,6 +307,11 @@ export class StyleBends<B extends LineBeat> {
     if (bend.settled && played) {
       this._images.writeStyleImageNow(element, picture);
     }
+    bend.elements.delete(element);
+    const latest = this._latest.get(element);
+    if (latest) {
+      latest.reported = true;
+    }
   }
 
   protected apply(bend: StyleBend<B>, element: Element, picture: string, passes = false): void {
@@ -324,8 +345,12 @@ export class StyleBends<B extends LineBeat> {
     }
   }
 
+  protected waits(bend: StyleBend<B>, element: Element): boolean {
+    return bend.awaiting.has(element) && (!bend.leaving || this._port.ownsPresence(bend, element));
+  }
+
   protected departs(element: Element): boolean {
-    return [...this._open.values()].some((bend) => bend.leaving?.has(element) && !bend.settled);
+    return [...this._open.values()].some((bend) => bend.leaving?.has(element) && this._port.ownsPresence(bend, element));
   }
 
   protected passes(element: Element): boolean {

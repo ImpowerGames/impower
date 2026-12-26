@@ -72,7 +72,7 @@ export class PresenceTimeline {
   constructor(
     protected readonly _composer: PresenceComposer,
     protected readonly _motions: Pick<BeatMotions, "leaveHidden" | "own" | "settleBeat" | "settling" | "whileSettling">,
-    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "carried" | "ended" | "presence" | "settlePresence">,
+    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "carried" | "ended" | "owned" | "presence" | "settlePresence">,
     protected readonly _tree: Pick<ElementTree, "attached" | "findElements" | "inside" | "root" | "screenEdits">,
     protected readonly _port: PresencePort,
   ) {}
@@ -406,9 +406,10 @@ export class PresenceTimeline {
     }
     const play = () => {
       const owned = elements.filter((element) => this._presence.holds(element, motions.get(element)));
+      const carried = bend && this._styleBends.owned(bend);
       return owned.length === 0
         ? Promise.resolve(new Set<Element>())
-        : this.emitPresence(owned, presence, motions, bend, !owner && !this._composer.composing && !bend);
+        : this.emitPresence(owned, presence, motions, carried, !owner && !this._composer.composing && !bend);
     };
     if (!beat) {
       return play();
@@ -737,6 +738,8 @@ export class PresenceTimeline {
     for (const [element, motion] of motions) {
       if (this._presence.holds(element, motion)) {
         this.settleElement(element, motion, alone);
+      } else if (motion.bend) {
+        this._styleBends.owned(motion.bend);
       }
     }
   }

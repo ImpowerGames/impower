@@ -1,5 +1,6 @@
 import type { Element } from "../classes/helpers/Element";
 import type { StylePictureChoice, StylePictureWrite } from "../classes/messages/StyleBendsMessage";
+import type { StyleImageRecord } from "../state/UIStateStore";
 import type { ImageState } from "../types/ImageState";
 import { showOf } from "../utils/styleImageRecords";
 import { styleImageTarget } from "../utils/styleSubjects";
@@ -7,6 +8,7 @@ import type { PresenceBlock, StylePictureChannel } from "./StyleImagePort";
 
 export interface StyleChoiceImages {
   changesStyleImage(element: Element, picture: string): boolean;
+  heldRecord(element: Element): StyleImageRecord | undefined;
   presenceImages(element: Element): ReadonlySet<PresenceBlock>;
   shownOn(element: Element): ImageState[];
   styleImageSeen(element: Element): boolean;
@@ -26,7 +28,7 @@ export class StyleChoices {
   ) {}
 
   line(element: Element, unreported: boolean): StylePictureChoice {
-    const unknown = (unreported || !this._images.styleImageSeen(element)) && this._port.moving();
+    const unknown = (unreported || !this._images.styleImageSeen(element)) && this._port.moving() && !this._images.heldRecord(element);
     return this.choice(element, [...this.next(element), ...(unknown ? this.bent(element, this._images.stylePicturesOf(element)) : [])]);
   }
 
@@ -37,7 +39,12 @@ export class StyleChoices {
     if (!presence.has(block)) {
       return this.choice(element, writes);
     }
-    const starts = this._images.stylePicturesOf(element, presence.has("show") ? undefined : block);
+    const held = this._images.heldRecord(element);
+    const starts = new Set(
+      [...this._images.stylePicturesOf(element, presence.has("show") ? undefined : block)].filter(
+        (picture) => !held || this._images.changesStyleImage(element, picture),
+      ),
+    );
     const before = this._images.shownOn(element);
     return {
       ...this.choice(element, [...writes, ...this.bent(element, starts)]),

@@ -374,7 +374,7 @@ export class StyleBends implements PresenceTurns {
         moved.push(choice.element);
       }
     }
-    const drawn = from ?? (picture && standing !== picture ? standing : undefined);
+    const drawn = from ?? (picture ? standing : undefined);
     this._host.report({
       element: choice.element,
       image: picture,

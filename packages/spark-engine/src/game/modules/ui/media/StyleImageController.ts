@@ -687,10 +687,11 @@ export class StyleImageController<B extends LineBeat> {
   }
 
   noteStart(element: Element, picture: string): void {
-    if (this.heldRecord(element) || (this._styleImageSeen.has(element) && this.pictureIn(this.shownOn(element)) === picture)) {
+    if ((this.heldRecord(element) || this._styleImageSeen.has(element)) && this.pictureIn(this.shownOn(element)) === picture) {
       return;
     }
     const record = this.openedRecord(element, true);
+    delete record.held;
     record.shows = [showOf(picture)];
     record.due = true;
     this._port.notePictured(element);

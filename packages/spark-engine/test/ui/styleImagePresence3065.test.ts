@@ -778,6 +778,46 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect((ui as any).timeline._presence.get((ui as any).findElementById(box))?.presence).toBe("hide");
   });
 
+  test("an arrival replaced in the beat that started it holds back no later picture", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui as any;
+    ui.setMotion(true);
+    await ui.openLayout("badge");
+    await p.pump();
+    await p.releasePresence();
+    await p.pump();
+    const [tag] = ui.findIds("tag") as string[];
+    const element = ui.findElementById(tag);
+    const beat = ui.motions.beginBeat();
+    ui.composer.begin("beat", beat.number);
+    ui.composer.adopt(beat);
+    void ui.timeline.present([element], "show");
+    void ui.timeline.present([element], "hide");
+    await ui.composer.end();
+    await p.pump();
+    await p.releasePresence();
+    await p.pump();
+    p.raw({ jsonrpc: "2.0", method: "ui/style-image", params: { element: tag, image: "ui_box:shape.wide" } });
+    await flushMicrotasks(20);
+    expect(JSON.parse(p.h.game.save()).modules.ui.styleImage?.[tag!]).toMatchObject({ wrote: "ui_box:shape.wide" });
+  });
+
+  test("a layout opened and closed on one line leaves no arrival open", async () => {
+    const p = await player();
+    const ui = p.h.game.module.ui as any;
+    ui.setMotion(true);
+    const coordinator = new Coordinator(p.h.game, {
+      end: 0,
+      layout: { menu: [{ control: "open", name: "menu" }, { control: "close", name: "menu" }] },
+    } as any);
+    for (let i = 0; i < 6; i += 1) {
+      await p.pump(1);
+      (coordinator as any)._onTick?.(100);
+      await p.releasePresence();
+    }
+    expect([...ui.styleImages.bends._open.values()]).toEqual([]);
+  });
+
   test("an arrival reported after its layout started leaving plays no arrival", async () => {
     const p = await player();
     p.h.game.module.ui.setMotion(true);
