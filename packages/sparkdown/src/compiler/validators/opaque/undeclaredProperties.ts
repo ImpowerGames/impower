@@ -37,7 +37,7 @@ export function programDefinitions(
   written: WrittenTypes,
 ): ProgramDefinitions {
   const view = finishedProgramView(program, inputs);
-  const types = { read: view, ...written, found: new Map<string, string>() };
+  const types = { read: view, ...written, found: new Map<string, string>(), ownNames: new Map<string, string>() };
   const { context = {}, functionLocations = {}, sceneLocations = {}, knotLocations = {} } = program;
   const shadowing = new Set(assignedGlobals);
   const isType = (name: string): boolean =>

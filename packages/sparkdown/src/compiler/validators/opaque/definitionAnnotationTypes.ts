@@ -90,7 +90,10 @@ export function literalType(expr: AstExpr): string | undefined {
 }
 
 function literalTypes(value: ConfigValue): string | undefined {
-  if (value.kind === "scalar") return literalType(value.expr);
+  if (value.kind === "scalar") {
+    const type = literalType(value.expr);
+    return type === "nil" ? undefined : type;
+  }
   const items = value.fields.map((field) => (field.kind === "item" && !field.misread && field.value.kind === "scalar" ? literalType(field.value.expr) : undefined));
   return items.length > 0 && items.every((item) => item !== undefined && item !== "nil") ? `l${[...new Set(items)].sort().join("")}` : undefined;
 }

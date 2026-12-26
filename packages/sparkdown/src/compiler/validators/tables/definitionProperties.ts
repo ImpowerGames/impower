@@ -240,6 +240,7 @@ export interface WrittenTypes {
 export interface PropertyTypes extends WrittenTypes {
   read: ProjectReadView;
   found: Map<string, string>;
+  ownNames: Map<string, string>;
 }
 
 const valuesAt = (value: unknown, path: readonly string[]): unknown[] =>
@@ -292,6 +293,13 @@ const hasOwnTypes = (read: ProjectReadView, type: string, name: string): boolean
   read.entry(type, `$optional:${name}`) !== undefined ||
   read.get(CONFIGURED_DEFINITIONS, "optionals")?.[type]?.[`$optional:${name}`] !== undefined;
 
+const ownNameOf = ({ read, ownNames }: PropertyTypes, type: string, name: string): string => {
+  const key = `${type}${NEXT_TYPE}${name}`;
+  let found = ownNames.get(key);
+  if (found === undefined) ownNames.set(key, (found = hasOwnTypes(read, type, name) ? name : ""));
+  return found;
+};
+
 const typeDeclaredAt = ({ read, declaredValue }: PropertyTypes, type: string, name: string, path: readonly string[]): string | undefined => {
   const declared = declaredValue(type, name, path);
   if (!declared) return undefined;
@@ -301,7 +309,7 @@ const typeDeclaredAt = ({ read, declaredValue }: PropertyTypes, type: string, na
 
 const propertyType = (types: PropertyTypes, type: string, name: string, property: KnownProperty, path: readonly string[], nested: boolean, open: OpenType | undefined): string => {
   const openType = holdsFor(open, property) ? open.written : "";
-  const place = [type, property.owner.name ?? KIND_DEFAULTS, hasOwnTypes(types.read, type, name) ? name : "", property.amended ? "amended" : "", nested ? "nested" : "", openType, ...path].join(NEXT_TYPE);
+  const place = [type, property.owner.name ?? KIND_DEFAULTS, ownNameOf(types, type, name), property.amended ? "amended" : "", nested ? "nested" : "", openType, ...path].join(NEXT_TYPE);
   let found = types.found.get(place);
   if (found === undefined) types.found.set(place, (found = typeWritten(types, type, name, property, path, nested, openType)));
   return found;
