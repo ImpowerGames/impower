@@ -190,7 +190,7 @@ export function parseFunctionBody(
   const localsBegin = p.saveLocals();
   p.functionStack.push({ vararg, loopDepth: 0, luau: matchFunction.from < matchFunction.to || matchFunction.written === true });
   let self: AstLocal | undefined;
-  if (hasself) self = p.pushLocal({ name: { name: "self", location: start }, annotation: undefined, isConst: false });
+  if (hasself || matchFunction.method !== undefined) self = p.pushLocal({ name: { name: "self", location: start }, annotation: undefined, isConst: false });
   const vars = args.map((arg) => p.pushLocal(arg));
   const body = parseBlock(p, matchFunction);
   p.functionStack.pop();
@@ -210,7 +210,7 @@ export function parseFunctionBody(
     varargLocation,
     body,
     p.functionStack.length,
-    debugname,
+    matchFunction.method ?? debugname,
     typelist,
     varargAnnotation,
     argLocation,
