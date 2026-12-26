@@ -23,21 +23,22 @@ import {
 import { readLuauExpression } from "../../typecheck/bridge/readLuauAst";
 import type { LowerContext } from "../context";
 import { readsLocalAt } from "../expression/bindings";
-import { freeVariables } from "../expression/lowerFunction";
+import { addCapturePlaces, freeVariables, type CapturePlaces } from "../expression/lowerFunction";
 import { syntheticId } from "../luau/functionBindings";
 import { documentText } from "../luau/luauAst";
 
-function propertyReads(property: SyntaxNode, ctx: LowerContext): Set<string> {
-  const reads = new Set<string>();
+function propertyReads(property: SyntaxNode, ctx: LowerContext): CapturePlaces {
+  const reads: CapturePlaces = new Map();
   for (const nodes of propertyExpressions(property)) {
     const { expr } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache, { arms: "children" });
     const body = new AstStatBlock(expr.location, [new AstStatReturn(expr.location, [expr])]);
-    for (const node of nodes) {
-      for (const name of freeVariables([], body, ctx, { node, unscoped: true })) reads.add(name);
-    }
+    const names = new Set(nodes.flatMap((node) => freeVariables([], body, ctx, { node, unscoped: true })));
+    const places: CapturePlaces = new Map();
+    freeVariables([], body, ctx, { unscoped: true, places });
+    for (const name of names) addCapturePlaces(reads, name, places.get(name) ?? []);
     visitAst(expr, {
       visit: (node) => {
-        if (node instanceof AstExprVarargs) reads.add(VARARGS_LOCAL_NAME);
+        if (node instanceof AstExprVarargs) addCapturePlaces(reads, VARARGS_LOCAL_NAME, []);
         return !(node instanceof AstExprFunction);
       },
     });
@@ -45,10 +46,10 @@ function propertyReads(property: SyntaxNode, ctx: LowerContext): Set<string> {
   return reads;
 }
 
-export function definePropertyReads(define: SyntaxNode, ctx: LowerContext): Set<string> {
-  const reads = new Set<string>();
+export function definePropertyReads(define: SyntaxNode, ctx: LowerContext): CapturePlaces {
+  const reads: CapturePlaces = new Map();
   for (const property of definePropertyNodes(define)) {
-    for (const name of propertyReads(property, ctx)) if (name !== VARARGS_LOCAL_NAME) reads.add(name);
+    for (const [name, at] of propertyReads(property, ctx)) if (name !== VARARGS_LOCAL_NAME) addCapturePlaces(reads, name, at);
   }
   return reads;
 }
@@ -56,7 +57,7 @@ export function definePropertyReads(define: SyntaxNode, ctx: LowerContext): Set<
 export function localsReadByProperty(property: SyntaxNode, ctx: LowerContext): Set<string> {
   const locals = new Set<string>();
   if (!ctx.functionScopeStack?.length) return locals;
-  for (const name of propertyReads(property, ctx)) {
+  for (const name of propertyReads(property, ctx).keys()) {
     const isLocal =
       name === VARARGS_LOCAL_NAME
         ? readsLineVarargs(property, (from, to) => ctx.read(from, to), ctx.builtinTypeNames)
