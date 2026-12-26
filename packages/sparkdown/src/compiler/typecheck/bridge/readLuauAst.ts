@@ -62,6 +62,7 @@ export {
 export { readsNoTokens, skipComment } from "./luauLexUtils";
 export {
   AlternatorArmBlock,
+  ArmBlock,
   ERROR_NAME,
   statementAt,
   type AlternatorArm,

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { pairCells, pairInOrder } from "../../src/program/ChunkStore";
+import { chunkId } from "../../src/program/ProgramChunk";
 import {
   describeRoot,
   MAIN_URI,
@@ -76,9 +77,18 @@ function editOnce(before: string, at: number, remove: number, insert: string) {
     const moved = programStatements(c.compiler)
       .filter((s) => own.has(s.chunk) && chunkBefore.get(s.key) !== s.chunk)
       .map((s) => s.syntax);
+    const blocksOf = (statements: ReturnType<typeof programStatements>) =>
+      statements
+        .filter((s) => /^Luau(Sparkdown)?(DoBlock|FunctionDefinition) 0 {3,}/.test(s.syntax))
+        .map((s) => chunkId(s.chunk));
+    const blocks = {
+      before: blocksOf(statementsBefore),
+      after: blocksOf(programStatements(c.compiler)),
+    };
     const cold = programCompiler({ [MAIN_URI]: after }, { programChunks: true } as never);
     const coldProgram = cold.compile().program;
     return {
+      blocks,
       incremental: surface(c, incremental),
       cold: surface(cold, coldProgram),
       reemitted,
@@ -405,6 +415,55 @@ describe("a `do` block holding `function inner()` inserted above twins (#1933)",
     expect(incremental).toEqual(cold);
     expect(moved).toEqual([]);
     expect(reemitted).toBe(0);
+  });
+});
+
+describe("a block inserted beside one whose function has the same name (I-1760)", () => {
+  const block = (head: string, ...body: string[]) =>
+    [`  ${head}`, "    local function inner()", ...body.map((line) => `      ${line}`), "    end", "  end", ""].join("\n");
+  const inFunction = (body: string) =>
+    `store total = 0\nfunction outer()\n${body}  return 1\nend\nscene start\n  Hello {outer()}.\n  done\nend\n`;
+  const inScene = (body: string) =>
+    `store total = 0\nscene start\n  Hello.\n${body}  Bye.\n  done\nend\n`;
+  const DO = "do";
+  const IF = "if total < 0 then";
+  const WHILE = "while total < 0 do";
+  const cases: [string, (body: string) => string, string, string, string][] = [
+    ["above an `if` block whose function reads the same", inScene, "", block(IF, "total = 0"), block(DO, "total = 0")],
+    ["above a `do` block whose nested blocks read the same", inFunction, "", block(DO, "do", "  total = 1", "end"), block(WHILE, "do", "  total = 1", "end")],
+    ["above a `do` block of a function", inFunction, "", block(DO, "return 21"), block(DO, "return 2")],
+    ["above a `do` block of a scene", inScene, "", block(DO, "return 21"), block(DO, "return 2")],
+    ["above an `if` block of a scene", inScene, "", block(IF, "return 21"), block(IF, "return 2")],
+    ["between two `do` blocks", inFunction, block(DO, "return 21") + "\n", block(DO, "return 22"), block(DO, "return 2")],
+    ["below a `do` block", inFunction, block(DO, "return 21") + "\n", "", block(DO, "return 2")],
+    ["above a `do` block, reading the same as it", inFunction, "", block(DO, "return 21"), block(DO, "return 21")],
+    [
+      "above a `do` block whose function holds a function value",
+      inFunction,
+      "",
+      block(DO, "local f = function() return 21 end"),
+      block(DO, "local f = function() return 2 end"),
+    ],
+  ];
+
+  const blocksIn = (body: string) => body.match(/^ *(do|local function .*)$/gm)?.length ?? 0;
+
+  it.each(cases)("leaves the untouched block its chunks, %s", (_, wrap, above, below, insert) => {
+    const before = wrap(above + below);
+    const at = wrap(above + "@" + below).indexOf("@");
+    const { incremental, cold, reemitted, moved, blocks } = editOnce(before, at, 0, insert + "\n");
+    expect(cold.chunks).not.toBeNull();
+    expect(cold.diagnostics.filter((d) => d.startsWith("1 "))).toEqual([]);
+    expect(incremental).toEqual(cold);
+    expect(moved).toEqual([]);
+    expect(reemitted).toBe(0);
+    const known = new Set(blocks.before);
+    const aboveCount = blocksIn(above);
+    const belowCount = blocksIn(below);
+    expect(blocks.before.length).toBe(aboveCount + belowCount);
+    expect(blocks.after.slice(0, aboveCount)).toEqual(blocks.before.slice(0, aboveCount));
+    expect(blocks.after.slice(blocks.after.length - belowCount)).toEqual(blocks.before.slice(aboveCount));
+    expect(blocks.after.filter((id) => known.has(id)).length).toBe(known.size);
   });
 });
 

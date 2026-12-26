@@ -413,6 +413,22 @@ describe("a local read in a scene's text", { timeout: LIMIT }, () => {
     expect(await scene("& local sword = {}", "choose", "  * One", "    & local sword = new item()", "    {sword.sharpnes}", "  * Two", "    {sword.weight}", "end", "{sword.weight}")).toEqual([sharpnes]);
   });
 
+  test.each([
+    ["a do", ["do"], ["end"]],
+    ["an if", ["if n == 1 then"], ["end"]],
+    ["a for", ["for i = 1, 2 do"], ["end"]],
+  ])("is any value after an option in %s that assigns it, and is checked in that option", async (_, open, close) => {
+    const start = ["& local sword = new item()", "& local n = 1", "choose"];
+    const indented = (by: string, ...body: string[]) => body.map((line) => by + line);
+    const change = ["* Take {sword.sharpnes}", "  & sword = character.hero", "  You see {sword.mood}, {sword.sharpnes}."];
+    const leave = ["* Leave", "  You leave with {sword.sharpness}."];
+    const inOption = [sharpnes, missing("sharpnes", "hero")];
+    const inBlock = [...indented("  ", ...open), ...indented("      ", ...change), ...indented("  ", ...close)];
+    expect(await scene(...start, ...inBlock, ...indented("  ", ...leave), "end", "So {sword.sharpness}.")).toEqual(inOption);
+    expect(await scene(...start, ...indented("  ", ...open), ...indented("      ", ...change, ...leave), ...indented("  ", ...close), "end")).toEqual(inOption);
+    expect(await scene(...start, ...indented("  ", ...change), "  if sword.sharpness > 0 then", "    * Leave", "  end", "end")).toEqual(inOption);
+  });
+
   test("is any value when a function outside the scene returns it", async () => {
     const make = lines("function make()", "  return new item()", "end");
     expect(await check(DEFINITIONS + make + lines("scene start", "  & local sword = make()", "  & print(sword.sharpnes)", "  Hello {sword.sharpnes}.", "end"))).toEqual([]);

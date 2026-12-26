@@ -19,7 +19,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { LineIndex } from "../typecheck/bridge/luauReadTypes";
 import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
-import { STORY_ALTERNATORS } from "../syntax/alternators";
+import { chooseOptions, optionBodyEnd, STORY_ALTERNATORS } from "../syntax/alternators";
 import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
 import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } from "../syntax/luauTreeHelpers";
@@ -401,19 +401,14 @@ function narrativeIfStarts(nodes: SyntaxNode[]): Set<number> {
 }
 
 function choiceRanges(nodes: SyntaxNode[]): NameRange[] {
-  const choices: NameRange[] = [];
+  const choices = new Map<number, NameRange>();
   for (const node of nodes) {
     if (node.name !== CHOOSE_CONTENT) continue;
-    let open: NameRange | undefined;
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      const isChoice = child.name === "Choice";
-      if (!isChoice && child.name !== "LuauSparkdownChooseThenClause") continue;
-      if (open) open.to = child.from;
-      open = isChoice ? { from: child.from, to: node.to } : undefined;
-      if (open) choices.push(open);
+    for (const option of chooseOptions(node.parent!)) {
+      if (!choices.has(option.from)) choices.set(option.from, { from: option.from, to: optionBodyEnd(option) });
     }
   }
-  return choices;
+  return [...choices.values()].sort((a, b) => a.from - b.from);
 }
 
 function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
