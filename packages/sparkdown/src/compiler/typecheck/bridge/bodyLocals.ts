@@ -1,9 +1,9 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { topLevelNodes } from "../../syntax/cstTraversal";
 import { type BodyDeclarations, LocalBindings } from "../../syntax/localBinding";
 import { LOOPS, REPEAT_LOOPS } from "../../syntax/storyBlocks";
+import { changedSpan } from "../../syntax/treeEdits";
 import { placeParts, readParts, rereadParts, type Part, type PlacedPart } from "./bodyLocalParts";
 import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import type { ChooseEntry, ScopeEntry } from "./statementScopes";
@@ -121,16 +121,16 @@ export function carryBodyLocals(
   cache?: LuauDocumentCache,
 ): void {
   const table = before && tables.get(before);
-  const reparsed = after.prop(cachedCompilerProp);
-  if (!table || reparsed?.reparsedFrom == null) return;
+  const span = changedSpan(after);
+  if (!table || !span) return;
   const text = documentText();
   const parts = rereadParts(
     after,
     text,
     lineIndexFor(text, cache),
     {
-      from: Math.min(reparsed.reparsedFrom, edit.fromA),
-      to: Math.max(reparsed.reparsedTo ?? EVERYWHERE, edit.toB),
+      from: Math.min(span.from, edit.fromA),
+      to: Math.max(span.to ?? EVERYWHERE, edit.toB),
       shift: edit.toB - edit.toA,
     },
     { tree: before, parts: table.parts },

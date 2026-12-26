@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { functionSpans } from "../programListing";
@@ -9,6 +9,7 @@ import { checkLuau, describeDiagnostic } from "../luau-conformance/typecheckTest
 import { loadOfficialLuau } from "./officialLuau";
 import { officialSyntaxErrors } from "./officialSyntax";
 import { checkerTextUnits } from "./luauCheckerText";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const URI = "inmemory:///main.sd";
 
@@ -53,7 +54,7 @@ interface Reading {
   functions: { path: string; lines: [number, number, number] }[];
   output: string;
   warnings: string[];
-  tree: { topNode: SyntaxNode };
+  tree: Tree;
 }
 
 function read(context: RecordingContext, text: string): Reading {
@@ -410,8 +411,7 @@ describe("each error has one reader", () => {
 describe("the syntax tree holds the whole function", () => {
   it("#921 reads the attribute list in the function's body, the `@` as an attribute's", (context) => {
     const { tree } = read(context, CASES["#921 a function marked with an attribute list"]!.text);
-    const top: string[] = [];
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) top.push(node.name);
+    const top = topLevelNodes(tree).map(({ name }) => name);
     expect(top.filter((n) => n !== "Newline")).toEqual(["LuauFunctionDefinition", "Scene", "ImplicitAction", "LuauEndKeyword"]);
     expect(errorNodes(tree)).toEqual([]);
     const at = tree.topNode.resolveInner(CASES["#921 a function marked with an attribute list"]!.text.indexOf("@"), 1);

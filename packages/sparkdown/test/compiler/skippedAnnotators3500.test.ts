@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { ReferenceAnnotator } from "../../src/compiler/documents/annotators/ReferenceAnnotator";
 import { ValidationAnnotator } from "../../src/compiler/documents/annotators/ValidationAnnotator";
 import { fieldSig } from "./programSignature";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const URI = "inmemory:///main.sd";
 
@@ -138,10 +139,7 @@ describe("a compiler that skips validation", () => {
     };
     const entered = vi.spyOn(ValidationAnnotator.prototype, "enter");
     let marks = 0;
-    const statements: { name: string; from: number; to: number }[] = [];
-    for (let node = skipping.tree(URI)!.topNode.firstChild; node; node = node.nextSibling) {
-      statements.push({ name: node.name, from: node.from, to: node.to });
-    }
+    const statements = topLevelNodes(skipping.tree(URI)!).map(({ name, from, to }) => ({ name, from, to }));
     for (const { name, from, to } of statements) {
       const found = touching(skipping, from, to);
       marks += found.length;

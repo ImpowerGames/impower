@@ -1,0 +1,17 @@
+Scene 0-20
+Newline 20-21
+ImplicitAction 21-37
+Newline 37-38
+Branch 38-50
+Newline 50-51
+ImplicitAction 51-72
+Newline 72-73
+Whitespace 73-75
+LuauEndKeyword 75-78
+Newline 78-79
+Divert 79-91
+Newline 91-92
+LuauEndKeyword 92-95
+Newline 95-96
+ImplicitAction 96-104
+Newline 104-105

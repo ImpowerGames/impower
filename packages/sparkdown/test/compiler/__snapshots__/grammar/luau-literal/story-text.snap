@@ -554,187 +554,192 @@ sparkdown [0..360]
  │   └─ LuauSparkdownVariableDefinition_end 272
  ├─ Newline [272..273]: "\n"
  ├─ Newline [273..274]: "\n"
- ├─ Scene [274..285]
- │   ├─ Scene_begin [274..280]
- │   │   ├─ Scene_begin_c1 274
- │   │   │   └─ OptionalWhitespace 274
- │   │   ├─ Scene_begin_c2 [274..279]
- │   │   │   └─ SceneKeyword [274..279]: "scene"
- │   │   └─ Scene_begin_c3 [279..280]
- │   │       └─ RequiredWhitespace [279..280]: " "
- │   ├─ Scene_content [280..285]
- │   │   └─ SceneWithoutParametersDeclaration [280..285]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [280..285]
- │   │       │   └─ SceneDeclarationName [280..285]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 285
- │   └─ Scene_end 285
- ├─ Newline [285..286]: "\n"
- ├─ ImplicitAction [286..312]
- │   ├─ ImplicitAction_begin [286..288]
- │   │   └─ ImplicitAction_begin_c1 [286..288]
- │   │       └─ OptionalWhitespace [286..288]: "  "
- │   ├─ ImplicitAction_content [288..312]
- │   │   └─ ActionLineEnd [288..312]
- │   │       ├─ ActionLineEnd_begin 288
- │   │       │   └─ ActionLineEnd_begin_c1 288
- │   │       │       └─ OptionalWhitespace 288
- │   │       ├─ ActionLineEnd_content [288..312]
- │   │       │   └─ TextChunk [288..312]
- │   │       │       ├─ TextChunk_begin 288
- │   │       │       ├─ TextChunk_content [288..312]
- │   │       │       │   ├─ Word [288..291]: "Say"
- │   │       │       │   ├─ Space [291..292]: " "
- │   │       │       │   ├─ LuauInterpolatedStringExpression [292..307]
- │   │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [292..293]
- │   │       │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [292..293]
- │   │       │       │   │   │       └─ PunctuationBraceOpen [292..293]: "{"
- │   │       │       │   │   ├─ LuauInterpolatedStringExpression_content [293..306]
- │   │       │       │   │   │   └─ LuauStoryTextLiteral [293..306]
- │   │       │       │   │   │       ├─ LuauStoryTextLiteral_begin [293..295]
- │   │       │       │   │   │       │   ├─ LuauStoryTextLiteral_begin_c1 [293..294]: "@"
- │   │       │       │   │   │       │   └─ LuauStoryTextLiteral_begin_c2 [294..295]
- │   │       │       │   │   │       │       └─ PunctuationStringBacktickQuoteOpen [294..295]: "`"
- │   │       │       │   │   │       ├─ LuauStoryTextLiteral_content [295..305]
- │   │       │       │   │   │       │   ├─ StoryTextBold [295..299]
- │   │       │       │   │   │       │   │   ├─ StoryTextBold_begin [295..296]
- │   │       │       │   │   │       │   │   │   └─ StoryTextBold_begin_c1 [295..296]
- │   │       │       │   │   │       │   │   │       └─ SpanOpenMark [295..296]
- │   │       │       │   │   │       │   │   │           └─ SpanOpenMark_c1 [295..296]: "*"
- │   │       │       │   │   │       │   │   ├─ StoryTextBold_content [296..298]
- │   │       │       │   │   │       │   │   │   └─ Word [296..298]: "hi"
- │   │       │       │   │   │       │   │   └─ StoryTextBold_end [298..299]
- │   │       │       │   │   │       │   │       └─ StoryTextBold_end_c1 [298..299]
- │   │       │       │   │   │       │   │           └─ SpanCloseMark [298..299]
- │   │       │       │   │   │       │   │               └─ SpanCloseMark_c1 [298..299]: "*"
- │   │       │       │   │   │       │   ├─ Space [299..300]: " "
- │   │       │       │   │   │       │   └─ LuauStoryTextInterpolation [300..305]
- │   │       │       │   │   │       │       ├─ LuauStoryTextInterpolation_begin [300..301]
- │   │       │       │   │   │       │       │   └─ LuauStoryTextInterpolation_begin_c1 [300..301]
- │   │       │       │   │   │       │       │       └─ PunctuationBraceOpen [300..301]: "{"
- │   │       │       │   │   │       │       ├─ LuauStoryTextInterpolation_content [301..304]
- │   │       │       │   │   │       │       │   └─ LuauSparkdownExplicitAccessPath [301..304]
- │   │       │       │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_begin 301
- │   │       │       │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_content [301..304]
- │   │       │       │   │   │       │       │       │   └─ LuauSparkdownExplicitAccessPart [301..304]
- │   │       │       │   │   │       │       │       │       └─ LuauVariable [301..304]
- │   │       │       │   │   │       │       │       │           └─ LuauVariable_c1 [301..304]
- │   │       │       │   │   │       │       │       │               └─ LuauVariableName [301..304]: "who"
- │   │       │       │   │   │       │       │       └─ LuauSparkdownExplicitAccessPath_end 304
- │   │       │       │   │   │       │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 304
- │   │       │       │   │   │       │       └─ LuauStoryTextInterpolation_end [304..305]
- │   │       │       │   │   │       │           ├─ LuauStoryTextInterpolation_end_c1 [304..305]
- │   │       │       │   │   │       │           │   └─ PunctuationBraceClose [304..305]: "}"
- │   │       │       │   │   │       │           ├─ LuauStoryTextInterpolation_end_c2 305
- │   │       │       │   │   │       │           └─ LuauStoryTextInterpolation_end_c3 305
- │   │       │       │   │   │       └─ LuauStoryTextLiteral_end [305..306]
- │   │       │       │   │   │           ├─ LuauStoryTextLiteral_end_c1 [305..306]
- │   │       │       │   │   │           │   └─ PunctuationStringBacktickQuoteClose [305..306]: "`"
- │   │       │       │   │   │           └─ LuauStoryTextLiteral_end_c2 306
- │   │       │       │   │   └─ LuauInterpolatedStringExpression_end [306..307]
- │   │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [306..307]
- │   │       │       │   │           └─ PunctuationBraceClose [306..307]: "}"
- │   │       │       │   ├─ Space [307..308]: " "
- │   │       │       │   ├─ Word [308..311]: "now"
- │   │       │       │   └─ Punctuation [311..312]: "."
- │   │       │       └─ TextChunk_end 312
- │   │       └─ ActionLineEnd_end 312
- │   └─ ImplicitAction_end 312
- ├─ Newline [312..313]: "\n"
- ├─ LuauSparkdownExplicitStatement [313..355]
- │   ├─ LuauSparkdownExplicitStatement_begin [313..317]
- │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [313..315]
- │   │   │   └─ OptionalWhitespace [313..315]: "  "
- │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [315..316]
- │   │   │   └─ LuauExplicitStatementMark [315..316]: "&"
- │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [316..317]
- │   │       └─ RequiredWhitespace [316..317]: " "
- │   ├─ LuauSparkdownExplicitStatement_content [317..355]
- │   │   ├─ LuauSparkdownExplicitAccessPath [317..324]
- │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 317
- │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [317..323]
- │   │   │   │   └─ LuauSparkdownExplicitAccessPart [317..323]
- │   │   │   │       └─ LuauVariable [317..323]
- │   │   │   │           └─ LuauVariable_c1 [317..323]
- │   │   │   │               └─ LuauVariableName [317..323]: "reveal"
- │   │   │   └─ LuauSparkdownExplicitAccessPath_end [323..324]
- │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [323..324]
- │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [323..324]
- │   │   │               └─ OptionalWhitespace [323..324]: " "
- │   │   └─ LuauSparkdownExplicitAssignmentOperation [324..355]
- │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 324
- │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 324
- │   │       │       └─ OptionalWhitespace 324
- │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [324..355]
- │   │       │   ├─ LuauAssignmentOperator [324..326]
- │   │       │   │   ├─ LuauAssignmentOperator_begin [324..326]
- │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [324..325]: "="
- │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [325..326]
- │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [325..326]
- │   │       │   │   │           └─ OptionalWhitespace [325..326]: " "
- │   │       │   │   └─ LuauAssignmentOperator_end 326
- │   │       │   ├─ LuauStoryTextLiteral [326..347]
- │   │       │   │   ├─ LuauStoryTextLiteral_begin [326..328]
- │   │       │   │   │   ├─ LuauStoryTextLiteral_begin_c1 [326..327]: "@"
- │   │       │   │   │   └─ LuauStoryTextLiteral_begin_c2 [327..328]
- │   │       │   │   │       └─ PunctuationStringBacktickQuoteOpen [327..328]: "`"
- │   │       │   │   ├─ LuauStoryTextLiteral_content [328..345]
- │   │       │   │   │   └─ ImageCommand [328..345]
- │   │       │   │   │       ├─ ImageCommand_begin [328..330]
- │   │       │   │   │       │   ├─ ImageCommand_begin_c1 [328..330]
- │   │       │   │   │       │   │   └─ ImageBeginMark [328..330]: "[["
- │   │       │   │   │       │   └─ ImageCommand_begin_c2 330
- │   │       │   │   │       ├─ ImageCommand_content [330..343]
- │   │       │   │   │       │   └─ ImageCommandContent [330..343]
- │   │       │   │   │       │       └─ ImageCommandContent_c1 [330..343]
- │   │       │   │   │       │           └─ ImageCommandControlled [330..343]
- │   │       │   │   │       │               ├─ ImageCommandControlled_c1 [330..334]
- │   │       │   │   │       │               │   └─ AssetCommandControl [330..334]: "hide"
- │   │       │   │   │       │               ├─ ImageCommandControlled_c2 [334..335]
- │   │       │   │   │       │               │   └─ RequiredWhitespace [334..335]: " "
- │   │       │   │   │       │               ├─ ImageCommandControlled_c3 [335..343]
- │   │       │   │   │       │               │   └─ AssetCommandTarget [335..343]: "portrait"
- │   │       │   │   │       │               ├─ ImageCommandControlled_c4 343
- │   │       │   │   │       │               ├─ ImageCommandControlled_c5 343
- │   │       │   │   │       │               ├─ ImageCommandControlled_c6 343
- │   │       │   │   │       │               └─ ImageCommandControlled_c7 343
- │   │       │   │   │       └─ ImageCommand_end [343..345]
- │   │       │   │   │           ├─ ImageCommand_end_c1 343
- │   │       │   │   │           ├─ ImageCommand_end_c2 [343..345]
- │   │       │   │   │           │   └─ ImageEndMark [343..345]: "]]"
- │   │       │   │   │           └─ ImageCommand_end_c3 345
- │   │       │   │   │               └─ ImageCommand_end_c3 345
- │   │       │   │   │                   └─ OptionalWhitespace 345
- │   │       │   │   └─ LuauStoryTextLiteral_end [345..347]
- │   │       │   │       ├─ LuauStoryTextLiteral_end_c1 [345..346]
- │   │       │   │       │   └─ PunctuationStringBacktickQuoteClose [345..346]: "`"
- │   │       │   │       └─ LuauStoryTextLiteral_end_c2 [346..347]
- │   │       │   │           └─ LuauStoryTextLiteral_end_c2 [346..347]
- │   │       │   │               └─ OptionalWhitespace [346..347]: " "
- │   │       │   └─ LuauSparkdownExplicitConcatOperation [347..355]
- │   │       │       ├─ LuauSparkdownExplicitConcatOperation_begin 347
- │   │       │       │   └─ LuauSparkdownExplicitConcatOperation_begin_c1 347
- │   │       │       ├─ LuauSparkdownExplicitConcatOperation_content [347..355]
- │   │       │       │   ├─ LuauSparkdownExplicitConcatOperator [347..350]
- │   │       │       │   │   ├─ LuauSparkdownExplicitConcatOperator_begin [347..350]
- │   │       │       │   │   │   ├─ LuauSparkdownExplicitConcatOperator_begin_c1 347
- │   │       │       │   │   │   │   └─ OptionalWhitespace 347
- │   │       │       │   │   │   ├─ LuauSparkdownExplicitConcatOperator_begin_c2 [347..349]: ".."
- │   │       │       │   │   │   └─ LuauSparkdownExplicitConcatOperator_begin_c3 [349..350]
- │   │       │       │   │   │       └─ LuauSparkdownExplicitConcatOperator_begin_c3 [349..350]
- │   │       │       │   │   │           └─ OptionalWhitespace [349..350]: " "
- │   │       │       │   │   └─ LuauSparkdownExplicitConcatOperator_end 350
- │   │       │       │   └─ LuauSparkdownExplicitAccessPath [350..355]
- │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_begin 350
- │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_content [350..355]
- │   │       │       │       │   └─ LuauSparkdownExplicitAccessPart [350..355]
- │   │       │       │       │       └─ LuauVariable [350..355]
- │   │       │       │       │           └─ LuauVariable_c1 [350..355]
- │   │       │       │       │               └─ LuauVariableName [350..355]: "badge"
- │   │       │       │       └─ LuauSparkdownExplicitAccessPath_end 355
- │   │       │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 355
- │   │       │       └─ LuauSparkdownExplicitConcatOperation_end 355
- │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 355
- │   └─ LuauSparkdownExplicitStatement_end 355
- ├─ Newline [355..356]: "\n"
- ├─ LuauEndKeyword [356..359]: "end"
+ ├─ SceneBlock [274..359]
+ │   ├─ SceneBlock_begin 274
+ │   ├─ SceneBlock_content [274..356]
+ │   │   ├─ Scene [274..285]
+ │   │   │   ├─ Scene_begin [274..280]
+ │   │   │   │   ├─ Scene_begin_c1 274
+ │   │   │   │   │   └─ OptionalWhitespace 274
+ │   │   │   │   ├─ Scene_begin_c2 [274..279]
+ │   │   │   │   │   └─ SceneKeyword [274..279]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [279..280]
+ │   │   │   │       └─ RequiredWhitespace [279..280]: " "
+ │   │   │   ├─ Scene_content [280..285]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [280..285]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [280..285]
+ │   │   │   │       │   └─ SceneDeclarationName [280..285]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 285
+ │   │   │   └─ Scene_end 285
+ │   │   ├─ Newline [285..286]: "\n"
+ │   │   ├─ ImplicitAction [286..312]
+ │   │   │   ├─ ImplicitAction_begin [286..288]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [286..288]
+ │   │   │   │       └─ OptionalWhitespace [286..288]: "  "
+ │   │   │   ├─ ImplicitAction_content [288..312]
+ │   │   │   │   └─ ActionLineEnd [288..312]
+ │   │   │   │       ├─ ActionLineEnd_begin 288
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 288
+ │   │   │   │       │       └─ OptionalWhitespace 288
+ │   │   │   │       ├─ ActionLineEnd_content [288..312]
+ │   │   │   │       │   └─ TextChunk [288..312]
+ │   │   │   │       │       ├─ TextChunk_begin 288
+ │   │   │   │       │       ├─ TextChunk_content [288..312]
+ │   │   │   │       │       │   ├─ Word [288..291]: "Say"
+ │   │   │   │       │       │   ├─ Space [291..292]: " "
+ │   │   │   │       │       │   ├─ LuauInterpolatedStringExpression [292..307]
+ │   │   │   │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [292..293]
+ │   │   │   │       │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [292..293]
+ │   │   │   │       │       │   │   │       └─ PunctuationBraceOpen [292..293]: "{"
+ │   │   │   │       │       │   │   ├─ LuauInterpolatedStringExpression_content [293..306]
+ │   │   │   │       │       │   │   │   └─ LuauStoryTextLiteral [293..306]
+ │   │   │   │       │       │   │   │       ├─ LuauStoryTextLiteral_begin [293..295]
+ │   │   │   │       │       │   │   │       │   ├─ LuauStoryTextLiteral_begin_c1 [293..294]: "@"
+ │   │   │   │       │       │   │   │       │   └─ LuauStoryTextLiteral_begin_c2 [294..295]
+ │   │   │   │       │       │   │   │       │       └─ PunctuationStringBacktickQuoteOpen [294..295]: "`"
+ │   │   │   │       │       │   │   │       ├─ LuauStoryTextLiteral_content [295..305]
+ │   │   │   │       │       │   │   │       │   ├─ StoryTextBold [295..299]
+ │   │   │   │       │       │   │   │       │   │   ├─ StoryTextBold_begin [295..296]
+ │   │   │   │       │       │   │   │       │   │   │   └─ StoryTextBold_begin_c1 [295..296]
+ │   │   │   │       │       │   │   │       │   │   │       └─ SpanOpenMark [295..296]
+ │   │   │   │       │       │   │   │       │   │   │           └─ SpanOpenMark_c1 [295..296]: "*"
+ │   │   │   │       │       │   │   │       │   │   ├─ StoryTextBold_content [296..298]
+ │   │   │   │       │       │   │   │       │   │   │   └─ Word [296..298]: "hi"
+ │   │   │   │       │       │   │   │       │   │   └─ StoryTextBold_end [298..299]
+ │   │   │   │       │       │   │   │       │   │       └─ StoryTextBold_end_c1 [298..299]
+ │   │   │   │       │       │   │   │       │   │           └─ SpanCloseMark [298..299]
+ │   │   │   │       │       │   │   │       │   │               └─ SpanCloseMark_c1 [298..299]: "*"
+ │   │   │   │       │       │   │   │       │   ├─ Space [299..300]: " "
+ │   │   │   │       │       │   │   │       │   └─ LuauStoryTextInterpolation [300..305]
+ │   │   │   │       │       │   │   │       │       ├─ LuauStoryTextInterpolation_begin [300..301]
+ │   │   │   │       │       │   │   │       │       │   └─ LuauStoryTextInterpolation_begin_c1 [300..301]
+ │   │   │   │       │       │   │   │       │       │       └─ PunctuationBraceOpen [300..301]: "{"
+ │   │   │   │       │       │   │   │       │       ├─ LuauStoryTextInterpolation_content [301..304]
+ │   │   │   │       │       │   │   │       │       │   └─ LuauSparkdownExplicitAccessPath [301..304]
+ │   │   │   │       │       │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_begin 301
+ │   │   │   │       │       │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_content [301..304]
+ │   │   │   │       │       │   │   │       │       │       │   └─ LuauSparkdownExplicitAccessPart [301..304]
+ │   │   │   │       │       │   │   │       │       │       │       └─ LuauVariable [301..304]
+ │   │   │   │       │       │   │   │       │       │       │           └─ LuauVariable_c1 [301..304]
+ │   │   │   │       │       │   │   │       │       │       │               └─ LuauVariableName [301..304]: "who"
+ │   │   │   │       │       │   │   │       │       │       └─ LuauSparkdownExplicitAccessPath_end 304
+ │   │   │   │       │       │   │   │       │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 304
+ │   │   │   │       │       │   │   │       │       └─ LuauStoryTextInterpolation_end [304..305]
+ │   │   │   │       │       │   │   │       │           ├─ LuauStoryTextInterpolation_end_c1 [304..305]
+ │   │   │   │       │       │   │   │       │           │   └─ PunctuationBraceClose [304..305]: "}"
+ │   │   │   │       │       │   │   │       │           ├─ LuauStoryTextInterpolation_end_c2 305
+ │   │   │   │       │       │   │   │       │           └─ LuauStoryTextInterpolation_end_c3 305
+ │   │   │   │       │       │   │   │       └─ LuauStoryTextLiteral_end [305..306]
+ │   │   │   │       │       │   │   │           ├─ LuauStoryTextLiteral_end_c1 [305..306]
+ │   │   │   │       │       │   │   │           │   └─ PunctuationStringBacktickQuoteClose [305..306]: "`"
+ │   │   │   │       │       │   │   │           └─ LuauStoryTextLiteral_end_c2 306
+ │   │   │   │       │       │   │   └─ LuauInterpolatedStringExpression_end [306..307]
+ │   │   │   │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [306..307]
+ │   │   │   │       │       │   │           └─ PunctuationBraceClose [306..307]: "}"
+ │   │   │   │       │       │   ├─ Space [307..308]: " "
+ │   │   │   │       │       │   ├─ Word [308..311]: "now"
+ │   │   │   │       │       │   └─ Punctuation [311..312]: "."
+ │   │   │   │       │       └─ TextChunk_end 312
+ │   │   │   │       └─ ActionLineEnd_end 312
+ │   │   │   └─ ImplicitAction_end 312
+ │   │   ├─ Newline [312..313]: "\n"
+ │   │   ├─ LuauSparkdownExplicitStatement [313..355]
+ │   │   │   ├─ LuauSparkdownExplicitStatement_begin [313..317]
+ │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [313..315]
+ │   │   │   │   │   └─ OptionalWhitespace [313..315]: "  "
+ │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [315..316]
+ │   │   │   │   │   └─ LuauExplicitStatementMark [315..316]: "&"
+ │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [316..317]
+ │   │   │   │       └─ RequiredWhitespace [316..317]: " "
+ │   │   │   ├─ LuauSparkdownExplicitStatement_content [317..355]
+ │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [317..324]
+ │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 317
+ │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [317..323]
+ │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [317..323]
+ │   │   │   │   │   │       └─ LuauVariable [317..323]
+ │   │   │   │   │   │           └─ LuauVariable_c1 [317..323]
+ │   │   │   │   │   │               └─ LuauVariableName [317..323]: "reveal"
+ │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [323..324]
+ │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [323..324]
+ │   │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 [323..324]
+ │   │   │   │   │               └─ OptionalWhitespace [323..324]: " "
+ │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [324..355]
+ │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 324
+ │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 324
+ │   │   │   │       │       └─ OptionalWhitespace 324
+ │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [324..355]
+ │   │   │   │       │   ├─ LuauAssignmentOperator [324..326]
+ │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [324..326]
+ │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [324..325]: "="
+ │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [325..326]
+ │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [325..326]
+ │   │   │   │       │   │   │           └─ OptionalWhitespace [325..326]: " "
+ │   │   │   │       │   │   └─ LuauAssignmentOperator_end 326
+ │   │   │   │       │   ├─ LuauStoryTextLiteral [326..347]
+ │   │   │   │       │   │   ├─ LuauStoryTextLiteral_begin [326..328]
+ │   │   │   │       │   │   │   ├─ LuauStoryTextLiteral_begin_c1 [326..327]: "@"
+ │   │   │   │       │   │   │   └─ LuauStoryTextLiteral_begin_c2 [327..328]
+ │   │   │   │       │   │   │       └─ PunctuationStringBacktickQuoteOpen [327..328]: "`"
+ │   │   │   │       │   │   ├─ LuauStoryTextLiteral_content [328..345]
+ │   │   │   │       │   │   │   └─ ImageCommand [328..345]
+ │   │   │   │       │   │   │       ├─ ImageCommand_begin [328..330]
+ │   │   │   │       │   │   │       │   ├─ ImageCommand_begin_c1 [328..330]
+ │   │   │   │       │   │   │       │   │   └─ ImageBeginMark [328..330]: "[["
+ │   │   │   │       │   │   │       │   └─ ImageCommand_begin_c2 330
+ │   │   │   │       │   │   │       ├─ ImageCommand_content [330..343]
+ │   │   │   │       │   │   │       │   └─ ImageCommandContent [330..343]
+ │   │   │   │       │   │   │       │       └─ ImageCommandContent_c1 [330..343]
+ │   │   │   │       │   │   │       │           └─ ImageCommandControlled [330..343]
+ │   │   │   │       │   │   │       │               ├─ ImageCommandControlled_c1 [330..334]
+ │   │   │   │       │   │   │       │               │   └─ AssetCommandControl [330..334]: "hide"
+ │   │   │   │       │   │   │       │               ├─ ImageCommandControlled_c2 [334..335]
+ │   │   │   │       │   │   │       │               │   └─ RequiredWhitespace [334..335]: " "
+ │   │   │   │       │   │   │       │               ├─ ImageCommandControlled_c3 [335..343]
+ │   │   │   │       │   │   │       │               │   └─ AssetCommandTarget [335..343]: "portrait"
+ │   │   │   │       │   │   │       │               ├─ ImageCommandControlled_c4 343
+ │   │   │   │       │   │   │       │               ├─ ImageCommandControlled_c5 343
+ │   │   │   │       │   │   │       │               ├─ ImageCommandControlled_c6 343
+ │   │   │   │       │   │   │       │               └─ ImageCommandControlled_c7 343
+ │   │   │   │       │   │   │       └─ ImageCommand_end [343..345]
+ │   │   │   │       │   │   │           ├─ ImageCommand_end_c1 343
+ │   │   │   │       │   │   │           ├─ ImageCommand_end_c2 [343..345]
+ │   │   │   │       │   │   │           │   └─ ImageEndMark [343..345]: "]]"
+ │   │   │   │       │   │   │           └─ ImageCommand_end_c3 345
+ │   │   │   │       │   │   │               └─ ImageCommand_end_c3 345
+ │   │   │   │       │   │   │                   └─ OptionalWhitespace 345
+ │   │   │   │       │   │   └─ LuauStoryTextLiteral_end [345..347]
+ │   │   │   │       │   │       ├─ LuauStoryTextLiteral_end_c1 [345..346]
+ │   │   │   │       │   │       │   └─ PunctuationStringBacktickQuoteClose [345..346]: "`"
+ │   │   │   │       │   │       └─ LuauStoryTextLiteral_end_c2 [346..347]
+ │   │   │   │       │   │           └─ LuauStoryTextLiteral_end_c2 [346..347]
+ │   │   │   │       │   │               └─ OptionalWhitespace [346..347]: " "
+ │   │   │   │       │   └─ LuauSparkdownExplicitConcatOperation [347..355]
+ │   │   │   │       │       ├─ LuauSparkdownExplicitConcatOperation_begin 347
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitConcatOperation_begin_c1 347
+ │   │   │   │       │       ├─ LuauSparkdownExplicitConcatOperation_content [347..355]
+ │   │   │   │       │       │   ├─ LuauSparkdownExplicitConcatOperator [347..350]
+ │   │   │   │       │       │   │   ├─ LuauSparkdownExplicitConcatOperator_begin [347..350]
+ │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitConcatOperator_begin_c1 347
+ │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace 347
+ │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitConcatOperator_begin_c2 [347..349]: ".."
+ │   │   │   │       │       │   │   │   └─ LuauSparkdownExplicitConcatOperator_begin_c3 [349..350]
+ │   │   │   │       │       │   │   │       └─ LuauSparkdownExplicitConcatOperator_begin_c3 [349..350]
+ │   │   │   │       │       │   │   │           └─ OptionalWhitespace [349..350]: " "
+ │   │   │   │       │       │   │   └─ LuauSparkdownExplicitConcatOperator_end 350
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAccessPath [350..355]
+ │   │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_begin 350
+ │   │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_content [350..355]
+ │   │   │   │       │       │       │   └─ LuauSparkdownExplicitAccessPart [350..355]
+ │   │   │   │       │       │       │       └─ LuauVariable [350..355]
+ │   │   │   │       │       │       │           └─ LuauVariable_c1 [350..355]
+ │   │   │   │       │       │       │               └─ LuauVariableName [350..355]: "badge"
+ │   │   │   │       │       │       └─ LuauSparkdownExplicitAccessPath_end 355
+ │   │   │   │       │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 355
+ │   │   │   │       │       └─ LuauSparkdownExplicitConcatOperation_end 355
+ │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 355
+ │   │   │   └─ LuauSparkdownExplicitStatement_end 355
+ │   │   └─ Newline [355..356]: "\n"
+ │   └─ SceneBlock_end [356..359]
+ │       └─ SceneBlock_end_c1 [356..359]
+ │           └─ LuauEndKeyword [356..359]: "end"
  └─ Newline [359..360]: "\n"

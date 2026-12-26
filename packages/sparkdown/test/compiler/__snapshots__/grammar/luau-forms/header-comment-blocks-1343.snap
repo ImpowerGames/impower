@@ -254,49 +254,54 @@ sparkdown [0..191]
  │       └─ LuauComponent_end_c1 140
  ├─ Newline [140..141]: "\n"
  ├─ Newline [141..142]: "\n"
- ├─ Scene [142..153]
- │   ├─ Scene_begin [142..148]
- │   │   ├─ Scene_begin_c1 142
- │   │   │   └─ OptionalWhitespace 142
- │   │   ├─ Scene_begin_c2 [142..147]
- │   │   │   └─ SceneKeyword [142..147]: "scene"
- │   │   └─ Scene_begin_c3 [147..148]
- │   │       └─ RequiredWhitespace [147..148]: " "
- │   ├─ Scene_content [148..153]
- │   │   └─ SceneWithoutParametersDeclaration [148..153]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [148..153]
- │   │       │   └─ SceneDeclarationName [148..153]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 153
- │   └─ Scene_end 153
- ├─ Newline [153..154]: "\n"
- ├─ ImplicitAction [154..186]
- │   ├─ ImplicitAction_begin [154..156]
- │   │   └─ ImplicitAction_begin_c1 [154..156]
- │   │       └─ OptionalWhitespace [154..156]: "  "
- │   ├─ ImplicitAction_content [156..186]
- │   │   └─ ActionLineEnd [156..186]
- │   │       ├─ ActionLineEnd_begin 156
- │   │       │   └─ ActionLineEnd_begin_c1 156
- │   │       │       └─ OptionalWhitespace 156
- │   │       ├─ ActionLineEnd_content [156..186]
- │   │       │   └─ TextChunk [156..186]
- │   │       │       ├─ TextChunk_begin 156
- │   │       │       ├─ TextChunk_content [156..186]
- │   │       │       │   ├─ Word [156..159]: "The"
- │   │       │       │   ├─ Space [159..160]: " "
- │   │       │       │   ├─ Word [160..164]: "rain"
- │   │       │       │   ├─ Space [164..165]: " "
- │   │       │       │   ├─ Word [165..170]: "stops"
- │   │       │       │   ├─ Space [170..171]: " "
- │   │       │       │   ├─ Word [171..173]: "on"
- │   │       │       │   ├─ Space [173..174]: " "
- │   │       │       │   ├─ Word [174..177]: "the"
- │   │       │       │   ├─ Space [177..178]: " "
- │   │       │       │   ├─ Word [178..185]: "rooftop"
- │   │       │       │   └─ Punctuation [185..186]: "."
- │   │       │       └─ TextChunk_end 186
- │   │       └─ ActionLineEnd_end 186
- │   └─ ImplicitAction_end 186
- ├─ Newline [186..187]: "\n"
- ├─ LuauEndKeyword [187..190]: "end"
+ ├─ SceneBlock [142..190]
+ │   ├─ SceneBlock_begin 142
+ │   ├─ SceneBlock_content [142..187]
+ │   │   ├─ Scene [142..153]
+ │   │   │   ├─ Scene_begin [142..148]
+ │   │   │   │   ├─ Scene_begin_c1 142
+ │   │   │   │   │   └─ OptionalWhitespace 142
+ │   │   │   │   ├─ Scene_begin_c2 [142..147]
+ │   │   │   │   │   └─ SceneKeyword [142..147]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [147..148]
+ │   │   │   │       └─ RequiredWhitespace [147..148]: " "
+ │   │   │   ├─ Scene_content [148..153]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [148..153]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [148..153]
+ │   │   │   │       │   └─ SceneDeclarationName [148..153]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 153
+ │   │   │   └─ Scene_end 153
+ │   │   ├─ Newline [153..154]: "\n"
+ │   │   ├─ ImplicitAction [154..186]
+ │   │   │   ├─ ImplicitAction_begin [154..156]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [154..156]
+ │   │   │   │       └─ OptionalWhitespace [154..156]: "  "
+ │   │   │   ├─ ImplicitAction_content [156..186]
+ │   │   │   │   └─ ActionLineEnd [156..186]
+ │   │   │   │       ├─ ActionLineEnd_begin 156
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 156
+ │   │   │   │       │       └─ OptionalWhitespace 156
+ │   │   │   │       ├─ ActionLineEnd_content [156..186]
+ │   │   │   │       │   └─ TextChunk [156..186]
+ │   │   │   │       │       ├─ TextChunk_begin 156
+ │   │   │   │       │       ├─ TextChunk_content [156..186]
+ │   │   │   │       │       │   ├─ Word [156..159]: "The"
+ │   │   │   │       │       │   ├─ Space [159..160]: " "
+ │   │   │   │       │       │   ├─ Word [160..164]: "rain"
+ │   │   │   │       │       │   ├─ Space [164..165]: " "
+ │   │   │   │       │       │   ├─ Word [165..170]: "stops"
+ │   │   │   │       │       │   ├─ Space [170..171]: " "
+ │   │   │   │       │       │   ├─ Word [171..173]: "on"
+ │   │   │   │       │       │   ├─ Space [173..174]: " "
+ │   │   │   │       │       │   ├─ Word [174..177]: "the"
+ │   │   │   │       │       │   ├─ Space [177..178]: " "
+ │   │   │   │       │       │   ├─ Word [178..185]: "rooftop"
+ │   │   │   │       │       │   └─ Punctuation [185..186]: "."
+ │   │   │   │       │       └─ TextChunk_end 186
+ │   │   │   │       └─ ActionLineEnd_end 186
+ │   │   │   └─ ImplicitAction_end 186
+ │   │   └─ Newline [186..187]: "\n"
+ │   └─ SceneBlock_end [187..190]
+ │       └─ SceneBlock_end_c1 [187..190]
+ │           └─ LuauEndKeyword [187..190]: "end"
  └─ Newline [190..191]: "\n"

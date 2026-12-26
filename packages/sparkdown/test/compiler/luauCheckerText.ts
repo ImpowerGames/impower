@@ -6,6 +6,7 @@ import { opensAlternator } from "../../src/compiler/syntax/alternators";
 import { scopeOf } from "../../src/compiler/syntax/declarations";
 import { FLOW_HEADERS, LUAU_SCOPE_MODIFIERS, LUAU_STATEMENTS, NEUTRAL, SPARKDOWN_EXPRESSIONS, SPARKDOWN_ONLY } from "../../src/compiler/typecheck/bridge/LuauUnitNodes";
 import { STATEMENT_SEPARATOR } from "../../src/compiler/syntax/ruleNames";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const grammarNames = new Set(Object.keys(GRAMMAR_DEFINITION.repository));
 const ordinaryNames = new Map<string, string>();
@@ -554,7 +555,7 @@ export function checkerTextUnits(tree: Tree, documentText: string, validParamete
     keepLuau(lines, node);
     kept = { from: node.from, lines };
   };
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(tree)) {
     if (FLOW_HEADERS.has(node.name)) {
       const enclosing = open[open.length - 1];
       if (enclosing && node.name === "Branch") {

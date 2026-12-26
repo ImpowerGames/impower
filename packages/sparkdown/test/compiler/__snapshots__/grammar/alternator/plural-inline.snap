@@ -68,150 +68,155 @@ sparkdown [0..107]
  │   │       └─ LuauSparkdownVariableAssignment_end 27
  │   └─ LuauSparkdownVariableDefinition_end 27
  ├─ Newline [27..28]: "\n"
- ├─ Scene [28..39]
- │   ├─ Scene_begin [28..34]
- │   │   ├─ Scene_begin_c1 28
- │   │   │   └─ OptionalWhitespace 28
- │   │   ├─ Scene_begin_c2 [28..33]
- │   │   │   └─ SceneKeyword [28..33]: "scene"
- │   │   └─ Scene_begin_c3 [33..34]
- │   │       └─ RequiredWhitespace [33..34]: " "
- │   ├─ Scene_content [34..39]
- │   │   └─ SceneWithoutParametersDeclaration [34..39]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [34..39]
- │   │       │   └─ SceneDeclarationName [34..39]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 39
- │   └─ Scene_end 39
- ├─ Newline [39..40]: "\n"
- ├─ ImplicitAction [40..102]
- │   ├─ ImplicitAction_begin [40..42]
- │   │   └─ ImplicitAction_begin_c1 [40..42]
- │   │       └─ OptionalWhitespace [40..42]: "  "
- │   ├─ ImplicitAction_content [42..102]
- │   │   └─ ActionLineEnd [42..102]
- │   │       ├─ ActionLineEnd_begin 42
- │   │       │   └─ ActionLineEnd_begin_c1 42
- │   │       │       └─ OptionalWhitespace 42
- │   │       ├─ ActionLineEnd_content [42..102]
- │   │       │   └─ LuauInterpolatedStringExpression [42..102]
- │   │       │       ├─ LuauInterpolatedStringExpression_begin [42..43]
- │   │       │       │   └─ LuauInterpolatedStringExpression_begin_c1 [42..43]
- │   │       │       │       └─ PunctuationBraceOpen [42..43]: "{"
- │   │       │       ├─ LuauInterpolatedStringExpression_content [43..101]
- │   │       │       │   └─ LuauConditionalAlternatorBlock [43..101]
- │   │       │       │       ├─ LuauConditionalAlternatorBlock_begin [43..49]
- │   │       │       │       │   ├─ LuauConditionalAlternatorBlock_begin_c1 43
- │   │       │       │       │   │   └─ OptionalWhitespace 43
- │   │       │       │       │   ├─ LuauConditionalAlternatorBlock_begin_c2 [43..49]
- │   │       │       │       │   │   └─ LuauControlKeyword [43..49]: "plural"
- │   │       │       │       │   └─ LuauConditionalAlternatorBlock_begin_c3 49
- │   │       │       │       │       └─ LuauConditionalAlternatorBlock_begin_c3 49
- │   │       │       │       │           └─ OptionalWhitespace 49
- │   │       │       │       ├─ LuauConditionalAlternatorBlock_content [49..101]
- │   │       │       │       │   ├─ LuauAlternatorHead [49..67]
- │   │       │       │       │   │   ├─ LuauAlternatorHead_begin 49
- │   │       │       │       │   │   ├─ LuauAlternatorHead_content [49..66]
- │   │       │       │       │   │   │   └─ LuauConditionalAlternatorCondition [49..66]
- │   │       │       │       │   │   │       ├─ LuauConditionalAlternatorCondition_begin 49
- │   │       │       │       │   │   │       ├─ LuauConditionalAlternatorCondition_content [49..66]
- │   │       │       │       │   │   │       │   └─ LuauParenthetical [49..66]
- │   │       │       │       │   │   │       │       ├─ LuauParenthetical_begin [49..50]
- │   │       │       │       │   │   │       │       │   └─ LuauParenthetical_begin_c1 [49..50]
- │   │       │       │       │   │   │       │       │       └─ PunctuationParenOpen [49..50]: "("
- │   │       │       │       │   │   │       │       ├─ LuauParenthetical_content [50..65]
- │   │       │       │       │   │   │       │       │   └─ LuauAccessPath [50..65]
- │   │       │       │       │   │   │       │       │       ├─ LuauAccessPath_begin 50
- │   │       │       │       │   │   │       │       │       ├─ LuauAccessPath_content [50..65]
- │   │       │       │       │   │   │       │       │       │   ├─ LuauAccessPart [50..59]
- │   │       │       │       │   │   │       │       │       │   │   └─ LuauVariable [50..59]
- │   │       │       │       │   │   │       │       │       │   │       └─ LuauVariable_c1 [50..59]
- │   │       │       │       │   │   │       │       │       │   │           └─ LuauVariableName [50..59]: "inventory"
- │   │       │       │       │   │   │       │       │       │   └─ LuauAccessPart [59..65]
- │   │       │       │       │   │   │       │       │       │       └─ LuauPropertyAccessor [59..65]
- │   │       │       │       │   │   │       │       │       │           ├─ LuauPropertyAccessor_c1 59
- │   │       │       │       │   │   │       │       │       │           ├─ LuauPropertyAccessor_c2 [59..60]
- │   │       │       │       │   │   │       │       │       │           │   └─ LuauAccessorOperator [59..60]: "."
- │   │       │       │       │   │   │       │       │       │           ├─ LuauPropertyAccessor_c3 60
- │   │       │       │       │   │   │       │       │       │           └─ LuauPropertyAccessor_c4 [60..65]
- │   │       │       │       │   │   │       │       │       │               └─ LuauPropertyName [60..65]: "coins"
- │   │       │       │       │   │   │       │       │       └─ LuauAccessPath_end 65
- │   │       │       │       │   │   │       │       │           └─ LuauAccessPath_end_c1 65
- │   │       │       │       │   │   │       │       └─ LuauParenthetical_end [65..66]
- │   │       │       │       │   │   │       │           ├─ LuauParenthetical_end_c1 [65..66]
- │   │       │       │       │   │   │       │           │   └─ PunctuationParenClose [65..66]: ")"
- │   │       │       │       │   │   │       │           └─ LuauParenthetical_end_c2 66
- │   │       │       │       │   │   │       └─ LuauConditionalAlternatorCondition_end 66
- │   │       │       │       │   │   └─ LuauAlternatorHead_end [66..67]
- │   │       │       │       │   │       └─ LuauAlternatorHead_end_c1 [66..67]
- │   │       │       │       │   │           └─ ExtraWhitespace [66..67]: " "
- │   │       │       │       │   └─ LuauAlternatorArms [67..101]
- │   │       │       │       │       ├─ LuauAlternatorArms_begin 67
- │   │       │       │       │       ├─ LuauAlternatorArms_content [67..97]
- │   │       │       │       │       │   ├─ LuauAlternatorSeparator [67..74]
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c1 67
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c2 [67..68]: "|"
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c3 [68..69]
- │   │       │       │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [68..69]
- │   │       │       │       │       │   │   │       └─ OptionalWhitespace [68..69]: " "
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c4 [69..72]
- │   │       │       │       │       │   │   │   └─ LuauAlternatorAssignmentName [69..72]: "one"
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c5 72
- │   │       │       │       │       │   │   │   └─ LuauAlternatorSeparator_c5 72
- │   │       │       │       │       │   │   │       └─ OptionalWhitespace 72
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c6 [72..74]
- │   │       │       │       │       │   │   │   └─ LuauAlternatorAssignmentOperator [72..74]: "=>"
- │   │       │       │       │       │   │   └─ LuauAlternatorSeparator_c7 74
- │   │       │       │       │       │   │       └─ LuauAlternatorSeparator_c7 74
- │   │       │       │       │       │   │           └─ OptionalWhitespace 74
- │   │       │       │       │       │   ├─ LuauDoubleQuotedString [74..80]
- │   │       │       │       │       │   │   ├─ LuauDoubleQuotedString_begin [74..75]
- │   │       │       │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [74..75]
- │   │       │       │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [74..75]: "\""
- │   │       │       │       │       │   │   ├─ LuauDoubleQuotedString_content [75..79]
- │   │       │       │       │       │   │   │   └─ Word [75..79]: "coin"
- │   │       │       │       │       │   │   └─ LuauDoubleQuotedString_end [79..80]
- │   │       │       │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [79..80]
- │   │       │       │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [79..80]: "\""
- │   │       │       │       │       │   │       └─ LuauDoubleQuotedString_end_c2 80
- │   │       │       │       │       │   ├─ LuauAlternatorSeparator [80..90]
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c1 [80..81]
- │   │       │       │       │       │   │   │   └─ ExtraWhitespace [80..81]: " "
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c2 [81..82]: "|"
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c3 [82..83]
- │   │       │       │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [82..83]
- │   │       │       │       │       │   │   │       └─ OptionalWhitespace [82..83]: " "
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c4 [83..88]
- │   │       │       │       │       │   │   │   └─ LuauAlternatorAssignmentName [83..88]: "other"
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c5 88
- │   │       │       │       │       │   │   │   └─ LuauAlternatorSeparator_c5 88
- │   │       │       │       │       │   │   │       └─ OptionalWhitespace 88
- │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c6 [88..90]
- │   │       │       │       │       │   │   │   └─ LuauAlternatorAssignmentOperator [88..90]: "=>"
- │   │       │       │       │       │   │   └─ LuauAlternatorSeparator_c7 90
- │   │       │       │       │       │   │       └─ LuauAlternatorSeparator_c7 90
- │   │       │       │       │       │   │           └─ OptionalWhitespace 90
- │   │       │       │       │       │   └─ LuauDoubleQuotedString [90..97]
- │   │       │       │       │       │       ├─ LuauDoubleQuotedString_begin [90..91]
- │   │       │       │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [90..91]
- │   │       │       │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [90..91]: "\""
- │   │       │       │       │       │       ├─ LuauDoubleQuotedString_content [91..96]
- │   │       │       │       │       │       │   └─ Word [91..96]: "coins"
- │   │       │       │       │       │       └─ LuauDoubleQuotedString_end [96..97]
- │   │       │       │       │       │           ├─ LuauDoubleQuotedString_end_c1 [96..97]
- │   │       │       │       │       │           │   └─ PunctuationStringDoubleQuoteClose [96..97]: "\""
- │   │       │       │       │       │           └─ LuauDoubleQuotedString_end_c2 97
- │   │       │       │       │       └─ LuauAlternatorArms_end [97..101]
- │   │       │       │       │           ├─ LuauAlternatorArms_end_c1 [97..98]
- │   │       │       │       │           │   └─ LuauAlternatorArms_end_c1 [97..98]
- │   │       │       │       │           │       └─ OptionalWhitespace [97..98]: " "
- │   │       │       │       │           └─ LuauAlternatorArms_end_c2 [98..101]
- │   │       │       │       │               └─ LuauEndKeyword [98..101]: "end"
- │   │       │       │       └─ LuauConditionalAlternatorBlock_end 101
- │   │       │       └─ LuauInterpolatedStringExpression_end [101..102]
- │   │       │           └─ LuauInterpolatedStringExpression_end_c1 [101..102]
- │   │       │               └─ PunctuationBraceClose [101..102]: "}"
- │   │       └─ ActionLineEnd_end 102
- │   └─ ImplicitAction_end 102
- ├─ Newline [102..103]: "\n"
- ├─ LuauEndKeyword [103..106]: "end"
+ ├─ SceneBlock [28..106]
+ │   ├─ SceneBlock_begin 28
+ │   ├─ SceneBlock_content [28..103]
+ │   │   ├─ Scene [28..39]
+ │   │   │   ├─ Scene_begin [28..34]
+ │   │   │   │   ├─ Scene_begin_c1 28
+ │   │   │   │   │   └─ OptionalWhitespace 28
+ │   │   │   │   ├─ Scene_begin_c2 [28..33]
+ │   │   │   │   │   └─ SceneKeyword [28..33]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [33..34]
+ │   │   │   │       └─ RequiredWhitespace [33..34]: " "
+ │   │   │   ├─ Scene_content [34..39]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [34..39]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [34..39]
+ │   │   │   │       │   └─ SceneDeclarationName [34..39]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 39
+ │   │   │   └─ Scene_end 39
+ │   │   ├─ Newline [39..40]: "\n"
+ │   │   ├─ ImplicitAction [40..102]
+ │   │   │   ├─ ImplicitAction_begin [40..42]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [40..42]
+ │   │   │   │       └─ OptionalWhitespace [40..42]: "  "
+ │   │   │   ├─ ImplicitAction_content [42..102]
+ │   │   │   │   └─ ActionLineEnd [42..102]
+ │   │   │   │       ├─ ActionLineEnd_begin 42
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 42
+ │   │   │   │       │       └─ OptionalWhitespace 42
+ │   │   │   │       ├─ ActionLineEnd_content [42..102]
+ │   │   │   │       │   └─ LuauInterpolatedStringExpression [42..102]
+ │   │   │   │       │       ├─ LuauInterpolatedStringExpression_begin [42..43]
+ │   │   │   │       │       │   └─ LuauInterpolatedStringExpression_begin_c1 [42..43]
+ │   │   │   │       │       │       └─ PunctuationBraceOpen [42..43]: "{"
+ │   │   │   │       │       ├─ LuauInterpolatedStringExpression_content [43..101]
+ │   │   │   │       │       │   └─ LuauConditionalAlternatorBlock [43..101]
+ │   │   │   │       │       │       ├─ LuauConditionalAlternatorBlock_begin [43..49]
+ │   │   │   │       │       │       │   ├─ LuauConditionalAlternatorBlock_begin_c1 43
+ │   │   │   │       │       │       │   │   └─ OptionalWhitespace 43
+ │   │   │   │       │       │       │   ├─ LuauConditionalAlternatorBlock_begin_c2 [43..49]
+ │   │   │   │       │       │       │   │   └─ LuauControlKeyword [43..49]: "plural"
+ │   │   │   │       │       │       │   └─ LuauConditionalAlternatorBlock_begin_c3 49
+ │   │   │   │       │       │       │       └─ LuauConditionalAlternatorBlock_begin_c3 49
+ │   │   │   │       │       │       │           └─ OptionalWhitespace 49
+ │   │   │   │       │       │       ├─ LuauConditionalAlternatorBlock_content [49..101]
+ │   │   │   │       │       │       │   ├─ LuauAlternatorHead [49..67]
+ │   │   │   │       │       │       │   │   ├─ LuauAlternatorHead_begin 49
+ │   │   │   │       │       │       │   │   ├─ LuauAlternatorHead_content [49..66]
+ │   │   │   │       │       │       │   │   │   └─ LuauConditionalAlternatorCondition [49..66]
+ │   │   │   │       │       │       │   │   │       ├─ LuauConditionalAlternatorCondition_begin 49
+ │   │   │   │       │       │       │   │   │       ├─ LuauConditionalAlternatorCondition_content [49..66]
+ │   │   │   │       │       │       │   │   │       │   └─ LuauParenthetical [49..66]
+ │   │   │   │       │       │       │   │   │       │       ├─ LuauParenthetical_begin [49..50]
+ │   │   │   │       │       │       │   │   │       │       │   └─ LuauParenthetical_begin_c1 [49..50]
+ │   │   │   │       │       │       │   │   │       │       │       └─ PunctuationParenOpen [49..50]: "("
+ │   │   │   │       │       │       │   │   │       │       ├─ LuauParenthetical_content [50..65]
+ │   │   │   │       │       │       │   │   │       │       │   └─ LuauAccessPath [50..65]
+ │   │   │   │       │       │       │   │   │       │       │       ├─ LuauAccessPath_begin 50
+ │   │   │   │       │       │       │   │   │       │       │       ├─ LuauAccessPath_content [50..65]
+ │   │   │   │       │       │       │   │   │       │       │       │   ├─ LuauAccessPart [50..59]
+ │   │   │   │       │       │       │   │   │       │       │       │   │   └─ LuauVariable [50..59]
+ │   │   │   │       │       │       │   │   │       │       │       │   │       └─ LuauVariable_c1 [50..59]
+ │   │   │   │       │       │       │   │   │       │       │       │   │           └─ LuauVariableName [50..59]: "inventory"
+ │   │   │   │       │       │       │   │   │       │       │       │   └─ LuauAccessPart [59..65]
+ │   │   │   │       │       │       │   │   │       │       │       │       └─ LuauPropertyAccessor [59..65]
+ │   │   │   │       │       │       │   │   │       │       │       │           ├─ LuauPropertyAccessor_c1 59
+ │   │   │   │       │       │       │   │   │       │       │       │           ├─ LuauPropertyAccessor_c2 [59..60]
+ │   │   │   │       │       │       │   │   │       │       │       │           │   └─ LuauAccessorOperator [59..60]: "."
+ │   │   │   │       │       │       │   │   │       │       │       │           ├─ LuauPropertyAccessor_c3 60
+ │   │   │   │       │       │       │   │   │       │       │       │           └─ LuauPropertyAccessor_c4 [60..65]
+ │   │   │   │       │       │       │   │   │       │       │       │               └─ LuauPropertyName [60..65]: "coins"
+ │   │   │   │       │       │       │   │   │       │       │       └─ LuauAccessPath_end 65
+ │   │   │   │       │       │       │   │   │       │       │           └─ LuauAccessPath_end_c1 65
+ │   │   │   │       │       │       │   │   │       │       └─ LuauParenthetical_end [65..66]
+ │   │   │   │       │       │       │   │   │       │           ├─ LuauParenthetical_end_c1 [65..66]
+ │   │   │   │       │       │       │   │   │       │           │   └─ PunctuationParenClose [65..66]: ")"
+ │   │   │   │       │       │       │   │   │       │           └─ LuauParenthetical_end_c2 66
+ │   │   │   │       │       │       │   │   │       └─ LuauConditionalAlternatorCondition_end 66
+ │   │   │   │       │       │       │   │   └─ LuauAlternatorHead_end [66..67]
+ │   │   │   │       │       │       │   │       └─ LuauAlternatorHead_end_c1 [66..67]
+ │   │   │   │       │       │       │   │           └─ ExtraWhitespace [66..67]: " "
+ │   │   │   │       │       │       │   └─ LuauAlternatorArms [67..101]
+ │   │   │   │       │       │       │       ├─ LuauAlternatorArms_begin 67
+ │   │   │   │       │       │       │       ├─ LuauAlternatorArms_content [67..97]
+ │   │   │   │       │       │       │       │   ├─ LuauAlternatorSeparator [67..74]
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c1 67
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c2 [67..68]: "|"
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c3 [68..69]
+ │   │   │   │       │       │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [68..69]
+ │   │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [68..69]: " "
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c4 [69..72]
+ │   │   │   │       │       │       │       │   │   │   └─ LuauAlternatorAssignmentName [69..72]: "one"
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c5 72
+ │   │   │   │       │       │       │       │   │   │   └─ LuauAlternatorSeparator_c5 72
+ │   │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace 72
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c6 [72..74]
+ │   │   │   │       │       │       │       │   │   │   └─ LuauAlternatorAssignmentOperator [72..74]: "=>"
+ │   │   │   │       │       │       │       │   │   └─ LuauAlternatorSeparator_c7 74
+ │   │   │   │       │       │       │       │   │       └─ LuauAlternatorSeparator_c7 74
+ │   │   │   │       │       │       │       │   │           └─ OptionalWhitespace 74
+ │   │   │   │       │       │       │       │   ├─ LuauDoubleQuotedString [74..80]
+ │   │   │   │       │       │       │       │   │   ├─ LuauDoubleQuotedString_begin [74..75]
+ │   │   │   │       │       │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [74..75]
+ │   │   │   │       │       │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [74..75]: "\""
+ │   │   │   │       │       │       │       │   │   ├─ LuauDoubleQuotedString_content [75..79]
+ │   │   │   │       │       │       │       │   │   │   └─ Word [75..79]: "coin"
+ │   │   │   │       │       │       │       │   │   └─ LuauDoubleQuotedString_end [79..80]
+ │   │   │   │       │       │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [79..80]
+ │   │   │   │       │       │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [79..80]: "\""
+ │   │   │   │       │       │       │       │   │       └─ LuauDoubleQuotedString_end_c2 80
+ │   │   │   │       │       │       │       │   ├─ LuauAlternatorSeparator [80..90]
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c1 [80..81]
+ │   │   │   │       │       │       │       │   │   │   └─ ExtraWhitespace [80..81]: " "
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c2 [81..82]: "|"
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c3 [82..83]
+ │   │   │   │       │       │       │       │   │   │   └─ LuauAlternatorSeparator_c3 [82..83]
+ │   │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace [82..83]: " "
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c4 [83..88]
+ │   │   │   │       │       │       │       │   │   │   └─ LuauAlternatorAssignmentName [83..88]: "other"
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c5 88
+ │   │   │   │       │       │       │       │   │   │   └─ LuauAlternatorSeparator_c5 88
+ │   │   │   │       │       │       │       │   │   │       └─ OptionalWhitespace 88
+ │   │   │   │       │       │       │       │   │   ├─ LuauAlternatorSeparator_c6 [88..90]
+ │   │   │   │       │       │       │       │   │   │   └─ LuauAlternatorAssignmentOperator [88..90]: "=>"
+ │   │   │   │       │       │       │       │   │   └─ LuauAlternatorSeparator_c7 90
+ │   │   │   │       │       │       │       │   │       └─ LuauAlternatorSeparator_c7 90
+ │   │   │   │       │       │       │       │   │           └─ OptionalWhitespace 90
+ │   │   │   │       │       │       │       │   └─ LuauDoubleQuotedString [90..97]
+ │   │   │   │       │       │       │       │       ├─ LuauDoubleQuotedString_begin [90..91]
+ │   │   │   │       │       │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [90..91]
+ │   │   │   │       │       │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [90..91]: "\""
+ │   │   │   │       │       │       │       │       ├─ LuauDoubleQuotedString_content [91..96]
+ │   │   │   │       │       │       │       │       │   └─ Word [91..96]: "coins"
+ │   │   │   │       │       │       │       │       └─ LuauDoubleQuotedString_end [96..97]
+ │   │   │   │       │       │       │       │           ├─ LuauDoubleQuotedString_end_c1 [96..97]
+ │   │   │   │       │       │       │       │           │   └─ PunctuationStringDoubleQuoteClose [96..97]: "\""
+ │   │   │   │       │       │       │       │           └─ LuauDoubleQuotedString_end_c2 97
+ │   │   │   │       │       │       │       └─ LuauAlternatorArms_end [97..101]
+ │   │   │   │       │       │       │           ├─ LuauAlternatorArms_end_c1 [97..98]
+ │   │   │   │       │       │       │           │   └─ LuauAlternatorArms_end_c1 [97..98]
+ │   │   │   │       │       │       │           │       └─ OptionalWhitespace [97..98]: " "
+ │   │   │   │       │       │       │           └─ LuauAlternatorArms_end_c2 [98..101]
+ │   │   │   │       │       │       │               └─ LuauEndKeyword [98..101]: "end"
+ │   │   │   │       │       │       └─ LuauConditionalAlternatorBlock_end 101
+ │   │   │   │       │       └─ LuauInterpolatedStringExpression_end [101..102]
+ │   │   │   │       │           └─ LuauInterpolatedStringExpression_end_c1 [101..102]
+ │   │   │   │       │               └─ PunctuationBraceClose [101..102]: "}"
+ │   │   │   │       └─ ActionLineEnd_end 102
+ │   │   │   └─ ImplicitAction_end 102
+ │   │   └─ Newline [102..103]: "\n"
+ │   └─ SceneBlock_end [103..106]
+ │       └─ SceneBlock_end_c1 [103..106]
+ │           └─ LuauEndKeyword [103..106]: "end"
  └─ Newline [106..107]: "\n"

@@ -5,7 +5,7 @@ import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../types/Error";
 import { isOneLineStorySet } from "../../syntax/alternators";
 import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
-import { findChildByName, nodePast } from "../../syntax/cstTraversal";
+import { endKeywordOf, findChildByName, nodePast, untilKeywordOf } from "../../syntax/cstTraversal";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
 import { BRACE_HEADERS, missingParentMessage, parentWordWithoutName } from "../../syntax/parentClause";
 import { nodeNameSet } from "../../syntax/ruleNames";
@@ -15,11 +15,9 @@ import {
   MISSING_UNTIL,
   REPEAT_LOOPS,
   asBlock,
-  endKeywordOf,
   missingEndMessage,
   openChain,
   skippable,
-  untilKeywordOf,
 } from "../../syntax/storyBlocks";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
 import { UNCLOSED_BLOCK_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";

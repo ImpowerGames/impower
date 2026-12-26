@@ -47,6 +47,7 @@ import type { SparkdownNodeName } from "../../src/compiler/types/documentTypes";
 import { nodeNameSet } from "../../src/compiler/syntax/ruleNames";
 import { diagnosticMessage } from "./diagnosticTestHarness";
 import type { OfficialDefinitionLoad, OfficialSession } from "./officialCheck";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 export type LuauMode = "strict" | "nonstrict" | "nocheck";
 
@@ -874,13 +875,7 @@ function syntaxDiagnosticsOf(
     });
   }
 
-  const top: SyntaxNode[] = [];
-  for (
-    let node = wrapped.tree.topNode.firstChild;
-    node;
-    node = node.nextSibling
-  )
-    top.push(node);
+  const top = topLevelNodes(wrapped.tree);
   const fn = top.find((node) => node.name === "LuauFunctionDefinition");
   if (!fn) {
     report(

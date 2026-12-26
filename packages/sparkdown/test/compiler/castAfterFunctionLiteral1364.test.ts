@@ -7,6 +7,7 @@ import { officialErrorList } from "./officialSyntax";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const URI = "inmemory:///main.sd";
 const SCENE = "scene start\n";
@@ -62,11 +63,7 @@ function expectIncrementalEqualsCold(text: string): void {
 }
 
 function topLevel(text: string): SyntaxNode[] {
-  const nodes: SyntaxNode[] = [];
-  for (let node = parseSource(text).topNode.firstChild; node; node = node.nextSibling) {
-    if (node.name !== "Newline") nodes.push(node);
-  }
-  return nodes;
+  return topLevelNodes(parseSource(text)).filter(({ name }) => name !== "Newline");
 }
 
 function holdsCast(node: SyntaxNode): boolean {

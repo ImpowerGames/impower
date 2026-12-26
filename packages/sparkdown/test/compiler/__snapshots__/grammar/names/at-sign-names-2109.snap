@@ -567,170 +567,175 @@ sparkdown [0..460]
  │   └─ LuauFunctionAttributes_end 352
  ├─ Newline [352..353]: "\n"
  ├─ Newline [353..354]: "\n"
- ├─ Scene [354..365]
- │   ├─ Scene_begin [354..360]
- │   │   ├─ Scene_begin_c1 354
- │   │   │   └─ OptionalWhitespace 354
- │   │   ├─ Scene_begin_c2 [354..359]
- │   │   │   └─ SceneKeyword [354..359]: "scene"
- │   │   └─ Scene_begin_c3 [359..360]
- │   │       └─ RequiredWhitespace [359..360]: " "
- │   ├─ Scene_content [360..365]
- │   │   └─ SceneWithoutParametersDeclaration [360..365]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [360..365]
- │   │       │   └─ SceneDeclarationName [360..365]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 365
- │   └─ Scene_end 365
- ├─ Newline [365..366]: "\n"
- ├─ ImageLine [366..387]
- │   ├─ ImageLine_c1 [366..368]
- │   │   └─ OptionalWhitespace [366..368]: "  "
- │   ├─ ImageLine_c2 [368..387]
- │   │   └─ ImageCommand [368..387]
- │   │       ├─ ImageCommand_begin [368..370]
- │   │       │   ├─ ImageCommand_begin_c1 [368..370]
- │   │       │   │   └─ ImageBeginMark [368..370]: "[["
- │   │       │   └─ ImageCommand_begin_c2 370
- │   │       ├─ ImageCommand_content [370..385]
- │   │       │   └─ ImageCommandContent [370..385]
- │   │       │       └─ ImageCommandContent_c1 [370..385]
- │   │       │           └─ AssetCommandNamesFirst [370..385]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [370..385]
- │   │       │               │   └─ AssetCommandName [370..385]
- │   │       │               │       └─ AssetCommandName_c1 [370..385]
- │   │       │               │           └─ AssetCommandFilteredFileName [370..385]
- │   │       │               │               ├─ AssetCommandFilteredFileName_c1 [370..379]
- │   │       │               │               │   └─ AssetCommandFileName [370..379]: "mia@night"
- │   │       │               │               └─ AssetCommandFilteredFileName_c2 [379..385]
- │   │       │               │                   └─ AssetCommandFilter [379..385]
- │   │       │               │                       ├─ AssetCommandFilter_c1 [379..380]
- │   │       │               │                       │   └─ AssetCommandFilterOperator [379..380]: ":"
- │   │       │               │                       └─ AssetCommandFilter_c2 [380..385]
- │   │       │               │                           └─ AssetCommandFilterName [380..385]: "happy"
- │   │       │               ├─ AssetCommandNamesFirst_c2 385
- │   │       │               ├─ AssetCommandNamesFirst_c3 385
- │   │       │               └─ AssetCommandNamesFirst_c4 385
- │   │       └─ ImageCommand_end [385..387]
- │   │           ├─ ImageCommand_end_c1 385
- │   │           ├─ ImageCommand_end_c2 [385..387]
- │   │           │   └─ ImageEndMark [385..387]: "]]"
- │   │           └─ ImageCommand_end_c3 387
- │   │               └─ ImageCommand_end_c3 387
- │   │                   └─ OptionalWhitespace 387
- │   └─ ImageLine_c3 387
- ├─ Newline [387..388]: "\n"
- ├─ ImageLine [388..407]
- │   ├─ ImageLine_c1 [388..390]
- │   │   └─ OptionalWhitespace [388..390]: "  "
- │   ├─ ImageLine_c2 [390..407]
- │   │   └─ ImageCommand [390..407]
- │   │       ├─ ImageCommand_begin [390..392]
- │   │       │   ├─ ImageCommand_begin_c1 [390..392]
- │   │       │   │   └─ ImageBeginMark [390..392]: "[["
- │   │       │   └─ ImageCommand_begin_c2 392
- │   │       ├─ ImageCommand_content [392..405]
- │   │       │   └─ ImageCommandContent [392..405]
- │   │       │       └─ ImageCommandContent_c1 [392..405]
- │   │       │           └─ AssetCommandNamesFirst [392..405]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [392..405]
- │   │       │               │   └─ AssetCommandName [392..405]
- │   │       │               │       └─ AssetCommandName_c1 [392..405]
- │   │       │               │           └─ AssetCommandFilteredFileName [392..405]
- │   │       │               │               ├─ AssetCommandFilteredFileName_c1 [392..401]
- │   │       │               │               │   └─ AssetCommandFileName [392..401]: "mia@night"
- │   │       │               │               └─ AssetCommandFilteredFileName_c2 [401..405]
- │   │       │               │                   └─ AssetCommandFilter [401..405]
- │   │       │               │                       ├─ AssetCommandFilter_c1 [401..402]
- │   │       │               │                       │   └─ AssetCommandFilterOperator [401..402]: ":"
- │   │       │               │                       └─ AssetCommandFilter_c2 [402..405]
- │   │       │               │                           └─ AssetCommandFilterName [402..405]: "hat"
- │   │       │               ├─ AssetCommandNamesFirst_c2 405
- │   │       │               ├─ AssetCommandNamesFirst_c3 405
- │   │       │               └─ AssetCommandNamesFirst_c4 405
- │   │       └─ ImageCommand_end [405..407]
- │   │           ├─ ImageCommand_end_c1 405
- │   │           ├─ ImageCommand_end_c2 [405..407]
- │   │           │   └─ ImageEndMark [405..407]: "]]"
- │   │           └─ ImageCommand_end_c3 407
- │   │               └─ ImageCommand_end_c3 407
- │   │                   └─ OptionalWhitespace 407
- │   └─ ImageLine_c3 407
- ├─ Newline [407..408]: "\n"
- ├─ ImageLine [408..423]
- │   ├─ ImageLine_c1 [408..410]
- │   │   └─ OptionalWhitespace [408..410]: "  "
- │   ├─ ImageLine_c2 [410..423]
- │   │   └─ ImageCommand [410..423]
- │   │       ├─ ImageCommand_begin [410..412]
- │   │       │   ├─ ImageCommand_begin_c1 [410..412]
- │   │       │   │   └─ ImageBeginMark [410..412]: "[["
- │   │       │   └─ ImageCommand_begin_c2 412
- │   │       ├─ ImageCommand_content [412..421]
- │   │       │   └─ ImageCommandContent [412..421]
- │   │       │       └─ ImageCommandContent_c1 [412..421]
- │   │       │           └─ AssetCommandNamesFirst [412..421]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [412..421]
- │   │       │               │   └─ AssetCommandName [412..421]
- │   │       │               │       └─ AssetCommandName_c1 [412..421]
- │   │       │               │           └─ AssetCommandFileName [412..421]: "mia@party"
- │   │       │               ├─ AssetCommandNamesFirst_c2 421
- │   │       │               ├─ AssetCommandNamesFirst_c3 421
- │   │       │               └─ AssetCommandNamesFirst_c4 421
- │   │       └─ ImageCommand_end [421..423]
- │   │           ├─ ImageCommand_end_c1 421
- │   │           ├─ ImageCommand_end_c2 [421..423]
- │   │           │   └─ ImageEndMark [421..423]: "]]"
- │   │           └─ ImageCommand_end_c3 423
- │   │               └─ ImageCommand_end_c3 423
- │   │                   └─ OptionalWhitespace 423
- │   └─ ImageLine_c3 423
- ├─ Newline [423..424]: "\n"
- ├─ ImageLine [424..455]
- │   ├─ ImageLine_c1 [424..426]
- │   │   └─ OptionalWhitespace [424..426]: "  "
- │   ├─ ImageLine_c2 [426..455]
- │   │   └─ ImageCommand [426..455]
- │   │       ├─ ImageCommand_begin [426..428]
- │   │       │   ├─ ImageCommand_begin_c1 [426..428]
- │   │       │   │   └─ ImageBeginMark [426..428]: "[["
- │   │       │   └─ ImageCommand_begin_c2 428
- │   │       ├─ ImageCommand_content [428..453]
- │   │       │   └─ ImageCommandContent [428..453]
- │   │       │       └─ ImageCommandContent_c1 [428..453]
- │   │       │           └─ AssetCommandNamesFirst [428..453]
- │   │       │               ├─ AssetCommandNamesFirst_c1 [428..453]
- │   │       │               │   ├─ AssetCommandName [428..437]
- │   │       │               │   │   └─ AssetCommandName_c1 [428..437]
- │   │       │               │   │       └─ AssetCommandFileName [428..437]: "mia@night"
- │   │       │               │   ├─ AssetCommandSeparator [437..438]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [437..438]
- │   │       │               │   │       └─ RequiredWhitespace [437..438]: " "
- │   │       │               │   ├─ AssetCommandAddOperator [438..439]: "+"
- │   │       │               │   ├─ AssetCommandSeparator [439..440]
- │   │       │               │   │   └─ AssetCommandSeparator_c1 [439..440]
- │   │       │               │   │       └─ RequiredWhitespace [439..440]: " "
- │   │       │               │   └─ AssetCommandName [440..453]
- │   │       │               │       └─ AssetCommandName_c1 [440..453]
- │   │       │               │           └─ AssetCommandFilteredFileName [440..453]
- │   │       │               │               ├─ AssetCommandFilteredFileName_c1 [440..449]
- │   │       │               │               │   └─ AssetCommandFileName [440..449]: "mia@party"
- │   │       │               │               └─ AssetCommandFilteredFileName_c2 [449..453]
- │   │       │               │                   └─ AssetCommandFilter [449..453]
- │   │       │               │                       ├─ AssetCommandFilter_c1 [449..450]
- │   │       │               │                       │   └─ AssetCommandFilterOperator [449..450]: ":"
- │   │       │               │                       └─ AssetCommandFilter_c2 [450..453]
- │   │       │               │                           └─ AssetCommandFilterName [450..453]: "hat"
- │   │       │               ├─ AssetCommandNamesFirst_c2 453
- │   │       │               ├─ AssetCommandNamesFirst_c3 453
- │   │       │               └─ AssetCommandNamesFirst_c4 453
- │   │       └─ ImageCommand_end [453..455]
- │   │           ├─ ImageCommand_end_c1 453
- │   │           ├─ ImageCommand_end_c2 [453..455]
- │   │           │   └─ ImageEndMark [453..455]: "]]"
- │   │           └─ ImageCommand_end_c3 455
- │   │               └─ ImageCommand_end_c3 455
- │   │                   └─ OptionalWhitespace 455
- │   └─ ImageLine_c3 455
- ├─ Newline [455..456]: "\n"
- ├─ LuauEndKeyword [456..459]: "end"
+ ├─ SceneBlock [354..459]
+ │   ├─ SceneBlock_begin 354
+ │   ├─ SceneBlock_content [354..456]
+ │   │   ├─ Scene [354..365]
+ │   │   │   ├─ Scene_begin [354..360]
+ │   │   │   │   ├─ Scene_begin_c1 354
+ │   │   │   │   │   └─ OptionalWhitespace 354
+ │   │   │   │   ├─ Scene_begin_c2 [354..359]
+ │   │   │   │   │   └─ SceneKeyword [354..359]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [359..360]
+ │   │   │   │       └─ RequiredWhitespace [359..360]: " "
+ │   │   │   ├─ Scene_content [360..365]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [360..365]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [360..365]
+ │   │   │   │       │   └─ SceneDeclarationName [360..365]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 365
+ │   │   │   └─ Scene_end 365
+ │   │   ├─ Newline [365..366]: "\n"
+ │   │   ├─ ImageLine [366..387]
+ │   │   │   ├─ ImageLine_c1 [366..368]
+ │   │   │   │   └─ OptionalWhitespace [366..368]: "  "
+ │   │   │   ├─ ImageLine_c2 [368..387]
+ │   │   │   │   └─ ImageCommand [368..387]
+ │   │   │   │       ├─ ImageCommand_begin [368..370]
+ │   │   │   │       │   ├─ ImageCommand_begin_c1 [368..370]
+ │   │   │   │       │   │   └─ ImageBeginMark [368..370]: "[["
+ │   │   │   │       │   └─ ImageCommand_begin_c2 370
+ │   │   │   │       ├─ ImageCommand_content [370..385]
+ │   │   │   │       │   └─ ImageCommandContent [370..385]
+ │   │   │   │       │       └─ ImageCommandContent_c1 [370..385]
+ │   │   │   │       │           └─ AssetCommandNamesFirst [370..385]
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c1 [370..385]
+ │   │   │   │       │               │   └─ AssetCommandName [370..385]
+ │   │   │   │       │               │       └─ AssetCommandName_c1 [370..385]
+ │   │   │   │       │               │           └─ AssetCommandFilteredFileName [370..385]
+ │   │   │   │       │               │               ├─ AssetCommandFilteredFileName_c1 [370..379]
+ │   │   │   │       │               │               │   └─ AssetCommandFileName [370..379]: "mia@night"
+ │   │   │   │       │               │               └─ AssetCommandFilteredFileName_c2 [379..385]
+ │   │   │   │       │               │                   └─ AssetCommandFilter [379..385]
+ │   │   │   │       │               │                       ├─ AssetCommandFilter_c1 [379..380]
+ │   │   │   │       │               │                       │   └─ AssetCommandFilterOperator [379..380]: ":"
+ │   │   │   │       │               │                       └─ AssetCommandFilter_c2 [380..385]
+ │   │   │   │       │               │                           └─ AssetCommandFilterName [380..385]: "happy"
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c2 385
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c3 385
+ │   │   │   │       │               └─ AssetCommandNamesFirst_c4 385
+ │   │   │   │       └─ ImageCommand_end [385..387]
+ │   │   │   │           ├─ ImageCommand_end_c1 385
+ │   │   │   │           ├─ ImageCommand_end_c2 [385..387]
+ │   │   │   │           │   └─ ImageEndMark [385..387]: "]]"
+ │   │   │   │           └─ ImageCommand_end_c3 387
+ │   │   │   │               └─ ImageCommand_end_c3 387
+ │   │   │   │                   └─ OptionalWhitespace 387
+ │   │   │   └─ ImageLine_c3 387
+ │   │   ├─ Newline [387..388]: "\n"
+ │   │   ├─ ImageLine [388..407]
+ │   │   │   ├─ ImageLine_c1 [388..390]
+ │   │   │   │   └─ OptionalWhitespace [388..390]: "  "
+ │   │   │   ├─ ImageLine_c2 [390..407]
+ │   │   │   │   └─ ImageCommand [390..407]
+ │   │   │   │       ├─ ImageCommand_begin [390..392]
+ │   │   │   │       │   ├─ ImageCommand_begin_c1 [390..392]
+ │   │   │   │       │   │   └─ ImageBeginMark [390..392]: "[["
+ │   │   │   │       │   └─ ImageCommand_begin_c2 392
+ │   │   │   │       ├─ ImageCommand_content [392..405]
+ │   │   │   │       │   └─ ImageCommandContent [392..405]
+ │   │   │   │       │       └─ ImageCommandContent_c1 [392..405]
+ │   │   │   │       │           └─ AssetCommandNamesFirst [392..405]
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c1 [392..405]
+ │   │   │   │       │               │   └─ AssetCommandName [392..405]
+ │   │   │   │       │               │       └─ AssetCommandName_c1 [392..405]
+ │   │   │   │       │               │           └─ AssetCommandFilteredFileName [392..405]
+ │   │   │   │       │               │               ├─ AssetCommandFilteredFileName_c1 [392..401]
+ │   │   │   │       │               │               │   └─ AssetCommandFileName [392..401]: "mia@night"
+ │   │   │   │       │               │               └─ AssetCommandFilteredFileName_c2 [401..405]
+ │   │   │   │       │               │                   └─ AssetCommandFilter [401..405]
+ │   │   │   │       │               │                       ├─ AssetCommandFilter_c1 [401..402]
+ │   │   │   │       │               │                       │   └─ AssetCommandFilterOperator [401..402]: ":"
+ │   │   │   │       │               │                       └─ AssetCommandFilter_c2 [402..405]
+ │   │   │   │       │               │                           └─ AssetCommandFilterName [402..405]: "hat"
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c2 405
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c3 405
+ │   │   │   │       │               └─ AssetCommandNamesFirst_c4 405
+ │   │   │   │       └─ ImageCommand_end [405..407]
+ │   │   │   │           ├─ ImageCommand_end_c1 405
+ │   │   │   │           ├─ ImageCommand_end_c2 [405..407]
+ │   │   │   │           │   └─ ImageEndMark [405..407]: "]]"
+ │   │   │   │           └─ ImageCommand_end_c3 407
+ │   │   │   │               └─ ImageCommand_end_c3 407
+ │   │   │   │                   └─ OptionalWhitespace 407
+ │   │   │   └─ ImageLine_c3 407
+ │   │   ├─ Newline [407..408]: "\n"
+ │   │   ├─ ImageLine [408..423]
+ │   │   │   ├─ ImageLine_c1 [408..410]
+ │   │   │   │   └─ OptionalWhitespace [408..410]: "  "
+ │   │   │   ├─ ImageLine_c2 [410..423]
+ │   │   │   │   └─ ImageCommand [410..423]
+ │   │   │   │       ├─ ImageCommand_begin [410..412]
+ │   │   │   │       │   ├─ ImageCommand_begin_c1 [410..412]
+ │   │   │   │       │   │   └─ ImageBeginMark [410..412]: "[["
+ │   │   │   │       │   └─ ImageCommand_begin_c2 412
+ │   │   │   │       ├─ ImageCommand_content [412..421]
+ │   │   │   │       │   └─ ImageCommandContent [412..421]
+ │   │   │   │       │       └─ ImageCommandContent_c1 [412..421]
+ │   │   │   │       │           └─ AssetCommandNamesFirst [412..421]
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c1 [412..421]
+ │   │   │   │       │               │   └─ AssetCommandName [412..421]
+ │   │   │   │       │               │       └─ AssetCommandName_c1 [412..421]
+ │   │   │   │       │               │           └─ AssetCommandFileName [412..421]: "mia@party"
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c2 421
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c3 421
+ │   │   │   │       │               └─ AssetCommandNamesFirst_c4 421
+ │   │   │   │       └─ ImageCommand_end [421..423]
+ │   │   │   │           ├─ ImageCommand_end_c1 421
+ │   │   │   │           ├─ ImageCommand_end_c2 [421..423]
+ │   │   │   │           │   └─ ImageEndMark [421..423]: "]]"
+ │   │   │   │           └─ ImageCommand_end_c3 423
+ │   │   │   │               └─ ImageCommand_end_c3 423
+ │   │   │   │                   └─ OptionalWhitespace 423
+ │   │   │   └─ ImageLine_c3 423
+ │   │   ├─ Newline [423..424]: "\n"
+ │   │   ├─ ImageLine [424..455]
+ │   │   │   ├─ ImageLine_c1 [424..426]
+ │   │   │   │   └─ OptionalWhitespace [424..426]: "  "
+ │   │   │   ├─ ImageLine_c2 [426..455]
+ │   │   │   │   └─ ImageCommand [426..455]
+ │   │   │   │       ├─ ImageCommand_begin [426..428]
+ │   │   │   │       │   ├─ ImageCommand_begin_c1 [426..428]
+ │   │   │   │       │   │   └─ ImageBeginMark [426..428]: "[["
+ │   │   │   │       │   └─ ImageCommand_begin_c2 428
+ │   │   │   │       ├─ ImageCommand_content [428..453]
+ │   │   │   │       │   └─ ImageCommandContent [428..453]
+ │   │   │   │       │       └─ ImageCommandContent_c1 [428..453]
+ │   │   │   │       │           └─ AssetCommandNamesFirst [428..453]
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c1 [428..453]
+ │   │   │   │       │               │   ├─ AssetCommandName [428..437]
+ │   │   │   │       │               │   │   └─ AssetCommandName_c1 [428..437]
+ │   │   │   │       │               │   │       └─ AssetCommandFileName [428..437]: "mia@night"
+ │   │   │   │       │               │   ├─ AssetCommandSeparator [437..438]
+ │   │   │   │       │               │   │   └─ AssetCommandSeparator_c1 [437..438]
+ │   │   │   │       │               │   │       └─ RequiredWhitespace [437..438]: " "
+ │   │   │   │       │               │   ├─ AssetCommandAddOperator [438..439]: "+"
+ │   │   │   │       │               │   ├─ AssetCommandSeparator [439..440]
+ │   │   │   │       │               │   │   └─ AssetCommandSeparator_c1 [439..440]
+ │   │   │   │       │               │   │       └─ RequiredWhitespace [439..440]: " "
+ │   │   │   │       │               │   └─ AssetCommandName [440..453]
+ │   │   │   │       │               │       └─ AssetCommandName_c1 [440..453]
+ │   │   │   │       │               │           └─ AssetCommandFilteredFileName [440..453]
+ │   │   │   │       │               │               ├─ AssetCommandFilteredFileName_c1 [440..449]
+ │   │   │   │       │               │               │   └─ AssetCommandFileName [440..449]: "mia@party"
+ │   │   │   │       │               │               └─ AssetCommandFilteredFileName_c2 [449..453]
+ │   │   │   │       │               │                   └─ AssetCommandFilter [449..453]
+ │   │   │   │       │               │                       ├─ AssetCommandFilter_c1 [449..450]
+ │   │   │   │       │               │                       │   └─ AssetCommandFilterOperator [449..450]: ":"
+ │   │   │   │       │               │                       └─ AssetCommandFilter_c2 [450..453]
+ │   │   │   │       │               │                           └─ AssetCommandFilterName [450..453]: "hat"
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c2 453
+ │   │   │   │       │               ├─ AssetCommandNamesFirst_c3 453
+ │   │   │   │       │               └─ AssetCommandNamesFirst_c4 453
+ │   │   │   │       └─ ImageCommand_end [453..455]
+ │   │   │   │           ├─ ImageCommand_end_c1 453
+ │   │   │   │           ├─ ImageCommand_end_c2 [453..455]
+ │   │   │   │           │   └─ ImageEndMark [453..455]: "]]"
+ │   │   │   │           └─ ImageCommand_end_c3 455
+ │   │   │   │               └─ ImageCommand_end_c3 455
+ │   │   │   │                   └─ OptionalWhitespace 455
+ │   │   │   └─ ImageLine_c3 455
+ │   │   └─ Newline [455..456]: "\n"
+ │   └─ SceneBlock_end [456..459]
+ │       └─ SceneBlock_end_c1 [456..459]
+ │           └─ LuauEndKeyword [456..459]: "end"
  └─ Newline [459..460]: "\n"

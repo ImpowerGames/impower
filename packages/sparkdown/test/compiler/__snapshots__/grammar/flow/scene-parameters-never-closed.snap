@@ -1,0 +1,120 @@
+sparkdown [0..121]
+ ├─ SceneBlock [0..120]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..117]
+ │   │   ├─ Scene [0..36]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..36]
+ │   │   │   │   ├─ SceneWithParametersDeclaration [6..23]
+ │   │   │   │   │   ├─ SceneWithParametersDeclaration_begin [6..13]
+ │   │   │   │   │   │   ├─ SceneWithParametersDeclaration_begin_c1 [6..13]
+ │   │   │   │   │   │   │   └─ SceneDeclarationName [6..13]: "kitchen"
+ │   │   │   │   │   │   └─ SceneWithParametersDeclaration_begin_c2 13
+ │   │   │   │   │   ├─ SceneWithParametersDeclaration_content [13..23]
+ │   │   │   │   │   │   └─ LuauFunctionParameters [13..23]
+ │   │   │   │   │   │       ├─ LuauFunctionParameters_begin [13..14]
+ │   │   │   │   │   │       │   └─ LuauFunctionParameters_begin_c1 [13..14]
+ │   │   │   │   │   │       │       └─ PunctuationParenOpen [13..14]: "("
+ │   │   │   │   │   │       ├─ LuauFunctionParameters_content [14..23]
+ │   │   │   │   │   │       │   ├─ Newline [14..15]: "\n"
+ │   │   │   │   │   │       │   ├─ ExtraWhitespace [15..17]: "  "
+ │   │   │   │   │   │       │   ├─ LuauFunctionParameter [17..22]: "guest"
+ │   │   │   │   │   │       │   └─ Newline [22..23]: "\n"
+ │   │   │   │   │   │       └─ LuauFunctionParameters_end 23
+ │   │   │   │   │   │           └─ LuauFunctionParameters_end_c1 23
+ │   │   │   │   │   └─ SceneWithParametersDeclaration_end 23
+ │   │   │   │   └─ Unknown [23..36]: "scene hallway"
+ │   │   │   └─ Scene_end 36
+ │   │   ├─ Newline [36..37]: "\n"
+ │   │   ├─ ImplicitAction [37..56]
+ │   │   │   ├─ ImplicitAction_begin [37..39]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [37..39]
+ │   │   │   │       └─ OptionalWhitespace [37..39]: "  "
+ │   │   │   ├─ ImplicitAction_content [39..56]
+ │   │   │   │   └─ ActionLineEnd [39..56]
+ │   │   │   │       ├─ ActionLineEnd_begin 39
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 39
+ │   │   │   │       │       └─ OptionalWhitespace 39
+ │   │   │   │       ├─ ActionLineEnd_content [39..56]
+ │   │   │   │       │   └─ TextChunk [39..56]
+ │   │   │   │       │       ├─ TextChunk_begin 39
+ │   │   │   │       │       ├─ TextChunk_content [39..56]
+ │   │   │   │       │       │   ├─ Word [39..42]: "The"
+ │   │   │   │       │       │   ├─ Space [42..43]: " "
+ │   │   │   │       │       │   ├─ Word [43..48]: "floor"
+ │   │   │   │       │       │   ├─ Space [48..49]: " "
+ │   │   │   │       │       │   ├─ Word [49..55]: "creaks"
+ │   │   │   │       │       │   └─ Punctuation [55..56]: "."
+ │   │   │   │       │       └─ TextChunk_end 56
+ │   │   │   │       └─ ActionLineEnd_end 56
+ │   │   │   └─ ImplicitAction_end 56
+ │   │   ├─ Newline [56..57]: "\n"
+ │   │   ├─ BranchBlock [57..116]
+ │   │   │   ├─ BranchBlock_begin 57
+ │   │   │   ├─ BranchBlock_content [57..113]
+ │   │   │   │   ├─ Branch [57..96]
+ │   │   │   │   │   ├─ Branch_begin [57..66]
+ │   │   │   │   │   │   ├─ Branch_begin_c1 [57..59]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [57..59]: "  "
+ │   │   │   │   │   │   ├─ Branch_begin_c2 [59..65]
+ │   │   │   │   │   │   │   └─ BranchKeyword [59..65]: "branch"
+ │   │   │   │   │   │   └─ Branch_begin_c3 [65..66]
+ │   │   │   │   │   │       └─ RequiredWhitespace [65..66]: " "
+ │   │   │   │   │   ├─ Branch_content [66..96]
+ │   │   │   │   │   │   ├─ BranchWithParametersDeclaration [66..83]
+ │   │   │   │   │   │   │   ├─ BranchWithParametersDeclaration_begin [66..72]
+ │   │   │   │   │   │   │   │   ├─ BranchWithParametersDeclaration_begin_c1 [66..72]
+ │   │   │   │   │   │   │   │   │   └─ BranchDeclarationName [66..72]: "stairs"
+ │   │   │   │   │   │   │   │   └─ BranchWithParametersDeclaration_begin_c2 72
+ │   │   │   │   │   │   │   ├─ BranchWithParametersDeclaration_content [72..83]
+ │   │   │   │   │   │   │   │   └─ LuauFunctionParameters [72..83]
+ │   │   │   │   │   │   │   │       ├─ LuauFunctionParameters_begin [72..73]
+ │   │   │   │   │   │   │   │       │   └─ LuauFunctionParameters_begin_c1 [72..73]
+ │   │   │   │   │   │   │   │       │       └─ PunctuationParenOpen [72..73]: "("
+ │   │   │   │   │   │   │   │       ├─ LuauFunctionParameters_content [73..83]
+ │   │   │   │   │   │   │   │       │   ├─ Newline [73..74]: "\n"
+ │   │   │   │   │   │   │   │       │   ├─ ExtraWhitespace [74..78]: "    "
+ │   │   │   │   │   │   │   │       │   ├─ LuauFunctionParameter [78..82]: "step"
+ │   │   │   │   │   │   │   │       │   └─ Newline [82..83]: "\n"
+ │   │   │   │   │   │   │   │       └─ LuauFunctionParameters_end 83
+ │   │   │   │   │   │   │   │           └─ LuauFunctionParameters_end_c1 83
+ │   │   │   │   │   │   │   └─ BranchWithParametersDeclaration_end 83
+ │   │   │   │   │   │   └─ Unknown [83..96]: "  branch door"
+ │   │   │   │   │   └─ Branch_end 96
+ │   │   │   │   ├─ Newline [96..97]: "\n"
+ │   │   │   │   ├─ ImplicitAction [97..110]
+ │   │   │   │   │   ├─ ImplicitAction_begin [97..101]
+ │   │   │   │   │   │   └─ ImplicitAction_begin_c1 [97..101]
+ │   │   │   │   │   │       └─ OptionalWhitespace [97..101]: "    "
+ │   │   │   │   │   ├─ ImplicitAction_content [101..110]
+ │   │   │   │   │   │   └─ ActionLineEnd [101..110]
+ │   │   │   │   │   │       ├─ ActionLineEnd_begin 101
+ │   │   │   │   │   │       │   └─ ActionLineEnd_begin_c1 101
+ │   │   │   │   │   │       │       └─ OptionalWhitespace 101
+ │   │   │   │   │   │       ├─ ActionLineEnd_content [101..110]
+ │   │   │   │   │   │       │   └─ TextChunk [101..110]
+ │   │   │   │   │   │       │       ├─ TextChunk_begin 101
+ │   │   │   │   │   │       │       ├─ TextChunk_content [101..110]
+ │   │   │   │   │   │       │       │   ├─ Word [101..103]: "It"
+ │   │   │   │   │   │       │       │   ├─ Space [103..104]: " "
+ │   │   │   │   │   │       │       │   ├─ Word [104..109]: "opens"
+ │   │   │   │   │   │       │       │   └─ Punctuation [109..110]: "."
+ │   │   │   │   │   │       │       └─ TextChunk_end 110
+ │   │   │   │   │   │       └─ ActionLineEnd_end 110
+ │   │   │   │   │   └─ ImplicitAction_end 110
+ │   │   │   │   ├─ Newline [110..111]: "\n"
+ │   │   │   │   └─ Whitespace [111..113]: "  "
+ │   │   │   └─ BranchBlock_end [113..116]
+ │   │   │       └─ BranchBlock_end_c1 [113..116]
+ │   │   │           └─ LuauEndKeyword [113..116]: "end"
+ │   │   └─ Newline [116..117]: "\n"
+ │   └─ SceneBlock_end [117..120]
+ │       └─ SceneBlock_end_c1 [117..120]
+ │           └─ LuauEndKeyword [117..120]: "end"
+ └─ Newline [120..121]: "\n"

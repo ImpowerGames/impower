@@ -1,0 +1,8 @@
+scene kitchen
+  branch tea
+    The kettle sings.
+  branch coffee
+    The grinder growls.
+  end
+  Morning light.
+end

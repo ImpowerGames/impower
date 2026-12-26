@@ -1,0 +1,9 @@
+scene
+  Morning light.
+end
+scene kitchen
+  Evening.
+  branch
+    The kettle sings.
+  end
+end

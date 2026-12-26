@@ -1,0 +1,5 @@
+scene kitchen
+  Morning light.
+scene = 1
+  Evening.
+end

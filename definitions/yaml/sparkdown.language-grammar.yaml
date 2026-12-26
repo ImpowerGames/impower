@@ -243,6 +243,8 @@ variables:
   EOL: "(?:$|{{WS}}*$|{{WS}}*{{TAG_START}}.*$)"
   EOK: "(?:$|{{WS}}+|(?=[:]|{{TAG_START}}|{{COMMENT_START}}))"
 
+  SCENE_HEADER: (?:^{{WS}}*scene{{EOK}})
+  BRANCH_HEADER: (?:^{{WS}}*branch{{EOK}})
   BEAT: (?:^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{EOK}}(?!{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}}))
   # lookaround: LuauLogicalOperator and the if expression's `then` and `else`
   # read a reserved word after the name `scene` or `branch` in a function's
@@ -1403,8 +1405,8 @@ patterns:
   - { include: "#Include" }
   - { include: "#Run" }
 
-  - { include: "#Scene" }
-  - { include: "#Branch" }
+  - { include: "#SceneBlock" }
+  - { include: "#BranchBlock" }
 
   - { include: "#LuauExternalDeclaration" }
 
@@ -3198,6 +3200,21 @@ repository:
     tag: definition(heading)
     name: keyword.control.section.sd
 
+  # lookaround: `Scene` reads the header, whose parameter list can take
+  # several lines, so the block opens before it and takes nothing. The
+  # `scene` that ends the block opens the next one. `\G` holds only where the
+  # block opened, at its own header.
+  SceneBlock:
+    begin: (?={{SCENE_HEADER}})
+    patterns:
+      - { include: "#Scene" }
+      - { include: "$self" }
+    end: (end){{LUAU_NAME_END}}|(?!\G)(?={{SCENE_HEADER}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#LuauEndKeyword" }
+
   Scene:
     begin: ^({{WS}}*)(scene)({{EOK}})
     beginCaptures:
@@ -3257,6 +3274,19 @@ repository:
   SceneDeclarationName:
     tag: definition(heading)
     name: keyword.control.section.sd
+
+  # lookaround: as `SceneBlock`'s, with `Branch` for the header; the `scene`
+  # or `branch` that ends the block opens the next one.
+  BranchBlock:
+    begin: (?={{BRANCH_HEADER}})
+    patterns:
+      - { include: "#Branch" }
+      - { include: "$self" }
+    end: (end){{LUAU_NAME_END}}|(?!\G)(?={{SCENE_HEADER}}|{{BRANCH_HEADER}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#LuauEndKeyword" }
 
   Branch:
     begin: ^({{WS}}*)(branch)({{EOK}})

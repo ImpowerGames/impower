@@ -9,6 +9,7 @@ import {
 } from "../../src/compiler/syntax/braceBlocks";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize, type VsTokenDump } from "./vscodeGrammarSnapshot";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 const CORPUS_DIRS = [
   "packages/sparkdown/test",
@@ -79,7 +80,7 @@ export function bodyProbes(corpus: CorpusFile[]): BodyProbe[] {
   const probes: BodyProbe[] = [];
   for (const file of corpus) {
     const tree = parseSource(file.text);
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    for (const node of topLevelNodes(tree)) {
       if (!STRUCT_KEYWORD_BLOCK_NAMES.has(node.name)) continue;
       const range = bodyRange(node);
       if (!range) continue;

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 function play(context: RecordingContext, source: string) {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -30,15 +31,9 @@ function playInternal(source: string) {
 }
 
 function topLevel(source: string): string[] {
-  const names: string[] = [];
-  for (
-    let node = parseSource(source).topNode.firstChild;
-    node;
-    node = node.nextSibling
-  ) {
-    if (node.name !== "Newline") names.push(node.name);
-  }
-  return names;
+  return topLevelNodes(parseSource(source))
+    .map(({ name }) => name)
+    .filter((name) => name !== "Newline");
 }
 
 function inScene(lines: string): string {
