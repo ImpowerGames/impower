@@ -4,7 +4,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { findExplicitChild, isExplicitRuleName } from "../../syntax/ruleNames";
 import type { DebugMetadata } from "../../diagnostics/DebugMetadata";
 import type { LuauSyntaxError } from "../../typecheck/bridge/readLuauAst";
-import { ERROR_NAME } from "../../typecheck/bridge/readLuauAst";
+import { ERROR_NAME, isAlternatorExpr } from "../../typecheck/bridge/readLuauAst";
 import { BinaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/BinaryExpression";
 import { CallValueExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/CallValueExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
@@ -57,13 +57,11 @@ import {
   AstExprInterpString,
   AstExprLocal,
   AstExprSparkdownCallShorthand,
-  AstExprSparkdownConditionalAlternator,
   AstExprSparkdownDivertTarget,
   AstExprSparkdownInterpString,
   AstExprSparkdownNew,
   AstExprSparkdownRegex,
   AstExprSparkdownStoryText,
-  AstExprSparkdownSequentialAlternator,
   AstExprTable,
   AstExprTypeAssertion,
   AstExprUnary,
@@ -71,6 +69,7 @@ import {
   QuoteStyle,
   binaryOpToString,
   unaryOpToString,
+  type AstLocal,
 } from "../../typecheck/luau/Ast";
 import type { Location } from "../../typecheck/luau/Location";
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
@@ -93,6 +92,7 @@ import {
   type LuauSource,
 } from "../luau/luauAst";
 import { reportValueInVain } from "../luau/lineContinuation";
+import { listsLocal } from "../luau/bodyLocalReads";
 import { readsOwnLocal } from "../luau/statementReading";
 import {
   pathsHidingStdLib,
@@ -138,7 +138,7 @@ export function lowerExpressionFromContainer(
   const nodes = containerValueNodes(parent);
   if (FUNCTION_CALL_SHORTHAND_NODES.has(parent.name)) {
     const call = lowerExpressionFromNodes(nodes, ctx, scope, end, withoutCasts);
-    return coerceFunctionCallShorthand(call, parent, ctx);
+    return outsideStatements(ctx, () => coerceFunctionCallShorthand(call, parent, ctx));
   }
   return lowerExpressionFromNodes(nodes, ctx, scope, end);
 }
@@ -203,7 +203,17 @@ export function lowerExpressionFromNodes(
 ): Expression | null {
   const reading = readExpressionAst(nodes, ctx, end);
   if (reading && scope) reportReadingErrors(reading.source.errors, nodes[0]!, ctx, scope);
-  return reading ? lowerExpression(lowered(reading.expr), reading.source, ctx) : null;
+  return reading ? outsideStatements(ctx, () => lowerExpression(lowered(reading.expr), reading.source, ctx)) : null;
+}
+
+export function outsideStatements<T>(ctx: LowerContext, lower: () => T): T {
+  const outside = ctx.outsideStatements;
+  ctx.outsideStatements = true;
+  try {
+    return lower();
+  } finally {
+    ctx.outsideStatements = outside;
+  }
 }
 
 export function lowerExpression(
@@ -399,15 +409,8 @@ function lowerSparkdownExpression(
     );
   }
   if (expr instanceof AstExprError) return lowerMalformedString(expr, source, ctx);
-  if (
-    expr instanceof AstExprSparkdownSequentialAlternator ||
-    expr instanceof AstExprSparkdownConditionalAlternator
-  ) {
-    const node = expr.source.node as SyntaxNode | undefined;
-    return (
-      (node ? lowerAlternatorValue(node, ctx, false, soleLocalAlternators.has(expr)) : null) ??
-      new NullExpression()
-    );
+  if (isAlternatorExpr(expr)) {
+    return lowerAlternatorValue(expr, ctx, false, soleLocalAlternators.has(expr)) ?? new NullExpression();
   }
   return null;
 }
@@ -447,6 +450,7 @@ export function callsNoMethod(expr: AstExpr): boolean {
 export interface PathName {
   name: string;
   location: Location;
+  local?: AstLocal;
 }
 
 export function pathNames(expr: AstExpr): PathName[] | null {
@@ -461,7 +465,7 @@ export function pathNames(expr: AstExpr): PathName[] | null {
   if (current instanceof AstExprGlobal) {
     names.unshift({ name: current.name, location: current.location });
   } else if (current instanceof AstExprLocal) {
-    names.unshift({ name: current.local.name, location: current.location });
+    names.unshift({ name: current.local.name, location: current.location, local: current.local });
   } else {
     return null;
   }
@@ -516,7 +520,7 @@ export function lowerNamePath(
   const dotted = identifiers.map((id) => id.name).join(".");
   const constVal = lookupStdLibConstant(dotted);
   if (constVal !== undefined) {
-    const hidingPaths = pathsHidingStdLib(names[0]!.name, ctx, offsetAt(names[0]!.location.begin, ctx));
+    const hidingPaths = pathsHidingPath(names, ctx);
     if (hidingPaths !== "every") {
       const constant = lowerStdLibConstant(constVal);
       constant.library = new LibraryConstant(names.map((name) => name.name), hidingPaths === "some");
@@ -585,7 +589,7 @@ function lowerCall(
     const callee = lowerExpression(func, source, ctx);
     return callee ? new CallValueExpression(callee, args) : null;
   }
-  const callPaths = pathsCallingLocal(name, offsetAt(call.location.begin, ctx), ctx);
+  const callPaths = pathsCallingLocal(name, offsetAt(call.location.begin, ctx), ctx, func instanceof AstExprLocal ? func.local : undefined);
   if (callPaths === "every") {
     return new CallValueExpression(
       new VariableReference([new Identifier(name)]),
@@ -600,6 +604,10 @@ function lowerCall(
     callPaths === "some",
   );
   functionCall.proxyDivert.argumentsMalformed = call.malformed;
+  if (ctx.outsideStatements) {
+    const { from, to } = rangeOf(func.location, ctx);
+    functionCall.proxyDivert.uncheckedCalleeAt = buildDebugMetadata(from, to, ctx);
+  }
   return functionCall;
 }
 
@@ -607,10 +615,20 @@ function pathsCallingLocal(
   name: string,
   at: number,
   ctx: LowerContext,
+  local?: AstLocal,
 ): BindingPaths {
   if (resolveCallableBinding(name, ctx) === "local") return "every";
-  return lookupGlobalStdLibBuiltin(name) === null ? "none" : pathsHidingStdLib(name, ctx, at);
+  if (lookupGlobalStdLibBuiltin(name) === null) return "none";
+  return pathsHiding(name, at, ctx, local);
 }
+
+function pathsHiding(name: string, at: number, ctx: LowerContext, local?: AstLocal): BindingPaths {
+  const paths = pathsHidingStdLib(name, ctx, at);
+  return local && !listsLocal(local, ctx) ? "every" : paths;
+}
+
+const pathsHidingPath = ([first]: readonly PathName[], ctx: LowerContext): BindingPaths =>
+  pathsHiding(first!.name, offsetAt(first!.location.begin, ctx), ctx, first!.local);
 
 const STDLIB_NAMESPACES: ReadonlySet<string> = new Set(
   GRAMMAR_DEFINITION.variables.LUAU_STANDARD_LIB_CONSTANTS as string[],
@@ -632,7 +650,7 @@ function resolveStdlibMethodCall(
   const isNamespace = STDLIB_NAMESPACES.has(receiverName) || isStdLibNamespaceName(receiverName);
   const hidingPaths =
     builtin || isNamespace
-      ? pathsHidingStdLib(receiverNames![0]!.name, ctx, offsetAt(receiverNames![0]!.location.begin, ctx))
+      ? pathsHidingPath(receiverNames!, ctx)
       : "none";
   if (isColonForm && (hidingPaths === "every" || (hidingPaths === "some" && !builtin))) {
     return { stdlibMember: null };
@@ -773,13 +791,17 @@ function coerceFunctionCallShorthand(
           [],
         );
       }
-      return makeGlobalFunctionCall(
+      const functionCall = makeGlobalFunctionCall(
         new Identifier(nameStr),
         [],
         range,
         ctx,
         callPaths === "some",
       );
+      if (ctx.outsideStatements) {
+        functionCall.proxyDivert.uncheckedCalleeAt = path[0].debugMetadata;
+      }
+      return functionCall;
     }
     return new CallValueExpression(expr, []);
   }

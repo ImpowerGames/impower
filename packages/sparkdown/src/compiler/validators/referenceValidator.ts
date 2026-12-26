@@ -15,7 +15,7 @@ import {
 import { OWN_KEYWORD_KINDS } from "../syntax/defineSyntax";
 import { typedImageTypes } from "../syntax/imageResolution";
 import { ASSET_TYPES } from "../syntax/styleConstants";
-import { DiagnosticSeverity, type AssetCollision } from "../types/diagnosticTypes";
+import { DiagnosticSeverity, UNRESOLVED_VARIABLE_CODE, type AssetCollision } from "../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../types/inspectionTypes";
 import type { SparkSelector } from "../types/programTypes";
 import type {
@@ -69,6 +69,7 @@ type ReportOutcome = (
   severity: DiagnosticSeverity,
   message: string,
   data?: Partial<CloseMatchData & MissingAssetData>,
+  supersedes?: readonly string[],
 ) => void;
 
 const layoutElementName = (selector: SparkSelector | undefined) => {
@@ -400,7 +401,7 @@ const checkReference = (
   const reference = item.value;
   const outcomes: Outcome[] = [];
   const { from, to } = item;
-  const report: ReportOutcome = (code, severity, message, data) => {
+  const report: ReportOutcome = (code, severity, message, data, supersedes) => {
     outcomes.push({
       kind: "diagnostic",
       from,
@@ -409,6 +410,7 @@ const checkReference = (
       severity,
       message: { value: message, kind: "markdown" },
       ...(data ? { data } : {}),
+      ...(supersedes ? { supersedes } : {}),
     });
   };
   const collision = collisionOf(item, read);
@@ -423,6 +425,8 @@ const checkReference = (
         REFERENCE_CODES.missingHandler,
         DiagnosticSeverity.Warning,
         `Cannot find function \`${name}\` for this handler — define \`function ${name}() … end\`, or use an inline handler \`{ … }\``,
+        undefined,
+        [UNRESOLVED_VARIABLE_CODE],
       );
     }
     return outcomes;

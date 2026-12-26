@@ -2,6 +2,8 @@ import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata
 import { argumentCount } from "../../../../../compiler/types/diagnosticTypes";
 import type { DiagnosticDetail } from "../../../../../compiler/types/Error";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
+import { unresolvedVariable } from "../../../../../compiler/types/diagnosticTypes";
+import { isStdLibFunctionName } from "../../../../../program/stdlib/StdLibSignatures";
 import { Argument } from "../Argument";
 import { Expression } from "../Expression/Expression";
 import { ClosestFlowBase } from "../Flow/ClosestFlowBase";
@@ -14,7 +16,7 @@ import { ParsedObject } from "../Object";
 import { Path } from "../Path";
 import { Story } from "../Story";
 import { ANY_GLOBAL } from "../Variable/StorePropertyAssignment";
-import { VariableReference } from "../Variable/VariableReference";
+import { GLOBALS_TABLE_NAME, VariableReference } from "../Variable/VariableReference";
 import { DivertTarget } from "./DivertTarget";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import {
@@ -118,6 +120,7 @@ export class Divert extends ParsedObject {
   public isTunnel: boolean = false;
   public isThread: boolean = false;
   public writtenAt: DebugMetadata | null = null;
+  public uncheckedCalleeAt: DebugMetadata | null = null;
 
   get isEnd(): boolean {
     return Boolean(this.target && this.target.dotSeparatedComponents === "END");
@@ -812,6 +815,7 @@ export class Divert extends ParsedObject {
       ) {
         this.setVariableDivertName(this.target.firstComponent);
         this._variableDivertEpoch = currentResolutionEpoch();
+        this.ReportUnknownCallee(this.target.firstComponent, context);
         return;
       }
       this.Error(
@@ -819,6 +823,19 @@ export class Divert extends ParsedObject {
         this.pathIdentifiers ? new Identifier(...this.pathIdentifiers) : this,
       );
     }
+  }
+
+  private ReportUnknownCallee(name: string, story: Story): void {
+    if (
+      !this.uncheckedCalleeAt ||
+      name === GLOBALS_TABLE_NAME ||
+      isStdLibFunctionName(name) ||
+      story.MayAssignGlobally(name)
+    ) {
+      return;
+    }
+    const { message, detail } = unresolvedVariable(name);
+    this.Error(message, this.uncheckedCalleeAt, true, this, detail);
   }
 
   // Returns false if there's an error

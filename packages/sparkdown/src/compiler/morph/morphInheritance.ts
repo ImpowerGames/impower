@@ -174,28 +174,27 @@ function bakedFields(struct: Record<string, unknown>, sources: WeakMap<object, S
   return fields;
 }
 
-const VARIABLE_NAME = /^[\p{L}_][\p{L}\p{N}_]*$/u;
-
 function unreadVariables(
   struct: Record<string, unknown>,
   sources: WeakMap<object, StructSource>,
-  read: (from: number, to: number) => string,
   lookup: VariableLookup,
 ): MorphIssue[] {
   const issues: MorphIssue[] = [];
   for (const [holder, key] of bakedFields(struct, sources)) {
     const source = sources.get(holder);
     const span = source?.values.get(key);
-    if (!source || !span || Object.hasOwn(holder, key)) continue;
-    const name = read(span.from, span.to).trim();
-    if (!VARIABLE_NAME.test(name)) continue;
+    const name = source?.unresolved?.get(key);
+    if (!source || !span || name === undefined || Object.hasOwn(holder, key)) continue;
     (source.unread ??= []).push({ key, span });
     if (lookup(name) !== null) continue;
+    const advice = name.includes(".")
+      ? `Write the value here, or write the name of a variable whose initial value is a string, number or boolean.`
+      : `Give \`${name}\` a string, number or boolean as its initial value, or write the value here.`;
     issues.push({
       from: span.from,
       to: span.to,
       severity: "error",
-      message: `A morph needs \`${key}\` before the game starts, and \`${name}\` has no value until then. Give \`${name}\` a string, number or boolean as its initial value, or write the value here.`,
+      message: `A morph needs \`${key}\` before the game starts, and \`${name}\` has no value until then. ${advice}`,
     });
   }
   return issues;
@@ -216,7 +215,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       const parentNode = amends ? null : defineParentNode(node);
       const shared = readConfigDefine(node, script.read)!;
       const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;
-      const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : [];
+      const variables = lookup ? unreadVariables(read.body, read.sources, lookup) : [];
       const own: MorphBody = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables] };
       morphs.push({
         uri: script.uri,

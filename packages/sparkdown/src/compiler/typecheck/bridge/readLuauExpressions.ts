@@ -42,7 +42,6 @@ import {
   isConstantLiteral,
   isLiteralTable,
   numberValue,
-  sparkdownExpression,
 } from "./luauLexUtils";
 import {
   AT_NAME_RULE,
@@ -60,6 +59,7 @@ import {
   type Name,
   type Token,
 } from "./luauReadTypes";
+import { readSparkdownExpression } from "./readAlternatorArms";
 import { parseBlock } from "./readLuauStatements";
 import { parseInterpString, parseLexedInterpString, parseStoryText, parseString } from "./readLuauStrings";
 import {
@@ -71,7 +71,19 @@ import {
   parseVariadicArgumentTypePack,
 } from "./readLuauTypes";
 
-export function parseLoneExpression(p: LuauParserState): AstExpr {
+export const UNSEPARATED_ELEMENTS = "Expected ',' after table constructor element";
+
+export function parseLoneExpressionOrError(p: LuauParserState): AstExpr {
+  try {
+    return parseLoneExpression(p);
+  } catch (caught) {
+    const error = p.fatalError(caught);
+    p.errors.push(error);
+    return new AstExprError(error.location, [], p.errors.length - 1);
+  }
+}
+
+function parseLoneExpression(p: LuauParserState): AstExpr {
   const expr = parseExpr(p);
   if (p.current().kind !== "eof") p.report(p.rejected().location, `Expected the end of the expression, got ${describe(p.current())}`);
   return expr;
@@ -462,7 +474,7 @@ function parseSimpleExpr(p: LuauParserState): AstExpr {
   if (token.kind === "sparkdown") {
     p.next();
     if (token.node?.name === STORY_TEXT_LITERAL) return parseStoryText(p, token);
-    return sparkdownExpression(token, p.visibleLocals());
+    return readSparkdownExpression(p, token);
   }
   if (token.kind === "flowArgument") {
     p.next();
@@ -594,7 +606,7 @@ function parseTableConstructor(p: LuauParserState): AstExpr {
     passStrayClosers(p, () => p.expectMatchAndConsumeFail("}", matchBrace));
     if (p.is(",") || p.is(";")) p.next();
     else if ((p.is("[") || p.isName()) && p.current().location.begin.line > p.previousLocation().end.line && p.current().location.begin.column === itemStart.column) {
-      p.report(p.current().location, "Expected ',' after table constructor element");
+      p.report(p.current().location, UNSEPARATED_ELEMENTS);
     } else if (!p.is("}")) break;
   }
   let end = p.current().location;

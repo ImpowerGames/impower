@@ -131,7 +131,7 @@ export function lowerDefineMethod(
   const hoistedDecls: ParsedObject[] = [];
   ctx.functionScopeStack?.push(nested);
   ctx.functionBindingsStack?.push(bindings);
-  ctx.declaredLocalsStack?.push(declaredLocalsFrame(["self", ...params], bodyAst, bindings, ctx));
+  ctx.declaredLocalsStack?.push(declaredLocalsFrame(["self", ...params], bodyAst, bindings));
   ctx.siblingSubFlowNamesStack?.push(new Map<string, SiblingSubFlowInfo>());
   const shape = openFunctionBody(ctx, node);
   const body = lowerStatements(content, ctx, METHOD_BODY_SKIP, shape);

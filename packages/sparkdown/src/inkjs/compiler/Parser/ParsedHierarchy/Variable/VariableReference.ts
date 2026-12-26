@@ -19,7 +19,7 @@ import {
   OUTSIDE_VARARG_MESSAGE,
   SYNTAX_ERROR_CODE,
   UNRESOLVED_PATH_CODE,
-  UNRESOLVED_VARIABLE_CODE,
+  unresolvedVariable,
 } from "../../../../../compiler/types/diagnosticTypes";
 import {
   NUMBERED_SYNTHETIC_NAME,
@@ -196,13 +196,8 @@ export class VariableReference extends Expression {
       // still surfaces in the IDE as a probable typo / forgotten
       // declaration. The runtime falls back to `NullValue` (see
       // Story.PerformLogicAndFlowControl's variable-reference branch).
-      this.Error(
-        `Cannot find variable named \`${this.name}\``,
-        this.diagnosticSource,
-        true,
-        this,
-        { code: UNRESOLVED_VARIABLE_CODE, data: { unresolved: this.name } },
-      );
+      const { message, detail } = unresolvedVariable(this.name);
+      this.Error(message, this.diagnosticSource, true, this, detail);
     }
   }
 
@@ -294,9 +289,13 @@ export class VariableReference extends Expression {
     // back to `NullValue` for property reads (`_G.bar`,
     // `unknown.field`, ...). The diagnostic still surfaces in the
     // IDE as a probable typo / forgotten declaration.
-    this.Error(`Cannot find item or path named \`${pathStr}\``, source, true, this, {
+    this.ReportMissingPath(pathStr, source, true);
+  }
+
+  protected ReportMissingPath(path: string, source: ParsedObject | Identifier, isWarning: boolean): void {
+    this.Error(`Cannot find item or path named \`${path}\``, source, isWarning, this, {
       code: UNRESOLVED_PATH_CODE,
-      data: { unresolved: pathStr },
+      data: { unresolved: path },
     });
   }
 

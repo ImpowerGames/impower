@@ -121,6 +121,43 @@ void replaceUnfinishedErrors(Module& module, const SourceModule& source) {
     if (where || replaces) errors.push_back(TypeError{where.value_or(source.root->location), source.name, ConstraintSolvingIncompleteError{}});
 }
 
+class StoredGlobals {
+public:
+    StoredGlobals(const GlobalReads& reads, const UnitExports* environment, const Scope& program)
+        : reads(reads), environment(environment), program(program) {}
+
+    void bind(Scope& scope, const std::set<std::string>& mentions, NotNull<BuiltinTypes> builtins) {
+        if (environment) opened = environment->bindOpenTables(scope, mentions, builtins);
+        for (AstName name : reads.stored) {
+            Symbol symbol(name);
+            if (scope.bindings.count(symbol)) continue;
+            if (environment) {
+                if (auto value = environment->values.find(name.value); value != environment->values.end()) {
+                    scope.bindings[symbol] = value->second;
+                    continue;
+                }
+            } else if (reads.declared.count(name)) continue;
+            if (auto known = program.bindings.find(symbol); known != program.bindings.end()) {
+                scope.bindings[symbol] = known->second;
+                elsewhere.push_back(symbol);
+            }
+        }
+    }
+
+    void unbind(Module& module) const {
+        for (const Symbol& symbol : elsewhere) module.getModuleScope()->bindings.erase(symbol);
+        for (TypeId type : opened)
+            if (auto table = getMutable<TableType>(type)) table->state = TableState::Sealed;
+    }
+
+private:
+    const GlobalReads& reads;
+    const UnitExports* environment;
+    const Scope& program;
+    std::vector<TypeId> opened;
+    std::vector<Symbol> elsewhere;
+};
+
 template<class Work>
 void confineFailure(Unit& unit, Work work) {
     try {
@@ -276,22 +313,25 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     TypeCheckLimits limits;
     limits.finishTime = TimeTrace::getClock() + seconds;
     ShowUnfinished showUnfinished;
-    auto check = [&](const std::vector<GlobalRead>& reads, const SettledTypes& settled, Mode mode, const ScopePtr& parent) {
-        SeparateReads separate(reads);
+    const GlobalReads& reads = *unit.reads;
+    auto check = [&](const std::vector<GlobalRead>& apart, const SettledTypes& settled, Mode mode, const ScopePtr& parent, bool keepsStores = true) {
+        SeparateReads separate(apart);
+        StoredGlobals stored(reads, environment.get(), *programScope);
         auto module = Luau::check(
             *unit.source, mode, {}, frontend.builtinTypes, NotNull{&frontend.iceHandler}, NotNull{&frontend.moduleResolver},
             NotNull{frontend.fileResolver}, parent, environment ? environment->typeFunctionScope : frontend.globals.globalTypeFunctionScope,
             [&](const ModuleName&, const ScopePtr& scope) {
                 if (environment) aliases = environment->installTypes(scope);
+                if (keepsStores) stored.bind(*scope, unit.mentions, frontend.builtinTypes);
                 separate.bind(*scope, *frontend.builtinTypes, settled);
             },
             frontend.options, limits, false, frontend.stats, {});
         if (module->timeout) throw TimeLimitError(name);
         if (module->cancelled) throw std::runtime_error("Unit check was cancelled");
         separate.unbind(*module);
+        stored.unbind(*module);
         return module;
     };
-    const GlobalReads& reads = *unit.reads;
     std::optional<HiddenValues> ownFunctions;
     if (!environment) ownFunctions.emplace(programScope, reads.functions);
     std::optional<ReadForTypes> forTypes;
@@ -330,7 +370,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
     if (unit.mode != Mode::NoCheck)
         if (auto untyped = definitionsIn(unit.values, PropertyTypes::Any)) {
             ReadForDefinitions forDefinitions(unit.reading);
-            unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope), *unit.source);
+            unit.undeclared = definitions.undeclaredIn(*check(findStoredReads(*unit.source), {}, Mode::Strict, untyped->scope, false), *unit.source);
         }
     unit.held.clear();
     if (typed) unit.held = std::move(typed->tables);
@@ -343,7 +383,7 @@ void Units::checkUnit(Frontend& frontend, const SparkdownTypes& types, const std
 void Units::refreshExports(Frontend& frontend, const std::string& name, Unit& prelude) {
     if (prelude.exported == prelude.module) return;
     prelude.exported = prelude.module;
-    auto next = captureExports(frontend, prelude.module);
+    auto next = captureExports(frontend, prelude.module, *prelude.source);
     next->held = prelude.held;
     next->serial = ++nextSerial;
     if (prelude.exports) {
@@ -384,7 +424,7 @@ void Units::leaveOutAnnotations(Unit& unit) {
 }
 
 void Units::refreshAnnotations(Frontend& frontend, const std::string& document, const Unit& unit) {
-    auto next = captureExports(frontend, unit.module);
+    auto next = captureExports(frontend, unit.module, *unit.source);
     next->held = unit.held;
     auto known = annotations.find(document);
     if (known != annotations.end()) {

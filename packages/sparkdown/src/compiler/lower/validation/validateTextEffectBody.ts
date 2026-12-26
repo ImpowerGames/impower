@@ -1,6 +1,7 @@
 import { takesTimeMessage } from "../../diagnostics/messageFormatting";
 import { ErrorType } from "../../types/Error";
 import { readAlpha, readColor } from "../../syntax/color";
+import { setStructField } from "../../../program/StructDefinition";
 import { isSafeCssEasing } from "../../syntax/contextEntries";
 import { TEXT_EFFECT_KEYFRAME_FIELDS, TIMELINE_TIMING_FIELDS } from "../../syntax/textEffectFields";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
@@ -12,9 +13,10 @@ import type {
 } from "../../types/textEffectTypes";
 import type { LowerContext } from "../context";
 import { NUMBER_TEXT } from "../define/configDefineEval";
-import { ConfigVariable } from "../define/defineScalars";
+import { ValueCheck } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ValueCheck";
+import { ConfigConstant, ConfigVariable } from "../define/defineScalars";
 import type { SourceSpan, StructSource } from "../define/structSource";
-import { makeSource } from "../weave/debugMetadata";
+import { buildDebugMetadata, makeSource } from "../weave/debugMetadata";
 
 const TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set(["keyframes", "timing"]);
 
@@ -50,6 +52,25 @@ const COLOR_WITH_ALPHA = /^(.+?)\s*\/\s*(.+)$/;
 
 type BuiltinColors = Record<string, { value?: unknown }> | undefined;
 type ReportFn = (message: string, span: SourceSpan | undefined) => void;
+
+const literalOnly = (key: string): string =>
+  `\`${key}\` in a \`texteffect\` must be a literal value (variables are not supported).`;
+
+function readLibraryConstants(
+  holder: Record<string, unknown>,
+  source: StructSource | undefined,
+  fallback: SourceSpan,
+  ctx: LowerContext,
+  checks: ValueCheck[],
+): void {
+  for (const [key, value] of Object.entries(holder)) {
+    if (!(value instanceof ConfigConstant)) continue;
+    const { from, to } = source?.values.get(key) ?? fallback;
+    const at = buildDebugMetadata(from, to, ctx);
+    checks.push(new ValueCheck(() => (value.isRead ? null : literalOnly(key)), at, value.expression));
+    setStructField(holder, key, value.value);
+  }
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return (
@@ -203,7 +224,7 @@ function validateKeyframeField(
     return `\`${key}\` is not a \`texteffect\` keyframe property. A keyframe sets \`translate\`, \`rotate\`, \`scale\`, \`opacity\`, \`color\`, \`offset\` and \`easing\`.`;
   }
   if (value instanceof ConfigVariable) {
-    return `\`${key}\` in a \`texteffect\` must be a literal value (variables are not supported).`;
+    return literalOnly(key);
   }
   if (key === "translate") {
     const parsed = parseTranslate(value);
@@ -315,7 +336,7 @@ function validateTimingField(
     return `\`${key}\` is not a \`texteffect\` timing field. \`timing\` takes \`duration\`, \`delay\`, \`easing\`, \`iterations\`, \`direction\`, \`fill\` and \`stagger_delay\`.`;
   }
   if (value instanceof ConfigVariable) {
-    return `\`${key}\` in a \`texteffect\` must be a literal value (variables are not supported).`;
+    return literalOnly(key);
   }
   if (key === "duration" || key === "stagger_delay") {
     const parsed = parseTimeSeconds(value, false);
@@ -386,6 +407,7 @@ export function validateAndLowerTextEffectBody(
   sources: WeakMap<object, StructSource>,
   fallback: SourceSpan,
   ctx: LowerContext,
+  checks: ValueCheck[],
 ): InkDiagnostic[] {
   const diagnostics: InkDiagnostic[] = [];
   const source = sources.get(body);
@@ -398,6 +420,11 @@ export function validateAndLowerTextEffectBody(
       source: makeSource(at.from, at.to, ctx),
     });
   };
+  const { keyframes, timing } = body;
+  for (const keyframe of Array.isArray(keyframes) ? keyframes : []) {
+    if (isPlainObject(keyframe)) readLibraryConstants(keyframe, sources.get(keyframe), fallback, ctx, checks);
+  }
+  if (isPlainObject(timing)) readLibraryConstants(timing, sources.get(timing), fallback, ctx, checks);
   for (const key of Object.keys(body)) {
     if (!TOP_LEVEL_FIELDS.has(key)) {
       report(

@@ -392,7 +392,7 @@ function collect(
         if (entry.part.kind !== "statement") return;
         const next = entries[i + 1];
         const condition = next?.kind === "statement" && next.part.kind === "condition" ? next : undefined;
-        const end = condition && origin + condition.at + condition.part.length;
+        const end = condition && origin + (condition.to ?? condition.at + condition.part.length);
         collect(entry.part.entries, origin + entry.at, reach, found, false, end);
         return;
       }
@@ -403,10 +403,8 @@ function collect(
         return;
       }
       case "arms": {
-        const to = origin + entry.to;
-        const around = entry.outlived ? reach : { ...FLOW_REACH, to };
-        const callsTo = around.place === "flow" ? to : around.callsTo;
-        collect(entry.entries, origin, { ...around, place: "arm", certainTo: -1, boundTo: -1, callsTo }, found, false);
+        const callsTo = reach.place === "flow" ? origin + entry.to : reach.callsTo;
+        collect(entry.entries, origin, { ...reach, place: "arm", certainTo: -1, boundTo: -1, callsTo }, found, false);
         return;
       }
       case "choose":

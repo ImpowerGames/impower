@@ -10,7 +10,7 @@ import {
   lastLineEnd,
   unclosedIslandEnd,
 } from "../../syntax/storyBlocks";
-import { Location } from "../luau/Location";
+import { Location, type Position } from "../luau/Location";
 import type { HotComment } from "../luau/Module";
 import {
   breaksAcrossLine,
@@ -191,6 +191,21 @@ export class LuauTokenizer {
     if (this.readSparkdownNode(node, from, to)) return;
     if (this.readLuauLeafOrStructure(node, from, to)) return;
     this.readChildren(node);
+  }
+
+  readOwn(_statement: SyntaxNodeLike, own: readonly SyntaxNodeLike[]): void {
+    for (const node of own) this.read(node);
+  }
+
+  inputEnd(index: LineIndex): Position | undefined {
+    const last = this.tokens[this.tokens.length - 1];
+    if (last && this.wholePastCut?.token === last) return index.position(this.wholePastCut.cut);
+    let retained: Position | undefined;
+    for (const { to } of this.returnTriviaSpans) {
+      const end = index.position(to);
+      if (!retained || end.gt(retained)) retained = end;
+    }
+    return retained && (!last || retained.gt(last.location.end)) ? retained : undefined;
   }
 
   private readSpecialOrEmpty(node: SyntaxNodeLike): boolean {

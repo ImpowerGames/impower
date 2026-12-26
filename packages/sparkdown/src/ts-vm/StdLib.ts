@@ -2361,6 +2361,34 @@ function keepPropertyLists(table: ObjectValue, target: ObjectValue): void {
   }
 }
 
+function holdsWritten(
+  held: AbstractValue | undefined,
+  value: AbstractValue,
+  earlier: AbstractValue | undefined,
+  replaces: boolean,
+): boolean {
+  if (held === value) return true;
+  if (!isPlainTable(held) || !isPlainTable(value)) {
+    return held instanceof Value && held.valueType === value.valueType && held.value === (value as Value<any>).value;
+  }
+  if (held.metatable || value.metatable) return false;
+  const isReference = value === earlier;
+  const isWhole = replaces || !isRecordTable(value);
+  if (isWhole && (isReference || held.value!.size !== value.value!.size)) return false;
+  const written = isPlainTable(earlier) ? earlier.value : null;
+  return [...value.value!].every(([key, entry]) => {
+    const kept = held.value!.get(key);
+    return isReference ? kept === entry : holdsWritten(kept, entry, written?.get(key), replaces);
+  });
+}
+
+function keepWrittenTables(target: ObjectValue | null, table: ObjectValue, earlier: ObjectValue, replaces: boolean): void {
+  for (const [key, value] of table.value!) {
+    const held = target?.value!.get(key);
+    if (isPlainTable(held) && holdsWritten(held, value, earlier.value!.get(key), replaces)) table.value!.set(key, held);
+  }
+}
+
 function rewriteDefinition(target: ObjectValue, table: ObjectValue, written: Written): void {
   written(target);
   target.value!.clear();
@@ -4223,6 +4251,11 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const replaces = coerceString(modeArg) === "replace";
     const written = writtenIn(story);
     written(tableArg);
+    const earlier = story.runAmendment(tableArg);
+    if (earlier) {
+      const target = kindName ? definedTable(story, kindName, name) : rootTableFor(story, name, tableArg);
+      keepWrittenTables(target, tableArg, earlier, replaces);
+    }
     if (!kindName) {
       const root = rootTableFor(story, name, tableArg);
       if (root) {

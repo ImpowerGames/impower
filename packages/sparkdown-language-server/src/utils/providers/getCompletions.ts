@@ -83,8 +83,10 @@ import {
   type ConfigDefineFieldAt,
   type ConfigDefineValueAt,
   configDefineFields,
+  type DefineFieldStart,
+  defineFieldStartAt,
 } from "@impower/sparkdown/src/compiler/lower";
-import { AstExprConstantString, luauExpressionStopsShort, readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
+import { AstExprConstantString } from "@impower/sparkdown/src/compiler/typecheck";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -363,31 +365,23 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
-const ENDS_WITH_SEPARATOR = /[,;]$/;
+const TYPED_KEY = /(?:\([^(){}=,;\r\n]*(?:\([^()\r\n]*\)?)?|[\p{L}\p{N}_@.%-]+)$/u;
 
-type DefineEntryPlace = "field start" | "unfinished value" | "finished value";
+const REST_OF_KEY = /^[\p{L}\p{N}_@%-]*\)?/u;
 
-const defineEntryPlace = (
-  { container, entryFrom }: DefineCursor,
+const typedKeyAt = (
+  { entry, entryFrom }: DefineCursor,
+  define: SyntaxNode,
+  offset: number,
   read: (from: number, to: number) => string,
-): DefineEntryPlace => {
-  const field = container.fields.findLast(({ line }) => line.from < Math.min(line.to, entryFrom));
-  const valueFrom = !field ? container.open : field.kind === "item" ? field.line.from : (field.typeTo ?? field.keySpan.to);
-  const valueTo = field ? valueFrom + read(valueFrom, Math.min(field.line.to, entryFrom)).trimEnd().length : valueFrom;
-  const table = field && field.kind !== "pending" && field.value.kind === "table" ? field.value : undefined;
-  const kind = field && field.kind !== "pending" ? field.value.kind : undefined;
-  const written = kind === "scalar" ? read(valueFrom, valueTo).replace(/^\s*=/, "").trim() : "";
-  const after = read(written || kind === "table" ? valueTo : valueFrom, entryFrom);
-  const { tokens, comments } = readLuauTrivia(after, 0, after.length);
-  const last = tokens.at(-1);
-  const value = table
-    ? `${read(valueFrom, table.span.from)}{}${read(Math.min(table.close + 1, entryFrom), entryFrom)}`
-    : read(valueFrom, entryFrom);
-  if (field && luauExpressionStopsShort(value.replace(/^\s*=/, ""))) return "unfinished value";
-  if ((!last && !field) || ENDS_WITH_SEPARATOR.test(last?.text ?? written)) return "field start";
-  const inComment = (at: number) => comments.some(({ from, to }) => from <= at && at < to);
-  const onNewLine = [...after.matchAll(/\n/g)].some(({ index }) => index >= (last?.to ?? 0) && (field?.kind === "item" || !inComment(index)));
-  return container.form !== "table" && onNewLine ? "field start" : "finished value";
+) => {
+  const typed = TYPED_KEY.exec(read(Math.min(entryFrom, offset), offset))?.[0] ?? "";
+  const from = offset - typed.length;
+  if (!typed) return { typed, from, to: offset };
+  const renames =
+    !!entry && entry.kind !== "item" && from <= entry.keySpan.to && entry.keySpan.from < offset && offset <= entry.keySpan.to;
+  const to = renames ? Math.max(entry.line.to, offset) : offset + REST_OF_KEY.exec(read(offset, define.to))![0].length;
+  return { typed, from, to };
 };
 
 const DEFINE_VALUE_REFERENCE = /^([A-Za-z_]\w*)\.[^.]*$/;
@@ -2330,6 +2324,8 @@ const completionsAt = (
     return plainCursorCache;
   };
 
+  let fieldStart: DefineFieldStart | null = null;
+
   const getNodeText = (node: SyntaxNode | undefined | null) =>
     node ? read(node.from, node.to) : "";
 
@@ -2402,7 +2398,7 @@ const completionsAt = (
   };
 
   const buildCompletions = () => {
-    const fieldTable = (configCursor() ?? plainCursor())?.container.form === "table";
+    const fieldTable = (fieldStart?.form ?? (configCursor() ?? plainCursor())?.container.form) === "table";
     return Array.from(completions.values()).map((c, index) => ({
       ...(fieldTable ? asTableEntry(c) : c),
       sortText: c.sortText ?? String(index).padStart(10, "0"),
@@ -3551,14 +3547,16 @@ const completionsAt = (
     const bodyCursor = configDefine ? configCursor() : null;
     const settingCursor = configSettingCursorAt(tree, documentCursorOffset, read);
     const entryCursor = bodyCursor ?? plainCursor();
-    const entryBefore = entryCursor
-      ? entryCursor.entryText
-      : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
-    const entryPlace = entryCursor ? defineEntryPlace(entryCursor, read) : "field start";
-    const keying =
-      entryPlace !== "unfinished value" &&
-      !entryInsideValue(entryBefore) &&
-      !insideElementValue(tree, documentCursorOffset);
+    const typedKey = entryCursor && defineNode ? typedKeyAt(entryCursor, defineNode, documentCursorOffset, read) : null;
+    fieldStart =
+      typedKey && defineNode ? defineFieldStartAt(tree, { define: defineNode, from: typedKey.from, to: typedKey.to }, read, document.uri) : null;
+    const entryBefore =
+      (fieldStart && typedKey?.typed) ??
+      entryCursor?.entryText ??
+      braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
+    const keying = entryCursor
+      ? fieldStart !== null
+      : !entryInsideValue(entryBefore) && !insideElementValue(tree, documentCursorOffset);
     const parenKey = leftStack.some((node) => node.name === "LuauDefine")
       ? /^(\s*)\((?![^()]*\))/.exec(entryBefore)
       : null;
@@ -3662,13 +3660,13 @@ const completionsAt = (
       return buildCompletions();
     }
     if (keying && bodyCursor && /^\s*\(?[A-Za-z]*$/.test(entryBefore)) {
-      if (bodyCursor.path.at(-1) === "keyframes") {
+      if (fieldStart?.path.at(-1) === "keyframes") {
         const typed = /[A-Za-z]*$/.exec(entryBefore)![0];
         const opened = entryBefore.slice(0, entryBefore.length - typed.length).endsWith("(");
         const after = textAfterCursor(bodyCursor, documentCursorOffset, read);
         const positionRest = KEYFRAME_POSITION_REST.exec(after)![0].length;
         const closed = after.startsWith(")", positionRest);
-        const table = bodyCursor.container.form === "table";
+        const table = fieldStart.form === "table";
         const range = table
           ? document.range(
               documentCursorOffset - typed.length - (opened ? 1 : 0),
@@ -3696,11 +3694,13 @@ const completionsAt = (
     }
     const openMark = keying ? typedOpenMark(entryBefore) : undefined;
     if (openMark) {
-      const inTable = entryCursor ? entryCursor.container.form === "table" : insideDefineTable(tree, documentCursorOffset);
-      if (inTable || stringPartAt(tree, documentCursorOffset)) {
+      const inTable = fieldStart
+        ? fieldStart.form === "table"
+        : insideDefineTable(tree, documentCursorOffset) || stringPartAt(tree, documentCursorOffset);
+      if (inTable) {
         return buildCompletions();
       }
-      const path = entryCursor ? entryCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const path = fieldStart?.path ?? defineBlockPathAt(tree, documentCursorOffset, read);
       const range = document.range(documentCursorOffset - openMark.length, documentCursorOffset);
       for (const item of openMarkCompletions(program, config, braceDefine, path, range)) {
         completions.set(item.label, item);
@@ -3709,15 +3709,15 @@ const completionsAt = (
     }
     if (
       keying &&
-      entryPlace === "field start" &&
+      (!fieldStart || fieldStart.separated) &&
       (!configDefine || bodyCursor) &&
-      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (entryCursor && /^\s*$/.test(entryBefore))) &&
-      !stringPartAt(tree, documentCursorOffset)
+      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (fieldStart && /^\s*$/.test(entryBefore))) &&
+      (fieldStart || !stringPartAt(tree, documentCursorOffset))
     ) {
-      if (!entryCursor && insideDefineTable(tree, documentCursorOffset)) {
+      if (!fieldStart && insideDefineTable(tree, documentCursorOffset)) {
         return buildCompletions();
       }
-      const blockPath = entryCursor ? entryCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
+      const blockPath = fieldStart?.path ?? defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -3739,10 +3739,10 @@ const completionsAt = (
         braceDefine,
         blockPath,
         lineText.slice(position.character),
-        entryCursor?.container.form !== "table",
+        fieldStart?.form !== "table",
       );
       if (settingCursor) {
-        addConfigSettingCompletions(completions, config, settingCursor, documentCursorOffset, read);
+        addConfigSettingCompletions(completions, config, { ...settingCursor, path: blockPath }, documentCursorOffset, read);
       }
       if (braceDefine.amends) {
         for (const key of writtenKeysAt(tree, documentCursorOffset, blockPath, read)) completions.delete(key);
@@ -3755,7 +3755,7 @@ const completionsAt = (
       if (imageSlice) {
         completions.set("image_slice", { ...imageSlice, documentation: DEFINE_STYLE_IMAGE_SLICE_COMPLETION_DOCUMENTATION });
       }
-      const mayListItem = plainDefine && braceDefine.type !== "config" && entryCursor?.container.form === "table";
+      const mayListItem = plainDefine && braceDefine.type !== "config" && fieldStart?.form === "table";
       if (!mayListItem || completions.size > 0) return buildCompletions();
     }
     const addFieldValues = (cursor: DefineCursor, value: ConfigDefineValueAt) => {

@@ -233,6 +233,9 @@ function isShorthandCallee([first, ...rest]: SyntaxNode[]): boolean {
   return rest.length === 0 && !!first?.parent && isExplicitRuleName(first.parent.name.replace(/_content$/, ""), "LuauFunctionCallShorthand");
 }
 
+const IN_FUNCTIONS = { arms: "besideInFunctions" } as const;
+const EVERYWHERE = { arms: "beside" } as const;
+
 function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauAstUnit[], cache: LuauDocumentCache): OutsideReading[] {
   const key = (node: { name: string; from: number; to: number }) => `${node.from}:${node.to}:${node.name}`;
   const statementNodes = new Set(units.flatMap((unit) => unit.statements.flatMap((source) => source.nodes.map(key))));
@@ -259,19 +262,19 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
     const method = isDefineMemberContent(node.parent);
     if (node.name === "LuauMethodDefinition") {
       if (isDefineMethodCall(node, lineOf)) continue;
-      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text, cache), statements: false, method }) });
+      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text, cache, IN_FUNCTIONS), statements: false, method }) });
     } else if (node.name === "LuauSparkleHandlerClosure") {
       const content = node.getChild("LuauSparkleHandlerClosure_content");
-      if (content) readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([content], text, cache), statements: true }) });
+      if (content) readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([content], text, cache, IN_FUNCTIONS), statements: true }) });
     } else if (OUTSIDE_STATEMENT_NODES.has(node.name)) {
-      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([node], text, cache), statements: true }) });
+      readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([node], text, cache, IN_FUNCTIONS), statements: true }) });
     } else {
       const parts = isExpandedExpressionNode(node.name) ? expressionAround(node, text) : [node];
       readings.push({
         from: parts[0]!.from,
         to: parts[parts.length - 1]!.to,
         context,
-        read: () => ({ ...readLuauExpression(parts, text, cache), statements: false, method, shorthandCall: isShorthandCallee(parts) }),
+        read: () => ({ ...readLuauExpression(parts, text, cache, method ? EVERYWHERE : IN_FUNCTIONS), statements: false, method, shorthandCall: isShorthandCallee(parts) }),
       });
     }
   }
@@ -332,7 +335,7 @@ function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocu
     if (expr === undefined) {
       const parts: SyntaxNode[] = [];
       for (let child = content.firstChild; child; child = child.nextSibling) parts.push(child);
-      const read = readLuauExpression(parts, text, cache, undefined, new LineIndex(text, starts));
+      const read = readLuauExpression(parts, text, cache, {}, new LineIndex(text, starts));
       expr = read.errors.length === 0 && parts.length > 0 ? read.expr : null;
     }
     same.push(expr);
@@ -347,7 +350,7 @@ function definePropertyValues(nodes: SyntaxNode[], text: string, cache: LuauDocu
     .filter((node) => node.name === "LuauDefine" && isInFunction(node))
     .flatMap(definePropertyNodes)
     .flatMap(propertyExpressions)
-    .map((parts) => readLuauExpression(parts, text, cache).expr);
+    .map((parts) => readLuauExpression(parts, text, cache, EVERYWHERE).expr);
 }
 
 function unvaluedPropertyLines(nodes: SyntaxNode[], text: string): NameRange[] {
