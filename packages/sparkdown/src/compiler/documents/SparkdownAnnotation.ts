@@ -5,6 +5,8 @@ export class SparkdownAnnotation<T = unknown> extends RangeValue {
 
   offNode = false;
 
+  startDepth = 0;
+
   constructor(type: T) {
     super();
     this.type = type;

@@ -1,5 +1,5 @@
-import { RangeSet, Text } from "@codemirror/state";
-import type { SyntaxNodeRef } from "@lezer/common";
+import { RangeSet } from "@codemirror/state";
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { type EmittedAnnotations, recordSources } from "../../src/compiler/documents/AnnotationSource";
@@ -59,7 +59,9 @@ function snapshot(registry: SparkdownDocumentRegistry, keys = ANNOTATE): string[
   return keys.flatMap((key) => {
     const found: string[] = [];
     for (const iter = annotations[key].iter(0); iter.value; iter.next()) {
-      found.push(`${key} ${iter.from}-${iter.to} ${JSON.stringify(iter.value.type)}`);
+      const { type, offNode, startDepth } = iter.value;
+      const depth = iter.from === iter.to && !offNode ? ` start depth ${startDepth}` : "";
+      found.push(`${key} ${iter.from}-${iter.to} ${JSON.stringify(type)}${depth}`);
     }
     return found;
   });
@@ -175,13 +177,19 @@ function annotationsReadBy(scenes: number, find: string, insert: string): number
 
 class ProbeAnnotator extends SparkdownAnnotator<SparkdownAnnotation<string>> {}
 
-type Emission = [type: string, at: number, node: { from: number; to: number }, onLeave?: boolean];
+interface ProbeNode {
+  from: number;
+  to: number;
+  parent?: ProbeNode;
+}
 
-function emissions(...found: Emission[]): EmittedAnnotations<SparkdownAnnotation<string>> {
+type Emission = [type: string, at: number, node: ProbeNode, onLeave?: boolean];
+
+function emissions(walkFrom: number, ...found: Emission[]): EmittedAnnotations<SparkdownAnnotation<string>> {
   const emitted: EmittedAnnotations<SparkdownAnnotation<string>> = { marks: [], sources: [] };
   for (const [type, at, node, onLeave] of found) {
     emitted.marks.push(SparkdownAnnotation.mark(type).range(at));
-    recordSources(emitted, emitted.marks.length - 1, node, onLeave);
+    recordSources(emitted, emitted.marks.length - 1, { from: node.from, to: node.to, node } as unknown as SyntaxNodeRef, walkFrom, onLeave);
   }
   return emitted;
 }
@@ -192,14 +200,25 @@ function typesOf(annotator: ProbeAnnotator): string[] {
   return found;
 }
 
-function anchoredRule(word: string, from: number, to: number): Config {
+function anchoredRule(
+  word: string,
+  from: number,
+  to: number,
+  messagesFor = (name: string) => [`calls ${name}`],
+): Config {
   const rule: LocalSyntaxRule = {
     name: "siblingAnchorProbe",
     nodes: ["LuauFunctionName"],
     check(node) {
       if (!node.text().startsWith(word)) return [];
-      const message = `calls ${node.text()}`;
-      return [{ kind: "diagnostic", from, to, code: "SIBLING_ANCHOR_PROBE", severity: DiagnosticSeverity.Warning, message }];
+      return messagesFor(node.text()).map((message) => ({
+        kind: "diagnostic",
+        from,
+        to,
+        code: "SIBLING_ANCHOR_PROBE",
+        severity: DiagnosticSeverity.Warning,
+        message,
+      }));
     },
   };
   return { validations: { rules: [rule] } };
@@ -227,7 +246,8 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     const before = snapshot(incremental, ["validations"]).filter((entry) => entry.includes("calls"));
     expect(before).toHaveLength(1);
 
-    text = replace(incremental, text, "last()", "lastly()");
+    const end = text.indexOf("last()") + "last".length;
+    text = edit(incremental, text, end, end, "ly");
     const after = snapshot(incremental, ["validations"]).filter((entry) => entry.includes("calls"));
     expect(after).toHaveLength(1);
     expect(after[0]).toContain("calls lastly");
@@ -304,42 +324,112 @@ describe("an annotation placed away from the node that emitted it (I-1814)", () 
     expect(readAfterwards(100)).toBe(readAfterwards(10));
   });
 
-  it.each<[string, string[]]>([
-    ["new", []],
-    ["changed", ["operator before the edit"]],
-  ])("is placed between the marks of an empty node before its own node and of one inside it when it is %s", (_name, old) => {
-    const script = "function f(a)\n  local c = a..b\nend\n";
-    const tree = open(script).tree(URI)!;
-    let operator: { from: number; to: number } | undefined;
-    const empty: boolean[] = [];
-    tree.iterate({
-      enter: (node: SyntaxNodeRef) => {
-        if (node.name === "LuauConcatOperator") operator ??= { from: node.from, to: node.to };
-        const at = script.indexOf("..");
-        if (node.from === at && node.to === at && !node.node.firstChild) empty.push(!!operator);
-      },
-    });
-    expect(empty).toContain(false);
-    expect(empty.filter(Boolean)).toHaveLength(1);
-    const { from, to } = operator!;
-    const annotator = new ProbeAnnotator();
-    annotator.update(tree, Text.of(script.split("\n")));
-    annotator.replaceAll(
-      emissions(
-        ["before", from, { from, to: from }],
-        ...old.map((type): Emission => [type, from, { from, to }]),
-        ["inside", from, { from, to: from }],
-      ),
-    );
-    annotator.replaceEmittedWithin(to, to, emissions(["operator", from, { from, to }]));
-    expect(typesOf(annotator)).toEqual(["before", "operator", "inside"]);
+  it("comes in the order of a cold annotation when its node reports two at one place in the other order", () => {
+    const config = anchoredRule("last", 0, 8, (name) => (name === "last" ? ["one", "two"] : ["two", "new", "one"]));
+    const lines = Array.from({ length: 30 }, (_, i) => `  local pad_${i} = ${i}`);
+    const script = ["function long()", ...lines, "  last()", "end", ""].join("\n");
+    const incremental = open(script, ["validations"], config);
+    const end = script.indexOf("last()") + "last".length;
+    const text = edit(incremental, script, end, end, "ly");
+    const found = snapshot(incremental, ["validations"]);
+    expect(found).toHaveLength(3);
+    expect(found).toEqual(snapshot(open(text, ["validations"], config), ["validations"]));
   });
 
-  it("is placed after the marks of the nodes inside its own node when it is emitted on leaving", () => {
+  const line: ProbeNode = { from: 5, to: 60 };
+  const operator: ProbeNode = { from: 10, to: 50, parent: line };
+  const emptyBefore: ProbeNode = { from: 10, to: 10, parent: line };
+  const emptyInside: ProbeNode = { from: 10, to: 10, parent: operator };
+  const wrapper: ProbeNode = { from: 10, to: 60, parent: line };
+
+  it.each<[string, Emission[], Emission[], string[]]>([
+    [
+      "a new mark between an empty node before its node and one inside it",
+      [["before", 10, emptyBefore], ["inside", 10, emptyInside]],
+      [["new", 10, operator]],
+      ["before", "new", "inside"],
+    ],
+    [
+      "a changed mark between the same two",
+      [["before", 10, emptyBefore], ["old", 10, operator], ["inside", 10, emptyInside]],
+      [["new", 10, operator]],
+      ["before", "new", "inside"],
+    ],
+    ["a new mark after an empty node before its node", [["before", 10, emptyBefore]], [["new", 10, operator]], ["before", "new"]],
+    ["a new mark before an empty node inside its node", [["inside", 10, emptyInside]], [["new", 10, operator]], ["new", "inside"]],
+    [
+      "a new mark after an empty node that shares an outer node with its node",
+      [["before", 10, { from: 10, to: 10, parent: wrapper }]],
+      [["wrapper", 10, wrapper], ["new", 10, { from: 10, to: 50, parent: wrapper }]],
+      ["wrapper", "before", "new"],
+    ],
+    [
+      "a mark emitted on leaving after one inside its node",
+      [["inside", 10, { from: 9, to: 10 }], ["old", 10, { from: 0, to: 50 }, true]],
+      [["new", 10, { from: 0, to: 50 }, true]],
+      ["inside", "new"],
+    ],
+    [
+      "a mark emitted on leaving when the one emitted on entering is gone",
+      [["enter", 10, { from: 0, to: 50 }], ["inside", 10, { from: 5, to: 10 }], ["leave", 10, { from: 0, to: 50 }, true]],
+      [["new", 10, { from: 0, to: 50 }, true]],
+      ["inside", "new"],
+    ],
+    [
+      "two marks whose nodes trade them, around one that stays",
+      [["one", 10, { from: 0, to: 50 }], ["stays", 10, { from: 2, to: 3 }], ["two", 10, { from: 5, to: 50 }]],
+      [["two", 10, { from: 0, to: 50 }], ["one", 10, { from: 5, to: 50 }]],
+      ["two", "stays", "one"],
+    ],
+  ])("puts %s", (_name, before, walked, expected) => {
     const annotator = new ProbeAnnotator();
-    annotator.replaceAll(emissions(["indent", 10, { from: 9, to: 10 }], ["end", 10, { from: 0, to: 10 }, true]));
-    annotator.replaceEmittedWithin(0, 5, emissions(["new end", 10, { from: 0, to: 10 }, true]));
-    expect(typesOf(annotator)).toEqual(["indent", "new end"]);
+    annotator.replaceAll(emissions(0, ...before));
+    annotator.replaceEmittedWithin(30, 40, emissions(30, ...walked));
+    expect(typesOf(annotator)).toEqual(expected);
+  });
+
+  it("knows the empty nodes around an operator from the parsed script", () => {
+    const script = "function f(a)\n  local c = a..b\nend\n";
+    const at = script.indexOf("..");
+    const nodes: SyntaxNode[] = [];
+    open(script)
+      .tree(URI)!
+      .iterate({
+        from: at,
+        to: at,
+        enter: ({ node }) => {
+          if (node.from === at && !(node.to === at && node.firstChild)) nodes.push(node);
+        },
+      });
+    const first = nodes.findIndex(({ name }) => name === "LuauConcatOperator");
+    const kept = nodes.filter(({ to }) => to === at);
+    expect(first).toBeGreaterThan(0);
+    expect(nodes.indexOf(kept.at(-1)!)).toBeGreaterThan(first);
+    const mark = (node: SyntaxNode, i: number): Emission => [`${i}`, at, node as unknown as ProbeNode];
+    const annotator = new ProbeAnnotator();
+    annotator.replaceAll(emissions(0, ...kept.map(mark)));
+    annotator.replaceEmittedWithin(at + 2, at + 2, emissions(at + 2, ["operator", at, nodes[first] as unknown as ProbeNode]));
+    const expected = kept.map((_, i) => `${i}`);
+    expected.splice(kept.filter((node) => nodes.indexOf(node) < first).length, 0, "operator");
+    expect(typesOf(annotator)).toEqual(expected);
+  });
+
+  it("reads only the places of two enclosing nodes that are walked again, not what stands between them", () => {
+    const emitted = (walkFrom: number, ...nodes: ProbeNode[]) => {
+      const found: EmittedAnnotations<SparkdownAnnotation<string>> = { marks: [], sources: [] };
+      for (const node of nodes) {
+        found.marks.push(SparkdownAnnotation.mark("node").range(node.from, node.to));
+        recordSources(found, found.marks.length - 1, { from: node.from, to: node.to, node } as unknown as SyntaxNodeRef, walkFrom);
+      }
+      return found;
+    };
+    const enclosing = [{ from: 0, to: 1000 }, { from: 800, to: 1000 }];
+    const small = Array.from({ length: 100 }, (_, i) => ({ from: i * 10 + 1, to: i * 10 + 5 }));
+    const annotator = new ProbeAnnotator();
+    annotator.replaceAll(emitted(0, ...enclosing, ...small));
+    const { read } = rangeSetWork(() => annotator.replaceEmittedWithin(900, 910, emitted(900, ...enclosing, small[90]!)));
+    expect(annotator.current.size).toBe(102);
+    expect(read).toBeLessThan(10);
   });
 
   it.each([1, 2, 50])(

@@ -4,9 +4,11 @@ import {
   type AnnotationSource,
   type EmittedAnnotations,
   type EmittingNode,
-  emptyNodesStarting,
+  emitsBefore,
   keepUnchanged,
+  ownNode,
   placesOutside,
+  sourceNode,
 } from "./AnnotationSource";
 import { SparkdownAnnotation } from "./SparkdownAnnotation";
 
@@ -134,13 +136,11 @@ export abstract class SparkdownAnnotator<
     emitted: EmittedAnnotations<AnnotationType>,
   ) {
     const replaced = new Set<SparkdownAnnotation>();
-    const replacedBy = new Map<SparkdownAnnotation, EmittingNode>();
     this.sources = this.sources.update({
       filterFrom: walkFrom,
       filterTo: walkTo,
-      filter: (from, to, source) => {
+      filter: (_from, _to, source) => {
         replaced.add(source.annotation);
-        replacedBy.set(source.annotation, { from, to });
         return false;
       },
     });
@@ -163,10 +163,8 @@ export abstract class SparkdownAnnotator<
         filterTo,
         filter: (from, to, value) => {
           if (!places.has(from)) return !replaced.delete(value);
-          if (from < filterFrom) return true;
           const mark = value.range(from, to) as Range<AnnotationType>;
-          if (replaced.delete(value)) replacedOutside.push(mark);
-          sharingPlace.push(mark);
+          (replaced.delete(value) ? replacedOutside : sharingPlace).push(mark);
           return false;
         },
       });
@@ -174,11 +172,10 @@ export abstract class SparkdownAnnotator<
     if (replaced.size > 0) {
       survivors = survivors.update({ filter: (_from, _to, value) => !replaced.delete(value) });
     }
-    const { marks, sources, unchanged } = keepUnchanged(emitted, replacedOutside);
-    for (const value of unchanged) replacedBy.delete(value);
+    const { marks, sources } = keepUnchanged(emitted, replacedOutside);
     this.sources = this.sources.update({ add: sources, sort: true });
     this.current = survivors.update({
-      add: this.inEmissionOrder(marks, sources, sharingPlace, unchanged, replacedBy),
+      add: this.inEmissionOrder(marks, sources, sharingPlace),
       sort: true,
     });
   }
@@ -186,67 +183,38 @@ export abstract class SparkdownAnnotator<
   private inEmissionOrder(
     marks: Range<AnnotationType>[],
     sources: Range<AnnotationSource>[],
-    sharingPlace: Range<AnnotationType>[],
-    unchanged: ReadonlySet<SparkdownAnnotation>,
-    replacedBy: ReadonlyMap<SparkdownAnnotation, EmittingNode>,
+    kept: Range<AnnotationType>[],
   ): Range<AnnotationType>[] {
-    if (sharingPlace.length === 0) return marks;
+    if (kept.length === 0) return marks;
     const waiting = new Map<number, Range<AnnotationType>[]>();
-    for (const mark of sharingPlace) {
+    for (const mark of kept) {
       const queue = waiting.get(mark.from);
       if (queue) queue.push(mark);
       else waiting.set(mark.from, [mark]);
     }
-    const emittedBy = new Map<SparkdownAnnotation, EmittingNode>();
-    for (const { from, to, value } of sources) emittedBy.set(value.annotation, { from, to, onLeave: value.onLeave });
-    const keptBy = this.emittingNodesOf(sharingPlace);
+    const emittedBy = new Map(sources.map((source) => [source.value.annotation, sourceNode(source)]));
+    const keptBy = this.emittingNodesOf(kept);
     const ordered: Range<AnnotationType>[] = [];
-    const isKept = ({ value }: Range<AnnotationType>) => !replacedBy.has(value);
     for (const mark of marks) {
-      const queue = waiting.get(mark.from) ?? [];
-      if (unchanged.has(mark.value)) {
-        const place = queue.findIndex(({ value }) => value === mark.value);
-        ordered.push(...queue.splice(0, place + 1).filter(isKept));
-        continue;
-      }
-      const node = emittedBy.get(mark.value) ?? mark;
-      const place = queue.findIndex(({ value }) => {
-        const old = replacedBy.get(value);
-        return old?.from === node.from && old.to === node.to;
-      });
-      if (place >= 0) {
-        ordered.push(...queue.splice(0, place + 1).filter(isKept));
-      } else {
-        const kept = queue.filter(isKept);
-        while (kept.length > 0 && !unchanged.has(kept[0]!.value) && this.emitsBefore(kept.map(keptBy), node)) {
-          ordered.push(kept.shift()!);
-        }
-        const next = kept[0];
-        queue.splice(0, next ? queue.indexOf(next) : queue.length);
+      const queue = waiting.get(mark.from);
+      if (queue) {
+        const node = emittedBy.get(mark.value) ?? ownNode(mark);
+        while (queue.length > 0 && emitsBefore(keptBy(queue[0]!), node)) ordered.push(queue.shift()!);
       }
       ordered.push(mark);
     }
-    for (const queue of waiting.values()) ordered.push(...queue.filter(isKept));
+    for (const queue of waiting.values()) ordered.push(...queue);
     return ordered;
-  }
-
-  private emitsBefore([kept, ...later]: EmittingNode[], added: EmittingNode): boolean {
-    if (!kept) return false;
-    if (kept.from < added.from) return !(kept.onLeave && kept.to >= added.to);
-    if (kept.from > added.from || kept.from < kept.to) return !!added.onLeave && kept.to <= added.to;
-    if (added.onLeave || !this.tree) return true;
-    const laterEmpty = later.filter(({ from, to }) => from === kept.from && to === kept.from);
-    return laterEmpty.length >= emptyNodesStarting(this.tree, added);
   }
 
   private emittingNodesOf(kept: Range<AnnotationType>[]): (mark: Range<SparkdownAnnotation>) => EmittingNode {
     const found = new Map<SparkdownAnnotation, EmittingNode>();
-    const collect = (from: number, to: number, { annotation, onLeave }: AnnotationSource) => {
-      found.set(annotation, { from, to, onLeave });
+    const collect = (from: number, to: number, value: AnnotationSource) => {
+      found.set(value.annotation, sourceNode({ from, to, value }));
     };
     let searched = false;
     return (mark) => {
-      if (!mark.value.offNode) return mark;
+      if (!mark.value.offNode) return ownNode(mark);
       if (!found.has(mark.value)) this.sources.between(mark.from, mark.to, collect);
       if (!found.has(mark.value) && !searched) {
         searched = true;
@@ -255,7 +223,7 @@ export abstract class SparkdownAnnotator<
           if (wanted.has(source.annotation)) collect(from, to, source);
         });
       }
-      return found.get(mark.value) ?? mark;
+      return found.get(mark.value) ?? ownNode(mark);
     };
   }
 

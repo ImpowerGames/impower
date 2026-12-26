@@ -1,6 +1,6 @@
 import { MapMode, type Range, RangeValue } from "@codemirror/state";
 import { sameJson } from "../validators/inputTables";
-import type { Tree } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import type { SparkdownAnnotation } from "./SparkdownAnnotation";
 
 export class AnnotationSource extends RangeValue {
@@ -22,17 +22,29 @@ export interface EmittedAnnotations<T extends SparkdownAnnotation = SparkdownAnn
 export interface EmittingNode {
   readonly from: number;
   readonly to: number;
-  readonly onLeave?: boolean;
+  readonly startDepth: number;
+  readonly onLeave: boolean;
+}
+
+function startDepthOf({ from, node }: SyntaxNodeRef): number {
+  let depth = 0;
+  for (let outer: SyntaxNode | null = node; outer?.from === from; outer = outer.parent) {
+    if (outer.to > from) depth++;
+  }
+  return depth;
 }
 
 export function recordSources<T extends SparkdownAnnotation>(
   { marks, sources }: EmittedAnnotations<T>,
   first: number,
-  node: { readonly from: number; readonly to: number },
+  node: SyntaxNodeRef,
+  walkFrom: number,
   onLeave = false,
 ): void {
+  const startDepth = node.from === node.to || node.from < walkFrom ? startDepthOf(node) : 0;
   for (let i = first; i < marks.length; i++) {
     const { from, to, value } = marks[i]!;
+    value.startDepth = startDepth;
     if (from !== node.from || to !== node.to) {
       value.offNode = true;
       value.mapMode = MapMode.Simple;
@@ -41,11 +53,27 @@ export function recordSources<T extends SparkdownAnnotation>(
   }
 }
 
+type Placed<T> = Pick<Range<RangeValue>, "from" | "to"> & { readonly value: T };
+
+export function ownNode({ from, to, value }: Placed<SparkdownAnnotation>): EmittingNode {
+  return { from, to, startDepth: value.startDepth, onLeave: false };
+}
+
+export function sourceNode({ from, to, value }: Placed<AnnotationSource>): EmittingNode {
+  return { from, to, startDepth: value.annotation.startDepth, onLeave: value.onLeave };
+}
+
+export function emitsBefore(kept: EmittingNode, added: EmittingNode): boolean {
+  if (kept.from < added.from) return !(kept.onLeave && kept.to >= added.to);
+  if (kept.from > added.from) return added.onLeave && kept.to <= added.to;
+  return added.onLeave || (kept.from === kept.to && kept.startDepth < added.startDepth);
+}
+
 export function keepUnchanged<T extends SparkdownAnnotation>(
   { marks, sources }: EmittedAnnotations<T>,
   replacedOutside: Range<T>[],
-): EmittedAnnotations<T> & { unchanged: ReadonlySet<SparkdownAnnotation> } {
-  if (replacedOutside.length === 0) return { marks, sources, unchanged: new Set() };
+): EmittedAnnotations<T> {
+  if (replacedOutside.length === 0) return { marks, sources };
   const replacedFrom = new Map<number, Range<T>[]>();
   for (const mark of replacedOutside) {
     const found = replacedFrom.get(mark.from);
@@ -59,6 +87,7 @@ export function keepUnchanged<T extends SparkdownAnnotation>(
     if (index < 0) return mark;
     const [same] = candidates!.splice(index, 1);
     keptFor.set(mark.value, same!.value);
+    same!.value.startDepth = mark.value.startDepth;
     return same!;
   });
   return {
@@ -67,7 +96,6 @@ export function keepUnchanged<T extends SparkdownAnnotation>(
       const same = keptFor.get(source.value.annotation);
       return same ? new AnnotationSource(same, source.value.onLeave).range(source.from, source.to) : source;
     }),
-    unchanged: new Set(keptFor.values()),
   };
 }
 
@@ -79,10 +107,10 @@ export function placesOutside<T extends SparkdownAnnotation>(
   const places = new Set<number>();
   const byNode = new Map<string, { filterFrom: number; filterTo: number }>();
   const nodeOf = new Map(sources.map(({ from, to, value }) => [value.annotation, `${from}:${to}`]));
-  for (const { from, value } of marks) {
+  for (const { from, to, value } of marks) {
     if (from >= walkFrom && from <= walkTo) continue;
     places.add(from);
-    const key = `${nodeOf.get(value)}:${from < walkFrom}`;
+    const key = `${nodeOf.get(value) ?? `${from}:${to}`}:${from < walkFrom}`;
     const span = byNode.get(key);
     if (!span) {
       byNode.set(key, { filterFrom: from, filterTo: from });
@@ -98,18 +126,4 @@ export function placesOutside<T extends SparkdownAnnotation>(
     else spans.push(span);
   }
   return { places, spans };
-}
-
-export function emptyNodesStarting(tree: Tree, node: EmittingNode): number {
-  let found = 0;
-  let inside = false;
-  tree.iterate({
-    from: node.from,
-    to: node.from,
-    enter: ({ from, to, node: { firstChild } }) => {
-      if (inside && from === node.from && to === from && !firstChild) found++;
-      inside ||= from === node.from && to === node.to;
-    },
-  });
-  return found;
 }
