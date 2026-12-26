@@ -18,11 +18,13 @@ import {
   AstExprCall,
   AstExprFunction,
   AstExprGlobal,
+  AstExprIndexExpr,
+  AstExprIndexName,
   AstExprLocal,
-  AstExprSparkdownCallShorthand,
   AstExprSparkdownNew,
   AstStatAssign,
   AstStatBlock,
+  AstStatCompoundAssign,
   AstStatFor,
   AstStatForIn,
   AstStatFunction,
@@ -33,6 +35,7 @@ import {
   AstType,
   AstTypePack,
   visitAst,
+  type AstExpr,
   type AstLocal,
   type AstNode,
 } from "../../typecheck/luau/Ast";
@@ -385,6 +388,18 @@ export function addCapturePlaces(places: CapturePlaces, name: string, at: readon
   else places.set(name, [...at]);
 }
 
+function writtenTargets(node: AstNode): readonly AstExpr[] {
+  if (node instanceof AstStatAssign || node instanceof AstStatSparkdownStore) return node.vars;
+  if (node instanceof AstStatCompoundAssign) return [node.variable];
+  return node instanceof AstStatFunction ? [node.name] : [];
+}
+
+function indexedRoot(target: AstExpr): AstExpr {
+  let root = target;
+  while (root instanceof AstExprIndexName || root instanceof AstExprIndexExpr) root = root.expr;
+  return root;
+}
+
 function capturePlaces(
   body: AstStatBlock,
   names: ReadonlySet<string>,
@@ -392,19 +407,19 @@ function capturePlaces(
   ctx: LowerContext,
   places: CapturePlaces,
 ): void {
-  const callees = new Set<AstNode>();
   const written = new Set<AstNode>();
+  const holdsWritten = new Set<AstNode>();
   const read = (from: number, to: number) => ctx.read(from, to);
+  const isCheckedAt = (at: number): boolean =>
+    !ctx.outsideStatements && !!node && isCheckedLuau(node.resolveInner(at, 1), read, { inDefinitions: true });
   walk(body, (inner) => {
-    if (inner instanceof AstExprCall && !inner.self) callees.add(inner.func);
-    else if (inner instanceof AstExprSparkdownCallShorthand) callees.add(inner.expr);
-    else if (inner instanceof AstStatAssign) for (const target of inner.vars) written.add(target);
-    else if (inner instanceof AstStatFunction) written.add(inner.name);
-    else if (inner instanceof AstStatSparkdownStore) for (const target of inner.vars) written.add(target);
-    else if (inner instanceof AstExprGlobal && names.has(inner.name) && !written.has(inner)) {
+    for (const target of writtenTargets(inner)) {
+      const root = indexedRoot(target);
+      (root === target ? written : holdsWritten).add(root);
+    }
+    if (inner instanceof AstExprGlobal && names.has(inner.name) && !written.has(inner)) {
       const range = rangeOf(inner.location, ctx);
-      const isReportedByTypes = callees.has(inner) && !ctx.outsideStatements && !!node && isCheckedLuau(node.resolveInner(range.from, 1), read);
-      if (!isReportedByTypes) addCapturePlaces(places, inner.name, [identifierAt(range, ctx)]);
+      if (holdsWritten.has(inner) || !isCheckedAt(range.from)) addCapturePlaces(places, inner.name, [identifierAt(range, ctx)]);
     }
     return true;
   });

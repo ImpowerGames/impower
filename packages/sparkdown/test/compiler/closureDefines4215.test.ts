@@ -9,6 +9,7 @@ const THING = 'define thing {\n  name = "T"\n}';
 const KIND = 'define character.thing {\n  name = "T"\n}';
 const USE = "return thing.name";
 
+const unknown = (line: number, name: string) => `${line}: Unknown global '${name}'; consider assigning to it first`;
 const unresolved = (line: number, name: string) => `${line}: Cannot find variable named \`${name}\``;
 const lineOf = (text: string, needle: string) => text.slice(0, text.lastIndexOf(needle)).split("\n").length - 1;
 
@@ -86,19 +87,19 @@ test("a define in a closure names a type there", async () => {
 describe("a name that a define in a closure does not declare stays unknown", () => {
   test("another name beside the define", async (context) => {
     const text = scene(`${closure(`${THING}\nreturn thingy`)}\n& local v = g()\nGot {v == nil}.`);
-    expect(await warnings(text)).toEqual([unresolved(lineOf(text, "return thingy"), "thingy")]);
+    expect(await warnings(text)).toEqual([unknown(lineOf(text, "return thingy"), "thingy")]);
     expect(play(text, context)).toEqual({ texts: ["Got true."], errors: [] });
   });
 
   test("a property of the define", async (context) => {
     const text = scene(`${closure(`${THING}\nreturn name`)}\n& local v = g()\nGot {v == nil}.`);
-    expect(await warnings(text)).toEqual([unresolved(lineOf(text, "return name"), "name")]);
+    expect(await warnings(text)).toEqual([unknown(lineOf(text, "return name"), "name")]);
     expect(play(text, context)).toEqual({ texts: ["Got true."], errors: [] });
   });
 
   test("the bare name of a define with a kind, in the closure", async (context) => {
     const text = scene(`${closure(`${KIND}\nreturn thing`)}\n& local v = g()\nGot {v == nil}.`);
-    expect(await warnings(text)).toEqual([unresolved(lineOf(text, "return thing"), "thing")]);
+    expect(await warnings(text)).toEqual([unknown(lineOf(text, "return thing"), "thing")]);
     expect(play(text, context)).toEqual({ texts: ["Got true."], errors: [] });
   });
 
@@ -128,7 +129,7 @@ test("an edit that removes or adds the define changes whether its name is known"
   edit(2, 5, "");
   const removed = text.replace(`${THING}\n`, "");
   expect(await checked()).toEqual(await warnings(removed));
-  expect(await checked()).toContain(unresolved(lineOf(removed, USE), "thing"));
+  expect(await checked()).toContain(unknown(lineOf(removed, USE), "thing"));
   edit(3, 2, `${THING}\n`);
   expect(await checked()).toEqual([]);
 });

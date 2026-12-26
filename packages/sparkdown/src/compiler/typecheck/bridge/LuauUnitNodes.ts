@@ -128,10 +128,18 @@ export function isStoryNodeName(name: string): boolean {
   return !isLuauNodeName(name) && !NEUTRAL.test(name);
 }
 
-export function isCheckedLuau(node: SyntaxNodeLike, read: (from: number, to: number) => string): boolean {
+export function isCheckedLuau(
+  node: SyntaxNodeLike,
+  read: (from: number, to: number) => string,
+  { inDefinitions = false }: { inDefinitions?: boolean } = {},
+): boolean {
   const inStoryTextCode = storyTextCodePath();
   for (let n: SyntaxNodeLike | null = node; n; n = n.parent) {
     if (inStoryTextCode(n)) continue;
+    if (inDefinitions && isExplicitRuleName(n.name, "LuauDefine")) {
+      if (isTopLevelNode(n)) return true;
+      continue;
+    }
     if (SPARKDOWN_ONLY.has(n.name) || isSparkdownExpression(n)) return false;
     if (isStoryNodeName(n.name)) return false;
     if (declaresOutsideLuau(n, read)) return false;

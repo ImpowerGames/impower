@@ -32,43 +32,45 @@ describe("a name nothing declares, in a function the type checker does not read"
     await both(scene(line), expected);
   });
 
-  test("is reported in a definition's method and in a function that is its value", async () => {
+  test("is reported in an arm that a definition's functions hold", async () => {
     await both(
       lines(
         "define character.hero {",
-        "  declare use = function() return nowhere() end",
+        "  declare use = function() return (queue|{nowhere()}|2) end",
         "  function m()",
-        "    nowhere()",
-        "    return nowhere, function() return nowhere() end",
+        "    return (queue|{nowhere}|{nowhere()})",
         "  end",
         "}",
       ) + scene("& character.hero.m()"),
-      [missing("1:34"), missing("3:4"), missing("4:11"), missing("4:38")],
+      [missing("1:42"), missing("3:19"), missing("3:29")],
     );
   });
 
-  test("is reported in a definition written in a function, beside the locals its method reads", async () => {
-    const define = (indent: string, name: string) =>
-      [
-        `define character.${name} {`,
-        "  declare use = function() return nowhere() end",
-        "  function m()",
-        "    return p, q, nowhere, nowhere()",
-        "  end",
-        "}",
-      ].map((line) => indent + line);
+  test("is reported in a definition written in a function in story text, beside the locals its method reads", async () => {
     await both(
-      lines(
-        "function f(p)",
-        "  local q = 2",
-        ...define("  ", "one"),
-        "  local g = function()",
-        ...define("    ", "two"),
+      scene(
+        "queue",
+        "| & local f = function(p)",
+        "    local q = 2",
+        "    define character.one {",
+        "      declare use = function() return nowhere() end",
+        "      function m()",
+        "        return p, q, nowhere, nowhere()",
+        "      end",
+        "    }",
+        "    local g = function()",
+        "      define character.two {",
+        "        declare use = function() return nowhere() end",
+        "        function m()",
+        "          return p, q, nowhere, nowhere()",
+        "        end",
+        "      }",
+        "    end",
+        "    return g()",
         "  end",
-        "  g()",
         "end",
-      ) + scene("& f(1)"),
-      [missing("3:36"), missing("5:19"), missing("5:28"), missing("10:38"), missing("12:21"), missing("12:30")],
+      ),
+      [missing("5:40"), missing("7:23"), missing("7:32"), missing("12:42"), missing("14:25"), missing("14:34")],
     );
   });
 
@@ -105,14 +107,21 @@ describe("a name nothing declares, in a function the type checker does not read"
 describe("a name nothing declares, in a function the type checker reads", { timeout: LIMIT }, () => {
   test.each<[string, string[], string[]]>([
     [scene("& local f = function() return nowhere() end"), [unknown("1:32")], []],
-    [scene("& local f = function() return nowhere end"), [missing("1:32")], [missing("1:32")]],
+    [scene("& local f = function() return nowhere end"), [unknown("1:32")], []],
+    [scene("& local f = function() nowhere.x = 1; nowhere.x += 1 end"), [missing("1:25"), missing("1:40")], [missing("1:25"), missing("1:40")]],
     [scene("& print(`{(function() return nowhere() end)()}`)"), [unknown("1:31")], []],
     [scene("if (function() return nowhere() end)() then", "  A.", "end"), [unknown("1:24")], []],
-    [scene("& local t = {}", "& function t:m() return self, nowhere, nowhere() end"), [missing("2:32"), unknown("2:41")], [missing("2:32")]],
+    [scene("& local t = {}", "& function t:m() return self, nowhere, nowhere() end"), [unknown("2:32"), unknown("2:41")], []],
     [
       lines("function o()", "  local function i()", "    nowhere()", "    return nowhere, function() return nowhere() end", "  end", "  return i", "end") + scene("& o()"),
-      [unknown("2:4"), missing("3:11"), unknown("3:38")],
-      [missing("3:11")],
+      [unknown("2:4"), unknown("3:11"), unknown("3:38")],
+      [],
+    ],
+    [
+      lines("define character.hero {", "  declare use = function() return nowhere() end", "  function m()", "    nowhere()", "    return nowhere, function() return nowhere() end", "  end", "}") +
+        scene("& character.hero.m()"),
+      [unknown("1:34"), unknown("3:4"), unknown("4:11"), unknown("4:38")],
+      [],
     ],
     [scene("& local f = function()", "  local y = (queue|{nowhere()}|2)", "  return y", "end"), [missing("2:22")], [missing("2:22")]],
   ])("%s has one report for each place", async (text, typed, untyped) => {
@@ -194,7 +203,7 @@ describe("an edit", { timeout: LIMIT }, () => {
   test("gives the reports of a fresh compile when it moves, declares or hides the name", () => {
     const compiler = compilerOf(
       scene("One.", "It is {(function() return nowhere, function() nowhere() end end)()}.", "& local a = 1") +
-        lines("scene two", "  B.", "end", "define character.hero {", "  function m()", "    return nowhere", "  end", "}", "function other()", "  return 1", "end"),
+        lines("scene two", "  B.", "end", "define character.hero {", "  function m()", "    return (queue|{nowhere}|2)", "  end", "}", "function other()", "  return 1", "end"),
     );
     const now = () => {
       const text = textOf(compiler);
@@ -203,30 +212,30 @@ describe("an edit", { timeout: LIMIT }, () => {
       return warm;
     };
     const written = (line: number) => [missing(`${line}:28`), missing(`${line}:48`)];
-    expect(now()).toEqual([...written(2), missing("10:11")]);
+    expect(now()).toEqual([...written(2), missing("10:19")]);
     edit(compiler, "One.", "One.\n  Two.");
-    expect(now()).toEqual([...written(3), missing("11:11")]);
+    expect(now()).toEqual([...written(3), missing("11:19")]);
     edit(compiler, "function other", "function nowhere");
     expect(now()).toEqual([]);
     edit(compiler, "function nowhere", "function other");
-    expect(now()).toEqual([...written(3), missing("11:11")]);
+    expect(now()).toEqual([...written(3), missing("11:19")]);
     edit(compiler, "One.", "& local nowhere = 1");
-    expect(now()).toEqual([missing("11:11")]);
+    expect(now()).toEqual([missing("11:19")]);
     edit(compiler, "local nowhere = 1", "local nobody = 1");
-    expect(now()).toEqual([...written(3), missing("11:11")]);
+    expect(now()).toEqual([...written(3), missing("11:19")]);
     edit(compiler, "scene start", "scene start(nowhere)");
-    expect(now()).toEqual([missing("11:11")]);
+    expect(now()).toEqual([missing("11:19")]);
     edit(compiler, "  Two.", "end\nscene between\n  Two.");
-    expect(now()).toEqual([...written(5), missing("13:11")]);
+    expect(now()).toEqual([...written(5), missing("13:19")]);
     edit(compiler, "end\nscene between\n  Two.", "  Two.");
-    expect(now()).toEqual([missing("11:11")]);
+    expect(now()).toEqual([missing("11:19")]);
     edit(compiler, "scene start(nowhere)", "scene start");
     edit(compiler, "return 1", 'return rawset(_G, "nowhere", print)');
     expect(now()).toEqual([]);
     edit(compiler, 'return rawset(_G, "nowhere", print)', "return function() nowhere = print end");
     expect(now()).toEqual([]);
     edit(compiler, "return function() nowhere = print end", "return 1");
-    expect(now()).toEqual([...written(3), missing("11:11")]);
+    expect(now()).toEqual([...written(3), missing("11:19")]);
   });
 
   test("gives the reports of a fresh compile when another file declares the name", () => {
