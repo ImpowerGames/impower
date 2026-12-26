@@ -58,14 +58,17 @@ describe("a starting value that reads a built-in definition's field", () => {
     expect(startOf(player.compiler)).toBe(value);
   });
 
-  test("is read in a table nested in a definition", () => {
-    const [editor, player] = both("define tool {\n  declare c = { a = color.red.value }\n}\n");
+  test.each([
+    ["in a table nested in a definition", "{ a = color.red.value }", { a: RED }],
+    ["as a property's whole value", "color.red.value", RED],
+  ])("is read %s", (_name, written, c) => {
+    const [editor, player] = both(`define tool {\n  declare c = ${written}\n}\n`);
     expect(editor.reports).toEqual([]);
     expect(player.reports).toEqual([]);
     const values = ({ compiler, program }: typeof editor) =>
       buildDefinesContext(compiler.chunkStore!.runtimeValues(program.chunks!).defines)["tool"]!["$default"];
-    expect(values(editor)).toMatchObject({ c: { a: RED } });
-    expect(values(player)).toMatchObject({ c: { a: RED } });
+    expect(values(editor)).toMatchObject({ c });
+    expect(values(player)).toMatchObject({ c });
   });
 
   test("keeps the refusal of a const that is not built from constants", () => {
