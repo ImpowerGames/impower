@@ -12,7 +12,6 @@ interface PlannedTimes {
 
 interface HeldParams {
   time?: unknown;
-  instructions?: TextInstruction[];
 }
 
 export interface PlacedText {

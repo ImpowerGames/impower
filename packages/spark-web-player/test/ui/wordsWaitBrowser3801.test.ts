@@ -360,6 +360,21 @@ describe("in Chromium, a line whose start the page tells late, badly or not at a
     await settles(text, { fault: { busy: 90 } });
   }, 120_000);
 
+  test("beside a box that resizes its letters start right when the page reaches the frame that starts the line 12 ms late", async () => {
+    await onPage(async (page) => {
+      await boot(page, SOURCE({ line: FADES + LONG }));
+      await page.evaluate(() => (window as any).wordsProbe.breakWith({ late: 12 }));
+      const played = await advance(page, 1500);
+      const told = tell(played);
+      expect(await page.evaluate(() => (window as any).wordsProbe.lateStarts())).toBeGreaterThan(0);
+      const settled = resizedAt(played);
+      expect(settled, told).toBeGreaterThan(changed(played));
+      expect(typedAt(played) - settled, told).toBeGreaterThanOrEqual(0);
+      expect(typedAt(played) - settled, told).toBeLessThanOrEqual(2);
+      expect(beeps(played), told).toHaveLength(1);
+    });
+  }, 120_000);
+
   test("a refused answer starts the words with the line", async () => {
     await settles(SHORT, { fault: { refuse: true } });
   }, 120_000);

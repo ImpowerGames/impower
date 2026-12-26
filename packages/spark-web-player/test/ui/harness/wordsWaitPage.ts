@@ -1,4 +1,4 @@
-import { boot as bootPage, click, holdLines, loadSave, rest, save, step, stepBack } from "./pictureOpacityPage";
+import { boot as bootPage, click, holdLines, loadSave, player, rest, save, step, stepBack } from "./pictureOpacityPage";
 import { slotLists } from "./playerBoot";
 
 export interface Shown {
@@ -23,6 +23,7 @@ export interface Fault {
   delay?: number;
   refuse?: boolean;
   busy?: number;
+  late?: number;
   keep?: boolean;
 }
 
@@ -85,6 +86,18 @@ const spend = (ms: number) => {
   const until = performance.now() + ms;
   while (performance.now() < until);
 };
+
+let lateStarts = 0;
+
+const holdStartingFrames = () => {
+  requestAnimationFrame(holdStartingFrames);
+  if (fault.late && player().ui?._unfired) {
+    lateStarts += 1;
+    spend(fault.late);
+  }
+};
+
+holdStartingFrames();
 
 async function boot(source: string, css: string, latency = 0, lists: Record<string, string[]> = {}): Promise<void> {
   Object.assign(slotLists, lists);
@@ -198,6 +211,7 @@ const text = (): string => letters(".box .dialogue, .box .action").text;
   compare,
   breakWith,
   giveBack,
+  lateStarts: () => lateStarts,
   leave,
   watch,
   text,
