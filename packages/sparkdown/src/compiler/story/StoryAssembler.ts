@@ -522,6 +522,7 @@ export class StoryAssembler {
     if (usePreludeGlobals) {
       parsedStory.DeclareBuiltinGlobals(this._prelude.globalNames());
     }
+    if (this._workspace.config.useBuiltinsPrelude !== false) parsedStory.builtinDefinitions = this._prelude.compiled().context;
     profile("start", this._profilerId, "program/resolve", uri);
     this._programResolver ??= new ProgramResolver();
     const tables = this._programResolver.resolve(

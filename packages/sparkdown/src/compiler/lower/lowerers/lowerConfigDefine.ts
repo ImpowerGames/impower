@@ -13,7 +13,7 @@ import {
 } from "../define/configDefineEval";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import { lowerStructDeclaration } from "../define/configDefineDeclaration";
-import { ConfigVariable, withoutVariables } from "../define/defineScalars";
+import { ConfigVariable, holdsUnpublished, withoutVariables } from "../define/defineScalars";
 import type { WrittenValue } from "../../types/definitionTypes";
 
 export function lowerConfigDefine(
@@ -24,7 +24,7 @@ export function lowerConfigDefine(
 ): CompiledBlock {
   const dropped = replayConfigDefineReport(reading.report, ctx);
   const diagnostics: InkDiagnostic[] = [];
-  const { body, sources, references, values } = evaluateConfigDefine(reading.fields, kind, ctx, {
+  const { body, sources, values } = evaluateConfigDefine(reading.fields, kind, ctx, {
     variables: true,
     diagnostics,
     keyword: defineKeywordAround(nodeRef.node, (from, to) => ctx.read(from, to)),
@@ -42,7 +42,6 @@ export function lowerConfigDefine(
     parent,
     body,
     sources,
-    references,
     nameNode,
     ctx,
     diagnostics,
@@ -51,7 +50,7 @@ export function lowerConfigDefine(
     if (field.kind !== "field") return [];
     const line = ctx.read(field.line.from, field.line.to).trim();
     const value = values.get(field);
-    const known = value instanceof ConfigVariable ? undefined : withoutVariables(value);
+    const known = value instanceof ConfigVariable ? value.published : withoutVariables(value);
     return [
       {
         property: ctx.read(field.keySpan.from, field.keySpan.to).trim(),
@@ -60,7 +59,7 @@ export function lowerConfigDefine(
         line,
         value: known,
         table: field.value.kind === "table" && !Array.isArray(value),
-        runtime: known !== value,
+        runtime: holdsUnpublished(value),
         nil: field.written === "nil",
       },
     ];

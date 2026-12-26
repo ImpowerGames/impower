@@ -34,6 +34,7 @@ import type {
 import { runFileRecord } from "./runWrapper";
 import {
   amendStyleVariables,
+  configNamesReadAtRunTime,
   defineVariablesOf,
   variableLiteralOf,
   type VariableFields,
@@ -90,6 +91,7 @@ function extractStoryBindings(
   for (const [key, value] of parsedStory.variableDeclarations) {
     const literal = variableLiteralOf(value);
     if (literal !== undefined) literals.set(key, literal);
+    for (const name of configNamesReadAtRunTime(value)) literals.set(name, null);
     const variables = defineVariablesOf(value);
     if (variables?.type === "style") {
       styleVariables.set(variables.name, variables.fields);
@@ -115,7 +117,9 @@ function extractStoryBindings(
       program.authoredDefaultSynth = site;
     }
   }
-  for (const { amends } of parsedStory.amendments) {
+  for (const amendment of parsedStory.amendments) {
+    const { amends } = amendment;
+    for (const name of configNamesReadAtRunTime(amendment)) literals.set(name, null);
     if (amends?.type === "style") amendStyleVariables(styleVariables, amends);
   }
   const synthAmendments = synthAmendmentsOf(parsedStory, program);

@@ -59,14 +59,15 @@ describe.each([
   const STRING = 'store s = "a"\n';
   const first = message("1st");
   const second = message("2nd").replace("math.abs", "math.max");
+  const held = (...places: string[]) => (mode === "strict" ? places.map((place) => `${place} Expected this to be 'string', but got 'number'`) : []);
 
   test.each([
     ["a string given to it", NUMBER, ['& x = math.abs("a")'], [`2:17-2:20 ${first}`]],
     ["a string beside it", NUMBER, ['& x = math.max(x, "a")'], [`2:20-2:23 ${second}`]],
-    ["a store that holds a string", STRING, ["& s = math.abs(s)"], [`2:17-2:18 ${first}`]],
-    ["in an if block", STRING, ["if s then", "  & s = math.abs(s)", "end"], [`3:19-3:20 ${first}`]],
-    ["in a loop", STRING, ["while s do", "  & s = math.abs(s) + 1", "end"], [`3:19-3:20 ${first}`]],
-    ["two stores read by each other", 'store a = "a"\nstore b = "b"\n', ["& a = math.abs(b)", "& b = math.abs(a)"], [`3:17-3:18 ${first}`]],
+    ["a store that holds a string", STRING, ["& s = math.abs(s)"], [...held("2:8-2:19"), `2:17-2:18 ${first}`]],
+    ["in an if block", STRING, ["if s then", "  & s = math.abs(s)", "end"], [...held("3:10-3:21"), `3:19-3:20 ${first}`]],
+    ["in a loop", STRING, ["while s do", "  & s = math.abs(s) + 1", "end"], [...held("3:10-3:25"), `3:19-3:20 ${first}`]],
+    ["two stores read by each other", 'store a = "a"\nstore b = "b"\n', ["& a = math.abs(b)", "& b = math.abs(a)"], [...held("3:8-3:19"), `3:17-3:18 ${first}`, ...held("4:8-4:19")]],
   ])("%s", async (_name, stores, lines, expected) => {
     const above = header.split("\n").length - 1;
     const shifted = expected.map((text) => text.replace(/^(\d+)(:\d+-)(\d+)/, (_, start, columns, end) => `${Number(start) + above}${columns}${Number(end) + above}`));
@@ -75,15 +76,16 @@ describe.each([
 
   test("an annotated store that holds a string, whose new value strict also compares with the annotation (I-4178)", async () => {
     const line = header.split("\n").length + 1;
-    const assigned = mode === "strict" ? [`${line}:8-${line}:19 Expected this to be 'string', but got 'number'`] : [];
-    expect(await reported(`${header}store s: string = "a"\n${scene("& s = math.abs(s)")}`)).toEqual([...assigned, `${line}:17-${line}:18 ${first}`]);
+    expect(await reported(`${header}store s: string = "a"\n${scene("& s = math.abs(s)")}`)).toEqual([...held(`${line}:8-${line}:19`), `${line}:17-${line}:18 ${first}`]);
   });
 
   test("a store that holds a string, in both branches of an if block", async () => {
     const above = header.split("\n").length - 1;
     const lines = ['if s == "b" then', "  & s = math.abs(s)", "else", "  & s = math.max(s, 2)", "end"];
     const places = (await reported(header + STRING + scene(...lines))).map((text) => text.split(" ")[0]);
-    expect(places).toEqual([3, 5].map((line) => `${line + above}:19-${line + above}:20`));
+    const at = (line: number, from: number, to: number) => `${line + above}:${from}-${line + above}:${to}`;
+    const assigned = (line: number, to: number) => (mode === "strict" ? [at(line, 10, to)] : []);
+    expect(places).toEqual([...assigned(3, 21), at(3, 19, 20), ...assigned(5, 24), at(5, 19, 20)]);
   });
 });
 

@@ -100,7 +100,27 @@ scene start
 end
 ```
 
-The editor underlines `"full"` and `"none"`, each with the warning "Expected this to be 'number', but got 'string'". Wherever you use `hp`, it is a `number`. A store without an annotation has the type of its first value.
+The editor underlines `"full"` and `"none"`, each with the warning "Expected this to be 'number', but got 'string'". Every scene, branch and function starts with `hp` as a `number`.
+
+A store without a type is held to the type of its first value:
+
+```sparkdown
+---
+typecheck: strict
+---
+
+store gold = 5
+store target = nil
+store bag = {}
+
+scene start
+  gold = "none"
+  target = "door"
+  bag.coins = 1
+end
+```
+
+The editor underlines `"none"`, with the warning "Expected this to be 'number', but got 'string'". `nil` and `{}` say nothing about what comes later, so `target` and `bag` take any value. To let a store hold more than one kind of value, write its type: `store gold: number | string = 5`.
 
 ## Properties of your definitions
 

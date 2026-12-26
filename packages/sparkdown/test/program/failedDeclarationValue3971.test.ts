@@ -15,7 +15,6 @@ import {
 
 const OTHER_URI = "inmemory:///other.sd";
 const RAN = "This starting value raised an error when it ran: ";
-const REFERENCE = "Property cannot reference another property.";
 
 let logged: unknown[][];
 
@@ -79,7 +78,7 @@ describe("a define property whose value fails when the program is built", () => 
   ])("that reads a definition %s keeps the program and only the compiler's own errors", ([, texts, at, shown, unread], context) => {
     for (const seedBuiltinsIntoStory of [true, false]) {
       const { program } = programCompiler(texts, { seedBuiltinsIntoStory }).compile();
-      expect(errorsIn(program)).toEqual([[at, REFERENCE]]);
+      expect(errorsIn(program)).toEqual(unread ? [[at, `${RAN}attempt to index nil with '${unread}'`]] : []);
       expect(errorsIn(program, OTHER_URI)).toEqual([]);
       expect(program.chunks).toBeDefined();
     }

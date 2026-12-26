@@ -13,11 +13,13 @@ import {
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { StringExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/StringExpression";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
+import { DefinitionFieldReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionFieldReference";
 import { DefinitionReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/DefinitionReference";
+import { namesReadAtRunTime } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/namesReadAtRunTime";
 import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
-import { ContextVariable, UNREAD_VALUE } from "../../syntax/contextEntries";
+import { ContextVariable, ResolvedContextValue, UNREAD_VALUE } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyValueCandidates } from "../../syntax/defineSyntax";
 import { unvaluedAnnotation } from "../../syntax/definitionAnnotations";
@@ -47,6 +49,32 @@ import { makeSource } from "../weave/debugMetadata";
 
 export class ConfigVariable {
   constructor(readonly expression: Expression) {}
+
+  get published(): unknown {
+    return this.expression instanceof DefinitionReference ? publishedReference(this.expression) : undefined;
+  }
+}
+
+export class ConfigConstant extends ConfigVariable {
+  constructor(
+    expression: Expression,
+    readonly value: string | number | boolean,
+  ) {
+    super(expression);
+  }
+
+  get isRead(): boolean {
+    return namesReadAtRunTime(this.expression).length === 0;
+  }
+
+  override get published(): unknown {
+    return new ResolvedContextValue(this.value, () => this.isRead);
+  }
+}
+
+export function holdsUnpublished(value: unknown): boolean {
+  if (value instanceof ConfigVariable) return value.published === undefined;
+  return !!value && typeof value === "object" && Object.values(value).some(holdsUnpublished);
 }
 
 export function withoutVariables(value: Record<string, unknown>): Record<string, unknown>;
@@ -56,7 +84,7 @@ export function withoutVariables(value: unknown): unknown {
     let copy: unknown[] | null = null;
     for (let index = 0; index < value.length; index += 1) {
       const item: unknown = value[index];
-      const kept = item instanceof ConfigVariable ? undefined : withoutVariables(item);
+      const kept = item instanceof ConfigVariable ? item.published : withoutVariables(item);
       if (copy === null && kept === item) continue;
       copy ??= value.slice(0, index);
       if (kept !== undefined) copy.push(kept);
@@ -68,7 +96,7 @@ export function withoutVariables(value: unknown): unknown {
   let copy: Record<string, unknown> | null = null;
   for (let index = 0; index < entries.length; index += 1) {
     const [key, item] = entries[index]!;
-    const kept = item instanceof ConfigVariable ? undefined : withoutVariables(item);
+    const kept = item instanceof ConfigVariable ? item.published : withoutVariables(item);
     if (copy === null && kept === item) continue;
     if (copy === null) {
       copy = {};
@@ -183,6 +211,11 @@ function holdsStructRef(expr: Expression | null): boolean {
 const definitionReference = (expr: VariableReference, isPlaceholder = false): DefinitionReference | null =>
   isDottedPair(expr) ? new DefinitionReference(expr.pathIdentifiers, isPlaceholder) : null;
 
+export function definitionRead(expr: Expression): Expression {
+  if (!(expr instanceof VariableReference) || isBareWord(expr)) return expr;
+  return definitionReference(expr) ?? new DefinitionFieldReference(expr.pathIdentifiers);
+}
+
 export const readsOneOf = (expr: VariableReference, names: ReadonlySet<string>): boolean =>
   names.has(expr.path[0] ?? "");
 
@@ -213,6 +246,9 @@ export function propertyExpression(
   ctx: LowerContext,
   variables: ReadonlySet<string> = new Set(),
 ): Expression {
+  if (prop.expr instanceof VariableReference && prop.expr.path.length > 2 && !readsOneOf(prop.expr, variables)) {
+    return withValueRangeOf(prop.expr, definitionRead(prop.expr));
+  }
   if (coerceScalarLiteral(prop.value, ctx) !== undefined || !holdsStructRef(prop.expr)) return prop.expr;
   return withDefinitionReferences(prop.expr, variables);
 }

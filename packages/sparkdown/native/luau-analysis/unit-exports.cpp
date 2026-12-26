@@ -8,6 +8,7 @@
 #include <limits>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace SparkdownAnalysis {
@@ -84,6 +85,36 @@ struct AliasReferences : AstVisitor {
         auto resolved = scope ? scope->lookupType(node->name.value) : std::nullopt;
         if (resolved && resolved->type == alias->second.type) found.emplace_back(node->location, node->parameters.size < alias->second.repeatsBelow);
         return true;
+    }
+};
+
+struct TopLevelTables : AstVisitor {
+    std::vector<AstExprTable*> found;
+    bool visit(AstExprFunction*) override { return false; }
+    bool visit(AstExprTable* node) override {
+        found.push_back(node);
+        return true;
+    }
+};
+
+std::unordered_set<TypeId> literalTables(const Module& module, const SourceModule& source) {
+    TopLevelTables tables;
+    source.root->visit(&tables);
+    std::unordered_set<TypeId> literals;
+    for (AstExprTable* node : tables.found)
+        if (const TypeId* type = module.astTypes.find(node))
+            if (auto table = get<TableType>(follow(*type)); table && table->definitionLocation == node->location) literals.insert(follow(*type));
+    return literals;
+}
+
+struct HoldsLiteral : TypeOnceVisitor {
+    const std::unordered_set<TypeId>& literals;
+    bool found = false;
+    explicit HoldsLiteral(const std::unordered_set<TypeId>& literals)
+        : TypeOnceVisitor("HoldsLiteral", true), literals(literals) {}
+    bool visit(TypeId type, const TableType&) override {
+        found = found || literals.count(follow(type)) != 0;
+        return !found;
     }
 };
 
@@ -392,7 +423,22 @@ void dropAliasErrors(Module& module, const SourceModule& source, const AliasInst
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), repeats), module.errors.end());
 }
 
-std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr& module) {
+std::vector<TypeId> UnitExports::bindOpenTables(Scope& scope, const std::set<std::string>& mentions, NotNull<BuiltinTypes> builtins) const {
+    std::vector<TypeId> opened;
+    CloneState clones{builtins};
+    TypeArena& arena = *scope.returnType->owningArena;
+    for (const auto& [name, binding] : open)
+        if (mentions.count(name)) scope.bindings[Symbol(owner->names->getOrAdd(name.c_str()))] = clone(binding, arena, clones);
+    for (const auto& [from, copy] : clones.seenTypes)
+        if (auto table = getMutable<TableType>(copy); table && table->state == TableState::Unsealed) {
+            table->scope = &scope;
+            asMutable(copy)->persistent = true;
+            opened.push_back(copy);
+        }
+    return opened;
+}
+
+std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr& module, const SourceModule& source) {
     auto exports = std::make_shared<UnitExports>();
     exports->owner = module;
     ScopePtr scope = module->getModuleScope();
@@ -411,6 +457,20 @@ std::shared_ptr<UnitExports> captureExports(Frontend& frontend, const ModulePtr&
         return copy;
     };
     for (const auto& [name, found] : visible) exports->values.emplace(name, copyBinding(*found.second));
+
+    const std::unordered_set<TypeId> literals = literalTables(*module, source);
+    CloneState openClones{frontend.builtinTypes};
+    for (const auto& [name, found] : visible) {
+        HoldsLiteral holds(literals);
+        holds.traverse(found.second->typeId);
+        if (!holds.found) continue;
+        Binding copy = clone(*found.second, exports->openArena, openClones);
+        copy.location = Location();
+        exports->open.emplace(name, std::move(copy));
+    }
+    for (TypeId literal : literals)
+        if (auto copy = openClones.seenTypes.find(literal); copy != openClones.seenTypes.end())
+            if (auto table = getMutable<TableType>(copy->second)) table->state = TableState::Unsealed;
 
     for (const auto* bindings : {&scope->exportedTypeBindings, &scope->privateTypeBindings})
         for (const auto& [name, alias] : *bindings) {
@@ -454,6 +514,9 @@ ExportChanges changedExports(const UnitExports& before, const UnitExports& after
             if ((left && typeFunctionOf(*left)) || (right && typeFunctionOf(*right))) changes.typeFunctions = true;
         });
     compareEntries(before.values, after.values, [&](const Binding& left, const Binding& right) { return comparison.binding(left, right); },
+        [&](const std::string& name, const Binding*, const Binding*) { changes.names.insert(name); });
+    Comparison openTables;
+    compareEntries(before.open, after.open, [&](const Binding& left, const Binding& right) { return openTables.binding(left, right); },
         [&](const std::string& name, const Binding*, const Binding*) { changes.names.insert(name); });
     return changes;
 }
