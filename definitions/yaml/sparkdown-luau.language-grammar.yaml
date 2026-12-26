@@ -509,7 +509,8 @@ variables:
   # an assignment to a variable named as an alternator is no alternator. The
   # heads are spelled out, since Oniguruma refuses the lists here.
   LUAU_STORY_STATEMENT_BEHIND: (?<!(?:^|[*][/]|{{LUAU_STORY_BODY_START_BEHIND}}){{WS}}*)(?<!^{{WS}}*(?:{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*)?{{LUAU_LINE_ALTERNATOR_END_BEHIND}})
-  LUAU_LINE_ALTERNATOR_END_BEHIND: (?:shuffle|queue|cycle|chain|match|plural){{LUAU_NOT_ASSIGNED_BEHIND}}[^\n]*{{LUAU_NAME_START_BEHIND}}end{{WS}}*
+  LUAU_ALTERNATOR_WORDS_BEHIND: (?:shuffle|queue|cycle|chain|match|plural)
+  LUAU_LINE_ALTERNATOR_END_BEHIND: (?:{{LUAU_ALTERNATOR_WORDS_BEHIND}}){{LUAU_NOT_ASSIGNED_BEHIND}}[^\n]*{{LUAU_NAME_START_BEHIND}}end{{WS}}*
   LUAU_NOT_ASSIGNED_BEHIND: (?:{{WS}}+[^\s.,:=\[+*/%^]|[^a-zA-Z0-9_\s.,:=\[+*/%^])
   # lookaround: `Action` reads a name and a `(` after a block's opener, or
   # after the `end` of a block that begins its line, as story text. After a
@@ -729,9 +730,49 @@ variables:
   # lookaround: `LuauSparkdownExplicitAlternatorArms` opens there and takes
   # the `end`.
   LUAU_EMPTY_BOUNDED_ARM_AFTER_HEAD_SEPARATOR: (?:{{LUAU_AFTER_HEAD_SEPARATOR}}(?={{WS}}*end{{LUAU_NAME_END}}))
+  # lookaround: `LuauIfBlockCondition` reads the `then` of the header around a
+  # candidate, `LuauDoBlock` its `do`, and `LuauBlockBody` the statement that
+  # follows on its line. The candidate's `end:` has to carry them, since no
+  # order of patterns closes a rule that is already open. A `then` inside the
+  # candidate's value is read by `LuauTernaryExpression`, within its own rule.
+  LUAU_AFTER_CANDIDATE_KEYWORD: (?:(?!{{LUAU_CANDIDATE_STRAY_KEYWORD}}){{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}|(?:local|return|break|while|repeat|for){{LUAU_NAME_END}})
+  # lookaround: a `then` or `do` that heads no block is left inside the
+  # candidate, so `LuauAlternatorArms` still opens after it: before a `|`, and
+  # at the end of a line that holds the word and a name or number
+  # (`match n then`), which are never parts of one value.
+  LUAU_CANDIDATE_STRAY_KEYWORD: (?:{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{WS}}*[|]|(?<=^{{WS}}*{{LUAU_ALTERNATOR_WORDS_BEHIND}}{{WS}}+[a-zA-Z0-9_.]+{{WS}}+){{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{WS}}*{{LUAU_LINE_END_OR_COMMENT}})
+  # lookaround: `LuauBlockBody` reads an `if`, a declaration, an attribute, an
+  # assignment or a call after the candidate's value as the next statement.
+  # `LuauTernaryExpression` reads the `if`, and `LuauAccessPath` the name,
+  # where a value is still to come: after the alternator's word, or after
+  # an operator whose own rule ended at a comment, which `LuauBlockComment`
+  # reads; an operator's operand is otherwise read inside the operator's rule.
+  # A line that begins inside brackets does not show whether they hold a
+  # comment, so their closer counts as one. A `>` or a `/` counts as an
+  # operator, unless a cast's generic type or a regex ends with it.
+  LUAU_STATEMENT_AFTER_CANDIDATE: (?:(?<!{{LUAU_VALUE_EXPECTED_BEHIND}}{{LUAU_TRIVIA_ON_LINE_BEHIND}})|(?<={{LUAU_VALUE_CLOSED_LIKE_OPERATOR_BEHIND}}{{LUAU_TRIVIA_ON_LINE_BEHIND}}))(?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_NAME_START}}{{LUAU_STATEMENT_START_AFTER_VALUE}})
+  LUAU_VALUE_EXPECTED_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}{{LUAU_VALUE_EXPECTED_WORDS_BEHIND}}|{{LUAU_OPERATOR_BEFORE_COMMENT_BEHIND}}|/|^[^\[\r\n]*\]=*\])
+  LUAU_VALUE_EXPECTED_WORDS_BEHIND: (?:{{LUAU_HEADER_VALUE_EXPECTED_KEYWORDS}}|{{LUAU_ALTERNATOR_WORDS_BEHIND}})
+  LUAU_OPERATOR_BEFORE_COMMENT_BEHIND: (?:{{LUAU_OPERATOR_END_BEHIND}}{{WS}}*{{LUAU_LEVEL_BLOCK_COMMENT_BEHIND}})
+  LUAU_OPERATOR_END_BEHIND: (?:[-+*%^<>=~#]|[^.]\.\.)
+  LUAU_VALUE_CLOSED_LIKE_OPERATOR_BEHIND: (?:{{LUAU_CAST_TO_GENERIC_BEHIND}}|@/[^/\r\n"'`]+/)
+  LUAU_CAST_TO_GENERIC_BEHIND: (?:::{{WS}}*{{LUAU_UNION_MEMBERS_BEHIND}}*[a-zA-Z0-9_.]+{{LUAU_GENERIC_ARGUMENTS_BEHIND}})
+  LUAU_UNION_MEMBERS_BEHIND: (?:[a-zA-Z0-9_.?]+{{WS}}*[|&]{{WS}}*)
+  LUAU_GENERIC_ARGUMENTS_BEHIND: (?:<(?:[^<>\r\n]|{{LUAU_INNER_GENERIC_ARGUMENTS_BEHIND}})*>)
+  LUAU_INNER_GENERIC_ARGUMENTS_BEHIND: (?:<(?:[^<>\r\n]|<[^<>\r\n]*>)*>)
+  LUAU_STATEMENT_START_AFTER_VALUE: (?:if{{LUAU_NAME_END}}|{{LUAU_DECLARATION_START_AFTER_VALUE}}|{{LUAU_ATTRIBUTE_NOT_WRITE}}|{{LUAU_REASSIGNMENT_START}}|{{LUAU_CALL_START}})
+  LUAU_DECLARATION_START_AFTER_VALUE: (?:{{LUAU_DECLARATION_WORDS_AFTER_VALUE}}{{WS}}+{{LUAU_DECLARED_AFTER_VALUE}})
+  LUAU_DECLARATION_WORDS_AFTER_VALUE: (?:function|export|type|const|store)
+  LUAU_DECLARED_AFTER_VALUE: (?:function{{LUAU_NAME_END}}|{{LUAU_IDENTIFIER}})
+  # lookaround: as for `LUAU_AFTER_CANDIDATE_KEYWORD`, whose owners read the
+  # word. A block comment before the word is theirs too, since
+  # `LuauBlockComment` takes the space after it, by which the rule of a value
+  # around the candidate ends. Right after a separator the head took,
+  # `LuauAlternatorArms` opens and reads the word as its first arm.
+  LUAU_CANDIDATE_VALUE_END: (?:(?={{WS}}*{{LUAU_CLOSER}})|(?!{{LUAU_AFTER_HEAD_SEPARATOR}})(?:(?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_AFTER_CANDIDATE_KEYWORD}})|{{LUAU_STATEMENT_AFTER_CANDIDATE}}))
   # lookaround: the separator, the bracket's closer and the closer are their
   # owners' (`LuauAlternatorSeparator`, the bracket rules, the block around).
-  LUAU_CANDIDATE_BOUNDARY: (?:(?={{BEAT}})|{{LUAU_AFTER_ALTERNATOR_ARMS}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}}))
+  LUAU_CANDIDATE_BOUNDARY: (?:(?={{BEAT}})|{{LUAU_AFTER_ALTERNATOR_ARMS}}|(?=[,;)\]}])|{{LUAU_CANDIDATE_VALUE_END}})
   LUAU_CANDIDATE_LINE_BOUNDARY: (?:{{LUAU_CANDIDATE_BOUNDARY}}|$|^)
   # lookaround: `LuauAlternatorArms` opens before the empty arm.
   LUAU_CANDIDATE_END: (?:(?!{{LUAU_EMPTY_ARM_AFTER_HEAD_SEPARATOR}}){{LUAU_CANDIDATE_LINE_BOUNDARY}})
@@ -4628,7 +4669,7 @@ repository:
       - { include: "#LuauSparkdownExplicitConditionalAlternatorCondition" }
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|{{_LUAU_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}})|$|^
+    end: (?={{BEAT}})|{{_LUAU_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|{{LUAU_CANDIDATE_VALUE_END}}|$|^
     endCaptures:
       1:
         patterns:
@@ -4769,7 +4810,7 @@ repository:
   LuauSparkdownExplicitChainedPropertyAccess:
     # lookaround: LuauConcatOperation owns consecutive dots; this chain opens only at a member dot and ends before unrelated expressions.
     # See bounded-entry rationale above for the structural alternatives.
-    begin: "(?<=\\))({{WS}}*)(?=[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})"
+    begin: "(?<=[)}\\]\"'`])({{WS}}*)(?=[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})"
     beginCaptures:
       1:
         patterns:
@@ -5346,7 +5387,7 @@ repository:
     patterns:
       - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])
+    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_CANDIDATE_VALUE_END}}
 
   LuauSparkdownExplicitVariableDefinition:
     contentName: meta.embedded.line.luau
@@ -6139,7 +6180,7 @@ repository:
       - { include: "#LuauConditionalAlternatorCondition" }
       - { include: "#LuauExpression" }
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|{{_LUAU_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}})|$|^
+    end: (?={{BEAT}})|{{_LUAU_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|{{LUAU_CANDIDATE_VALUE_END}}|$|^
     endCaptures:
       1:
         patterns:
@@ -6154,7 +6195,7 @@ repository:
       - { include: "#LuauExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|{{_LUAU_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}})|{{LUAU_LINE_AFTER_ALTERNATOR_HEAD}}
+    end: (?={{BEAT}})|{{_LUAU_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|{{LUAU_CANDIDATE_VALUE_END}}|{{LUAU_LINE_AFTER_ALTERNATOR_HEAD}}
     endCaptures:
       1:
         patterns:
@@ -6233,14 +6274,14 @@ repository:
     variantOf: LuauAlternatorHead
     replace:
       LuauAlternatorSeparator: LuauKeylessAlternatorSeparator
-    end: (?={{BEAT}})|{{_LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}})|$|^
+    end: (?={{BEAT}})|{{_LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|{{LUAU_CANDIDATE_VALUE_END}}|$|^
 
   # lookaround: as for `LuauAlternatorHead`.
   LuauKeylessAlternatorLineStartHead:
     variantOf: LuauAlternatorLineStartHead
     replace:
       LuauAlternatorSeparator: LuauKeylessAlternatorSeparator
-    end: (?={{BEAT}})|{{_LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}})|{{LUAU_LINE_AFTER_ALTERNATOR_HEAD}}
+    end: (?={{BEAT}})|{{_LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|{{LUAU_CANDIDATE_VALUE_END}}|{{LUAU_LINE_AFTER_ALTERNATOR_HEAD}}
 
   LuauSparkdownExplicitKeylessAlternatorArms:
     variantOf: LuauSparkdownExplicitAlternatorArms
@@ -6252,7 +6293,7 @@ repository:
     variantOf: LuauSparkdownExplicitAlternatorHead
     replace:
       LuauAlternatorSeparator: LuauKeylessAlternatorSeparator
-    end: (?={{BEAT}})|{{_LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|(?={{WS}}*{{LUAU_CLOSER}})|$|^
+    end: (?={{BEAT}})|{{_LUAU_KEYLESS_ALTERNATOR_HEAD_BEFORE_ARMS_}}|(?=[,;)\]}])|{{LUAU_CANDIDATE_VALUE_END}}|$|^
 
   # lookaround: the arm's body, whose `LuauDivertMissingTarget` reads a mark
   # as a value with no name, owns `-> 5`; this rule reads an arm's divert that
@@ -6373,7 +6414,7 @@ repository:
       - { include: "#LuauExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])
+    end: (?={{BEAT}})|(?=$|{{WS}}|[,;)\]}|])|{{LUAU_CANDIDATE_VALUE_END}}
 
   LuauSparkdownSequentialAlternatorBlock:
     begin: "({{WS}}*)(?={{LUAU_SHARED_SEQUENTIAL_HEAD}}{{LUAU_NAME_END}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}}){{_LUAU_SHARED_SEQUENTIAL_MODIFIER_PREFIX_}}?({{LUAU_SEQUENTIAL_ALTERNATOR_KEYWORDS}})?({{WS}}*)"
@@ -7226,7 +7267,7 @@ repository:
     end: (?!{{WS}}*[:]{{LUAU_IDENTIFIER}}{{WS}}*{{LUAU_FUNCTION_CALL_START}})
 
   LuauChainedPropertyAccess:
-    begin: "(?<=[)}\"'`])({{WS}}*)(?=[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})"
+    begin: "(?<=[)}\\]\"'`])({{WS}}*)(?=[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}|{{LUAU_INDEXER_START}})"
     beginCaptures:
       1:
         patterns:
