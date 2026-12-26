@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { LOCAL_SYNTAX_RULES } from "../../src/compiler/validators/registry";
+import { DIRECTIVE_FORM_RULES } from "../../src/compiler/validators/syntax/directiveForm";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 
 const compile = (text: string) => programCompiler({ [MAIN_URI]: text }).compile().program as any;
@@ -57,6 +59,7 @@ describe("a layout's `slot` lists the layouts that show in it (I-3865)", () => {
     ["one per line, the first with no bar", "  slot {\n    home\n    | settings\n  }", ["home", "settings"]],
     ["with a single name", "  slot { home }", ["home"]],
     ["inside an element", "  slot {\n    | settings -- the first page\n    | home\n  }", ["settings", "home"]],
+    ["with each kind of comment", "  slot {\n    --- the pages\n    | home --[[ first ]]\n    | --- then\n    settings\n  }", ["home", "settings"]],
   ])("%s", (_, body, entries) => {
     const text = story(body);
     expect(slotsOf(text)).toEqual([{ kind: "slot", entries }]);
@@ -327,6 +330,57 @@ describe("what `open` and `close` report for a listed layout (I-3865)", () => {
   ])("%s", (line, expected, neighbour) => {
     expect(lines(line)).toEqual(expected);
     expect(lines(neighbour)).toEqual([]);
+  });
+
+  const offersPaths = (line: string) => {
+    const found = Object.values<any[]>(compile(story("  slot { home | settings | hub }", HUB, line)).diagnostics ?? {}).flat();
+    const listed = found.filter(({ code }) => code === "listed-layout");
+    expect(listed, line).toHaveLength(1);
+    return listed[0].data?.listedLayout.paths;
+  };
+
+  test.each([
+    ["[[open hub]]"],
+    ["[[ open  hub  wait ]]"],
+    ["[[open hub to audio]]"],
+    ["[[open hub using fade over 0.5s after 1 ease linear with shake over 2 wait]]"],
+    ["[[open hub to audio using fade]]"],
+  ])("%s carries the full path for a fix", (line) => {
+    expect(offersPaths(line)).toEqual([["menu", "hub"]]);
+  });
+
+  test.each([
+    ["[[open hub in menu]]"],
+    ["[[open hub home using fade]]"],
+    ["[[open hub 0.5]]"],
+    ["[[open hub +]]"],
+    ["[[open hub + wait]]"],
+    ["[[open hub wait +]]"],
+    ["[[open hub using fade bogus]]"],
+    ["[[open hub wait bogus]]"],
+    ["[[open hub wait 0.5]]"],
+    ["[[open hub to audio bogus]]"],
+    ["[[open hub to audio in menu]]"],
+    ["[[open hub to audio wait bogus]]"],
+    ["[[open hub to audio to]]"],
+    ["[[open hub to audio to 0.5]]"],
+    ["[[open hub to settings]]"],
+    ["[[open hub to nowhere]]"],
+    ["[[open hub to]]"],
+    ["[[open hub to 0.5]]"],
+    ["[[open hub using fade to audio]]"],
+    ["[[open hub using fade using dissolve]]"],
+    ["[[open hub using]]"],
+    ["[[open hub with]]"],
+    ["[[open hub over bogus]]"],
+    ["[[open hub at left]]"],
+  ])("%s carries no path, because the line would still be wrong with it", (line) => {
+    expect(offersPaths(line)).toBeUndefined();
+  });
+
+  test("every rule that judges the form of a `[[ ]]` line is asked before the full path is offered as a fix", () => {
+    const names = LOCAL_SYNTAX_RULES.filter(({ nodes }) => nodes.includes("ImageCommand")).map(({ name }) => name);
+    expect(DIRECTIVE_FORM_RULES.map(({ name }) => name).sort()).toEqual(names.sort());
   });
 
   test("a layout listed nowhere opens and closes by its bare name", () => {

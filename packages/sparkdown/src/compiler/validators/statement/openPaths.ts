@@ -1,10 +1,10 @@
 import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
-import { readSourceDirective, type DirectiveWord, type SourceDirective } from "../../syntax/directives";
+import { directiveClauseWords, readSourceDirective, type DirectiveWord, type SourceDirective } from "../../syntax/directives";
 import { openDirective } from "../../syntax/slotLists";
 import { DiagnosticSeverity, type ListedLayoutData } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { SPARKLE_DECLARED } from "../inputTables";
-import { strayClauseIssues } from "../syntax/strayClauses";
+import { directiveIsWellFormed } from "../syntax/directiveForm";
 import { LAYOUTS_SHOWN_IN } from "../tables/layoutTrees";
 import { LAYOUT_LIST, LAYOUT_PATHS_TO, LAYOUTS_LISTING } from "../tables/slotLists";
 import { viewReader } from "../viewReader";
@@ -47,13 +47,16 @@ const closeAdvice = (name: string, path: readonly string[], read: ProjectReadVie
   return `close \`${outermost}\`, or open ${another}, as \`${openDirective([...around, other])}\``;
 };
 
+const everyWordIsRead = (directive: SourceDirective): boolean =>
+  directive.words.length === 2 + (directive.path ?? []).length * 2 + directiveClauseWords(directive).length;
+
 const listedTarget = (
   node: NodeView,
   directive: SourceDirective,
   target: DirectiveWord,
   read: ProjectReadView,
 ): Outcome[] => {
-  const { control, names, path: steps = [], from, to } = directive;
+  const { control, path: steps = [], from, to } = directive;
   const paths = read.get(LAYOUTS_LISTING, target.text).length > 0 ? read.get(LAYOUT_PATHS_TO, target.text) : [];
   const [path] = paths;
   if (!path) return [];
@@ -66,7 +69,7 @@ const listedTarget = (
   const kept = wrong < 0 ? steps : steps.slice(0, wrong);
   const written = openDirective([...path, ...kept.map((step) => step.text)]);
   const message = `${shows}: open it by its path, as \`${written}\``;
-  if (kept !== steps || names.length > 0 || strayClauseIssues(directive).length > 0) {
+  if (kept !== steps || !everyWordIsRead(directive) || !directiveIsWellFormed(node)) {
     return [report(target, LISTED_LAYOUT_CODE, message)];
   }
   return [

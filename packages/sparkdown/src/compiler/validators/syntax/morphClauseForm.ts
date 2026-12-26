@@ -2,12 +2,12 @@ import { MORPH_PICK_NONE } from "../../../morph/types";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { isBuiltinMorphName, morphClauseOf, unknownMorphMessage } from "../../syntax/directives";
 import { readSourceDirective } from "../../syntax/directives";
-import type { LocalSyntaxRule } from "../contracts";
+import type { NodeRule } from "../contracts";
 import { viewReader } from "../viewReader";
 
 export const MORPH_CLAUSE_FORM_CODE = "morph-clause-form";
 
-export const MORPH_CLAUSE_FORM: LocalSyntaxRule = {
+export const MORPH_CLAUSE_FORM: NodeRule = {
   name: "morphClauseForm",
   nodes: ["ImageCommand"],
   check(node) {

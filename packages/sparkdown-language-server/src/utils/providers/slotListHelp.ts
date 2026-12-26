@@ -21,7 +21,7 @@ import { kindLayoutText } from "./kindLayoutHelp";
 const LISTS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/Layouts.md#63-layouts-inside-a-layout";
 
-const TRIVIA: ReadonlySet<string> = new Set(["Whitespace", "Newline", "LuauLineComment", "LuauBlockComment"]);
+const TRIVIA: ReadonlySet<string> = new Set(["Whitespace", "Newline", "LuauLineComment", "LuauDocLineComment", "LuauBlockComment"]);
 
 type Read = (from: number, to: number) => string;
 

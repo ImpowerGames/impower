@@ -1,12 +1,12 @@
 import { LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
 import { DiagnosticSeverity } from "../../types/diagnosticTypes";
 import { readSourceDirective } from "../../syntax/directives";
-import type { LocalSyntaxRule } from "../contracts";
+import type { NodeRule } from "../contracts";
 import { viewReader } from "../viewReader";
 
 export const UNNAMED_CLEAR_CODE = "unnamed-clear";
 
-export const UNNAMED_CLEAR: LocalSyntaxRule = {
+export const UNNAMED_CLEAR: NodeRule = {
   name: "unnamedClear",
   nodes: ["ImageCommand"],
   check(node) {

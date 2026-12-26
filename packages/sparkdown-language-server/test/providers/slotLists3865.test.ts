@@ -57,6 +57,10 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
     ["over a name being typed", "layout menu {\n  slot { home | se@1 }\n}", ["settings", "audio", "controls"]],
     ["after a bar on a line of its own", "layout menu {\n  slot {\n    | home\n    | @1\n  }\n}", ["settings", "audio", "controls"]],
     ["inside an element", "layout menu {\n  panel {\n    slot { @1 }\n  }\n}", ["home", "settings", "audio", "controls"]],
+    ["after a comment", "layout menu {\n  slot {\n    -- pages\n    @1\n  }\n}", ["home", "settings", "audio", "controls"]],
+    ["after a block comment", "layout menu {\n  slot { --[[ pages ]] @1 }\n}", ["home", "settings", "audio", "controls"]],
+    ["after a doc comment", "layout menu {\n  slot {\n    --- pages\n    @1\n  }\n}", ["home", "settings", "audio", "controls"]],
+    ["after a bar and a doc comment", "layout menu {\n  slot {\n    | home\n    | --- next\n    @1\n  }\n}", ["settings", "audio", "controls"]],
   ])("%s", (_, menu, expected) => {
     const { own, labels, detail } = offered(menu);
     expect(own).toEqual(expected);
@@ -255,22 +259,22 @@ describe("the full-path quick fix (I-3865)", { timeout: 60_000 }, () => {
     ]);
   });
 
-  test("the directive a fix writes is not reported", () => {
-    const [fix] = fixes(story(MENU, "[[open controls wait]]"));
-    expect(reported(story(MENU, fix!.line!.trim()))).toEqual([]);
+  test.each([
+    ["[[open controls wait]]"],
+    ["[[ open  controls  using fade over 0.5 ]]"],
+    ["[[open controls using fade over 0.5s after 1 ease linear with shake over 2 wait]]"],
+    ["[[open settings to controls using fade]]"],
+  ])("the directive the fix writes for %s has no report", (line) => {
+    const errors = (text: string) => (compileProject(text).diagnostics?.[URI] ?? []).map(({ message }) => message);
+    const [fix] = fixes(story(MENU, line));
+    expect(errors(story(MENU, fix!.line!.trim()))).toEqual([]);
   });
 
   test.each([
     ["[[open settings in menu]]"],
-    ["[[open settings home using fade]]"],
-    ["[[open settings 0.5]]"],
     ["[[open settings using fade bogus]]"],
-    ["[[open settings wait bogus]]"],
-    ["[[open settings to controls bogus]]"],
-    ["[[open settings to controls in menu]]"],
-    ["[[open settings to controls wait bogus]]"],
     ["[[open settings to home]]"],
-    ["[[open settings to nowhere]]"],
+    ["[[open settings wait 0.5]]"],
   ])("is not offered on %s, where the path would leave another mistake on the line", (line) => {
     expect(reported(story(MENU, line))).toHaveLength(1);
     expect(fixes(story(MENU, line))).toEqual([]);
