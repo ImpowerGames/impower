@@ -32,10 +32,12 @@ function propertyReads(property: SyntaxNode, ctx: LowerContext): CapturePlaces {
   for (const nodes of propertyExpressions(property)) {
     const { expr } = readLuauExpression(nodes, documentText(ctx), ctx.luauCache, { arms: "children" });
     const body = new AstStatBlock(expr.location, [new AstStatReturn(expr.location, [expr])]);
-    const names = new Set(nodes.flatMap((node) => freeVariables([], body, ctx, { node, unscoped: true })));
-    const places: CapturePlaces = new Map();
-    freeVariables([], body, ctx, { unscoped: true, places });
-    for (const name of names) addCapturePlaces(reads, name, places.get(name) ?? []);
+    for (const node of nodes) {
+      const places: CapturePlaces = new Map();
+      for (const name of freeVariables([], body, ctx, { node, unscoped: true, places })) {
+        addCapturePlaces(reads, name, places.get(name) ?? []);
+      }
+    }
     visitAst(expr, {
       visit: (node) => {
         if (node instanceof AstExprVarargs) addCapturePlaces(reads, VARARGS_LOCAL_NAME, []);

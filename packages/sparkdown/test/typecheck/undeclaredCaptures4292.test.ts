@@ -74,6 +74,29 @@ describe("a name nothing declares, in a function the type checker does not read"
     );
   });
 
+  test("is reported in a definition that a property's function holds, beside a capture of the name by the function around both", async () => {
+    await both(
+      scene(
+        "queue",
+        "| & local f = function()",
+        "    define character.one {",
+        "      declare use = function()",
+        "        define character.two {",
+        "          declare use = function() return nowhere end",
+        "          function m()",
+        "            return nowhere()",
+        "          end",
+        "        }",
+        "      end",
+        "    }",
+        "    return nowhere",
+        "  end",
+        "end",
+      ),
+      [missing("6:44"), missing("8:21"), missing("13:13")],
+    );
+  });
+
   test("is reported in the arms of both kinds of alternator, a match and a choice", async () => {
     const f = "local f = function() return nowhere, nowhere() end";
     await both(scene("queue", `| & ${f}`, "| A {(function() return nowhere() end)()}", "end"), [missing("2:34"), missing("2:43"), missing("3:26")]);
@@ -121,6 +144,12 @@ describe("a name nothing declares, in a function the type checker reads", { time
       lines("define character.hero {", "  declare use = function() return nowhere() end", "  function m()", "    nowhere()", "    return nowhere, function() return nowhere() end", "  end", "}") +
         scene("& character.hero.m()"),
       [unknown("1:34"), unknown("3:4"), unknown("4:11"), unknown("4:38")],
+      [],
+    ],
+    [
+      lines("function o()", "  local f = function()", "    nowhere()", "    define character.hero {", "      declare use = function() return nowhere() end", "    }", "  end", "  return f", "end") +
+        scene("& o()"),
+      [unknown("2:4"), unknown("4:38")],
       [],
     ],
     [scene("& local f = function()", "  local y = (queue|{nowhere()}|2)", "  return y", "end"), [missing("2:22")], [missing("2:22")]],

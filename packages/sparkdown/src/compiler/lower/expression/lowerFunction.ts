@@ -403,7 +403,7 @@ function indexedRoot(target: AstExpr): AstExpr {
 function capturePlaces(
   body: AstStatBlock,
   names: ReadonlySet<string>,
-  node: SyntaxNode | null | undefined,
+  node: SyntaxNode,
   ctx: LowerContext,
   places: CapturePlaces,
 ): void {
@@ -411,7 +411,7 @@ function capturePlaces(
   const holdsWritten = new Set<AstNode>();
   const read = (from: number, to: number) => ctx.read(from, to);
   const isCheckedAt = (at: number): boolean =>
-    !ctx.outsideStatements && !!node && isCheckedLuau(node.resolveInner(at, 1), read, { inDefinitions: true });
+    !ctx.outsideStatements && isCheckedLuau(node.resolveInner(at, 1), read, { inDefinitions: true });
   walk(body, (inner) => {
     for (const target of writtenTargets(inner)) {
       const root = indexedRoot(target);
@@ -419,6 +419,7 @@ function capturePlaces(
     }
     if (inner instanceof AstExprGlobal && names.has(inner.name) && !written.has(inner)) {
       const range = rangeOf(inner.location, ctx);
+      if (range.from < node.from || range.to > node.to) return true;
       if (holdsWritten.has(inner) || !isCheckedAt(range.from)) addCapturePlaces(places, inner.name, [identifierAt(range, ctx)]);
     }
     return true;
@@ -493,7 +494,7 @@ export function freeVariables(
     return true;
   };
   walk(body, readNames);
-  if (places && free.length > 0) capturePlaces(body, new Set(free), node, ctx, places);
+  if (places && node && free.length > 0) capturePlaces(body, new Set(free), node, ctx, places);
   if (node) {
     const defines = outermostDefines(node);
     if (defines.length > 0) {
