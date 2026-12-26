@@ -28,6 +28,7 @@ export interface StyleBend<B extends LineBeat> {
   moved: Set<string>;
   writes: Promise<unknown>[];
   sent?: true;
+  asks?: Map<Element, object>;
   settled: boolean;
   presence?: true;
   leaving?: Map<Element, StyleImageRecord | undefined>;
@@ -55,6 +56,7 @@ export interface StyleBendPort<B extends LineBeat> {
   beat(): B | undefined;
   moving(): boolean;
   attached(element: Element): boolean;
+  leaving(element: Element): boolean;
   empty(element: Element): boolean;
   ownsPresence(bend: StyleBend<B>, element: Element): boolean;
   own(beat: B, motion: OwnedMotion): void;
@@ -66,7 +68,6 @@ export interface StyleImagePort<B extends LineBeat> extends StyleBendPort<B> {
   program(): SparkProgram | undefined;
   context(): UIContext | undefined;
   replaying(): boolean;
-  leaving(element: Element): boolean;
   keepsLook(element: Element): boolean;
   pictureEmptied(element: Element, emptied?: readonly string[]): boolean;
   showingClaims(settled: boolean): ReadonlyMap<string, number>;

@@ -47,6 +47,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
   const now = {
     beat: undefined as Beat | undefined,
     bending: [] as Element[],
+    leaving: new Set<Element>(),
     marks: new Map<string, boolean>(),
     showing: new Map<string, number>(),
     presence: undefined as StyleBend<Beat> | undefined,
@@ -75,7 +76,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
       beat: () => now.beat,
       moving: () => true,
       attached: (element) => tree.findElementById(element.id) === element,
-      leaving: () => false,
+      leaving: (element) => now.leaving.has(element),
       keepsLook: () => false,
       ownsPresence: (bend) => now.presence === bend,
       pictureEmptied: () => false,
@@ -121,7 +122,14 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
     return { motion, started, sample, params, answer };
   };
   const answered = () => new Promise((resolve) => setImmediate(resolve));
-  return { store, tree, root, styles, holder, report, bend, answered, now, writes, restored, motions, samples, empty, pictured };
+  const carriedPictures = (element: Element) => {
+    styles.carryReportedStyleImages();
+    delete store.state.styleImage?.[element.id];
+    const before = writes.length;
+    styles.replayCarriedStylePictures({}, () => {});
+    return writes.slice(before).map(({ picture }) => picture);
+  };
+  return { carriedPictures, store, tree, root, styles, holder, report, bend, answered, now, writes, restored, motions, samples, empty, pictured };
 }
 
 describe("a style whose picture depends on what the screen shows, the line's variant or its speaker", () => {
@@ -297,8 +305,8 @@ describe("a bend another one interrupts", () => {
 });
 
 describe("an arrival whose element a newer line bends", () => {
-  const arriving = (presence: "initial" | "show" = "initial") => {
-    const t = controllerOf({ box: { presence: [presence], variant: ["left"] } });
+  const arriving = (...presence: ("initial" | "show" | "hide")[]) => {
+    const t = controllerOf({ box: { presence: presence.length > 0 ? presence : ["initial"], variant: ["left"] } });
     const box = t.holder("box");
     t.styles.noteStyleConditions();
     const arrival = t.styles.bends.presence([box], "show", () => false)!;
@@ -312,8 +320,103 @@ describe("an arrival whose element a newer line bends", () => {
     const report = (picture: string, bend?: number, played = true) =>
       t.styles.receiveStyleImage({ element: box.id, image: picture, ...(bend === undefined ? {} : { bend, ...(played ? { played } : {}) }) });
     const record = () => t.store.state.styleImage?.[box.id];
-    return { ...t, box, arrival, line, report, record };
+    const saved = () => t.store.saved().styleImage?.[box.id];
+    const settledPicture = async (picture: string) => {
+      const ended = t.styles.bends.ended(arrival);
+      await t.answered();
+      t.samples.at(-1)!.answer({ [box.id]: picture });
+      await t.answered();
+      t.writes.at(-1)?.finish();
+      await ended;
+    };
+    return { ...t, box, arrival, line, report, record, saved, settledPicture };
   };
+
+  test.each([
+    ["played", true],
+    ["could not play", false],
+  ])("keeps the settled picture when the page %s the line's during `@show` and says so late", async (_, played) => {
+    const t = arriving("show");
+    t.report("faint", t.arrival.id);
+    const { params, motion } = t.line();
+    await t.settledPicture("lefty");
+    expect(t.writes).toMatchObject([{ picture: "lefty", from: "faint", bends: true }]);
+    t.report("faint", params.bend, played);
+    motion.settle();
+    await t.answered();
+    expect(t.record()).toMatchObject({ wrote: "lefty", shows: [{ assets: ["lefty"] }] });
+    expect(t.saved()).toMatchObject({ wrote: "lefty" });
+    expect(t.writes).toHaveLength(1);
+    expect(t.restored).toEqual([]);
+    expect(t.carriedPictures(t.box)).toEqual(["lefty"]);
+  });
+
+  test("leaves the `@show` picture a line passes through out of a save and out of the preview", async () => {
+    const t = arriving("show");
+    t.report("faint", t.arrival.id);
+    const { params } = t.line();
+    t.report("faint", params.bend);
+    expect(t.saved()?.wrote).toBeUndefined();
+    await t.settledPicture("lefty");
+    expect(t.saved()).toMatchObject({ wrote: "lefty" });
+    expect(t.carriedPictures(t.box)).toEqual(["lefty"]);
+  });
+
+  test("asks nothing about an arrival that settles after the line took its element over", async () => {
+    const t = arriving();
+    const { params } = t.line();
+    t.styles.bends.settlePresence(t.arrival);
+    t.report("lefty", params.bend);
+    t.report("hovered");
+    await t.answered();
+    expect(t.samples).toEqual([]);
+    expect(t.writes).toMatchObject([{ picture: "hovered", from: "lefty", bends: true }]);
+    expect(t.record()).toMatchObject({ wrote: "hovered" });
+  });
+
+  test.each([
+    ["with an `@hide` picture", true],
+    ["without an `@hide` picture", false],
+  ])("draws no late answer on an element that is leaving %s", async (_, hides) => {
+    const t = hides ? arriving("initial", "hide") : arriving();
+    t.styles.bends.settlePresence(t.arrival);
+    const departure = t.styles.bends.presence([t.box], "hide", () => false);
+    expect(Boolean(departure)).toBe(hides);
+    if (departure) {
+      t.now.presence = departure;
+      t.styles.bends.carried(departure, () => false);
+    } else {
+      t.now.leaving.add(t.box);
+    }
+    t.samples[0]!.answer({ [t.box.id]: "calm" });
+    await t.answered();
+    expect(t.writes).toEqual([]);
+  });
+
+  test("draws the later of two answers when an arrival settles while its end is already being asked about", async () => {
+    const t = arriving("show");
+    t.report("faint", t.arrival.id);
+    const ended = t.styles.bends.ended(t.arrival);
+    await t.answered();
+    t.styles.bends.settlePresence(t.arrival);
+    t.samples[0]!.answer({ [t.box.id]: "hovered" });
+    await t.answered();
+    expect(t.writes).toEqual([]);
+    t.samples[1]!.answer({ [t.box.id]: "calm" });
+    await t.answered();
+    expect(t.writes).toMatchObject([{ picture: "calm", from: "faint", instant: true }]);
+    t.writes[0]!.finish();
+    await ended;
+    t.report("hovered");
+    expect(t.record()).toMatchObject({ wrote: "hovered" });
+  });
+
+  test("carries the answer into the preview, not a report that waited behind the question", async () => {
+    const t = arriving("show");
+    t.report("stale");
+    await t.settledPicture("calm");
+    expect(t.carriedPictures(t.box)).toEqual(["calm"]);
+  });
 
   test.each([
     ["is settled", true],
@@ -335,28 +438,59 @@ describe("an arrival whose element a newer line bends", () => {
     expect(t.writes).toEqual([]);
   });
 
-  test("keeps the line's picture when the page answers the settled arrival's question late", async () => {
+  test("keeps the line's picture when the page answered the arrival's question before it applied the line", async () => {
     const t = arriving();
     t.styles.bends.settlePresence(t.arrival);
     const { params } = t.line();
-    t.report("lefty", params.bend);
     t.samples[0]!.answer({ [t.box.id]: "calm" });
     await t.answered();
-    expect(t.record()).toMatchObject({ wrote: "lefty" });
     expect(t.writes).toEqual([]);
+    t.report("lefty", params.bend);
+    expect(t.record()).toMatchObject({ wrote: "lefty" });
+    expect(t.saved()).toMatchObject({ wrote: "lefty" });
+    expect(t.writes).toEqual([]);
+    expect(t.carriedPictures(t.box)).toEqual(["lefty"]);
   });
 
-  test("bends to a picture the page names on its own after the line's, while the arrival's question is open", async () => {
+  test("bends to the picture the page answers the arrival's question with after it applied the line", async () => {
     const t = arriving();
     t.styles.bends.settlePresence(t.arrival);
-    const { params } = t.line();
+    const { params, motion } = t.line();
     t.report("lefty", params.bend);
-    t.report("hovered");
-    expect(t.writes).toMatchObject([{ picture: "hovered", from: "lefty", bends: true }]);
-    t.samples[0]!.answer({ [t.box.id]: "calm" });
+    expect(t.saved()).toMatchObject({ wrote: "lefty" });
+    t.samples[0]!.answer({ [t.box.id]: "hovered" });
     await t.answered();
-    expect(t.record()).toMatchObject({ wrote: "hovered" });
-    expect(t.writes).toHaveLength(1);
+    expect(t.writes).toMatchObject([{ picture: "hovered", from: "lefty", bends: true }]);
+    expect(t.saved()).toMatchObject({ wrote: "hovered" });
+    motion.settle();
+    expect(t.restored).toEqual([]);
+    expect(t.carriedPictures(t.box)).toEqual(["hovered"]);
+  });
+
+  test("leaves the `@show` picture out of a save when the page applied the line before the arrival settled", async () => {
+    const t = arriving("show");
+    t.report("faint", t.arrival.id);
+    const { params } = t.line();
+    t.styles.bends.settlePresence(t.arrival);
+    t.report("faint", params.bend);
+    expect(t.saved()?.wrote).toBeUndefined();
+    t.samples[0]!.answer({ [t.box.id]: "lefty" });
+    await t.answered();
+    expect(t.saved()).toMatchObject({ wrote: "lefty" });
+    expect(t.writes).toMatchObject([{ picture: "lefty", from: "faint", instant: true }]);
+  });
+
+  test("leaves the `@show` picture of a second arrival out of a save when the first one's question is answered during it", async () => {
+    const t = arriving("show");
+    t.styles.bends.settlePresence(t.arrival);
+    const second = t.styles.bends.presence([t.box], "show", () => false)!;
+    t.now.presence = second;
+    t.styles.bends.carried(second, () => false);
+    t.report("faint", second.id);
+    t.samples[0]!.answer({ [t.box.id]: "faint" });
+    await t.answered();
+    expect(t.saved()?.wrote).toBeUndefined();
+    expect(t.writes).toEqual([]);
   });
 
   test("draws the settled picture once an arrival with an `@show` picture ends, also after the line's own", async () => {
@@ -409,6 +543,26 @@ test.each([
   expect(t.writes).toHaveLength(before);
   expect(t.restored).toEqual([]);
   expect(t.store.state.styleImage?.[box.id]).toMatchObject({ held: true, wrote: "lefty", shows: [{ assets: ["written"] }] });
+});
+
+test("a report that waited behind a line a newer line replaced is not carried into the preview", async () => {
+  const t = controllerOf({ box: { variant: ["left", "right"] } });
+  const box = t.holder("box");
+  t.report(box, "calm");
+  t.styles.noteStyleConditions();
+  const turn = (number: number, variant: string) => {
+    t.store.state.line = { variant };
+    t.styles.noteStyleConditions();
+    return t.bend(number);
+  };
+  const first = turn(1, "left");
+  t.styles.receiveStyleImage({ element: box.id, image: "stale" });
+  turn(2, "right");
+  first.answer([]);
+  await t.answered();
+  t.store.state.line = { variant: "left" };
+  expect(t.carriedPictures(box)).not.toContain("stale");
+  expect(t.writes.map(({ picture }) => picture)).not.toContain("stale");
 });
 
 test("a report for a line that a newer line replaced is not carried into the preview", () => {

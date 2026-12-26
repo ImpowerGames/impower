@@ -770,8 +770,8 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const record = () => structuredClone((ui as any)._state.styleImage?.[box]);
     const recorded = record();
     const [arrival] = p.releaseReports(unplayed, 1);
-    expect(arrival.message.params).toMatchObject({ element: box, image: "ui_box" });
-    expect((ui as any).styleImages.bends.asked(arrival.message.params)?.element.id).toBe(box);
+    expect(arrival.message.params).toMatchObject({ element: box, image: "ui_box", bend: expect.any(Number) });
+    expect((ui as any).styleImages.bends.asked(arrival.message.params)).toBeUndefined();
     await flushMicrotasks(20);
     expect(writesTo(p, "box").slice(before).map(shown)).toEqual([]);
     expect(record()).toEqual(recorded);

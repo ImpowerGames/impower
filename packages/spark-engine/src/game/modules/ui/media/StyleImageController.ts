@@ -611,13 +611,13 @@ export class StyleImageController<B extends LineBeat> {
     const reports = this._styleReports;
     const durable = () => this._store.saved().styleImage?.[element.id];
     const before = reports ? JSON.stringify(durable()) : undefined;
-    const counts = !asked || this.bends.choose(asked.bend, element, params);
-    if (!asked && !this.bends.queue(element, params.image)) {
+    if (asked) {
+      this.bends.choose(asked.bend, element, params);
+    } else if (!this.bends.queue(element, params.image)) {
+      if (params.presence !== "show") {
+        this.noteReported(element, params.image);
+      }
       void this.applyStyleImage(element, params.image, false, false, this._port.beat()?.number);
-    }
-    if (counts && params.presence !== "show" && !asked?.bend.presence) {
-      this._reportedStylePictures.set(element.id, params.image);
-      this._reportedStyleConditions = this.styleConditionTruth();
     }
     if (reports) {
       const after = durable();
@@ -664,6 +664,11 @@ export class StyleImageController<B extends LineBeat> {
     const drawn = this.recordStyleImage(element, record, picture, transient);
     const instant = first || settled || !this._port.moving();
     return this._port.image().writeStyle(styleImageTarget(element), element, drawn, before, instant, !instant, false, beat);
+  }
+
+  noteReported(element: Element, picture: string): void {
+    this._reportedStylePictures.set(element.id, picture);
+    this._reportedStyleConditions = this.styleConditionTruth();
   }
 
   notePlayed(element: Element, picture: string, transient: boolean, held: ImageState[] | undefined): void {
