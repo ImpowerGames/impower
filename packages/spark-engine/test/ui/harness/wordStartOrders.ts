@@ -16,6 +16,7 @@ export const ORDER_EVENTS = [
   "an answer later than the start it names",
   "a refused answer",
   "a motion that ends late",
+  "an entry that arrives after a move",
 ] as const;
 
 export type OrderEvent = (typeof ORDER_EVENTS)[number];
@@ -33,6 +34,7 @@ const KINDS: ((n: number) => string)[] = [
   (n) => `(write note N${n}n) SAM: W${n}w with a note.`,
   (n) => `SAM: W${n}w then (write note N${n}n) a note.`,
   (n) => `MIA: [[show portrait MIA over 0.4s wait]] W${n}w after a picture.`,
+  (n) => `MIA [log]: W${n}w in the log too.`,
 ];
 
 const SOURCE = (lines: readonly string[]) => `define config.ui {
@@ -58,6 +60,11 @@ define style.portrait {
   (@hide) { opacity = 0 }
 }
 
+define style.said {
+  transition = "opacity 300ms, layout 300ms"
+  (@initial) { opacity = 0 }
+}
+
 override typewriter.action {
   start_after = "motion"
 }
@@ -70,6 +77,9 @@ layout main {
     action #clear { text }
   }
   note { text }
+  stream.log {
+    template.dialogue.said #variant=log { text }
+  }
 }
 
 scene start
@@ -124,6 +134,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
     autoOpenAll: false,
     holdWords: true,
     holdPresence: true,
+    holdLayout: true,
     beforeConnect: (game) => {
       game.context.system.previewing = undefined;
       game.context.system.composeBeats = true;
@@ -250,6 +261,9 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
       note("a motion that ends late");
       h.releasePresence();
     }
+    if (h.heldLayout().length > 0 && random() < 0.2) {
+      h.releaseLayout();
+    }
     const line = current();
     coordinator(h)?.onUpdate({ deltaMS: ms });
     await flushMicrotasks(20);
@@ -304,6 +318,7 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
     }
   }
   h.releasePresence();
+  h.releaseLayout();
   for (let i = 0; i < 40; i += 1) {
     await step(50);
   }
@@ -311,14 +326,15 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
   if (current() !== LINES - 1 || !coordinator(h)._finishedExecution) {
     return problem(`the story stands on line ${current()} at the end`);
   }
-  const stays = [...waiting.values()].map(textOf).filter((text) => text && !lines[Number(/N(\d+)n/.exec(text)?.[1])]?.left);
+  const stays = [...waiting.values()].map(textOf).filter((text) => text && !lines[Number(/[NW](\d+)[nw]/.exec(text)?.[1])]?.left);
   if (answers.length > 0 || stays.length > 0) {
     return problem(`text still waits at the end: ${stays}`);
   }
   for (const [n, line] of lines.entries()) {
     const { starts, wholes, sounds, clickedAt, left, lasts, finishedAt } = line;
     const once = script[n]!.includes("<speed=0>");
-    if (starts.length > 1) {
+    const logged = script[n]!.includes("[log]");
+    if (starts.length > (logged ? 2 : 1)) {
       return problem(`line ${n} started ${starts.length} times: ${starts}`);
     }
     if (left) {
@@ -330,7 +346,10 @@ export async function playOrder(seed: number, note: (event: OrderEvent) => void)
     if (sounds.length > 1) {
       return problem(`line ${n} sounded ${sounds.length} times`);
     }
-    const [start] = starts;
+    const start = starts.length > 0 ? Math.max(...starts) : undefined;
+    if (starts.length > 1) {
+      note("an entry that arrives after a move");
+    }
     if (start === undefined) {
       if (clickedAt === undefined && !once) {
         return problem(`line ${n} was whole without a click`);
