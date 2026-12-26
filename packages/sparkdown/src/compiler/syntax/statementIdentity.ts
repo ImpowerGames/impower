@@ -59,7 +59,7 @@ const firstBufferOf = (tree: Tree): TreeBuffer | undefined => {
 };
 
 const shapeOf = (tree: Tree): string =>
-  `${tree.type.id}:${tree.length}(${tree.children.map((child, i) => `${tree.positions[i]}${shapeOf(child as Tree)}`).join("")})`;
+  `${tree.type.id}:${tree.length}(${tree.children.map((child, i) => `${tree.positions[i]}@${shapeOf(child as Tree)}`).join(",")})`;
 
 const treeIdentity = (tree: Tree, from: number, read: ReadText): object | string => {
   const kept = treeIdentities.get(tree);
