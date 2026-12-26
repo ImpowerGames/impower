@@ -189,6 +189,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected override onCompilerRestarted(compiler: MessageConnection) {
     this.typeWarnings.clear();
     this.checkedPrograms.clear();
+    this.luauDocumentDiagnostics.clear();
+    this._openDocuments.forEach((uri) => this.scheduleLuauDocument(uri));
     this.listenToCompiler(compiler);
   }
 
@@ -249,35 +251,36 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected typesComeInTime(uri: string): boolean {
     const program = this.typesProgram(uri);
     const checked = program && this.checkedPrograms.get(program.uri);
-    if (!checked) {
-      return false;
-    }
-    const isChecked = this.scriptsCurrent(program.scripts) && !this.typeWarnings.expects(program.uri);
-    return isChecked || checked.lastCheckMs <= COMPLETION_WAIT_MS;
+    return checked !== undefined && (this.holdsTypesOf(uri) || checked.lastCheckMs <= COMPLETION_WAIT_MS);
   }
 
   protected typesProgram(uri: string): SparkProgram | undefined {
-    const program = this.program(this.compileEntryFor(uri));
-    if (!isLuauFile(uri)) {
-      return program;
-    }
+    const main = this.getMainScriptUri(uri);
     const reading = this.programsReading(uri);
-    return reading.find((candidate) => candidate === program) ?? reading[0] ?? this.luauDocumentDiagnostics.get(uri)?.program;
+    const readBy = (entry: string | undefined) => reading.find((program) => program.uri === entry);
+    if (isLuauFile(uri)) {
+      return readBy(main) ?? reading[0] ?? this.luauDocumentDiagnostics.get(uri)?.program;
+    }
+    if (!main) {
+      return readBy(this.compileEntryFor(uri));
+    }
+    return this.isProgramOf(this.program(main), main) ? readBy(main) ?? readBy(uri) : undefined;
   }
 
-  protected holdsTypesOf(uri: string, version: number): boolean {
+  protected holdsTypesOf(uri: string): boolean {
     const program = this.typesProgram(uri);
     return (
-      program?.scripts?.[uri] === version &&
+      program !== undefined &&
       this.checkedPrograms.has(program.uri) &&
-      !this.typeWarnings.expects(program.uri)
+      !this.typeWarnings.expects(program.uri) &&
+      this.scriptsCurrent(program.scripts)
     );
   }
 
   protected announceCheckedTypes() {
     for (const uri of this.listedWithoutTypes) {
       const version = this._documentVersions.get(uri);
-      if (version === undefined || this.holdsTypesOf(uri, version)) {
+      if (version === undefined || this.holdsTypesOf(uri)) {
         this.listedWithoutTypes.delete(uri);
         if (version !== undefined) {
           this.sendNotification(DID_CHECK_TYPES, { uri });
@@ -309,14 +312,22 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected async programToAsk(uri: string, version: number): Promise<SparkProgram | undefined> {
-    const isLuau = isLuauFile(uri);
-    if (!isLuau || this.programsReading(uri).length > 0) {
-      const program = await this.currentProgram(uri);
-      if (!isLuau || program?.scripts?.[uri] === version) {
+    if (!isLuauFile(uri)) {
+      return this.currentProgram(uri);
+    }
+    const held = () => this.luauDocumentDiagnostics.get(uri)?.program;
+    const asked = new Set<string>();
+    for (
+      let reader = this.typesProgram(uri);
+      reader && reader !== held() && !asked.has(reader.uri);
+      reader = this.typesProgram(uri)
+    ) {
+      asked.add(reader.uri);
+      const program = await this.currentProgram(reader.uri);
+      if (program?.scripts?.[uri] === version) {
         return program;
       }
     }
-    const held = () => this.luauDocumentDiagnostics.get(uri)?.program;
     while (
       held()?.scripts?.[uri] !== version &&
       this._documentVersions.get(uri) === version &&
@@ -334,8 +345,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected programsReading(uri: string): SparkProgram[] {
     return [...this._programStates].flatMap(([entry, { program }]) =>
-      program?.uri === entry && program.scripts?.[uri] !== undefined ? [program] : [],
+      this.isProgramOf(program, entry) && program.scripts?.[uri] !== undefined ? [program] : [],
     );
+  }
+
+  protected isProgramOf(program: SparkProgram | undefined, entry: string): program is SparkProgram {
+    return program?.uri === entry;
   }
 
   protected async readAnalysisArtifact(name: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -643,8 +658,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     this.cancelLuauDocument(uri);
+    this.luauDocumentDiagnostics.delete(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
-      this.luauDocumentDiagnostics.delete(uri);
       this._lastPublishedDiagnostics.delete(uri);
       this.forgetWrittenMessages(uri, "push");
       const [raised] = this.entriesRaisingIn(uri);
@@ -697,6 +712,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const since = performance.now();
     await this.compilerReady();
     await this._documentUpdatesPosted;
+    const generation = this.sourceGeneration(uri);
     const result = await this._compilerChannelConnection.sendRequest(
       CompileProgramMessage.type,
       { textDocument: { uri } },
@@ -704,7 +720,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!result.program?.summary) {
       this._programTransport.decode(result.program);
     }
-    if (!this.textDocumentIsOpen(uri)) {
+    if (!this.textDocumentIsOpen(uri) || this.sourceGeneration(uri) !== generation) {
       return;
     }
     this.typeWarnings.expect(result.program, result.typeCheck, since);
@@ -1913,6 +1929,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._documents.remove({ textDocument: { uri: file.uri } });
     this.typeWarnings.forget(file.uri);
     this.checkedPrograms.delete(file.uri);
+    this.luauDocumentDiagnostics.delete(file.uri);
     this.closeFastTier(file.uri);
     this.closedScripts.delete(file.uri);
     this._lastFormattedText.delete(file.uri);

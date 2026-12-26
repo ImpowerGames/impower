@@ -430,6 +430,7 @@ describe("the checker's completions through the workspace (I-4050)", () => {
       const LUAU_MOVED = "file:///project/moved.luau";
       const NESTED_MAIN = "file:///project/part/main.sd";
       const NESTED_LUAU = "file:///project/part/tools.luau";
+      const NESTED_SECOND = "file:///project/part/second.sd";
       const FIRST = "file:///project/first.sd";
       const LUAU = "--!strict\nlocal place = { size = 1 }\nplace.\n";
       const LUAU_AGAIN = "--!strict\nlocal place = { seen = 1 }\nplace.\n";
@@ -447,19 +448,40 @@ describe("the checker's completions through the workspace (I-4050)", () => {
       const version = (workspace: TypedWorkspace, uri: string) => (workspace as any)._documentVersions.get(uri) as number;
       const writeRun = (workspace: TypedWorkspace, uri: string, run: string, before: string) =>
         type(workspace, version(workspace, uri) + 1, 3, run, uri, [0, before.length]);
-      const restore = async (workspace: TypedWorkspace, uri: string, text: string) => {
+      const onDisk = (workspace: TypedWorkspace, uri: string, text: string) => {
         const [, name, ext] = /([^/]+)\.(\w+)$/.exec(uri)!;
         const languageId = ext === "sd" ? "sparkdown" : "sparkdown-luau";
         (workspace as any).loadFile = async () => ({ uri, type: "script", name, ext, text, version: 1, languageId });
+      };
+      const restore = async (workspace: TypedWorkspace, uri: string, text: string) => {
+        onDisk(workspace, uri, text);
         await quietly(() => workspace.createFile(uri));
       };
       const reopen = async (workspace: TypedWorkspace, uri: string, text: string) => {
         await workspace.closeTextDocument({ textDocument: { uri } });
+        onDisk(workspace, uri, text);
+        await quietly(() => workspace.changeFile(uri));
+        await openToo(workspace, uri, text);
+      };
+
+      const editMain = async (workspace: TypedWorkspace, line: number, text: string, columns: [number, number]) => {
+        const next = version(workspace, MAIN) + 1;
+        await type(workspace, next, line, text, MAIN, columns);
+        await vi.waitFor(() => {
+          expect(workspace.program(MAIN)?.scripts[MAIN]).toBe(next);
+          expect((workspace as any).typeWarnings.expects(MAIN)).toBe(false);
+        }, WAIT);
+      };
+      const deleteThenClose = async (workspace: TypedWorkspace, uri: string, text: string) => {
+        await quietly(() => workspace.deleteFile(uri));
+        await workspace.closeTextDocument({ textDocument: { uri } });
+        await restore(workspace, uri, text);
         await openToo(workspace, uri, text);
       };
 
       type Case = {
         name: string;
+        listed?: string | false;
         files: Record<string, string>;
         opened: string;
         change?: (workspace: TypedWorkspace) => Promise<unknown>;
@@ -525,17 +547,43 @@ describe("the checker's completions through the workspace (I-4050)", () => {
           answers: MAIN,
         },
         {
-          name: "it is closed and opened again with another text, and nothing reads it",
+          name: "it is closed, changed on disk and opened again, and nothing reads it",
           files: { [TOOLS]: LUAU },
           opened: TOOLS,
           change: (workspace) => reopen(workspace, TOOLS, LUAU_AGAIN),
+          listed: "seen",
           answers: TOOLS,
         },
         {
-          name: "it is closed and opened again with another text, and `main.sd` reads it",
+          name: "it is closed, changed on disk and opened again while it is compiled",
+          files: { [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: async (workspace) => {
+            workspace.page.hold();
+            const running = quietly(() => workspace.publishLuauDocument(TOOLS));
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const reopened = reopen(workspace, TOOLS, LUAU_AGAIN);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            workspace.page.release();
+            await Promise.all([running, reopened]);
+          },
+          listed: "seen",
+          answers: TOOLS,
+        },
+        {
+          name: "it is deleted, then closed, and restored with another text",
+          files: { [TOOLS]: LUAU },
+          opened: TOOLS,
+          change: (workspace) => deleteThenClose(workspace, TOOLS, LUAU_AGAIN),
+          listed: "seen",
+          answers: TOOLS,
+        },
+        {
+          name: "it is closed, changed on disk and opened again, and `main.sd` reads it",
           files: { [MAIN]: reads("start"), [TOOLS]: LUAU },
           opened: TOOLS,
           change: (workspace) => reopen(workspace, TOOLS, LUAU_AGAIN),
+          listed: false,
           answers: MAIN,
         },
         {
@@ -562,6 +610,7 @@ describe("the checker's completions through the workspace (I-4050)", () => {
             await openToo(workspace, TOOLS, LUAU_AGAIN);
             await readBy(workspace, MAIN, TOOLS);
           },
+          listed: "seen",
           answers: MAIN,
         },
         ...[
@@ -603,6 +652,46 @@ describe("the checker's completions through the workspace (I-4050)", () => {
           answers: NESTED_MAIN,
         },
         {
+          name: "two `main.sd` files read it and the outer one is edited last",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+          opened: MAIN,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await openToo(workspace, NESTED_LUAU, LUAU);
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+            await editMain(workspace, 5, "2", [12, 13]);
+          },
+          asked: NESTED_LUAU,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "a nearer `main.sd` that reads it is created",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_LUAU]: LUAU },
+          opened: NESTED_LUAU,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await restore(workspace, NESTED_MAIN, reads("part"));
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+          },
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "two `main.sd` files read it and the nearer one is deleted",
+          files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
+          opened: MAIN,
+          change: async (workspace) => {
+            await readBy(workspace, MAIN, NESTED_LUAU);
+            await openToo(workspace, NESTED_LUAU, LUAU);
+            await openToo(workspace, NESTED_MAIN, reads("part"));
+            await readBy(workspace, NESTED_MAIN, NESTED_LUAU);
+            await quietly(() => workspace.deleteFile(NESTED_MAIN));
+          },
+          asked: NESTED_LUAU,
+          answers: MAIN,
+        },
+        {
           name: "two `main.sd` files read it and the nearer one stops",
           files: { [MAIN]: reads("start", 'run "part/tools"'), [NESTED_MAIN]: reads("part"), [NESTED_LUAU]: LUAU },
           opened: MAIN,
@@ -640,6 +729,7 @@ describe("the checker's completions through the workspace (I-4050)", () => {
           files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
           opened: SECOND,
           change: (workspace) => quietly(() => workspace.deleteFile(MAIN)),
+          listed: false,
           answers: SECOND,
         },
         {
@@ -647,7 +737,49 @@ describe("the checker's completions through the workspace (I-4050)", () => {
           files: { [SECOND]: typed("size", "second") },
           opened: SECOND,
           change: (workspace) => restore(workspace, MAIN, typed("size")),
+          listed: false,
           answers: MAIN,
+        },
+        {
+          name: "a nearer `main.sd` is created",
+          files: { [MAIN]: typed("size"), [NESTED_SECOND]: typed("size", "second") },
+          opened: NESTED_SECOND,
+          change: (workspace) => restore(workspace, NESTED_MAIN, typed("size", "part")),
+          listed: false,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "a nearer `main.sd` is created and the outer one is edited last",
+          files: { [MAIN]: typed("size"), [NESTED_SECOND]: typed("size", "second") },
+          opened: NESTED_SECOND,
+          change: async (workspace) => {
+            await openToo(workspace, MAIN, typed("size"));
+            await restore(workspace, NESTED_MAIN, typed("size", "part"));
+            await editMain(workspace, 4, "wide", [18, 22]);
+          },
+          listed: false,
+          answers: NESTED_MAIN,
+        },
+        {
+          name: "the nearer one of two `main.sd` files is deleted",
+          files: { [MAIN]: typed("size"), [NESTED_MAIN]: typed("size", "part"), [NESTED_SECOND]: typed("size", "second") },
+          opened: NESTED_SECOND,
+          change: (workspace) => quietly(() => workspace.deleteFile(NESTED_MAIN)),
+          listed: false,
+          answers: MAIN,
+        },
+        {
+          name: "it is moved into a folder with a nearer `main.sd`",
+          files: { [MAIN]: typed("size"), [NESTED_MAIN]: typed("size", "part"), [SECOND]: typed("size", "second") },
+          opened: SECOND,
+          change: async (workspace) => {
+            await quietly(() => workspace.deleteFile(SECOND));
+            await workspace.closeTextDocument({ textDocument: { uri: SECOND } });
+            await restore(workspace, NESTED_SECOND, typed("size", "second"));
+            await openToo(workspace, NESTED_SECOND, typed("size", "second"));
+          },
+          asked: NESTED_SECOND,
+          answers: NESTED_MAIN,
         },
         {
           name: "`main.sd` is deleted and restored",
@@ -657,13 +789,15 @@ describe("the checker's completions through the workspace (I-4050)", () => {
             await quietly(() => workspace.deleteFile(MAIN));
             await restore(workspace, MAIN, typed("size"));
           },
+          listed: false,
           answers: MAIN,
         },
         {
-          name: "it is closed and opened again with another text",
+          name: "it is closed, changed on disk and opened again",
           files: { [MAIN]: typed("size"), [SECOND]: typed("size", "second") },
           opened: SECOND,
           change: (workspace) => reopen(workspace, SECOND, typed("seen", "second")),
+          listed: false,
           answers: MAIN,
         },
         {
@@ -688,19 +822,73 @@ describe("the checker's completions through the workspace (I-4050)", () => {
         },
       ];
 
+      it("does not wait for a nearer `main.sd` that was never checked, and announces only its check", async () => {
+        const workspace = await open({ [MAIN]: typed("size"), [NESTED_SECOND]: typed("count", "second") }, NESTED_SECOND);
+        const target = workspace as any;
+        await lists(workspace, NESTED_SECOND, ["count"]);
+        await openToo(workspace, MAIN, typed("size"));
+        await restore(workspace, NESTED_MAIN, typed("size", "part"));
+        await readBy(workspace, MAIN, NESTED_SECOND, false);
+        const atOnce = () => Promise.race([listed(workspace, NESTED_SECOND), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+        held.hold("check-units");
+        expect(await atOnce()).toBe("outdated");
+        held.release();
+        workspace.announced.length = 0;
+        await editMain(workspace, 4, "wide", [18, 22]);
+        expect(workspace.announced).toEqual([]);
+        expect(await atOnce()).toBe("outdated");
+        await type(workspace, 2, 4, "score", NESTED_SECOND, [18, 23]);
+        await vi.waitFor(() => expect(target.checkedPrograms.has(NESTED_MAIN)).toBe(true), WAIT);
+        expect(workspace.announced).toEqual([NESTED_SECOND]);
+        await lists(workspace, NESTED_SECOND, ["score"]);
+      }, LIMIT);
+
+      it("gives a Luau file's types after a restart, and after it is deleted and closed, to a question before any letter", async () => {
+        const workspace = await open({ [TOOLS]: LUAU }, TOOLS);
+        await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+        const typeOfPlace = () => quietly(() => workspace.typeAt(TOOLS, { line: 1, character: 6 }));
+        await quietly(() => workspace.restartCompiler());
+        expect(await typeOfPlace()).toMatchObject({ status: "ok" });
+        await lists(workspace, TOOLS, ["size"], LUAU_PLACE);
+        await deleteThenClose(workspace, TOOLS, LUAU_AGAIN);
+        expect(await typeOfPlace()).toMatchObject({ status: "ok" });
+        await lists(workspace, TOOLS, ["seen"], LUAU_PLACE);
+      }, LIMIT);
+
       it.each([
         ...luauCases.map((of) => ({ ...of, kind: "a Luau file", line: 1, columns: [16, 20] as [number, number], place: LUAU_PLACE })),
         ...scriptCases.map((of) => ({ ...of, kind: "a script", line: 4, columns: [18, 22] as [number, number], place: PLACE })),
-      ])("lists, waits, announces and compiles by the right one: $kind when $name", async ({ files, opened, change, asked, answers, line, columns, place }) => {
+      ])("lists, waits, announces and compiles by the right one: $kind when $name", async ({ files, opened, change, listed: before = "size", asked, answers, line, columns, place }) => {
         const workspace = await open(files, opened);
         const target = workspace as any;
         const uri = asked ?? opened;
+        const early: string[] = [];
+        const send = target.sendNotification.bind(workspace);
+        target.sendNotification = (method: string, params: { uri: string }) => {
+          if (method === "$/sparkdown/didCheckTypes" && !target.typesComeInTime(params.uri)) early.push(params.uri);
+          return send(method, params);
+        };
         if (uri === opened) await lists(workspace, uri, ["size"], place);
         await change?.(workspace);
+        if (before) await lists(workspace, uri, [before], place);
 
         const letter = (field: string) => type(workspace, version(workspace, uri) + 1, line, field, uri, columns);
         const [first, late, soon] = FIELDS as [string, string, string];
+        const times = (answering: number, others: number) => {
+          for (const program of target.checkedPrograms.keys()) {
+            target.checkedPrograms.set(program, { lastCheckMs: program === answers ? answering : others });
+          }
+        };
+        const atOnce = () => Promise.race([listed(workspace, uri, place), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
+        if (before) {
+          await vi.waitFor(() => {
+            expect(target.checkedPrograms.has(answers)).toBe(true);
+            expect(target.typeWarnings.expects(answers)).toBe(false);
+          }, WAIT);
+          times(0, 501);
+        }
         await letter(first);
+        if (before) expect(await atOnce()).toBe("waited");
         await lists(workspace, uri, [first], place);
         await vi.waitFor(() => expect(target.typesProgram(uri)?.uri).toBe(answers), WAIT);
         await lists(workspace, uri, [first], place);
@@ -722,12 +910,6 @@ describe("the checker's completions through the workspace (I-4050)", () => {
         const publish = target.publishCheckedTypes.bind(workspace);
         let checked: { program: string; typeCheck: number }[] = [];
         target.publishCheckedTypes = (params: (typeof checked)[number]) => checked.push(params);
-        const times = (answering: number, others: number) => {
-          for (const program of target.checkedPrograms.keys()) {
-            target.checkedPrograms.set(program, { lastCheckMs: program === answers ? answering : others });
-          }
-        };
-        const atOnce = () => Promise.race([listed(workspace, uri, place), new Promise((resolve) => setTimeout(resolve, 0, "waited"))]);
         const answered = () =>
           vi.waitFor(() => {
             expect(target.typesProgram(uri)).toMatchObject({ uri: answers, scripts: { [uri]: version(workspace, uri) } });
@@ -756,6 +938,7 @@ describe("the checker's completions through the workspace (I-4050)", () => {
         target.publishCheckedTypes = publish;
         checked.forEach(publish);
         await lists(workspace, uri, [soon], place);
+        expect(early).toEqual([]);
       }, LIMIT);
     });
 
