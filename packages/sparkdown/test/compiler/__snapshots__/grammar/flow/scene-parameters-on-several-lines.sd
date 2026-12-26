@@ -1,0 +1,7 @@
+scene kitchen(
+  guest,
+  time
+)
+  Morning light.
+end
+Outside.

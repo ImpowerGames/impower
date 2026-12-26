@@ -20,6 +20,14 @@ const body = (line: (i: number) => string) => Array.from({ length: LINES }, (_, 
 
 const BLOCKS: Record<string, string> = {
   "one function": ["function f()", ...body((i) => `  local v${i} = ${i}`), "end"].join("\n"),
+  "one scene": ["scene start", ...body((i) => `  Story line ${i} goes here.`), "end"].join("\n"),
+  "a branch in a scene": [
+    "scene start",
+    "  branch aside",
+    ...body((i) => `    Story line ${i} goes here.`),
+    "  end",
+    "end",
+  ].join("\n"),
   "one if": ["if ready then", ...body((i) => `  Story line ${i} goes here.`), "end"].join("\n"),
   "a loop in a function": [
     "function f()",
@@ -72,6 +80,15 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+it("a scene of 10,000 lines stops the first parse before its end", () => {
+  const story = Array.from({ length: 10_000 }, (_, i) => `  This is story line number ${i} of the scene.`);
+  const doc = ["scene start", ...story, "end"].join("\n");
+  const state = createState(doc);
+  expect(advances).toBeLessThan(TICKS_PER_BUDGET);
+  expect(syntaxTree(state).length).toBeGreaterThan(0);
+  expect(syntaxTree(state).length).toBeLessThan(doc.length / 40);
 });
 
 describe.each(Object.keys(BLOCKS))("a document that is %s (I-2051)", (name) => {

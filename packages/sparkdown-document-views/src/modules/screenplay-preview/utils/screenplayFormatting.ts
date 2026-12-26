@@ -4,7 +4,7 @@ import { Extension, Facet, Range, RangeSet, StateField } from "@codemirror/state
 import { Decoration, DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { VSCodeLanguageSupport } from "@impower/codemirror-vscode-language/src";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { cueVariant, isStatement, nodeAfter, nodeBefore } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, isFlowBlockPart, isStatement, nodeAfter, nodeBefore } from "@impower/sparkdown/src/compiler/syntax";
 import { SyntaxNode, SyntaxNodeRef, Tree } from "@lezer/common";
 import type { ScreenplayConfig } from "../../../../../sparkdown-screenplay/src/types/ScreenplayConfig";
 import type { ScreenplayTokenType } from "../../../../../sparkdown-screenplay/src/types/ScreenplayTokenType";
@@ -750,6 +750,7 @@ export const decorate = (
     from,
     to,
     enter: (nodeRef) => {
+      if (isFlowBlockPart(nodeRef)) return true;
       const name = nodeRef.name as SparkdownNodeName;
       const from = nodeRef.from;
       const to = nodeRef.to;

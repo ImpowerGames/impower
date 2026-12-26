@@ -2,6 +2,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { COMMENT, NEUTRAL } from "../../src/compiler/syntax/ruleNames";
 import { jsonLocation, jsonNodes } from "./officialAstTestUtils";
 import type { Json } from "./officialLuau";
+import { isFlowBlockPart, isStatement } from "../../src/compiler/syntax/cstTraversal";
 
 export interface LuauUnitText {
   luau: string;
@@ -80,7 +81,7 @@ function continuesTarget(part: SyntaxNode): boolean {
 }
 
 function splitAssignment(node: SyntaxNode): TreeExtent | undefined {
-  if (luauKind(node.name) !== "AssignmentOperation" || !node.parent || !(node.parent.type.isTop || STATEMENT_LIST.test(luauKind(node.parent.name)))) return undefined;
+  if (luauKind(node.name) !== "AssignmentOperation" || !node.parent || !(isStatement(node) || STATEMENT_LIST.test(luauKind(node.parent.name)))) return undefined;
   const unowned = { kind: "Reassignment", from: node.from, to: node.to };
   let part = previousPart(node);
   while (part) {
@@ -201,7 +202,7 @@ export function statementExtentProblems(tree: Tree, text: string, unit: LuauUnit
     return from < to ? [{ kind, from, to }] : [];
   });
   const joinedPast = (lastToken: number, nextToken: number): string | undefined => {
-    for (let node: SyntaxNode | null = tree.resolveInner(lastToken, 1); node && !node.type.isTop; node = node.parent) {
+    for (let node: SyntaxNode | null = tree.resolveInner(lastToken, 1); node && !node.type.isTop && !isFlowBlockPart(node); node = node.parent) {
       if (node.to > nextToken) return STATEMENT_LIST.test(luauKind(node.name)) ? undefined : node.name;
     }
     return undefined;

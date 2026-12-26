@@ -1,6 +1,6 @@
 import { type SyntaxNode } from "@lezer/common";
 import type ts from "typescript";
-import { createSparkdownParser, topLevelStatements } from "@impower/sparkdown/src/compiler/syntax";
+import { createSparkdownParser, topLevelNodes, topLevelStatements } from "@impower/sparkdown/src/compiler/syntax";
 import { applyEdits, descendants, rewriteFences, type Edit } from "../migrate-clear-prop/migrateClearProp";
 
 export type RenamePass = "piece";
@@ -51,11 +51,9 @@ function keywordsOf(source: string, pass: RenamePass, bodyOnly: boolean): number
   const { node, keyword } = PASSES[pass];
   const { text, written } = declarationsRead(source, pass);
   if (written.size === 0) return [];
-  const top = parser.parse(text).topNode;
-  const statements: SyntaxNode[] = [];
-  for (let child = top.firstChild; child; child = child.nextSibling) statements.push(child);
-  const declarations = topLevelStatements(statements, (start, end) => text.slice(start, end));
-  return descendants(top, keyword)
+  const tree = parser.parse(text);
+  const declarations = topLevelStatements(topLevelNodes(tree), (start, end) => text.slice(start, end));
+  return descendants(tree.topNode, keyword)
     .filter((found) => {
       const declaration = enclosing(found, node);
       return declaration && declarations.has(declaration.from) && hasBody(text, declaration, bodyOnly);
