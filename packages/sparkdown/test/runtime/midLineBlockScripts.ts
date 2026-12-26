@@ -199,6 +199,47 @@ const AFTER_COMMENT_OVER_LINES: BlockScript[] = [
   ),
 ];
 
+const COMMENT_LINES: [name: string, comment: string][] = [
+  ["a comment and a `//` comment", "/* A note. */ // Another."],
+  ["two comments", "/* A note. */ /* Another. */"],
+  ["a comment over two lines and a `//` comment", `${NOTE} // Another.`],
+  ["a comment over two lines and a second comment", `${NOTE} /* Another. */`],
+  ["a comment", "/* A note. */"],
+  ["a comment over two lines", NOTE],
+];
+
+const withBlanksAfterComments = (block: BlockScript): BlockScript => ({
+  ...block,
+  written: {
+    "with blanks after each block comment": (level) => block.formatted(level).replace(/[*][/]$/gm, "$&  "),
+  },
+});
+
+const AROUND_COMMENT_LINES: BlockScript[] = COMMENT_LINES.flatMap(([name, comment]) =>
+  [
+    kept(`${name} on a line before the first line`, [[0, comment], [0, "Welcome."]], [[0, "Narration."]], [
+      WELCOME,
+      NARRATION,
+    ]),
+    kept(`${name} on a line between two lines`, [[0, "Welcome."], [0, comment], [0, "Come in."]], [[0, "Narration."]], [
+      ...said("Welcome.", "Come in."),
+      NARRATION,
+    ]),
+  ].map(withBlanksAfterComments),
+);
+
+const BEFORE_NARRATION: BlockScript[] = COMMENT_LINES.filter(([, comment]) => comment !== `${NOTE} // Another.`).map(
+  ([name, comment]) =>
+    withBlanksAfterComments(
+      kept(
+        `${name} on a line before the narration, after text that follows a comment over two lines`,
+        [[0, `${NOTE} Welcome.`]],
+        [[0, comment], [0, "Narration."]],
+        [WELCOME, NARRATION],
+      ),
+    ),
+);
+
 export const INSIDE_OPENING_BLOCK: BlockScript[] = [
   kept("a blank line before the first line", [[0, ""], [0, "Welcome."]], [[0, "Narration."]], [
     ...said("", "Welcome."),
@@ -243,6 +284,8 @@ export const INSIDE_OPENING_BLOCK: BlockScript[] = [
     [...said("Welcome.", "Come in."), NARRATION],
   ),
   ...AFTER_COMMENT_OVER_LINES,
+  ...AROUND_COMMENT_LINES,
+  ...BEFORE_NARRATION,
   {
     ...kept("a line indented further than the first", [[0, "Welcome."], [0, "Come in."]], [[0, "Narration."]], [
       ...said("Welcome.", "Come in."),
@@ -392,6 +435,22 @@ const emptyIn = (name: string, lines: Line[], beats: Beat[]): BlockScript => ({
 
 export const AFTER_EMPTY_BLOCK: BlockScript[] = [
   ...PLACES.map(emptyAfter),
+  ...COMMENT_LINES.flatMap(([name, comment]) => [
+    withBlanksAfterComments(
+      emptyIn(
+        `but ${name}`,
+        [[1, "cycle"], [2, "| GUIDE:"], [4, comment], [2, "Narration."], [2, "| Other."], [1, "end"]],
+        [silent("GUIDE"), NARRATION],
+      ),
+    ),
+    withBlanksAfterComments(
+      emptyIn(
+        `on a line of its own but ${name}`,
+        [[1, "if gold > 1 then"], [2, "GUIDE:"], [3, comment], [2, "Narration."], [1, "end"]],
+        [silent("GUIDE"), NARRATION],
+      ),
+    ),
+  ]),
   emptyAfter(place("an arm's `|`", [[1, "cycle"]], [2, "|"], 3, [[2, "| Other."], [1, "end"]])),
   emptyIn(
     "before an if and a cue with lines",

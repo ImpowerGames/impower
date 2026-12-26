@@ -504,6 +504,8 @@ function emptyBlockAbove(line: SyntaxNode, opened: SyntaxNode | null): SyntaxNod
 const COMMENTS_AND_BLANKS = nodeNameSet([
   "SparkdownBlockComment",
   "SparkdownLineComment",
+  "SparkdownInlineComment",
+  "TrailingWhitespace",
   "Newline",
   "BlockLineBlank",
 ] as SparkdownNodeName[]);

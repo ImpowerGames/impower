@@ -69,6 +69,15 @@ scene start
         Welcome.
       Narration.
     | GUIDE:
+        /* A note. */  
+        /* A note
+        that goes on. */ /* Another. */ // The last.
+        /* A note
+        that goes on. */ /* Another. */ Welcome.
+        /* A note
+        that goes on. */  
+      Narration.
+    | GUIDE:
     Narration.
   end
   label friend GUIDE:

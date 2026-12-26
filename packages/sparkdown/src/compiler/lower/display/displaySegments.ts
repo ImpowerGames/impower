@@ -1,3 +1,4 @@
+import { pastCommentLine } from "./commentLines";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -440,10 +441,9 @@ function advanceAtInjection(
   }
   flush();
   if (next.kind === "comment") {
-    const wholeLine = next.from <= bodyStart || ctx.read(next.from - 1, next.from) === "\n";
-    let nextPos = next.to;
-    if (wholeLine && nextPos < bodyEnd && ctx.read(nextPos, nextPos + 1) === "\n") nextPos++;
-    return { nextIndex: idx + 1, nextPos };
+    const startsLine = next.from <= bodyStart || ctx.read(next.from - 1, next.from) === "\n";
+    const pastLine = startsLine ? pastCommentLine(injections, idx, bodyEnd, ctx) : undefined;
+    return pastLine ?? { nextIndex: idx + 1, nextPos: next.to };
   }
   const segment = injectionToSegment(next);
   if (segment) out.push(segment);

@@ -251,15 +251,18 @@ variables:
   MID_LINE_BLOCK_NOT_PAST_OPENING_LINE: (?!\1{{WS}})
   # lookaround: a line indented less than `\1`, the first line's indent that `MidLineBlockLines` captures, belongs to the rule that holds the block.
   MID_LINE_BLOCK_NOT_PAST_FIRST_LINE: (?!\1)
-  MID_LINE_BLOCK_NO_MORE_TEXT: (?:{{BLOCK_COMMENT_ON_LINE}}*{{WS}}*(?:$|{{LINE_COMMENT_MARK}}))
-  # lookaround: a line whose text starts with a block comment and ends in one that runs on to a later line; `MidLineBlockCommentLines` opens there. The start is asked for first so that a line without a comment is read once.
+  MID_LINE_BLOCK_LINE_REST_BLANK: (?:{{WS}}*(?:$|{{LINE_COMMENT_MARK}}))
+  MID_LINE_BLOCK_NO_MORE_TEXT: (?:{{BLOCK_COMMENT_ON_LINE}}*{{MID_LINE_BLOCK_LINE_REST_BLANK}})
+  # lookaround: a line whose text starts with a block comment and ends in one that runs on to a later line; `MidLineBlockCommentLines` opens there. The lookahead keeps blanks before the first comment out of the match, so that MID_LINE_BLOCK_JUDGED_LINE excepts only a comment at column 0 and `MidLineBlockCommentLines` captures the whole indent.
   MID_LINE_BLOCK_COMMENT_LINE: (?:(?={{SPARKDOWN_BLOCK_COMMENT_START}}){{BLOCK_COMMENT_ON_LINE}}*{{WS}}*{{BLOCK_COMMENT_RUNS_ON}})
   # lookaround: a line whose indent decides whether the block goes on. A comment that runs on is judged by the line it starts on, since the text after it has no line start; at column 0 it stays in the block, as BLOCK_DISPLAY_LINE_OUTSIDE has it.
   MID_LINE_BLOCK_JUDGED_LINE: (?!{{MID_LINE_BLOCK_NO_MORE_TEXT}}|{{MID_LINE_BLOCK_COMMENT_LINE}})
   # lookaround: the body leaves the line that ends it to the rule that holds the block, and a line that opens the next arm to `LuauAlternatorSeparator`.
   MID_LINE_BLOCK_BODY_END: (?=^{{MID_LINE_BLOCK_JUDGED_LINE}}(?:{{MID_LINE_BLOCK_LINES_ENDED}}|{{MID_LINE_BLOCK_NOT_PAST_OPENING_LINE}}|{{WS}}*[|]))
-  # lookaround: after a comment that ran on, only comments follow on the line, so the block still has no line and `MidLineBlockCommentLines` leaves its indent to `MidLineBlockLines`.
-  MID_LINE_BLOCK_COMMENT_ALONE: (?<=[*][/])(?={{MID_LINE_BLOCK_NO_MORE_TEXT}})
+  # lookaround: no text follows the line's last block comment, so the block still has no line and `MidLineBlockCommentLines` leaves its indent to `MidLineBlockLines`. A block comment that follows is read first, so that a run of them is read once.
+  MID_LINE_BLOCK_COMMENT_ALONE: (?<=[*][/])(?={{MID_LINE_BLOCK_LINE_REST_BLANK}})
+  # lookaround: as for `MID_LINE_BLOCK_COMMENT_ALONE`, where text follows.
+  MID_LINE_BLOCK_TEXT_AFTER_COMMENT: (?<=[*][/])(?!{{MID_LINE_BLOCK_LINE_REST_BLANK}}|{{WS}}*{{SPARKDOWN_BLOCK_COMMENT_START}})
   # lookaround: as for `MID_LINE_BLOCK_BODY_END`.
   MID_LINE_BLOCK_LINES_END: (?=^{{MID_LINE_BLOCK_JUDGED_LINE}}(?:{{MID_LINE_BLOCK_NOT_PAST_FIRST_LINE}}|{{WS}}*[|]))
   LEADING_GLUE: "(?:[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}})"
@@ -3880,8 +3883,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
@@ -3953,8 +3955,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
@@ -4026,8 +4027,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
@@ -4106,8 +4106,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
@@ -4190,8 +4189,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
@@ -4387,8 +4385,7 @@ repository:
         patterns:
           - { include: "#ExtraWhitespace" }
     patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
@@ -4546,8 +4543,7 @@ repository:
     patterns:
       - { include: "#MidLineBlockLines" }
       - { include: "#MidLineBlockCommentLines" }
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
       - { include: "#Annotation" }
@@ -4571,8 +4567,7 @@ repository:
   MidLineBlockLines:
     begin: \G{{MID_LINE_BLOCK_CODE_LINE}}(?=({{WS}}+)[^\s|])
     patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
@@ -4604,10 +4599,9 @@ repository:
 
   # lookaround: one line of text, or a later comment that runs on and the text after it, with the blanks and comments that follow. It ends before the next such line, where `MidLineBlockCommentLines` compares the indent; `(?!\G)` keeps it from ending where it begins, and leaves the comment before the block's first text to `SparkdownBlockComment`. A comment inside it can't end that rule.
   MidLineBlockCommentText:
-    begin: (?:(?:^|(?<=[*][/])){{MID_LINE_BLOCK_CODE_LINE}}|(?!\G)^(?={{WS}}+{{MID_LINE_BLOCK_COMMENT_LINE}}))
+    begin: (?:^{{MID_LINE_BLOCK_CODE_LINE}}|{{MID_LINE_BLOCK_TEXT_AFTER_COMMENT}}|(?!\G)^(?={{WS}}+{{MID_LINE_BLOCK_COMMENT_LINE}}))
     patterns:
-      - { include: "#SparkdownBlockComment" }
-      - { include: "#SparkdownLineComment" }
+      - { include: "#BlockLineComment" }
       - { include: "#Annotation" }
       - { include: "#Newline" }
       - { include: "#BlockLineBlank" }
@@ -4635,6 +4629,13 @@ repository:
       1:
         patterns:
           - { include: "#Whitespace" }
+
+  BlockLineComment:
+    patterns:
+      - { include: "#SparkdownBlockComment" }
+      - { include: "#SparkdownLineComment" }
+      - { include: "#SparkdownInlineComment" }
+      - { include: "#TrailingWhitespace" }
 
   BlockLineBlank:
     match: ^({{WS}}+$)
