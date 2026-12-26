@@ -517,6 +517,7 @@ const UI_FOUNDATION_FILES = [
 const UI_RECORD_FILES = [
   "packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts",
   "packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts",
+  "packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts",
 ];
 
 const UI_FOUNDATION_SYNTAX = importFormSyntax(
@@ -528,29 +529,35 @@ const UI_VM_RUNTIME_FILES = [
   "packages/spark-engine/src/game/modules/ui/reactive/VmBindingRuntime.ts",
 ];
 
-const UI_VM_SOURCE = "/(^|[\\\\/])sparkdown[\\\\/]src[\\\\/]vm([\\\\/]|$)/";
+const typesOnlySyntax = (source, message) =>
+  [
+    `ImportDeclaration[source.value=${source}][specifiers.length=0]`,
+    `ImportDeclaration[source.value=${source}][importKind!="type"]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+    `ImportDeclaration[source.value=${source}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
+    `ExportNamedDeclaration[source.value=${source}][exportKind!="type"]`,
+    `ExportAllDeclaration[source.value=${source}][exportKind!="type"]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${source}][importKind!="type"]`,
+    `ImportExpression[source.value=${source}]`,
+    `ImportExpression[source.quasis.0.value.raw=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${source}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${source}]`,
+  ].map((selector) => ({ selector, message }));
 
-const UI_VM_TYPES_ONLY_SYNTAX = [
-  `ImportDeclaration[source.value=${UI_VM_SOURCE}][specifiers.length=0]`,
-  `ImportDeclaration[source.value=${UI_VM_SOURCE}][importKind!="type"]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
-  `ImportDeclaration[source.value=${UI_VM_SOURCE}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
-  `ExportNamedDeclaration[source.value=${UI_VM_SOURCE}][exportKind!="type"]`,
-  `ExportAllDeclaration[source.value=${UI_VM_SOURCE}][exportKind!="type"]`,
-  `TSImportEqualsDeclaration[moduleReference.expression.value=${UI_VM_SOURCE}][importKind!="type"]`,
-  `ImportExpression[source.value=${UI_VM_SOURCE}]`,
-  `ImportExpression[source.quasis.0.value.raw=${UI_VM_SOURCE}]`,
-  `CallExpression[callee.name="require"][arguments.0.value=${UI_VM_SOURCE}]`,
-  `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${UI_VM_SOURCE}]`,
-].map((selector) => ({
-  selector,
-  message:
-    "Under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels} only reactive/VmBindingRuntime.ts imports @impower/sparkdown/src/vm at run time: take its types with `import type`, and reach the story VM through VmBindingRuntime.",
-}));
-
-const UI_RECORD_SYNTAX = importFormSyntax(
-  "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
-  "UIStateStore.ts and LayoutCatalog.ts hold records and program facts only: import neither Connection, message classes nor Element there.",
+const UI_VM_TYPES_ONLY_SYNTAX = typesOnlySyntax(
+  "/(^|[\\\\/])sparkdown[\\\\/]src[\\\\/]vm([\\\\/]|$)/",
+  "Under packages/spark-engine/src/game/modules/ui/{state,inspect,tree,media,reactive,compose,channels} only reactive/VmBindingRuntime.ts imports @impower/sparkdown/src/vm at run time: take its types with `import type`, and reach the story VM through VmBindingRuntime.",
 );
+
+const UI_RECORD_SYNTAX = [
+  ...importFormSyntax(
+    "/^@impower[\\\\/]jsonrpc([\\\\/].*)?$|(^|[\\\\/])(Connection|Element|ElementTree)(\\.[cm]?[jt]s)?$|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|(^|[\\\\/])messages[\\\\/]|Message(\\.[cm]?[jt]s)?$/",
+    "UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts hold records and program facts only: import neither Connection, message classes, Element nor ElementTree there.",
+  ),
+  ...typesOnlySyntax(
+    "/(^|[\\\\/])[A-Za-z]+Channels?(\\.[cm]?[jt]s)?$/",
+    "UIStateStore.ts, LayoutCatalog.ts and CastRecorder.ts hold records and program facts only: the channels load message classes and elements, so take their types with `import type` there.",
+  ),
+];
 
 const GAME_CORE_FILES = ["packages/spark-engine/src/game/core/**"];
 

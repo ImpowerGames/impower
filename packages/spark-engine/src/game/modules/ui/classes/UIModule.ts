@@ -17,11 +17,10 @@ import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import { MorphNeedMessage } from "./messages/MorphNeedMessage";
 import { MorphStillMessage } from "./messages/MorphStillMessage";
-import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { pageKey } from "../../../core/utils/pageKey";
 import type { StreamRun } from "../../../core/classes/presenters/streamRuns";
 import { endsLinesIn, layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
-import { aheadLine, firstNamed, holdsWords, knownAfter, lineEntry, lineLabelled, numberEntries, streamAt, streamEntry, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
+import { aheadLine, firstNamed, holdsWords, knownAfter, lineLabelled, numberEntries, streamAt, streamEntry, streamKey, streamTemplate, writesWords, type StreamAt } from "../utils/streamTemplate";
 import { TemplatedScopes } from "../utils/templatedScopes";
 import { mountedBranch } from "../utils/mountedBranch";
 import { WaitingIndicator, type IndicatorMode } from "../utils/WaitingIndicator";
@@ -40,7 +39,6 @@ import {
   STYLE_IMAGE_ATTRIBUTE,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type {
-  BodyNode,
   ElementNode,
   ForNode,
   IfNode,
@@ -50,15 +48,12 @@ import type {
 } from "@impower/sparkdown/src/compiler/types";
 import {
   addsAfter,
-  chooseCastTemplate,
-  clearMarkOf,
   findTemplate,
   fromWord,
   type StreamSettings,
   layoutCasts,
   layoutStreamCallers,
   layoutStreams,
-  templateSignature,
   type EntryPropOf,
   type TemplateCaller,
 } from "@impower/sparkdown/src/compiler/syntax";
@@ -68,7 +63,7 @@ import {
   limitsLine,
   showsLine,
 } from "@impower/sparkdown/src/compiler/syntax";
-import { componentBody, foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
+import { foldLayoutTree } from "@impower/sparkdown/src/compiler/syntax";
 import type { Game } from "../../../core/classes/Game";
 import type { BeatSpeech, Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
@@ -84,13 +79,11 @@ LayoutInstruction,
 TextInstruction,
 WithInstruction,
 } from "../../../core/types/Instruction";
-import { picturesInOrder } from "../../../core/utils/picturesInOrder";
 import type { Animation } from "../types/Animation";
 import {
   animationDefinition,
   beatOffset,
   layoutAnimation,
-  heldPose,
   pictureLineEnd,
   withEntries,
   withTiming,
@@ -100,7 +93,6 @@ import {
 } from "../utils/lineAnimations";
 import type { ElementContent } from "../types/ElementContent";
 import type { ElementState } from "../types/ElementState";
-import type { PageEntry } from "../types/PageState";
 import type {
   StreamAheadLine,
   StreamEntry,
@@ -108,15 +100,10 @@ import type {
   StreamRunState,
   StreamState,
 } from "../types/StreamState";
-import type { CastEntry, CastLine, CastState } from "../types/CastState";
 import type { TextState } from "../types/TextState";
 import type { UIBuiltins } from "../types/UIBuiltins";
 import builtinBreakpoints from "../builtinBreakpoints.json";
-import { getImageOwner } from "@impower/sparkdown/src/compiler/syntax";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
-import { collectLayerNames } from "@impower/sparkdown/src/compiler/validators";
-import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators";
-import { bodyChildLists } from "../utils/bodyChildren";
 import { losesOwnContent, replacedPictures } from "../utils/losesOwnContent";
 import { changedEntries, changedKeys, sameValue } from "../utils/changedRecords";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
@@ -136,11 +123,11 @@ import {
   screensClosedAfter,
   standingLayouts,
 } from "../navigation/openLayouts";
-import { LiveClears, refillCast, type CastMarks } from "../utils/liveClears";
+import { LiveClears } from "../utils/liveClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { Presented } from "../types/Presented";
 import type { ShownValues, StandingScreen } from "../types/StandingScreen";
-import { pictureShown, type PictureView } from "../utils/pictureSequence";
+import { pictureShown } from "../utils/pictureSequence";
 import { LayoutCatalog, type NamesRead } from "../inspect/LayoutCatalog";
 import { ElementTree, isWithin } from "../tree/ElementTree";
 import { ControlFlow } from "../reactive/ControlFlow";
@@ -148,7 +135,6 @@ import { PropResolver } from "../reactive/PropResolver";
 import {
   collectNodes,
   makeScope,
-  type CastEntryView,
   type MountedCast,
   type MountedStream,
   type ReactiveScope,
@@ -169,10 +155,12 @@ import type { BeatWait, CompositionKind } from "../compose/Composition";
 import type { ContentKind } from "../compose/Presence";
 import { PresenceTimeline } from "../compose/PresenceTimeline";
 import { SettledPictures } from "../compose/SettledPictures";
-import type { PicturePlace, StylePictureChange } from "../media/pictureChanges";
+import type { StylePictureChange } from "../media/pictureChanges";
 import { ThemeSettings } from "../media/ThemeSettings";
+import { CastChannel } from "../channels/CastChannel";
+import { CastRecorder } from "../channels/CastRecorder";
 import { ImageChannel } from "../channels/ImageChannel";
-import { PAGE_COLUMN, PAGE_SCROLLER, PageChannel } from "../channels/PageChannel";
+import { PAGE_COLUMN, PageChannel } from "../channels/PageChannel";
 import { AttributesChannel, StyleChannel } from "../channels/TargetPatchChannels";
 import { TextChannel } from "../channels/TextChannel";
 import { Element } from "./helpers/Element";
@@ -288,19 +276,6 @@ const sameLabels = (a: LineLabels | undefined, b: LineLabels | undefined): boole
   a?.variant === b?.variant && a?.speaker === b?.speaker;
 
 const AVATAR_ELEMENT = "avatar";
-
-interface CastWrite {
-  key: string;
-  only?: "marked" | "unmarked";
-  id: number;
-  kind: "image" | "text";
-  target: string;
-  image?: ImageInstruction[] | null;
-  text?: TextInstruction[] | null;
-  view?: PictureView;
-  exits?: boolean;
-  shown?: number;
-}
 
 const CUTSCENE_MUSIC_FADE = 0.5;
 
@@ -4847,760 +4822,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return Streams;
   })(this);
 
-  Casts = (($) => {
-    class Casts {
-      protected _mounted = new Map<string, MountedCast[]>();
-
-      protected _pending = new Map<string, CastWrite>();
-
-      get active(): boolean {
-        return this._mounted.size > 0;
-      }
-
-      setMountsAside(): () => void {
-        const mounted = this._mounted;
-        this._mounted = new Map();
-        return () => {
-          this._mounted = mounted;
-        };
-      }
-
-      entries(layout: string, index = 0): readonly CastEntry[] {
-        return $._state.casts?.[streamKey($.showingAt(layout), index)]?.entries ?? [];
-      }
-
-      standing(target: string, asset: string): PicturePlace[] {
-        const owner = this.ownerOf(asset);
-        const places = this.live().flatMap(({ node, key }): PicturePlace[] => {
-          const entry = $._state.casts?.[key]?.entries.find(({ speaker }) => speaker === owner);
-          const holds = this.holds(this.templateOf(node, entry ?? { speaker: owner }, key), target);
-          return holds ? [{ key, owner, shown: $.image.shownIn(ownEntry(entry?.image, target) ?? []) }] : [];
-        });
-        const plain = places.length === 0 || $.elementTree.writeCandidates(target, "all").length > 0;
-        return plain ? [...places, { key: "", owner: "", shown: $.image.shown(target) }] : places;
-      }
-
-      pictureNames(): string[] {
-        return Object.values($._state.casts ?? {}).flatMap((cast) =>
-          cast.entries.flatMap((entry) =>
-            Object.values(entry.image ?? {}).flatMap((events) =>
-              events.flatMap((e) => (e.control === "show" && e.assets?.length ? e.assets : [])),
-            ),
-          ),
-        );
-      }
-
-      forget(): void {
-        this._pending.clear();
-      }
-
-      unmount(): void {
-        this._mounted.clear();
-        this._pending.clear();
-      }
-
-      protected _before = new Map<string, { beat: number; key: string; state: string }>();
-
-      protected _loaded = false;
-
-      protected _resumed = false;
-
-      loaded(): void {
-        this._loaded = true;
-      }
-
-      started(): void {
-        this._resumed = this._loaded;
-        this._loaded = false;
-      }
-
-      shown(key: string): void {
-        const resumed = this._resumed;
-        this._resumed = false;
-        if (!resumed) {
-          return;
-        }
-        const beat = $.page.state.shown ?? 0;
-        for (const cast of Object.values($._state.casts ?? {})) {
-          if (cast.key === key && cast.beat === beat - 1) {
-            cast.beat = beat;
-          }
-        }
-      }
-
-      record(instructions: Instructions): void {
-        const sparkle = $._game.program?.sparkle;
-        const events = Object.values(instructions.layout ?? {}).flat();
-        const states = $._state.casts ?? {};
-        const live: Record<string, CastState> = {};
-        const beat = $.page.state.shown ?? 0;
-        const page = pageKey(instructions);
-        const opened = $.openedLayoutsAfter(events);
-        const showing = this.linesShowing(opened);
-        const closing = $.showingsClosedBy(events);
-        for (const layout of $.showingsAfter(events)) {
-          const closed = closing.has(layout);
-          layoutCasts(sparkle, showingName(layout)).forEach((node, index) => {
-            const key = streamKey(layout, index);
-            let cast: CastState = (!closed && states[key]) || { entries: [], next: 0 };
-            if ((cast.beat === beat && cast.key === page) || instructions.hold) {
-              const before = this._before.get(key);
-              if (!before || before.beat !== cast.beat || before.key !== cast.key) {
-                live[key] = cast;
-                return;
-              }
-              cast = JSON.parse(before.state) as CastState;
-            } else {
-              this._before.set(key, { beat, key: page, state: JSON.stringify(cast) });
-            }
-            this.recordCast(key, cast, node, instructions, showing, opened);
-            cast.beat = beat;
-            cast.key = page;
-            live[key] = cast;
-          });
-        }
-        if (Object.keys(live).length > 0) {
-          $._state.casts = live;
-        } else {
-          delete $._state.casts;
-        }
-      }
-
-      protected recordCast(
-        key: string,
-        cast: CastState,
-        node: StreamNode,
-        instructions: Instructions,
-        showing: CastLine[],
-        opened: readonly string[],
-      ): void {
-        const texts = Object.entries(instructions.text ?? {}).filter(
-          ([target]) => !instructions.choices?.includes(target),
-        );
-        const speaker = instructions.speaker?.character || undefined;
-        if (texts.length > 0) {
-          if (speaker) {
-            cast.latest = speaker;
-            if (instructions.variant) {
-              Object.defineProperty((cast.variants ??= {}), speaker, {
-                value: instructions.variant,
-                writable: true,
-                enumerable: true,
-                configurable: true,
-              });
-            } else {
-              delete cast.variants?.[speaker];
-            }
-          } else {
-            delete cast.latest;
-          }
-        }
-        const created = new Set<number>();
-        const hidden = new Set<number>();
-        const touched = new Set<string>();
-        const holds = (target: string) => node.templates.some((t) => this.holds(t, target));
-        const holdsFor = (owner: string, target: string) =>
-          this.holds(this.templateOf(node, cast.entries.find((e) => e.speaker === owner) ?? { speaker: owner }, key), target);
-        const queue = (write: Omit<CastWrite, "key">) => this.queue({ key, ...write });
-        const entryOf = (owner: string): CastEntry => {
-          let entry = cast.entries.find((e) => e.speaker === owner);
-          if (!entry) {
-            const template = this.chosen(node, owner, key);
-            entry = { id: cast.next, speaker: owner, template, templateKey: templateSignature(node.templates[template]!) };
-            cast.next += 1;
-            cast.entries.push(entry);
-            created.add(entry.id);
-          }
-          return entry;
-        };
-        const wrote = (entry: CastEntry, kind: CastWrite["kind"], target: string) => {
-          touched.add(`${entry.id}|${kind}|${target}`);
-          refillCast(entry, `${kind}|${target}`);
-          if (showing.length > 0) {
-            setOwnEntry((entry.lines ??= {}), target, showing);
-          } else {
-            delete entry.lines?.[target];
-          }
-        };
-        const context = $.context as AnimationContext;
-        const framings: Record<string, Record<string, string>> = structuredClone(cast.framings ?? {});
-        const poses: Record<string, Record<string, WithInstruction[]>> = structuredClone(cast.poses ?? {});
-        const keep = <T>(kept: Record<string, Record<string, T>>, owner: string, target: string, value: T | undefined) => {
-          const targets = ownEntry(kept, owner);
-          if (value !== undefined) {
-            Object.defineProperty(kept, owner, {
-              value: { ...targets, [target]: value },
-              writable: true,
-              enumerable: true,
-              configurable: true,
-            });
-          } else if (targets) {
-            delete targets[target];
-          }
-        };
-        const writes = new Map<string, Map<CastEntry, ImageInstruction[]>>();
-        const add = (target: string, entry: CastEntry, event: ImageInstruction) => {
-          const sequences = writes.get(target) ?? new Map<CastEntry, ImageInstruction[]>();
-          writes.set(target, sequences);
-          const sequence = sequences.get(entry) ?? [];
-          let written = event;
-          const entries = $.withEntries(event);
-          const posing = entries.some((w) => Boolean(ownEntry(context?.animation, w.name)));
-          if (event.control === "show" && event.assets?.length && (!event.at || !posing)) {
-            const resolved = $.image.recorded(structuredClone(ownEntry(entry.image, target) ?? []), sequence);
-            const shown = pictureShown(resolved)
-              ? resolved.findLast((e) => e.control === "show" && e.assets?.length)
-              : undefined;
-            const at = shown ? shown.at : ownEntry(ownEntry(framings, entry.speaker), target);
-            if (!event.at && at) {
-              written = { ...written, at };
-            }
-            const pose = shown
-              ? heldPose(context, $.withEntries(shown))
-              : (ownEntry(ownEntry(poses, entry.speaker), target) ?? []);
-            if (!posing && pose.length > 0) {
-              written = { ...written, with: [...entries, ...pose] };
-            }
-          }
-          sequences.set(entry, [...sequence, written]);
-        };
-        for (const [target, event] of picturesInOrder(instructions)) {
-          if (!holds(target)) {
-            const named = this.namesCharacter(target);
-            const entry = named ? cast.entries.find((e) => e.speaker === target) : undefined;
-            if (entry) {
-              this.writeCharacter(entry, event, writes, add, hidden);
-            }
-            if (named && event.control === "hide") {
-              delete framings[target];
-              delete poses[target];
-            }
-            continue;
-          }
-          if (event.assets?.length) {
-            const owner = this.ownerOf(event.assets[0]!);
-            if (holdsFor(owner, target)) {
-              add(target, entryOf(owner), {
-                ...event,
-                speaker: speaker ?? "",
-              });
-            }
-            continue;
-          }
-          for (const entry of cast.entries) {
-            if (!holdsFor(entry.speaker, target)) {
-              continue;
-            }
-            add(target, entry, event);
-            if (event.control === "hide") {
-              hidden.add(entry.id);
-            }
-          }
-          if (event.control === "hide") {
-            for (const kept of [...Object.values(framings), ...Object.values(poses)]) {
-              delete kept[target];
-            }
-          }
-        }
-        for (const [target, sequences] of writes) {
-          for (const [entry, sequence] of sequences) {
-            const before = ownEntry(entry.image, target) ?? [];
-            const view = $.image.viewAfter(before);
-            const onScreen =
-              pictureShown(before) ||
-              sequence.some((e) => e.control === "show" && e.assets?.length);
-            const after = $.image.recorded(before, sequence);
-            if (pictureShown(after)) {
-              const shown = after.findLast((e) => e.control === "show" && e.assets?.length);
-              const pose = heldPose(context, $.withEntries(shown ?? {}));
-              keep(framings, entry.speaker, target, shown?.at || undefined);
-              keep(poses, entry.speaker, target, pose.length > 0 ? pose : undefined);
-            }
-            setOwnEntry((entry.image ??= {}), target, after);
-            wrote(entry, "image", target);
-            queue({
-              id: entry.id,
-              kind: "image",
-              target,
-              image: sequence,
-              view,
-              exits: onScreen && !pictureShown(after),
-            });
-          }
-        }
-        const kept = Object.entries(framings).filter(([, targets]) => Object.keys(targets).length > 0);
-        if (kept.length > 0) {
-          cast.framings = Object.fromEntries(kept);
-        } else {
-          delete cast.framings;
-        }
-        const held = Object.entries(poses).filter(([, targets]) => Object.keys(targets).length > 0);
-        if (held.length > 0) {
-          cast.poses = Object.fromEntries(held);
-        } else {
-          delete cast.poses;
-        }
-        if (speaker) {
-          for (const [target, events] of texts) {
-            if (!holdsFor(speaker, target)) {
-              continue;
-            }
-            if (
-              !holdsWords(events) &&
-              $.clears.clearsCast(
-                this.marks(this.templateOf(node, cast.entries.find((e) => e.speaker === speaker) ?? { speaker }, key), key, target),
-              )
-            ) {
-              continue;
-            }
-            const entry = entryOf(speaker);
-            setOwnEntry((entry.text ??= {}), target, events);
-            wrote(entry, "text", target);
-            queue({
-              id: entry.id,
-              kind: "text",
-              target,
-              text: events,
-              shown: ownEntry(instructions.extended, target) ?? 0,
-            });
-          }
-        }
-        if (!instructions.extended) {
-          for (const entry of cast.entries) {
-            for (const kind of ["image", "text"] as const) {
-              const held = entry[kind] ?? {};
-              for (const target of Object.keys(held)) {
-                const written = `${kind}|${target}`;
-                if (
-                  touched.has(`${entry.id}|${written}`) ||
-                  !this.holdsContent(entry, kind, target) ||
-                  this.onScreen(ownEntry(entry.lines, target), opened)
-                ) {
-                  continue;
-                }
-                const emptied = $.clears.emptyCast(entry, written, this.marks(this.templateOf(node, entry, key), key, target));
-                if (emptied === "all") {
-                  delete held[target];
-                  delete entry.lines?.[target];
-                }
-                if (emptied !== "none") {
-                  queue({ id: entry.id, kind, target, [kind]: null, ...(emptied === "some" ? { only: "marked" } : {}) });
-                }
-              }
-            }
-          }
-        }
-        const spoke = (entry: CastEntry) =>
-          Object.keys(entry.text ?? {}).some((target) => touched.has(`${entry.id}|text|${target}`));
-        cast.entries = cast.entries.filter((entry) =>
-          hidden.has(entry.id)
-            ? this.showsPicture(entry) || spoke(entry)
-            : !this.empty(entry) || created.size === 0 || created.has(entry.id),
-        );
-        for (const entry of cast.entries) {
-          const variant = ownEntry(cast.variants, entry.speaker);
-          if (variant) {
-            entry.variant = variant;
-          } else {
-            delete entry.variant;
-          }
-        }
-      }
-
-      protected writeCharacter(
-        entry: CastEntry,
-        event: ImageInstruction,
-        writes: ReadonlyMap<string, ReadonlyMap<CastEntry, ImageInstruction[]>>,
-        add: (target: string, entry: CastEntry, event: ImageInstruction) => void,
-        hidden: Set<number>,
-      ): void {
-        const targets = new Set(
-          Object.keys(entry.image ?? {}).filter((target) => this.holdsContent(entry, "image", target)),
-        );
-        for (const [target, sequences] of writes) {
-          if (sequences.get(entry)?.some((e) => e.control === "show" && e.assets?.length)) {
-            targets.add(target);
-          }
-        }
-        for (const target of targets) {
-          add(target, entry, event);
-        }
-        if (event.control === "hide") {
-          hidden.add(entry.id);
-        }
-      }
-
-      protected showsPicture(entry: CastEntry): boolean {
-        return Object.keys(entry.image ?? {}).some((target) => this.holdsContent(entry, "image", target));
-      }
-
-      protected _layers = new WeakMap<object, Set<string>>();
-
-      protected namesCharacter(target: string): boolean {
-        const sparkle = $._game.program?.sparkle;
-        if (!sparkle || !getContextEntry($.context, "character", target)) {
-          return false;
-        }
-        let layers = this._layers.get(sparkle);
-        if (!layers) {
-          layers = collectLayerNames(finishedProgramView({ context: $.context, sparkle }));
-          this._layers.set(sparkle, layers);
-        }
-        return !layers.has(target);
-      }
-
-      protected queue(write: CastWrite): void {
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        this._pending.set(`${write.key}|${write.id}|${write.kind}|${write.target}`, write);
-      }
-
-      protected chosen(node: StreamNode, owner: string, key: string): number {
-        const envOf = () => $.scopes.envOf(streamAt(key).layout, node, $.attachedMount(this._mounted.get(key))?.scope.env);
-        return chooseCastTemplate(node, owner, (template, label) => $.scopes.labelOf(streamAt(key).layout, template, label, envOf));
-      }
-
-      protected templateOf(
-        node: StreamNode,
-        entry: Pick<CastEntry, "speaker" | "template" | "templateKey">,
-        key: string,
-      ): ElementNode | undefined {
-        const saved = entry.templateKey !== undefined ? findTemplate(node.templates, entry.template, entry.templateKey) : undefined;
-        return saved ?? node.templates[this.chosen(node, entry.speaker, key)];
-      }
-
-      protected ownerOf(asset: string): string {
-        return getImageOwner($.context, asset) ?? (asset.split("@")[0] || asset);
-      }
-
-      protected linesShowing(opened: readonly string[]): CastLine[] {
-        const lines: CastLine[] = Object.entries($._state.streams ?? {})
-          .map(([key, stream]) => ({ key, index: stream.current, entry: lineEntry(stream)?.id }))
-          .filter((line) => line.entry !== undefined);
-        const page = $._state.page;
-        if (page && opened.includes(PAGE_SCROLLER)) {
-          page.entries.forEach((entry, index) => {
-            if (index >= page.current) {
-              const length = this.pageText(entry).length;
-              lines.push({ key: PAGE_SCROLLER, index, length, hash: this.pageLine(entry, length) });
-            }
-          });
-        }
-        return lines;
-      }
-
-      protected pageText(entry: PageEntry): string {
-        return (entry.text ?? []).map((t) => t.text).join("");
-      }
-
-      protected pageLine(entry: PageEntry, length: number): string {
-        return hashText(`${entry.kind}|${entry.speaker ?? ""}|${this.pageText(entry).slice(0, length)}`);
-      }
-
-      protected onScreen(lines: CastLine[] | undefined, opened: readonly string[]): boolean {
-        return (lines ?? []).some((line) => {
-          if (line.key === PAGE_SCROLLER) {
-            const entry = $._state.page?.entries[line.index];
-            return (
-              opened.includes(PAGE_SCROLLER) &&
-              entry !== undefined &&
-              line.hash === this.pageLine(entry, line.length ?? 0)
-            );
-          }
-          const stream = $._state.streams?.[line.key];
-          if (stream === undefined) {
-            return false;
-          }
-          return line.entry !== undefined
-            ? stream.after?.id === line.entry || stream.entries.some((entry) => entry.id === line.entry)
-            : (stream.cleared ?? 0) === line.cleared && stream.entries.length > line.index;
-        });
-      }
-
-      protected holdsContent(entry: CastEntry, kind: CastWrite["kind"], target: string): boolean {
-        return kind === "image"
-          ? pictureShown(ownEntry(entry.image, target))
-          : (ownEntry(entry.text, target)?.length ?? 0) > 0;
-      }
-
-      protected empty(entry: CastEntry): boolean {
-        return (
-          !this.showsPicture(entry) &&
-          !Object.keys(entry.text ?? {}).some((target) => this.holdsContent(entry, "text", target))
-        );
-      }
-
-      protected holds(template: BodyNode | undefined, target: string): boolean {
-        return this.find(template, target, () => true);
-      }
-
-      protected marks(template: ElementNode | undefined, key: string, target: string): CastMarks {
-        return {
-          written: this.find(template, target, (node) => clearMarkOf(node) === true),
-          unmarked: this.find(template, target, (node) => clearMarkOf(node) === false),
-          live: $.clears.castPlaces(key, template, target),
-        };
-      }
-
-      protected find(
-        node: BodyNode | undefined,
-        target: string,
-        accept: (node: ElementNode) => boolean,
-        calls: readonly string[] = [],
-      ): boolean {
-        if (!node) {
-          return false;
-        }
-        if (node.kind === "element") {
-          const component = ownEntry($._game.program?.sparkle?.components, node.tag);
-          const names = [node.tag, ...node.classes];
-          const inside = component && !calls.includes(component.name) ? componentBody(component, node) : [];
-          if (
-            (!component && target.split(" ").every((word) => names.includes(word)) && accept(node)) ||
-            inside.some((child) => this.find(child, target, accept, [...calls, node.tag]))
-          ) {
-            return true;
-          }
-        }
-        return bodyChildLists(node).some(([, children]) =>
-          (children ?? []).some((child) => this.find(child, target, accept, calls)),
-        );
-      }
-
-      mounted(mount: MountedCast): void {
-        const mounts = (this._mounted.get(mount.key) ?? []).filter((m) =>
-          $.attached(m.element),
-        );
-        mounts.push(mount);
-        this._mounted.set(mount.key, mounts);
-        if (!$.context?.system?.simulating) {
-          this.render(mount, true);
-        }
-      }
-
-      show(instant: boolean, time?: number): void {
-        const pending = [...this._pending.values()];
-        this._pending.clear();
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        for (const mount of this.live()) {
-          this.render(mount, instant, time, pending);
-        }
-      }
-
-      showText(): void {
-        const pending = [...this._pending.values()];
-        this._pending.clear();
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        for (const mount of this.live()) {
-          for (const entry of $._state.casts?.[mount.key]?.entries ?? []) {
-            const view = mount.views.get(entry.id);
-            if (view) {
-              const writes = pending.filter((write) => write.key === mount.key && write.id === entry.id);
-              this.sync(view, entry, writes, true, undefined, false, ["text"]);
-            }
-          }
-        }
-      }
-
-      restore(): void {
-        this._pending.clear();
-        if ($.context?.system?.simulating) {
-          return;
-        }
-        for (const mount of this.live()) {
-          this.render(mount, true, undefined, [], true);
-        }
-      }
-
-      rewrite(mount: MountedCast, id: number, view: CastEntryView): void {
-        const cast = $._state.casts?.[mount.key];
-        const entry = cast?.entries.find((e) => e.id === id);
-        if (entry) {
-          this.mark(view, entry, cast);
-          this.sync(view, entry, [], true, undefined, true);
-        }
-      }
-
-      protected live(): MountedCast[] {
-        const all: MountedCast[] = [];
-        for (const [key, mounts] of [...this._mounted]) {
-          const live = mounts.filter((m) => $.attached(m.element));
-          if (live.length === 0) {
-            this._mounted.delete(key);
-            continue;
-          }
-          this._mounted.set(key, live);
-          all.push(...live);
-        }
-        return all;
-      }
-
-      protected render(
-        mount: MountedCast,
-        instant: boolean,
-        time?: number,
-        pending: CastWrite[] = [],
-        rewrite = false,
-      ): void {
-        const cast = $._state.casts?.[mount.key];
-        const entries = cast?.entries ?? [];
-        const ids = new Set(entries.map((entry) => entry.id));
-        for (const [id, view] of [...mount.views]) {
-          if (!ids.has(id)) {
-            $.reconciler.removeGroup(view.group);
-            mount.views.delete(id);
-          }
-        }
-        for (const entry of entries) {
-          let view = mount.views.get(entry.id);
-          const built = !view;
-          if (!view) {
-            view = this.build(mount, entry);
-            mount.views.set(entry.id, view);
-          }
-          this.mark(view, entry, cast);
-          this.sync(
-            view,
-            entry,
-            pending.filter((write) => write.key === mount.key && write.id === entry.id),
-            instant,
-            time,
-            rewrite,
-          );
-          if (built && !instant && $.timeline.moving() && $.timeline.styled("show", [mount.element])) {
-            $.timeline.arrive(collectNodes(view.group));
-          }
-        }
-      }
-
-      protected build(mount: MountedCast, entry: CastEntry): CastEntryView {
-        const { slots, base, place: outer } = mount.scope;
-        const scope = makeScope(mount.scope.env, { slots, base, place: { outer, entry: true } });
-        const template = this.templateOf(mount.node, entry, mount.key);
-        const group = template ? $.reconciler.mountChildren(mount.element, [template], scope, null) : [];
-        return { group, scope, written: new Map(), marks: "" };
-      }
-
-      protected mark(view: CastEntryView, entry: CastEntry, cast: CastState | undefined): void {
-        const attributes = {
-          "data-speaker": entry.speaker,
-          "data-variant": entry.variant ?? null,
-          "data-latest": cast?.latest === entry.speaker ? "" : null,
-        };
-        const roots = collectNodes(view.group);
-        const marks = `${JSON.stringify(attributes)}|${roots.map((root) => root.id).join(" ")}`;
-        if (view.marks === marks) {
-          return;
-        }
-        view.marks = marks;
-        for (const root of roots) {
-          $.updateElement(root, { attributes });
-        }
-      }
-
-      protected sync(
-        view: CastEntryView,
-        entry: CastEntry,
-        writes: CastWrite[],
-        instant: boolean,
-        time?: number,
-        force = false,
-        kinds: readonly CastWrite["kind"][] = ["image", "text"],
-      ): void {
-        const signature = (key: string, held: unknown) =>
-          `${JSON.stringify(held)}${entry.emptied?.includes(key) ? "|emptied" : ""}${entry.places?.[key]?.join() ?? ""}`;
-        const now = new Set<string>();
-        for (const write of writes.filter((queued) => kinds.includes(queued.kind))) {
-          const key = `${write.kind}|${write.target}`;
-          now.add(key);
-          const held = ownEntry<unknown>(entry[write.kind], write.target);
-          this.apply(view, entry, write, instant, time, write.kind === "image" ? ((held as ImageInstruction[] | undefined) ?? null) : undefined);
-          if (held) {
-            view.written.set(key, signature(key, held));
-          } else {
-            view.written.delete(key);
-          }
-        }
-        for (const kind of kinds) {
-          for (const [target, held] of Object.entries(entry[kind] ?? {})) {
-            const key = `${kind}|${target}`;
-            if (now.has(key)) {
-              continue;
-            }
-            now.add(key);
-            if (!force && view.written.get(key) === signature(key, held)) {
-              continue;
-            }
-            if (entry.emptied?.includes(key) || entry.places?.[key]) {
-              this.apply(view, entry, { id: entry.id, kind, target, [kind]: held, only: "unmarked" }, true);
-              this.apply(view, entry, { id: entry.id, kind, target, [kind]: null, only: "marked" }, true);
-            } else {
-              this.apply(view, entry, { id: entry.id, kind, target, [kind]: held }, true);
-            }
-            view.written.set(key, signature(key, held));
-          }
-        }
-        for (const key of [...view.written.keys()]) {
-          const [kind, target] = key.split("|") as [CastWrite["kind"], string];
-          if (!now.has(key) && kinds.includes(kind)) {
-            this.apply(view, entry, { id: entry.id, kind, target, [kind]: null }, true);
-            view.written.delete(key);
-          }
-        }
-      }
-
-      protected apply(
-        view: CastEntryView,
-        entry: CastEntry,
-        write: Omit<CastWrite, "key">,
-        instant: boolean,
-        time?: number,
-        holds?: ImageInstruction[] | null,
-      ): void {
-        const elements = $.entryTargets(collectNodes(view.group), write.target, "all").filter(
-          (el) => !write.only || $.clears.emptiedCast(entry, `${write.kind}|${write.target}`, el) === (write.only === "marked"),
-        );
-        const first = elements[0];
-        if (!first) {
-          return;
-        }
-        if (write.kind === "image") {
-          if (holds !== undefined) {
-            if (write.image && !write.image.some((e) => e.assets?.length || e.control === "hide")) {
-              $.styleImages.followStyleImageElements(elements, write.image);
-            } else {
-              $.styleImages.holdStyleImageElements(elements, holds);
-            }
-          }
-          void $.image.writeTo(
-            write.target,
-            elements,
-            write.image ?? null,
-            instant,
-            time,
-            write.view,
-            write.exits,
-          );
-          return;
-        }
-        void $.text.writeElements(
-          first.id,
-          elements,
-          write.text ?? null,
-          instant,
-          $.wordsTime(time, write.target),
-          instant ? 0 : (write.shown ?? 0),
-        );
-      }
-    }
-    return Casts;
-  })(this);
-
   readonly text: TextChannel = new TextChannel(
     this.stateStore,
     this.elementTree,
@@ -5640,8 +4861,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   streams = new this.Streams();
 
-  casts = new this.Casts();
-
   readonly image: ImageChannel = new ImageChannel(
     {
       store: this.stateStore,
@@ -5669,6 +4888,40 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       namesWriteElements: (target, elements) => this.namesWriteElements(target, elements),
       emitSettled: (request) => this.emitSettled(request),
       settled: (method, answer) => this.settled(method, answer),
+    },
+  );
+
+  protected readonly castRecorder: CastRecorder = new CastRecorder(
+    this.stateStore,
+    this.page,
+    this.image,
+    this.clears,
+    this.scopes,
+    {
+      sparkle: () => this._game.program?.sparkle,
+      context: () => this.context,
+      mountedEnv: (key) => this.casts.mountedEnv(key),
+      showingAt: (layout) => this.showingAt(layout),
+      showingsAfter: (events) => this.showingsAfter(events),
+      showingsClosedBy: (events) => this.showingsClosedBy(events),
+    },
+  );
+
+  readonly casts: CastChannel = new CastChannel(
+    {
+      recorder: this.castRecorder,
+      tree: this.elementTree,
+      reconciler: this.reconciler,
+      timeline: this.timeline,
+      motions: this.motions,
+      clears: this.clears,
+      styleImages: this.styleImages,
+      image: this.image,
+      text: this.text,
+    },
+    {
+      simulating: () => Boolean(this.context?.system?.simulating),
+      updateElement: (element, state) => this.updateElement(element, state),
     },
   );
 

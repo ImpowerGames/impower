@@ -126,8 +126,8 @@ Inside a function body, a `define` body or a table that runs over lines, every l
 define character.bunny {
   -- note: the narrator
   name = "Bunny" -- note: his school nickname
-  --[[ color = "red"
-  size = 2 ]]
+  --[[ avatar = "bunny_face"
+  aliases = { "B" } ]]
 }
 
 store fares = {

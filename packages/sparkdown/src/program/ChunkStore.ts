@@ -157,6 +157,7 @@ export interface ProgramSource {
   lineCount?: (uri: string) => number;
   changed?: ReadonlyMap<string, readonly (readonly [number, number])[]>;
   runFiles?: ReadonlyMap<string, RunFile>;
+  builtins?: ProgramRoot;
 }
 
 export interface UnsupportedConstructSite {
@@ -919,6 +920,9 @@ export class ChunkStore {
       symbolRemaps: this._symbolRemaps,
       tables,
     });
+    if (program.builtins) {
+      this._builtinsOf.set(root, program.builtins);
+    }
     const clash = definitions.clash ? labelClash(root, flows, symbols) : undefined;
     if (clash) {
       return {
@@ -941,10 +945,11 @@ export class ChunkStore {
           build.placedFor?.get(statement) ?? build.chunkOf.get(statement),
       );
     }
-    if (!declarationsChanged) {
-      carryOverruns(previous, root);
+    const runsAgain = declarationsChanged || !this.declaredOverBuiltinsOf(root);
+    if (!runsAgain) {
+      carryOverruns(previous!, root);
     }
-    const diagnostics = declarationsChanged
+    const diagnostics = runsAgain
       ? this.declarationDiagnostics(root, commit)
       : this._declarationDiagnostics;
     this.declarationReportsLastBuild = this.declarationReports(diagnostics, byScript, root);
@@ -975,7 +980,7 @@ export class ChunkStore {
     const held = this._declared;
     const reusable = held && (held.root === root || root === this.current);
     if (!reusable) {
-      const { vm } = this._backend.create(root, new DeclarationHost().starting());
+      const { vm } = this._backend.create(root, new DeclarationHost().starting(), undefined, this._builtinsOf.get(root));
       return { defines: vm.defines(), amendments: this.amendmentsOf(vm, root) };
     }
     held.defines ??= held.vm.defines();
@@ -1027,16 +1032,16 @@ export class ChunkStore {
   ): readonly DeclarationDiagnostic[] {
     const host = this._declarationHost.starting();
     if (!commit) {
-      return this._backend.create(root, host).diagnostics;
+      return this._backend.create(root, host, undefined, this._builtinsOf.get(root)).diagnostics;
     }
     const held = this._declared;
-    if (held && held.root.generation === root.generation) {
+    if (held && this.declaredOverBuiltinsOf(root) && held.root.generation === root.generation) {
       const { vm } = held;
       const set = this._backend.update(vm, root);
       this._declared = { vm, root };
       return set.declarations === "rerun" ? set.diagnostics : vm.reset().diagnostics;
     }
-    const { vm, diagnostics } = this._backend.create(root, host);
+    const { vm, diagnostics } = this._backend.create(root, host, undefined, this._builtinsOf.get(root));
     this._declared = { vm, root };
     return diagnostics;
   }
@@ -1190,7 +1195,14 @@ export class ChunkStore {
 
   protected readonly _declarationHost = new DeclarationHost();
 
+  protected readonly _builtinsOf = new WeakMap<ProgramRoot, ProgramRoot>();
+
   protected _declared: { readonly vm: Vm; readonly root: ProgramRoot; defines?: readonly Define[] } | undefined;
+
+  protected declaredOverBuiltinsOf(root: ProgramRoot): boolean {
+    const held = this._declared;
+    return !held || this._builtinsOf.get(held.root) === this._builtinsOf.get(root);
+  }
 
   protected _declarationDiagnostics: readonly DeclarationDiagnostic[] = [];
 
