@@ -1,13 +1,10 @@
-import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import type { SyntaxNode } from "@lezer/common";
 import { closeMatchDataOf, closeMatches, isFileAssetType } from "../../diagnostics/messageFormatting";
 import { type ConfigField, defineReadingContext, readDefine } from "../../lower/define/configDefineReading";
 import { pathNames, withoutCasts } from "../../lower/expression/lowerExpression";
-import { rangeOf, topOf } from "../../lower/luau/luauAst";
+import { rangeOf } from "../../lower/luau/luauAst";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { hasTypedValueCheck, OWN_KEYWORD_KINDS } from "../../syntax/defineSyntax";
-import { LocalBindings } from "../../syntax/localBinding";
-import { bodyDeclarationsOf } from "../../typecheck/bridge/bodyLocals";
+import { readsLocal } from "../../typecheck/bridge/bodyLocals";
 import { DiagnosticSeverity, UNRESOLVED_PATH_CODE } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY, READ_FIELD } from "../inputTables";
@@ -46,11 +43,6 @@ function closestPaths(read: ProjectReadView, path: readonly string[]): string[] 
     amended ||= property.amended === true;
   }
   return undefined;
-}
-
-function readsLocal(define: SyntaxNodeLike, text: (from: number, to: number) => string, at: number): boolean {
-  const { tree } = topOf(define) as Partial<SyntaxNode>;
-  return !!tree && new LocalBindings(tree, text, bodyDeclarationsOf(tree, () => text(0, tree.length))).bindingOf(at) !== null;
 }
 
 export const DEFINITION_VALUES: StatementValidator<NodeView> = {
