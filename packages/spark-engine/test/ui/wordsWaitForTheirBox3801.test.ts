@@ -5,7 +5,6 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import { mayResizeBox } from "../../src/game/core/utils/boxSizeStyles";
 import { BEAT_LEAD_MS } from "../../src/game/core/utils/sharedClock";
 import { click, clickToContinue, coordinator } from "./harness/reactiveDrivers";
-import type { SlotLists } from "./harness/slotLists";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
 
@@ -59,7 +58,7 @@ const playing = (game: Game) => {
   game.context.system.composeBeats = true;
 };
 
-const ready = async (source: string, lists?: SlotLists, loadCheckpoint?: string, holdLayout = false, holdPresence = false): Promise<Story> => {
+const ready = async (source: string, loadCheckpoint?: string, holdLayout = false, holdPresence = false): Promise<Story> => {
   const h = createHarness(source, 0, {
     reactive: true,
     autoOpenAll: false,
@@ -67,7 +66,6 @@ const ready = async (source: string, lists?: SlotLists, loadCheckpoint?: string,
     beforeConnect: playing,
     holdLayout,
     holdPresence,
-    ...(lists ? { lists } : {}),
     ...(loadCheckpoint ? { loadCheckpoint } : {}),
   });
   await h.ready;
@@ -101,8 +99,8 @@ const finish = async (story: Story) => {
   expect(coordinator(story.h)?._finishedExecution).toBe(true);
 };
 
-const started = async (source: string, lists?: SlotLists) => {
-  const story = await ready(source, lists);
+const started = async (source: string) => {
+  const story = await ready(source);
   story.h.game.start();
   await flushMicrotasks(20);
   return story;
@@ -375,7 +373,7 @@ describe("a click while a line's words wait (I-3801)", () => {
     await nextLine(story);
     expect(asked(story.h)).toHaveLength(1);
     const save = story.h.game.checkpointJson(story.h.game.newestCheckpoint())!;
-    const loaded = await ready(source, undefined, save);
+    const loaded = await ready(source, save);
     await flushMicrotasks(20);
     expect(asked(loaded.h)).toEqual([]);
     await clickToContinue(loaded.h);
@@ -425,7 +423,7 @@ end
   };
 
   const sliding = async (typewriter: string, resizes = false, holdPresence = false) => {
-    const story = await ready(THREAD(typewriter, resizes), undefined, undefined, true, holdPresence);
+    const story = await ready(THREAD(typewriter, resizes), undefined, true, holdPresence);
     story.h.game.start();
     await flushMicrotasks(20);
     for (let i = 0; i < 400 && shown(story) !== "Two."; i += 1) {
@@ -490,7 +488,7 @@ end
 layout phone {
   note { text }
   portrait { image }`);
-    const story = await ready(source, undefined, undefined, true);
+    const story = await ready(source, undefined, true);
     const { h, clock } = story;
     h.game.start();
     await flushMicrotasks(20);
@@ -720,11 +718,11 @@ screen page {
 }
 
 layout phone in page {
-  handset { slot }
+  handset { slot { talk } }
 }
 
 layout tablet {
-  sheet { slot }
+  sheet { slot { talk } }
 }
 
 layout talk {
@@ -746,8 +744,6 @@ ${lines
 end
 `;
 
-  const LISTS: SlotLists = { phone: ["talk"], tablet: ["talk"] };
-
   const roots = (h: UIHarness) => {
     const mounted = (h.game.module.ui as any)._mountedLayouts;
     return {
@@ -763,14 +759,14 @@ end
   });
 
   test("is the screen's for a layout inside another", async () => {
-    const { h } = await started(story("[[open phone to talk]] SAM: Hello there."), LISTS);
+    const { h } = await started(story("[[open phone to talk]] SAM: Hello there."));
     const [text] = asked(h);
     expect(roots(h).page).toBeDefined();
     expect(text?.until).toEqual([roots(h).page]);
   });
 
   test("is that of each copy where one layout is shown in two places", async () => {
-    const { h } = await started(story("[[open phone to talk]] [[open tablet to talk]] SAM: Hello there."), LISTS);
+    const { h } = await started(story("[[open phone to talk]] [[open tablet to talk]] SAM: Hello there."));
     const texts = asked(h);
     const { page, showing } = roots(h);
     expect(showing("tablet")).toBeDefined();

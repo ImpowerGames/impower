@@ -1,5 +1,4 @@
 import { boot as bootPage, click, holdLines, loadSave, player, rest, save, step, stepBack } from "./pictureOpacityPage";
-import { slotLists } from "./playerBoot";
 
 export interface Shown {
   at: number;
@@ -100,8 +99,7 @@ const holdStartingFrames = () => {
 
 holdStartingFrames();
 
-async function boot(source: string, css: string, latency = 0, lists: Record<string, string[]> = {}): Promise<void> {
-  Object.assign(slotLists, lists);
+async function boot(source: string, css: string, latency = 0): Promise<void> {
   told = [];
   fault = {};
   kept = [];

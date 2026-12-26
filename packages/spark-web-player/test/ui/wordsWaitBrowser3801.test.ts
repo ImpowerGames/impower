@@ -148,8 +148,8 @@ async function onPage<T>(work: (page: Page) => Promise<T>): Promise<T> {
   }
 }
 
-const boot = (page: Page, source: string, latency = 0, lists: Record<string, string[]> = {}) =>
-  page.evaluate(([source, css, latency, lists]) => (window as any).wordsProbe.boot(source, css, latency, lists), [source, css, latency, lists] as const);
+const boot = (page: Page, source: string, latency = 0) =>
+  page.evaluate(([source, css, latency]) => (window as any).wordsProbe.boot(source, css, latency), [source, css, latency] as const);
 
 const advance = (page: Page, ms: number, clicks: number[] = [], before = BEFORE) =>
   page.evaluate(([before, ms, clicks]) => (window as any).wordsProbe.advance(before, ms, clicks), [before, ms, clicks] as const) as Promise<Played>;
@@ -505,11 +505,11 @@ define character.sam {
 }
 
 layout phone {
-  handset { slot }
+  handset { slot { talk } }
 }
 
 layout tablet {
-  sheet { slot }
+  sheet { slot { talk } }
 }
 
 layout talk {
@@ -545,7 +545,7 @@ scene start
 end
 `;
     const seen = await onPage(async (page) => {
-      await boot(page, twice, 0, { phone: ["talk"], tablet: ["talk"] });
+      await boot(page, twice);
       return page.evaluate(() => (window as any).wordsProbe.compare(".handset, .sheet", 1500)) as Promise<Place[][]>;
     });
     const told = seen.map((places, i) => `${i}: ${places.map(({ words, height }) => `${words}@${height.toFixed(1)}`).join(" ")}`).join("\n");
