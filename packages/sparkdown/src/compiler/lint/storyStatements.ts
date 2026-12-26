@@ -102,7 +102,7 @@ export function placeStory({ flows, definitions, flowRanges }: LuauAstUnits, { o
   const placed = new Map<LuauAstUnit, PlacedStatement[]>();
   const document = new Offsets(starts, undefined);
   const flowsByStart = new Map(flows.map((flow) => [flow.header?.from, flow.withArms ?? flow]));
-  const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit] as const] : [])));
+  const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit.withArms ?? unit] as const] : [])));
   const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
   const points: { offset: number; expr?: AstExpr; choice?: NameRange }[] = [
     ...choices.map((choice) => ({ offset: choice.to, choice })),

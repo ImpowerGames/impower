@@ -103,7 +103,7 @@ export function readDocumentUnits(
     read = luauFile
       ? { prelude: readLuauFile(tree, documentText, LINTED_UNITS, cache), flows: [], definitions: [], definitionFunctions: [], flowRanges: [] }
       : readLuauUnits(tree, documentText, LINTED_UNITS, cache);
-    for (const unit of [read.prelude, ...read.flows, ...read.flows.flatMap(({ withArms }) => withArms ?? []), ...read.definitions, ...read.definitionFunctions]) readSparkdownStatements(unit.root);
+    for (const unit of [read.prelude, ...read.flows, ...read.definitions, ...read.definitionFunctions].flatMap((unit) => [unit, ...(unit.withArms ? [unit.withArms] : [])])) readSparkdownStatements(unit.root);
     documentUnits.set(tree, read);
   }
   return read;

@@ -145,7 +145,8 @@ export class SparkdownTypechecker {
       report(this.checkUnit(uri, body, mode, exports.scope, `prelude ${exports.id}`, false), body);
     }
     const definitionMode = mode === Mode.NoCheck ? mode : Mode.Strict;
-    for (const definition of units.definitions) {
+    for (const plain of units.definitions) {
+      const definition = plain.withArms ?? plain;
       report(this.checkUnit(uri, definition, definitionMode, exports.scope, `prelude ${exports.id}`, false), definition);
     }
     return published.diagnostics;

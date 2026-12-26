@@ -603,21 +603,32 @@ function readFlow(
   plain.readStoryArms = (alternator) => {
     holdsArms ||= holdsArmStatements(alternator as SyntaxNode);
   };
-  const unit = readFlowUnit(plain, flow, tree, documentText, index, options, () => holdsArms);
+  const readPlain = (tokenizer: LuauTokenizer) => readFlowUnit(tokenizer, flow, tree, documentText, index, options, () => holdsArms);
+  const unit = readPlain(plain);
   if (!unit) return undefined;
   holdsArms ||= plain.tokens.some(({ kind, node }) => kind === "sparkdown" && !!node && ALTERNATOR_CANDIDATES.has(node.name));
   const readWithArms = (tokenizer: LuauTokenizer): LuauAstUnit | undefined => {
     tokenizer.readStoryArms = readArmsAsBranches(tokenizer);
     return readFlowUnit(tokenizer, flow, tree, documentText, index, { ...options, ...(options.arms && { arms: "beside" }) });
   };
-  const branched = holdsArms ? readWithArms(new LuauTokenizer(documentText, index)) : undefined;
-  if (branched) unit.withArms = { ...branched, errors: unit.errors };
+  const addArms = (to: LuauAstUnit, read: () => LuauAstUnit | undefined) => {
+    const branched = holdsArms ? read() : undefined;
+    if (branched) to.withArms = { ...branched, errors: [] };
+  };
+  addArms(unit, () => readWithArms(new LuauTokenizer(documentText, index)));
   const definitions: DefinitionUnits = { types: [], functions: [] };
   if (holdsTypes) {
-    const typed = new LuauTokenizer(documentText, index);
-    const written = writeDefinitionsInto(typed, cache);
-    const checked = readWithArms(typed);
-    if (checked && written.length > 0) definitions.types.push(reportDefinitionsAlone(checked, written));
+    const readTypes = (read: typeof readPlain) => {
+      const typed = new LuauTokenizer(documentText, index);
+      const written = writeDefinitionsInto(typed, cache);
+      const checked = read(typed);
+      return checked && written.length > 0 ? reportDefinitionsAlone(checked, written) : undefined;
+    };
+    const types = readTypes(readPlain);
+    if (types) {
+      addArms(types, () => readTypes(readWithArms));
+      definitions.types.push(types);
+    }
   }
   if (holdsBodies) {
     const untyped = new LuauTokenizer(documentText, index);

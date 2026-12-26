@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "vitest";
 import { disposeAnalyses } from "../analysis-backend/analysisSession";
-import { compileTyped, newTypeChecks, PortedTypeChecks } from "./compiledTypes";
+import { compareWithPreSlice, luauCorpusCompile } from "../compiler/luauSyntaxParity";
+import { compileTyped, newTypeChecks } from "./compiledTypes";
 import { check, compilerOf, edit, lines, MAIN, missing, place, textOf, undeclaredIn } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
@@ -154,18 +155,24 @@ describe("an alternator that is not written in full", { timeout: LIMIT }, () => 
   });
 });
 
-test.each([
-  ["a story alternator", lines("scene start", "  cycle", "    |", "      local s = `a {} b`", "    |", "      Hi.", "  end", "end")],
-  ["an alternator in script code", lines("scene start", "  local s = cycle | `a {} b` | 'c' end", "  Hello.", "end")],
-])("a syntax error in an arm of %s is reported once and left out of the type check", { timeout: LIMIT }, async (_, script) => {
-  const message = "Malformed interpolated string, expected expression inside '{}'";
-  const compiler = compilerOf({ [MAIN]: script });
-  const { program } = await compileTyped(compiler, MAIN);
-  expect((program.diagnostics?.[MAIN] ?? []).filter((d) => (typeof d.message === "string" ? d.message : d.message.value) === message)).toHaveLength(1);
-  const ported = compilerOf({ [MAIN]: script });
-  const checks = new PortedTypeChecks();
-  checks.check(ported, ported.compile({ textDocument: { uri: MAIN } }).program);
-  expect(checks.typechecker.checksOf(MAIN).flatMap(({ sourceModule }) => sourceModule.parseErrors)).toEqual([]);
+const BROKEN = "local s = `a {} b`";
+const TYPED_DEFINE = ["if true then", "  define foo {", "    a: number = 1", "  }", "end"];
+
+const MALFORMED = "Malformed interpolated string, expected expression inside '{}'";
+
+test.each<[where: string, line: number, body: string[], message?: string]>([
+  ["in an arm", 3, ["cycle", "  |", `    ${BROKEN}`, "  |", "    Hi.", "end"]],
+  ["in an arm of an alternator in script code", 1, ["local s = cycle | `a {} b` | 'c' end", "Hello."]],
+  ["below an arm that holds code", 7, ["cycle", "  |", "    & local a = 1", "  |", "    Hi.", "end", `& ${BROKEN}`]],
+  ["that names a line, below an arm that holds code", 8, ["cycle", "  |", "    & local a = 1", "  |", "    Hi.", "end", "if (true", "then", "  print(1)", "end"], "Expected ')' (to close '(' at line 8), got 'then'"],
+  ["in an arm below a definition with types", 8, [...TYPED_DEFINE, "cycle", "  |", `    ${BROKEN}`, "  |", "    Hi.", "end"]],
+  ["below an arm and a definition with types", 12, [...TYPED_DEFINE, "cycle", "  |", "    & local a = 1", "  |", "    Hi.", "end", `& ${BROKEN}`]],
+])("a syntax error %s is reported once, at line %i, as the parity check expects", { timeout: LIMIT }, async (_, line, body, message = MALFORMED) => {
+  const script = lines("scene start", ...indented(body), "end");
+  expect(compareWithPreSlice(luauCorpusCompile("arm", script)).mismatch).toBeUndefined();
+  const { program } = await compileTyped(compilerOf({ [MAIN]: script }), MAIN);
+  const reported = (program.diagnostics?.[MAIN] ?? []).filter(({ code }) => code !== "declaration-placement");
+  expect(reported.map(({ range, message }) => `${range.start.line} ${typeof message === "string" ? message : message.value}`)).toEqual([`${line} ${message}`]);
 });
 
 describe("the other type warnings", { timeout: LIMIT }, () => {
