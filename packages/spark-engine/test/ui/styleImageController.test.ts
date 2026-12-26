@@ -593,7 +593,37 @@ test.each([
   expect(t.writes.slice(before).map(({ picture }) => picture)).toEqual(drawn);
 });
 
-test("an arrival that loses one of its elements before it is sent carries only the others, and the next question is about that one", async () => {
+test("a line that settles before its pictures were sent is asked about, and draws the picture its style names", async () => {
+  const t = controllerOf({ box: { variant: ["left"] } });
+  const box = t.holder("box");
+  t.report(box, "calm");
+  t.styles.noteStyleConditions();
+  t.store.state.line = { variant: "left" };
+  t.styles.noteStyleConditions();
+  t.now.beat = { number: 1 };
+  expect(t.styles.registerStyleBends(t.now.beat, { bending: t.now.bending.splice(0) }, "move")).toBe(true);
+  t.motions.at(-1)!.settle();
+  await t.answered();
+  expect(t.samples.map(({ ids }) => ids)).toEqual([[box.id]]);
+  t.samples[0]!.answer({ [box.id]: "lefty" });
+  await t.answered();
+  expect(t.writes.at(-1)).toMatchObject({ picture: "lefty", from: "calm" });
+});
+
+test("a report about an element the page no longer answers for is drawn", async () => {
+  const t = controllerOf({ box: { presence: ["initial"] } });
+  const box = t.holder("box");
+  t.report(box, "calm");
+  const arrival = t.styles.bends.presence([box], "show", () => false)!;
+  expect(t.styles.bends.owned(arrival)).toBeUndefined();
+  await t.answered();
+  t.samples[0]!.answer({});
+  await t.answered();
+  t.report(box, "hovered");
+  expect(t.writes.at(-1)).toMatchObject({ picture: "hovered", from: "calm" });
+});
+
+test("an arrival that loses one of its elements before it is sent carries only the others, and that one is asked about", async () => {
   const t = controllerOf({ box: { presence: ["initial"] } });
   const [lost, kept] = [t.holder("box"), t.holder("box")];
   t.report(lost!, "calm");
@@ -603,8 +633,6 @@ test("an arrival that loses one of its elements before it is sent carries only t
   expect(t.styles.bends.owned(arrival)).toBe(arrival);
   expect(t.styles.bends.carried(arrival, () => false).choices.map(({ element }) => element)).toEqual([kept!.id]);
   await t.answered();
-  expect(t.samples).toEqual([]);
-  void t.styles.bends.ask();
   expect(t.samples.map(({ ids }) => ids)).toEqual([[lost!.id]]);
   t.samples[0]!.answer({ [lost!.id]: "hovered" });
   await t.answered();

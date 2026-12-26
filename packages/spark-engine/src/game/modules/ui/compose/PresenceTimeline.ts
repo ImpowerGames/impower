@@ -72,7 +72,7 @@ export class PresenceTimeline {
   constructor(
     protected readonly _composer: PresenceComposer,
     protected readonly _motions: Pick<BeatMotions, "leaveHidden" | "own" | "settleBeat" | "settling" | "whileSettling">,
-    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "carried" | "ended" | "owned" | "presence" | "settlePresence">,
+    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "askSoon" | "carried" | "ended" | "owned" | "presence" | "settlePresence">,
     protected readonly _tree: Pick<ElementTree, "attached" | "findElements" | "inside" | "root" | "screenEdits">,
     protected readonly _port: PresencePort,
   ) {}
@@ -285,6 +285,7 @@ export class PresenceTimeline {
     const contents = this.contentsOf(element);
     const pending = this._leaving.get(element);
     this._leaving.delete(element);
+    this._styleBends.askSoon();
     const outgoing = pending ?? this._presence.get(element)?.leave;
     if (outgoing && (outgoing.kind !== kind || (pending && kind === "text"))) {
       outgoing.hide(true);
@@ -327,6 +328,7 @@ export class PresenceTimeline {
   }
 
   finishLeaves(kind: ContentKind, within: (element: Element) => boolean): void {
+    this._styleBends.askSoon();
     for (const [element, leave] of [...this._leaving]) {
       if (leave.kind === kind && within(element)) {
         this._leaving.delete(element);
@@ -347,6 +349,7 @@ export class PresenceTimeline {
     later?: "drop" | "wait",
   ): Record<string, string | null> {
     this._leaving.delete(element);
+    this._styleBends.askSoon();
     if (arrives) {
       const leave = this._presence.get(element)?.leave;
       this._presence.delete(element);
@@ -370,6 +373,7 @@ export class PresenceTimeline {
 
   settleMark(element: Element, fading = false): Record<string, string | null> {
     this._leaving.delete(element);
+    this._styleBends.askSoon();
     if (fading && this._presence.running(element)?.presence === "show") {
       return {};
     }

@@ -604,11 +604,10 @@ export class StyleImageController<B extends LineBeat> {
       this.bends.receive(params);
     } else if (element && this.holdsStyleImage(element) && !this._port.leaving(element)) {
       if (!this.bends.waits(element)) {
-        const passes = this.bends.passes(element);
-        if (!passes && params.presence !== "show") {
+        if (params.presence !== "show") {
           this.noteReported(element, params.image);
         }
-        void this.applyStyleImage(element, params.image, false, passes, this._port.beat()?.number);
+        void this.applyStyleImage(element, params.image, false, false, this._port.beat()?.number);
       }
     }
     if (reports && element) {
@@ -677,7 +676,7 @@ export class StyleImageController<B extends LineBeat> {
     }
   }
 
-  noteStands(element: Element, picture: string): void {
+  noteStands(element: Element, picture: string, leaves = false): void {
     if (!picture && this._port.empty(element)) {
       return;
     }
@@ -689,7 +688,7 @@ export class StyleImageController<B extends LineBeat> {
     delete record.held;
     record.shows = picture ? [showOf(picture)] : [];
     record.due = true;
-    if (picture) {
+    if (picture && !leaves) {
       this._port.notePictured(element);
     }
   }

@@ -894,6 +894,24 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     expect(writesTo(p, "box").slice(before).map(shown)[0]).not.toBe("ui_box:shape.folded");
   });
 
+  test("an element that held only text and left on its `@hide` picture holds nothing, so its next text arrives", async () => {
+    const p = await opened();
+    const ui = p.h.game.module.ui as any;
+    const [box] = ui.findElements("box", true);
+    const contents = ui.timeline.contentsOf(box);
+    contents.clear();
+    contents.add("text");
+    const before = p.sent.length;
+    expect(ui.timeline.leaves(box, "text", () => {})).toBe(true);
+    await p.pump();
+    await p.releasePresence();
+    const departure = p.sent.slice(before).find((m) => m?.method === "ui/presence" && m.params.bend);
+    expect(departure.params.bend.choices).toMatchObject([{ element: box.id, writes: [{ picture: "ui_box:shape.folded" }] }]);
+    expect(ui.stateStore.state.styleImage[box.id].shows).toMatchObject([{ assets: ["ui_box:shape.folded"] }]);
+    expect([...contents]).toEqual([]);
+    expect(ui.timeline.arrives(box, "text", true)).toBe(true);
+  });
+
   test("pruning a closed holder's record forgets its passing picture", async () => {
     const p = await player();
     const ui = p.h.game.module.ui as any;

@@ -15,7 +15,7 @@ export interface StyleBendImages extends StyleChoiceImages {
   keepScript(element: Element, picture: string, stands?: string): void;
   notePlayed(element: Element, picture: string, transient: boolean): void;
   noteReported(element: Element, picture: string): void;
-  noteStands(element: Element, picture: string): void;
+  noteStands(element: Element, picture: string, leaves?: boolean): void;
   scriptKeeps(element: Element, picture: string): boolean;
   recordOf(element: Element): StyleImageRecord | undefined;
   styleImageElementsIn(roots: readonly Element[]): Element[];
@@ -32,6 +32,8 @@ export class StyleBends<B extends LineBeat> {
   protected _doubted = new Set<Element>();
 
   protected _asked = new WeakMap<Element, { shows?: ImageState[] }>();
+
+  protected _askScheduled = false;
 
   protected readonly _choices: StyleChoices;
 
@@ -67,14 +69,14 @@ export class StyleBends<B extends LineBeat> {
       this.doubt(element);
       return true;
     }
-    return (
-      this._doubted.has(element) ||
-      this.awaited(element) ||
-      this.on(element).some((bend) => this.arrives(bend) || this.shows(bend, element))
-    );
+    if (this._doubted.has(element)) {
+      this.askSoon();
+      return true;
+    }
+    return this.awaited(element) || this.on(element).some((bend) => this.arrives(bend) || this.shows(bend, element));
   }
 
-  passes(element: Element): boolean {
+  protected passes(element: Element): boolean {
     return (
       (this._doubted.has(element) && this._images.presenceImages(element).has("show")) ||
       this.on(element).some((bend) => this.arrives(bend) || this.shows(bend, element))
@@ -191,9 +193,21 @@ export class StyleBends<B extends LineBeat> {
     return hidden ? undefined : this._images.departsFrom(element);
   }
 
+  askSoon(): void {
+    if (this._doubted.size === 0 || this._askScheduled) {
+      return;
+    }
+    this._askScheduled = true;
+    queueMicrotask(() => {
+      this._askScheduled = false;
+      void this.ask();
+    });
+  }
+
   protected doubt(element: Element): void {
     this._doubted.add(element);
     this._asked.delete(element);
+    this.askSoon();
   }
 
   protected doubtPresence(bend: StyleBend<B>, settles: boolean): void {
@@ -213,7 +227,7 @@ export class StyleBends<B extends LineBeat> {
     if (this._images.heldRecord(element)) {
       this.doubt(element);
     } else if (!this._port.leaving(element)) {
-      this._images.noteStands(element, written ? image : stands);
+      this._images.noteStands(element, written ? image : stands, true);
     }
     this.follow(bend, element, written);
   }
@@ -297,7 +311,7 @@ export class StyleBends<B extends LineBeat> {
       return;
     }
     bend.asks = true;
-    bend.awaiting.forEach((element) => this.doubt(element));
+    (bend.sent ? bend.awaiting : bend.elements).forEach((element) => this.doubt(element));
     await this.ask(bend);
     await Promise.all(bend.writes);
     this._open.delete(bend.id);
@@ -322,9 +336,12 @@ export class StyleBends<B extends LineBeat> {
         continue;
       }
       this._asked.delete(element);
+      if (!this.settles(element)) {
+        continue;
+      }
+      this._doubted.delete(element);
       const answer = answers[element.id];
-      if (answer && this.settles(element)) {
-        this._doubted.delete(element);
+      if (answer) {
         this.answer(element, answer, question.shows, bend);
       }
     }

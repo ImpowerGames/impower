@@ -30,6 +30,10 @@ export const ORDER_EVENTS = [
   "a style with no picture",
   "two elements sharing one arrival",
   "a return during a departure",
+  "a departure ended at once",
+  "a return with no motion",
+  "an arrival dropped before it was sent",
+  "a group that arrives with no motion",
   "an element another motion took before its arrival was sent",
   "a script's picture",
   "a script's picture held until after the motion",
@@ -42,6 +46,8 @@ export const ORDER_EVENTS = [
 ] as const;
 
 export type OrderEvent = (typeof ORDER_EVENTS)[number];
+
+const GROUP_BLOCKS: Record<string, unknown>[] = [{ "@initial": { opacity: 0 }, "@hide": { opacity: 0 } }, { "@hide": { opacity: 0 } }];
 
 const PICTURES: Record<Block, string> = { initial: "fold", show: "faint", hide: "away" };
 
@@ -79,7 +85,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   FIXED.forEach((name) => (boxStyle[`@variant(${name})`] = { image: name }));
   blocks.forEach((block) => (boxStyle[`@${block}`] = { image: PICTURES[block] }));
   const context = {
-    style: { box: boxStyle, main: { "@initial": { opacity: 0 }, "@hide": { opacity: 0 } } },
+    style: { box: boxStyle, main: GROUP_BLOCKS[next() < 0.6 ? 0 : 1] },
     system: { composeBeats: true, now: () => 1000, simulating: false },
   } as unknown as UIContext;
   const program = {
@@ -287,6 +293,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   overlay.innerHTML = `<div id="group"><div id="one"><div class="image"></div></div><div id="two"><div class="image"></div></div></div>`;
   document.body.replaceChildren(overlay);
   const at = (id: string) => overlay.querySelector<HTMLElement>(`#${id}`)!;
+  ["group", "one", "two"].forEach((id) => Object.assign(at(id), { __sdId: id }));
   const page = { variant: "none", hovered: new Set<string>(), asked: new Map<string, number>(), sampled: new Map<string, string>(), turns: new Map<string, () => void>(), appeared: new Set<string>(), overtaken: new Set<string>(), applying: false };
   const named = (holder: HTMLElement): string => {
     const mark = holder.closest(`[${PRESENCE_ATTRIBUTE}]`)?.getAttribute(PRESENCE_ATTRIBUTE) as Block | null | undefined;
@@ -480,7 +487,21 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     void draw(element, picture, false, timed, true);
     motions.notePicture([element], () => written(element, picture, true) as never);
   };
+  const showAtOnce = (element: Drawn) => {
+    count("a return with no motion");
+    update(element, { style: { display: null }, attributes: timeline.presenceMark(element, timeline.arrives(element, "image", false), "drop") });
+  };
+  const showAndDrop = (element: Drawn) => {
+    count("an arrival dropped before it was sent");
+    show(element);
+    timeline.contentsOf(element).delete("image");
+    update(element, { style: { display: "none" }, attributes: timeline.settleMark(element) });
+  };
   const show = (element: Drawn) => {
+    if (timeline.keepsLook(element) && next() < 0.3) {
+      showAtOnce(element);
+      return;
+    }
     if (timeline.keepsLook(element)) {
       count("a return during a departure");
     }
@@ -488,7 +509,17 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     if (arriving.length > 0) {
       composer.flush();
       void timeline.present(arriving, "show");
+    } else {
+      count("a group that arrives with no motion");
     }
+  };
+  const hideAtOnce = (element: Drawn) => {
+    count("a departure ended at once");
+    update(element, { style: { display: "none" }, attributes: timeline.settleMark(element) });
+  };
+  const callOff = () => {
+    count("a departure ended at once");
+    timeline.finishLeaves(next() < 0.5 ? "image" : "text", () => true);
   };
   const speakTogether = () => {
     if (boxes.every((box) => timeline.contentsOf(box).has("text"))) {
@@ -504,7 +535,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       void timeline.present(arriving, "show");
     }
   };
-  const toggle = () => (visible(group) ? hide(group) : show(group));
+  const toggle = () => (visible(group) ? hide(group) : !timeline.keepsLook(group) && next() < 0.4 ? showAndDrop(group) : show(group));
   const skip = () => {
     count("a line skipped");
     timeline.setMotion(false);
@@ -529,19 +560,20 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     void composer.end();
     motions.closeBeat();
   };
+  let rushed = false;
   const actions: (() => string)[] = [
     () => {
-      if (line > 6) return "";
+      if (line > 6 || rushed) return "";
       const now = store.state.line?.variant ?? "none";
       const variant = next() < 0.5 ? now : [...FIXED, "none"][pick(4)]!;
       const works = Array.from({ length: 1 + pick(2) }, () => ({ work: pick(6), box: boxes[pick(2)]! }));
       const timed = variant === now && next() < 0.6;
       speak(() => {
         for (const { work, box } of works) {
-          if (work < 2) script(box, timed);
+          if (work < 2 && (variant === now || visible(group))) script(box, timed);
           else if (work === 2 && scripted && !timed && variant === now && visible(box) && visible(group)) hideByScript(box);
           else if (work === 3 && visible(group) && (variant === now || !boxes.some(holds))) speakTogether();
-          else if (work === 4) toggle();
+          else if (work === 4 && (variant === now || !boxes.some(holds))) toggle();
         }
       }, variant);
       return `line ${variant} ${works.map(({ work, box }) => `${work} ${box.id}`)}`;
@@ -552,17 +584,22 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       return "show";
     },
     () => {
-      if (!visible(group) || next() < 0.5) return "";
+      if (!visible(group) || (rushed && boxes.some(holds)) || next() < 0.5) return "";
       hide(group);
       return "hide";
     },
     () => {
-      if (!motions.beat) return "";
+      if (![group, ...boxes].some((element) => timeline.keepsLook(element))) return "";
+      callOff();
+      return "call off";
+    },
+    () => {
+      if (!motions.beat || rushed) return "";
       skip();
       return "skip";
     },
     () => {
-      if (next() > 0.2) return "";
+      if (next() > 0.2 || rushed) return "";
       count("motion turned off");
       timeline.setMotion(false);
       motions.settleBeatPictures();
@@ -596,10 +633,30 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     const wrong = boxes.find((box) => !saved[box.id]?.passing && Object.values(PICTURES).includes(saved[box.id]?.wrote ?? ""));
     return wrong ? `a save names ${saved[wrong.id]!.wrote} on ${wrong.id}` : undefined;
   };
+  const atRest = (): string | undefined => {
+    const left = [...(styles.bends as unknown as { _open: Map<number, unknown> })._open.keys()];
+    if (left.length > 0) {
+      return `bends ${left} stay open`;
+    }
+    const doubted = [...(styles.bends as unknown as { _doubted: Set<Drawn> })._doubted].map(({ id }) => id);
+    if (doubted.length > 0) {
+      return `${doubted} stay in doubt`;
+    }
+    for (const box of boxes.filter(({ id }) => !page.overtaken.has(id))) {
+      const record = styles.recordOf(box);
+      const saved = store.saved().styleImage?.[box.id];
+      const seen = { wants: named(at(box.id)), stands: player.standing(box.id) ?? "", wrote: record?.wrote, shows: pictureOf(record?.shows), saved: saved?.wrote, savedShows: pictureOf(saved?.shows) };
+      const picture = record?.held ? seen.shows : seen.wants;
+      if (seen.stands !== picture || seen.shows !== picture || seen.savedShows !== picture || seen.wrote !== seen.wants || seen.saved !== seen.wants) {
+        return `${box.id}${record?.held ? " (held)" : ""} ${JSON.stringify(seen)}`;
+      }
+    }
+    return undefined;
+  };
   const settle = async (): Promise<string | undefined> => {
     for (let i = 0; i < 900; i += 1) {
       if (toPage.length + toEngine.length + running.length === 0) {
-        if (!frame()) return undefined;
+        if (!frame()) return atRest();
         log.push("  frame");
       } else {
         const turn = pick(3);
@@ -614,6 +671,25 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     return "never settles";
   };
 
+  const deliverAll = async (queue: Step[]) => {
+    await quiet();
+    while (queue.length > 0) {
+      deliver(queue);
+      await quiet();
+    }
+  };
+  const cutShort = async (): Promise<string | undefined> => {
+    speak(() => {}, [...FIXED, "none"].filter((variant) => variant !== (store.state.line?.variant ?? "none"))[pick(3)]!);
+    await deliverAll(toPage);
+    hide(group);
+    await deliverAll(toEngine);
+    if (timeline.keepsLook(group)) {
+      [callOff, () => showAtOnce(group), () => hideAtOnce(group)][pick(3)]!();
+    }
+    await quiet();
+    return passed();
+  };
+
   frame();
   toEngine.splice(0).forEach(({ run }) => run());
   boxes.filter(() => base).forEach((box) => timeline.contentsOf(box).add("image"));
@@ -622,6 +698,16 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   await quiet();
   let problem = await settle();
   for (let i = 0; i < 45 && !problem; i += 1) {
+    if (!rushed && next() < 0.04) {
+      log.push("rest");
+      problem = await settle();
+      continue;
+    }
+    if (!rushed && next() < 0.04 && line <= 6 && visible(group) && !boxes.some(holds)) {
+      log.push("a line, then a departure cut short");
+      problem = await cutShort();
+      continue;
+    }
     const turn = pick(10);
     if (turn < 2) deliver(toPage);
     else if (turn < 4) deliver(toEngine);
@@ -631,10 +717,14 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
     } else {
       const done = actions[pick(actions.length)]!();
       if (done) log.push(done);
+      rushed = next() < 0.2;
+      if (rushed) continue;
     }
     await quiet();
+    rushed = false;
     problem = passed();
   }
+  await quiet();
   problem ??= await settle();
   if (!problem && !visible(group)) {
     speak(() => show(group));
@@ -644,19 +734,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   }
   if (problem) {
     return { problem, log };
-  }
-  const left = [...(styles.bends as unknown as { _open: Map<number, unknown> })._open.keys()];
-  if (left.length > 0) {
-    return { problem: `bends ${left} stay open`, log };
-  }
-  for (const box of boxes.filter(({ id }) => !page.overtaken.has(id))) {
-    const record = styles.recordOf(box);
-    const saved = store.saved().styleImage?.[box.id];
-    const seen = { wants: named(at(box.id)), stands: player.standing(box.id) ?? "", wrote: record?.wrote, shows: pictureOf(record?.shows), saved: saved?.wrote, savedShows: pictureOf(saved?.shows) };
-    const picture = record?.held ? seen.shows : seen.wants;
-    if (seen.stands !== picture || seen.shows !== picture || seen.savedShows !== picture || seen.wrote !== seen.wants || seen.saved !== seen.wants) {
-      return { problem: `${box.id}${record?.held ? " (held)" : ""} ${JSON.stringify(seen)}`, log };
-    }
   }
   styles.carryReportedStyleImages();
   for (const box of boxes) {

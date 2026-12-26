@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { ORDER_EVENTS, playOrder, type OrderEvent } from "./harness/styleBendOrders";
 
-const SEEDS = 1200;
+const SEEDS = 2000;
 
 test("in every order of a line's changes the page, the record, the save and the preview end on the picture the style names or the script holds", async () => {
   const happened = new Map<OrderEvent, number>(ORDER_EVENTS.map((event) => [event, 0]));
