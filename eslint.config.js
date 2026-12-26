@@ -680,6 +680,68 @@ const VITEST_CONFIG_RETRY_SYNTAX = [
   ].map((selector) => ({ selector, message: VITEST_RETRY_MESSAGE })),
 ];
 
+const COMPILER_DIRECTORY = "packages/sparkdown/src/compiler/";
+
+const STATEMENT_LIST_FILE = `${COMPILER_DIRECTORY}syntax/cstTraversal.ts`;
+
+const STATEMENT_READER_DIRECTORIES = [
+  "packages/sparkdown-language-server/src/",
+  "packages/sparkdown-document-views/src/",
+  "packages/sparkdown-screenplay/src/",
+];
+
+const STATEMENT_LIST_DIRECTORIES = [COMPILER_DIRECTORY, ...STATEMENT_READER_DIRECTORIES];
+
+const PARENT_OF_PARENT =
+  'MemberExpression[property.name="parent"]:matches([object.property.name="parent"], [object.expression.property.name="parent"], [object.name="parent"])';
+
+const TESTING_NODES = [
+  'UnaryExpression[operator="!"]',
+  'LogicalExpression[operator=/^(&&|[|][|])$/]',
+  "BinaryExpression[operator=/^[!=]==?$/]:matches([right.value=null], [right.name=undefined])",
+  "IfStatement",
+  "WhileStatement",
+  "DoWhileStatement",
+  "ForStatement",
+  "ConditionalExpression",
+];
+
+const STATEMENT_LIST_SYNTAX = [
+  'MemberExpression[property.name="topNode"]',
+  'MemberExpression[computed=true][property.value="topNode"]',
+  'ObjectPattern > Property[key.name="topNode"]',
+  'MemberExpression[property.name="isTop"]:matches([object.property.name="type"], [object.name="type"])',
+  ...TESTING_NODES.flatMap((test) => [
+    `${test} > ${PARENT_OF_PARENT}:not(.consequent, .alternate)`,
+    `${test} > ChainExpression:not(.consequent, .alternate) > ${PARENT_OF_PARENT}`,
+  ]),
+  'BinaryExpression[right.value="sparkdown"] > MemberExpression[property.name="name"]',
+  'BinaryExpression[right.value="sparkdown"] > ChainExpression > MemberExpression[property.name="name"]',
+  'BinaryExpression[left.name="name"][right.value="sparkdown"]',
+].map((selector) => ({
+  selector,
+  message:
+    "Read the script's statements through packages/sparkdown/src/compiler/syntax/cstTraversal.ts: topLevelNodes for the list, isStatement, isTopLevelNode, statementHolding or statementPlace for membership, nodeAfter, nodeBefore or nodePast for a walk. No other file of the compiler, the language server, the document views or the screenplay export reads the root of the syntax tree or compares a node's parent with it.",
+}));
+
+const withStatementListRules = (configs) =>
+  configs.flatMap((config) => {
+    const baseRules = config.rules?.["no-restricted-syntax"];
+    const patterns = config.files?.map((pattern) => [pattern].flat()) ?? [];
+    const readsStatements = ([first]) => STATEMENT_LIST_DIRECTORIES.some((directory) => first.startsWith(directory));
+    if (!baseRules || !patterns.length || !patterns.every(readsStatements)) {
+      return [config];
+    }
+    return [
+      { ...config, rules: { ...config.rules, "no-restricted-syntax": [...baseRules, ...STATEMENT_LIST_SYNTAX] } },
+      {
+        files: patterns.map((pattern) => [...pattern, STATEMENT_LIST_FILE]),
+        ...(config.ignores ? { ignores: config.ignores } : {}),
+        rules: { "no-restricted-syntax": baseRules },
+      },
+    ];
+  });
+
 const withVitestRetryRules = (configs) =>
   configs.flatMap((config) => {
     const baseRules = config.rules?.["no-restricted-syntax"];
@@ -709,7 +771,7 @@ const withVitestRetryRules = (configs) =>
     ];
   });
 
-export default withVitestRetryRules([
+export default withStatementListRules(withVitestRetryRules([
   {
     ignores: ["**/dist/**", "**/out/**", "**/.tmp/**", "**/coverage/**"],
   },
@@ -730,6 +792,17 @@ export default withVitestRetryRules([
   {
     files: SCRIPT_FILES,
     ignores: ["packages/impower-ui/**", "packages/sparkdown/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ROUTE_BARREL_SYNTAX,
+        ...COMPILER_BARREL_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: STATEMENT_READER_DIRECTORIES.map((directory) => `${directory}**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}`),
     rules: {
       "no-restricted-syntax": [
         "error",
@@ -1189,4 +1262,4 @@ export default withVitestRetryRules([
       ],
     },
   },
-]);
+]));

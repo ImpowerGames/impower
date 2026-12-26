@@ -1,6 +1,6 @@
 import type { Tree, SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike, LinkedNode, NodeOf } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { eachNodeTouching, findChildByName } from "./cstTraversal";
+import { eachNodeTouching, findChildByName, nodeAfter } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { loopBodyBlock, isTrivia } from "./luauTreeHelpers";
@@ -59,7 +59,7 @@ export function storyIslandEnd(node: SyntaxNodeLike, text: string): number | und
 
 export function continuesPastLine(node: SyntaxNodeLike, text: string): boolean {
   const end = lastLineEnd(text, node.to);
-  for (let next = node.nextSibling; next && next.from < end; next = next.nextSibling) {
+  for (let next = nodeAfter(node); next && next.from < end; next = nodeAfter(next)) {
     if (lastLineEnd(text, next.to) > end) return true;
   }
   return false;

@@ -1,5 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { ancestorMatching, childrenOf, findChildByName, firstEndingAtOrAfter, innermostNodeAt } from "./cstTraversal";
+import { ancestorMatching, childrenOf, findChildByName, firstEndingAtOrAfter, innermostNodeAt, isStatement, nodeBefore } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { EXPLICIT, VARIABLE_DEFINITION_NAMES, isBareDeclarationTarget, valueListAssignmentName } from "./declarations";
 import { isExplicitRuleName, luauNameAtStart } from "./ruleNames";
@@ -59,8 +59,8 @@ function significantChildren(node: SyntaxNode | null): SyntaxNode[] {
 }
 
 function significantBefore(node: SyntaxNode): SyntaxNode | null {
-  let sibling = node.prevSibling;
-  while (sibling && isTrivia(sibling)) sibling = sibling.prevSibling;
+  let sibling = nodeBefore(node);
+  while (sibling && isTrivia(sibling)) sibling = nodeBefore(sibling);
   return sibling;
 }
 
@@ -339,7 +339,7 @@ export class LocalBindings {
   private bindingInScope(scope: SyntaxNode, child: SyntaxNode, name: string, at: number): number | null {
     const repeatHit = this.repeatLoopBinding(child, name, at);
     if (repeatHit !== null) return repeatHit;
-    if (!scope.parent) {
+    if (isStatement(child)) {
       return this.bodies.declarationOf(name, at);
     }
     const forHit = this.forLoopBinding(scope, child, name, at);
@@ -373,7 +373,7 @@ export class LocalBindings {
     for (let child = node, scope = node.parent; scope; child = scope, scope = scope.parent) {
       const bound = this.bindingInScope(scope, child, name, at);
       if (bound !== null) return bound;
-      if (!scope.parent) return null;
+      if (isStatement(child)) return null;
     }
     return null;
   }

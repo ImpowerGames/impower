@@ -145,5 +145,5 @@ Syntax has one owner: the converter reads the Luau, the validator and the checke
 
 - A name another file declares is `any`, whatever its declaration says.
 - Sparkdown's own constructs (defines, scenes as values, diverts) are not typed, except for which properties a definition has. A definition's annotations check its own defaults and nothing else: reading `hero.hp` in script code is `any`, and so is `self` in the definition's functions.
-- The Luau inside Sparkdown's own constructs (an alternator's subject and arms, such as a `match`'s, a divert's arguments, the statements of an alternator block) is checked only for the properties of definitions.
+- The Luau inside Sparkdown's own constructs (an alternator's subject and arms, such as a `match`'s, a divert's arguments, the statements of an alternator block) is checked only for the properties of definitions. Whether a statement alternator in a function lets the code after it run is known: one that always runs an arm, whose arms all return or error, is sent as a loop that does not end, and one with a `break` in an arm as an `if` that breaks (`luauFlowOfArms` in `encodeUnitAst.ts`), so `FunctionExitsWithoutReturning` agrees with the lint `ImplicitReturn`.
 - A malformed type annotation is reported only where its type cannot begin (see `docs/runtime/DIVERGENCES.md`).

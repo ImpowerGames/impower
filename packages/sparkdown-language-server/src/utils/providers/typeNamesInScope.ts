@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { findChildByName, nodeNameSet, scopeOf } from "@impower/sparkdown/src/compiler/syntax";
+import { findChildByName, nodeNameSet, parentInStatement, scopeOf, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { type CompletionItem, CompletionItemKind } from "vscode-languageserver";
@@ -53,7 +53,7 @@ const genericNames = (declaration: SyntaxNode): SyntaxNode[] => {
 const typeNamesOfBlocksAround = (inner: SyntaxNode): SyntaxNode[] => {
   const names: SyntaxNode[] = [];
   let within = inner;
-  for (let block = inner.parent; block?.parent; block = block.parent) {
+  for (let block = parentInStatement(inner); block; block = parentInStatement(block)) {
     for (let node = ELSE_BLOCKS.has(within.name) ? null : block.firstChild; node; node = node.nextSibling) {
       const name = declaredTypeName(node);
       if (name) names.push(name);
@@ -78,7 +78,8 @@ export const typeNamesInScope = (
     const level = levels.pop()!;
     if (level.reached) level.names.forEach((name) => aliases.add(name));
   };
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  const statements = topLevelNodes(tree);
+  for (const [index, node] of statements.entries()) {
     if (FLOW_HEADERS.has(node.name)) {
       levels.push({ names: [], reached: false });
     } else if (node.name === "LuauEndKeyword" && levels.length > 1) {
@@ -87,7 +88,7 @@ export const typeNamesInScope = (
       const name = declaredTypeName(node);
       if (name) levels.at(-1)!.names.push(read(name.from, name.to));
     }
-    const holdsOffset = node.from < offset && (node.nextSibling?.from ?? tree.length) >= offset;
+    const holdsOffset = node.from < offset && (statements[index + 1]?.from ?? tree.length) >= offset;
     if (holdsOffset && isReadWithItsFlow(node, read)) levels.at(-1)!.reached = true;
   }
   while (levels.length > 0) closeLevel();

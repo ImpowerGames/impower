@@ -4,6 +4,7 @@ import {
   chooseOptions,
   holdsOption,
   optionBodyEnd,
+  topLevelNodes,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { readSkipping } from "@impower/sparkdown/src/compiler/syntax";
 import { type SyntaxNode, type Tree } from "@lezer/common";
@@ -143,17 +144,14 @@ export const getChoiceMenus = (
   };
 
   const menus: ChoiceMenu[] = [];
-  tree.iterate({
-    enter: (node) => {
-      if (node.type.isTop) {
-        return true;
-      }
+  for (const statement of topLevelNodes(tree)) {
+    statement.cursor().iterate((node) => {
       if (node.name === CHOOSE_BLOCK) {
         menus.push(readMenu(node.node));
         return true;
       }
       return CONTAINS_BLOCKS.test(node.name);
-    },
-  });
+    });
+  }
   return menus;
 };

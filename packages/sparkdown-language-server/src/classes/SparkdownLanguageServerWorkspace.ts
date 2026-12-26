@@ -1632,7 +1632,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return program?.uri === uri &&
       playRefusalOf(program) &&
       this.getMainScriptUri(uri) === uri
-      ? this.tree(uri)?.topNode
+      ? this.tree(uri)
       : undefined;
   }
 

@@ -1,10 +1,10 @@
+import { isTopLevelNode, nodeBefore } from "../../syntax/cstTraversal";
 import { isExplicitRuleName, CALL_LIKE_OPENERS } from "../../syntax/ruleNames";
 import { namesValue, ALL_INLINE_ALTERNATOR_NAMES, isInsideOneLineAlternator, PRESERVE_WHITESPACE_ALTERNATOR_NAMES } from "../../syntax/alternators";
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { braceBodySpacing, endsParenValue, isInDefineParenKey, isSpacedBraceEdge, keepsSpaceBeforeClass, precedesKeywordBraceBody, oneLineTableBraces, tableOuterGaps } from "../../syntax/braceFormatting";
 import { Range } from "@codemirror/state";
-import { getContextStack } from "@impower/textmate-grammar-tree/src/tree/utils/getContextStack";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -91,7 +91,7 @@ function isAfterUnaryOperator(node: SparkdownSyntaxNodeRef): boolean {
     return false;
   }
 
-  const lhs = significantBefore(operation.prevSibling);
+  const lhs = significantBefore(nodeBefore(operation));
   return !lhs || NOT_AN_LHS.has(lhs.name);
 }
 
@@ -101,7 +101,7 @@ function isBetweenLengthAndOperator(node: SparkdownSyntaxNodeRef): boolean {
   const operation = ancestorNamed(opNode, "LuauArithmeticOperation");
   if (!operation || significantBefore(opNode.prevSibling)) return false;
   return (
-    isExplicitRuleName(significantBefore(operation.prevSibling)?.name, "LuauLengthOperator")
+    isExplicitRuleName(significantBefore(nodeBefore(operation))?.name, "LuauLengthOperator")
   );
 }
 
@@ -153,7 +153,7 @@ function isBeforeMidLineTag(
 }
 
 function significantBefore(n: SyntaxNode | null): SyntaxNode | null {
-  while (n && isInsignificant(n)) n = n.prevSibling;
+  while (n && isInsignificant(n)) n = nodeBefore(n);
   return n;
 }
 
@@ -227,19 +227,6 @@ export class FormattingAnnotator extends SparkdownAnnotator<
 
   override begin(): void {
     this.processedLineFrom = -1;
-  }
-
-  private isTopLevel(nodeRef: SparkdownSyntaxNodeRef): boolean {
-    const stack = getContextStack(nodeRef.node);
-    for (const ancestor of stack) {
-      if (ancestor === nodeRef.node) continue;
-      const name = ancestor.name;
-      if (name === "sparkdown") {
-        continue;
-      }
-      return false;
-    }
-    return true;
   }
 
   private readonly readText = (from: number, to: number): string => this.read(from, to);
@@ -464,7 +451,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       nodeRef.name === "LuauScreen" ||
       nodeRef.name === "LuauComponent"
     ) {
-      if (this.isTopLevel(nodeRef)) this.mark(annotations, "top_level_begin", nodeRef.from);
+      if (isTopLevelNode(nodeRef.node)) this.mark(annotations, "top_level_begin", nodeRef.from);
       return false;
     }
     if (nodeRef.name === "BranchKeyword") {

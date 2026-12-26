@@ -1,6 +1,9 @@
 import { Expression } from "./Expression";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op, ROOT_GLOBAL } from "../../../../../program/ProgramInstructions";
+import type { Identifier } from "../Identifier";
+import type { Story } from "../Story";
+import { reportUndeclaredCapture } from "../Variable/capturedNames";
 
 // A parsed expression that, when emitted into a runtime container,
 // produces a `VariablePointerValue` for the named variable.
@@ -21,6 +24,7 @@ export class VariablePointerExpression extends Expression {
   constructor(
     public readonly variableName: string,
     public readonly isGlobal = false,
+    public readonly capturedAt: readonly Identifier[] = [],
   ) {
     super();
   }
@@ -31,6 +35,11 @@ export class VariablePointerExpression extends Expression {
 
   /** Nothing but the pointer it pushes. */
   public override PrepareIntoContainer(): void {
+  }
+
+  public override ResolveWith(context: Story): void {
+    super.ResolveWith(context);
+    reportUndeclaredCapture(this.variableName, this.capturedAt, this, context);
   }
 
   public override EmitExpression(emitter: ProgramEmitter): void {

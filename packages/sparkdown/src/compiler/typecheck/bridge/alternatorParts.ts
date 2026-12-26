@@ -186,6 +186,7 @@ export function armParts(nodes: readonly SyntaxNode[], functionValues = false): 
 }
 
 export interface ArmNodes {
+  bar: number;
   from: number;
   to: number;
   nodes: SyntaxNode[];
@@ -197,7 +198,7 @@ export function armsOf(candidate: SyntaxNode, text: string): ArmNodes[] {
   const cut = enclosingUnclosedIslandEnd(candidate, text);
   const arms: ArmNodes[] = [];
   const open = (separator: SyntaxNode): ArmNodes => {
-    const arm = { from: separator.to, to: separator.to, nodes: [] };
+    const arm = { bar: text.indexOf("|", separator.from), from: separator.to, to: separator.to, nodes: [] };
     arms.push(arm);
     return arm;
   };
