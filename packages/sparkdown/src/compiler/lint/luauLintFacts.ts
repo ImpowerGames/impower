@@ -16,9 +16,10 @@ import {
   type AstNode,
 } from "../typecheck/luau/Ast";
 import type { Location } from "../typecheck/luau/Location";
-import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
-import { LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
+import { FLOW_HEADERS, NEUTRAL, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
+import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
 import { topLevelNodes } from "../syntax/cstTraversal";
+import { isTrivia } from "../syntax/luauTreeHelpers";
 import { definePropertyNodes, isDefineLineStart, isDefineMemberContent, isDefineMethodCall, propertyExpressions } from "../syntax/defineSyntax";
 import { unvaluedTypes } from "../syntax/definitionAnnotations";
 import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames";
@@ -176,6 +177,16 @@ function endsExpression(node: SyntaxNode, text: string): boolean {
   return node.name.startsWith("Punctuation") && /[,;]/.test(text.slice(node.from, node.to));
 }
 
+function armPartAround(children: readonly SyntaxNode[], node: SyntaxNode): SyntaxNode[] {
+  const holds = ({ from, to }: SyntaxNode) => from <= node.from && node.to <= to;
+  const at = children.findIndex(holds);
+  const isBar = ({ name }: SyntaxNode) => name === "LuauAlternatorSeparator";
+  const next = children.findIndex((child, i) => i > at && isBar(child));
+  const arm = children.slice(children.findLastIndex((child, i) => i < at && isBar(child)) + 1, next < 0 ? undefined : next);
+  const part = armParts(arm.filter((child) => !isTrivia(child)), true).find(({ nodes }) => nodes.some(holds));
+  return part && !part.statement ? part.nodes : [node];
+}
+
 function expressionAround(node: SyntaxNode, text: string): SyntaxNode[] {
   for (let parent = node.parent; parent && !isOpaque(parent); parent = parent.parent) {
     if (isExplicitRuleName(parent.name, "LuauTable")) {
@@ -192,6 +203,7 @@ function expressionAround(node: SyntaxNode, text: string): SyntaxNode[] {
   if (!list) return [part];
   const children: SyntaxNode[] = [];
   for (let child = list.firstChild; child; child = child.nextSibling) children.push(child);
+  if (isExplicitRuleName(list.name, "LuauAlternatorArms_content")) return armPartAround(children, part);
   const at = children.findIndex((child) => child.from === part.from && child.to === part.to && child.name === part.name);
   let first = at;
   let last = at;
@@ -257,7 +269,7 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
     } else if (node.name === "LuauSparkleHandlerClosure") {
       const content = node.getChild("LuauSparkleHandlerClosure_content");
       if (content) readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([content], text, cache, IN_FUNCTIONS), statements: true }) });
-    } else if (OUTSIDE_STATEMENT_NODES.has(node.name)) {
+    } else if (OUTSIDE_STATEMENT_NODES.has(node.name) || (above && isSparkdownExpression(above) && node.name === "LuauFunctionDefinition" && !isFunctionValue(node))) {
       readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauStatements([node], text, cache, IN_FUNCTIONS), statements: true }) });
     } else {
       const parts = isExpandedExpressionNode(node.name) ? expressionAround(node, text) : [node];
