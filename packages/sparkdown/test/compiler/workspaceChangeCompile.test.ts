@@ -438,6 +438,29 @@ describe("keystroke compiles", () => {
     expect(workspace.compiles[2]!.version).toBe(latest);
   });
 
+  it("compile the latest text after its forced compile failed while an older one still ran", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace, MAIN);
+    await open(workspace, LOOSE);
+    type(workspace, MAIN);
+    type(workspace, LOOSE);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    const older = workspace.compile(LOOSE, true);
+    const latest = type(workspace, LOOSE);
+    const failing = workspace.compile(LOOSE, true).then(() => undefined, (e) => e);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workspace.compiles.map((c) => c.uri)).toEqual([MAIN, LOOSE, LOOSE]);
+    workspace.compiles[2]!.fail(new Error("compile failed"));
+    expect(await failing).toBeInstanceOf(Error);
+    workspace.compiles[0]!.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    workspace.compiles[1]!.answer();
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    await older;
+    expect(workspace.compiles).toHaveLength(4);
+    expect(workspace.compiles[3]!.version).toBe(latest);
+  });
+
   it("compile the latest text on the new worker when it restarts while one waits", async () => {
     const workspace = new TestWorkspace();
     await open(workspace);

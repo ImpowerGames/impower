@@ -1103,13 +1103,11 @@ export abstract class SparkdownWorkspace {
   ) {
     const { uri, root } = started;
     const state = this._programStates.get(uri);
-    if (
-      state &&
-      !Array.from(this._compilesStarted).some(
-        (other) => other !== started && other.uri === uri,
-      )
-    ) {
-      state.compilingDocumentVersion = undefined;
+    if (state) {
+      state.compilingDocumentVersion = Array.from(this._compilesStarted)
+        .filter((other) => other !== started && other.uri === uri)
+        .at(-1)
+        ?.versions.get(uri);
     }
     for (const waitingUri of new Set([uri, root])) {
       const callbacks = this._onNextCompiled.get(waitingUri);
