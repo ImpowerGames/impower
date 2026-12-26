@@ -891,18 +891,23 @@ variables:
   LUAU_LINE_START_NAME_PAST_COMMENT_AHEAD: (?:(?<={{LUAU_METHOD_COLON_LINE_BEHIND}}){{LUAU_KEYWORD_NOT_HEADER_END}})
   # lookaround: `LuauFunctionBody` and the ends of `LuauVariableAssignment` and `LuauFunctionDefinition` meet the line break at the same position; the lookahead keeps the carriers to the line's end, where they are tried first.
   LUAU_CARRIER_LINE_END: (?={{WS}}*$)
-  # lookaround: only the target's begin sees what follows the name on its line before `LuauAssignmentOperation` or `LuauTypeAnnotationOperation` reads it. The third capture holds the line break when nothing but comments follows the name; the empty alternative leaves it unset otherwise.
-  _LUAU_TARGET_ENDS_LINE_MARK_: (?={{LUAU_COMMENTS_TO_LINE_END}}[^\n\r]*(\n)|)
-  # lookaround: the back-reference reads that capture. Empty, it leaves the line's end; holding the line break, it asks for two of them, which no line has, so `LuauTargetLineBreak` takes the line's end instead.
-  LUAU_AT_LINE_END_UNLESS_TARGET_ENDS_IT: (?=$)(?=\3\n)
-  LUAU_COLON_LINE_BREAK_END: (?={{BEAT}})|{{LUAU_UNCARRIED_LINE_START}}|{{LUAU_PAST_LINE_START_COLON}}
+  # lookaround: the carrier takes the target's line end, or a comment that runs past it, only right after the target's name (`\G`); after an annotation or a value the assignment ends at the line's end. Only the begin's own line shows that nothing but comments follows the name.
+  LUAU_TARGET_LINE_BREAK_START: \G(?={{LUAU_COMMENTS_TO_LINE_END}})
+  # lookaround: as `LUAU_TARGET_LINE_BREAK_START` says.
+  LUAU_LINE_END_PAST_TARGET_NAME: (?!\G)$
+  # lookaround: a comment after a parameter list, or after another comment, that closes on a later line belongs to the carrier, since only a scope can hold across the lines that a header came before it. The lookbehind leaves the first comment before the name or the list to the definition.
+  LUAU_HEADER_LINE_BREAK_START: (?:{{LUAU_CARRIER_LINE_END}}|(?<=[)\]]{{WS}}*)(?={{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_UNCLOSED_BLOCK_COMMENT_START}}))
+  # lookaround: past a comment that closed on this line, the carrier ends before code, which the rules around it read. `LuauCarriedBlockComment` ends before its closing brackets when code directly follows them.
+  LUAU_PAST_CARRIED_COMMENT: (?=\])|(?<=\]=*\]{{WS}}*)(?!{{LUAU_COMMENTS_TO_LINE_END}})
+  # lookaround: as `LUAU_TYPE_CODE_AHEAD`, but a `:` or an assignment operator goes on with the target or the header before the comment.
+  LUAU_CODE_AFTER_CARRIED_COMMENT: (?!{{LUAU_SINGLE_COLON}}|{{LUAU_ASSIGNMENT_OPERATORS}}){{LUAU_TYPE_CODE_AHEAD}}
+  LUAU_COLON_LINE_BREAK_END: (?={{BEAT}})|{{LUAU_UNCARRIED_LINE_START}}|{{LUAU_PAST_LINE_START_COLON}}|{{LUAU_PAST_CARRIED_COMMENT}}
   # lookaround: an end at the start of a line depends on what the line begins with (GRAMMAR.md §11.5): `LuauLineContinuation` would otherwise read the `:` line that the carrier holds.
   LUAU_UNCARRIED_LINE_START: ^(?!{{LUAU_CARRIED_LINE}})
-  LUAU_CARRIED_LINE: (?:{{WS}}*(?:$|{{LUAU_LINE_COMMENT_START}}|{{LUAU_COMMENT_ONLY_BLOCK_COMMENTS}}|{{LUAU_LINE_START_KEYWORD_METHOD}}))
-  LUAU_COMMENT_ONLY_BLOCK_COMMENTS: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}}(?:$|{{LUAU_LINE_COMMENT_START}}))
+  LUAU_CARRIED_LINE: (?:{{LUAU_COMMENTS_TO_LINE_END}}|{{WS}}*{{LUAU_LINE_START_KEYWORD_METHOD}})
   LUAU_COMMENTS_TO_LINE_END: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*(?:$|{{LUAU_LINE_COMMENT_START}}|{{LUAU_UNCLOSED_BLOCK_COMMENT_START}}))
   # lookaround: `LuauComment` reads the comment across its lines; the lookahead tells it from one that closes on the line, which code may follow.
-  LUAU_UNCLOSED_BLOCK_COMMENT_START: (?:{{LUAU_COMMENT_START}}\[=*\[(?![^\n\r]*\]=*\]))
+  LUAU_UNCLOSED_BLOCK_COMMENT_START: (?:(?!{{LUAU_ANY_LEVEL_BLOCK_COMMENT}}){{LUAU_COMMENT_START}}\[=*\[)
   # lookaround: once `LuauTypeAnnotationOperation` has read the line's colon, the carrier ends at whatever follows it, which only the text before that position shows.
   LUAU_PAST_LINE_START_COLON: (?!$)(?<={{LUAU_LINE_START_COLON_BEHIND}})
   # lookaround: read only in lookbehinds, with no lookaround of its own.
@@ -3561,9 +3566,10 @@ repository:
 
   LuauFunctionHeaderLineBreak:
     contentName: meta.embedded.block.luau
-    begin: "{{LUAU_CARRIER_LINE_END}}"
+    begin: "{{LUAU_HEADER_LINE_BREAK_START}}"
     patterns:
       - { include: "#LuauTypeAnnotationOperation" }
+      - { include: "#LuauCarriedBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
@@ -3751,7 +3757,7 @@ repository:
   # before `=` stays a target, so a define body can name a property
   # `repeat`.
   LuauVariableAssignment:
-    begin: "(?!{{LUAU_RESERVED_WORDS}}{{WS}}*(?:--|,|$))({{LUAU_IDENTIFIER}})({{WS}}*)(?={{WS}}*{{LUAU_SHARED_VARIABLE_HEAD_END}}){{_LUAU_TARGET_ENDS_LINE_MARK_}}"
+    begin: "(?!{{LUAU_RESERVED_WORDS}}{{WS}}*(?:--|,|$))({{LUAU_IDENTIFIER}})({{WS}}*)(?={{WS}}*{{LUAU_SHARED_VARIABLE_HEAD_END}})"
     beginCaptures:
       1:
         patterns:
@@ -3766,12 +3772,13 @@ repository:
       - { include: "#LuauTypeAnnotationOperation" }
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauFunctionDefinition" }
-    end: (?={{BEAT}})|(?=^|{{WS}}|[,;)\]}])|{{LUAU_AT_LINE_END_UNLESS_TARGET_ENDS_IT}}|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_STATEMENT_AFTER_TYPE}}
+    end: (?={{BEAT}})|(?=^|{{WS}}|[,;)\]}])|{{LUAU_LINE_END_PAST_TARGET_NAME}}|(?<={{LUAU_TYPE_END}}{{WS}}*)(?={{LUAU_BLOCK_COMMENT_ON_LINE}}{{LUAU_STATEMENT_CODE_AHEAD}})|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})|{{LUAU_AT_LATER_LINE_TOKEN}}|{{LUAU_STATEMENT_AFTER_TYPE}}
 
   LuauTargetLineBreak:
-    begin: "{{LUAU_CARRIER_LINE_END}}"
+    begin: "{{LUAU_TARGET_LINE_BREAK_START}}"
     patterns:
       - { include: "#LuauTypeAnnotationOperation" }
+      - { include: "#LuauCarriedBlockComment" }
       - { include: "#LuauComment" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
@@ -7612,6 +7619,11 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
 
+  # lookaround: as `LuauTypeTrailingBlockComment`, for a comment that a line-break carrier reads: when code follows its close, the whitespace after it, or its closing brackets, stay for the rules around the carrier, which end or open a body there.
+  LuauCarriedBlockComment:
+    variantOf: LuauBlockComment
+    end: (?=\]\3\]{{LUAU_CODE_AFTER_CARRIED_COMMENT}})|(\])(\3)(\])({{WS}}*(?!{{WS}})(?!{{LUAU_CODE_AFTER_CARRIED_COMMENT}})|)
+
   LuauBlockCommentContent:
     tag: definition(blockComment)
     name: punctuation.definition.comment.content.sd
@@ -8271,7 +8283,7 @@ repository:
   LuauFunctionReturnMissingType:
     tag: invalid
     name: invalid.illegal.luau
-    match: (?<=[)]{{WS}}*)({{WS}}*)({{LUAU_TYPE_ANNOTATION_OPERATOR}})({{WS}}*)(?={{LUAU_TYPE_ANNOTATION_END_AHEAD}})
+    match: (?<=[)\]]{{WS}}*)({{WS}}*)({{LUAU_TYPE_ANNOTATION_OPERATOR}})({{WS}}*)(?={{LUAU_TYPE_ANNOTATION_END_AHEAD}})
 
   # lookaround: the lookbehind is what tells a target from a value, so the
   # parents' begins cannot carry it. `LuauVariableDefinition` and

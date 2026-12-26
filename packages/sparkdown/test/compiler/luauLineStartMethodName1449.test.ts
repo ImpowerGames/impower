@@ -6,6 +6,7 @@ import { inPositionOrder, officialErrorList, officialErrorsInReportOrder } from 
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { recordedScript, type RecordingContext } from "../program/programHarness";
 
 const URI = "inmemory:///main.sd";
 const HEADER = "function run()\n  ";
@@ -106,6 +107,12 @@ const CASES: Record<string, [form: string, word: string | null, closesAt?: strin
     ["local x: T\n  :end", "end"],
     ["local function f(): T\n    :end\n  end", "end"],
     ["local function f(): (number)\n    :end\n  end", "end"],
+    ["local t = {}\n  local x --[[ a\n  b ]] = t\n    :end", "end"],
+    ["local t = {}\n  local x --[[ a\n  b ]]=t\n    :end", "end"],
+    ["local t = {}\n  local x --[[ a\n  b ]]: number = t\n    :end", "end"],
+    ["local t = {}\n  local x\n  --[[ a\n  b ]] = t\n    :end", "end"],
+    ["local t = {}\n  local function f() --[[ a\n  b ]] print(t)\n    :end\n  end", "end"],
+    ["local t = {}\n  local function f()\n    --[[ a\n  b ]]print(t)\n    :end\n  end", "end"],
   ],
   "well-formed code the same rules read": [
     ["local t = {}\n  local b = (t)\n    :foo()", null],
@@ -123,6 +130,19 @@ const CASES: Record<string, [form: string, word: string | null, closesAt?: strin
     ["local x\n  --[[ a\n  b ]] print(1)\n  print(2)", null],
     ["local function f() --[====[c]====] print(1)\n  end", null],
     ["local function f() --[[a\n b]] print(1)\n  end", null],
+    ["local x --[[ a\n  b ]] print(1)\n  print(2)", null],
+    ["local x --[[ a\n  b ]]print(1)\n  print(2)", null],
+    ["local x\n  --[[ a\n  b ]]print(1)\n  print(2)", null],
+    ["local x\n  --[[ a\n  b ]] y = 2", null],
+    ["local x\n  --[[ a\n  b ]] --[[c]] print(1)", null],
+    ["local x --[=[ a ]]\n  b ]=] = 1", null],
+    ["local x\n  --[[ a\n  b ]]: number = 1", null],
+    ["local function f()\n    --[[ a\n b ]] print(1)\n  end", null],
+    ["local function f()\n    --[[ a\n b ]]print(1)\n  end", null],
+    ["local function f() --[[ a\n b ]] end", null],
+    ["local function f() --[[ a\n b ]]end", null],
+    ["local function f()\n    --[[ a\n b ]]: number return 1 end", null],
+    ["type function f() --[[ a\n b ]] return 1\n  end", null],
   ],
   "a header's keyword after a line-start colon": [
     ["local t = {}\n  while t\n    :do end", null],
@@ -172,6 +192,16 @@ const CASES: Record<string, [form: string, word: string | null, closesAt?: strin
     ["local x\n  -- c\n  : end", null, "local x\n  -- c\n  : end"],
     ["local x\n\n  : end", null, "local x\n\n  : end"],
     ["local x\n  : --[=========[c]=========] end", null, "local x\n  : --[=========[c]=========] end"],
+    ["local function f() --[=[ a ]]\n    ]=]\n    : end\n  end", null, "local function f() --[=[ a ]]\n    ]=]\n    : end\n  end"],
+    ["local x --[=[ a ]]\n    ]=]\n  : end", null, "local x --[=[ a ]]\n    ]=]\n  : end"],
+    ["local x --[===[ a ]==]\n    ]===]\n  : end", null, "local x --[===[ a ]==]\n    ]===]\n  : end"],
+    ["local function f()\n    --[[ a\n    b ]]\n    : end\n  end", null, "local function f()\n    --[[ a\n    b ]]\n    : end\n  end"],
+    ["local x\n  --[[ a\n  b ]]\n  : end", null, "local x\n  --[[ a\n  b ]]\n  : end"],
+    ["local x\n  --[[c]] --[[ a\n  b ]] -- d\n  : end", null, "local x\n  --[[c]] --[[ a\n  b ]] -- d\n  : end"],
+    ["local x\n  --[[ a\n  b ]] --[[ c\n  d ]]\n  : end", null, "local x\n  --[[ a\n  b ]] --[[ c\n  d ]]\n  : end"],
+    ["local x\n  --[[ a\n  b ]] : end", null, "local x\n  --[[ a\n  b ]] : end"],
+    ["local function f()\n    --[[ a\n    b ]] : end\n  end", null, "local function f()\n    --[[ a\n    b ]] : end\n  end"],
+    ["type function f()\n    --[[ a\n    b ]]\n    : end\n  end", null, "type function f()\n    --[[ a\n    b ]]\n    : end\n  end"],
     ["for k\n  : in pairs({}) do end", null],
   ],
   "a `store` target's type after a colon, read as a `local` target's": [
@@ -200,6 +230,22 @@ describe("many comments around a carried line break parse quickly", () => {
     const started = performance.now();
     parseSource(source);
     expect(performance.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("a statement on the line where a carried comment closes runs", () => {
+  test.for([
+    "function f(t) --[[ a\n b ]] t.n = 5\n  return t.n\nend",
+    "function f(t) --[[ a\n b ]]t.n = 5\n  return t.n\nend",
+    "function f(t)\n  --[[ a\n b ]] t.n = 5\n  return t.n\nend",
+    "function f(t)\n  --[[ a\n b ]]t.n = 5\n  return t.n\nend",
+    "function f(t)\n  local x --[[ a\n b ]] t.n = 5\n  return t.n\nend",
+    "function f(t)\n  local x\n  --[[ a\n b ]]t.n = 5\n  return t.n\nend",
+    "function f(t)\n  local x --[[ a\n b ]] = 5\n  return x\nend",
+    "function f(t)\n  local x\n  --[[ a\n b ]]: number = 5\n  return x\nend",
+  ])("%j", (declaration, context) => {
+    const story = recordedScript(`${declaration}\n\nscene start\n  {f({ n = 0 })}\nend\n`, context as unknown as RecordingContext);
+    expect(story.ContinueMaximally()).toBe("5\n");
   });
 });
 
