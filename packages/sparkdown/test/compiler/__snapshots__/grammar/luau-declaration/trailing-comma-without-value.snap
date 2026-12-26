@@ -529,65 +529,70 @@ sparkdown [0..294]
  │   │               └─ OptionalWhitespace 214
  │   └─ LuauSparkdownVariableDefinition_end 214
  ├─ Newline [214..215]: "\n"
- ├─ Scene [215..226]
- │   ├─ Scene_begin [215..221]
- │   │   ├─ Scene_begin_c1 215
- │   │   │   └─ OptionalWhitespace 215
- │   │   ├─ Scene_begin_c2 [215..220]
- │   │   │   └─ SceneKeyword [215..220]: "scene"
- │   │   └─ Scene_begin_c3 [220..221]
- │   │       └─ RequiredWhitespace [220..221]: " "
- │   ├─ Scene_content [221..226]
- │   │   └─ SceneWithoutParametersDeclaration [221..226]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [221..226]
- │   │       │   └─ SceneDeclarationName [221..226]: "start"
- │   │       └─ SceneWithoutParametersDeclaration_c2 226
- │   └─ Scene_end 226
- ├─ Newline [226..227]: "\n"
- ├─ ImplicitAction [227..254]
- │   ├─ ImplicitAction_begin [227..229]
- │   │   └─ ImplicitAction_begin_c1 [227..229]
- │   │       └─ OptionalWhitespace [227..229]: "  "
- │   ├─ ImplicitAction_content [229..254]
- │   │   └─ ActionLineEnd [229..254]
- │   │       ├─ ActionLineEnd_begin 229
- │   │       │   └─ ActionLineEnd_begin_c1 229
- │   │       │       └─ OptionalWhitespace 229
- │   │       ├─ ActionLineEnd_content [229..254]
- │   │       │   └─ TextChunk [229..254]
- │   │       │       ├─ TextChunk_begin 229
- │   │       │       ├─ TextChunk_content [229..254]
- │   │       │       │   ├─ Word [229..232]: "The"
- │   │       │       │   ├─ Space [232..233]: " "
- │   │       │       │   ├─ Word [233..237]: "hero"
- │   │       │       │   ├─ Space [237..238]: " "
- │   │       │       │   ├─ Word [238..241]: "has"
- │   │       │       │   ├─ Space [241..242]: " "
- │   │       │       │   ├─ LuauInterpolatedStringExpression [242..246]
- │   │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [242..243]
- │   │       │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [242..243]
- │   │       │       │   │   │       └─ PunctuationBraceOpen [242..243]: "{"
- │   │       │       │   │   ├─ LuauInterpolatedStringExpression_content [243..245]
- │   │       │       │   │   │   └─ LuauAccessPath [243..245]
- │   │       │       │   │   │       ├─ LuauAccessPath_begin 243
- │   │       │       │   │   │       ├─ LuauAccessPath_content [243..245]
- │   │       │       │   │   │       │   └─ LuauAccessPart [243..245]
- │   │       │       │   │   │       │       └─ LuauVariable [243..245]
- │   │       │       │   │   │       │           └─ LuauVariable_c1 [243..245]
- │   │       │       │   │   │       │               └─ LuauVariableName [243..245]: "hp"
- │   │       │       │   │   │       └─ LuauAccessPath_end 245
- │   │       │       │   │   │           └─ LuauAccessPath_end_c1 245
- │   │       │       │   │   └─ LuauInterpolatedStringExpression_end [245..246]
- │   │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [245..246]
- │   │       │       │   │           └─ PunctuationBraceClose [245..246]: "}"
- │   │       │       │   ├─ Space [246..247]: " "
- │   │       │       │   ├─ Word [247..253]: "health"
- │   │       │       │   └─ Punctuation [253..254]: "."
- │   │       │       └─ TextChunk_end 254
- │   │       └─ ActionLineEnd_end 254
- │   └─ ImplicitAction_end 254
- ├─ Newline [254..255]: "\n"
- ├─ LuauEndKeyword [255..258]: "end"
+ ├─ SceneBlock [215..258]
+ │   ├─ SceneBlock_begin 215
+ │   ├─ SceneBlock_content [215..255]
+ │   │   ├─ Scene [215..226]
+ │   │   │   ├─ Scene_begin [215..221]
+ │   │   │   │   ├─ Scene_begin_c1 215
+ │   │   │   │   │   └─ OptionalWhitespace 215
+ │   │   │   │   ├─ Scene_begin_c2 [215..220]
+ │   │   │   │   │   └─ SceneKeyword [215..220]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [220..221]
+ │   │   │   │       └─ RequiredWhitespace [220..221]: " "
+ │   │   │   ├─ Scene_content [221..226]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [221..226]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [221..226]
+ │   │   │   │       │   └─ SceneDeclarationName [221..226]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 226
+ │   │   │   └─ Scene_end 226
+ │   │   ├─ Newline [226..227]: "\n"
+ │   │   ├─ ImplicitAction [227..254]
+ │   │   │   ├─ ImplicitAction_begin [227..229]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [227..229]
+ │   │   │   │       └─ OptionalWhitespace [227..229]: "  "
+ │   │   │   ├─ ImplicitAction_content [229..254]
+ │   │   │   │   └─ ActionLineEnd [229..254]
+ │   │   │   │       ├─ ActionLineEnd_begin 229
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 229
+ │   │   │   │       │       └─ OptionalWhitespace 229
+ │   │   │   │       ├─ ActionLineEnd_content [229..254]
+ │   │   │   │       │   └─ TextChunk [229..254]
+ │   │   │   │       │       ├─ TextChunk_begin 229
+ │   │   │   │       │       ├─ TextChunk_content [229..254]
+ │   │   │   │       │       │   ├─ Word [229..232]: "The"
+ │   │   │   │       │       │   ├─ Space [232..233]: " "
+ │   │   │   │       │       │   ├─ Word [233..237]: "hero"
+ │   │   │   │       │       │   ├─ Space [237..238]: " "
+ │   │   │   │       │       │   ├─ Word [238..241]: "has"
+ │   │   │   │       │       │   ├─ Space [241..242]: " "
+ │   │   │   │       │       │   ├─ LuauInterpolatedStringExpression [242..246]
+ │   │   │   │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [242..243]
+ │   │   │   │       │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [242..243]
+ │   │   │   │       │       │   │   │       └─ PunctuationBraceOpen [242..243]: "{"
+ │   │   │   │       │       │   │   ├─ LuauInterpolatedStringExpression_content [243..245]
+ │   │   │   │       │       │   │   │   └─ LuauAccessPath [243..245]
+ │   │   │   │       │       │   │   │       ├─ LuauAccessPath_begin 243
+ │   │   │   │       │       │   │   │       ├─ LuauAccessPath_content [243..245]
+ │   │   │   │       │       │   │   │       │   └─ LuauAccessPart [243..245]
+ │   │   │   │       │       │   │   │       │       └─ LuauVariable [243..245]
+ │   │   │   │       │       │   │   │       │           └─ LuauVariable_c1 [243..245]
+ │   │   │   │       │       │   │   │       │               └─ LuauVariableName [243..245]: "hp"
+ │   │   │   │       │       │   │   │       └─ LuauAccessPath_end 245
+ │   │   │   │       │       │   │   │           └─ LuauAccessPath_end_c1 245
+ │   │   │   │       │       │   │   └─ LuauInterpolatedStringExpression_end [245..246]
+ │   │   │   │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [245..246]
+ │   │   │   │       │       │   │           └─ PunctuationBraceClose [245..246]: "}"
+ │   │   │   │       │       │   ├─ Space [246..247]: " "
+ │   │   │   │       │       │   ├─ Word [247..253]: "health"
+ │   │   │   │       │       │   └─ Punctuation [253..254]: "."
+ │   │   │   │       │       └─ TextChunk_end 254
+ │   │   │   │       └─ ActionLineEnd_end 254
+ │   │   │   └─ ImplicitAction_end 254
+ │   │   └─ Newline [254..255]: "\n"
+ │   └─ SceneBlock_end [255..258]
+ │       └─ SceneBlock_end_c1 [255..258]
+ │           └─ LuauEndKeyword [255..258]: "end"
  ├─ Newline [258..259]: "\n"
  ├─ LuauSparkdownVariableDefinition [259..273]
  │   ├─ LuauSparkdownVariableDefinition_begin [259..265]
@@ -631,39 +636,44 @@ sparkdown [0..294]
  │   │               └─ OptionalWhitespace 273
  │   └─ LuauSparkdownVariableDefinition_end 273
  ├─ Newline [273..274]: "\n"
- ├─ Scene [274..283]
- │   ├─ Scene_begin [274..280]
- │   │   ├─ Scene_begin_c1 274
- │   │   │   └─ OptionalWhitespace 274
- │   │   ├─ Scene_begin_c2 [274..279]
- │   │   │   └─ SceneKeyword [274..279]: "scene"
- │   │   └─ Scene_begin_c3 [279..280]
- │   │       └─ RequiredWhitespace [279..280]: " "
- │   ├─ Scene_content [280..283]
- │   │   └─ SceneWithoutParametersDeclaration [280..283]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [280..283]
- │   │       │   └─ SceneDeclarationName [280..283]: "one"
- │   │       └─ SceneWithoutParametersDeclaration_c2 283
- │   └─ Scene_end 283
- ├─ Newline [283..284]: "\n"
- ├─ ImplicitAction [284..289]
- │   ├─ ImplicitAction_begin [284..286]
- │   │   └─ ImplicitAction_begin_c1 [284..286]
- │   │       └─ OptionalWhitespace [284..286]: "  "
- │   ├─ ImplicitAction_content [286..289]
- │   │   └─ ActionLineEnd [286..289]
- │   │       ├─ ActionLineEnd_begin 286
- │   │       │   └─ ActionLineEnd_begin_c1 286
- │   │       │       └─ OptionalWhitespace 286
- │   │       ├─ ActionLineEnd_content [286..289]
- │   │       │   └─ TextChunk [286..289]
- │   │       │       ├─ TextChunk_begin 286
- │   │       │       ├─ TextChunk_content [286..289]
- │   │       │       │   ├─ Word [286..288]: "Hi"
- │   │       │       │   └─ Punctuation [288..289]: "."
- │   │       │       └─ TextChunk_end 289
- │   │       └─ ActionLineEnd_end 289
- │   └─ ImplicitAction_end 289
- ├─ Newline [289..290]: "\n"
- ├─ LuauEndKeyword [290..293]: "end"
+ ├─ SceneBlock [274..293]
+ │   ├─ SceneBlock_begin 274
+ │   ├─ SceneBlock_content [274..290]
+ │   │   ├─ Scene [274..283]
+ │   │   │   ├─ Scene_begin [274..280]
+ │   │   │   │   ├─ Scene_begin_c1 274
+ │   │   │   │   │   └─ OptionalWhitespace 274
+ │   │   │   │   ├─ Scene_begin_c2 [274..279]
+ │   │   │   │   │   └─ SceneKeyword [274..279]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [279..280]
+ │   │   │   │       └─ RequiredWhitespace [279..280]: " "
+ │   │   │   ├─ Scene_content [280..283]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [280..283]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [280..283]
+ │   │   │   │       │   └─ SceneDeclarationName [280..283]: "one"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 283
+ │   │   │   └─ Scene_end 283
+ │   │   ├─ Newline [283..284]: "\n"
+ │   │   ├─ ImplicitAction [284..289]
+ │   │   │   ├─ ImplicitAction_begin [284..286]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [284..286]
+ │   │   │   │       └─ OptionalWhitespace [284..286]: "  "
+ │   │   │   ├─ ImplicitAction_content [286..289]
+ │   │   │   │   └─ ActionLineEnd [286..289]
+ │   │   │   │       ├─ ActionLineEnd_begin 286
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 286
+ │   │   │   │       │       └─ OptionalWhitespace 286
+ │   │   │   │       ├─ ActionLineEnd_content [286..289]
+ │   │   │   │       │   └─ TextChunk [286..289]
+ │   │   │   │       │       ├─ TextChunk_begin 286
+ │   │   │   │       │       ├─ TextChunk_content [286..289]
+ │   │   │   │       │       │   ├─ Word [286..288]: "Hi"
+ │   │   │   │       │       │   └─ Punctuation [288..289]: "."
+ │   │   │   │       │       └─ TextChunk_end 289
+ │   │   │   │       └─ ActionLineEnd_end 289
+ │   │   │   └─ ImplicitAction_end 289
+ │   │   └─ Newline [289..290]: "\n"
+ │   └─ SceneBlock_end [290..293]
+ │       └─ SceneBlock_end_c1 [290..293]
+ │           └─ LuauEndKeyword [290..293]: "end"
  └─ Newline [293..294]: "\n"

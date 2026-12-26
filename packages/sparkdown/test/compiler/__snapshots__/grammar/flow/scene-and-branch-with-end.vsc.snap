@@ -1,0 +1,47 @@
+text.source.sparkdown [0..105]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..13]: "kitchen"
+ ├─ meta.parameter.luau [13..20]
+ │   ├─ punctuation.definition.template-expression.begin.sd [13..14]: "("
+ │   ├─ meta.embedded.block.luau [14..19]
+ │   │   └─ variable.parameter.function.luau [14..19]: "guest"
+ │   └─ punctuation.definition.template-expression.end.sd [19..20]: ")"
+ ├─ Newline [20..21]: "\n"
+ ├─ punctuation.whitespace.optional.sd [21..23]: "  "
+ ├─ string.display.text.chunk.sd [23..37]
+ │   ├─ markup.raw.text.sd [23..30]: "Morning"
+ │   ├─ markup.raw.space.sd [30..31]: " "
+ │   ├─ markup.raw.text.sd [31..36]: "light"
+ │   └─ markup.raw.punctuation.sd [36..37]: "."
+ ├─ Newline [37..38]: "\n"
+ ├─ punctuation.whitespace.optional.sd [38..40]: "  "
+ ├─ keyword.control.branch.sd [40..46]: "branch"
+ ├─ punctuation.whitespace.required.sd [46..47]: " "
+ ├─ keyword.control.section.sd [47..50]: "tea"
+ ├─ Newline [50..51]: "\n"
+ ├─ punctuation.whitespace.optional.sd [51..55]: "    "
+ ├─ string.display.text.chunk.sd [55..72]
+ │   ├─ markup.raw.text.sd [55..58]: "The"
+ │   ├─ markup.raw.space.sd [58..59]: " "
+ │   ├─ markup.raw.text.sd [59..65]: "kettle"
+ │   ├─ markup.raw.space.sd [65..66]: " "
+ │   ├─ markup.raw.text.sd [66..71]: "sings"
+ │   └─ markup.raw.punctuation.sd [71..72]: "."
+ ├─ Newline [72..73]: "\n"
+ ├─ punctuation.whitespace.sd [73..75]: "  "
+ ├─ keyword.control.end.luau [75..78]: "end"
+ ├─ Newline [78..79]: "\n"
+ ├─ punctuation.whitespace.optional.sd [79..81]: "  "
+ ├─ keyword.control.divert.mark.sd [81..83]: "->"
+ ├─ keyword.control.divert.path.sd [83..91]
+ │   ├─ punctuation.whitespace.optional.sd [83..84]: " "
+ │   └─ keyword.control.divert.path.sd [84..91]
+ │       └─ keyword.control.divert.path.sd [84..91]: "hallway"
+ ├─ Newline [91..92]: "\n"
+ ├─ keyword.control.end.luau [92..95]: "end"
+ ├─ Newline [95..96]: "\n"
+ ├─ string.display.text.chunk.sd [96..104]
+ │   ├─ markup.raw.text.sd [96..103]: "Outside"
+ │   └─ markup.raw.punctuation.sd [103..104]: "."
+ └─ Newline [104..105]: "\n"

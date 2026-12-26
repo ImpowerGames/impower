@@ -1,0 +1,80 @@
+sparkdown [0..56]
+ ├─ SceneBlock [0..31]
+ │   ├─ SceneBlock_begin 0
+ │   ├─ SceneBlock_content [0..31]
+ │   │   ├─ Scene [0..13]
+ │   │   │   ├─ Scene_begin [0..6]
+ │   │   │   │   ├─ Scene_begin_c1 0
+ │   │   │   │   │   └─ OptionalWhitespace 0
+ │   │   │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [5..6]
+ │   │   │   │       └─ RequiredWhitespace [5..6]: " "
+ │   │   │   ├─ Scene_content [6..13]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [6..13]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..13]
+ │   │   │   │       │   └─ SceneDeclarationName [6..13]: "kitchen"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 13
+ │   │   │   └─ Scene_end 13
+ │   │   ├─ Newline [13..14]: "\n"
+ │   │   ├─ ImplicitAction [14..30]
+ │   │   │   ├─ ImplicitAction_begin [14..16]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [14..16]
+ │   │   │   │       └─ OptionalWhitespace [14..16]: "  "
+ │   │   │   ├─ ImplicitAction_content [16..30]
+ │   │   │   │   └─ ActionLineEnd [16..30]
+ │   │   │   │       ├─ ActionLineEnd_begin 16
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 16
+ │   │   │   │       │       └─ OptionalWhitespace 16
+ │   │   │   │       ├─ ActionLineEnd_content [16..30]
+ │   │   │   │       │   └─ TextChunk [16..30]
+ │   │   │   │       │       ├─ TextChunk_begin 16
+ │   │   │   │       │       ├─ TextChunk_content [16..30]
+ │   │   │   │       │       │   ├─ Word [16..23]: "Morning"
+ │   │   │   │       │       │   ├─ Space [23..24]: " "
+ │   │   │   │       │       │   ├─ Word [24..29]: "light"
+ │   │   │   │       │       │   └─ Punctuation [29..30]: "."
+ │   │   │   │       │       └─ TextChunk_end 30
+ │   │   │   │       └─ ActionLineEnd_end 30
+ │   │   │   └─ ImplicitAction_end 30
+ │   │   └─ Newline [30..31]: "\n"
+ │   └─ SceneBlock_end 31
+ │       └─ SceneBlock_end_c1 31
+ ├─ SceneBlock [31..55]
+ │   ├─ SceneBlock_begin 31
+ │   ├─ SceneBlock_content [31..52]
+ │   │   ├─ Scene [31..40]
+ │   │   │   ├─ Scene_begin [31..37]
+ │   │   │   │   ├─ Scene_begin_c1 31
+ │   │   │   │   │   └─ OptionalWhitespace 31
+ │   │   │   │   ├─ Scene_begin_c2 [31..36]
+ │   │   │   │   │   └─ SceneKeyword [31..36]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [36..37]
+ │   │   │   │       └─ RequiredWhitespace [36..37]: " "
+ │   │   │   ├─ Scene_content [37..40]
+ │   │   │   │   └─ Unknown [37..40]: "= 1"
+ │   │   │   └─ Scene_end 40
+ │   │   ├─ Newline [40..41]: "\n"
+ │   │   ├─ ImplicitAction [41..51]
+ │   │   │   ├─ ImplicitAction_begin [41..43]
+ │   │   │   │   └─ ImplicitAction_begin_c1 [41..43]
+ │   │   │   │       └─ OptionalWhitespace [41..43]: "  "
+ │   │   │   ├─ ImplicitAction_content [43..51]
+ │   │   │   │   └─ ActionLineEnd [43..51]
+ │   │   │   │       ├─ ActionLineEnd_begin 43
+ │   │   │   │       │   └─ ActionLineEnd_begin_c1 43
+ │   │   │   │       │       └─ OptionalWhitespace 43
+ │   │   │   │       ├─ ActionLineEnd_content [43..51]
+ │   │   │   │       │   └─ TextChunk [43..51]
+ │   │   │   │       │       ├─ TextChunk_begin 43
+ │   │   │   │       │       ├─ TextChunk_content [43..51]
+ │   │   │   │       │       │   ├─ Word [43..50]: "Evening"
+ │   │   │   │       │       │   └─ Punctuation [50..51]: "."
+ │   │   │   │       │       └─ TextChunk_end 51
+ │   │   │   │       └─ ActionLineEnd_end 51
+ │   │   │   └─ ImplicitAction_end 51
+ │   │   └─ Newline [51..52]: "\n"
+ │   └─ SceneBlock_end [52..55]
+ │       └─ SceneBlock_end_c1 [52..55]
+ │           └─ LuauEndKeyword [52..55]: "end"
+ └─ Newline [55..56]: "\n"

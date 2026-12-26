@@ -1,0 +1,23 @@
+text.source.sparkdown [0..56]
+ ├─ keyword.control.scene.sd [0..5]: "scene"
+ ├─ punctuation.whitespace.required.sd [5..6]: " "
+ ├─ keyword.control.section.sd [6..13]: "kitchen"
+ ├─ Newline [13..14]: "\n"
+ ├─ punctuation.whitespace.optional.sd [14..16]: "  "
+ ├─ string.display.text.chunk.sd [16..30]
+ │   ├─ markup.raw.text.sd [16..23]: "Morning"
+ │   ├─ markup.raw.space.sd [23..24]: " "
+ │   ├─ markup.raw.text.sd [24..29]: "light"
+ │   └─ markup.raw.punctuation.sd [29..30]: "."
+ ├─ Newline [30..31]: "\n"
+ ├─ keyword.control.scene.sd [31..36]: "scene"
+ ├─ punctuation.whitespace.required.sd [36..37]: " "
+ ├─ invalid.illegal.unknown-statement.sd [37..40]: "= 1"
+ ├─ Newline [40..41]: "\n"
+ ├─ punctuation.whitespace.optional.sd [41..43]: "  "
+ ├─ string.display.text.chunk.sd [43..51]
+ │   ├─ markup.raw.text.sd [43..50]: "Evening"
+ │   └─ markup.raw.punctuation.sd [50..51]: "."
+ ├─ Newline [51..52]: "\n"
+ ├─ keyword.control.end.luau [52..55]: "end"
+ └─ Newline [55..56]: "\n"

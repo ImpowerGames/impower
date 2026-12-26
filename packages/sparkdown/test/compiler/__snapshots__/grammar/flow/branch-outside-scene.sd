@@ -1,0 +1,7 @@
+Before any scene.
+branch tea
+  The kettle sings.
+branch coffee
+  The grinder growls.
+end
+After.

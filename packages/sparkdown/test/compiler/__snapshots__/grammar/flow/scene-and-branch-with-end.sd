@@ -1,0 +1,8 @@
+scene kitchen(guest)
+  Morning light.
+  branch tea
+    The kettle sings.
+  end
+  -> hallway
+end
+Outside.

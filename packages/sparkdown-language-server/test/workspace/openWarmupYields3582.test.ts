@@ -1,5 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
-import { topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
+import { isStatement, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
+import type { SyntaxNode } from "@lezer/common";
 import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
@@ -79,8 +80,8 @@ describe("the open warm-up lets an edit typed during it run first (I-3582)", () 
     const statements = topLevelNodes(registry.tree(MAIN)).length;
     const compilations = registry._documentStates.get(MAIN).annotators.current.compilations;
     const enter = compilations.enter.bind(compilations);
-    compilations.enter = (annotations: unknown[], nodeRef: { node: { parent: { type: { isTop: boolean } } | null } }) => {
-      if (nodeRef.node.parent?.type.isTop) {
+    compilations.enter = (annotations: unknown[], nodeRef: { node: SyntaxNode }) => {
+      if (isStatement(nodeRef.node)) {
         lowered += 1;
         typing ??= new Promise((resolve) =>
           setTimeout(() => {

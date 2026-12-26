@@ -2,6 +2,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { COMMENT, NEUTRAL } from "../../src/compiler/syntax/ruleNames";
 import { jsonLocation, jsonNodes } from "./officialAstTestUtils";
 import type { Json } from "./officialLuau";
+import { isStatement } from "../../src/compiler/syntax/cstTraversal";
 
 export interface LuauUnitText {
   luau: string;
@@ -80,7 +81,7 @@ function continuesTarget(part: SyntaxNode): boolean {
 }
 
 function splitAssignment(node: SyntaxNode): TreeExtent | undefined {
-  if (luauKind(node.name) !== "AssignmentOperation" || !node.parent || !(node.parent.type.isTop || STATEMENT_LIST.test(luauKind(node.parent.name)))) return undefined;
+  if (luauKind(node.name) !== "AssignmentOperation" || !node.parent || !(isStatement(node) || STATEMENT_LIST.test(luauKind(node.parent.name)))) return undefined;
   const unowned = { kind: "Reassignment", from: node.from, to: node.to };
   let part = previousPart(node);
   while (part) {

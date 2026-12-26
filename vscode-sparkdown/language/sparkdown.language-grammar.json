@@ -211,6 +211,8 @@
     "WORD": "(?:[\\p{L}\\p{N}\\p{Mn}]+)",
     "EOL": "(?:$|{{WS}}*$|{{WS}}*{{TAG_START}}.*$)",
     "EOK": "(?:$|{{WS}}+|(?=[:]|{{TAG_START}}|{{COMMENT_START}}))",
+    "SCENE_HEADER": "(?:^{{WS}}*scene{{EOK}})",
+    "BRANCH_HEADER": "(?:^{{WS}}*branch{{EOK}})",
     "BEAT": "(?:^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{EOK}}(?!{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}}))",
     "NAMED_BEAT": "(?:^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{WS}}+(?!{{LUAU_KEYWORD}}){{IDENTIFIER_START}})",
     "END": "(?:{{WS}}*(?:end){{LUAU_NAME_END}})",
@@ -1492,10 +1494,10 @@
       "include": "#Run"
     },
     {
-      "include": "#Scene"
+      "include": "#SceneBlock"
     },
     {
-      "include": "#Branch"
+      "include": "#BranchBlock"
     },
     {
       "include": "#LuauExternalDeclaration"
@@ -4810,6 +4812,27 @@
       "name": "keyword.control.section.sd",
       "match": "(.+)"
     },
+    "SceneBlock": {
+      "begin": "(?=(?:^(?:[^\\S\\n\\r])*scene(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))))",
+      "patterns": [
+        {
+          "include": "#Scene"
+        },
+        {
+          "include": "$self"
+        }
+      ],
+      "end": "(end)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?!\\G)(?=(?:^(?:[^\\S\\n\\r])*scene(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauEndKeyword"
+            }
+          ]
+        }
+      }
+    },
     "Scene": {
       "begin": "^((?:[^\\S\\n\\r])*)(scene)((?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-]))))",
       "beginCaptures": {
@@ -4910,6 +4933,27 @@
       "tag": "definition(heading)",
       "name": "keyword.control.section.sd",
       "match": "(.+)"
+    },
+    "BranchBlock": {
+      "begin": "(?=(?:^(?:[^\\S\\n\\r])*branch(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))))",
+      "patterns": [
+        {
+          "include": "#Branch"
+        },
+        {
+          "include": "$self"
+        }
+      ],
+      "end": "(end)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?!\\G)(?=(?:^(?:[^\\S\\n\\r])*scene(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-]))))|(?:^(?:[^\\S\\n\\r])*branch(?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-])))))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#LuauEndKeyword"
+            }
+          ]
+        }
+      }
     },
     "Branch": {
       "begin": "^((?:[^\\S\\n\\r])*)(branch)((?:$|(?:[^\\S\\n\\r])+|(?=[:]|(?:[#]+(?=$|(?:[^\\S\\n\\r])))|(?:[-][-]))))",

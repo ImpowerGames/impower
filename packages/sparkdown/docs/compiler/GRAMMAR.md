@@ -262,9 +262,9 @@ Two consequences flow from this:
 - Make your `begin:` pattern **specific enough** that it doesn't false-match input that wasn't meant to open this scope. A loose opener locks the parser into the wrong scope for a long stretch of input.
 - Make your `end:` pattern cover **every plausible legitimate close**, including bail-outs. Most existing `Scoped` rules use `(?={{BEAT}})` as a bail-out so a forgotten closer doesn't cause the rule to eat the rest of the document.
 
-**Property 2: An edit that moves where the scope closes re-reads the text whose scope changes.** Typing a character inside a scope re-reads the lines around it, whatever the scope's size. Adding or removing an opener or a closer re-reads as far as the scope's new or old end, because everything up to there now sits in a different scope. The compiler also lowers a `Scoped` rule at the document root as one unit. See §16 for both costs.
+**Property 2: An edit that moves where the scope closes re-reads the text whose scope changes.** Typing a character inside a scope re-reads the lines around it, whatever the scope's size. Adding or removing an opener or a closer re-reads as far as the scope's new or old end, because everything up to there now sits in a different scope. The compiler also lowers each statement of a script as one unit, and a `Scoped` rule at the document root is one statement unless `cstTraversal.ts` reads through it. See §16 for both costs.
 
-**When NOT to use a `Scoped` rule.** If the region will cover a large part of the document (a whole scene, a whole branch, a top-level document section), capture the _boundary_ (the declaration line) rather than wrapping the entire body. An edit that opens or closes the region then re-reads a few lines, and each statement in it stays a unit of its own for the compiler. `Scene` and `Branch` are scoped only over their declaration lines; their bodies live at root and the lowerer reconstructs the hierarchy. See §16.3.
+**A region that can cover a large part of the document** (a whole scene, a whole branch, a top-level document section) can be one `Scoped` rule, as `SceneBlock` and `BranchBlock` are. An edit that opens or closes it re-reads the text up to its end, and its statements stay units of their own for the compiler only when `cstTraversal.ts` reads through the region to them. See §16.3.
 
 ### 3.2 The biggest gotcha: text a rule passes over
 
@@ -1285,7 +1285,7 @@ This is the order to follow when introducing a new construct to the language. It
 1. **Sketch the desired parse tree.** Write the source on the left, draw the node hierarchy on the right. This is where you decide what nodes you need. (Apply the Golden Rule, §5: every meaningful piece gets its own named node.)
 2. **Add variables** for any new keywords or operator patterns. Use arrays for keyword sets so word boundaries are automatic. Don't inline repeated fragments. (§7)
 3. **Write the rule.** Pick the smallest shape that works: `match` for atoms, `patterns` for dispatch, `begin`/`end` for regions. (§§2–4) Set `tag` AND `name`. (§8) Set `brackets` if applicable. (§9)
-   - **For region-shaped constructs, ask "how much of the document will this capture?"** If it will capture a very large region (a scene, a branch, a top-level section), scope only the boundary and let the body live at root. An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. (§16)
+   - **For region-shaped constructs, ask "how much of the document will this capture?"** An edit that moves the end of a large `Scoped` region re-reads the text up to that end, and the compiler lowers the whole region as one unit. If it will capture a very large region (a scene, a branch, a top-level section) whose statements should each be lowered on their own, teach its nodes to `cstTraversal.ts`, as `SceneBlock` and `BranchBlock` are. (§16.3)
 4. **Add captures** for every sub-token the lowerer or formatter might want to address. Use `emit: true` if the capture would otherwise be invisible. (§6)
 5. **Decide where this rule plugs in.** Add it to the relevant parent's `patterns:` list. **Order matters** — put it before any rule it might conflict with. (§10) For block-shaped constructs in two contexts, write both `LuauX` and `LuauSparkdownX` variants. (§13)
 6. **Build the JSON** — `cd definitions && npm run build`. (Or `npm run watch` while iterating.)
@@ -1373,7 +1373,7 @@ This matters because the **same grammar file** ships to the VS Code extension. S
 
 ## 16. Incremental re-parse and scope size
 
-**The TL;DR:** typing inside a block re-reads the lines around the edit, however long the block is. A long block costs something in two places: an edit that changes where it ends re-reads up to that end, and the compiler lowers a top-level block as one unit.
+**The TL;DR:** typing inside a block re-reads the lines around the edit, however long the block is. A long block costs something in two places: an edit that changes where it ends re-reads up to that end, and the compiler lowers each statement of a script as one unit, so an edit in a long `if`, `choose` or function lowers it again, where an edit in a scene lowers only the statements around it.
 
 ### 16.1 What an edit re-reads
 
@@ -1384,16 +1384,37 @@ A character typed inside a block leaves the open scopes at the next line as they
 ### 16.2 What a large block costs
 
 - **An edit that changes where a block ends re-reads up to the new or the old end.** An unclosed `if` typed near the top of a long scene puts every line below it inside the `if`, so no recorded state matches until the `if` ends. An `end` typed early in a block takes the lines below it out of the block, and they are re-read too. The same test file pins both. Only the edit that opens or closes the block costs this; the next character typed re-reads a few lines again. To time it, run `node scripts/bench/preview-bench.mjs --project <dir> --line <n> --structural --text "if x then"` and read the `incrementalParse` row.
-- **The compiler lowers each node at the root of the tree as one unit** (`CompilationAnnotator.enter`). An edit anywhere in a top-level block lowers that block again. The statements in its body are memoized, so those the edit does not affect are reused, but the block itself is still walked. `packages/sparkdown/test/compiler/passWork3386.test.ts` shows it: changing one word of a line in a top-level `choose` lowers the `choose`, the line's cue and the line, and serves the other statements. The body of a scene has no such unit around it, since each of its statements is a root-level node.
+- **The compiler lowers each statement of a script as one unit** (`CompilationAnnotator.enter`). The statements are the nodes `topLevelNodes` lists: those at the root of the tree, with a scene or a branch given as its header, the statements of its body and its `end`. An edit anywhere in a statement that is a block lowers that block again. The statements in its body are memoized, so those the edit does not affect are reused, but the block itself is still walked. `packages/sparkdown/test/compiler/passWork3386.test.ts` shows it: changing one word of a line in a top-level `choose` lowers the `choose`, the line's cue and the line, and serves the other statements. The body of a scene or a branch has no such unit around it, since each of its statements is one of the script's.
 
 ### 16.3 The decision rule for new constructs
 
 When picking a shape for a new region-shaped construct, ask: **would a user ever write something this large?**
 
 - **No** (a parenthesized expression, a quoted string, a single declaration line) → `Scoped` rule is fine.
-- **Yes** (a scene, a branch, a top-level document section) → don't `Scoped`-wrap it. Capture the _boundary_ (the declaration line, the marker keyword) and let the body live at root. The lowerer can reconstruct the logical hierarchy after the fact.
+- **Yes** (a scene, a branch, a top-level document section) → a `Scoped` rule still fits, since typing inside it re-reads only the lines around the edit. Decide two things for it: which edits move its end, since each of those re-reads up to that end, and whether the compiler should lower it whole. A region whose statements should stay units of their own is read through by `packages/sparkdown/src/compiler/syntax/cstTraversal.ts`, the module that lists a script's statements.
 
-`Scene` and `Branch` are the canonical examples. Both are `Scoped` rules, but they're scoped only over the **declaration line** (`scene Name(...)` / `branch Name`) — the body lives at root and the lowerer reconstructs the hierarchy. Concretely, `Scene`'s definition looks like:
+`SceneBlock` and `BranchBlock` are the canonical examples. Each holds the header, the body and the `end`, so the tree answers which scene holds a line and where the scene ends (`flowBlockHolding`, `flowBlockHeader`, `flowBlockStatements` and `endKeywordOf`). `SceneBlock` looks like:
+
+```yaml
+SceneBlock:
+  begin: (?={{SCENE_HEADER}}) # opens before the header and takes nothing
+  patterns:
+    - { include: "#Scene" } # the header
+    - { include: "$self" } # then whatever the document root holds
+  end: (end){{LUAU_NAME_END}}|(?!\G)(?={{SCENE_HEADER}})
+  endCaptures:
+    1: { patterns: [{ include: "#LuauEndKeyword" }] }
+```
+
+- **The header is the first node of the block's `_content`, and `_begin` is empty.** `Scene` reads the header, and its parameter list can take several lines. A begin that took the header line and read it again through a capture would cut the list at the line's end, since a capture's rules see only the captured text.
+- **`(?!\G)` keeps the block from closing where it opened.** Its own header matches the lookahead that ends the block. A block that opens and closes at one position without taking text makes both engines stop the line there. `\G` holds only at that position, so the next `scene` line ends the block and the block's own does not.
+- **An unclosed block ends where the next one begins.** A scene ends at the next `scene` header, a branch at the next `scene` or `branch` header, and both at the end of the file. At a `scene` header inside an unclosed branch the branch closes first, then the scene, at the same position.
+- **Neither block has a scope name**, so VS Code colours the text as if the block were not there.
+- **Its statements stay the script's.** `topLevelNodes` lists the header, the statements of the body and the `end` beside the nodes at the root, and `nodeAfter`, `nodeBefore` and `statementHolding` step over the block's own nodes. The compiler therefore lowers each statement of a scene as one unit, and never the scene.
+
+A `branch` header or a stray `end` typed near the top of a long scene re-reads the scene to its end, as an unclosed `if` at that line does. The keys typed after it re-read a few lines.
+
+`Scene` and `Branch`, the headers, are `Scoped` over the declaration alone. `Scene`'s definition looks like:
 
 ```yaml
 Scene:
@@ -1409,8 +1430,6 @@ Scene:
     - { include: "#Unknown" } #               anything else → invalid
   end: $ # closes at end-of-line
 ```
-
-Note the `end` pattern: end-of-line. The scope closes after the declaration; the body — the actual scene content — is parsed at root level. The way the parser identifies the _next_ scene's boundary (so this scene's body knows where to stop logically) is the `BEAT` lookahead mechanism shown in §11.
 
 The content `patterns:` deliberately **tile the entire declaration line** — any trailing comment, annotation, or stray text is consumed — so the rule reaches `end: $` having read every character, and stray text is highlighted and reported as `Unknown` rather than passed over unread (§17.2).
 
@@ -1517,6 +1536,8 @@ All 151 `begin`/`end` rules were audited for this class. Grouped by `end`-patter
 | `(?=…)` lookahead | 96 | expression / operator / declaration / loop / `if`-block rules | **Ambiguity-free for valid input.** Verified across the full snapshot corpus. |
 | other (`$\|…`, explicit `\n`, bracket-balanced) | 36 | strings, tables, parentheticals, `LuauIfBlockCondition`, interpolation | **Ambiguity-free for valid input.** Verified across the corpus. |
 
+`SceneBlock` and `BranchBlock` close at their `end`, or at the start of the line that opens the next scene or branch, and both engines hold them open to the same place (§16.3).
+
 **Known residual (invalid/incomplete input only, not gated):** an `if` / `for` / `while` header written _without_ its `then` / `do` terminator (a transient mid-edit state) leaves the condition/header expression — which legitimately includes `Newline` so multi-line conditions can parse — running across lines until it hits a `{{BEAT}}` or `end`, or, for a loop, an indented line that a statement's word begins (§3.2, I-3944). The two engines scope that run-on region differently. This is invalid syntax and a separate, deeper concern than the boundary-tiling class; it is characterized here rather than fixed, because bounding the condition to one line would break valid multi-line conditions.
 
 **A story block comment reads to its `*/` or to the end of the script** (`SparkdownBlockComment`). Its `end:` has no `{{BEAT}}` bail-out, because a `scene` line inside the comment is commented out, and the compiler reports the unclosed opener instead. `SparkdownBlockCommentContent` and `Newline` tile every character up to the `*/`, so neither engine leaves a gap. An unclosed comment keeps one scope open to the end of the script, so typing the `/*` re-reads the rest of the script, and typing below it re-reads only the lines around the edit (§16.1).
@@ -1576,7 +1597,7 @@ A condensed list of the things that bite hardest in practice. Each line links ba
 - **Don't pile keywords into a hand-written alternation.** Use an array variable; word boundaries are free. (§7.1)
 - **Don't disambiguate via lookahead** when a rule reorder works. (§10)
 - **Don't lump captures together.** One capture per meaningful sub-token. (§6.3)
-- **Don't wrap potentially-large regions in a `Scoped` rule without a reason.** An edit that moves the region's end re-reads the text up to that end, and the compiler lowers a top-level region as one unit. Scope only the boundary (the declaration line); let the body live at root. (§16)
+- **Don't let a potentially-large region become one statement by accident.** The compiler lowers a region at the root of the tree as one unit, on every edit inside it, unless `cstTraversal.ts` reads through it to its statements, as it does for `SceneBlock` and `BranchBlock`. An edit that moves the region's end also re-reads the text up to that end. (§16)
 - **Don't write a loose `begin` pattern on a `Scoped` rule.** Once `begin` matches, the parser commits to the scope and won't back out. (§3.1)
 - **Don't forget the `(?={{BEAT}})` bail-out in `Scoped` rule `end:` patterns.** Without it, a forgotten closer lets the rule eat the rest of the document. (§3.1)
 - **Don't reference `_cN` node names from the lowerer.** Capture-index names shift whenever the begin/end regex gains or loses a capture group. Wrap semantically-important captures in named rules instead. (§6.4)

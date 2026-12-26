@@ -146,52 +146,57 @@ sparkdown [0..149]
  │       └─ LuauFunctionDefinition_end_c5 69
  ├─ Newline [69..70]: "\n"
  ├─ Newline [70..71]: "\n"
- ├─ Scene [71..78]
- │   ├─ Scene_begin [71..77]
- │   │   ├─ Scene_begin_c1 71
- │   │   │   └─ OptionalWhitespace 71
- │   │   ├─ Scene_begin_c2 [71..76]
- │   │   │   └─ SceneKeyword [71..76]: "scene"
- │   │   └─ Scene_begin_c3 [76..77]
- │   │       └─ RequiredWhitespace [76..77]: " "
- │   ├─ Scene_content [77..78]
- │   │   └─ SceneWithoutParametersDeclaration [77..78]
- │   │       ├─ SceneWithoutParametersDeclaration_c1 [77..78]
- │   │       │   └─ SceneDeclarationName [77..78]: "s"
- │   │       └─ SceneWithoutParametersDeclaration_c2 78
- │   └─ Scene_end 78
- ├─ Newline [78..79]: "\n"
- ├─ LuauSparkdownExplicitStatement [79..92]
- │   ├─ LuauSparkdownExplicitStatement_begin [79..83]
- │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [79..81]
- │   │   │   └─ OptionalWhitespace [79..81]: "  "
- │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [81..82]
- │   │   │   └─ LuauExplicitStatementMark [81..82]: "&"
- │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [82..83]
- │   │       └─ RequiredWhitespace [82..83]: " "
- │   ├─ LuauSparkdownExplicitStatement_content [83..92]
- │   │   ├─ LuauSparkdownExplicitAccessPath [83..90]
- │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 83
- │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [83..90]
- │   │   │   │   └─ LuauSparkdownExplicitAccessPart [83..90]
- │   │   │   │       └─ LuauVariable [83..90]
- │   │   │   │           └─ LuauVariable_c1 [83..90]
- │   │   │   │               └─ LuauVariableName [83..90]: "x@until"
- │   │   │   └─ LuauSparkdownExplicitAccessPath_end 90
- │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 90
- │   │   ├─ ExtraWhitespace [90..91]: " "
- │   │   └─ LuauSparkdownExplicitAccessPath [91..92]
- │   │       ├─ LuauSparkdownExplicitAccessPath_begin 91
- │   │       ├─ LuauSparkdownExplicitAccessPath_content [91..92]
- │   │       │   └─ LuauSparkdownExplicitAccessPart [91..92]
- │   │       │       └─ LuauVariable [91..92]
- │   │       │           └─ LuauVariable_c1 [91..92]
- │   │       │               └─ LuauVariableName [91..92]: "c"
- │   │       └─ LuauSparkdownExplicitAccessPath_end 92
- │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 92
- │   └─ LuauSparkdownExplicitStatement_end 92
- ├─ Newline [92..93]: "\n"
- ├─ LuauEndKeyword [93..96]: "end"
+ ├─ SceneBlock [71..96]
+ │   ├─ SceneBlock_begin 71
+ │   ├─ SceneBlock_content [71..93]
+ │   │   ├─ Scene [71..78]
+ │   │   │   ├─ Scene_begin [71..77]
+ │   │   │   │   ├─ Scene_begin_c1 71
+ │   │   │   │   │   └─ OptionalWhitespace 71
+ │   │   │   │   ├─ Scene_begin_c2 [71..76]
+ │   │   │   │   │   └─ SceneKeyword [71..76]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [76..77]
+ │   │   │   │       └─ RequiredWhitespace [76..77]: " "
+ │   │   │   ├─ Scene_content [77..78]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [77..78]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [77..78]
+ │   │   │   │       │   └─ SceneDeclarationName [77..78]: "s"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 78
+ │   │   │   └─ Scene_end 78
+ │   │   ├─ Newline [78..79]: "\n"
+ │   │   ├─ LuauSparkdownExplicitStatement [79..92]
+ │   │   │   ├─ LuauSparkdownExplicitStatement_begin [79..83]
+ │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c1 [79..81]
+ │   │   │   │   │   └─ OptionalWhitespace [79..81]: "  "
+ │   │   │   │   ├─ LuauSparkdownExplicitStatement_begin_c2 [81..82]
+ │   │   │   │   │   └─ LuauExplicitStatementMark [81..82]: "&"
+ │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [82..83]
+ │   │   │   │       └─ RequiredWhitespace [82..83]: " "
+ │   │   │   ├─ LuauSparkdownExplicitStatement_content [83..92]
+ │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [83..90]
+ │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 83
+ │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [83..90]
+ │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [83..90]
+ │   │   │   │   │   │       └─ LuauVariable [83..90]
+ │   │   │   │   │   │           └─ LuauVariable_c1 [83..90]
+ │   │   │   │   │   │               └─ LuauVariableName [83..90]: "x@until"
+ │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end 90
+ │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 90
+ │   │   │   │   ├─ ExtraWhitespace [90..91]: " "
+ │   │   │   │   └─ LuauSparkdownExplicitAccessPath [91..92]
+ │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 91
+ │   │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [91..92]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAccessPart [91..92]
+ │   │   │   │       │       └─ LuauVariable [91..92]
+ │   │   │   │       │           └─ LuauVariable_c1 [91..92]
+ │   │   │   │       │               └─ LuauVariableName [91..92]: "c"
+ │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end 92
+ │   │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 92
+ │   │   │   └─ LuauSparkdownExplicitStatement_end 92
+ │   │   └─ Newline [92..93]: "\n"
+ │   └─ SceneBlock_end [93..96]
+ │       └─ SceneBlock_end_c1 [93..96]
+ │           └─ LuauEndKeyword [93..96]: "end"
  ├─ Newline [96..97]: "\n"
  ├─ Newline [97..98]: "\n"
  ├─ LuauFunctionDefinition [98..148]

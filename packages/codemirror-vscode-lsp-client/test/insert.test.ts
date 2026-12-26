@@ -4,7 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
-import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/syntax";
+import { endsDialogueBlock, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
 import { getDocumentSymbols } from "../../sparkdown-language-server/src/utils/providers/getDocumentSymbols";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LSPClient } from "../src/client";
@@ -213,17 +213,7 @@ const enclosingKindAt = (source: string, offset: number) => {
   return "scene";
 };
 
-const nodeNamesOf = (source: string) => {
-  const names: string[] = [];
-  for (
-    let node = treeOf(source).topNode.firstChild;
-    node;
-    node = node.nextSibling
-  ) {
-    names.push(node.name);
-  }
-  return names;
-};
+const nodeNamesOf = (source: string) => topLevelNodes(treeOf(source)).map(({ name }) => name);
 
 const contextAt = (source: string, offset: number) =>
   insertContext(source, offset, scenesOf(source));
@@ -883,7 +873,7 @@ describe("insertions checked against the reparsed script", () => {
     expect(nodeNamesOf(source)).not.toContain("BlockDialogue");
     const dialogue = apply(source, caretAt(source, "Before."), "dialogue")!;
     const tree = treeOf(dialogue.text);
-    for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+    for (const node of topLevelNodes(tree)) {
       if (node.name === "BlockDialogue") {
         expect(dialogue.text.slice(node.from, node.to)).not.toContain(
           "Existing narration.",

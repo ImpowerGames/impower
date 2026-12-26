@@ -34,6 +34,7 @@ import { createLowerContextFromSource } from "../../src/compiler/lower/context";
 import { lower } from "../../src/compiler/lower/lower";
 import { SparkdownSyntaxNodeRef } from "../../src/compiler/types/documentTypes";
 import { parseSource } from "./grammarSnapshot";
+import { topLevelNodes } from "../../src/compiler/syntax/cstTraversal";
 
 interface LoweredEntry {
   name: string;
@@ -51,8 +52,7 @@ export function compileSource(source: string): LoweredEntry[] {
   );
   ctx.defineTypeNames = defineTypeNames;
   const entries: LoweredEntry[] = [];
-  let child = tree.topNode.firstChild;
-  while (child) {
+  for (const child of topLevelNodes(tree)) {
     if (
       child.name !== "Newline" &&
       child.name !== "Whitespace" &&
@@ -70,7 +70,6 @@ export function compileSource(source: string): LoweredEntry[] {
         block: lower(nodeRef, ctx),
       });
     }
-    child = child.nextSibling;
   }
   for (const entry of entries) {
     if (entry.block?.content) {

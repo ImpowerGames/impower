@@ -1,0 +1,10 @@
+scene kitchen(
+  guest
+scene hallway
+  The floor creaks.
+  branch stairs(
+    step
+  branch door
+    It opens.
+  end
+end

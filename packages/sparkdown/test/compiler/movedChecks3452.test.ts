@@ -7,6 +7,7 @@ import { LoweredScript } from "../../src/compiler/documents/LoweredScript";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { NO_START_SCENE_MESSAGE } from "../../src/compiler/diagnostics/compilerDiagnostics";
 import { playRefusalOf } from "../../src/compiler/workspace/programSummary";
+import { statementHolding } from "../../src/compiler/syntax/cstTraversal";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -245,7 +246,7 @@ describe("finding the function or branch a builtin's name declares in a long scr
         builtinNames: new Set(["shadow"]),
         builtinTypes: new Set(),
       });
-      const at = tree.topNode.childAfter(text.search(/(?:branch|function) shadow/))!.from;
+      const at = statementHolding(tree.resolveInner(text.search(/(?:branch|function) shadow/), 1))!.from;
       expect(story.flowsAt(at).map(({ name }) => name)).toEqual(names);
       expect(entered.mock.calls.length).toBeLessThanOrEqual(lowered);
     } finally {

@@ -1,0 +1,81 @@
+sparkdown [0..66]
+ └─ SceneBlock [0..66]
+     ├─ SceneBlock_begin 0
+     └─ SceneBlock_content [0..66]
+         ├─ Scene [0..13]
+         │   ├─ Scene_begin [0..6]
+         │   │   ├─ Scene_begin_c1 0
+         │   │   │   └─ OptionalWhitespace 0
+         │   │   ├─ Scene_begin_c2 [0..5]
+         │   │   │   └─ SceneKeyword [0..5]: "scene"
+         │   │   └─ Scene_begin_c3 [5..6]
+         │   │       └─ RequiredWhitespace [5..6]: " "
+         │   ├─ Scene_content [6..13]
+         │   │   └─ SceneWithoutParametersDeclaration [6..13]
+         │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..13]
+         │   │       │   └─ SceneDeclarationName [6..13]: "kitchen"
+         │   │       └─ SceneWithoutParametersDeclaration_c2 13
+         │   └─ Scene_end 13
+         ├─ Newline [13..14]: "\n"
+         ├─ ImplicitAction [14..30]
+         │   ├─ ImplicitAction_begin [14..16]
+         │   │   └─ ImplicitAction_begin_c1 [14..16]
+         │   │       └─ OptionalWhitespace [14..16]: "  "
+         │   ├─ ImplicitAction_content [16..30]
+         │   │   └─ ActionLineEnd [16..30]
+         │   │       ├─ ActionLineEnd_begin 16
+         │   │       │   └─ ActionLineEnd_begin_c1 16
+         │   │       │       └─ OptionalWhitespace 16
+         │   │       ├─ ActionLineEnd_content [16..30]
+         │   │       │   └─ TextChunk [16..30]
+         │   │       │       ├─ TextChunk_begin 16
+         │   │       │       ├─ TextChunk_content [16..30]
+         │   │       │       │   ├─ Word [16..23]: "Morning"
+         │   │       │       │   ├─ Space [23..24]: " "
+         │   │       │       │   ├─ Word [24..29]: "light"
+         │   │       │       │   └─ Punctuation [29..30]: "."
+         │   │       │       └─ TextChunk_end 30
+         │   │       └─ ActionLineEnd_end 30
+         │   └─ ImplicitAction_end 30
+         ├─ Newline [30..31]: "\n"
+         └─ BranchBlock [31..66]
+             ├─ BranchBlock_begin 31
+             └─ BranchBlock_content [31..66]
+                 ├─ Branch [31..43]
+                 │   ├─ Branch_begin [31..40]
+                 │   │   ├─ Branch_begin_c1 [31..33]
+                 │   │   │   └─ OptionalWhitespace [31..33]: "  "
+                 │   │   ├─ Branch_begin_c2 [33..39]
+                 │   │   │   └─ BranchKeyword [33..39]: "branch"
+                 │   │   └─ Branch_begin_c3 [39..40]
+                 │   │       └─ RequiredWhitespace [39..40]: " "
+                 │   ├─ Branch_content [40..43]
+                 │   │   └─ BranchWithoutParametersDeclaration [40..43]
+                 │   │       ├─ BranchWithoutParametersDeclaration_c1 [40..43]
+                 │   │       │   └─ BranchDeclarationName [40..43]: "tea"
+                 │   │       └─ BranchWithoutParametersDeclaration_c2 43
+                 │   └─ Branch_end 43
+                 ├─ Newline [43..44]: "\n"
+                 ├─ ImplicitAction [44..65]
+                 │   ├─ ImplicitAction_begin [44..48]
+                 │   │   └─ ImplicitAction_begin_c1 [44..48]
+                 │   │       └─ OptionalWhitespace [44..48]: "    "
+                 │   ├─ ImplicitAction_content [48..65]
+                 │   │   └─ ActionLineEnd [48..65]
+                 │   │       ├─ ActionLineEnd_begin 48
+                 │   │       │   └─ ActionLineEnd_begin_c1 48
+                 │   │       │       └─ OptionalWhitespace 48
+                 │   │       ├─ ActionLineEnd_content [48..65]
+                 │   │       │   └─ TextChunk [48..65]
+                 │   │       │       ├─ TextChunk_begin 48
+                 │   │       │       ├─ TextChunk_content [48..65]
+                 │   │       │       │   ├─ Word [48..51]: "The"
+                 │   │       │       │   ├─ Space [51..52]: " "
+                 │   │       │       │   ├─ Word [52..58]: "kettle"
+                 │   │       │       │   ├─ Space [58..59]: " "
+                 │   │       │       │   ├─ Word [59..64]: "sings"
+                 │   │       │       │   └─ Punctuation [64..65]: "."
+                 │   │       │       └─ TextChunk_end 65
+                 │   │       └─ ActionLineEnd_end 65
+                 │   └─ ImplicitAction_end 65
+                 └─ Newline [65..66]: "\n"

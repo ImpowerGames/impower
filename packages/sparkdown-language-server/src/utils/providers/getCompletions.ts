@@ -33,7 +33,7 @@ import { MORPH_CLAUSE_DOC, MORPH_LITERAL_KEYS, morphKey } from "@impower/sparkdo
 import { ASSET_TYPES } from "@impower/sparkdown/src/compiler/syntax";
 import { PRESENCE_STATES } from "@impower/sparkdown/src/compiler/syntax";
 import { resolveImageReference, typedImageTypes } from "@impower/sparkdown/src/compiler/syntax";
-import { sortFilteredName, statementHolding } from "@impower/sparkdown/src/compiler/syntax";
+import { isTopLevelNode, sortFilteredName, statementHolding } from "@impower/sparkdown/src/compiler/syntax";
 import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
 import { MORPH_PICK_NONE } from "@impower/sparkdown/src/morph/types";
 import { keywordOfValue } from "@impower/sparkdown/src/compiler/syntax";
@@ -3541,7 +3541,7 @@ const completionsAt = (
   const braceBlock = braceDefine
     ? braceBlockPathAt(tree, documentCursorOffset, read)
     : null;
-  if (braceDefine && !isInDefineMethod(leftStack) && leftStack.some((node) => node.name.endsWith("_content"))) {
+  if (braceDefine && !isInDefineMethod(leftStack) && leftStack.some((node) => !isTopLevelNode(node) && node.name.endsWith("_content"))) {
     const lineText = document.getLineText(position.line);
     const configDefine = !!defineNode && !plainDefine;
     const bodyCursor = configDefine ? configCursor() : null;

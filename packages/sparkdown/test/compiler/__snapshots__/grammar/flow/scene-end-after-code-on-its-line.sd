@@ -1,0 +1,7 @@
+scene kitchen
+  if ready then cups = 1 end end
+scene hallway
+  branch stairs
+    steps = 1; end
+  The floor creaks.
+end

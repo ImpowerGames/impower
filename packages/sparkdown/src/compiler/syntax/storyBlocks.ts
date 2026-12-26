@@ -1,6 +1,6 @@
 import type { Tree, SyntaxNode } from "@lezer/common";
-import type { SyntaxNodeLike, LinkedNode, NodeOf } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { eachNodeTouching, findChildByName, nodeAfter } from "./cstTraversal";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { eachNodeTouching, findChildByName, nodeAfter, untilKeywordOf } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { loopBodyBlock, isTrivia } from "./luauTreeHelpers";
@@ -248,16 +248,6 @@ export function asBlock(node: SyntaxNodeLike): OpenBlock | null {
 
 export const skippable = (node: SyntaxNodeLike): boolean =>
   node.from === node.to || isTrivia(node) || node.name === "ERROR_INCOMPLETE";
-
-const closerOf = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
-  const endNode = findChildByName(node as unknown as LinkedNode, `${node.name}_end`);
-  if (!endNode || endNode.from === endNode.to) return null;
-  return (getDescendent(name, endNode) as NodeOf<N> | undefined) ?? null;
-};
-
-export const untilKeywordOf = <N extends SyntaxNodeLike>(repeat: N): NodeOf<N> | null => closerOf(repeat, "LuauUntilKeyword");
-
-export const endKeywordOf = <N extends SyntaxNodeLike>(block: N): NodeOf<N> | null => closerOf(block, "LuauEndKeyword");
 
 export function openChain(root: SyntaxNodeLike): OpenBlock[] {
   const chain: OpenBlock[] = [];

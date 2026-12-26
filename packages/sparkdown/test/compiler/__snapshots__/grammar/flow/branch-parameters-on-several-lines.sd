@@ -1,0 +1,12 @@
+scene kitchen
+  branch tea(cup,
+    spoon)
+    The kettle sings.
+  end
+  branch coffee(
+    beans
+  )
+    The grinder growls.
+  branch water
+  Morning light.
+end
