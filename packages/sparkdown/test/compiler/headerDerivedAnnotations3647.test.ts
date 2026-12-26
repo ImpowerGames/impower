@@ -108,6 +108,17 @@ const SHORT_SCRIPTS: [script: string, from: number, to: number, insert: string][
   ["define ve{=\n i=", 8, 8, ")"],
 ];
 
+const CONTINUED = 'component card {\n  image #width=100\n    #height=50\n    .wide\n    .tall\n    "ui_box"\n  text "after"\n}\n';
+
+const CONTINUED_EDITS: [name: string, script: string, find: string, insert: string][] = [
+  ["is renamed from an image", CONTINUED, "image", "text"],
+  ["is renamed to an image", CONTINUED.replace("image", "text"), "text", "image"],
+  ["is removed", CONTINUED, "  image #width=100\n", ""],
+  ["gains a block", CONTINUED, "#width=100", "{ slot }"],
+  ["is directly above the content", 'component card {\n  image #width=100\n    "ui_box"\n}\n', "image", "text"],
+  ["gives way to another element", CONTINUED, "    .wide\n", "    .wide\n  text\n"],
+];
+
 const SCRIPT = [
   STYLE,
   FRAMES,
@@ -115,6 +126,7 @@ const SCRIPT = [
   "define mood {\n  level = 1\n  function up(a)\n    return a + 1\n  end\n}\n",
   LAYOUT,
   "component button {\n  row {\n    text caption\n  }\n}\n",
+  CONTINUED,
 ].join("\n");
 
 const DEFINITION = /Luau(?:Define|Layout|Screen|Component)$/;
@@ -154,6 +166,11 @@ describe("annotations that take their meaning from a header above them (I-3647)"
   it.each(SHORT_SCRIPTS)("match a cold read of %j edited at %i to %i with %j", (script, from, to, insert) => {
     const registry = open(script);
     expectSameAsCold(registry, edit(registry, script, from, to, insert));
+  });
+
+  it.each(CONTINUED_EDITS)("follow the element a continued line belongs to when it %s", (_name, script, find, insert) => {
+    const registry = open(script);
+    expectSameAsCold(registry, edit(registry, script, ...spanOf(script, find), insert));
   });
 
   it("carry the new name and no longer the old one", () => {
@@ -231,7 +248,7 @@ describe("annotations that take their meaning from a header above them (I-3647)"
       let text = SCRIPT;
       const registry = open(text);
       for (let step = 0; step < 6; step++) {
-        const headers = [...text.matchAll(/^.*\{.*$/gm)];
+        const headers = [...text.matchAll(/^.*\{.*$|^ *(?:image|text|[.]|#).*$/gm)];
         const header = headers[pick(headers.length)]!;
         const from = header.index + pick(header[0].length + 1);
         const deletes = pick(5) < 2;

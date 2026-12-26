@@ -4,6 +4,7 @@ import { eachNodeTouching, topLevelNodes } from "../syntax/cstTraversal";
 import { nodeNameSet } from "../syntax/ruleNames";
 import { changedSpan } from "../syntax/treeEdits";
 import { changedHeaderEnds, type ParsedText } from "../syntax/definitionHeaders";
+import { changedContinuationsEnd } from "./stylePictureProp";
 import { documentString } from "./documentString";
 import type { SparkdownSyntaxNodeRef } from "../types/documentTypes";
 import { ChangeDesc, ChangeSet, type ChangeSpec, RangeSet, Text } from "@codemirror/state";
@@ -403,8 +404,9 @@ export class SparkdownCombinedAnnotator {
     this.current.compilations.settle();
     const bodyEnds =
       before && windowTo != null ? changedHeaderEnds(before, { tree, text }, editStart, windowTo) : undefined;
-    if (bodyEnds && windowTo != null) {
-      this.reannotateBody(tree, windowTo, bodyEnds.path, READS_HEADER_PATH, annotate);
+    if (before && bodyEnds && windowTo != null) {
+      const referencesTo = Math.max(bodyEnds.path, changedContinuationsEnd(before, { tree, text }, windowTo));
+      this.reannotateBody(tree, windowTo, referencesTo, READS_HEADER_PATH, annotate);
       this.reannotateBody(tree, windowTo, bodyEnds.kind, READS_HEADER_KIND, annotate);
     }
     if (!annotate || annotate.has("validations")) {
