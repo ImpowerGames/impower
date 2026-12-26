@@ -32,14 +32,6 @@ export interface Diagnostic {
   message?: string;
   severity?: "info" | "warning" | "error";
   rule?: RuleDiagnostic;
-  reading?: RuleReading;
-}
-
-export interface RuleReading {
-  rule: string;
-  depth: number;
-  beforeStart?: number;
-  pastEnd?: number;
 }
 
 export interface ValidationAnnotatorConfig {
@@ -113,7 +105,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private unreadReadings = new Map<string, ReadonlySet<string>>();
   private loweredReadings = new Map<string, readonly LoweredReadingError[]>();
   private facts?: ScriptFacts;
-  private readings = new Map<string, { from: number; to: number; depth: number }[]>();
   private plainKeyTo = -1;
   private activeAnnotations: Range<SparkdownAnnotation<Diagnostic>>[] = [];
   private readonly luauCache: LuauDocumentCache;
@@ -157,7 +148,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
 
   override begin(iterateFrom: number, iterateTo: number): void {
     super.begin(iterateFrom, iterateTo);
-    this.readings.clear();
     this.plainKeyTo = -1;
     this.activeAnnotations = [];
     this.walked = { from: iterateFrom, to: iterateTo };
@@ -209,22 +199,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     return this.cutIslandChanges;
   }
 
-  override rederived(from: number, _to: number, value: SparkdownAnnotation<Diagnostic>): boolean {
-    const reading = value.type.reading;
-    if (!reading) return false;
-    const { rule, depth, beforeStart, pastEnd } = reading;
-    const read = this.readings.get(rule);
-    return !!read?.some(
-      (node) =>
-        node.depth === depth &&
-        (beforeStart !== undefined
-          ? from + beforeStart === node.from
-          : pastEnd !== undefined
-            ? from - pastEnd === node.to
-            : from >= node.from && from < node.to),
-    );
-  }
-
   protected placedMark(rule: string, outcome: Extract<Outcome, { kind: "diagnostic" }>, statementFrom: number): Diagnostic {
     const mark = ruleMark(rule, outcome);
     const { message } = mark.rule!;
@@ -254,22 +228,13 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       luauCache: this.luauCache,
     };
     for (const rule of rules) {
-      let read = this.readings.get(rule.name);
-      if (!read) this.readings.set(rule.name, (read = []));
-      read.push({ from: node.from, to: node.to, depth });
       for (const outcome of rule.check(view, facts, place)) {
         if (outcome.kind !== "diagnostic") {
           throw new Error(`Rule ${rule.name} returned a ${outcome.kind} outcome; a rule reports diagnostics only`);
         }
-        const from = statement.from + outcome.from;
-        const reading: RuleReading = {
-          rule: rule.name,
-          depth,
-          ...(from < node.from ? { beforeStart: node.from - from } : from >= node.to ? { pastEnd: from - node.to } : {}),
-        };
         annotations.push(
-          SparkdownAnnotation.mark<Diagnostic>({ ...this.placedMark(rule.name, outcome, statement.from), reading }).range(
-            from,
+          SparkdownAnnotation.mark<Diagnostic>(this.placedMark(rule.name, outcome, statement.from)).range(
+            statement.from + outcome.from,
             statement.from + outcome.to,
           ),
         );

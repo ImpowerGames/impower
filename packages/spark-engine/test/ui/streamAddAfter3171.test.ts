@@ -866,7 +866,7 @@ end
     const mount = ui(h).casts._mounted.get("stage/0")?.[0];
     const ids: string[] = [...mount.views.values()].flatMap((view: any) =>
       ui(h)
-        .entryTargets(collectNodes(view.group), "dialogue")
+        .elementTree.entryTargets(collectNodes(view.group), "dialogue")
         .map((el: any) => el.id),
     );
     expect(ids.length).toBeGreaterThan(0);
