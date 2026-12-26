@@ -165,6 +165,49 @@ describe("a value is held to one type (I-412)", { timeout: LIMIT }, () => {
     expect(await amended("    ...: boolean", '    strength = "weak"', "    agility = 4")).toEqual([wrong("4", "boolean", "number"), wrong('"weak"', "number", "string")]);
   });
 
+  const stats = (word: string, ...body: string[]) => lines(`${word} {`, "  stats {", ...body.map((line) => `    ${line}`), "  }", "}");
+  const STATS = lines("define hero { stats {} }", "define hero.bob {}");
+  const DECLARED = ["declare strength = 3"];
+  const TYPED = ["...: boolean", "strength = 5", "speed = 4"];
+
+  test.each([
+    ["the first", ["...", ...DECLARED], TYPED],
+    ["the second", DECLARED, ["...", ...TYPED.slice(1, 2)]],
+    ["neither", DECLARED, TYPED],
+  ])("and a plain `...` in %s changes nothing, for a definition and for its kind", async (_, first, second) => {
+    const found = second === TYPED ? [wrong("4", "boolean", "number")] : [];
+    for (const target of ["override hero.bob", "override hero"]) expect(await reports(STATS + stats(target, ...first) + stats(target, ...second) + SCENE)).toEqual(found);
+  });
+
+  test("a value of another definition is held to the property's own type too", async () => {
+    const kind = STATS + stats("override hero", "...", ...DECLARED) + stats("override hero", "...: boolean");
+    expect(await reports(kind + stats("define hero.ann", "strength = 7") + SCENE)).toEqual([]);
+    expect(await reports(kind + stats("define hero.ann", 'strength = "weak"') + SCENE)).toEqual([wrong('"weak"', "number", "string")]);
+  });
+
+  test("`...: Type` holds for what is declared with it or after it, and a plain `...` in between does not end it", async () => {
+    const typed = stats("override hero.bob", "...: boolean");
+    const later = stats("override hero.bob", "...", ...DECLARED);
+    expect(await reports(STATS + typed + later + SCENE)).toEqual([wrong("3", "boolean", "number")]);
+    expect(await reports(STATS + typed + stats("override hero.bob", "...", "declare ready = true") + SCENE)).toEqual([]);
+    expect(await reports(STATS + stats("override hero.bob", "...: number", ...DECLARED) + stats("override hero.bob", "...", "strength = 5") + SCENE)).toEqual([]);
+  });
+
+  test("in three blocks", async () => {
+    const [first, plain, typed] = [DECLARED, ["..."], TYPED].map((body) => stats("override hero.bob", ...body)) as [string, string, string];
+    expect(await reports(STATS + first + plain + typed + SCENE)).toEqual([wrong("4", "boolean", "number")]);
+    expect(await reports(STATS + plain + first + typed + SCENE)).toEqual([wrong("4", "boolean", "number")]);
+    expect(await reports(STATS + first + typed + plain + SCENE)).toEqual([wrong("4", "boolean", "number")]);
+  });
+
+  test("a property of the kind's that has no type takes any value under the block's own `...: Type`", async () => {
+    const loose = lines("define hero {", "  stats {", "    ...", "    label = nil", "    greet = function(a: number)", "      return a", "    end", "  }", "}");
+    const greet = ["greet = function(a: number)", "  return a", "end"];
+    expect(await reports(loose + stats("define hero.bob", "...: boolean", "label = 5") + SCENE)).toEqual([]);
+    expect(await reports(loose + stats("define hero.bob", "...: (string) -> string", ...greet) + SCENE)).toEqual([]);
+    expect(await reports(loose + stats("define hero.bob", "...: boolean", "other = 5") + SCENE)).toEqual([wrong("5", "boolean", "number")]);
+  });
+
   test("a store's string for a whole block is one mistake, in the words of a written string", async () => {
     const stores = lines('store word = "long"', "store amount = 5");
     const timing = (value: string) => kind + lines("define hero.bob {", `  timing = ${value}`, "}") + SCENE;
@@ -293,6 +336,19 @@ describe("a definition inside a function (I-412)", { timeout: LIMIT }, () => {
   test("a type of the function's with the name of a type of the file", async () => {
     expect(await made(["type Same = number"], "sharpness: Same = 3")).toEqual([]);
     expect(await made([], "sharpness: Same = 3")).toEqual([wrong("3", "string", "number"), wrong("Same", "number", "string")]);
+  });
+
+  test("a parameter, a local and a type argument are the function's, whatever the file calls so", async () => {
+    const own = async (header: string, type: string, value: string) =>
+      reports(lines('store x = "hello"', 'store y = "hello"', "type T = string") + kind + lines(header, "  local y = 2", "  define item.sword {", `    sharpness: ${type} = ${value}`, "  }", "  return item.sword", "end") + SCENE);
+    for (const type of ["typeof(x)", "typeof(y)"]) expect(await own("function make(x: number)", type, "2")).toEqual([]);
+    expect(await own("function make<T>(x: T)", "T", "2")).not.toContain(wrong("T", "number", "string"));
+    expect(await own("function make(x: number)", "string", '"bad"')).toEqual([wrong("string", "number", "string")]);
+  });
+
+  test("a type function names only itself", async () => {
+    const id = ["type function Id(t: type)", '  if t:is("string") then', "    return t", "  end", "  return t", "end"];
+    expect(await made(id, 'sharpness: string = "bad"')).toEqual([wrong("string", "number", "string")]);
   });
 
   test("a parameter and a local with the name of another file's store", async () => {

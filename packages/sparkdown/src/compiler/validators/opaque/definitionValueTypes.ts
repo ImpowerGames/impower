@@ -4,11 +4,13 @@ import { takesTimeMessage, wantsBlockMessage } from "../../diagnostics/messageFo
 import type { ConfigField, ConfigValue } from "../../lower/define/configDefineReading";
 import { listedKeyframes } from "../../lower/define/definitionShape";
 import { timeValue } from "../../../display/storyParts";
+import { typeNameNode } from "../../lower/luau/fileDeclarations";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isStatement, statementHolding } from "../../syntax/cstTraversal";
-import { globalsIn } from "../../typecheck/bridge/definitionShapes";
+import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
+import { branchesOf, mayGiveNil, withSettledParts } from "../../typecheck/bridge/logicalValues";
 import { findAll } from "../../typecheck/bridge/luauLexUtils";
 import { messagePlace } from "../../typecheck/bridge/unitDiagnostics";
 import {
@@ -18,7 +20,6 @@ import {
   AstExprFunction,
   AstExprGlobal,
   AstExprGroup,
-  AstExprIfElse,
   AstExprIndexExpr,
   AstExprIndexName,
   AstExprTable,
@@ -46,7 +47,7 @@ import type { Range } from "../../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { ProgramDefinitions } from "./undeclaredProperties";
 import type { AssignedValueType } from "../tables/declarationExpectations";
-import { type ExpectedType, isTime, ITEM, OPEN_KEY } from "../tables/definitionProperties";
+import { type ExpectedType, isTime, ITEM, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
 import { getDocumentLintFacts } from "../../lint/luauLintFacts";
@@ -62,7 +63,7 @@ const SCALAR_NAMES: Readonly<Record<string, string>> = { n: "number", s: "string
 
 const SCALARS: ReadonlySet<string> = new Set(["number", "string", "boolean"]);
 
-type Definitions = Pick<ProgramDefinitions, "isType" | "expectedType" | "assignedType" | "storeValue" | "view">;
+type Definitions = Pick<ProgramDefinitions, "isType" | "expectedType" | "ownerOf" | "assignedType" | "storeValue" | "view">;
 
 function textOf(expr: AstExpr): string | undefined {
   if (expr instanceof AstExprGroup) return textOf(expr.expr);
@@ -174,12 +175,7 @@ interface WrittenPlace {
   place: AstExpr;
 }
 
-function endsOf(expr: AstExpr): AstExpr[] {
-  if (expr instanceof AstExprGroup) return [expr, ...endsOf(expr.expr)];
-  if (expr instanceof AstExprIfElse) return [expr, ...endsOf(expr.trueExpr), ...endsOf(expr.falseExpr)];
-  if (expr instanceof AstExprTable) return [expr, ...expr.items.flatMap(({ value }) => endsOf(value))];
-  return [expr];
-}
+const endsOf = (expr: AstExpr): AstExpr[] => [expr, ...branchesOf(expr).flatMap(endsOf)];
 
 function globalAt(expr: AstExpr): string | undefined {
   if (expr instanceof AstExprIndexName) return globalAt(expr.expr);
@@ -203,15 +199,12 @@ function functionBodiesIn(root: AstStatBlock): Location[] {
   return bodies;
 }
 
-const LOCAL_TYPES = ["LuauDataTypeDeclaration", "LuauFunctionTypeDeclaration", "LuauGenericsDeclaration"];
-
-const wordsIn = (text: string): readonly string[] => text.match(/[A-Za-z_]\w*/g) ?? [];
-
 function typesNamedAround(define: SyntaxNode, text: string): ReadonlySet<string> {
   const holder = statementHolding(define);
   if (!holder || holder.from === define.from) return new Set();
-  const names = LOCAL_TYPES.flatMap((rule) => findAll(holder, rule)).flatMap(({ from, to }) => wordsIn(text.slice(from, to).split("=")[0]!));
-  return new Set(names);
+  const declared = ["LuauDataTypeDeclaration", "LuauFunctionTypeDeclaration"].flatMap((rule) => findAll(holder, rule)).map((node) => typeNameNode(node as SyntaxNode));
+  const generics = findAll(holder, "LuauGenericsDeclaration").flatMap((node) => findAll(node, "LuauTypeName"));
+  return new Set([...declared, ...generics].flatMap((node) => (node ? [text.slice(node.from, node.to).trim()] : [])));
 }
 
 const movedUp = ({ begin, end }: Location, lines: number): Location => new Location(new Position(begin.line - lines, begin.column), new Position(end.line - lines, end.column));
@@ -222,13 +215,18 @@ interface CheckedValue {
   message: string | undefined;
 }
 
+export interface KindValue {
+  range: Range;
+  isFunction: boolean;
+}
+
 interface CheckedDocument {
   uri: string;
   text: string;
   definitions: Definitions;
   errors: readonly Range[];
   ownGlobals: ReadonlySet<string>;
-  kindValues: Range[];
+  kindValues: KindValue[];
   cache: LuauDocumentCache;
 }
 
@@ -290,35 +288,41 @@ class DefinitionValues {
   }
 
   private isLocal(type: AstType): boolean {
-    return this.localTypes.size > 0 && wordsIn(this.textAt(type.location)).some((name) => this.localTypes.has(name));
+    return this.readsLocals(type) || [...typeNamesIn(type)].some((name) => this.localTypes.has(name));
   }
 
-  private readsLocals(expr: AstExpr): boolean {
-    return !this.isTopLevel && globalsIn(expr).some(({ name }) => !this.document.definitions.isType(name));
+  private readsLocals(node: AstExpr | AstType): boolean {
+    return !this.isTopLevel && globalsIn(node).some(({ name }) => !this.document.definitions.isType(name));
   }
 
   private plainField(value: ConfigValue, path: readonly string[], held: WrittenPlace | undefined, isOpen: boolean): void {
     const expected = this.expected(path);
-    if (isOpen && this.isNamedElsewhere(expected, path)) {
-      const ends = value.kind === "scalar" ? endsOf(value.expr).map(({ location }) => location) : [this.locationOf(value.span)];
-      this.document.kindValues.push(...ends.map((end) => this.rangeOf(end)));
-    }
+    const isNamedElsewhere = isOpen && this.isNamedElsewhere(expected ? expected.namedIn : this.ownerOf(path), path);
+    if (isNamedElsewhere) this.keepFromMark(value);
     if (value.kind === "table") {
       if (!this.table(value, expected, path.includes(ITEM))) this.fields(value.fields, path, isOpen, held);
     } else if (!value.reported && expected) this.value(value.expr, expected, path);
-    else if (held) this.typedValue(value, path, held.type, held.place);
+    else if (held && !isNamedElsewhere) this.typedValue(value, path, held.type, held.place);
+  }
+
+  private keepFromMark(value: ConfigValue): void {
+    const ends = value.kind === "scalar" ? endsOf(value.expr) : [{ location: this.locationOf(value.span) }];
+    this.document.kindValues.push(...ends.map((end) => ({ range: this.rangeOf(end.location), isFunction: end instanceof AstExprFunction })));
+  }
+
+  private ownerOf(path: readonly string[]): NamedIn | undefined {
+    return this.document.definitions.ownerOf(this.target.type, this.target.name, path);
   }
 
   private expected(path: readonly string[]): ExpectedType | undefined {
     const { type, name } = this.target;
     const expected = this.document.definitions.expectedType(type, name, path);
-    if (expected && path.at(-1) !== OPEN_KEY && !this.isNamedElsewhere(expected, path) && expected.path.at(-1) === OPEN_KEY && this.openAt(expected.path.slice(0, -1))) return undefined;
+    if (expected && path.at(-1) !== OPEN_KEY && !this.isNamedElsewhere(expected.namedIn, path) && expected.path.at(-1) === OPEN_KEY && this.openAt(expected.path.slice(0, -1))) return undefined;
     const isOwn = expected?.declaredIn === name && expected.amended === this.reading.amends && !isWrittenElsewhere(expected, this.document.uri);
-    return isOwn && this.declares(expected.path) ? undefined : expected;
+    return isOwn && this.declares(expected.path) && !this.isNamedElsewhere(expected.namedIn, path) ? undefined : expected;
   }
 
-  private isNamedElsewhere(expected: ExpectedType | undefined, path: readonly string[]): boolean {
-    const namedIn = expected?.namedIn;
+  private isNamedElsewhere(namedIn: NamedIn | undefined, path: readonly string[]): boolean {
     if (!namedIn) return false;
     return namedIn.name !== this.target.name || namedIn.amended !== this.reading.amends || (namedIn.amended && !this.declares(path));
   }
@@ -387,8 +391,13 @@ class DefinitionValues {
     const elsewhere = this.typeOfValue(expr, path, written);
     const mayBeText = elsewhere ? elsewhere === SCALAR_NAMES["t"] : literalType(expr) === undefined && (this.assigned(path, written)?.storyText ?? true);
     const isText = mayBeText && takesText(expected);
-    const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : expr;
-    this.add(value, isText ? new AstTypeUnion(HIDDEN, [place, typeNamed(SCALAR_NAMES["t"]!)]) : place, `${pathText(expected)}${isText ? " | text" : ""} = ${elsewhere ? `${elsewhere} ` : ""}${written}`);
+    const annotation = writtenType(expected.written);
+    const keepsWords = annotation !== undefined && !SCALARS.has(annotation);
+    const value = elsewhere ? valueOfType(expr.location, typeNamed(elsewhere)) : withSettledParts(expr, keepsWords);
+    const mayBeNil = annotation === undefined && mayGiveNil(expr);
+    const others = [...(isText ? [SCALAR_NAMES["t"]!] : []), ...(mayBeNil ? ["nil"] : [])];
+    const type = others.length > 0 ? new AstTypeUnion(HIDDEN, [place, ...others.map(typeNamed)]) : place;
+    this.add(value, type, `${[pathText(expected), ...others].join(" | ")} = ${elsewhere ? `${elsewhere} ` : ""}${written}`);
   }
 
   private isString(expr: AstExpr, path: readonly string[], written: string): boolean {
@@ -480,10 +489,10 @@ export function readDefinitionValues(
   definitions: Definitions,
   errors: readonly Range[],
   cache: LuauDocumentCache = new LuauDocumentCache(),
-): { units: LuauUnit[]; kindValues: readonly Range[] } {
+): { units: LuauUnit[]; kindValues: readonly KindValue[] } {
   const units = readDocumentUnits(tree, text, false, cache);
   const { defines } = getDocumentLintFacts(tree, text, cache.lineIndex(text).starts, units, cache);
-  const kindValues: Range[] = [];
+  const kindValues: KindValue[] = [];
   const document = { uri, text, definitions, errors, ownGlobals: globalsSetIn(units.prelude.root), kindValues, cache };
   const found = defines.flatMap((define) => {
     const reading = definitionReading(define, tree, text, cache);

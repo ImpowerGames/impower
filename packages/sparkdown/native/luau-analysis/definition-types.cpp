@@ -406,6 +406,12 @@ std::vector<TypeId> optionsOf(TypeId type) {
     return options ? std::vector<TypeId>(begin(options), end(options)) : std::vector<TypeId>{type};
 }
 
+bool isTable(TypeId type) {
+    type = follow(type);
+    auto parts = get<IntersectionType>(type);
+    return get<TableType>(type) || get<MetatableType>(type) || (parts && std::any_of(begin(parts), end(parts), isTable));
+}
+
 bool mayHaveKey(TypeId type, const std::string& key) {
     if (get<PrimitiveType>(type)) return false;
     auto table = get<TableType>(type);
@@ -478,6 +484,7 @@ std::optional<MissedKey> missedKey(const TypeError& error) {
     if (auto unknown = get<CannotExtendTable>(error); unknown && unknown->context == CannotExtendTable::Property)
         return MissedKey{unknown->tableType, unknown->prop};
     if (auto locked = get<PropertyAccessViolation>(error); locked && locked->context == PropertyAccessViolation::CannotWrite) return MissedKey{locked->table, locked->key};
+    if (auto missing = get<MissingUnionProperty>(error)) return MissedKey{missing->type, missing->key};
     return std::nullopt;
 }
 
@@ -587,8 +594,7 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
     std::optional<IndexedKeys> indexed;
     auto isTableMethod = [&](const TypeError& error, const MissedKey& missed) {
         const std::vector<TypeId> holders = optionsOf(missed.table);
-        const bool isTable = std::all_of(holders.begin(), holders.end(), [](TypeId holder) { return get<TableType>(follow(holder)) || get<MetatableType>(follow(holder)); });
-        if (!isTable || !kTableMethods.count(missed.key)) return false;
+        if (!std::all_of(holders.begin(), holders.end(), isTable) || !kTableMethods.count(missed.key)) return false;
         if (!indexed) source.root->visit(&indexed.emplace());
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
         return site != indexed->sites.end() && site->second.called;

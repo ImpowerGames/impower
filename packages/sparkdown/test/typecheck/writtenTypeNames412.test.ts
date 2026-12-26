@@ -177,6 +177,19 @@ describe("the methods of any other table (I-4417)", { timeout: LIMIT }, () => {
     for (const mode of MODES) for (const call of CALLS) expect(await reports(mode + script(call))).toEqual([]);
   });
 
+  test("two tables joined have them, as a local, a property and in the story's text", async () => {
+    const pair = lines("type Pair = { a: number } & { b: number }", "define item {", "  p: Pair = { a = 1, b = 2 }", "}", "define item.sword {}");
+    const uses = CALLS.flatMap((call) => [`& print(t:${call})`, `& print(item.sword.p:${call})`]);
+    const text = pair + inScene("& local t: Pair = { a = 1, b = 2 }", ...uses, "Pair {t:len()} {item.sword.p:len()}.");
+    for (const mode of MODES) expect(await reports(mode + text)).toEqual([]);
+    expect(await reports(STRICT + pair + inScene("& local t: Pair = { a = 1, b = 2 }", "& print(t:fnd(1))"))).toHaveLength(1);
+  });
+
+  test("the name of a string's method written on a table or a word is one mistake", async () => {
+    const kind = lines("type Timing = { duration: number, delay: number? }", "define item {", '  block: Timing | "none" = { duration = 1 }', "}", "define item.sword {}");
+    for (const mode of MODES) expect(await reports(mode + kind + inScene("& item.sword.block.upper = 1"))).toEqual([added("upper", "item `sword`")]);
+  });
+
   test("a misspelt one, and one that is read without a call, are still reported in `strict`", async () => {
     const list = (...uses: string[]) => inScene("& local t = { 1 }", ...uses);
     expect(await reports(STRICT + list("& print(t:fnd(1))", "& print(t.find)", "Value {t:fnd(1)}."))).toEqual([

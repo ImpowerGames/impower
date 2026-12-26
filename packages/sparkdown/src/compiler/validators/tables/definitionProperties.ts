@@ -182,7 +182,7 @@ const knownAt = (layers: readonly Layer[], type: string, path: readonly string[]
   const listed = properties.length === 0 && layers.some(({ shape }) => shape.items !== undefined);
   const openMarks = layers.flatMap(({ shape, owner, amended = false }) => (shape.open ? [{ name: owner.name ?? KIND_DEFAULTS, amended }] : []));
   return {
-    described: listed || layers.some(({ shape }) => shape.keys !== undefined || shape.open === true),
+    described: listed || layers.some(({ shape }) => shape.keys !== undefined || shape.open !== undefined),
     open: openMarks.length > 0,
     openMarks,
     listed,
@@ -418,6 +418,17 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
     lastNamedIn = namedIn;
   }
   return { declaredIn, amended, written, path: at, inner: [], namedIn: lastNamedIn };
+};
+
+export const propertyOwner = (read: ProjectReadView, type: string, name: string, path: readonly string[]): NamedIn | undefined => {
+  let owner: NamedIn | undefined;
+  for (const [depth, key] of path.entries()) {
+    const known = knownDefinitionProperties(read, type, name, path.slice(0, depth), true);
+    const property = known.properties.find((property) => property.key === key);
+    if (!property) return known.described ? undefined : owner;
+    owner = { name: property.owner.name ?? KIND_DEFAULTS, amended: property.amended ?? false };
+  }
+  return owner;
 };
 
 const OWN: DefinitionShape = { declares: "own" };

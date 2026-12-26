@@ -33,7 +33,7 @@ import type { SparkProgram } from "../../types/programTypes";
 import { TYPECHECK_MODE_NAMES, type TypecheckModeName } from "../../types/typecheckModes";
 import type { LiveInputs } from "../programView";
 import { annotationsIn, type BuiltinTypes, declaredValuesIn, storeValues, writtenTypes } from "./definitionAnnotationTypes";
-import { readDefinitionValues } from "./definitionValueTypes";
+import { type KindValue, readDefinitionValues } from "./definitionValueTypes";
 import { programDefinitions, undeclaredProperty, type ProgramDefinitions } from "./undeclaredProperties";
 
 export interface TypeCheckHost {
@@ -67,7 +67,7 @@ export interface TypeCheckRequest {
   definitions: ProgramDefinitions;
   unresolved: ReadonlyMap<string, readonly UnresolvedRead[]>;
   counted: ReadonlyMap<string, readonly CountedCall[]>;
-  kindValues: ReadonlyMap<string, readonly Range[]>;
+  kindValues: ReadonlyMap<string, readonly KindValue[]>;
   assignedGlobals: ReadonlySet<string> | "any";
 }
 
@@ -193,7 +193,7 @@ function documentInput(
   projectMode: TypecheckModeName,
   definitions: ProgramDefinitions,
   reported: readonly Range[],
-  kindValues: Map<string, readonly Range[]>,
+  kindValues: Map<string, readonly KindValue[]>,
 ): AnalysisDocumentInput | undefined {
   const doc = host.documents.get(scriptUri);
   const tree = host.documents.tree(scriptUri);
@@ -221,6 +221,11 @@ function documentInput(
 
 const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties"]);
 
+function isAboutMark({ range, isFunction }: KindValue, { code, start, end, undeclared, unknownGlobal }: TypecheckDiagnostic): boolean {
+  if (isFunction) return !undeclared && unknownGlobal === undefined && rangeContains(range, start) && rangeContains(range, end);
+  return TABLE_FIT_CODES.has(code) && rangeContains(range, start) && rangeContains({ start, end }, range.end) && rangeContains({ start, end }, range.start);
+}
+
 function isReportOf({ name, range, isDefinitionValue }: UnresolvedRead, { unknownGlobal, code, start, end }: TypecheckDiagnostic): boolean {
   if (isDefinitionValue && rangeContains(range, start) && rangeContains(range, end)) return true;
   if (unknownGlobal !== undefined) return name === unknownGlobal && rangeContains(range, start);
@@ -239,7 +244,7 @@ function typeDiagnosticsOf(
   return diagnostics
     .filter(
       (diagnostic) =>
-        !(TABLE_FIT_CODES.has(diagnostic.code) && !diagnostic.definitionValue && kindValues.some((range) => rangeContains(range, diagnostic.start) && rangeContains(diagnostic, range.end) && rangeContains(diagnostic, range.start))) &&
+        !(!diagnostic.definitionValue && kindValues.some((value) => isAboutMark(value, diagnostic))) &&
         !(diagnostic.displayed && diagnostic.unknownGlobal !== undefined && (request.assignedGlobals === "any" || request.assignedGlobals.has(diagnostic.unknownGlobal))) &&
         !unresolved.some((read) => isReportOf(read, diagnostic)),
     )
@@ -329,7 +334,7 @@ export function checkTypes(
   );
   const reportedIn = (scriptUri: string): Range[] =>
     (program.diagnostics?.[scriptUri] ?? []).flatMap(({ range, severity, code }) => (severity === DiagnosticSeverity.Error || code === UNKNOWN_MODE_CODE ? [range] : []));
-  const kindValues = new Map<string, readonly Range[]>();
+  const kindValues = new Map<string, readonly KindValue[]>();
   const documents = userScripts.flatMap(
     (scriptUri) => documentInput(host, scriptUri, projectMode, definitions, reportedIn(scriptUri), kindValues) ?? [],
   );

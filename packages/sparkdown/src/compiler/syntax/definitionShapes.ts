@@ -1,5 +1,7 @@
 import type { DefinitionShape } from "../types/definitionTypes";
 
+const isTyped = ({ open }: DefinitionShape): boolean => open === "typed";
+
 export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape | undefined): DefinitionShape {
   if (!a || !b) return a ?? b ?? {};
   const keys = a.keys || b.keys ? mergedKeys(a.keys ?? {}, b.keys ?? {}) : undefined;
@@ -7,7 +9,7 @@ export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape |
   const declares = a.declares === "own" || b.declares === "own" ? "own" : (a.declares ?? b.declares);
   return {
     ...(declares ? { declares } : {}),
-    ...(a.open || b.open ? { open: true } : {}),
+    ...(a.open || b.open ? { open: isTyped(a) || isTyped(b) ? "typed" : true } : {}),
     ...(a.precedesOpenMark || b.precedesOpenMark ? { precedesOpenMark: true } : {}),
     ...(keys ? { keys } : {}),
     ...(items ? { items } : {}),
@@ -16,7 +18,7 @@ export function mergeShapes(a: DefinitionShape | undefined, b: DefinitionShape |
 
 function markPreceding(earlier: DefinitionShape, later: DefinitionShape): DefinitionShape {
   if (!earlier.keys) return earlier;
-  const precedes = later.open && !earlier.open;
+  const precedes = isTyped(later) && !isTyped(earlier);
   const keys = Object.entries(earlier.keys).map(([key, shape]): [string, DefinitionShape] => {
     const inner = later.keys && Object.hasOwn(later.keys, key) ? markPreceding(shape, later.keys[key]!) : shape;
     return [key, precedes ? { ...inner, precedesOpenMark: true } : inner];

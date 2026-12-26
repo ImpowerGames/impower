@@ -6,7 +6,7 @@
   "nativeSha256": {
     "bridge.cpp": "2c4187c336c4aeac21d1b28526c09f7bf309879e4dafff48c90e19876d478066",
     "completions.cpp": "256bfe46ee50590c689f98f860f94cae871299f47152bf5c8936d4e8f6511f29",
-    "definition-types.cpp": "1fad62b65c6270d94cb6e67f1889804e9c4b4e9b19f14ee93a22efb0ae9ed415",
+    "definition-types.cpp": "530cea934ff84cdf3193833f6c6d6ce4ec5cdf02f7216642c9c9526537af6ee5",
     "error-kind.cpp": "b92e82404ef6bfa2a50bee3d6edc899cdf0442805877ef6fc187cd8e46150619",
     "global-reads.cpp": "453d2d3eaf5ea96163c47b37e90226bdf1a1bd1152a06f54c52428ce25b3f74b",
     "sparkdown-types.cpp": "d19bfd302bc4c7709510f9cc967efe14755cbd4ed8a4b53a42a1b2cd9526e81c",
@@ -60,8 +60,8 @@
       "bytes": 17415
     },
     "backend.wasm": {
-      "sha256": "388de69a5faf007c3b7ac2980c043913930d927f522bfacb6e3ebb6be40134b9",
-      "bytes": 3517744
+      "sha256": "3d2aba590c9f67a4d7f5229877b5911b4c94b8f654e9481193b6f8d39bb33696",
+      "bytes": 3516829
     },
     "LICENSE.txt": {
       "sha256": "1597b423ca8f9c76225b498071f03b2b3609c4960b8dc30e63b230490fc82efd",

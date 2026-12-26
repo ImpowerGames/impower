@@ -38,6 +38,8 @@ function namesIn(root: AstNode): NamesRead {
 
 export const globalsIn = (root: AstNode): readonly AstExprGlobal[] => namesIn(root).globals;
 
+export const typeNamesIn = (root: AstNode): ReadonlySet<string> => namesIn(root).types;
+
 export function readDefinitionShapes(units: Iterable<LuauUnit>, shapes: DefinitionShapes): Map<string, string> {
   const read = new Map<string, string>();
   for (const unit of units) {

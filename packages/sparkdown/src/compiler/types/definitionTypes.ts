@@ -1,6 +1,8 @@
+export type OpenMark = true | "typed";
+
 export interface DefinitionShape {
   declares?: "own" | "within";
-  open?: true;
+  open?: OpenMark;
   precedesOpenMark?: true;
   keys?: { [key: string]: DefinitionShape };
   items?: DefinitionShape;
