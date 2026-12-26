@@ -107,12 +107,18 @@ const FOLLOWED: Place[] = [
   ["A local", (c) => `  ${c} local v = 4 s = v`, 4],
   ["A return", (c) => `  do ${c} return 5 end`, 5],
   ["A break", (c) => `  for i = 1, 3 do s += i ${c} break end`, 1],
+  ["A while that touches the call", (c) => `  ${c}while s < 3 do s += 1 end`, 3],
+  ["A while after a declaration and a comment", (c) => `  local v = ${c} --[[c]] while s < v do s += 1 end`, 3],
 ];
 
 const FOLLOWED_BY_IF: Place[] = [
   ["An if", (c) => `  ${c} if s == 0 then s = 3 end`, 3],
   ["An if after a declaration", (c) => `  local v = ${c} if v then s = v end`, 3],
   ["An if with an else", (c) => `  ${c} if s == 1 then s = 2 else s = 4 end`, 4],
+  ["An if that touches the call", (c) => `  ${c}if s == 0 then s = 3 end`, 3],
+  ["An if after a comment", (c) => `  ${c} --[[c]] if s == 0 then s = 3 end`, 3],
+  ["An if after a declaration and comments", (c) => `  local v = ${c}--[[c]] --[=[ d ]=] if v then s = v end`, 3],
+  ["A named function", (c) => `  ${c} function g() return 3 end s = g()`, 3],
 ];
 
 const FOLLOWED_IN_SCENES: Place[] = [
@@ -151,8 +157,8 @@ const GROUPS: [name: string, source: (call: string) => string, output: string, c
   ["in a function's headers", (c) => functions(FUNCTION_HEADERS, c), shown(FUNCTION_HEADERS), CALLS],
   ["in a scene's headers", (c) => scenes(SCENE_HEADERS, c), shown(SCENE_HEADERS), CALLS],
   ["before a statement on its line", (c) => functions(FOLLOWED, c), shown(FOLLOWED), CALLS],
-  ["before an `if` statement on its line", (c) => functions(FOLLOWED_BY_IF, c), shown(FOLLOWED_BY_IF), CALLS.slice(0, 4)],
-  ["before a statement on a scene's code line", (c) => scenes(FOLLOWED_IN_SCENES, c), shown(FOLLOWED_IN_SCENES), CALLS.slice(0, 4)],
+  ["before an `if` statement on its line", (c) => functions(FOLLOWED_BY_IF, c), shown(FOLLOWED_BY_IF), CALLS],
+  ["before a statement on a scene's code line", (c) => scenes(FOLLOWED_IN_SCENES, c), shown(FOLLOWED_IN_SCENES), CALLS],
   ["when its value goes on in a header", (c) => functions(CONTINUED, c), shown(CONTINUED), CALLS.slice(0, 1)],
   ["at the start of a line inside a statement", (c) => functions(LINE_STARTS, c), shown(LINE_STARTS), CALLS],
 ];
@@ -193,7 +199,7 @@ describe("arms after the word still make an alternator (I-4019)", () => {
   });
 
   test("an `if` right after the word or an operator is the value matched", (context) => {
-    const heads = ["if s == 0 then 1 else 2", "1 * if s == 0 then 1 else 2", "(if s == 0 then 1 else 2)", "WORD(1)"];
+    const heads = ["if s == 0 then 1 else 2", "--[[c]] if s == 0 then 1 else 2", "1 * --[[c]] if s == 0 then 1 else 2", "1 * if s == 0 then 1 else 2", "(if s == 0 then 1 else 2)", "WORD(1)"];
     const text = spell(`store s = 0\nfunction WORD(a) return a end\n${heads.map((head, i) => `function f${i}()\n  match ${head}\n    | 1 => return 5\n    | 2 => return 6\n  end\nend\n`).join("")}scene start\n${heads.map((_, i) => `  Value {f${i}()}.`).join("\n")}\nend\n`, "cycle");
     expect(play(text, context)).toEqual({ errors: [], output: heads.map(() => "Value 5.\n").join("") });
   });
@@ -264,7 +270,7 @@ describe.each(["match", "queue"])("typing a call of `%s` in a header (I-4019)", 
   });
 
   test("both engines give the headers the same scopes", async () => {
-    const lines = ["  if WORD(1) then", "    s = 1", "  end", "  while not WORD{1} do s = 2 end", '  for i = 1, WORD"a" do s = 3 end', "  local v = WORD(1) if v then s = 4 end", "  while s < 1 and", "  WORD(1) do s = 5 end", "  match s then", "    | 1 => s = 6", "  end", "  for i = 1, 2 do WORD(i) break end"];
+    const lines = ["  if WORD(1) then", "    s = 1", "  end", "  while not WORD{1} do s = 2 end", '  for i = 1, WORD"a" do s = 3 end', "  local v = WORD(1) if v then s = 4 end", "  while s < 1 and", "  WORD(1) do s = 5 end", "  match s then", "    | 1 => s = 6", "  end", "  for i = 1, 2 do WORD(i) break end", "  WORD(1)if s then s = 7 end", "  WORD[[a]] --[[c]] if s then s = 8 end"];
     const text = spell(`${HEAD}function f()\n${lines.join("\n")}\nend\nscene start\n  if WORD(1) then\n    Hi.\n  end\n  for i = 1, WORD(1) do\n    Ho.\n  end\nend\n`, word);
     const result = await compareEnginesFull(text);
     expect(result.divergences, formatDivergences(result.source, result.divergences)).toEqual([]);

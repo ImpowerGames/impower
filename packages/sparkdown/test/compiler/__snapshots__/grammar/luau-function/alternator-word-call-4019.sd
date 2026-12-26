@@ -20,6 +20,9 @@ function f(n)
   queue(1) if n then n = 9 end
   local a = cycle(1) while n < 3 do n = n + 1 end
   for i = 1, 2 do queue(i) break end
+  match(1)if n then n = 12 end
+  queue[[a]] --[[c]] if n then n = 13 end
+  local c = match(1) --[[c]] while n do n = nil end
   local b = if queue(1) then match(1) else 2
   if match(n) | 1 => true | 2 => false end then
     n = 10
