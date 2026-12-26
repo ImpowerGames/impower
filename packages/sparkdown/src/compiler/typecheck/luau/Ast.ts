@@ -942,8 +942,14 @@ export interface SparkdownAlternatorArm {
   value: AstExpr | undefined;
 }
 
+export interface SparkdownArmFlow {
+  blocks: readonly AstStatBlock[];
+  alwaysRunsOne: boolean;
+}
+
 export class AstExprSparkdownConditionalAlternator extends AstExpr {
   readonly kind = "SparkdownConditionalAlternator";
+  armFlow?: SparkdownArmFlow;
   constructor(
     location: Location,
     public source: SparkdownSource,
@@ -956,6 +962,7 @@ export class AstExprSparkdownConditionalAlternator extends AstExpr {
 
 export class AstExprSparkdownSequentialAlternator extends AstExpr {
   readonly kind = "SparkdownSequentialAlternator";
+  armFlow?: SparkdownArmFlow;
   constructor(
     location: Location,
     public source: SparkdownSource,

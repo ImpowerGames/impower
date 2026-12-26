@@ -59,6 +59,7 @@ export {
 } from "./bodyLocals";
 export { readsNoTokens, skipComment } from "./luauLexUtils";
 export {
+  AlternatorArmBlock,
   ERROR_NAME,
   statementAt,
   type AlternatorArm,
