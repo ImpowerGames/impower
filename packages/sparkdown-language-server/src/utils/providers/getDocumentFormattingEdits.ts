@@ -3,6 +3,7 @@ import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { ALTERNATOR_CANDIDATES, armLevelsUnder, opensAlternator } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { CALL_LIKE_OPENERS } from "@impower/sparkdown/src/compiler/syntax";
+import { endKeywordOf, flowBlockHolding } from "@impower/sparkdown/src/compiler/syntax";
 import { isDefineMethodCall } from "@impower/sparkdown/src/compiler/syntax";
 import { isNameChar, JOINING_PAIRS } from "@impower/sparkdown/src/compiler/syntax";
 import { isStatement, nodeAfter, nodeBefore, nodesBeside, topLevelNodes } from "@impower/sparkdown/src/compiler/syntax";
@@ -25,6 +26,7 @@ import {
   type TextEdit,
 } from "vscode-languageserver";
 import { type Range } from "vscode-languageserver-textdocument";
+import { flowBlocksAround } from "../syntax/flowBlocksAround";
 
 const WHITESPACE_REGEX = /[\t ]*/;
 const INDENT_REGEX: RegExp = /^[ \t]*/;
@@ -625,33 +627,16 @@ function continuationAfterComments(
   return { end: document.lineCount, continues: false };
 }
 
-function sceneSpans(
-  tree: Tree,
-): { from: number; to: number; closed: boolean }[] {
-  const spans: { from: number; to: number; closed: boolean }[] = [];
-  const open: { kind: "scene" | "branch"; from: number }[] = [];
-  const setAsideScene = (to: number) => {
-    const scene = open.find((entry) => entry.kind === "scene");
-    if (scene) spans.push({ from: scene.from, to, closed: false });
-    open.length = 0;
-  };
-  for (const node of topLevelNodes(tree)) {
-    if (node.name === "Scene") {
-      setAsideScene(node.from);
-      open.push({ kind: "scene", from: node.from });
-    } else if (node.name === "Branch") {
-      while (open.length > 0 && open.at(-1)!.kind !== "scene") open.pop();
-      open.push({ kind: "branch", from: node.from });
-    } else if (node.name === "LuauEndKeyword") {
-      const closed = open.pop();
-      if (closed?.kind === "scene") {
-        spans.push({ from: closed.from, to: node.to, closed: true });
-      }
-    }
-  }
-  setAsideScene(tree.length);
-  return spans;
-}
+const sceneAt = (tree: Tree, pos: number): SyntaxNode | undefined =>
+  flowBlocksAround(tree.resolveInner(pos, 1)).find(({ name }) => name === "SceneBlock");
+
+const flowDepth = (leaf: SyntaxNode | undefined, lineStart: number, bodyEndedAt: number): number => {
+  if (!leaf) return 0;
+  const closed = leaf.name === "LuauEndKeyword" && isStatement(leaf) ? flowBlockHolding(leaf) : null;
+  return flowBlocksAround(leaf).filter(
+    ({ from }) => from < lineStart && from >= bodyEndedAt && from !== closed?.from,
+  ).length;
+};
 
 const isInRange = (
   document: SparkdownDocument,
@@ -689,15 +674,11 @@ export const getFormatting = (
 
   const lines: { range: Range; text: string }[] = [];
 
-  let sceneActive = false;
-  let branchActive = false;
-  let scenes: { from: number; to: number; closed: boolean }[] | undefined;
-  const sceneAt = (pos: number) => {
-    if (!tree) return undefined;
-    scenes ??= sceneSpans(tree);
-    return scenes.find((span) => span.from < pos && pos < span.to);
+  let flowBodyEndedAt = 0;
+  const endsFlowBody = (pos: number) => {
+    const scene = tree && sceneAt(tree, pos);
+    return !scene || !endKeywordOf(scene);
   };
-  const endsSceneBody = (pos: number) => !sceneAt(pos)?.closed;
 
   let sparkleContentFrom: number | undefined = undefined;
   let lastElementLevel: number | undefined = undefined;
@@ -778,6 +759,8 @@ export const getFormatting = (
         currentIndentation,
       );
 
+      const flowLevel = flowDepth(stack[0], lineStart, flowBodyEndedAt);
+
       const sparkleContentNode =
         firstNonWs >= 0
           ? stack.find(
@@ -803,11 +786,7 @@ export const getFormatting = (
             });
           }
         };
-        const bodyLevel =
-          computeBlockIndent(document, stack) +
-          1 +
-          (sceneActive ? 1 : 0) +
-          (branchActive ? 1 : 0);
+        const bodyLevel = computeBlockIndent(document, stack) + 1 + flowLevel;
         if (sparkleContentFrom !== sparkleContentNode.from) {
           sparkleContentFrom = sparkleContentNode.from;
           lastElementLevel = undefined;
@@ -831,9 +810,7 @@ export const getFormatting = (
         );
         if (keywordBodyIndex >= 0) {
           const headerLevel =
-            computeBlockIndent(document, stack.slice(keywordBodyIndex)) +
-            (sceneActive ? 1 : 0) +
-            (branchActive ? 1 : 0);
+            computeBlockIndent(document, stack.slice(keywordBodyIndex)) + flowLevel;
           emitLevel(
             headerLevel +
               braceDepth(document, stack, keywordBodyIndex + 1, lineStart, listSource) +
@@ -869,21 +846,7 @@ export const getFormatting = (
         return;
       }
 
-      const leaf = stack[0];
-      const isStrayEnd =
-        !!leaf &&
-        leaf.name === "LuauEndKeyword" &&
-        isStatement(leaf);
-      if (isStrayEnd) {
-        if (branchActive) {
-          branchActive = false;
-        } else if (sceneActive) {
-          sceneActive = false;
-        }
-      }
-
-      newIndentLevel += sceneActive ? 1 : 0;
-      newIndentLevel += branchActive ? 1 : 0;
+      newIndentLevel += flowLevel;
       newIndentLevel += countChoiceBodies(stack, choiceBodyEnds);
 
       const frontMatterNode = stack.find(
@@ -935,7 +898,7 @@ export const getFormatting = (
       if (
         b.value.type === "scene_begin" ||
         (b.value.type === "top_level_begin" &&
-          !sceneAt(b.from) &&
+          !(tree && sceneAt(tree, b.from)) &&
           document.positionAt(b.from).character === 0 &&
           !/\s/.test(document.read(b.from, b.from + 1)))
       ) {
@@ -1046,17 +1009,11 @@ export const getFormatting = (
             document.getLineRange(line - 1).end,
           );
         }
-      } else if (aheadCur.value.type === "scene_begin") {
-        sceneActive = false;
-        branchActive = false;
-      } else if (aheadCur.value.type === "branch_begin") {
-        branchActive = false;
       } else if (
         aheadCur.value.type === "top_level_begin" &&
-        endsSceneBody(aheadCur.from)
+        endsFlowBody(aheadCur.from)
       ) {
-        sceneActive = false;
-        branchActive = false;
+        flowBodyEndedAt = aheadCur.from;
       }
       break;
     }
@@ -1168,12 +1125,9 @@ export const getFormatting = (
         tempIndentLevel = 0;
       }
     } else if (cur.value.type === "scene_begin") {
-      sceneActive = true;
       ensureBlankLineBefore(cur.from);
     } else if (cur.value.type === "top_level_begin") {
-      if (endsSceneBody(cur.from)) ensureBlankLineBefore(cur.from);
-    } else if (cur.value.type === "branch_begin") {
-      branchActive = true;
+      if (endsFlowBody(cur.from)) ensureBlankLineBefore(cur.from);
     } else if (cur.value.type === "newline") {
       const range = document.range(cur.from, cur.to);
       const lineRange = document.getLineRange(range.start.line);
