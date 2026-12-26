@@ -67,7 +67,7 @@ describe("a block that reads a definition gets its value", () => {
     }
   });
 
-  test("with the blocks above it applied, and not those below it", () => {
+  test("with every block on the definition it reads applied, above or below it", () => {
     const { tables } = started(`${CRATE}
 override ware.lamp {
   price = 7
@@ -79,7 +79,7 @@ override ware.lamp {
 }
 
 ${WARES}`, { refusedAt: 9 });
-    expect(tables["crate"]!["$default"].cost).toBe(8);
+    expect(tables["crate"]!["$default"].cost).toBe(9);
     expect(tables["ware"]!["lamp"].price).toBe(8);
   });
 });
