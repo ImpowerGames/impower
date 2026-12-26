@@ -21,6 +21,7 @@ export interface LuauNameReference extends NameRange {
   dominated?: boolean;
   inType?: boolean;
   holder?: NameHolder;
+  ignored?: boolean;
 }
 export interface LuauNameDeclaration extends NameRange {
   name: string;
@@ -71,6 +72,7 @@ export interface NameRoot {
   offsets: { range(location: Location): NameRange };
   syntheticFunction?: AstStatLocalFunction;
   functionBody?: boolean;
+  ignored?: boolean;
 }
 
 export function isAuthoredLuauName(name: string): boolean {
@@ -88,6 +90,7 @@ interface RootWalkState {
   readonly offsets: { range(location: Location): NameRange };
   readonly syntheticFunction: AstStatLocalFunction | undefined;
   readonly functionBody: boolean | undefined;
+  readonly ignored: boolean | undefined;
   readonly unitBlocks: Set<AstNode>;
   enclosingFunction: AstExprFunction | undefined;
   enclosingFunctions: readonly AstExprFunction[];
@@ -166,6 +169,7 @@ function recordReference(state: RootWalkState, node: AstExprGlobal | AstExprLoca
   };
   if (!local && access !== "write" && state.written?.has(name)) found.dominated = true;
   if (state.inType) found.inType = true;
+  if (state.ignored) found.ignored = true;
   const holder = state.holders.get(node);
   if (holder) found.holder = holder;
   state.facts.references.push(found);
@@ -378,7 +382,7 @@ export function collectNameFacts(roots: NameRoot[], text: string): LuauNameFacts
   const locals = new Set<AstLocal>();
   const published = new Set<AstLocal>();
   const holders = new Map<AstNode, NameHolder>();
-  for (const { root, offsets, syntheticFunction, functionBody } of roots) {
+  for (const { root, offsets, syntheticFunction, functionBody, ignored } of roots) {
     const unitBlocks = new Set<AstNode>([root]);
     if (syntheticFunction) unitBlocks.add(syntheticFunction.func.body);
     walkNameRoot({
@@ -392,6 +396,7 @@ export function collectNameFacts(roots: NameRoot[], text: string): LuauNameFacts
       offsets,
       syntheticFunction,
       functionBody,
+      ignored,
       unitBlocks,
       enclosingFunction: undefined,
       enclosingFunctions: [],
