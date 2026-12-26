@@ -72,7 +72,7 @@ export class PresenceTimeline {
   constructor(
     protected readonly _composer: PresenceComposer,
     protected readonly _motions: Pick<BeatMotions, "leaveHidden" | "own" | "settleBeat" | "settling" | "whileSettling">,
-    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "carried" | "ended" | "owned" | "presence" | "settlePresence">,
+    protected readonly _styleBends: Pick<StyleBends<BeatWait>, "ask" | "carried" | "ended" | "owned" | "presence" | "settlePresence">,
     protected readonly _tree: Pick<ElementTree, "attached" | "findElements" | "inside" | "root" | "screenEdits">,
     protected readonly _port: PresencePort,
   ) {}
@@ -221,6 +221,17 @@ export class PresenceTimeline {
       const records = this._presence.all(node);
       if (records.length > 0) {
         return records.some((record) => record.bend === bend);
+      }
+    }
+    return false;
+  }
+
+  moves(element: Element, presence: PresenceMotion): boolean {
+    for (let node: Element | null = element; node; node = node.parent) {
+      const records = this._presence.all(node).filter((record) => record.presence === presence);
+      const moves = presence === "hide" ? this._leaving.get(node)?.moves || records.length > 0 : records.some((record) => !record.bend?.asks);
+      if (moves) {
+        return true;
       }
     }
     return false;
@@ -653,6 +664,7 @@ export class PresenceTimeline {
       void this.present([element], "hide", () => ({ leave })).then((ended) => {
         if (ended.has(element) && this._tree.attached(element)) {
           this._composer.sendAlone(() => this.endLeaving(element, leave));
+          void this._styleBends.ask();
         }
       });
     }
@@ -662,6 +674,7 @@ export class PresenceTimeline {
     const leaving = [...this._leaving];
     this._leaving.clear();
     const motions = [...this._presence];
+    const settleBends = this.settlingBends(motions);
     this._presence.clear();
     this._motions.whileSettling(() => {
       for (const [element, leave] of leaving) {
@@ -670,8 +683,9 @@ export class PresenceTimeline {
         }
       }
       for (const [element, motion] of motions) {
-        this.settleElement(element, motion);
+        this.settlePresenceRecord(element, motion);
       }
+      settleBends();
     });
     this.settleRetired();
   }
@@ -706,11 +720,8 @@ export class PresenceTimeline {
     this._port.rewriteRemounted(inner);
   }
 
-  protected settleElement(element: Element, motion: PresenceRecord, alone = false): void {
-    this.settlePresenceRecord(element, motion, alone);
-    if (motion.bend) {
-      this._styleBends.settlePresence(motion.bend);
-    }
+  protected settlingBends(motions: Iterable<[Element, PresenceRecord]>): () => void {
+    return this._styleBends.settlePresence([...motions].flatMap(([, { bend }]) => bend ?? []));
   }
 
   protected settlePresenceRecord(element: Element, motion: PresenceRecord, alone = false): void {
@@ -735,13 +746,13 @@ export class PresenceTimeline {
   }
 
   protected settleHeld(motions: ReadonlyMap<Element, PresenceRecord>, alone = false): void {
+    const settleBends = this.settlingBends(motions);
     for (const [element, motion] of motions) {
       if (this._presence.holds(element, motion)) {
-        this.settleElement(element, motion, alone);
-      } else if (motion.bend) {
-        this._styleBends.owned(motion.bend);
+        this.settlePresenceRecord(element, motion, alone);
       }
     }
+    settleBends();
   }
 
   protected ownArrival(
@@ -854,6 +865,9 @@ export class PresenceTimeline {
         if (this._presence.remove(element, motion)) {
           ended.add(element);
         }
+      }
+      if (presence === "show") {
+        void this._styleBends.ask();
       }
       return ended;
     });

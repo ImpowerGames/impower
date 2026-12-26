@@ -2,20 +2,28 @@ import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/cla
 
 export type StyleImageMethod = typeof StyleImageMessage.method;
 
+export interface StyleStanding {
+  image: string;
+  stands: string;
+}
+
 export interface StyleImageParams {
   element: string;
   image: string;
   presence?: "show";
-  bend?: number;
-  played?: true;
-  from?: string;
+}
+
+export interface StyleBendReport extends StyleStanding {
+  element: string;
+  bend: number;
+  drew?: true;
 }
 
 export class StyleImageMessage {
   static readonly method = "ui/style-image";
   static readonly type = new MessageProtocolNotificationType<
     StyleImageMethod,
-    StyleImageParams
+    StyleImageParams | StyleBendReport
   >(StyleImageMessage.method);
 }
 

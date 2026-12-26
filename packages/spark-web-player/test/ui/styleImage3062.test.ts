@@ -287,7 +287,7 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(frames.length).toBeGreaterThan(0);
     frames.splice(0).forEach((frame) => frame());
     const answered = await answering;
-    expect(answered).toEqual({ result: { [boxId]: "ui_box:shape.action" } });
+    expect(answered).toEqual({ result: { [boxId]: { image: "ui_box:shape.action", stands: "ui_box" } } });
     await read(h);
     expect(reports).toEqual([]);
   });

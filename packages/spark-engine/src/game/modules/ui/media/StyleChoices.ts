@@ -52,7 +52,10 @@ export class StyleChoices {
     };
   }
 
-  departure(element: Element, before: ImageState[]): StylePictureChoice {
+  departure(element: Element, before: ImageState[] | undefined): StylePictureChoice {
+    if (!before) {
+      return this.choice(element, []);
+    }
     const shown = this._port.image().shownIn(before)?.assets.join(" ");
     const pictures = [...this._images.stylePicturesOf(element)].filter((picture) => picture !== shown);
     return this.choice(element, this._port.moving() ? pictures.map((picture) => this.write(element, picture, before, false)) : []);

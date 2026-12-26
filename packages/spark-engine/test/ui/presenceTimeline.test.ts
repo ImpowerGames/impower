@@ -120,11 +120,12 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
     composer,
     motions,
     {
+      ask: () => Promise.resolve(),
       carried: ({ id }) => ({ bend: id, choices: [] }),
       ended: () => Promise.resolve(),
       owned: (bend) => bend,
       presence: () => undefined,
-      settlePresence: () => {},
+      settlePresence: () => () => {},
     },
     tree,
     {

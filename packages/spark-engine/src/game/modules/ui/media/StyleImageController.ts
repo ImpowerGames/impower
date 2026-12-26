@@ -11,7 +11,7 @@ import {
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { Element } from "../classes/helpers/Element";
-import type { StyleImageParams } from "../classes/messages/StyleImageMessage";
+import type { StyleBendReport, StyleImageParams } from "../classes/messages/StyleImageMessage";
 import type { StyleImageRecord, StyleImageRecords, UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ImageState } from "../types/ImageState";
@@ -595,31 +595,23 @@ export class StyleImageController<B extends LineBeat> {
     }
   }
 
-  receiveStyleImage(params: StyleImageParams): void {
-    const asked = this.bends.asked(params);
-    if (asked?.bend.leaving) {
-      this.bends.depart(asked.bend, asked.element, params);
-      return;
-    }
-    if (!asked && params.bend !== undefined) {
-      return;
-    }
+  receiveStyleImage(params: StyleImageParams | StyleBendReport): void {
     const element = this._tree.findElementById(params.element);
-    if (!element || !this.holdsStyleImage(element) || this._port.leaving(element)) {
-      return;
-    }
     const reports = this._styleReports;
-    const durable = () => this._store.saved().styleImage?.[element.id];
+    const durable = () => (element ? this._store.saved().styleImage?.[element.id] : undefined);
     const before = reports ? JSON.stringify(durable()) : undefined;
-    if (asked) {
-      this.bends.choose(asked.bend, element, params);
-    } else if (!this.bends.queue(element, params.image)) {
-      if (params.presence !== "show") {
-        this.noteReported(element, params.image);
+    if ("bend" in params) {
+      this.bends.receive(params);
+    } else if (element && this.holdsStyleImage(element) && !this._port.leaving(element)) {
+      if (!this.bends.waits(element)) {
+        const passes = this.bends.passes(element);
+        if (!passes && params.presence !== "show") {
+          this.noteReported(element, params.image);
+        }
+        void this.applyStyleImage(element, params.image, false, passes, this._port.beat()?.number);
       }
-      void this.applyStyleImage(element, params.image, false, false, this._port.beat()?.number);
     }
-    if (reports) {
+    if (reports && element) {
       const after = durable();
       if (JSON.stringify(after) !== before) {
         reports.set(element.id, structuredClone(after));
@@ -663,7 +655,9 @@ export class StyleImageController<B extends LineBeat> {
     }
     const drawn = this.recordStyleImage(element, record, picture, transient);
     const instant = first || settled || !this._port.moving();
-    return this._port.image().writeStyle(styleImageTarget(element), element, drawn, before, instant, !instant, false, beat);
+    const written = this._port.image().writeStyle(styleImageTarget(element), element, drawn, before, instant, !instant, false, beat);
+    this.bends.wrote(element, picture);
+    return written;
   }
 
   noteReported(element: Element, picture: string): void {
@@ -671,30 +665,52 @@ export class StyleImageController<B extends LineBeat> {
     this._reportedStyleConditions = this.styleConditionTruth();
   }
 
-  notePlayed(element: Element, picture: string, transient: boolean, held: ImageState[] | undefined): void {
-    const kept = this.heldRecord(element);
-    if (transient && kept && kept.shows !== held) {
-      return;
-    }
+  notePlayed(element: Element, picture: string, transient: boolean): void {
     const record = this.openedRecord(element, transient);
-    if (record.held && record.shows !== held) {
-      record.wrote = picture;
-      return;
-    }
+    const emptied = !picture && this.pictureIn(this.shownOn(element)) !== "";
     delete record.passing;
     this.recordStyleImage(element, record, picture, transient);
-    this._port.notePictured(element);
+    if (picture) {
+      this._port.notePictured(element);
+    } else if (emptied) {
+      this.redrawStyleImageHolder(element, []);
+    }
   }
 
-  noteStart(element: Element, picture: string): void {
-    if ((this.heldRecord(element) || this._styleImageSeen.has(element)) && this.pictureIn(this.shownOn(element)) === picture) {
+  noteStands(element: Element, picture: string): void {
+    if (!picture && this._port.empty(element)) {
+      return;
+    }
+    const known = Boolean(this.heldRecord(element)) || this._styleImageSeen.has(element);
+    if ((known || !picture) && this.pictureIn(this.shownOn(element)) === picture) {
       return;
     }
     const record = this.openedRecord(element, true);
     delete record.held;
-    record.shows = [showOf(picture)];
+    record.shows = picture ? [showOf(picture)] : [];
     record.due = true;
-    this._port.notePictured(element);
+    if (picture) {
+      this._port.notePictured(element);
+    }
+  }
+
+  scriptKeeps(element: Element, picture: string): boolean {
+    const held = this.heldRecord(element);
+    return held !== undefined && (Boolean(held.passing) || held.wrote === undefined || held.wrote === picture);
+  }
+
+  keepScript(element: Element, picture: string, stands?: string): void {
+    const record = this.openedRecord(element, false);
+    delete record.passing;
+    record.wrote = picture;
+    const shows = this.pictureIn(record.shows);
+    if (stands === undefined || !record.shows || shows === stands || this._port.scriptWaits(element)) {
+      return;
+    }
+    if (stands) {
+      this._port.notePictured(element);
+    }
+    this.redrawStyleImageHolder(element, record.shows);
   }
 
   heldRecord(element: Element): StyleImageRecord | undefined {
@@ -794,18 +810,19 @@ export class StyleImageController<B extends LineBeat> {
     void this._port.image().restoreOn(styleImageTarget(element), element, record.shows);
   }
 
-  departsFrom(element: Element, record: StyleImageRecord | undefined): ImageState[] {
+  departsFrom(element: Element): ImageState[] {
+    const record = this.recordOf(element);
     const last = (record?.shows ?? this.nameShownOn(element)).findLast((e) => e.control === "show" && e.assets?.length);
     const wrote = drawnPicture(record?.wrote);
     return last ? [last] : wrote ? [showOf(wrote)] : [];
   }
 
-  departStyleImage(element: Element, picture: string, before: ImageState[], beat?: number): Promise<void> | undefined {
+  departStyleImage(element: Element, picture: string, stands: string, beat?: number): Promise<void> | undefined {
     const drawn = drawnPicture(picture);
-    if (!drawn || !this._port.moving() || this.pictureIn(before) === drawn) {
+    if (!drawn || !this._port.moving() || stands === drawn) {
       return undefined;
     }
-    return this._port.image().writeStyle(styleImageTarget(element), element, drawn, before, false, true, true, beat);
+    return this._port.image().writeStyle(styleImageTarget(element), element, drawn, stands ? [showOf(stands)] : [], false, true, true, beat);
   }
 
   noteRestoredStyleImages(): void {

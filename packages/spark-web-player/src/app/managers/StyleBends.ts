@@ -8,7 +8,7 @@ import {
   type StylePictureChoice,
   type StylePictureWrite,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
-import type { StyleImageParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import type { StyleBendReport } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 import { WriteImageMessage, type WriteImageInstruction, type WriteImageParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
@@ -37,7 +37,7 @@ export interface StyleBendsHost {
   write(target: string, instructions: WriteImageInstruction[], elements: string[]): Promise<void>;
   show(holder: HTMLElement): void;
   refit(): void;
-  report(params: StyleImageParams): void;
+  report(params: StyleBendReport): void;
 }
 
 interface Bend {
@@ -200,7 +200,7 @@ export class StyleBends implements PresenceTurns {
           }
           const start = startNamed(choice, starts.get(choice.element));
           const picture = pictureNamed(view, twin);
-          const write = choice.initial ? writeOf(choice, picture, start?.picture) : lineWriteOf(choice, picture, this.standing(choice));
+          const write = choice.initial ? writeOf(choice, picture, start?.picture) : lineWriteOf(choice, picture, this.standing(choice.element));
           for (const each of [start, write]) {
             if (each) {
               found.push({ write: { target: choice.target, elements: [choice.element], instructions: each.instructions }, later: later(choice) });
@@ -365,7 +365,7 @@ export class StyleBends implements PresenceTurns {
     const sampled = this._host.sample(holder);
     const picture = holder.closest(`[${PRESENCE_ATTRIBUTE}="show"]`) ? sampled : (this._shown.get(holder) ?? sampled);
     this._shown.delete(holder);
-    const standing = this.standing(choice);
+    const standing = this.standing(choice.element);
     const write = choice.initial ? (from === picture ? undefined : writeOf(choice, picture, from)) : lineWriteOf(choice, picture, standing);
     const plays = write !== undefined && (write.instant || this._host.drawn(write.instructions));
     if (plays) {
@@ -374,12 +374,12 @@ export class StyleBends implements PresenceTurns {
         moved.push(choice.element);
       }
     }
-    const drawn = from ?? (picture ? standing : undefined);
     this._host.report({
       element: choice.element,
       image: picture,
       bend: bend.id,
-      ...(plays || (from !== undefined && from === picture) || standsOn(choice, picture, standing) ? { played: true as const } : drawn !== undefined ? { from: drawn } : {}),
+      stands: plays ? picture : (from ?? standing ?? ""),
+      ...(plays || start ? { drew: true as const } : {}),
     });
     return Promise.all(ends);
   }
@@ -389,8 +389,8 @@ export class StyleBends implements PresenceTurns {
     return this._host.write(choice.target, write.instructions, [choice.element]);
   }
 
-  protected standing({ element }: StylePictureChoice): string | undefined {
-    const drawn = this._host.holder(element)?.querySelectorAll(":scope > .image > [image]");
+  standing(id: string): string | undefined {
+    const drawn = this._host.holder(id)?.querySelectorAll(":scope > .image > [image]");
     return Array.from(drawn ?? []).at(-1)?.getAttribute("image") ?? undefined;
   }
 

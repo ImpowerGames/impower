@@ -275,7 +275,7 @@ describe("the batch that changes what a style may choose carries the writes for 
     expect(bend!.choices[0]!.writes.flatMap(drawnBy).sort()).toEqual([ACTION, SMALL]);
     expect(requestsIn(p.h.messages, "ui/style-images")).toEqual([]);
 
-    p.report({ element: box, image: ACTION, played: true, bend: bend!.message.params.bend });
+    p.report({ element: box, image: ACTION, stands: ACTION, drew: true, bend: bend!.message.params.bend });
     expect(shownBy(recordOf(p.h, box))).toBe(ACTION);
     expect(recordOf(p.h, box).wrote).toBe(ACTION);
     await p.pump();
@@ -313,7 +313,7 @@ describe("the batch that changes what a style may choose carries the writes for 
     await p.line();
     const [next] = bendsIn(p.h.messages);
     expect(next!.message.params.bend).not.toBe(silent!.message.params.bend);
-    p.report({ element: box, image: ACTION, played: true, bend: next!.message.params.bend });
+    p.report({ element: box, image: ACTION, stands: ACTION, drew: true, bend: next!.message.params.bend });
     await p.pump();
     expect(shownBy(recordOf(p.h, box))).toBe(ACTION);
     expect(shownBy(recordOf(p.h, box, JSON.parse(p.h.game.save()).modules.ui))).toBe(ACTION);
@@ -332,8 +332,8 @@ describe("the batch that changes what a style may choose carries the writes for 
     expect(back.map(({ from }) => from).sort()).toEqual([ACTION, SMALL]);
     expect(back.every((write) => !write.instant && drawnBy(write).join() === SPEECH)).toBe(true);
 
-    p.report({ element: box, image: ACTION, played: true, bend: between!.message.params.bend });
-    p.report({ element: box, image: SPEECH, played: true, bend: next!.message.params.bend });
+    p.report({ element: box, image: ACTION, stands: ACTION, drew: true, bend: between!.message.params.bend });
+    p.report({ element: box, image: SPEECH, stands: SPEECH, drew: true, bend: next!.message.params.bend });
     await p.pump();
     expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
     expect(requestsIn(p.h.messages, "ui/write-image").filter((m) => m.params.target === "box")).toEqual([]);
@@ -346,7 +346,7 @@ describe("the batch that changes what a style may choose carries the writes for 
     await p.click();
     await p.line();
     const [next] = bendsIn(p.h.messages);
-    p.report({ element: box, image: SPEECH, from: ACTION, bend: next!.message.params.bend });
+    p.report({ element: box, image: SPEECH, stands: ACTION, bend: next!.message.params.bend });
     await p.pump();
     const writes = requestsIn(p.h.messages, "ui/write-image").filter((m) => m.params.target === "box");
     expect(writes.map((m) => m.params.instructions.flatMap((i: any) => (i.content ? [i.content.imageNames] : [])))).toEqual([[SPEECH]]);
@@ -359,12 +359,12 @@ describe("the batch that changes what a style may choose carries the writes for 
     await p.line();
     const [bend] = bendsIn(p.h.messages);
     const { bend: id } = bend!.message.params;
-    p.report({ element: box, image: ACTION, played: true, bend: id });
+    p.report({ element: box, image: ACTION, stands: ACTION, drew: true, bend: id });
     p.answer(bend!.message, [box]);
     await p.pump();
     const sent = p.h.messages.length;
-    p.report({ element: box, image: SMALL, played: true, bend: id });
-    p.report({ element: box, image: SMALL, bend: id });
+    p.report({ element: box, image: SMALL, stands: SMALL, drew: true, bend: id });
+    p.report({ element: box, image: SMALL, stands: ACTION, bend: id });
     await flushMicrotasks(20);
     expect(shownBy(recordOf(p.h, box))).toBe(ACTION);
     expect(requestsIn(p.h.messages.slice(sent), "ui/write-image")).toEqual([]);
@@ -379,7 +379,7 @@ describe("the batch that changes what a style may choose carries the writes for 
     p.h.game.load(checkpoint);
     await flushMicrotasks(20);
     const sent = p.h.messages.length;
-    p.report({ element: box, image: ACTION, played: true, bend: bend!.message.params.bend });
+    p.report({ element: box, image: ACTION, stands: ACTION, drew: true, bend: bend!.message.params.bend });
     await flushMicrotasks(20);
     expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
     expect(requestsIn(p.h.messages.slice(sent), "ui/write-image")).toEqual([]);
@@ -401,7 +401,7 @@ describe("the batch that changes what a style may choose carries the writes for 
     await p.line(false);
     const [hide] = requestsIn(p.h.messages, "ui/presence");
     expect(hide.params.bend.choices.map(({ element }: any) => element)).toEqual([box]);
-    p.report({ element: box, image: SMALL, played: true, bend: hide.params.bend.bend });
+    p.report({ element: box, image: SMALL, stands: SMALL, drew: true, bend: hide.params.bend.bend });
 
     await p.line(false);
     const [show] = requestsIn(p.h.messages, "ui/presence");
@@ -410,7 +410,7 @@ describe("the batch that changes what a style may choose carries the writes for 
     expect(choice.element).toBe(box);
     expect(choice.initial.map(({ picture }: any) => picture)).toEqual([SMALL]);
     expect(choice.writes.filter(({ from }: any) => from === SMALL).map(({ picture }: any) => picture).sort()).toEqual([ACTION, SPEECH]);
-    p.report({ element: box, image: SPEECH, played: true, bend: show.params.bend.bend });
+    p.report({ element: box, image: SPEECH, stands: SPEECH, drew: true, bend: show.params.bend.bend });
     await p.pump();
     expect(shownBy(recordOf(p.h, box))).toBe(SPEECH);
   });

@@ -20,12 +20,20 @@ export const styleBendRequests = (messages: any[]): any[] =>
 export const styleBendsOf = (request: any): { bend: number; choices: any[] } =>
   request.method === "ui/style-bends" ? request.params : request.params.bend;
 
+export const pictureStanding = (messages: any[], chosen: readonly ChosenPicture[], element: string, target: string): string => {
+  const drawn = sentIn(messages).flatMap((m) =>
+    m?.method === "ui/write-image" && (m.params.elements?.includes(element) ?? m.params.target === target) ? [m.params.instructions.at(-1)?.content?.imageNames ?? ""] : [],
+  );
+  return drawn.at(-1) ?? chosen.findLast((each) => each.element === element)?.picture ?? "";
+};
+
 export function chooseStylePictures(
   h: UIHarness,
   request: any,
   named: (element: string) => string | undefined,
   initial: (element: string) => string | undefined = () => undefined,
   send: (report: any) => void = (report) => h.game.connection.receive(report),
+  standing: (element: string, target: string) => string = () => "",
 ): ChosenPicture[] {
   const { bend, choices } = styleBendsOf(request);
   return choices.flatMap((choice) => {
@@ -36,11 +44,11 @@ export function chooseStylePictures(
     const start = choice.initial?.find((write: any) => write.picture === initial(choice.element));
     const from = start?.picture;
     const write = choice.writes.find((each: any) => each.picture === picture && each.from === from);
-    const played = write !== undefined || (from !== undefined && from === picture);
+    const stands = write ? picture : (from ?? standing(choice.element, choice.target));
     send({
       jsonrpc: "2.0",
       method: "ui/style-image",
-      params: { element: choice.element, image: picture, bend, ...(played ? { played: true } : from !== undefined ? { from } : {}) },
+      params: { element: choice.element, image: picture, bend, stands, ...(write || start ? { drew: true } : {}) },
     });
     return [{ element: choice.element, target: choice.target, picture, start, write, bends: write !== undefined && !write.instant }];
   });
@@ -65,7 +73,7 @@ export class StylePicturePage {
   play(ends = true): void {
     for (const request of styleBendRequests(this._h.messages).filter(({ method }) => method === "ui/style-bends")) {
       if (!this._chosen.has(request.id)) {
-        const chosen = chooseStylePictures(this._h, request, this._named);
+        const chosen = chooseStylePictures(this._h, request, this._named, undefined, undefined, (id, target) => pictureStanding(this._h.messages, this.chosen, id, target));
         this.chosen.push(...chosen);
         this._chosen.set(request.id, chosen.flatMap(({ element, bends }) => (bends ? [element] : [])));
       }

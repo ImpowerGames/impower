@@ -56,7 +56,7 @@ import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
 import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
-import { StyleImageMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import { StyleImageMessage, type StyleStanding } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
 import { StyleBendsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
 import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
@@ -1283,7 +1283,7 @@ export default class UIManager extends Manager {
     this._styleImagesFrame = undefined;
   }
 
-  protected async answerStyleImages(elements: readonly string[]): Promise<Record<string, string>> {
+  protected async answerStyleImages(elements: readonly string[]): Promise<Record<string, StyleStanding>> {
     for (const id of elements) {
       this._styleImagesAsked.set(id, (this._styleImagesAsked.get(id) ?? 0) + 1);
     }
@@ -1331,8 +1331,8 @@ export default class UIManager extends Manager {
   protected readStyleImages(
     asked?: ReadonlySet<string>,
     askedSampled = this._styleImageSampled,
-  ): Record<string, string> {
-    const values: Record<string, string> = {};
+  ): Record<string, StyleStanding> {
+    const values: Record<string, StyleStanding> = {};
     for (const holder of this._imageHolders) {
       const id = this.styleImageHolderId(holder);
       if (id === undefined || !holder.isConnected) {
@@ -1342,7 +1342,7 @@ export default class UIManager extends Manager {
         continue;
       }
       if (asked?.has(id)) {
-        values[id] = this.sampleStyleImage(holder, askedSampled).picture;
+        values[id] = { image: this.sampleStyleImage(holder, askedSampled).picture, stands: this._styleBends.standing(id) ?? "" };
         continue;
       }
       if (!asked && this._styleImagesAsked.has(id)) {

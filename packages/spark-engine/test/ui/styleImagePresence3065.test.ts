@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
-import { chooseStylePictures, styleBendsOf } from "./harness/stylePicturePage";
+import { chooseStylePictures, pictureStanding, styleBendsOf } from "./harness/stylePicturePage";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
 const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
@@ -114,7 +114,7 @@ async function player(): Promise<Player> {
   let stalled: any[] | undefined;
   const parked = new Map<string, any>();
   const bending = new Set<unknown>();
-  const tell = (message: any, from?: string) => (stalled ? stalled.push({ message, from }) : receive(message));
+  const tell = (message: any, from: string | undefined, standing: string) => (stalled ? stalled.push({ message, from, standing }) : receive(message));
   const within = (id: string, root: string): boolean => id === root || (tree.has(id) && within(tree.get(id)!.parent ?? "", root));
   const start = (request: any, choices: any[], roots: string[], mark: "show" | "hide") => {
     const starts = new Map(choices.filter(({ element }) => stateOf(element) === "initial").map(({ element }) => [element, pictureOf(element)]));
@@ -125,7 +125,8 @@ async function player(): Promise<Player> {
       }
     }
     const { bend } = styleBendsOf(request);
-    const drawn = chooseStylePictures(h, { method: "ui/style-bends", params: { bend, choices } }, pictureOf, (id) => starts.get(id), (message) => tell(message, starts.get(message.params.element)));
+    const standing = new Map(choices.map(({ element, target }) => [element, pictureStanding(sent, [], element, target)]));
+    const drawn = chooseStylePictures(h, { method: "ui/style-bends", params: { bend, choices } }, pictureOf, (id) => starts.get(id), (message) => tell(message, starts.get(message.params.element), standing.get(message.params.element)!), (id) => standing.get(id)!);
     for (const { element, target, picture, start: first, write } of drawn) {
       reported.set(element, picture);
       for (const each of [first, write].filter(Boolean)) {
@@ -217,7 +218,7 @@ async function player(): Promise<Player> {
     const pictures = PICTURES[tree.get(id)?.name.split(" ")[0] ?? ""] ?? {};
     return pictures[stateOf(id)] ?? pictures.settled ?? "";
   };
-  const values = (elements: string[]) => Object.fromEntries(elements.map((id) => [id, pictureOf(id)]));
+  const values = (elements: string[]) => Object.fromEntries(elements.map((id) => [id, { image: pictureOf(id), stands: pictureStanding(sent, [], id, tree.get(id)?.name.split(" ")[0] ?? "") }]));
   const connection = h.game.connection as any;
   const receive = connection.receive.bind(connection);
   connection.receive = (message: any) => {
@@ -228,8 +229,8 @@ async function player(): Promise<Player> {
       answered.add(message.id);
       const request = sent.find((m) => m.id === message.id);
       const result = values(request?.params.elements ?? []);
-      for (const [id, picture] of Object.entries(result)) {
-        reported.set(id, picture);
+      for (const [id, { image }] of Object.entries(result)) {
+        reported.set(id, image);
       }
       return receive({ ...message, result });
     }
@@ -301,9 +302,9 @@ async function player(): Promise<Player> {
     releaseReports(unplayed = false, first = Infinity) {
       const reports = stalled ?? [];
       stalled = undefined;
-      for (const [i, { message, from }] of reports.entries()) {
-        const { played, ...params } = message.params;
-        receive(unplayed && i < first ? { ...message, params: { ...params, ...(from ? { from } : {}) } } : message);
+      for (const [i, { message, from, standing }] of reports.entries()) {
+        const { drew, ...params } = message.params;
+        receive(unplayed && i < first ? { ...message, params: { ...params, stands: from ?? standing, ...(from ? { drew } : {}) } } : message);
       }
       return reports;
     },
@@ -666,7 +667,7 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
     const [tag] = (ui as any).findIds("tag") as string[];
     ui.setMotion(false);
     const before = writesTo(p, "tag").length;
-    expect(p.releaseReports().map(({ message }) => message.params)).toMatchObject([{ image: "ui_box:shape.folded", played: true }]);
+    expect(p.releaseReports().map(({ message }) => message.params)).toMatchObject([{ image: "ui_box:shape.folded", drew: true }]);
     expect(JSON.parse(p.h.game.save()).modules.ui.styleImage?.[tag!]).toBeUndefined();
     await p.pump();
     expect(writesTo(p, "tag").slice(before).map((write) => [shown(write), write.params.instant])).toEqual([["ui_box", true]]);
@@ -767,11 +768,10 @@ describe("`image` in `@initial`, `@show` and `@hide` (#3065)", () => {
       presence: "hide",
     });
     const before = writesTo(p, "box").length;
-    const record = () => structuredClone((ui as any)._state.styleImage?.[box]);
+    const record = () => JSON.parse(p.h.game.save()).modules.ui.styleImage?.[box];
     const recorded = record();
     const [arrival] = p.releaseReports(unplayed, 1);
     expect(arrival.message.params).toMatchObject({ element: box, image: "ui_box", bend: expect.any(Number) });
-    expect((ui as any).styleImages.bends.asked(arrival.message.params)).toBeUndefined();
     await flushMicrotasks(20);
     expect(writesTo(p, "box").slice(before).map(shown)).toEqual([]);
     expect(record()).toEqual(recorded);

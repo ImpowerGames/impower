@@ -204,6 +204,7 @@ import {
 } from "./messages/ObserveElementMessage";
 import type { LayoutMotionMessageMap } from "./messages/LayoutMotionMessage";
 import { StyleImageMessage, type StyleImageMessageMap } from "./messages/StyleImageMessage";
+import { WriteImageMessage } from "./messages/WriteImageMessage";
 import { StyleBendsMessage, type StyleBendsMessageMap } from "./messages/StyleBendsMessage";
 import { StyleImagesMessage, type StyleImagesMessageMap } from "./messages/StyleImagesMessage";
 import {
@@ -1423,6 +1424,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     attached: (element) => this.attached(element),
     leaving: (element) => this.timeline.insideLeavingRoot(element),
     keepsLook: (element) => this.timeline.keepsLook(element),
+    moves: (element, presence) => this.timeline.moves(element, presence),
     ownsPresence: (bend, element) => this.timeline.ownsPresence(bend, element),
     pictureEmptied: (element, emptied) => this.pictureEmptied(element, emptied),
     showingClaims: (settled) => this.showingClaims(settled),
@@ -1448,6 +1450,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.composer.flush();
       return this.emitSettled(StyleImagesMessage.type.request({ elements }));
     },
+    scriptWaits: (element) =>
+      Boolean(
+        this.motions.beat?.held.some((message) => {
+          const request = message as RequestMessage<string, any>;
+          return (
+            WriteImageMessage.type.isRequest(request) &&
+            (request.params.elements?.includes(element.id) ?? this.findElements(request.params.target).includes(element))
+          );
+        }),
+      ),
   });
 
   protected readonly settledPictures = new SettledPictures(this.stateStore, this.styleImages, this.morphs, {

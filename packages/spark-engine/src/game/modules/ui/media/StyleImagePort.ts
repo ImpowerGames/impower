@@ -2,9 +2,10 @@ import type { StyleImageConditions } from "@impower/sparkdown/src/compiler/synta
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { Element } from "../classes/helpers/Element";
+import type { PresenceMotion } from "../classes/messages/PresenceElementsMessage";
 import type { StyleBendsParams } from "../classes/messages/StyleBendsMessage";
+import type { StyleStanding } from "../classes/messages/StyleImageMessage";
 import type { WriteImageInstruction } from "../classes/messages/WriteImageMessage";
-import type { StyleImageRecord } from "../state/UIStateStore";
 import type { ImageState } from "../types/ImageState";
 import type { OwnedMotion } from "../types/OwnedMotion";
 import type { UIContext } from "./PictureResolver";
@@ -23,15 +24,15 @@ export interface StyleBend<B extends LineBeat> {
   elements: Set<Element>;
   awaiting: Set<Element>;
   held: Map<Element, ImageState[]>;
-  queued: Map<Element, string>;
+  wrote: Map<Element, string>;
   pending: Map<Element, string>;
   moved: Set<string>;
   writes: Promise<unknown>[];
   sent?: true;
-  asks?: Map<Element, object>;
+  asks?: true;
   settled: boolean;
   presence?: true;
-  leaving?: Map<Element, StyleImageRecord | undefined>;
+  leaving?: Map<Element, ImageState[] | undefined>;
 }
 
 export interface StylePictureChannel {
@@ -57,11 +58,13 @@ export interface StyleBendPort<B extends LineBeat> {
   moving(): boolean;
   attached(element: Element): boolean;
   leaving(element: Element): boolean;
+  moves(element: Element, presence: PresenceMotion): boolean;
   empty(element: Element): boolean;
   ownsPresence(bend: StyleBend<B>, element: Element): boolean;
   own(beat: B, motion: OwnedMotion): void;
   bend(params: StyleBendsParams, beat?: number): Promise<string[] | undefined>;
-  sample(elements: string[]): Promise<Record<string, string> | undefined>;
+  sample(elements: string[]): Promise<Record<string, StyleStanding> | undefined>;
+  scriptWaits(element: Element): boolean;
 }
 
 export interface StyleImagePort<B extends LineBeat> extends StyleBendPort<B> {
