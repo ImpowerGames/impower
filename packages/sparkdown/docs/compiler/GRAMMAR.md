@@ -904,7 +904,7 @@ In plain English: "this block stays open as long as every following non-blank li
 
 This is the **canonical way** to express "indented block" in a TextMate grammar. Every block construct in sparkdown that needs indentation scoping (`BlockHeading`, `BlockAction`, `BlockTitle`, `BlockWrite`, `BlockTransitional`, `BlockDialogue`) uses this exact shape when it opens at a line's start. **Copy it; don't invent variations.**
 
-**A block that opens after other text on its line (I-4054).** A cue or mark that ends its line also opens a block after an arm's `|` or `=>`, after `then`, `else`, `do` or `repeat`, after a comment, and after `choose` and a block's `end`. Without that, the `Inline*` rule of the same mark would read a line with no text. The lines after such a block are often indented past the line it opened on, so that line's indent cannot end it:
+**A block that opens after other text on its line (I-4054).** A cue or mark that ends its line also opens a block after an arm's `|` or `=>`, after `then`, `else`, `do` or `repeat`, after a comment, and after `choose` and a block's `end`. It does not open after a `label` on the same line, or after more than 40 blanks. Without such a block, the `Inline*` rule of the same mark would read a line with no text. The lines after such a block are often indented past the line it opened on, so that line's indent cannot end it:
 
 ```sparkdown
 cycle

@@ -671,6 +671,34 @@ describe("an arm's own lines around its options", () => {
   }, 120_000);
 });
 
+describe("a typed declaration before an option", () => {
+  const BLOCKS: [string, string, string][] = [
+    ["an if", "if yes then", ""],
+    ["a loop", "for i = 1, 1 do", ""],
+    ["an arm", "cycle", "| "],
+  ];
+  const DECLARED: [string, string, string, string][] = [
+    ["with a value, on its own line", "local cost: number = 4", "Horse {cost}", "Horse 4"],
+    ["without a value, on its own line", "local cost: number", "Horse", "Horse"],
+    ["with a value, after a `;`", "n = 1; local cost: number = 4", "Horse {cost + n}", "Horse 5"],
+    ["without a value, between two `;`", "n = 1; local cost: number; cost = 4", "Horse {cost}", "Horse 4"],
+  ];
+
+  it.each(BLOCKS.flatMap(([place, head, bar]) => DECLARED.map(([name, ...rest]) => [`${name}, in ${place}`, head, bar, ...rest] as const)))(
+    "%s",
+    async (_, head, bar, declared, option, offered) => {
+      const held = [`  ${bar}${declared}`, `    * ${option}`, `      n = 2; ${declared}`, "      Took {n}.", "    + Mule", "      Took a mule."];
+      const text = menuScript([...FIRST, head, ...held, "end", ...LAST]);
+      const menu = ["First", offered, "Mule", "Last"];
+      const took = `Took ${declared.startsWith("n = 1") ? 1 : 2}.`;
+      expect(played(text, [1])).toEqual({ beats: [offered, took, "After."], menus: [menu] });
+      expect(played(text, [2])).toEqual({ beats: ["Mule", "Took a mule.", "After."], menus: [menu] });
+      expect(await typedMessagesOf(text)).toEqual([]);
+    },
+    120_000,
+  );
+});
+
 describe("a menu shown again", () => {
   const TWICE = [
     "scene start",
