@@ -24,7 +24,7 @@ export const NOT_SYNTAX: RegExp[] = [
   /^scene start cannot take parameters; /,
   /^`external` functions are not supported: /,
   /^A function can't be diverted to: /,
-  /^This statement cannot be compiled: /,
+  /^This statement cannot be compiled as it is written\.$/,
   /^The compile stopped /,
   /^This (?:starting value|statement|line) raised an error when it ran: /,
   /takes no value before its first `\|`/,
