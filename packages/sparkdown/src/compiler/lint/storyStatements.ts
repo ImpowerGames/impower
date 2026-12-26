@@ -112,11 +112,11 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
   const flowsByStart = new Map([...flows, ...emptyFlows].map((flow) => [flow.header?.from, flow]));
   const typedFlowsByStart = new Map(definitions.flatMap((unit) => (unit.header ? [[unit.header.from, unit] as const] : [])));
   const assigned = new Map<LuauAstUnit, AssignedLocal[]>();
-  const points: { offset: number; expr?: AstExpr; line?: number; displayed?: boolean; choice?: NameRange }[] = [
-    ...displayed.map(({ expr, line, from }) => ({ offset: from, expr, line, displayed: true })),
+  const points: { offset: number; expr?: AstExpr; line?: number; shown?: NameRange; choice?: NameRange }[] = [
+    ...displayed.map(({ expr, line, from, to }) => ({ offset: from, expr, line, shown: { from, to } })),
     ...choices.map((choice) => ({ offset: choice.to, choice })),
     ...outside.flatMap(({ expr, statements, method, ignored }) =>
-      statements || method || ignored || !readsMember(expr) || isWithin(displayed, document.range(expr.location)) ? [] : [{ offset: document.of(expr.location.begin), expr }],
+      statements || method || ignored || !readsMember(expr) ? [] : [{ offset: document.of(expr.location.begin), expr }],
     ),
   ].sort((a, b) => a.offset - b.offset);
   const add = (unit: LuauAstUnit, statement: PlacedStatement) => {
@@ -133,16 +133,20 @@ export function placeStory({ flows, emptyFlows, definitions, flowRanges }: LuauA
     const forgotten = [...inChoice].filter((local) => place?.locals.get(local.name) === local);
     if (place && forgotten.length) add(unit, { ...place, forgotten });
   };
+  const read: NameRange[] = [];
   let begun = 0;
-  for (const { offset, expr, line = 0, displayed = false, choice } of points) {
+  for (const { offset, expr, line = 0, shown, choice } of points) {
     while (begun < flowRanges.length && flowRanges[begun]!.from <= offset) begun++;
     let around = begun - 1;
     while (around >= 0 && flowRanges[around]!.to <= offset) around--;
     const flow = flowsByStart.get(flowRanges[around]?.from);
     if (!flow) continue;
     if (expr) {
+      if (!shown && isWithin(read, document.range(expr.location))) continue;
       const place = placeIn(flow, offset, new Offsets(starts, flow.lines));
-      if (place && (displayed || globalsIn(expr).some(({ name }) => place.locals.has(name)))) add(flow, { ...place, expr, line, displayed });
+      if (!place || !(shown || globalsIn(expr).some(({ name }) => place.locals.has(name)))) continue;
+      if (shown) read.push(shown);
+      add(flow, { ...place, expr, line, displayed: !!shown });
     } else if (choice) {
       forgetAfter(choice, flow);
       const typed = typedFlowsByStart.get(flow.header!.from);

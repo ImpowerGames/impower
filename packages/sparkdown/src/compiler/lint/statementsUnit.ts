@@ -2,9 +2,14 @@ import type { LuauUnit } from "../typecheck/bridge/LuauDocumentChecker";
 import { AstStatBlock, type AstStat } from "../typecheck/luau/Ast";
 import { Location } from "../typecheck/luau/Location";
 
-export function statementsUnit(kind: LuauUnit["kind"], statements: AstStat[], key: readonly string[], movedBy = 0): LuauUnit {
+export function inOrder<T extends { location: Location }>(placed: readonly T[]): T[] {
+  return [...placed].sort(({ location: { begin: a } }, { location: { begin: b } }) => a.line - b.line || a.column - b.column);
+}
+
+export function statementsUnit(kind: LuauUnit["kind"], written: readonly AstStat[], key: readonly string[], movedBy = 0): LuauUnit {
+  const statements = inOrder(written);
   const { begin } = statements[0]!.location;
-  const { end } = statements.at(-1)!.location;
+  const end = statements.map(({ location }) => location.end).reduce((last, at) => (at.line > last.line || (at.line === last.line && at.column > last.column) ? at : last));
   return {
     kind,
     root: new AstStatBlock(new Location(begin, end), statements),

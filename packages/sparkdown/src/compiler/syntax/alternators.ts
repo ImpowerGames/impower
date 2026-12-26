@@ -67,6 +67,12 @@ export const STORY_SETS: ReadonlySet<string> = new Set([
   "LuauSparkdownSingleLineConditionalAlternatorBlock",
 ]);
 
+export const STORY_ALTERNATORS: ReadonlySet<string> = new Set([
+  ...STORY_SETS,
+  "LuauSparkdownSequentialAlternatorBlock",
+  "LuauSparkdownSingleLineSequentialAlternatorBlock",
+]);
+
 const STORY_ARMS: ReadonlySet<string> = new Set([
   "LuauSparkdownSingleLineAlternatorArms",
   "LuauSparkdownAlternatorArmLines",

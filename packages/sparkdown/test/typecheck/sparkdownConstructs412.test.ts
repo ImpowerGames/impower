@@ -1,41 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { isExplicitRuleName } from "../../src/compiler/syntax/ruleNames";
-import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { tokenize } from "../compiler/vscodeGrammarSnapshot";
 import { compileTyped, newTypeChecks } from "./compiledTypes";
+import { inScene, ITEM, notATime, reports, SCENE, shown, STRICT, withoutUnused, written, wrong } from "./typeReports";
 import { compilerOf, edit, inFunction, lines, MAIN, OTHER, textOf } from "./undeclaredPropertyReports";
 
 const LIMIT = 240_000;
-const STRICT = lines("---", "typecheck: strict", "---");
-const SCENE = lines("scene start", "  A coin.", "end");
-
-const ITEM = lines("define item {", '  name = ""', "  sharpness = 1", "  timing {", "    duration = 1", "  }", '  tags = { "old" }', "}", "define item.sword {", "  sharpness = 5", "}");
-
-const written = (text: string, { range: { start, end } }: SparkDiagnostic): string => {
-  const line = text.split("\n")[start.line]!;
-  return start.line === end.line ? line.slice(start.character, end.character) : `${line.slice(start.character)}…`;
-};
-
-const shown = (text: string, diagnostic: SparkDiagnostic): string => {
-  const { message, severity } = diagnostic;
-  const said = (typeof message === "string" ? message : message.value).split("\n")[0]!;
-  return `${severity === DiagnosticSeverity.Warning ? "" : `severity ${severity} `}${written(text, diagnostic)}: ${said}`;
-};
-
-const withoutUnused = (diagnostics: SparkDiagnostic[] = []): SparkDiagnostic[] => diagnostics.filter(({ code }) => !/Unused$/.test(String(code)));
-
-const reports = async (text: string, files: Record<string, string> = {}, uri = MAIN): Promise<string[]> => {
-  const all: Record<string, string> = { [MAIN]: text, ...files };
-  const { program } = await compileTyped(compilerOf(all), MAIN);
-  return withoutUnused(program.diagnostics?.[uri]).map((diagnostic) => shown(all[uri]!, diagnostic));
-};
-
-const wrong = (value: string, expected: string, found: string) => `${value}: Expected this to be '${expected}', but got '${found}'`;
-
-const notATime = (value: string, key: string) => `${value}: \`${key}\` takes a time in seconds or \`ms\`/\`s\` (e.g. \`${key} = 0.5\`).`;
-
-const inScene = (...body: string[]) => lines("scene start", ...body.map((line) => `  ${line}`), "end");
 
 const contextOf = async (text: string) => (await compileTyped(compilerOf({ [MAIN]: text }), MAIN)).program.context as Record<string, Record<string, Record<string, unknown>>>;
 
@@ -404,7 +375,16 @@ describe("an expression in a display line is checked like any other (I-412)", { 
   const PLACES: [string, string[]][] = [
     ["a line", ["The blade {EXPR}."]],
     ["a choice", ["choose", "  * Take {EXPR}", "    Taken.", "end"]],
+    ["a line below a choice", ["choose", "  * Take", "    Taken {EXPR}.", "end"]],
     ["a line inside an `if`", ["if true then", "  The blade {EXPR}.", "end"]],
+    ["a line inside an `elseif`", ["if false then", "  A.", "elseif true then", "  The blade {EXPR}.", "end"]],
+    ["a line inside an `else`", ["if false then", "  A.", "else", "  The blade {EXPR}.", "end"]],
+    ["a line inside a `for`", ["for i = 1, 2 do", "  The blade {EXPR}.", "end"]],
+    ["a line inside a `for … in`", ["for k, v in pairs({ 1 }) do", "  The blade {EXPR}.", "end"]],
+    ["a line inside a `while`", ["while false do", "  The blade {EXPR}.", "end"]],
+    ["a line inside a `repeat`", ["repeat", "  The blade {EXPR}.", "until true"]],
+    ["a line inside a `do`", ["do", "  The blade {EXPR}.", "end"]],
+    ["a line inside nested blocks", ["for i = 1, 2 do", "  if i == 1 then", "    A.", "  else", "    do", "      choose", "        * Take {EXPR}", "      end", "    end", "  end", "end"]],
   ];
 
   test.each(PLACES)("in %s", async (_, place) => {
@@ -412,6 +392,26 @@ describe("an expression in a display line is checked like any other (I-412)", { 
     expect(await reports(text("math.abs(s)"))).toEqual([wrong("s", "number", "string")]);
     expect(await reports(text("s"))).toEqual([]);
     expect(await reports(text("item.sword.sharpness + 1"))).toEqual([]);
+  });
+
+  test("a local that a loop or a branch declares has its type in that block and is unknown outside it", async () => {
+    const loops = STRICT + inScene("for i = 1, 2 do", "  A {string.upper(i)} {i}.", "end", 'for k, v in { "x" } do', "  A {string.upper(k)} {string.upper(v)}.", "end");
+    expect(await reports(loops)).toEqual([wrong("i", "string", "number"), wrong("k", "string", "number")]);
+    const branch = STRICT + inScene("if true then", "  & local q = 1", "  A {string.upper(q)}.", "else", "  B {q}.", "end", "C {q}.");
+    expect((await reports(branch)).filter((report) => !report.includes("Cannot find variable"))).toEqual([
+      wrong("q", "string", "number"),
+      "q: Unknown global 'q'; consider assigning to it first",
+      "q: Unknown global 'q'; consider assigning to it first",
+    ]);
+  });
+
+  test("a line in an alternator's arm gets no false warning about a local of that arm", async () => {
+    expect(await reports(STRICT + inScene("queue", "| A.", "| & local q = 1", "  B {q} {q + 1}.", "end"))).toEqual([]);
+  });
+
+  test("a string in script code is checked once, with its statement", async () => {
+    expect(await reports(STRICT + inScene('& local s = "a"', "& print(`{math.abs(s)}`)"))).toEqual([wrong("s", "number", "string")]);
+    expect((await reports(STRICT + inScene("for i = 1, do", "  A {i} {k}.", "end"))).filter((report) => report.startsWith("i:"))).toEqual([]);
   });
 
   test("in a scene that has no script code, with the file's stores, aliases and functions", async () => {

@@ -19,6 +19,7 @@ import type { Location } from "../typecheck/luau/Location";
 import { FLOW_HEADERS, NEUTRAL, RESERVED, isFunctionValue, isSparkdownExpression, SPARKDOWN_ONLY } from "../typecheck/bridge/LuauUnitNodes";
 import { LineIndex } from "../typecheck/bridge/luauReadTypes";
 import { armParts, LuauDocumentCache, readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit, type LuauAstUnits } from "../typecheck/bridge/readLuauAst";
+import { STORY_ALTERNATORS } from "../syntax/alternators";
 import { nodesBeside, topLevelNodes } from "../syntax/cstTraversal";
 import { definePropertyNodes, isDefineLineStart, isDefineMember, isDefineMemberContent, isDefineMethodCall, propertyExpressions, readsDefineStatement } from "../syntax/defineSyntax";
 import { isLineContinuation, isSyntaxTrivia, isTrivia, lastSignificantLeaf } from "../syntax/luauTreeHelpers";
@@ -338,23 +339,18 @@ function placeUnreadLines(readings: OutsideReading[], { keys, ignored }: UnreadL
 
 const FUNCTION_NODES = nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition", "LuauSparkleHandlerClosure"]);
 
-function isInFunction(node: SyntaxNode): boolean {
-  for (let at = node.parent; at; at = at.parent) if (FUNCTION_NODES.has(at.name)) return true;
+function isIn(node: SyntaxNode, names: ReadonlySet<string>): boolean {
+  for (let at = node.parent; at; at = at.parent) if (names.has(at.name)) return true;
   return false;
 }
 
-const isLuau = ({ name }: SyntaxNode): boolean => name.startsWith("Luau") && !name.startsWith("LuauSparkdownIfBlock") && !name.startsWith("LuauSparkdownChoose");
-
-function isInStory(node: SyntaxNode): boolean {
-  for (let at = node.parent; at; at = at.parent) if (isLuau(at)) return false;
-  return true;
-}
+const isStoryText = (node: SyntaxNode): boolean => node.name === DISPLAYED && !isIn(node, FUNCTION_NODES) && !isIn(node, STORY_ALTERNATORS);
 
 function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): DisplayedExpression[] {
   const lines = cache.lineIndex(text);
   const kept = new Map<string, (AstExpr | null)[]>();
   const found = nodes.flatMap((node) => {
-    const content = node.name === DISPLAYED && isInStory(node) ? node.getChild(`${DISPLAYED}_content`) : null;
+    const content = isStoryText(node) ? node.getChild(`${DISPLAYED}_content`) : null;
     if (!content) return [];
     const line = lines.lineAt(content.from);
     const starts = lines.starts.slice(line, lines.lineAt(content.to) + 1);
@@ -377,7 +373,7 @@ function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocu
 
 function definePropertyValues(nodes: SyntaxNode[], text: string, cache: LuauDocumentCache): AstExpr[] {
   return nodes
-    .filter((node) => node.name === "LuauDefine" && isInFunction(node))
+    .filter((node) => node.name === "LuauDefine" && isIn(node, FUNCTION_NODES))
     .flatMap(definePropertyNodes)
     .flatMap(propertyExpressions)
     .map((parts) => readLuauExpression(parts, text, cache, EVERYWHERE).expr);
