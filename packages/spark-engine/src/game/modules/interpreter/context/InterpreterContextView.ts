@@ -287,10 +287,18 @@ export class InterpreterContextView {
     const { name, to } = opened;
     const { tree } = this;
     const inside = opensInside(opened);
-    if (direction === "exit") {
-      return inside && tree.lists(name) ? [...tree.entriesOf(name)] : inside ? [name] : tree.defaultPath(name);
-    }
     const path = tree.opened(name, inside ? to : undefined);
+    if (direction === "exit") {
+      if (!inside) {
+        return tree.within(name);
+      }
+      const turned = path && !tree.tradesScreen(name, path) ? path.slice(path.indexOf(name)) : [];
+      const leaving = turned
+        .slice(0, -1)
+        .flatMap((around, index) => tree.listOf(around).filter((entry) => entry !== turned[index + 1]))
+        .flatMap((entry) => tree.within(entry));
+      return leaving.length > 0 ? leaving : [name];
+    }
     const shown = path ? tree.showings(tree.withDefaults(path)).filter(({ frame }) => !frame) : [];
     return shown.length > 0 ? shown.map((layout) => layout.name) : [openedName(opened)];
   }

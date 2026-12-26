@@ -19,7 +19,9 @@ import {
   type HarnessOptions,
 } from "./harness/showings";
 import { typed } from "./harness/reactiveDrivers";
+import type { SlotLists } from "./harness/slotLists";
 import { flushMicrotasks } from "./harness/uiTestHarness";
+import { wire } from "./harness/wireMessages";
 
 const PLAYING: HarnessOptions = {
   beforeConnect: (game) => {
@@ -166,6 +168,51 @@ define animation.fade {
     expect(drawn(h, pause)).toBe(false);
   });
 
+  test("does not take the same layout from the page of the next connection when the animation ends", async () => {
+    const h = await showing(open("pause"));
+    const { id } = elementOf(h, "menu/pause");
+    const end = await during(h, fading(close("pause")));
+    await h.reconnect();
+    await flushMicrotasks(10);
+    await ui(h).applyLayoutInstructions([open("pause")], true);
+    const pause = elementOf(h, "menu/pause");
+    expect(pause.id).toBe(id);
+    h.reset();
+    await end();
+    expect(wire(h.messages).filter(({ method }: any) => method === "ui/destroy")).toEqual([]);
+    expect(keys(h)).toEqual(["menu/pause"]);
+    expect(drawn(h, pause)).toBe(true);
+  });
+
+  test("does not hold its screen in a game that was reset before the animation ends", async () => {
+    const h = await showing(open("pause"), open("settings"));
+    const end = await during(h, fading(close("pause")));
+    h.game.reset();
+    await ui(h).applyLayoutInstructions([open("pause")], true);
+    expect(frames(h)).toEqual(["menu"]);
+    await ui(h).applyLayoutInstructions([close("pause")], true);
+    expect(frames(h)).toEqual([]);
+    await end();
+    expect(frames(h)).toEqual([]);
+  });
+
+  test.each<[string, LayoutInstruction[], LayoutInstruction, string]>([
+    ["a close", [open("phone")], close("phone"), "phone"],
+    ["a close of its screen", [open("pause")], close("menu"), "menu/pause"],
+    ["a trade in its screen", [open("pause")], open("menu", "settings"), "menu/pause"],
+    ["a turn of its slot", [open("phone")], open("phone", "map"), "phone/chat"],
+  ])("goes at once when %s is written again without the animation", async (_, opened, move, key) => {
+    const h = await showing(...opened);
+    const element = elementOf(h, key);
+    const end = await during(h, fading(move));
+    expect(drawn(h, element)).toBe(true);
+    await ui(h).applyLayoutInstructions([move], true);
+    expect(drawn(h, element)).toBe(false);
+    const after = [keys(h), frames(h)];
+    await end();
+    expect([keys(h), frames(h)]).toEqual(after);
+  });
+
   test("may lose the layout around it before the animation ends", async () => {
     const h = await showing(open("phone"));
     const chat = elementOf(h, "phone/chat");
@@ -297,8 +344,12 @@ ${MENU}${PHONE}${scene("Hi.")}`;
   });
 });
 
-describe("a layout made ready while the layout around it is drawn again (I-3864)", () => {
-  test("stays hidden until its fonts are ready", async () => {
+describe("a layout made ready while a layout around it is drawn again (I-3864)", () => {
+  test.each<[string, SlotLists, string[]]>([
+    ["the one", { phone: ["map", "chat"] }, []],
+    ["one further out than the one", { phone: ["home"], home: ["map", "chat"] }, ["home"]],
+  ])("stays hidden until its fonts are ready when it is %s around it", async (_, lists, between) => {
+    const at = ["phone", ...between, "chat"].join("/");
     const h = await connected(
       `store framed = true
 ${FEED}component wrapper {
@@ -311,6 +362,9 @@ ${FEED}component wrapper {
 layout phone {
   wrapper { slot }
 }
+layout home {
+  body { slot }
+}
 layout map {
   text "Map"
 }
@@ -318,25 +372,25 @@ layout chat {
   feed("mia")
 }
 ${scene("Hi.")}`,
-      { ...PLAYING, lists: { phone: ["map", "chat"] } },
+      { ...PLAYING, lists },
     );
-    await ui(h).applyLayoutInstructions([open("phone", "map")], true);
+    await ui(h).applyLayoutInstructions([open("phone", ...between, "map")], true);
     const ready = waitingFor(h, "chat");
-    const move = [open("phone", "chat")];
+    const move = [open("phone", ...between, "chat")];
     ui(h).premountOpened(move);
     const opening: Promise<void> = ui(h).applyLayoutInstructions(move, true);
     await flushMicrotasks(5);
-    const before = elementOf(h, "phone/chat");
+    const before = elementOf(h, at);
     expect(hidden(h, before)).toBe(true);
     setGlobal(h.game.vm, "framed", false);
     ui(h).refreshLayouts();
     await flushMicrotasks(5);
-    const chat = elementOf(h, "phone/chat");
+    const chat = elementOf(h, at);
     expect(chat).not.toBe(before);
     expect([chat, elementOf(h, "phone")].map((element) => hidden(h, element))).toEqual([true, false]);
     await ready("chat");
     await opening;
-    expect(elementOf(h, "phone/chat")).toBe(chat);
+    expect(elementOf(h, at)).toBe(chat);
     expect(hidden(h, chat)).toBe(false);
   });
 });

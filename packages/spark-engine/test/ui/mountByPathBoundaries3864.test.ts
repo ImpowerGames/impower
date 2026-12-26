@@ -38,6 +38,27 @@ describe("a layout that has the name of a screen (I-3864)", () => {
     expect(keys(h)).toEqual(["menu/pause"]);
   });
 
+  test("hosts the layouts its slot lists while the screen hosts the layouts joined to it", async () => {
+    const h = await connected(
+      `${MENU}${PAUSE}layout menu {
+  own { slot }
+}
+layout card {
+  text "Card"
+}
+${scene("Hi.")}`,
+      { lists: { menu: ["card"] } },
+    );
+    await ui(h).applyLayoutInstructions([open("pause")], true);
+    expect(frames(h)).toEqual(["menu"]);
+    expect(keys(h)).toEqual(["menu/pause"]);
+    await ui(h).applyLayoutInstructions([open("menu", "card")], true);
+    expect(keys(h)).toEqual(["menu", "menu/card", "menu/pause"]);
+    await ui(h).applyLayoutInstructions([close("menu")], true);
+    expect(keys(h)).toEqual(["menu/pause"]);
+    expect(frames(h)).toEqual(["menu"]);
+  });
+
   test("closes without stopping a layout that is on its way into the screen", async () => {
     const h = await connected(MENU + OWN + PAUSE + scene("Hi."));
     await ui(h).applyLayoutInstructions([open("menu")], true);
@@ -149,6 +170,43 @@ layout map {
 ${scene("One.")}`;
 
 const LISTS = { lists: { phone: ["chat", "map"] } };
+
+describe("a line that waits for the layouts it moves, with no transitions (I-3864)", () => {
+  const waits = async (line: string, style: string) => {
+    const h = await connected(
+      `define style.people {
+  (@initial) { opacity = 0 }
+}
+${style}layout phone {
+  handset { slot }
+}
+layout chat {
+  body { slot }
+}
+layout people {
+  text "People"
+}
+layout room {
+  text "Room"
+}
+${scene(line)}`,
+      { lists: { phone: ["chat"], chat: ["people", "room"] } },
+    );
+    h.jumpToFlow("start");
+    return h.nextBeat()!.end;
+  };
+
+  test.each(["[[close phone over 2s wait]]", "[[open phone to chat to people over 2s wait]]"])(
+    "`%s` leaves the time to the style of a layout two slots down that hides by itself",
+    async (line) => {
+      expect(await waits(line, "")).toBe(2);
+      expect(await waits(line, `define style.room {
+  (@hide) { opacity = 0 }
+}
+`)).toBe(0);
+    },
+  );
+});
 
 describe("a layout made ready before its line opens it (I-3864)", () => {
   const opening = async (h: Harness, ...instructions: LayoutInstruction[]) => {

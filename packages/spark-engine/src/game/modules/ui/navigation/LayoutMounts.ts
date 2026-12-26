@@ -87,11 +87,12 @@ export class LayoutMounts {
         this._port.destroyElement(child.element);
       }
       this.leaveSlot(child);
-      const [top] = this.remount(inside, host);
+      const remounted = this.remount(inside, host);
+      const [top] = remounted;
       if (top) {
-        if (top.ahead && !host.ahead) {
-          this._port.updateElement(top.element, { style: { visibility: "hidden" } });
-        }
+        remounted
+          .filter(({ ahead, parent }) => ahead && !parent?.ahead)
+          .forEach(({ element }) => this._port.updateElement(element, { style: { visibility: "hidden" } }));
         this._port.hideUnwritten(top.element);
         this._port.rewriteRemounted([top.element]);
       }
@@ -128,7 +129,7 @@ export class LayoutMounts {
     const scope = makeScope({}, { base: this._catalog.rootOf(root) });
     const showing: MountedLayout = { ...shown, element, scope, ...(parent ? { parent } : {}), ...(slot ? { slot } : {}) };
     this._timeline.noteRoot(element, frame ? { screen: name } : { layout: name });
-    if (frame || this._catalog.tree.lists(name)) {
+    if (frame || this._catalog.tree.listOf(name).length > 0) {
       this.host(showing);
     }
     this._mounted.set(showing);

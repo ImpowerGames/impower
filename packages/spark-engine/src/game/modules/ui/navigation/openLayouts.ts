@@ -8,6 +8,9 @@ import type { LayoutTree } from "./layoutTree";
 
 type OpenEntry = RecursiveReadonly<OpenLayout>;
 
+const inScreen = (path: LayoutPath, screen: string, tree: LayoutTree): boolean =>
+  tree.inFrame(path) && isInside(path, [screen]);
+
 const closableName = ({ path }: OpenEntry, tree: LayoutTree): string => leafOf(tree.unitOf(path));
 
 export const openKeys = (open: readonly OpenEntry[] | undefined, tree: LayoutTree): string[] => [
@@ -25,6 +28,9 @@ export const autoNames = (open: readonly OpenEntry[] | undefined, tree: LayoutTr
 
 export const askedPath = (e: LayoutInstruction, tree: LayoutTree): string[] | undefined =>
   tree.opened(e.name, opensInside(e) ? e.to : undefined);
+
+export const tradesScreen = (e: LayoutInstruction, tree: LayoutTree): boolean =>
+  e.control === LayoutVerb.close ? tree.isScreen(e.name) : opensInside(e) && tree.tradesScreen(e.name, askedPath(e, tree));
 
 const withOpened = (
   open: OpenLayout[] | undefined,
@@ -53,14 +59,13 @@ export const nextOpenLayouts = (
   switch (e.control) {
     case LayoutVerb.close:
       return tree.isScreen(e.name)
-        ? open?.filter(({ path }) => !isInside(path, [e.name]))
+        ? open?.filter(({ path }) => !inScreen(path, e.name, tree))
         : open?.filter((entry) => closableName(entry, tree) !== e.name);
     case LayoutVerb.open: {
       const asked = askedPath(e, tree);
-      const kept =
-        opensInside(e) && tree.showsSeveral(e.name)
-          ? open?.filter(({ path }) => !isInside(path, [e.name]) || (asked && tree.sameUnit(path, asked)))
-          : open;
+      const kept = tradesScreen(e, tree)
+        ? open?.filter(({ path }) => !inScreen(path, e.name, tree) || (asked && tree.sameUnit(path, asked)))
+        : open;
       return withOpened(kept, asked, e.auto, tree);
     }
     case LayoutVerb.clear:
@@ -128,7 +133,7 @@ export const keysClosedBy = (
     next = nextOpenLayouts(before, e, tree);
     if (next !== before) {
       const stays = new Set(openKeys(next, tree));
-      if (tree.showsSeveral(e.name)) {
+      if (tradesScreen(e, tree)) {
         before?.forEach(({ path }) => stays.add(tree.keyOf(tree.unitOf(path))));
       }
       openKeys(before, tree)

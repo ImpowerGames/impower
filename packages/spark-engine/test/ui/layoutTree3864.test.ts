@@ -96,6 +96,51 @@ describe("what a program's layouts list (I-3864)", () => {
     expect(closed.defaultPath("a")).toEqual(["a", "b"]);
   });
 
+  test("a layout with the name of a screen has its own entries, and the screen has the layouts joined to it", () => {
+    const both = layoutTreeOf(() =>
+      sparkleOf(
+        [
+          layout("menu", ["card", "map"]),
+          layout("card"),
+          layout("map"),
+          layout("pause", ["tip"], "menu"),
+          layout("tip"),
+          layout("help", undefined, "menu"),
+        ],
+        ["menu"],
+      ),
+    );
+    expect(both.entriesOf("menu")).toEqual(["card", "map", "pause", "help"]);
+    expect([["menu", "pause"], ["menu", "card"]].map((path) => both.inFrame(path))).toEqual([true, false]);
+    expect(both.pathsTo("tip")).toEqual([["menu", "pause", "tip"]]);
+    expect(both.keysOf(["menu", "pause", "tip"])).toEqual(["menu/pause", "menu/pause/tip"]);
+    expect(both.keysOf(["menu", "card"])).toEqual(["menu", "menu/card"]);
+    const list: OpenLayout[] = [{ path: ["menu", "pause", "tip"] }, { path: ["menu", "card"] }];
+    expect(standingLayouts(list, both)).toBe(list);
+    expect(openLayoutsAfter(list, [open("menu", "map")], both)).toEqual([{ path: ["menu", "pause", "tip"] }, { path: ["menu", "map"] }]);
+    expect(openLayoutsAfter(list, [open("menu", "help")], both)).toEqual([{ path: ["menu", "card"] }, { path: ["menu", "help"] }]);
+    expect(openLayoutsAfter(list, [close("menu")], both)).toEqual([{ path: ["menu", "pause", "tip"] }]);
+    expect([...keysClosedBy(list, [close("menu")], both)]).toEqual(["menu", "menu/card"]);
+  });
+
+  test("a layout listed inside a layout with the name of a screen is found under that layout", () => {
+    const nested = layoutTreeOf(() =>
+      sparkleOf([layout("phone", ["menu"]), layout("menu", ["card"]), layout("card"), layout("pause", undefined, "menu")], ["menu"]),
+    );
+    expect(nested.pathsTo("card")).toEqual([["phone", "menu", "card"]]);
+    expect(nested.pathsTo("pause")).toEqual([["menu", "pause"]]);
+    const list: OpenLayout[] = [{ path: ["menu", "pause"] }];
+    expect(openLayoutsAfter(list, [open("menu", "card")], nested)).toEqual([
+      { path: ["menu", "pause"] },
+      { path: ["phone", "menu", "card"] },
+    ]);
+  });
+
+  test("everything that can show inside a layout is found once", () => {
+    expect(tree.within("phone")).toEqual(["phone", "chat", "map", "room", "people"]);
+    expect(tree.within("menu")).toEqual(["menu"]);
+  });
+
   test("a layout is loaded with every layout that shows beside it when it opens", () => {
     expect(tree.shownWith("phone")).toEqual(["phone", "chat", "room"]);
     expect(tree.shownWith("chat")).toEqual(["chat", "phone", "room", "tablet"]);

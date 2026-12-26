@@ -571,6 +571,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
     }
     void this.navigator.closeShowings(stale, { instant: true, routed: true });
+    this.navigator.finishLeaving();
     this._screenEdits = edits;
   }
 

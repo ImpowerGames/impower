@@ -92,7 +92,7 @@ export class LayoutTree {
 
   entriesOf(name: string): readonly string[] {
     const { lists, joined } = this.index;
-    return lists.get(name) ?? joined.get(name) ?? NONE;
+    return [...new Set([...(lists.get(name) ?? NONE), ...(joined.get(name) ?? NONE)])];
   }
 
   parentsOf(name: string): readonly string[] {
@@ -132,17 +132,25 @@ export class LayoutTree {
     return full;
   }
 
-  lists(name: string): boolean {
-    return this.index.lists.has(name);
+  listOf(name: string): readonly string[] {
+    return this.index.lists.get(name) ?? NONE;
   }
 
-  showsSeveral(name: string): boolean {
-    const { lists, joined } = this.index;
-    return !lists.has(name) && (joined.has(name) || Boolean(name && ownEntry(this._sparkle()?.screens, name)));
+  within(name: string): string[] {
+    const found = new Set([name]);
+    for (const at of found) {
+      this.listOf(at).forEach((entry) => found.add(entry));
+    }
+    return [...found];
   }
 
   inFrame(path: LayoutPath): boolean {
-    return path.length > 1 && this.showsSeveral(topOf(path));
+    return path.length > 1 && this.framesLayouts(topOf(path)) && !this.listOf(topOf(path)).includes(path[1]!);
+  }
+
+  tradesScreen(name: string, asked: LayoutPath | undefined): boolean {
+    const at = asked?.indexOf(name) ?? -1;
+    return this.framesLayouts(name) && (at < 0 || (at === 0 && this.inFrame(asked!)));
   }
 
   unitOf(path: LayoutPath): string[] {
@@ -187,7 +195,7 @@ export class LayoutTree {
     }
     const asked = [...(this.pathsTo(first).find((path) => path.at(-2) === name) ?? this.pathTo(first) ?? [])];
     for (const next of rest) {
-      if (asked.length === 0 || asked.includes(next) || !this.entriesOf(leafOf(asked)).includes(next)) {
+      if (asked.length === 0 || asked.includes(next) || !this.listOf(leafOf(asked)).includes(next)) {
         break;
       }
       asked.push(next);
@@ -196,21 +204,27 @@ export class LayoutTree {
   }
 
   standing(path: LayoutPath): string[] | undefined {
-    if (!this.pathsTo(topOf(path)).some((known) => known.length === 1) && !this.inFrame(path)) {
+    const framed = this.inFrame(path);
+    if (!this.pathsTo(topOf(path)).some((known) => known.length === 1) && !framed) {
       return this.leafPath(path);
     }
     const kept = path.slice(0, 1);
     for (const next of path.slice(1)) {
-      if (!this.entriesOf(leafOf(kept)).includes(next)) {
+      const beside = framed && kept.length === 1 ? this.index.joined.get(topOf(path)) : this.listOf(leafOf(kept));
+      if (!beside?.includes(next)) {
         break;
       }
       kept.push(next);
     }
-    if (kept.length === 1 && path.length > 1 && (this.inFrame(path) || !this.isLayout(topOf(path)))) {
+    if (kept.length === 1 && path.length > 1 && (framed || !this.isLayout(topOf(path)))) {
       return this.leafPath(path);
     }
     const full = this.withDefaults(kept);
     return samePath(full, path) ? [...path] : full;
+  }
+
+  protected framesLayouts(name: string): boolean {
+    return this.index.joined.has(name) || Boolean(name && ownEntry(this._sparkle()?.screens, name));
   }
 
   protected leafPath(path: LayoutPath): string[] | undefined {
@@ -223,7 +237,7 @@ export class LayoutTree {
       if (below.includes(parent)) {
         return [];
       }
-      const top = this.showsSeveral(parent) || this.parentsOf(parent).length === 0;
+      const top = this.inFrame([parent, name]) || this.parentsOf(parent).length === 0;
       const higher = top ? [[parent]] : this.above(parent, [parent, ...below]);
       return higher.map((path) => [...path, name]);
     });
